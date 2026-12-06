@@ -225,6 +225,47 @@ pa_run() {
   return $rc
 }
 
+# pa_bundle_tree ROOT WORK: phase A's own copy of the checkout ROOT for a bundle (`--bundle`), so
+# that its steps run, like a release's, in a tree that is theirs to write: WORK gets ROOT's
+# tracked files as they are on disk (scripts/tree-export.py --worktree: the files the sealed build
+# of the bundle exports too), a git index of them (the manual's build lists the tracked files), and
+# APFS clones of ROOT's build folders (.lake, manual/.lake, manual/_out, generator/.lake), so the
+# steps build on what ROOT built. Nothing of ROOT is written, and phase A reads nothing of it.
+# (Bash 3.2 writes a here-document into the first of /var/tmp, /tmp and /usr/tmp it can write, and
+# else into its current folder; under phase A's profile that is the current folder, and the steps
+# change into their tree's top folder themselves, so that folder must be phase A's own.)
+pa_bundle_tree() {
+  local src="$1" w="$2" d
+  /usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$src" --dest "$w" --worktree . >/dev/null || return 1
+  (cd "$w" && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    /usr/bin/git -c core.hooksPath=/dev/null init -q --template= && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" \
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 /usr/bin/git -c core.hooksPath=/dev/null add -A) || return 1
+  for d in .lake manual/.lake manual/_out generator/.lake; do
+    [ -d "$src/$d" ] && [ ! -L "$src/$d" ] || continue
+    /bin/mkdir -p "$(/usr/bin/dirname "$w/$d")" && /bin/cp -c -R "$src/$d" "$w/$d" || return 1
+  done
+}
+
+# pa_bundle_setup ROOT: phase A's places for a bundle of the checkout ROOT: it works in its own copy
+# (pa_bundle_tree into $A/work), with the generator's sources (IDEIL_GENERATOR_SOURCES) and the books
+# ($books_src, unless --no-books) copied into its tree, as a release does; it writes and reads only
+# that tree (work, pa_builds, pa_reads, books_dir and gensrc are set), so ROOT is neither written nor
+# read by phase A.
+pa_bundle_setup() {
+  local g i=0 gl
+  work="$A/work"; pa_builds="$A"; books_dir="$A/books"; pa_reads="$A"; gensrc=""
+  pa_bundle_tree "$1" "$work" || return 1
+  IFS=: read -r -a gl <<<"${IDEIL_GENERATOR_SOURCES:-}"
+  for g in ${gl[@]+"${gl[@]}"}; do
+    [ -d "$g" ] || continue
+    /bin/cp -c -R "$g" "$A/gensrc.$i" || return 1
+    gensrc="${gensrc:+$gensrc:}$A/gensrc.$i"; i=$((i + 1))
+  done
+  if [ "$nobooks" = 0 ] && [ -d "$books_src" ]; then
+    /bin/cp -c -R "$books_src" "$books_dir" || return 1
+  fi
+}
+
 # take SRC DEST: one program into the bundle: for the product, from the sealed directory, DEST
 # then has the digest SEAL lists for SRC; for the test flavour, from phase A's test build.
 take() {
@@ -431,6 +472,22 @@ for p in sys.stdin.buffer.read().decode("utf-8", "replace").split("\0"):
   token=probe; version=0; books_dir=""; gensrc=""; /bin/mkdir -p "$T/logs"
   pa_run probe "(echo x >'$T/victim/y') 2>/dev/null; echo x >\"\$OUT/ok2\"" >/dev/null
   [ -f "$T/a/out/ok2" ] && [ ! -e "$T/victim/y" ] || { echo "selftest: a step of phase A ran outside the sandbox"; bad=1; }
+  # a bundle's step runs in phase A's own copy of the checkout (pa_bundle_setup): a here-document
+  # works there even after the step changes into its tree's top folder (bash 3.2 writes it into the
+  # current folder under the profile), and the checkout itself stays as it was
+  /bin/mkdir -p "$T/ck/.lake/build" && printf '%s\n' 'cd "$(/usr/bin/dirname "$0")" || exit 1' \
+    '/bin/cat <<HERE >"$OUT/heredoc"' 'here' 'HERE' >"$T/ck/step.sh" && echo built >"$T/ck/.lake/build/x"
+  (cd "$T/ck" && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$T" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    /bin/sh -c '/usr/bin/git init -q --template= && /usr/bin/git add step.sh &&
+      /usr/bin/git -c user.name=t -c user.email=t@example.com commit -q -m t') >/dev/null 2>&1
+  nobooks=1; IDEIL_GENERATOR_SOURCES=""; A="$T/ba"; /bin/mkdir -p "$T/ba/out" "$T/ba/home" "$T/ba/tmp"
+  if pa_bundle_setup "$T/ck"; then
+    pa_run heredoc 'bash step.sh' >/dev/null
+    [ "$(/bin/cat "$T/ba/out/heredoc" 2>/dev/null)" = here ] && [ "$(/bin/cat "$work/.lake/build/x")" = built ] \
+      && [ "$(/bin/ls -A "$T/ck")" = "$(printf '.git\n.lake\nstep.sh')" ] \
+      || { echo "selftest: a bundle's step with a here-document failed, or its tree is not a copy of the checkout"; bad=1; }
+  else echo "selftest: phase A's copy of a checkout could not be made"; bad=1; fi
+  A="$T/a"
   # the exit check: a process left with the token, and one with its folder in the tree, are found
   # (ps reads no environment of Apple's own programs, so the token case runs a compiled one)
   token="selftest$$"
@@ -694,10 +751,7 @@ if [ "$mode" = release ]; then
     /bin/cp -c -R "$books_src" "$books_dir" || fail "the copy of the books"
   fi
 else
-  work="$root"; books_dir="$books_src"; gensrc="${IDEIL_GENERATOR_SOURCES:-}"
-  pa_builds="$root/.lake:$root/manual/.lake:$root/manual/_out:$root/generator/.lake"
-  case "$books_dir/" in "$root/.lake/"*) ;; *) [ "$nobooks" = 1 ] || pa_builds="$pa_builds:$books_dir" ;; esac
-  pa_reads="$root${gensrc:+:$gensrc}"  # the checkout and the generator's sources
+  pa_bundle_setup "$root" || fail "phase A's copy of this checkout"
 fi
 
 step "phase A: the untrusted steps, each in the sandbox (scripts/phase-a.sb)"

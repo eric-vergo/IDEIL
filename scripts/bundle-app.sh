@@ -11,7 +11,9 @@
 # release's three phases on this checkout's tracked files (docs/design/proofs-package.md, "The
 # release in three phases"). Phase A runs the repository's untrusted steps in the sandbox of
 # scripts/phase-a.sb (the art tool, the manual, the books, the generator, and for the test flavour
-# the test build), writing only this checkout's build folders and phase A's own tree; phase B is
+# the test build) in phase A's own copy of this checkout (its tracked files as they are, a git index
+# of them, and APFS clones of its build folders), writing and reading only that copy, so this
+# checkout's own build folders are not updated by a bundle; phase B is
 # the sealed build (scripts/sealed-build.sh, its directory kept in <out>/.sealed as `<root> <dir>`;
 # the one an earlier bundle kept is removed by the bounded removal); phase C assembles the bundle
 # by trusted scripts from the sealed build's five programs and libraries (ideil-gui-product,
@@ -261,17 +263,13 @@ print(v)' "$1/Contents/Resources/BUILD-INPUTS.json" "$2" 2>/dev/null || true
 # The font files the generator typesets formulas with (verso-blueprint's `Informal.StaticMath.fontFiles`).
 math_fonts="NewCMMath-Book.otf NewCMMath-Bold.otf NewCM10-Book.otf NewCM10-BookItalic.otf NewCM10-BoldItalic.otf"
 # generator_problems APP: prints what is wrong with the blueprint site generator in bundle APP (nothing
-# when all is well): the library missing, different from the build's (normalised hashes), not runnable
+# when all is well): the library missing (the release checked it against the phase-A manifest), not runnable
 # by the launcher on the installed toolchain's runtime, without code-site; a licence text of its
 # components missing or different from its source (when generator/.lake/packages is there); a
 # component Credits.html does not name.
 generator_problems() {
   local r="$1/Contents/Resources" lib="$1/Contents/Frameworks/libideil_vbp.dylib" p=generator/.lake/packages f n
   [ -s "$lib" ] || { echo "Contents/Frameworks/libideil_vbp.dylib missing"; return; }
-  if [ -f generator/.lake/build/lib/libideil_vbp.dylib ] && [ "$(python3 -I scripts/build-manifest.py normal "$lib")" != \
-       "$(python3 -I scripts/build-manifest.py normal generator/.lake/build/lib/libideil_vbp.dylib)" ]; then
-    echo "libideil_vbp.dylib differs from generator/.lake/build/lib/libideil_vbp.dylib"
-  fi
   "$1/Contents/MacOS/ideil-engine-rt" "$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --print-prefix)/lib/lean" "$lib" --help 2>&1 | grep -q 'vbp code-site' \
     || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
   for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
