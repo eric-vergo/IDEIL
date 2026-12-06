@@ -953,6 +953,9 @@ rules_selftest() {
    build_folders_fresh >/dev/null) && { echo "rules selftest: an exported proofs/.lake was not refused"; bad=1; }
   (S="$T/sb3"; /bin/mkdir -p "$S/src/.lake/packages/p/x" "$S/src/proofs" "$S/plants"; : >"$S/src/.lake/packages/p/x/A.olean"
    build_folders_fresh >/dev/null) && { echo "rules selftest: a package holding a compiled artefact was not refused"; bad=1; }
+  # the tree digest covers every exported file, one under a folder named .lake included
+  (S="$T/td"; /bin/mkdir -p "$S/src/x/.lake" "$S/plants"; echo a >"$S/src/x/.lake/f"; d1="$(tree_digest)"
+   echo b >"$S/src/x/.lake/f"; [ "$(tree_digest)" != "$d1" ]) || { echo "rules selftest: the tree digest left a file out"; bad=1; }
   /bin/chmod 700 "$T/openroot"; /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "sealed-build rules selftest: PASS"; return 0; fi
   echo "sealed-build rules selftest: FAIL"; return 1

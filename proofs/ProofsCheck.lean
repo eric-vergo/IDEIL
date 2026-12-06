@@ -3663,23 +3663,40 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   IO.println s!"{if pass then "ok  " else "FAIL"} a verdict with faults writes no file and enables \
     no initializer"
   ok := ok && pass
-  -- where the toolchain's modules come from: the plants' import reads them from the toolchain
-  let tfaults ← toolchainRootFaults (← importModules #[{ module := `ProofsPlanted.Clean }] {})
-    ((← findSysroot) / "lib" / "lean")
-  let pass := tfaults.isEmpty && (pinnedInitModules pins).size > 100 &&
+  -- where the toolchain's modules come from: the plants' import reads them from the toolchain; a
+  -- stand-in `Init.olean` in a folder put first on the search path is found and named
+  let lib := (← findSysroot) / "lib" / "lean"
+  let cenv ← importModules #[{ module := `ProofsPlanted.Clean }] {}
+  let tfaults ← toolchainRootFaults cenv lib
+  let fake : System.FilePath := "verdict-stand-in-root"
+  IO.FS.createDirAll fake
+  IO.FS.writeFile (fake / "Init.olean") "not an olean"
+  let sp ← searchPathRef.get
+  searchPathRef.set (fake :: sp)
+  let shadowed ← toolchainRootFaults cenv lib
+  let pass := tfaults.isEmpty && shadowed.any (·.startsWith "Init:") &&
+    (pinnedInitModules pins).size > 100 &&
     (pinnedInitModules "0  lib/lean/Init.olean\n0  lib/lean/Initx.olean\n").toList == [`Init]
-  IO.println s!"{if pass then "ok  " else "FAIL"} the toolchain's modules read from the toolchain; \
-    the pinned Init modules: {tfaults}"
+  IO.println s!"{if pass then "ok  " else "FAIL"} the toolchain's modules read from the toolchain, \
+    a stand-in Init on the search path named; the pinned Init modules: {tfaults}"
   ok := ok && pass
   -- the printing step, the last import of this process: a walked module with an initializer that
-  -- writes a file (`ProofsPlanted.InitForms`, as data) and only the toolchain's `Init` loaded
-  let printed ← match ← printEnv (← importModules #[{ module := `ProofsPlanted.InitForms }] {})
-      pins with
+  -- writes a file (`ProofsPlanted.InitForms`, as data) and only the toolchain's `Init` loaded, with
+  -- the stand-in still first on the search path; pins that list another set of `Init` modules stop
+  -- it before any initializer runs
+  let ienv ← importModules #[{ module := `ProofsPlanted.InitForms }] {}
+  let refused := match ← printEnv ienv "0  lib/lean/Init.olean\n" with
+    | .ok _ => false
+    | .error _ => true
+  let refused := refused && !(← isInitializerExecutionEnabled)
+  searchPathRef.set (fake :: sp)
+  let printed ← match ← printEnv ienv pins with
     | .ok pe => pure !(← statementOf pe `ProofsPlanted.InitForms.noisy).isEmpty
     | .error e => do IO.println s!"FAIL the printing environment: {e}"; pure false
-  IO.println s!"{if printed then "ok  " else "FAIL"} the printing step prints from the \
-    toolchain's Init"
-  ok := ok && printed
+  IO.FS.removeDirAll fake
+  IO.println s!"{if printed && refused then "ok  " else "FAIL"} the printing step prints from the \
+    toolchain's Init alone, and refuses another set of Init modules before any initializer"
+  ok := ok && printed && refused
   -- `ProofsPlanted.InitForms` leaves this file in a process that runs its initializer
   let marker : System.FilePath := s!"/tmp/ideil-proofs-planted-{← IO.Process.getPID}"
   let ran ← marker.pathExists
