@@ -109,7 +109,8 @@ rl_result_drop() {
 }
 
 # The files the verdict writes and the proofs stage compares with the committed ones.
-rl_generated=(manual/Manual/ProvedProperties.lean manual/proved.tsv manual/proved-subjects.tsv)
+rl_generated=(manual/Manual/ProvedProperties.lean manual/proved.tsv manual/proved-subjects.tsv
+  manual/proved-chapter.json)
 
 # rl_proofs_stage CHECKOUT SEALED SCRIPTS: the proofs stage after a sealed build, the same for the
 # gate (scripts/proofs-check.sh) and the release (scripts/release-build.sh): (1) each generated

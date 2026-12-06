@@ -139,6 +139,10 @@ structure Thm where
   /-- The IDEiL definitions its statement mentions (`subjectsOf`): what the reach gate checks a
   shipped program runs (`lake exe ideil-reach check`, `manual/proved-subjects.tsv`). -/
   subjects : Array Name := #[]
+  /-- Its docstring, as the source has it (Markdown). -/
+  doc : String := ""
+  /-- The axioms its proof rests on, collected as `#print axioms` does (`axiomsOf`), sorted. -/
+  axioms : Array Name := #[]
 
 /-- One module of theorems. -/
 structure Mod where
@@ -1094,7 +1098,7 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
         r := { r with shown := mixHash r.shown (hash s!"{n}{type}{doc?.getD ""}") }
         let thm : Thm :=
           { name := n, line, about := aboutModules env type,
-            subjects := subjectsOf env insts type }
+            subjects := subjectsOf env insts type, doc := doc?.getD "", axioms := axs }
         thms := thms.push thm
     let sorted := thms.qsort fun a b => a.line < b.line
     unless unlisted.contains m do
@@ -2538,6 +2542,13 @@ def cFaults (dir : System.FilePath) (gs : Array Guarded) : IO (Array String) := 
 def sourcePath (m : Name) : String :=
   "proofs/" ++ "/".intercalate (m.components.map (·.toString)) ++ ".lean"
 
+/-- The folder of a module's page in the chapter, below `Proved-Properties/`: the module's name
+with `-` between its components (`IdeilProofs-Core-Undo`). The Verso chapter names it as the
+section's `file`, and the pages the release writes use the same folder, so a link of the manual
+into a group page reaches it in both. -/
+def pageOf (m : Name) : String :=
+  "-".intercalate (m.components.map (·.toString))
+
 /-- A code fence longer than every run of backticks in `s` (at least three). -/
 def fenceFor (s : String) : String := Id.run do
   let mut best := 0
@@ -2613,16 +2624,20 @@ each run:
   errors. The script then writes the SHA-256 of each built file into a seal manifest.
 * The release script (`scripts/release-build.sh`) makes the app bundle in three phases. First, a
   sandbox runs the steps that this check does not read: the pictures, the manual, the books and
-  the generator. These steps can write only to their own folder, and they cannot read the home
-  folder. Then the sealed build runs. Then trusted scripts put the bundle together from the sealed
-  programs. A trusted script compares this chapter in the bundle with the verdict, and writes the
-  first page of the chapter from the verdict. As its last step, the release script compares each
-  program of the bundle with its digest in the seal manifest.
-* The check says nothing about the generator library and the other data of the bundle, except the
-  list of theorems in this chapter. It says nothing about what the engine processes do with the
-  code of a project. The tests of the gate run on the build of the developer, not on the sealed
-  build. Only the release gives the guarantee of the check, because the gate runs near tests that
-  have no sandbox.
+  the generator. These steps can write only to their own folder. They can read their own folder,
+  the Lean toolchains and the system, but not the other files of the home folder, the shared
+  temporary folder or other volumes. Then the sealed build runs. Then trusted scripts put the
+  bundle together from the sealed programs. A trusted script removes the pages of this chapter
+  that the sandboxed manual build made. It then writes each page of this chapter from the verdict
+  of the sealed build: the statements as Lean printed them in the process of the verdict, and the
+  docstrings. As its last step, the release script compares each program of the bundle with its
+  digest in the seal manifest, and each page of this chapter with the pages that the verdict
+  gives.
+* The check says nothing about the generator library and the other data of the bundle, except
+  this chapter. The other pages of the manual are documentation, not checked claims. It says
+  nothing about what the engine processes do with the code of a project. The tests of the gate run
+  on the build of the developer, not on the sealed build. Only the release gives the guarantee of
+  the check, because the gate runs near tests that have no sandbox.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.
 * Each declaration of the built modules is exported with all that it uses. Then con-leche, the
@@ -2663,8 +2678,8 @@ each run:
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
-the statement is what the kernel checked. *About* links the API pages of the modules whose
-definitions the statement mentions, and those pages link back here. The chapter is generated from
+the statement is what the kernel checked. *About* names the modules of IDEiL whose definitions
+the statement mentions. The chapter is generated from
 the package (`bash scripts/proofs-check.sh --update`). New pure code is written so that properties
 like these can be proved about it (`docs/STYLE.md`, \"Pure code\")."
 
@@ -2706,6 +2721,7 @@ tag := \"proved-properties\"
 # {m.title}
 %%%
 tag := \"proved-{m.name}\"
+file := \"{pageOf m.name}\"
 %%%
 
 \{apiSource \"{sourcePath m.name}\" 1}
@@ -2744,6 +2760,83 @@ def subjectsIndex (r : Report) : String := Id.run do
   let head := "# theorem, the IDEiL definitions its statement mentions: written by \
     `bash scripts/proofs-check.sh --update`; lake exe ideil-reach check reads it.\n"
   return head ++ "".intercalate ((rows.qsort (· < ·)).toList.map (· ++ "\n"))
+
+/-- The options the chapter's statements are printed with: the defaults, with field notation off
+(`pp.fieldNotation`). Without the class table of the environment's extensions, which the verdict
+process does not load, field notation would print the projection of a class instance (`LE.le`)
+as a field of the instance; with it off, every projection prints as an application. -/
+def printOptions : Options :=
+  ({} : Options).setBool `pp.fieldNotation false
+
+/-- `dst` with the state of the persistent extension `ext` taken from `src`. -/
+def copyExtState {α β σ : Type} [Inhabited σ] (ext : PersistentEnvExtension α β σ)
+    (src dst : Environment) : Environment :=
+  ext.setState dst (ext.getState src)
+
+/-- The environment the chapter's statements are printed in: `env`, the theorems' modules as data
+(no extension loaded), with the tables of the pretty printer that the toolchain's `Init` modules
+fill (delaborators, unexpanders, formatters, parenthesizers, the parser tables and coercions).
+These tables are imported from `Init` alone, with its extensions loaded, so only code of the
+toolchain runs; no table holds an entry of a walked module, so no code of a walked module runs
+while a statement is printed, and the walked modules' own notation is printed as applications.
+Loading `Init`'s extensions needs initializers enabled, so this is the last import of the process:
+`main` calls it after every check and every other import. -/
+def printEnv (env : Environment) : IO Environment := do
+  unsafe enableInitializersExecution
+  let init ← importModules #[{ module := `Init }] {} (loadExts := true)
+  let mut pe := env
+  pe := copyExtState PrettyPrinter.Delaborator.delabAttribute.ext.ext init pe
+  pe := copyExtState PrettyPrinter.Delaborator.appUnexpanderAttribute.ext.ext init pe
+  pe := copyExtState PrettyPrinter.formatterAttribute.ext.ext init pe
+  pe := copyExtState PrettyPrinter.parenthesizerAttribute.ext.ext init pe
+  pe := copyExtState PrettyPrinter.combinatorFormatterAttribute.ext init pe
+  pe := copyExtState PrettyPrinter.combinatorParenthesizerAttribute.ext init pe
+  pe := copyExtState Meta.coeExt.ext init pe
+  pe := copyExtState Parser.parserExtension.ext init pe
+  return pe
+
+/-- The signature of theorem `n` as Lean prints it in the environment `pe` (`printEnv`): its name,
+its binders and its statement (`PrettyPrinter.ppSignature`, lines of at most 100 columns). -/
+def statementOf (pe : Environment) (n : Name) : IO String := do
+  let ctx : Core.Context := { fileName := "<chapter>", fileMap := default, options := printOptions }
+  let (f, _) ← ((PrettyPrinter.ppSignature n).run' {} {}).toIO ctx { env := pe }
+  return f.fmt.pretty 100
+
+/-- The text of `intro` as Markdown: Verso's escape `\{` becomes `{`. -/
+def introMarkdown (nThm nMod : Nat) : String :=
+  (intro nThm nMod).replace "\\{" "{"
+
+/-- The release's chapter as data (`chapter.json`): the chapter's title and introduction, and per
+module its name, title, source and the rest of its module docstring, then per theorem its name,
+kind, line, the signature Lean printed (`statements`, by name), its docstring, the axioms its
+proof rests on, the IDEiL modules it is about and the definitions its statement mentions.
+`scripts/proved-pages.py` writes every page of the chapter from this file alone. -/
+def chapterJson (r : Report) (statements : NameMap String) : Json := Id.run do
+  let nThm := r.mods.foldl (· + ·.thms.size) 0
+  let names (xs : Array Name) : Json := Json.arr (xs.map (Json.str ·.toString))
+  let groups := r.mods.map fun m => Json.mkObj [
+    ("module", Json.str m.name.toString), ("title", Json.str m.title),
+    ("source", Json.str (sourcePath m.name)), ("body", Json.str m.body),
+    ("theorems", Json.arr (m.thms.map fun t => Json.mkObj [
+      ("name", Json.str t.name.toString), ("kind", Json.str "theorem"),
+      ("line", toJson t.line), ("statement", Json.str ((statements.find? t.name).getD "")),
+      ("doc", Json.str t.doc), ("axioms", names t.axioms), ("about", names t.about),
+      ("subjects", names t.subjects)]))]
+  return Json.mkObj [
+    ("schema", Json.str "ideil-proved-chapter/1"), ("title", Json.str "Proved Properties"),
+    ("intro", Json.str (introMarkdown nThm r.mods.size)), ("theorems", toJson nThm),
+    ("groups", Json.arr groups)]
+
+/-- The version of IDEiL as the sealed build compiled it: the value of `Ideil.version` in `env`
+(read from the module's data, never run), when it is a string literal; otherwise the fault. The
+release requires it to equal the version it read from `Ideil/Core/Version.lean`. -/
+def versionOf (env : Environment) : Except String String :=
+  match env.find? `Ideil.version with
+  | some (.defnInfo d) =>
+    match d.value.consumeMData with
+    | .lit (.strVal v) => .ok v
+    | _ => .error "Ideil.version: its value is not a string literal"
+  | _ => .error "Ideil.version: no such definition"
 
 /-! ## Entry points -/
 
@@ -3565,10 +3658,24 @@ def main (args : List String) : IO UInt32 := do
           faults := faults.push s!"{file}: {hit}"
     let r := { r with
       faults := faults ++ (← coverProduct mods cs) ++ (← cFaults "../c" guarded) }
+    -- the theorems and the version as data, then the printing environment: the last import
+    let env ← importModules ((mods.push `Ideil.Core.Version).map fun m => { module := m }) {}
+    let (version, vfault) := match versionOf env with
+      | .ok v => (v, #[])
+      | .error e => ("", #[e])
+    let r := { r with faults := r.faults ++ vfault }
+    let pe ← printEnv env
+    let mut statements : NameMap String := {}
+    for m in r.mods do
+      for t in m.thms do
+        statements := statements.insert t.name (← statementOf pe t.name)
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved-subjects.tsv") (subjectsIndex r)
+    IO.FS.writeFile (System.FilePath.mk dir / "proved-chapter.json")
+      ((chapterJson r statements).pretty 100 ++ "\n")
+    IO.FS.writeFile (System.FilePath.mk dir / "version.txt") (version ++ "\n")
     let nThm := r.mods.foldl (· + ·.thms.size) 0
     for f in r.faults do IO.println s!"FAIL {f}"
     let allowed := ", ".intercalate (allowedAxioms.toList.map toString)

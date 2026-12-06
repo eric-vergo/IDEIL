@@ -125,16 +125,20 @@ each run:
   errors. The script then writes the SHA-256 of each built file into a seal manifest.
 * The release script (`scripts/release-build.sh`) makes the app bundle in three phases. First, a
   sandbox runs the steps that this check does not read: the pictures, the manual, the books and
-  the generator. These steps can write only to their own folder, and they cannot read the home
-  folder. Then the sealed build runs. Then trusted scripts put the bundle together from the sealed
-  programs. A trusted script compares this chapter in the bundle with the verdict, and writes the
-  first page of the chapter from the verdict. As its last step, the release script compares each
-  program of the bundle with its digest in the seal manifest.
-* The check says nothing about the generator library and the other data of the bundle, except the
-  list of theorems in this chapter. It says nothing about what the engine processes do with the
-  code of a project. The tests of the gate run on the build of the developer, not on the sealed
-  build. Only the release gives the guarantee of the check, because the gate runs near tests that
-  have no sandbox.
+  the generator. These steps can write only to their own folder. They can read their own folder,
+  the Lean toolchains and the system, but not the other files of the home folder, the shared
+  temporary folder or other volumes. Then the sealed build runs. Then trusted scripts put the
+  bundle together from the sealed programs. A trusted script removes the pages of this chapter
+  that the sandboxed manual build made. It then writes each page of this chapter from the verdict
+  of the sealed build: the statements as Lean printed them in the process of the verdict, and the
+  docstrings. As its last step, the release script compares each program of the bundle with its
+  digest in the seal manifest, and each page of this chapter with the pages that the verdict
+  gives.
+* The check says nothing about the generator library and the other data of the bundle, except
+  this chapter. The other pages of the manual are documentation, not checked claims. It says
+  nothing about what the engine processes do with the code of a project. The tests of the gate run
+  on the build of the developer, not on the sealed build. Only the release gives the guarantee of
+  the check, because the gate runs near tests that have no sandbox.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.
 * Each declaration of the built modules is exported with all that it uses. Then con-leche, the
@@ -175,14 +179,15 @@ each run:
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
-the statement is what the kernel checked. *About* links the API pages of the modules whose
-definitions the statement mentions, and those pages link back here. The chapter is generated from
+the statement is what the kernel checked. *About* names the modules of IDEiL whose definitions
+the statement mentions. The chapter is generated from
 the package (`bash scripts/proofs-check.sh --update`). New pure code is written so that properties
 like these can be proved about it (`docs/STYLE.md`, "Pure code").
 
 # The text buffer
 %%%
 tag := "proved-IdeilProofs.Core.Buffer"
+file := "IdeilProofs-Core-Buffer"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/Buffer.lean" 1}
@@ -376,6 +381,7 @@ Lean does not supply.
 # The contrast solver and hex colors
 %%%
 tag := "proved-IdeilProofs.Core.Color"
+file := "IdeilProofs-Core-Color"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/Color.lean" 1}
@@ -431,6 +437,7 @@ gamut mapping are about `Float` comparisons, and they are not proved either.
 # Bidirectional and invisible characters
 %%%
 tag := "proved-IdeilProofs.Core.Invisible"
+file := "IdeilProofs-Core-Invisible"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/Invisible.lean" 1}
@@ -470,6 +477,7 @@ or hide text.
 # What changed between two versions of a document's lines
 %%%
 tag := "proved-IdeilProofs.Core.LineDiff"
+file := "IdeilProofs-Core-LineDiff"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 1}
@@ -511,6 +519,7 @@ not overlap in either version.
 # A save never writes over a file it has not seen
 %%%
 tag := "proved-IdeilProofs.Core.SaveCheck"
+file := "IdeilProofs-Core-SaveCheck"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/SaveCheck.lean" 1}
@@ -599,6 +608,7 @@ here. The unit tests check them with a stand-in writer between the steps
 # The cut of a line at a column
 %%%
 tag := "proved-IdeilProofs.Core.Text"
+file := "IdeilProofs-Core-Text"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/Text.lean" 1}
@@ -717,6 +727,7 @@ position as the search without it. Thus each cut and each window read through it
 # The undo history
 %%%
 tag := "proved-IdeilProofs.Core.Undo"
+file := "IdeilProofs-Core-Undo"
 %%%
 
 {apiSource "proofs/IdeilProofs/Core/Undo.lean" 1}
@@ -887,6 +898,7 @@ editor records.
 # Enter and Backspace in the editor
 %%%
 tag := "proved-IdeilProofs.Edit.Indent"
+file := "IdeilProofs-Edit-Indent"
 %%%
 
 {apiSource "proofs/IdeilProofs/Edit/Indent.lean" 1}
@@ -1023,6 +1035,7 @@ abbreviation input before the text is typed.
 # The glyph atlas's packer
 %%%
 tag := "proved-IdeilProofs.Gui.Atlas"
+file := "IdeilProofs-Gui-Atlas"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/Atlas.lean" 1}
@@ -1063,6 +1076,7 @@ over another glyph.
 # The generation of the caches' view
 %%%
 tag := "proved-IdeilProofs.Gui.Caches"
+file := "IdeilProofs-Gui-Caches"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/Caches.lean" 1}
@@ -1219,6 +1233,7 @@ caches are the bytes of its parts lowered from the new view.
 # The packed key words
 %%%
 tag := "proved-IdeilProofs.Gui.Keys"
+file := "IdeilProofs-Gui-Keys"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/Keys.lean" 1}
@@ -1262,6 +1277,7 @@ agreement is read from the source.
 # Device pixels and the clips of a lowered frame
 %%%
 tag := "proved-IdeilProofs.Gui.Lower"
+file := "IdeilProofs-Gui-Lower"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/Lower.lean" 1}
@@ -1424,6 +1440,7 @@ list of primitives. They do not say what the C side's stack of eight clips draws
 # The texture stores' caps
 %%%
 tag := "proved-IdeilProofs.Gui.MaskStore"
+file := "IdeilProofs-Gui-MaskStore"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/MaskStore.lean" 1}
@@ -1463,6 +1480,7 @@ eviction takes the size of the evicted texture off it.
 # The packed mouse words
 %%%
 tag := "proved-IdeilProofs.Gui.Mouse"
+file := "IdeilProofs-Gui-Mouse"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/Mouse.lean" 1}
@@ -1515,6 +1533,7 @@ model.
 # The encoding of the frame's primitives
 %%%
 tag := "proved-IdeilProofs.Gui.Prim"
+file := "IdeilProofs-Gui-Prim"
 %%%
 
 {apiSource "proofs/IdeilProofs/Gui/Prim.lean" 1}
@@ -1556,6 +1575,7 @@ decoder gives back the primitives of those bytes. It is not proved that the C si
 # Source links of blueprint pages
 %%%
 tag := "proved-IdeilProofs.Project.BlueprintAnchors"
+file := "IdeilProofs-Project-BlueprintAnchors"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/BlueprintAnchors.lean" 1}
@@ -1582,6 +1602,7 @@ checks the real path. `resolveSource` tries the root, its top-level directories 
 # Git calls
 %%%
 tag := "proved-IdeilProofs.Project.Git"
+file := "IdeilProofs-Project-Git"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/Git.lean" 1}
@@ -1637,6 +1658,7 @@ driver of a `local` or `worktree` entry.
 # Glob matching of `.gitignore` names
 %%%
 tag := "proved-IdeilProofs.Project.Ignore"
+file := "IdeilProofs-Project-Ignore"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/Ignore.lean" 1}
@@ -1677,6 +1699,7 @@ each character of the name.
 # Links into IDEiL's own source
 %%%
 tag := "proved-IdeilProofs.Project.OwnSource"
+file := "IdeilProofs-Project-OwnSource"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/OwnSource.lean" 1}
@@ -1715,6 +1738,7 @@ for what these calls do.
 # Recovery copy places
 %%%
 tag := "proved-IdeilProofs.Project.Recovery"
+file := "IdeilProofs-Project-Recovery"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/Recovery.lean" 1}
@@ -1772,6 +1796,7 @@ proved here:
 # The static site server
 %%%
 tag := "proved-IdeilProofs.Project.Serve"
+file := "IdeilProofs-Project-Serve"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/Serve.lean" 1}
@@ -1854,6 +1879,7 @@ check and the read.
 # Theme names in theme files
 %%%
 tag := "proved-IdeilProofs.Project.ThemeFile"
+file := "IdeilProofs-Project-ThemeFile"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/ThemeFile.lean" 1}
@@ -1886,6 +1912,7 @@ bidirectional or invisible character. It is at most `maxName` characters long.
 # Workspace walks and symbolic links
 %%%
 tag := "proved-IdeilProofs.Project.Tree"
+file := "IdeilProofs-Project-Tree"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/Tree.lean" 1}
@@ -1977,6 +2004,7 @@ the tree is unlinked, and that nothing behind the link is touched.
 # Toolchain names
 %%%
 tag := "proved-IdeilProofs.Project.Workspace"
+file := "IdeilProofs-Project-Workspace"
 %%%
 
 {apiSource "proofs/IdeilProofs/Project/Workspace.lean" 1}
@@ -2008,6 +2036,7 @@ path component. Thus a file of a project cannot make IDEiL run programs from a d
 # The color answers of the terminal
 %%%
 tag := "proved-IdeilProofs.Term.ColorQuery"
+file := "IdeilProofs-Term-ColorQuery"
 %%%
 
 {apiSource "proofs/IdeilProofs/Term/ColorQuery.lean" 1}
@@ -2034,6 +2063,7 @@ is never typed into the editor. This is a property of the OSC arm of the input d
 # Terminal cells and moved chrome
 %%%
 tag := "proved-IdeilProofs.Term.Screen"
+file := "IdeilProofs-Term-Screen"
 %%%
 
 {apiSource "proofs/IdeilProofs/Term/Screen.lean" 1}
@@ -2086,6 +2116,7 @@ this module does not state this property as an equation.
 # Reading recovery copies back
 %%%
 tag := "proved-IdeilProofs.UI.BackupText"
+file := "IdeilProofs-UI-BackupText"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/BackupText.lean" 1}
@@ -2115,6 +2146,7 @@ bytes, a copy that is read back satisfies `Backup.valid`:
 # The Library page
 %%%
 tag := "proved-IdeilProofs.UI.Library"
+file := "IdeilProofs-UI-Library"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/Library.lean" 1}
@@ -2137,6 +2169,7 @@ downloadable item can offer **Get**. This button downloads from the network afte
 # Scroll positions over rows
 %%%
 tag := "proved-IdeilProofs.UI.RowScroll"
+file := "IdeilProofs-UI-RowScroll"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/RowScroll.lean" 1}
@@ -2171,6 +2204,7 @@ theorems do not cover.
 # The script string escaper
 %%%
 tag := "proved-IdeilProofs.UI.RunBlueprintFresh"
+file := "IdeilProofs-UI-RunBlueprintFresh"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/RunBlueprintFresh.lean" 1}
@@ -2210,6 +2244,7 @@ text, the literal has these properties:
 # The ease of smooth scroll
 %%%
 tag := "proved-IdeilProofs.UI.SmoothScroll"
+file := "IdeilProofs-UI-SmoothScroll"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/SmoothScroll.lean" 1}
@@ -2242,6 +2277,7 @@ the two parts of a composed ease (a jump).
 # The Fix command of the theme designer
 %%%
 tag := "proved-IdeilProofs.UI.ThemeRecipe"
+file := "IdeilProofs-UI-ThemeRecipe"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/ThemeRecipe.lean" 1}
@@ -2335,6 +2371,7 @@ A change of a seed is not proved here. One `#guard` at the end of the file evalu
 # Theme modes and mode-dependent rules
 %%%
 tag := "proved-IdeilProofs.UI.ThemeRules"
+file := "IdeilProofs-UI-ThemeRules"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/ThemeRules.lean" 1}
@@ -2373,6 +2410,7 @@ itself, thus the light and dark modes are a pair. When the rule of a slot is res
 # The theme slot table
 %%%
 tag := "proved-IdeilProofs.UI.ThemeSlot"
+file := "IdeilProofs-UI-ThemeSlot"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/ThemeSlot.lean" 1}
@@ -2407,6 +2445,7 @@ These are properties of the table of `Ideil.UI.ThemeSlot`, checked over each slo
 # Workspace trust
 %%%
 tag := "proved-IdeilProofs.UI.TrustPolicy"
+file := "IdeilProofs-UI-TrustPolicy"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/TrustPolicy.lean" 1}
@@ -2504,6 +2543,7 @@ Each subprocess start goes through `allowed`. This is a property of the code tha
 # The gate of the web tabs
 %%%
 tag := "proved-IdeilProofs.UI.WebPolicy"
+file := "IdeilProofs-UI-WebPolicy"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/WebPolicy.lean" 1}
@@ -2617,6 +2657,7 @@ These facts are properties of the run loop, and they are not proved here:
 # The distance of the wheel
 %%%
 tag := "proved-IdeilProofs.UI.Wheel"
+file := "IdeilProofs-UI-Wheel"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/Wheel.lean" 1}
@@ -2680,6 +2721,7 @@ that the surfaces give.
 # The split of the editor in cells
 %%%
 tag := "proved-IdeilProofs.UI.Layout.Cells"
+file := "IdeilProofs-UI-Layout-Cells"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/Layout/Cells.lean" 1}
@@ -2731,6 +2773,7 @@ is at least the border column and at most the width of the editor.
 # Rectangles
 %%%
 tag := "proved-IdeilProofs.UI.Layout.Rect"
+file := "IdeilProofs-UI-Layout-Rect"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/Layout/Rect.lean" 1}
@@ -2777,6 +2820,7 @@ example, the rectangle of a hidden pane) contains nothing.
 # The split view
 %%%
 tag := "proved-IdeilProofs.UI.Layout.SplitView"
+file := "IdeilProofs-UI-Layout-SplitView"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/Layout/SplitView.lean" 1}
@@ -2874,6 +2918,7 @@ that view stays in its limits.
 # The scroll position of the editor
 %%%
 tag := "proved-IdeilProofs.UI.State.Layout"
+file := "IdeilProofs-UI-State-Layout"
 %%%
 
 {apiSource "proofs/IdeilProofs/UI/State/Layout.lean" 1}
