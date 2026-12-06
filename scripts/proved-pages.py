@@ -470,9 +470,9 @@ def selftest():
            "axioms": ["propext"], "about": ["Ideil.A"], "subjects": ["Ideil.A.f"]}
     honest = {"schema": SCHEMA, "title": "Proved Properties", "theorems": 2,
               "intro": "IDEiL has *theorems*.\n\n* one\n  more\n* two",
-              "groups": [{"module": "IdeilProofs.A", "title": "The `A` part", "source": "proofs/IdeilProofs/A.lean",
+              "groups": [{"module": "IdeilProofs.A", "title": "The `A` part", "source": "A.lean",
                           "body": "## Main statements\n\n* `a_one`", "theorems": [thm]},
-                         {"module": "IdeilProofs.B", "title": "The B part", "source": "proofs/IdeilProofs/B.lean",
+                         {"module": "IdeilProofs.B", "title": "The B part", "source": "B.lean",
                           "body": "", "theorems": [dict(thm, name="IdeilProofs.B.b_one?", about=[], subjects=[])]}]}
     with tempfile.TemporaryDirectory(prefix="proved-pages-selftest.") as t:
         def chapter_file(doc, name="c.json"):
@@ -492,7 +492,7 @@ def selftest():
         a = files["IdeilProofs-A/index.html"].decode()
         expect("a group page shows the statement, the docstring, the axioms and the source line",
                "n + 0 = n" in a and "<code>n</code>" in a and "<code>propext</code>" in a
-               and "proofs/IdeilProofs/A.lean:12" in a and 'id="proved-IdeilProofs___A"' in a)
+               and "A.lean:12" in a and 'id="proved-IdeilProofs___A"' in a)
         expect("no page holds a script or loads anything",
                all(b"<script" not in v and b" src=" not in v and b"<link" not in v and CSP.encode() in v
                    for v in files.values()))

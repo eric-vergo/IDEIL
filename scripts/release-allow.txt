@@ -33,6 +33,7 @@ role manual/Manual/Architecture/Docs.lean of its owner
 role manual/Manual/Api/Ideil/UI/Paint/Types.lean owner
 role manual/Manual/Meta/Excerpt.lean owner\?
 role manual/Manual/ProvedProperties.lean created for the owner only
+role manual/proved-chapter.json created for the owner only
 role proofs/IdeilProofs/Project/Recovery.lean created for the owner only
 # Icon names of the Codicons font.
 role Ideil/UI/Codicon.lean agent
