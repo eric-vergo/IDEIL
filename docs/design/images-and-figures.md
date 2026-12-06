@@ -244,8 +244,9 @@ starts.
 
 ### Figures presented as proved: the strict rule
 
-The chapter *Proved Properties in Pictures* (`manual/Manual/ProvedPictures.lean`) shows a concrete instance of a
-theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
+The chapter *Figures of Proved Statements* (`manual/Manual/ProvedPictures.lean`, folder
+`Figures-of-Proved-Statements/`, a name that cannot be taken for the release-written `Proved-Properties/`) shows
+a concrete instance of a theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
 function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a drawing function applied to named data
 (`splitFigure := splitPic splitStart splitSizes`), and comes with a theorem of the figure's own module,
 `<figure>_spec`, of the shape
