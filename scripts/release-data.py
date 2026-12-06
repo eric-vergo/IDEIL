@@ -1527,6 +1527,29 @@ def selftest():
         expect("remove follows no link: the victim's mode and files are unchanged",
                stat.S_IMODE(os.stat(victim_dir).st_mode) == 0o751 and sorted(os.listdir(victim_dir)) == before)
         expect("remove refuses a path as the name", remove(t, "rmtree/x") != [])
+        # a folder swapped for a link to the victim between the look and the open (a process of
+        # phase A still running): nothing of the victim changes, the link is left or unlinked
+        os.makedirs(os.path.join(rt, "b", "swap"))
+        os.chmod(os.path.join(rt, "b", "swap"), 0o500)
+        real_stat = os.stat
+
+        def racing_stat(path, *a, **k):
+            """os.stat that swaps `swap` for a link to the victim right after looking at it."""
+            st = real_stat(path, *a, **k)
+            if path == "swap" and not os.path.islink(os.path.join(rt, "b", "swap")):
+                os.chmod(os.path.join(rt, "b", "swap"), 0o700)
+                os.rename(os.path.join(rt, "b", "swap"), os.path.join(rt, "b", "moved"))
+                os.symlink(victim_dir, os.path.join(rt, "b", "swap"))
+            return st
+        os.stat = racing_stat
+        try:
+            probs_b = remove(rt, "b")
+        finally:
+            os.stat = real_stat
+        expect("remove raced by a link swapped in: the victim's mode and files are unchanged",
+               stat.S_IMODE(os.stat(victim_dir).st_mode) == 0o751 and sorted(os.listdir(victim_dir)) == before
+               and any("swap" in x for x in probs_b))
+        remove(rt, "b")
     print("release-data selftest: " + ("FAIL" if bad else "PASS"))
     return 1 if bad else 0
 

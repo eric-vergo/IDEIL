@@ -36,11 +36,17 @@
 #              checkout's build folder (built in phase A): it is not covered by the claim, writes
 #              no disk image, and is never written into dist/ itself.
 #
+# First, before any other trusted script runs (this script's own code, `trusted_base`): every file of
+# scripts/trusted-base.txt in this checkout must be HEAD's (release mode), and the digest of the
+# trusted base is printed (again at the end, in SEAL and in BUILD-INPUTS.json; `--trusted-digest
+# COMMIT` prints a commit's without building, for the operator to compare with the reviewed one's).
 # Phase A, untrusted, before any sealed build exists: each step that builds or runs repository code
 # the proofs check does not scan runs under /usr/bin/sandbox-exec with scripts/phase-a.sb (writes
 # only in phase A's own tree, and with --bundle in this checkout's build folders; the sealed root,
 # the toolchain, phase C's folder and the trusted scripts denied; no network; no launchd job or
-# LaunchServices start), with a clean environment and a scratch HOME: the release check, the art
+# LaunchServices start; reads only its own tree, the toolchains and the system in a release, which
+# works in a copy of the exported commit with the generator's sources copied in), with a clean
+# environment and a scratch HOME: the release check, the art
 # tool (`ideil-art`: the icon set, logo.png, file-icons.bin, the disk image's pictures), the manual
 # (scripts/docs-build.sh and its fingerprint), the Reference (scripts/books-build.sh), the generator
 # (scripts/generator-build.sh: libideil_vbp.dylib and its fonts), and for the test flavour the test
@@ -51,19 +57,23 @@
 # private folder and keeps its digest in memory.
 # Phase B: the sealed build of the commit (scripts/sealed-build.sh build --result: the toolchain
 # against scripts/toolchain-pins.txt first, then the build); its directory and seal digest come from
-# the result file and are kept in memory. Nothing else runs.
+# the result file and are kept in memory. Nothing else runs. The version its verdict read from the
+# sealed .olean (out/version.txt) must equal the literal read from Ideil/Core/Version.lean.
 # Phase C, trusted scripts and system tools only (no lake, no repository program but the sealed
 # product's own self-check): the proofs stage on the sealed directory (rl_proofs_stage: the
 # generated files against the committed ones, the self-test, con-leche's check), the bundle
 # assembled from the sealed binaries (each copy checked against SEAL) and from a private copy of
-# phase A's data (checked against the phase-A manifest), the identity stamped, product-check.sh
+# phase A's data (checked against the phase-A manifest), the manual's Proved Properties chapter
+# (phase A's chapter folder removed, every page written from the verdict by proved-pages.py
+# install), the identity stamped (never into the chapter), product-check.sh
 # static (from scripts/c-symbols.txt), the output manifest, the signature; `ideil --verify-build`
 # on a copy of the bundle in a scratch folder under the sandbox (it cannot write the artifacts);
 # then the final verification, the last step that touches the artifacts: `sealed-build.sh verify`
 # against the seal digest kept in memory, every Mach-O file of the bundle and the editor beside it
 # against SEAL's normalised digest (the generator against the phase-A manifest's; any other Mach-O
 # file is a fault), the copied data against the phase-A manifest, BUILD-OUTPUTS.json against the
-# bundle; the disk image built (scripts/dmg-build.sh with the checked picture), attached read-only
+# bundle, every file of the chapter against the pages the verdict gives (proved-pages.py same); the
+# disk image built (scripts/dmg-build.sh with the checked picture), attached read-only
 # and checked the same way; only then the image's SHA-256 is printed.
 # Release mode before the phases: scripts/tree-export.py writes this checkout's HEAD into <folder>
 # (attribute-free), one commit of exactly those files with the given name, e-mail, date and
@@ -75,8 +85,9 @@
 # that a release made: SEALED's manifest has DIGEST and says PASS for COMMIT, every program is
 # the checked one, the copied data are as the phase-A MANIFEST (the release's logs keep it) lists.
 # --selftest: the checks of this script on scratch files (the normalised comparison across a
-# re-signature, the Mach-O inventory, the sandbox's denials, the phase-A exit check, the bounded
-# removal and the result file); no build.
+# re-signature, the Mach-O inventory, the sandbox's denials (writes, reads, services, signals,
+# programs, every setuid program of the system), the phase-A exit check, the clean-up raced by a
+# sandboxed process, the bounded removal and the result file); no build.
 # Exit status: 0 done, 1 a step failed, 2 usage or a folder that is not empty.
 # Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil around a
 # checkout that has no build yet.
