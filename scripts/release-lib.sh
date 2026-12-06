@@ -177,8 +177,8 @@ rl_left_processes() {
   # (the name and the token are passed apart, so this awk's own command line does not match)
   /bin/ps -E -ww -x -o pid=,command= 2>/dev/null | /usr/bin/awk -v n="IDEIL_PHASE_A=" -v t="$token" \
     'index($0, n t) { print "process " $1 " carries the phase-A token" }'
-  /usr/sbin/lsof -n -P -w -u "$(/usr/bin/id -u)" -a -d cwd,txt -F pn 2>/dev/null | /usr/bin/awk \
-    -v trees="$(printf '%s\n' "$@")" 'BEGIN { n = split(trees, t, "\n") }
+  /usr/sbin/lsof -n -P -w -u "$(/usr/bin/id -u)" -a -d cwd,txt -F pn 2>/dev/null | RL_TREES="$(printf '%s\n' "$@")" \
+    /usr/bin/awk 'BEGIN { n = split(ENVIRON["RL_TREES"], t, "\n") }
     /^p/ { pid = substr($0, 2) } /^n/ { f = substr($0, 2)
       for (i = 1; i <= n; i++) if (t[i] != "" && (f == t[i] || index(f, t[i] "/") == 1))
         print "process " pid " has " f " open (under a phase-A tree)" }' | /usr/bin/sort -u

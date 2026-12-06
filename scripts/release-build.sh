@@ -325,7 +325,8 @@ selftest() {
   (cd / && exec /usr/bin/env IDEIL_PHASE_A="$token" "$T/wait") & local pid=$!
   (cd "$T/a" && exec /usr/bin/env -i /bin/sleep 30) & local pid2=$!
   /bin/sleep 1
-  out="$(rl_left_processes "$token" "$T/a")"
+  /bin/mkdir -p "$T/other-tree"
+  out="$(rl_left_processes "$token" "$T/other-tree" "$T/a" 2>&1)"  # several trees, as a bundle names them
   kill "$pid" "$pid2" 2>/dev/null; wait "$pid" "$pid2" 2>/dev/null
   case "$out" in *"process $pid "*) ;; *) echo "selftest: a process left by phase A with its token was not found"; bad=1 ;; esac
   case "$out" in *"process $pid2 "*) ;; *) echo "selftest: a process left in phase A's tree was not found"; bad=1 ;; esac
