@@ -28,17 +28,29 @@ published site, from the verdict of a sealed proofs run).
 * `render` writes the pages into the new folder DIR.
 
 The pages: the chapter's first page (`index.html`: the fixed statement of who wrote the pages and
-what they cover, the introduction, and per module its title and its theorems, each linked to its
-block) and one page per module (`<module with - between its parts>/index.html`, the folder name
-the Verso chapter gives the section with `file :=`, so a link of the manual into a group page
-reaches it: its title, source path, module docstring and, per theorem, the label `theorem`, the
-signature as Lean printed it, the docstring, the axioms, what it is about and its source line).
+what they cover, the introduction, and per module its name, its title and its theorems, each
+linked to its block) and one page per module (`<module with - between its parts>/index.html`, the
+folder name the Verso chapter gives the section with `file :=`, so a link of the manual into a
+group page reaches it: its module name, source path, title and module docstring and, per theorem,
+the label `theorem` and its name, the statement as Lean printed it, the docstring, the axioms,
+what it is about and its source line).
+
+What the verdict states and what the authors wrote are kept apart by construction. Each statement
+stands in its own box (`stmt`) under the fixed caption `STATEMENT_CAPTION`, which only this script
+writes, with the fixed sentence `ELIDED` and the source line as text under it. Everything the
+authors wrote (a theorem's docstring, a module's title and docstring) stands in a separate box
+with a dashed border (`authors`) under the fixed caption `AUTHORS_CAPTION`: its headings become
+bold run-in text (no heading element), its code blocks a distinct style with the fixed tag
+`AUTHORS_TAG`, and any of the script's captions inside it is shown after the visible prefix
+`[authors' text]`, so a docstring cannot pass for a statement block. Headings, page titles and
+navigation name modules by their names, never by the authors' titles.
 Every value from CHAPTER is HTML-escaped; control, format and private-use characters (bidi
 controls among them) are shown as `⟨U+XXXX⟩`. Docstrings are Markdown in the source; the pages show
 a fixed subset written here (paragraphs, headings, lists, code blocks, code spans, emphasis and
 strong text), every other character as text, so no markup of a docstring reaches the page. Each
 page holds no script, loads nothing (inline style written here), declares the content security
-policy `CSP`, and links only to the chapter's own pages and to the manual's root page.
+policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Two
+theorems or two groups whose anchors (Verso's slugs) would be one are refused.
 
 Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
 Python, not Lean: the release's phase C runs no repository program; this writes static HTML from
@@ -76,6 +88,12 @@ ORIGINS = {
     "site": "The publish script wrote this page and the pages of each group from the verdict of a "
             "sealed proofs run. The published site carries no claim of a release.",
 }
+# The fixed captions only this script writes (Simplified Technical English, as the manual).
+STATEMENT_CAPTION = "Statement, as Lean printed it"
+AUTHORS_CAPTION = "Description by the authors. Not checked."
+AUTHORS_TAG = "authors' text"
+ELIDED = "Lean can leave out implicit arguments and universe levels when it prints a statement."
+CAPTIONS = (STATEMENT_CAPTION, AUTHORS_CAPTION, AUTHORS_TAG, ELIDED.split(".")[0])
 # The limit of what the pages cover (Simplified Technical English, as the manual).
 SCOPE = ("Only the pages under Proved-Properties/ that Help ▸ Proved Properties opens come from "
          "the verdict. The other pages of the manual are documentation, not checked claims. "
@@ -97,6 +115,14 @@ STYLE = (
     ".nav,.meta,.src{color:var(--mut);font-size:0.92em}"
     ".thm{border-top:1px solid var(--line);margin-top:1.4rem;padding-top:0.6rem}"
     ".label{font-weight:600;color:var(--mut)}.cp{color:#c5221f;font-weight:600}"
+    ".cap{margin:0 0 0.3rem;font-size:0.85em;font-weight:600;color:var(--mut);"
+    "text-transform:uppercase;letter-spacing:0.04em}"
+    ".stmt{border:2px solid var(--fg);border-radius:6px;padding:0.6rem 0.8rem;margin:0.5rem 0}"
+    ".stmt pre{margin:0}.elide{margin:0.4rem 0 0;font-size:0.88em;color:var(--mut)}"
+    ".authors{border:1px dashed var(--mut);border-radius:6px;padding:0.5rem 0.8rem;margin:0.5rem 0}"
+    ".authors pre{background:transparent;border-left:3px solid var(--line);border-radius:0}"
+    ".tag{display:inline-block;font-size:0.75em;color:var(--mut);border:1px solid var(--line);"
+    "border-radius:4px;padding:0 0.3rem;margin-bottom:0.2rem}"
     "ul.thms{columns:2 20rem;padding-left:1.2rem}ul.thms li{break-inside:avoid}")
 
 
@@ -152,10 +178,12 @@ def inline(text):
 ITEM = re.compile(r"^ {0,3}([*+-]|[0-9]{1,9}[.)]) +(.*)$")
 
 
-def markdown(text, top=3):
+def markdown(text, top=3, authors=False):
     """The block Markdown of the subset as HTML: fenced code blocks, `#` headings (from level
     `top`), lists (`*`, `-`, `+` or numbered; an indented line continues an item) and paragraphs.
-    No raw HTML passes: every text goes through `inline`."""
+    No raw HTML passes: every text goes through `inline`. With authors (the authors' text), a
+    heading becomes bold run-in text (no heading element) and a code block carries the tag
+    `AUTHORS_TAG` in the box's own style."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out, i, n = [], 0, len(lines)
     while i < n:
@@ -171,12 +199,15 @@ def markdown(text, top=3):
                 body.append(lines[i])
                 i += 1
             i += 1
-            out.append(f"<pre><code>{shown(chr(10).join(body))}</code></pre>")
+            code = f"<pre><code>{shown(chr(10).join(body))}</code></pre>"
+            out.append(f'<div class="acode"><span class="tag">{shown(AUTHORS_TAG)}</span>{code}</div>'
+                       if authors else code)
             continue
         head = re.match(r"^ {0,3}(#{1,6}) +(.*?)#*\s*$", line)
         if head:
             level = min(6, top + len(head.group(1)) - 1)
-            out.append(f"<h{level}>{inline(head.group(2))}</h{level}>")
+            out.append(f"<p><strong>{inline(head.group(2))}</strong></p>" if authors
+                       else f"<h{level}>{inline(head.group(2))}</h{level}>")
             i += 1
             continue
         if ITEM.match(line):
@@ -203,6 +234,21 @@ def markdown(text, top=3):
     return "\n".join(out)
 
 
+CAPTION_RE = re.compile("|".join(re.escape(c) for c in CAPTIONS), re.I)
+
+
+def neutral(text):
+    """text with each of the script's own captions (`CAPTIONS`, in any letter case) after the
+    visible prefix `[authors' text] ` (one pass: an inserted prefix is not matched again)."""
+    return CAPTION_RE.sub(lambda m: f"[{AUTHORS_TAG}] " + m.group(), text)
+
+
+def authors_box(parts):
+    """The box of the authors' text: the fixed caption `AUTHORS_CAPTION`, then parts (HTML made from
+    the authors' text by `markdown(..., authors=True)` or `inline` of `neutral` text)."""
+    return f'<div class="authors"><p class="cap">{shown(AUTHORS_CAPTION)}</p>{"".join(parts)}</div>'
+
+
 def need(cond, what):
     """Refuse the chapter file unless cond holds."""
     if not cond:
@@ -222,7 +268,7 @@ def load(path):
         need(isinstance(doc.get(k), str), f"no {k}")
     groups = doc.get("groups")
     need(isinstance(groups, list) and groups, "no groups")
-    names, pages, total = set(), set(), 0
+    names, pages, anchors, total = set(), set(), {}, 0
     for g in groups:
         need(isinstance(g, dict), "a group of another form")
         for k in ("module", "title", "source", "body"):
@@ -232,6 +278,9 @@ def load(path):
         need(0 < len(p) <= 200 and p not in pages and p != "index.html",
              f"two groups with the folder {page_of(g['module'])!r}")
         pages.add(p)
+        a = slug("proved-" + g["module"])
+        need(a not in anchors, f"the groups {g['module']!r} and {anchors.get(a)!r} have one anchor {a!r}")
+        anchors[a] = g["module"]
         ts = g.get("theorems")
         need(isinstance(ts, list) and ts, f"the group {g['module']!r} lists no theorem")
         for t in ts:
@@ -245,6 +294,9 @@ def load(path):
                      f"a theorem without {k}")
             need(t["kind"] == "theorem", f"{t['name']!r} is of the kind {t['kind']!r}")
             need(t["name"] and t["name"] not in names, f"the theorem {t['name']!r} twice or unnamed")
+            a = slug(t["name"])
+            need(a not in anchors, f"{t['name']!r} and {anchors.get(a)!r} have one anchor {a!r}")
+            anchors[a] = t["name"]
             need(t["statement"].strip(), f"{t['name']!r} has no statement")
             need(set(t["axioms"]) <= AXIOMS, f"{t['name']!r} rests on {sorted(set(t['axioms']) - AXIOMS)}")
             names.add(t["name"])
@@ -284,8 +336,9 @@ def first_page(doc, origin):
     for g in groups:
         p = page_of(g["module"])
         parts.append(f'<h2><a href="{p}/index.html#{slug("proved-" + g["module"])}">'
-                     f"{inline(g['title'])}</a></h2>")
-        parts.append(f'<p class="src"><code>{shown(g["module"])}</code></p><ul class="thms">')
+                     f"<code>{shown(g['module'])}</code></a></h2>")
+        parts.append(authors_box([f"<p>{inline(neutral(g['title']))}</p>"]))
+        parts.append('<ul class="thms">')
         for t in g["theorems"]:
             short = t["name"][len(g["module"]) + 1:] if t["name"].startswith(g["module"] + ".") \
                 else t["name"]
@@ -302,14 +355,14 @@ def group_page(doc, i):
     nav = []
     if i > 0:
         nav.append(f'<a href="../{page_of(groups[i - 1]["module"])}/index.html">← '
-                   f"{inline(groups[i - 1]['title'])}</a>")
+                   f"<code>{shown(groups[i - 1]['module'])}</code></a>")
     if i + 1 < len(groups):
         nav.append(f'<a href="../{page_of(groups[i + 1]["module"])}/index.html">'
-                   f"{inline(groups[i + 1]['title'])} →</a>")
-    parts = [f'<h1 id="{slug("proved-" + g["module"])}">{inline(g["title"])}</h1>',
-             f'<p class="src">module <code>{shown(g["module"])}</code>, source '
-             f"<code>{shown(g['source'])}</code></p>",
-             markdown(g["body"])]
+                   f"<code>{shown(groups[i + 1]['module'])}</code> →</a>")
+    parts = [f'<h1 id="{slug("proved-" + g["module"])}">Module <code>{shown(g["module"])}</code></h1>',
+             f'<p class="src">source <code>{shown(g["source"])}</code></p>',
+             authors_box([f"<p><strong>{inline(neutral(g['title']))}</strong></p>",
+                          markdown(neutral(g["body"]), authors=True)])]
     for t in g["theorems"]:
         if t["about"]:
             about = ", ".join(f"<code>{shown(a)}</code>" for a in t["about"])
@@ -319,15 +372,18 @@ def group_page(doc, i):
         else:
             about = "the operations of Lean itself (the statement names no definition of IDEiL)"
         axioms = ", ".join(f"<code>{shown(a)}</code>" for a in t["axioms"]) or "none"
+        src = f"{g['source']}:{t['line']}"
         parts.append(
             f'<section class="thm" id="{slug(t["name"])}"><p><span class="label">theorem</span> '
             f"<code>{shown(t['name'])}</code></p>"
-            f"<pre>{shown(t['statement'])}</pre>{markdown(t['doc'])}"
-            f'<p class="meta">Axioms: {axioms}. About: {about}. Source: '
-            f"<code>{shown(g['source'])}:{t['line']}</code>.</p></section>")
+            f'<div class="stmt"><p class="cap">{shown(STATEMENT_CAPTION)}</p>'
+            f"<pre>{shown(t['statement'])}</pre>"
+            f'<p class="elide">{shown(ELIDED)} Source: {shown(src)}</p></div>'
+            + (authors_box([markdown(neutral(t["doc"]), authors=True)]) if t["doc"].strip() else "")
+            + f'<p class="meta">Axioms: {axioms}. About: {about}.</p></section>')
     if nav:
         parts.append(f'<p class="nav">{" · ".join(nav)}</p>')
-    return page(g["title"], "\n".join(parts), 1)
+    return page(f"Proved Properties: {g['module']}", "\n".join(parts), 1)
 
 
 def pages_of(doc, origin):
@@ -520,6 +576,38 @@ def selftest():
                and "‮".encode() not in joined and b"\x00" not in joined)
         expect("a hostile module name gives a folder of slug characters",
                all(re.fullmatch(r"[A-Za-z0-9_-]+(/index\.html)?|index\.html", p) for p in hp))
+        # a docstring that imitates a statement block: a `# Statement` heading, a code fence, the
+        # script's own captions; and a module docstring and title that try the same
+        forged = ("Short.\n\n# Statement\n\n```\nIdeilProofs.A.a_one : False\n```\n\n"
+                  f"{STATEMENT_CAPTION}\n\n## {STATEMENT_CAPTION.upper()}\n\n    indented : False")
+        fd = json.loads(json.dumps(honest))
+        fd["groups"][0]["theorems"][0]["doc"] = forged
+        fd["groups"][0].update(title=f"{STATEMENT_CAPTION}", body="# Statement\n```\nx : False\n```")
+        fp = pages_of(load(chapter_file(fd, "forged.json")), "release")
+        ga = fp["IdeilProofs-A/index.html"].decode()
+        caption = f'<p class="cap">{html.escape(STATEMENT_CAPTION)}</p>'
+        boxes = re.findall(r'<div class="authors">(.*?)</div>(?=<p class="meta">|\n|$)', ga, re.S)
+        expect("a forged statement in a docstring: one statement caption per theorem, all the script's",
+               ga.count(caption) == len(fd["groups"][0]["theorems"]) and ga.count('<div class="stmt">') == 1)
+        expect("the authors' text: in its own box, no heading element, code tagged, captions prefixed",
+               len(boxes) == 2 and all(not re.search(r"<h[1-6]", b) for b in boxes)
+               and all(f'<span class="tag">{html.escape(AUTHORS_TAG)}</span>' in b for b in boxes)
+               and html.escape(f"[{AUTHORS_TAG}] {STATEMENT_CAPTION}") in ga
+               and html.escape(f"[{AUTHORS_TAG}] {STATEMENT_CAPTION.upper()}") in ga
+               and ga.count(html.escape(AUTHORS_CAPTION)) == 2)
+        expect("each statement carries the fixed sentence on what Lean leaves out, and its source line",
+               ga.count(html.escape(ELIDED) + " Source: A.lean:12") == 1)
+        expect("headings, titles and navigation name modules, not the authors' titles",
+               "<title>Proved Properties: IdeilProofs.A</title>" in ga
+               and STATEMENT_CAPTION not in re.search(r"<h1.*?</h1>", ga).group())
+        # anchors that would be one: two theorems, two groups
+        for what, change in (("two theorems with one anchor",
+                              lambda d: d["groups"][1]["theorems"][0].update(name="IdeilProofs___A.a_one")),
+                             ("two groups with one anchor",
+                              lambda d: d["groups"][1].update(module="IdeilProofs___A"))):
+            d = json.loads(json.dumps(honest))
+            change(d)
+            expect(f"the chapter file refused: {what}", refused(lambda d=d: load(chapter_file(d, "bad.json"))))
         # the chapter file's form
         for what, change in (("another schema", lambda d: d.update(schema="x")),
                              ("an axiom outside the three", lambda d: d["groups"][0]["theorems"][0].update(axioms=["sorryAx"])),
