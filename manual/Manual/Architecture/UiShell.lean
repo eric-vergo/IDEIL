@@ -193,17 +193,21 @@ tabs, and the input of the Scratchpad when no copy keeps it
 Every quit but a signal's runs `Files.quitChecked`, which applies the quit rule of
 {api}`Ideil.UI.QuitRule`:
 
-1. It writes the copy of each unsaved item that the record does not name, when its text changed,
-   and waits for the chain. Each write reads its copy back.
-2. It asks `Files.quitEntries` what the copy of each unsaved item holds, and
-   {name Ideil.UI.QuitRule.mustName}`QuitRule.mustName` which items the record does not name and
-   have no current copy. If there are some, the `uncopiedQuit` of the state shows the dialog for
-   those items, and adds them to the record. When the only such item is the input, the dialog
-   offers {menu}[Quit] and {menu}[Cancel]
+1. It writes the copy of each item it keeps ({name Ideil.UI.QuitRule.keeps}`QuitRule.keeps`: the
+   unsaved items that the record does not name), when its text changed, and waits for the chain.
+   Each write reads its copy back.
+2. It reads each kept copy again and compares it with the text that it must hold and with this
+   instance as its owner (`copyTrouble`). A copy that another program changed, removed or replaced
+   by a link is written again. Only a copy that still fails is not current, with the true reason.
+3. It asks {name Ideil.UI.QuitRule.mustName}`QuitRule.mustName` which items the record does not
+   name and have no current copy. If there are some, the `uncopiedQuit` of the state shows the
+   dialog that lists those items, and adds them to the record. When the only such item is the
+   input, the dialog offers {menu}[Quit] and {menu}[Cancel]
    ({name Ideil.UI.State.inputOnlyDialog}`State.inputOnlyDialog`).
-3. It removes the copies of what the record names, and each copy of the shell that nothing keeps
-   (`clearRecovery`).
-4. A copy that it cannot remove goes into the marker beside the recovery folder
+4. It removes the copies of what the record names
+   ({name Ideil.UI.QuitRule.removes}`QuitRule.removes`), and each copy of the shell that no kept
+   item has (`clearRecovery`).
+5. A copy that it cannot remove goes into the marker beside the recovery folder
    ({name Ideil.Project.Recovery.markDiscarded}`Recovery.markDiscarded`), and `removeFailedQuit`
    of the state tells the user one time. The next start does not restore such a copy
    ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`).

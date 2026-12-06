@@ -366,8 +366,11 @@ the kinds of oracle. The design choices:
 - A timing unit gets a measured time only as a `Span` (`LeanTests/Support/Timing.lean`: `Stamp.now`
   and `Stamp.span`, `timeOf`, `timeOfPure`, `timed`, `timedPure`, `cpuNow`). Its value is private to
   that module: a test can add, subtract (a span less a longer one is no time), scale and sum spans,
-  take their median, a percentile, the least or the largest, and show one as text, but a comparison
-  of a span does not compile. Only the support module compares: `boundCheck` (one bound),
+  take their median, a percentile, the least or the largest, and show one, but a comparison of a span
+  does not compile. A span shows only as a `SpanText` (`msText`, `usText`, `msFloatText` and the
+  like): its value rounded to three significant digits, with no equality, no order and no way back
+  to a number, and a span itself has no `toString`; so the text decides no check, and its digits are
+  not the exact time. Only the support module compares: `boundCheck` (one bound),
   `boundCheckAll` (many rows as one check), `Measured.report` (a record's bounds and its slow-run
   bounds), `loadBoundTime` (a latency bound outside the timing stages). A failed bound is named
   `time bound exceeded: <name>`, as the terminal suite's `load_bound` words it, and a state of the
@@ -378,27 +381,49 @@ the kinds of oracle. The design choices:
   its first run carries that prefix (`scripts/timing-bound.txt`), never by the stage's name. Deciding
   by a list of stage names was rejected: a state check of a timing unit that failed once passed on
   its retry.
-- **The clock rule.** No function that a timing unit reaches in `LeanTests` reads a clock itself
-  (`IO.monoMsNow`, `IO.monoNanosNow`, the time of day, the heartbeat count); only the support module
-  does. A wait for a state goes through `waitUntil` (the limit ends a wait that never sees the
-  state, and decides no bound), and a number the compiler must not fold through `runtimeBit` (one
-  bit). The self-test of `scripts/retry_rule.py` (`lean_clocks_outside_support`) holds the source to
-  that rule, and to no recursor or cast in `LeanTests` outside the support module that could open a
-  span (`casesOn`, `rec`, `unsafeCast` and the like); its plants (a clock read in a unit, in a
-  helper it calls, a verdict accumulated in a loop or set in a branch, a bound handed to
-  `countPair`, a span opened by its recursor) must each be found. The comparisons of a span (in an
-  `if`, by `Nat.ble` or `Nat.blt`, `==`, a subtraction, through an alias of `check`, through a
-  function outside `LeanTests`, in a flag set in a branch, handed to `countPair`) are
+- **The clock rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so
+  in every gate). The clock sources it knows are every one in the tree that has a Lean name: the
+  toolchain's (`IO.monoMsNow`, `IO.monoNanosNow`, `IO.getNumHeartbeats`, `Std.Time`'s `Timestamp`,
+  `PlainDateTime`, `DateTime`, `ZonedDateTime`, `PlainDate` and `PlainTime` `now`), the runtime's
+  wrappers of its C clock (`Ideil.Rt.IO.sysMonoNs` of `ideil_sys_mono_ns`, `monoNanos`, `monoMs`),
+  and IDEiL's own (`Recovery.nowSeconds`, `Recovery.procStart` of `ideil_proc_start_us`, the GUI's
+  event arrival stamps `NativeView.stamps`, the frame trace's `FrameTrace.stamp` and `liveStamp`); the
+  other C clocks of `c/` (the pacing, the trace and the input helpers') have no Lean name. Beside
+  them it refuses, where a simple exact pattern finds one, a process that prints the time (`cmd :=
+  "date"`), a file's modification time read as a time (`metadata`'s `modified.sec`), and a loop that
+  counts its sleeps on one line. The rule:
+  * No function of `LeanTests` outside the support module reads a clock unless
+    `scripts/clock-allow.txt` names it with its reason (a deadline that ends a wait, a time printed
+    for a reader, the present time handed to the shell's loop, or a wall-time bound left to move);
+    a row that names no clock-reading function fails. A wait for a state goes through `waitUntil`
+    and needs no row.
+  * No function a timing unit reaches reads a clock at all, row or not.
+  * The support module's random bit (`runtimeBit`, a random number the compiler cannot fold, no
+    clock behind it) is used only bound to a name.
+  * No test makes a measured time's text a string to compare or parse (`toString` of a span text, a
+    span text compared, searched or parsed; read in the raw source, where string contents count).
+  * No recursor or cast opens a span outside the support module (`casesOn`, `rec`, `unsafeCast`,
+    `sizeOf` and the like), and no `open private`.
+  Its plants (a clock read in a unit, in a helper it calls, in a unit no timing unit reaches, a
+  verdict accumulated in a loop or set in a branch, a bound handed to `countPair`, the runtime's and
+  the toolchain's other clocks, `date`, a file's time, a sleep-counting loop, the random bit in a
+  check, a span text made a string, a span opened by its recursor or `sizeOf`, `open private`, a
+  stale row) must each be found. The comparisons of a span (in an `if`, by `Nat.ble` or `Nat.blt`,
+  `==`, a subtraction, through an alias of `check`, through a function outside `LeanTests`, in a
+  flag set in a branch, handed to `countPair`) and of its text (parsed, compared after a saturating
+  subtraction, the largest of two compared by text, `toString` of a span) are
   `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one elaborates;
   beside each, the same term on a number that is not a time elaborates.
 - **What the clock rule does not cover.** Which functions a timing unit reaches is read from the
   names in its body, every def a name can mean (so the set is never smaller than the calls; a
-  function value built outside `LeanTests` and called through a variable is not followed). The
-  untimed units' clock reads (deadline loops, printed benchmarks) are outside the rule. A test can
-  still learn the outcome of a comparison it should not make: from the text a span shows as (parsed
-  back to a number), from a check callback of its own handed to `boundCheck`, or from whether
-  `measureTwice` retried. Each takes a deliberate step that a review sees; the rule refuses the
-  accidental bound in an ordinary check.
+  function value built outside `LeanTests` and called through a variable is not followed). The rows
+  of `scripts/clock-allow.txt` marked as wall-time bounds left to move (an elapsed time compared in
+  an ordinary check of an untimed unit, or returned to callers that compare it) are accepted, not
+  yet under the timing discipline: they are the list to move next. A loop that counts its sleeps
+  over several lines, or a time learnt from another process or file than the patterns above, is not
+  found. A test can still learn the outcome of a comparison it should not make: from a check
+  callback of its own handed to `boundCheck`, or from whether `measureTwice` retried. Each takes a
+  deliberate step that a review sees; the rule refuses the accidental bound in an ordinary check.
 - A latency bound inside a flow of real processes (the engine suite's) goes through
   `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the
   functional half of the property is a check of its own, with a wait that does not measure the

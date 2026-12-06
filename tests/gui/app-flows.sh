@@ -1323,12 +1323,12 @@ PY
       fi
       ;;
     system-quit)  # the system's quit request (the Dock's Quit, a log-out) as the app's own Quit Application Apple event
-      # from the test-only tests/gui/selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
+      # from the test-only c/ideil_selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
       # once the runner sees the flow's state): a clean window quits at once (tests/gui/system_quit_clean.txt), unsaved
       # text with copies on hot-exits with its copy kept (system_quit_dirty.txt), and with copies off the quit dialog
       # opens and the app stays until its Discard (system_quit_ask.txt)
       w="$(mktemp -d /tmp/ideil-app-sysquit.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-      if ! cc -dynamiclib -framework CoreServices -o "$w/selfquit.dylib" tests/gui/selfquit.c 2>"$w/cc.log"; then
+      if ! cc -Werror -dynamiclib -framework CoreServices -o "$w/selfquit.dylib" c/ideil_selfquit.c 2>"$w/cc.log"; then
         echo "app-flows: FAIL ($f: the test library did not build: $(tail -3 "$w/cc.log"))"; fail=1
       else
         # sysquit <case> <flow> <state line> <env>: the flow run with the library, the trigger made once gui.log shows

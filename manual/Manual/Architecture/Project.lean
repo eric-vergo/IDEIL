@@ -775,7 +775,14 @@ Their owners fix the file names on disk (a hash of the real path of the workspac
 session file). The names must not change, because they name the files of existing users.
 
 *Recovery copies* of unsaved buffers are also in the settings folder, in `recover/`, never next to
-the file of the user. {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit
+the file of the user. Each IDEiL instance writes its copies into a folder of its own,
+`recover/inst-<pid>-<start>-<random>` ({name}`Ideil.Project.Recovery.Instance`,
+{name}`Ideil.Project.Recovery.dir`), so two instances never write one file. A start reads the copies
+of the instances that no longer run, never those of a live one
+({name}`Ideil.Project.Recovery.restorableFolders`). The instance's folder is opened one time
+({name}`Ideil.Project.Recovery.hold`), and each copy is written, read back and removed relative to
+its descriptor, never through a link; a folder that was moved or replaced takes no copy
+({name}`Ideil.Project.Recovery.heldCurrent`). {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit
 FNV-1a hash of its canonical path and its file name. This is a fixed function. Thus a later IDEiL
 finds the copies of an earlier one, and the next open of the file finds its copy. Two copies have
 the name of the workspace root and of the tab, never of the text. These are the copy of a tab that

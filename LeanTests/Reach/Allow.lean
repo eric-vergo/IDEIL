@@ -338,7 +338,13 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.scan, .flat,
         "the recovery copies in IDEiL's own recovery folder"⟩,
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.loadFor, .flat,
-        "the recovery copies' names in IDEiL's own recovery folder, filtered by root"⟩,
+        "the recovery copies' names in IDEiL's own recovery folder and in the folders of its \
+        instances that ended, filtered by root"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.copyFolders, .flat,
+        "the instances' folders in IDEiL's own recovery folder, real folders by their exact name \
+        pattern, links not followed"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.releaseOwn, .flat,
+        "this instance's own folder in the recovery folder, to remove it when it keeps no copy"⟩,
       ⟨`Ideil.Project.Ilean, `Ideil.Project.Ilean.packages, .flat,
         "the folders of .lake/packages (a package folder may be a link)"⟩,
       ⟨`Ideil.Project.Workspace, `Ideil.Project.texFilesIn, .flat,
@@ -469,6 +475,10 @@ def cSites : Array CEntry := #[
   ⟨"ideil_rmtree.o", "_fdopendir",
     "`removeAll`: the entries to unlink, relative to open folder descriptors, at most 100 levels"⟩,
   ⟨"ideil_rmtree.o", "_readdir", "`removeAll`: the entries to unlink"⟩,
+  ⟨"ideil_recdir.o", "_openat",
+    "the recovery folder and this instance's folder in it, opened as directories and never \
+    through a link (`ideil_dir_hold`); a copy created exclusively (`ideil_at_open_excl`) and a copy \
+    read back (`ideil_at_read`) relative to the held folder, never through a link"⟩,
   ⟨"ideil_errlog.o", "_open",
     "a write open of IDEiL's own error log (new file, mode 0600, no link) and its folder for a \
     flush"⟩,

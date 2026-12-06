@@ -527,7 +527,9 @@ resize <w> <h> pt            the window in points
 shot <png>                   PNG of the window content, taken at the end of a frame
 masks <n> <w> <h>            store n formula masks of w × h pixels (the mask store's tests)
 quit                         press the close button; a dirty buffer asks and the driver confirms with
-                             Ctrl-Q, again every 30 frames while the question stays, at most 10 times
+                             the question's Discard (Tab, Enter: the `quit-discard` probe), again every
+                             30 frames while the question stays, at most 10 times
+close                        press the close button once and answer nothing (a quit question stays)
 ```
 
 The cell forms `mouse <kind> <col> <row>` and `move <col> <row>` parse, but no flow may use them:

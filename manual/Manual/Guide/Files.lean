@@ -483,20 +483,31 @@ the terminal, do the same. IDEiL does not save files with unsaved changes, and i
 It keeps their changes as recovery copies. IDEiL restores the changes, still unsaved, the next time
 that you open IDEiL ({ref "recovery"}[Recovery of Unsaved Changes]).
 
-The same happens when macOS asks IDEiL to quit, at log-out or at a restart. If you close a single
-tab with unsaved changes, IDEiL still asks if it must {menu}[Save] or {menu}[Discard] them.
+The same happens when macOS asks IDEiL to quit: {menu}[Quit] in the Dock, a log-out or a restart.
+If IDEiL must ask a question then, its window comes to the front. If you close a single tab with
+unsaved changes, IDEiL still asks if it must {menu}[Save] or {menu}[Discard] them.
 
-A quit skips the question only for the tabs whose current text is in a recovery copy that was
-written and read back. For any other tab with unsaved changes, the quit asks. The dialog says "No
-recovery copy could be written for a.lean." and gives the reason. It also says "Your changes will be
-lost if you don't save them.". It has {menu}[Save All], {menu}[Discard] and {menu}[Cancel].
+A quit skips the question only for the tabs whose current text is in a recovery copy. Before the
+quit, IDEiL reads each copy again and compares it with the text of its tab. If another program
+changed or removed a copy, IDEiL writes it again. For any other tab with unsaved changes, the quit
+asks. The dialog says "No recovery copy could be written for a.lean." and gives the reason. It also
+says "Your changes will be lost if you don't save them.". It has {menu}[Save All], {menu}[Discard]
+and {menu}[Cancel].
 
-{kbd}[Cmd-Q] again discards, and {kbd}[Cmd-S] does the same as {menu}[Save All]. Discard keeps
-the copies of the other tabs. If no copy can be written at all (the folder cannot be written, the
-disk is full), the quit asks about every unsaved tab.
+A quit dialog names every unsaved item. For more than one item, it gives their number and shows
+each item on a line of its own ("Unsaved changes in these 6 items:"). The Scratchpad's input is
+always first. If the list is too long for the dialog, the dialog says that the list scrolls. Use
+the mouse wheel, or {kbd}[Page Down] in the terminal.
+
+Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
+selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].
+{kbd}[Cmd-Q], {menu}[Quit] in the menu and the close button do nothing while the dialog is open.
+Thus a second key press does not discard your changes. {menu}[Discard] keeps the copies of the
+other tabs. If no copy can be written at all (the folder cannot be written, the disk is full), the
+quit asks about every unsaved tab.
 
 IDEiL keeps the input line of the Scratchpad in a recovery copy too. If no copy keeps the input, the
-question names the input after the tabs ("Unsaved changes in a.lean, the Scratchpad's input."). This
+question names the input first ("Unsaved changes in the Scratchpad's input, a.lean."). This
 happens when copies are off, or when IDEiL cannot write them. The quit then asks also when no tab is
 unsaved. The quit does not ask in these cases:
 
@@ -506,7 +517,7 @@ unsaved. The quit does not ask in these cases:
 IDEiL cannot save the input to a file. When the input is the only unsaved text, the dialog says "The
 Scratchpad's input has no recovery copy" and gives the reason. It also says "It cannot be saved to
 a file. Quitting loses it.". It has {menu}[Quit] and {menu}[Cancel], and {menu}[Cancel] is selected.
-{kbd}[Cmd-Q] again quits.
+{kbd}[Tab] and then {kbd}[Enter] select {menu}[Quit] and quit.
 
 {menu}[Save All] in a quit dialog saves each unsaved tab. When all the saves succeed, IDEiL checks
 again before it quits, as VS Code does. If a recovery copy keeps the input, IDEiL quits, and the
@@ -519,15 +530,15 @@ IDEiL asks about the input first.
 If IDEiL cannot remove a recovery copy of text that you discarded or saved, IDEiL tells you before
 it quits. The dialog names the copies. It says "The next start does not restore them.". IDEiL
 records this in a file beside the folder of the copies. If IDEiL cannot write that file either, the
-dialog says that the next start restores them.
+dialog says that the next start restores them. {kbd}[Enter] quits.
 
 When a save fails, IDEiL stays open. The dialog closes, and the message names the
 files that IDEiL did not save, with the reasons. Example: "Not saved, IDEiL stays open: b.lean
 (is read-only)". The message names a maximum of three files. {menu}[Save] in the dialog of
 {cmd}[Close Tab] saves the tab, and then closes it.
 
-If you press {kbd}[Cmd-Q] while a dialog is open, IDEiL closes the dialog unanswered and quits, as
-VS Code does with its own dialogs. It quits at once when the recovery copies are current.
+If you press {kbd}[Cmd-Q] while a different dialog is open, IDEiL closes that dialog unanswered and
+quits, as VS Code does with its own dialogs. It quits at once when the recovery copies are current.
 Otherwise it quits through the quit question.
 
 If a command still runs in the terminal panel, {kbd}[Cmd-Q] asks first, because a quit ends the
@@ -642,6 +653,17 @@ cut never leaves a half-written copy.
 `~/.config/ideil/recover/`. Only you can read them. IDEiL never keeps them in the folder of the
 file, so they cannot end up in a repository or a synced folder. They stay until the tab is saved,
 reverted or closed.
+
+Each running IDEiL keeps its copies in a folder of its own in `recover/`. Thus two IDEiL windows
+can edit the same file, and one window never replaces the copies of the other. A start restores
+the copies of an IDEiL that stopped, never those of an IDEiL that still runs. If two IDEiL that
+stopped both kept a copy of the same file, the start restores both. The newer copy goes into the
+tab of the file. The older copy opens in a new tab, for example "a.lean (recovered 14:32)". The
+same applies to two new files of the same name and to two inputs of the Scratchpad.
+
+IDEiL opens the folder of its copies one time and writes each copy through that open folder. If
+another program replaces the folder with a link, IDEiL writes nothing through the link. The
+message line then says "Recovery copies cannot be written", and a quit asks.
 
 If IDEiL runs without a settings folder (`IDEIL_HOME=off`, or with no home directory), the copies
 go to your own temporary folder instead. This is `ideil-recover/` in `$TMPDIR`, or in the per-user

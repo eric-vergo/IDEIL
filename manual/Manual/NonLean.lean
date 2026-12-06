@@ -141,6 +141,19 @@ file := "Terminal-and-system-shims-C"
 
   License: Apache-2.0. The file defines `tb_init`, `ideil_proc_sample`.
 
+: `c/ideil_recdir.c` (code)
+
+  The recovery folder held open (Ideil.Project.Recovery): a private folder opened once without
+  following a link, and the copies created, renamed into place, read back and removed relative to
+  its descriptor, so a folder swapped for a link while IDEiL runs is never written through; and the
+  start time of a process, which with its pid names an IDEiL instance that owns copies.
+
+  Why not Lean: C: openat, renameat, unlinkat and `proc_pidinfo`(`PROC_PIDTBSDINFO`) are calls the
+  toolchain's IO.FS does not reach.
+
+  License: Apache-2.0. The file defines `ideil_dir_hold`, `ideil_at_open_excl`, `ideil_at_rename`,
+  `ideil_at_read`, `ideil_at_unlink`, `ideil_proc_start_us`.
+
 : `c/ideil_term.c` (code)
 
   The tty layer of the terminal UI: raw mode, the window size and SIGWINCH. On a fatal signal, the
@@ -274,6 +287,18 @@ file := "Test-only-native-code-C"
   Why not Lean: C: dyld interposing is a C mechanism.
 
   License: Apache-2.0. The file defines `my_send`.
+
+: `c/ideil_selfquit.c` (code)
+
+  A test-only library, linked into no program: the `system-quit` flow of `tests/gui/app-flows.sh`
+  builds it into a dylib and starts its hidden test instance with `DYLD_INSERT_LIBRARIES`. Once a
+  trigger file exists, it sends that process, by its own pid, the Quit Application Apple event that
+  the Dock's Quit and a log-out send; nothing else receives an event.
+
+  Why not Lean: C: the Apple event manager is a C API, and the event must come from inside the
+  process to reach only it.
+
+  License: Apache-2.0. The file defines `note`, `run`, `start`.
 
 : `c/ideil_native_alone.c` (code)
 
@@ -1077,9 +1102,10 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Python, not Lean: the pty and QA suites are Python, and must set the environment of
   their own process before they start anything.
 
-  License: Apache-2.0. The file defines `names_home`, `scrub`, `isolate`, `toolchain_name`,
-  `toolchain_dir`, `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`, `remove_own`,
-  `processes`, `users_of`, `group_of`, `release`, `holder_alive`, `sweep`, `selftest`, `main`.
+  License: Apache-2.0. The file defines `names_home`, `harness_path`, `scrub`, `isolate`,
+  `toolchain_name`, `toolchain_dir`, `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`,
+  `remove_own`, `processes`, `users_of`, `group_of`, `release`, `holder_alive`, `sweep`,
+  `selftest`, `main`.
 
 : `scripts/identity.sh` (code)
 
@@ -1406,8 +1432,10 @@ file := "Build-bundle-and-gate-scripts"
   The retry rule of the test runners. A check that failed beside other work runs once more alone.
   When that run passes, the check is RETRIED (a counted pass) only if `scripts/timing-bound.txt`
   marks it, and FLAKY (a failure, its first log kept) otherwise. The self-test runs planted checks
-  through par.py and the pty runner, and holds every function a timing unit reaches to reading no
-  clock outside the support module of LeanTests, with planted units.
+  through par.py and the pty runner, and holds every function of LeanTests to reading no clock
+  outside the support module unless `scripts/clock-allow.txt` names it with a reason, every
+  function a timing unit reaches to reading none, and a measured time's text to no comparison, with
+  planted units.
 
   Why not Lean: Python, not Lean: it runs around `scripts/par.py` and the shell runners before
   anything is built.
@@ -1415,7 +1443,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `abnormal_end`,
   `read_jobs`, `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`,
   `pty_rows_bound`, `lean_strip`, `lean_defs`, `lean_timing_units`, `lean_resolve`, `lean_reached`,
-  `quoted_name`, `lean_clocks_outside_support`, `selftest_timing_stages`, `selftest_pty`, `main`.
+  `quoted_name`, `read_clock_allow`, `lean_clocks_outside_support`, `selftest_timing_stages`,
+  `selftest_pty`, `main`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -1572,6 +1601,16 @@ file := "Build-bundle-and-gate-scripts"
   one directory, glob or file. The style pass adds a line when it completes each package.
 
   Why not Lean: A list that `scripts/style-check.py` and `LeanTests/DocCheck.lean` read.
+
+  License: Apache-2.0.
+
+: `scripts/clock-allow.txt` (config)
+
+  The functions of LeanTests that read a clock outside the support module of the timing units, each
+  with its reason (a deadline that ends a wait, a time printed for a reader, the present time
+  handed to the shell's loop, or a wall-time bound left to move under the timing discipline).
+
+  Why not Lean: A list that `scripts/retry_rule.py` reads.
 
   License: Apache-2.0.
 
@@ -1818,11 +1857,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_native_window.m` (code)
 
   The native window: an NSWindow with the native view as its content, a minimum size and a title;
-  its delegate (the close request, the focus, which also forgets the modifier keys held, a live
-  resize); a hidden window only in a background instance (`c/ideil_gui_bg.m` parks it); the event
-  poll; a resize that keeps the top-left corner; a close that forgets the window's state and the
-  queued input. The window can become key and main also while minimised, so Accessibility names it
-  a standard window then too.
+  its delegate, which is also the app's (the close request; the system's quit request, the Quit
+  Apple event and applicationShouldTerminate:, noted as the same close request and cancelled, so
+  Lean decides; the focus, which also forgets the modifier keys held, a live resize); a hidden
+  window only in a background instance (`c/ideil_gui_bg.m` parks it); the event poll; a resize that
+  keeps the top-left corner; a close that forgets the window's state and the queued input. The
+  window can become key and main also while minimised, so Accessibility names it a standard window
+  then too.
 
   Why not Lean: Objective-C (ARC): NSWindow and NSApplication are AppKit API.
 
@@ -1840,9 +1881,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Why not Lean: Objective-C (ARC): NSWindow and NSScreen are AppKit API.
 
   License: Apache-2.0. The file defines `win`, `ideil_gui_nswindow`, `ideil_gui_init`,
-  `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`, `ideil_gui_display_hz`,
-  `ideil_gui_poll_events`, `ideil_gui_live_attach`, `ideil_gui_window_resize`,
-  `ideil_gui_set_keys`, `ideil_gui_set_title`.
+  `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_activate`, `ideil_gui_close`,
+  `ideil_gui_display_hz`, `ideil_gui_poll_events`, `ideil_gui_live_attach`,
+  `ideil_gui_window_resize`, `ideil_gui_set_keys`, `ideil_gui_set_title`.
 
 : `c/ideil_gui_ninput.m` (code)
 
@@ -2804,7 +2845,7 @@ file := "Test-suites-and-harness"
   built app from outside through gui-drive.sh.
 
   License: Apache-2.0. The file defines `run`, `bpproj`, `bpenv`, `books_page`, `books_refused`,
-  `known_flow`, `stop_fakebp`, `flow_vbp`, `pilean_fixture`, `figures_site`.
+  `known_flow`, `stop_fakebp`, `flow_vbp`, `pilean_fixture`, `figures_site`, `rcopies`.
 
 : `tests/gui/nodeview_flow.py` (code)
 
@@ -3105,7 +3146,8 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`, `App`,
   `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`, `user_temp_dir`,
-  `recovery_path`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
+  `recovery_folder`, `instance_folders`, `copy_name`, `recovery_path`, `all_copies`, `read_copy`,
+  `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -3188,6 +3230,20 @@ file := "Test-suites-and-harness"
   `pty/pexpect/pyte/unittest` stack of Python.
 
   License: Apache-2.0. The file defines `UnsavedWorkTest`.
+
+: `tests/pty/test_instances.py` (code)
+
+  Terminal tests of the recovery copies of several instances on one settings folder: each keeps its
+  own; a start never takes a live one's; two copies of one file, untitled tab or Scratchpad input
+  both come back. Also a copy that another program truncated, rewrote, removed or replaced by a
+  link, written again at the quit (or named with the true reason), and a recovery folder swapped
+  for a link, never written through. Each test starts the editor again on the same settings folder.
+
+  Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
+  from outside the process under test. In this repository, Lean has no replacement for the
+  `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `InstancesTest`, `ChangedCopyTest`, `SwappedFolderTest`.
 
 : `tests/pty/test_quit_names_unsaved.py` (code)
 

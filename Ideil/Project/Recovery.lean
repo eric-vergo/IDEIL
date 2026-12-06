@@ -212,7 +212,7 @@ initialize selfRef : IO.Ref (Option Instance) ← IO.mkRef none
 first time it is asked for and the same afterwards. -/
 def self : IO Instance := do
   if let some i ← selfRef.get then return i
-  let pid := (← IO.Process.getPID).toNat
+  let pid ← ConfigDir.selfPid
   let start ← procStart pid
   let bytes ← IO.getRandomBytes 4
   let nonce := Ideil.Core.Hex.hexLower (bytes.foldl (fun n b => n * 256 + b.toNat) 0) 8

@@ -4,8 +4,8 @@
  * of ideil-gui (DYLD_INSERT_LIBRARIES), it waits until the file SELFQUIT_WHEN exists (the runner makes it once the
  * flow reached its state), then sends the process ITSELF, addressed by its own pid, the Quit Application Apple
  * event that the Dock's Quit and a log-out send. No other process receives anything. It logs to SELFQUIT_LOG.
- * Never part of the product: the flow compiles it into its scratch folder. C: the Apple event manager is a
- * C API, and the event must come from inside the process to reach only it. */
+ * Linked into no program: the flow compiles it into its scratch folder. C: the Apple event manager is a C API,
+ * and the event must come from inside the process to reach only it. */
 #include <CoreServices/CoreServices.h>
 #include <pthread.h>
 #include <stdio.h>
