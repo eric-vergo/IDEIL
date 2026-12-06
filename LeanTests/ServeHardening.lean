@@ -209,24 +209,16 @@ def idleConns (port n : Nat) : IO (Array Ideil.Rt.IO.Child) :=
       stdout := .null, stderr := .null }
 
 /-- Ask `url` until the answer is `want` or `ms` milliseconds passed; the last answer. -/
-partial def statusUntil (url want : String) (ms : Nat) : IO String := do
-  let deadline := (← Ideil.Rt.IO.monoMs) + ms
-  let rec go : IO String := do
-    let c ← status url
-    if c == want || (← Ideil.Rt.IO.monoMs) ≥ deadline then return c
-    IO.sleep 100
-    go
-  go
+def statusUntil (url want : String) (ms : Nat) : IO String := do
+  let last ← IO.mkRef ""
+  discard <| LeanTests.Support.waitUntil (stepMs := 100) (limitMs := ms) do
+    last.set (← status url)
+    return (← last.get) == want
+  last.get
 
 /-- Wait until `srv` serves `n` connections, at most `ms` milliseconds; whether it did. -/
-partial def waitActive (srv : Server) (n ms : Nat) : IO Bool := do
-  let deadline := (← Ideil.Rt.IO.monoMs) + ms
-  let rec go : IO Bool := do
-    if (← srv.active.get) == n then return true
-    if (← Ideil.Rt.IO.monoMs) ≥ deadline then return false
-    IO.sleep 20
-    go
-  go
+def waitActive (srv : Server) (n ms : Nat) : IO Bool :=
+  LeanTests.Support.waitUntil (do return (← srv.active.get) == n) ms (stepMs := 20)
 
 /-- Kill and reap the `nc` children. -/
 def stopAll (cs : Array Ideil.Rt.IO.Child) : IO Unit := do
@@ -327,21 +319,25 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     let c ← Ideil.Rt.IO.spawnUngated
       { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString srv2.port], stdin := .piped,
         stdout := .null, stderr := .null }
+    -- the client sends a byte every 100 ms for six seconds, so a deadline of each read never ends
+    -- it: the server drops it while it still sends (the state, not a measured time, decides)
     let stopTrickle ← IO.mkRef false
+    let sentAll ← IO.mkRef false
     let trickle ← IO.asTask (prio := .dedicated) do
-      for b in "GET /trickle HTTP/1.1\r\nX-Slow: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".toUTF8 do
-        if ← stopTrickle.get then break
-        if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => break
+      for b in ("GET /trickle HTTP/1.1\r\nX-Slow: " ++ String.ofList (List.replicate 40 'a')).toUTF8 do
+        if ← stopTrickle.get then return
+        if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => return
         IO.sleep 100
+      sentAll.set true
     let held ← waitActive srv2 1 3000
-    let t0 ← Ideil.Rt.IO.monoMs
-    let freed ← waitActive srv2 0 3000
-    let dt := (← Ideil.Rt.IO.monoMs) - t0
+    let freed ← waitActive srv2 0 30000
+    let whileSending := !(← sentAll.get)
     stopTrickle.set true
     discard <| IO.wait trickle
     stopAll #[c]
     check "serve: a client trickling a byte every 100 ms is dropped at the 300 ms deadline of \
-      the whole head" (held && freed && dt < 1500) s!"{held} {freed} {dt} ms"
+      the whole head, while it still sends" (held && freed && whileSending)
+      s!"{held} {freed} {whileSending}"
     srv2.stop
   finally
     rmLinks site

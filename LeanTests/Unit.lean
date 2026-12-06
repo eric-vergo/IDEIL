@@ -4400,8 +4400,11 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     (s1.message.splitOn "Ctrl-S saves all").length == 2 && c1.isEmpty)
   let (s2, _) := feed s1 [.esc]
   check r "quit: Esc cancels the quit prompt" (s2.mode == .normal && s2.message == "")
-  let (_, c3) := feed s1 [.ctrl 'q']
-  check r "quit: a second Ctrl-Q quits" (c3 == #[.quit])
+  let (s3, c3) := feed s1 [.ctrl 'q']
+  check r "quit: a second Ctrl-Q does not answer the quit question" (c3.isEmpty &&
+    s3.mode == .confirmQuit)
+  let (_, c3b) := feed s1 [.tab, .enter]
+  check r "quit: its Discard (Tab, Enter) quits" (c3b == #[.quit])
   let (_, c4) := feed s0 [.ctrl 'q']
   check r "quit: a clean document quits at once" (c4 == #[.quit])
   check r "editing: Ctrl-S requests a save" ((feed s [.ctrl 's']).2 == #[.save])
@@ -4498,8 +4501,9 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let sd0 := typeStr s0 "x"
   let (sc1, cc1) := update sd0 .closeRequest
   check r "close on dirty asks" (sc1.mode == .confirmQuit && !cc1.contains .quit)
-  let (_, cc2) := update sc1 .closeRequest
-  check r "quit: a second close request quits" (cc2 == #[.quit])
+  let (sc2, cc2) := update sc1 .closeRequest
+  check r "quit: a second close request does not answer the quit question"
+    (!cc2.contains .quit && sc2.mode == .confirmQuit)
   check r "close on clean quits" ((update s0 .closeRequest).2 == #[.quit])
   let (sr, cr) := update { sd0 with message := "m" } (.resize 100 30)
   check r "update: a resize event changes the size and keeps the message"

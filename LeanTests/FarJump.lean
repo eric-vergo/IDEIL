@@ -120,10 +120,10 @@ def bench : IO Unit := do
   for n in [5000, 500000] do
     let s := bigState n
     for j in [Jump.cEnd, .goLine, .thumb] do
-      IO.println s!"{n} lines, {j.name}: {(← jumpTimes s j 5) / 1000} µs median of 5"
+      IO.println s!"{n} lines, {j.name}: {(← jumpTimes s j 5).usText} µs median of 5"
     let (s1, _) ← jumpFrame s .cEnd
     let (s2, _, t) ← catchUp s1
-    IO.println s!"{n} lines: the catch-up task {t / 1000000} ms"
+    IO.println s!"{n} lines: the catch-up task {t.msText} ms"
     -- keystrokes at the end before the catch-up's answer and after it
     let p : Pos := ⟨s1.buf.lines.size - 2, 0⟩
     IO.println (LargeFileKeys.report s!"{n} lines, keys at the end before the catch-up"

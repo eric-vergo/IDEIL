@@ -1,16 +1,22 @@
-# Ctrl-Q on a dirty buffer asks first; Esc cancels; a second Ctrl-Q quits without saving.
+# Ctrl-Q on a dirty buffer asks first; Esc cancels; a second Ctrl-Q is ignored (a quit request never
+# answers the quit question); Discard (Tab, then Enter) quits without saving.
 copy $FIXTURES/ok.lean $TMP/q.lean
 open $TMP/q.lean
 type x
 expect q\.lean\*
 key C-q
-expect Unsaved changes in .*\. Ctrl-Q again discards, Ctrl-S saves all, Esc cancels
+expect Unsaved changes in .*\. Ctrl-S saves all, Tab then Enter discards, Esc cancels
 key Esc
 expect_not Unsaved changes
 assert_alive
 key C-q
 expect Unsaved changes
 key C-q
+sleep 300
+assert_alive
+expect \[Save All\] \[Discard\] \[Cancel\]
+key Tab
+key Enter
 wait_exit 0
 # the file on disk is untouched
 open $TMP/q.lean

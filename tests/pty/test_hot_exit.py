@@ -22,7 +22,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, copy_text, make_copy, read_copy, recovery_path  # noqa: E402
+from harness_py import App, copy_text, instance_folders, make_copy, read_copy, recovery_path  # noqa: E402
 
 
 class HotExitTest(unittest.TestCase):
@@ -57,13 +57,17 @@ class HotExitTest(unittest.TestCase):
         return a
 
     def copies(self):
-        """The copies in the recovery folder: {name: (header, text)} (no .tmp, no .bad)."""
+        """The copies in the recovery folder and its instance folders: {name: (header, text)} (no
+        .tmp, no .bad; a name in two folders, a restored copy and the new instance's own copy of the
+        same buffer, counts once)."""
         out = {}
-        if os.path.isdir(self.rdir):
-            for n in os.listdir(self.rdir):
-                if n.endswith(".tmp") or n.endswith(".bad"):
+        for d in [self.rdir] + instance_folders(self.rdir):
+            if not os.path.isdir(d):
+                continue
+            for n in sorted(os.listdir(d)):
+                if n.endswith(".tmp") or n.endswith(".bad") or n.startswith("inst-"):
                     continue
-                r = read_copy(os.path.join(self.rdir, n))
+                r = read_copy(os.path.join(d, n))
                 if r:
                     out[n] = r
         return out
@@ -148,7 +152,8 @@ class HotExitTest(unittest.TestCase):
         self.assert_three_back(b)
 
     def test_setting_brings_the_prompt_back(self):
-        """askToSaveOnQuit = on: Ctrl-Q asks; a second Ctrl-Q discards and removes the copy."""
+        """askToSaveOnQuit = on: Ctrl-Q asks; a second Ctrl-Q does not answer it; Discard (Tab,
+        then Enter) discards and removes the copy."""
         cfg = os.path.join(self.tmp, "config")
         with open(cfg, "w") as f:
             f.write("version = 1\naskToSaveOnQuit = on\n")
@@ -159,6 +164,9 @@ class HotExitTest(unittest.TestCase):
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in a\.lean")
         a.send_keys("<C-q>")
+        time.sleep(0.5)
+        self.assertTrue(a.proc.isalive(), "a second Ctrl-Q left the question open")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertFalse(os.path.exists(copy), "Discard removed the copy")
 

@@ -513,7 +513,9 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         for a in self.apps:
             a.close()
         for p in self.extra:
-            if os.path.lexists(p):
+            if os.path.isdir(p) and not os.path.islink(p):
+                shutil.rmtree(p, ignore_errors=True)
+            elif os.path.lexists(p):
                 os.remove(p)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -525,14 +527,15 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         return a
 
     def edit_until_copied(self, env):
-        """Edit the file without saving and wait until its copy is written; the copy's path."""
-        copy = recovery_path(self.path, env)
-        self.assertIsNotNone(copy)
+        """Edit the file without saving and wait until its copy is written (in the instance's
+        folder, `recovery_path`); the copy's path."""
+        self.assertIsNotNone(recovery_path(self.path, env))
         a = self.open(env)
         a.send_keys("-- unsaved")
         a.wait_for(r"n\.lean\*")
-        a.wait_until(lambda x: os.path.exists(copy), "the recovery copy written", 10)
-        return a, copy
+        a.wait_until(lambda x: os.path.exists(recovery_path(self.path, env)),
+                     "the recovery copy written", 10)
+        return a, recovery_path(self.path, env)
 
     def assert_nowhere_else(self, copy):
         """Nothing beside the file, nothing in the scratch home, nothing new in /tmp itself."""
@@ -548,8 +551,9 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         0600) and nowhere else; the next start brings the text back, saying the copy was in the
         temporary folder; a save removes the copy."""
         a, copy = self.edit_until_copied(env)
-        self.assertEqual(os.path.dirname(copy),
+        self.assertEqual(os.path.dirname(os.path.dirname(copy)),
                          os.path.join(os.path.realpath(self.tdir), "ideil-recover"))
+        self.assertTrue(os.path.basename(os.path.dirname(copy)).startswith("inst-"), copy)
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
         self.assertEqual(copy_text(copy), "-- unsaveddef a := 1\n")
@@ -595,11 +599,12 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         user = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True,
                               text=True).stdout.strip()
         self.assertTrue(user, "the system names a per-user temporary folder")
-        copy = recovery_path(self.path, env)
-        self.extra.append(copy)
-        self.assertEqual(os.path.dirname(copy),
+        self.assertEqual(os.path.dirname(recovery_path(self.path, env)),
                          os.path.join(os.path.realpath(user), "ideil-recover"))
-        a, _ = self.edit_until_copied(env)
+        a, copy = self.edit_until_copied(env)
+        self.extra.append(os.path.dirname(copy))
+        self.assertEqual(os.path.dirname(os.path.dirname(copy)),
+                         os.path.join(os.path.realpath(user), "ideil-recover"))
         # the stderr log too: in the per-user folder, not /tmp (removed here: the kill leaves it)
         self.extra.append(os.path.join(os.path.realpath(user), "ideil-stderr-%d.log" % a.pid))
         a.signal(signal.SIGKILL)
@@ -614,14 +619,16 @@ class NoSettingsRecoveryTest(unittest.TestCase):
     def test_harness_gives_own_tmpdir(self):
         """A launch without a settings folder and without a TMPDIR of the test's gets this run's
         scratch temporary folder (tests/pty/harness_py.py), so no run sees another's copies."""
-        copy = recovery_path(self.path, {"IDEIL_HOME": "off"})
-        self.assertTrue(copy.startswith(os.path.realpath(SCRATCH_HOME) + "/"), copy)
+        place = lambda: recovery_path(self.path, {"IDEIL_HOME": "off"})  # noqa: E731
+        self.assertTrue(place().startswith(os.path.realpath(SCRATCH_HOME) + "/"), place())
         a = self.open({"IDEIL_HOME": "off"})
         a.send_keys("-- unsaved")
-        a.wait_until(lambda x: os.path.exists(copy), "the copy in the run's folder", 10)
+        a.wait_until(lambda x: os.path.exists(place()), "the copy in the run's folder", 10)
+        copy = place()
+        self.assertTrue(copy.startswith(os.path.realpath(SCRATCH_HOME) + "/"), copy)
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
-        os.remove(copy)
+        shutil.rmtree(os.path.dirname(copy))
 
     def test_planted_link_refused(self):
         """A link planted at `<TMPDIR>/ideil-recover`: no copy is written through it and no copy is

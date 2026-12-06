@@ -10,7 +10,8 @@ import LeanTests.Support.Check
 Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=OpaqueTimes.run`); its real checks run
 when the module is built. A timing unit gets a time only as a `LeanTests.Support.Span`, whose value
 is private to `LeanTests/Support/Timing.lean`, so a bound written outside `boundCheck` does not
-compile. Each `#check_failure` below is one such way past the helper, which the build must refuse:
+compile, and so does a comparison of its text (`SpanText`). Each `#check_failure` below is one such
+way past the helper, which the build must refuse:
 it fails the build if the term elaborates. Beside each, the same term on a number that is not a
 time elaborates (`#check`), so the refusal is the time's opacity and nothing else. The ways that
 read a clock themselves are the static check's (`scripts/retry_rule.py`,
@@ -84,6 +85,24 @@ def withinBudget (ms limit : Nat) : Bool := ms ≤ limit
 #check_failure (fun (r : IO.Ref (Nat × Nat)) => do
   let (_, ms, _) ← timedPure fun _ => 3
   countPair r "bound by countPair" (ms ≤ Span.ofMs 5) (fun _ => "x"))
+
+-- a measured time's text: no number behind it, no equality, no order (`SpanText`)
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "the text parsed" (ms.nsText.toNat! < 5000000) "")
+#check (fun (check : Check) => check "a number's text parsed" ("3".toNat! < 5000000) "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "a saturating difference's text" ((ms - Span.ofMs 5).nsText == (Span.ofMs 0).nsText) "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  let five := Span.ofMs 5
+  check "the largest of two by its text" ((Span.largest #[ms, five]).msText == five.msText) "")
+#check_failure (fun (a b : SpanText) => a == b)
+#check_failure (fun (a : SpanText) => a.text)
+-- a span shows only through its text forms, never through `toString` of the span itself
+#check_failure (fun (s : Span) => toString s)
+#check (fun (s : Span) => s!"{s.msText} ms")
 
 /-- The module's checks ran when it was built (each `#check_failure` above fails the build if the
 term elaborates); this records that in the suite's count. -/

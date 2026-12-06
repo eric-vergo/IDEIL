@@ -25,7 +25,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import ROOT, App, copy_text, read_copy, recovery_path  # noqa: E402
+from harness_py import ROOT, App, copy_text, instance_folders, read_copy, recovery_path  # noqa: E402
 
 MARK = "TYPEDMARK"
 
@@ -52,6 +52,8 @@ class UnsavedWorkTest(unittest.TestCase):
             a.close()
         if os.path.isdir(self.rdir):
             os.chmod(self.rdir, 0o700)
+            for d in instance_folders(self.rdir):
+                os.chmod(d, 0o700)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def start(self, paths=None, env=None, cols=160, rows=30, timeout=None, quiet_crash=False):
@@ -138,7 +140,7 @@ class UnsavedWorkTest(unittest.TestCase):
 
     def test_name_that_cannot_name_a_copy(self):
         """A file named with a trailing blank gets no copy: it is named once while typing, and
-        Ctrl-Q asks about it alone; a second Ctrl-Q discards, as the dialog says."""
+        Ctrl-Q asks about it alone; its Discard (Tab, then Enter) discards, as the dialog says."""
         path = os.path.join(self.proj, "notes.lean ")
         with open(path, "w") as f:
             f.write("def n := 1\n")
@@ -146,7 +148,7 @@ class UnsavedWorkTest(unittest.TestCase):
         a.send_keys("-- " + MARK + " ")
         a.wait_for(r"No recovery copy of notes\.lean : its path begins or ends with a blank")
         self.assert_quit_asks(a, r"No recovery copy could be written for notes\.lean")
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertEqual(self.anywhere(MARK), [], "discarded, as the dialog said")
 
@@ -166,13 +168,16 @@ class UnsavedWorkTest(unittest.TestCase):
     # -- A quit removes no copy of what it did not save or name ---------------
 
     def copy_kinds(self):
-        """The `(kind, text)` of each recovery copy in the folder, sorted."""
+        """The `(kind, text)` of each recovery copy in the recovery folder and its instance
+        folders, sorted."""
         out = []
-        if os.path.isdir(self.rdir):
-            for n in os.listdir(self.rdir):
-                if n.endswith(".tmp") or n.endswith(".bad"):
+        for d in [self.rdir] + instance_folders(self.rdir):
+            if not os.path.isdir(d):
+                continue
+            for n in os.listdir(d):
+                if n.endswith(".tmp") or n.endswith(".bad") or n.startswith("inst-"):
                     continue
-                r = read_copy(os.path.join(self.rdir, n))
+                r = read_copy(os.path.join(d, n))
                 if r:
                     out.append((r[0]["kind"], r[1]))
         return sorted(out)
@@ -259,8 +264,8 @@ class UnsavedWorkTest(unittest.TestCase):
         self.assert_input_back(paths=path)
 
     def test_discard_from_the_quit_dialog_keeps_the_scratchpad_input(self):
-        """With `askToSaveOnQuit = on`: Ctrl-Q asks about `a.lean` alone, and a second Ctrl-Q
-        (Discard) quits. The file's changes and copy go and the file on disk is as it was; the
+        """With `askToSaveOnQuit = on`: Ctrl-Q asks about `a.lean` alone, and its Discard (Tab,
+        then Enter) quits. The file's changes and copy go and the file on disk is as it was; the
         copy of the Scratchpad's input, which the dialog did not name, stays, and the next start
         restores the input."""
         env = self.ask_config()
@@ -270,7 +275,7 @@ class UnsavedWorkTest(unittest.TestCase):
         self.scratch_input(a)
         a.send_keys("<Esc><C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertEqual(self.disk(self.path), "def a := 1\n")
         self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
@@ -295,7 +300,8 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
         self.assertEqual(copy_text(self.copy()), "-- first SECONDdef a := 1\n")
         self.assertNotEqual(os.stat(self.copy()).st_ino, before, "a new file renamed over it")
-        self.assertEqual([n for n in os.listdir(self.rdir) if n.endswith(".tmp")], [])
+        self.assertEqual([n for d in [self.rdir] + instance_folders(self.rdir)
+                          for n in os.listdir(d) if n.endswith(".tmp")], [])
         b = self.start()
         b.wait_for(r"-- first SECONDdef a := 1")
 

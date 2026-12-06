@@ -17,9 +17,9 @@ key C-PgDn
 type y
 expect_row 0 ^ a\.lean\*  b\.lean\*$
 # the copies of both tabs are written (a hot exit would restore them)
-run for i in $(seq 1 150); do [ "$(ls -A home1/recover 2>/dev/null | wc -l)" -ge 2 ] && exit 0; sleep 0.1; done; exit 1
+run for i in $(seq 1 150); do [ "$(ls -A home1/recover/inst-* 2>/dev/null | grep -c lean)" -ge 2 ] && exit 0; sleep 0.1; done; exit 1
 key C-q
-expect Unsaved changes in a\.lean, b\.lean\. Ctrl-Q again discards, Ctrl-S saves all, Esc
+expect Unsaved changes in a\.lean, b\.lean\. Ctrl-S saves all, Tab then Enter discards, Esc
 expect \[Save All\] \[Discard\] \[Cancel\]
 key Enter
 wait_exit 0

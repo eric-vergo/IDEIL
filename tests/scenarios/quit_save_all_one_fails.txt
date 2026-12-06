@@ -24,7 +24,8 @@ assert_alive
 run chmod 644 b.lean
 key C-q
 expect Unsaved changes in b\.lean\.
-key C-q
+key Tab
+key Enter
 wait_exit 0
 assert_file $TMP/a.lean xdef a := 1\n
 assert_file $TMP/b.lean def b := 2\n

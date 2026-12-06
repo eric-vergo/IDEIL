@@ -68,12 +68,13 @@ def niceLevel : IO Nat := do
 /-- Poll `priorities pid` every 50 ms for up to `ms` until `ok` holds for them; the last
 reading. -/
 def waitFor (pid : Nat) (ok : Array Nat → Bool) (ms : Nat := 3000) : IO (Array Nat) := do
-  let deadline := (← IO.monoMsNow) + ms
-  let mut p ← priorities pid
-  while !(ok p && !p.isEmpty) && (← IO.monoMsNow) < deadline do
-    IO.sleep 50
-    p ← priorities pid
-  return p
+  let last ← IO.mkRef (← priorities pid)
+  discard <| LeanTests.Support.waitUntil (stepMs := 50) (limitMs := ms) do
+    let p ← last.get
+    if ok p && !p.isEmpty then return true
+    last.set (← priorities pid)
+    return false
+  last.get
 
 /-- The pid in an engine status label (`… (pid N)`). -/
 def pidOf (label : String) : Option Nat :=

@@ -480,7 +480,7 @@ def breakdown (_ck : Check) : IO Unit := do
       for _ in [0:3] do sh := (← IdeilGui.step b {} sh).getD sh
       discard <| IdeilGui.Stub.take r
       r.keys.set #[.char c]
-      let mut out : Array String := #[]
+      let mut out : Array LeanTests.Support.SpanText := #[]
       for _ in [0:6] do
         let (sh', t) ← LeanTests.Support.timeOf (IdeilGui.step b {} sh)
         sh := sh'.getD sh

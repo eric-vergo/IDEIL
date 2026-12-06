@@ -629,34 +629,86 @@ def user_temp_dir(e):
     return None
 
 
-def recovery_path(path, env=None):
-    """Where the app keeps the crash-recovery copy of the file `path` (Ideil.Project.Recovery):
-    `<folder>/<16 hex digits of the FNV-1a hash of the real path>-<the file's name, ASCII letters,
-    digits, `.`, `_`, `-` kept, the rest `_`, at most 64>`. The folder is `<settings folder>/recover`
-    (`settings_folder`), else `<per-user temporary folder>/ideil-recover` (`user_temp_dir`, with the
-    TMPDIR `App` gives such a launch). Read from `env` over this process's environment (a value of
-    None counts as unset)."""
+def recovery_folder(env=None):
+    """The recovery folder of an app started with `env` over this process's environment (a value
+    of None counts as unset): `<settings folder>/recover` (`settings_folder`), else `<per-user
+    temporary folder>/ideil-recover` (`user_temp_dir`, with the TMPDIR `App` gives such a launch);
+    None when there is none. Each instance keeps its copies in a folder of its own inside it
+    (`instance_folders`); copies of no instance lie in it directly."""
     e = dict(os.environ)
     e.update(env or {})
     for k in [k for k, v in e.items() if v is None]:
         del e[k]
     d = settings_folder(e)
     if d is not None:
-        d = os.path.join(d, "recover")
-    else:
-        if "TMPDIR" not in (env or {}):
-            e["TMPDIR"] = run_tmpdir()
-        t = user_temp_dir(e)
-        if t is None:
-            return None
-        d = os.path.join(t, "ideil-recover")
+        return os.path.join(d, "recover")
+    if "TMPDIR" not in (env or {}):
+        e["TMPDIR"] = run_tmpdir()
+    t = user_temp_dir(e)
+    return None if t is None else os.path.join(t, "ideil-recover")
+
+
+def instance_folders(rdir):
+    """The instance folders in the recovery folder `rdir` (`inst-<pid>-<start>-<random>`,
+    Ideil.Project.Recovery.Instance.name), real folders only, sorted by name."""
+    try:
+        names = sorted(os.listdir(rdir))
+    except OSError:
+        return []
+    return [os.path.join(rdir, n) for n in names
+            if re.fullmatch(r"inst-[0-9]+-[0-9]+-[0-9A-Za-z]+", n)
+            and os.path.isdir(os.path.join(rdir, n)) and not os.path.islink(os.path.join(rdir, n))]
+
+
+def copy_name(path):
+    """The name of the crash-recovery copy of the file `path` (Ideil.Project.Recovery.fileName):
+    16 hex digits of the FNV-1a hash of its real path, `-`, and the file's name with ASCII letters,
+    digits, `.`, `_` and `-` kept and the rest `_`, at most 64 of them."""
     canon = os.path.realpath(os.path.abspath(path))
     h = 0xcbf29ce484222325
     for b in canon.encode("utf-8"):
         h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
     keep = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
     name = "".join(c if c in keep else "_" for c in os.path.basename(canon)[:64])
-    return os.path.join(d, "%016x-%s" % (h, name))
+    return "%016x-%s" % (h, name)
+
+
+def recovery_path(path, env=None):
+    """Where the app keeps the crash-recovery copy of the file `path`: the newest copy of that
+    name (`copy_name`) in an instance folder of the recovery folder (`recovery_folder`,
+    `instance_folders`) when there is one, else its place directly in the recovery folder (where a
+    test plants a copy of no instance). None without a recovery folder."""
+    d = recovery_folder(env)
+    if d is None:
+        return None
+    name = copy_name(path)
+    found = [os.path.join(f, name) for f in instance_folders(d)
+             if os.path.isfile(os.path.join(f, name))]
+    if found:
+        return max(found, key=lambda c: os.stat(c).st_mtime_ns)
+    return os.path.join(d, name)
+
+
+def all_copies(env=None):
+    """Every copy in the recovery folder of `env` and in its instance folders (no temporary file,
+    no copy set aside), each as (its path, its header, its text) (`read_copy`), sorted by path;
+    an unreadable one has None for its header and text."""
+    d = recovery_folder(env)
+    if d is None:
+        return []
+    out = []
+    for f in [d] + instance_folders(d):
+        try:
+            names = sorted(os.listdir(f))
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.join(f, n)
+            if n.startswith(".") or n.endswith(".tmp") or n.endswith(".bad") or not os.path.isfile(p):
+                continue
+            r = read_copy(p)
+            out.append((p, r[0] if r else None, r[1] if r else None))
+    return out
 
 
 COPY_MAGIC = "IDEiL recovery copy 1"

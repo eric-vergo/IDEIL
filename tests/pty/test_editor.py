@@ -19,6 +19,7 @@ import shutil
 import signal
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -183,7 +184,7 @@ class EditorTest(unittest.TestCase):
         a.send_keys("x")
         a.wait_for(r"q\.lean\*")
         a.send_keys("<C-q>")
-        a.wait_for(r"Unsaved changes in .*\. Ctrl-Q again discards, Ctrl-S saves all, Esc cancels")
+        a.wait_for(r"Unsaved changes in .*\. Ctrl-S saves all, Tab then Enter discards, Esc cancels")
         a.send_keys("<Esc>")
         a.wait_for_not(r"Unsaved changes")
         a.send_keys("y")
@@ -192,6 +193,9 @@ class EditorTest(unittest.TestCase):
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes")
         a.send_keys("<C-q>")
+        time.sleep(0.3)
+        self.assertTrue(a.proc.isalive(), "a second Ctrl-Q does not answer the quit question")
+        a.send_keys("<Tab><Enter>")
         self.assertEqual(a.wait_exit(), 0)
         self.assertFalse(os.path.exists(path))
 

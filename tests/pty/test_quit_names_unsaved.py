@@ -8,21 +8,25 @@ on what it named when it opened, never on what is true when a button is pressed;
 discarded that cannot be removed is told about at the quit, and the next start does not restore it.
 
 Each test starts the real `ideil` under the pty harness with a scratch settings folder
-(`IDEIL_HOME=<tmp>/home`, copies in `<tmp>/home/recover`) and no engine, drives a quit route, then
-starts again on the same home and asserts what comes back. The recovery folder is made read-only
-(mode 0500) to make copy writes and removals fail; the copies-off cases use `IDEIL_RECOVERY=off`.
+(`IDEIL_HOME=<tmp>/home`, copies in the instance's folder `<tmp>/home/recover/inst-…`) and no
+engine, drives a quit route, then starts again on the same home and asserts what comes back. The
+recovery folder and the instance folders are made read-only (mode 0500) to make copy writes and
+removals fail; the copies-off cases use `IDEIL_RECOVERY=off`. A quit question takes no quit key:
+its Discard is Tab then Enter, the Quit of the input's dialog too, and the Quit of the dialog of
+copies that could not be removed is Enter.
 Python because the tests drive the app from outside through a pseudo-terminal (harness_py.py).
 """
 
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, read_copy  # noqa: E402
+from harness_py import App, instance_folders, read_copy  # noqa: E402
 
 MARK = "TYPEDMARK"
 INPUT = "#eval 6 * 7"
@@ -51,10 +55,22 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         """Close every app, give back the folders' modes, remove the scratch folder."""
         for a in self.apps:
             a.close()
-        for d in (self.home, self.rdir):
+        self.unlock()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def lock(self, home=False):
+        """Makes the recovery folder and every instance folder in it read-only (0500), and the
+        settings folder too with `home`."""
+        for d in instance_folders(self.rdir) + [self.rdir] + ([self.home] if home else []):
+            os.chmod(d, 0o500)
+
+    def unlock(self):
+        """Gives the settings folder, the recovery folder and the instance folders 0700 back."""
+        for d in [self.home, self.rdir]:
             if os.path.isdir(d):
                 os.chmod(d, 0o700)
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        for d in instance_folders(self.rdir):
+            os.chmod(d, 0o700)
 
     def start(self, ask=False, recovery="on"):
         """Start the app on the saved file (with `askToSaveOnQuit = on` when `ask`, copies on or
@@ -69,13 +85,16 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         return a
 
     def copies(self):
-        """The `(kind, text)` of each recovery copy in the folder, sorted."""
+        """The `(kind, text)` of each recovery copy in the recovery folder and its instance
+        folders, sorted."""
         out = []
-        if os.path.isdir(self.rdir):
-            for n in os.listdir(self.rdir):
-                if n.endswith(".tmp") or n.endswith(".bad"):
+        for d in [self.rdir] + instance_folders(self.rdir):
+            if not os.path.isdir(d):
+                continue
+            for n in os.listdir(d):
+                if n.endswith(".tmp") or n.endswith(".bad") or n.startswith("inst-"):
                     continue
-                r = read_copy(os.path.join(self.rdir, n))
+                r = read_copy(os.path.join(d, n))
                 if r:
                     out.append((r[0]["kind"], r[1]))
         return sorted(out)
@@ -106,9 +125,7 @@ class QuitNamesUnsavedTest(unittest.TestCase):
     def restart(self, recovery="on"):
         """Gives the folders their modes back, starts again on the same home, and returns the app
         with the Scratchpad shown, plus whether the tab's typed text came back."""
-        for d in (self.home, self.rdir):
-            if os.path.isdir(d):
-                os.chmod(d, 0o700)
+        self.unlock()
         b = self.start(recovery=recovery)
         time.sleep(1.0)
         b.pump()
@@ -135,11 +152,11 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         # (Esc first: an Esc and a key in one read are one Alt key)
         a.send_keys(" + 1<Esc>")
         time.sleep(0.2)
-        os.chmod(self.rdir, 0o500)
+        self.lock()
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
         a.wait_for(r"Recovery copies cannot be written", 10)
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_for(INPUT_ONLY + r" \(")
         a.wait_for(r"It cannot be saved to a file\. Quitting loses it\.")
         time.sleep(0.5)
@@ -147,7 +164,7 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         a.send_keys("<Esc>")
         a.wait_for_not(INPUT_ONLY)
         # the folder takes writes again: the next edit's copies are written, the input's too
-        os.chmod(self.rdir, 0o700)
+        self.unlock()
         a.send_keys("x")
         a.wait_until(lambda x: ("scratch", INPUT + " + 1") in self.copies(), "the input's copy", 10)
         # (the copy is on disk before the shell's next tick takes its outcome and copies count as
@@ -155,7 +172,7 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         time.sleep(0.5)
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertEqual(self.disk(), "def a := 1\n")
         b, mark = self.restart()
@@ -172,15 +189,17 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.wait_copies(a, 2)
         a.send_keys(" + 1")
         a.wait_for(INPUT_RE + r" \+ 1")
-        os.chmod(self.rdir, 0o500)
+        self.lock()
         a.send_keys("<Esc><C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_for(INPUT_ONLY)
-        a.send_keys("<C-q>")
-        a.wait_for(r"IDEiL could not remove the recovery copies of a\.lean, the Scratchpad's input")
+        a.send_keys("<Tab><Enter>")
+        a.wait_for(r"IDEiL could not remove the recovery copies of these 2 items:")
+        a.wait_for(r"│   a\.lean ")
+        a.wait_for(r"│   the Scratchpad's input ")
         a.wait_for(r"The next start does not restore them\.")
-        a.send_keys("<C-q>")
+        a.send_keys("<Enter>")
         a.wait_exit(10)
         b, mark = self.restart()
         self.assertFalse(mark, "a.lean's discarded change came back")
@@ -190,7 +209,8 @@ class QuitNamesUnsavedTest(unittest.TestCase):
 
     def test_copies_off_quit_with_only_the_input_asks(self):
         """`IDEIL_RECOVERY=off` and only the Scratchpad's input: Ctrl-Q asks, saying the input
-        cannot be saved, with Quit and Cancel; Cancel stays, the quit key quits."""
+        cannot be saved, with Quit and Cancel; Cancel stays; the quit key does not answer it; its
+        Quit (Tab, then Enter) quits."""
         a = self.start(recovery="off")
         self.type_input(a, wait_copy=False)
         a.send_keys("<Esc><C-q>")
@@ -205,6 +225,9 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         a.send_keys("<C-q>")
         a.wait_for(INPUT_ONLY)
         a.send_keys("<C-q>")
+        time.sleep(0.3)
+        self.assertTrue(a.proc.isalive(), "the quit key answered the input's dialog")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
 
     def test_copies_off_dialog_names_the_input_beside_the_tab(self):
@@ -214,12 +237,12 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.edit_tab(a)
         self.type_input(a, wait_copy=False)
         a.send_keys("<Esc><C-q>")
-        a.wait_for(r"Unsaved changes in a\.lean, the Scratchpad's input\.")
+        a.wait_for(r"Unsaved changes in the Scratchpad's input, a\.lean\.")
         a.send_keys("<C-s>")
         a.wait_for(INPUT_ONLY + r" \(recovery copies are off\)\.")
         self.assertIn(MARK, self.disk())
         self.assertTrue(a.proc.isalive())
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertIn(MARK, self.disk())
 
@@ -230,8 +253,8 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.edit_tab(a)
         self.type_input(a, wait_copy=False)
         a.send_keys("<Esc><C-q>")
-        a.wait_for(r"Unsaved changes in a\.lean, the Scratchpad's input\.")
-        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in the Scratchpad's input, a\.lean\.")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertEqual(self.disk(), "def a := 1\n")
         b, mark = self.restart(recovery="off")
@@ -250,11 +273,11 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.wait_copies(a, 2)
         a.send_keys("<Esc><C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
-        os.chmod(self.rdir, 0o500)
-        a.send_keys("<C-q>")
+        self.lock()
+        a.send_keys("<Tab><Enter>")
         a.wait_for(r"IDEiL could not remove the recovery copies of a\.lean\.")
         a.wait_for(r"The next start does not restore them\.")
-        a.send_keys("<C-q>")
+        a.send_keys("<Enter>")
         a.wait_exit(10)
         b, mark = self.restart()
         self.assertFalse(mark, "the discarded change came back")
@@ -270,10 +293,10 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.wait_copies(a, 2)
         a.send_keys("<Esc><C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
-        os.chmod(self.rdir, 0o500)
+        self.lock()
         a.send_keys("<C-s>")
         a.wait_for(r"IDEiL could not remove the recovery copies of a\.lean\.")
-        a.send_keys("<C-q>")
+        a.send_keys("<Enter>")
         a.wait_exit(10)
         self.assertIn(MARK, self.disk())
         b, mark = self.restart()
@@ -289,13 +312,13 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         a = self.start()
         self.edit_tab(a)
         self.wait_copies(a, 1)
-        os.chmod(self.rdir, 0o500)
+        self.lock()
         a.send_keys("z")
         a.send_keys("<C-q>")
         a.wait_for(r"No recovery copy could be written for a\.lean\.")
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_for(r"IDEiL could not remove the recovery copies of a\.lean\.")
-        a.send_keys("<C-q>")
+        a.send_keys("<Enter>")
         a.wait_exit(10)
         _, mark = self.restart()
         self.assertFalse(mark, "the older text the user discarded came back")
@@ -308,15 +331,93 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.wait_copies(a, 1)
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
-        os.chmod(self.rdir, 0o500)
-        os.chmod(self.home, 0o500)
-        a.send_keys("<C-q>")
+        self.lock(home=True)
+        a.send_keys("<Tab><Enter>")
         a.wait_for(r"The next start restores them, because IDEiL could not record this\.")
-        a.send_keys("<C-q>")
+        a.send_keys("<Enter>")
         a.wait_exit(10)
         _, mark = self.restart()
         self.assertTrue(mark, "the quit said the copy comes back")
 
+    # -- Every item listed; a quit request never answers the question ------
+
+    def five_items(self, a):
+        """Types into a.lean, four new files and the Scratchpad's input (copies off, so each is
+        named): six unsaved items."""
+        self.edit_tab(a)
+        for i in range(4):
+            a.send_keys("<F1>File: New File<Enter>")
+            a.wait_for(r"untitled-%d" % (i + 1))
+            a.send_keys("text %d" % i)
+            a.wait_for(r"untitled-%d[^ ]*\*" % (i + 1))
+        self.type_input(a, wait_copy=False)
+
+    def test_every_unsaved_item_is_listed(self):
+        """Copies off, a.lean, four new files and the input unsaved: the quit dialog says how many
+        there are and lists each on a line of its own, the input first; nothing hides behind a
+        count. The message line gives the number, never two names and a count."""
+        a = self.start(recovery="off")
+        self.five_items(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"Unsaved changes in these 6 items:")
+        a.wait_for(r"Unsaved changes in 6 items, listed in the dialog\. Ctrl-S saves all, Tab then "
+                   r"Enter discards, Esc cancels")
+        rows = a.text().splitlines()
+        lead = next(i for i, r in enumerate(rows) if "Unsaved changes in these 6 items:" in r)
+        listed = [r.strip("│ ").strip() for r in rows[lead + 1:lead + 7]]
+        self.assertEqual(listed, ["the Scratchpad's input", "a.lean", "untitled-1.lean",
+                                  "untitled-2.lean", "untitled-3.lean", "untitled-4.lean"],
+                         "\n".join(rows))
+        self.assertNotIn("(+", a.text())
+        a.send_keys("<Esc>")
+        a.wait_for_not(r"Unsaved changes in these")
+
+    def test_two_quit_keys_in_one_write_lose_nothing(self):
+        """Ctrl-Q twice in one write (a double press, a key repeat) with copies off: the dialog
+        stays open and the app keeps running; Esc then leaves every item unsaved and unchanged."""
+        a = self.start(recovery="off")
+        self.five_items(a)
+        a.send_keys("<Esc>")
+        time.sleep(0.2)
+        a.send_keys("<C-q><C-q>")
+        a.wait_for(r"Unsaved changes in these 6 items:")
+        time.sleep(1.0)
+        a.pump()
+        self.assertTrue(a.proc.isalive(), "the second Ctrl-Q answered the quit dialog")
+        self.assertIn("Unsaved changes in these 6 items:", a.text())
+        a.send_keys("<Esc>")
+        a.wait_for_not(r"Unsaved changes in these")
+        self.assertTrue(a.proc.isalive())
+        self.assertEqual(self.disk(), "def a := 1\n")
+        a.wait_for(r"a\.lean\*")
+
+    def test_two_quit_keys_with_copies_kept_then_restart(self):
+        """Copies on and `askToSaveOnQuit = on`: Ctrl-Q twice in one write leaves the dialog open
+        (five items: a.lean and the four new files; the input has its copy); Esc, then the app is
+        killed, and the next start on the same home brings back every one of them and the input."""
+        a = self.start(ask=True)
+        self.five_items(a)
+        a.wait_until(lambda x: len(self.copies()) >= 6, "the six copies", 15)
+        a.send_keys("<Esc>")
+        time.sleep(0.2)
+        a.send_keys("<C-q><C-q>")
+        a.wait_for(r"Unsaved changes in these 5 items:")
+        time.sleep(1.0)
+        self.assertTrue(a.proc.isalive(), "the second Ctrl-Q answered the quit dialog")
+        a.send_keys("<Esc>")
+        a.wait_for_not(r"Unsaved changes in these")
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertEqual(self.disk(), "def a := 1\n")
+        b, mark = self.restart()
+        self.assertTrue(mark, "a.lean's unsaved change came back")
+        b.wait_for(r"λ> " + INPUT_RE)
+        b.send_keys("<Esc>")
+        for i in range(4):
+            b.send_keys("<C-PgDn>")
+            b.wait_for(r"text \d")
+        self.assertEqual(sorted(set(t for k, t in self.copies() if k == "untitled")),
+                         ["text %d\n" % i for i in range(4)])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

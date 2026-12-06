@@ -311,7 +311,7 @@ def timing (check : Check) : IO Unit := do
                  keystroke there (the search runs in a task)", median fk, 2 * k),
                ("find: the slowest key typed into the bar over 500,001 lines costs at most 4 × an \
                  editor keystroke there", maxOf fk, 4 * k)]
-             detail := s!"find keys {fk.map (· / 1000)} µs, editor keystroke median {k / 1000} µs" }
+             detail := s!"find keys {fk.map (·.usText)} µs, editor keystroke median {k.usText} µs" }
   IO.println s!"find bar keys over 500,001 lines: {m.detail}"
   m.report check
 

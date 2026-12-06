@@ -202,13 +202,8 @@ def logEvent (dir : System.FilePath) (line : String) : IO Unit := do
   h.putStrLn line
 
 /-- Wait (at most `ms`) until `p` holds. -/
-def waitUntil (p : IO Bool) (ms : Nat := 20000) : IO Bool := do
-  let deadline := (← IO.monoMsNow) + ms
-  repeat
-    if ← p then return true
-    if (← IO.monoMsNow) ≥ deadline then return false
-    IO.sleep 25
-  return false
+def waitUntil (p : IO Bool) (ms : Nat := 20000) : IO Bool :=
+  LeanTests.Support.waitUntil p ms (stepMs := 25)
 
 /-- Run `f` with the stand-in as `lake`, restoring the seam afterwards. -/
 def withLake {α : Type} (lake : System.FilePath) (f : IO α) : IO α := do

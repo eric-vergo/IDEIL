@@ -545,9 +545,10 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let log ← Stub.take lr
   check r "loop: F10 shows the problems panel" (sh.st.find?.isNone && sh.st.build.visible &&
     (runs log).any fun l => (l.splitOn "[Problems (0)]").length > 1) s!"{log}"
-  lr.keys.set #[.ctrl 'q', .ctrl 'q']
+  lr.keys.set #[.ctrl 'q', .ctrl 'q', .tab, .enter]
   let quit ← step lb {} sh
-  check r "loop: quit (dirty buffer, confirmed)" quit.isNone
+  check r "loop: quit (dirty buffer, confirmed by its Discard; the second Ctrl-Q answers nothing)"
+    quit.isNone
   -- In the focused infoview, Down then Enter collapses the first goal
   -- The infoview auto-shows only when the editor keeps 60 columns: 100 wide
   let ir ← Stub.new 100 20
@@ -593,8 +594,11 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let some sh ← step mb {} sh | check r "close edge" false; return
   check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
   mr.closeRef.set true
+  let some sh ← step mb {} sh | check r "step: a second close does not answer the question" false
+  check r "step: a second close does not answer the question" (sh.st.mode == .confirmQuit)
+  mr.keys.set #[.tab, .enter]
   let quit ← step mb {} sh
-  check r "step: second close quits" quit.isNone
+  check r "step: the question's Discard quits" quit.isNone
   let _ ← Stub.take mr
   let sh ← runCmds {} (platformOf mb) sh #[.setTitle "a.lean • IDEiL", .setClipboard "x y"]
   let log ← Stub.take mr

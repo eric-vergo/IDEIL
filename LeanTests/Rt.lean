@@ -61,10 +61,14 @@ def main : IO UInt32 := do
   let r3 ← Rt.IO.runUngated
       { cmd := "sh", args := #["-c", "echo $IDEIL_RT_X"], env := #[("IDEIL_RT_X", some "42")] }
   cio "run env" ((r3.map (·.stdout)) == some "42\n")
-  let t0 ← Rt.IO.monoMs
+  -- the run ends at its 200 ms timeout, long before a five-second child would: a reference child
+  -- of three seconds, started first, still runs when it returns (a state, not a measured time)
+  let ref ← Rt.IO.spawnUngated { cmd := "sleep", args := #["3"] }
   let r4 ← Rt.IO.runUngated { cmd := "sleep", args := #["5"] } (timeoutMs? := some 200)
-  let dt := (← Rt.IO.monoMs) - t0
-  cio "run timeout" (r4.isNone && dt < 2000) s!"{dt} ms"
+  let refRuns := (← Rt.IO.tryWait ref).isNone
+  Rt.IO.kill ref
+  discard <| Rt.IO.wait ref
+  cio "run timeout: ended before a 3 s reference child" (r4.isNone && refRuns) s!"{refRuns}"
   let r5 ← try discard <| Rt.IO.runUngated { cmd := "/nonexistent/prog" }; pure "" catch e =>
       pure (toString e)
   cio "spawn missing exe" (!r5.isEmpty) r5

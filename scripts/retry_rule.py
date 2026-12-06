@@ -35,8 +35,8 @@ prints one line per job (`<runner>: RETRIED: <name> (…)`, `<runner>: FLAKY: <n
 argument. `verdict` prints the word and exits 0 for RETRIED, 1 otherwise. `selftest` runs planted jobs
 through par.py and `rerun` (a check that fails once then passes, unmarked and marked; one that always
 fails) and checks that every runner above goes through this file; the Lean suites' timing stages under the list, and the
-timing units of LeanTests reading no clock outside the support module (`lean_clocks_outside_support`, with planted
-units).
+defs of LeanTests reading no clock outside the support module unless `clock-allow.txt` names them with a reason,
+and those a timing unit reaches reading none at all (`lean_clocks_outside_support`, with planted units).
 
 Python, not Lean: it runs around scripts/par.py and the shell runners before anything is built.
 """
@@ -335,11 +335,34 @@ def pty_rows_bound(rows):
 LEAN = os.path.join(os.path.dirname(HERE), "LeanTests")
 # the support module: the one place that reads a clock
 SUPPORT = os.path.join("LeanTests", "Support", "Timing.lean")
-# what reads a clock or the time of day
+# What reads a clock or the time of day: the toolchain's (`IO.monoMsNow`, `IO.monoNanosNow`, the heartbeats,
+# `Std.Time`'s `now`s), the runtime's wrappers of its C clock (`Ideil.Rt.IO.sysMonoNs` of `ideil_sys_mono_ns` in
+# c/ideil_sys.c, `monoNanos`, `monoMs`), IDEiL's own (`Recovery.nowSeconds`, `Recovery.procStart` of
+# `ideil_proc_start_us` in c/ideil_recdir.c, the GUI's event arrival stamps `NativeView.stamps` of
+# c/ideil_native_queue.c, the frame trace's `FrameTrace.stamp` / `liveStamp`). The other C clocks of c/ (the
+# pacing, the trace and the inject helpers' `clock_gettime_nsec_np`, `CACurrentMediaTime`, `systemUptime`) have
+# no Lean wrapper.
 CLOCKS = re.compile(r"\b(?:monoMsNow|monoNanosNow|getNumHeartbeats|Timestamp\.now|PlainDateTime\.now|DateTime\.now|"
-                    r"ZonedDateTime\.now|nowSeconds)\b")
+                    r"ZonedDateTime\.now|PlainDate\.now|PlainTime\.now|nowSeconds|sysMonoNs|monoNanos|monoMs|"
+                    r"procStart|NativeView\.stamps|FrameTrace\.stamp|FrameTrace\.liveStamp)\b")
+# Clocks that are not a clock call, where a simple exact pattern finds them: a process that prints the time
+# (`date`), a file's modification time read as a time (`metadata`'s `modified.sec`), and a loop that counts its
+# sleeps on one line. A loop that counts sleeps over several lines is not found (docs/design/testing.md).
+OTHER_CLOCKS = re.compile(r'\.modified\.(?:sec|nsec)\b|\bIO\.sleep\b[^\n]*\+ 1\b|\(· \+ 1\)[^\n]*\bIO\.sleep\b')
+# the same in the raw source, where a string's contents count: a process that prints the time
+DATE_PROCESS = re.compile(r'\bcmd := "(?:/bin/|/usr/bin/)?date"')
+# the one form a test may use the random bit of the support module in: bound to a name
+RUNTIME_BIT = re.compile(r"\bruntimeBit\b")
+RUNTIME_BIT_OK = re.compile(r"^\s*let [\w']+ ← (?:LeanTests\.Support\.)?runtimeBit\b")
+# a measured time's text made a string to compare, parse or search (raw source: string contents count)
+SPAN_TEXTS = r"(?:msText|usText|nsText|msFloatText|usFloatText|perSecondText)"
+_TEXT_USE = r"(?:==|!=|<|>|\.toNat|\.toInt|\.startsWith|\.endsWith|\.splitOn|\.contains|\.length|\.get)"
+TEXT_COMPARE = re.compile(r"\btoString\s*\(?\s*[\w.'()← ]*\." + SPAN_TEXTS + r"\b|\." + SPAN_TEXTS +
+                          r"\b[^}\n]*\}\"\s*" + _TEXT_USE + r"|\." + SPAN_TEXTS + r"\b\)*\s*" + _TEXT_USE)
+# the places in LeanTests that read a clock outside the support module, each with its reason
+CLOCK_ALLOW = os.path.join(HERE, "clock-allow.txt")
 # what could open an opaque value outside its module: a recursor, a cast
-OPENERS = re.compile(r"\b(?:casesOn|recOn|brecOn|binductionOn|noConfusion|unsafeCast|ptrAddrUnsafe)\b|"
+OPENERS = re.compile(r"\b(?:casesOn|recOn|brecOn|binductionOn|noConfusion|unsafeCast|ptrAddrUnsafe|sizeOf)\b|"
                      r"\b[A-Z][\w']*\.rec\b")
 DECL = re.compile(r"^(?:@\[|theorem |lemma |def |private |protected |partial |noncomputable |instance |"
                   r"structure |inductive |abbrev |class |namespace |end |section |open |set_option |initialize |"
@@ -478,25 +501,79 @@ def quoted_name(line, k):
     return j > 0 and line[j - 1] == "`"
 
 
-def lean_clocks_outside_support(top=None):
-    """The faults of the timing units: a clock read (`CLOCKS`) in a function a timing unit reaches outside the
-    support module (`SUPPORT`), and anywhere in LeanTests outside it a recursor or a cast that could open an
-    opaque value (`OPENERS`). Returns the faults as `file:line: …`."""
+def read_clock_allow(path=None):
+    """The rows of `clock-allow.txt` as {(file, def): reason}: `<file>\t<def>\t<reason>`, `#` comments and blank
+    lines skipped; a row without a reason is refused (raises ValueError)."""
+    rows = {}
+    with open(path or CLOCK_ALLOW, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.rstrip("\n")
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 3 or not parts[2].strip():
+                raise ValueError("clock-allow.txt:%d: want <file>\\t<def>\\t<reason>: %r" % (n, line))
+            rows[(parts[0], parts[1])] = parts[2]
+    return rows
+
+
+def lean_clocks_outside_support(top=None, allow=None):
+    """The faults of the clock rule in LeanTests (or the folder `top`), outside the support module (`SUPPORT`):
+
+    * a clock read (`CLOCKS`) or another clock (`OTHER_CLOCKS`) in a def that `allow` (`clock-allow.txt`) does not
+      name, and in any def a timing unit reaches, named or not;
+    * the support module's random bit used other than bound to a name (`RUNTIME_BIT_OK`);
+    * a measured time's text made a string to compare or parse (`TEXT_COMPARE`, on the raw source);
+    * a recursor or a cast that could open an opaque value (`OPENERS`), and `open private`;
+    * a row of `allow` that names no def that reads a clock (a stale row).
+
+    Returns the faults as `file:line: …`."""
+    if allow is None:
+        allow = read_clock_allow() if top is None else {}
     defs = lean_defs(top)
     seen, bad = lean_reached(defs, top)
+    used = set()
+    raw = {}
     for d in defs:
         if d[0] == SUPPORT:
             continue
+        if d[0] not in raw:
+            with open(os.path.join(os.path.dirname(top or LEAN), d[0]), encoding="utf-8") as f:
+                raw[d[0]] = f.read().split("\n")
         unit = seen.get((d[0], d[1], d[2]))
+        allowed = (d[0], d[2]) in allow
         for i, line in enumerate(d[4]):
-            if unit is not None:
-                for m in CLOCKS.finditer(line):
+            whole = raw[d[0]][d[3] + i - 1] if d[3] + i - 1 < len(raw[d[0]]) else ""
+            for m in (list(CLOCKS.finditer(line)) + list(OTHER_CLOCKS.finditer(line)) +
+                      list(DATE_PROCESS.finditer(whole))):
+                if allowed:
+                    used.add((d[0], d[2]))
+                if unit is not None:
                     bad.append("%s:%d: %s (%s): a clock read outside the support module: %s" %
                                (d[0], d[3] + i, unit, d[2], m.group(0)))
+                elif not allowed:
+                    bad.append("%s:%d: %s: a clock read outside the support module (wait with waitUntil, or a "
+                               "row in scripts/clock-allow.txt): %s" % (d[0], d[3] + i, d[2], m.group(0)))
+            if RUNTIME_BIT.search(line) and not RUNTIME_BIT_OK.search(line):
+                bad.append("%s:%d: %s: the random bit used other than bound to a name" % (d[0], d[3] + i, d[2]))
             for m in OPENERS.finditer(line):
                 if quoted_name(line, m.start()):
                     continue
                 bad.append("%s:%d: %s: opens a value outside its module: %s" % (d[0], d[3] + i, d[2], m.group(0)))
+    for root, _, files in os.walk(top or LEAN):
+        for fn in sorted(files):
+            path = os.path.join(root, fn)
+            rel = os.path.relpath(path, os.path.dirname(top or LEAN))
+            if not fn.endswith(".lean") or rel == SUPPORT:
+                continue
+            with open(path, encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    if re.match(r"^\s*open private\b", line):
+                        bad.append("%s:%d: open private: opens a value outside its module" % (rel, n))
+                    if TEXT_COMPARE.search(line):
+                        bad.append("%s:%d: a measured time's text made a string to compare or parse" % (rel, n))
+    for k in sorted(set(allow) - used):
+        bad.append("scripts/clock-allow.txt: %s %s reads no clock (a stale row)" % k)
     return sorted(set(bad))
 
 
@@ -540,6 +617,40 @@ def clockThroughHelper : IO Nat := do
   let t0 ← IO.monoNanosNow
   return t0
 def opened (s : LeanTests.Support.Span) : Nat := s.casesOn fun n => n
+def sized (s : LeanTests.Support.Span) : Nat := sizeOf s
+def productClock (check : Check) : IO Unit := do
+  let t0 ← Ideil.Rt.IO.monoMs
+  let t1 ← Ideil.Rt.IO.monoMs
+  check "product clock" (t1 - t0 < 5) ""
+def sysNs (check : Check) : IO Unit := do
+  let t0 ← Ideil.Rt.IO.sysMonoNs
+  check "sys ns" (t0 > 0) ""
+def dateProc (check : Check) : IO Unit := do
+  let o ← IO.Process.output { cmd := "date", args := #["+%s"] }
+  check "date" (o.stdout.trim.toNat! > 0) ""
+def mtimeClock (check : Check) : IO Unit := do
+  let m ← System.FilePath.metadata "/tmp/x"
+  check "mtime" (m.modified.sec > 0) ""
+def sleepCount (check : Check) : IO Unit := do
+  let flag ← IO.mkRef false
+  let n ← IO.mkRef 0
+  while !(← flag.get) do IO.sleep 1; n.modify (· + 1)
+  check "sleep count" ((← n.get) < 5) ""
+def stdTime (check : Check) : IO Unit := do
+  let t ← Std.Time.Timestamp.now
+  check "std time" (t.toSecondsSinceUnixEpoch > 0) ""
+def aliasClock (check : Check) : IO Unit := do
+  let clock := IO.monoMsNow
+  let t0 ← clock
+  check "alias" (t0 > 0) ""
+def runtimeBitUse (check : Check) : IO Unit := do
+  check "bit" ((← LeanTests.Support.runtimeBit) == 0) ""
+def textAsString (check : Check) : IO Unit := do
+  let (_, ms, _) ← LeanTests.Support.timedPure fun _ => 3
+  check "text" (toString ms.msText == "0") ""
+def untimedClock (check : Check) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  check "an untimed unit's bound" (t0 > 0) ""
 def timing (check : Check) : IO Unit := do
   ifThenCheckFalse check
   mutAcc check
@@ -547,6 +658,13 @@ def timing (check : Check) : IO Unit := do
   getElapsed check
   countPairUse (← IO.mkRef (0, 0))
   discard clockThroughHelper
+  productClock check
+  sysNs check
+  dateProc check
+  mtimeClock check
+  sleepCount check
+  stdTime check
+  aliasClock check
 def goodTiming (check : Check) : IO Unit := do
   let (n, ms, _) ← LeanTests.Support.timedPure fun _ => 3
   LeanTests.Support.boundCheck check "a bound" ms (.ofMs 5)
@@ -581,13 +699,23 @@ def selftest_timing_stages(d):
         f.write(PLANT_UNITS)
     with open(os.path.join(top, "Plant.lean"), "w", encoding="utf-8") as f:
         f.write(PLANT)
-    found = lean_clocks_outside_support(top)
-    for fn in ("ifThenCheckFalse", "mutAcc", "ifMutFalse", "getElapsed", "countPairUse", "clockThroughHelper"):
+    with open(os.path.join(top, "Opened.lean"), "w", encoding="utf-8") as f:
+        f.write("open private LeanTests.Support.Span.ns from LeanTests.Support.Timing\n")
+    found = lean_clocks_outside_support(top, allow={("LeanTests/Plant.lean", "noSuchDef"): "a stale row"})
+    for fn in ("ifThenCheckFalse", "mutAcc", "ifMutFalse", "getElapsed", "countPairUse", "clockThroughHelper",
+               "productClock", "sysNs", "dateProc", "mtimeClock", "sleepCount", "stdTime", "aliasClock"):
         if not any("(%s)" % fn in x for x in found):
             bad.append("timing unit plant: no clock read found in %s: %s" % (fn, found))
-    if not any("opened: opens a value" in x for x in found):
-        bad.append("timing unit plant: the recursor that opens a Span is not found: %s" % found)
-    if any("(goodTiming)" in x for x in found):
+    for what, want in (("the recursor that opens a Span", "opened: opens a value"),
+                       ("sizeOf of a Span", "sized: opens a value"),
+                       ("the random bit in a check", "runtimeBitUse: the random bit"),
+                       ("a time's text made a string", "a measured time's text made a string"),
+                       ("a clock read in a unit no timing unit reaches", "untimedClock: a clock read"),
+                       ("open private", "open private: opens a value"),
+                       ("a stale row of the allow-list", "noSuchDef reads no clock")):
+        if not any(want in x for x in found):
+            bad.append("timing unit plant: %s is not found: %s" % (what, found))
+    if any("(goodTiming)" in x or "goodTiming:" in x for x in found):
         bad.append("timing unit plant: a fault found in the clean unit: %s" % found)
     return bad
 

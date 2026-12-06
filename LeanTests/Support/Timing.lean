@@ -10,13 +10,15 @@ The one place where a timing unit reads a clock, and the one place where a measu
 compared with a bound. A test gets a time only as a `Span` (from `Stamp.now` and `Stamp.span`,
 `timeOf`, `timeOfPure`, `timed`, `timedPure`), whose value is private to this module: a test can
 add, subtract, scale, sum and take medians, percentiles, the least or the largest of spans, and show
-one as text, but it cannot compare one with anything. The comparison happens only in `boundCheck`,
+one (`SpanText`: rounded to three significant digits, with no equality, order or number behind it),
+but it cannot compare one with anything, and not its text either. The comparison happens only in `boundCheck`,
 `boundCheckAll`, `loadBoundTime` and `Measured.report`, which name a failed bound
 `time bound exceeded: <name>` (`timeBoundWords`). The static check `lean_clocks_outside_support`
-(`scripts/retry_rule.py`) holds every function a timing unit reaches in `LeanTests` to reading no
-clock itself (`IO.monoMsNow`, `IO.monoNanosNow` and the like) and using no recursor that could open
-a `Span`. A wait for a state
-uses `waitUntil`, which reads the clock here and returns whether the state came.
+(`scripts/retry_rule.py`) holds every function in `LeanTests` to reading no clock itself (the
+toolchain's, the runtime's and IDEiL's clock sources: `IO.monoMsNow`, `Ideil.Rt.IO.monoMs` and the
+like), unless `scripts/clock-allow.txt` names it with its reason, and every function a timing unit
+reaches to reading none at all, and to using no recursor that could open a `Span`. A wait for a
+state uses `waitUntil`, which reads the clock here and returns whether the state came.
 
 The CPU time of the test process is read from `ps -o cputime=` (user plus system time, centiseconds
 on macOS and procps): a wall-clock bound measured the load (`50k first frame < 150 ms` failed at
@@ -79,27 +81,59 @@ def least (xs : Array Span) : Span := ⟨(sorted xs).getD 0 0⟩
 /-- The longest of `xs` (zero for none). -/
 def largest (xs : Array Span) : Span := ⟨xs.foldl (fun a x => max a x.ns) 0⟩
 
-/-- The span in whole milliseconds, as text (`"12"`). -/
-def msText (a : Span) : String := toString (a.ns / 1000000)
+end Span
 
-/-- The span in whole microseconds, as text (`"1234"`). -/
-def usText (a : Span) : String := toString (a.ns / 1000)
+/-- A span shown for a reader (`Span.msText` and the like): its value rounded to three significant
+digits (`1234567` µs shows as `1230000`), with no unit. It has no equality, no order and no way back
+to a number; a test can only show it (`ToString`, string interpolation), so the text of a measured
+time decides no check, and its digits are not the time's exact value. -/
+structure SpanText where
+  private mk ::
+  /-- The text. -/
+  private text : String
 
-/-- The span in nanoseconds, as text. -/
-def nsText (a : Span) : String := toString a.ns
+instance : ToString SpanText := ⟨fun t => t.text⟩
 
-/-- The span in milliseconds with a fraction, as text (`"1.234500"`). -/
-def msFloatText (a : Span) : String := toString (a.ns.toFloat / 1000000)
+/-- `n` rounded to its three most significant digits (`123456` to `123000`; under 1000 unchanged). -/
+private def sig3 (n : Nat) : Nat := Id.run do
+  let mut p := 1
+  while n / p ≥ 1000 do p := p * 10
+  return (n + p / 2) / p * p
 
-/-- The span in microseconds with a fraction, as text. -/
-def usFloatText (a : Span) : String := toString (a.ns.toFloat / 1000)
+/-- `x` rounded to three significant digits, as text (`1.23`, `0.0456`, `123`). -/
+private def sig3Float (x : Float) : String :=
+  if x ≤ 0 then "0" else
+  let e := Float.floor (Float.log10 x)
+  let scale := Float.pow 10 (2 - e)
+  let r := Float.round (x * scale) / scale
+  if e ≥ 2 then toString r.toUInt64.toNat else
+  -- (the digits after the point that three significant digits need)
+  let places := (2 - e).toUInt64.toNat
+  let whole := r.floor.toUInt64.toNat
+  let frac := ((r - r.floor) * Float.pow 10 places.toFloat).round.toUInt64.toNat
+  let fs := toString frac
+  s!"{whole}.{String.ofList (List.replicate (places - min places fs.length) '0')}{fs}"
 
-/-- `n` items in `a`, as items per second, as text (`"1234"`; `"∞"` for no time). -/
-def perSecondText (a : Span) (n : Nat) : String :=
-  if a.ns == 0 then "∞" else toString (n * 1000000000 / a.ns)
+namespace Span
 
-/-- A span shows as whole microseconds with ` µs`. -/
-instance : ToString Span := ⟨fun a => s!"{a.usText} µs"⟩
+/-- The span in milliseconds, three significant digits, as text (`"12"`, `"1230"`). -/
+def msText (a : Span) : SpanText := ⟨toString (sig3 (a.ns / 1000000))⟩
+
+/-- The span in microseconds, three significant digits, as text (`"1230"`). -/
+def usText (a : Span) : SpanText := ⟨toString (sig3 (a.ns / 1000))⟩
+
+/-- The span in nanoseconds, three significant digits, as text. -/
+def nsText (a : Span) : SpanText := ⟨toString (sig3 a.ns)⟩
+
+/-- The span in milliseconds with a fraction, three significant digits, as text (`"1.23"`). -/
+def msFloatText (a : Span) : SpanText := ⟨sig3Float (a.ns.toFloat / 1000000)⟩
+
+/-- The span in microseconds with a fraction, three significant digits, as text. -/
+def usFloatText (a : Span) : SpanText := ⟨sig3Float (a.ns.toFloat / 1000)⟩
+
+/-- `n` items in `a`, as items per second, three significant digits, as text (`"∞"` for no time). -/
+def perSecondText (a : Span) (n : Nat) : SpanText :=
+  ⟨if a.ns == 0 then "∞" else toString (sig3 (n * 1000000000 / a.ns))⟩
 
 end Span
 
@@ -142,8 +176,10 @@ def waitUntil (cond : IO Bool) (limitMs : Nat) (stepMs : Nat := 10) : IO Bool :=
   return false
 
 /-- `0` or `1`, which the compiler cannot know: a unit sizes its work with it so that the work is
-not computed once at compile time. (One bit, so that no time can be read through it.) -/
-def runtimeBit : IO Nat := return (← IO.monoMsNow) % 2
+not computed once at compile time. It is a random bit (`IO.getRandomBytes`), never a clock's, so
+nothing about a time can be read through it; the static rule takes it only bound to a name
+(`let t ← runtimeBit`, `scripts/retry_rule.py`). -/
+def runtimeBit : IO Nat := return ((← IO.getRandomBytes 1).get! 0).toNat % 2
 
 /-- `[[H:]M:]S.cc` (ps's `cputime`) in milliseconds. -/
 def parseCpuTime (t : String) : Option Nat := do
