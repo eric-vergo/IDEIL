@@ -11,7 +11,8 @@ rendered pages and the chapter's first page, written by the release itself from 
     proved-pages.py selftest
 
 SITE is a rendered manual (`html-multi`), phase-A data; OUT is the sealed build's `out/` (the
-verdict: `proved.tsv`, `ProvedProperties.lean`); MANUAL is the committed `manual/` folder.
+verdict: `proved.tsv`, `proved-subjects.tsv`, `ProvedProperties.lean`); MANUAL is the committed
+`manual/` folder.
 
 `check` parses every page of SITE with the standard library's HTML parser and requires:
 
@@ -21,8 +22,9 @@ verdict: `proved.tsv`, `ProvedProperties.lean`); MANUAL is the committed `manual
   page;
 * the theorems the chapter shows: each docstring block (`<div class="namedocs">`) of a chapter
   page names its declaration in its permalink (`find/?domain=Verso.Genre.Manual.doc&name=<name>`);
-  the set of these names is exactly the set of theorems of `proved.tsv` (module and theorem), each
-  shown once, on its module's page, with the label `theorem` and with the same name as the first
+  the set of these names is exactly the verdict's theorems (`read_verdict`: the rows of
+  `proved-subjects.tsv`, which must be the docstrings `ProvedProperties.lean` shows), each shown
+  once, on its module's page, with the label `theorem` and with the same name as the first
   constant of its signature (what the reader sees as the theorem's name);
 * no page outside the chapter shows a docstring block of a declaration under `IdeilProofs.` or
   carries a theorem module's section anchor;
@@ -172,9 +174,12 @@ def pages(site):
 
 
 def read_verdict(out):
-    """The verdict's theorems: [(module, title, [(full name, theorem)])] in proved.tsv's order of
-    first appearance, from OUT/proved.tsv (a theorem listed for several IDEiL modules once)."""
-    groups, seen = {}, set()
+    """The verdict's theorems: [(module, title, [(full name, theorem)])]. The theorems are the rows
+    of OUT/proved-subjects.tsv (every public theorem, those about Lean's own operations included),
+    which must be the `{docstring ...}` entries of OUT/ProvedProperties.lean, in that file's order;
+    each belongs to the longest module of OUT/proved.tsv that its name starts with, and the groups
+    come in proved.tsv's order with its titles."""
+    titles = {}
     with open(os.path.join(out, "proved.tsv"), encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
@@ -182,16 +187,30 @@ def read_verdict(out):
             parts = line.rstrip("\n").split("\t")
             if len(parts) != 4 or not re.fullmatch(r"IdeilProofs(\.[A-Za-z0-9_]+)+", parts[1]):
                 raise Refused(f"proved.tsv: a row of another form: {line[:80]!r}")
-            mod, title, thm = parts[1], parts[2], parts[3]
-            full = f"{mod}.{thm}"
-            g = groups.setdefault(mod, (title, []))
-            if g[0] != title:
-                raise Refused(f"proved.tsv: two titles for {mod}")
-            if full not in seen:
-                seen.add(full)
-                g[1].append((full, thm))
-    if not groups:
-        raise Refused("proved.tsv lists no theorem")
+            if titles.setdefault(parts[1], parts[2]) != parts[2]:
+                raise Refused(f"proved.tsv: two titles for {parts[1]}")
+    names = []
+    with open(os.path.join(out, "proved-subjects.tsv"), encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#") or not line.strip():
+                continue
+            n = line.split("\t", 1)[0]
+            if not n.startswith("IdeilProofs.") or n in names:
+                raise Refused(f"proved-subjects.tsv: a row of another form: {line[:80]!r}")
+            names.append(n)
+    with open(os.path.join(out, "ProvedProperties.lean"), encoding="utf-8") as f:
+        shown = re.findall(r"^\{docstring (\S+)\}$", f.read(), re.M)
+    if sorted(shown) != sorted(names) or len(set(shown)) != len(shown):
+        raise Refused("ProvedProperties.lean and proved-subjects.tsv do not list the same theorems")
+    groups = {m: (t, []) for m, t in titles.items()}
+    for n in shown:
+        mods = [m for m in titles if n.startswith(m + ".")]
+        if not mods:
+            raise Refused(f"the theorem {n} belongs to no module of proved.tsv")
+        m = max(mods, key=len)
+        groups[m][1].append((n, n[len(m) + 1:]))
+    if not names:
+        raise Refused("the verdict lists no theorem")
     return [(m, t, ts) for m, (t, ts) in groups.items()]
 
 
@@ -413,7 +432,12 @@ def selftest():
                     "a_two?\nIdeil.B\tIdeilProofs.B\tThe B part\tb_one\n")
         with open(os.path.join(out, "ProvedProperties.lean"), "w") as f:
             f.write('#doc (Manual) "Proved Properties" =>\n%%%\ntag := "proved-properties"\n%%%\n\n'
-                    "IDEiL has *theorems* with `code` & <tags>.\n\n* one\n  more\n* two\n\n# The A part\n")
+                    "IDEiL has *theorems* with `code` & <tags>.\n\n* one\n  more\n* two\n\n# The A part\n"
+                    "{docstring IdeilProofs.A.a_one}\n{docstring IdeilProofs.A.a_two?}\n"
+                    "{docstring IdeilProofs.A.core_lemma}\n# The B part\n{docstring IdeilProofs.B.b_one}\n")
+        with open(os.path.join(out, "proved-subjects.tsv"), "w") as f:
+            f.write("# header\nIdeilProofs.A.a_one\tIdeil.A.f\nIdeilProofs.A.a_two?\tIdeil.A.f\n"
+                    "IdeilProofs.A.core_lemma\t\nIdeilProofs.B.b_one\tIdeil.B.g\n")
         with open(os.path.join(src, "Manual.lean"), "w") as f:
             f.write('#doc (Manual) "Root" =>\n\n{include 1 Manual.Guide}\n\n{include 1 Manual.ProvedProperties}\n')
         with open(os.path.join(src, "Manual", "Guide.lean"), "w") as f:
@@ -434,7 +458,7 @@ def selftest():
                   f"{CHAPTER}/index.html": '<h1 id="proved-properties">P</h1>',
                   f"{CHAPTER}/The-A-part/index.html":
                       f'<section id="proved-{slug("IdeilProofs.A")}">' + block("IdeilProofs.A.a_one")
-                      + block("IdeilProofs.A.a_two?") + "</section>",
+                      + block("IdeilProofs.A.a_two?") + block("IdeilProofs.A.core_lemma") + "</section>",
                   f"{CHAPTER}/The-B-part/index.html":
                       f'<section id="proved-{slug("IdeilProofs.B")}">' + block("IdeilProofs.B.b_one") + "</section>"}
 

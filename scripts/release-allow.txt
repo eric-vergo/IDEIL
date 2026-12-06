@@ -23,6 +23,7 @@ role Ideil/Project/Library.lean [Oo]wner
 role Ideil/Project/ThemeImport.lean owner probe
 # The names of macOS's own services that the release's sandbox refuses (their names, not a role).
 role scripts/release-build.sh com\.apple\.[a-z.]*agent
+role docs/design/proofs-package.md com\.apple\.cfprefsd\.agent
 role Ideil/Core/LineDiff.lean owner of the log
 role Ideil/Term/Vt.lean [Tt]he owner writes
 role manual/Manual/Architecture/UiThemes.lean owner

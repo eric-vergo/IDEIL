@@ -595,8 +595,8 @@ scripts", below).
   `ps -E`, which reads the environment of every program but Apple's own, or has its current folder or
   program under phase A's trees, by `lsof -d cwd,txt`); this exit check is a best-effort report, and a
   daemon that runs an Apple program, drops the token and leaves the trees is not seen. Then
-  `scripts/release-data.py take` copies phase A's output into phase C's private folder (`c/data`,
-  which phase A cannot write): it walks the tree through folder descriptors (`openat` with
+  `scripts/release-data.py take` copies phase A's output into phase C's private folder (its
+  `data` folder, which phase A cannot write): it walks the tree through folder descriptors (`openat` with
   `O_NOFOLLOW`, so a link swapped in during the walk is not followed) and accepts only regular files
   and folders (no link, FIFO, socket or device, no setuid, setgid or sticky bit, one hard link), names
   of ASCII letters, digits, `.`, `_`, `-`, `@` and `,` (the honest manual, the Reference, the icon set
