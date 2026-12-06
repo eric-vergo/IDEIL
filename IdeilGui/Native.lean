@@ -154,6 +154,9 @@ opaque rlSetImeRect (x y w h : UInt32) (before : @& String) (taken : UInt32) : I
 /-- True if the close button of the window was pressed after the last call (the window does not
 close by itself). Main thread. -/
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
+/-- Makes the app a regular app in front, its window key (`c/ideil_gui_nwin.m`); nothing in a
+background instance. Main thread. -/
+@[extern "ideil_gui_activate"] opaque rlActivate : IO Unit
 /-- The render size in device pixels (`c/ideil_gui_win.c`). The caller divides it by the cell size
 to get the grid. Main thread. -/
 @[extern "ideil_gui_size"] opaque rlRenderSize : IO (UInt32 × UInt32)
@@ -618,6 +621,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   systemLight := return some (← rlSystemLight)
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose
+  bringForward := rlActivate
   size := do
     let (w, h) ← rlRenderSize
     let (cw, ch) ← cellSize.get

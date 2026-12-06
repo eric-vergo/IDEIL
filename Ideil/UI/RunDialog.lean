@@ -89,6 +89,32 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     (s0.withMessage "Moving the Comparator challenge into Comparator/Main/…",
       #[.io (.comparatorMigrate r true)])
 
+/-- The words the lead line of a dialog's list (`Dialog.listLead`) gets when the list does not fit:
+how to see the rest (Page Down and the wheel in the terminal, the wheel in the GUI). -/
+def listHint (gui : Bool) : String :=
+  if gui then " (the list scrolls: use the wheel)" else " (the list scrolls: Page Down)"
+
+/-- The open dialog's list lead line (`Dialog.listLead`) with `listHint` when its body does not fit
+the box (`PxDialog.scrollMax` in the GUI, `Dialog.cellScrollMax` in the terminal), and as written
+when it fits. The lead line already says how many items there are (`State.listLines`), so a list
+that cannot show every item at once says that it scrolls. The work is that of one layout of the
+dialog; nothing changes without a dialog that lists items. -/
+def fitListHint (s : State) : State :=
+  match s.dialog? with
+  | some d =>
+    match d.listLead with
+    | some (i, lead) =>
+      let gui := s.pxGeom.isSome
+      let over (t : String) : Bool :=
+        let s' := s.openDialog { d with body := d.body.set! i t }
+        if gui then PxDialog.scrollMax s' > 0
+        else (s'.dialog?.map (·.cellScrollMax s.cols s.rows)).getD 0 > 0
+      let hinted := lead ++ listHint gui
+      let t := if over hinted then hinted else lead
+      if d.body[i]? == some t then s else s.openDialog { d with body := d.body.set! i t }
+    | none => s
+  | none => s
+
 /-- The keys when a dialog is open. The dialog is modal, so it takes all other keys.
 
 * Left, Right and Tab (Shift-Tab) move the selection.

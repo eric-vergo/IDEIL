@@ -195,7 +195,8 @@ def crashHead (sh : Shell) : IO Backup := do
   let st := sh.st
   let c := st.buf.cur
   return { kind := .file, path := (Path.normPath (st.absPath st.doc.path)).toString,
-           root := ← copyRoot st, time := ← Ideil.Project.Recovery.nowSeconds,
+           root := ← copyRoot st, owner := (← Ideil.Project.Recovery.self).name,
+           time := ← Ideil.Project.Recovery.nowSeconds,
            mtime := st.doc.mtime, group := if st.isSplit then st.activeGroup else 0,
            index := st.active, line := c.line, col := c.col }
 

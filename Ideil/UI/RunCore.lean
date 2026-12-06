@@ -151,53 +151,55 @@ def quitCommand (s : State) : State × Array Cmd :=
 
 /-- The quit found unsaved items that the open record (`quitNamed`) does not name and whose text is
 in no current recovery copy (`missing`, from `QuitRule.mustName` in the shell). IDEiL does not
-quit, and asks about those items, as VS Code does when a backup fails at quit. The record then
-names them too (`QuitRule.Named.union`), so the answer acts on exactly what this dialog showed.
+quit, and asks about those items, as VS Code does when a backup fails at quit. The dialog lists
+every one of them on a line of its own, with why it has no copy (`QuitRule.listed`: the input of
+the Scratchpad first), and the record then names them too (`QuitRule.Named.union`), so the answer
+acts on exactly what the dialogs showed.
 
 When the only such item is the Scratchpad's input, Save All cannot save it: the dialog is
 `inputOnlyDialog` (`[Quit] [Cancel]`). Else it has the `[Save All] [Discard] [Cancel]` of the quit
 dialog:
 
-* Save All saves each unsaved tab, then quits when each save succeeded (else IDEiL stays open,
-  and the message names the files not saved). The quit after it checks again, so an input that has
-  no copy is asked about alone.
-* Discard (or the quit key again) quits. It discards the changes of what the record names, and
-  keeps the copies of everything else.
+* Save All (or Ctrl-S) saves each unsaved tab, then quits when each save succeeded (else IDEiL
+  stays open, and the message names the files not saved). The quit after it checks again, so an
+  input that has no copy is asked about alone.
+* Discard quits. It discards the changes of what the record names, and keeps the copies of
+  everything else. No quit key answers the dialog.
 * Cancel stays open. -/
 def uncopiedQuit (s : State) (missing : Array QuitRule.Entry) : State :=
+  let missing := QuitRule.listed missing
   let names := missing.map (·.name)
-  let shown := ", ".intercalate (names.toList.take 2)
-  let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
-  let first := (missing[0]?.map fun e => s!"{e.name}: {e.why}.").getD ""
   let s := { s with mode := .confirmQuit, quitKeeps := s.quitNamed.isEmpty,
                     quitUncopiedAsked := true, quitNamed := s.quitNamed.union missing }
   if missing.all (·.item == .input) then
     let why := (missing[0]?.map (·.why)).getD s.scratchUnkeptWhy
     { s with message := s.inputOnlyPrompt }.openDialog (State.inputOnlyDialog why)
   else
-  let prompt := s!"No recovery copy of {shown}{more}. {s.keyOf .quit} again discards, \
-    {s.keyOf .save} saves all, Esc cancels"
+  let lead := "No recovery copy could be written for"
+  let body := match missing with
+    | #[e] => State.listLines lead #[e.name] ++ #[s!"{e.name}: {e.why}."]
+    | _ => State.listLines lead (missing.map fun e => s!"{e.name}: {e.why}")
+  let prompt := s!"No recovery copy of {State.namesInLine names}. {s.quitKeysText}"
   { s with message := prompt }.openDialog
-    { title := "Quit",
-      body := #[s!"No recovery copy could be written for {shown}{more}.", first,
-                "Your changes will be lost if you don't save them."],
-      buttons := #[("Save All", .saveAll), ("Discard", .discard), ("Cancel", .cancel)],
-      keys := #[(.ctrl 's', 0), (.ctrl 'q', 1)] }
+    (({ title := "Quit", body := body ++ #["Your changes will be lost if you don't save them."],
+        buttons := #[("Save All", .saveAll), ("Discard", .discard), ("Cancel", .cancel)],
+        keys := #[(.ctrl 's', 0)] } : Dialog).withListLead 0 missing.size)
 
 /-- The quit could not remove the recovery copies of `names` (a folder that cannot be changed, a
-disk error), so it tells the user before it ends. With `recorded`, IDEiL wrote a marker beside the
-recovery folder that makes the next start skip those copies; else nothing could be written, and
-the next start restores them. `[Quit] [Cancel]`: Quit (or the quit key) ends IDEiL. -/
+disk error), so it tells the user before it ends, listing each one on a line of its own. With
+`recorded`, IDEiL wrote a marker beside the recovery folder that makes the next start skip those
+copies; else nothing could be written, and the next start restores them. `[Quit] [Cancel]`: Enter
+on Quit ends IDEiL; no quit key answers the dialog. -/
 def removeFailedQuit (s : State) (names : Array String) (recorded : Bool) : State :=
-  let shown := ", ".intercalate (names.toList.take 3)
-  let more := if names.size > 3 then s!" (+{names.size - 3})" else ""
   let next := if recorded then "The next start does not restore them."
     else "The next start restores them, because IDEiL could not record this."
+  let lead := "IDEiL could not remove the recovery copies of"
   { s with mode := .confirmQuit, quitRemoveTold := true,
-           message := s!"Recovery copies not removed: {shown}{more}. {next}" }.openDialog
-    { title := "Quit",
-      body := #[s!"IDEiL could not remove the recovery copies of {shown}{more}.", next],
-      buttons := #[("Quit", .discard), ("Cancel", .cancel)], keys := #[(.ctrl 'q', 0)] }
+           message := s!"Recovery copies not removed: {State.namesInLine names}. {next} \
+             Enter quits, Esc cancels" }.openDialog
+    (({ title := "Quit", body := State.listLines lead names ++ #[next],
+        buttons := #[("Quit", .discard), ("Cancel", .cancel)] } : Dialog).withListLead 0
+      names.size)
 
 end State
 

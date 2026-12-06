@@ -58,7 +58,8 @@ open Ideil.Core
 inductive Mode where
   /-- The edit mode: keys go to the focused pane or the overlay. -/
   | normal
-  /-- Ctrl-Q was pressed with unsaved changes. The editor waits for a second Ctrl-Q or Esc. -/
+  /-- A quit asks first (`State.quitAsks`). The quit dialog waits for its own buttons (Enter on the
+  selected one, Ctrl-S for Save All) or Esc; no quit request answers it (`State.quitDialogOpen`). -/
   | confirmQuit
   /-- The key reference is shown (F1). `State.helpScroll` is its first row. -/
   | help

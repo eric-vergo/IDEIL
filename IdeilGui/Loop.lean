@@ -864,7 +864,14 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }
   let (sh, evs) ← zoomEvents pf sh evs
   let evs ← appearanceEvents b sh evs
-  tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh
+  let r ← tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh
+  -- a close request (the close button, the system's quit at a log-out) that must ask: the window
+  -- comes forward, as any macOS app with unsaved documents does (a background instance never
+  -- activates: `Backend.bringForward` does nothing there)
+  if evs.any (· matches .closeRequest) then
+    if let some sh' := r then
+      if sh'.st.quitDialogOpen then b.bringForward
+  return r
 
 /-- With `IDEIL_GUI_TRACE=1`, a start phase on stderr as `gui-launch <monotonic ms> <phase>`. Thus
 the time to the menu bar splits into its parts. -/

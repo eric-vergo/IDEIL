@@ -1,8 +1,9 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The native window: an NSWindow with the native view (c/ideil_native_view.m) as its content, resizable,
- * with a minimum size and a title, and its delegate. The close button asks, it does not close
- * (windowShouldClose: notes it for Lean); the key window's changes are the
+ * with a minimum size and a title, and its delegate, which is also the app's. The close button asks, it does
+ * not close (windowShouldClose: notes it for Lean), and so does a quit request of the system
+ * (applicationShouldTerminate: notes the same and cancels; Lean quits itself); the key window's changes are the
  * focus (a lost focus also forgets the modifier keys held); a live resize is noted between its start and
  * end, and each size the view takes calls the resized hook. A hidden window (the test programs') is opened
  * only in a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m): that file keeps the app
@@ -14,7 +15,7 @@
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
-@interface IdeilWindowWatch : NSObject <NSWindowDelegate> @end
+@interface IdeilWindowWatch : NSObject <NSWindowDelegate, NSApplicationDelegate> @end
 /* The window: it can become key and main also while minimised, so Accessibility still names it a
  * standard window (AXStandardWindow) then, as it does for a window that is on the screen. */
 @interface IdeilWindow : NSWindow @end
@@ -26,6 +27,8 @@ static NSWindow *g_win; static IdeilWindowWatch *g_watch; static IdeilView *g_vi
 static int g_hidden, g_close, g_focused, g_live, g_resizes;
 @implementation IdeilWindowWatch
 - (BOOL)windowShouldClose:(NSWindow *)w { g_close = 1; return NO; }  /* Lean decides; noted until read */
+/* the system's quit (the Dock's Quit, a log-out): the close request Lean reads, then IDEiL quits itself */
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a { g_close = 1; return NSTerminateCancel; }
 - (void)windowDidBecomeKey:(NSNotification *)n { g_focused = 1; }  /* the focus came */
 - (void)windowDidResignKey:(NSNotification *)n { g_focused = 0; ideil_native_keys_reset(); }  /* the focus went */
 - (void)windowWillStartLiveResize:(NSNotification *)n { g_live = 1; }  /* the user drags an edge */
@@ -45,7 +48,7 @@ int ideil_native_window_open(int w, int h, const char *title, int hidden) {
     NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
   if (!g_win) return 0;
   g_win.releasedWhenClosed = NO; g_win.title = @(title); g_win.contentMinSize = NSMakeSize(400, 300);
-  g_win.acceptsMouseMovedEvents = YES; g_watch = [IdeilWindowWatch new]; g_win.delegate = g_watch;
+  g_win.acceptsMouseMovedEvents = YES; g_watch = [IdeilWindowWatch new]; g_win.delegate = g_watch; NSApp.delegate = g_watch;
   g_view = (__bridge_transfer IdeilView *)ideil_native_view_new(w, h);
   g_win.contentView = g_view; [g_win makeFirstResponder:g_view];
   [g_win makeKeyAndOrderFront:nil];  /* a background instance parks it as it is ordered in */

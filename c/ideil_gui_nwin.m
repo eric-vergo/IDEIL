@@ -41,6 +41,9 @@ LEAN_EXPORT lean_obj_res ideil_gui_poll(lean_obj_arg w) {
 LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the close button was pressed (read once) */
   uint32_t o[8] = {0}, *q = o; MAIN(ideil_native_state(q);); return lean_io_result_mk_ok(lean_box(o[4] ? 1 : 0));
 }
+LEAN_EXPORT lean_obj_res ideil_gui_activate(lean_obj_arg w) {  /* the app in front (never in a background instance) */
+  MAIN(ideil_gui_cocoa_activate();); return lean_io_result_mk_ok(lean_box(0));
+}
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
   MAIN(ideil_gui_unload(); ideil_native_close(););
   return lean_io_result_mk_ok(lean_box(0));

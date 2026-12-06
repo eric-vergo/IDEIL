@@ -106,6 +106,10 @@ structure Dialog where
   /-- The first body line that the GUI shows when the body is taller than the dialog can be
   (`PxDialog.scrollMax`). The wheel over the dialog moves it. -/
   scroll : Nat := 0
+  /-- The body line that leads a list of named items (its index and its text as written), when the
+  dialog lists several (the quit dialogs). When the list does not fit, that line also says so
+  (`State.fitListHint`). -/
+  listLead : Option (Nat × String) := none
 deriving Repr, BEq, Inhabited
 
 namespace Dialog

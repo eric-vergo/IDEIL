@@ -11,6 +11,7 @@ import Ideil.UI.RunDisk
 import Ideil.UI.FileTree
 import Ideil.UI.App.ImageStore
 import Ideil.UI.ImageManifest
+import Ideil.UI.RunDialog
 
 /-!
 # Shell file work
@@ -143,11 +144,12 @@ def copyLabel (p : System.FilePath) : IO String := do
   let f := p.fileName.getD p.toString
   return ((f.splitOn "-").drop 1 |> "-".intercalate) |>.trimAscii.toString
 
-/-- Removes the copy `p`. True when it is gone. A copy that is still there afterwards (the folder
+/-- Removes the copy `p` (through this instance's folder held open when it is there,
+`Recovery.removeCopyFile`). True when it is gone. A copy that is still there afterwards (the folder
 cannot be changed, a disk error) is recorded in `removeFailures` under the name of what it kept
 (`copyLabel`); one that is gone is taken out of that list. -/
 def removeCopy (p : System.FilePath) : IO Bool := do
-  try Ideil.Rt.IO.remove p catch _ => pure ()
+  try Ideil.Project.Recovery.removeCopyFile p catch _ => pure ()
   if ← Ideil.Rt.IO.fileExists p then
     let name ← copyLabel p
     removeFailures.modify fun fs => if fs.any (·.1 == p) then fs else fs.push (p, name)
@@ -159,7 +161,7 @@ def removeCopy (p : System.FilePath) : IO Bool := do
 it. It records how the write ended (`copyOutcomes` by the path of the copy, `copyReports` by
 `name`). The result is one of these:
 
-* written and read back (`Recovery.writeChecked`);
+* written, with this instance as its `owner`, and read back (`Recovery.writeChecked`);
 * a text over `Backup.maxTextBytes` bytes, not written;
 * the failure. -/
 def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
@@ -176,7 +178,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
           | .text t => pure t
         if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
-        Ideil.Project.Recovery.writeChecked p ({ head with text, time }).encode.toUTF8
+        let owner := (← Ideil.Project.Recovery.self).name
+        Ideil.Project.Recovery.writeChecked p ({ head with text, time, owner }).encode.toUTF8
         pure .written
       catch e => pure (.failed (toString e))
     copyOutcomes.modify (·.insert p.toString (sig, r))
@@ -194,17 +197,26 @@ def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) (head : Backup := {
   writeCopyLater { path := p, head, src := .buffer d.buf d.doc.crlf d.doc.finalNewline, sig := 0,
                    item := .tab p.toString }
 
-/-- After `p` was saved, its recovery copy is removed, whoever wrote it. It can be a copy of this
-session, or a copy of an earlier session that File ▸ Restore from Recovery Copy brought back. The
-saved file is newer, and else IDEiL offers a stale copy over it the next time. A removal that fails
-is recorded (`removeCopy`), and the quit tells about it. -/
+/-- The copies of earlier sessions that the user was told about or loaded (`openMessage`, File ▸
+Restore from Recovery Copy): a save of their file removes them (`dropRecoveryOf`). No other copy of
+another instance is removed by a save, so a copy that an instance which ended left of a file that
+this one saves stays for the next start, which offers it. -/
+initialize toldCopies : IO.Ref (Array System.FilePath) ← IO.mkRef #[]
+
+/-- After `p` was saved, its recovery copy is removed: this instance's copy of it, and each copy
+of an earlier session of that file that the user was told about or loaded (`toldCopies`). The
+saved file is newer, and else IDEiL offers a stale copy over it the next time. A copy of a live
+instance, or one the user was never shown, is never removed. A removal that fails is recorded
+(`removeCopy`), and the quit tells about it. -/
 def dropRecoveryOf (p : System.FilePath) : IO Unit := do
   let some r ← Ideil.Project.Recovery.path? p | return
   waitRecoveryWrites
-  if ← Ideil.Rt.IO.fileExists r then
-    copyNames.modify fun m => if m.contains r.toString then m
-      else m.insert r.toString (p.fileName.getD p.toString)
-    discard <| removeCopy r
+  let told := (← toldCopies.get).filter (·.fileName == r.fileName)
+  for c in #[r] ++ told do
+    if ← Ideil.Rt.IO.fileExists c then
+      copyNames.modify fun m => if m.contains c.toString then m
+        else m.insert c.toString (p.fileName.getD p.toString)
+      if ← removeCopy c then toldCopies.modify (·.filter (· != c))
 
 /-- The bytes that a save writes. -/
 def diskText (s : State) : String :=
@@ -475,20 +487,29 @@ def openUrl (url : String) : IO Unit := do
 /-- The message shown on open, in this order:
 
 * a load error;
-* a leftover recovery copy, with the path of the copy. This does not include `restoring`, the copies
-  that a start restores without help;
+* a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder, or
+  of an instance that no longer runs), with the path of the copy. This does not include
+  `restoring`, the copies that a start restores without help. A copy that a quit discarded and
+  could not remove (`Recovery.isMarked`) is named as such, never as one to restore; any other is
+  named with how to load it, and a save of the file then removes it (`toldCopies`);
 * `extra`. -/
 def openMessage (doc : Document) (extra : String) (restoring : Array String := #[]) :
     IO String := do
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
-  if let some rp ← Ideil.Project.Recovery.path? doc.path then
-    if !restoring.contains rp.toString && (← Ideil.Rt.IO.fileExists rp) then
-      let temp ← match rp.parent with
-        | some d => Ideil.Project.Recovery.inTemp d
-        | none => pure false
-      let place := if temp then s!"{rp}, in the temporary folder until a restart" else rp.toString
+  let left := (← Ideil.Project.Recovery.leftovers doc.path).filter (!restoring.contains ·.toString)
+  if let some rp := left[0]? then
+    let temp ← match ← Ideil.Project.Recovery.root with
+      | some d => Ideil.Project.Recovery.inTemp d
+      | none => pure false
+    let place := if temp then s!"{rp}, in the temporary folder until a restart" else rp.toString
+    if ← Ideil.Project.Recovery.isMarked rp then
+      parts := parts.push
+        (s!"A recovery copy of {doc.displayName} that a quit discarded is still there (it could " ++
+          s!"not be removed; the next start removes it, and it is not restored) (the copy: {place})")
+    else
+      toldCopies.modify fun cs => if cs.contains rp then cs else cs.push rp
       parts := parts.push
         ("Recovery copy from a crash: File: Restore from Recovery Copy loads it, a save drops it" ++
           s!" (the copy: {place})")
@@ -764,54 +785,128 @@ def keepCopies (sh : Shell) : IO Shell := do
   waitRecoveryWrites
   noteCopyResults sh
 
+/-- The text that the copy `w` must hold now: its tab's text as a save writes it, or the input. -/
+def wantedText (w : WantedCopy) : String :=
+  match w.src with
+  | .buffer buf crlf nl => Document.fromLf crlf (Document.serialize buf nl)
+  | .text t => t
+
+/-- Why the copy of `w` on disk does not hold what it must (`none`: it does). The copy is read
+again (through this instance's folder held open, without following a link) and compared with the
+text it must hold (`wantedText`) and with this instance as its `owner`. The reasons, as a dialog
+says them:
+
+* the recovery folder was moved or replaced while IDEiL ran (`Recovery.heldCurrent`);
+* the copy was removed;
+* it was replaced by a link or by something that is not a file;
+* it is damaged (it does not decode, `Backup.decode`, with why);
+* it holds another text, or names another owner. -/
+def copyTrouble (w : WantedCopy) (owner : String) : IO (Option String) := do
+  let held ← Ideil.Project.Recovery.heldFor w.path
+  if let some h := held then
+    if let some why ← Ideil.Project.Recovery.heldCurrent h then return some why
+  let some st ← (try pure (some (← Ideil.Rt.IO.lstat w.path)) catch _ => pure none)
+    | return some "its recovery copy was removed"
+  if st.kind != .file then
+    return some "its recovery copy was replaced by a link or by something that is not a file"
+  let cap := Backup.maxHeaderBytes + Backup.maxTextBytes
+  let raw ← try
+      match held with
+      | some h => pure (Except.ok (← Ideil.Project.Recovery.readHeld h
+          (w.path.fileName.getD "") cap))
+      | none => pure (.ok (← Ideil.Rt.IO.readBytes w.path cap))
+    catch e => pure (.error (toString e))
+  match raw with
+  | .error e => return some s!"its recovery copy cannot be read ({e})"
+  | .ok raw =>
+  match Backup.decode raw with
+  | .error why => return some s!"its recovery copy is damaged ({why})"
+  | .ok b =>
+    if b.owner != owner then return some "its recovery copy names another IDEiL as its owner"
+    if b.text != wantedText w then return some "its recovery copy holds another text"
+    return none
+
 /-- The check of every quit that is not a signal's (`Cmd.quit`, and the quit after the Save All of
 a quit dialog). The record of the quit dialog (`State.quitNamed`, empty when no dialog asked) says
 what the user chose to discard. These are the steps:
 
-1. The copy of each unsaved item that the record does not name is written now when its text changed
-   after its last copy, and read back (`writeWanted`, then `waitRecoveryWrites`).
-2. Each such item without a current copy now (`QuitRule.mustName` of `quitEntries`) stops the quit:
-   the result is the shell with the dialog that names them (`State.uncopiedQuit`, which adds them to
-   the record), and `false`. The quit waits for the user.
-3. The copies of what the record names are removed, and each copy of this shell that nothing keeps
-   (`clearRecovery`); so are the copies whose removal failed earlier (`removeFailures`), unless a
-   kept item wants them.
-4. When a copy is still there, it is recorded in the marker beside the recovery folder
+1. The items the quit keeps are `QuitRule.keeps` of the record. The copy of each is written now when
+   its text changed after its last copy (`writeWanted`, then `waitRecoveryWrites`).
+2. Each kept copy is then read again and compared with the text it must hold and its owner
+   (`copyTrouble`); one that differs, is missing or is not a file (another program changed it, the
+   folder was swapped) is written again and read back. Only an item whose copy still fails that
+   check is not current, with the true reason.
+3. Each kept item without a current copy (`QuitRule.mustName`) stops the quit: the result is the
+   shell with the dialog that names them (`State.uncopiedQuit`, which adds them to the record), and
+   `false`. The quit waits for the user.
+4. The copies of `QuitRule.removes` (what the record names) are removed, and each copy of this
+   shell that no kept item has (`clearRecovery`); so are the copies whose removal failed earlier
+   (`removeFailures`), unless a kept item has them.
+5. When a copy is still there, it is recorded in the marker beside the recovery folder
    (`Recovery.markDiscarded`), so that the next start does not restore it. The first time, the
    result is the shell with the dialog that names those copies (`State.removeFailedQuit`) and
    `false`; after that, the quit goes on.
 
-Else the result is `true`: every unsaved item is saved, named by the record, or in a current copy.
--/
+Else the result is `true`: every unsaved item is saved, named by the record, or in a current copy,
+and this instance's folder is removed when it keeps no copy (`Recovery.releaseOwn`). -/
 def quitChecked (sh : Shell) : IO (Shell × Bool) := do
   let named := sh.st.quitNamed
   let mut sh := sh
   let plan ← copyPlan sh.st
-  let kept := plan.wanted.filter fun (w, _) => !named.has w.item
+  let keptItems := QuitRule.keeps named (← quitEntries sh.st)
+  let kept := plan.wanted.filter fun (w, _) => keptItems.contains w.item
+  -- what the content check found for each kept copy (`none`: current)
+  let mut checked : Array (QuitRule.Item × Option String) := #[]
   if !(← recoveryOff) && sh.st.recoveryOn then
     sh ← writeWanted (warnUncopiable sh plan.skipped) kept
     waitRecoveryWrites
+    let owner := (← Ideil.Project.Recovery.self).name
+    let mut again : Array (WantedCopy × String × String) := #[]
+    for (w, name) in kept do
+      match ← copyTrouble w owner with
+      | none => checked := checked.push (w.item, none)
+      | some why => again := again.push (w, name, why)
+    for (w, name, _) in again do writeCopyLater w name
+    waitRecoveryWrites
+    let outs ← copyOutcomes.get
+    for (w, _, why) in again do
+      match ← copyTrouble w owner with
+      | none => checked := checked.push (w.item, none)
+      | some now =>
+        let failed := match outs[w.path.toString]? with
+          | some (_, r@(.failed _)) | some (_, r@.tooLarge) => r.why
+          | _ => now
+        checked := checked.push (w.item, some s!"{why}, and writing it again failed ({failed})")
     sh ← noteCopyResults sh
-  let missing := QuitRule.mustName named (← quitEntries sh.st)
+  let entries := (← quitEntries sh.st).map fun e =>
+    match checked.find? (·.1 == e.item) with
+    | some (_, none) => { e with copy := .current, why := "" }
+    | some (_, some why) => { e with copy := .failed, why }
+    | none => e
+  let missing := QuitRule.mustName named entries
   if !missing.isEmpty then
-    return ({ sh with st := sh.st.uncopiedQuit missing, needFrame := true }, false)
-  let keep := kept.map (·.1.path)
+    let st := sh.st.uncopiedQuit missing
+    return ({ sh with st := st.fitListHint, needFrame := true }, false)
+  let copyOf (i : QuitRule.Item) : Option System.FilePath :=
+    (plan.wanted.find? (·.1.item == i)).map (·.1.path) <|>
+      (plan.skipped.find? (·.item == some i)).bind (·.copy)
+  let keep := (QuitRule.keeps named entries).filterMap copyOf
   sh ← clearRecovery sh (keep := some keep)
   -- the copies of what the record named that this shell did not write (an older copy)
-  let namedCopies := (plan.wanted.filter fun (w, _) => named.has w.item).map (·.1.path) ++
-    (plan.skipped.filter fun u => (u.item.map named.has).getD false).filterMap (·.copy)
-  for p in namedCopies do
+  for p in (QuitRule.removes named entries).filterMap copyOf do
     if ← Ideil.Rt.IO.fileExists p then discard <| removeCopy p
   -- the removals that failed earlier (a save's), again
   for (p, _) in ← removeFailures.get do
     if keep.contains p then removeFailures.modify (·.filter (·.1 != p))
     else discard <| removeCopy p
   let failed ← removeFailures.get
-  if failed.isEmpty then return (sh, true)
+  if failed.isEmpty then
+    Ideil.Project.Recovery.releaseOwn
+    return (sh, true)
   let recorded ← Ideil.Project.Recovery.markDiscarded (failed.map (·.1))
   if sh.st.quitRemoveTold then return (sh, true)
   let st := sh.st.removeFailedQuit (failed.map (·.2)) recorded
-  return ({ sh with st, needFrame := true }, false)
+  return ({ sh with st := st.fitListHint, needFrame := true }, false)
 
 /-- Schedules the copies after a change of an unsaved buffer at `now` (ms). They are due
 `recoveryMs` after the change, and at most `recoveryMaxMs` after the first change that is not copied

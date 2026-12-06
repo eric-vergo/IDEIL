@@ -379,11 +379,14 @@ def revealAfterKey (s before : State) (cmds : Array Cmd) : State :=
 /-- The key reducer with modifiers. It clears the transient message on each key, then dispatches on
 the mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
-  -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes; the
-  -- quit key it has no answer for closes it unanswered and quits (VS Code quits from its dialogs),
-  -- so the quit is never swallowed: at once while copies are kept, else through the quit question
+  -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes. The
+  -- quit key never answers a quit question (`quitDialogOpen`: it is ignored there, as VS Code's
+  -- modal dialog takes no quit shortcut), so a double press or a key repeat loses nothing; on any
+  -- other dialog it closes it unanswered and quits (at once while copies are kept, else through
+  -- the quit question)
   match s.dialog? with
   | some d =>
+    if k == .ctrl 'q' && s.quitDialogOpen then (s, #[]) else
     if k == .ctrl 'q' && (d.keyButton? (.ctrl 'q')).isNone then
       let (s', cmds) := Command.quit.run s.closeRequestDialog
       (s'.normalizeFocus, cmds)
@@ -403,7 +406,8 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .confirmQuit =>
       match k with
-      | .ctrl 'q' => (s, #[Cmd.quit])
+      -- a quit request never answers the quit question
+      | .ctrl 'q' => (s, #[])
       -- Save All from the prompt: the saves, then the quit when every save succeeded
       | .ctrl 's' => ({ s with mode := .normal, message := "" }, #[Cmd.saveAll, Cmd.quitIfSaved])
       | .esc => ({ s with mode := .normal, message := "" }, #[])
@@ -421,10 +425,10 @@ popups. Then `c` runs as its key does, with the same clean-up as `keyEvent`. The
 (Find from the menu focuses it again). -/
 def menuCommand (s : State) (c : Command) : State × Array Cmd :=
   s.recordThen c true fun s =>  -- the menu bar records the command (MRU)
-  -- Quit chosen again while the quit prompt is up quits, as `Ctrl-Q` does there;
+  -- Quit chosen while the quit question is up does nothing (a quit request never answers it);
   -- Close Tab again while the close prompt is up closes
   match s.mode, c with
-  | .confirmQuit, .quit => (s, #[Cmd.quit])
+  | .confirmQuit, .quit => (s, #[])
   | .confirmClose i, .closeTab => let (s, c) := s.closeTabNow i; (s.clearMessage, c)
   -- Edit ▸ Paste (Cmd-V's menu item) pastes into an open quick pick's query
   | .normal, .paste =>
@@ -503,8 +507,10 @@ def typedBreak (s : State) (tab : Bool) : State × Array Cmd :=
 /-- The event reducer, without the work on the title (see `update`):
 
 * Keys go to `keyEvent` (Shift-Tab does nothing).
-* `.closeRequest` quits at once when recovery copies are kept (`closeRequestQuit`). Otherwise, it is
-  Ctrl-Q, after a dialog without an answer for Ctrl-Q closes (`closeRequestDialog`).
+* `.closeRequest` (the close button, a quit request of the system) does nothing while a quit
+  question is open (`quitDialogOpen`). Else it quits at once when recovery copies are kept
+  (`closeRequestQuit`). Otherwise, it is Ctrl-Q, after a dialog without an answer for Ctrl-Q
+  closes (`closeRequestDialog`).
 * `.resize` is `State.resize`.
 * `.tick` records the clock, and runs the navigation tick (engine answers, the hover of the mouse at
   rest).
@@ -521,9 +527,12 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- CSI Z
   | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m
   | .key k m => s.keyEvent k m
-  -- with recovery copies kept: quit at once, never held up by a dialog (`closeRequestQuit`);
-  -- without: the quit key, after a dialog without an answer for it closed (`closeRequestDialog`)
-  | .closeRequest => s.closeRequestQuit.getD (s.closeRequestDialog.updateKey (.ctrl 'q'))
+  -- a quit question that is open takes no quit request (`quitDialogOpen`); else, with recovery
+  -- copies kept: quit at once, never held up by another dialog (`closeRequestQuit`); without: the
+  -- quit key, after a dialog without an answer for it closed (`closeRequestDialog`)
+  | .closeRequest =>
+    if s.quitDialogOpen then (s, #[])
+    else s.closeRequestQuit.getD (s.closeRequestDialog.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .compose c => ({ s with composition := c }, #[])
   | .replace n => s.replaceBefore n
@@ -770,6 +779,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
   -- the recent messages stay for Notifications: Show Recent Messages after the line is cleared
   let s' := s'.noteRecentMessage
+  -- a dialog's list says when it scrolls (the window's size can change it)
+  let s' := s'.fitListHint
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 /-- The step after a batch of events went through `update`. Both shells call it one time for each

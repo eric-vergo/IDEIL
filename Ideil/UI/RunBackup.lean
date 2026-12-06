@@ -236,13 +236,16 @@ def closeRequestQuit (s : State) : Option (State × Array Cmd) :=
                    overlay := none }, #[.quit])
   else none
 
-/-- What a close request does to an open dialog before the quit key runs:
+/-- True if a quit question is open: a dialog in `Mode.confirmQuit` (the quit dialog, the
+no-recovery-copy dialog, the input's dialog, the dialog of copies that could not be removed). No
+quit request answers it: the quit key, the menu's Quit, the close button and a quit request of the
+system are ignored while it is open, and only its own buttons and their keys answer it. -/
+def quitDialogOpen (s : State) : Bool :=
+  s.mode == .confirmQuit && s.dialog?.isSome
 
-* The quit question keeps its own `Ctrl-Q`, which then quits without a save.
-* Any other dialog (the trust prompt, a question about a delete or a tab close) closes without an
-  answer, as a menu command closes it.
-
-Thus a dialog that has no answer for `Ctrl-Q` never takes the request. -/
+/-- What a close request does to an open dialog before the quit key runs: any dialog other than a
+quit question (the trust prompt, a question about a delete or a tab close) closes without an
+answer, as a menu command closes it. A quit question never gets here (`quitDialogOpen`). -/
 def closeRequestDialog (s : State) : State :=
   match s.dialog? with
   | some d =>

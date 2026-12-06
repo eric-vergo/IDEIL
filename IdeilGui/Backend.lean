@@ -86,6 +86,9 @@ structure Backend where
   shouldClose : IO Bool
   /-- Current size in cells, `(cols, rows)`. -/
   size : IO (Nat × Nat)
+  /-- Brings the app and its window to the front (a quit that must ask after a close request of the
+  system). It does nothing in a background instance (`IDEIL_GUI_BACKGROUND=1`). -/
+  bringForward : IO Unit := pure ()
   /-- Closes the window and frees what the backend holds. This is the last call. -/
   shutdown : IO Unit
   /-- Keys after the last call, with modifiers. This is what the loop reads. -/

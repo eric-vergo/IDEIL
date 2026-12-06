@@ -203,12 +203,20 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
     waitRecoveryWrites  -- (a copy a task is writing is read once written)
-    -- the copy's text, when it reads as a copy (`Backup.decode`)
-    let text ← match ← Ideil.Project.Recovery.path? p with
-      | some rp => if ← Ideil.Rt.IO.fileExists rp then
-          (try pure ((Backup.decode (← Ideil.Rt.IO.readBytes rp)).toOption.map (·.text))
-           catch _ => pure none) else pure none
-      | none => pure none
+    -- the copy's text, when it reads as a copy (`Backup.decode`): this instance's copy of the
+    -- file, else the newest copy of an earlier session (`Recovery.leftovers`), which a save of the
+    -- file then removes (`toldCopies`)
+    let own ← match ← Ideil.Project.Recovery.path? p with
+      | some rp => pure (if ← Ideil.Rt.IO.fileExists rp then #[rp] else #[])
+      | none => pure #[]
+    let cands := own ++ (← Ideil.Project.Recovery.leftovers p)
+    let mut text := none
+    for rp in cands do
+      if let .ok (some b) ← Ideil.Project.Recovery.readCopy rp then
+        text := some b.text
+        unless own.contains rp do
+          toldCopies.modify fun cs => if cs.contains rp then cs else cs.push rp
+        break
     let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
     sh := { sh with jobs := sh.jobs.push t }
   -- write the theme file

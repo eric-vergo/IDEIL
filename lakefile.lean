@@ -16,7 +16,8 @@ example `lake build ideil-gui ideil-test ideil-gui-test`.
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
-  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`) make the static library `libideil_c`.
+  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`, `c/ideil_recdir.c`) make the static
+  library `libideil_c`.
   Lake links it into each executable of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`), the test build.
 * `ideil-engine`: the elaboration engine. The editor also starts it as a supervised worker
@@ -207,6 +208,8 @@ c_objects leanInc
   | ideil_save_o "ideil_save.c"
   -- a process's resident memory and CPU time, read in this process (`Ideil.Rt.Proc.sample`)
   | ideil_procinfo_o "ideil_procinfo.c"
+  -- the recovery folder held open: copies made relative to it, a process's start time
+  | ideil_recdir_o "ideil_recdir.c"
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
@@ -242,8 +245,9 @@ extern_lib libideil_c pkg := do
   let o11 ← ideil_rmtree_o.fetch
   let o12 ← ideil_procinfo_o.fetch
   let o13 ← ideil_save_o.fetch
+  let o14 ← ideil_recdir_o.fetch
   buildStaticLib (pkg.staticLibDir / name)
-    #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13]
+    #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14]
 
 /-! ## Lean libraries and executables -/
 

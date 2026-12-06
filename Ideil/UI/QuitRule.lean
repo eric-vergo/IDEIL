@@ -76,6 +76,17 @@ structure Named where
   input : Bool := false
 deriving BEq, Repr, Inhabited
 
+/-- The record that names exactly the items `is`: the paths of their tabs, in order, and the
+Scratchpad's input when `is` holds it. A dialog's record is made by this function from the items
+it lists (`State.quitItems`, `State.uncopiedQuit`). -/
+def Named.ofItems (is : Array Item) : Named :=
+  { tabs := is.filterMap fun | .tab p => some p | .input => none, input := is.contains .input }
+
+/-- The entries of `es` in the order a dialog lists them: the Scratchpad's input first (a fixed
+place that the list never scrolls away at its opening), then the tabs in the order of `es`. -/
+def listed (es : Array Entry) : Array Entry :=
+  es.filter (·.item == .input) ++ es.filter (·.item != .input)
+
 /-- True if the record names nothing. -/
 def Named.isEmpty (n : Named) : Bool := n.tabs.isEmpty && !n.input
 

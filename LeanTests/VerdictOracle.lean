@@ -2625,11 +2625,12 @@ def silentText (check : Check) : IO Unit := do
     (!positive m) s!"{repr m}"
 
 /-- The settle check (`EngineBridge.unrest?`) does not call the bridge at rest while an answer of a
-round of questions about the inputs that takes back a statement waits to be read
-(`Shared.inputsAnswers`: no answer, or an input that changed), even for a key that gave no answer
-before: such an answer takes the statement back only at the next poll, and a reader that asserted
-rest in between would read a mark of an earlier confirmation. An answer that confirms does not
-keep it from rest (the periodic round goes on at rest). -/
+round of questions about the inputs that changes what the marks say waits to be read
+(`Shared.inputsAnswers`: no answer, or an input that changed, even for a key that gave no answer
+before; or a confirmation for a key that gave no answer before, `Shared.inputsSilent`): such an
+answer acts only at the next poll, and a reader that asserted rest in between would read marks that
+are about to change. Any other answer that confirms does not keep it from rest (the periodic round
+goes on at rest). -/
 def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
   let path := tmp / "A.lean"
   IO.FS.writeFile path "def a := 1\n"
@@ -2657,6 +2658,16 @@ def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
   check "verdict oracle: an unread answer that an input changed waits too; one that confirms not"
     (changed == some "an answer about the inputs waits" &&
       confirms != some "an answer about the inputs waits") s!"{changed} {confirms}"
+  -- a confirmation for an engine that gave no answer before: once read, its marks can come back
+  br.sh.inputsSilent.modify fun ks => if ks.contains "" then ks else ks.push ""
+  br.sh.inputsAnswers.modify (·.push (answer (some (.unchanged 3))))
+  let silentConfirms ← EngineBridge.unrest? br s
+  discard <| br.sh.inputsAnswers.swap #[]
+  let silentRead ← EngineBridge.unrest? br s
+  check "verdict oracle: an unread answer that confirms the inputs of an engine that gave no \
+      answer before keeps the bridge from rest, and once read that reason is gone"
+    (silentConfirms == some "an answer about the inputs waits" &&
+      silentRead != some "an answer about the inputs waits") s!"{silentConfirms} {silentRead}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
