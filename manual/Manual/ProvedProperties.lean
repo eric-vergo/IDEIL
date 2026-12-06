@@ -125,12 +125,16 @@ each run:
   errors. The script then writes the SHA-256 of each built file into a seal manifest.
 * The release script (`scripts/release-build.sh`) makes the app bundle in three phases. First, a
   sandbox runs the steps that this check does not read: the pictures, the manual, the books and
-  the generator. These steps can write only to their own folder. Then the sealed build runs. Then
-  trusted scripts put the bundle together from the sealed programs. As its last step, the release
-  script compares each program of the bundle with its digest in the seal manifest.
-* The check says nothing about the generator library and the other data of the bundle. It says
-  nothing about what the engine processes do with the code of a project. The tests of the gate
-  run on the build of the developer, not on the sealed build.
+  the generator. These steps can write only to their own folder, and they cannot read the home
+  folder. Then the sealed build runs. Then trusted scripts put the bundle together from the sealed
+  programs. A trusted script compares this chapter in the bundle with the verdict, and writes the
+  first page of the chapter from the verdict. As its last step, the release script compares each
+  program of the bundle with its digest in the seal manifest.
+* The check says nothing about the generator library and the other data of the bundle, except the
+  list of theorems in this chapter. It says nothing about what the engine processes do with the
+  code of a project. The tests of the gate run on the build of the developer, not on the sealed
+  build. Only the release gives the guarantee of the check, because the gate runs near tests that
+  have no sandbox.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.
 * Each declaration of the built modules is exported with all that it uses. Then con-leche, the
