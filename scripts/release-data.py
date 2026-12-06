@@ -15,6 +15,7 @@ the repository, the bundle's description and the signature policy (docs/design/p
     release-data.py plist COMMITTED OUT --version V --identity ID
     release-data.py entitlements PROGRAM OUT
     release-data.py tools TRUSTED-BASE SCRIPT...
+    release-data.py remove ROOT NAME           ROOT/NAME removed through folder descriptors
     release-data.py selftest
 
 Every value that comes from the repository or from phase A is hostile bytes here: a name, a file's
@@ -57,6 +58,10 @@ position or a path join without a containment check.
   committed `mac/Info.plist` holds exactly that key set (so no launch setting such as
   `LSEnvironment` can come from the commit); `entitlements` writes the entitlements a program is
   signed with.
+* `remove` removes ROOT/NAME (phase A's tree, the private copy, the self-check's copy: the
+  release's clean-up) through folder descriptors (`remove_entry`): no link is followed, no entry
+  on another device is entered, each folder's user flags and mode are changed only through its
+  own descriptor, and an entry that cannot be removed is named and left.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
   an absolute path or not on the trusted base's tool list (its `#tool <path>` lines).
@@ -65,6 +70,7 @@ Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
 Python, not Lean: it runs in the release's trusted phases, before any IDEiL program of the release
 may run, as the system's Python with no site packages and no environment.
 """
+import ctypes
 import hashlib
 import importlib.util
 import json
@@ -359,6 +365,96 @@ def write_dir(dest_fd, path):
             fd = nfd
     finally:
         os.close(fd)
+
+
+USER_FLAGS = 0x0000FFFF
+
+
+def clear_user_flags(fd, st):
+    """Clear the user flags (`uchg`, `uappnd`, ...) of the entry open at fd (st its status) with
+    fchflags(2) on the descriptor, so no path is followed; the system flags stay."""
+    if st.st_flags & USER_FLAGS:
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.fchflags(fd, ctypes.c_uint(st.st_flags & ~USER_FLAGS)) != 0:
+            raise OSError(ctypes.get_errno(), "fchflags")
+
+
+def remove_entry(parent_fd, name, dev, probs, rel):
+    """Remove the entry name of the folder open at parent_fd, through folder descriptors only: a
+    folder is opened with `O_NOFOLLOW | O_DIRECTORY`, checked to be the entry that was looked at and
+    on the device dev, its user flags cleared and its mode made 0700 by its descriptor
+    (fchflags, fchmod), its entries removed first (unlinkat, never following a link: a link is
+    unlinked itself), then removed (rmdir relative to its parent). An entry on another device or
+    one that changes while it is removed is left, and each such entry or failed removal is a line
+    of probs (rel names it); nothing is retried another way."""
+    try:
+        st = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    if st.st_dev != dev:
+        probs.append(f"{rel}: on another device; left")
+        return
+    if stat.S_ISDIR(st.st_mode):
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        except OSError as e:
+            probs.append(f"{rel}: not opened as a folder ({e.strerror}); left")
+            return
+        try:
+            fst = os.fstat(fd)
+            if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):
+                probs.append(f"{rel}: changed while it was removed; left")
+                return
+            clear_user_flags(fd, fst)
+            os.fchmod(fd, 0o700)
+            for n in os.listdir(fd):
+                remove_entry(fd, n, dev, probs, f"{rel}/{n}")
+        except OSError as e:
+            probs.append(f"{rel}: {e.strerror or e}; left")
+            return
+        finally:
+            os.close(fd)
+        try:
+            os.rmdir(name, dir_fd=parent_fd)
+        except OSError as e:
+            probs.append(f"{rel}: not removed ({e.strerror}); left")
+        return
+    try:
+        os.unlink(name, dir_fd=parent_fd)
+        return
+    except PermissionError:
+        pass
+    except OSError as e:
+        probs.append(f"{rel}: not removed ({e.strerror}); left")
+        return
+    if not (stat.S_ISREG(st.st_mode) or stat.S_ISFIFO(st.st_mode)):
+        probs.append(f"{rel}: not removed (its flags); left")
+        return
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        try:
+            fst = os.fstat(fd)
+            if (fst.st_dev, fst.st_ino) == (st.st_dev, st.st_ino):
+                clear_user_flags(fd, fst)
+        finally:
+            os.close(fd)
+        os.unlink(name, dir_fd=parent_fd)
+    except OSError as e:
+        probs.append(f"{rel}: not removed ({e.strerror}); left")
+
+
+def remove(root, name):
+    """The `remove` command: remove ROOT/NAME (`remove_entry`, staying on ROOT's device); the
+    problems, none when it is gone."""
+    probs = []
+    if "/" in name or name in ("", ".", ".."):
+        return [f"{name!r}: not one name"]
+    rfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        remove_entry(rfd, name, os.fstat(rfd).st_dev, probs, name)
+    finally:
+        os.close(rfd)
+    return probs
 
 
 def load_manifest(path):
@@ -1079,6 +1175,11 @@ def run(argv):
             print(p)
         if not probs:
             print(f"release-data: {len(seen)} system tools, each by its absolute path and on the list")
+        return 1 if probs else 0
+    if cmd == "remove" and len(rest) == 2:
+        probs = remove(rest[0], rest[1])
+        for p in probs:
+            print(p)
         return 1 if probs else 0
     if cmd == "selftest" and not rest:
         return selftest()
