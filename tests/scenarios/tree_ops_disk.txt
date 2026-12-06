@@ -15,6 +15,8 @@ key F6
 key C-p
 type >Explorer: Rename
 key Enter
+# the Rename prompt itself (its accept row), before typing: the tab's name is on screen already
+expect \[Rename\]
 expect Old\.lean
 type New.lean
 key Enter
@@ -28,6 +30,7 @@ key Home
 key C-p
 type >Explorer: New Folder
 key Enter
+expect \[Create\]
 type sub
 key Enter
 expect ▸ sub|▾ sub
@@ -36,6 +39,7 @@ run test -d proj/sub
 key C-p
 type >Explorer: New File
 key Enter
+expect \[Create\]
 type T.lean
 key Enter
 expect_row -1 T\.lean

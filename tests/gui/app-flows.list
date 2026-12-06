@@ -40,6 +40,7 @@ recover-nohome
 saveconflict
 hotexit
 hotexit-quit
+system-quit
 quit-save-all
 bidi
 books

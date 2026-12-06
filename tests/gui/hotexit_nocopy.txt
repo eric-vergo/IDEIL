@@ -1,7 +1,8 @@
 # Hot exit when the copy cannot be written (tests/gui/app-flows.sh flow hotexit-quit, second part): the recovery
 # folder cannot be written (mode 0500). The failed copy is said while typing; the close button (the quit a log-out
-# or a restart of macOS also sends) and the menu's Quit ask about the unsaved buffer instead of quitting; Discard
-# then quits. The Scratchpad's unrun input, which no copy keeps either, is named after the file.
+# or a restart of macOS also sends) and the menu's Quit ask about the unsaved buffer instead of quitting. While the
+# question is open, the close button, the quit key and the menu's Quit answer nothing (it stays); its Discard (Tab,
+# then Enter) quits. The Scratchpad's unrun input, which no copy keeps either, is named first, then the file.
 resize 140 40
 wait 500
 type -- not kept
@@ -13,10 +14,21 @@ type #eval 6 * 7
 expect scratch = #eval 6 * 7
 quit
 expect overlay = dialog Quit [Save All, Discard, Cancel]
-expect message ~ Unsaved changes in ok.lean, the Scratchpad's input
+expect message ~ Unsaved changes in the Scratchpad's input, ok.lean
 key Esc
 expect overlay = none
 expect dirty = true
 menu IDEiL Quit IDEiL
 expect overlay = dialog Quit [Save All, Discard, Cancel]
+close
+wait 500
+expect overlay = dialog Quit [Save All, Discard, Cancel]
 key C-q
+wait 300
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+menu IDEiL Quit IDEiL
+wait 300
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect dirty = true
+key Tab
+key Enter

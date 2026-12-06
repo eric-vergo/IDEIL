@@ -76,23 +76,29 @@ export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
 # variable whose value is a path in the real home or a `:` list of paths with one there (XDG_*
 # folders, a tool's cache folder), except those the suites need from it (`_hi_keep`): the toolchain
 # (ELAN_HOME, the suite toolchain), the Python user site, the browser cache, IDEIL_* settings, and
-# PATH, PWD and OLDPWD. A value with a blank or a `=` is a setting, not a path, and stays. The Python
-# twin is home_isolate.scrub().
+# PATH, PWD and OLDPWD, IDEIL_REAL_HOME, and an IDEIL_* setting that names this checkout or the
+# toolchain (a fixture, the suite toolchain); an IDEIL_HOME or another IDEIL_* setting naming a folder
+# of the real home elsewhere goes. A value is a path when it starts with `/` and holds no `=` (a path
+# with blanks is one); anything else is a setting and stays. The Python twin is home_isolate.scrub().
 export ZDOTDIR="$HOME"
 unset BASH_ENV ENV PROMPT_COMMAND USER_ZDOTDIR
 if [ -n "${_hi_first:-}" ]; then
-  _hi_keep=" HOME CFFIXED_USER_HOME ZDOTDIR ELAN_HOME PYTHONUSERBASE PLAYWRIGHT_BROWSERS_PATH PATH PWD OLDPWD "
+  _hi_keep=" HOME CFFIXED_USER_HOME ZDOTDIR ELAN_HOME PYTHONUSERBASE PLAYWRIGHT_BROWSERS_PATH PATH PWD OLDPWD IDEIL_REAL_HOME "
+  _hi_co="$(cd "$_hi_dir/.." && pwd)"
   for _hi_n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
     case "$_hi_keep" in *" $_hi_n "*) continue ;; esac
-    case "$_hi_n" in IDEIL_*) continue ;; esac
     eval "_hi_v=\${$_hi_n-}"
-    case "$_hi_v" in *" "* | *=*) continue ;; esac
+    case "$_hi_v" in /*) ;; *) continue ;; esac
+    case "$_hi_v" in *=*) continue ;; esac
+    case "$_hi_n" in IDEIL_*)
+      case "$_hi_v" in "$_hi_co" | "$_hi_co"/* | "$ELAN_HOME" | "$ELAN_HOME"/*) continue ;; esac ;;
+    esac
     case "$_hi_v" in
       "$IDEIL_REAL_HOME" | "$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME" | *:"$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME":*)
         unset "$_hi_n" ;;
     esac
   done
-  unset _hi_n _hi_v _hi_keep
+  unset _hi_n _hi_v _hi_keep _hi_co
 fi
 unset _hi_first
 # The toolchain every suite runs under (docs/design/testing.md): the one this

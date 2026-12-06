@@ -12,7 +12,7 @@ type x
 expect q\.lean\*
 # Ctrl-Q: the quit dialog over the editor, the message line as before; [Cancel] by mouse keeps the app
 key C-q
-expect Unsaved changes in q\.lean\. Ctrl-S saves all, Tab then Enter discards, Esc cancels
+expect Unsaved changes in q\.lean\. Ctrl-S saves all, Tab and Enter discard, Esc cancels
 expect_row 9 ┌─ Quit ─
 expect_row 10 Unsaved changes in q\.lean\.
 expect_row 11 \[Save All\] \[Discard\] \[Cancel\]

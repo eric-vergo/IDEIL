@@ -22,7 +22,7 @@
 #define S(o) lean_string_cstr(o)
 /* hold : UInt64 → String → Bool → IO UInt64 -- the folder `name` relative to the held folder `dfd`
  * (2^64 - 1: `name` is a path), made with mode 0700 when `create` and missing, opened with
- * O_DIRECTORY | O_NOFOLLOW (a link at `name` fails), owned by this user (else EACCES), set to 0700 */
+ * O_DIRECTORY | O_NOFOLLOW (a link at `name` fails), owned by this user (else EACCES); its mode is kept */
 LEAN_EXPORT lean_obj_res ideil_dir_hold(uint64_t dfd, b_lean_obj_arg name, uint8_t create, lean_obj_arg w) {
   int at = dfd == UINT64_MAX ? AT_FDCWD : (int)dfd;
   if (create && mkdirat(at, S(name), 0700) != 0 && errno != EEXIST) return ERR(errno);
@@ -32,7 +32,6 @@ LEAN_EXPORT lean_obj_res ideil_dir_hold(uint64_t dfd, b_lean_obj_arg name, uint8
   if (fstat(fd, &st) != 0) e = errno;
   else if (!S_ISDIR(st.st_mode)) e = ENOTDIR;
   else if (st.st_uid != getuid()) e = EACCES;
-  else if (fchmod(fd, 0700) != 0) e = errno;
   if (e) { close(fd); return ERR(e); }
   return OK(lean_box_uint64((uint64_t)fd));
 }

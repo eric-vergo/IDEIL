@@ -102,8 +102,8 @@ def run (check : Check) : IO Unit := do
     let (q1, _) := update qs (.key (.ctrl 'q') { ctrl := true })
     check "quit prompt names the files"
       (q1.mode == .confirmQuit && q1.message ==
-        "Unsaved changes in 4 items, listed in the dialog. Ctrl-S saves all, Tab then Enter \
-          discards, Esc cancels" &&
+        "Unsaved changes in 4 items, listed in the dialog. Ctrl-S saves all, Tab and Enter \
+          discard, Esc cancels" &&
         (q1.dialog?.map (·.body)) == some #["Unsaved changes in these 4 items:", "  a.lean",
           "  b.lean", "  c.lean", "  d.lean"]) s!"{q1.message} {(q1.dialog?.map (·.body))}"
     let (q2, c2) := update q1 (.key (.ctrl 's') { ctrl := true })
@@ -113,7 +113,7 @@ def run (check : Check) : IO Unit := do
     let gw := (update { qs with isGui := true } (.key (.ctrl 'w') { ctrl := true })).1
     let want (k : String) := if System.Platform.isOSX then s!"Cmd-{k}" else s!"Ctrl-{k}"
     check "GUI prompts name Cmd keys on macOS"
-      ((gq.message.splitOn s!"{want "S"} saves all, Tab then Enter discards").length == 2 &&
+      ((gq.message.splitOn s!"{want "S"} saves all, Tab and Enter discard").length == 2 &&
        (gw.message.splitOn s!"{want "W"} again closes").length == 2 &&
        (State.changedOnDiskMessage { qs with isGui := true }).startsWith
          s!"File changed on disk since it was opened. {want "S"} again")

@@ -235,7 +235,8 @@ name (`heldCurrent`): when the folder, or the recovery folder above it, was move
 link, copies cannot be written now, and IDEiL says so (a quit asks). -/
 
 /-- `c/ideil_recdir.c`: holds the folder `name` relative to the held folder `dfd` (`2^64 - 1`: a
-path), made with mode 0700 when `create`, never through a link, owned by this user. -/
+path), made with mode 0700 when `create`, never through a link, owned by this user; its mode is
+kept. -/
 @[extern "ideil_dir_hold"]
 private opaque dirHoldRaw (dfd : UInt64) (name : @& String) (create : Bool) : IO UInt64
 
@@ -297,8 +298,9 @@ def ensureRoot (d : System.FilePath) : IO Unit := do
 
 /-- This instance's folder `d` held open: the one held before, when it is still current
 (`heldCurrent`); else, the first time, the recovery folder above it made (`ensureRoot`) and opened
-without following a link, then `d` made in it and opened the same way (each owned by this user,
-mode 0700). Throws when `d` cannot be held, or when the folder held before was moved or replaced. -/
+without following a link, then `d` made in it (mode 0700) and opened the same way (each owned by
+this user; a mode is never changed, so a folder made read-only stays so and takes no copy). Throws
+when `d` cannot be held, or when the folder held before was moved or replaced. -/
 def hold (d : System.FilePath) : IO Held := do
   if let some h ← heldRef.get then
     if h.path == d then

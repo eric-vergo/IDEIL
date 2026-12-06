@@ -112,7 +112,7 @@ def Dialog.withListLead (d : Dialog) (i n : Nat) : Dialog :=
 /-- The keys of a quit dialog on the message line, after its names. The dialog takes no quit key:
 Ctrl-S (Cmd-S) saves all, Tab and then Enter runs the next button, Esc cancels. -/
 def State.quitKeysText (s : State) : String :=
-  s!"{s.keyOf .save} saves all, Tab then Enter discards, Esc cancels"
+  s!"{s.keyOf .save} saves all, Tab and Enter discard, Esc cancels"
 
 /-- The quit dialog when the only unsaved text is the Scratchpad's input, which no recovery copy
 keeps (`why`) and Save All cannot save: `[Quit] [Cancel]`, with Cancel selected. Tab and then
@@ -126,8 +126,8 @@ def State.inputOnlyDialog (why : String) (extra : Array String := #[]) : Dialog 
 
 /-- The message line of `inputOnlyDialog`. -/
 def State.inputOnlyPrompt (_s : State) : String :=
-  "The Scratchpad's input has no recovery copy and cannot be saved. Tab then Enter quits and \
-    loses it, Esc cancels"
+  "The Scratchpad's input has no recovery copy and cannot be saved. Tab and Enter quit and \
+    lose it, Esc cancels"
 
 /-- The quit confirmation on the message line. It names the unsaved items (`quitNames`, in one
 line: `namesInLine`), with the input of the Scratchpad first when a quit will lose it. It offers
@@ -139,7 +139,7 @@ def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
   let names := s.quitNames unsaved
   -- a command running in the terminal panel is named too (quitting ends it)
   let term := if s.term.busy && s.term.alive then "A command is running in the terminal. " else ""
-  if names.isEmpty then s!"{term}Tab then Enter quits and ends it, Esc cancels" else
+  if names.isEmpty then s!"{term}Tab and Enter quit and end it, Esc cancels" else
   if names == #[State.scratchInputName] then s!"{term}{s.inputOnlyPrompt}" else
   s!"{term}Unsaved changes in {State.namesInLine names}. {s.quitKeysText}"
 

@@ -360,8 +360,8 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.five_items(a)
         a.send_keys("<Esc><C-q>")
         a.wait_for(r"Unsaved changes in these 6 items:")
-        a.wait_for(r"Unsaved changes in 6 items, listed in the dialog\. Ctrl-S saves all, Tab then "
-                   r"Enter discards, Esc cancels")
+        a.wait_for(r"Unsaved changes in 6 items, listed in the dialog\. Ctrl-S saves all, Tab and "
+                   r"Enter discard, Esc cancels")
         rows = a.text().splitlines()
         lead = next(i for i, r in enumerate(rows) if "Unsaved changes in these 6 items:" in r)
         listed = [r.strip("│ ").strip() for r in rows[lead + 1:lead + 7]]

@@ -58,24 +58,35 @@ KEEP = {"HOME", "CFFIXED_USER_HOME", "ZDOTDIR", "ELAN_HOME", "PYTHONUSERBASE", "
 
 
 def names_home(value, real):
-    """Whether `value` names the folder `real` or a path under it (alone or as one item of a `:` list); a value with
-    a blank or a `=` is a setting, not a path."""
-    if " " in value or "=" in value:
+    """Whether `value` names the folder `real` or a path under it (alone or as one item of a `:` list). A value is a
+    path when it starts with `/` and holds no `=` (a path with blanks is one); anything else is a setting."""
+    if not value.startswith("/") or "=" in value:
         return False
     return any(v == real or v.startswith(real + "/") for v in value.split(":"))
+
+
+def harness_path(value, elan=None):
+    """Whether `value` names this checkout or the toolchain folder (`elan`, ELAN_HOME): the paths of the real home
+    an IDEIL_* setting of the suites may name on purpose (a fixture, the suite toolchain)."""
+    roots = [CHECKOUT] + ([elan] if elan else [])
+    return all(any(v == r or v.startswith(r + "/") for r in roots) for v in value.split(":"))
 
 
 def scrub(env, real, scratch, first=True):
     """The shells the suites start read no start-up file of the real home `real`: ZDOTDIR is the scratch home,
     BASH_ENV, ENV, PROMPT_COMMAND and USER_ZDOTDIR go, and at the first isolation (`first`; a nested process keeps
-    what its caller set on purpose) so does every other variable that names `real`, except `KEEP` and the IDEIL_*
-    settings (scripts/home-isolate.sh does the same)."""
+    what its caller set on purpose) so does every other variable that names `real` (`names_home`), except `KEEP`,
+    IDEIL_REAL_HOME and an IDEIL_* setting that names this checkout or the toolchain (`harness_path`): an IDEIL_HOME
+    or another IDEIL_* setting naming a folder of the real home elsewhere goes (scripts/home-isolate.sh does the
+    same)."""
     env["ZDOTDIR"] = scratch
     for k in ("BASH_ENV", "ENV", "PROMPT_COMMAND", "USER_ZDOTDIR"):
         env.pop(k, None)
     if not first:
         return
-    for k in [k for k, v in env.items() if k not in KEEP and not k.startswith("IDEIL_") and names_home(v, real)]:
+    elan = env.get("ELAN_HOME")
+    for k in [k for k, v in env.items() if k not in KEEP and k != "IDEIL_REAL_HOME" and names_home(v, real)
+              and not (k.startswith("IDEIL_") and harness_path(v, elan))]:
         env.pop(k, None)
 
 
@@ -443,6 +454,9 @@ def selftest():
                     PROMPT_COMMAND="echo prompt >> %s" % mark)
         # a setting that names a path there among other words (a runner's GUI_DRIVE_ENV) is no path: it stays
         base["SUITE_SETTING"] = "X=1 PATH=%s/bin" % realhome
+        # a path with a blank in the real home is a path, and an IDEIL_* setting naming the real home goes
+        base["SPACED_FOLDER"] = os.path.join(realhome, "My Folder")
+        base["IDEIL_HOME"] = os.path.join(realhome, ".config", "ideil")
         planted = {"BASH_ENV": os.path.join(realhome, ".bashrc"), "ENV": os.path.join(realhome, ".profile")}
         if shutil.which("zsh"):
             # (BASH_ENV and ENV are set inside the shell that sources the script, so that only the shells it
@@ -456,7 +470,7 @@ def selftest():
                 os.remove(mark)
             left = [ln.split("=", 1)[0] for ln in p.stdout.splitlines() if "=" in ln and
                     names_home(ln.split("=", 1)[1], realhome) and ln.split("=", 1)[0] not in KEEP and
-                    not ln.startswith("IDEIL_")]
+                    not ln.startswith("IDEIL_REAL_HOME=")]
             if p.returncode != 0 or left:
                 bad.append("the sourced script left variables naming the real home: %r %r" % (left, p.stderr[-300:]))
             if "SUITE_SETTING=X=1" not in p.stdout:
@@ -471,7 +485,8 @@ def selftest():
                     bad.append("a shell started after isolate() read the real home's start-up files: %r" % f.read())
                 os.remove(mark)
             left = q.stdout.strip()
-            if q.returncode != 0 or any(k in left for k in ("ZDOTDIR", "XDG_CONFIG_HOME", "BASH_ENV", "'ENV'")):
+            if q.returncode != 0 or any(k in left for k in ("ZDOTDIR", "XDG_CONFIG_HOME", "BASH_ENV", "'ENV'",
+                                                            "SPACED_FOLDER", "IDEIL_HOME")):
                 bad.append("isolate() left a variable naming the real home: %r %r" % (left, q.stderr[-300:]))
         # a copy of the script whose folder lacks env.sh: refused before HOME changes
         lone = os.path.join(root, "lone")

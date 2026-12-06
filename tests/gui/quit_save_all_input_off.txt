@@ -1,8 +1,8 @@
 # Quit with recovery copies off (tests/gui/app-flows.sh flow `quit-save-all`, a part with IDEIL_RECOVERY=off): the
 # quit dialog names the unsaved file and the Scratchpad's input; Enter on Save All saves the file, and the quit then
 # asks about the input alone (it cannot be saved to a file: Quit and Cancel, Cancel selected). Esc stays in the
-# editor; the quit key asks about the input again, and once more quits. The runner reads the file on disk after the
-# app exited.
+# editor; the quit key asks about the input again, a second one answers nothing, and its Quit (Tab, then Enter)
+# quits. The runner reads the file on disk after the app exited.
 resize 140 40
 wait 500
 type -- saved with recovery copies off
@@ -13,7 +13,7 @@ type #eval 6 * 7
 expect scratch = #eval 6 * 7
 menu IDEiL Quit IDEiL
 expect overlay = dialog Quit [Save All, Discard, Cancel]
-expect message ~ Unsaved changes in ok.lean, the Scratchpad's input
+expect message ~ Unsaved changes in the Scratchpad's input, ok.lean
 key Enter
 expect overlay = dialog Quit [Quit, Cancel]
 expect message ~ The Scratchpad's input has no recovery copy and cannot be saved
@@ -23,3 +23,7 @@ expect dirty = false
 key C-q
 expect overlay = dialog Quit [Quit, Cancel]
 key C-q
+wait 300
+expect overlay = dialog Quit [Quit, Cancel]
+key Tab
+key Enter

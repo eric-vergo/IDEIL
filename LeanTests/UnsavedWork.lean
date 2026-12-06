@@ -79,8 +79,8 @@ def quitChecks (check : Check) : IO Unit := do
   check "quit: Save All in it saves, then quits when each save succeeded"
     (ca == #[.saveAll, .quitIfSaved] && qa.dialog?.isNone) s!"{repr ca}"
   check "quit: the message line says it too"
-    (q.message.startsWith "No recovery copy of B.lean . Ctrl-S saves all, Tab then Enter \
-      discards") q.message
+    (q.message.startsWith "No recovery copy of B.lean . Ctrl-S saves all, Tab and Enter \
+      discard") q.message
   check "quit: the record names that tab alone, so the other copies are kept"
     (q.mode == .confirmQuit && q.quitUncopiedAsked &&
       q.quitNamed == { tabs := #["/p/B.lean "] }) s!"{repr q.quitNamed}"

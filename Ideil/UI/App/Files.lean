@@ -145,7 +145,8 @@ def copyLabel (p : System.FilePath) : IO String := do
   return ((f.splitOn "-").drop 1 |> "-".intercalate) |>.trimAscii.toString
 
 /-- Removes the copy `p` (through this instance's folder held open when it is there,
-`Recovery.removeCopyFile`). True when it is gone. A copy that is still there afterwards (the folder
+`Recovery.removeCopyFile`). True when it is gone. The folder of another instance (one that ended,
+whose copy this one restored) goes too once it is empty. A copy that is still there afterwards (the folder
 cannot be changed, a disk error) is recorded in `removeFailures` under the name of what it kept
 (`copyLabel`); one that is gone is taken out of that list. -/
 def removeCopy (p : System.FilePath) : IO Bool := do
@@ -155,6 +156,11 @@ def removeCopy (p : System.FilePath) : IO Bool := do
     removeFailures.modify fun fs => if fs.any (·.1 == p) then fs else fs.push (p, name)
     return false
   removeFailures.modify (·.filter (·.1 != p))
+  -- the folder of an instance that ended goes with its last copy (only an empty folder is removed)
+  if let some up := p.parent then
+    if (Ideil.Project.Recovery.Instance.ofName? (up.fileName.getD "")).isSome &&
+        (← Ideil.Project.Recovery.dir) != some up then
+      try Ideil.Rt.IO.remove up catch _ => pure ()
   return true
 
 /-- Writes the copy `w` (of the tab named `name`, `""` for none) in a task, after the writes before

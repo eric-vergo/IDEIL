@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -55,6 +55,11 @@ run() {
     echo "app-flows: FAIL ($name: exit $code after $n expects; log $work.run/gui.log)"; fail=1; return 1
   fi
   summary="$summary $name:$n/$(( $(date +%s) - t0 ))s"; return 0
+}
+# rcopies <recovery folder>: the copies in it and in its instance folders (`inst-…`, one per running or ended IDEiL), one
+# path a line: no write's temporary file, no copy set aside
+rcopies() {
+  find "$1" -maxdepth 2 -type f ! -name '.*' ! -name '*.tmp' ! -name '*.bad' 2>/dev/null | sort
 }
 # the fake blueprint project with the Viewer fixture site as its built site (and the site's Viewer/Alpha.lean)
 bpproj() {
@@ -1186,17 +1191,17 @@ PY
         bash scripts/gui-drive.sh tests/gui/recover_edit.txt tests/fixtures/ok.lean >/dev/null 2>&1 &
       drive=$!; copy=""
       for _ in $(seq 1 300); do
-        copy="$(ls "$w/home/recover/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+        copy="$(rcopies "$w/home/recover" | grep -e '-ok\.lean$' | head -1)"; [ -n "$copy" ] && break; sleep 0.1
       done
       sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
       [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
       inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean)"
-      modes="$(stat -f %Lp "$w/home/recover" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
-      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj" ] || [ "$modes" != 700/600 ] || grep -q unsaved "$w/proj/ok.lean"; then
+      modes="$(stat -f %Lp "$w/home/recover" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$(dirname "$copy")")/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj" ] || [ "$modes" != 700/700/600 ] || grep -q unsaved "$w/proj/ok.lean"; then
         echo "app-flows: FAIL (recover: copy '$copy', pid '$pid', in the project folder '$inproj', modes $modes)"; fail=1
       elif run recover_offer "$w/proj" "$renv" tests/fixtures/ok.lean; then
         if [ -n "$(ls -A "$w/home/recover")" ] || ! grep -q unsaved "$w/proj/ok.lean" || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean)" ]; then
-          echo "app-flows: FAIL (recover: after the save, copies '$(ls -A "$w/home/recover")', project '$(ls -A "$w/proj")')"; fail=1
+          echo "app-flows: FAIL (recover: after the save, left in the recovery folder '$(ls -AR "$w/home/recover")', project '$(ls -A "$w/proj")')"; fail=1
         else summary="$summary recover:ok"; rm -rf "$w" "$w.run"; fi
       fi ;;
     books)  # Open in Scratchpad: a bundled book's code block into the Scratchpad beside a Lean file, then its Run
@@ -1237,14 +1242,14 @@ PY
         >/dev/null 2>&1 &
       drive=$!; copy=""
       for _ in $(seq 1 300); do
-        copy="$(ls "$rdir/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+        copy="$(rcopies "$rdir" | grep -e '-ok\.lean$' | head -1)"; [ -n "$copy" ] && break; sleep 0.1
       done
       sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
       [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
       inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean)"
       inhome="$(find "$HOME" -name '*-ok.lean' 2>/dev/null)"; intmp="$(ls -d /tmp/ideil-recover* 2>/dev/null)"
-      modes="$(stat -f %Lp "$rdir" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
-      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj$inhome$intmp" ] || [ "$modes" != 700/600 ] \
+      modes="$(stat -f %Lp "$rdir" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$(dirname "$copy")")/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj$inhome$intmp" ] || [ "$modes" != 700/700/600 ] \
           || grep -q unsaved "$w/proj/ok.lean"; then
         echo "app-flows: FAIL ($f: copy '$copy', pid '$pid', in the project folder '$inproj', home '$inhome', /tmp '$intmp', modes $modes)"
         fail=1
@@ -1287,7 +1292,7 @@ PY
         bash scripts/gui-drive.sh "tests/gui/$edit.txt" tests/fixtures/ok.lean >/dev/null 2>&1 &
       drive=$!; n=0; pid="(quit)"
       # copies: the recovery folder's files but a write's temporary file and a refused copy
-      copies() { ls "$w/home/recover/" 2>/dev/null | grep -cv -e '\.tmp$' -e '\.bad$'; }
+      copies() { rcopies "$w/home/recover" | grep -c .; }
       if [ "$f" = hotexit ]; then
         for _ in $(seq 1 300); do n="$(copies)"; [ "$n" -ge 3 ] && break; sleep 0.1; done
         sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"; [ -n "$pid" ] && kill -9 "$pid"
@@ -1311,12 +1316,47 @@ PY
         w="$(mktemp -d /tmp/ideil-app-hotexit-noname.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
         cp tests/fixtures/ok.lean "$w/src/notes.lean "; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
         if run hotexit_noname "$w/proj" "$renv" "$w/src/notes.lean "; then
-          if [ -n "$(ls -A "$w/home/recover" 2>/dev/null)" ]; then
-            echo "app-flows: FAIL ($f noname: copies '$(ls -A "$w/home/recover")')"; fail=1
+          if [ -n "$(rcopies "$w/home/recover")" ]; then
+            echo "app-flows: FAIL ($f noname: copies '$(rcopies "$w/home/recover")')"; fail=1
           else summary="$summary $f-noname:ok"; rm -rf "$w" "$w.run"; fi
         fi
       fi
       ;;
+    system-quit)  # the system's quit request (the Dock's Quit, a log-out) as the app's own Quit Application Apple event
+      # from the test-only tests/gui/selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
+      # once the runner sees the flow's state): a clean window quits at once (tests/gui/system_quit_clean.txt), unsaved
+      # text with copies on hot-exits with its copy kept (system_quit_dirty.txt), and with copies off the quit dialog
+      # opens and the app stays until its Discard (system_quit_ask.txt)
+      w="$(mktemp -d /tmp/ideil-app-sysquit.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      if ! cc -dynamiclib -framework CoreServices -o "$w/selfquit.dylib" tests/gui/selfquit.c 2>"$w/cc.log"; then
+        echo "app-flows: FAIL ($f: the test library did not build: $(tail -3 "$w/cc.log"))"; fail=1
+      else
+        # sysquit <case> <flow> <state line> <env>: the flow run with the library, the trigger made once gui.log shows
+        # <state line>; prints gui-drive's exit code and its output in <case>.out
+        sysquit() {
+          local c="$1" flow="$2" line="$3" env="$4" drive code
+          mkdir -p "$w/$c"
+          GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/$c/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $env \
+DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w/$c/selfquit.log" \
+            bash scripts/gui-drive.sh "tests/gui/$flow.txt" tests/fixtures/ok.lean >"$w/$c.out" 2>&1 &
+          drive=$!
+          for _ in $(seq 1 1200); do grep -q "^expect ok: $line" "$w/$c/proj.run/gui.log" 2>/dev/null && break; sleep 0.1; done
+          touch "$w/$c/fire"; wait "$drive"; code=$?; echo "$code"
+        }
+        r1="$(sysquit clean system_quit_clean "dirty = false" "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/clean/home")"
+        r2="$(sysquit dirty system_quit_dirty "dirty = true" "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/dirty/home")"
+        r3="$(sysquit ask system_quit_ask "dirty = true" "IDEIL_ENGINE=off IDEIL_RECOVERY=off")"
+        never="  not run: expect 60000 tab = still-running-after-the-quit-request"
+        kept=""; for c in $(rcopies "$w/dirty/home/recover"); do grep -q '^-- kept through the system.s quit' "$c" && kept="$c"; done
+        if [ "$r1" != 4 ] || ! grep -qx "$never" "$w/clean.out" || ! grep -q "sent, status 0" "$w/clean/selfquit.log"; then
+          echo "app-flows: FAIL ($f clean: exit $r1, $(tail -2 "$w/clean.out" | tr '\n' ' '), $(cat "$w/clean/selfquit.log" 2>/dev/null))"; fail=1
+        elif [ "$r2" != 4 ] || ! grep -qx "$never" "$w/dirty.out" || [ -z "$kept" ] || cmp -s "$w/dirty/proj/ok.lean" /dev/null \
+            || grep -q "kept through" "$w/dirty/proj/ok.lean"; then
+          echo "app-flows: FAIL ($f dirty: exit $r2, copy '$kept', $(tail -2 "$w/dirty.out" | tr '\n' ' '))"; fail=1
+        elif [ "$r3" != 0 ] || ! grep -q "sent, status 0" "$w/ask/selfquit.log" || grep -q "asked about" "$w/ask/proj/ok.lean"; then
+          echo "app-flows: FAIL ($f ask: exit $r3, $(tail -3 "$w/ask.out" | tr '\n' ' '), log $w/ask/proj.run/gui.log)"; fail=1
+        else summary="$summary $f:clean-quits,dirty-kept,asks"; rm -rf "$w"; fi
+      fi ;;
     quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved and IDEiL quits,
       # the Scratchpad input's recovery copy the only one left, and the next start restores the input
       # (tests/gui/quit_save_all.txt, tests/gui/quit_save_all_restore.txt); then with recovery copies on and their folder not
@@ -1334,9 +1374,9 @@ PY
         if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
             [ "$(cat "$w/proj/b.lean")" != "-- saved toodef b := 2" ]; then
           echo "app-flows: FAIL ($f: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
-        elif [ "$(ls -A "$w/home/recover" 2>/dev/null | wc -l | tr -d ' ')" != 1 ] ||
-            ! grep -q '^kind = scratch$' "$w/home/recover/"* || ! grep -q '^#eval 6 \* 7$' "$w/home/recover/"*; then
-          echo "app-flows: FAIL ($f: the copies after the quit are not the input's alone: $(ls -A "$w/home/recover" | tr '\n' ' '))"; fail=1
+        elif [ "$(rcopies "$w/home/recover" | grep -c .)" != 1 ] ||
+            ! grep -q '^kind = scratch$' $(rcopies "$w/home/recover") || ! grep -q '^#eval 6 \* 7$' $(rcopies "$w/home/recover"); then
+          echo "app-flows: FAIL ($f: the copies after the quit are not the input's alone: $(rcopies "$w/home/recover" | tr '\n' ' '))"; fail=1
         elif ! run quit_save_all_restore "$w/proj" \
             "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home IDEIL_CONFIG=$w/home/config APP_FLOWS_DIR=$w/proj" \
             "$w/a.lean" "$w/b.lean"; then

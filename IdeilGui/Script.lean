@@ -41,6 +41,7 @@ resize <cols> <rows>  resize the window to that many cells, and keep that grid (
 resize <w> <h> pt     resize the window to w × h points
 shot <png>            save this frame as a PNG
 quit                  press the close button (a dirty buffer asks; the wrapper answers Discard)
+close                 press the close button once, and answer nothing (a quit question stays)
 expect [ms] <key…> <op> <pattern>   wait until probe <key> (IdeilGui.Probe) satisfies
                       <op> (`~` contains, `!~` does not, `=` equals, `!=`) <pattern> (the rest of
                       the line), at most ms (default 10000); else the app exits with an error
@@ -89,8 +90,10 @@ inductive Step
   | resizePt (w h : Nat)
   /-- `shot <png>`: a PNG of the next frame without injected events. -/
   | shot (path : String)
-  /-- `quit`: the close button. -/
+  /-- `quit`: the close button, then the wrapper's confirmation (`wrap`). -/
   | quit
+  /-- `close`: the close button once, with no confirmation after it. -/
+  | close
   /-- Waits at most `ms` until probe `key` satisfies `op pat` (`holds`). Else the run fails. -/
   | expect (ms : Nat) (key op pat : String)
   /-- Print probe `key`'s value on stderr. -/
@@ -297,6 +300,7 @@ def parseLine (line : String) : Except String (Option Step) := do
   | ["resize", w, h, "pt"] => return some (.resizePt (← nat w) (← nat h))
   | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
   | ["quit"] => return some .quit
+  | ["close"] => return some .close
   -- expect / probe / web
   | "expect" :: rest =>
     let (ms, rest) := match rest with
@@ -402,6 +406,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let pending ← IO.mkRef (none : Option String)
   let envShotDone ← IO.mkRef false
   let quitReq ← IO.mkRef false
+  -- a `close` step's press, read once by `shouldClose` (no confirmation follows it)
+  let closeOnce ← IO.mkRef false
   let closedAt ← IO.mkRef (none : Option Nat)
   let ptr ← IO.mkRef (none : Option (Nat × Nat))
   let lastGeo ← IO.mkRef ""
@@ -457,6 +463,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           if injected then break
           takeShot p; pc.set (i + 1); break
         | .quit => quitReq.set true; pc.set (i + 1); break
+        | .close => closeOnce.set true; pc.set (i + 1); break
         -- the state of the last frame, i.e. after the events of the steps before
         | .expect ms key op pat =>
           if injected then break
@@ -532,6 +539,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           lastGeo.set l
           try IO.FS.writeFile path (l ++ "\n") catch _ => pure ()
     shouldClose := do
+      if ← closeOnce.modifyGet fun c => (c, false) then return true
       if (← closedAt.get).isNone then
         if (← quitReq.get) || (quitMs > 0 && (← d.now) ≥ t0 + quitMs) then
           closedAt.set (some ((← frames.get) - 1))
