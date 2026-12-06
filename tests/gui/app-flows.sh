@@ -239,10 +239,16 @@ PY
           rm -rf "$w"
       else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
     proved)  # Help ▸ Proved Properties: the chapter's first page opened directly, no script on it or on a group page
-      # opened from it (tests/gui/proved_chapter.txt). The pages are scripts/proved-pages.py's, written from the
-      # committed verdict data (manual/proved-chapter.json) into a stand-in manual, with a forged page beside them
+      # opened from it, and no page that frames it shows it (tests/gui/proved_chapter.txt). The pages are
+      # scripts/proved-pages.py's, written from the committed verdict data (manual/proved-chapter.json) into a
+      # stand-in manual whose root page redirects to a forged look-alike beside the chapter, and which has a page
+      # that frames the chapter with misleading text
       w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
-      mkdir -p "$w/docs/Proved-Properties2"; printf '<p>forged</p>\n' >"$w/docs/Proved-Properties2/index.html"
+      mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"; printf '<p>forged</p>\n' >"$w/docs/Proved-Properties2/index.html"
+      printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
+        >"$w/docs/index.html"
+      printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
+        >"$w/docs/framer/index.html"
       if /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json --origin test >/dev/null \
           && run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
         first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w/gui.log" | head -1)"

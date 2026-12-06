@@ -1,9 +1,12 @@
 # Help ▸ Proved Properties (tests/gui/app-flows.sh flow proved): IDEIL_DOCS points at a stand-in manual (a copy of
 # the fixture site) whose Proved-Properties/ folder scripts/proved-pages.py wrote from the verdict's data
-# (manual/proved-chapter.json), with a forged stand-in page left beside it in Proved-Properties2/. The command
-# opens the chapter's first page directly: the first page the tab loads is Proved-Properties/ itself, it holds
-# no script and runs none (the server's strict policy), and it says who wrote it and what it covers; a group page
-# opens from it by its link, also without a script, and shows the statements as Lean printed them.
+# (manual/proved-chapter.json), whose root page redirects to a forged look-alike in Proved-Properties2/, and
+# which has a page (framer/) that frames the chapter under misleading text. The command opens the chapter's
+# first page directly: the first page the tab loads is Proved-Properties/ itself (the root's redirect plays no
+# part), it holds no script and runs none (the server's strict policy), and it says who wrote it and what it
+# covers; a group page opens from it by its link, also without a script, and shows the statements as Lean
+# printed them; the framing page cannot show the chapter (the server's policies: `frame-src 'none'` on every
+# page, `frame-ancestors 'none'` on the chapter's).
 resize 140 40
 wait 1500
 menu Help Proved Properties
@@ -22,4 +25,8 @@ expect page 1 count script = 0
 expect page 1 js document.querySelectorAll('section.thm').length >= 1 = true
 expect page 1 js document.body.textContent.includes('IdeilProofs.Core.Undo.undo_redo') = true
 shot proved_chapter_group.png
+web 1 eval (location.href = '../../framer/', 1)
+expect 20000 page 1 url ~ /framer/
+wait 2000
+expect page 1 js (() => { try { const d=document.querySelector('iframe').contentDocument; return !!d && d.body.textContent.includes('Only the pages under') } catch (x) { return false } })() = false
 quit

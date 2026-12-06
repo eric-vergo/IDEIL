@@ -770,9 +770,9 @@ the verdict of its own sealed build; no byte of phase A is in it.
   runs even in a page that was altered), and refuses every other file there; the folder is compared
   by its real path, so another letter case or a link that reaches it gets the same answer.
 - **What it does not cover.** A page of phase A can still link the words "Proved Properties" to a
-  page of its own elsewhere in the manual (`Proved-Properties2/`), frame nothing (the server sends
-  `frame-ancestors 'none'` for the chapter) but surround a link to the chapter with misleading
-  text. The chapter's first page says so: only the pages under `Proved-Properties/` that Help ▸
+  page of its own elsewhere in the manual (`Proved-Properties2/`), or put misleading text around a
+  link to the chapter; it cannot show the chapter in a frame (the server's policy forbids frames on
+  every page, `frame-src 'none'`, and the chapter's adds `frame-ancestors 'none'`). The chapter's first page says so: only the pages under `Proved-Properties/` that Help ▸
   Proved Properties opens come from the verdict. The web tab of IDEiL's own sites shows the page's
   title, not its address, so the way to reach the release's chapter is the Help command.
 - **The published site.** `scripts/docs-publish.sh` (outside any release) replaces the built
