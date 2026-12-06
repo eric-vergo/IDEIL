@@ -22,9 +22,10 @@ key `docs`, so it runs next to a served blueprint.
 * The Documentation item of the activity bar (`PxSide.Item.docs`) runs the same command.
 
 **Help: Proved Properties** (`helpProved`) opens the first page of the manual's Proved Properties
-chapter directly (`RunHelp.provedPage`, through `helpManualAt`), with no other page of the manual
-on the way. A release writes every page of that chapter from the verdict of its sealed build; the
-other pages are documentation.
+chapter directly (`RunHelp.provedPage`) at the chapter's own origin (`SiteState.chapterUrl?`,
+`Serve.startChapter`), with no other page of the manual on the way. A release writes every page of
+that chapter from the verdict of its sealed build; the other pages are documentation. That origin
+answers only those pages, and the web tab marks its pages so (`State.chapterShown`).
 
 With the bundled books (`Project.Docs.sites`), the root of the server lists the manual (`manual/`)
 and each book (`reference/`).
@@ -58,6 +59,10 @@ def manualPage : String := "manual/"
 every page of that chapter from the verdict of its sealed build (`scripts/proved-pages.py`), and
 the server gives them the strict policy (`Serve.Site.strict`). -/
 def provedPage : String := "Proved-Properties/"
+
+/-- The value of `SiteState.docsPage` that asks for the chapter's first page at the chapter's own
+origin once the server answers (`State.helpProved`). -/
+def chapterAsk : String := "chapter:"
 
 /-- The guide page "What IDEiL's Marks Mean and Do Not Mean", below the root of the manual. -/
 def marksPage : String := "User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/"
@@ -121,22 +126,44 @@ def helpManualAt (s : State) (sub : String) : State × Array Cmd :=
     ({ s with site := { s.site with docsPage := RunHelp.inManual ++ sub } }.withMessage
       "Opening the IDEiL documentation…", #[.io .serveDocs])
 
+/-- The URL of the chapter's first page at the chapter's own origin `c`, with the books `books`. -/
+def chapterFirst (c : String) (books : List String) : String :=
+  c ++ RunHelp.resolvePage (RunHelp.inManual ++ RunHelp.provedPage) books
+
+/-- Help: Proved Properties: the chapter's first page at its own origin (`SiteState.chapterUrl?`).
+When the documentation tab is open, it loads the page there. Otherwise, IDEiL asks for the server,
+and shows the page when the server answers (`RunHelp.chapterAsk`). -/
+def helpProved (s : State) : State × Array Cmd :=
+  match s.docsTab?, s.site.chapterUrl? with
+  | some w, some c => s.activateWebTab w.id (some (chapterFirst c s.site.docsBooks))
+  | _, _ =>
+    ({ s with site := { s.site with docsPage := RunHelp.chapterAsk } }.withMessage
+      "Opening the IDEiL documentation…", #[.io .serveDocs])
+
 /-- `AppMsg.docsServed`: opens the manual at `url`, or tells why there is none. The page is one of
 these:
 
+* the chapter's first page at the chapter's own origin `chapter`, when Help: Proved Properties
+  asked for it (`RunHelp.chapterAsk`);
 * `SiteState.docsPage` below `url`, when a page was asked for;
 * otherwise the manual itself: `RunHelp.manualPage` when `books`, the bundled books, are served with
   it, and otherwise the root. -/
-def docsServedMsg (s : State) (url? : Option String) (err : String) (books : List String := []) :
-    State × Array Cmd :=
-  let page := if s.site.docsPage.isEmpty && !books.isEmpty then RunHelp.manualPage
-    else RunHelp.resolvePage s.site.docsPage books
+def docsServedMsg (s : State) (url? : Option String) (err : String) (books : List String := [])
+    (chapter : String := "") : State × Array Cmd :=
+  let ask := s.site.docsPage
+  let page := if ask.isEmpty && !books.isEmpty then RunHelp.manualPage
+    else RunHelp.resolvePage ask books
   let s := { s with site := { s.site with docsPage := "" } }
   match url? with
   | none => s.say err
   | some u =>
+    let ch : Option String := if chapter.isEmpty then none else some chapter
     let s := { s with site := { s.site with docsUrl? := some u, docsBooks := books } }
-    let v := u ++ page
+    let s := { s with site := { s.site with chapterUrl? := ch } }
+    -- without the chapter's own origin, the chapter's first page on the manual's (no mark)
+    let v := if ask != RunHelp.chapterAsk then u ++ page
+      else if chapter.isEmpty then chapterFirst u books
+      else chapterFirst chapter books
     if s.isGui then s.openWebTab v RunHelp.docsTitle (reuse := (·.url.startsWith u)) (site := u)
     else (s.withMessage s!"Opening the documentation viewer: {s.siteShown v [u]}",
       #[.io (.viewerOpen v)])
@@ -149,7 +176,7 @@ namespace RunHelp
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .helpDocs => some s.helpDocs
-  | .helpProved => some (s.helpManualAt provedPage)
+  | .helpProved => some s.helpProved
   | .helpAbout => some (s.say aboutMsg)
   | _ => none
 

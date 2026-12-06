@@ -585,7 +585,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.webDecls id page ds) => s.webDeclsMsg id page ds  -- the web toolbar's Lean
   -- the site against its sources
   | .app (.blueprintChecked why v) => s.bpCheckedMsg why v
-  | .app (.docsServed u e bs) => s.docsServedMsg u e bs  -- Help: Documentation
+  | .app (.docsServed u e bs c) => s.docsServedMsg u e bs c  -- Help: Documentation
   -- a source link of the manual: IDEiL's own source, read-only
   | .app (.ownSourceFound rel root loc?) => s.ownSourceFoundMsg rel root loc?
   -- Custom Theme re-reads the file

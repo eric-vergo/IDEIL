@@ -35,20 +35,45 @@ namespace Ideil.UI
 
 open Ideil.Core
 
+/-- The fixed words of the mark that the web tab draws on a page of the Proved Properties
+chapter's own origin (`State.chapterShown`). -/
+def chapterNote : String := "Written by this build from its proof check"
+
+/-- True if web tab `w` shows a page of the Proved Properties chapter's own origin
+(`SiteState.chapterUrl?`, `Serve.startChapter`): its last load ended (`loading` false, no
+navigation of the page pending in `navTo`, not failed) at a URL below that origin's base. That
+origin serves only the pages that the release wrote from the verdict of its sealed build and sends
+every other request to the manual's server, and no page of another origin can put one of its URLs
+into the tab (the history API changes a page's path only within the page's own origin), so the
+mark of `chapterNote` is drawn for those pages and for no other page. -/
+def State.chapterShown (s : State) (w : WebTab) : Bool :=
+  match s.site.chapterUrl? with
+  | some c => !c.isEmpty && !w.failed && !w.loading && w.navTo.isEmpty && w.url.startsWith c
+  | none => false
+
+/-- True if `a` and `b` are both pages of the documentation's two origins: the manual's server
+(`SiteState.docsUrl?`) and the chapter's own (`SiteState.chapterUrl?`). A link between them (the
+chapter's link to the manual's root) stays in the tab. -/
+def State.docsPair (s : State) (a b : String) : Bool :=
+  let ours (x : String) : Bool :=
+    s.site.docsUrl?.any (x.startsWith ·) || s.site.chapterUrl?.any (x.startsWith ·)
+  ours a && ours b
+
 /-- True if the web tab `w` shows the slim row (Back, Forward, Reload, and Lean at the right, with
 no address and no breadcrumbs). This is true when its page is loaded and is on one of the sites of
 IDEiL itself:
 
 * the documentation server with the manual and the bundled books;
 * the server of the blueprint or of a generated site (`WebSource.of`);
-* the site that the tab was opened on.
+* the site that the tab was opened on;
+* the Proved Properties chapter's own origin (`chapterShown`).
 
 An external page, and a page that failed to load, keep the full row with the address. Thus the user
 always sees where an outside page is. -/
 def State.webSlim (s : State) (w : WebTab) : Bool :=
   !w.failed &&
     (WebSource.of w.url s.site.docsUrl? s.site.docsBooks s.site.url?.toList != .elsewhere ||
-      (WebSource.under? w.url w.site).isSome)
+      (WebSource.under? w.url w.site).isSome || s.chapterShown w)
 
 /-- The frame line of web tab `w` (on its slim row, `webSlim`). It applies when the page is on a
 blueprint site that IDEiL served. The record of that site must not say that its marks rest on the

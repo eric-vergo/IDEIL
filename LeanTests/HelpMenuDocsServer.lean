@@ -12,6 +12,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.TempDir
 import Ideil.UI.Panel
+import Ideil.UI.PxWeb
 
 /-!
 # Help menu and the documentation server
@@ -141,21 +142,53 @@ private def chapter (check : Check) : IO Unit := do
   -- the command: the chapter's first page, directly
   let g := WebTabs.gui
   let (g1, c1) := cmd g .helpProved
-  check "Help: Proved Properties → serveDocs for the chapter's first page"
-    (c1.contains (.io .serveDocs) &&
-      g1.site.docsPage == RunHelp.inManual ++ RunHelp.provedPage) s!"{repr c1} {g1.site.docsPage}"
+  check "Help: Proved Properties → serveDocs for the chapter's first page at its own origin"
+    (c1.contains (.io .serveDocs) && g1.site.docsPage == RunHelp.chapterAsk)
+    s!"{repr c1} {g1.site.docsPage}"
   let url := "http://127.0.0.1:43000/t/"
-  let (g2, _) := evs g1 [.app (.docsServed (some url) "")]
-  check "docsServed: the web tab opens on Proved-Properties/ itself (no other page first)"
-    (g2.cur.kind.isWeb && g2.webTabs.any (·.url == url ++ "Proved-Properties/"))
-    s!"{g2.webTabs.map (·.url)}"
-  let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"])]
+  let ch := "http://127.0.0.1:43001/c/"
+  let (g2, _) := evs g1 [.app (.docsServed (some url) "" [] ch)]
+  check "docsServed: the web tab opens on Proved-Properties/ at the chapter's origin (no other page)"
+    (g2.cur.kind.isWeb && g2.webTabs.any (·.url == ch ++ "Proved-Properties/") &&
+      g2.site.chapterUrl? == some ch) s!"{g2.webTabs.map (·.url)}"
+  let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"] ch)]
   check "docsServed with the books: the manual's mount, then the chapter"
-    (g3.webTabs.any (·.url == url ++ RunHelp.manualPage ++ RunHelp.provedPage))
+    (g3.webTabs.any (·.url == ch ++ RunHelp.manualPage ++ RunHelp.provedPage))
     s!"{g3.webTabs.map (·.url)}"
+  let (g3b, _) := evs g1 [.app (.docsServed (some url) "")]
+  check "docsServed without the chapter's origin: the chapter on the manual's, never marked"
+    (g3b.webTabs.any (·.url == url ++ "Proved-Properties/") && g3b.site.chapterUrl?.isNone &&
+      !g3b.webTabs.any g3b.chapterShown) s!"{g3b.webTabs.map (·.url)}"
   let (g4, c4) := cmd g2 .helpProved
   check "Help: Proved Properties with the manual's tab open loads the chapter there"
-    (!c4.contains (.io .serveDocs) && g4.webTabs.any (·.url == url ++ "Proved-Properties/")) ""
+    (!c4.contains (.io .serveDocs) && g4.webTabs.any (·.url == ch ++ "Proved-Properties/")) ""
+  -- the mark: only a loaded page of the chapter's own origin
+  let some w := g2.webTabs.find? (·.url.startsWith ch)
+    | do check "a chapter tab" false ""; return
+  let loaded := { w with loading := false, failed := false, navTo := "" }
+  check "chapterShown: a loaded page of the chapter's origin; not while it loads, after a failure, \
+      with a navigation pending, nor on the manual's origin (another letter case, a look-alike)"
+    (g2.chapterShown loaded && !g2.chapterShown { loaded with loading := true } &&
+      !g2.chapterShown { loaded with failed := true } &&
+      !g2.chapterShown { loaded with navTo := url ++ "x/" } &&
+      !g2.chapterShown { loaded with url := url ++ "Proved-Properties/" } &&
+      !g2.chapterShown { loaded with url := url ++ "proved-properties/" } &&
+      !g2.chapterShown { loaded with url := url ++ "Proved-Properties2/" } &&
+      !g2.chapterShown { loaded with url := "http://127.0.0.1:43001/x/Proved-Properties/" } &&
+      !({ g2 with site := { g2.site with chapterUrl? := none } }).chapterShown loaded)
+    s!"{repr loaded.url}"
+  let px : PxGeom := { winW := 1440, winH := 900, cellW := 722, cellH := 1800, dpi := 200 }
+  let gm := { g2.setWebTab loaded with pxGeom := some px, uiMetrics := { icons := true } }
+  let gm := { gm with cols := (PxFrame.gridFor gm px).1, rows := (PxFrame.gridFor gm px).2 }
+  check "the toolbar draws the mark and names its target on the chapter's page, and on no other"
+    ((PxWeb.targets gm).any (·.1 == "web:chapter") &&
+        (PxWeb.targets gm).any (·.1 == "web:reload") &&
+      !(PxWeb.targets (gm.setWebTab { loaded with url := url ++ "Proved-Properties/" })).any
+        (·.1 == "web:chapter"))
+    s!"{(PxWeb.targets gm).map (·.1)} slim {gm.webSlim loaded} cur {gm.curWeb?.map (·.url)}"
+  check "a link between the manual's origin and the chapter's stays in the tab"
+    (gm.docsPair (url ++ "index.html") (ch ++ "Proved-Properties/") &&
+      !gm.docsPair "https://example.com/" (ch ++ "Proved-Properties/")) ""
   check "the command is in the palette, in both UIs"
     (Command.helpProved.title == "Help: Proved Properties" && Command.all.contains .helpProved &&
       !Command.helpProved.guiOnly) ""
@@ -178,6 +211,7 @@ private def chapter (check : Check) : IO Unit := do
       IO.FS.writeFile f
         s!"<!DOCTYPE html><html><head><script>x()</script></head><body>{body}</body></html>"
     let srv ← listen root (strict := [Ideil.Project.Docs.provedDir root])
+    let chs ← listen root (strict := [Ideil.Project.Docs.provedDir root]) (only := some srv.url)
     try
       let strictHeader := s!"Content-Security-Policy: {chapterPolicy}"
       let (a, ta) ← curlHead (srv.url ++ "Proved-Properties/")
@@ -198,8 +232,25 @@ private def chapter (check : Check) : IO Unit := do
       check "server: a page outside the folder keeps the manual's own policy"
         (o == "200" && (to.splitOn "default-src 'self'").length > 1 &&
           (to.splitOn strictHeader).length == 1) o
+      check "server: the chapter's pages are never stored, other pages revalidated"
+        ((ta.splitOn "Cache-Control: no-store").length > 1 &&
+          (to.splitOn "Cache-Control: no-cache").length > 1) ""
+      -- the chapter's own origin: its pages, and a redirect to the manual's server for the rest
+      let (p, tp) ← curlHead (chs.url ++ "Proved-Properties/G/")
+      check "chapter origin: a chapter page, strict policy, never stored"
+        (p == "200" && (tp.splitOn "GROUP").length > 1 && (tp.splitOn strictHeader).length > 1 &&
+          (tp.splitOn "Cache-Control: no-store").length > 1) p
+      let mut redirects := true
+      for rel in ["", "index.html", "other/", "other/index.html", "Proved-Properties/x.js",
+          "Proved-Properties/G/sub/", "missing/"] do
+        let (q, tq) ← curlHead (chs.url ++ rel)
+        redirects := redirects && q == "302" && (tq.splitOn s!"Location: {srv.url}{rel}").length > 1 &&
+          (tq.splitOn "OTHER").length == 1 && (tq.splitOn "ROOT").length == 1
+      check "chapter origin: every other path goes to the manual's server, and no other page shows"
+        redirects ""
     finally
       srv.stop
+      chs.stop
 
 private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)

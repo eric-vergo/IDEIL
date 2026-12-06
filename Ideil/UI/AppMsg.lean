@@ -178,8 +178,10 @@ inductive AppMsg where
   | themeRead (spec? : Option ThemeSpec) (path : String)
   /-- `AppJob.serveDocs`: the URL of the manual (`none`: no manual or no server, and `err` tells
   why). It also gives the bundled books that are served with it (their paths below the URL, for
-  example `reference`). -/
+  example `reference`), and the URL of the chapter's own origin (`Serve.startChapter`; `""`:
+  none). -/
   | docsServed (url? : Option String) (err : String) (books : List String := [])
+      (chapter : String := "")
   /-- `AppJob.pageDecls`: each node of the page `page` of web tab `id`, with its `data-lean-decls`
   names, in the order of the page. -/
   | webDecls (id : Nat) (page : String) (decls : Array (String × Array String))

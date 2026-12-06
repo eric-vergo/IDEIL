@@ -228,8 +228,10 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
           -- the release-written chapter: only its pages, with the strict policy (Serve.Site.strict)
           let srv ← Ideil.Project.Serve.start dir Ideil.Project.Serve.docsKey mounts index
             (strict := [Ideil.Project.Docs.provedDir dir])
+          -- the chapter's own origin: only the release-written pages (Serve.Site.only)
+          let ch ← Ideil.Project.Serve.startChapter srv
           let books := (mounts.map (·.1)).filter (· != Ideil.Project.Docs.manualMount)
-          pure (Event.app (.docsServed (some srv.url) "" books))
+          pure (Event.app (.docsServed (some srv.url) "" books ch.url))
         catch e => pure (Event.app (.docsServed none s!"Could not serve the documentation: {e}"))
     sh := pushEvent sh ev
   -- View ▸ Custom Theme reads the theme file again

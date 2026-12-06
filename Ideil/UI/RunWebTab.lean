@@ -331,6 +331,8 @@ def webAskOutside (s : State) (w : WebTab) (arg : String) : State × Array Cmd :
   match w.gate.admit .openExternal s.nowMs with
   | (.allow, g) =>
     let s := s.setWebTab { w with gate := g }
+    -- between the manual's origin and the chapter's own (`State.docsPair`): in the tab
+    if s.docsPair arg w.url then (s.loadWebTab w.id arg, #[]) else
     match WebScheme.verdict arg w.url with
     | .inTab => (s.loadWebTab w.id arg, #[])
     | .refuse => s.say (RunWebTab.notOutsideMsg arg)

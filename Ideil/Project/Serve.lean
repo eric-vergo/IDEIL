@@ -170,6 +170,13 @@ structure Site where
   `Proved-Properties/`, `Docs.provedDir`): below one, only `index.html` and `<folder>/index.html`
   are served, each with `chapterPolicy` (`chapterAnswer`). -/
   strict : List System.FilePath := []
+  /-- The chapter's own origin (`some main`, `listenChapter`): this site answers only the pages of
+  its `strict` folders, and redirects every other request to the same path below `main`, the base
+  URL of the manual's server (`http://127.0.0.1:<port>/<token>/`). No other page is ever shown at
+  this origin, so a page of the manual cannot write a URL of it into its address bar (the history
+  API changes the path only within its own origin), and the web tab can mark the pages of this
+  origin as the release's (`State.chapterShown`). `none`: an ordinary site. -/
+  only : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- True if `h` is a `Host` header that names this server: `127.0.0.1:<port>` or `localhost:<port>`
@@ -560,7 +567,7 @@ def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) 
 /-- The answer with the bytes `data` of the file `name` (its content type). It obeys `Range` and
 `HEAD`. Its content policy is `policy`, else `policyFor name data`. -/
 def fileResponse (req : Request) (name : String) (data : ByteArray)
-    (policy : Option String := none) : ByteArray :=
+    (policy : Option String := none) (cache : String := "no-cache") : ByteArray :=
   let ct := contentType name
   let pol := policy.getD (policyFor name data)
   let body := if req.method == "HEAD" then ByteArray.empty else data
@@ -573,16 +580,21 @@ def fileResponse (req : Request) (name : String) (data : ByteArray)
     (head 206 "Partial Content"
       [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
        ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
-       ("Cache-Control", "no-cache")] pol).toUTF8 ++ part
+       ("Cache-Control", cache)] pol).toUTF8 ++ part
   | none =>
     (head 200 "OK"
       [("Content-Type", ct), ("Content-Length", toString data.size),
-       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] pol).toUTF8 ++
+       ("Accept-Ranges", "bytes"), ("Cache-Control", cache)] pol).toUTF8 ++
       body
 
 /-- A 301 to `loc`. -/
 def redirect (loc : String) : ByteArray :=
   (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
+
+/-- A 302 to `loc`, never stored (the chapter's origin sends every other path to the manual's). -/
+def redirectOnce (loc : String) : ByteArray :=
+  (head 302 "Found" [("Location", loc), ("Content-Length", "0"),
+    ("Cache-Control", "no-store")]).toUTF8
 
 /-- Which site of `site` the path segments `segs` are in. The result is its real root, the segments
 that name it (`[]` without mounts, `[name]` for a mount) and the segments below it. It is `none`
@@ -599,7 +611,9 @@ def mountOf (site : Site) (segs : List String) :
 (`mountOf`). With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first
 segment that names no mount gives 404. Below a folder of `site.strict` (compared on real paths, so
 any letter case or link that reaches it counts), only its pages are served, with `chapterPolicy`
-(`chapterAnswer`). -/
+(`chapterAnswer`), never stored (`Cache-Control: no-store`). On the chapter's own origin
+(`site.only = some main`) a chapter page is answered so and every other admitted request is sent
+to the same path below `main` (302). -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
     m ByteArray := do
   if !admitted site req then return textResponse 403 "Forbidden" req.method
@@ -611,34 +625,43 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
   let file (root : System.FilePath) (segs : List String) : System.FilePath :=
     segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
   let index := fileResponse req "index.html" site.index.toUTF8
+  -- the chapter's origin: any request that is not a chapter page goes to the manual's server
+  let elsewhere : m ByteArray := match site.only with
+    | some main => return redirectOnce (main ++ (target.drop 1).toString)
+    | none => return textResponse 403 "Forbidden" req.method
+  let notFound : m ByteArray :=
+    if site.only.isSome then elsewhere else pure (textResponse 404 "Not Found" req.method)
   -- a file below a release-written folder: only its pages, with the strict policy
   let serveFile (rp : System.FilePath) (name : String) : m ByteArray := do
-    match chapterAnswer site.strict rp with
-    | some false => return textResponse 403 "Forbidden" req.method
-    | some true => return fileResponse req name (← fs.read rp) (some chapterPolicy)
-    | none => return fileResponse req name (← fs.read rp)
+    match chapterAnswer site.strict rp, site.only with
+    | some true, _ => return fileResponse req name (← fs.read rp) (some chapterPolicy) "no-store"
+    | some false, none => return textResponse 403 "Forbidden" req.method
+    | none, none => return fileResponse req name (← fs.read rp)
+    | _, some _ => elsewhere
   match resolvePath target with
   | .forbidden => return textResponse 403 "Forbidden" req.method
   | .bad => return textResponse 400 "Bad Request" req.method
   | .dir segs _ =>
-    if !site.mounts.isEmpty && segs.isEmpty then return index
+    if !site.mounts.isEmpty && segs.isEmpty then
+      return ← if site.only.isSome then elsewhere else pure index
     let some (root, _, rest) := mountOf site segs
-      | return textResponse 404 "Not Found" req.method
+      | notFound
     match ← locate fs root (file root (rest ++ ["index.html"])) with
     | .file rp => serveFile rp "index.html"
     | .outside => return textResponse 403 "Forbidden" req.method
-    | _ => return textResponse 404 "Not Found" req.method
+    | _ => notFound
   | .file segs =>
-    if !site.mounts.isEmpty && segs == ["index.html"] then return index
+    if !site.mounts.isEmpty && segs == ["index.html"] then
+      return ← if site.only.isSome then elsewhere else pure index
     let some (root, pre, rest) := mountOf site segs
-      | return textResponse 404 "Not Found" req.method
+      | notFound
     match ← locate fs root (file root rest) with
     | .dir =>
       return redirect ("/" ++ site.token ++ "/" ++
         "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/")
     | .file rp => serveFile rp (segs.getLast?.getD "")
     | .outside => return textResponse 403 "Forbidden" req.method
-    | .missing => return textResponse 404 "Not Found" req.method
+    | .missing => notFound
 
 /-- The most connections served at the same time. The next one gets 503 and is closed. -/
 def maxConns : Nat := 32
@@ -709,6 +732,8 @@ structure Server where
   mounts : List (String × System.FilePath) := []
   /-- The release-written folders, as given to `listen` (`Site.strict`). -/
   strict : List System.FilePath := []
+  /-- The manual's server base when this is the chapter's own origin (`Site.only`). -/
+  only : Option String := none
   /-- The listening socket. The accept loop closes it after `stopRef` is set. -/
   listenFd : Fd
   /-- `Server.stop` sets it. The accept loop checks it every 200 ms. -/
@@ -730,11 +755,11 @@ private def takeSlot (active : IO.Ref Nat) : IO Bool :=
 directory), the server serves those sites instead, each under `/<token>/<name>/`, and `index` at
 `/<token>/` (`Site.mounts`). `root` then only names the server (`start`, `preferredPort`). The
 folders `strict` that exist are the release-written ones (`Site.strict`, by their real paths). The
-server is not registered under a key, so the caller stops it (`Server.stop`). Fails when `root` or
-a mounted directory does not exist. -/
+server is not registered under a key, so the caller stops it (`Server.stop`). With `only`, the
+chapter's own origin (`Site.only`). Fails when `root` or a mounted directory does not exist. -/
 def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs)
     (mounts : List (String × System.FilePath) := []) (index : String := "")
-    (strict : List System.FilePath := []) : IO Server := do
+    (strict : List System.FilePath := []) (only : Option String := none) : IO Server := do
   let some real ← FS.disk.realPath root | throw (IO.userError s!"no such directory: {root}")
   let mut reals := []
   for (name, dir) in mounts do
@@ -745,7 +770,7 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
     if let some r ← FS.disk.realPath d then stricts := stricts ++ [r]
   let token ← newToken
   let (fd, port) ← Net.listen (port?.getD 0)
-  let site : Site := { root := real, port, token, mounts := reals, index, strict := stricts }
+  let site : Site := { root := real, port, token, mounts := reals, index, strict := stricts, only }
   let stopRef ← IO.mkRef false
   let active ← IO.mkRef 0
   let loop ← IO.asTask (prio := .dedicated) do
@@ -767,7 +792,7 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
     finally
       stopRef.set true
       fd.close
-  return { root, port, token, mounts, strict, listenFd := fd, stopRef, active, loop }
+  return { root, port, token, mounts, strict, only, listenFd := fd, stopRef, active, loop }
 
 /-- Stops the accept loop. The loop closes the socket in 200 ms, and connections in progress finish.
 -/
@@ -801,6 +826,23 @@ def start (root : System.FilePath) (key : String) (mounts : List (String × Syst
       listen root (some (preferredPort root)) (mounts := mounts) (index := index) (strict := strict)
     catch _ => listen root (mounts := mounts) (index := index) (strict := strict)
   servers.modify (·.insert key s)
+  return s
+
+/-- The key of the chapter's own server (Help: Proved Properties, `startChapter`). -/
+def chapterKey : String := "docs-chapter"
+
+/-- The chapter's own origin beside `main`, the manual's server: the same root, mounts and
+release-written folders, on a free port under a new token, answering only the pages of those
+folders and sending every other request to `main` (`Site.only`). It is the server that runs when
+it serves the same for the same `main`; else a new one, and the old one stops. -/
+def startChapter (main : Server) : IO Server := do
+  if let some s := (← servers.get)[chapterKey]? then
+    if s.root == main.root && s.mounts == main.mounts && s.strict == main.strict &&
+        s.only == some main.url && !(← s.stopRef.get) && !(← IO.hasFinished s.loop) then
+      return s
+    s.stop
+  let s ← listen main.root (mounts := main.mounts) (strict := main.strict) (only := some main.url)
+  servers.modify (·.insert chapterKey s)
   return s
 
 /-- The server of `key` that runs, if there is one. -/
