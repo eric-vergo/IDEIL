@@ -487,7 +487,9 @@ The design note is {file}`docs/design/native-view.md`.
   of the view (a `CAMetalLayer`) before the window opens. The event code does not change for it.
   When the window loses the focus, the view forgets the modifier keys that are held. A close resets
   the state of the window and the queue of events. The close button does not close the window: the
-  view records the request, and Lean decides. Web views and the title bar are subviews: AppKit sends
+  view records the request, and Lean decides. A quit request of the system (the Quit Apple event
+  of the Dock or a log-out, and `applicationShouldTerminate:`) is the same request: the delegate of
+  the window, which is also the delegate of the app, records it and cancels the quit of AppKit. Web views and the title bar are subviews: AppKit sends
   a click in a subview to that subview.
 
 : The events

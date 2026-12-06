@@ -2652,6 +2652,8 @@ def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
   br.sh.inputsAnswers.modify (·.push (answer (some (.changed "B"))))
   let changed ← EngineBridge.unrest? br s
   discard <| br.sh.inputsAnswers.swap #[]
+  -- (a confirmation for an engine that answers: no longer a silent one)
+  br.sh.inputsSilent.set #[]
   br.sh.inputsAnswers.modify (·.push (answer (some (.unchanged 3))))
   let confirms ← EngineBridge.unrest? br s
   discard <| br.sh.inputsAnswers.swap #[]

@@ -32,7 +32,9 @@ through the app's window), the goldens `ime_composition` and `ime_composition_ov
 - **Window.** An `NSWindow` subclass (titled, closable, miniaturizable, resizable; it can become key
   and main also while minimised, so Accessibility still names it a standard window then), content minimum 400 × 300
   points (640 × 420 in the GUI), a title. The close button asks and does not close
-  (`windowShouldClose:` records it for Lean); the key window's changes are the focus; a live resize is
+  (`windowShouldClose:` records it for Lean), and so does a quit request of the system (the delegate is also
+  the app's: its handler of the Quit Apple event and `applicationShouldTerminate:` record the same request and
+  cancel AppKit's quit; Lean then quits by itself, `docs/design/recovery-and-hot-exit.md`); the key window's changes are the focus; a live resize is
   recorded from its start to its end. The event poll takes every queued event and dispatches it
   (`sendEvent:`), so the GUI's loop has a poll at the start of each step, then the drains. A lost focus
   also forgets the modifier keys held, and a close forgets the window's state and the view's queued
