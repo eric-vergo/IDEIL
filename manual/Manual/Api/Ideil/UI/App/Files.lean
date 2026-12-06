@@ -72,6 +72,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.writeRecoveryLater}
 
+{apiDecl Ideil.UI.toldCopies}
+
 {apiDecl Ideil.UI.dropRecoveryOf}
 
 {apiDecl Ideil.UI.diskText}
@@ -151,6 +153,10 @@ tag := "api-Ideil.UI.App.Files-defs"
 {apiDecl Ideil.UI.syncRecovery}
 
 {apiDecl Ideil.UI.keepCopies}
+
+{apiDecl Ideil.UI.wantedText}
+
+{apiDecl Ideil.UI.copyTrouble}
 
 {apiDecl Ideil.UI.quitChecked}
 

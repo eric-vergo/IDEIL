@@ -701,7 +701,7 @@ def selftest_timing_stages(d):
         f.write(PLANT)
     with open(os.path.join(top, "Opened.lean"), "w", encoding="utf-8") as f:
         f.write("open private LeanTests.Support.Span.ns from LeanTests.Support.Timing\n")
-    found = lean_clocks_outside_support(top, allow={("LeanTests/Plant.lean", "noSuchDef"): "a stale row"})
+    found = lean_clocks_outside_support(top, allow={(os.path.join("LeanTests", "Plant") + ".lean", "noSuchDef"): "a stale row"})
     for fn in ("ifThenCheckFalse", "mutAcc", "ifMutFalse", "getElapsed", "countPairUse", "clockThroughHelper",
                "productClock", "sysNs", "dateProc", "mtimeClock", "sleepCount", "stdTime", "aliasClock"):
         if not any("(%s)" % fn in x for x in found):

@@ -48,4 +48,6 @@ tag := "api-Ideil.UI.RunBackup-defs"
 
 {apiDecl Ideil.UI.State.closeRequestQuit}
 
+{apiDecl Ideil.UI.State.quitDialogOpen}
+
 {apiDecl Ideil.UI.State.closeRequestDialog}

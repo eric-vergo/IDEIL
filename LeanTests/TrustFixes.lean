@@ -127,7 +127,8 @@ def closeRequest (check : Check) : IO Unit := do
     (!c2.contains .quit && d1.mode == .confirmQuit &&
       (d1.dialog?.map (·.title)) != some TrustPrompt.title) s!"{repr d1.mode}"
   let (d3, c3) := update d1 .closeRequest
-  check "close request on the quit question: ignored, the question stays (no quit request answers it)"
+  check "close request on the quit question: ignored, the question stays (no quit request \
+      answers it)"
     (!c3.contains .quit && d3.mode == .confirmQuit && d3.dialog?.isSome) ""
 
 /-! ## 3. The prompt after a menu command -/

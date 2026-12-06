@@ -17,7 +17,7 @@ IDEiL recovery copy 1
 kind = file
 path = /Users/me/proj/A.lean
 root = /Users/me/proj
-owner = inst-4821-1794593000123456-9f3a1c2e
+writer = inst-4821-1794593000123456-9f3a1c2e
 time = 1794593781
 mtime = 1794000000 123456789
 tab = 0 2
@@ -34,7 +34,7 @@ bytes = 1234
   * `scratch`: the input line of the scratchpad, with no `path`.
 * `root`: the workspace root that the buffer was open in (an absolute path, or empty if there was
   no folder). A start, or an Open Folder, restores the copies of its root.
-* `owner`: the IDEiL instance that wrote the copy (`Recovery.Instance.name`: its process id, the
+* `writer`: the IDEiL instance that wrote the copy (`Recovery.Instance.name`: its process id, the
   time that process started and a random part), or no line for a copy of no instance. A copy of a
   live instance is never restored or removed by another one.
 * `time`: when the copy was written, in seconds since 1970 (the "from when" of the notice).
@@ -54,7 +54,7 @@ true:
 * a number is not a number;
 * a path is not absolute and normalized, or holds a control character;
 * a root is not empty and is not such a path;
-* an owner is not empty and is not `goodOwner`;
+* a writer is not empty and is not `goodWriter`;
 * the text has a length different from `bytes`, or is longer than `maxTextBytes`;
 * the text is not UTF-8.
 
@@ -86,7 +86,7 @@ structure Backup where
   /-- The workspace root that the buffer was open in (`""`: none). -/
   root : String := ""
   /-- The instance that wrote the copy (`""`: none named). -/
-  owner : String := ""
+  writer : String := ""
   /-- When the copy was written, in seconds since 1970. -/
   time : Nat := 0
   /-- The modification time of the file when its tab last loaded or saved it (`none`: no file). -/
@@ -150,13 +150,13 @@ def pathTrouble (p : String) : String :=
   else if (Ideil.Core.Path.normPath p).toString != p then "its path is not normalised"
   else ""
 
-/-- The longest owner (bytes). -/
-def maxOwnerBytes : Nat := 64
+/-- The longest writer (bytes). -/
+def maxWriterBytes : Nat := 64
 
-/-- True if `o` can be the `owner` of a copy: empty, or at most `maxOwnerBytes` ASCII letters,
+/-- True if `o` can be the `writer` of a copy: empty, or at most `maxWriterBytes` ASCII letters,
 digits and `-`. -/
-def goodOwner (o : String) : Bool :=
-  o.utf8ByteSize ≤ maxOwnerBytes && o.all fun c => (c.isAlphanum && c.toNat < 128) || c == '-'
+def goodWriter (o : String) : Bool :=
+  o.utf8ByteSize ≤ maxWriterBytes && o.all fun c => (c.isAlphanum && c.toNat < 128) || c == '-'
 
 /-- True if `n` can be the name of an untitled tab. Such a name is one path component of at most
 255 bytes, with no `badChar`s and no blanks at its ends. It is not `.` or `..`. -/
@@ -169,7 +169,7 @@ def goodTabName (n : String) : Bool :=
 
 * its path agrees with its kind;
 * its root is empty or a good absolute path;
-* its owner is `goodOwner`;
+* its writer is `goodWriter`;
 * the group is 0 or 1;
 * the text is at most `maxTextBytes` bytes. -/
 def valid (b : Backup) : Bool :=
@@ -177,7 +177,7 @@ def valid (b : Backup) : Bool :=
     | .file => goodAbsPath b.path
     | .untitled => goodTabName b.path
     | .scratch => b.path.isEmpty
-  pathOk && (b.root.isEmpty || goodAbsPath b.root) && goodOwner b.owner && b.group ≤ 1 &&
+  pathOk && (b.root.isEmpty || goodAbsPath b.root) && goodWriter b.writer && b.group ≤ 1 &&
     b.text.utf8ByteSize ≤ maxTextBytes
 
 /-- True if each number of `b` (the time, the modification time, the tab and the cursor) has at
@@ -191,7 +191,7 @@ def fits (b : Backup) : Bool :=
 def headerLines (b : Backup) : Array String :=
   #[magic, s!"kind = {kindName b.kind}"] ++
   (if b.path.isEmpty then #[] else #[s!"path = {b.path}"]) ++
-  #[s!"root = {b.root}"] ++ (if b.owner.isEmpty then #[] else #[s!"owner = {b.owner}"]) ++
+  #[s!"root = {b.root}"] ++ (if b.writer.isEmpty then #[] else #[s!"writer = {b.writer}"]) ++
   #[s!"time = {b.time}",
     s!"mtime = {(b.mtime.map fun (s, n) => s!"{s} {n}").getD "none"}",
     s!"tab = {b.group} {b.index}", s!"cursor = {b.line} {b.col}"]
@@ -228,8 +228,8 @@ structure Head where
   path : Option String := none
   /-- `root`. -/
   root : Option String := none
-  /-- `owner`. -/
-  owner : Option String := none
+  /-- `writer`. -/
+  writer : Option String := none
   /-- `time`. -/
   time : Option Nat := none
   /-- `mtime` (`some none`: the word `none`). -/
@@ -254,7 +254,7 @@ def readLine (h : Head) (l : String) : Except String Head := do
   | "kind" => once h.kind (kindOf? v) fun x => { h with kind := some x }
   | "path" => once h.path (some v) fun x => { h with path := some x }
   | "root" => once h.root (some v) fun x => { h with root := some x }
-  | "owner" => once h.owner (some v) fun x => { h with owner := some x }
+  | "writer" => once h.writer (some v) fun x => { h with writer := some x }
   | "time" => once h.time (num? v) fun x => { h with time := some x }
   | "mtime" =>
     once h.mtime (if v == "none" then some none else (pair? v).map some)
@@ -281,14 +281,14 @@ def decode (raw : ByteArray) : Except String Backup := do
   let (group, index) := h.tab.getD (0, 0)
   let (line, col) := h.cursor.getD (0, 0)
   let b : Backup := { kind, path := h.path.getD "", root := h.root.getD "",
-                      owner := h.owner.getD "", time := h.time.getD 0,
+                      writer := h.writer.getD "", time := h.time.getD 0,
                       mtime := h.mtime.getD none, group, index, line, col, text }
   match kind with
   | .file => unless goodAbsPath b.path do throw "a `path` that is not an absolute path"
   | .untitled => unless goodTabName b.path do throw "a `path` that is not a tab name"
   | .scratch => unless b.path.isEmpty do throw "a `path` for the scratchpad"
   unless b.root.isEmpty || goodAbsPath b.root do throw "a `root` that is not an absolute path"
-  unless goodOwner b.owner do throw "a bad `owner`"
+  unless goodWriter b.writer do throw "a bad `writer`"
   unless group ≤ 1 do throw "a bad `tab`"
   return b
 

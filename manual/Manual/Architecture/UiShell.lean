@@ -197,7 +197,7 @@ Every quit but a signal's runs `Files.quitChecked`, which applies the quit rule 
    unsaved items that the record does not name), when its text changed, and waits for the chain.
    Each write reads its copy back.
 2. It reads each kept copy again and compares it with the text that it must hold and with this
-   instance as its owner (`copyTrouble`). A copy that another program changed, removed or replaced
+   instance as its writer (`copyTrouble`). A copy that another program changed, removed or replaced
    by a link is written again. Only a copy that still fails is not current, with the true reason.
 3. It asks {name Ideil.UI.QuitRule.mustName}`QuitRule.mustName` which items the record does not
    name and have no current copy. If there are some, the `uncopiedQuit` of the state shows the

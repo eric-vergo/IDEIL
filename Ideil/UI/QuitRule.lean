@@ -17,8 +17,12 @@ that rule. The shell gives it what each item's copy holds after the writes of th
   name them and they have no current copy. The shell then opens the no-recovery-copy dialog for
   them, and the quit waits for the user.
 * `removes`: the items whose copies the quit removes. These are exactly the items the record
-  names, whose changes the user chose to discard.
-* `keeps`: the items whose copies the quit keeps for the next start (each other item).
+  names, whose changes the user chose to discard. The shell removes the copies of these
+  (`quitChecked`).
+* `keeps`: the items whose copies the quit keeps for the next start (each other item). The shell
+  writes and checks the copies of these, and keeps them (`quitChecked`).
+* `listed`: the order a dialog lists items in (the Scratchpad's input first), and
+  `Named.ofItems`: the record of exactly the items a dialog lists.
 
 The record is taken when the dialog opens, never when a button is pressed: a copy write that fails
 while the dialog is open does not make the dialog name something it did not show.
@@ -26,7 +30,7 @@ while the dialog is open does not make the dialog name something it did not show
 ## Main definitions
 
 * `Item`, `Copy`, `Entry`, `Named`: the items, what their copies hold, the record.
-* `mustName`, `removes`, `keeps`, `Named.union`.
+* `mustName`, `removes`, `keeps`, `Named.union`, `Named.ofItems`, `listed`.
 -/
 
 namespace Ideil.UI.QuitRule

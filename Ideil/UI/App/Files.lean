@@ -146,7 +146,8 @@ def copyLabel (p : System.FilePath) : IO String := do
 
 /-- Removes the copy `p` (through this instance's folder held open when it is there,
 `Recovery.removeCopyFile`). True when it is gone. The folder of another instance (one that ended,
-whose copy this one restored) goes too once it is empty. A copy that is still there afterwards (the folder
+whose copy this one restored) goes too once it is empty. A copy that is still there afterwards (the
+folder
 cannot be changed, a disk error) is recorded in `removeFailures` under the name of what it kept
 (`copyLabel`); one that is gone is taken out of that list. -/
 def removeCopy (p : System.FilePath) : IO Bool := do
@@ -167,7 +168,7 @@ def removeCopy (p : System.FilePath) : IO Bool := do
 it. It records how the write ended (`copyOutcomes` by the path of the copy, `copyReports` by
 `name`). The result is one of these:
 
-* written, with this instance as its `owner`, and read back (`Recovery.writeChecked`);
+* written, with this instance as its `writer`, and read back (`Recovery.writeChecked`);
 * a text over `Backup.maxTextBytes` bytes, not written;
 * the failure. -/
 def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
@@ -184,8 +185,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
           | .text t => pure t
         if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
-        let owner := (← Ideil.Project.Recovery.self).name
-        Ideil.Project.Recovery.writeChecked p ({ head with text, time, owner }).encode.toUTF8
+        let writer := (← Ideil.Project.Recovery.self).name
+        Ideil.Project.Recovery.writeChecked p ({ head with text, time, writer }).encode.toUTF8
         pure .written
       catch e => pure (.failed (toString e))
     copyOutcomes.modify (·.insert p.toString (sig, r))
@@ -493,8 +494,8 @@ def openUrl (url : String) : IO Unit := do
 /-- The message shown on open, in this order:
 
 * a load error;
-* a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder, or
-  of an instance that no longer runs), with the path of the copy. This does not include
+* a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder,
+  or of an instance that no longer runs), with the path of the copy. This does not include
   `restoring`, the copies that a start restores without help. A copy that a quit discarded and
   could not remove (`Recovery.isMarked`) is named as such, never as one to restore; any other is
   named with how to load it, and a save of the file then removes it (`toldCopies`);
@@ -513,7 +514,8 @@ def openMessage (doc : Document) (extra : String) (restoring : Array String := #
     if ← Ideil.Project.Recovery.isMarked rp then
       parts := parts.push
         (s!"A recovery copy of {doc.displayName} that a quit discarded is still there (it could " ++
-          s!"not be removed; the next start removes it, and it is not restored) (the copy: {place})")
+          "not be removed; the next start removes it, and it is not restored) " ++
+          s!"(the copy: {place})")
     else
       toldCopies.modify fun cs => if cs.contains rp then cs else cs.push rp
       parts := parts.push
@@ -807,15 +809,15 @@ def wantedText (w : WantedCopy) : String :=
 
 /-- Why the copy of `w` on disk does not hold what it must (`none`: it does). The copy is read
 again (through this instance's folder held open, without following a link) and compared with the
-text it must hold (`wantedText`) and with this instance as its `owner`. The reasons, as a dialog
+text it must hold (`wantedText`) and with this instance as its `writer`. The reasons, as a dialog
 says them:
 
 * the recovery folder was moved or replaced while IDEiL ran (`Recovery.heldCurrent`);
 * the copy was removed;
 * it was replaced by a link or by something that is not a file;
 * it is damaged (it does not decode, `Backup.decode`, with why);
-* it holds another text, or names another owner. -/
-def copyTrouble (w : WantedCopy) (owner : String) : IO (Option String) := do
+* it holds another text, or names another writer. -/
+def copyTrouble (w : WantedCopy) (writer : String) : IO (Option String) := do
   let held ← Ideil.Project.Recovery.heldFor w.path
   if let some h := held then
     if let some why ← Ideil.Project.Recovery.heldCurrent h then return some why
@@ -836,7 +838,8 @@ def copyTrouble (w : WantedCopy) (owner : String) : IO (Option String) := do
   match Backup.decode raw with
   | .error why => return some s!"its recovery copy is damaged ({why})"
   | .ok b =>
-    if b.owner != owner then return some "its recovery copy names another IDEiL as its owner"
+    if b.writer != writer then
+      return some "its recovery copy names another IDEiL instance as its writer"
     if b.text != wantedText w then return some "its recovery copy holds another text"
     return none
 
@@ -846,7 +849,7 @@ what the user chose to discard. These are the steps:
 
 1. The items the quit keeps are `QuitRule.keeps` of the record. The copy of each is written now when
    its text changed after its last copy (`writeWanted`, then `waitRecoveryWrites`).
-2. Each kept copy is then read again and compared with the text it must hold and its owner
+2. Each kept copy is then read again and compared with the text it must hold and its writer
    (`copyTrouble`); one that differs, is missing or is not a file (another program changed it, the
    folder was swapped) is written again and read back. Only an item whose copy still fails that
    check is not current, with the true reason.
@@ -874,7 +877,7 @@ def quitChecked (sh : Shell) : IO (Shell × Bool) := do
   if !(← recoveryOff) && sh.st.recoveryOn then
     sh ← writeWanted (warnUncopiable sh plan.skipped) kept
     waitRecoveryWrites
-    let owner := (← Ideil.Project.Recovery.self).name
+    let writer := (← Ideil.Project.Recovery.self).name
     -- the write's own failure, when the last write of this text failed (then that is the reason)
     let writeFailed (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) :
         Option String :=
@@ -884,14 +887,14 @@ def quitChecked (sh : Shell) : IO (Shell × Bool) := do
     let outs ← copyOutcomes.get
     let mut again : Array (WantedCopy × String × Option String) := #[]
     for (w, name) in kept do
-      match ← copyTrouble w owner with
+      match ← copyTrouble w writer with
       | none => checked := checked.push (w.item, none)
       | some why => again := again.push (w, name, (writeFailed outs w).getD why |> some)
     for (w, name, _) in again do writeCopyLater w name
     waitRecoveryWrites
     let outs' ← copyOutcomes.get
     for (w, _, why?) in again do
-      match ← copyTrouble w owner with
+      match ← copyTrouble w writer with
       | none => checked := checked.push (w.item, none)
       | some now =>
         let why := why?.getD now

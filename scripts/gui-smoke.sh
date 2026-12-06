@@ -306,10 +306,12 @@ web_tab)  # web tabs by mouse
 # web tabs by mouse (tests/gui/web_tab_mouse.txt): the fake blueprint project with its fixture site as its
 # built site; Blueprint ▸ Open serves it in process into a web tab, the toolbar's ⟳, two pages in a split, detach,
 # dock, close. The shots composite the page snapshot: the page area must be white (the editor is dark). The trace
-# must show both views shown, the reload, the detach / dock / close of tab 2, and no server process.
+# must show both views shown, the reload, the detach / dock / close of tab 2, and no server process. The run's
+# timeout is the harness's guard against a hang, not a bound of the product (each expect has its own wait): 150 s,
+# so a loaded machine does not end the whole run while its steps still hold.
 wTab="$(mktemp -d /tmp/ideil-web.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wTab" >/dev/null; rm -f "$wTab/proj/.slow"
 mkdir -p "$wTab/proj/_out/site"; cp -R tests/fixtures/web-site "$wTab/proj/_out/site/html-multi"; tagTab="ideil-fakebp-$(basename "$wTab")"; fakebp_track "$wTab"
-rTab="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wTab/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wTab/elan IDEIL_OPEN_URL=$wTab/open.sh IDEIL_FAKE_SERVER_TAG=$tagTab IDEIL_FAKE_SERVER_PIDFILE=$wTab.pids IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wTab/proj/_out/site/html-multi/Chapter-One/index.html" bash scripts/gui-drive.sh tests/gui/web_tab_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rTab" | grep -q "^shot missing" && res="$res"$'\n'"$rTab" || { echo "$rTab"; echo "gui-smoke: FAIL (tests/gui/web_tab_mouse.txt)"; fakebp_stop "$wTab"; exit 1; }
+rTab="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wTab/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-150}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wTab/elan IDEIL_OPEN_URL=$wTab/open.sh IDEIL_FAKE_SERVER_TAG=$tagTab IDEIL_FAKE_SERVER_PIDFILE=$wTab.pids IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wTab/proj/_out/site/html-multi/Chapter-One/index.html" bash scripts/gui-drive.sh tests/gui/web_tab_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rTab" | grep -q "^shot missing" && res="$res"$'\n'"$rTab" || { echo "$rTab"; echo "gui-smoke: FAIL (tests/gui/web_tab_mouse.txt)"; fakebp_stop "$wTab"; exit 1; }
 logB8="$wTab/proj.run/gui.log"
 for patB8 in "show	1	http://127.0.0.1:[0-9]*/[0-9a-f]*/	" "done	1	http://127.0.0.1:[0-9]*/" "go	1	reload" "show	2	file://" "detach	2" "dock	2" "close	2"; do
   grep -q "^web [0-9]* $patB8" "$logB8" || { grep "^web " "$logB8"; echo "gui-smoke: FAIL (web_tab_mouse: no '$patB8' in the trace)"; exit 1; }

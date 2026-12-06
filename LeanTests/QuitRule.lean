@@ -44,8 +44,11 @@ def tabNamed (n : String) : EditorDoc :=
 /-- The unsaved tab of the single-tab cases. -/
 def tab : EditorDoc := tabNamed "a.lean"
 
-/-- The names of the `k` unsaved tabs of a case: `t0.lean`, `t1.lean`, …. -/
-def tabNames (k : Nat) : Array String := (Array.range k).map fun i => s!"t{i}.lean"
+/-- The names of the `k` unsaved tabs of a case: `ta.lean`, `tb.lean`, … (letters, so a list of
+them never holds a digit that a name could be mistaken for). -/
+def tabNames (k : Nat) : Array String :=
+  (Array.range k).map fun i => s!"t{Char.ofNat ('a'.toNat + i % 26)}{if i < 26 then "" else
+    String.ofList (List.replicate (i / 26) 'z')}.lean"
 
 /-- One combination. -/
 structure Case where
@@ -96,7 +99,8 @@ def stateOf (c : Case) : State :=
   { s with configSaved := { s.configSaved with askToSaveOnQuit := some (c.route != 0) } }
 
 /-- The entries of the case at the answer (`Files.quitEntries` with these copies), the tabs first
-as the shell lists them. With `tabsSaved` the tabs are saved (Save All) and only the input is left. -/
+as the shell lists them. With `tabsSaved` the tabs are saved (Save All) and only the input is
+left. -/
 def entriesOf (c : Case) (tabsSaved : Bool) : Array Entry :=
   let st (i : Nat) : Copy := if c.copiesOn then c.pattern[i % c.pattern.size]! else .none
   let tabs := if tabsSaved then #[] else (tabNames c.tabs).mapIdx fun i n =>
@@ -228,7 +232,8 @@ def inputOnlyChecks (check : Check) : IO Unit := do
     s!"{u.dialog?.map (·.body)}"
   let t : Entry := { item := .tab "/p/a.lean", name := "a.lean", copy := .failed, why := "full" }
   let u2 := { both with recoveryOn := true, backupsOn := true }.uncopiedQuit #[t, e]
-  check "quit rule: the no-copy dialog for a tab and the input keeps Save All, and lists each with why"
+  check "quit rule: the no-copy dialog for a tab and the input keeps Save All, and lists each \
+      with why"
     ((u2.dialog?.map (·.buttons.map (·.1))) == some #["Save All", "Discard", "Cancel"] &&
       (u2.dialog?.map (·.body)) == some #["No recovery copy could be written for these 2 items:",
         "  the Scratchpad's input: permission denied", "  a.lean: full",
@@ -265,7 +270,8 @@ def scrollChecks (check : Check) : IO Unit := do
     ((listedLines q).size == 31 && (listedLines q)[0]? == some "  the Scratchpad's input")
     s!"{(listedLines q).size} {(listedLines q)[0]?}"
   check "quit rule: … the lead line gives the count and says that the list scrolls"
-    (body[0]? == some "Unsaved changes in these 31 items: (the list scrolls: Page Down)") s!"{body[0]?}"
+    (body[0]? == some "Unsaved changes in these 31 items: (the list scrolls: Page Down)")
+    s!"{body[0]?}"
   let (q2, _) := q.updateKey .pageDown
   check "quit rule: … Page Down scrolls it" ((q2.dialog?.map (·.scroll)).getD 0 > 0) ""
   let few : State := { many with docs := (tabNames 3).map tabNamed, rows := 40 }

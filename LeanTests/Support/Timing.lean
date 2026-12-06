@@ -10,8 +10,9 @@ The one place where a timing unit reads a clock, and the one place where a measu
 compared with a bound. A test gets a time only as a `Span` (from `Stamp.now` and `Stamp.span`,
 `timeOf`, `timeOfPure`, `timed`, `timedPure`), whose value is private to this module: a test can
 add, subtract, scale, sum and take medians, percentiles, the least or the largest of spans, and show
-one (`SpanText`: rounded to three significant digits, with no equality, order or number behind it),
-but it cannot compare one with anything, and not its text either. The comparison happens only in `boundCheck`,
+one (`SpanText`: rounded to three significant digits, with no equality, order or number behind
+it), but it cannot compare one with anything, and not its text either. The comparison happens only
+in `boundCheck`,
 `boundCheckAll`, `loadBoundTime` and `Measured.report`, which name a failed bound
 `time bound exceeded: <name>` (`timeBoundWords`). The static check `lean_clocks_outside_support`
 (`scripts/retry_rule.py`) holds every function in `LeanTests` to reading no clock itself (the
@@ -94,7 +95,8 @@ structure SpanText where
 
 instance : ToString SpanText := ⟨fun t => t.text⟩
 
-/-- `n` rounded to its three most significant digits (`123456` to `123000`; under 1000 unchanged). -/
+/-- `n` rounded to its three most significant digits (`123456` to `123000`; under 1000
+unchanged). -/
 private def sig3 (n : Nat) : Nat := Id.run do
   let mut p := 1
   while n / p ≥ 1000 do p := p * 10

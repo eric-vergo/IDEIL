@@ -149,7 +149,7 @@ def root : IO (Option System.FilePath) := do
 Several IDEiL processes can run on one settings folder. Each is an *instance* with an id of its
 own (`Instance`: its process id, the time that process started, and a random part), and keeps its
 copies in a folder of its own inside the recovery folder (`Instance.name`, `dir`), so that no two
-live instances ever write one file. A copy records its instance in its header (`Backup.owner`).
+live instances ever write one file. A copy records its instance in its header (`Backup.writer`).
 
 At a start, the copies of instances that no longer run (`Instance.alive` false: the process is gone,
 or its id now names another process) are offered for restore, as are the copies directly in the
@@ -178,7 +178,7 @@ deriving BEq, Repr, Inhabited
 /-- The prefix of an instance's folder name. -/
 def instancePrefix : String := "inst-"
 
-/-- The name of the instance's folder in the recovery folder, which is also the `owner` of its
+/-- The name of the instance's folder in the recovery folder, which is also the `writer` of its
 copies: `inst-<pid>-<start>-<nonce>`. It holds only ASCII letters, digits and `-`
 (`Backup.goodOwner`). -/
 def Instance.name (i : Instance) : String := s!"{instancePrefix}{i.pid}-{i.start}-{i.nonce}"
@@ -231,8 +231,8 @@ def dir : IO (Option System.FilePath) := do
 This instance's folder is opened once (`hold`) and its descriptor kept: each copy is created,
 renamed into place, read back and removed relative to it (`writeHeld`, `readHeld`, `removeHeld`),
 never through a link. Before each write and at a quit its identity is compared with what is at its
-name (`heldCurrent`): when the folder, or the recovery folder above it, was moved, replaced or made a
-link, copies cannot be written now, and IDEiL says so (a quit asks). -/
+name (`heldCurrent`): when the folder, or the recovery folder above it, was moved, replaced or made
+a link, copies cannot be written now, and IDEiL says so (a quit asks). -/
 
 /-- `c/ideil_recdir.c`: holds the folder `name` relative to the held folder `dfd` (`2^64 - 1`: a
 path), made with mode 0700 when `create`, never through a link, owned by this user; its mode is

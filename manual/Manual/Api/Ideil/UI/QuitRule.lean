@@ -42,6 +42,10 @@ tag := "api-Ideil.UI.QuitRule-types"
 tag := "api-Ideil.UI.QuitRule-defs"
 %%%
 
+{apiDecl Ideil.UI.QuitRule.Named.ofItems}
+
+{apiDecl Ideil.UI.QuitRule.listed}
+
 {apiDecl Ideil.UI.QuitRule.Named.isEmpty}
 
 {apiDecl Ideil.UI.QuitRule.Named.has}

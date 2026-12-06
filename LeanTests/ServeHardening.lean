@@ -324,7 +324,8 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     let stopTrickle ← IO.mkRef false
     let sentAll ← IO.mkRef false
     let trickle ← IO.asTask (prio := .dedicated) do
-      for b in ("GET /trickle HTTP/1.1\r\nX-Slow: " ++ String.ofList (List.replicate 40 'a')).toUTF8 do
+      let head := "GET /trickle HTTP/1.1\r\nX-Slow: " ++ String.ofList (List.replicate 40 'a')
+      for b in head.toUTF8 do
         if ← stopTrickle.get then return
         if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => return
         IO.sleep 100

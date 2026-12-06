@@ -27,6 +27,15 @@ shortTitle := "Project.Recovery"
 
 {apiModule Ideil.Project.Recovery}
 
+# Types
+%%%
+tag := "api-Ideil.Project.Recovery-types"
+%%%
+
+{apiDecl Ideil.Project.Recovery.Instance}
+
+{apiDecl Ideil.Project.Recovery.Held}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Recovery-defs"
@@ -56,15 +65,55 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.tempDir}
 
+{apiDecl Ideil.Project.Recovery.inTemp}
+
+{apiDecl Ideil.Project.Recovery.root}
+
+{apiDecl Ideil.Project.Recovery.procStart}
+
+{apiDecl Ideil.Project.Recovery.instancePrefix}
+
+{apiDecl Ideil.Project.Recovery.Instance.name}
+
+{apiDecl Ideil.Project.Recovery.Instance.ofName?}
+
+{apiDecl Ideil.Project.Recovery.endedRef}
+
+{apiDecl Ideil.Project.Recovery.Instance.alive}
+
+{apiDecl Ideil.Project.Recovery.selfRef}
+
+{apiDecl Ideil.Project.Recovery.self}
+
 {apiDecl Ideil.Project.Recovery.dir}
 
-{apiDecl Ideil.Project.Recovery.inTemp}
+{apiDecl Ideil.Project.Recovery.heldRef}
+
+{apiDecl Ideil.Project.Recovery.heldCurrent}
+
+{apiDecl Ideil.Project.Recovery.ensureRoot}
+
+{apiDecl Ideil.Project.Recovery.hold}
+
+{apiDecl Ideil.Project.Recovery.heldFor}
+
+{apiDecl Ideil.Project.Recovery.writeHeld}
+
+{apiDecl Ideil.Project.Recovery.readHeld}
+
+{apiDecl Ideil.Project.Recovery.removeHeld}
+
+{apiDecl Ideil.Project.Recovery.removeCopyFile}
+
+{apiDecl Ideil.Project.Recovery.releaseOwn}
 
 {apiDecl Ideil.Project.Recovery.canonicalOf}
 
 {apiDecl Ideil.Project.Recovery.pathCache}
 
 {apiDecl Ideil.Project.Recovery.path?}
+
+{apiDecl Ideil.Project.Recovery.startOver}
 
 {apiDecl Ideil.Project.Recovery.ensureDir}
 
@@ -79,6 +128,10 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.scratchName}
 
 {apiDecl Ideil.Project.Recovery.isCopyName}
+
+{apiDecl Ideil.Project.Recovery.copyFolders}
+
+{apiDecl Ideil.Project.Recovery.restorableFolders}
 
 {apiDecl Ideil.Project.Recovery.readHead}
 
@@ -106,6 +159,8 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.markerMaxBytes}
 
+{apiDecl Ideil.Project.Recovery.markName}
+
 {apiDecl Ideil.Project.Recovery.markLine}
 
 {apiDecl Ideil.Project.Recovery.readMarker}
@@ -113,5 +168,13 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.writeMarker}
 
 {apiDecl Ideil.Project.Recovery.markDiscarded}
+
+{apiDecl Ideil.Project.Recovery.isMarked}
+
+{apiDecl Ideil.Project.Recovery.leftovers}
+
+{apiDecl Ideil.Project.Recovery.placeKey}
+
+{apiDecl Ideil.Project.Recovery.secondName}
 
 {apiDecl Ideil.Project.Recovery.loadFor}

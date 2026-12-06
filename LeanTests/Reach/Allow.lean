@@ -477,8 +477,8 @@ def cSites : Array CEntry := #[
   ⟨"ideil_rmtree.o", "_readdir", "`removeAll`: the entries to unlink"⟩,
   ⟨"ideil_recdir.o", "_openat",
     "the recovery folder and this instance's folder in it, opened as directories and never \
-    through a link (`ideil_dir_hold`); a copy created exclusively (`ideil_at_open_excl`) and a copy \
-    read back (`ideil_at_read`) relative to the held folder, never through a link"⟩,
+    through a link (`ideil_dir_hold`); a copy created exclusively (`ideil_at_open_excl`) and a \
+    copy read back (`ideil_at_read`) relative to the held folder, never through a link"⟩,
   ⟨"ideil_errlog.o", "_open",
     "a write open of IDEiL's own error log (new file, mode 0600, no link) and its folder for a \
     flush"⟩,

@@ -43,7 +43,7 @@ or read by another user with the project, and `.gitignore` plays no part.
 an *instance* (`Recovery.Instance`: its process id, the time that process started, read with
 `proc_pidinfo` in `c/ideil_recdir.c`, and eight random hex digits) and writes its copies only into
 a folder of its own, `<recover>/inst-<pid>-<start>-<random>` (`Recovery.dir`, mode 0700); each copy
-also names it in its header (`owner`). So two live instances never write one file, whatever they
+also names it in its header (`writer`). So two live instances never write one file, whatever they
 edit. An instance counts as running when a process of its pid exists and started at its recorded
 time (`Instance.alive`; a reused pid has another start time). At a start, the copies directly in
 `<recover>` (written by no instance) and those of every instance that no longer runs are offered
@@ -241,8 +241,8 @@ dialog):
    read back (`writeWanted`, `waitRecoveryWrites`, `copyOutcomes`).
 2. **"Current" is checked against the copy's content.** Each kept copy is then read again, through
    the held folder without following a link, and compared with the text it must hold and with this
-   instance as its `owner` (`copyTrouble`). A copy that differs (truncated, rewritten with another
-   text, of another owner), is missing, or is a link or not a file is written again and read back.
+   instance as its `writer` (`copyTrouble`). A copy that differs (truncated, rewritten with another
+   text, of another writer), is missing, or is a link or not a file is written again and read back.
    Only an item whose copy still fails that check is not current, with the true reason: the write's
    own failure, or `its recovery copy was removed, and writing it again failed (…)` and the like.
    The folder's identity is part of the check (a moved or replaced folder fails it).
@@ -566,7 +566,7 @@ Tested:
   `saveconflict` (`tests/gui/save_conflict.txt`: both questions by mouse).
 
 Proved: `proofs/IdeilProofs/Project/Recovery.lean`: `fileName_one_component` (a copy's name is a
-single path component, never `.` or `..`), `dirFrom_eq_some_iff`, `dir_some`;
+single path component, never `.` or `..`), `dirFrom_eq_some_iff`, `root_some`;
 `proofs/IdeilProofs/UI/BackupText.lean`: `decode_valid` (whatever `decode` accepts is `valid`). The
 round trip `decode (encode b) = .ok b` is checked by the fuzz target, not proved.
 `proofs/IdeilProofs/Core/SaveCheck.lean`: `decide_writes_iff` (a save writes exactly where nothing

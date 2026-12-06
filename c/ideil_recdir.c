@@ -4,7 +4,7 @@
  * copies created, read, renamed into place and removed relative to its descriptor, never through a
  * link, so a folder swapped for a link while IDEiL runs is never written through (the data and its
  * flush are Ideil.Rt.IO's, on the descriptor this file opens). Also a process's start time, the
- * part of an instance's id that tells a live owner of copies from a reused pid. One syscall step per
+ * part of an instance's id that tells a live instance that wrote copies from a reused pid. One syscall step per
  * wrapper, errno -> IO.Error, any thread; what to hold, when and why is Lean's. C: openat, renameat,
  * unlinkat and proc_pidinfo are calls the toolchain's IO.FS does not reach. */
 #include <lean/lean.h>

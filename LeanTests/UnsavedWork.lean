@@ -36,9 +36,12 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
    only the copies of what it saved or a quit dialog named (`quitChecked`): the Scratchpad's
    input survives the dialog's Discard and Save All; a full disk or a read-only folder while the
    dialog is open makes Discard name the input first; a copy that cannot be removed is told about
-   and not restored (`Recovery.markDiscarded`); with copies off the input is named beside the tab,
-   and alone after Save All.
+   and not restored (`Recovery.markDiscarded`); with copies off the input is named first, then the
+   tab, and alone after Save All.
 5. **A start** (`Recovery.loadFor`) reads a copy of another workspace no further than its header.
+6. **The marker** of discarded copies drops a line with an empty name, is never made larger than
+   its cap (a copy past it is not recorded; older lines are never dropped), and a marked leftover's
+   open message says a quit discarded it.
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
 a trailing blank, a text over the copy limit, the restore cases, the Explorer delete) are
@@ -556,6 +559,57 @@ def loadChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
+/-! ## 6. The marker of discarded copies -/
+
+/-- The marker beside the recovery folder: a line with an empty name is dropped; a marker over its
+cap is never rewritten (nothing is recorded, so the quit says the copy comes back) and older lines
+are never dropped to make room; a file's open message names a marked leftover as discarded, never
+as a copy from a crash. -/
+def markerChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    IO.FS.createDirAll rdir
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    let file := proj / "m.lean"
+    IO.FS.writeFile file "def m := 1\n"
+    let canon ← Ideil.Project.Recovery.canonicalOf file
+    let copy := Ideil.Project.Recovery.pathIn rdir canon
+    let b : Backup := { kind := .file, path := canon, root := "/elsewhere", time := 7,
+                        text := "def m := 2\n" }
+    IO.FS.writeFile copy b.encode
+    let marker := Ideil.Project.Recovery.markerOf rdir
+    IO.FS.writeFile marker "\t7\t0000000000000000\nkept\t1\t0000000000000000\n"
+    let lines ← Ideil.Project.Recovery.readMarker rdir
+    check "marker: a line with an empty name is dropped when read"
+      (lines == some #["kept\t1\t0000000000000000"]) s!"{lines}"
+    -- a marker over its cap: never rewritten, nothing recorded
+    let big := String.join (List.replicate (Ideil.Project.Recovery.markerMaxBytes / 10 + 1)
+      "abcdefghi\n")
+    IO.FS.writeFile marker big
+    let ok ← Ideil.Project.Recovery.markDiscarded #[copy]
+    check "marker: one over its cap is left as it is, and the copy is not recorded"
+      (!ok && (← IO.FS.readFile marker) == big) ""
+    -- a marker that the new line would take past its cap: nothing dropped, nothing recorded
+    let near := String.join (List.replicate (Ideil.Project.Recovery.markerMaxBytes / 10 - 1)
+      "abcdefghi\n")
+    IO.FS.writeFile marker near
+    let ok2 ← Ideil.Project.Recovery.markDiscarded #[copy]
+    check "marker: a line that would take it past its cap is refused, older lines kept"
+      (!ok2 && (← IO.FS.readFile marker) == near) ""
+    -- recorded: the file's open message names the copy as discarded, not as one from a crash
+    IO.FS.removeFile marker
+    let ok3 ← Ideil.Project.Recovery.markDiscarded #[copy]
+    let (doc, _) ← Document.load file
+    let msg ← openMessage doc ""
+    check "marker: a marked leftover's open message says a quit discarded it, never a crash"
+      (ok3 && (msg.splitOn "that a quit discarded").length > 1 &&
+        (msg.splitOn "from a crash").length == 1) msg
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
 /-- Every check of this file. -/
 def run (check : Check) : IO Unit := do
   quitChecks check
@@ -564,5 +618,6 @@ def run (check : Check) : IO Unit := do
   shellChecks check
   quitRouteChecks check
   loadChecks check
+  markerChecks check
 
 end LeanTests.UnsavedWork
