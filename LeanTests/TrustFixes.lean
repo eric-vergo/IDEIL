@@ -126,8 +126,9 @@ def closeRequest (check : Check) : IO Unit := do
   check "close request, recovery off, unsaved buffer: the quit question replaces the prompt"
     (!c2.contains .quit && d1.mode == .confirmQuit &&
       (d1.dialog?.map (·.title)) != some TrustPrompt.title) s!"{repr d1.mode}"
-  let (_, c3) := update d1 .closeRequest
-  check "close request on the quit question: quits without saving" (c3.contains .quit) ""
+  let (d3, c3) := update d1 .closeRequest
+  check "close request on the quit question: ignored, the question stays (no quit request answers it)"
+    (!c3.contains .quit && d3.mode == .confirmQuit && d3.dialog?.isSome) ""
 
 /-! ## 3. The prompt after a menu command -/
 
@@ -303,7 +304,7 @@ def orphanCopies (check : Check) : IO Unit := LeanTests.Support.withTempDir fun 
       ((tab.map fun d => (d.buf.lines, d.doc.dirty, d.restored.isSome)) ==
         some (#["def lost := 1"], true, true)) s!"{st.allDocs.map (·.doc.path)} {st.message}"
     check "orphan copies: the copy of the folder that still exists stays in the recovery folder"
-      ((← Ideil.Rt.IO.listDir rdir).size == 2) ""
+      (((← Ideil.Rt.IO.listDir rdir).filter Ideil.Project.Recovery.isCopyName).size == 2) ""
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 

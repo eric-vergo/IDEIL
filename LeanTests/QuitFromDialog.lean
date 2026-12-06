@@ -19,8 +19,10 @@ command.
 1. **Copies kept** (`backupsOn`): from the trust prompt and from a tab-close question, the quit key
    quits at once, keeping the copies, and nothing of the dialog's answers runs.
 2. **No copies, a clean window**: it quits.
-3. **No copies, an unsaved buffer**: the quit question replaces the dialog; the quit key on the
-   quit question quits without saving (its own answer for the key).
+3. **No copies, an unsaved buffer**: the quit question replaces the dialog. The quit key on the
+   quit question does nothing (a quit request never answers a quit question, as VS Code's modal
+   dialog takes no quit shortcut): only its buttons answer it, and its Discard quits without
+   saving.
 -/
 
 namespace QuitFromDialog
@@ -63,9 +65,13 @@ def run (check : Check) : IO Unit := do
   let (u1, c4) := evs u [cmdQ]
   check "quit from a dialog: without copies, an unsaved buffer: the quit question replaces it"
     (!c4.contains .quit && u1.mode == .confirmQuit && u1.dialog?.isSome) s!"{repr u1.mode}"
-  let (_, c5) := evs u1 [cmdQ]
-  check "quit from a dialog: Cmd-Q on the quit question quits without saving"
-    (c5.contains .quit && !c5.contains .saveAll) s!"{repr c5}"
+  let (u5, c5) := evs u1 [cmdQ, cmdQ]
+  check "quit from a dialog: Cmd-Q on the quit question does nothing; the question stays"
+    (!c5.contains .quit && !c5.contains .saveAll && u5.dialog?.isSome && u5.mode == .confirmQuit)
+    s!"{repr c5}"
+  let (_, c5b) := evs u1 [.key .tab {}, .key .enter {}]
+  check "quit from a dialog: its Discard quits without saving"
+    (c5b.contains .quit && !c5b.contains .saveAll) s!"{repr c5b}"
   let (_, c6) := evs u1 [.key .enter {}]
   check "quit from a dialog: Save All on the quit question saves, then quits when each succeeded"
     (c6 == #[.saveAll, .quitIfSaved]) s!"{repr c6}"

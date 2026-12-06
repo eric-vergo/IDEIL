@@ -364,7 +364,8 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     check "shell: the quit key quits at once with unsaved buffers" r.isNone ""
     check "shell: the quit kept the three copies" ((← copiesIn rdir).size == 3) ""
     check "shell: the file on disk is untouched" ((← IO.FS.readFile file) == "def a := 1\n") ""
-    -- the next start
+    -- the next start (another instance: the one that quit no longer runs)
+    Ideil.Project.Recovery.startOver
     let st1 ← initialState #[file] "" 60 12
     let tab (p : String) : Option EditorDoc := st1.allDocs.find? (·.doc.path.toString == p)
     check "shell: the next start restores the saved file's changes, with its notice"

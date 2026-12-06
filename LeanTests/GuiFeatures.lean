@@ -77,7 +77,8 @@ def run (check : Check) : IO Unit := do
     waitRecoveryWrites
     check "gui: the recovery copy is written again after another edit" (← rp.pathExists) ""
     -- 3. close button on a dirty buffer asks when no copies are kept (with copies it quits at
-    -- once: LeanTests/HotExit.lean); Ctrl-Q confirms (and removes the copy)
+    -- once: LeanTests/HotExit.lean); Ctrl-Q there is ignored, Discard (Tab, Enter) confirms (and
+    -- removes the copy)
     tr.closeRef.set true
     let some sh ← step tb {} { sh with st := { sh.st with backupsOn := false } }
       | check "close asks" false ""; return
@@ -85,8 +86,12 @@ def run (check : Check) : IO Unit := do
         (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
         sh.st.message
     tr.keys.set #[.ctrl 'q']
+    let some sh ← step tb {} sh | check "gui: Ctrl-Q at the prompt is ignored" false ""; return
+    check "gui: Ctrl-Q at the prompt is ignored (the question stays)"
+      (sh.st.mode == .confirmQuit && sh.st.dialog?.isSome) ""
+    tr.keys.set #[.tab, .enter]
     let quit ← step tb {} sh
-    check "gui: Ctrl-Q at the prompt confirms the quit" quit.isNone ""
+    check "gui: Discard at the prompt confirms the quit" quit.isNone ""
     check "recovery: removed on quit" (!(← rp.pathExists)) ""
     -- 4. clipboard through the stub: Ctrl-A Ctrl-C sets it, Ctrl-V reads it
     let cr ← Stub.new 60 12

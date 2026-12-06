@@ -46,6 +46,8 @@ and the named targets.
   ` | `, and those of the other group. Then the index of the focused group, and the tab count.
 * `focus`, `mode`, `overlay`: the focus (`editor`, `sidebar`, …), the mode, and the overlay (`none`,
   `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]` or `popup`).
+* `quit-discard`: the Tab presses from the selected button of an open quit question to its button
+  that quits without a save (`quitDiscardText`), or `none`.
 * `message`, `clipboard`: the message (the text of the toast), and the internal clipboard.
 * `engine`, `workers`: the engine label of the status bar, and the engine workers kept for the open
   documents with their memory (`EngineWorkers.message`).
@@ -201,6 +203,19 @@ private def b2s (b : Bool) : String := if b then "true" else "false"
 def tabList (ds : Array EditorDoc) : String :=
   " | ".intercalate (ds.toList.map fun d => d.tabName ++ (if d.doc.dirty then "*" else ""))
 
+/-- The `quit-discard` probe: how many Tab presses move the selection of the open quit question
+(`State.quitDialogOpen`) to its button that quits without a save (`DialogAction.discard`: Discard,
+or Quit), as a number; `none` when no quit question is open. The script's confirmation of a quit
+answers with those Tabs and Enter, the dialog's own keys (`Script.wrap`). -/
+def quitDiscardText (s : State) : String :=
+  match s.dialog? with
+  | some d =>
+    if s.mode != .confirmQuit then "none" else
+    match d.buttons.findIdx? (·.2 == .discard) with
+    | some i => toString ((i + d.buttons.size - d.sel % max 1 d.buttons.size) % d.buttons.size)
+    | none => "none"
+  | none => "none"
+
 /-- The open overlay as the `overlay` probe answers it. -/
 def overlayText (s : State) : String :=
   match s.overlay with
@@ -257,6 +272,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["focus"] => (reprStr s.focus).replace "Ideil.UI.Focus." ""
   | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
   | ["overlay"] => overlayText s
+  | ["quit-discard"] => quitDiscardText s
   | ["message"] => s.message
   | ["engine"] => s.engineLabel
   | ["workers"] => EngineWorkers.message s

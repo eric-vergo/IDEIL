@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.Run
+import Ideil.UI.Update
 import LeanTests.Support.Check
 
 /-!
@@ -12,16 +12,21 @@ Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=QuitRule.run`). Th
 quit, each piece of unsaved text is in a saved file, in a current recovery copy that the quit keeps,
 or named by a quit dialog that the user answered (`Ideil.UI.QuitRule`).
 
-For every combination of: a tab unsaved or not, the Scratchpad's input present or not, copies on or
-off, the copy current, stale or failed at the moment of the answer (the state can change while the
-dialog is open), a removal that works or fails, and the route (a hot exit, the dialog's Discard,
-its Save All), the checks drive the reducer's quit (`Command.quit`, `State.uncopiedQuit`,
-`State.removeFailedQuit`) and the pure decision (`QuitRule.mustName`, `removes`, `keeps`) the way
-the shell does (`quitChecked`), and assert:
+For every combination of: none, one or several unsaved tabs (up to six), the Scratchpad's input
+present or not, copies on or off, each item's copy current, stale or failed at the moment of the
+answer in several mixes (the state can change while the dialog is open), a removal that works or
+fails, and the route (a hot exit, the dialog's Discard, its Save All), the checks drive the
+reducer's quit (`Command.quit`, `State.uncopiedQuit`, `State.removeFailedQuit`) and the pure
+decision (`QuitRule.mustName`, `removes`, `keeps`) the way the shell does (`quitChecked`), and
+assert:
 
-* each record names only what its dialog shows (the dialog's body has the item's name);
+* each dialog lists every item its record names, each on a line of its own, the input first, the
+  count said when it lists several, and no count that hides a name; the record is made from the
+  listed items;
+* a second quit key or a close request while the question is open answers nothing;
 * after the answers, nothing is left that the record does not name and that has no current copy;
-* each removed copy is of an item a dialog named; each kept item has a current copy;
+* each removed copy is of an item a dialog named; each kept item has a current copy; what is
+  removed and what is kept split the items;
 * a removal that fails is told by name before the quit ends, and the words say what the next start
   does.
 -/
@@ -30,65 +35,100 @@ namespace LeanTests.QuitRuleChecks
 
 open Ideil.UI Ideil.UI.QuitRule Ideil.Core LeanTests.Support
 
-/-- The unsaved tab of the cases. -/
-def tab : EditorDoc :=
+/-- The unsaved tab of the file `n` of the cases (`/p/<n>`). -/
+def tabNamed (n : String) : EditorDoc :=
   let (buf, nl) := Document.parse "a\n"
-  ({ buf, doc := { path := "/p/a.lean", finalNewline := nl, existed := true, dirty := true } } :
+  ({ buf, doc := { path := s!"/p/{n}", finalNewline := nl, existed := true, dirty := true } } :
     EditorDoc).withLang
+
+/-- The unsaved tab of the single-tab cases. -/
+def tab : EditorDoc := tabNamed "a.lean"
+
+/-- The names of the `k` unsaved tabs of a case: `t0.lean`, `t1.lean`, …. -/
+def tabNames (k : Nat) : Array String := (Array.range k).map fun i => s!"t{i}.lean"
 
 /-- One combination. -/
 structure Case where
-  /-- A tab is unsaved. -/
-  tab : Bool
+  /-- How many tabs are unsaved. -/
+  tabs : Nat
   /-- The Scratchpad holds an input. -/
   input : Bool
   /-- Recovery copies are on. -/
   copiesOn : Bool
-  /-- What each copy holds when the quit is answered (copies on only). -/
-  copy : Copy
+  /-- What the copies hold when the quit is answered (copies on only), from the first item on:
+  item `i` (the tabs, then the input) takes `pattern[i % pattern.size]`. -/
+  pattern : Array Copy
   /-- Removing a copy works. -/
   deletes : Bool
   /-- The route: `0` a quit without a question, `1` the dialog's Discard, `2` its Save All. -/
   route : Nat
 deriving Repr
 
-/-- Every combination (the copy's state matters only with copies on). -/
+/-- The patterns of copy states: all one state, and mixes that put a current copy beside a stale
+and a failed one in each place. -/
+def patterns : List (Array Copy) :=
+  [#[.current], #[.stale], #[.failed], #[.current, .stale], #[.failed, .current],
+   #[.current, .failed, .stale]]
+
+/-- Every combination: 0, 1, 2, 3 and 6 unsaved tabs, the input or not, copies on or off, each copy
+pattern (with copies on), a removal that works or fails, each route. -/
 def cases : Array Case := Id.run do
   let mut out := #[]
-  for t in [false, true] do
+  for t in [0, 1, 2, 3, 6] do
     for i in [false, true] do
       for on in [false, true] do
-        for c in (if on then [Copy.current, .stale, .failed] else [Copy.none]) do
+        for pat in (if on then patterns else [#[Copy.none]]) do
           for d in [true, false] do
             for r in [0, 1, 2] do
-              out := out.push { tab := t, input := i, copiesOn := on, copy := c, deletes := d,
-                                route := r }
+              out := out.push { tabs := t, input := i, copiesOn := on, pattern := pat,
+                                deletes := d, route := r }
   return out
 
 /-- The state at the quit key: copies writable when the case has them on (a failure comes later,
-while the dialog is open), `askToSaveOnQuit` on for the routes through the dialog. -/
+while the dialog is open), `askToSaveOnQuit` on for the routes through the dialog. A case without
+an unsaved tab has one saved tab. -/
 def stateOf (c : Case) : State :=
-  let s : State := { docs := #[if c.tab then tab else { tab with doc := { tab.doc with
-                       dirty := false } }], active := 0, tree := { root := "/p", cwd := "/p" },
+  let docs := if c.tabs == 0 then #[{ tab with doc := { tab.doc with dirty := false } }]
+    else (tabNames c.tabs).map tabNamed
+  let s : State := { docs, active := 0, tree := { root := "/p", cwd := "/p" },
                      recoveryOn := c.copiesOn, backupsOn := c.copiesOn,
                      scratch := { input := if c.input then "#eval 6 * 7" else "" } }
   { s with configSaved := { s.configSaved with askToSaveOnQuit := some (c.route != 0) } }
 
-/-- The entries of the case at the answer (`Files.quitEntries` with these copies). -/
-def entriesOf (c : Case) (tabSaved : Bool) : Array Entry :=
-  let st := if c.copiesOn then c.copy else .none
-  (if c.tab && !tabSaved then #[{ item := .tab "/p/a.lean", name := "a.lean", copy := st,
-                                   why := "w" }] else #[]) ++
-    (if c.input then
-      #[{ item := .input, name := State.scratchInputName, copy := st, why := "w" }] else #[])
+/-- The entries of the case at the answer (`Files.quitEntries` with these copies), the tabs first
+as the shell lists them. With `tabsSaved` the tabs are saved (Save All) and only the input is left. -/
+def entriesOf (c : Case) (tabsSaved : Bool) : Array Entry :=
+  let st (i : Nat) : Copy := if c.copiesOn then c.pattern[i % c.pattern.size]! else .none
+  let tabs := if tabsSaved then #[] else (tabNames c.tabs).mapIdx fun i n =>
+    ({ item := .tab s!"/p/{n}", name := n, copy := st i, why := "w" } : Entry)
+  tabs ++ (if c.input then
+      #[{ item := .input, name := State.scratchInputName, copy := st c.tabs, why := "w" }]
+    else #[])
 
-/-- True if the dialog of `s` shows the name of each item that `n` names. -/
-def showsNamed (s : State) (n : Named) (es : Array Entry) : Bool :=
-  let body := " ".intercalate ((s.dialog?.map (·.body)).getD #[]).toList |>.toLower
-  es.all fun e => !n.has e.item ||
-    (body.splitOn (match e.item with
-      | .tab _ => "a.lean"
-      | .input => "scratchpad's input")).length > 1
+/-- The lines of the dialog of `s` that list items: every body line when one item is named (it is
+in the lead line), else the lines indented by two blanks. -/
+def listedLines (s : State) : Array String :=
+  ((s.dialog?.map (·.body)).getD #[]).filter (·.startsWith "  ")
+
+/-- True if the dialog of `s` lists each item that `n` names on a line of its own (or, for a single
+item, names it in a line), lists nothing else, gives the count when it lists several, lists the
+input first, and hides no item behind a count (`(+`). `es` gives the names. -/
+def listsNamed (s : State) (n : Named) (es : Array Entry) : Array String := Id.run do
+  let body := (s.dialog?.map (·.body)).getD #[]
+  let named := es.filter (n.has ·.item)
+  let mut bad := #[]
+  if body.any (fun l => (l.splitOn "(+").length > 1) || (s.message.splitOn "(+").length > 1 then
+    bad := bad.push "a count hides names"
+  if named.size ≥ 2 then
+    let listed := (listedLines s).map fun l => ((l.drop 2).toString.splitOn ":").headD ""
+    let want := (QuitRule.listed named).map (·.name)
+    if listed != want then bad := bad.push s!"lists {listed}, the record {want}"
+    if !body.any (fun l => (l.splitOn s!"these {named.size} items").length > 1) then
+      bad := bad.push "the count is not said"
+  else if let some e := named[0]? then
+    if !body.any (fun l => (l.toLower.splitOn e.name.toLower).length > 1) then
+      bad := bad.push s!"no {e.name}"
+  return bad
 
 /-- Runs the case as the reducer and the shell do; the failures of the rule, empty when it held. -/
 def runCase (c : Case) : Array String := Id.run do
@@ -96,12 +136,21 @@ def runCase (c : Case) : Array String := Id.run do
   let s0 := stateOf c
   let (s1, cmds) := Command.quit.run s0
   let asked := !cmds.contains .quit
-  -- the record is what the dialog showed when it opened
-  let opened := entriesOf { c with copy := .current } false
-  if asked && !showsNamed s1 s1.quitNamed opened then
-    bad := bad.push s!"the dialog names {repr s1.quitNamed} but shows {(s1.dialog?.map (·.body))}"
+  -- the record is what the dialog listed when it opened
+  let opened := entriesOf c false
+  if asked then
+    bad := bad ++ listsNamed s1 s1.quitNamed opened
+    -- the record is made from the listed items (`QuitRule.Named.ofItems`)
+    if s1.quitNamed != QuitRule.Named.ofItems ((s1.quitItems).map (·.1)) then
+      bad := bad.push "the record is not the listed items"
   if !asked && !s1.quitNamed.isEmpty then bad := bad.push "a quit without a question named items"
-  -- the dialog's answer: Save All saves the tab and checks again with nothing named
+  -- a quit request while the question is open answers nothing
+  if asked then
+    let (_, again) := s1.updateKey (.ctrl 'q')
+    if again.contains .quit then bad := bad.push "a second quit key answered the question"
+    let (_, closed) := s1.update .closeRequest
+    if closed.contains .quit then bad := bad.push "a close request answered the question"
+  -- the dialog's answer: Save All saves the tabs and checks again with nothing named
   let saveAll := asked && c.route == 2
   let named := if saveAll then {} else s1.quitNamed
   let s1 := if saveAll then { s1 with quitNamed := {} } else s1
@@ -112,8 +161,8 @@ def runCase (c : Case) : Array String := Id.run do
   if !missing.isEmpty then
     s := s.uncopiedQuit missing
     record := s.quitNamed
-    if !showsNamed s record missing then
-      bad := bad.push s!"the no-copy dialog shows {(s.dialog?.map (·.body))}"
+    bad := bad ++ (listsNamed s (QuitRule.Named.ofItems (missing.map (·.item))) missing).map
+      ("the no-copy dialog: " ++ ·)
     -- the user answers it (Discard, or Quit in the input's dialog)
   if !(mustName record es).isEmpty then bad := bad.push "something unnamed has no current copy"
   for e in es do
@@ -124,8 +173,13 @@ def runCase (c : Case) : Array String := Id.run do
   for i in keeps record es do
     if (es.find? (·.item == i)).map (·.copy) != some .current then
       bad := bad.push "a kept item has no current copy"
+  -- what is removed and what is kept split the items, with nothing twice
+  let rs := removes record es
+  let ks := keeps record es
+  if rs.size + ks.size != es.size || rs.any ks.contains then
+    bad := bad.push "removes and keeps do not split the items"
   -- a removal that fails: the quit tells, naming the copies (with copies on, a copy exists)
-  let gone := if c.copiesOn then removes record es else #[]
+  let gone := if c.copiesOn then rs else #[]
   if !c.deletes && !gone.isEmpty then
     let names := (es.filter fun e => gone.contains e.item).map (·.name)
     for recorded in [true, false] do
@@ -133,6 +187,8 @@ def runCase (c : Case) : Array String := Id.run do
       let body := " ".intercalate ((t.dialog?.map (·.body)).getD #[]).toList
       if !names.all (fun n => (body.splitOn n).length > 1) then
         bad := bad.push s!"the removal dialog does not name {names}: {body}"
+      if names.size ≥ 2 && (listedLines t).size != names.size then
+        bad := bad.push s!"the removal dialog does not list each of {names}"
       let next := if recorded then "does not restore them" else "restores them"
       if (body.splitOn next).length < 2 then bad := bad.push s!"it does not say: {next}"
       if !t.quitRemoveTold || !((t.dialog?.map (·.buttons.map (·.1))) == some #["Quit", "Cancel"])
@@ -150,13 +206,14 @@ def inputOnlyChecks (check : Check) : IO Unit := do
   check "quit rule: … saying the input cannot be saved to a file, with Quit and Cancel"
     (d.body == #["The Scratchpad's input has no recovery copy (recovery copies are off).",
       "It cannot be saved to a file. Quitting loses it."] &&
-      d.buttons.map (·.1) == #["Quit", "Cancel"] && d.sel == 1 && d.keys == #[(.ctrl 'q', 0)])
+      d.buttons.map (·.1) == #["Quit", "Cancel"] && d.sel == 1 && d.keys.isEmpty)
     s!"{d.body} {d.buttons.map (·.1)}"
   check "quit rule: … and the record names the input" (q.quitNamed == { input := true }) ""
   let both := { s with docs := #[tab] }
   let (q2, _) := Command.quit.run both
-  check "quit rule: copies off, a tab and the input: the dialog names both, with Save All"
-    ((q2.dialog?.map (·.body[0]!)) == some "Unsaved changes in a.lean, the Scratchpad's input." &&
+  check "quit rule: copies off, a tab and the input: the dialog lists both, the input first"
+    ((q2.dialog?.map (·.body)) == some #["Unsaved changes in these 2 items:",
+        "  the Scratchpad's input", "  a.lean"] &&
       (q2.dialog?.map (·.buttons.map (·.1))) == some #["Save All", "Discard", "Cancel"] &&
       q2.quitNamed == { tabs := #["/p/a.lean"], input := true })
     s!"{q2.dialog?.map (·.body)}"
@@ -171,9 +228,12 @@ def inputOnlyChecks (check : Check) : IO Unit := do
     s!"{u.dialog?.map (·.body)}"
   let t : Entry := { item := .tab "/p/a.lean", name := "a.lean", copy := .failed, why := "full" }
   let u2 := { both with recoveryOn := true, backupsOn := true }.uncopiedQuit #[t, e]
-  check "quit rule: the no-copy dialog for a tab and the input keeps Save All"
+  check "quit rule: the no-copy dialog for a tab and the input keeps Save All, and lists each with why"
     ((u2.dialog?.map (·.buttons.map (·.1))) == some #["Save All", "Discard", "Cancel"] &&
-      u2.quitNamed == { tabs := #["/p/a.lean"], input := true }) ""
+      (u2.dialog?.map (·.body)) == some #["No recovery copy could be written for these 2 items:",
+        "  the Scratchpad's input: permission denied", "  a.lean: full",
+        "Your changes will be lost if you don't save them."] &&
+      u2.quitNamed == { tabs := #["/p/a.lean"], input := true }) s!"{u2.dialog?.map (·.body)}"
 
 /-- The record is taken when the dialog opens: a copy write that fails afterwards changes neither
 the record nor the dialog (the reviewer's sequence, pure). -/
@@ -193,6 +253,27 @@ def recordChecks (check : Check) : IO Unit := do
   check "quit rule: … so Discard must name the input before the quit goes on"
     ((mustName q.quitNamed es).map (·.item) == #[.input]) ""
 
+/-- A list taller than the dialog can show says that it scrolls and how many items it holds; a
+list that fits does not (`State.fitListHint`). -/
+def scrollChecks (check : Check) : IO Unit := do
+  let many : State := { docs := (tabNames 30).map tabNamed, active := 0, cols := 100, rows := 20,
+                        tree := { root := "/p", cwd := "/p" }, scratch := { input := "#eval 1" } }
+  let (q, _) := Command.quit.run many
+  let q := q.fitListHint
+  let body := (q.dialog?.map (·.body)).getD #[]
+  check "quit rule: 30 tabs and the input in a 20-row terminal: every item listed, the input first"
+    ((listedLines q).size == 31 && (listedLines q)[0]? == some "  the Scratchpad's input")
+    s!"{(listedLines q).size} {(listedLines q)[0]?}"
+  check "quit rule: … the lead line gives the count and says that the list scrolls"
+    (body[0]? == some "Unsaved changes in these 31 items: (the list scrolls: Page Down)") s!"{body[0]?}"
+  let (q2, _) := q.updateKey .pageDown
+  check "quit rule: … Page Down scrolls it" ((q2.dialog?.map (·.scroll)).getD 0 > 0) ""
+  let few : State := { many with docs := (tabNames 3).map tabNamed, rows := 40 }
+  let (f, _) := Command.quit.run few
+  let f := f.fitListHint
+  check "quit rule: a list that fits does not say it scrolls"
+    ((f.dialog?.map (·.body[0]!)) == some "Unsaved changes in these 4 items:") ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   let mut failed := 0
@@ -206,5 +287,6 @@ def run (check : Check) : IO Unit := do
     answered ({cases.size} combinations)" (failed == 0) s!"{failed} failed; first: {first}"
   inputOnlyChecks check
   recordChecks check
+  scrollChecks check
 
 end LeanTests.QuitRuleChecks

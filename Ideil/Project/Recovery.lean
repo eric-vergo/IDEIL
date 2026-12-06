@@ -194,10 +194,14 @@ def Instance.ofName? (n : String) : Option Instance := do
     return { pid, start, nonce := r }
   | _ => none
 
-/-- True if the instance `i` runs now: its process exists and started at `i.start`. An instance
-whose start time is not known (0) counts as running while its process id names a process, so its
-copies are never taken from it by mistake. -/
+/-- The instances of this process that ended (`startOver`): they count as not running. -/
+initialize endedRef : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- True if the instance `i` runs now: its process exists and started at `i.start`, and it is not
+one this process ended (`startOver`). An instance whose start time is not known (0) counts as
+running while its process id names a process, so its copies are never taken from it by mistake. -/
 def Instance.alive (i : Instance) : IO Bool := do
+  if (← endedRef.get).contains i.name then return false
   let t ← procStart i.pid
   return t != 0 && (i.start == 0 || t == i.start)
 
@@ -355,7 +359,8 @@ def removeCopyFile (p : System.FilePath) : IO Unit := do
   | none => Ideil.Rt.IO.remove p
 
 /-- Removes this instance's folder when it holds nothing but temporary files of its own writes (a
-quit that keeps no copy, `Ideil.UI.clearRecovery`), and lets go of it. Nothing else is touched. -/
+quit that keeps no copy, `Ideil.UI.quitChecked`), and then lets go of it (a later write holds it
+anew). Nothing else is touched. -/
 def releaseOwn : IO Unit := do
   let some h ← heldRef.get | return
   try
@@ -363,6 +368,8 @@ def releaseOwn : IO Unit := do
     if names.all (·.startsWith ".") && (← heldCurrent h).isNone then
       for n in names do try removeHeld h n catch _ => pure ()
       Ideil.Rt.IO.remove h.path
+      discard <| Ideil.Rt.IO.sysClose h.fd
+      heldRef.set none
   catch _ => pure ()
 
 /-- The canonical spelling of `p` that names its copy. It is absolute (a relative `p` is taken from
@@ -385,6 +392,16 @@ def path? (p : System.FilePath) : IO (Option System.FilePath) := do
   let r := pathIn d (← canonicalOf p)
   pathCache.modify fun m => (if m.size > 4096 then {} else m).insert p.toString r
   return some r
+
+/-- This process starts over as a new instance, as the next start after a quit would: the instance
+it was counts as ended (`Instance.alive` is false for it), a new id is made at the next `self`, and
+the folder held open is let go. The test mains stage a quit and the next start in one process with
+it; IDEiL itself never calls it. -/
+def startOver : IO Unit := do
+  if let some i ← selfRef.get then endedRef.modify (·.push i.name)
+  selfRef.set none
+  if let some h ← heldRef.get then discard <| Ideil.Rt.IO.sysClose h.fd
+  heldRef.set none
 
 /-- Makes the folder `d` ready for copies: this instance's folder is held open (`hold`); any other
 folder (a recovery folder itself) is made as `ensureRoot` makes it. -/
@@ -432,9 +449,10 @@ def probe (d : System.FilePath) : IO (Option String) := do
     ensureDir d
     match ← heldFor (d / ".probe") with
     | some h =>
+      if let some why ← heldCurrent h then throw (IO.userError why)
       -- a leftover probe (or a link at its name) goes first: it is unlinked, never followed
       try removeHeld h ".probe" catch _ => pure ()
-      discard <| writeHeld h ".probe" ByteArray.empty
+      discard <| Ideil.Rt.IO.sysClose (← atOpenExcl h.fd ".probe" 0o600)
       removeHeld h ".probe"
     | none =>
       let p := d / ".probe"

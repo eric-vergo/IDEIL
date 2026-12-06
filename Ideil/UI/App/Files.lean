@@ -683,8 +683,10 @@ def unsavedKey (st : State) : UInt64 :=
 
 /-- Removes the recovery copies of this shell that no unsaved buffer wants now. The copies of the
 shell are those that it wrote or restored (`State.restoredCopies`). With `keep`, it removes each
-copy not in `keep` instead (the copies a quit keeps, `quitChecked`). A copy that cannot be removed
-is recorded (`removeCopy`). -/
+copy not in `keep` instead (the copies a quit keeps, `quitChecked`). A restored copy of another
+instance whose buffer is still unsaved stays until this instance's own copy of that buffer (the
+same name in its own folder) is written and read back, so no moment is left with neither. A copy
+that cannot be removed is recorded (`removeCopy`). -/
 def clearRecovery (sh : Shell) (keep : Option (Array System.FilePath) := none) : IO Shell := do
   let restored := sh.st.restoredCopies
   let sh := if restored.isEmpty then sh else
@@ -692,12 +694,18 @@ def clearRecovery (sh : Shell) (keep : Option (Array System.FilePath) := none) :
               recoverWritten := sh.recoverWritten ++
                 ((restored.map System.FilePath.mk).filter (!sh.recoverWritten.contains ·)) }
   if sh.recoverWritten.isEmpty then return sh
-  let keep ← match keep with
-    | some ps => pure ps
-    | none => do pure ((← wantedCopies sh.st).map (·.path))
+  let wanted ← wantedCopies sh.st
+  let keep := keep.getD (wanted.map (·.path))
   let (kept, gone) := sh.recoverWritten.partition keep.contains
   -- a copy a task is still writing is removed once written
   unless gone.isEmpty do waitRecoveryWrites
+  -- a restored copy of another instance (its own name in another folder) whose buffer is still
+  -- unsaved stays until this instance's own copy of it is written and read back
+  let outs ← copyOutcomes.get
+  let pending (p : System.FilePath) : Bool :=
+    wanted.any fun w => w.path != p && w.path.fileName == p.fileName && !copyCurrent outs w
+  let (held, gone) := gone.partition pending
+  let kept := kept ++ held
   for p in gone do
     discard <| removeCopy p
     copyOutcomes.modify (·.erase p.toString)
@@ -861,22 +869,30 @@ def quitChecked (sh : Shell) : IO (Shell × Bool) := do
     sh ← writeWanted (warnUncopiable sh plan.skipped) kept
     waitRecoveryWrites
     let owner := (← Ideil.Project.Recovery.self).name
-    let mut again : Array (WantedCopy × String × String) := #[]
+    -- the write's own failure, when the last write of this text failed (then that is the reason)
+    let writeFailed (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) :
+        Option String :=
+      match outs[w.path.toString]? with
+      | some (sig, r) => if sig == w.sig && r != .written then some r.why else none
+      | none => none
+    let outs ← copyOutcomes.get
+    let mut again : Array (WantedCopy × String × Option String) := #[]
     for (w, name) in kept do
       match ← copyTrouble w owner with
       | none => checked := checked.push (w.item, none)
-      | some why => again := again.push (w, name, why)
+      | some why => again := again.push (w, name, (writeFailed outs w).getD why |> some)
     for (w, name, _) in again do writeCopyLater w name
     waitRecoveryWrites
-    let outs ← copyOutcomes.get
-    for (w, _, why) in again do
+    let outs' ← copyOutcomes.get
+    for (w, _, why?) in again do
       match ← copyTrouble w owner with
       | none => checked := checked.push (w.item, none)
       | some now =>
-        let failed := match outs[w.path.toString]? with
-          | some (_, r@(.failed _)) | some (_, r@.tooLarge) => r.why
-          | _ => now
-        checked := checked.push (w.item, some s!"{why}, and writing it again failed ({failed})")
+        let why := why?.getD now
+        checked := checked.push (w.item, some <| match writeFailed outs w, writeFailed outs' w with
+          | some _, some later => later
+          | none, some later => s!"{why}, and writing it again failed ({later})"
+          | _, none => s!"{why}, and it changed again after it was written")
     sh ← noteCopyResults sh
   let entries := (← quitEntries sh.st).map fun e =>
     match checked.find? (·.1 == e.item) with

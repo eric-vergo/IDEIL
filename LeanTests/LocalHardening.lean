@@ -173,7 +173,8 @@ def recovery (check : Check) : IO Unit := withTempDir fun tmp => do
     ((← names proj) == ["a.lean"]) s!"{← names proj}"
   check "recovery: the copy is not inside the project folder"
     (sh.recoverWritten.all fun p => !(p.toString.startsWith proj.toString)) s!"{sh.recoverWritten}"
-  -- after a crash: the file opened again finds its copy
+  -- after a crash: the next start (another instance) opens the file again and finds its copy
+  Ideil.Project.Recovery.startOver
   let (doc, _) ← Document.load file
   let msg ← openMessage doc ""
   check "recovery: found again when the file is opened"
@@ -301,10 +302,13 @@ def recoveryChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.createDirAll (tmp / "proj")
     IO.FS.writeFile file "def b := 1\n"
     let some rp ← Ideil.Project.Recovery.path? file | check "Recovery: a path" false ""; return
-    check "Recovery: the copy is in the recovery folder" (rp.parent == some home) s!"{rp}"
+    let own := home / (← Ideil.Project.Recovery.self).name
+    check "Recovery: the copy is in this instance's folder in the recovery folder"
+      (rp.parent == some own) s!"{rp}"
     Ideil.Project.Recovery.write rp "def b := 2\n"
-    check "Recovery: folder 0700, copy 0600"
-      ((← modeOf home) == "700" && (← modeOf rp) == "600") s!"{← modeOf home} {← modeOf rp}"
+    check "Recovery: folders 0700, copy 0600"
+      ((← modeOf home) == "700" && (← modeOf own) == "700" && (← modeOf rp) == "600")
+      s!"{← modeOf home} {← modeOf own} {← modeOf rp}"
     let rp2 ← Ideil.Project.Recovery.path? ((tmp / "proj" / "." / "b.lean"))
     check "Recovery: another spelling of the file finds the same copy" (rp2 == some rp) s!"{rp2}"
     -- a link planted at the copy's name: the write fails and its target is not created

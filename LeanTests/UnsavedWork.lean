@@ -72,19 +72,23 @@ def quitChecks (check : Check) : IO Unit := do
     (d.title == "Quit" && d.body == #["No recovery copy could be written for B.lean .",
       "B.lean : its path begins or ends with a blank.",
       "Your changes will be lost if you don't save them."]) s!"{d.body}"
-  check "quit: Save All, Discard, Cancel; Ctrl-S saves all and quits, Ctrl-Q discards"
+  check "quit: Save All, Discard, Cancel; Ctrl-S saves all and quits; no quit key"
     (d.buttons.map (·.1) == #["Save All", "Discard", "Cancel"] &&
-      d.keys == #[(.ctrl 's', 0), (.ctrl 'q', 1)]) ""
+      d.keys == #[(.ctrl 's', 0)]) ""
   let (qa, ca) := update q (.key (.ctrl 's') {})
   check "quit: Save All in it saves, then quits when each save succeeded"
     (ca == #[.saveAll, .quitIfSaved] && qa.dialog?.isNone) s!"{repr ca}"
   check "quit: the message line says it too"
-    (q.message.startsWith "No recovery copy of B.lean . Ctrl-Q again discards") q.message
+    (q.message.startsWith "No recovery copy of B.lean . Ctrl-S saves all, Tab then Enter \
+      discards") q.message
   check "quit: the record names that tab alone, so the other copies are kept"
     (q.mode == .confirmQuit && q.quitUncopiedAsked &&
       q.quitNamed == { tabs := #["/p/B.lean "] }) s!"{repr q.quitNamed}"
-  let (q2, c2) := update q (.key (.ctrl 'q') {})
-  check "quit: Ctrl-Q in it quits on that record"
+  let (qq, cq) := update q (.key (.ctrl 'q') {})
+  check "quit: Ctrl-Q in it is ignored (the dialog stays)"
+    (!cq.contains .quit && qq.dialog?.isSome && qq.mode == .confirmQuit) ""
+  let (q2, c2) := update (update q (.key .tab {})).1 (.key .enter {})
+  check "quit: its Discard (Tab, Enter) quits on that record"
     (c2.contains .quit && q2.quitNamed == { tabs := #["/p/B.lean "] }) ""
   let (q3, c3) := update q (.key .esc {})
   check "unsaved work: Esc at the quit dialog stays in the editor"
@@ -93,8 +97,11 @@ def quitChecks (check : Check) : IO Unit := do
   check "quit: a new quit command checks the copies again, naming nothing"
     (c4.contains .quit && !q4.quitUncopiedAsked && q4.quitNamed.isEmpty) ""
   let (q5, c5) := update q .closeRequest
+  check "quit: the close button while the dialog is open does nothing (the dialog stays)"
+    (!c5.contains .quit && q5.dialog?.isSome && q5.quitUncopiedAsked) ""
+  let (q5b, c5b) := update q3 .closeRequest
   check "quit: the close button checks the copies again, naming nothing"
-    (c5.contains .quit && !q5.quitUncopiedAsked && q5.quitKeeps && q5.quitNamed.isEmpty) ""
+    (c5b.contains .quit && !q5b.quitUncopiedAsked && q5b.quitKeeps && q5b.quitNamed.isEmpty) ""
   let (q6, c6) := Command.quit.run { s with backupsOn := false }
   check "quit: when copies cannot be written now, the quit asks about every unsaved tab"
     (!c6.contains .quit && q6.message.startsWith "Unsaved changes in A.lean, B.lean ") q6.message
@@ -102,10 +109,11 @@ def quitChecks (check : Check) : IO Unit := do
   let typed := { s.scratch with input := "#eval 6 * 7" }
   let (q7, c7) := Command.quit.run
     { stateWith #[diskTab "/p/A.lean" "a\n" true] with backupsOn := false, scratch := typed }
-  check "quit: copies cannot be written: the Scratchpad's input is named after the tabs"
+  check "quit: copies cannot be written: the Scratchpad's input is named first, then the tabs"
     (!c7.contains .quit &&
-      q7.message.startsWith "Unsaved changes in A.lean, the Scratchpad's input." &&
-      (q7.dialog?.map (·.body[0]!)) == some "Unsaved changes in A.lean, the Scratchpad's input.")
+      q7.message.startsWith "Unsaved changes in the Scratchpad's input, A.lean." &&
+      (q7.dialog?.map (·.body)) == some #["Unsaved changes in these 2 items:",
+        "  the Scratchpad's input", "  A.lean"])
     q7.message
   let (q8, c8) := Command.quit.run
     { stateWith #[diskTab "/p/A.lean" "a\n"] with backupsOn := false, scratch := typed }
@@ -118,7 +126,9 @@ def quitChecks (check : Check) : IO Unit := do
       q8.message.startsWith "The Scratchpad's input has no recovery copy and cannot be saved.")
     q8.message
   let (_, c9) := update q8 (.key (.ctrl 'q') {})
-  check "quit: … whose quit key quits" (c9.contains .quit) ""
+  let (_, c9b) := update (update q8 (.key .tab {})).1 (.key .enter {})
+  check "quit: … whose Quit (Tab, Enter) quits; the quit key does not"
+    (!c9.contains .quit && c9b.contains .quit) ""
   let (_, c10) := Command.quit.run
     { stateWith #[diskTab "/p/A.lean" "a\n"] with scratch := typed }
   check "quit: copies writable: no question for the Scratchpad (its copy is written)"
@@ -285,6 +295,7 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let b := proj / "b.lean "
     IO.FS.writeFile b "def b := 1\n"
     copyReports.set #[]
+    Ideil.Project.Recovery.startOver  -- the next start: another instance
     let st1 ← initialState #[a, b] "" 60 12
     let some sh ← stepKeys tr { st := st1 } | check "shell: second start" false ""; return
     let some sh ← stepKeys tr sh #[.char 'q'] | check "shell: edit a" false ""; return
@@ -299,13 +310,14 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       (sh.st.mode == .confirmQuit && (sh.st.dialog?.map (·.body[0]!)) ==
         some "No recovery copy could be written for b.lean .")
       s!"{sh.st.dialog?.map (·.body)}"
-    let r ← stepKeys tr sh #[.ctrl 'q']
+    let r ← stepKeys tr sh #[.tab, .enter]
     let texts := (← Ideil.Project.Recovery.scan rdir).map fun (_, c) =>
       (c.toOption.map Backup.text).getD "?"
     check "shell: Discard quits; the other tab's copy is kept with its text"
       (r.isNone && texts == #["xyzqdef a := 1\n"]) s!"{texts}"
     -- a start on a file that no longer reads as text keeps that file's copy
     IO.FS.writeBinFile a (ByteArray.mk #[0x63, 0x61, 0x66, 0xe9, 0x0a])
+    Ideil.Project.Recovery.startOver
     let st2 ← initialState #[a] "" 60 12
     check "shell: a start on a file that is not text leaves its tab empty and unmodified"
       (st2.cur.doc.loadError.isSome && !st2.cur.doc.dirty) st2.message
@@ -378,6 +390,10 @@ def quitRoute (tr : Stub.Rec) (tmp : System.FilePath) (name : String) (file : Sy
   let (q, cs, _) ← quitSteps tr tmp name file ask (keys.map Step.key)
   return (q, cs)
 
+/-- The body of the dialog of `sh` (empty when none is open). -/
+def dialogBody (sh : Option Shell) : Array String :=
+  ((sh.bind (·.st.dialog?)).map (·.body)).getD #[]
+
 /-- The first line of the dialog of `sh`, if one is open. -/
 def dialogLine (sh : Option Shell) : String :=
   ((sh.bind (·.st.dialog?)).bind (·.body[0]?)).getD ""
@@ -388,16 +404,25 @@ def fullDisk (sh : Shell) : IO Shell := do
     if s == "data" then throw (IO.userError "stand-in: no space left on device") else pure ())
   return sh
 
-/-- The recovery folder of the route `name` under `tmp` made read-only (`0o500`): copy writes and
-removals in it fail. -/
+/-- The folders of the instances in the recovery folder `rdir` (`Recovery.Instance.ofName?`). -/
+def instanceFolders (rdir : System.FilePath) : IO (Array System.FilePath) := do
+  let names ← try Ideil.Rt.IO.listDir rdir catch _ => return #[]
+  return names.filterMap fun (n : String) =>
+    if (Ideil.Project.Recovery.Instance.ofName? n).isSome then some (rdir / n) else none
+
+/-- The recovery folder of the route `name` under `tmp`, and the folder of each instance in it,
+made read-only (`0o500`): copy writes and removals in them fail. -/
 def readOnlyFolder (tmp : System.FilePath) (name : String) (sh : Shell) : IO Shell := do
+  for d in ← instanceFolders (tmp / s!"recover-{name}") do
+    IO.setAccessRights d { user := { read := true, execution := true } }
   IO.setAccessRights (tmp / s!"recover-{name}") { user := { read := true, execution := true } }
   return sh
 
 /-- The recovery folder of the route `name` under `tmp` given its mode back (`0o700`). -/
-def writableFolder (tmp : System.FilePath) (name : String) : IO Unit :=
-  IO.setAccessRights (tmp / s!"recover-{name}")
-    { user := { read := true, write := true, execution := true } }
+def writableFolder (tmp : System.FilePath) (name : String) : IO Unit := do
+  let rw : IO.AccessRight := { read := true, write := true, execution := true }
+  IO.setAccessRights (tmp / s!"recover-{name}") { user := rw }
+  for d in ← instanceFolders (tmp / s!"recover-{name}") do IO.setAccessRights d { user := rw }
 
 /-- Which copies each quit route removes (`quitChecked`, `QuitRule`): a quit never removes the copy
 of something that it did not save to a file and no quit dialog named; what a dialog acts on is
@@ -414,7 +439,7 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let input := #[("scratch", "#eval 6 * 7")]
     let r ← quitRoute tr tmp "hot" a false #[.ctrl 'q']
     check "quit routes: a hot exit keeps both copies" (r == (true, both)) s!"{r}"
-    let r ← quitRoute tr tmp "discard" a true #[.ctrl 'q', .ctrl 'q']
+    let r ← quitRoute tr tmp "discard" a true #[.ctrl 'q', .ctrl 'q', .tab, .enter]
     check "quit routes: Discard of the quit dialog removes the file's copy, keeps the input's"
       (r == (true, input)) s!"{r}"
     let disk ← IO.FS.readFile a
@@ -432,14 +457,15 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     -- edit has no copy, and the dialog named the tab alone
     try
       let (q, cs, sh) ← quitSteps tr tmp "fulldisk" a true
-        #[.io (setInput "#eval 6 * 7 + 1"), .key (.ctrl 'q'), .io fullDisk, .key (.ctrl 'q')]
+        #[.io (setInput "#eval 6 * 7 + 1"), .key (.ctrl 'q'), .io fullDisk, .key .tab,
+          .key .enter]
       check "quit routes: a full disk while the dialog is open: Discard does not quit"
         (!q && dialogLine sh ==
           "The Scratchpad's input has no recovery copy (stand-in: no space left on device).")
         s!"{q} {dialogLine sh}"
       check "quit routes: … and the input's older copy is still there" (cs == both) s!"{cs}"
       let some sh := sh | check "quit routes: the shell" false ""; return
-      let r ← stepKeys tr sh #[.ctrl 'q']
+      let r ← stepKeys tr sh #[.ctrl 'q', .tab, .enter]
       check "quit routes: … the input's dialog quits, removing what the two dialogs named"
         (r.isNone && (← copyKinds (tmp / "recover-fulldisk")).isEmpty) ""
     finally
@@ -449,17 +475,20 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     try
       let (q, _, sh) ← quitSteps tr tmp "readonly" a true
         #[.io (setInput "#eval 6 * 7 + 1"), .key (.ctrl 'q'), .io (readOnlyFolder tmp "readonly"),
-          .key (.ctrl 'q'), .key (.ctrl 'q')]
+          .key .tab, .key .enter, .key .tab, .key .enter]
       check "quit routes: a read-only folder: the input's dialog's quit tells the removals failed"
-        (!q && dialogLine sh ==
-          "IDEiL could not remove the recovery copies of a.lean, the Scratchpad's input.")
-        s!"{q} {dialogLine sh}"
+        (!q && dialogBody sh == #["IDEiL could not remove the recovery copies of these 2 items:",
+          "  a.lean", "  the Scratchpad's input", "The next start does not restore them."])
+        s!"{q} {dialogBody sh}"
       let some sh := sh | check "quit routes: the shell" false ""; return
-      let r ← stepKeys tr sh #[.ctrl 'q']
-      check "quit routes: … its quit key quits" r.isNone ""
+      let some sh' ← stepKeys tr sh #[.ctrl 'q'] | check "quit routes: the quit key quit" false ""
+      check "quit routes: … the quit key does not answer it" (sh'.st.dialog?.isSome) ""
+      let r ← stepKeys tr sh #[.enter]
+      check "quit routes: … its Quit (Enter) quits" r.isNone ""
       writableFolder tmp "readonly"
       check "quit routes: … the copies are still there before the next start"
         ((← copyKinds (tmp / "recover-readonly")).size == 2) ""
+      Ideil.Project.Recovery.startOver
       let (items, _) ← Ideil.Project.Recovery.loadFor (← copyRoot sh.st)
       check "quit routes: … and the next start restores neither discarded text"
         items.isEmpty s!"{items.map (·.backup.text)}"
@@ -476,8 +505,9 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
         (!q && dialogLine sh == "IDEiL could not remove the recovery copies of a.lean.")
         s!"{q} {dialogLine sh}"
       let some sh := sh | check "quit routes: the shell" false ""; return
-      discard <| stepKeys tr sh #[.ctrl 'q']
+      discard <| stepKeys tr sh #[.enter]
       writableFolder tmp "saveallro"
+      Ideil.Project.Recovery.startOver
       let (items, _) ← Ideil.Project.Recovery.loadFor (← copyRoot sh.st)
       check "quit routes: … and the next start restores the input alone, not the old file text"
         (items.map (·.backup.text) == #["#eval 6 * 7"]) s!"{items.map (·.backup.text)}"
@@ -486,17 +516,17 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     -- copies off: the dialog names the input beside the tab; Save All then asks about it alone
     IO.FS.writeFile a "def a := 1\n"
     let (q, _, sh) ← quitSteps tr tmp "off" a false #[.key (.ctrl 'q')] (off := true)
-    check "quit routes: copies off: the dialog names the input beside the tab"
-      (!q && dialogLine sh == "Unsaved changes in a.lean, the Scratchpad's input.")
-      s!"{q} {dialogLine sh}"
+    check "quit routes: copies off: the dialog lists the input first, then the tab"
+      (!q && dialogBody sh == #["Unsaved changes in these 2 items:", "  the Scratchpad's input",
+        "  a.lean"]) s!"{q} {dialogBody sh}"
     let some sh := sh | check "quit routes: the shell" false ""; return
     let some sh ← stepKeys tr sh #[.ctrl 's'] | check "quit routes: Save All quit" false ""; return
     check "quit routes: … Save All saves the tab, then asks about the input alone"
       (dialogLine (some sh) ==
         "The Scratchpad's input has no recovery copy (recovery copies are off)." &&
         (← IO.FS.readFile a) == "xdef a := 1\n") (dialogLine (some sh))
-    let r ← stepKeys tr sh #[.ctrl 'q']
-    check "quit routes: … whose quit key quits" r.isNone ""
+    let r ← stepKeys tr sh #[.tab, .enter]
+    check "quit routes: … whose Quit (Tab, Enter) quits" r.isNone ""
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
