@@ -10,6 +10,7 @@ import Ideil.Project.Docs
 import LeanTests.WebTabs
 import LeanTests.Support.Check
 import LeanTests.Support.Events
+import LeanTests.Support.TempDir
 import Ideil.UI.Panel
 
 /-!
@@ -25,8 +26,11 @@ Run from `LeanTests/Gui.lean`'s `main`:
 3. the reducer: Help: Documentation asks for `serveDocs`; the answer opens a web tab on the URL
    (GUI; a second answer reuses it, a served blueprint keeps its URL) or the viewer (terminal); no
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
-4. the menus: `Help` in the shared tree (Documentation, Library, Key Reference, —, Verify This
-   Build, About IDEiL;
+4. Help: Proved Properties opens the chapter's first page directly (with and without the books),
+   and the server serves only the pages of the release-written folder, each with the strict policy,
+   in any letter case, and refuses every other file there;
+5. the menus: `Help` in the shared tree (Documentation, Proved Properties, Library, Key Reference,
+   —, Verify This Build, About IDEiL;
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
    mouse script `tests/gui/help_mouse.txt` is mouse-only and uses the Help menu.
@@ -35,7 +39,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
 namespace HelpMenuDocsServer
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (Check cmd evs)
+open LeanTests.Support (Check cmd evs withTempDir)
 
 private def tui : State :=
   { docs := #[{ buf := Buffer.ofString "a\n", doc := { path := "/w/f.lean" } }], cols :=
@@ -122,11 +126,86 @@ private def reducer (check : Check) : IO Unit := do
     Command.helpAbout.title == "Help: About IDEiL" && Command.all.contains .helpDocs &&
     Command.all.contains .helpAbout && !Command.helpDocs.guiOnly) ""
 
+/-- `curl -i` of `url`: the status code and the whole answer (headers and body). -/
+private def curlHead (url : String) : IO (String × String) := do
+  let c ← Ideil.Rt.IO.spawnUngated
+    { cmd := "/usr/bin/curl", args := #["-s", "-i", "--path-as-is", "--max-time", "5", url],
+      stderr := .null }
+  let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
+  discard <| c.wait
+  let t := Ideil.Rt.IO.decodeLossy out
+  return (((t.splitOn " ").drop 1).headD "", t)
+
+open Ideil.Project.Serve in
+private def chapter (check : Check) : IO Unit := do
+  -- the command: the chapter's first page, directly
+  let g := WebTabs.gui
+  let (g1, c1) := cmd g .helpProved
+  check "Help: Proved Properties → serveDocs for the chapter's first page"
+    (c1.contains (.io .serveDocs) &&
+      g1.site.docsPage == RunHelp.inManual ++ RunHelp.provedPage) s!"{repr c1} {g1.site.docsPage}"
+  let url := "http://127.0.0.1:43000/t/"
+  let (g2, _) := evs g1 [.app (.docsServed (some url) "")]
+  check "docsServed: the web tab opens on Proved-Properties/ itself (no other page first)"
+    (g2.cur.kind.isWeb && g2.webTabs.any (·.url == url ++ "Proved-Properties/"))
+    s!"{g2.webTabs.map (·.url)}"
+  let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"])]
+  check "docsServed with the books: manual/Proved-Properties/"
+    (g3.webTabs.any (·.url == url ++ "manual/Proved-Properties/")) s!"{g3.webTabs.map (·.url)}"
+  let (g4, c4) := cmd g2 .helpProved
+  check "Help: Proved Properties with the manual's tab open loads the chapter there"
+    (!c4.contains (.io .serveDocs) && g4.webTabs.any (·.url == url ++ "Proved-Properties/")) ""
+  check "the command is in the palette, in both UIs"
+    (Command.helpProved.title == "Help: Proved Properties" && Command.all.contains .helpProved &&
+      !Command.helpProved.guiOnly) ""
+  check "chapterAnswer: index pages only, below the folder"
+    (chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/index.html" == some true &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/index.html" == some true &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/x.css" == some false &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/s/index.html" == some false &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties2/index.html" == none &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/index.html" == none) ""
+  -- the server, on a manual with a release-written folder that also holds files of other kinds
+  withTempDir fun tmp => do
+    let root ← IO.FS.realPath tmp
+    for (rel, body) in [("index.html", "ROOT"), ("other/index.html", "OTHER"),
+        ("Proved-Properties/index.html", "FIRST"), ("Proved-Properties/G/index.html", "GROUP"),
+        ("Proved-Properties/x.js", "SCRIPT"), ("Proved-Properties/G/style.css", "STYLE"),
+        ("Proved-Properties/G/sub/index.html", "DEEP")] do
+      let f := root / rel
+      if let some d := f.parent then IO.FS.createDirAll d
+      IO.FS.writeFile f
+        s!"<!DOCTYPE html><html><head><script>x()</script></head><body>{body}</body></html>"
+    let srv ← listen root (strict := [Ideil.Project.Docs.provedDir root])
+    try
+      let strictHeader := s!"Content-Security-Policy: {chapterPolicy}"
+      let (a, ta) ← curlHead (srv.url ++ "Proved-Properties/")
+      let (b, tb) ← curlHead (srv.url ++ "Proved-Properties/G/")
+      let (c, tc) ← curlHead (srv.url ++ "proved-properties/g/")
+      check "server: the chapter's pages are served with the strict policy (no script)"
+        (a == "200" && (ta.splitOn "FIRST").length > 1 && (ta.splitOn strictHeader).length > 1 &&
+          b == "200" && (tb.splitOn "GROUP").length > 1 && (tb.splitOn strictHeader).length > 1)
+        s!"{a} {b}"
+      check "server: another letter case reaches the same folder and gets the same policy"
+        (c == "200" && (tc.splitOn strictHeader).length > 1) c
+      let (d, _) ← curlHead (srv.url ++ "Proved-Properties/x.js")
+      let (e, _) ← curlHead (srv.url ++ "Proved-Properties/G/style.css")
+      let (f, _) ← curlHead (srv.url ++ "Proved-Properties/G/sub/")
+      check "server: any other file of the folder is refused (403)"
+        (d == "403" && e == "403" && f == "403") s!"{d} {e} {f}"
+      let (o, to) ← curlHead (srv.url ++ "other/")
+      check "server: a page outside the folder keeps the manual's own policy"
+        (o == "200" && (to.splitOn "default-src 'self'").length > 1 &&
+          (to.splitOn strictHeader).length == 1) o
+    finally
+      srv.stop
+
 private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
-  check "tree: Help = Documentation, Library, Key Reference, —, Verify This Build, About IDEiL"
-    (help == #["Documentation", "Library", "Key Reference", "", "Verify This Build",
-      "About IDEiL"] &&
+  check "tree: Help = Documentation, Proved Properties, Library, Key Reference, —, Verify This \
+    Build, About IDEiL"
+    (help == #["Documentation", "Proved Properties", "Library", "Key Reference", "",
+      "Verify This Build", "About IDEiL"] &&
       MenuTree.names.back? ==
         some "Help") s!"{help}"
   check "tree: Key Reference left the View menu"
@@ -137,20 +216,23 @@ private def menus (check : Check) : IO Unit := do
   let ids := Menu.flatWithMenu.zipIdx.filterMap fun ((m, e), i) =>
       if m == "Help" then some (e, i) else none
   let docsId := (ids.find? (·.1.title == "Documentation")).map (·.2)
+  let provedId := (ids.find? (·.1.title == "Proved Properties")).map (·.2)
   let keysId := (ids.find? (·.1.title == "Key Reference")).map (·.2)
   let about := ids.find? (·.1.title == "About IDEiL")
-  check "bar: the Help ids run Help: Documentation and the key reference"
+  check "bar: the Help ids run Help: Documentation, Proved Properties and the key reference"
     ((docsId.bind Menu.eventOf) == some (.app (.command .helpDocs)) &&
+      (provedId.bind Menu.eventOf) == some (.app (.command .helpProved)) &&
       (keysId.bind Menu.eventOf) == some (.app (.command .help))) s!"{docsId} {keysId}"
   check "bar: About IDEiL in Help is AppKit's About panel"
     ((about.map (·.1.native)) == some "orderFrontStandardAboutPanel:" &&
         (about.bind (·.1.cmd)).isNone) ""
-  check "encode: the Help menu's lines" ((Menu.encode.filter (·.startsWith "Help\t")).size == 6)
+  check "encode: the Help menu's lines" ((Menu.encode.filter (·.startsWith "Help\t")).size == 7)
       ""
   let tuiRows := (MenuTree.items false "Help").map (·.title)
-  check "terminal ≡ menu: Help with its five commands"
+  check "terminal ≡ menu: Help with its six commands"
       (tuiRows ==
-        #["Documentation", "Library", "Key Reference", "Verify This Build", "About IDEiL"])
+        #["Documentation", "Proved Properties", "Library", "Key Reference", "Verify This Build",
+          "About IDEiL"])
       s!"{tuiRows}"
   let script ← IO.FS.readFile "tests/gui/help_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
@@ -167,6 +249,7 @@ def run (check : Check) : IO Unit := do
   serve check
   docsDir check
   reducer check
+  chapter check
   menus check
 
 end HelpMenuDocsServer

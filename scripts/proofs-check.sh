@@ -14,7 +14,8 @@
 #     sources) on the sealed .olean files; the seal manifest; the directory made read-only;
 #  2.-4. the proofs stage (rl_proofs_stage of scripts/release-lib.sh, which the release runs too):
 #     the generated files of the verdict compared with the committed ones
-#     (manual/Manual/ProvedProperties.lean, manual/proved.tsv, manual/proved-subjects.tsv); the
+#     (manual/Manual/ProvedProperties.lean, manual/proved.tsv, manual/proved-subjects.tsv,
+#     manual/proved-chapter.json); the
 #     self-test (scripts/sealed-build.sh selftest): the planted faults of tests/fixtures/proofs
 #     built in a copy of the sealed directory (their metaprograms never run in it) and judged, and
 #     the second checker on the planted Clean (accepted) and SkipKernel (rejected); the second
@@ -26,8 +27,12 @@
 # scripts/release-lib.sh (directly under the sealed root, named seal.XXXXXX, with the sealed
 # build's marker, no symbolic link followed).
 #   bash scripts/proofs-check.sh            the gate
-#   bash scripts/proofs-check.sh --update   the sealed build, then write the three generated files
+#   bash scripts/proofs-check.sh --update   the sealed build, then write the four generated files
 #   bash scripts/proofs-check.sh --keep     keep the sealed directory (its path is printed)
+#   bash scripts/proofs-check.sh --render SITE   the gate, then the manual SITE's Proved Properties
+#                                           chapter written from the verdict (scripts/proved-pages.py
+#                                           install --origin site: phase A's chapter folder removed;
+#                                           scripts/docs-publish.sh runs it on the published copy)
 #   bash scripts/proofs-check.sh --dependency-pins   print the lines of scripts/dependency-pins.txt
 #                                           for this checkout's package folders as they are
 # Environment: IDEIL_SEALED_ROOT, the folder the sealed directories are made in (default
@@ -44,20 +49,27 @@ set -u
 # main ARGS...: the gate's steps in order (see the header); called on the last line together with
 # `exit`, so an edit of this file while it runs changes nothing.
 main() {
-  local update=0 keep=0 a root sealroot res S digest rc f
+  local update=0 keep=0 a root sealroot res S digest rc f render="" next=""
   root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
   for a in "$@"; do
+    if [ "$next" = render ]; then render="$a"; next=""; continue; fi
     case "$a" in
       --update) update=1 ;;
+      --render) next=render ;;
       --keep) keep=1 ;;
       --dependency-pins)
         (cd "$root" && for f in .lake/packages/*/lakefile.lean .lake/packages/*/lakefile.toml \
             .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && /usr/bin/shasum -a 256 "$f"; done) | /usr/bin/sort -k2
         exit 0 ;;
-      -h|--help) /usr/bin/sed -n '4,40p' "$0"; exit 0 ;;
-      *) echo "usage: $0 [--update] [--keep] | --dependency-pins" >&2; exit 2 ;;
+      -h|--help) /usr/bin/sed -n '4,44p' "$0"; exit 0 ;;
+      *) echo "usage: $0 [--update] [--keep] [--render SITE] | --dependency-pins" >&2; exit 2 ;;
     esac
   done
+  [ "$next" = "" ] || { echo "usage: $0 [--update] [--keep] [--render SITE] | --dependency-pins" >&2; exit 2; }
+  if [ -n "$render" ]; then
+    [ -f "$render/index.html" ] || { echo "proofs: FAIL (no manual at $render)"; exit 1; }
+    render="$(cd "$render" && pwd -P)"
+  fi
   # shellcheck source=release-lib.sh
   source "$root/scripts/release-lib.sh"
   sealroot="$(rl_root_ok "${IDEIL_SEALED_ROOT:-$(rl_user_tmp)/ideil-sealed}")" \
@@ -85,12 +97,18 @@ main() {
     echo "proofs: FAIL (the sealed build; its directory and logs: ${S:-none})"; exit 1
   fi
   if [ "$update" = 1 ]; then
-    for f in "${rl_generated[@]}"; do /bin/cp "$S/out/$(/usr/bin/basename "$f")" "$root/$f"; done
+    for f in "${rl_generated[@]}"; do
+      /bin/cp "$S/out/$(/usr/bin/basename "$f")" "$root/$f" && /bin/chmod 0644 "$root/$f"
+    done
     echo "proofs: wrote ${rl_generated[*]}"
     exit 0
   fi
   # 2.-4. the proofs stage, shared with the release
   rl_proofs_stage "$root" "$S" "$root/scripts" || exit 1
+  if [ -n "$render" ]; then
+    /usr/bin/python3 -I -S "$root/scripts/proved-pages.py" install "$render" "$S/out/proved-chapter.json" --origin site \
+      || { echo "proofs: FAIL (the chapter of $render)"; exit 1; }
+  fi
   [ "$keep" = 1 ] && echo "proofs: kept the sealed directory $S (seal $digest)"
   echo "proofs: PASS (sealed $digest)"
 }

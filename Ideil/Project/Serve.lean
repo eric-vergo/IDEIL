@@ -81,6 +81,11 @@ them stay in the tab. Each check below applies to each mounted site against its 
     does not return it.
 * `GET` and `HEAD`. `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (416 when it cannot
   be satisfied). Content types come from the extension (`contentType`).
+* The release-written folder. Help: Documentation names the manual's `Proved-Properties/`, whose
+  pages the release writes from the verdict of its sealed build (`Site.strict`). Below it, the
+  server serves only `index.html` and `<folder>/index.html`, with the strict policy
+  `chapterPolicy` (no script at all), and refuses (403) every other file there. The test is on the
+  real path, so a request in another letter case or through a link gets the same answer.
 * What a page can do. Each response carries these headers:
   * the content policy `contentPolicy` (defense in depth, in `head`, so no answer goes without
     it);
@@ -161,6 +166,10 @@ structure Site where
   mounts : List (String × System.FilePath) := []
   /-- The page at `/<token>/` (and `/<token>/index.html`) when there are `mounts`. -/
   index : String := ""
+  /-- The real paths of the folders whose pages the release writes itself (the manual's
+  `Proved-Properties/`, `Docs.provedDir`): below one, only `index.html` and `<folder>/index.html`
+  are served, each with `chapterPolicy` (`chapterAnswer`). -/
+  strict : List System.FilePath := []
 deriving Repr, BEq, Inhabited
 
 /-- True if `h` is a `Host` header that names this server: `127.0.0.1:<port>` or `localhost:<port>`
@@ -299,6 +308,28 @@ def contentPolicy (scriptHashes : List String := []) : String :=
   s!"default-src 'self'; script-src {scripts}; script-src-attr 'none'; \
     style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'; \
     frame-src 'none'; frame-ancestors 'none'"
+
+/-- The Content-Security-Policy of a page of a release-written folder (`Site.strict`): no script,
+no fetch, no font or image, no frame, no form and no base address; only the page's own inline
+style. The pages the release writes need nothing else, so even an altered page there runs no
+script. -/
+def chapterPolicy : String :=
+  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; \
+    frame-ancestors 'none'"
+
+/-- How a request below a release-written folder is answered: `none` when the real path `rp` is
+below no folder of `strict`; `some true` when it is the folder's `index.html` or the `index.html` of
+one folder in it (served with `chapterPolicy`); `some false` for anything else there (refused,
+403), so no other file of the folder, whatever put it there, is served. -/
+def chapterAnswer (strict : List System.FilePath) (rp : System.FilePath) : Option Bool :=
+  strict.findSome? fun d =>
+    if Ideil.Core.Path.within d.toString rp.toString && rp.toString != d.toString then
+      let rel := (rp.toString.drop (d.toString.length + 1)).toString
+      some (match rel.splitOn "/" with
+        | ["index.html"] => true
+        | [x, "index.html"] => !x.isEmpty
+        | _ => false)
+    else none
 
 /-- The byte `b` in ASCII lower case. -/
 def lowerByte (b : UInt8) : UInt8 := if 65 ≤ b && b ≤ 90 then b + 32 else b
@@ -527,9 +558,11 @@ def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) 
     | _ => return .missing
 
 /-- The answer with the bytes `data` of the file `name` (its content type). It obeys `Range` and
-`HEAD`. -/
-def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray :=
+`HEAD`. Its content policy is `policy`, else `policyFor name data`. -/
+def fileResponse (req : Request) (name : String) (data : ByteArray)
+    (policy : Option String := none) : ByteArray :=
   let ct := contentType name
+  let pol := policy.getD (policyFor name data)
   let body := if req.method == "HEAD" then ByteArray.empty else data
   match req.range?.bind (parseRange · data.size) with
   | some none =>
@@ -540,11 +573,11 @@ def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray 
     (head 206 "Partial Content"
       [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
        ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
-       ("Cache-Control", "no-cache")] (policyFor name data)).toUTF8 ++ part
+       ("Cache-Control", "no-cache")] pol).toUTF8 ++ part
   | none =>
     (head 200 "OK"
       [("Content-Type", ct), ("Content-Length", toString data.size),
-       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] (policyFor name data)).toUTF8 ++
+       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] pol).toUTF8 ++
       body
 
 /-- A 301 to `loc`. -/
@@ -564,7 +597,9 @@ def mountOf (site : Site) (segs : List String) :
 /-- The response to `req` for `site`, read through `fs`. The server refuses it (403) unless it is
 `admitted` and below the token. A file is read only at a real path `inside` the root of its site
 (`mountOf`). With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first
-segment that names no mount gives 404. -/
+segment that names no mount gives 404. Below a folder of `site.strict` (compared on real paths, so
+any letter case or link that reaches it counts), only its pages are served, with `chapterPolicy`
+(`chapterAnswer`). -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
     m ByteArray := do
   if !admitted site req then return textResponse 403 "Forbidden" req.method
@@ -576,6 +611,12 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
   let file (root : System.FilePath) (segs : List String) : System.FilePath :=
     segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
   let index := fileResponse req "index.html" site.index.toUTF8
+  -- a file below a release-written folder: only its pages, with the strict policy
+  let serveFile (rp : System.FilePath) (name : String) : m ByteArray := do
+    match chapterAnswer site.strict rp with
+    | some false => return textResponse 403 "Forbidden" req.method
+    | some true => return fileResponse req name (← fs.read rp) (some chapterPolicy)
+    | none => return fileResponse req name (← fs.read rp)
   match resolvePath target with
   | .forbidden => return textResponse 403 "Forbidden" req.method
   | .bad => return textResponse 400 "Bad Request" req.method
@@ -584,7 +625,7 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
     let some (root, _, rest) := mountOf site segs
       | return textResponse 404 "Not Found" req.method
     match ← locate fs root (file root (rest ++ ["index.html"])) with
-    | .file rp => return fileResponse req "index.html" (← fs.read rp)
+    | .file rp => serveFile rp "index.html"
     | .outside => return textResponse 403 "Forbidden" req.method
     | _ => return textResponse 404 "Not Found" req.method
   | .file segs =>
@@ -595,7 +636,7 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
     | .dir =>
       return redirect ("/" ++ site.token ++ "/" ++
         "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/")
-    | .file rp => return fileResponse req (segs.getLast?.getD "") (← fs.read rp)
+    | .file rp => serveFile rp (segs.getLast?.getD "")
     | .outside => return textResponse 403 "Forbidden" req.method
     | .missing => return textResponse 404 "Not Found" req.method
 
@@ -666,6 +707,8 @@ structure Server where
   token : String
   /-- The sites under the token, as given to `listen` (`[]`: only `root`). -/
   mounts : List (String × System.FilePath) := []
+  /-- The release-written folders, as given to `listen` (`Site.strict`). -/
+  strict : List System.FilePath := []
   /-- The listening socket. The accept loop closes it after `stopRef` is set. -/
   listenFd : Fd
   /-- `Server.stop` sets it. The accept loop checks it every 200 ms. -/
@@ -686,18 +729,23 @@ private def takeSlot (active : IO.Ref Nat) : IO Bool :=
 `deadline` milliseconds for its request head (tests make it shorter). With `mounts` (name,
 directory), the server serves those sites instead, each under `/<token>/<name>/`, and `index` at
 `/<token>/` (`Site.mounts`). `root` then only names the server (`start`, `preferredPort`). The
+folders `strict` that exist are the release-written ones (`Site.strict`, by their real paths). The
 server is not registered under a key, so the caller stops it (`Server.stop`). Fails when `root` or
 a mounted directory does not exist. -/
 def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs)
-    (mounts : List (String × System.FilePath) := []) (index : String := "") : IO Server := do
+    (mounts : List (String × System.FilePath) := []) (index : String := "")
+    (strict : List System.FilePath := []) : IO Server := do
   let some real ← FS.disk.realPath root | throw (IO.userError s!"no such directory: {root}")
   let mut reals := []
   for (name, dir) in mounts do
     let some r ← FS.disk.realPath dir | throw (IO.userError s!"no such directory: {dir}")
     reals := reals ++ [(name, r)]
+  let mut stricts := []
+  for d in strict do
+    if let some r ← FS.disk.realPath d then stricts := stricts ++ [r]
   let token ← newToken
   let (fd, port) ← Net.listen (port?.getD 0)
-  let site : Site := { root := real, port, token, mounts := reals, index }
+  let site : Site := { root := real, port, token, mounts := reals, index, strict := stricts }
   let stopRef ← IO.mkRef false
   let active ← IO.mkRef 0
   let loop ← IO.asTask (prio := .dedicated) do
@@ -719,7 +767,7 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
     finally
       stopRef.set true
       fd.close
-  return { root, port, token, mounts, listenFd := fd, stopRef, active, loop }
+  return { root, port, token, mounts, strict, listenFd := fd, stopRef, active, loop }
 
 /-- Stops the accept loop. The loop closes the socket in 200 ms, and connections in progress finish.
 -/
@@ -743,13 +791,15 @@ port is taken. A different process, or the server of a different key for the sam
 it.
 The servers of other keys continue to run. -/
 def start (root : System.FilePath) (key : String) (mounts : List (String × System.FilePath) := [])
-    (index : String := "") : IO Server := do
+    (index : String := "") (strict : List System.FilePath := []) : IO Server := do
   if let some s := (← servers.get)[key]? then
-    if s.root == root && s.mounts == mounts && !(← s.stopRef.get) && !(← IO.hasFinished s.loop) then
+    if s.root == root && s.mounts == mounts && s.strict == strict && !(← s.stopRef.get) &&
+        !(← IO.hasFinished s.loop) then
       return s
     s.stop
-  let s ← try listen root (some (preferredPort root)) (mounts := mounts) (index := index)
-    catch _ => listen root (mounts := mounts) (index := index)
+  let s ← try
+      listen root (some (preferredPort root)) (mounts := mounts) (index := index) (strict := strict)
+    catch _ => listen root (mounts := mounts) (index := index) (strict := strict)
   servers.modify (·.insert key s)
   return s
 
