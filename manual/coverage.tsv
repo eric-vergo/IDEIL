@@ -530,6 +530,8 @@ behaviour	A pressed `mailto:` link	web-tabs
 behaviour	A flood of page events	web-tabs
 behaviour	Git paths are literal	git
 behaviour	The quit names the Scratchpad's input	quitting
+behaviour	A quit dialog acts on what it named when it opened	quitting
+behaviour	A recovery copy that a quit or a save cannot remove	quitting
 behaviour	The quit key with a dialog open	quitting
 behaviour	An engine answer with new goals	infoview-goals
 behaviour	Dialogs are drawn with the VS Code chrome off	notifications

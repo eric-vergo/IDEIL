@@ -191,7 +191,7 @@ tabs, and the input of the Scratchpad when no copy keeps it
 ({name Ideil.UI.State.scratchUnkept}`State.scratchUnkept`,
 {name Ideil.UI.State.quitNamedNow}`State.quitNamedNow`). A quit without a dialog records nothing.
 Every quit but a signal's runs `Files.quitChecked`, which applies the quit rule of
-`Ideil.UI.QuitRule`:
+{api}`Ideil.UI.QuitRule`:
 
 1. It writes the copy of each unsaved item that the record does not name, when its text changed,
    and waits for the chain. Each write reads its copy back.
@@ -199,13 +199,14 @@ Every quit but a signal's runs `Files.quitChecked`, which applies the quit rule 
    {name Ideil.UI.QuitRule.mustName}`QuitRule.mustName` which items the record does not name and
    have no current copy. If there are some, the `uncopiedQuit` of the state shows the dialog for
    those items, and adds them to the record. When the only such item is the input, the dialog
-   offers {menu}[Quit] and {menu}[Cancel] (`State.inputOnlyDialog`).
+   offers {menu}[Quit] and {menu}[Cancel]
+   ({name Ideil.UI.State.inputOnlyDialog}`State.inputOnlyDialog`).
 3. It removes the copies of what the record names, and each copy of the shell that nothing keeps
    (`clearRecovery`).
 4. A copy that it cannot remove goes into the marker beside the recovery folder
    ({name Ideil.Project.Recovery.markDiscarded}`Recovery.markDiscarded`), and `removeFailedQuit`
    of the state tells the user one time. The next start does not restore such a copy
-   (`Recovery.loadFor`).
+   ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`).
 
 Thus the close button and a quit from the system wait on a dialog only when an unsaved item has no
 current copy. A quit through the {menu}[Discard] of the dialog removes the copies of what the
