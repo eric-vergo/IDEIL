@@ -12,7 +12,7 @@ menu Lean Scratchpad
 expect focus = panel
 type #eval 6 * 7
 expect scratch = #eval 6 * 7
-quit
+close
 expect overlay = dialog Quit [Save All, Discard, Cancel]
 expect message ~ Unsaved changes in the Scratchpad's input, ok.lean
 key Esc

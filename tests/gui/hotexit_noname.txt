@@ -6,7 +6,7 @@ wait 500
 type -- not kept
 expect dirty = true
 expect 15000 message ~ No recovery copy of notes.lean : its path begins or ends with a blank
-quit
+close
 expect overlay = dialog Quit [Save All, Discard, Cancel]
 expect message ~ No recovery copy of notes.lean . 
 close
