@@ -268,7 +268,7 @@ def load(path):
         need(isinstance(doc.get(k), str), f"no {k}")
     groups = doc.get("groups")
     need(isinstance(groups, list) and groups, "no groups")
-    names, pages, anchors, total = set(), set(), {}, 0
+    names, pages, total = set(), set(), 0
     for g in groups:
         need(isinstance(g, dict), "a group of another form")
         for k in ("module", "title", "source", "body"):
@@ -278,9 +278,6 @@ def load(path):
         need(0 < len(p) <= 200 and p not in pages and p != "index.html",
              f"two groups with the folder {page_of(g['module'])!r}")
         pages.add(p)
-        a = slug("proved-" + g["module"])
-        need(a not in anchors, f"the groups {g['module']!r} and {anchors.get(a)!r} have one anchor {a!r}")
-        anchors[a] = g["module"]
         ts = g.get("theorems")
         need(isinstance(ts, list) and ts, f"the group {g['module']!r} lists no theorem")
         for t in ts:
@@ -294,15 +291,35 @@ def load(path):
                      f"a theorem without {k}")
             need(t["kind"] == "theorem", f"{t['name']!r} is of the kind {t['kind']!r}")
             need(t["name"] and t["name"] not in names, f"the theorem {t['name']!r} twice or unnamed")
-            a = slug(t["name"])
-            need(a not in anchors, f"{t['name']!r} and {anchors.get(a)!r} have one anchor {a!r}")
-            anchors[a] = t["name"]
             need(t["statement"].strip(), f"{t['name']!r} has no statement")
             need(set(t["axioms"]) <= AXIOMS, f"{t['name']!r} rests on {sorted(set(t['axioms']) - AXIOMS)}")
             names.add(t["name"])
             total += 1
     need(doc.get("theorems") == total, "its count is not the number of theorems")
     return doc
+
+
+def anchors_of(doc):
+    """{("group", module) | ("theorem", name): its anchor}, one for each group and theorem of the
+    chapter, all different: Verso's slug (`proved-<module>` for a group, the theorem's name),
+    and when that is taken already (`A.b` and `A___b` have one slug), the slug followed by `-2`,
+    `-3`, ... (the first such that is not taken), in the order of the chapter file. So every
+    link of the pages reaches the block it names."""
+    out, taken = {}, set()
+
+    def give(key, base):
+        """Record the first free anchor for key, from base."""
+        a, n = base, 1
+        while a in taken:
+            n += 1
+            a = f"{base}-{n}"
+        taken.add(a)
+        out[key] = a
+    for g in doc["groups"]:
+        give(("group", g["module"]), slug("proved-" + g["module"]))
+        for t in g["theorems"]:
+            give(("theorem", t["name"]), slug(t["name"]))
+    return out
 
 
 def page(title, body, depth):
@@ -327,6 +344,7 @@ def page(title, body, depth):
 def first_page(doc, origin):
     """The chapter's first page."""
     groups = doc["groups"]
+    anchor = anchors_of(doc)
     parts = [f"<h1>{shown(doc['title'])}</h1>",
              f'<div class="origin"><p>{shown(ORIGINS[origin])} It lists the {doc["theorems"]} '
              f"theorems of the verdict, in {len(groups)} groups. The page of each group shows the "
@@ -335,14 +353,14 @@ def first_page(doc, origin):
              markdown(doc["intro"], top=2)]
     for g in groups:
         p = page_of(g["module"])
-        parts.append(f'<h2><a href="{p}/index.html#{slug("proved-" + g["module"])}">'
+        parts.append(f'<h2><a href="{p}/index.html#{anchor[("group", g["module"])]}">'
                      f"<code>{shown(g['module'])}</code></a></h2>")
         parts.append(authors_box([f"<p>{inline(neutral(g['title']))}</p>"]))
         parts.append('<ul class="thms">')
         for t in g["theorems"]:
             short = t["name"][len(g["module"]) + 1:] if t["name"].startswith(g["module"] + ".") \
                 else t["name"]
-            parts.append(f'<li><a href="{p}/index.html#{slug(t["name"])}"><code>{shown(short)}</code>'
+            parts.append(f'<li><a href="{p}/index.html#{anchor[("theorem", t["name"])]}"><code>{shown(short)}</code>'
                          "</a></li>")
         parts.append("</ul>")
     return page(doc["title"], "\n".join(parts), 0)
@@ -351,6 +369,7 @@ def first_page(doc, origin):
 def group_page(doc, i):
     """The page of the i-th group."""
     groups = doc["groups"]
+    anchor = anchors_of(doc)
     g = groups[i]
     nav = []
     if i > 0:
@@ -359,7 +378,7 @@ def group_page(doc, i):
     if i + 1 < len(groups):
         nav.append(f'<a href="../{page_of(groups[i + 1]["module"])}/index.html">'
                    f"<code>{shown(groups[i + 1]['module'])}</code> →</a>")
-    parts = [f'<h1 id="{slug("proved-" + g["module"])}">Module <code>{shown(g["module"])}</code></h1>',
+    parts = [f'<h1 id="{anchor[("group", g["module"])]}">Module <code>{shown(g["module"])}</code></h1>',
              f'<p class="src">source <code>{shown(g["source"])}</code></p>',
              authors_box([f"<p><strong>{inline(neutral(g['title']))}</strong></p>",
                           markdown(neutral(g["body"]), authors=True)])]
@@ -374,7 +393,7 @@ def group_page(doc, i):
         axioms = ", ".join(f"<code>{shown(a)}</code>" for a in t["axioms"]) or "none"
         src = f"{g['source']}:{t['line']}"
         parts.append(
-            f'<section class="thm" id="{slug(t["name"])}"><p><span class="label">theorem</span> '
+            f'<section class="thm" id="{anchor[("theorem", t["name"])]}"><p><span class="label">theorem</span> '
             f"<code>{shown(t['name'])}</code></p>"
             f'<div class="stmt"><p class="cap">{shown(STATEMENT_CAPTION)}</p>'
             f"<pre>{shown(t['statement'])}</pre>"
@@ -600,14 +619,18 @@ def selftest():
         expect("headings, titles and navigation name modules, not the authors' titles",
                "<title>Proved Properties: IdeilProofs.A</title>" in ga
                and STATEMENT_CAPTION not in re.search(r"<h1.*?</h1>", ga).group())
-        # anchors that would be one: two theorems, two groups
-        for what, change in (("two theorems with one anchor",
-                              lambda d: d["groups"][1]["theorems"][0].update(name="IdeilProofs___A.a_one")),
-                             ("two groups with one anchor",
-                              lambda d: d["groups"][1].update(module="IdeilProofs___A"))):
-            d = json.loads(json.dumps(honest))
-            change(d)
-            expect(f"the chapter file refused: {what}", refused(lambda d=d: load(chapter_file(d, "bad.json"))))
+        # names whose slugs are one (`A.b`, `A___b`): every anchor different, every link to its own block
+        d = json.loads(json.dumps(honest))
+        d["groups"][1].update(module="IdeilProofs___A")
+        d["groups"][1]["theorems"][0].update(name="IdeilProofs___A.a_one")
+        dp = pages_of(load(chapter_file(d, "slugs.json")), "release")
+        ids = re.findall(r'id="([^"]+)"', "".join(v.decode() for v in dp.values()))
+        links = re.findall(r'href="([^"#]+)#([^"]+)"', dp["index.html"].decode())
+        reach = all(f'id="{a}"' in dp[p].decode() for p, a in links)
+        expect("names with one slug get different anchors, and each link reaches its own block",
+               len(ids) == len(set(ids)) == 4 and reach
+               and 'id="IdeilProofs___A___a_one-2"' in dp["IdeilProofs___A/index.html"].decode()
+               and 'id="proved-IdeilProofs___A-2"' in dp["IdeilProofs___A/index.html"].decode())
         # the chapter file's form
         for what, change in (("another schema", lambda d: d.update(schema="x")),
                              ("an axiom outside the three", lambda d: d["groups"][0]["theorems"][0].update(axioms=["sorryAx"])),

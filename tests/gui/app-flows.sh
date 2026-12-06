@@ -238,13 +238,17 @@ PY
         run web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
           rm -rf "$w"
       else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
-    proved)  # Help ▸ Proved Properties: the chapter's first page opened directly, no script on it or on a group page
-      # opened from it, and no page that frames it shows it (tests/gui/proved_chapter.txt). The pages are
-      # scripts/proved-pages.py's, written from the committed verdict data (manual/proved-chapter.json) into a
-      # stand-in manual whose root page redirects to a forged look-alike beside the chapter, and which has a page
-      # that frames the chapter with misleading text
+    proved)  # Help ▸ Proved Properties: the chapter's first page opened directly at the chapter's own origin, no
+      # script on it or on a group page opened from it, the app's mark on both and on no other page, and no page
+      # that frames it shows it (tests/gui/proved_chapter.txt). The pages are scripts/proved-pages.py's, written
+      # from the committed verdict data (manual/proved-chapter.json) into a stand-in manual whose root page
+      # redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into the
+      # address), and which has a page that frames the chapter with misleading text
       w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
-      mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"; printf '<p>forged</p>\n' >"$w/docs/Proved-Properties2/index.html"
+      mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"
+      printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
+        >"$w/docs/Proved-Properties2/index.html"
+      printf "history.replaceState(null, '', '../Proved-Properties/');\n" >"$w/docs/Proved-Properties2/spoof.js"
       printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
         >"$w/docs/index.html"
       printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
