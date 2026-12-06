@@ -11,6 +11,7 @@
 #   bash scripts/release-build.sh --bundle [--flavour product|test] [--out DIR] [--dmg]
 #        [--no-docs] [--no-books] [--no-generator]
 #   bash scripts/release-build.sh --final-check APP|IMAGE SEALED DIGEST COMMIT MANIFEST [EDITOR]
+#   bash scripts/release-build.sh --trusted-digest COMMIT
 #   bash scripts/release-build.sh --selftest
 #
 #   <folder>   must not exist or must be empty; it becomes the release checkout
@@ -91,13 +92,73 @@ if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
     /bin/bash "$0" "$@"
 fi
 here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"; root="$(cd "$here/.." && pwd -P)"
-# shellcheck source=release-lib.sh
-source "$here/release-lib.sh"
 PY=(/usr/bin/python3 -I -S)
 RD=("${PY[@]}" "$here/release-data.py"); PP=("${PY[@]}" "$here/proved-pages.py")
 
+# trusted_base MODE REPO REV: the trusted base of REPO's commit REV (scripts/trusted-base.txt as REV
+# has it: its files, and each listed folder's files, from their blobs) and its digest, printed as
+# `<sha256> <files> <commit>`. The digest is the SHA-256 of `ideil-trusted-base/1`, then for each line of the
+# list, in its order, the line and, for each file it names (sorted by path), the path, its size and
+# its bytes, so a change of any trusted file, of the list or of its order changes it. With MODE
+# `check`, each of these files in REPO's work tree (the invoking checkout) must also be byte-equal to
+# its blob, else each difference is printed and the status is 1. This is the entry script's own
+# code (inline Python, run before any other trusted script), so the comparison does not rest on a
+# copy of a script it compares.
+trusted_base() {
+  "${PY[@]}" - "$@" <<'PY'
+import hashlib, os, subprocess, sys
+mode, repo, rev = sys.argv[1:4]
+git = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+       "GIT_NO_LAZY_FETCH=1", "GIT_LITERAL_PATHSPECS=1", "/usr/bin/git", "-C", repo, "-c", "core.hooksPath=/dev/null",
+       "-c", "core.fsmonitor=false"]
+def out(args, data=None):
+    r = subprocess.run(git + args, input=data, capture_output=True)
+    if r.returncode != 0:
+        sys.exit(f"trusted base: git {' '.join(args[:2])}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout
+commit = out(["rev-parse", "--verify", "--end-of-options", rev + "^{commit}"]).decode().strip()
+listing = out(["cat-file", "blob", commit + ":scripts/trusted-base.txt"])
+entries = [l for l in listing.decode("utf-8").split("\n") if l and not l.startswith("#")]
+tree = {}
+for rec in out(["ls-tree", "-r", "-z", "--full-tree", commit]).split(b"\0"):
+    if rec:
+        meta, path = rec.split(b"\t", 1)
+        kind, sha = meta.split(b" ")[1:3]
+        tree[path.decode("utf-8")] = (kind.decode(), sha.decode())
+h = hashlib.sha256(b"ideil-trusted-base/1\n")
+probs, n = [], 0
+for e in entries:
+    files = sorted((p for p in tree if p == e or (e.endswith("/") and p.startswith(e))), key=str.encode)
+    if not files:
+        probs.append(f"{e}: listed in scripts/trusted-base.txt, not in the commit")
+    h.update(e.encode() + b"\n")
+    for p in files:
+        kind, sha = tree[p]
+        if kind != "blob":
+            probs.append(f"{p}: not a file in the commit")
+            continue
+        data = out(["cat-file", "blob", sha])
+        h.update(p.encode() + b"\0" + str(len(data)).encode() + b"\0" + data)
+        n += 1
+        if mode == "check":
+            try:
+                fd = os.open(os.path.join(repo, p), os.O_RDONLY | os.O_NOFOLLOW)
+                with os.fdopen(fd, "rb") as f:
+                    disk = f.read()
+            except OSError as err:
+                disk = None
+                probs.append(f"{p}: {err.strerror} in this checkout")
+            if disk is not None and disk != data:
+                probs.append(f"{p}: this checkout's file differs from the commit's")
+for p in probs:
+    print(f"trusted base: {p}", file=sys.stderr)
+print(f"{h.hexdigest()} {n} {commit}")
+sys.exit(1 if probs else 0)
+PY
+}
+
 # usage: print the header's usage lines on stderr and exit 2.
-usage() { /usr/bin/sed -n '8,14p' "$0" >&2; exit 2; }
+usage() { /usr/bin/sed -n '8,15p' "$0" >&2; exit 2; }
 # fail <message...>: print `release-build: FAIL (<message>)` and exit 1.
 fail() { echo "release-build: FAIL ($*)"; exit 1; }
 # step <text>: print the heading of a step.
@@ -129,7 +190,8 @@ sandbox_denied_services=(com.apple.cfprefsd.agent com.apple.cfprefsd.daemon com.
   com.apple.backgroundtaskmanagementagent com.apple.backgroundtaskmanagement.agent com.apple.tccd
   com.apple.tccd.system com.apple.coreservices.launchservicesd com.apple.coreservices.quarantine-resolver
   com.apple.distributed_notifications@1v3 com.apple.distributed_notifications@Uv3 com.apple.lsd.mapdb
-  com.apple.window_proxies com.apple.windowserver.active com.apple.audio.coreaudiod)
+  com.apple.window_proxies com.apple.windowserver.active com.apple.audio.coreaudiod
+  com.apple.system.notification_center)
 # seal_line KIND PATH: the digest SEAL lists for PATH on its KIND lines (file or normal).
 seal_line() { /usr/bin/awk -v k="$1" -v f="$2" '$1 == k && $3 == f { print $2 }' "$sealed/SEAL"; }
 
@@ -175,8 +237,9 @@ bundle_programs=("Contents/MacOS/IDEiL=.lake/build/bin/ideil-gui-product"
 # SEAL's normalised digest, the generator against the phase-A manifest's, any other Mach-O file a
 # fault, each program's signature flags and entitlements as SIGNING states, the data copied
 # unchanged from phase A, no symbolic link), the bundle against its BUILD-OUTPUTS.json, and with
-# the manual the chapter's first page against what the verdict gives (scripts/proved-pages.py
-# same); prints one line and returns 1 on a problem.
+# the manual every file of its Proved Properties chapter against the pages the verdict gives
+# (scripts/proved-pages.py same: none missing, extra, different or a link); prints one line and
+# returns 1 on a problem.
 final_check() {
   local p rc
   p="$("${RD[@]}" final "$1" --seal "$sealed/SEAL" --manifest "$C/phase-a.manifest" --sign "$sign" ${2:+--editor "$2"})"; rc=$?
@@ -184,23 +247,27 @@ final_check() {
   "${PY[@]}" "$here/build-manifest.py" check "$1" ${2:+--extra "ideil=$2"} | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || return 1
   if [ -d "$1/Contents/Resources/docs/html-multi" ]; then
-    "${PP[@]}" same "$1/Contents/Resources/docs/html-multi" --verdict "$sealed/out" --sources "$ck/manual" \
-      --page "$1/Contents/Resources/docs/html-multi/Proved-Properties/index.html" | /usr/bin/sed 's/^/   /'
+    "${PP[@]}" same "$1/Contents/Resources/docs/html-multi" "$sealed/out/proved-chapter.json" --origin "$origin" \
+      | /usr/bin/sed 's/^/   /'
     [ "${PIPESTATUS[0]}" = 0 ] || return 1
   fi
   echo "   every program as SEAL lists it (normalised) and signed as SIGNING states, the data as the phase-A manifest lists it"
 }
 
 # finish: the EXIT trap: removes the big trees of the work folder by its own rule (the folder
-# directly under the account's temporary folder, its name, its marker, no link followed); the logs
-# stay and are named.
+# directly under the account's temporary folder, its name, its marker, no link followed): phase A's
+# tree, the private copy and the self-check's copy, each by scripts/release-data.py remove (through
+# folder descriptors: no link followed, no other device entered, modes and user flags changed only
+# through the folder's own descriptor), so a process of phase A that is still running cannot turn
+# the clean-up into a change outside the work folder; a tree that cannot be removed is named and
+# left. The logs stay and are named.
 finish() {
   local tmp; tmp="$(rl_user_tmp)"
   [ "${R%/*}" = "$tmp" ] && [[ "${R##*/}" =~ ^ideil-release\.[A-Za-z0-9]{6}$ ]] && [ -d "$R" ] && [ ! -L "$R" ] \
     && [ -f "$R/.sealed-build" ] || return 0
-  # the logs and the phase-A manifest stay (small); the trees go
-  /usr/bin/find -P "$R/a" -type d ! -perm -u+w -exec /bin/chmod u+w {} + 2>/dev/null
-  /bin/rm -rf "$R/a" "$R/c/data" "$R/v"
+  "${RD[@]}" remove "$R" a | /usr/bin/sed 's/^/release-build: clean-up: /'
+  "${RD[@]}" remove "$R/c" data | /usr/bin/sed 's/^/release-build: clean-up: /'
+  "${RD[@]}" remove "$R" v | /usr/bin/sed 's/^/release-build: clean-up: /'
 }
 
 # sign_one FILE BUNDLE-PATH: the signature with $sign: for the product, an executable with the
@@ -312,6 +379,42 @@ selftest() {
     rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- "$p" -h >/dev/null 2>&1
     [ $? = 71 ] || { echo "selftest: the sandbox let a step start $p"; bad=1; }
   done
+  # every setuid or setgid program of the system's folders is among the profile's denied starts
+  out="$(/usr/bin/find /bin /sbin /usr/bin /usr/sbin /usr/libexec /System/Library -xdev -type f \( -perm -4000 -o -perm -2000 \) \
+    -print0 2>/dev/null | "${PY[@]}" -c 'import re, sys
+prof = open(sys.argv[1]).read()
+block = prof.split("(deny process-exec*", 1)[1].split("(deny mach-lookup)", 1)[0]
+denied = set(re.findall(r"\(literal \"([^\"]+)\"\)", block))
+for p in sys.stdin.buffer.read().decode("utf-8", "replace").split("\0"):
+    if p and p not in denied:
+        print(p)' "$here/phase-a.sb")"
+  [ -z "$out" ] || { printf 'selftest: a setuid or setgid program the sandbox does not deny: %s\n' $out; bad=1; }
+  # what a release's phase A reads: it names no folder but its own tree, so the invoking checkout's
+  # docs/, the shared temporary folder, the account's temporary folder, /Volumes and a private file
+  # beside its tree are denied, and its own tree is not
+  /bin/mkdir -p "$T/private" && echo secret >"$T/private/secret" && echo own >"$T/a/own"
+  for p in "$root/docs" /private/tmp "$(rl_user_tmp)" /Volumes; do
+    rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/ls "$p" >/dev/null 2>&1 \
+      && { echo "selftest: the sandbox let a step list $p"; bad=1; }
+  done
+  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/cat "$T/private/secret" \
+    >/dev/null 2>&1 && { echo "selftest: the sandbox let a step read a file beside its tree"; bad=1; }
+  [ "$(rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/cat "$T/a/own" 2>/dev/null)" = own ] \
+    || { echo "selftest: the sandbox denied a step its own tree"; bad=1; }
+  # the clean-up follows no link that a process of phase A still running makes: a sandboxed loop
+  # keeps putting a link to a victim beside the tree where a read-only folder of the tree was,
+  # while the tree is removed; the victim's mode and file stay as they were
+  /bin/mkdir -p "$T/race/a/d/e" "$T/victim2" && echo v >"$T/victim2/f" && /bin/chmod 0751 "$T/victim2" \
+    && /bin/chmod 0500 "$T/race/a/d/e" "$T/race/a/d"
+  rl_sandboxed "$here/phase-a.sb" "$T/race/a" "$T/race/a" "$T/race/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
+    "i=0; while [ \$i -lt 300 ]; do /bin/mkdir -p '$T/race/a/x/y' 2>/dev/null; /bin/chmod 0500 '$T/race/a/x' 2>/dev/null;
+      /bin/chmod 0700 '$T/race/a/x' 2>/dev/null; /bin/rm -rf '$T/race/a/x' 2>/dev/null; /bin/ln -sfn '$T/victim2' '$T/race/a/x' 2>/dev/null;
+      /bin/rm -f '$T/race/a/x' 2>/dev/null; i=\$((i + 1)); done" &
+  local dpid=$!
+  /bin/sleep 0.3; "${RD[@]}" remove "$T/race" a >/dev/null; wait "$dpid" 2>/dev/null
+  "${RD[@]}" remove "$T/race" a >/dev/null
+  [ "$(/usr/bin/stat -f %Lp "$T/victim2")" = 751 ] && [ "$(/bin/cat "$T/victim2/f")" = v ] && [ ! -e "$T/race/a" ] \
+    || { echo "selftest: the clean-up changed a folder outside phase A's tree, or left the tree"; bad=1; }
   # a step of phase A (pa_run) runs in that sandbox
   R="$T"; A="$T/a"; C="$T/c"; work="$T/a"; pa_builds="$T/a"; pa_reads="$T/a"; sealroot="$T/sealroot"; tc="$T/tc"
   token=probe; version=0; books_dir=""; gensrc=""; /bin/mkdir -p "$T/logs"
@@ -417,7 +520,7 @@ PY
 # recheck_release APP|IMAGE SEALED DIGEST COMMIT MANIFEST [EDITOR]: the `--final-check` command.
 recheck_release() {
   local target="$1" ed="${6:-}" rc mnt T
-  sealed="$2"; C="$(cd "$(/usr/bin/dirname "$5")" && pwd -P)"; sign="$IDEIL_SIGN"; ck="$root"
+  sealed="$2"; C="$(cd "$(/usr/bin/dirname "$5")" && pwd -P)"; sign="$IDEIL_SIGN"; ck="$root"; origin=release
   [ "$(/usr/bin/basename "$5")" = phase-a.manifest ] || { T="$(rl_private_dir "$(rl_user_tmp)" ideil-final)"; /bin/cp "$5" "$T/phase-a.manifest"; C="$T"; }
   /bin/bash "$here/sealed-build.sh" verify "$sealed" --commit "$4" --digest "$3" "${bundle_programs[@]#*=}" \
     .lake/build/bin/ideil-product | /usr/bin/sed 's/^/   /'
@@ -460,13 +563,31 @@ while [ $# -gt 0 ]; do
     --flavour) flavour="${2:-}"; shift 2 ;;
     --out) out="${2:-}"; shift 2 ;;
     --dmg) dmg=1; shift ;;
-    --selftest) selftest; exit $? ;;
-    --final-check) shift; [ $# -ge 5 ] || usage; recheck_release "$@"; exit $? ;;
+    --selftest) source "$here/release-lib.sh"; selftest; exit $? ;;
+    --final-check) shift; [ $# -ge 5 ] || usage; source "$here/release-lib.sh"; recheck_release "$@"; exit $? ;;
+    --trusted-digest)
+      [ $# = 2 ] || usage
+      tb="$(trusted_base digest "$root" "$2")" || exit 1
+      read -r trusted nfiles tcommit <<<"$tb"
+      echo "release-build: trusted base $trusted ($nfiles files, the commit $tcommit)"; exit 0 ;;
     -*) usage ;;
     *) [ -z "$dest" ] || usage; dest="$1"; shift ;;
   esac
 done
 case "$flavour" in product|test) ;; *) usage ;; esac
+# Before any other trusted script runs: in release mode, every trusted file of this checkout must be
+# HEAD's (the commit the release exports), so the scripts this run executes are the commit's; the
+# digest of the trusted base is printed here and at the end, for the operator to compare with the
+# reviewed commit's (`--trusted-digest`).
+if [ "$mode" = release ]; then
+  tb="$(trusted_base check "$root" HEAD)" || { echo "release-build: FAIL (this checkout's trusted files are not HEAD's)"; exit 1; }
+else
+  tb="$(trusted_base digest "$root" HEAD)" || { echo "release-build: FAIL (the trusted base of HEAD)"; exit 1; }
+fi
+read -r trusted nfiles tcommit <<<"$tb"
+echo "release-build: trusted base $trusted ($nfiles files of scripts/trusted-base.txt at $tcommit$([ "$mode" = release ] || echo '; a bundle runs the work tree as it is'))"
+# shellcheck source=release-lib.sh
+source "$here/release-lib.sh"
 [ "$docs" = 1 ] || nobooks=1
 t_all=$(/bin/date +%s)
 R="$(rl_private_dir "$(rl_user_tmp)" ideil-release)" || fail "no private folder"
@@ -500,7 +621,10 @@ if [ "$mode" = release ]; then
   [ "$(clean_git ls-files | /usr/bin/wc -l | /usr/bin/tr -d ' ')" = "$(/usr/bin/find "$dest" -path "$dest/.git" -prune -o \( -type f -o -type l \) -print | /usr/bin/wc -l | /usr/bin/tr -d ' ')" ] \
     || fail "the commit does not hold exactly the exported files"
   echo "release-build: commit $commit ($(clean_git ls-files | /usr/bin/wc -l | /usr/bin/tr -d ' ') files; tree $(clean_git rev-parse 'HEAD^{tree}'))"
-  # the trusted scripts this run uses are the commit's
+  # the trusted scripts this run uses are the commit's (compared with HEAD before anything ran, and
+  # again with the commit made from HEAD's export)
+  tb2="$(trusted_base check "$dest" "$commit" 2>&1)" && [ "${tb2%% *}" = "$trusted" ] \
+    || fail "the trusted base of the release commit is not HEAD's ($tb2)"
   while read -r f; do
     case "$f" in scripts/*) /usr/bin/cmp -s "$root/$f" "$dest/$f" || fail "$f of this checkout differs from the release commit's" ;; esac
   done < <(/usr/bin/grep -v '^#' "$root/scripts/trusted-base.txt")
@@ -527,8 +651,17 @@ step "3. the release check on the commit's files (phase A, sandboxed)"
 token="$(/usr/bin/openssl rand -hex 16)"
 if [ "$mode" = release ]; then
   work="$A/work"; /bin/cp -c -R "$dest" "$work" || fail "the work tree of phase A"
-  pa_builds="$A"; books_dir="$A/books"; gensrc="$from/generator/.lake/packages${gensrc_opt:+:$gensrc_opt}"
-  pa_reads="$from${gensrc_opt:+:$gensrc_opt}"  # the packages' checkout and the generator's sources
+  pa_builds="$A"; books_dir="$A/books"
+  # the generator's package sources are copied into phase A's tree, so phase A reads nothing of the
+  # checkout it came from (APFS clones; a link in them stays a link, which the sandbox does not let
+  # a step follow out of its tree)
+  gensrc=""; i=0; IFS=: read -r -a gl <<<"$from/generator/.lake/packages${gensrc_opt:+:$gensrc_opt}"
+  for g in "${gl[@]}"; do
+    [ -d "$g" ] || continue
+    /bin/cp -c -R "$g" "$A/gensrc.$i" || fail "the copy of the generator's sources $g"
+    gensrc="${gensrc:+$gensrc:}$A/gensrc.$i"; i=$((i + 1))
+  done
+  pa_reads="$A"  # phase A reads only its own tree (and the toolchains and the system)
   pa_run release-check 'bash scripts/release-check.sh --tracked' || fail "the release check"
   if [ "$commit_only" = 1 ]; then echo "release-build: COMMIT $commit (nothing built: --commit-only)"; exit 0; fi
   step "4. the pinned package folders, sources only, from the git objects of $from"
@@ -600,14 +733,19 @@ if [ "$flavour" = product ]; then
   t_b=$(/bin/date +%s)
   res="$(rl_result_new)" || fail "no result file"
   if [ "$mode" = release ]; then
-    /bin/bash "$dest/scripts/sealed-build.sh" build --commit "$commit" --packages-from "$from" --root "$sealroot" --result "$res"
+    /bin/bash "$dest/scripts/sealed-build.sh" build --commit "$commit" --packages-from "$from" --root "$sealroot" \
+      --result "$res" --trusted-digest "$trusted"
   else
-    /bin/bash "$root/scripts/sealed-build.sh" build --root "$sealroot" --result "$res"
+    /bin/bash "$root/scripts/sealed-build.sh" build --root "$sealroot" --result "$res" --trusted-digest "$trusted"
   fi
   sealed="$(rl_result_get "$res" directory)"; seal_digest="$(rl_result_get "$res" digest)"
   [ "$(rl_result_get "$res" result)" = PASS ] && [ -n "$seal_digest" ] || { rl_result_drop "$res"; fail "the sealed build (${sealed:-no directory})"; }
   rl_result_drop "$res"
-  echo "   phase B: $(( $(/bin/date +%s) - t_b )) s"
+  # the version is the one the sealed build compiled (Ideil.version, read by the verdict process from
+  # the sealed .olean), and it must equal the form-checked literal read before phase A
+  sv="$("${RD[@]}" sealed-version "$sealed/out/version.txt" "$version")" || fail "the version: $sv"
+  version="$sv"
+  echo "   phase B: $(( $(/bin/date +%s) - t_b )) s; the sealed build compiled the version $version"
   if [ "$mode" = bundle ] && [ -f "$out/.sealed" ]; then  # the one an earlier bundle kept
     read -r old_root old_dir <"$out/.sealed" || true
     [ -z "${old_dir:-}" ] || [ "$old_dir" = "$sealed" ] || rl_bounded_remove "$old_root" "$old_dir" | /usr/bin/sed 's/^/   /'
@@ -626,12 +764,10 @@ if [ "$flavour" = product ]; then
     "${bundle_programs[@]#*=}" .lake/build/bin/ideil-product | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || fail "the sealed build is not the one to bundle"
   binroot="$sealed/src"
-  if [ "$docs" = 1 ]; then  # the manual's Proved Properties chapter against the verdict
-    "${PP[@]}" check "$data/html-multi" --verdict "$sealed/out" --sources "$ck/manual" | /usr/bin/sed 's/^/   /'
-    [ "${PIPESTATUS[0]}" = 0 ] || fail "the manual does not show the verdict"
-  fi
+  chapter="$sealed/out/proved-chapter.json"; origin=release; [ "$mode" = release ] || origin=bundle
 else
   binroot="$data/test-build"
+  chapter="$ck/manual/proved-chapter.json"; origin=test
 fi
 gui_exe=ideil-gui-product; tui_exe=ideil-product; [ "$flavour" = product ] || { gui_exe=ideil-gui; tui_exe=ideil; }
 app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"; res_dir="$app/Contents/Resources"
@@ -649,8 +785,9 @@ if [ "$docs" = 1 ]; then
   [[ "$fpv" =~ ^[0-9a-f]{64}$ ]] || fail "the manual's fingerprint is not 64 hexadecimal digits"
   fp=(--docs "$fpv")
 fi
-id="$(IDEIL_SUITE_TOOLCHAIN_DIR="$tc" bash scripts/identity.sh source "$res_dir/src" --inputs "$res_dir/BUILD-INPUTS.json" \
-  --flavour "$flavour" --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" ${fp[@]+"${fp[@]}"})" || fail "the identity"
+id="$(IDEIL_SUITE_TOOLCHAIN_DIR="$tc" /bin/bash scripts/identity.sh source "$res_dir/src" --inputs "$res_dir/BUILD-INPUTS.json" \
+  --flavour "$flavour" --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" --version "$version" --trusted-digest "$trusted" \
+  ${fp[@]+"${fp[@]}"})" || fail "the identity"
 "${RD[@]}" identity "$id" >/dev/null || fail "the identity is not of the release's form"
 echo "   $id"
 # the bundle's description from the fixed key set of scripts/release-data.py (the committed
@@ -660,11 +797,11 @@ echo "   $id"
 if [ "$docs" = 1 ]; then /bin/mkdir -p "$res_dir/docs" && /bin/cp -R "$data/html-multi" "$res_dir/docs/html-multi" || fail "the manual"; fi
 if [ "$nobooks" = 0 ]; then /bin/mkdir -p "$res_dir/books" && /bin/cp -R "$data/books/reference" "$res_dir/books/reference" || fail "the books"; fi
 /bin/mkdir -p "$res_dir/library" && /bin/cp mac/library/catalogue.txt "$res_dir/library/catalogue.txt" || fail "the catalogue"
-if [ "$docs" = 1 ] && [ "$flavour" = product ]; then
-  # the chapter's first page, written from the verdict alone (no script, nothing loaded)
-  "${PP[@]}" render "$res_dir/docs/html-multi" --verdict "$sealed/out" --sources "$ck/manual" \
-    --into "$res_dir/docs/html-multi/Proved-Properties/index.html" | /usr/bin/sed 's/^/   /'
-  [ "${PIPESTATUS[0]}" = 0 ] || fail "the chapter's first page"
+if [ "$docs" = 1 ]; then
+  # the Proved Properties chapter: phase A's chapter folder removed from the bundle's copy (whatever
+  # it holds, in any letter case), every page written from the verdict (no script, nothing loaded)
+  "${PP[@]}" install "$res_dir/docs/html-multi" "$chapter" --origin "$origin" | /usr/bin/sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || fail "the Proved Properties chapter"
 fi
 # the identity and the Source links, only in the files the phase-A manifest lists
 "${RD[@]}" identity-html "$res_dir/Credits.html" "$id" >/dev/null || fail "the identity in Credits.html"
@@ -746,6 +883,7 @@ if [ "$mode" = release ] || [ "$dmg" = 1 ]; then
   [ $rc = 0 ] || fail "the bundle inside the image is not the checked build"
 fi
 step "the release"
+echo "release-build: trusted  $trusted (the trusted base; compare it with the reviewed commit's: --trusted-digest)"
 echo "release-build: commit   $commit"
 echo "release-build: sealed   $sealed (seal $seal_digest)"
 echo "release-build: phase A  manifest $pa_sum"

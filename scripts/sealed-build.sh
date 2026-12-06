@@ -6,6 +6,7 @@
 # (docs/design/proofs-package.md, "The sealed build").
 #
 #   bash scripts/sealed-build.sh build --result FILE [--root DIR] [--commit REV] [--packages-from DIR]
+#                                       [--trusted-digest D]
 #   bash scripts/sealed-build.sh verify SEALED --commit SHA --digest SHA256 [--allow-modified] [FILE...]
 #   bash scripts/sealed-build.sh selftest SEALED
 #   bash scripts/sealed-build.sh recheck SEALED NAME MODULE...
@@ -206,7 +207,7 @@ materialize() {
       || { echo "sealed-build: $dst is not clean at $rev"; return 1; }
     [ -z "$sub" ] || [ -d "$dst/$sub" ] || { echo "sealed-build: $name has no folder $sub at $rev"; return 1; }
     echo "  $name $rev"
-  done < <(/usr/bin/python3 -I -c 'import json, sys
+  done < <(/usr/bin/python3 -I -S -c 'import json, sys
 for p in json.load(open(sys.argv[1]))["packages"]:
     if p.get("type") == "git":
         print("\t".join([p["name"].strip("«»"), p["rev"], p["url"], p.get("subDir") or ""]))' "$manifest")
@@ -323,7 +324,7 @@ resolve() {
     (cd "$S/src/proofs" && cd "$r" 2>/dev/null && pwd -P)
   done | /usr/bin/sort -u >"$S/scan/roots.txt"
   # the walked modules, then each one's file
-  /usr/bin/python3 -I -c 'import json, sys
+  /usr/bin/python3 -I -S -c 'import json, sys
 mods = set(sys.argv[2:])
 for line in open(sys.argv[1]):
     if line.strip():
@@ -335,7 +336,7 @@ print("\n".join(sorted(mods)))' "$S/scan/trans.json" "${roots[@]}" >"$S/scan/mod
   /usr/bin/paste "$S/scan/modules.txt" "$S/scan/files.txt" >"$S/scan/map.tsv"
   # every other .lean file under a walked top-level name, in the source root Lake builds that name
   # from: Lake's answer for it too (`-` when it names none)
-  /usr/bin/python3 -I - "$S/scan/map.tsv" "$S/scan/roots.txt" >"$S/scan/more.txt" <<'PY' || return 1
+  /usr/bin/python3 -I -S - "$S/scan/map.tsv" "$S/scan/roots.txt" >"$S/scan/more.txt" <<'PY' || return 1
 import os, sys
 walked = dict(l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.strip())
 roots = [r.strip() for r in open(sys.argv[2]) if r.strip()]
@@ -375,7 +376,7 @@ PY
   # and an untracked .lean file of the checkout at its top level, or under a walked top-level name
   # at its top level or in proofs/ (the source roots a search path over the checkout would take)
   /usr/bin/touch "$S/scan/untracked-lean.txt"
-  /usr/bin/python3 -I - "$S/scan/modules.txt" "$S/scan/tracked-lean.txt" "$S/src" \
+  /usr/bin/python3 -I -S - "$S/scan/modules.txt" "$S/scan/tracked-lean.txt" "$S/src" \
       "$S/scan/untracked-lean.txt" <<'PY' || return 1
 import os, sys
 tops = {m.split(".")[0].lower() for m in open(sys.argv[1]).read().split()}
@@ -490,6 +491,7 @@ write_seal() {
     echo "tree $tree_sum"
     echo "toolchain $(/usr/bin/tr -d '[:space:]' <"$S/src/lean-toolchain") $tc $(sha "$tc/bin/lean")"
     echo "toolchain-pins $(sha "$S/src/scripts/toolchain-pins.txt")"
+    [ -z "${trusted_digest:-}" ] || echo "trusted-base $trusted_digest"
     echo "system /usr/bin/git $(/usr/bin/git --version 2>/dev/null)"
     echo "system /usr/bin/shasum $(/usr/bin/shasum --version 2>/dev/null)"
     echo "system /usr/bin/python3 $(/usr/bin/python3 --version 2>&1)"
@@ -518,9 +520,12 @@ build() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --root) root="${2:?}"; shift 2 ;; --commit) commit="${2:?}"; shift 2 ;;
-      --packages-from) from="${2:?}"; shift 2 ;; --result) result_file="${2:?}"; shift 2 ;; *) usage ;;
+      --packages-from) from="${2:?}"; shift 2 ;; --result) result_file="${2:?}"; shift 2 ;;
+      --trusted-digest) trusted_digest="${2:?}"; shift 2 ;; *) usage ;;
     esac
   done
+  [[ "${trusted_digest:-0000000000000000000000000000000000000000000000000000000000000000}" =~ ^[0-9a-f]{64}$ ]] \
+    || die "the trusted digest is not 64 hexadecimal digits"
   [ -n "$from" ] || from="$checkout"
   [ -n "${result_file:-}" ] || usage
   [ -n "$root" ] || root="$(rl_user_tmp)/ideil-sealed"
@@ -574,7 +579,8 @@ build() {
   resolve || die "Lake's source files"
   echo "-- scan"
   t1=$(/bin/date +%s)
-  local pmods=(); rl_proof_modules "$S/src/proofs" pmods
+  local pmods=() pm
+  while IFS= read -r -d '' pm; do pmods+=("$pm"); done < <(rl_proof_modules "$S/src/proofs")
   check --scan --lake-files "$S/scan/map.tsv" --source-roots "$S/scan/roots.txt" "${program_roots[@]}" "${pmods[@]}" \
     >"$S/logs/scan.log" 2>&1; rc=$?
   shown "$S/logs/scan.log" 4

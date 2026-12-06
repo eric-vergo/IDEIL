@@ -14,7 +14,8 @@ docs/design/build-manifests.md):
     generator/lake-manifest.json, the project's verso-blueprint, verso and subverso forks among them,
     and that file's hash; scripts/generator-build.sh), the vendored dependencies, the C compiler, the
     linkers and the SDK (the GUI links no library outside it), the build
-    settings, and the host (for information). The build identity names its hash
+    settings, the host (for information), and for a release the digest of the trusted base
+    (`--trusted-digest`, scripts/release-build.sh). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
   * BUILD-OUTPUTS.json: the sha256 and size of every file of the bundle (and of the terminal editor
     built with it), the manual as one tree hash; a Mach-O file is hashed normalised (`normal_macho`:
@@ -25,7 +26,7 @@ No value names the builder's home or account: a path under the repository is wri
 it, one under the home directory as `~/...`, and `check` refuses a manifest holding `/Users/`.
 
     build-manifest.py inputs OUT --flavour F --source-hash H --commit C --dirty 0|1 --links REF
-                             [--rsp FILE] [--docs-fingerprint FP]
+                             [--rsp FILE] [--docs-fingerprint FP] [--version V] [--trusted-digest D]
     build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
     build-manifest.py check APP [--extra NAME=PATH ...] [--same REL=PATH ...]
     build-manifest.py paths [--toolchain DIR] FILE...
@@ -374,8 +375,9 @@ def inputs(args):
                   "lake_manifest_sha256": sha256_file(os.path.join(ROOT, "manual/lake-manifest.json"))}
     doc = {
         "schema": INPUTS_SCHEMA,
-        "version": re.search(r'def version : String := "([^"]+)"',
-                             open(os.path.join(ROOT, "Ideil/Core/Version.lean"), encoding="utf-8").read()).group(1),
+        "version": args.version or re.search(r'def version : String := "([^"]+)"',
+                                             open(os.path.join(ROOT, "Ideil/Core/Version.lean"),
+                                                  encoding="utf-8").read()).group(1),
         "flavour": args.flavour,
         "source": {"commit": args.commit, "tree": run(["/usr/bin/git", "rev-parse", "HEAD^{tree}"], cwd=ROOT),
                    "dirty": args.dirty == "1", "manifest_sha256": args.source_hash,
@@ -400,6 +402,11 @@ def inputs(args):
         "host": {"macos": run(["/usr/bin/sw_vers", "-productVersion"]), "macos_build": run(["/usr/bin/sw_vers", "-buildVersion"]),
                  "cpu": run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["/usr/bin/uname", "-m"])},
     }
+    if args.trusted_digest:
+        if not re.fullmatch(r"[0-9a-f]{64}", args.trusted_digest):
+            print("build-manifest: inputs: the trusted digest is not 64 hexadecimal digits", file=sys.stderr)
+            return 1
+        doc["trusted_base_sha256"] = args.trusted_digest
     problems = value_problems(doc)
     if problems:
         print("\n".join(f"build-manifest: inputs: {p}" for p in problems), file=sys.stderr)
@@ -638,7 +645,13 @@ def selftest(_args):
         expect("a 32-bit Mach-O file is refused", raises(lambda: normal_macho(struct.pack("<I", 0xFEEDFACE) + bytes(64))))
         bent = bytearray(signed1)
         struct.pack_into("<I", bent, 20, 80)
-        expect("load commands that do not fill sizeofcmds are refused", raises(lambda: normal_macho(bent)))
+        expect("load commands that run past sizeofcmds are refused", raises(lambda: normal_macho(bent)))
+        expect("a well-formed planted binary is taken (the two plants below differ from it in one rule each)",
+               not raises(lambda: normal_macho(fake_macho(b"code" + slot, 40))))
+        expect("load commands that end before sizeofcmds (8 bytes left in it) are refused",
+               raises(lambda: normal_macho(fake_macho(b"code" + slot, 40, slack=8))))
+        expect("two LC_CODE_SIGNATURE commands are refused",
+               raises(lambda: normal_macho(fake_macho(b"code" + slot, 40, sigs=2))))
         expect("an editor with another identity is caught",
                editor_problems(editor, "0.0.9-FORGED") == ["its identity is not this build's"])
         expect("an unstamped editor is caught", editor_problems(signed1, ident) == ["its identity is not this build's"])
@@ -661,16 +674,19 @@ def selftest(_args):
     return 0 if ok else 1
 
 
-def fake_macho(code, sig_size):
-    """A minimal thin 64-bit Mach-O: a header, a __LINKEDIT segment and LC_CODE_SIGNATURE, then
-    code and a signature blob of sig_size bytes (the segment's sizes follow the blob's)."""
+def fake_macho(code, sig_size, sigs=1, slack=0):
+    """A minimal thin 64-bit Mach-O: a header, a __LINKEDIT segment and `sigs` LC_CODE_SIGNATURE
+    commands (each naming the one blob), `slack` zero bytes that the header's `sizeofcmds` counts
+    after the commands, then code and a signature blob of sig_size bytes (the segment's sizes
+    follow the blob's)."""
     hdr, seg, sig = 32, 72, 16
-    dataoff = hdr + seg + sig + len(code)
-    out = bytearray(struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 2, seg + sig, 0, 0))
+    cmds = seg + sig * sigs
+    dataoff = hdr + cmds + slack + len(code)
+    out = bytearray(struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 1 + sigs, cmds + slack, 0, 0))
     out += struct.pack("<II16sQQQQiiII", 0x19, seg, b"__LINKEDIT", 0, 0x4000 + sig_size, 0,
                        len(code) + sig_size, 1, 1, 0, 0)
-    out += struct.pack("<IIII", 0x1D, sig, dataoff, sig_size)
-    return bytes(out + code + b"S" * sig_size)
+    out += struct.pack("<IIII", 0x1D, sig, dataoff, sig_size) * sigs
+    return bytes(out + b"\0" * slack + code + b"S" * sig_size)
 
 
 def argparse_ns(**kw):
@@ -710,6 +726,8 @@ def main(argv):
     p.add_argument("--links", required=True)
     p.add_argument("--rsp")
     p.add_argument("--docs-fingerprint")
+    p.add_argument("--version")
+    p.add_argument("--trusted-digest")
     p = sub.add_parser("outputs")
     p.add_argument("app")
     p.add_argument("out")

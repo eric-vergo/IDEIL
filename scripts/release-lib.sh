@@ -129,16 +129,17 @@ rl_proofs_stage() {
   echo "proofs: the generated files equal the verdict's (${rl_generated[*]})"
   /bin/bash "$sc/sealed-build.sh" selftest "$s" || { echo "proofs: FAIL (selftest)"; return 1; }
   echo "-- recheck"
-  local mods=(); rl_proof_modules "$s/src/proofs" mods
+  local mods=() m
+  while IFS= read -r -d '' m; do mods+=("$m"); done < <(rl_proof_modules "$s/src/proofs")
   /bin/bash "$sc/sealed-build.sh" recheck "$s" recheck "${mods[@]}" || { echo "proofs: FAIL (recheck)"; return 1; }
 }
 
-# rl_proof_modules DIR ARRAY: fills the array named ARRAY with the module of each .lean file under
-# DIR/IdeilProofs, sorted (names read NUL-separated, one array element each: no file name is split
-# or expanded by the shell).
+# rl_proof_modules DIR: prints the module of each .lean file under DIR/IdeilProofs, sorted, each
+# followed by a NUL (names read NUL-separated; a caller reads them into an array with `read -d ''`,
+# so no file name is split or expanded by the shell, and no `eval` runs).
 rl_proof_modules() {
-  local f; eval "$2=()"
-  while IFS= read -r -d '' f; do f="${f%.lean}"; eval "$2+=(\"\${f//\//.}\")"; done \
+  local f
+  while IFS= read -r -d '' f; do f="${f%.lean}"; printf '%s\0' "${f//\//.}"; done \
     < <(cd "$1" && /usr/bin/find IdeilProofs -name '*.lean' -print0 | LC_ALL=C /usr/bin/sort -z)
 }
 
@@ -146,10 +147,12 @@ rl_proof_modules() {
 # /usr/bin/sandbox-exec with PROFILE (scripts/phase-a.sb): writes allowed only in OUT and the
 # build trees BUILDS (a colon-separated list of at most five absolute folders) and denied in
 # SEALROOT, TC, PHASEC and TRUSTED; reads of the account's home (from the user database, never
-# from HOME) denied except its Lean toolchains (`.elan`), OUT, BUILDS and READS (a colon-separated
-# list of at most six absolute folders); returns CMD's status.
+# from HOME), of the shared temporary folder, of /Volumes and of the account's folder under
+# /private/var/folders (USERDIR: the parent of its temporary folder) denied except its Lean
+# toolchains (`.elan`), OUT, BUILDS and READS (a colon-separated list of at most six absolute
+# folders); returns CMD's status.
 rl_sandboxed() {
-  local prof="$1" out="$2" builds="$3" reads="$4" sr="$5" tc="$6" pc="$7" tr="$8" b i=1 args=() home; shift 8
+  local prof="$1" out="$2" builds="$3" reads="$4" sr="$5" tc="$6" pc="$7" tr="$8" b i=1 args=() home userdir; shift 8
   [ "$1" = -- ] && shift
   home="$(/usr/bin/dscl . -read "/Users/$(/usr/bin/id -un)" NFSHomeDirectory | /usr/bin/awk '{ print $2 }')"
   rl_plain_path "$home" || return 1
@@ -163,8 +166,9 @@ rl_sandboxed() {
     [ $i -le 6 ] || break
     args+=(-D "READ$i=$b"); i=$((i + 1))
   done
+  userdir="$(rl_user_tmp)" && userdir="${userdir%/*}" && rl_plain_path "$userdir" || return 1
   /usr/bin/sandbox-exec -f "$prof" -D "OUT=$out" "${args[@]}" -D "SEALROOT=$sr" -D "TOOLCHAIN=$tc" \
-    -D "PHASEC=$pc" -D "TRUSTED=$tr" -D "HOME=$home" -D "ELAN=$home/.elan" "$@"
+    -D "PHASEC=$pc" -D "TRUSTED=$tr" -D "HOME=$home" -D "ELAN=$home/.elan" -D "USERDIR=$userdir" "$@"
 }
 
 # rl_left_processes TOKEN TREE...: prints each process of this account that is still running

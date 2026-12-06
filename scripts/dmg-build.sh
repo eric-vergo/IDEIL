@@ -4,11 +4,12 @@
 # Build and check IDEiL's disk image: the designed window (the Blueprint drafting sheet, two large
 # icons) around an app bundle, without Finder.
 #
-#   bash scripts/dmg-build.sh build APP IMG [--version V] [--arch A] [--background TIFF]
+#   bash scripts/dmg-build.sh build APP IMG --background TIFF [--version V] [--arch A]
 #   bash scripts/dmg-build.sh check IMG [--tiff FILE]
 #
-# build: draws the background for this version and architecture (ideil-art dmg, drawn by PILean;
-#   the 1x and 2x PNGs joined into one Retina TIFF by `tiffutil -cathidpicheck`), stages APP as IDEiL.app beside an
+# build: takes the background TIFF (drawn for this version and architecture by `ideil-art dmg` in
+#   the release's sandboxed phase, the 1x and 2x PNGs joined into one Retina TIFF by
+#   `tiffutil -cathidpicheck`; this script runs no program of the repository), stages APP as IDEiL.app beside an
 #   `Applications` link, the picture as .background/background.tiff and APP's own icon
 #   (Contents/Resources/IDEiL.icns) as .VolumeIcon.icns, creates a blank read-write HFS+ image of
 #   volume IDEiL of the stage's size (`hdiutil create -size`, which attaches nothing; `-srcfolder`
@@ -20,9 +21,8 @@
 #   written last, the layout), converts to the compressed read-only image that ships (UDZO, zlib
 #   level 9) at IMG, runs
 #   `check` on IMG, and writes IMG.sha256 (`shasum -a 256` form, checked with `shasum -a 256 -c` in
-#   IMG's folder). APP is used as it is: build it, stamp it and sign it first. --background TIFF
-#   takes that picture (the release draws it in its sandboxed phase and joins it with tiffutil) and
-#   runs no ideil-art: the release runs no repository program in its assembly.
+#   IMG's folder). APP is used as it is: build it, stamp it and sign it first. The version and the
+#   architecture name the image only in the check's messages.
 # check: on IMG as shipped: UDZO with an HFS+ volume named IDEiL; attached read-only (its checksums
 #   verified) it holds exactly IDEiL.app, the Applications link to /Applications, .background,
 #   .VolumeIcon.icns and .DS_Store; IDEiL.app's signature verifies (codesign --deep --strict); the
@@ -62,7 +62,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 die() { echo "dmg-build: $*" >&2; exit 1; }  # a failed step: message, status 1 (the trap cleans up)
 # usage: the usage line on stderr, status 2
-usage() { echo "usage: $0 build APP IMG [--version V] [--arch A] [--background TIFF] | check IMG [--tiff FILE]" >&2; exit 2; }
+usage() { echo "usage: $0 build APP IMG --background TIFF [--version V] [--arch A] | check IMG [--tiff FILE]" >&2; exit 2; }
 
 scratch() {  # scratch: a new folder for this run under /tmp (or IDEIL_DMG_SCRATCH), into $work
   local parent="${IDEIL_DMG_SCRATCH:-/tmp}"
@@ -144,7 +144,7 @@ volume_problems() {  # volume_problems MNT [TIFF]: the mounted image's problems,
   fi
   custom_icon_bit "$m" || echo "FAIL: the volume's custom-icon bit is not set"
   if [ ! -f "$m/.DS_Store" ]; then echo "FAIL: the window layout .DS_Store is missing"
-  elif ! out="$(/usr/bin/python3 -I -B "$root/scripts/dmg-layout-read.py" "$m/.DS_Store" --volume "$m" "${LAYOUT[@]}" 2>&1)"; then
+  elif ! out="$(/usr/bin/python3 -I -S -B "$root/scripts/dmg-layout-read.py" "$m/.DS_Store" --volume "$m" "${LAYOUT[@]}" 2>&1)"; then
     /usr/bin/sed 's/^/FAIL: layout: /' <<<"$out"
   fi
 }
@@ -171,17 +171,8 @@ build_image() {  # build_image APP IMG VERSION ARCH [TIFF]: build the image (see
   [ -d "$app/Contents" ] || die "$app is not an app bundle"
   [ -s "$app/Contents/Resources/IDEiL.icns" ] || die "$app has no Contents/Resources/IDEiL.icns"
   /bin/mkdir -p "$(/usr/bin/dirname "$img")"; img="$(cd "$(/usr/bin/dirname "$img")" && pwd)/$(/usr/bin/basename "$img")"
-  scratch; s="$work/stage"; /bin/mkdir -p "$s/.background" "$work/art"
-  if [ -n "$tiff" ]; then
-    /bin/cp "$tiff" "$work/background.tiff" || die "no picture $tiff"
-  else
-    echo "   art: ideil-art dmg --version $version --arch $arch (drawn by PILean)"
-    [ -x "$root/.lake/build/bin/ideil-art" ] || die "no .lake/build/bin/ideil-art (lake build ideil-art)"
-    "$root/.lake/build/bin/ideil-art" dmg "$work/art" --version "$version" --arch "$arch" | /usr/bin/sed 's/^/     /'
-    [ "${PIPESTATUS[0]}" = 0 ] || die "ideil-art dmg failed"
-    out="$(/usr/bin/tiffutil -cathidpicheck "$work/art/dmg-background.png" "$work/art/dmg-background@2x.png" \
-      -out "$work/background.tiff" 2>&1)" || die "tiffutil -cathidpicheck failed: $out"
-  fi
+  scratch; s="$work/stage"; /bin/mkdir -p "$s/.background"
+  /bin/cp "$tiff" "$work/background.tiff" || die "no picture $tiff"
   /bin/cp -c -R "$app" "$s/IDEiL.app" 2>/dev/null || { /bin/rm -rf "$s/IDEiL.app"; /bin/cp -R "$app" "$s/IDEiL.app"; }
   /bin/ln -s /Applications "$s/Applications"
   /bin/cp "$work/background.tiff" "$s/.background/background.tiff"
@@ -196,7 +187,7 @@ build_image() {  # build_image APP IMG VERSION ARCH [TIFF]: build the image (see
   /bin/rm -rf "$s"
   /usr/bin/chflags hidden "$mounted/.background" "$mounted/.VolumeIcon.icns" || die "chflags hidden failed"
   set_custom_icon_bit "$mounted" || die "could not set the volume's custom-icon bit"
-  /usr/bin/python3 -I -B "$root/scripts/dmg-layout.py" --volume "$mounted" "${LAYOUT[@]}" | /usr/bin/sed 's/^/   /'
+  /usr/bin/python3 -I -S -B "$root/scripts/dmg-layout.py" --volume "$mounted" "${LAYOUT[@]}" | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || die "dmg-layout.py failed"
   /bin/rm -rf "$mounted/.fseventsd" "$mounted/.Trashes" "$mounted/.Spotlight-V100"
   [ -f "$mounted/.DS_Store" ] || die "dmg-layout.py wrote no .DS_Store"
@@ -215,11 +206,12 @@ case "$cmd" in
   build)
     [ $# -ge 2 ] || usage
     a="$1"; i="$2"; shift 2
-    v="$(/usr/bin/sed -n 's/^def version : String := "\(.*\)"/\1/p' "$root/Ideil/Core/Version.lean")"; arch=arm64; bg=""
+    v=""; arch=arm64; bg=""
     while [ $# -gt 0 ]; do
       case "$1" in --version) v="${2:-}"; shift ;; --arch) arch="${2:-}"; shift ;; --background) bg="${2:-}"; shift ;;
         *) usage ;; esac; shift
     done
+    [ -n "$bg" ] || usage
     build_image "$a" "$i" "$v" "$arch" "$bg" ;;
   check)
     [ $# -ge 1 ] || usage

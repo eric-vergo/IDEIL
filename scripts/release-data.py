@@ -12,6 +12,7 @@ the repository, the bundle's description and the signature policy (docs/design/p
     release-data.py identity-html FILE|DIR ID [--manifest M --prefix P]
     release-data.py srclinks MANUAL REF [--manifest M --prefix P]
     release-data.py version FILE | toolchain FILE | identity TEXT
+    release-data.py sealed-version VERSION-FILE VERSION
     release-data.py plist COMMITTED OUT --version V --identity ID
     release-data.py entitlements PROGRAM OUT
     release-data.py tools TRUSTED-BASE SCRIPT...
@@ -48,12 +49,14 @@ position or a path join without a containment check.
 * `identity-html` and `srclinks` rewrite, by exact byte replacement, one FILE, or the `.html`
   files under DIR: with `--manifest`, only the files the phase-A manifest lists under the prefix
   P, each addressed by its manifest path under DIR; without, every `.html` file of DIR's tree,
-  which must have the form `take` requires (a published site's copy). They replace the
+  which must have the form `take` requires (a published site's copy); never a file under the
+  manual's `Proved-Properties/` (in any letter case), which the release writes itself. They replace the
   identity between `<!--ideil-identity-->` and `<!--/ideil-identity-->`, and the manual's Source
   address `<repository>/blob/main` (from its `ideil-source-url` meta tag, which must have the form
   `SOURCE_URL`) followed by `"`, `/` or `#`, which becomes `<repository>/blob/<commit>`.
 * `version`, `toolchain` and `identity` print a value only when it has its exact form (`VERSION`,
-  `TOOLCHAIN`, `IDENTITY`); `plist` writes the bundle's `Info.plist` from `INFO_PLIST`, a fixed key
+  `TOOLCHAIN`, `IDENTITY`); `sealed-version` prints the version the sealed build compiled (its
+  verdict's `version.txt`) only when it equals VERSION, the literal `version` read; `plist` writes the bundle's `Info.plist` from `INFO_PLIST`, a fixed key
   set, with the two version keys and `IDEiLBuildIdentity` filled in, after checking that the
   committed `mac/Info.plist` holds exactly that key set (so no launch setting such as
   `LSEnvironment` can come from the commit); `entitlements` writes the entitlements a program is
@@ -95,6 +98,7 @@ IDENTITY = re.compile(r"(?P<version>[^ ]+) \(commit [0-9a-f]{12}(-dirty)?, sourc
                       r"[0-9]{4}-[0-9]{2}-[0-9]{2}\)\Z")
 SOURCE_URL = re.compile(r"https://github\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}/blob/main\Z")
 MARK_OPEN, MARK_CLOSE = b"<!--ideil-identity-->", b"<!--/ideil-identity-->"
+CHAPTER = "Proved-Properties"
 # The programs of the bundle and the sealed file each is (compared with SEAL's normalised digest).
 PROGRAMS = {"Contents/MacOS/IDEiL": ".lake/build/bin/ideil-gui-product",
             "Contents/MacOS/ideil-engine": ".lake/build/bin/ideil-engine",
@@ -145,7 +149,7 @@ INFO_PLIST = {
 # The shell's builtins and keywords that the `tools` check does not take for programs.
 SHELL_WORDS = frozenset("""
 . : [ [[ ]] alias bg break builtin case cd command continue declare do done echo elif else esac
-eval exec exit export false fg fi for function getopts hash if in local printf pwd read readonly
+exec exit export false fg fi for function getopts hash if in local printf pwd read readonly
 return select set shift source test then time trap true type typeset ulimit umask unalias unset
 until wait while { } ! ( ) mapfile let caller compgen complete disown enable help history jobs
 kill logout popd pushd shopt suspend times dirs
@@ -593,6 +597,9 @@ def rewrite_listed(top, manifest, prefix, fn):
         rels = [r[len(prefix):] for r in load_manifest(manifest)["files"] if r.startswith(prefix)]
     else:
         rels = list(scan(top)["files"])
+    # the Proved Properties chapter is written by the release itself (scripts/proved-pages.py),
+    # never one of phase A's pages, and nothing is put into it
+    rels = [r for r in rels if r.split("/", 1)[0].lower() != CHAPTER.lower()]
     return sum(rewrite_file(os.path.join(top, r), fn) for r in rels if r.endswith(".html"))
 
 
@@ -672,6 +679,25 @@ def check_version(text):
     return v
 
 
+def sealed_version(path, checked):
+    """The version the sealed build compiled (its verdict's `version.txt`: one line, the value of
+    `Ideil.version` read from the sealed `.olean`), when it has the form VERSION and equals checked,
+    the literal `version` read from Ideil/Core/Version.lean; Refused otherwise."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as f:
+        data = f.read(MAX_VERSION + 2)
+    v = data.decode("ascii", "replace")
+    if not v.endswith("\n") or "\n" in v[:-1]:
+        raise Refused(f"{path}: not one line")
+    v = v[:-1]
+    if len(v) > MAX_VERSION or not VERSION.match(v):
+        raise Refused(f"the sealed build's version {v[:60]!r} is not of the form {VERSION.pattern}")
+    if v != checked:
+        raise Refused(f"the sealed build compiled the version {v!r}, not {checked!r} (the literal of "
+                      "Ideil/Core/Version.lean that the form check read)")
+    return v
+
+
 def check_toolchain(text):
     """The toolchain name of lean-toolchain's text and its Lean version, checked for TOOLCHAIN."""
     name = text.strip()
@@ -729,67 +755,118 @@ def trusted_tools(base):
     return out
 
 
+SEP = re.compile(r"\|\||&&|;;|[|;&{}`()]|\bthen\b|\bdo\b|\belse\b|\bif\b|\belif\b|\bwhile\b|"
+                 r"\buntil\b|!|\btime\b")
+
+
+def segment_command(line, a, b, base, no, out):
+    """The command words of the segment line[a:b] (after its assignments, and after `exec`,
+    `command`, `builtin`, `env` and `xargs` with their options) appended to out as (line number,
+    word, offset); returns the segment's words."""
+    words = [(m.group(), m.start()) for m in re.finditer(r"\S+", line[a:b])]
+    while words and re.match(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=", words[0][0]):
+        words = words[1:]
+    while words and words[0][0] in ("exec", "command", "builtin", "env", "xargs",
+                                    "/usr/bin/env", "/usr/bin/xargs"):
+        if words[0][0] not in ("exec", "command", "builtin"):
+            out.append((no, words[0][0], base + a + words[0][1]))
+        head, words = words[0][0], words[1:]
+        while words and (words[0][0].startswith("-") or "=" in words[0][0]):
+            takes = (head.endswith("xargs") and words[0][0] in ("-P", "-n", "-I", "-L", "-s", "-E", "-J", "-R")) \
+                or (head.endswith("env") and words[0][0] in ("-u", "-P", "-S"))
+            words = words[2:] if takes else words[1:]
+    if words:
+        out.append((no, words[0][0], base + a + words[0][1]))
+    return words
+
+
+def substitutions(line, base, no, out):
+    """line with each command substitution or process substitution (`$(...)`, `<(...)`, `>(...)`)
+    whose `)` is on the line replaced by one word `$` + `\\x01`s (an argument where it stands, a
+    computed command in command position), its own commands appended to out (recursively); an
+    unclosed one becomes ` ;` (its commands continue on the next lines)."""
+    i = 0
+    while True:
+        m = re.compile(r"[$<>]\(").search(line, i)
+        if not m:
+            return line
+        k, depth, j = m.start(), 0, m.start() + 1
+        close = -1
+        while j < len(line):
+            if line[j] == "(":
+                depth += 1
+            elif line[j] == ")":
+                depth -= 1
+                if depth == 0:
+                    close = j
+                    break
+            j += 1
+        if close < 0:
+            line = line[:k] + " ;" + line[k + 2:]
+            i = k + 2
+            continue
+        inner = substitutions(line[k + 2:close], base + k + 2, no, out)
+        cuts = [0] + [p for s in SEP.finditer(inner) for p in (s.start(), s.end())] + [len(inner)]
+        for a, b in zip(cuts[0::2], cuts[1::2]):
+            segment_command(inner, a, b, base + k + 2, no, out)
+        line = line[:k] + "$" + "\x01" * (close - k) + line[close + 1:]
+        i = close + 1
+
+
 def shell_commands(text):
     """(line number, word, offset) for each command word of a bash script: the first word of each
     simple command after assignments and redirections, at the start of a line, after `|`, `;`,
-    `&&`, `||`, `(`, `$(`, `{`, `!`, a backquote, a keyword that starts a command list, and after
-    `exec`, `command`, `env` and `xargs` with their options (a line after one that ends with a
-    backslash continues its command). Comments, quoted text (a `$(...)`
-    inside double quotes is code), heredoc bodies, arithmetic and `case` patterns are skipped; the
-    names of functions are left to the caller. offset is the word's position in text."""
-    out, in_case, base, cont = [], 0, 0, False
-    sep = re.compile(r"\|\||&&|;;|[|;&{}`()]|\bthen\b|\bdo\b|\belse\b|\bif\b|\belif\b|\bwhile\b|"
-                     r"\buntil\b|!|\btime\b")
-    for no, line in enumerate(strip_text(text).split("\n"), 1):
+    `&&`, `||`, `(`, `{`, `!`, a backquote, a keyword that starts a command list, inside `$(...)`,
+    and after `exec`, `command`, `env` and `xargs` with their options (a line that ends with a
+    backslash continues on the next line, as one command). A `$(...)` in command position is the word `$...` (a
+    computed command); quoted text stays inside its word (`\\x01`). Comments, heredoc bodies,
+    arithmetic and `case` patterns are skipped; the names of functions are left to the caller.
+    offset is the word's position in text."""
+    out, in_case, base = [], 0, 0
+    # a line that ends with a backslash continues on the next one: one logical line, the offsets kept
+    code = strip_text(text).replace("\\\n", "  ")
+    for line in code.split("\n"):
+        no = text.count("\n", 0, base) + 1
         line = re.sub(r"[0-9]*(>>|>&|<&|&>|>|<)(?!\()\s*[^\s;|&()]*", lambda m: " " * len(m.group()), line)
         line = re.sub(r"(\bcase\b.*?\bin\b)([^()]*\))", lambda m: m.group(1) + " " * len(m.group(2)), line)
         line = re.sub(r"=~.*?\]\]", lambda m: " " * (len(m.group()) - 2) + "]]", line.replace("{}", "__"))
-        line = line.replace("$(", " ;").replace("<(", " ;").replace(">(", " ;")
+        # a parameter expansion `${...}` is one word whatever it holds (its braces are no group)
+        line = re.sub(r"\$\{[^}\n]*\}", lambda m: "$" + "\x01" * (len(m.group()) - 1), line)
+        line = substitutions(line, base, no, out)
         line = re.sub(r"(\s-(exec|execdir|ok)\s)", lambda m: " ;" + " " * (len(m.group()) - 2), line)
         if in_case and re.match(r"^\s*\(?[^\s()]+\)", line):
             k = line.index(")") + 1
             line = " " * k + line[k:]
-        cuts = [0] + [p for m in sep.finditer(line) for p in (m.start(), m.end())] + [len(line)]
-        first, cont = cont, line.rstrip().endswith("\\")
+        cuts = [0] + [p for m in SEP.finditer(line) for p in (m.start(), m.end())] + [len(line)]
         for a, b in zip(cuts[0::2], cuts[1::2]):
-            words = [(m.group(), m.start()) for m in re.finditer(r"\S+", line[a:b])]
-            if first:
-                first = False
-                continue
-            if words[:1] and words[0][0] == "case":
+            head = line[a:b].split()[:1]
+            if head == ["case"]:
                 in_case += 1
                 continue
-            if words[:1] and words[0][0] == "esac":
+            if head == ["esac"]:
                 in_case = max(0, in_case - 1)
                 continue
-            while words and re.match(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=", words[0][0]):
-                words = words[1:]
-            while words and words[0][0] in ("exec", "command", "builtin", "env", "xargs",
-                                            "/usr/bin/env", "/usr/bin/xargs"):
-                if words[0][0] not in ("exec", "command", "builtin"):
-                    out.append((no, words[0][0], base + a + words[0][1]))
-                head, words = words[0][0], words[1:]
-                while words and (words[0][0].startswith("-") or "=" in words[0][0]):
-                    takes = (head.endswith("xargs") and words[0][0] in ("-P", "-n", "-I", "-L", "-s", "-E", "-J", "-R")) \
-                        or (head.endswith("env") and words[0][0] in ("-u", "-P", "-S"))
-                    words = words[2:] if takes else words[1:]
-            if words:
-                out.append((no, words[0][0], base + a + words[0][1]))
+            segment_command(line, a, b, base, no, out)
         base += len(line) + 1
     return out
 
 
 def strip_text(text):
-    """text with comments, quoted text, heredoc bodies, arithmetic and the elements of array
-    assignments (`name=(...)`) blanked: each removed
-    character becomes a space and newlines stay, so lines and offsets are those of text; a
-    `$(...)` inside double quotes stays code."""
+    """text with comments, heredoc bodies, arithmetic and the elements of array assignments
+    (`name=(...)`) blanked (each removed character becomes a space) and the characters of quoted
+    text replaced by `\\x01` (so a quoted part stays inside its word); newlines stay, so lines
+    and offsets are those of text; a `$(...)` inside double quotes stays code."""
     out, i, stack, depth = [], 0, [None], [0]
     pending, n = [], len(text)
 
     def blank(a, b):
         """The blanked form of text[a:b] (newlines kept)."""
         return "".join("\n" if ch == "\n" else " " for ch in text[a:b])
+
+    def fill(a, b):
+        """The form of quoted text[a:b]: each character a `\\x01` (newlines kept), so a quoted
+        part stays inside its word (`X="$t" bash` runs bash; `"${NAME[@]}"` is one word)."""
+        return "".join("\n" if ch == "\n" else "\x01" for ch in text[a:b])
     while i < n:
         c, q = text[i], stack[-1]
         if c == "\n" and q != "'":
@@ -810,12 +887,12 @@ def strip_text(text):
             if c == "'":
                 stack.pop()
                 depth.pop()
-            out.append("'" if c == "'" else blank(i, i + 1))
+            out.append("'" if c == "'" else fill(i, i + 1))
             i += 1
             continue
         if q == '"':
             if c == "\\":
-                out.append(blank(i, i + 2))
+                out.append(fill(i, i + 2))
                 i += 2
                 continue
             if c == '"':
@@ -829,7 +906,7 @@ def strip_text(text):
                 i += 2
                 continue
             else:
-                out.append(blank(i, i + 1))
+                out.append(fill(i, i + 1))
             i += 1
             continue
         if text.startswith("$((", i):
@@ -887,35 +964,325 @@ def strip_text(text):
     return code
 
 
+def orig_token(text, off):
+    """The shell word of text that starts at offset off, as written: quoted parts (`"..."`, `'...'`),
+    `$(...)` and `${...}` kept whole, up to unquoted white space or `;`, `|`, `&`, `<`, `>`, `(` or
+    `)` outside them."""
+    i, n, depth, q = off, len(text), 0, None
+    while i < n:
+        c = text[i]
+        if q == "'":
+            q = None if c == "'" else q
+        elif q == '"':
+            if c == "\\":
+                i += 1
+            elif c == '"' and depth == 0:
+                q = None
+            elif text.startswith("$(", i) or text.startswith("${", i):
+                depth += 1
+                i += 1
+            elif c in ")}" and depth:
+                depth -= 1
+        elif depth:
+            if text.startswith("$(", i) or text.startswith("${", i):
+                depth += 1
+                i += 1
+            elif c in ")}":
+                depth -= 1
+        elif c in "'\"":
+            q = c
+        elif text.startswith("$(", i) or text.startswith("${", i):
+            depth += 1
+            i += 1
+        elif c == "\\":
+            i += 1
+        elif c.isspace() or c in ";|&<>()":
+            break
+        i += 1
+    return text[off:i]
+
+
+COMMAND_VAR = re.compile(r'"?\$\{?([A-Za-z_][A-Za-z0-9_]*)(\[@\])?\}?"?\Z')
+# The places whose programs a script of phases B and C starts, by the variable that names the place
+# in the scripts: the pinned toolchain (`tc`, from the user database), the sealed directory (`S`:
+# the checker it built and its engine) and the copy of the bundle the product's self-check runs in
+# (`V`). A word `"$tc/bin/lake"` is the program `<toolchain>/bin/lake`, which must be on the tool list.
+PLACES = {"tc": "<toolchain>", "S": "<sealed>", "V": "<self-check>"}
+# The functions that start the program given as an argument ("$@"), with the index of that argument:
+# the program each call names is judged as a command word.
+WRAPPERS = {"sealed_env": 0, "run": 2, "rl_sandboxed": 8}
+
+
+# The functions of a phase-B/C script that no release runs, besides the self-tests: product-check.sh's
+# launch of a bundle (its `launch` mode, a GUI test; the release runs its `static` mode only).
+OUTSIDE_RELEASE = {"product-check.sh": ("launch_probe",)}
+
+
+def without_selftests(text, script=""):
+    """text with the bodies of its functions named `selftest` or `<word>_selftest`, and of the
+    script's `OUTSIDE_RELEASE` functions, blanked (newlines kept): they never run in a release."""
+    def blank(m):
+        """The blanked form of one function."""
+        return "".join("\n" if c == "\n" else " " for c in m.group())
+    names = "|".join(re.escape(n) for n in OUTSIDE_RELEASE.get(script, ()))
+    pat = r"^(([A-Za-z_][A-Za-z0-9_]*_)?selftest" + (f"|{names}" if names else "") + r")\(\) \{.*?^\}$"
+    return re.sub(pat, blank, text, flags=re.M | re.S)
+
+
+def call_tokens(text, off):
+    """The words of the simple command whose first word is at offset off of text, as written
+    (`orig_token`), across line continuations, up to an unquoted `;`, `|`, `&`, `)` or newline."""
+    toks, i, n = [], off, len(text)
+    while i < n:
+        while i < n and text[i] in " \t":
+            i += 1
+        if text.startswith("\\\n", i):
+            i += 2
+            continue
+        if i >= n or text[i] in ";|&)\n":
+            break
+        tok = orig_token(text, i)
+        if not tok:
+            break
+        toks.append(tok)
+        i += len(tok)
+    return toks
+
+
+def command_vars(text, allowed, seen=None):
+    """{name: problems} of the bash script text's command variables: each `NAME=(...)` assignment
+    whose value starts with an absolute path or with `"${OTHER[@]}"` of another command variable. A variable is a command variable (no problems) when it is assigned
+    exactly once and every program its value runs (`shell_commands` of the value: after `env` and
+    `xargs` and their options) is an absolute path on the tool list."""
+    out = {}
+    for m in re.finditer(r"(?:^|(?<=[;\s]))([A-Za-z_][A-Za-z0-9_]*)=\(([^()]*)\)", text, re.M):
+        name, value = m.group(1), m.group(2)
+        first = value.split()[0] if value.split() else ""
+        if not (first.startswith("/") or COMMAND_VAR.match(first)):
+            continue
+        probs = []
+        if len(re.findall(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"\+?=", text)) != 1:
+            probs.append(f"{name} is assigned more than once")
+        sub = COMMAND_VAR.match(first)
+        if sub and sub.group(1) not in out:
+            continue  # an array of data (it starts with another array that runs nothing)
+        if sub and out[sub.group(1)]:
+            probs.append(f"{name} starts with {first}, which is not a command variable of the file")
+        for _, w, off in shell_commands(value):
+            w = orig_token(value, off) if w[:1] in ('"', "'", "$") else w
+            if w.strip("\"'\x01") and not COMMAND_VAR.match(w) and (not w.startswith("/") or w not in allowed):
+                probs.append(f"{name} runs {w}, not an absolute path on the tool list")
+            elif w.startswith("/") and seen is not None:
+                seen.add(w)
+        out[name] = probs
+    return out
+
+
+def in_case_pattern(text, off):
+    """Whether offset off of text is inside a `case` pattern (a word before `)` on a line of a
+    `case ... in` block): a glob there is a pattern, not a command."""
+    line_start = text.rfind("\n", 0, off) + 1
+    line_end = text.find("\n", off)
+    line = text[line_start:line_end if line_end >= 0 else len(text)]
+    return bool(re.match(r"\s*\(?[^\s()]+\)", line[off - line_start:])) and "case " in text[max(0, off - 400):off]
+
+
+def toolchain_program(node):
+    """`<toolchain>/bin/NAME` when the ast node is `os.path.join(tc, "bin/NAME")` (the pinned
+    toolchain's program, `tc` the toolchain folder build-manifest.py finds), else None."""
+    import ast
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "join" \
+            and ast.unparse(node.func) == "os.path.join" and len(node.args) == 2 \
+            and isinstance(node.args[0], ast.Name) and node.args[0].id == "tc" \
+            and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str) \
+            and re.fullmatch(r"bin/[A-Za-z0-9_.+-]+", node.args[1].value):
+        return "<toolchain>/" + node.args[1].value
+    return None
+
+
+def python_problems(name, text, allowed, seen):
+    """The problems of a Python script of phases B and C: every call that starts a process
+    (`subprocess.run`, `Popen`, `call`, `check_call`, `check_output`, `os.system`, `os.popen`, the
+    `os.exec*`, `os.spawn*` and `os.posix_spawn*` functions, `pty.spawn`) must start a program named
+    by an absolute literal on the tool list (or the pinned toolchain's `os.path.join(tc, "bin/X")`):
+    its first argument a list literal whose first element is that literal, or a name that is the
+    enclosing function's parameter (a wrapper: then each call of the wrapper in the file passes such
+    a list) or that the enclosing function assigns once from such a list. `shell=True`,
+    `os.system`, `os.popen` and every other form are problems."""
+    import ast
+    tree = ast.parse(text)
+    probs = []
+    starters = {"subprocess.run", "subprocess.Popen", "subprocess.call", "subprocess.check_call",
+                "subprocess.check_output", "pty.spawn"}
+    refused = {"os.system", "os.popen"}
+
+    def program(node, no):
+        """Check the program a list literal node starts; record it in seen."""
+        if not isinstance(node, (ast.List, ast.Tuple)) or not node.elts:
+            probs.append(f"{name}:{no}: a process started from {ast.unparse(node)[:60]}, not a list literal")
+            return
+        first = node.elts[0]
+        w = toolchain_program(first)
+        if w is None and isinstance(first, ast.Constant) and isinstance(first.value, str):
+            w = first.value
+        if w is None:
+            probs.append(f"{name}:{no}: a process started from {ast.unparse(first)[:60]}, not a literal path")
+            return
+        seen.add(w)
+        if not (w.startswith("/") or w.startswith("<toolchain>/")):
+            probs.append(f"{name}:{no}: {w} is run without an absolute path")
+        elif w not in allowed:
+            probs.append(f"{name}:{no}: {w} is not on the trusted base's tool list")
+    funcs = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
+    parents = {}
+    for f in funcs.values():
+        for sub in ast.walk(f):
+            parents.setdefault(id(sub), f)
+    wrappers = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        callee = ast.unparse(node.func)
+        no = node.lineno
+        if callee in refused or (callee.startswith("os.") and re.fullmatch(
+                r"os\.(exec|spawn|posix_spawn)[a-z]*", callee)):
+            probs.append(f"{name}:{no}: {callee} is refused (a shell or an unchecked start)")
+            continue
+        if callee not in starters:
+            continue
+        if any(k.arg == "shell" for k in node.keywords):
+            probs.append(f"{name}:{no}: shell= is refused")
+        if not node.args:
+            probs.append(f"{name}:{no}: {callee} without a program")
+            continue
+        a = node.args[0]
+        if isinstance(a, ast.Name):
+            f = parents.get(id(node))
+            params = [x.arg for x in f.args.args] if f else []
+            assigns = [s for s in ast.walk(f) if isinstance(s, ast.Assign)
+                       and any(isinstance(tg, ast.Name) and tg.id == a.id for tg in s.targets)] if f else []
+            if f and a.id in params and not assigns:
+                wrappers.add(f.name)
+                continue
+            if len(assigns) == 1:
+                program(assigns[0].value, no)
+                continue
+            probs.append(f"{name}:{no}: a process started from the name {a.id}, neither a wrapper's "
+                         "parameter nor assigned once from a list")
+            continue
+        program(a, no)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in wrappers:
+            if node.args:
+                program(node.args[0], node.lineno)
+            else:
+                probs.append(f"{name}:{node.lineno}: {node.func.id} without a program")
+    return probs
+
+
 def tool_problems(base, scripts):
-    """The `tools` command's problems, and the tools seen."""
+    """The `tools` command's problems, and the tools seen: in a bash script, every command word is
+    a builtin, a function of the scripts, an absolute path on the tool list, a command variable of
+    the same file (`command_vars`) used as `"${NAME[@]}"` or `"$NAME"`, or a program of one of the
+    `PLACES` on the tool list (`"$tc/bin/X"`, or a variable assigned only that); the program a call
+    of a `WRAPPERS` function names is judged the same way. `eval`, a positional argument, a word
+    from any other variable and a computed word (`$(...)` in command position) are problems. The
+    bodies of the self-tests are not read (`without_selftests`). A Python script is checked by
+    `python_problems`."""
     allowed = trusted_tools(base)
     seen, out = set(), []
     texts = {s: open(s, encoding="utf-8").read() for s in scripts}
     funcs = set()
     for text in texts.values():
         funcs |= set(re.findall(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{", text, re.M))
-    for script, text in texts.items():
+    for script, full in texts.items():
+        base_name = os.path.basename(script)
         if script.endswith(".py"):
-            for m in re.finditer(r'(?:subprocess\.(?:run|Popen|call|check_output)|\brun)\(\s*\[\s*"([^"]+)"', text):
-                no, w = text.count("\n", 0, m.start()) + 1, m.group(1)
-                seen.add(w)
-                if not w.startswith("/"):
-                    out.append(f"{os.path.basename(script)}:{no}: {w} is run without an absolute path")
-                elif w not in allowed:
-                    out.append(f"{os.path.basename(script)}:{no}: {w} is not on the trusted base's tool list")
+            out += python_problems(base_name, full, allowed, seen)
             continue
-        for no, w, _ in shell_commands(text):
-            w = w.strip("\"'")
-            if not w or w in SHELL_WORDS or w in funcs or w.startswith(("$", "-", "\\", "<", ">")) \
-                    or re.fullmatch(r"[0-9]*[<>].*|[*)(]+|.*\)", w) or w.startswith("${"):
+        text = without_selftests(full, base_name)
+        cvars = command_vars(text, allowed, seen)
+        for v, probs in cvars.items():
+            out += [f"{base_name}: {p}" for p in probs]
+        places = {}
+        for m in re.finditer(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=\"\$([A-Za-z_]+)(/[A-Za-z0-9_./+-]+)\"", text):
+            if m.group(2) in PLACES:
+                places.setdefault(m.group(1), set()).add(PLACES[m.group(2)] + m.group(3))
+        for name in list(places):
+            if len(places[name]) != 1 or len(re.findall(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"\+?=", text)) \
+                    != len(re.findall(r"(?<![A-Za-z0-9_])" + re.escape(name) + r'="\$', text)):
+                del places[name]
+
+        def judge(no, tok):
+            """The problem with the command word tok (None when it is one the rules allow)."""
+            if tok == "eval":
+                return f"{base_name}:{no}: eval is refused"
+            m = COMMAND_VAR.match(tok)
+            if m and m.group(1) in cvars and not cvars[m.group(1)]:
+                return None
+            if m and not m.group(2) and m.group(1) in places:
+                tok = next(iter(places[m.group(1)]))
+            pm = re.fullmatch(r'"\$([A-Za-z_]+)(/[A-Za-z0-9_./+-]+)"', tok)
+            if pm and pm.group(1) in PLACES:
+                tok = PLACES[pm.group(1)] + pm.group(2)
+            lit = re.fullmatch(r'"(/[A-Za-z0-9_./+-]+)"', tok)
+            if lit:
+                tok = lit.group(1)
+            if tok.startswith("<"):
+                seen.add(tok)
+                return None if tok in allowed else f"{base_name}:{no}: {tok} is not on the trusted base's tool list"
+            if tok[:1] in ("$", '"', "'"):
+                if re.fullmatch(r'"?\$\{?[0-9@*#?$!-]\}?"?', tok):
+                    return f"{base_name}:{no}: {tok} runs a positional argument as a command"
+                return f"{base_name}:{no}: {tok[:60]} runs a command from a variable or a computed word"
+            if not tok or tok in SHELL_WORDS or tok in funcs or tok.startswith(("-", "\\", "<", ">")) \
+                    or re.fullmatch(r"[0-9]*[<>].*|[*)(]+|.*\)", tok) or not re.search(r"[A-Za-z0-9]", tok):
+                return None
+            if tok.startswith("/"):
+                seen.add(tok)
+                return None if tok in allowed else f"{base_name}:{no}: {tok} is not on the trusted base's tool list"
+            if re.fullmatch(r"[A-Za-z0-9_.+-]+", tok):
+                return f"{base_name}:{no}: {tok} is run without an absolute path"
+            return f"{base_name}:{no}: {tok[:60]} is not a command word the check reads"
+        wrapper_body = {}
+        for name in WRAPPERS:
+            m = re.search(r"^" + re.escape(name) + r"\(\) \{([^\n]*\}$|.*?^\}$)", text, re.M | re.S)
+            if m:
+                wrapper_body[name] = (m.start(), m.end())
+        for no, w, off in shell_commands(text):
+            if w in ('"', "'") or not w.strip("\x01"):
+                continue  # the end of a quoted text that began on an earlier line, or its middle
+            if "*" in w and "/" in w and in_case_pattern(text, off):
                 continue
-            if w.startswith("/"):
-                seen.add(w)
-                if w not in allowed:
-                    out.append(f"{os.path.basename(script)}:{no}: {w} is not on the trusted base's tool list")
-            elif re.fullmatch(r"[A-Za-z0-9_.+-]+", w):
-                out.append(f"{os.path.basename(script)}:{no}: {w} is run without an absolute path")
+            tok = orig_token(text, off) if w[:1] in ("$", '"', "'") else w
+            if tok in ('"$@"', "$@") and any(a <= off < b for a, b in wrapper_body.values()):
+                continue  # a wrapper's own start of its argument: each call is judged below
+            p = judge(no, tok)
+            if p:
+                out.append(p)
+            if w in WRAPPERS and w in funcs and not text.startswith(w + "()", off):
+                args = call_tokens(text, off)[1:]
+                k = WRAPPERS[w]
+                rest = args[k:]
+                if rest[:1] == ["--"]:
+                    rest = rest[1:]
+                while rest and re.match(r"[A-Za-z_][A-Za-z0-9_]*=", rest[0]):
+                    rest = rest[1:]
+                if not rest:
+                    out.append(f"{base_name}:{no}: {w} without a program")
+                    continue
+                if rest[0] in ("/usr/bin/env",):
+                    seen.add(rest[0])
+                    rest = rest[1:]
+                    while rest and (rest[0].startswith("-") or re.match(r"[A-Za-z_][A-Za-z0-9_]*=", rest[0])):
+                        rest = rest[2:] if rest[0] in ("-u", "-P", "-S") else rest[1:]
+                    if not rest:
+                        continue
+                if rest[0] in ('"$@"', "$@") and any(a <= off < b for a, b in wrapper_body.values()):
+                    continue  # one wrapper handing its argument to another
+                p = judge(no, rest[0])
+                if p:
+                    out.append(p + f" (the program of {w})")
     return out, seen
 
 
@@ -1076,6 +1443,89 @@ def selftest():
                sorted(p.split(": ", 1)[1] for p in probs) == ["/usr/bin/perl is not on the trusted base's tool list",
                                                                "sed is run without an absolute path"]
                and seen == {"/usr/bin/true", "/usr/bin/perl", "/bin/ls"})
+        # every form that hides a command or runs one from a variable is named, line by line
+        hidden_forms = ['id="$(X="$t" bash scripts/identity.sh)"', "y=$(A=1 perl -e 1)", 'eval "curl http://x"',
+                        "cmd=sed; $cmd -n p", "f() { :; }; f; awk 1 </dev/null", '"$(echo /usr/local/bin/evil)"',
+                        "time  perl -e 1", "nice perl", "sudo perl", "/usr/bin/env -i FOO=1 perl -e 1", "coproc perl",
+                        "$(echo /usr/local/bin/evil) -x", '"$1" -x', 'p="$tc/bin/perl"; "$p" build',
+                        '/usr/bin/true \\\n  && perl -e 1', 'sealed_env() { /usr/bin/env -i "$@"; }',
+                        'sealed_env "$lake" x']
+        with open(s, "w") as f:
+            f.write("\n".join(hidden_forms) + "\n")
+        with open(b, "w") as f:
+            f.write("#tool /usr/bin/true\n#tool /usr/bin/env\n")
+        probs, _ = tool_problems(b, [s])
+        lines = {int(p.split(":")[1]) for p in probs}
+        want = set(range(1, 16)) | {17, 18}  # line 15 continues on 16; 17 defines the wrapper
+        expect("every hidden or computed command form is named on its line",
+               want - {17} <= lines and 17 not in lines)
+        with open(s, "w") as f:
+            f.write('PY=(/usr/bin/true -x)\nRD=("${PY[@]}" "$here/x.py")\n"${RD[@]}" a\n"${PY[@]}" b\n'
+                    'lake="$tc/bin/lake"\n"$lake" build\n"$tc/bin/lean" --version\n')
+        with open(b, "w") as f:
+            f.write("#tool /usr/bin/true\n#tool <toolchain>/bin/lake\n#tool <toolchain>/bin/lean\n")
+        probs, seen = tool_problems(b, [s])
+        expect("command variables from absolute literals and the toolchain's programs pass",
+               probs == [] and {"<toolchain>/bin/lake", "<toolchain>/bin/lean", "/usr/bin/true"} <= seen)
+        py = os.path.join(t, "s.py")
+        with open(py, "w") as f:
+            f.write("import os, subprocess\ndef ok():\n    subprocess.run(['/usr/bin/true'])\n"
+                    "def bad(tc, x):\n    subprocess.run([os.path.join(x, 'bin/perl')])\n"
+                    "    subprocess.run(['/usr/bin/true'], shell=True)\n    os.system('perl')\n"
+                    "    c = x\n    subprocess.run(c)\n    subprocess.Popen([x])\n"
+                    "def wrap(cmd):\n    return subprocess.run(cmd)\nwrap(['perl'])\nwrap(['/usr/bin/true'])\n")
+        with open(b, "w") as f:
+            f.write("#tool /usr/bin/true\n")
+        probs, _ = tool_problems(b, [py])
+        lines = sorted({int(p.split(":")[1]) for p in probs})
+        expect("Python: a computed program, shell=, os.system, a name and a wrapper's bare name are named",
+               lines == [5, 6, 7, 9, 10, 13])
+        # the version the sealed build compiled must be the form-checked literal
+        vf = os.path.join(t, "version.txt")
+        with open(vf, "w") as f:
+            f.write("0.1.0\n")
+        expect("the sealed build's version equal to the literal is taken", sealed_version(vf, "0.1.0") == "0.1.0")
+        decoy = 'namespace Decoy\ndef version : String := "9.9.9"\nend Decoy\n'
+        expect("a decoy literal (another namespace's `def version`) is refused against the compiled one",
+               check_version(decoy) == "9.9.9" and refused(lambda: sealed_version(vf, check_version(decoy))))
+        with open(vf, "w") as f:
+            f.write("0.1.0\n0.2.0\n")
+        expect("a version file of two lines is refused", refused(lambda: sealed_version(vf, "0.1.0")))
+        # the final verification refuses a symbolic link anywhere in the bundle
+        app = os.path.join(t, "app")
+        os.makedirs(os.path.join(app, "Contents", "Resources"))
+        os.symlink(victim_dir, os.path.join(app, "Contents", "Resources", "link"))
+        fseal = os.path.join(t, "SEAL")
+        open(fseal, "w").close()
+        expect("final refuses a symbolic link in the bundle",
+               "Contents/Resources/link: not a file or a folder" in final(app, fseal, m, "-", None))
+        # identity-html and srclinks never touch the Proved Properties chapter, in any letter case
+        chap = os.path.join(t, "chap")
+        os.makedirs(os.path.join(chap, "html-multi", "proved-properties"))
+        with open(os.path.join(chap, "html-multi", "proved-properties", "index.html"), "wb") as f:
+            f.write(b"<!--ideil-identity-->x<!--/ideil-identity-->")
+        n = rewrite_listed(os.path.join(chap, "html-multi"), None, "", lambda d: stamp_identity(d, b"ID"))
+        expect("the release rewrites no page of the chapter", n == 0)
+        # the removal: no link followed, a read-only folder and an immutable file removed, the victim
+        # outside untouched (its mode and its files)
+        rt = os.path.join(t, "rmtree")
+        os.makedirs(os.path.join(rt, "a", "ro", "deep"))
+        with open(os.path.join(rt, "a", "ro", "deep", "f"), "w") as f:
+            f.write("x")
+        os.symlink(victim_dir, os.path.join(rt, "a", "to-victim"))
+        os.mkfifo(os.path.join(rt, "a", "fifo"))
+        with open(os.path.join(rt, "a", "locked"), "w") as f:
+            f.write("x")
+        os.chflags(os.path.join(rt, "a", "locked"), stat.UF_IMMUTABLE)
+        os.chmod(os.path.join(rt, "a", "ro", "deep"), 0o500)
+        os.chmod(os.path.join(rt, "a", "ro"), 0o500)
+        os.chmod(victim_dir, 0o751)
+        before = sorted(os.listdir(victim_dir))
+        expect("remove takes a tree with read-only folders, an immutable file, a FIFO and a link",
+               remove(rt, "a") == [] and not os.path.lexists(os.path.join(rt, "a")))
+        expect("remove follows no link: the victim's mode and files are unchanged",
+               stat.S_IMODE(os.stat(victim_dir).st_mode) == 0o751 and sorted(os.listdir(victim_dir)) == before)
+        expect("remove refuses a path as the name", remove(t, "rmtree/x") != [])
     print("release-data selftest: " + ("FAIL" if bad else "PASS"))
     return 1 if bad else 0
 
@@ -1160,6 +1610,9 @@ def run(argv):
             text = f.read(1 << 16)
         print(check_version(text) if cmd == "version" else " ".join(check_toolchain(text)))
         return 0
+    if cmd == "sealed-version" and len(rest) == 2:
+        print(sealed_version(rest[0], check_version(f'def version : String := "{rest[1]}"')))
+        return 0
     if cmd == "identity" and len(rest) == 1:
         print(check_identity(rest[0]))
         return 0
@@ -1174,7 +1627,7 @@ def run(argv):
         for p in probs:
             print(p)
         if not probs:
-            print(f"release-data: {len(seen)} system tools, each by its absolute path and on the list")
+            print(f"release-data: {len(seen)} programs, each by its absolute path or its place, and on the list")
         return 1 if probs else 0
     if cmd == "remove" and len(rest) == 2:
         probs = remove(rest[0], rest[1])

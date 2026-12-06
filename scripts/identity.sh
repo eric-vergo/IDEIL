@@ -4,7 +4,8 @@
 # The build identity of a bundle: one line that the app's binaries, its About panel, the bundled
 # manual and the bundled source all carry, so each can be traced to the same sources.
 #
-#   bash scripts/identity.sh source DIR [--inputs FILE --flavour F [--rsp RSP] [--docs FP]]
+#   bash scripts/identity.sh source DIR [--inputs FILE --flavour F [--rsp RSP] [--docs FP]
+#                                    [--version V] [--trusted-digest D]]
 #                                              copy the production source into DIR, write
 #                                              DIR/MANIFEST (and the input manifest FILE), print
 #                                              the identity
@@ -22,7 +23,8 @@
 #
 # The identity: `<version> (commit <12 hex>[-dirty], source <12 hex>[, inputs <12 hex>],
 # Lean <toolchain>, <date>)`.
-#   version    Ideil.version (Ideil/Core/Version.lean)
+#   version    Ideil.version: V when given (the release passes the version the sealed build
+#              compiled), else the form-checked literal of Ideil/Core/Version.lean
 #   commit     git rev-parse HEAD, 12 digits; `-dirty` when a tracked file differs from HEAD or a
 #              file of the shipped source is not tracked (`dirty`)
 #   source     the first 12 digits of the sha256 of DIR/MANIFEST's entry lines: the hash of the
@@ -78,7 +80,7 @@ SPECS=(Ideil.lean IdeilGui.lean Main.lean ProductMain.lean EngineMain.lean Engin
   proofs/lake-manifest.json 'manual/Manual/Figures/*.lean')
 
 # usage: print the header's usage lines and exit 2
-usage() { /usr/bin/sed -n '7,19p' "$0" >&2; exit 2; }
+usage() { /usr/bin/sed -n '7,20p' "$0" >&2; exit 2; }
 
 # dirty: status 0 when the source is not exactly HEAD's: a tracked file differs from HEAD, or a
 # file of the shipped source is untracked (it ships, but no commit holds it)
@@ -91,7 +93,8 @@ dirty() {
 # the version and the Lean version as scripts/release-data.py reads and checks them
 identity_of() {
   local version commit lean day inputs=""
-  version="$("${PY[@]}" "$here/release-data.py" version Ideil/Core/Version.lean)" || return 1
+  if [ -n "${given_version:-}" ]; then version="$given_version"
+  else version="$("${PY[@]}" "$here/release-data.py" version Ideil/Core/Version.lean)" || return 1; fi
   lean="$("${PY[@]}" "$here/release-data.py" toolchain lean-toolchain)" || return 1
   lean="${lean#* }"
   commit="$("${G[@]}" rev-parse HEAD | /usr/bin/cut -c1-12)"
@@ -160,11 +163,12 @@ for f in sys.stdin.read().splitlines():
 case "${1:-}" in
   source)
     [ $# -ge 2 ] || usage
-    dir="$2"; shift 2; inputs=""; flavour=""; rsp=""; fp=""
+    dir="$2"; shift 2; inputs=""; flavour=""; rsp=""; fp=""; given_version=""; td=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --inputs) inputs="${2:?}" ;; --flavour) flavour="${2:?}" ;; --rsp) rsp="${2:?}" ;;
-        --docs) fp="${2:?}" ;; *) usage ;;
+        --docs) fp="${2:?}" ;; --version) given_version="${2:?}" ;; --trusted-digest) td="${2:?}" ;;
+        *) usage ;;
       esac; shift 2
     done
     [ -z "$inputs" ] || [ -n "$flavour" ] || usage
@@ -179,6 +183,8 @@ case "${1:-}" in
             --dirty "$d" --links "$lr")
       [ -n "$rsp" ] && args+=(--rsp "$rsp")
       [ -n "$fp" ] && args+=(--docs-fingerprint "$fp")
+      [ -n "$given_version" ] && args+=(--version "$given_version")
+      [ -n "$td" ] && args+=(--trusted-digest "$td")
       "${PY[@]}" "$here/build-manifest.py" "${args[@]}" || exit 1
       ih="$(/usr/bin/shasum -a 256 "$inputs" | /usr/bin/cut -c1-12)"
     fi

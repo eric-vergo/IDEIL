@@ -9,18 +9,25 @@
 ;; BUILD1..BUILD5: the build trees a developer bundle reuses, or the same folder again), the
 ;; terminal devices and /dev/null. Writes to the sealed root, the toolchain, the phase-C folder and
 ;; the trusted scripts are denied again after those rules (the later rule wins), so no parameter can
-;; open them. Reads of the account's home are denied except the Lean toolchains (ELAN) and the
-;; folders the caller names (READ1..READ6: the checkout or its copy, the generator's and the books'
-;; sources), so a step cannot copy the account's files into its output; a path's metadata stays
-;; readable (whether it exists, its size and dates), its contents and listings do not. The network
+;; open them. Reads of the account's home, of the shared temporary folder (/private/tmp), of
+;; /Volumes and of the account's folder under /private/var/folders (USERDIR: its temporary and cache
+;; folders, where the release's own folders and the sealed root are) are denied except the Lean
+;; toolchains (ELAN), the phase's own tree (OUT), the build trees (BUILD1..BUILD5) and the folders
+;; the caller names (READ1..READ6). A release names no other folder: phase A works in its copy of
+;; the exported commit, with the generator's sources copied into its tree, so a step can read only
+;; that tree, the toolchains and the system, and cannot copy another file of the account into its
+;; output. A bundle of a checkout names the checkout (it builds there), so its steps can read that
+;; checkout's files, its ignored files too. A path's metadata stays readable (whether it exists, its
+;; size and dates), its contents and listings do not. The network
 ;; is denied. Every mach service is denied except the few that the honest steps need (listed below,
 ;; each with its reason): so no step reaches the preferences daemon (which would write the real
 ;; ~/Library/Preferences), launchd or LaunchServices (which would start a program outside the
-;; sandbox), the pasteboard, the keychain, TCC, login items or the notification centres. No step may
+;; sandbox), the pasteboard, the keychain, TCC, login items or the notification centres (notify(3)
+;; included, so no step posts a Darwin notification that a process outside sees). No step may
 ;; send Apple events, signal or inspect a process outside the sandbox, create a launchd job, write a
 ;; sysctl or NVRAM, open a system socket or start a setuid or setgid program of the system.
 ;; Parameters (sandbox-exec -D NAME=VALUE, each an absolute path without symbolic links):
-;; OUT BUILD1..BUILD5 SEALROOT TOOLCHAIN PHASEC TRUSTED HOME ELAN READ1..READ6.
+;; OUT BUILD1..BUILD5 SEALROOT TOOLCHAIN PHASEC TRUSTED HOME ELAN USERDIR READ1..READ6.
 (version 1)
 (allow default)
 (deny network*)
@@ -43,7 +50,8 @@
   (literal "/usr/sbin/postdrop") (literal "/usr/sbin/postqueue") (literal "/usr/sbin/traceroute")
   (literal "/usr/sbin/traceroute6") (literal "/usr/bin/osascript") (literal "/usr/bin/open")
   (literal "/bin/launchctl") (literal "/usr/bin/pbcopy") (literal "/usr/bin/pbpaste")
-  (literal "/usr/bin/security") (literal "/usr/bin/defaults"))
+  (literal "/usr/bin/security") (literal "/usr/bin/defaults")
+  (literal "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/MacOS/ARDAgent"))
 (deny mach-lookup)
 (allow mach-lookup
   ;; the path of the account's temporary folder (confstr), which the system's tool shims (xcrun:
@@ -55,9 +63,7 @@
   (global-name "com.apple.system.opendirectoryd.membership")
   ;; the system log (os_log from the system's libraries; refused messages are only lost)
   (global-name "com.apple.logd") (global-name "com.apple.system.logger")
-  (global-name "com.apple.diagnosticd")
-  ;; notify(3), which libc and libsystem use for time zone and configuration changes
-  (global-name "com.apple.system.notification_center"))
+  (global-name "com.apple.diagnosticd"))
 (deny iokit-open)
 (deny file-write*)
 (allow file-write*
@@ -69,8 +75,10 @@
 (deny file-write*
   (subpath (param "SEALROOT")) (subpath (param "TOOLCHAIN")) (subpath (param "PHASEC"))
   (subpath (param "TRUSTED")))
-(deny file-read* (subpath (param "HOME")))
-(allow file-read-metadata (subpath (param "HOME")))
+(deny file-read* (subpath (param "HOME")) (subpath "/private/tmp") (subpath "/Volumes")
+  (subpath (param "USERDIR")))
+(allow file-read-metadata (subpath (param "HOME")) (subpath "/private/tmp") (subpath "/Volumes")
+  (subpath (param "USERDIR")))
 (allow file-read*
   (subpath (param "ELAN")) (subpath (param "OUT"))
   (subpath (param "BUILD1")) (subpath (param "BUILD2")) (subpath (param "BUILD3"))

@@ -16,6 +16,18 @@
 # absolute path: the `#tool` lines below. `bash scripts/release-build.sh --selftest` fails when a
 # script of phases B and C (scripts/release-data.py `tools`) runs a program without an absolute path
 # or one that is not listed here.
+# The untrusted inputs that trusted checks read, and what a hostile edit of each can weaken:
+# - Ideil/Rt/TestBuild.lean (the hook variables' names) and manual/Manual/Guide/Environment.lean
+#   (the documented names), read by `product-check.sh static`: a name left out of the first, or added
+#   to the second, is not reported in a shipped binary. The check is a guard against a test hook in
+#   the product; the programs are the sealed build's whatever it reports, and the test objects'
+#   symbols it also looks for come from scripts/c-symbols.txt (trusted).
+# - Ideil/Core/Version.lean: the version is a line-anchored literal read before phase A (the commit's
+#   message, phase A's VERSION, the disk image's picture); the release requires it to equal the
+#   value of Ideil.version that the sealed build compiled (the verdict's version.txt) and uses that
+#   value for Info.plist, the identity and the image's name, so a decoy line weakens nothing.
+# - manual/ (its Source address meta tag), checked for its exact form before the release rewrites
+#   the Source links of phase A's pages; the Proved Properties chapter is never taken from phase A.
 # Not in it (untrusted, confined): the release's phase A, which builds or runs code the check
 # does not scan (IdeilArt/, manual/, generator/, scripts/release-check.sh, scripts/release_check.py,
 # scripts/docs-build.sh, scripts/books-build.sh, scripts/generator-build.sh and what they run). It
@@ -55,7 +67,19 @@ lake-manifest.json
 lean-toolchain
 tests/fixtures/proofs/
 c/
-# The system tools of phases B and C (each by its absolute path; the files above are the repository's).
+# The programs of phases B and C outside the repository's files above. The system tools, each by its
+# absolute path; the pinned toolchain's programs (`<toolchain>/bin/…`, each file at its pinned digest);
+# the sealed build's own checker and engine (`<sealed>/…`, the bytes the seal records, run in the
+# sealed directory for the verdict and the second check); the product's self-check (`<self-check>/ideil`,
+# the sealed terminal editor in a scratch copy of the bundle, run in phase A's sandbox).
+#tool <toolchain>/bin/lake
+#tool <toolchain>/bin/lean
+#tool <toolchain>/bin/leanexport
+#tool <toolchain>/bin/clang
+#tool <toolchain>/bin/ld64.lld
+#tool <sealed>/bin/ideil-proofs-check
+#tool <sealed>/src/.lake/build/bin/ideil-engine
+#tool <self-check>/ideil
 #tool /bin/bash
 #tool /bin/cat
 #tool /bin/chmod
