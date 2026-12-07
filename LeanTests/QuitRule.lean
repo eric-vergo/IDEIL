@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Update
+import Ideil.UI.View
 import LeanTests.Support.Check
 
 /-!
@@ -269,16 +270,80 @@ def scrollChecks (check : Check) : IO Unit := do
   check "quit rule: 30 tabs and the input in a 20-row terminal: every item listed, the input first"
     ((listedLines q).size == 31 && (listedLines q)[0]? == some "  the Scratchpad's input")
     s!"{(listedLines q).size} {(listedLines q)[0]?}"
-  check "quit rule: … the lead line gives the count and says that the list scrolls"
-    (body[0]? == some "Unsaved changes in these 31 items: (the list scrolls: Page Down)")
-    s!"{body[0]?}"
+  check "quit rule: … the lead line gives the count, and a line of its own says that it scrolls"
+    (body[0]? == some "Unsaved changes in these 31 items:" &&
+      (q.dialog?.map (·.hint)) == some "The list scrolls: Page Down.") s!"{body[0]?}"
   let (q2, _) := q.updateKey .pageDown
   check "quit rule: … Page Down scrolls it" ((q2.dialog?.map (·.scroll)).getD 0 > 0) ""
   let few : State := { many with docs := (tabNames 3).map tabNamed, rows := 40 }
   let (f, _) := Command.quit.run few
   let f := f.fitListHint
   check "quit rule: a list that fits does not say it scrolls"
-    ((f.dialog?.map (·.body[0]!)) == some "Unsaved changes in these 4 items:") ""
+    ((f.dialog?.map (·.body[0]!)) == some "Unsaved changes in these 4 items:" &&
+      (f.dialog?.map (·.hint)) == some "") ""
+
+/-- The rows of the terminal screen of `s`, as drawn. -/
+def screenRows (s : State) : Array String :=
+  let scr := Ideil.UI.render s s.cols s.rows
+  (Array.range s.rows).map (Ideil.Term.Screen.rowText scr)
+
+/-- The quit dialog of 40 unsaved tabs at the sizes a terminal can have (80 × 24, 60 × 16,
+40 × 10): the hint that the list scrolls is drawn whole on a row of its own, inside the box, at the
+first show and after Page Down; at a size that leaves no row for the list the dialog says so and
+offers Cancel alone (Enter and Esc cancel, Ctrl-S and Tab do nothing). -/
+def sizeChecks (check : Check) : IO Unit := do
+  for (cols, rows) in #[(80, 24), (60, 16), (40, 10)] do
+    let st : State := { docs := (tabNames 40).map tabNamed, active := 0, cols, rows,
+                        tree := { root := "/p", cwd := "/p" } }
+    let (q, _) := Command.quit.run st
+    let q := q.fitListHint
+    let hintShown (q : State) := (screenRows q).any fun r =>
+      (r.splitOn "│ The list scrolls: Page Down.").length == 2
+    check s!"quit dialog {cols}×{rows}: the scroll hint is drawn whole on its own row"
+      (hintShown q) s!"{screenRows q}"
+    let (q2, _) := q.updateKey .pageDown
+    check s!"quit dialog {cols}×{rows}: … also after Page Down" (hintShown q2) s!"{screenRows q2}"
+    check s!"quit dialog {cols}×{rows}: … and the buttons are drawn"
+      ((screenRows q).any fun r => (r.splitOn "[Save All]").length == 2) s!"{screenRows q}"
+  -- too small for one row of the list: said, Cancel alone
+  let st : State := { docs := (tabNames 40).map tabNamed, active := 0, cols := 60, rows := 5,
+                      tree := { root := "/p", cwd := "/p" } }
+  let (q, _) := Command.quit.run st
+  let q := q.fitListHint
+  let rs := screenRows q
+  check "quit dialog 60×5: too small to list the items, it says so and offers Cancel alone"
+    ((rs.any fun r => (r.splitOn "Too small to list the items: enlarge the window").length == 2) &&
+      (rs.any fun r => (r.splitOn "[Cancel]").length == 2) &&
+      !(rs.any fun r => (r.splitOn "[Save All]").length == 2 ||
+        (r.splitOn "[Discard]").length == 2)) s!"{rs}"
+  let (qs, cs) := q.updateKey (.ctrl 's')
+  let (qt, ct) := (q.updateKey .tab).1.updateKey .enter
+  check "quit dialog 60×5: Ctrl-S saves nothing, Tab then Enter cancels (no Discard unseen)"
+    (qs.quitDialogOpen && cs.isEmpty && !qt.quitDialogOpen && !ct.contains .quit &&
+      !ct.contains .saveAll) s!"{repr cs} {repr ct}"
+  let (qe, ce) := q.updateKey .esc
+  check "quit dialog 60×5: Esc cancels" (!qe.quitDialogOpen && !ce.contains .quit) ""
+
+/-- Two tabs of one file name in different folders are listed by the shortest end of their paths
+that tells them apart, in the dialog and on the message line; a long name is shortened in the
+middle with `…`. -/
+def labelChecks (check : Check) : IO Unit := do
+  check "labels: a.lean and sub/a.lean are told apart, others keep their name"
+    (labels #["/p/a.lean", "/p/sub/a.lean", "/p/b.lean"] == #["p/a.lean", "sub/a.lean", "b.lean"])
+    s!"{labels #["/p/a.lean", "/p/sub/a.lean", "/p/b.lean"]}"
+  check "labels: the shortest end that differs, as deep as it must go"
+    (labels #["/w/x/m/a.lean", "/w/y/m/a.lean"] == #["x/m/a.lean", "y/m/a.lean"]) ""
+  let long := String.ofList (List.replicate 200 'L') ++ ".lean"
+  let l := (labels #[s!"/p/{long}"])[0]!
+  check "labels: a long name is shortened in the middle, its end kept"
+    (l.length == labelMax && l.endsWith "LLL.lean" && (l.splitOn "…").length == 2) l
+  let st : State := { docs := #[tabNamed "a.lean", tabNamed "sub/a.lean"], active := 0,
+                      cols := 80, rows := 24, tree := { root := "/p", cwd := "/p" } }
+  let (q, _) := Command.quit.run st
+  let body := (q.dialog?.map (·.body)).getD #[]
+  check "labels: the quit dialog and the message line tell the two a.lean apart"
+    (body.contains "  p/a.lean" && body.contains "  sub/a.lean" &&
+      (q.message.splitOn "p/a.lean, sub/a.lean").length == 2) s!"{body} {q.message}"
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
@@ -294,5 +359,7 @@ def run (check : Check) : IO Unit := do
   inputOnlyChecks check
   recordChecks check
   scrollChecks check
+  sizeChecks check
+  labelChecks check
 
 end LeanTests.QuitRuleChecks

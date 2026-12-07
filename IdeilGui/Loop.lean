@@ -99,6 +99,13 @@ namespace IdeilGui
 
 open Ideil.Core Ideil.Term Ideil.UI
 
+/-- True if a quit dialog is open in `after` (`State.quitDialogOpen`) that was not open in `before`:
+none was open, or another one (other lines or buttons). A scroll of the same dialog is no new one. -/
+def quitDialogOpened (before after : State) : Bool :=
+  after.quitDialogOpen && (!before.quitDialogOpen ||
+    (before.dialog?.map fun d => (d.body, d.buttons.map (·.1))) !=
+      (after.dialog?.map fun d => (d.body, d.buttons.map (·.1))))
+
 /-- The default font size in points: the Menlo 12 of VS Code (line height 18). Zoom changes it in
 steps of 1 point. -/
 def defaultFontPx : Nat := editorFontPt
@@ -865,12 +872,12 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   let (sh, evs) ← zoomEvents pf sh evs
   let evs ← appearanceEvents b sh evs
   let r ← tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh
-  -- a close request (the close button, the system's quit at a log-out) that must ask: the window
-  -- comes forward, as any macOS app with unsaved documents does (a background instance never
-  -- activates: `Backend.bringForward` does nothing there)
-  if evs.any (· matches .closeRequest) then
-    if let some sh' := r then
-      if sh'.st.quitDialogOpen then b.bringForward
+  -- a quit dialog that opens in this step (after a close request, the system's quit at a log-out,
+  -- or a later write or save that the quit waited for): the window comes forward, as any macOS
+  -- app with unsaved documents does (a background instance never activates:
+  -- `Backend.bringForward` does nothing there)
+  if let some sh' := r then
+    if quitDialogOpened sh.st sh'.st then b.bringForward
   return r
 
 /-- With `IDEIL_GUI_TRACE=1`, a start phase on stderr as `gui-launch <monotonic ms> <phase>`. Thus

@@ -23,6 +23,9 @@ that rule. The shell gives it what each item's copy holds after the writes of th
   writes and checks the copies of these, and keeps them (`quitChecked`).
 * `listed`: the order a dialog lists items in (the Scratchpad's input first), and
   `Named.ofItems`: the record of exactly the items a dialog lists.
+* `labels`: the name each unsaved tab is listed by, the shortest end of its path that tells it apart
+  from the other tabs (as VS Code's tab labels do), shortened in the middle with `…` when it is
+  long (`shortenMiddle`).
 
 The record is taken when the dialog opens, never when a button is pressed: a copy write that fails
 while the dialog is open does not make the dialog name something it did not show.
@@ -30,7 +33,7 @@ while the dialog is open does not make the dialog name something it did not show
 ## Main definitions
 
 * `Item`, `Copy`, `Entry`, `Named`: the items, what their copies hold, the record.
-* `mustName`, `removes`, `keeps`, `Named.union`, `Named.ofItems`, `listed`.
+* `mustName`, `removes`, `keeps`, `Named.union`, `Named.ofItems`, `listed`, `labels`.
 -/
 
 namespace Ideil.UI.QuitRule
@@ -119,5 +122,37 @@ def removes (named : Named) (es : Array Entry) : Array Item :=
 does not name. When `mustName named es` is empty, each of them has a current copy. -/
 def keeps (named : Named) (es : Array Entry) : Array Item :=
   (es.filter fun e => !named.has e.item).map (·.item)
+
+/-- The longest name a dialog or the message line gives an item, in characters (`shortenMiddle`). -/
+def labelMax : Nat := 60
+
+/-- `t` when it has at most `n` characters, else its first and last characters with `…` between
+them, `n` characters in all (the end, which names the file, gets the extra one). A name is never
+cut at its end without a mark. -/
+def shortenMiddle (n : Nat) (t : String) : String :=
+  if t.length ≤ n || n == 0 then t else
+  let keep := n - 1
+  let tail := (keep + 1) / 2
+  (t.take (keep - tail)).toString ++ "…" ++ (t.drop (t.length - tail)).toString
+
+/-- The last `k` components of the path `p` (split at `/`, empty components dropped), joined by
+`/`. -/
+def lastParts (p : String) (k : Nat) : String :=
+  let cs := (p.splitOn "/").filter (!·.isEmpty)
+  "/".intercalate (cs.drop (cs.length - min cs.length k))
+
+/-- The names of the tabs whose paths (or untitled names) are `ps`, in order: each the last
+component of its path, or, when another path of `ps` ends in the same component, the shortest end
+of its path (`lastParts`) that no other path of `ps` ends in (`a.lean` and `sub/a.lean` are listed
+as `proj/a.lean` and `sub/a.lean`, as VS Code's tab labels tell two tabs of one name apart), each
+shortened in the middle to `labelMax` characters (`shortenMiddle`). Two equal paths keep their
+whole path. -/
+def labels (ps : Array String) : Array String :=
+  ps.mapIdx fun i p =>
+    let others := (ps.toList.zipIdx.filter fun (_, j) => j != i).map (·.1)
+    let depth := ((p.splitOn "/").filter (!·.isEmpty)).length
+    let k := ((List.range depth).map (· + 1)).find? (fun k =>
+      others.all fun o => lastParts o k != lastParts p k) |>.getD depth
+    shortenMiddle labelMax (lastParts p (max 1 k))
 
 end Ideil.UI.QuitRule

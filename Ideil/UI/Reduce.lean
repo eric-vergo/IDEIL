@@ -66,15 +66,31 @@ def State.quitKey (s : State) (d : EditorDoc) : String :=
   if d.isUntitled then d.doc.path.toString
   else (Path.normPath (Path.absOf d.doc.path s.tree.cwd)).toString
 
+/-- The modified tabs of the two editor groups, each by its key (`quitKey`) with the name a quit
+dialog and the message line give it (`QuitRule.labels`: its file's name, or the shortest end of its
+path that tells it apart from another modified tab of the same name; a long one shortened in the
+middle with `…`). -/
+def State.unsavedLabels (s : State) : Array (String × String) :=
+  let keys := (s.allDocs.filter (·.doc.dirty)).map s.quitKey
+  keys.zip (QuitRule.labels keys)
+
+/-- The name of tab `d` in a quit dialog and on the message line, from `labels`
+(`unsavedLabels`); its tab's name when `labels` does not have it. -/
+def State.labelIn (s : State) (labels : Array (String × String)) (d : EditorDoc) : String :=
+  ((labels.find? (·.1 == s.quitKey d)).map (·.2)).getD (QuitRule.shortenMiddle QuitRule.labelMax
+    d.tabName)
+
 /-- What the quit question lists, in the order it lists them, each with its name: the input of the
 Scratchpad first when a quit will lose it (`scratchUnkept`), then each unsaved tab of the two editor
-groups. Nothing with `unsaved := false`. The names (`quitNames`) and the record (`quitNamedNow`) are
-both taken from this one list, so the record names exactly what the dialog lists. -/
+groups, named by `unsavedLabels`. Nothing with `unsaved := false`. The names (`quitNames`) and the
+record (`quitNamedNow`) are both taken from this one list, so the record names exactly what the
+dialog lists. -/
 def State.quitItems (s : State) (unsaved : Bool := true) : Array (QuitRule.Item × String) :=
   if !unsaved then #[] else
+  let labels := s.unsavedLabels
   (if s.scratchUnkept then #[(.input, State.scratchInputName)] else #[]) ++
     (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map fun d =>
-      (.tab (s.quitKey d), d.tabName)
+      (.tab (s.quitKey d), s.labelIn labels d)
 
 /-- What the quit question names (`quitItems`), in its order: the input of the Scratchpad first
 when a quit will lose it, then the unsaved tabs. -/

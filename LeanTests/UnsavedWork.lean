@@ -518,16 +518,27 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       writableFolder tmp "saveallro"
     -- copies off: the dialog names the input beside the tab; Save All then asks about it alone
     IO.FS.writeFile a "def a := 1\n"
+    discard <| Stub.take tr
     let (q, _, sh) ← quitSteps tr tmp "off" a false #[.key (.ctrl 'q')] (off := true)
     check "quit routes: copies off: the dialog lists the input first, then the tab"
       (!q && dialogBody sh == #["Unsaved changes in these 2 items:", "  the Scratchpad's input",
         "  a.lean"]) s!"{q} {dialogBody sh}"
+    let forward (log : Array String) : Nat := (log.filter (· == "bring forward")).size
+    check "quit routes: … the window comes forward when the quit dialog opens"
+      (forward (← Stub.take tr) == 1) ""
     let some sh := sh | check "quit routes: the shell" false ""; return
     let some sh ← stepKeys tr sh #[.ctrl 's'] | check "quit routes: Save All quit" false ""; return
+    let some sh ← stepKeys tr sh | check "quit routes: Save All quit" false ""; return
     check "quit routes: … Save All saves the tab, then asks about the input alone"
       (dialogLine (some sh) ==
         "The Scratchpad's input has no recovery copy (recovery copies are off)." &&
         (← IO.FS.readFile a) == "xdef a := 1\n") (dialogLine (some sh))
+    check "quit routes: … and that dialog, opened after the save, brings the window forward too"
+      (forward (← Stub.take tr) == 1) ""
+    let some sh ← stepKeys tr sh #[.pageDown] | check "quit routes: a key" false ""; return
+    check "quit routes: … a key inside the same dialog brings nothing forward again"
+      (forward (← Stub.take tr) == 0) ""
+
     let r ← stepKeys tr sh #[.tab, .enter]
     check "quit routes: … whose Quit (Tab, Enter) quits" r.isNone ""
   finally

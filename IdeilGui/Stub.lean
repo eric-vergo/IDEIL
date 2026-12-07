@@ -172,6 +172,7 @@ def backend (r : Rec) : Backend where
   endFrame := r.log.modify (·.push "end")
   pollEvents := r.keys.modifyGet fun ks => (ks, #[])
   shouldClose := r.closeRef.modifyGet fun c => (c, false)
+  bringForward := r.log.modify (·.push "bring forward")
   size := r.sizeRef.get
   shutdown := r.log.modify (·.push "shutdown")
   warmGlyphs cps := r.log.modify (·.push s!"warm {cps.length}")

@@ -170,7 +170,8 @@ deriving Inhabited
 
 /-- The geometry of the open dialog in points, or `none` without a dialog or pixel geometry. The box
 grows with the wrapped body, up to the height of the window less `margin` above and below. A body
-that is taller than that shows the lines from `Dialog.scroll` (clamped) that fit. -/
+that is taller than that shows the lines from `Dialog.scroll` (clamped) that fit. The `Dialog.hint`
+takes one more line below the body, which no scroll moves. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let d ← s.dialog?
   let p ← l.px
@@ -180,9 +181,11 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let w := min 480 (W - min W 40)
   let lines := bodyLines m d (w - min w (20 + 32 + 12 + 20))
   let maxH := H - min H (2 * margin)
-  let shown := min lines.size (max 1 ((maxH - min maxH chromeH) / lineH))
+  -- the hint's line (`Dialog.hint`), below the body, never scrolled
+  let hintH := if d.hint.isEmpty then 0 else lineH
+  let shown := min lines.size (max 1 ((maxH - min maxH (chromeH + hintH)) / lineH))
   let top := min d.scroll (lines.size - shown)
-  let h := chromeH + shown * lineH
+  let h := chromeH + shown * lineH + hintH
   let x := (W - min W w) / 2
   let y := max (min margin ((H - min H h) / 2)) ((H - min H h) / 3)
   let ws := d.buttons.map fun (l, _) => max 80 (m.widthPt font 400 l + 24)
@@ -228,6 +231,10 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     for (dx, t) in (G.lines[G.top + j]?).getD #[] do
       out := out.push
         (.text (tx + dx) (b.y + 20 + 18 + j * lineH) t font (s.theme.fgOr .popup th.editor.fg))
+  -- the hint on its own line below the body, never scrolled away
+  if !G.d.hint.isEmpty then
+    out := out.push (.text tx (b.y + 20 + 18 + G.shown * lineH)
+      (m.ellipsize font 400 G.d.hint tw) font (s.theme.fgOr .popup th.editor.fg))
   -- a body taller than the box: a slider at the right edge (VS Code's overlay slider)
   if G.lines.size > G.shown then
     let trackY := b.y + 20 + 18

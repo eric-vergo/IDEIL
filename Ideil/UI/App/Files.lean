@@ -585,6 +585,7 @@ Without a recovery directory, nothing is wanted and nothing is listed. -/
 def copyPlan (st : State) : IO CopyPlan := do
   let some dir ← Ideil.Project.Recovery.dir | return {}
   let root ← copyRoot st
+  let labels := st.unsavedLabels
   let mut out : CopyPlan := {}
   let groups : Array (Nat × Array EditorDoc) :=
     #[(if st.isSplit then st.activeGroup else 0, st.docs)] ++
@@ -593,7 +594,7 @@ def copyPlan (st : State) : IO CopyPlan := do
     for h : index in [0:docs.size] do
       let d := docs[index]
       unless unsavedDoc d do continue
-      let name := d.tabName
+      let name := st.labelIn labels d
       let item := some (QuitRule.Item.tab (st.quitKey d))
       if d.kind != .text then
         out := out.skip { name, why := "it is not a text tab", item }
@@ -659,8 +660,10 @@ def quitEntries (st : State) : IO (Array QuitRule.Entry) := do
   let off := (← recoveryOff) || !st.recoveryOn || (← Ideil.Project.Recovery.dir).isNone
   if off then
     let why := "recovery copies are off"
+    let labels := st.unsavedLabels
     let tabs := (st.allDocs.filter unsavedDoc).map fun d =>
-      ({ item := .tab (st.quitKey d), name := d.tabName, copy := .none, why } : QuitRule.Entry)
+      ({ item := .tab (st.quitKey d), name := st.labelIn labels d, copy := .none, why } :
+        QuitRule.Entry)
     let input := if st.scratch.fromPage || st.scratch.input.isEmpty then #[] else
       #[({ item := .input, name := State.scratchInputName, copy := .none, why } : QuitRule.Entry)]
     return tabs ++ input

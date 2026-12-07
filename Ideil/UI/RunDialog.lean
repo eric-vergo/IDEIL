@@ -89,30 +89,28 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     (s0.withMessage "Moving the Comparator challenge into Comparator/Main/…",
       #[.io (.comparatorMigrate r true)])
 
-/-- The words the lead line of a dialog's list (`Dialog.listLead`) gets when the list does not fit:
+/-- The line a dialog's list (`Dialog.listLead`) gets when the list does not fit (`Dialog.hint`):
 how to see the rest (Page Down and the wheel in the terminal, the wheel in the GUI). -/
 def listHint (gui : Bool) : String :=
-  if gui then " (the list scrolls: use the wheel)" else " (the list scrolls: Page Down)"
+  if gui then "The list scrolls: use the wheel." else "The list scrolls: Page Down."
 
-/-- The open dialog's list lead line (`Dialog.listLead`) with `listHint` when its body does not fit
-the box (`PxDialog.scrollMax` in the GUI, `Dialog.cellScrollMax` in the terminal), and as written
-when it fits. The lead line already says how many items there are (`State.listLines`), so a list
-that cannot show every item at once says that it scrolls. The work is that of one layout of the
-dialog; nothing changes without a dialog that lists items. -/
+/-- The open dialog with `listHint` as its `Dialog.hint` when it lists items (`Dialog.listLead`)
+and its body does not fit the box (`PxDialog.scrollMax` in the GUI, `Dialog.cellScrollMax` in the
+terminal), else with no hint. The lead line already says how many items there are
+(`State.listLines`), so a list that cannot show every item at once says that it scrolls, on a line
+of its own above the buttons that no scroll moves and that the box makes room for. The work is that
+of one layout of the dialog; nothing changes without a dialog that lists items. -/
 def fitListHint (s : State) : State :=
   match s.dialog? with
   | some d =>
-    match d.listLead with
-    | some (i, lead) =>
-      let gui := s.pxGeom.isSome
-      let over (t : String) : Bool :=
-        let s' := s.openDialog { d with body := d.body.set! i t }
-        if gui then PxDialog.scrollMax s' > 0
-        else (s'.dialog?.map (·.cellScrollMax s.cols s.rows)).getD 0 > 0
-      let hinted := lead ++ listHint gui
-      let t := if over hinted then hinted else lead
-      if d.body[i]? == some t then s else s.openDialog { d with body := d.body.set! i t }
-    | none => s
+    if d.listLead.isNone then s else
+    let gui := s.pxGeom.isSome
+    let bare := { d with hint := "" }
+    let over : Bool :=
+      if gui then PxDialog.scrollMax (s.openDialog bare) > 0
+      else bare.cellScrollMax s.cols s.rows > 0
+    let h := if over then listHint gui else ""
+    if d.hint == h then s else s.openDialog { d with hint := h }
   | none => s
 
 /-- The keys when a dialog is open. The dialog is modal, so it takes all other keys.
@@ -121,9 +119,17 @@ def fitListHint (s : State) : State :=
 * Enter runs the selected button, and Esc runs the cancel button.
 * The own keys of the dialog run their buttons.
 * Page Up and Page Down scroll a terminal body that is taller than the box (`Dialog.cellScrollMax`).
+* In a terminal too small to show a dialog's list (`Dialog.tooSmall`), Enter and Esc cancel and
+  every other key does nothing (`Dialog.offered`).
 -/
 def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : Dialog) (k : Key)
     (m : Mods) : State × Array Cmd :=
+  -- a terminal too small to show the list offers Cancel alone (`Dialog.offered`)
+  if !s.isGui && d.tooSmall s.cols s.rows then
+    match k with
+    | .enter | .esc | .char ' ' => s.dialogRun run .cancel
+    | _ => (s, #[])
+  else
   let put (d : Dialog) : State × Array Cmd := (s.openDialog d, #[])
   match d.keyButton? k with
   | some i => s.dialogRun run ((d.buttons[i]?.map (·.2)).getD .cancel)
@@ -156,7 +162,10 @@ def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m 
     Option (State × Array Cmd) :=
   match s.dialog? with
   | none => none
-  | some d =>
+  | some d0 =>
+    -- the buttons as offered: Cancel alone in a terminal too small to show the list
+    let d := if s.isGui then d0 else d0.offered s.cols s.rows
+    let small := !s.isGui && d0.tooSmall s.cols s.rows
     let rc := d.rect s.cols s.rows
     match m.kind with
     | .press =>
@@ -172,19 +181,21 @@ def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m 
         else some (s, #[])
     | .drag =>
       match d.buttonAt rc m.col m.row with
-      | some i => some (s.openDialog { d with sel := i }, #[])
+      | some i => if small then some (s, #[]) else some (s.openDialog { d0 with sel := i }, #[])
       | none => some (s, #[])
     | .wheelUp | .wheelDown =>
       let mx := if s.pxGeom.isSome then PxDialog.scrollMax s else d.cellScrollMax s.cols s.rows
-      if mx == 0 then some (s, #[]) else
+      if mx == 0 || small then some (s, #[]) else
       let (n, s) := s.wheelRows .dialog m (s.wheelUnit (some PxDialog.lineH))
-      some (s.openDialog { d with scroll := wheelTo (min d.scroll mx) n mx }, #[])
+      some (s.openDialog { d0 with scroll := wheelTo (min d0.scroll mx) n mx }, #[])
     | _ => some (s, #[])
 
 /-- The GUI pointer over a dialog: a hand on its buttons, and the default in other places. The value
 is `none` without a dialog. -/
 def dialogPointer? (s : State) (col row : Nat) : Option Bool :=
-  s.dialog?.map fun d => (d.buttonAt (d.rect s.cols s.rows) col row).isSome
+  s.dialog?.map fun d =>
+    let d := if s.isGui then d else d.offered s.cols s.rows
+    (d.buttonAt (d.rect s.cols s.rows) col row).isSome
 
 /-- The key reference by mouse (`Mode.help`). A left press on `[×]` or outside the box closes it.
 The wheel scrolls it (by points with pixel chrome, `State.helpSub`). The reference takes all other
