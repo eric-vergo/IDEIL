@@ -42,6 +42,8 @@ import sys
 import time
 import traceback
 import re
+import shutil
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +60,9 @@ GROUPS = [["test_mathlib.", "test_interface_behaviours.SupervisedTabSwitch.test_
 # Run after all shards, one after the other in one process (34 s): the crash and watchdog tests (aborting
 # fixtures, signals, the stuck-worker timings), which failed in turn on loaded runs.
 POST = ["test_crash."]
+# the environment variable that names the run's folder of private temporary folders, one per test file
+# (`file_tmpdir`): made by `main`, removed when the run ends
+TMP_ROOT_VAR = "IDEIL_PTY_TMP_ROOT"
 
 
 def flatten(suite):
@@ -229,19 +234,47 @@ class Recorder(unittest.TextTestResult):
         self._rec(test, "unexpected success")
 
 
+def file_tmpdir(module):
+    """The private temporary folder of the test file `module` (made with mode 0700 when missing):
+    `<IDEIL_PTY_TMP_ROOT>/<module>`, which the runner made and removes when the run ends; None without a
+    root (a worker started by hand)."""
+    root = os.environ.get(TMP_ROOT_VAR)
+    if not root:
+        return None
+    d = os.path.join(root, module)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return d
+
+
 def worker(ids_file, out_json, log_path):
-    """Run the test ids in `ids_file` (one per line, in order) and write their records as JSON."""
+    """Run the test ids in `ids_file` (one per line, in order) and write their records as JSON. The ids
+    of one test file run together with TMPDIR set to that file's private folder (`file_tmpdir`), so
+    what its apps and their children leave there (the log of a killed app) goes with the run."""
     with open(ids_file, encoding="utf-8") as f:
         ids = [l.strip() for l in f if l.strip()]
     by_id = {t.id(): t for t in discover()}
-    suite = unittest.TestSuite(by_id[i] for i in ids if i in by_id)
+    runs = []
+    for i in ids:
+        if i not in by_id:
+            continue
+        module = i.split(".")[0]
+        if not runs or runs[-1][0] != module:
+            runs.append((module, []))
+        runs[-1][1].append(by_id[i])
+    records = {}
     with open(log_path, "a", encoding="utf-8", buffering=1) as log:
         sys.stderr = log
         t0 = time.time()
-        res = unittest.TextTestRunner(stream=log, verbosity=2, resultclass=Recorder).run(suite)
+        for module, tests in runs:
+            d = file_tmpdir(module)
+            if d:
+                os.environ["TMPDIR"] = d
+            res = unittest.TextTestRunner(stream=log, verbosity=2, resultclass=Recorder).run(
+                unittest.TestSuite(tests))
+            records.update(res.records)
         sys.stderr = sys.__stderr__
     with open(out_json, "w", encoding="utf-8") as f:
-        json.dump({"records": res.records, "secs": time.time() - t0}, f)
+        json.dump({"records": records, "secs": time.time() - t0}, f)
     return 0
 
 
@@ -321,6 +354,18 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.worker:
         return worker(*a.worker)
+    # every test file's apps get a TMPDIR of their own under one folder of this run, removed at its end
+    # (a killed app leaves its stderr log there, never in the shared temporary folder)
+    root = tempfile.mkdtemp(prefix="ideil-pty-tmp.", dir="/tmp" if sys.platform == "darwin" else None)
+    os.environ[TMP_ROOT_VAR] = root
+    try:
+        return run(a)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def run(a):
+    """The run of the suite for the parsed arguments `a` (`main`); returns the exit status."""
     t_start = time.time()
     tests = discover()
     order = [t.id() for t in tests]

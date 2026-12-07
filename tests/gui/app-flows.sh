@@ -1155,21 +1155,18 @@ PY
       w="$(mktemp -d /tmp/ideil-app-term.XXXXXX)"
       run terminal_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" "$w.run" ;;
     tmpfiles)  # per-process files in $TMPDIR: none left by a quit or a failed expect; stale ones go
-      td="${TMPDIR:-/tmp}"; td="${td%/}"; w="$(mktemp -d /tmp/ideil-app-tmp.XXXXXX)"
+      # (the flow's own TMPDIR: a file another run's process just left is not counted as this flow's)
+      w="$(mktemp -d /tmp/ideil-app-tmp.XXXXXX)"; td="$w/T"; mkdir -m 700 "$td"
       # a day-old file of a process that is gone (pid 4000000 > macOS's pid range), and a look-alike name
       touch -t 202001010000 "$td/ideil-gui-targets-4000000.txt" "$td/ideil-gui-targets-4000000x.txt"
       before="$(ls "$td" | grep '^ideil' | sort)"
-      run quick_quit "$w" "IDEIL_ENGINE=off" tests/fixtures/ok.lean
-      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off" \
+      run quick_quit "$w/q" "IDEIL_ENGINE=off TMPDIR=$td" tests/fixtures/ok.lean
+      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off TMPDIR=$td" \
         bash scripts/gui-drive.sh tests/gui/expect_fail.txt tests/fixtures/ok.lean >/dev/null 2>&1; ec=$?
       left="$(comm -13 <(echo "$before") <(ls "$td" | grep '^ideil' | sort) | grep -E '^ideil-gui-(targets|geometry|stderr)-[0-9]+\.(txt|log)$')"
-      # a file of a process that is still running is another instance's (a parallel suite of
-      # another worktree shares $TMPDIR), not one this flow's runs left behind
-      left="$(for f in $left; do p="${f##*-}"; p="${p%.*}"; kill -0 "$p" 2>/dev/null || echo "$f"; done)"
       if [ -e "$td/ideil-gui-targets-4000000.txt" ] || [ ! -e "$td/ideil-gui-targets-4000000x.txt" ] || [ -n "$left" ] || [ "$ec" != 3 ]; then
         echo "app-flows: FAIL (tmpfiles: stale kept=$([ -e "$td/ideil-gui-targets-4000000.txt" ] && echo yes || echo no), look-alike gone=$([ -e "$td/ideil-gui-targets-4000000x.txt" ] && echo no || echo yes), expect exit $ec, left: $left)"; fail=1
-      else summary="$summary tmpfiles:ok"; rm -rf "$w" "$w.run"; fi
-      rm -f "$td/ideil-gui-targets-4000000x.txt" ;;
+      else summary="$summary tmpfiles:ok"; rm -rf "$w"; fi ;;
     holes)  # a toast's hole in a docked page closes when the toast went while the page was hidden
       # (the empty dark box at the bottom right of a blueprint page): the toast's box, inside the page, in
       # the shot after must be the page's colour (as in the shot with the toast, just above the box), not

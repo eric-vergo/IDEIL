@@ -20,7 +20,8 @@
 #    `gui-<k>` stages run them, each under a home that must stay empty; the step fails when a shard
 #    fails or the claims do not cover every untimed unit (no retry: a shard holds no timing unit).
 #    Each shard runs with a TMPDIR of its own, which must hold no `ideil-<digits>-<digits>` folder
-#    (Ideil.Rt.IO.createTempDir's) when the shards end. Every time, also the step tmp-leak: the test
+#    (Ideil.Rt.IO.createTempDir's) and no file of one process (`ideil-stderr-<pid>.log` and the like) when the
+#    shards end. Every time, also the step tmp-leak: the test
 #    mains that end with a failed check or an error leave no such folder either (tmp_leak).
 #    Each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
@@ -147,11 +148,16 @@ stub_suite() {
   return "$bad"
 }
 
-# tmp_left <dir>: the names of the folders `ideil-<digits>-<digits>` (Ideil.Rt.IO.createTempDir's) directly in <dir>,
+# tmp_left <dir>: the names of the folders `ideil-<digits>-<digits>` (Ideil.Rt.IO.createTempDir's) and of the files of
+# one process (`ideil-stderr-<pid>.log`, `ideil-gui-stderr-<pid>.log`, `ideil-gui-targets-<pid>.txt`,
+# `ideil-gui-geometry-<pid>.txt`, a log also `…-<pid>-<k>.log`: Ideil.UI.Launch.processFilePid?) directly in <dir>,
 # space-separated (empty: none)
 tmp_left() {
-  find "$1" -mindepth 1 -maxdepth 1 -type d -name 'ideil-*' 2>/dev/null | sed 's|.*/||' |
-    grep -E '^ideil-[0-9]+-[0-9]+$' | tr '\n' ' ' | sed 's/ $//'
+  { find "$1" -mindepth 1 -maxdepth 1 -type d -name 'ideil-*' 2>/dev/null | sed 's|.*/||' |
+      grep -E '^ideil-[0-9]+-[0-9]+$'
+    find "$1" -mindepth 1 -maxdepth 1 -type f -name 'ideil-*' 2>/dev/null | sed 's|.*/||' |
+      grep -E '^ideil-((gui-)?stderr-[0-9]+(-[0-9]+)?\.log|gui-(targets|geometry)-[0-9]+\.txt)$'
+  } | tr '\n' ' ' | sed 's/ $//'
 }
 
 # tmp_leak <dir>: the test mains that end with a failed check (a unit name that names no unit) or an error (a
@@ -280,6 +286,13 @@ if [ "$selftest" = 1 ]; then
     { echo "selftest: a failed shard must fail the stub suite"; bad=1; }
   ( export PLANT_SKIP=1; stub_suite 2 "$logs/suite-gap" "$sb" ) >/dev/null &&
     { echo "selftest: a unit no shard claimed must fail the stub suite"; bad=1; }
+  # the leftovers of a TMPDIR: a temporary folder and the files of a process are named, other names are not
+  lt="$logs/left"; mkdir -p "$lt/ideil-12-34" "$lt/ideil-x-1"
+  touch "$lt/ideil-stderr-77.log" "$lt/ideil-stderr-77-2.log" "$lt/ideil-gui-geometry-5.txt" "$lt/ideil-stderr-x.log" \
+    "$lt/other.log"
+  [ "$(tmp_left "$lt" | tr ' ' '\n' | sort | tr '\n' ' ')" = \
+    "ideil-12-34 ideil-gui-geometry-5.txt ideil-stderr-77-2.log ideil-stderr-77.log " ] ||
+    { echo "selftest: the leftovers of a TMPDIR are not named exactly: $(tmp_left "$lt")"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # every qa.sh stage is named here, as run every time, run when needed or left to a full `qa.sh --quick` run
