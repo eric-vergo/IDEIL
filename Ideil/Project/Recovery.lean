@@ -278,31 +278,66 @@ inductive IdState where
   | good (id : String)
   /-- Nothing. -/
   | missing
-  /-- A plain file that holds no id: damaged. -/
+  /-- A plain file that was read and holds no id: damaged. -/
   | damaged
+  /-- A plain file that cannot be read (its mode, an error of the read): not known to be
+  damaged, so it is left as it is. -/
+  | unreadable
   /-- A folder, a link or anything else that is not a plain file. -/
   | other
   deriving BEq, Repr
 
-/-- What is at `f` now: one read of its id, then one `lstat` when it holds none. -/
+/-- What is at `f` now: one read of it (`Rt.IO.readControl`), and its `lstat` when the read gave no
+bytes. A plain file larger than an id file can be is damaged; one whose open or read fails is
+unreadable. -/
 def idState (f : System.FilePath) : IO IdState := do
-  if let some t ← readHostId f then return .good t
-  match ← try pure (some (← Ideil.Rt.IO.lstat f).kind) catch _ => pure none with
-  | none => return .missing
-  | some .file => return .damaged
-  | some _ => return .other
+  match ← Ideil.Rt.IO.readControl f 64 with
+  | .ok b =>
+    let t := (Ideil.Rt.IO.decodeLossy b).trimAscii.toString
+    return if goodHostId t then .good t else .damaged
+  | .absent => return .missing
+  | .refused _ =>
+    match ← try pure (some (← Ideil.Rt.IO.lstat f)) catch _ => pure none with
+    | none => return .missing
+    | some st =>
+      if st.kind != .file then return .other
+      return if st.size > 64 then .damaged else .unreadable
 
-/-- The most rounds of `storedHostId` before it gives up. -/
-def idRounds : Nat := 400
+/-- The most rounds of `storedHostId` before it gives up: about 0.2 s when another process holds
+the lock all along (each round waits 5 ms). Such a start keeps no id (`IdMiss.lockBusy`) instead of
+holding back the first frame. A lock is held only for one read and one write of the file. -/
+def idRounds : Nat := 32
+
+/-- Why `storedHostIdWhy` keeps no id in the file. -/
+inductive IdMiss where
+  /-- The file cannot be read: it is left as it is (`IdState.unreadable`). -/
+  | unreadable
+  /-- A folder, a link or anything else that is not a plain file is at the file's name. -/
+  | notPlain
+  /-- Another process held the lock beside the file for all of `idRounds`. -/
+  | lockBusy
+  /-- The file holds no id and the file system gives no lock, so it is not replaced. -/
+  | damagedNoLock
+  /-- The folder cannot be made or does not take the file. -/
+  | notWritable
+  deriving BEq, Repr
+
+/-- What the log says for `m`, after "no id can be kept". -/
+def IdMiss.text : IdMiss → String
+  | .unreadable => "the id file cannot be read"
+  | .notPlain => "something other than a plain file is at the id file's name"
+  | .lockBusy => "the lock beside the id file is held longer than the bound"
+  | .damagedNoLock => "the id file holds no id and its folder gives no file lock"
+  | .notWritable => "the id file's folder cannot be written"
 
 /-- The step of `storedHostId` that runs while the lock of the id file's folder is held: what is at
 `f` read once more (`idState`), and the write that this read alone decides. An id there is left as
 it is; nothing there takes a new id exclusively; a damaged file is replaced by a new id (said once
-on standard error); anything else is left. The files that killed writes left (`isIdLeftover`) are
+on standard error); anything else, an unreadable file too, is left. The files that killed writes left (`isIdLeftover`) are
 removed first. A write that fails leaves `f` as it was. -/
 def idStepLocked (f dir : System.FilePath) : IO Unit := do
   let st ← idState f
-  if st matches .good _ || st matches .other then return
+  if st matches .good _ || st matches .other || st matches .unreadable then return
   for n in ← Ideil.Rt.IO.listDir dir do
     if isIdLeftover n then try Ideil.Rt.IO.remove (dir / n) catch _ => pure ()
   try
@@ -312,7 +347,8 @@ def idStepLocked (f dir : System.FilePath) : IO Unit := do
   catch _ => pure ()
 
 /-- The id kept in the file `f` (`goodHostId`), or, when it holds none, a new random one
-(`randomHostId`) written there for this user only. `none` when no id can be kept there.
+(`randomHostId`) written there for this user only; the reason (`IdMiss`) when no id can be kept
+there.
 
 The guarantee, for every start of this IDEiL on one id file: the result is the id that `f` holds
 when the start's decision ends (the last read of `f`), and once `f` holds an id, no start replaces
@@ -320,61 +356,77 @@ or removes it. Thus starts at the same moment, in one process or in many, all ge
 `f` keeps. The steps of each round:
 
 1. Read what is at `f` (`idState`): an id there is the result; a folder, a link or anything else
-   that is not a plain file means that no id can be kept (`none`).
+   that is not a plain file means that no id can be kept (`notPlain`), and so does a plain file
+   that cannot be read, which is left as it is (`unreadable`: it is not known to be damaged).
 2. Else take the lock of the folder (`withIdLock`) and run `idStepLocked`, whose write only the
    read made under the lock decides. Thus only the holder of the lock replaces a file, and only a
    file that it read as damaged while it held the lock; nothing else removes `f`.
 3. When another process holds the lock, wait 5 ms. When the file system gives no lock, write a new
    id only into an empty name, exclusively (`Rt.IO.renameExclusive`), and give up on a damaged
-   file (`none`).
+   file (`damagedNoLock`).
 
-Then the next round reads `f` again. After `idRounds` rounds without an id, the result is `none`.
-`beforeLock` runs in each round just before the lock is asked for; the tests use it to let another
-start run there. -/
-def storedHostId (f : System.FilePath) (beforeLock : IO Unit := pure ()) :
-    IO (Option String) := do
-  if let some t ← readHostId f then return some t
+Then the next round reads `f` again. After `idRounds` rounds without an id, the result is
+`lockBusy` when the lock was busy in the last round. `beforeLock` runs in each round just before
+the lock is asked for; the tests use it to let another start run there. -/
+def storedHostIdWhy (f : System.FilePath) (beforeLock : IO Unit := pure ()) :
+    IO (Except IdMiss String) := do
+  if let some t ← readHostId f then return .ok t
   try
-    let some dir := f.parent | return none
+    let some dir := f.parent | return .error .notWritable
     if let some up := dir.parent then Ideil.Rt.IO.mkdirAll up
     unless ← Ideil.Rt.IO.isDir dir do
       try Ideil.Rt.IO.mkdir dir 0o700 catch e => unless ← Ideil.Rt.IO.isDir dir do throw e
+    let mut busy := false
     for _ in [0:idRounds] do
       let st ← idState f
       match st with
-      | .good t => return some t
-      | .other => return none
+      | .good t => return .ok t
+      | .other => return .error .notPlain
+      | .unreadable => return .error .unreadable
       | _ => pure ()
       beforeLock
+      busy := false
       match ← withIdLock dir (idStepLocked f dir) with
       | .ran => pure ()
-      | .busy => IO.sleep 5
+      | .busy =>
+        busy := true
+        IO.sleep 5
       | .unavailable =>
-        if st == .damaged then return none
+        if st == .damaged then return .error .damagedNoLock
         try writeId f (← randomHostId) true
         catch _ =>
           -- (nothing there after a failed write: the folder takes no file)
-          if (← idState f) == .missing then return none
-    readHostId f
-  catch _ => return none
+          if (← idState f) == .missing then return .error .notWritable
+    match ← idState f with
+    | .good t => return .ok t
+    | .other => return .error .notPlain
+    | .unreadable => return .error .unreadable
+    | _ => return .error (if busy then .lockBusy else .notWritable)
+  catch _ => return .error .notWritable
+
+/-- The id of `storedHostIdWhy`, without the reason: `none` when no id can be kept in `f`. -/
+def storedHostId (f : System.FilePath) (beforeLock : IO Unit := pure ()) :
+    IO (Option String) :=
+  return (← storedHostIdWhy f beforeLock).toOption
 
 /-- This computer's id when its hardware UUID reads as `uuid`: `hostIdOf uuid`, or, when `uuid` is
-empty (the system cannot tell), the id kept in `idFile` (`storedHostId`), else a random one for
-this process alone; the second case and the third are said once on standard error. Never empty. -/
+empty (the system cannot tell), the id kept in `idFile` (`storedHostIdWhy`), else a random one for
+this process alone; the second case and the third are said once on standard error, the third with
+its cause (no home folder, or the `IdMiss`). Never empty. -/
 def hostIdFrom (uuid : String) : IO String := do
   if !uuid.isEmpty then return hostIdOf uuid
   let kept ← match ← idFile with
-    | some f => storedHostId f
-    | none => pure none
+    | some f => pure ((← storedHostIdWhy f).mapError IdMiss.text)
+    | none => pure (.error "there is no home folder")
   match kept with
-  | some t =>
+  | .ok t =>
     IO.eprintln s!"ideil: this computer's hardware id cannot be read; its recovery folders carry \
       the id kept in {(← idFile).getD ""}"
     return t
-  | none =>
-    IO.eprintln "ideil: this computer's hardware id cannot be read and no id can be kept; this \
-      process's recovery folders carry an id of their own, which other processes treat as \
-      another computer's"
+  | .error why =>
+    IO.eprintln s!"ideil: this computer's hardware id cannot be read and no id can be kept \
+      ({why}); this process's recovery folders carry an id of their own, which other processes \
+      treat as another computer's"
     randomHostId
 
 /-- The value of the test build's `hostId` hook that stands for a hardware UUID that cannot be

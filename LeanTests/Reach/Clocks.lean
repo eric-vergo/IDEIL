@@ -174,9 +174,10 @@ def ideilFileTimeFields : Array Name :=
 /-- The functions from which a clock or a timer is reachable but whose result does not depend on
 the reading, each with the reason. They are not sources, and the search does not go past them. -/
 def exclusions : Array (Name × String) := #[
-  (`Ideil.Project.Recovery.storedHostId,
-    "its 5 ms pause only spaces its tries for a lock that another start holds; it gives back the \
-    id that the file holds, or none after a count of tries (`idRounds`), never a reading"),
+  (`Ideil.Project.Recovery.storedHostIdWhy,
+    "its 5 ms pause spaces its tries for a lock that another start holds, and its count of tries \
+    (`idRounds`) is a time limit of about 0.2 s that matters only while another process holds \
+    the lock; it gives back the id that the file holds or why none is kept, never a reading"),
   (`Ideil.Rt.IO.writeDurable,
     "the clock only names its own temporary file (`durableTemp`), which it renames or removes \
     before it returns; it gives back whether the folder's entry was flushed, never a reading")]

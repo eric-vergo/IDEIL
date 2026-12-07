@@ -153,6 +153,13 @@ def idChildren (home : System.FilePath) (n : Nat) (mode : String := "print") :
 def kept (f : System.FilePath) : IO String :=
   try pure (← IO.FS.readFile f).trimAscii.toString catch _ => pure ""
 
+/-- Why `Recovery.storedHostIdWhy` kept no id (`none`: it gave an id). -/
+def whyOf (r : Except Ideil.Project.Recovery.IdMiss String) :
+    Option Ideil.Project.Recovery.IdMiss :=
+  match r with
+  | .error m => some m
+  | .ok _ => none
+
 /-- The names in the folder of `f` other than the id file and its lock: what a write left. -/
 def leftBeside (f : System.FilePath) : IO (Array String) := do
   let some d := f.parent | return #[]
@@ -307,6 +314,53 @@ def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["700", ro.toString] }
     check "computer's id: a folder that takes no file keeps no id; a good id already there is read"
       (r3.isNone && r4 == some good) s!"{r3} {r4}"
+    let w3 ← do
+      discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["700", ro.toString] }
+      IO.FS.removeFile (ro / "id")
+      discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["500", ro.toString] }
+      let w ← Ideil.Project.Recovery.storedHostIdWhy (ro / "id")
+      discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["700", ro.toString] }
+      pure w
+    check "computer's id: the reason for a folder that takes no file is that it cannot be written"
+      (whyOf w3 == some .notWritable) s!"{repr (whyOf w3)}"
+    -- a file that cannot be read (mode 000) holding a good id: left as it is, no id kept, the
+    -- reason said
+    let ur := tmp / "unreadable" / "host" / "id"
+    IO.FS.createDirAll (ur.parent.getD tmp)
+    IO.FS.writeFile ur (good ++ "\n")
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["000", ur.toString] }
+    let u1 ← Ideil.Project.Recovery.storedHostIdWhy ur
+    let u2 ← Ideil.Project.Recovery.storedHostIdWhy ur
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["600", ur.toString] }
+    check "computer's id: an id file that cannot be read is left as it is and keeps no id"
+      (whyOf u1 == some .unreadable && whyOf u2 == some .unreadable && (← kept ur) == good &&
+        (← leftBeside ur).isEmpty)
+      s!"{repr (whyOf u1)} {repr (whyOf u2)} {← kept ur} {← leftBeside ur}"
+    -- the lock held by another holder all along: a damaged file is left, the reason is the lock,
+    -- and the start gives up after its count of tries
+    let hl := tmp / "held-lock" / "host" / "id"
+    let hdir := hl.parent.getD tmp
+    IO.FS.createDirAll hdir
+    IO.FS.writeFile hl "DAMAGED\n"
+    IO.FS.writeFile (hdir / Ideil.Project.Recovery.idLockName) ""
+    let holder ← IO.FS.Handle.mk (hdir / Ideil.Project.Recovery.idLockName) .read
+    let held ← holder.tryLock
+    let tries ← IO.mkRef 0
+    let hw ← Ideil.Project.Recovery.storedHostIdWhy hl (beforeLock := tries.modify (· + 1))
+    holder.unlock
+    check "computer's id: a lock held all along: the damaged file is left, the reason is the \
+      lock, after the count of tries"
+      (held && whyOf hw == some .lockBusy && (← kept hl) == "DAMAGED" &&
+        (← tries.get) == Ideil.Project.Recovery.idRounds)
+      s!"{held} {repr (whyOf hw)} {← kept hl} {← tries.get}"
+    check "computer's id: each reason for keeping no id is said in words"
+      ([Ideil.Project.Recovery.IdMiss.unreadable, .notPlain, .lockBusy, .damagedNoLock,
+        .notWritable].map Ideil.Project.Recovery.IdMiss.text ==
+        ["the id file cannot be read",
+         "something other than a plain file is at the id file's name",
+         "the lock beside the id file is held longer than the bound",
+         "the id file holds no id and its folder gives no file lock",
+         "the id file's folder cannot be written"]) ""
     -- a file that cannot be kept: a folder where the file should be
     let g := tmp / "blocked" / "id"
     IO.FS.createDirAll g
