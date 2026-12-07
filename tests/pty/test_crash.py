@@ -33,7 +33,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, ROOT, SCRATCH_HOME, copy_text, recovery_path  # noqa: E402
+from harness_py import App, ROOT, SCRATCH_HOME, copy_text, private_tmpdir, recovery_path  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 LEAVE_ALT = b"\x1b[?1049l"
@@ -630,14 +630,16 @@ class NoSettingsRecoveryTest(unittest.TestCase):
 
     def test_harness_gives_own_tmpdir(self):
         """A launch without a settings folder and without a TMPDIR of the test's gets this run's
-        scratch temporary folder (tests/pty/harness_py.py), so no run sees another's copies."""
+        private temporary folder (tests/pty/harness_py.py `private_tmpdir`), so no run sees
+        another's copies."""
+        own = os.path.realpath(private_tmpdir()) + "/"
         place = lambda: recovery_path(self.path, {"IDEIL_HOME": "off"})  # noqa: E731
-        self.assertTrue(place().startswith(os.path.realpath(SCRATCH_HOME) + "/"), place())
+        self.assertTrue(place().startswith(own), place())
         a = self.open({"IDEIL_HOME": "off"})
         a.send_keys("-- unsaved")
         a.wait_until(lambda x: os.path.exists(place()), "the copy in the run's folder", 10)
         copy = place()
-        self.assertTrue(copy.startswith(os.path.realpath(SCRATCH_HOME) + "/"), copy)
+        self.assertTrue(copy.startswith(own), copy)
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
         shutil.rmtree(os.path.dirname(copy))

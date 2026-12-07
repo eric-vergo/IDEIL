@@ -82,6 +82,10 @@ ENGINE_WORKERS = ("ideil-engine-rt", "ideil-engine")
 # HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
 # starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
 SCRATCH_HOME = home_isolate.isolate()
+# Every process the tests start, the app through `App` or another way, inherits a private TMPDIR
+# (`private_tmpdir`), never the per-user temporary folder of the caller: what a killed process leaves
+# there goes with the run. A test that needs the shared folder unsets TMPDIR itself and cleans up.
+os.environ["TMPDIR"] = private_tmpdir()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
 # overflows the status bar and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
@@ -255,11 +259,12 @@ class App:
         # real default. docs/design/keys-and-menus.md.
         if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
             e["IDEIL_COMMAND_BAR"] = "on" if e.get("IDEIL_CHROME") == "on" else "off"
-        # With no settings folder IDEiL keeps crash-recovery copies in the per-user temporary
-        # folder ($TMPDIR): a launch without one gets this run's scratch folder unless the test
-        # names or removes TMPDIR itself, so no test sees another run's copies (`run_tmpdir`).
-        if no_settings_folder(e) and "TMPDIR" not in (env or {}):
-            e["TMPDIR"] = run_tmpdir()
+        # Every launch gets a private TMPDIR (`private_tmpdir`) unless the test names or removes
+        # TMPDIR itself, whatever its settings folder: a killed app's stderr log, and with no
+        # settings folder its crash-recovery copies, go there and are removed with it, and no test
+        # sees another run's files.
+        if "TMPDIR" not in (env or {}):
+            e["TMPDIR"] = private_tmpdir()
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
@@ -605,6 +610,17 @@ def run_tmpdir():
     return _RUN_TMPDIR[0]
 
 
+def private_tmpdir():
+    """The private TMPDIR of every process this suite starts: the folder of the running test file
+    when tests/pty/run_par.py runs it (its TMPDIR, inside the run's folder `IDEIL_PTY_TMP_ROOT`,
+    which the runner removes at its end), else `run_tmpdir()` (removed with the scratch home)."""
+    root = os.environ.get("IDEIL_PTY_TMP_ROOT")
+    t = os.environ.get("TMPDIR")
+    if root and t and os.path.realpath(t).startswith(os.path.realpath(root) + os.sep):
+        return t
+    return run_tmpdir()
+
+
 def user_temp_dir(e):
     """The per-user temporary folder of an app started with the environment `e`, as the app
     finds it (`ideil_user_temp_dir` in c/ideil_errlog.c): the real path of $TMPDIR when that is a
@@ -632,7 +648,7 @@ def user_temp_dir(e):
 def recovery_folder(env=None):
     """The recovery folder of an app started with `env` over this process's environment (a value
     of None counts as unset): `<settings folder>/recover` (`settings_folder`), else `<per-user
-    temporary folder>/ideil-recover` (`user_temp_dir`, with the TMPDIR `App` gives such a launch);
+    temporary folder>/ideil-recover` (`user_temp_dir`, with the TMPDIR `App` gives a launch);
     None when there is none. Each instance keeps its copies in a folder of its own inside it
     (`instance_folders`); copies of no instance lie in it directly."""
     e = dict(os.environ)
@@ -643,7 +659,7 @@ def recovery_folder(env=None):
     if d is not None:
         return os.path.join(d, "recover")
     if "TMPDIR" not in (env or {}):
-        e["TMPDIR"] = run_tmpdir()
+        e["TMPDIR"] = private_tmpdir()
     t = user_temp_dir(e)
     return None if t is None else os.path.join(t, "ideil-recover")
 

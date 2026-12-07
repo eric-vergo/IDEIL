@@ -25,9 +25,10 @@
 #    mains that end with a failed check or an error leave no such folder either (tmp_leak).
 #    Each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
-#    piped into `tail` still fails when the command fails). After them, the step leftovers: no folder that
-#    scripts/gui-drive.sh made for them is left (GUI_DRIVE_MADE records each), and no new file of an ended
-#    process is in the per-user temporary folder (where a test with TMPDIR unset writes).
+#    piped into `tail` still fails when the command fails), each with a private TMPDIR of its own. After them, the
+#    step leftovers: no folder that scripts/gui-drive.sh made for them is left (GUI_DRIVE_MADE records each), and
+#    the tests' private TMPDIRs hold no temporary folder and no file of one process. The shared per-user temporary
+#    folder is not read: another checkout's run may write there at the same time.
 #    A flow of tests/gui/app-flows.sh takes its output folder first: --test "bash tests/gui/app-flows.sh
 #    /tmp/<ID>-app replay codesite" (the runner refuses a flow's name in that place).
 #    Every time, also the engine suite's `lookup` lane (step engine-lookup): `ideil-engine` on the
@@ -162,22 +163,21 @@ tmp_left() {
   } | tr '\n' ' ' | sed 's/ $//'
 }
 
-# left_after <record> <user tmp> <names before>: status 1 when a folder that <record> lists still exists, or when the
-# per-user temporary folder holds a file of one process (tmp_left) that was not there before and whose process ended
+# left_after <record> <dir>...: status 1 when a folder that <record> lists still exists, or when one of the private
+# TMPDIRs <dir> that the gate gave its tests holds a temporary folder or a file of one process (tmp_left). The shared
+# per-user temporary folder is not read: another checkout's run can leave files there at any time, and every test
+# the gate runs has a TMPDIR of its own (the one test that unsets TMPDIR on purpose checks that folder itself)
 left_after() {
-  local bad=0 f n pid
+  local bad=0 f d n
   while IFS= read -r f; do
     [ -n "$f" ] && [ -e "$f" ] && { echo "leftovers: a runner's folder is left: $f"; bad=1; }
   done < "$1"
-  if [ -n "$2" ]; then
-    for n in $(tmp_left "$2"); do
-      case " $3 " in *" $n "*) continue ;; esac
-      pid="$(echo "$n" | sed -nE 's/^ideil-(gui-)?[a-z]+-([0-9]+)(-[0-9]+)?\.(log|txt)$/\2/p')"
-      [ -z "$pid" ] && continue  # a folder: the record above is the check of the runners' folders
-      kill -0 "$pid" 2>/dev/null && continue
-      echo "leftovers: a file of an ended process is left in the per-user temporary folder: $2$n"; bad=1
+  shift
+  for d in "$@"; do
+    for n in $(tmp_left "$d"); do
+      echo "leftovers: a test left this in its private temporary folder: $d/$n"; bad=1
     done
-  fi
+  done
   [ "$bad" = 0 ] && echo "leftovers: none"
   return "$bad"
 }
@@ -316,17 +316,24 @@ if [ "$selftest" = 1 ]; then
   [ "$(tmp_left "$lt" | tr ' ' '\n' | sort | tr '\n' ' ')" = \
     "ideil-12-34 ideil-gui-drive.aB3dE9 ideil-gui-drive.aB3dE9.run ideil-gui-geometry-5.txt ideil-gui-stderr-8-1.log ideil-stderr-77-2.log ideil-stderr-77.log " ] ||
     { echo "selftest: the leftovers of a TMPDIR are not named exactly: $(tmp_left "$lt")"; bad=1; }
-  # a runner's recorded folder that is gone passes, one that is left fails; a new file of an ended process in the
-  # per-user folder fails, one that was there before passes
+  # a runner's recorded folder that is gone passes, one that is left fails; a file left in a test's private TMPDIR
+  # fails, a clean one passes; a file of an unrelated process in the shared folder is not read, even when that
+  # process ends while the step runs
   printf '%s\n' "$lt/no-such-folder" > "$lt/made.txt"
-  left_after "$lt/made.txt" "" "" >/dev/null || { echo "selftest: a removed runner's folder was reported"; bad=1; }
+  left_after "$lt/made.txt" >/dev/null || { echo "selftest: a removed runner's folder was reported"; bad=1; }
   echo "$lt/ideil-x-1" >> "$lt/made.txt"
-  left_after "$lt/made.txt" "" "" >/dev/null && { echo "selftest: a runner's folder left was not reported"; bad=1; }
+  left_after "$lt/made.txt" >/dev/null && { echo "selftest: a runner's folder left was not reported"; bad=1; }
   : > "$lt/made.txt"
-  left_after "$lt/made.txt" "$lt/" "ideil-stderr-77.log ideil-stderr-77-2.log ideil-gui-geometry-5.txt" >/dev/null &&
-    { echo "selftest: a new file of an ended process was not reported"; bad=1; }
-  left_after "$lt/made.txt" "$lt/" "$(tmp_left "$lt")" >/dev/null ||
-    { echo "selftest: a file that was there before was reported"; bad=1; }
+  left_after "$lt/made.txt" "$lt" >/dev/null && { echo "selftest: a file left in a private TMPDIR was not reported"; bad=1; }
+  mkdir -m 700 "$lt/clean"
+  left_after "$lt/made.txt" "$lt/clean" >/dev/null || { echo "selftest: a clean private TMPDIR was reported"; bad=1; }
+  # (a stand-in for the shared folder, also the caller's TMPDIR; a process that ends while the step runs)
+  mkdir -m 700 "$lt/shared"; sleep 1 & other=$!; : >"$lt/shared/ideil-stderr-$other.log"
+  TMPDIR="$lt/shared" left_after "$lt/made.txt" "$lt/clean" >/dev/null ||
+    { echo "selftest: another process's file in the shared folder was reported"; bad=1; }
+  wait "$other"
+  TMPDIR="$lt/shared" left_after "$lt/made.txt" "$lt/clean" >/dev/null ||
+    { echo "selftest: another ended process's file in the shared folder was reported"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # every qa.sh stage is named here, as run every time, run when needed or left to a full `qa.sh --quick` run
@@ -387,19 +394,17 @@ cover "$SUITE_STAGES"
 # is removed first, so the lane runs as in a fresh worktree and must make that folder itself.
 step engine-lookup bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
   rm -rf .lake/engine-test-out && ENGINE_LANE=lookup bash tests/engine/run.sh'
-# the change's own tests; every folder scripts/gui-drive.sh makes for them is recorded (GUI_DRIVE_MADE), and the
-# per-user temporary folder's leftovers of one process are listed before them
+# the change's own tests, each with a private TMPDIR of its own (made here); every folder scripts/gui-drive.sh makes
+# for them is recorded (GUI_DRIVE_MADE)
 export GUI_DRIVE_MADE="$logs/gui-drive-made.txt"; : > "$GUI_DRIVE_MADE"
-user_tmp="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)"
-before_user="$( [ -n "$user_tmp" ] && tmp_left "$user_tmp")"
-n=0
+n=0; test_tmps=()
 for t in "${tests[@]+"${tests[@]}"}"; do
-  n=$((n + 1)); step "test-$n" bash -o pipefail -c "$t"
+  n=$((n + 1)); rm -rf "$logs/tmp-test-$n"; mkdir -m 700 "$logs/tmp-test-$n"; test_tmps+=("$logs/tmp-test-$n")
+  step "test-$n" env TMPDIR="$logs/tmp-test-$n" bash -o pipefail -c "$t"
 done
 # no runner's folder left after the tests (a failed run keeps its own, named in its log, and fails its step too), and
-# no new file of one process left in the per-user temporary folder by a process that ended (a test that runs with
-# TMPDIR unset writes there; another checkout's run at the same time can leave one too, so the names are listed)
-step leftovers left_after "$GUI_DRIVE_MADE" "$user_tmp" "$before_user"
+# nothing left in the tests' private TMPDIRs; the shared per-user temporary folder is not read (left_after)
+step leftovers left_after "$GUI_DRIVE_MADE" "${test_tmps[@]+"${test_tmps[@]}"}"
 step style bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
 step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand-check.sh'
 step purity bash scripts/purity-check.sh

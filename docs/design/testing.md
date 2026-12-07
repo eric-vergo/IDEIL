@@ -106,7 +106,16 @@ stub and unit mains on a unit name that names no unit and on a malformed shard, 
 its own, and fails when one leaves such a folder. A process that is killed still leaves its one
 folder; the settings writer that the settings files' checks kill on purpose runs before the folder is
 made. The gate compares only the folders of its own `TMPDIR`s and removes only those; the folders other
-runs left in the user's temporary folder are not touched.
+runs left in the user's temporary folder are not touched. The same holds for the gate's own tests
+(`--test`): each runs with a private `TMPDIR` (`/tmp/<ID>-gate/tmp-test-<n>`), and the `leftovers`
+step fails when one of those folders holds a temporary folder or a file of one process, or when a
+folder `scripts/gui-drive.sh` recorded is left. The shared per-user temporary folder is not read
+(the alternative, a new file there whose process ended, failed a gate at random when another
+checkout ran its terminal or crash tests at the same time). The terminal harness gives every
+process a test starts a private `TMPDIR` too (`private_tmpdir` in `tests/pty/harness_py.py`: the
+test file's folder under `tests/pty/run_par.py`, else the scratch home's `tmp/`), whatever its
+settings folder; the one test that unsets `TMPDIR` on purpose (the stderr logs without a
+`TMPDIR`, `tests/pty/test_crash.py`) removes what it makes in the shared folder itself.
 
 **Background instances.** With `IDEIL_GUI_BACKGROUND=1`, which `scripts/gui-drive.sh`,
 `scripts/reference-shots.sh` and `tests/gui/golden.sh` set, `c/ideil_gui_bg.m` replaces at load time, through

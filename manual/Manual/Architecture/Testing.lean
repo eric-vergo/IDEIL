@@ -817,9 +817,16 @@ Each Lean test main keeps its scratch files in one folder in `$TMPDIR` and remov
 also after a failed check or an error (`withScratch` in {file}`LeanTests/Support/Check.lean`). The
 gate runs each shard of the stub suite with a `TMPDIR` of its own and fails when a shard leaves a
 temporary folder or a file of one process (`ideil-stderr-<pid>.log` and the like) there. The
-terminal runner ({file}`tests/pty/run_par.py`) gives each test file a `TMPDIR` of its own and
-removes it when the run ends. {file}`scripts/gui-drive.sh` gives each GUI run the `tmp/` folder of
-its scratch home. Thus a killed instance leaves no file in the shared temporary folder.
+terminal harness ({file}`tests/pty/harness_py.py`, `private_tmpdir`) gives each process that a test
+starts a `TMPDIR` of its own, whatever its settings folder: the folder of the test file when the
+runner ({file}`tests/pty/run_par.py`) runs it, which the runner removes when the run ends, else
+the `tmp/` folder of the scratch home. {file}`scripts/gui-drive.sh` gives each GUI run the `tmp/`
+folder of its scratch home. Thus a killed instance leaves no file in the shared temporary folder.
+The one exception is a test that unsets `TMPDIR` on purpose (the stderr logs without a `TMPDIR`
+in {file}`tests/pty/test_crash.py`); that test removes what it makes there. The gate gives each of
+its `--test` commands a private `TMPDIR` and checks only those folders and the folders it recorded
+for the GUI runs. It does not read the shared folder, because another checkout's run can write
+there at the same time.
 
 The load guard reads the 1-minute load average before and after each attempt of a timing unit, and
 uses the larger value (`sampledAround`). A latency bound checked outside the timing stages goes
