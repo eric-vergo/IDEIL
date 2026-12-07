@@ -77,7 +77,10 @@
 # file is a fault), the copied data against the phase-A manifest, BUILD-OUTPUTS.json against the
 # bundle, every file of the chapter against the pages the verdict gives (proved-pages.py same); the
 # disk image built (scripts/dmg-build.sh with the checked picture), attached read-only
-# and checked the same way; only then the image's SHA-256 is printed.
+# and checked the same way; only then the image's SHA-256 is printed. In release mode the chapter
+# is also checked with the reader's own command, as the chapter's first page gives it (from the
+# release checkout: proved-pages.py same on the bundle's manual with manual/proved-chapter.json
+# --origin release --tree TREE).
 # Release mode before the phases: scripts/tree-export.py writes this checkout's HEAD into <folder>
 # (attribute-free), one commit of exactly those files with the given name, e-mail, date and
 # message and no setting of the machine (the same export and values give the same hash anywhere),
@@ -85,8 +88,11 @@
 # only from their git objects. It never pushes, adds no remote, publishes nothing, installs nothing
 # and never opens the app.
 # --final-check: the final verification again, on a bundle or a disk image (attached read-only)
-# that a release made: SEALED's manifest has DIGEST and says PASS for COMMIT, every program is
-# the checked one, the copied data are as the phase-A MANIFEST (the release's logs keep it) lists.
+# that a release made, run from the release's checkout (which holds COMMIT): SEALED's manifest has
+# DIGEST and says PASS for COMMIT, every program is the checked one, the copied data are as the
+# phase-A MANIFEST lists, and the chapter is the verdict's for COMMIT's source tree. The release
+# keeps that manifest in its logs folder (<logs>/phase-a.manifest), prints the whole command at its
+# end, and runs it itself on the image and on the bundle after its clean-up.
 # --selftest: the checks of this script on scratch files (the normalised comparison across a
 # re-signature, the Mach-O inventory, the sandbox's denials (writes, reads, services, signals,
 # programs, every setuid program of the system), the phase-A exit check, the clean-up raced by a
@@ -303,8 +309,14 @@ final_check() {
   [ "${PIPESTATUS[0]}" = 0 ] || return 1
   if [ -d "$1/Contents/Resources/docs/html-multi" ]; then
     "${PP[@]}" same "$1/Contents/Resources/docs/html-multi" "$sealed/out/proved-chapter.json" --origin "$origin" \
-      | /usr/bin/sed 's/^/   /'
+      ${ptree[@]+"${ptree[@]}"} | /usr/bin/sed 's/^/   /'
     [ "${PIPESTATUS[0]}" = 0 ] || return 1
+    if [ "$origin" = release ]; then
+      # the reader's check, exactly as the chapter's first page gives it, from the release checkout
+      (cd "$ck" && /usr/bin/python3 -I -S scripts/proved-pages.py same "$1/Contents/Resources/docs/html-multi" \
+        manual/proved-chapter.json --origin release --tree "$tree") | /usr/bin/sed 's/^/   the reader check: /'
+      [ "${PIPESTATUS[0]}" = 0 ] || return 1
+    fi
   fi
   echo "   every program as SEAL lists it (normalised) and signed as SIGNING states, the data as the phase-A manifest lists it"
 }
@@ -318,6 +330,8 @@ final_check() {
 # left. The logs stay and are named.
 finish() {
   local tmp; tmp="$(rl_user_tmp)"
+  [ -z "${finished:-}" ] || return 0
+  finished=1
   [ "${R%/*}" = "$tmp" ] && [[ "${R##*/}" =~ ^ideil-release\.[A-Za-z0-9]{6}$ ]] && [ -d "$R" ] && [ ! -L "$R" ] \
     && [ -f "$R/.sealed-build" ] || return 0
   "${RD[@]}" remove "$R" a | /usr/bin/sed 's/^/release-build: clean-up: /'
@@ -595,6 +609,10 @@ PY
 recheck_release() {
   local target="$1" ed="${6:-}" rc mnt T
   sealed="$2"; C="$(cd "$(/usr/bin/dirname "$5")" && pwd -P)"; sign="$IDEIL_SIGN"; ck="$root"; origin=release
+  tree="$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 /usr/bin/git -C "$root" -c core.hooksPath=/dev/null \
+    -c core.fsmonitor=false rev-parse --verify --end-of-options "$4^{tree}" 2>/dev/null)" \
+    || { echo "release-build: FAIL (this checkout does not hold the commit $4; run the check from the release's checkout)"; return 1; }
+  ptree=(--tree "$tree")
   [ "$(/usr/bin/basename "$5")" = phase-a.manifest ] || { T="$(rl_private_dir "$(rl_user_tmp)" ideil-final)"; /bin/cp "$5" "$T/phase-a.manifest"; C="$T"; }
   /bin/bash "$here/sealed-build.sh" verify "$sealed" --commit "$4" --digest "$3" "${bundle_programs[@]#*=}" \
     .lake/build/bin/ideil-product | /usr/bin/sed 's/^/   /'
@@ -694,7 +712,8 @@ if [ "$mode" = release ]; then
   commit="$(clean_git rev-parse HEAD)"
   [ "$(clean_git ls-files | /usr/bin/wc -l | /usr/bin/tr -d ' ')" = "$(/usr/bin/find "$dest" -path "$dest/.git" -prune -o \( -type f -o -type l \) -print | /usr/bin/wc -l | /usr/bin/tr -d ' ')" ] \
     || fail "the commit does not hold exactly the exported files"
-  echo "release-build: commit $commit ($(clean_git ls-files | /usr/bin/wc -l | /usr/bin/tr -d ' ') files; tree $(clean_git rev-parse 'HEAD^{tree}'))"
+  tree="$(clean_git rev-parse 'HEAD^{tree}')"; ptree=(--tree "$tree")
+  echo "release-build: commit $commit ($(clean_git ls-files | /usr/bin/wc -l | /usr/bin/tr -d ' ') files; tree $tree)"
   # the trusted scripts this run uses are the commit's (compared with HEAD before anything ran, and
   # again with the commit made from HEAD's export)
   tb2="$(trusted_base check "$dest" "$commit" 2>&1)" && [ "${tb2%% *}" = "$trusted" ] \
@@ -797,6 +816,8 @@ left="$(IFS=:; rl_left_processes "$token" "$A" $([ "$mode" = bundle ] && echo "$
 "${RD[@]}" take "$A/out" "$C/data" "$C/phase-a.manifest" | /usr/bin/sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || fail "phase A's output is not a tree the release takes"
 pa_sum="$(sha "$C/phase-a.manifest")"
+# a copy kept with the logs, which the clean-up leaves: `--final-check` reads it after the release
+/bin/cp "$C/phase-a.manifest" "$R/logs/phase-a.manifest" || fail "the copy of the phase-A manifest"
 echo "   phase A: manifest $pa_sum; no process left that the exit check sees; $(( $(/bin/date +%s) - t_a )) s"
 
 if [ "$flavour" = product ]; then
@@ -871,7 +892,7 @@ if [ "$nobooks" = 0 ]; then /bin/mkdir -p "$res_dir/books" && /bin/cp -R "$data/
 if [ "$docs" = 1 ]; then
   # the Proved Properties chapter: phase A's chapter folder removed from the bundle's copy (whatever
   # it holds, in any letter case), every page written from the verdict (no script, nothing loaded)
-  "${PP[@]}" install "$res_dir/docs/html-multi" "$chapter" --origin "$origin" | /usr/bin/sed 's/^/   /'
+  "${PP[@]}" install "$res_dir/docs/html-multi" "$chapter" --origin "$origin" ${ptree[@]+"${ptree[@]}"} | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || fail "the Proved Properties chapter"
 fi
 # the identity and the Source links, only in the files the phase-A manifest lists
@@ -956,6 +977,7 @@ fi
 step "the release"
 echo "release-build: trusted  $trusted (the trusted base; compare it with the reviewed commit's: --trusted-digest)"
 echo "release-build: commit   $commit"
+[ "$mode" = release ] && echo "release-build: tree     $tree (the source tree; the chapter's first page names it)"
 echo "release-build: sealed   $sealed (seal $seal_digest)"
 echo "release-build: phase A  manifest $pa_sum"
 echo "release-build: identity $id"
@@ -963,7 +985,19 @@ echo "release-build: bundle   $app ($(/usr/bin/du -sk "$app" | /usr/bin/awk '{pr
 echo "release-build: binary   $app/Contents/MacOS/IDEiL: $(size_hash "$macos/IDEiL")"
 [ -n "${img:-}" ] && echo "release-build: image    $img: $(size_hash "$img")"
 echo "release-build: times    phase A $(( t_b - t_a )) s, phase B $(( t_c - t_b )) s, phase C $(( $(/bin/date +%s) - t_c )) s, all $(( $(/bin/date +%s) - t_all )) s"
-echo "release-build: logs     $R/logs"
+echo "release-build: logs     $R/logs (with phase-a.manifest)"
+if [ "$mode" = release ]; then
+  # the final verification again, as an operator runs it after the release: after the clean-up, from
+  # the release checkout, with the manifest kept in the logs, in a clean environment
+  finish
+  for artifact in "$img" "$app"; do
+    rc_args=("$artifact" "$sealed" "$seal_digest" "$commit" "$R/logs/phase-a.manifest")
+    [ "$artifact" = "$app" ] && rc_args+=("$out/ideil")
+    echo "release-build: recheck  (cd $ck && bash scripts/release-build.sh --final-check ${rc_args[*]})"
+    /usr/bin/env -i /bin/bash "$ck/scripts/release-build.sh" --final-check "${rc_args[@]}" | /usr/bin/sed 's/^/   /'
+    [ "${PIPESTATUS[0]}" = 0 ] || fail "the final check run again after the release ($artifact)"
+  done
+fi
 echo "release-build: DONE (nothing pushed, published or installed; signed ${sign/#-/ad hoc})"
 }
 
