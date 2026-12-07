@@ -150,9 +150,10 @@ tag := "help-menu"
   each group are also the same as the pages of the published chapter for the same source tree. The
   first page differs in its first paragraph. The first page of the chapter says who wrote it.
   In a bundle of a checkout or a test bundle, it says that the bundle is not a release. A page can
-  show a check mark in its own content. That mark is part of the page, not a statement of the app. The other pages of the
-  manual are documentation, not checked claims. Another page can show a link with the same name
-  that goes to a different page. Thus use this command to open the chapter.
+  show a check mark in its own content. That mark is part of the page, not a statement of the
+  app. The other pages of the manual are documentation, not checked claims. Another page can
+  show a link with the same name that goes to a different page. Thus use this command to open
+  the chapter.
 
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
 
