@@ -34,6 +34,7 @@ import Lean
 import Ideil.Rt.Permit
 import Ideil.Rt.TestHooks
 import Ideil.UI.EngineBridge.Guard
+import Ideil.Project.Recovery
 
 namespace Ideil.Project
 /-- A second binding of the C start under another name. -/
@@ -160,10 +161,20 @@ def plantOpenLine : IO Unit := do discard <| output { cmd := "lake" }
 /-- Named like a helper of a listed declaration. -/
 def Ideil.Rt.Proc.psSample.extra (root : System.FilePath) : IO Unit := do
   discard <| Ideil.Rt.IO.runUngated { cmd := "lake", cwd := root }
+
+namespace Ideil.UI
+/-- A folder under the recovery folder removed by its path, past `Recovery.ours?`. -/
+def plantRecoveryRemove (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then Ideil.Rt.IO.remove p
+/-- Control: the same folder removed through `Recovery.ours?`. -/
+def okRecoveryRemove (p : System.FilePath) : IO Unit := do
+  if let some o ← Ideil.Project.Recovery.ours? p then o.removeDir
+end Ideil.UI
 "#
 
 /-- The Lean plants that must be reported: the report's tag and the declaration. -/
 def expected : List (String × String) := [
+  ("recovery", "Ideil.UI.plantRecoveryRemove"),
   ("start", "Ideil.Project.quietStart"), ("start", "Ideil.Project.plantGuillemets"),
   ("start", "Ideil.Project.rawStart"), ("load", "Ideil.Project.rawLoad"),
   ("extern", "Ideil.Project.rawStart"), ("extern", "Ideil.Project.rawLoad"),
@@ -189,7 +200,7 @@ def expected : List (String × String) := [
 /-- The controls that must not be reported. -/
 def controls : List String := [
   "Ideil.Project.okGated", "Ideil.Project.okAsked", "Ideil.Project.okRead",
-  "Ideil.Project.okFlat"]
+  "Ideil.Project.okFlat", "Ideil.UI.okRecoveryRemove"]
 
 /-- What the self-test adds to the lists: the two declarations named as flat. -/
 def allow : Array (String × Entry) := #[

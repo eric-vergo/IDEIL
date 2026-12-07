@@ -105,6 +105,38 @@ def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let me ← Ideil.Project.Recovery.hostIdFrom "0e5a-uuid"
     check "computer's id: a hardware UUID that can be read gives its hash, as before"
       (me == Ideil.Project.Recovery.hostIdOf "0e5a-uuid") me
+    -- a damaged file (upper-case digits, a wrong length, other text, nothing) is replaced once by a
+    -- new id, which the next start reads again
+    for (what, text, k) in [("upper-case digits", "AAAAAAAAAAAAAAAA\n", 1),
+        ("15 digits", "aaaaaaaaaaaaaaa\n", 2), ("17 digits", "aaaaaaaaaaaaaaaaa\n", 3),
+        ("other text", "not an id at all\n", 4), ("nothing", "", 5)] do
+      let h := tmp / s!"damaged-{k}" / "host" / "id"
+      IO.FS.createDirAll (h.parent.getD tmp)
+      IO.FS.writeFile h text
+      Ideil.Project.Recovery.idFileOverride.set (some h)
+      let x ← Ideil.Project.Recovery.hostIdFrom ""
+      let y ← Ideil.Project.Recovery.hostIdFrom ""
+      let now ← try pure (← IO.FS.readFile h).trimAscii.toString catch _ => pure ""
+      let left := (← System.FilePath.readDir (h.parent.getD tmp)).map (·.fileName)
+      check s!"computer's id: a file with {what} is replaced once by a new id, which the next start \
+        reads"
+        (Ideil.Project.Recovery.goodHostId x && x == y && now == x && left == #["id"])
+        s!"{x} {y} {now} {left}"
+    -- two starts at once on one damaged file end with one id (many rounds, four starts each)
+    let mut agree := true
+    let mut seen := ""
+    for k in [0:40] do
+      let h := tmp / s!"race-{k}" / "host" / "id"
+      IO.FS.createDirAll (h.parent.getD tmp)
+      IO.FS.writeFile h "DAMAGED\n"
+      let ts ← (List.range 4).mapM fun _ => IO.asTask (Ideil.Project.Recovery.storedHostId h)
+      let ids := ts.map fun t => match t.get with | .ok (some i) => i | _ => ""
+      let kept ← try pure (← IO.FS.readFile h).trimAscii.toString catch _ => pure ""
+      unless ids.all (· == kept) && Ideil.Project.Recovery.goodHostId kept do
+        agree := false
+        seen := s!"{ids} {kept}"
+    check "computer's id: starts at once on a damaged file all keep the one id the file holds"
+      agree seen
     -- a file that cannot be kept: a folder where the file should be
     let g := tmp / "blocked" / "id"
     IO.FS.createDirAll g
@@ -230,6 +262,12 @@ def orderChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       (gone && (← c.pathExists) && (← removeFailures.get).isEmpty) ""
     check "foreign: the marker never names another computer's copy"
       (marked && (← Ideil.Project.Recovery.readMarker rdir) == some #[]) ""
+    -- the removal of a copy that is gone, from another computer's empty folder, leaves the folder
+    let empty := rdir / s!"inst-{hostA}-8-1-0000abce"
+    IO.FS.createDirAll empty
+    let gone2 ← removeCopy (empty / "0000000000000000-z.lean")
+    check "foreign: another computer's empty instance folder stays after a removal in it"
+      (gone2 && (← empty.isDir)) ""
     -- another computer's copy that cannot be read is left where it is, not set aside
     let bad := rdir / s!"inst-{hostA}-7-1-0000abcd" / "0000000000000000-y.lean"
     IO.FS.writeFile bad "damaged"

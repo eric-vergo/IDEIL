@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.Reach.Allow
 import LeanTests.Reach.Clocks
 import LeanTests.Reach.Plants
+import LeanTests.Reach.RecoveryRule
 import LeanTests.Reach.Theorems
 
 /-!
@@ -110,12 +111,14 @@ structure Result where
   missing : Array (String × Name) := #[]
   /-- The compiler attributes. -/
   attrs : Array Attr := #[]
+  /-- The recovery rule's lines (`RecoveryRule.lines`). -/
+  recovery : Array String := #[]
 
 /-- Analyses the environment `w` against the classes `cs`. -/
 def analyse (w : World) (cs : Array Class) : Result := Id.run do
   let users := w.users
   let own := w.owners
-  let mut r : Result := { attrs := attrsOf w }
+  let mut r : Result := { attrs := attrsOf w, recovery := RecoveryRule.lines w }
   for c in cs do
     let (fs, missing) := findings w users own c
     r := { r with findings := r.findings ++ fs, missing := r.missing ++ missing.map ((c.name, ·)) }
@@ -126,7 +129,7 @@ def Result.lines (r : Result) : Array String :=
   r.findings.map (fun f => s!"F\t{f.cls}\t{f.module}\t{f.decl}\t{f.state}\t{f.recursive}\t\
     {" → ".intercalate (f.path.map fun n => (privateToUserName n).toString)}") ++
   r.missing.map (fun (c, n) => s!"M\t{c}\t{n}") ++
-  r.attrs.map fun a => s!"{a.tag}\t{a.module}\t{a.decl}\t{a.value}"
+  r.attrs.map (fun a => s!"{a.tag}\t{a.module}\t{a.decl}\t{a.value}") ++ r.recovery
 
 /-- A line of `Result.lines`, split. -/
 def fields (l : String) : List String := l.splitOn "\t"
@@ -168,6 +171,8 @@ def leanProblems (lines : Array String) (cs : Array Class) (cDefined : Std.HashS
   let mut found : Std.HashSet (String × String × String) := {}
   let mut externs : Std.HashSet (String × String) := {}
   let mut exports : Std.HashSet (String × String) := {}
+  let mut recovery : Std.HashSet (String × String) := {}
+  let mut changersSeen : Std.HashSet String := {}
   for l in lines do
     match fields l with
     | ["F", cls, m, d, state, recursive, path] =>
@@ -202,6 +207,13 @@ def leanProblems (lines : Array String) (cs : Array Class) (cDefined : Std.HashS
       unless axiomAllow.any (·.1.toString == d) do
         out := out.push s!"axiom: {m}: {d} is an axiom in a module of the product and {where_} \
           does not list it"
+    | ["R", m, d, r, c] =>
+      recovery := recovery.insert (m, d)
+      unless recoveryAllow.any (fun e => e.1.toString == m && e.2.1.toString == d) do
+        out := out.push s!"recovery: {m}: {d} refers to {r} and changes a path by itself ({c}): \
+          a recovery path is removed, renamed or written only through Recovery.ours? \
+          ({where_} lists a declaration whose write is not under the recovery folder)"
+    | ["RM", c] => changersSeen := changersSeen.insert c
     | _ => pure ()
   for c in cs do
     for e in c.allow do
@@ -212,6 +224,15 @@ def leanProblems (lines : Array String) (cs : Array Class) (cDefined : Std.HashS
     unless externs.contains (d.toString, sym) do
       out := out.push s!"extern: {d} with `{sym}` is named in {where_} but no such binding \
         exists (remove the entry)"
+  for (m, d, _) in recoveryAllow do
+    unless recovery.contains (m.toString, d.toString) do
+      out := out.push s!"recovery: {m}: {d} is named in {where_} but refers to no recovery \
+        function and changer any more (remove the entry)"
+  unless changersSeen.isEmpty do
+    for c in RecoveryRule.changers do
+      unless changersSeen.contains c.toString do
+        out := out.push s!"recovery: the changer {c} is in no environment checked (the name is \
+          stale: LeanTests/Reach/RecoveryRule.lean)"
   for (d, sym, _) in exportAllow do
     unless exports.contains (d.toString, sym) do
       out := out.push s!"export: {d} as `{sym}` is named in {where_} but no such export exists \

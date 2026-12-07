@@ -213,30 +213,61 @@ def randomHostId : IO String := do
   let bytes ← IO.getRandomBytes 8
   return Ideil.Core.Hex.hexLower (bytes.foldl (fun n b => n * 256 + b.toNat) 0) 16
 
+/-- The id kept in the file `f`, when it holds one (`goodHostId`, after spaces and a line end are
+trimmed). -/
+def readHostId (f : System.FilePath) : IO (Option String) := do
+  match ← Ideil.Rt.IO.readControl f 64 with
+  | .ok b =>
+    let t := (Ideil.Rt.IO.decodeLossy b).trimAscii.toString
+    return if goodHostId t then some t else none
+  | _ => return none
+
+/-- Moves a damaged id file `f` (one that holds no `goodHostId`: upper-case digits, a wrong length,
+other text) out of the way, so that a new id can be written there exclusively. The file is first
+renamed to a name of its own, which only one process can do; when what it renamed is a good id
+after all (another process wrote one after this one read `f`), that id is put back unless a file is
+at `f` again. Nothing of another process's good id is lost: either it is back at `f`, or `f` holds a
+newer one. True when this process set a damaged file aside (and removed it). -/
+def setAsideDamagedId (f : System.FilePath) : IO Bool := do
+  let some dir := f.parent | return false
+  let aside := dir / s!".id.{← randomHostId}.damaged"
+  try Ideil.Rt.IO.renameExclusive f aside catch _ => return false
+  if (← readHostId aside).isSome then
+    try Ideil.Rt.IO.renameExclusive aside f catch _ => try Ideil.Rt.IO.remove aside catch _ => pure ()
+    return false
+  try Ideil.Rt.IO.remove aside catch _ => pure ()
+  return true
+
 /-- The id kept in the file `f` (`goodHostId`), or, when it holds none, a new random one
 (`randomHostId`) written there for this user only (the folder made with mode 0700, the file
 written to a temporary name with mode 0600, then renamed to `f` only when nothing is there, so two
-processes that start at once keep one id: the second reads the first's). `none` when no id can be
-kept there. -/
+processes that start at once keep one id: the second reads the first's). A file that holds no id
+(upper-case digits, a wrong length, other text) is replaced once (`setAsideDamagedId`), and the
+replacement is said once on standard error. `none` when no id can be kept there. -/
 def storedHostId (f : System.FilePath) : IO (Option String) := do
-  let readBack : IO (Option String) := do
-    match ← Ideil.Rt.IO.readControl f 64 with
-    | .ok b =>
-      let t := (Ideil.Rt.IO.decodeLossy b).trimAscii.toString
-      return if goodHostId t then some t else none
-    | _ => return none
-  if let some t ← readBack then return some t
+  if let some t ← readHostId f then return some t
   try
     let some dir := f.parent | return none
     if let some up := dir.parent then Ideil.Rt.IO.mkdirAll up
     unless ← Ideil.Rt.IO.isDir dir do
       try Ideil.Rt.IO.mkdir dir 0o700 catch e => unless ← Ideil.Rt.IO.isDir dir do throw e
-    let id ← randomHostId
-    let tmp := dir / s!".id.{← randomHostId}.tmp"
-    Ideil.Rt.IO.writePrivate tmp (id ++ "\n")
-    try Ideil.Rt.IO.renameExclusive tmp f
-    catch _ => try Ideil.Rt.IO.remove tmp catch _ => pure ()
-    readBack
+    -- (a few rounds: a process that starts at the same moment can set a file aside or write one
+    -- between two steps of this one; each round ends with an id read or a file to write)
+    for _ in [0:4] do
+      if let some t ← readHostId f then return some t
+      let kind ← try pure (some (← Ideil.Rt.IO.lstat f).kind) catch _ => pure none
+      -- (only a plain file is replaced: a folder or a link there means no id can be kept)
+      if kind.isSome && kind != some .file then return none
+      if kind == some .file then
+        if ← setAsideDamagedId f then
+          IO.eprintln s!"ideil: {f} held no computer id; a new one is written there"
+        continue
+      let id ← randomHostId
+      let tmp := dir / s!".id.{← randomHostId}.tmp"
+      Ideil.Rt.IO.writePrivate tmp (id ++ "\n")
+      try Ideil.Rt.IO.renameExclusive tmp f
+      catch _ => try Ideil.Rt.IO.remove tmp catch _ => pure ()
+    readHostId f
   catch _ => return none
 
 /-- This computer's id when its hardware UUID reads as `uuid`: `hostIdOf uuid`, or, when `uuid` is

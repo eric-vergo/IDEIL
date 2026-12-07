@@ -450,6 +450,14 @@ def externAllow : Array (Name × String × String) := #[]
 /-- The `@[export]` declarations: declaration, symbol, why C may call it. -/
 def exportAllow : Array (Name × String × String) := #[]
 
+/-- The declarations outside `Ideil.Project.Recovery` that refer to a recovery function and change a
+path by themselves (`RecoveryRule`): module, declaration, why the path they change is not under the
+recovery folder. -/
+def recoveryAllow : Array (Name × Name × String) := #[
+  (`Ideil.UI.App.Jobs, `Ideil.UI.runJob,
+    "the shell's job dispatcher: its rename is the Explorer's rename of a path the user chose \
+    (`renamePath`), and its recovery functions only read copies (`readRecovery`)")]
+
 /-- The axioms in modules linked into the product: declaration and why it is there. -/
 def axiomAllow : Array (Name × String) := #[]
 

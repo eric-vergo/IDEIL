@@ -150,7 +150,7 @@ def copyLabel (p : System.FilePath) : IO String := do
 folder of another instance of this computer (one that ended, whose copy this one restored) goes too
 once it is empty. A copy that is still there afterwards (the folder cannot be changed, a disk error)
 is recorded in `removeFailures` under the name of what it kept (`copyLabel`); one that is gone is
-taken out of that list. -/
+taken out of that list. Every removal goes through `Recovery.ours?`. -/
 def removeCopy (p : System.FilePath) : IO Bool := do
   if ← Ideil.Project.Recovery.foreignCopy p then return true
   try Ideil.Project.Recovery.removeCopyFile p catch _ => pure ()
@@ -159,11 +159,13 @@ def removeCopy (p : System.FilePath) : IO Bool := do
     removeFailures.modify fun fs => if fs.any (·.1 == p) then fs else fs.push (p, name)
     return false
   removeFailures.modify (·.filter (·.1 != p))
-  -- the folder of an instance that ended goes with its last copy (only an empty folder is removed)
+  -- the folder of an instance that ended goes with its last copy (only an empty folder is removed,
+  -- and only one this computer may change: `Recovery.ours?`)
   if let some up := p.parent then
     if (Ideil.Project.Recovery.Instance.ofName? (up.fileName.getD "")).isSome &&
         (← Ideil.Project.Recovery.dir) != some up then
-      try Ideil.Rt.IO.remove up catch _ => pure ()
+      if let some o ← Ideil.Project.Recovery.ours? up then
+        try o.removeDir catch _ => pure ()
   return true
 
 /-- Writes the copy `w` (of the tab named `name`, `""` for none) in a task, after the writes before
