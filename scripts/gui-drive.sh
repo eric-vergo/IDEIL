@@ -43,7 +43,8 @@
 #   Every `expect` step of the script must run: when the app exits 0 with expects not run (a step closed it
 #     early), the run fails with exit 4 and names each expect that did not run.
 # Usage: bash scripts/gui-drive.sh --selftest   runs tests/gui/quit_before_expects.txt, whose app closes before
-#   its last two expects, and passes only when that run fails with exit 4 and names both.
+#   its last two expects, and passes only when that run fails with exit 4, names both, and keeps and names the
+#   folders it made (which the selftest then removes).
 # Exit code: the app's (124 when the timeout killed it; 4 when it exited 0 before every expect ran); 2 on a
 #   usage error; 1 when the build fails.
 # Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
@@ -54,10 +55,16 @@ source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch dir
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # --selftest: a flow that closes the app before two of its expects must fail and name both (exit status above)
 if [ "${1:-}" = --selftest ]; then
-  st="$(bash "$0" "$root/tests/gui/quit_before_expects.txt")"; sc=$?
+  st="$(GUI_DRIVE_MADE= bash "$0" "$root/tests/gui/quit_before_expects.txt")"; sc=$?
+  # the failed run keeps the folders it made and names them; they are the selftest's own, removed here
+  kept="$(echo "$st" | sed -n 's/^gui-drive: kept for the failed run: //p')"
+  ok=1; for k in $kept; do [ -d "$k" ] || ok=0; case "$k" in /tmp/ideil-gui-drive.*) rm -rf "$k" ;; esac; done
   if [ "$sc" = 4 ] && echo "$st" | grep -qx '  not run: expect 20000 tab = no-such-tab.lean' &&
-    echo "$st" | grep -qx '  not run: expect dirty = true'; then echo "gui-drive: selftest PASS"; exit 0; fi
-  echo "$st" | tail -8; echo "gui-drive: selftest FAIL (exit $sc; want 4 and both expects named as not run)"; exit 1
+    echo "$st" | grep -qx '  not run: expect dirty = true' && [ -n "$kept" ] && [ "$ok" = 1 ]; then
+    echo "gui-drive: selftest PASS"; exit 0; fi
+  echo "$st" | tail -8
+  echo "gui-drive: selftest FAIL (exit $sc; want 4, both expects named as not run, and the run's folders kept and named)"
+  exit 1
 fi
 [ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
 script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
