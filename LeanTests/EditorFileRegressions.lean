@@ -249,13 +249,14 @@ def run (check : Check) : IO Unit := do
   -- the quit finds the app's descendants (grandchildren too) and kills them
   let sh ← Ideil.Rt.IO.spawnUngated
     { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
-  IO.sleep 300
+  -- (the shell starts its child when it runs: a wait for that state, which fails as a check)
+  LeanTests.Support.waitUntil (return (← Ideil.Rt.IO.descendants sh.pid.toNat).size == 1) 10000
   let ds ← Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat
   let grand ← Ideil.Rt.IO.descendants sh.pid.toNat
   check "descendants: the child and its child are found"
     (ds.contains sh.pid.toNat && grand.size == 1 && grand.all ds.contains) s!"{ds} {grand}"
   Ideil.Rt.IO.killAll (grand ++ #[sh.pid.toNat])
-  IO.sleep 200
+  LeanTests.Support.waitUntil (return (← Ideil.Rt.IO.descendants sh.pid.toNat).isEmpty) 10000
   let after ← Ideil.Rt.IO.descendants sh.pid.toNat
   discard <| sh.wait
   check "killAll: no child left" after.isEmpty s!"{after}"

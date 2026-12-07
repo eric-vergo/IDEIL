@@ -355,9 +355,15 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     check "onBlueprint, restricted: the Build panel says why, no vbp"
       (lines.any (·.contains "blueprint builds are off")) s!"{lines}"
     hk.onRestart s
+    -- the bridge starts an engine only from a poll, through an op: the poll after the restart is
+    -- its decision for the tab, and once it has returned with no op in flight and the tab's record
+    -- saying restricted, nothing of the restart can start later, whatever the load
     discard <| hk.poll s
-    IO.sleep 300
-    discard <| hk.poll s
+    let after ← br.loc.get
+    check "onRestart, restricted: the poll after the restart refuses: no engine, no op in flight"
+      (after.said.engine.map (·.1) == some .restricted && after.noEngine &&
+        !(← br.sh.opBusy.get) && (← br.sh.engine.get).isNone)
+      s!"record {repr (after.said.engine.map (·.1))} noEngine {after.noEngine}"
     hk.onQuit
   let ms ← RepoHardening.markers marks
   check "bridge, restricted: no marker, no `.lake`, no manifest"

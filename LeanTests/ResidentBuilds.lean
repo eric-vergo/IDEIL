@@ -197,8 +197,10 @@ def run (check : Check) : IO Unit := do
         (c5 == some 0 && (← countLines log "start") == 2 &&
       (← r5.lines.get).any (·.startsWith "vbp resident: restart")) s!"{c5} {← r5.lines.get}"
     Ideil.Rt.IO.writeFile (root / "SLOW") ""
+    let asked ← countLines log "request"
     let (r6, _) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args false
-    IO.sleep 300
+    -- (the cancel comes once the session has the request and holds it)
+    LeanTests.Support.waitUntil (return (← countLines log "request") > asked) 10000
     r6.cancel
     let c6 ← waitRun r6
     let _ ← Ideil.Rt.IO.runUngated { cmd := "/bin/rm", args := #["-f", (root / "SLOW").toString] }
@@ -221,7 +223,8 @@ def run (check : Check) : IO Unit := do
     let (r9, m9) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args false
     let c9 ← waitRun r9
     let live9 ← residentSession.get
-    IO.sleep 1500
+    -- (the session ends by itself after its idle time: a wait for that state)
+    LeanTests.Support.waitUntil (return (← residentSession.get).isNone) 10000
     let after ← residentSession.get
     let alive9 ← match live9 with | some s => s.alive.get | none => pure true
     check "resident idle: the session ends after the idle time (no request)"
@@ -232,7 +235,7 @@ def run (check : Check) : IO Unit := do
       let c10 ← waitRun r10
       check s!"resident idle: the next build starts a new session ({i})"
           (c10 == some 0 && m10 == "resident (new session)") s!"{m10}"
-      IO.sleep 1500
+      LeanTests.Support.waitUntil (return (← residentSession.get).isNone) 10000
     residentIdleTest.set (some none)
     stopResident
     residentIdleTest.set none

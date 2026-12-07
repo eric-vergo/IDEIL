@@ -414,7 +414,7 @@ def fixture (dir : System.FilePath) (lean : String) : IO (String × String) := d
 /-- Start the git call of item `id` (an alias running `sleep 30.<n>`, `n` this run's own number) in
 `tmp`; with `started`, wait until its child runs (at most 60 s); cancel it. The call's result, the
 time from the cancel to its return, and the processes left that carry the child's command line
-500 ms after (killed then, by pid: they are this run's own). -/
+when they did not end within 10 s of it (killed then, by pid: they are this run's own). -/
 def cancelRun (tmp : System.FilePath) (id : String) (started : Bool) :
     IO (Except IO.Error Ideil.Project.Library.Ran × LeanTests.Support.Span × Array String) := do
   let marker := s!"sleep 30.{← IO.rand 0 1000000006}"
@@ -429,7 +429,8 @@ def cancelRun (tmp : System.FilePath) (id : String) (started : Bool) :
     Ideil.Project.Library.cancel id
     IO.wait t
   Ideil.Project.Library.cancelled.set #[]
-  IO.sleep 500
+  -- (a killed child is gone once the system has reaped it: a wait for that state, 10 s at most)
+  LeanTests.Support.waitUntil (return (← children).isEmpty) 10000 (stepMs := 20)
   let left ← children
   for p in left do discard <| IO.Process.output { cmd := "kill", args := #["-9", p] }
   return (r, dt, left)

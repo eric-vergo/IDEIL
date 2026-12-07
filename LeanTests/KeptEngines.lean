@@ -94,6 +94,15 @@ def pollN (hk : Hooks) (br : EngineBridge.Bridge) (s : State) (n : Nat) (seen : 
     waitOps br
     IO.sleep 40
 
+/-- Polls with state `s` (`pollN`, one poll at a time) until the engine holds `s`'s text (`held`):
+the bridge sends an edit after its debounce, and this waits for that send (at most 10 s; a send
+that never comes fails the check that reads `held` afterwards). -/
+def pollUntilHeld (hk : Hooks) (br : EngineBridge.Bridge) (s : State) (held : IO.Ref String)
+    (seen : IO.Ref Shown) : IO Unit :=
+  LeanTests.Support.waitUntil (limitMs := 10000) do
+    pollN hk br s 1 seen
+    return (← held.get) == EngineBridge.stateText s
+
 /-- `s` with the active tab's text replaced by `t`, as an edit leaves it (`editGen` moves on). -/
 def withText (s : State) (t : String) : State :=
   s.modifyDoc fun d => { d with buf := Ideil.Core.Buffer.ofString t, editGen := d.editGen + 1 }
@@ -155,8 +164,7 @@ def handover (check : Check) : IO Unit := do
     let (sA, br, hk, _, held, seen) ← start (← IO.FS.realPath tmp)
     let sA1 := withText sA bad
     hk.onDocChanged sA1
-    IO.sleep 300
-    pollN hk br sA1 6 seen
+    pollUntilHeld hk br sA1 held seen
     let sent := (← held.get) == EngineBridge.stateText sA1
     let sA2 := withText sA1 good
     hk.onDocChanged sA2
@@ -174,8 +182,7 @@ def handover (check : Check) : IO Unit := do
     let (sA, br, hk, _, held, seen) ← start (← IO.FS.realPath tmp)
     let sA1 := withText sA bad
     hk.onDocChanged sA1
-    IO.sleep 300
-    pollN hk br sA1 6 seen
+    pollUntilHeld hk br sA1 held seen
     let sB := { sA1 with active := 1 }
     hk.onDocSwitched sB
     pollN hk br sB 4 seen
@@ -201,8 +208,7 @@ def handover (check : Check) : IO Unit := do
     let (sA, br, hk, _, held, seen) ← start (← IO.FS.realPath tmp)
     let sA1 := withText sA bad
     hk.onDocChanged sA1
-    IO.sleep 300
-    pollN hk br sA1 6 seen
+    pollUntilHeld hk br sA1 held seen
     let sB := { sA1 with active := 1 }
     hk.onDocSwitched sB
     pollN hk br sB 3 seen

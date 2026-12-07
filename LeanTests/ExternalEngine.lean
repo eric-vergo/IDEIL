@@ -254,15 +254,30 @@ def trust (check : Check) : IO Unit := do
     IO.FS.writeFile empty ""
     Ideil.Project.Trust.override.set (some (.store (some empty)))
     let file := proj / "Beam436" / "Basic.lean"
+    -- every start of this process is recorded (the test build's record of starts) while the engine
+    -- is asked for; the refusal is the decision, so the record read after it holds every start
+    -- that the decision made
+    let starts := tmp / "starts"
+    IO.FS.writeFile starts ""
+    let hooks ← Ideil.Rt.TestHooks.table.get
+    let read (h : Ideil.Rt.TestHooks.Hook) : IO (Option String) :=
+      if h == .spawnLog then pure (some starts.toString) else
+        match hooks with
+        | some t => t.read h
+        | none => pure none
+    Ideil.Rt.TestHooks.table.set (some { read, names := (hooks.map (·.names)).getD #[] })
     let thrown ← try
         discard <| Ideil.UI.EngineBridge.createEngine {} .external file
         pure ""
       catch e => pure (toString e)
-    IO.sleep 300
+      finally Ideil.Rt.TestHooks.table.set hooks
+    -- (a start of this folder runs in it: the record's second column)
+    let mine := ((← IO.FS.readFile starts).splitOn "\n").filter fun l =>
+      ((l.splitOn "\t").getD 1 "").startsWith proj.toString
     let kids ← leanChildren (← IO.Process.getPID).toNat
     check "external trust: a restricted folder gets no server, and nothing is started"
-      (thrown.contains "Restricted mode" && kids.isEmpty &&
-       !(← (proj / ".lake").pathExists)) s!"{thrown} {kids}"
+      (thrown.contains "Restricted mode" && mine.isEmpty && kids.isEmpty &&
+       !(← (proj / ".lake").pathExists)) s!"{thrown} {mine} {kids}"
   finally
     Ideil.Project.Trust.override.set old
     discard <| (IO.FS.removeDirAll tmp).toBaseIO
