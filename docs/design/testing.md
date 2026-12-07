@@ -571,8 +571,7 @@ the kinds of oracle. The design choices:
   `WorkspaceTrust.bridge` checks the tab after the poll that takes the restart, with no op in flight
   (the bridge starts an engine only from a poll, through an op). Such a check holds only while every
   start it guards is synchronous with the decision: a start that code began later (a task that
-  starts an engine some time after the refusal) is not seen, and a planted start 100 ms after the
-  refusal passed both checks. The product's guard is the permit, not a record: a start of a folder's
+  starts an engine some time after the refusal) is not seen. The product's guard is the permit, not a record: a start of a folder's
   code takes a `Permit` (`Ideil/Rt/Permit.lean`), which only `Permit.ask` gives, after the installed
   trust decision allowed that path, and the reach gate holds every start to it. There is no single
   function that records each engine start and refuses one after a refusal recorded for that
