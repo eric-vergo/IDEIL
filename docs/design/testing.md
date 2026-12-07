@@ -365,14 +365,26 @@ the kinds of oracle. The design choices:
   runs.
 - A timing unit gets a measured time only as a `Span` (`LeanTests/Support/Timing.lean`: `Stamp.now`
   and `Stamp.span`, `timeOf`, `timeOfPure`, `timed`, `timedPure`, `cpuNow`). Its value is private to
-  that module: a test can add, subtract (a span less a longer one is no time), scale and sum spans,
-  take their median, a percentile, the least or the largest, and show one, but a comparison of a span
-  does not compile. A span shows only as a `SpanText` (`msText`, `usText`, `msFloatText` and the
-  like): its value rounded to three significant digits, with no equality, no order and no way back
-  to a number, and a span itself has no `toString`; so the text decides no check, and its digits are
-  not the exact time. Only the support module compares: `boundCheck` (one bound),
+  that module: a test can add, subtract (a span less a longer one is no time), scale, share out over
+  runs and sum spans, take their median, a percentile, the least or the largest; each result is a
+  `Span` again. A span shows only as a `SpanText` (`msText`, `usText`, `msFloatText` and the like:
+  its value rounded to three significant digits), and a `SpanText` goes only into a `Note` (`note!`,
+  an interpolated string; `++`; a `String`), which goes only to a check's detail (`checkNote`, a
+  bound's `detail`) or to standard output (`say`, which returns nothing). `Span`, `Stamp`, `SpanText`
+  and `Note` have no `ToString`, `Repr`, `BEq`, `Hashable`, `Ord` or `DecidableEq` instance, their
+  fields and constructors are private, and their `SizeOf` is a constant (the derived one is the value
+  plus one). **What the types guarantee:** outside the support module no expression whose value
+  depends on a measured time has a type a program can inspect (a `Bool`, a `Nat`, a `String`), except
+  through the support module's comparisons: so a comparison of a span, of its text, of a note, or of
+  any value made from them (a difference, the largest of two, a share over runs) does not compile,
+  whatever the operations before it. Only the support module compares: `boundCheck` (one bound),
   `boundCheckAll` (many rows as one check), `Measured.report` (a record's bounds and its slow-run
-  bounds), `loadBoundTime` (a latency bound outside the timing stages). A failed bound is named
+  bounds), `loadBoundTime` (a latency bound outside the timing stages), `floorCheck` (the floor of a
+  wait, an ordinary check: load only lengthens a wait). **What remains** is outside what a type says:
+  `open private`, `unsafeCast`, `ptrAddrUnsafe` and the recursors (the static rule below refuses
+  them); a check callback of the test's own handed to a bound or to `checkNote`, which sees the
+  outcome or the detail's text; whether `measureTwice` retried; a test that reads back its own output
+  or log file; and the time of a whole process measured by another. A failed bound is named
   `time bound exceeded: <name>`, as the terminal suite's `load_bound` words it, and a state of the
   same run (a count, a cursor, a text) is an ordinary check of its own; a bound on a count or a size
   goes through `countBound`. `measureTwice` and `measureTries` measure again while a bound of the last
@@ -394,36 +406,54 @@ the kinds of oracle. The design choices:
   counts its sleeps on one line. The rule:
   * No function of `LeanTests` outside the support module reads a clock unless
     `scripts/clock-allow.txt` names it with its reason (a deadline that ends a wait, a time printed
-    for a reader, the present time handed to the shell's loop, or a wall-time bound left to move);
-    a row that names no clock-reading function fails. A wait for a state goes through `waitUntil`
-    and needs no row.
+    for a reader, the present time handed to the shell's loop, or a wall bound outside the
+    discipline, below). A row names one function by its file and its fully qualified name; a row
+    that names no clock-reading function, or more than one, fails. A wait for a state goes through
+    `waitUntil` and needs no row.
   * No function a timing unit reaches reads a clock at all, row or not.
   * The support module's random bit (`runtimeBit`, a random number the compiler cannot fold, no
     clock behind it) is used only bound to a name.
   * No test makes a measured time's text a string to compare or parse (`toString` of a span text, a
     span text compared, searched or parsed; read in the raw source, where string contents count).
+    The types already refuse each of these; this text check stays as a second line.
   * No recursor or cast opens a span outside the support module (`casesOn`, `rec`, `unsafeCast`,
     `sizeOf` and the like), and no `open private`.
   Its plants (a clock read in a unit, in a helper it calls, in a unit no timing unit reaches, a
   verdict accumulated in a loop or set in a branch, a bound handed to `countPair`, the runtime's and
   the toolchain's other clocks, `date`, a file's time, a sleep-counting loop, the random bit in a
   check, a span text made a string, a span opened by its recursor or `sizeOf`, `open private`, a
-  stale row) must each be found. The comparisons of a span (in an `if`, by `Nat.ble` or `Nat.blt`,
-  `==`, a subtraction, through an alias of `check`, through a function outside `LeanTests`, in a
-  flag set in a branch, handed to `countPair`) and of its text (parsed, compared after a saturating
-  subtraction, the largest of two compared by text, `toString` of a span) are
-  `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one elaborates;
-  beside each, the same term on a number that is not a time elaborates.
+  stale row, a row by a short name, a row that names two functions) must each be found. The
+  comparisons of a span (in an `if`, by `Nat.ble` or `Nat.blt`, `==`, a subtraction, through an
+  alias of `check`, through a function outside `LeanTests`, in a flag set in a branch, handed to
+  `countPair`, `decide`, `compare`, `max`, `hash`, `repr`, a pattern, a structure update), of its text
+  (parsed, interpolated, piped through `toString`, its length, written to a file and read back, bound
+  to a name and interpolated, compared after a saturating subtraction, a share over runs or the
+  least or largest of two, `repr`, `hash`), and of a note (`==`, `toString`, its field, interpolated)
+  are `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one elaborates;
+  beside each, the same term on a number that is not a time elaborates. `open private` and
+  `unsafeCast` compile; the static rule refuses them.
 - **What the clock rule does not cover.** Which functions a timing unit reaches is read from the
   names in its body, every def a name can mean (so the set is never smaller than the calls; a
-  function value built outside `LeanTests` and called through a variable is not followed). The rows
-  of `scripts/clock-allow.txt` marked as wall-time bounds left to move (an elapsed time compared in
-  an ordinary check of an untimed unit, or returned to callers that compare it) are accepted, not
-  yet under the timing discipline: they are the list to move next. A loop that counts its sleeps
-  over several lines, or a time learnt from another process or file than the patterns above, is not
-  found. A test can still learn the outcome of a comparison it should not make: from a check
-  callback of its own handed to `boundCheck`, or from whether `measureTwice` retried. Each takes a
-  deliberate step that a review sees; the rule refuses the accidental bound in an ordinary check.
+  function value built outside `LeanTests` and called through a variable is not followed). A loop
+  that counts its sleeps over several lines, or a time learnt from another process or file than the
+  patterns above, is not found. A test can still learn the outcome of a comparison it should not
+  make: from a check callback of its own handed to a bound or to `checkNote`, or from whether
+  `measureTwice` retried. Each takes a deliberate step that a review sees; the types refuse the
+  accidental bound in an ordinary check.
+- **Wall bounds outside the discipline** (18 rows of `scripts/clock-allow.txt`, each marked so): an
+  elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
+  unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
+  machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
+  `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
+  `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `TexMacrosTest.pureChecks`,
+  `WebJumpTrust.stepUntil`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
+  `Interp.ms`, `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
+  `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
+  behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
+  its deadline, the poll's timeout and the pty's write) go through `loadBoundTime` and `floorCheck`
+  (`GoalsSlowTail`, `Engine.embeddedScratchGuardTests`, `OtherToolchains.misbehaving` and
+  `crashProbe`, `SettingsFiles.reader`, `CodeSiteUi.lock`, `ServeHardening`, `JsonNesting.quick`,
+  `PtyT.run`), each with its state checked on its own.
 - A latency bound inside a flow of real processes (the engine suite's) goes through
   `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the
   functional half of the property is a check of its own, with a wait that does not measure the

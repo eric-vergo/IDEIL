@@ -484,8 +484,16 @@ It keeps their changes as recovery copies. IDEiL restores the changes, still uns
 that you open IDEiL ({ref "recovery"}[Recovery of Unsaved Changes]).
 
 The same happens when macOS asks IDEiL to quit: {menu}[Quit] in the Dock, a log-out or a restart.
-If IDEiL must ask a question then, its window comes to the front. If you close a single tab with
+When a quit dialog opens, the IDEiL window comes to the front. If you close a single tab with
 unsaved changes, IDEiL still asks if it must {menu}[Save] or {menu}[Discard] them.
+
+An input method (Japanese, Chinese, a dead key) shows text that you compose before you commit it.
+A quit request commits that text into the tab first, as macOS does when a text view loses the
+focus. The close button, {menu}[Quit] in the menu, {kbd}[Cmd-Q], the Dock and a log-out each do
+this. The committed text is then an unsaved change. A recovery copy keeps it, or the quit dialog
+names its tab. {menu}[Save All] in the menu also commits the text first. If the commit does not
+reach the tab before the quit, the dialog names the tab with the reason "the text that the input
+method composes in it is not in the tab yet".
 
 A quit skips the question only for the tabs whose current text is in a recovery copy. Before the
 quit, IDEiL reads each copy again and compares it with the text of its tab. If another program
@@ -496,8 +504,17 @@ and {menu}[Cancel].
 
 A quit dialog names every unsaved item. For more than one item, it gives their number and shows
 each item on a line of its own ("Unsaved changes in these 6 items:"). The Scratchpad's input is
-always first. If the list is too long for the dialog, the dialog says that the list scrolls. Use
-the mouse wheel, or {kbd}[Page Down] in the terminal.
+always first. If the list is too long for the dialog, a line above the buttons says "The list
+scrolls: use the wheel." (in the terminal: "The list scrolls: Page Down."). That line stays in view
+when the list scrolls. Use the mouse wheel, or {kbd}[Page Down] in the terminal. If the terminal is
+too small to show the list, the dialog says "Too small to list the items: enlarge the window". It
+then shows only {menu}[Cancel], and {kbd}[Enter] and {kbd}[Esc] cancel. Make the terminal larger,
+and quit again.
+
+The dialog gives each tab the name of its file. If two unsaved tabs have the same file name, the
+dialog adds the folders that make the names different, as VS Code does in its tabs. Example:
+"proj/a.lean" and "sub/a.lean". The message line uses the same names. The dialog shortens a name
+of more than 60 characters in the middle with "…".
 
 Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
 selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].
@@ -659,11 +676,29 @@ can edit the same file, and one window never replaces the copies of the other. A
 the copies of an IDEiL that stopped, never those of an IDEiL that still runs. If two IDEiL that
 stopped both kept a copy of the same file, the start restores both. The newer copy goes into the
 tab of the file. The older copy opens in a new tab, for example "a.lean (recovered 14:32)". The
-same applies to two new files of the same name and to two inputs of the Scratchpad.
+same applies to two new files of the same name and to two inputs of the Scratchpad. If the older
+copy has the same text as the newer one, IDEiL opens it only once.
+
+*Two computers.* Your settings folder can be on a network volume, or synchronized between two
+computers. The name of each folder in `recover/` contains an id of the computer. IDEiL makes this id
+from a hash of the hardware id of the Mac. The name does not contain the name of the computer. IDEiL
+cannot see if IDEiL on the other computer still runs. Thus a start restores the copies of the other
+computer, but it never removes them. The message line says "1 of them is another computer's copy,
+which stays in the recovery folder until IDEiL on that computer removes it". IDEiL on the other
+computer removes its copies when it restores them, or when you save or discard their text there.
+Until then, each start on this computer restores them again. A folder without a computer id (from
+an older IDEiL) counts as a folder of this computer.
 
 IDEiL opens the folder of its copies one time and writes each copy through that open folder. If
 another program replaces the folder with a link, IDEiL writes nothing through the link. The
-message line then says "Recovery copies cannot be written", and a quit asks.
+message line then says "Recovery copies cannot be written", and a quit asks. If another program
+removes the folder, IDEiL makes it again at the next write and writes all the copies again. IDEiL
+counts a copy as written only when the disk has the file and the folder entry. If the flush of the
+folder fails two times, IDEiL counts the copy as not written, and a quit asks.
+
+A folder in `recover/` with a name that IDEiL does not use is not the folder of an IDEiL. IDEiL
+writes its name one time in the log. If it holds copies, a start restores them as copies of no
+IDEiL.
 
 If IDEiL runs without a settings folder (`IDEIL_HOME=off`, or with no home directory), the copies
 go to your own temporary folder instead. This is `ideil-recover/` in `$TMPDIR`, or in the per-user

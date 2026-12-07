@@ -40,18 +40,47 @@ copy written with mode 0600 and never through a symbolic link. So a copy cannot 
 or read by another user with the project, and `.gitignore` plays no part.
 
 **One folder for each instance.** Several IDEiL processes can run on one settings folder. Each is
-an *instance* (`Recovery.Instance`: its process id, the time that process started, read with
-`proc_pidinfo` in `c/ideil_recdir.c`, and eight random hex digits) and writes its copies only into
-a folder of its own, `<recover>/inst-<pid>-<start>-<random>` (`Recovery.dir`, mode 0700); each copy
-also names it in its header (`writer`). So two live instances never write one file, whatever they
-edit. An instance counts as running when a process of its pid exists and started at its recorded
-time (`Instance.alive`; a reused pid has another start time). At a start, the copies directly in
-`<recover>` (written by no instance) and those of every instance that no longer runs are offered
+an *instance* (`Recovery.Instance`: the computer's id, its process id, the time that process
+started, read with `proc_pidinfo` in `c/ideil_recdir.c`, and eight random hex digits) and writes its
+copies only into a folder of its own, `<recover>/inst-<host>-<pid>-<start>-<random>`
+(`Recovery.dir`, mode 0700); each copy also names it in its header (`writer`). So two live instances
+never write one file, whatever they edit. An instance of this computer counts as running when a
+process of its pid exists and started at its recorded time (`Instance.alive`; a reused pid has
+another start time). At a start, the copies directly in `<recover>` (written by no instance), those
+in a folder whose name is no instance's (below), those of every instance of this computer that no
+longer runs, and those of every instance of another computer are offered
 (`Recovery.restorableFolders`); a live instance's copies are never read, restored or removed by
-another. The restoring instance writes its own copy of each restored buffer and only then removes
-the old one (`clearRecovery` keeps a restored copy until its own copy is written and read back),
-and an ended instance's folder goes with its last copy; a quit that keeps no copy removes the
-instance's own folder (`Recovery.releaseOwn`).
+another instance of its computer. The restoring instance writes its own copy of each restored
+buffer and only then removes the old one (`clearRecovery` keeps a restored copy until its own copy
+is written and read back), and an ended instance's folder goes with its last copy; a quit that keeps
+no copy removes the instance's own folder (`Recovery.releaseOwn`).
+
+**A settings folder that two computers share** (synchronized, or on a network volume). Whether a
+process runs is decided on this computer, so without more, computer B would take computer A's live
+instance for one that ended, restore its copies and then remove them. So each instance's name
+carries its computer's id (`Recovery.hostId`): 16 hex digits of the FNV-1a hash of `ideil-host:` and
+the machine's hardware UUID (`gethostuuid`), the same for every user and settings folder on that
+computer, stored nowhere, and not the UUID itself (the folder can be synchronized; no host name or
+other personal data is in a name). A copy in a folder of another computer (`Recovery.foreignCopy`)
+is offered for restore and marked `foreign`, and this computer never removes, sets aside, rewrites
+or marks it: the restore does not take it over (`State.restoredCopies`), every removal skips it
+(`removeCopy`, `Recovery.removeCopyFile`, the start's own removals), and its folder stays. The
+start's message says once: `1 of them is another computer's copy, which stays in the recovery folder
+until IDEiL on that computer removes it` (`… are another computer's copies, which stay … removes
+them` for several); a file's open message names such a leftover as `Recovery copy from another
+computer: File: Restore from Recovery Copy loads it; it stays until IDEiL on that computer removes
+it`. Another computer's older copy of a text that a copy restored here already holds is not shown
+again (it stays), so the copy this computer writes of a restored tab does not make the next start
+open the same text twice. A folder of an older IDEiL, whose name has no computer's id, counts as this
+computer's. When the system cannot tell the hardware UUID, this computer's folders have no id, as
+an older IDEiL's.
+
+**Folder names are parsed strictly** (`Instance.ofName?`): `inst-`, an optional computer's id of
+16 lowercase hex digits, the pid and the start time as digits with no sign, `_` or leading zero, and
+eight lowercase hex digits. A folder in `<recover>` whose name is anything else (`Recovery.oddFolders`)
+is named once in the log (standard error), and when it holds copies they are offered as copies
+directly in `<recover>` are, so a folder that holds copies is never passed over; a folder is never
+read as a copy.
 
 **Two copies of one place.** When copies of two ended instances (or of an instance and the flat
 folder) restore into the same place (one file, one untitled tab name, the Scratchpad's input,
@@ -97,7 +126,10 @@ the recovery folder and the instance's folder are real folders, no link, and the
 is the one that was opened, by device and inode); when the folder was moved, replaced or made a link,
 copies cannot be written now (`Recovery copies cannot be written (the recovery folder was moved or
 replaced while IDEiL ran)`), and a quit asks, because a copy in a folder the next start cannot find
-keeps nothing.
+keeps nothing. An instance's folder that was removed (nothing at its name, the recovery folder above
+it a real folder or gone too) is made and held again at the next write (`Recovery.hold`,
+`takeReheld`), and every copy is then written again; when that fails, the first failure is said as
+any failed write is.
 
 ### Durable writes off the main thread
 
@@ -109,8 +141,13 @@ and never shared by two writes of one copy), flushes it to the disk itself (`Rt.
 documented to hand the data to the drive, whose cache may still lose it, so the flush uses
 `fcntl(F_FULLFSYNC)`, falling back to `fsync` on a file system that does not support it. A power cut
 therefore leaves either the old copy or the whole new one. A failure before the rename removes the
-temporary file and is thrown; a failure of the folder's flush after the rename is not an error (the
-copy is already the new one) and is the result `false` ("written, not flushed"). A crash between the
+temporary file and is thrown; a failure of the folder's flush after the rename is not an error of the
+write (the copy is already the new one) and is its result ("written, not flushed", with why). A
+copy counts as current only when the file and the folder's flush both succeeded
+(`Recovery.writeChecked`): a write whose folder flush failed is made once more, and when the flush
+fails again the write fails (`the recovery folder could not be flushed to the disk (…)`), so the
+quit names the item with that reason. A read of a held copy that fails part way is that error, never
+the part read as the whole (`ideil_at_read`). A crash between the
 write and the rename leaves a `.tmp` file that is never read; a start removes such a file once it is
 older than ten minutes (`Recovery.dropStaleTemp`; a younger one may be another instance's write). A
 link planted at a copy's name is replaced by the rename, never followed.
@@ -213,11 +250,24 @@ Unsaved changes in these 6 items:
 
 The no-recovery-copy dialog lists each item with why (`  a.lean: its recovery copy was removed, and
 writing it again failed (…)`), the dialog of copies that could not be removed lists each name. When
-the list does not fit, its lead line adds ` (the list scrolls: Page Down)` in the terminal and
-` (the list scrolls: use the wheel)` in the GUI (`State.fitListHint`, after each event, so a resize
-keeps it true); the terminal's box ends its last row with `…` and the GUI draws a slider. The
-message line names at most two items (`Unsaved changes in the Scratchpad's input, a.lean.`), else
-their number (`Unsaved changes in 6 items, listed in the dialog.`), never two names and a count.
+the list does not fit, a line of its own above the buttons says `The list scrolls: Page Down.` in
+the terminal and `The list scrolls: use the wheel.` in the GUI (`Dialog.hint`, `State.fitListHint`,
+after each event, so a resize keeps it true); no scroll moves that line, and the box makes room for
+it at every size it can show. The terminal's box ends its last list row with `…` and the GUI draws a
+slider. When the terminal leaves no row for the list at all, the box says `Too small to list the
+items: enlarge the window` and offers `[Cancel]` alone (`Dialog.offered`): Enter and Esc cancel, and
+no other key answers, so nothing is discarded or saved from a list nobody could read. The message
+line names at most two items (`Unsaved changes in the Scratchpad's input, a.lean.`), else their
+number (`Unsaved changes in 6 items, listed in the dialog.`), never two names and a count.
+
+**Each tab is listed by a name that tells it apart** (`State.unsavedLabels`, `QuitRule.labels`): its
+file's name, or, when another unsaved tab has the same file name, the shortest end of its path that
+no other unsaved tab's path ends in (`a.lean` and `sub/a.lean` of the folder `proj` are listed as
+`proj/a.lean` and `sub/a.lean`, as VS Code's tab labels tell two tabs of one name apart), in the
+dialog, on the message line and in the names of the copies a quit could not remove. A name longer
+than 60 characters is shortened in the middle with `…` (`QuitRule.shortenMiddle`), and a terminal
+dialog line wider than its box is shortened the same way: a name is never cut at its end without a
+mark.
 
 **No quit request answers a quit question.** While a quit dialog is open (`State.quitDialogOpen`),
 the quit key (Ctrl-Q, Cmd-Q), the menu's Quit, the window's close button and a quit request of the
@@ -309,9 +359,22 @@ the close request quits at once with copies kept (`closeRequestQuit`, which reco
 without the setting's question and even when a command runs in the terminal panel; the check above
 still applies, because losing text without a word is the worse outcome, so a clean app quits
 promptly at a log-out and an app whose copies hold everything hot-exits. Without copies a close
-request is the quit command. When a dialog must then be shown, the window comes forward, as any
-macOS app with unsaved documents does (`Backend.bringForward`; a hidden test instance never
-activates). A dialog open at that moment closes without an answer, except a quit question, which
+request is the quit command. Whenever a quit dialog opens (after a close request, the system's
+quit, or a write or save the quit waited for: `quitDialogOpened`, in any step of the loop), the
+window comes forward, as any macOS app with unsaved documents does (`Backend.bringForward`; a hidden
+test instance never activates).
+
+**Text an input method composes** (marked text, `State.composition`) is not in the tab yet: a tab
+whose only change is marked text is clean. So every quit request of the GUI commits the marked text
+into the tab first, as a text view does when it loses the focus: the close button
+(`windowShouldClose:`), the system's quit (the Quit Apple event, `applicationShouldTerminate:`), a
+menu item (Quit, Save All and every other: `c/ideil_gui_menu.m`), a key with Command and the focus
+going (`c/ideil_native_keys.m`). The commit is queued before the request, so the quit's check sees
+ordinary unsaved text, which a copy keeps or a dialog names. When a composition is still in the
+editor when the quit's check runs (its commit did not reach the editor), the check names that tab
+with `the text that the input method composes in it is not in the tab yet` (`composingEntries`), so
+the quit asks instead of ending. The terminal UI has no composition of its own (the terminal
+commits before it sends text). A dialog open at that moment closes without an answer, except a quit question, which
 the request leaves open (`closeRequestDialog`, `quitDialogOpen`). A quit on a signal (SIGTERM,
 SIGHUP) never waits.
 
@@ -425,6 +488,17 @@ diagnostics push always reaches the editor.
   each gets the folder a VS Code window's workspace gets. Two ended instances' copies of one file:
   restoring only the newest (the older would be lost or stay unseen), or asking at the start which
   to keep (a dialog before the window); both are restored, the older in a tab of its own.
+- **The computer's id.** A random id written once to a per-computer place outside the settings
+  folder (it must not be synchronized with it; a home folder can itself be on a network, and the id
+  is lost with that place), or the hardware UUID hashed (taken: stable, the same for every user and
+  folder, nothing to store or lose; hashed so the UUID itself is never written into a folder that
+  may be synchronized). A host name was rejected: it changes, two computers can share one, and it is
+  personal data in a file name.
+- **Another computer's copies.** Removing them after the restore, as this computer's (that loses
+  the text of a live instance on the other computer); asking at each start; a command that discards
+  them; never changing them here (taken: the smallest behaviour that loses nothing, and the start
+  says once that they stay until IDEiL on that computer removes them). The cost: such a copy is
+  offered at every start until that computer starts again.
 - **A save of a file whose copy another, ended instance left.** Removing every copy of that file:
   it would remove text that a hot-exited instance kept and nobody had been shown. A save removes this
   instance's copy, and a leftover only after the user was told about it or loaded it
@@ -522,7 +596,9 @@ Tested:
   input or not, copies on or off, mixes of current, stale and failed copies, a removal that works or
   fails, and the route; each dialog lists every named item, the input first, with the count; a
   second quit key or a close request answers nothing; a list taller than the terminal says it
-  scrolls), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
+  scrolls, on a row of its own drawn whole at 80 × 24, 60 × 16 and 40 × 10; a terminal too small for
+  the list offers Cancel alone; two tabs of one name told apart, a long name shortened in the
+  middle), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
   and Discard), `tests/pty/test_quit_names_unsaved.py` (each case ends with a start on the same
   settings folder: Discard after the input's copy failed while the dialog was open, copies off, a
   copy that cannot be removed after Discard, after Save All and after the no-recovery-copy dialog,
@@ -541,7 +617,14 @@ Tested:
   Scratchpad inputs, one hot-exits and one is killed, both killed, a live instance's copies never
   taken, a save of the other instance; a copy truncated, rewritten, removed or replaced by a link,
   written again at the quit or named with why; the recovery folder swapped for a link, never written
-  through), the flow `quit-save-all` (`tests/gui/quit_save_all.txt` and
+  through; two computers staged by the test build's `IDEIL_TEST_HOST_ID`: computer B hot-exits,
+  types, saves or discards in the quit dialog after it restored A's copy, A's copy is still there
+  and A's next start shows its text; a folder without a computer's id counts as this computer's),
+  `LeanTests/SharedSettingsFolder.lean` (the folder names parsed strictly, odd folders that hold
+  copies offered, another computer's copies never removed, set aside or marked, every order of
+  events, a removed instance folder held again, a folder flush that fails once and twice),
+  `tests/gui/ime_quit_check.sh` (marked text at the close button and the menu's Quit: kept by hot
+  exit and restored, or named by the quit dialog), the flow `quit-save-all` (`tests/gui/quit_save_all.txt` and
   `tests/gui/quit_save_all_restore.txt`: the input's copy is the one left after Save All),
   `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
   (VS Code's behaviour observed in its pinned test copy, for the comparison);
@@ -581,6 +664,17 @@ the swap checks what it moved aside is the system's part, tested, not proved.
   with a stand-in that fails at each step, and the system's quit request with the Quit Apple event a
   hidden test instance sends itself (the flow `system-quit`), which is what the Dock's Quit and a
   log-out send.
+- A power loss before a copy's flush completes loses that copy's newest text (the older copy, or
+  none, is what the disk holds): the bound on what a crash loses is the last flushed copy.
+- A log-out while a quit dialog is open: IDEiL cancels the system's quit and waits for the answer,
+  so macOS shows its own message that the log-out was interrupted by IDEiL; the user answers the
+  dialog and logs out again.
+- Another computer's copies are offered at every start of this computer until IDEiL on that
+  computer removes them (it removes them when it restores them, or when its user saves or discards
+  that text); this computer never removes them. Whether the other computer's IDEiL still runs is
+  not known here, so a restored copy of a live instance there may be older than its text there. When
+  the system cannot tell the hardware UUID, this computer's folders carry no id and count as any
+  computer's that has none (an older IDEiL's).
 - A quit on a signal with no copy possible (copies off, a folder that cannot be written) loses that
   text without a word, as above.
 - What a crash loses is bounded by the delay above (the copy interval), not zero.
@@ -593,7 +687,9 @@ the swap checks what it moved aside is the system's part, tested, not proved.
 - An instance whose start time cannot be read (0) counts as running while a process of its pid
   exists, so its copies wait until that pid is free.
 - A quit on a signal never waits: with copies off, or a recovery folder that cannot be written, it
-  loses what no copy keeps, without a word.
+  loses what no copy keeps, without a word. With copies on it writes each copy whose text changed,
+  at once; what remains for a signal is the text typed since the last change it saw, and a
+  composition of an input method (a signal commits nothing).
 - A copy that the marker names is not restored at a start, but a file's open message still names a
   leftover copy and File ▸ Restore from Recovery Copy still reads it, until a start removes it.
 - When nothing can be written (the recovery folder and its parent), the quit says so and the next

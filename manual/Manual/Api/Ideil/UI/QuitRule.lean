@@ -57,3 +57,11 @@ tag := "api-Ideil.UI.QuitRule-defs"
 {apiDecl Ideil.UI.QuitRule.removes}
 
 {apiDecl Ideil.UI.QuitRule.keeps}
+
+{apiDecl Ideil.UI.QuitRule.labelMax}
+
+{apiDecl Ideil.UI.QuitRule.shortenMiddle}
+
+{apiDecl Ideil.UI.QuitRule.lastParts}
+
+{apiDecl Ideil.UI.QuitRule.labels}

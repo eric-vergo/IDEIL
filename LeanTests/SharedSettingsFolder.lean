@@ -135,19 +135,19 @@ def order (check : Check) (tmp : System.FilePath) (name : String) (keys : Array 
   let tr ← Stub.new 60 12
   -- computer A: an edit, its copy written
   startOn hostA
-  let some sh ← stepKeys tr { st := ← initialState #[a] "" 60 12 } | check s!"{name}: A" false ""
-  let some sh ← stepKeys tr sh #[.char 'A'] | check s!"{name}: A types" false ""
-  let some _ ← stepCopies tr sh | check s!"{name}: A's copy" false ""
+  let some sh ← stepKeys tr { st := ← initialState #[a] "" 60 12 } | check s!"order of events: {name}: A" false ""
+  let some sh ← stepKeys tr sh #[.char 'A'] | check s!"order of events: {name}: A types" false ""
+  let some _ ← stepCopies tr sh | check s!"order of events: {name}: A's copy" false ""
   let aText := "Adef a := 1\n"
-  check s!"{name}: A's copy is written in A's folder" ((← textsOf rdir hostA) == #[aText]) ""
+  check s!"order of events: {name}: A's copy is written in A's folder" ((← textsOf rdir hostA) == #[aText]) ""
   -- computer B starts on the same settings folder
   startOn hostB
   let st ← initialState #[a] "" 60 12
-  check s!"{name}: B restores A's text, and says it is another computer's copy, which stays"
+  check s!"order of events: {name}: B restores A's text, and says it is another computer's copy, which stays"
     (st.cur.buf.lines == #["Adef a := 1"] && st.cur.doc.dirty &&
       (st.message.splitOn "another computer's copy, which stays in the recovery folder until \
         IDEiL on that computer removes it").length == 2) st.message
-  check s!"{name}: B does not take A's copy over" st.restoredCopies.isEmpty ""
+  check s!"order of events: {name}: B does not take A's copy over" st.restoredCopies.isEmpty ""
   let mut sh : Shell := { st := setup st }
   let mut quit := false
   for k in keys do
@@ -163,15 +163,15 @@ def order (check : Check) (tmp : System.FilePath) (name : String) (keys : Array 
         -- a dialog asks: Discard
         let r2 ← stepKeys tr (r.getD sh') #[.tab, .enter]
         quit := r2.isNone
-  check s!"{name}: B quit" quit ""
-  check s!"{name}: A's copy is still there with A's text after B" ((← textsOf rdir hostA) == #[aText])
+  check s!"order of events: {name}: B quit" quit ""
+  check s!"order of events: {name}: A's copy is still there with A's text after B" ((← textsOf rdir hostA) == #[aText])
     s!"{← textsOf rdir hostA}"
   -- computer A starts again
   startOn hostA
   let st ← initialState #[a] "" 60 12
   let tabs := st.allDocs.filter (·.doc.dirty)
   let disk ← IO.FS.readFile a
-  check s!"{name}: A's next start restores A's text (or B saved it into the file)"
+  check s!"order of events: {name}: A's next start restores A's text (or B saved it into the file)"
     (disk == aText || tabs.any fun d => d.buf.lines == #["Adef a := 1"])
     s!"{tabs.map (·.buf.lines)} {st.message}"
 

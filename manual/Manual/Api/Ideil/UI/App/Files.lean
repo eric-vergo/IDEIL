@@ -158,6 +158,10 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.copyTrouble}
 
+{apiDecl Ideil.UI.composingWhy}
+
+{apiDecl Ideil.UI.composingEntries}
+
 {apiDecl Ideil.UI.quitChecked}
 
 {apiDecl Ideil.UI.scheduleRecovery}

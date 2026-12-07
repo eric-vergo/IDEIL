@@ -41,6 +41,10 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.quitKey}
 
+{apiDecl Ideil.UI.State.unsavedLabels}
+
+{apiDecl Ideil.UI.State.labelIn}
+
 {apiDecl Ideil.UI.State.quitItems}
 
 {apiDecl Ideil.UI.State.quitNames}

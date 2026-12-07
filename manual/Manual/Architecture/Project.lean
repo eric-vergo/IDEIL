@@ -776,13 +776,16 @@ session file). The names must not change, because they name the files of existin
 
 *Recovery copies* of unsaved buffers are also in the settings folder, in `recover/`, never next to
 the file of the user. Each IDEiL instance writes its copies into a folder of its own,
-`recover/inst-<pid>-<start>-<random>` ({name}`Ideil.Project.Recovery.Instance`,
-{name}`Ideil.Project.Recovery.dir`), so two instances never write one file. A start reads the copies
-of the instances that no longer run, never those of a live one
-({name}`Ideil.Project.Recovery.restorableFolders`). The instance's folder is opened one time
-({name}`Ideil.Project.Recovery.hold`), and each copy is written, read back and removed relative to
-its descriptor, never through a link; a folder that was moved or replaced takes no copy
-({name}`Ideil.Project.Recovery.heldCurrent`). {name}`Ideil.Project.Recovery.path?` names the copy
+`recover/inst-<host>-<pid>-<start>-<random>` ({name}`Ideil.Project.Recovery.Instance`,
+{name}`Ideil.Project.Recovery.dir`), so two instances never write one file. The host part is the
+id of the computer ({name}`Ideil.Project.Recovery.hostId`: a hash of the hardware UUID of the Mac).
+A start reads the copies of the instances of this computer that no longer run, never those of a
+live one, and the copies of another computer, which it never removes
+({name}`Ideil.Project.Recovery.restorableFolders`, {name}`Ideil.Project.Recovery.foreignCopy`). The
+instance's folder is opened one time ({name}`Ideil.Project.Recovery.hold`), and each copy is
+written, read back and removed relative to its descriptor, never through a link; a folder that was
+moved or replaced takes no copy ({name}`Ideil.Project.Recovery.heldCurrent`), and a folder that was
+removed is made and held again. {name}`Ideil.Project.Recovery.path?` names the copy
 of a file by the 64-bit
 FNV-1a hash of its canonical path and its file name. This is a fixed function. Thus a later IDEiL
 finds the copies of an earlier one, and the next open of the file finds its copy. Two copies have

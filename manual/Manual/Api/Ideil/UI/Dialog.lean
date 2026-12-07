@@ -42,9 +42,19 @@ tag := "api-Ideil.UI.Dialog-defs"
 
 {apiDecl Ideil.UI.Dialog.buttonsWidth}
 
+{apiDecl Ideil.UI.Dialog.hintRows}
+
 {apiDecl Ideil.UI.Dialog.rect}
 
+{apiDecl Ideil.UI.Dialog.bodyRows}
+
 {apiDecl Ideil.UI.Dialog.cellScrollMax}
+
+{apiDecl Ideil.UI.Dialog.tooSmallText}
+
+{apiDecl Ideil.UI.Dialog.tooSmall}
+
+{apiDecl Ideil.UI.Dialog.offered}
 
 {apiDecl Ideil.UI.Dialog.buttonCells}
 

@@ -69,13 +69,27 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.root}
 
+{apiDecl Ideil.Project.Recovery.hexLowerChar}
+
+{apiDecl Ideil.Project.Recovery.goodHostId}
+
+{apiDecl Ideil.Project.Recovery.hostIdOf}
+
+{apiDecl Ideil.Project.Recovery.hostRef}
+
+{apiDecl Ideil.Project.Recovery.hostId}
+
 {apiDecl Ideil.Project.Recovery.procStart}
 
 {apiDecl Ideil.Project.Recovery.instancePrefix}
 
 {apiDecl Ideil.Project.Recovery.Instance.name}
 
+{apiDecl Ideil.Project.Recovery.plainDigits}
+
 {apiDecl Ideil.Project.Recovery.Instance.ofName?}
+
+{apiDecl Ideil.Project.Recovery.Instance.foreignTo}
 
 {apiDecl Ideil.Project.Recovery.endedRef}
 
@@ -93,6 +107,12 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.ensureRoot}
 
+{apiDecl Ideil.Project.Recovery.reheldRef}
+
+{apiDecl Ideil.Project.Recovery.takeReheld}
+
+{apiDecl Ideil.Project.Recovery.heldRemoved}
+
 {apiDecl Ideil.Project.Recovery.hold}
 
 {apiDecl Ideil.Project.Recovery.heldFor}
@@ -102,6 +122,8 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.readHeld}
 
 {apiDecl Ideil.Project.Recovery.removeHeld}
+
+{apiDecl Ideil.Project.Recovery.foreignCopy}
 
 {apiDecl Ideil.Project.Recovery.removeCopyFile}
 
@@ -128,6 +150,10 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.scratchName}
 
 {apiDecl Ideil.Project.Recovery.isCopyName}
+
+{apiDecl Ideil.Project.Recovery.oddLogged}
+
+{apiDecl Ideil.Project.Recovery.oddFolders}
 
 {apiDecl Ideil.Project.Recovery.copyFolders}
 

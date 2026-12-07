@@ -311,6 +311,17 @@ goes. VS Code is the reference for what is shown.
     carries Control or Command" above), so an input method that commits on such a key keeps its text.
   - the focus going (the window resigns key, as at Command-Tab) and the window closing commit the
     marked text (`ideil_native_keys_reset`).
+  - every quit request commits the marked text before it is noted: the close button
+    (`windowShouldClose:`), the system's quit (the Quit Apple event and `applicationShouldTerminate:`,
+    `c/ideil_native_window.m`), and any menu item that fires (`fire:` in `c/ideil_gui_menu.m`: Quit,
+    Save All and the rest, by the mouse or by a key the App menu claims, Command-Q among them, which
+    never reaches `keyDown:`). The commit goes into the key queue before the request, and the loop
+    reads the key queue before the menu's ring and the close request (`IdeilGui.Loop.readInput`), so
+    the quit's check sees ordinary unsaved text: a recovery copy keeps it, or the quit dialog names
+    its tab. A composition still in the editor at the quit's check (a commit that did not reach the
+    editor first) makes the check name that tab (`Ideil.UI.composingEntries`), so the text is never
+    lost without a word (`docs/design/recovery-and-hot-exit.md`, "Quitting"). Tested by
+    `tests/gui/ime_quit_check.sh` (the close button with copies on and off, the menu's Quit).
 
   In each case the view then tells the text input to discard its marked text
   (`discardMarkedText`), so the input method starts again; an `insertText:` or `setMarkedText:` that
