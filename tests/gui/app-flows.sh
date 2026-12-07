@@ -238,12 +238,15 @@ PY
         run web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
           rm -rf "$w"
       else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
-    proved)  # Help ▸ Proved Properties: the chapter's first page opened directly at the chapter's own origin, no
-      # script on it or on a group page opened from it, the app's mark on both and on no other page, and no page
-      # that frames it shows it (tests/gui/proved_chapter.txt). The pages are scripts/proved-pages.py's, written
-      # from the committed verdict data (manual/proved-chapter.json) into a stand-in manual whose root page
+    proved)  # Help ▸ Proved Properties in a build that is not a release: the chapter's first page opened directly on
+      # the manual's own server, no script on it or on a group page opened from it, the app's mark on none of them,
+      # on a look-alike or after Back, and no page that frames it shows it (tests/gui/proved_chapter.txt); then a
+      # hand-forged chapter page with a look-alike check mark in its content, also without the app's mark
+      # (tests/gui/proved_chapter_forged.txt). The pages are scripts/proved-pages.py's, written from the committed
+      # verdict data (manual/proved-chapter.json) into a stand-in manual named by IDEIL_DOCS, whose root page
       # redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into the
-      # address), and which has a page that frames the chapter with misleading text
+      # address), and which has a page that frames the chapter with misleading text. The release's own mark is
+      # checked by the release itself (scripts/proved-pages.py record) and by LeanTests/HelpMenuDocsServer.lean.
       w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
       mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"
       printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
@@ -260,7 +263,13 @@ PY
           */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" ;;
           *) echo "app-flows: FAIL (proved: the tab's first page is '$first', not Proved-Properties/; $w/gui.log)"; fail=1 ;;
         esac
-      fi ;;
+      fi
+      w="$(mktemp -d /tmp/ideil-app-proved-forged.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
+      mkdir -p "$w/docs/Proved-Properties"
+      printf '<!DOCTYPE html><html><body><div style="color:#06c">&#10004; Written by this build from its proof check</div><h1>Proved Properties</h1><p>theorem IdeilProofs.Everything.safe : True (forged, not from any verdict)</p></body></html>\n' \
+        >"$w/docs/Proved-Properties/index.html"
+      run proved_chapter_forged "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean \
+        && { summary="$summary proved:forged"; rm -rf "$w"; } ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # APP_FLOWS_DOCS, default manual/_out/html-multi, and built books with the Reference, APP_FLOWS_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
