@@ -354,6 +354,10 @@ def labelChecks (check : Check) : IO Unit := do
     (body.contains "  p/a.lean" && body.contains "  sub/a.lean" &&
       (q.message.splitOn "p/a.lean, sub/a.lean").length == 2) s!"{body} {q.message}"
 
+/-- The display columns of `t`, counted by the screen's own width table (`Term.listWidth`), not by
+the label code's `widthOf`, so a check of the columns does not trust what it checks. -/
+def cols (t : String) : Nat := Ideil.Term.listWidth t.toList
+
 /-- A glyph list for the generated names of `labelProperty`: plain letters, a wide character, a
 letter with a combining mark, `/` and `…`. -/
 def pieces : Array String := #["a", "b", "d", "e", "漢", "字", "e\u0301", "/", "…", "x"]
@@ -393,8 +397,8 @@ def labelProperty : Option String := Id.run do
     let names := ((List.range (2 + seed % 5)).map (genName seed)).toArray
     let ls := labels names
     for i in [0:names.size] do
-      if widthOf ls[i]! > labelMax || !glyphsWhole ls[i]! then
-        return some s!"{names[i]!} → {ls[i]!} ({widthOf ls[i]!} columns)"
+      if cols ls[i]! > labelMax || !glyphsWhole ls[i]! then
+        return some s!"{names[i]!} → {ls[i]!} ({cols ls[i]!} columns)"
       for j in [0:names.size] do
         if i < j && names[i]! != names[j]! && ls[i]! == ls[j]! then
           return some s!"{names[i]!} and {names[j]!} both → {ls[i]!}"
@@ -412,24 +416,24 @@ def labelEdgeChecks (check : Check) : IO Unit := do
   let l := labels #[p1, p2]
   check "labels: two paths that differ inside the shortened middle get distinct labels"
     (l[0]! != l[1]! && (l[0]!.splitOn "d1e").length == 2 && (l[1]!.splitOn "d2e").length == 2 &&
-      l.all (widthOf · ≤ labelMax) && l.all (·.endsWith "/a.lean")) s!"{l}"
+      l.all (cols · ≤ labelMax) && l.all (·.endsWith "/a.lean")) s!"{l}"
   let u1 := s!"Untitled {rep 'x' 30}A{rep 'y' 40}"
   let u2 := s!"Untitled {rep 'x' 30}B{rep 'y' 40}"
   let lu := labels #[u1, u2]
   check "labels: two long untitled names with the same start and end get distinct labels"
     (lu[0]! != lu[1]! && (lu[0]!.splitOn "xA").length == 2 && (lu[1]!.splitOn "xB").length == 2 &&
-      lu.all (widthOf · ≤ labelMax)) s!"{lu}"
+      lu.all (cols · ≤ labelMax)) s!"{lu}"
   let wide := shortenMiddle labelMax (rep '漢' 100 ++ ".lean")
   check "labels: a name of wide characters is shortened to the columns it may take, its end kept"
-    (widthOf wide ≤ labelMax && widthOf wide ≥ labelMax - 1 && wide.endsWith "漢.lean" &&
-      (wide.splitOn "…").length == 2) s!"{wide} ({widthOf wide} columns)"
+    (cols wide ≤ labelMax && cols wide ≥ labelMax - 1 && wide.endsWith "漢.lean" &&
+      (wide.splitOn "…").length == 2) s!"{wide} ({cols wide} columns)"
   let cjk := s!"/w/{rep '漢' 50}/{rep '字' 20}.lean"
   let lc := labels #[cjk]
-  check "labels: a wide file name fits in its columns" (lc.all (widthOf · ≤ labelMax)) s!"{lc}"
+  check "labels: a wide file name fits in its columns" (lc.all (cols · ≤ labelMax)) s!"{lc}"
   let comb := String.join (List.replicate 70 "e\u0301") ++ ".lean"
   let sc := shortenMiddle 20 comb
   check "labels: a combining mark stays with its base when a name is shortened"
-    (glyphsWhole sc && widthOf sc ≤ 20 && sc.endsWith "e\u0301.lean" &&
+    (glyphsWhole sc && cols sc ≤ 20 && sc.endsWith "e\u0301.lean" &&
       ((sc.splitOn "…")[0]!).endsWith "e\u0301") s!"{sc}"
   check "labels: a name that holds … keeps its own"
     (labels #["/w/a…b.lean", "/v/a…b.lean"] == #["w/a…b.lean", "v/a…b.lean"]) ""
