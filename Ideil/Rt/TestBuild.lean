@@ -58,6 +58,7 @@ def envName : Hook → String
   | .fault => "IDEIL_FAULT"
   | .faultHangMs => "IDEIL_FAULT_HANG_MS"
   | .workerRssFake => "IDEIL_WORKER_RSS_FAKE"
+  | .hostId => "IDEIL_TEST_HOST_ID"
 
 /-- The table that reads the real variables. -/
 def table : Table where

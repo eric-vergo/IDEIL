@@ -151,14 +151,21 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
 
 /-- The message of a start. It has these parts:
 
-* the number `n` of restored buffers;
+* the number `n` of restored buffers, and how many of them (`foreign`) came from copies of another
+  computer, which stay where they are;
 * the refused copies `bad` (`name: reason`);
 * the copies of the files `kept` that were kept but not restored (their tabs did not load the file);
 * the notice `act` of the active tab. -/
 def restoredMessage (n : Nat) (bad : Array String) (act : Option String)
-    (kept : Array String := #[]) : String :=
+    (kept : Array String := #[]) (foreign : Nat := 0) : String :=
   let parts := (if n == 0 then #[] else
       #[s!"Restored {n} unsaved buffer{if n == 1 then "" else "s"} from recovery copies"]) ++
+    (if foreign == 0 then #[] else if foreign == 1 then
+      #[s!"{foreign} of them is another computer's copy, which stays in the recovery folder until \
+        IDEiL on that computer removes it"]
+    else
+      #[s!"{foreign} of them are another computer's copies, which stay in the recovery folder \
+        until IDEiL on that computer removes them"]) ++
     (act.map fun a => #[a]).getD #[] ++
     (if kept.isEmpty then #[] else
       #[s!"the recovery cop{if kept.size == 1 then "y" else "ies"} of \
@@ -172,7 +179,9 @@ def restoredMessage (n : Nat) (bad : Array String) (act : Option String)
   "; ".intercalate parts.toList
 
 /-- Restores the copies `items`, and reports the refused copies `bad` (see the module doc). The
-active tab stays active when it is still open. The copies of the scratchpad come last. -/
+active tab stays active when it is still open. The copies of the scratchpad come last. A copy of
+another computer (`RestoreItem.foreign`) is restored but not taken over (`restoredCopies`), so
+nothing on this computer removes it, and the message says so once. -/
 def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : State :=
   let actPath := s.cur.doc.path
   let actKind := s.cur.kind
@@ -182,20 +191,26 @@ def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : 
   -- a copy whose file's tab failed to load is kept and named, never applied (`restoreBlocked`)
   let kept := (tabs.filter fun it => s.restoreBlocked it.backup).map fun it =>
     (System.FilePath.mk it.backup.path).fileName.getD it.backup.path
-  let (s, n, copies, first?) := tabs.foldl (init := (s, 0, #[], none))
-    fun (s, n, copies, first?) it =>
+  -- another computer's copy is restored, not taken over: no removal of this computer reaches it
+  let take (copies : Array String) (it : RestoreItem) :=
+    if it.foreign then copies else copies.push it.copy
+  let (s, n, copies, first?, foreignTabs) := tabs.foldl (init := (s, 0, #[], none, 0))
+    fun (s, n, copies, first?, f) it =>
       let (s', ok) := s.restoreTab it
-      if ok then (s', n + 1, copies.push it.copy, first?.orElse fun _ => some s'.cur.doc.path)
-      else (s', n, copies, first?)
+      if ok then
+        (s', n + 1, take copies it, first?.orElse (fun _ => some s'.cur.doc.path),
+          if it.foreign then f + 1 else f)
+      else (s', n, copies, first?, f)
   -- the scratchpad's unsent input
-  let (s, n, copies) := match items.find? (·.backup.kind == .scratch) with
+  let (s, n, copies, foreignInput) := match items.find? (·.backup.kind == .scratch) with
     | some it =>
-      if !s.scratch.input.isEmpty || it.backup.text.isEmpty then (s, n, copies) else
+      if !s.scratch.input.isEmpty || it.backup.text.isEmpty then (s, n, copies, 0) else
       let row : ScratchRow :=
         { text := s!"Restored the unsent input from {it.stamp}", kind := .info }
       ({ s with scratch := { (s.scratch.setInput it.backup.text) with
-                             rows := s.scratch.rows.push row } }, n + 1, copies.push it.copy)
-    | none => (s, n, copies)
+                             rows := s.scratch.rows.push row } }, n + 1, take copies it,
+        if it.foreign then 1 else 0)
+    | none => (s, n, copies, 0)
   -- the tab that was active, else the first one restored
   let back (q : System.FilePath) (k : DocKind) : State :=
     let same (d : EditorDoc) := d.doc.path == q && d.kind == k
@@ -209,7 +224,8 @@ def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : 
       | some q => back q .text
       | none => s
   let s := { s with restoredCopies := s.restoredCopies ++ copies }
-  let msg := restoredMessage n bad (s.cur.restored.filter fun _ => s.cur.doc.dirty) kept
+  let foreign := min n (foreignTabs + foreignInput)
+  let msg := restoredMessage n bad (s.cur.restored.filter fun _ => s.cur.doc.dirty) kept foreign
   if msg.isEmpty then s else s.addMessage msg
 
 /-- `AppMsg.backupsLoaded`: restores the copies of the current root (`applyBackups`). An answer for

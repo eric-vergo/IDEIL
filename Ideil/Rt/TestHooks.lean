@@ -147,6 +147,10 @@ inductive Hook where
   | faultHangMs
   /-- A file whose number the supervised engine's watchdog reads as its worker's memory in MB. -/
   | workerRssFake
+  /-- 16 lowercase hex digits: the host id of this process's recovery copies
+  (`Ideil.Project.Recovery.hostId`) instead of the one made from the machine's hardware UUID, so a
+  suite can stage a second computer on one settings folder. -/
+  | hostId
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -157,7 +161,7 @@ def Hook.all : Array Hook :=
     .siteConLeche, .siteConRon, .siteKernelChecker, .trust, .toolchain, .guiNoDialogs,
     .webTestUrl, .webExternal, .docsBase,
     .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog, .fault,
-    .faultHangMs, .workerRssFake]
+    .faultHangMs, .workerRssFake, .hostId]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

@@ -331,6 +331,9 @@ structure RestoreItem where
   /-- True if the copy is in the temporary folder of the user (a restart of the machine empties
   it). -/
   temp : Bool := false
+  /-- True if another computer wrote the copy (`Recovery.foreignCopy`): the restore does not take
+  it over, so nothing on this computer removes it. -/
+  foreign : Bool := false
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

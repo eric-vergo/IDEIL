@@ -4,18 +4,21 @@
  * copies created, read, renamed into place and removed relative to its descriptor, never through a
  * link, so a folder swapped for a link while IDEiL runs is never written through (the data and its
  * flush are Ideil.Rt.IO's, on the descriptor this file opens). Also a process's start time, the
- * part of an instance's id that tells a live instance that wrote copies from a reused pid. One syscall step per
+ * part of an instance's id that tells a live instance that wrote copies from a reused pid, and the
+ * machine's hardware UUID, which Lean hashes into the host part of the id. One syscall step per
  * wrapper, errno -> IO.Error, any thread; what to hold, when and why is Lean's. C: openat, renameat,
- * unlinkat and proc_pidinfo are calls the toolchain's IO.FS does not reach. */
+ * unlinkat, proc_pidinfo and gethostuuid are calls the toolchain's IO.FS does not reach. */
 #include <lean/lean.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <time.h>
 #ifdef __APPLE__
 #include <libproc.h>
 #include <sys/proc_info.h>
+#include <uuid/uuid.h>
 #endif
 #define ERR(e) (errno = (e), lean_io_result_mk_error(lean_decode_io_error(errno, NULL)))
 #define OK(o) lean_io_result_mk_ok(o)
@@ -59,7 +62,8 @@ LEAN_EXPORT lean_obj_res ideil_at_read(uint64_t dfd, b_lean_obj_arg name, uint64
   while (off < (size_t)st.st_size) {
     ssize_t k = read(fd, lean_sarray_cptr(a) + off, (size_t)st.st_size - off);
     if (k < 0 && errno == EINTR) continue;
-    if (k <= 0) break;
+    if (k < 0) { int e = errno; lean_dec(a); close(fd); return ERR(e); }  /* a read error is the answer */
+    if (k == 0) break;  /* the file got shorter: what was read (the caller compares it) */
     off += (size_t)k;
   }
   lean_to_sarray(a)->m_size = off; close(fd); return OK(a);
@@ -81,4 +85,14 @@ LEAN_EXPORT lean_obj_res ideil_proc_start_us(uint32_t pid, lean_obj_arg w) {
   (void)pid;
 #endif
   return OK(lean_box_uint64(0));
+}
+/* hostUuid : IO String -- this machine's hardware UUID as text (gethostuuid, waiting at most 2 s); "" when the
+ * system cannot tell. Lean hashes it before it is written anywhere. */
+LEAN_EXPORT lean_obj_res ideil_host_uuid(lean_obj_arg w) {
+  char t[40] = "";
+#ifdef __APPLE__
+  uuid_t u; struct timespec ts = {2, 0};
+  if (gethostuuid(u, &ts) == 0) uuid_unparse_lower(u, t);
+#endif
+  return OK(lean_mk_string(t));
 }

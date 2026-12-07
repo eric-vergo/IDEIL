@@ -790,6 +790,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_WORKER_RESPAWN_GAP_MS` | env | n.a. (tuning knob of the engine workers: its default runs in every engine test, changing it is a measurement, not a feature) | n.a. | n.a. | n.a. | none |
 | `IDEIL_WORKER_RESPAWN_ON_HEADER` | env | n.a. (tuning knob of the engine workers: its default runs in every engine test, changing it is a measurement, not a feature) | n.a. | n.a. | n.a. | none |
 | `IDEIL_WORKER_RSS_FAKE` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook |
+| `IDEIL_TEST_HOST_ID` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook |
 | `IDEIL_WORKER_RSS_POLL_MS` | env | n.a. (tuning knob of the engine workers: its default runs in every engine test, changing it is a measurement, not a feature) | n.a. | n.a. | n.a. | none |
 | `IDEIL_WORKER_RUNTIME` | env | `engine: FAIL plugins: the built-in engine interprets the library` | none | none | none | none |
 | `IDEIL_WORKER_STUCK_MS` | env | n.a. (tuning knob of the engine workers: its default runs in every engine test, changing it is a measurement, not a feature) | n.a. | n.a. | n.a. | none |

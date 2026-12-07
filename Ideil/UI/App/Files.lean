@@ -145,12 +145,14 @@ def copyLabel (p : System.FilePath) : IO String := do
   return ((f.splitOn "-").drop 1 |> "-".intercalate) |>.trimAscii.toString
 
 /-- Removes the copy `p` (through this instance's folder held open when it is there,
-`Recovery.removeCopyFile`). True when it is gone. The folder of another instance (one that ended,
-whose copy this one restored) goes too once it is empty. A copy that is still there afterwards (the
-folder
-cannot be changed, a disk error) is recorded in `removeFailures` under the name of what it kept
-(`copyLabel`); one that is gone is taken out of that list. -/
+`Recovery.removeCopyFile`). True when it is gone, or when it is a copy of another computer
+(`Recovery.foreignCopy`), which this computer never removes: it stays, and is no failure. The
+folder of another instance of this computer (one that ended, whose copy this one restored) goes too
+once it is empty. A copy that is still there afterwards (the folder cannot be changed, a disk error)
+is recorded in `removeFailures` under the name of what it kept (`copyLabel`); one that is gone is
+taken out of that list. -/
 def removeCopy (p : System.FilePath) : IO Bool := do
+  if ← Ideil.Project.Recovery.foreignCopy p then return true
   try Ideil.Project.Recovery.removeCopyFile p catch _ => pure ()
   if ← Ideil.Rt.IO.fileExists p then
     let name ← copyLabel p
@@ -497,8 +499,9 @@ def openUrl (url : String) : IO Unit := do
 * a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder,
   or of an instance that no longer runs), with the path of the copy. This does not include
   `restoring`, the copies that a start restores without help. A copy that a quit discarded and
-  could not remove (`Recovery.isMarked`) is named as such, never as one to restore; any other is
-  named with how to load it, and a save of the file then removes it (`toldCopies`);
+  could not remove (`Recovery.isMarked`) is named as such, never as one to restore; a copy of
+  another computer (`Recovery.foreignCopy`) is named with how to load it and that it stays; any
+  other is named with how to load it, and a save of the file then removes it (`toldCopies`);
 * `extra`. -/
 def openMessage (doc : Document) (extra : String) (restoring : Array String := #[]) :
     IO String := do
@@ -516,6 +519,10 @@ def openMessage (doc : Document) (extra : String) (restoring : Array String := #
         (s!"A recovery copy of {doc.displayName} that a quit discarded is still there (it could " ++
           "not be removed; the next start removes it, and it is not restored) " ++
           s!"(the copy: {place})")
+    else if ← Ideil.Project.Recovery.foreignCopy rp then
+      parts := parts.push
+        ("Recovery copy from another computer: File: Restore from Recovery Copy loads it; it " ++
+          s!"stays until IDEiL on that computer removes it (the copy: {place})")
     else
       toldCopies.modify fun cs => if cs.contains rp then cs else cs.push rp
       parts := parts.push
@@ -734,12 +741,17 @@ def warnUncopiable (sh : Shell) (skipped : Array Uncopied) : Shell := Id.run do
                     st := sh.st.withMessage (copyWarning u) }
   return sh
 
-/-- Takes the results of the copy writes that ended after the last look (`copyReports`).
+/-- Takes the results of the copy writes that ended after the last look (`copyReports`). When this
+instance's folder was removed and held anew (`Recovery.takeReheld`), every copy is due again.
 `State.backupsOn` follows them. After a failed write, copies cannot be written now, so a quit asks.
 After a successful write, copies can be written again. The message line tells about the first
 failure one time (and one more time if a write succeeded between failures). It names a buffer that
 is too large for a copy one time (`warnUncopiable`). -/
 def noteCopyResults (sh : Shell) : IO Shell := do
+  -- this instance's folder was removed and is held anew: the copies it held are gone, so every
+  -- copy is written again now
+  let sh := if ← Ideil.Project.Recovery.takeReheld then
+      { sh with recoverSigs := #[], recoverDue := some 0 } else sh
   let reps ← copyReports.modifyGet fun r => (r, #[])
   if reps.isEmpty then return sh
   let mut sh := sh

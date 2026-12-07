@@ -649,14 +649,14 @@ def recovery_folder(env=None):
 
 
 def instance_folders(rdir):
-    """The instance folders in the recovery folder `rdir` (`inst-<pid>-<start>-<random>`,
+    """The instance folders in the recovery folder `rdir` (`inst-[<host>-]<pid>-<start>-<random>`,
     Ideil.Project.Recovery.Instance.name), real folders only, sorted by name."""
     try:
         names = sorted(os.listdir(rdir))
     except OSError:
         return []
     return [os.path.join(rdir, n) for n in names
-            if re.fullmatch(r"inst-[0-9]+-[0-9]+-[0-9A-Za-z]+", n)
+            if re.fullmatch(r"inst-(?:[0-9a-f]{16}-)?(?:0|[1-9][0-9]*)-(?:0|[1-9][0-9]*)-[0-9a-f]{8}", n)
             and os.path.isdir(os.path.join(rdir, n)) and not os.path.islink(os.path.join(rdir, n))]
 
 

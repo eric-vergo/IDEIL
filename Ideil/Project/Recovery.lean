@@ -8,6 +8,7 @@ import Ideil.Core.Hex
 import Ideil.Core.Path
 import Ideil.Project.Document
 import Ideil.Project.ConfigDir
+import Ideil.Rt.TestHooks
 import Ideil.UI.BackupText
 
 /-!
@@ -146,15 +147,53 @@ def root : IO (Option System.FilePath) := do
 
 /-! ## Instances
 
-Several IDEiL processes can run on one settings folder. Each is an *instance* with an id of its
-own (`Instance`: its process id, the time that process started, and a random part), and keeps its
-copies in a folder of its own inside the recovery folder (`Instance.name`, `dir`), so that no two
-live instances ever write one file. A copy records its instance in its header (`Backup.writer`).
+Several IDEiL processes can run on one settings folder, and a settings folder can be shared by two
+computers (synchronized, or on a network volume). Each process is an *instance* with an id of its
+own (`Instance`: the computer's id, its process id, the time that process started, and a random
+part), and keeps its copies in a folder of its own inside the recovery folder (`Instance.name`,
+`dir`), so that no two live instances ever write one file. A copy records its instance in its
+header (`Backup.writer`).
 
-At a start, the copies of instances that no longer run (`Instance.alive` false: the process is gone,
-or its id now names another process) are offered for restore, as are the copies directly in the
-recovery folder (written by no instance); the copies of a live instance are never restored or
-removed by another one (`listCopies`). -/
+The computer's id (`hostId`) is 16 hex digits of the FNV-1a hash of the machine's hardware UUID
+(`gethostuuid`, `c/ideil_recdir.c`): stable on one computer, the same for every user and every
+settings folder, never stored, and not the UUID itself (the settings folder can be synchronized).
+
+At a start, the copies of this computer's instances that no longer run (`Instance.alive` false:
+the process is gone, or its id now names another process) are offered for restore, as are the
+copies directly in the recovery folder (written by no instance) and those in a folder whose name is
+no instance's (`oddFolders`). The copies of a live instance of this computer are never restored or
+removed by another one. Whether an instance of another computer runs cannot be told here: its copies
+are offered for restore and never removed, set aside or written by this computer
+(`Instance.foreignTo`, `foreignCopy`). A folder of an older IDEiL, whose name has no computer's id,
+counts as this computer's. -/
+
+/-- `c/ideil_recdir.c`: this machine's hardware UUID as text (`""`: the system cannot tell). -/
+@[extern "ideil_host_uuid"] private opaque hostUuidRaw : IO String
+
+/-- True if `c` is a lowercase hex digit. -/
+def hexLowerChar (c : Char) : Bool := c.isDigit || ('a' ≤ c && c ≤ 'f')
+
+/-- True if `s` is a computer's id: exactly 16 lowercase hex digits. -/
+def goodHostId (s : String) : Bool := s.length == 16 && s.all hexLowerChar
+
+/-- The computer's id made from its hardware UUID `uuid`: 16 hex digits of the FNV-1a hash of
+`ideil-host:` and the UUID; `""` when there is no UUID. -/
+def hostIdOf (uuid : String) : String :=
+  if uuid.isEmpty then "" else Ideil.Core.Hex.hexLower (fnv1a64 ("ideil-host:" ++ uuid)).toNat 16
+
+/-- This computer's id, made once (`hostId`). -/
+initialize hostRef : IO.Ref (Option String) ← IO.mkRef none
+
+/-- This computer's id (`hostIdOf` its hardware UUID; `""` when the system cannot tell, and then
+this process's folders carry no computer's id, as an older IDEiL's). The test build's `hostId` hook
+gives another one when it is a `goodHostId`. The same for the life of the process. -/
+def hostId : IO String := do
+  if let some h ← hostRef.get then return h
+  let h ← match ← Ideil.Rt.TestHooks.get .hostId with
+    | some t => if goodHostId t then pure t else pure (hostIdOf (← hostUuidRaw))
+    | none => pure (hostIdOf (← hostUuidRaw))
+  hostRef.set (some h)
+  return h
 
 /-- `c/ideil_recdir.c`: when the process `pid` started, in microseconds after 1970 (0: no such
 process). -/
@@ -163,36 +202,62 @@ process). -/
 /-- When the process `pid` started, in microseconds after 1970; 0 when there is no such process. -/
 def procStart (pid : Nat) : IO Nat := return (← procStartRaw pid.toUInt32).toNat
 
-/-- An IDEiL instance: its process id, the start time of that process (microseconds after 1970),
-and a random part. The pid and the start time together name one process for as long as the system
-runs; the random part keeps two ids apart when the start time cannot be read. -/
+/-- An IDEiL instance: the computer's id, its process id, the start time of that process
+(microseconds after 1970), and a random part. On one computer the pid and the start time together
+name one process for as long as the system runs; the random part keeps two ids apart when the start
+time cannot be read. -/
 structure Instance where
   /-- The process id. -/
   pid : Nat
   /-- When the process started (microseconds after 1970; 0: not known). -/
   start : Nat
-  /-- Eight hex digits, random. -/
+  /-- Eight lowercase hex digits, random. -/
   nonce : String
+  /-- The computer's id (`hostId`; `""`: none, a folder of an older IDEiL or a computer that cannot
+  tell its id). -/
+  host : String := ""
 deriving BEq, Repr, Inhabited
 
 /-- The prefix of an instance's folder name. -/
 def instancePrefix : String := "inst-"
 
 /-- The name of the instance's folder in the recovery folder, which is also the `writer` of its
-copies: `inst-<pid>-<start>-<nonce>`. It holds only ASCII letters, digits and `-`
-(`Backup.goodOwner`). -/
-def Instance.name (i : Instance) : String := s!"{instancePrefix}{i.pid}-{i.start}-{i.nonce}"
+copies: `inst-<host>-<pid>-<start>-<nonce>`, or `inst-<pid>-<start>-<nonce>` without a computer's
+id. It holds only ASCII letters, digits and `-` (`Backup.goodOwner`). -/
+def Instance.name (i : Instance) : String :=
+  if i.host.isEmpty then s!"{instancePrefix}{i.pid}-{i.start}-{i.nonce}"
+  else s!"{instancePrefix}{i.host}-{i.pid}-{i.start}-{i.nonce}"
 
-/-- The instance that `n` names (`Instance.name`), if it is such a name. -/
+/-- True if `s` is a number as `Instance.name` writes one: ASCII digits only, at least one, and no
+leading zero unless it is `0`. -/
+def plainDigits (s : String) : Bool :=
+  !s.isEmpty && s.all Char.isDigit && (s.length == 1 || !s.startsWith "0")
+
+/-- The instance that `n` names (`Instance.name`), if it is exactly such a name: the prefix, an
+optional computer's id (`goodHostId`), the pid and the start time as `plainDigits`, and eight
+lowercase hex digits. Any other name (a sign, a `_`, a leading zero, capitals, another length) is
+none. -/
 def Instance.ofName? (n : String) : Option Instance := do
   unless n.startsWith instancePrefix do none
+  let num (t : String) : Option Nat := if plainDigits t then t.toNat? else none
+  let good (r : String) : Bool := r.length == 8 && r.all hexLowerChar
   match ((n.drop instancePrefix.length).toString.splitOn "-") with
   | [p, t, r] =>
-    let pid ← p.toNat?
-    let start ← t.toNat?
-    unless !r.isEmpty && r.length ≤ 16 && r.all Char.isAlphanum do none
+    let pid ← num p
+    let start ← num t
+    unless good r do none
     return { pid, start, nonce := r }
+  | [h, p, t, r] =>
+    unless goodHostId h do none
+    let pid ← num p
+    let start ← num t
+    unless good r do none
+    return { pid, start, nonce := r, host := h }
   | _ => none
+
+/-- True if the instance `i` is of another computer than the one whose id is `me` (`hostId`): it
+names a computer's id, and not `me`. A folder without one counts as this computer's. -/
+def Instance.foreignTo (me : String) (i : Instance) : Bool := !i.host.isEmpty && i.host != me
 
 /-- The instances of this process that ended (`startOver`): they count as not running. -/
 initialize endedRef : IO.Ref (Array String) ← IO.mkRef #[]
@@ -208,15 +273,15 @@ def Instance.alive (i : Instance) : IO Bool := do
 /-- This process's instance, made once (`self`). -/
 initialize selfRef : IO.Ref (Option Instance) ← IO.mkRef none
 
-/-- This process's instance: its pid, its start time (`procStart`) and a random part, made the
-first time it is asked for and the same afterwards. -/
+/-- This process's instance: the computer's id (`hostId`), its pid, its start time (`procStart`)
+and a random part, made the first time it is asked for and the same afterwards. -/
 def self : IO Instance := do
   if let some i ← selfRef.get then return i
   let pid ← ConfigDir.selfPid
   let start ← procStart pid
   let bytes ← IO.getRandomBytes 4
   let nonce := Ideil.Core.Hex.hexLower (bytes.foldl (fun n b => n * 256 + b.toNat) 0) 8
-  let i : Instance := { pid, start, nonce }
+  let i : Instance := { pid, start, nonce, host := ← hostId }
   selfRef.set (some i)
   return i
 
@@ -296,16 +361,41 @@ def ensureRoot (d : System.FilePath) : IO Unit := do
   unless ← Ideil.Rt.IO.isDir d do
     try Ideil.Rt.IO.mkdir d 0o700 catch e => unless ← Ideil.Rt.IO.isDir d do throw e
 
+/-- Set when `hold` made and held this instance's folder again after it was removed; read and
+cleared by `takeReheld`. -/
+initialize reheldRef : IO.Ref Bool ← IO.mkRef false
+
+/-- True (once) when this instance's folder was made and held again after it was removed while
+IDEiL ran (`hold`): the copies it held are gone, so the shell writes every copy again. -/
+def takeReheld : IO Bool := reheldRef.modifyGet fun b => (b, false)
+
+/-- True if the held folder `h` was removed: nothing is at its path, and the recovery folder above
+it is a real folder or is gone too (never a link or a file). -/
+def heldRemoved (h : Held) : IO Bool := do
+  let absent (p : System.FilePath) : IO Bool := do
+    try discard <| Ideil.Rt.IO.lstat p; return false catch _ => return true
+  unless ← absent h.path do return false
+  let some up := h.path.parent | return true
+  if ← absent up then return true
+  return (← Ideil.Rt.IO.lstat up).kind == .dir
+
 /-- This instance's folder `d` held open: the one held before, when it is still current
 (`heldCurrent`); else, the first time, the recovery folder above it made (`ensureRoot`) and opened
 without following a link, then `d` made in it (mode 0700) and opened the same way (each owned by
-this user; a mode is never changed, so a folder made read-only stays so and takes no copy). Throws
-when `d` cannot be held, or when the folder held before was moved or replaced. -/
+this user; a mode is never changed, so a folder made read-only stays so and takes no copy). A folder
+held before that was removed (`heldRemoved`) is made and held again the same way, and
+`takeReheld` then says so once. Throws when `d` cannot be held, or when the folder held before was
+moved, replaced or made a link. -/
 def hold (d : System.FilePath) : IO Held := do
   if let some h ← heldRef.get then
     if h.path == d then
-      if let some why ← heldCurrent h then throw (IO.userError why)
-      return h
+      match ← heldCurrent h with
+      | none => return h
+      | some why =>
+        unless ← heldRemoved h do throw (IO.userError why)
+        discard <| Ideil.Rt.IO.sysClose h.fd
+        heldRef.set none
+        reheldRef.set true
   let some up := d.parent | throw (IO.userError s!"{d}: no recovery folder above it")
   ensureRoot up
   let rfd ← dirHoldRaw 0xFFFFFFFFFFFFFFFF up.toString false
@@ -326,9 +416,10 @@ def heldFor (p : System.FilePath) : IO (Option Held) := do
 /-- Writes `b` as the file `name` of the held folder `h`, as `Rt.IO.writeDurable` writes a file: a
 temporary file of its own (created exclusively, mode 0600, never through a link) written and
 flushed to the disk, renamed over `name` (a link there is replaced), then the folder flushed. Every
-step is relative to the descriptor, so a folder swapped for a link is never written through. True
-when the folder's flush worked too. Throws when the folder is not current (`heldCurrent`). -/
-def writeHeld (h : Held) (name : String) (b : ByteArray) : IO Bool := do
+step is relative to the descriptor, so a folder swapped for a link is never written through. The
+result is `none` when the folder's flush worked too, else why it failed (the copy is in place, but a
+power cut can still lose its name). Throws when the folder is not current (`heldCurrent`). -/
+def writeHeld (h : Held) (name : String) (b : ByteArray) : IO (Option String) := do
   if let some why ← heldCurrent h then throw (IO.userError why)
   let tmp := ((← Ideil.Rt.IO.durableTemp (h.path / name)).fileName.getD (name ++ ".tmp"))
   let f : Ideil.Rt.IO.Fd := ⟨← atOpenExcl h.fd tmp 0o600⟩
@@ -342,7 +433,7 @@ def writeHeld (h : Held) (name : String) (b : ByteArray) : IO Bool := do
   catch e =>
     try atUnlink h.fd tmp catch _ => pure ()
     throw e
-  try Ideil.Rt.IO.flushStep ⟨h.fd⟩ "dir"; return true catch _ => return false
+  try Ideil.Rt.IO.flushStep ⟨h.fd⟩ "dir"; return none catch e => return some (toString e)
 
 /-- The file `name` of the held folder `h`, a regular file of at most `max` bytes, read without
 following a link. -/
@@ -353,9 +444,19 @@ def readHeld (h : Held) (name : String) (max : Nat) : IO ByteArray :=
 is not there is no error). -/
 def removeHeld (h : Held) (name : String) : IO Unit := atUnlink h.fd name
 
+/-- True if the copy `p` lies in the folder of an instance of another computer
+(`Instance.foreignTo` this computer's `hostId`): this computer never removes, sets aside or writes
+such a copy. -/
+def foreignCopy (p : System.FilePath) : IO Bool := do
+  let some up := p.parent | return false
+  let some i := Instance.ofName? (up.fileName.getD "") | return false
+  return i.foreignTo (← hostId)
+
 /-- Removes the copy `p`: through the held folder when `p` is in it (`removeHeld`), else by its
-path (`Rt.IO.remove`, which unlinks a link itself). -/
+path (`Rt.IO.remove`, which unlinks a link itself). A copy of another computer (`foreignCopy`) is
+left where it is. -/
 def removeCopyFile (p : System.FilePath) : IO Unit := do
+  if ← foreignCopy p then return
   match ← heldFor p with
   | some h => removeHeld h (p.fileName.getD "")
   | none => Ideil.Rt.IO.remove p
@@ -424,22 +525,29 @@ def write (rp : System.FilePath) (text : String) : IO Unit := do
   | none => discard <| Ideil.Rt.IO.writeDurable rp text.toUTF8
 
 /-- Writes the copy `bytes` as `rp`, as `write` does, then reads it back. This fails unless the file
-now holds exactly `bytes`, and they decode as a copy (`Backup.decode`). In this instance's folder
-the write and the read go through its descriptor (`writeHeld`, `readHeld`). Thus IDEiL never counts
-as kept a copy that the next start refuses. -/
+now holds exactly `bytes`, they decode as a copy (`Backup.decode`), and the folder's entry was
+flushed to the disk too: a write whose folder flush failed is made once more, and fails when the
+flush fails again (`the recovery folder could not be flushed to the disk (…)`). In this instance's
+folder the write and the read go through its descriptor (`writeHeld`, `readHeld`). Thus IDEiL never
+counts as kept a copy that the next start refuses, or one that a power cut can still take away. -/
 def writeChecked (rp : System.FilePath) (bytes : ByteArray) : IO Unit := do
-  if let some d := rp.parent then ensureDir d
-  let back ← match ← heldFor rp with
-    | some h =>
-      let name := rp.fileName.getD ""
-      discard <| writeHeld h name bytes
-      readHeld h name (bytes.size + 1)
-    | none =>
-      discard <| Ideil.Rt.IO.writeDurable rp bytes
-      Ideil.Rt.IO.readBytes rp
-  unless back == bytes do throw (IO.userError "the copy read back differs from what was written")
-  if let .error why := Ideil.UI.Backup.decode back then
-    throw (IO.userError s!"the copy does not read back as a copy ({why})")
+  let once : IO (Option String) := do
+    if let some d := rp.parent then ensureDir d
+    let (back, unflushed) ← match ← heldFor rp with
+      | some h =>
+        let name := rp.fileName.getD ""
+        let why ← writeHeld h name bytes
+        pure (← readHeld h name (bytes.size + 1), why)
+      | none =>
+        let flushed ← Ideil.Rt.IO.writeDurable rp bytes
+        pure (← Ideil.Rt.IO.readBytes rp, if flushed then none else some "the flush failed")
+    unless back == bytes do throw (IO.userError "the copy read back differs from what was written")
+    if let .error why := Ideil.UI.Backup.decode back then
+      throw (IO.userError s!"the copy does not read back as a copy ({why})")
+    return unflushed
+  if (← once).isNone then return
+  if let some why ← once then
+    throw (IO.userError s!"the recovery folder could not be flushed to the disk ({why})")
 
 /-- Does a check that copies can be written in the recovery directory `d` now. IDEiL creates `d` for
 this user when it is missing (`ensureDir`; this instance's folder is held open), then creates and
@@ -486,25 +594,60 @@ not a copy set aside because it cannot be read, and not an instance's folder (`i
 def isCopyName (n : String) : Bool :=
   !n.startsWith "." && !n.endsWith ".tmp" && !n.endsWith ".bad" && !n.startsWith instancePrefix
 
-/-- Where copies are, in the recovery folder `d`: `d` itself (copies of no instance) and the folder
-of each instance that `keep` accepts, each with its instance (`none` for `d`). An instance's folder
-is a real folder whose name is an `Instance.name` (a link at such a name is skipped). -/
+/-- The names of the folders in a recovery folder that are no instance's (`Instance.ofName?`) and
+were already named in the log (`oddFolders`), so each is named once. -/
+initialize oddLogged : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- The folders in the recovery folder `d` whose names are no instance's (`Instance.ofName?`: a
+name an IDEiL never writes, such as `inst-1_2-3-abcd` or `old`) and that hold a copy (an
+`isCopyName` that is a regular file). A start offers their copies as it offers the copies directly
+in `d`, so a folder that holds copies is never passed over. Each such name, with or without copies,
+is named once in the log (standard error). A link is not followed. -/
+def oddFolders (d : System.FilePath) (names : Array String) : IO (Array System.FilePath) := do
+  let mut out := #[]
+  for n in names do
+    if (Instance.ofName? n).isSome then continue
+    let isDir ← try pure ((← Ideil.Rt.IO.lstat (d / n)).kind == .dir) catch _ => pure false
+    unless isDir do continue
+    unless (← oddLogged.get).contains n do
+      oddLogged.modify (·.push n)
+      IO.eprintln s!"ideil: the recovery folder holds a folder whose name is no IDEiL instance's: \
+        {n} (its copies are offered as copies of no instance)"
+    let inner ← try Ideil.Rt.IO.listDir (d / n) catch _ => continue
+    let holds ← inner.anyM fun m => do
+      unless isCopyName m do return false
+      try return (← Ideil.Rt.IO.lstat (d / n / m)).kind == .file catch _ => return false
+    if holds then out := out.push (d / n)
+  return out
+
+/-- Where copies are, in the recovery folder `d`: `d` itself (copies of no instance), each folder
+whose name is no instance's but that holds copies (`oddFolders`, as `d`), and the folder of each
+instance that `keep` accepts, each with its instance (`none` for `d` and the odd folders). An
+instance's folder is a real folder whose name is an `Instance.name` (a link at such a name is
+skipped). -/
 def copyFolders (d : System.FilePath) (keep : Instance → IO Bool) :
     IO (Array (System.FilePath × Option Instance)) := do
   let names ← try Ideil.Rt.IO.listDir d catch _ => return #[]
   let mut out := #[(d, none)]
+  for f in ← oddFolders d names do out := out.push (f, none)
   for n in names do
     let some i := Instance.ofName? n | continue
     let isDir ← try pure ((← Ideil.Rt.IO.lstat (d / n)).kind == .dir) catch _ => pure false
     if isDir && (← keep i) then out := out.push (d / n, some i)
   return out
 
-/-- The folders whose copies a start may offer (`copyFolders`): the recovery folder `d` itself and
-the folder of each instance that does not run now (`Instance.alive`), never this instance's own and
-never a live one's. -/
+/-- The folders whose copies a start may offer (`copyFolders`): the recovery folder `d` itself, the
+folders with names of no instance that hold copies, the folder of each instance of this computer
+that does not run now (`Instance.alive`), never this instance's own and never a live one's, and the
+folder of each instance of another computer (`Instance.foreignTo`), whose liveness cannot be told
+here (its copies are offered, and never removed by this computer). -/
 def restorableFolders (d : System.FilePath) : IO (Array (System.FilePath × Option Instance)) := do
   let me ← self
-  copyFolders d fun i => do return i != me && !(← i.alive)
+  let host ← hostId
+  copyFolders d fun i => do
+    if i == me then return false
+    if i.foreignTo host then return true
+    return !(← i.alive)
 
 /-- The first bytes of the file `p`, up to the header of a copy and the blank line after it
 (`Backup.maxHeaderBytes` and two more). `Ideil.Rt.IO.readUser` reads them (a regular file only,
@@ -682,12 +825,13 @@ not restore it (the user discarded its text, or its file was saved). True when t
 names every such copy that can be read. A copy that cannot be read is not named: the next start
 sets it aside anyway. False when the marker could not be written, when a marker is there that
 cannot be read (`readMarker`), or when the new lines would take it past `markerMaxBytes`: older
-lines are never dropped to make room. -/
+lines are never dropped to make room. A copy of another computer (`foreignCopy`) is never named. -/
 def markDiscarded (paths : Array System.FilePath) : IO Bool := do
   let some d ← root | return false
   let some old ← readMarker d | return false
   let mut lines := old
   for p in paths do
+    if ← foreignCopy p then continue
     if let .ok (some b) ← readCopy p then
       let l := markLine (markName d p) b
       unless lines.contains l do lines := lines.push l
@@ -756,6 +900,12 @@ in its folder, as the copy of an untitled tab named after the place and its time
 then its old copy is removed, so that it opens in a tab of its own and nothing is lost. When that
 write fails, the older copy stays where it is and is named in the second result.
 
+**Another computer's copies** (`foreignCopy`) are offered and marked `foreign`, and nothing here
+changes them: not set aside when they cannot be read (the log names them), not removed when the
+marker names them, not written again as a second copy (an older one opens in a tab of its own from
+where it is, or not at all when a copy restored here holds the same text), and their folder is not
+removed.
+
 A window without a folder (`root = ""`) also takes the file and untitled copies of roots that do
 not exist now (`orphan?`). VS Code also restores the backups of a folder that is gone in an empty
 window. Such a copy is shown, with its notice, so that it does not stay in the folder forever. It
@@ -769,17 +919,24 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
   let mut refused := #[]
   let marked := (← readMarker d).getD #[]
   let folders ← restorableFolders d
-  for (f, _) in folders do
+  let host ← hostId
+  for (f, i?) in folders do
+    -- another computer's folder: read only, never changed here
+    let foreign := match i? with | some i => i.foreignTo host | none => false
     let names ← try Ideil.Rt.IO.listDir f catch _ => continue
     for n in names do
       -- the temporary file of a write that never finished
       -- (only a dot name: a copy's own name never starts with a dot, whatever its file is called)
-      if n.startsWith "." && n.endsWith ".tmp" then dropStaleTemp (f / n) now
+      if n.startsWith "." && n.endsWith ".tmp" && !foreign then dropStaleTemp (f / n) now
       unless isCopyName n do continue
       let p := f / n
       -- the header alone first: a copy of another workspace is not read further
       let b ← match ← readCopy p (some root) with
         | .error why =>
+          if foreign then
+            IO.eprintln s!"ideil: another computer's recovery copy cannot be read and is left \
+              where it is: {markName d p}: {why}"
+            continue
           setAside p
           refused := refused.push s!"{markName d p}: {why}"
           continue
@@ -791,7 +948,7 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
         | .ok (some b) => pure b
       -- a copy the user discarded (or whose file was saved) that a quit could not remove
       if !marked.isEmpty && marked.contains (markLine (markName d p) b) then
-        try Ideil.Rt.IO.remove p catch _ => pure ()
+        unless foreign do try Ideil.Rt.IO.remove p catch _ => pure ()
         continue
       let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
         try
@@ -800,7 +957,8 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
           pure (some (← Ideil.Rt.IO.readFile b.path), m)
         catch _ => pure (none, ← try Ideil.Core.Document.mtimeOf b.path catch _ => pure none)
       items := items.push
-        { backup := b, copy := p.toString, disk, diskMtime, stamp := ← stampOf b.time now, temp }
+        { backup := b, copy := p.toString, disk, diskMtime, stamp := ← stampOf b.time now, temp,
+          foreign }
   -- two copies of one place: the newest restores there, each older one into a tab of its own
   let sorted := items.qsort fun a b => a.backup.time > b.backup.time
   let mut out : Array Ideil.UI.RestoreItem := #[]
@@ -814,10 +972,18 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
       out := out.push it
       continue
     let p : System.FilePath := it.copy
+    -- another computer's older copy of a text that a copy restored here holds already: nothing
+    -- more to show (it stays where it is)
+    if it.foreign && out.any (·.backup.text == it.backup.text) then continue
     let name := secondName it.backup it.stamp taken
     taken := taken.push name
     let b : Ideil.UI.Backup :=
       { it.backup with kind := .untitled, path := name, mtime := none }
+    -- another computer's older copy opens in a tab of its own from where it is, never written
+    -- again or removed here
+    if it.foreign then
+      out := out.push { it with backup := b, disk := none, diskMtime := none }
+      continue
     let np := (p.parent.getD d) / untitledName b.root name
     let ok ← try
         discard <| Ideil.Rt.IO.writeDurable np b.encode.toUTF8
@@ -837,7 +1003,8 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
     if left.size != marked.size then discard <| writeMarker d left
   -- the folder of an instance that ended and holds no copy any more goes
   for (f, i?) in folders do
-    if i?.isNone then continue
+    let some i := i? | continue
+    if i.foreignTo host then continue
     let names ← try Ideil.Rt.IO.listDir f catch _ => continue
     if names.all fun n => n.startsWith "." && n.endsWith ".tmp" then
       for n in names do dropStaleTemp (f / n) now
