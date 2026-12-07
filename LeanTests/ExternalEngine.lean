@@ -227,16 +227,17 @@ def wire (check : Check) : IO Unit := do
   finally
     discard <| (IO.FS.removeDirAll dir).toBaseIO
 
-/-- The `lean --server` processes among `pid`'s descendants (`ps` of each). -/
-private def leanChildren (pid : Nat) : IO (Array String) := do
+/-- The `lean --server` processes among `pid`'s descendants (`ps` of each); `none` when `ps` did
+not answer within its 2 s limit for one of them, which no check reads as "no server". -/
+private def leanChildren (pid : Nat) : IO (Option (Array String)) := do
   let mut out := #[]
   for p in ← Ideil.Rt.IO.descendants pid do
-    if let some o ← Ideil.Rt.IO.runUngated
+    let some o ← Ideil.Rt.IO.runUngated
       { cmd := "ps", args := #["-o", "command=", "-p", toString p] }
-        (some 2000) then
-      let c := o.stdout.trimAscii.toString
-      if (c.splitOn "lean --server").length > 1 then out := out.push c
-  return out
+        (some 2000) | return none
+    let c := o.stdout.trimAscii.toString
+    if (c.splitOn "lean --server").length > 1 then out := out.push c
+  return some out
 
 /-- A restricted folder gets no external engine (the server runs the project's code: Beam's
 `runAt` runs any Lean, IO included): `createEngine` refuses before anything runs, and no `lean`
@@ -280,7 +281,7 @@ def trust (check : Check) : IO Unit := do
       ((l.splitOn "\t").getD 1 "").startsWith proj.toString
     let kids ← leanChildren (← IO.Process.getPID).toNat
     check "external trust: a restricted folder gets no server, and nothing is started"
-      (thrown.contains "Restricted mode" && mine.isEmpty && kids.isEmpty &&
+      (thrown.contains "Restricted mode" && mine.isEmpty && kids == some #[] &&
        !(← (proj / ".lake").pathExists)) s!"{thrown} {mine} {kids}"
   finally
     Ideil.Project.Trust.override.set old

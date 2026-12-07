@@ -31,9 +31,9 @@ def run (check : Check) : IO Unit := do
   try
     -- reached through a link: the real path decides
     let link := dir / "tc"
-    discard <| Ideil.Rt.IO.runUngated
+    let some _ ← Ideil.Rt.IO.runUngated
       { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
-      (some 2000)
+      (some 2000) | throw (IO.userError "ln -s did not answer within 2 s: no link to check")
     let viaLink ← Trust.subjectsOf (link / "src" / "lean" / "Init" / "Prelude.lean") true
     check "toolchain sources: reached through a symbolic link, still no question"
       viaLink.isEmpty s!"{viaLink.size}"

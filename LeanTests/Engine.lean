@@ -731,28 +731,30 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Embedded.create (← LeanTests.Support.permit .engine) 5000
   let text := "theorem t (a b : Nat) : a + b = b + a := by sorry\n"
   eng.openDoc "/tmp/ideil-fv-sorry.lean" text
-  let _ ← eng.waitIdle 60000
+  -- (a wait that ended at its limit fails every check after it)
+  let idle ← eng.waitIdle 60000
   let line ← eng.codeActionsAt ⟨⟨0, 0⟩, ⟨0, 49⟩⟩
   check r "F-V: the whole line lists Try exact? here (runAt? the sorry, no edit)"
-    (line.any fun c => c.title == tryExactTitle && c.runAt? == some ⟨0, 44⟩ && c.edits.isEmpty &&
+    (idle && line.any fun c => c.title == tryExactTitle && c.runAt? == some ⟨0, 44⟩ && c.edits.isEmpty &&
       c.unavailable?.isNone) s!"{repr line}"
   check r "F-V: the line request runs no search (no Try this)"
-    (!line.any (·.title.startsWith "Try this")) ""
+    (idle && !line.any (·.title.startsWith "Try this")) ""
   let pt ← eng.codeActionsAt ⟨⟨0, 46⟩, ⟨0, 46⟩⟩
   check r "F-V: the empty range on the sorry runs exact? (Try this replaces sorry)"
-    (pt.any fun c => c.title == "Try this: exact Nat.add_comm a b" &&
+    (idle && pt.any fun c => c.title == "Try this: exact Nat.add_comm a b" &&
       c.edits == #[{ range := ⟨⟨0, 44⟩, ⟨0, 49⟩⟩, newText := "exact Nat.add_comm a b" }])
         s!"{repr pt}"
   let off ← eng.codeActionsAt ⟨⟨0, 3⟩, ⟨0, 3⟩⟩
-  check r "F-V: off the sorry nothing runs" (!off.any (·.title.startsWith "Try")) s!"{repr off}"
+  check r "F-V: off the sorry nothing runs" (idle && !off.any (·.title.startsWith "Try"))
+    s!"{repr off}"
   -- an unknown identifier: no import suggestion (it needs the language server's module index,
   -- which this engine does not have; the manual's engine table says so)
   eng.update 1 "def u : Nat := Nat.sucq 1\n"
-  let _ ← eng.waitIdle 60000
+  let idle2 ← eng.waitIdle 60000
   let ds ← eng.diagnostics
   let ua ← eng.codeActionsAt ⟨⟨0, 15⟩, ⟨0, 23⟩⟩
   check r "an unknown identifier: an error, and no code action for it"
-    (ds.any (fun d => d.severity == .error) && ua.isEmpty) s!"{repr ds} {repr ua}"
+    (idle2 && ds.any (fun d => d.severity == .error) && ua.isEmpty) s!"{repr ds} {repr ua}"
   eng.shutdown
 
 open Ideil.Engine in
@@ -766,7 +768,8 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
   let text := s!"theorem t (this : {l}.length = 30) (h2 : {l}.length = 30) : {l}.length = 30 := \
     by\n  exact this\n"
   eng.openDoc "/tmp/ideil-width.lean" text
-  let _ ← eng.waitIdle 60000
+  -- (a wait that ended at its limit fails the checks after it)
+  let idle ← eng.waitIdle 60000
   for w in [40, 60] do
     match ← eng.goalsStructuredAt ⟨1, 2⟩ w with
     | none => check r s!"goals at width {w}" false "no goals"
@@ -778,7 +781,7 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
         (g.type.splitOn "\n").all (7 + ·.length ≤ w)
       let broken := gs.goals.any fun g => g.hyps.any fun h => (h.type.splitOn "\n").length > 1
       check r s!"goals for a {w}-column pane fit it after their leads"
-        (fits && broken && !gs.goals.isEmpty) s!"{repr gs.goals}"
+        (idle && fits && broken && !gs.goals.isEmpty) s!"{repr gs.goals}"
   eng.shutdown
 
 open Ideil.Engine in
@@ -1132,11 +1135,13 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   IO.FS.writeFile f "def two := 2\n"
   let (eng, _) ← Ideil.UI.EngineBridge.createEngine {} .embedded f
   eng.openDoc f "def two := 2\n"
-  let _ ← eng.waitIdle 60000
+  -- (a wait that ended at its limit fails the checks after it)
+  let idle ← eng.waitIdle 60000
   let (ds, dt) ← LeanTests.Support.timeOf
     (eng.evalScratch "#eval (List.range 100000000000).length")
   check r "the app's embedded engine refuses a runaway #eval"
-    (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error)
+    (idle && ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg &&
+      ds[0]!.severity == .error)
     s!"{repr ds}"
   LeanTests.Support.loadBoundTime (fun n ok d => check r n ok d)
     "the app's embedded engine refuses a runaway #eval at once (within 500 ms)" dt (.ofMs 500)
@@ -1146,15 +1151,15 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
       #check/#print/#reduce work") ""
   let ds2 ← eng.evalScratch "#check two\n#reduce two + two"
   check r "#check and #reduce still answer in the file's context"
-    (ds2.any (fun d => d.message.startsWith "two : Nat") &&
+    (idle && ds2.any (fun d => d.message.startsWith "two : Nat") &&
       ds2.any (fun d => d.message.trimAscii == "4")) s!"{repr ds2}"
   eng.shutdown
   let (cli, _) ← Ideil.Project.createEmbedded (← LeanTests.Support.permit .engine) f
   cli.openDoc f "def two := 2\n"
-  let _ ← cli.waitIdle 60000
+  let idleCli ← cli.waitIdle 60000
   let ds3 ← cli.evalScratch "#eval two + two"
   check r "the engine CLI's embedded engine keeps #eval"
-    (ds3.any fun d => d.message.trimAscii == "4") s!"{repr ds3}"
+    (idleCli && ds3.any fun d => d.message.trimAscii == "4") s!"{repr ds3}"
   cli.shutdown
   IO.FS.removeFile f
 

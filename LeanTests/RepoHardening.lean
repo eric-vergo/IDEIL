@@ -339,13 +339,14 @@ def pathspecsAndEnv (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-! ## 6. The user's own git commands and the repository's filter drivers -/
 
-/-- Whether `git` can be started. -/
-private def gitInstalled : IO Bool := do
+/-- Whether `git` can be started (`git --version` exits 0); `none` when it did not answer within
+its 5 s limit, which the caller fails rather than reads as "not installed". -/
+private def gitInstalled : IO (Option Bool) := do
   try
-    let o ← Ideil.Rt.IO.runUngated { cmd := "git", args := #["--version"] }
-      (timeoutMs? := some 5000)
-    return o.any (·.exitCode == 0)
-  catch _ => return false
+    let some o ← Ideil.Rt.IO.runUngated { cmd := "git", args := #["--version"] }
+      (timeoutMs? := some 5000) | return none
+    return some (o.exitCode == 0)
+  catch _ => return some false
 
 /-- The refusal's wording for one driver and for two. -/
 def filtersRefusalWording (check : Check) : IO Unit := do
@@ -362,8 +363,14 @@ def filtersRefusalWording (check : Check) : IO Unit := do
 driver: refused with `filtersRefusal` before git runs, so the driver's program leaves no marker and
 the file stays unstaged; in a repository with no driver the same command runs. Needs `git`. -/
 def userGitFilters (check : Check) : IO Unit := withTempDir fun tmp => do
-  if !(← gitInstalled) then
+  match ← gitInstalled with
+  | some true => pure ()
+  | some false =>
     IO.println "user git commands and filter drivers: git is not installed, skipped"
+    return
+  | none =>
+    check "user git commands and filter drivers: `git --version` answers" false
+      "the probe did not answer within 5 s"
     return
   let marker := tmp / "marker"
   let script := tmp / "fake-clean.sh"

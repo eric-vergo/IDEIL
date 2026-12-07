@@ -344,13 +344,14 @@ def misbehaving (check : Check) : IO Unit := do
       s!"{idle2} {repr st2}"
     -- an edit: the cause may be gone, the feature is asked again
     eng.update 1 "def a := 2\n"
-    discard <| eng.waitIdle 5000
+    let idle3 ← eng.waitIdle 5000
     let (h4, _) ← attempt hover
     check "misbehaving server: an edit switches the feature back on"
-      (h4 == "answered" && (← hovers) == 3) s!"{h4} {← hovers}"
-    discard <| eng.waitIdle 10000
+      (idle3 && h4 == "answered" && (← hovers) == 3) s!"{idle3} {h4} {← hovers}"
+    let idle4 ← eng.waitIdle 10000
     let (r, rms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
-    check "misbehaving server: a request never answered ends" (r == "answered") r
+    check "misbehaving server: a request never answered ends" (idle4 && r == "answered")
+      s!"{idle4} {r}"
     LeanTests.Support.floorCheck check
       "misbehaving server: a request never answered ends no earlier than its deadline (1.5 s, \
         less 100 ms)" rms (.ofMs 1400)

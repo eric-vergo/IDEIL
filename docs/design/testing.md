@@ -460,8 +460,10 @@ the kinds of oracle. The design choices:
   (`ClockSources.of`, `reachingFrom`), whatever its name and whatever its type gives back, and the
   timer sources are the same for the timer primitives. The search stops at the test modules (each test
   helper has a row of its own) and at two exclusions, each with its reason (`exclusions`:
-  `Recovery.storedHostId`, whose pause only spaces its tries for a lock and which gives back an id or
-  none after a count of tries; `Rt.IO.writeDurable`, whose clock only names its own temporary file).
+  `Recovery.storedHostIdWhy`, whose pause spaces its tries for a lock and whose count of tries is a time
+  limit of about 0.2 s that matters only while another process holds the lock; it gives back an id or
+  why none is kept, never a reading; `Rt.IO.writeDurable`, whose clock only names its own temporary
+  file).
   The primitives are a short list. The clock primitives are the constants bound to the C functions that
   read a clock and give the reading back (the toolchain's `lean_io_mono_ms_now`,
   `lean_io_mono_nanos_now`, `lean_get_current_time`, `lean_io_get_num_heartbeats`, `lean_io_timeit`,
@@ -477,10 +479,12 @@ the kinds of oracle. The design choices:
   which a clock of the system (`clock_gettime`, `mach_absolute_time`, `gettimeofday`, `std::chrono`
   `now`, `uv_hrtime`, `uv_uptime`, `getrusage`, `proc_pidinfo`, `stat`) or a timed wait (`usleep`,
   `nanosleep`, `poll`, `kevent`, `pthread_cond_timedwait`, `alarm`) is reachable, each read; kept are
-  those that give a reading or a wait's outcome back. Not kept: `lean_task_get` and `lean_io_wait`
-  (they bound a wait of their own), `ideil_gui_begin` and `ideil_gui_init` (a stamp kept for the frame
-  trace), `ideil_sig_install` and `ideil_term_enable_raw` (a handler that waits at the process's
-  exit). The graph does not see a reading that one function keeps in memory and another gives back:
+  those that give a reading or a wait's outcome back: a native wait is kept only when its outcome
+  (whether it ended by its time limit) is given back to the caller. Not kept: `lean_task_get` and
+  `lean_io_wait` (they bound a wait of their own), `ideil_gui_begin` and `ideil_gui_init` (a stamp kept
+  for the frame trace), `ideil_sig_install` and `ideil_term_enable_raw` (a handler that waits at the
+  process's exit), `ideil_gui_pace_wait` (the frame's pace: it gives nothing back; the GUI's frame
+  loop is a source already, through its own `IO.monoMsNow`). The graph does not see a reading that one function keeps in memory and another gives back:
   `ideil_native_stamps` (the event queue's stamps) is listed by hand for that reason. So
   `Std.Time.Timestamp.since`, `Std.Async.System.getHighResolutionTime` and `getUpTime`,
   `Std.Async.Sleep.mk` and `wait`, a wait of the product that gives back a `Bool`, an `Option` or a
@@ -527,6 +531,9 @@ the kinds of oracle. The design choices:
   What a test reads back from a file it wrote, from its own output or from a log. A count the test keeps
   itself (how often its wait's condition was asked, how many times a loop ran, or a counter that a task
   increments while the work runs and that the test reads after it, with no observer of the task's end).
+  A flag that a task sets after its work, a channel's `tryRecv` or a child's `tryWait`, read as the
+  signal of a race between the work and a spinning task: none of them observes a task's end or reads a
+  clock, so the rule does not see such a race.
   A wait of the support module used as a timer (the work in a task, `waitUntil`, then the state read),
   which is the documented form of a wait for a state: a slow machine makes it fail as an ordinary check,
   never retried. A second clock or sleep in a declaration that `clock-allow.txt` already names (rows are
@@ -538,12 +545,12 @@ the kinds of oracle. The design choices:
   Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
   them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
   bound in an ordinary check.
-- **Wall bounds outside the discipline** (17 rows of `scripts/clock-allow.txt`, each marked so): an
+- **Wall bounds outside the discipline** (18 rows of `scripts/clock-allow.txt`, each marked so): an
   elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
   unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
   machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
   `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
-  `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `TexMacrosTest.pureChecks`,
+  `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `SpawnHygiene.run`, `TexMacrosTest.pureChecks`,
   `WebJumpTrust.stepUntil`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
   `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
   `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
@@ -552,6 +559,19 @@ the kinds of oracle. The design choices:
   (`GoalsSlowTail`, `Engine.embeddedScratchGuardTests`, `OtherToolchains.misbehaving` and
   `crashProbe`, `SettingsFiles.reader`, `CodeSiteUi.lock`, `ServeHardening`, `JsonNesting.quick`,
   `PtyT.run`), each with its state checked on its own.
+- **Time limits on a probe or a wait** (25 rows of `scripts/clock-allow.txt`, each starting "sets a time
+  limit of"): a declaration that gives a process it starts, or a wait of the product's, a time limit of
+  its own. A busy machine can hit such a limit; each is written so that the limit fails the check and
+  never gives the value that makes it pass: a probe that did not answer is a value of its own that no
+  check accepts (`none`), an error, or a wait's outcome that the check requires. The probes:
+  `ExternalProbe.running` (`kill -0`), `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
+  `SpawnHygiene.groupPids` and `psField` (`ps`), `WorkerStop.treeRss` (`ps`),
+  `ProjectToolchain.childSees` (`env`) and `sh`, `ToolchainSources.run` (`ln -s`),
+  `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`). The waits for an engine or its
+  log: `Engine.sorryActionTests`, `goalWidthTests` and `embeddedScratchGuardTests`,
+  `EngineClient.externalTests` and `supervisedTests`, `ExternalEngine.wire`, `HeaderDiags.run`,
+  `LakeServerSetup.diagsOf` and `plugins`, `OtherToolchains.crashProbe` and `misbehaving`,
+  `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`.
 - A latency bound inside a flow of real processes (the engine suite's) goes through
   `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the
   functional half of the property is a check of its own, with a wait that does not measure the
@@ -672,3 +692,11 @@ engine output line) failed that suite after its retry, with every other check pa
 - The `NOT COMPARABLE` verdict means a timing bound was not judged on a loaded machine; it is not a
   pass.
 - Fixtures on another toolchain must not use a bare `lake`; this is documented, not checked.
+- A time limit that a test declaration chooses for a probe or a wait is found only by reading the rows
+  of `scripts/clock-allow.txt` that say "reaches a clock or a timer only through code it calls": the
+  clock rule sees that the declaration reaches a clock through the product, not that it chose the
+  limit. A follow-up design would close this in two parts: a check at each call site of a function
+  that takes a time limit (`Rt.IO.runUngated`'s `timeoutMs?`, an engine's `waitIdle`, a wait helper's
+  limit) that a literal limit there has a row that says so; and a short product-side list of the
+  functions whose results carry no reading (an id, a path, a parsed file), at which reachability
+  stops, so that the remaining "only through code it calls" rows are few enough to read one by one.
