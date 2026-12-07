@@ -79,6 +79,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import zlib
 
 ATTRS = ["export-ignore", "export-subst", "filter", "eol", "text", "working-tree-encoding", "ident"]
 # The build-input rule (the module docstring; docs/design/proofs-package.md, "The build inputs").
@@ -199,8 +200,10 @@ def blob_id(data, fmt):
     return h.hexdigest()
 
 
-def cat_blobs(repo, ids):
-    """{id: bytes} of the blobs ids, read with one `git cat-file --batch`."""
+def cat_blobs(repo, ids, fmt):
+    """{id: bytes} of the blobs ids, read with one `git cat-file --batch`; each blob's bytes hashed
+    again here (`blob_id` in the hash format fmt) and refused when they are not the object its id
+    names, so what the object store gives is checked, not trusted."""
     want = list(dict.fromkeys(ids))
     if not want:
         return {}
@@ -213,6 +216,8 @@ def cat_blobs(repo, ids):
             raise RuntimeError(f"{oid} is a {typ}, not a blob")
         n = int(size)
         out[oid] = raw[nl + 1:nl + 1 + n]
+        if blob_id(out[oid], fmt) != oid:
+            raise RuntimeError(f"{oid}: the object store gave bytes that are not this blob")
         i = nl + 1 + n + 1
     return out
 
@@ -329,7 +334,7 @@ def export(args):
                 faults.append(f"{path}: mode {mode} (a symbolic link or a submodule) in the export")
         blobs = cat_blobs(repo, [e[1] for e in ents
                                  if e[0] in ("100644", "100755")
-                                 and (selected(e[3], specs) or e[3].endswith(".gitattributes"))])
+                                 and (selected(e[3], specs) or e[3].endswith(".gitattributes"))], fmt)
         files = {e[3]: blobs[e[1]] for e in ents if e[1] in blobs}
         label = "committed"
     else:
@@ -608,6 +613,22 @@ def selftest():
             write(os.path.join(t, "lnk2"), "inner/x.txt", b"x", "100644")
             bad.append("write followed a symbolic link to a folder inside the destination")
         except ValueError:
+            pass
+        # an object store that gives other bytes for a blob's id: refused, not exported
+        cr = os.path.join(t, "crafted-store")
+        git(t, "init", "-q", "--template=", cr)
+        with open(os.path.join(cr, "f.lean"), "wb") as f:
+            f.write(b"def honest := 1\n")
+        oid = git(cr, "hash-object", "-w", "--no-filters", "f.lean").decode().strip()
+        fmt = git(cr, "rev-parse", "--show-object-format").decode().strip()
+        obj = os.path.join(cr, ".git", "objects", oid[:2], oid[2:])
+        os.chmod(obj, 0o644)
+        with open(obj, "wb") as f:
+            f.write(zlib.compress(b"blob 16\0def forged := 2\n"))
+        try:
+            cat_blobs(cr, [oid], fmt)
+            bad.append("a blob whose bytes are not its id was taken from the object store")
+        except RuntimeError:
             pass
     for b in bad:
         print("tree-export selftest: " + b)
