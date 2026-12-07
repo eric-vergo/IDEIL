@@ -396,13 +396,11 @@ the kinds of oracle. The design choices:
   and `rfl` cannot reduce the carrier. Only the support module compares: `boundCheck` (one bound),
   `boundCheckAll` (many rows as one check), `Measured.report` (a record's bounds and its slow-run
   bounds), `loadBoundTime` (a latency bound outside the timing stages), `floorCheck` (the floor of a
-  wait, an ordinary check: load only lengthens a wait). **What remains** is outside what a type says:
-  `unsafe` code (`unsafeCast`, `ptrAddrUnsafe`, an `implemented_by` or `extern` function that reads
-  any value), which reaches a carrier's value past its type (the static rule below refuses it outside
-  the files of `scripts/native-allow.txt`, which name no measured time); a check callback of the test's
-  own handed to a bound, to `checkNote` or to `waitCheck`, which sees the outcome or the detail's
-  text; whether `measureTwice` retried; a test that counts its own sleeps or polls; a test that reads
-  back its own output or log file; and the time of a whole process measured by another. A failed bound is named
+  wait, an ordinary check: load only lengthens a wait). **What the types do not cover** is code that names a private constant of the support module (by
+  its mangled name, from an `elab`) and code the compiler takes from something else than the Lean it
+  reads (`unsafe`, `unsafeCast`, `ptrAddrUnsafe`, an `implemented_by`, `extern` or `csimp`
+  declaration), which reaches a carrier's value past its type: the clock rule on the built environment
+  below refuses both. A failed bound is named
   `time bound exceeded: <name>`, as the terminal suite's `load_bound` words it, and a state of the
   same run (a count, a cursor, a text) is an ordinary check of its own; a bound on a count or a size
   goes through `countBound`. `measureTwice` and `measureTries` measure again while a bound of the last
@@ -411,85 +409,105 @@ the kinds of oracle. The design choices:
   its first run carries that prefix (`scripts/timing-bound.txt`), never by the stage's name. Deciding
   by a list of stage names was rejected: a state check of a timing unit that failed once passed on
   its retry.
-- **The clock rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so
-  in every gate). The clock sources it knows are every one in the tree that has a Lean name: the
-  toolchain's (`IO.monoMsNow`, `IO.monoNanosNow`, `IO.getNumHeartbeats`, `Std.Time`'s `Timestamp`,
-  `PlainDateTime`, `DateTime`, `ZonedDateTime`, `PlainDate` and `PlainTime` `now`), the runtime's
-  wrappers of its C clock (`Ideil.Rt.IO.sysMonoNs` of `ideil_sys_mono_ns`, `monoNanos`, `monoMs`),
-  and IDEiL's own (`Recovery.nowSeconds`, `Recovery.procStart` of `ideil_proc_start_us`, the GUI's
-  event arrival stamps `NativeView.stamps`, the frame trace's `FrameTrace.stamp` and `liveStamp`); the
-  other C clocks of `c/` (the pacing, the trace and the input helpers') have no Lean name. Beside
-  them it refuses, where a simple exact pattern finds one, a process that prints the time (`cmd :=
-  "date"`), a file's modification time read as a time (`metadata`'s `modified.sec`), and a loop that
-  counts its sleeps on one line. The rule:
-  * No function of `LeanTests` outside the support module reads a clock unless
-    `scripts/clock-allow.txt` names it with its reason (a deadline that ends a wait, a time printed
-    for a reader, the present time handed to the shell's loop, or a wall bound outside the
-    discipline, below). A row names one function by its file and its fully qualified name; a row
-    that names no clock-reading function, or more than one, fails. A wait for a state goes through
-    `waitUntil` and needs no row. `waitUntil` returns nothing: whether the state came before the
-    limit depends on the wall time, so the test reads the state itself after the wait (an ordinary
-    check of a state), or waits with `waitCheck`, which reports a wait that ended at its limit as a
-    failed ordinary check (`the state did not come within <n> ms`), never named as a time bound.
-  * No function a timing unit reaches reads a clock at all, row or not.
-  * The support module's random bit (`runtimeBit`, a random number the compiler cannot fold, no
-    clock behind it) is used only bound to a name.
-  * No test makes a measured time's text a string to compare or parse (`toString` of a span text, a
-    span text compared, searched or parsed; read in the raw source, where string contents count).
-    The types already refuse each of these; this text check stays as a second line.
-  * No recursor or cast opens a span outside the support module (`casesOn`, `rec`, `unsafeCast`,
-    `sizeOf` and the like), and no `open private`.
-  * No file outside the support module derives or writes an instance whose header names `Span`,
-    `Stamp`, `SpanText` or `Note` (the types already refuse each; this is the second line). The one
-    exception is the guarded form the build must refuse on purpose: a single class for a single type
-    right after `#guard_msgs (error, substring := true) in` and its expected `Failed to delta derive`
-    error (`LeanTests/OpaqueTimes.lean`), which never makes the instance.
-  * No file of `LeanTests` outside the support module holds `unsafe`, `implemented_by` or `extern`
-    code unless `scripts/native-allow.txt` names it with its reason, and a file named there names no
-    measured time (`Span`, `Stamp`, `SpanText`, `Note`, `note!`, `timeOf`, `timeOfPure`, `timed`,
-    `timedPure`, `cpuNow`); a row that names no file fails. The one unsafe call the documentation
-    check and the engine suite need (letting the initializers of imported modules run) is
-    `LeanTests/Initializers.lean`'s.
-  Its plants (a clock read in a unit, in a helper it calls, in a unit no timing unit reaches, a
-  verdict accumulated in a loop or set in a branch, a bound handed to `countPair`, the runtime's and
-  the toolchain's other clocks, `date`, a file's time, a sleep-counting loop by `+ 1` and by `succ`,
-  the random bit in a check, a span text made a string, a span opened by its recursor or `sizeOf`,
-  `open private`, a stale row, a row by a short name, a row that names two functions, a derived
-  instance of a span, a derive under a guard that drops its messages, a guarded derive of two
-  classes, an instance over two lines, a `noncomputable` instance with a priority, an `extern`, an
-  `unsafe` def, an `implemented_by`, an allowed file that names a measured time, a stale row of
-  `native-allow.txt`) must each be found, and the clean lines beside them must not be. The
-  comparisons of a span (in an `if`, by `Nat.ble` or `Nat.blt`, `==`, a subtraction, through an
-  alias of `check`, through a function outside `LeanTests`, in a flag set in a branch, handed to
-  `countPair`, `decide`, `compare`, `max`, `hash`, `repr`, a pattern, a structure update), of its text
-  (parsed, interpolated, piped through `toString`, its length, written to a file and read back, bound
-  to a name and interpolated, compared after a saturating subtraction, a share over runs or the
-  least or largest of two, `repr`, `hash`), and of a note (`==`, `toString`, its field, interpolated)
-  are `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one elaborates;
-  beside each, the same term on a number that is not a time elaborates. The derived instances of the
-  four types, `cases` on a span, and a classical decision are commands `#check_failure` cannot hold:
-  each is under `#guard_msgs`, which fails the build unless the command gives its error; beside them
-  the same handlers derive for a structure of that file that is not a time. A wait's outcome as a
-  `Bool` (`let ok ← waitUntil …`, `if ← waitUntil …`) is a `#check_failure` too. `unsafeCast` and an
-  `extern` compile; the static rule refuses them.
-- **What the clock rule does not cover.** Which functions a timing unit reaches is read from the
-  names in its body, every def a name can mean (so the set is never smaller than the calls; a
-  function value built outside `LeanTests` and called through a variable is not followed). The
-  sleep-count pattern is a pattern, not a rule: it finds `+ 1`, `.succ` or `Nat.succ` on the line of an
-  `IO.sleep`, and a count of sleeps or polls kept on another line or in another function (a wait's
-  condition that counts its own calls, then a check of the count) is not found. A time learnt from
-  another process or file than the patterns above is not found either. A test can still learn the
-  outcome of a comparison it should not make: from a check callback of its own handed to a bound, to
-  `checkNote` or to `waitCheck`, or from whether `measureTwice` retried. Each takes a deliberate step
-  that a review sees; the types refuse the accidental bound in an ordinary check.
-- **Wall bounds outside the discipline** (18 rows of `scripts/clock-allow.txt`, each marked so): an
+- **The clock rule on the built environment** (`lake exe ideil-reach clocks`,
+  `LeanTests/Reach/Clocks.lean`, in the reach stage of `scripts/gate.sh` and `scripts/qa.sh`, its plants
+  first: `ideil-reach clocks-selftest`) is the check that decides. It imports the environment `lake
+  build` wrote for each test program's root (each in a process of its own, since each declares `main`)
+  and, together, the test modules no root imports; then it reads every constant that a module of
+  `LeanTests` other than `LeanTests.Support.Timing` declares: the declarations written in the source and
+  every one the elaborator made from them (a `where` helper, a matcher, a lambda, the unsafe twin of a
+  `partial def`, a declaration a macro or an `elab` made, a command elaborated from a string literal).
+  So no macro, `elab`, string or alias hides a use. Each finding is named by the declaration of the
+  source that holds the constant (`World.owners`). Its rules:
+  * **private**: no constant refers to a private constant of the support module
+    (`_private.LeanTests.Support.Timing.0.…`). The coercion from `String` to `Note` unfolds to the public
+    `Note.ofString`, so a note made from a string names none.
+  * **native**: no constant is `unsafe`, carries `implemented_by`, `extern` or `csimp` data (a `csimp`
+    replacement a test module declares, whatever constant it replaces), or refers to `unsafeCast`,
+    `ptrAddrUnsafe`, `lcProof`, `unsafeIO`, `unsafeBaseIO`, `unsafeEIO` or an evaluator of `Lean` (every
+    constant of the toolchain under `Lean` named `evalConst`, `evalConstCheck`, `evalExpr`, `evalExpr'`,
+    `evalDecl` or `evalTerm`), unless `scripts/native-allow.txt` names the module; then no constant of
+    that module refers to a constant whose type names `Span`, `Stamp`, `SpanText` or `Note`. The one code
+    Lean makes unsafe by itself in a test module, the run-time constructor index of an inductive type of
+    that module (`I.ctorIdx._impl`, `fun x => getObjTagNat x`, referring to nothing else), is not a
+    finding. A row whose module holds no native code is stale.
+  * **instance**: no constant's type is an instance of a class (any class an imported module declares)
+    for one of the four types, a local instance too.
+  * **clock**: no constant refers to a clock source unless `scripts/clock-allow.txt` names its
+    declaration (file and fully qualified name) with the reason.
+  * **timer**: no constant refers to a sleep or a timer (`IO.sleep`, `dbgSleep`, libuv's timers) unless
+    `scripts/clock-allow.txt` names its declaration. A sleep in a task beside the work is a timer without
+    a clock read (the task sets a flag after the sleep; the test reads the flag after the work), so every
+    sleep outside the support module is named and its reason read. A row that names no declaration with a
+    clock or a timer is stale.
+  The clock sources come from the environment, not from a list of names. The toolchain's runtime C
+  functions that read a clock and give the reading back were found from the toolchain itself:
+  `objdump -d -r` of `lib/lean/libleanrt.a`, `lib/lean/libleancpp.a` and `lib/libuv.a`, the call graph
+  from the branch relocations, every exported `lean_` function that calls a clock of the system
+  (`clock_gettime`, `mach_absolute_time`, `gettimeofday`, `std::chrono` `now`, `uv_hrtime`, `uv_uptime`,
+  `getrusage`, `stat`) directly or through one helper, each read; kept are those that give a reading back
+  (`lean_io_mono_ms_now`, `lean_io_mono_nanos_now`, `lean_get_current_time`,
+  `lean_io_get_num_heartbeats`, `lean_io_timeit`, `lean_uv_hrtime`, `lean_uv_uptime`,
+  `lean_uv_getrusage`); those that bound a wait of their own (`lean_task_get`, `lean_io_wait`) or keep
+  their own bookkeeping give none. The check takes the constants bound to these symbols, the fields of a
+  toolchain structure whose type is a file time (`IO.FS.Metadata.accessed`, `modified`), the
+  toolchain's functions whose name starts with `now` and that reach one of them (`Std.Time`'s
+  `Timestamp.now`, `PlainDateTime.now` and the others), the constants bound to IDEiL's C clocks
+  (`ideil_sys_mono_ns`, `ideil_proc_start_us`), and, to a fixed point, every constant outside the
+  toolchain and outside `LeanTests` that refers to a source and gives back a number or a time (a reading:
+  `Ideil.Rt.IO.monoMs` and `monoNanos`, `Recovery.nowSeconds` and `procStart`, `Embedded.nowNs`, the frame
+  trace's `stamp` and `liveStamp`, and the script driver's default `now`, which a call that leaves it out
+  takes). The timers are the constants bound to
+  `lean_dbg_sleep` and libuv's timer functions, and the toolchain's functions named `sleep` that reach
+  one. The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
+  libuv's modules), so a renamed runtime function fails it. Its plants, each compiled into a module of
+  its own in a scratch folder, never part of the suite (`LeanTests/Reach/ClockPlants.lean`): a private
+  constant of the support module named by its mangled name in an `elab`; an `unsafe` def and an
+  `implemented_by` elaborated from string literals; an `extern`, a hand-written `_unsafe_rec` twin, a
+  `csimp` replacement, an evaluation; an instance and a local instance for the measured types; a clock
+  behind a name, inside an interpolated string, through a macro, `Std.Time`'s wall clock, the runtime's
+  clock, the heartbeats, libuv's clock, `Recovery.procStart`; a file's modification time; a sleeping
+  task as a timer; a listed module that names a measured time; a stale row of each list. Each must be
+  reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
+  waits, a `partial def`, an inductive type with data, a `where` helper) must give nothing.
+- **The text rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so in
+  every gate) is the fast first line over the source text, with string literals (raw ones too) and
+  comments blanked. It refuses, in a def outside the support module, a clock read that the
+  `clock-allow.txt` row does not cover (`IO.monoMsNow` and the toolchain's and IDEiL's clocks by name, a
+  process that prints the time, `cmd := "date"`, a file's `modified.sec`, a loop that counts its sleeps on
+  one line); in every def a timing unit reaches, any clock read, row or not (the environment rule does
+  not hold this one); the support module's random bit used other than bound to a name; a span text made
+  a string to compare or parse; a recursor or a cast that opens a span; a derived or written instance
+  whose header names one of the four types (except the guarded derive the build must refuse,
+  `LeanTests/OpaqueTimes.lean`); and `unsafe`, `implemented_by` or `extern` outside the files of
+  `native-allow.txt`. Whether a row of either list is stale is the environment rule's to say: the text
+  sees fewer clocks. The self-test also requires the reach stages of `scripts/gate.sh` and `scripts/qa.sh`
+  to run `ideil-reach clocks-selftest` and `ideil-reach clocks`. The comparisons of a span, of its text
+  and of a note are `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one
+  elaborates; beside each, the same term on a number that is not a time elaborates. The derived
+  instances of the four types, `cases` on a span, and a classical decision are under `#guard_msgs`,
+  which fails the build unless the command gives its error. A wait's outcome as a `Bool` (`let ok ←
+  waitUntil …`) is a `#check_failure` too.
+- **What the clock rules do not cover.** What another program does: a test that starts a process (a
+  shell, `date`, the product, `lean`) gets whatever that process prints, a time too (the text rule finds
+  the one exact form `cmd := "date"`), and the time of a whole process can be measured from outside it.
+  What a test reads back from a file it wrote, from its own output or from a log. A count the test keeps
+  itself (how often its wait's condition was asked, how many times a loop ran). A wait of the support
+  module used as a timer (the work in a task, `waitUntil`, then the state read), which is the documented
+  form of a wait for a state: a slow machine makes it fail as an ordinary check, never retried. A sleep
+  in a declaration that `clock-allow.txt` names. A check callback of the test's own handed to a bound,
+  to `checkNote` or to `waitCheck`, or whether `measureTwice` retried. A polymorphic function outside
+  `LeanTests` compiled from unsafe code (the toolchain's safe functions are parametric; IDEiL's native
+  code is the reach gate's). Each takes a deliberate step that a review sees; the types and the rules
+  refuse the accidental bound in an ordinary check.
+- **Wall bounds outside the discipline** (17 rows of `scripts/clock-allow.txt`, each marked so): an
   elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
   unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
   machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
   `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
   `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `TexMacrosTest.pureChecks`,
   `WebJumpTrust.stepUntil`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
-  `Interp.ms`, `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
+  `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
   `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
   behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
   its deadline, the poll's timeout and the pty's write) go through `loadBoundTime` and `floorCheck`

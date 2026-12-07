@@ -519,6 +519,13 @@ character, takes two columns. An accent that is a separate character stays with 
 shortened names are the same, the dialog shows the part where the two paths are different, after
 "…". Example: "…dddd1eeee/a.lean" and "…dddd2eeee/a.lean".
 
+Some characters show as nothing, or look like a different character: a zero-width space, a joiner,
+a soft hyphen, a bidirectional mark, a variation selector, a space that is not a usual space, or a
+control character. The dialog shows each of these characters as its code. Example: "a⟨U+200B⟩b.lean"
+for a name with a zero-width space between "a" and "b". Thus two different names never look the
+same. The message line and the list of recovery copies that IDEiL could not remove use the same
+form.
+
 Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
 selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].
 {kbd}[Cmd-Q], {menu}[Quit] in the menu and the close button do nothing while the dialog is open.

@@ -60,8 +60,10 @@ below.
 * Every constant of the toolchain whose last name component starts with `now` and from which a
   source above is reachable (`Std.Time.Timestamp.now`, `Std.Time.PlainDateTime.now` and the like).
 * IDEiL's own clocks: the constants bound to the C symbols of `c/` that read a clock
-  (`ideilClockSymbols`), and every constant outside the toolchain and outside `LeanTests` whose
-  value refers directly to a source (`Ideil.Rt.IO.monoMs`, `Recovery.nowSeconds` and the like).
+  (`ideilClockSymbols`), and, to a fixed point, every constant outside the toolchain and outside
+  `LeanTests` whose value refers to a source and that gives back a reading (`givesReading`: a
+  number or a time, under a monad): `Ideil.Rt.IO.monoMs`, `Recovery.nowSeconds`, the script
+  driver's default `now` (which a call that leaves it out takes) and the like.
 
 The sleeps and timers (`timerSymbols`, and the constants of the toolchain from which one is
 reachable and whose last name component is `sleep`) are a group of their own.

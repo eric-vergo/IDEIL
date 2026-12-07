@@ -14,37 +14,51 @@ percentiles, the least or the largest of spans: each result is a `Span` again, w
 and no equality, so no such operation maps "within the bound" to a value a test can recognise. A
 test can show a span, never compare one.
 
-**What the types guarantee.** Outside this module nothing turns a `Span` into a value a program can
-look at. Each of `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText` and the like) and
-`Note` (a text with span digits in it, `note!`) is the carrier of an `opaque` constant
-(`NonemptyType`, as Lean's `ST.Ref`): it has no constructor, no field, no recursor and no `casesOn`,
-and the kernel cannot unfold it. So no instance written or derived outside this module can decide
-anything about one: `deriving instance` (`Ord`, `DecidableEq`, `Hashable`, `BEq`, `Repr`,
-`ToString`, `Inhabited`, `Nonempty`, `TypeName`, `ToExpr`, `ToJson`) fails, `cases`, `match` and a
-structure update do not elaborate, a classical decision does not compile to code, and `decide` and
-`rfl` cannot reduce a carrier. The only functions that take one and give back something observable
-are the bounds (`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through
-the test's callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and the
-floor of a wait (`floorCheck`, an ordinary check), and a `Note` goes only to a check's detail
-(`checkNote` and the bounds' `detail`) or to standard output (`say`), which returns nothing. So a
-comparison of a time, of its text or of anything made from them does not compile;
-`LeanTests/OpaqueTimes.lean` holds each such form as a `#check_failure`, and each derived instance
-and `cases` under `#guard_msgs`.
+**What the types guarantee.** In safe code that names no private constant of this module,
+nothing turns a `Span` into a value a program can look at. Each of `Span`, `Stamp`, `SpanText` (a
+span's digits, `Span.msText` and the like) and `Note` (a text with span digits in it, `note!`) is
+the carrier of an `opaque` constant (`NonemptyType`, as Lean's `ST.Ref`): it has no constructor,
+no field, no recursor and no `casesOn`, and the kernel cannot unfold it. So no instance written or
+derived outside this module can decide anything about one: `deriving instance` (`Ord`,
+`DecidableEq`, `Hashable`, `BEq`, `Repr`, `ToString`, `Inhabited`, `Nonempty`, `TypeName`,
+`ToExpr`, `ToJson`) fails, `cases`, `match` and a structure update do not elaborate, a classical
+decision does not compile to code, and `decide` and `rfl` cannot reduce a carrier. The only
+functions that take one and give back something observable are the bounds (`boundCheck`,
+`boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through the test's callback, its name
+`time bound exceeded: <name>` when it fails, `timeBoundWords`) and the floor of a wait
+(`floorCheck`, an ordinary check), and a `Note` goes only to a check's detail (`checkNote` and the
+bounds' `detail`) or to standard output (`say`), which returns nothing. So a comparison of a time,
+of its text or of anything made from them does not compile; `LeanTests/OpaqueTimes.lean` holds each
+such form as a `#check_failure`, and each derived instance and `cases` under `#guard_msgs`. A note
+made from a string goes through `Note.ofString`, so the coercion names no private constant.
 
-**What remains** is outside what a type can say: `unsafe` code (`unsafeCast`, `ptrAddrUnsafe`, an
-`implemented_by` or `extern` function), which reaches any value past its type (the static rule
-refuses it outside the files of `scripts/native-allow.txt`, which name no measured time); a check
-callback of the test's own handed to a bound, to `checkNote` or to `waitCheck`, which then sees the
-outcome or the detail's text; whether `measureTwice` retried; a test that counts its own sleeps or
-polls (the static rule finds a count on the line of an `IO.sleep` only); a test that reads back its
-own output or log file; the time of a whole process measured from outside it. The static check
-`lean_clocks_outside_support` (`scripts/retry_rule.py`) holds every function in `LeanTests` to
-reading no clock itself (the toolchain's, the runtime's and IDEiL's clock sources: `IO.monoMsNow`,
-`Ideil.Rt.IO.monoMs` and the like), unless `scripts/clock-allow.txt` names it with its reason, every
-function a timing unit reaches to reading none at all, and every file outside this module to no
-instance that names these four types. A wait for a state uses `waitUntil`, which reads the clock
-here and returns nothing (the test reads the state afterwards), or `waitCheck`, which reports a wait
-that ended at its limit as a failed ordinary check.
+**What the clock rule adds.** The types say nothing about code that names a private constant of
+this module (by its mangled name, in an `elab`) or that is compiled from something else than the
+Lean it reads (`unsafe`, `implemented_by`, `extern`, `csimp`). The clock rule on the built
+environment (`lake exe ideil-reach clocks`, `LeanTests/Reach/Clocks.lean`, in the reach stage of
+every gate) is the check that decides: it reads every constant that a test module declares, as the
+compiler sees it, so a macro, an `elab`, code elaborated from a string literal or a name bound to a
+clock is the same reference as the plain spelling. No such constant refers to a private constant of
+this module; none is unsafe, implemented by another function, bound to C or a `csimp`
+replacement, or refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the
+evaluators of `Lean`, outside the modules of `scripts/native-allow.txt` (which name no measured
+time); none is an instance of a class for the four types; and none refers to a clock source or to
+a sleep or a timer unless `scripts/clock-allow.txt` names its declaration with the reason. The
+static rule over the source text (`scripts/retry_rule.py`, `lean_clocks_outside_support`) is a
+fast first line; it also holds every function that a timing unit reaches to reading no clock at
+all.
+
+**What remains** is outside what either says: a check callback of the test's own handed to a
+bound, to `checkNote` or to `waitCheck`, which then sees the outcome or the detail's text; whether
+`measureTwice` retried; a count the test keeps itself (how often its wait's condition was asked);
+a wait of this module used as a timer (the work in a task, `waitUntil`, then the state read: the
+documented form of a wait for a state, which a slow machine fails as an ordinary check, never
+retried); a sleep in a declaration that `clock-allow.txt` names (each row says why it sleeps); a
+test that reads back its own output or log file; a time that another process reports (a child
+that prints one) or the time of a whole process measured from outside it; and a polymorphic
+function outside `LeanTests` compiled from unsafe code. A wait for a state uses `waitUntil`, which
+reads the clock here and returns nothing (the test reads the state afterwards), or `waitCheck`,
+which reports a wait that ended at its limit as a failed ordinary check.
 
 The CPU time of the test process is read from `ps -o cputime=` (user plus system time, centiseconds
 on macOS and procps): a wall-clock bound measured the load (`50k first frame < 150 ms` failed at

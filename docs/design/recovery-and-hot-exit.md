@@ -66,12 +66,19 @@ is offered for restore and marked `foreign`, and this computer never removes, se
 or marks it: the restore does not take it over (`State.restoredCopies`), and its folder stays.
 Every removal, setting aside or write of a file or folder under the recovery folder by its path takes
 an `Ours` (`Recovery.ours?`: a path that is not a copy in another computer's instance folder, nor such
-a folder), whose constructor is private, so such a change of another computer's copy cannot be
-written with the functions that change files there (`Ours.remove`, `Ours.removeDir`,
-`Ours.renameExclusive`, `Ours.writeDurable`; `removeCopy`, `Recovery.removeCopyFile`, `setAside`,
-`dropStaleTemp`, the marker and the start's own removals all go through it). The writes and removals
-relative to the held folder change only this instance's own folder, which is never another
-computer's. The
+a folder), whose constructor is private to `Ideil/Project/Recovery.lean`, so code outside that file
+cannot make one (`Ours.remove`, `Ours.removeDir`, `Ours.renameExclusive`, `Ours.writeDurable`;
+`removeCopy` with the folder of an ended instance it removes after its last copy,
+`Recovery.removeCopyFile`, `setAside`, `dropStaleTemp`, the marker and the start's own removals all go
+through it). The reach gate holds the code outside that file to it (`LeanTests/Reach/RecoveryRule.lean`):
+no declaration outside `Ideil.Project.Recovery` refers both to a recovery function and to a function
+that removes, renames or writes a file by its path, unless `LeanTests/Reach/Allow.lean` names it with
+why its write is not under the recovery folder (one: the shell's job dispatcher, whose rename is the
+Explorer's). The rule covers removals, renames and writes of files and folders; the creation of a
+missing folder (`ensureRoot`, `ensureDir`, `mkdir`) removes and overwrites nothing and is not covered.
+It does not follow a recovery path handed to a helper that does not itself name a recovery function.
+The writes and removals relative to the held folder change only this instance's own folder, which is
+never another computer's. The
 start's message says once: `1 of them is another computer's copy, which stays in the recovery folder
 until IDEiL on that computer removes it` (`… are another computer's copies, which stay … removes
 them` for several); a file's open message names such a leftover as `Recovery copy from another
@@ -84,8 +91,13 @@ another system), the id is 16 random hex digits made once and kept, for this use
 `$XDG_CACHE_HOME/ideil/host/id` or `~/.cache/ideil/host/id` elsewhere; `Recovery.idFile`), whatever
 `IDEIL_HOME` and `IDEIL_CONFIG` say: nothing inside a synchronized settings folder can be specific to
 one computer, so the file is outside it. It is written to a temporary name and renamed into place only
-when nothing is there, so two processes that start at once keep one id. The log says once that the
-hardware id cannot be read and where the id is kept. When no id can be kept there (no home folder, a
+when nothing is there, so two processes that start at once keep one id. A file there that holds no
+id (upper-case digits, a wrong length, other text, nothing) is replaced once: it is renamed to a name
+of its own (only one process can), removed, and a new id is written as above; a good id that a
+process renamed this way because another wrote it after the first read is put back. So two
+processes that start at once on a damaged file still keep one id, and the log says once that the
+file held no id. A folder or a link at that name is never touched (no id can be kept then). The log
+says once that the hardware id cannot be read and where the id is kept. When no id can be kept there (no home folder, a
 cache folder that cannot be written), the process takes a random id of its own, which other processes
 treat as another computer's (its copies are offered and never removed). So this computer's folders
 always carry an id. A folder of an older IDEiL, whose name has no computer's id, counts as this
@@ -531,7 +543,16 @@ diagnostics push always reaches the editor.
 - **Guarding the changes of another computer's copies.** A check at each call site (`foreign`
   flags beside each removal; rejected: a removal written without the check removes such a copy, and
   two such guards had no test), or one checked value that every change by path takes (`Ours`, made only
-  by `ours?`; taken: a new removal of a file under the recovery folder must go through it).
+  by `ours?`; taken: a new removal of a file under the recovery folder must go through it). Code outside
+  the file that makes `Ours` is held to it by the reach gate's recovery rule (a declaration that names
+  a recovery function and changes a path by itself), not by an opaque path type: the recovery paths go
+  through the UI as plain paths (a tab's copy, a restore item, the copies to remove at a save), and a
+  type of their own would change every one of those places. The rule's limit (a path handed to a helper
+  that names no recovery function) is stated above.
+- **A damaged computer-id file.** Leaving it (every start then takes a random id, and its copies pile
+  up as another computer's), or replacing it in place (two starts could each write their own id), or
+  renaming it aside exclusively and writing a new one exclusively (taken: one process sets it aside,
+  every start ends with the one id the file then holds).
 - **Another computer's copies.** Removing them after the restore, as this computer's (that loses
   the text of a live instance on the other computer); asking at each start; a command that discards
   them; never changing them here (taken: the smallest behaviour that loses nothing, and the start

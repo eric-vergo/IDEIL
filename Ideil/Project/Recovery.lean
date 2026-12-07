@@ -567,11 +567,15 @@ def foreignCopy (p : System.FilePath) : IO Bool := do
 /-! ## What this computer may change
 
 Every removal, rename and write of a file or folder under the recovery folder by its path takes an
-`Ours`: a path checked not to be another computer's (`ours?`). Its constructor is private, so code
-outside this section cannot make one for a path `ours?` refused: a removal, a setting aside or a
-write of another computer's copy cannot be written with these functions. (The writes and removals
-relative to the held folder, `writeHeld` and `removeHeld`, change only this instance's own folder,
-which is never another computer's.) -/
+`Ours`: a path checked not to be another computer's (`ours?`). Its constructor is private to this
+file, so code outside this file cannot make one for a path `ours?` refused: a removal, a setting
+aside or a write of another computer's copy cannot be written with these functions. The reach gate
+holds the code outside this file to it (`LeanTests/Reach/RecoveryRule.lean`): a declaration that
+names a function of this module and removes, renames or writes a path by itself is a finding unless
+`LeanTests/Reach/Allow.lean` lists it. The creation of a missing folder (`ensureRoot`, `ensureDir`)
+removes and overwrites nothing and is not such a change. (The writes and removals relative to the
+held folder, `writeHeld` and `removeHeld`, change only this instance's own folder, which is never
+another computer's.) -/
 
 /-- A path under the recovery folder that this computer may remove, set aside or write: it is not
 a copy in the folder of an instance of another computer (`foreignCopy`), and not such a folder.

@@ -21,12 +21,13 @@ read: they go only to a check's detail (`checkNote`, a bound's detail) or to sta
 (`say`). The commands that `#check_failure` cannot hold (a derived instance of each of the four
 types, `cases` on a span, a classical decision) are under `#guard_msgs`, which fails the build
 unless the command gives its error; beside them the same derive handlers work on `Plain`, a
-structure that is not a time. A wait gives no outcome to branch on (`waitUntil` returns nothing),
-and a wait that ends at its limit is a failed ordinary check (`waitCheck`, checked by `run`). The
-ways that read a clock themselves and `unsafe`, `implemented_by` or `extern` code are the static
-check's (`scripts/retry_rule.py`, `lean_clocks_outside_support`); a check callback of a test's own,
-a test that counts its own sleeps, a test that reads back its own output, and the time of a whole
-process remain (`LeanTests/Support/Timing.lean`, "What remains").
+structure that is not a time (all but `TypeName`, whose handler makes unsafe code). A wait gives no
+outcome to branch on (`waitUntil` returns nothing), and a wait that ends at its limit is a failed
+ordinary check (`waitCheck`, checked by `run`). What the types do not cover (a private constant of
+the support module named by its mangled name, `unsafe`, `implemented_by`, `extern` or `csimp` code,
+an instance for the four types, a clock read and a sleep) is the clock rule's, on the built
+environment (`lake exe ideil-reach clocks`, `LeanTests/Reach/Clocks.lean`); what neither covers is
+listed in `LeanTests/Support/Timing.lean`, "What remains".
 -/
 
 namespace LeanTests.OpaqueTimes

@@ -1007,8 +1007,9 @@ file := "Build-bundle-and-gate-scripts"
 
   The script runs ideil-gui under a step script (`IDEIL_GUI_SCRIPT`, `IdeilGui/Script.lean`,
   `docs/QA-GUI.md`). It prints the PNG that each `shot` step wrote. When the app exits 0 before all
-  `expect` steps run, the run fails and the output names the steps that did not run. `--selftest`
-  checks this with a flow that closes the app early.
+  `expect` steps run, the run fails and the output names the steps that did not run. The app's
+  TMPDIR is the run's own folder (the scratch home's tmp/) unless the caller names one.
+  `--selftest` checks this with a flow that closes the app early.
 
   Why not Lean: Shell, not Lean: it builds and starts the app, stops it after a timeout and
   collects its shots. It controls the app from outside, as a black box.
@@ -1359,9 +1360,9 @@ file := "Build-bundle-and-gate-scripts"
   The one gate that a change runs before it lands. It does the build with warnings as errors, and
   the own tests of the change with the units that pin recorded values. It runs the full stub suite
   in four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
-  at its end, and test mains that end on a failed check or an error, which must leave none either.
-  It runs each fast static and documentation check of `qa.sh --quick`. It runs the proofs if the
-  branch changed them.
+  and no file of one process (a stderr log, a geometry file) at its end, and test mains that end on
+  a failed check or an error, which must leave none either. It runs each fast static and
+  documentation check of `qa.sh --quick`. It runs the proofs if the branch changed them.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1440,7 +1441,10 @@ file := "Build-bundle-and-gate-scripts"
   outside the support module unless `scripts/clock-allow.txt` names it with a reason, every
   function a timing unit reaches to reading none, a measured time's text to no comparison, no file
   outside the support module to an instance that names a measured-time type, and unsafe,
-  `implemented_by` or extern code to the files of `scripts/native-allow.txt`, with planted units.
+  `implemented_by` or extern code to the files of `scripts/native-allow.txt`, with planted units:
+  the fast first line over the source text. It also requires the reach stages of `scripts/gate.sh`
+  and `scripts/qa.sh` to run the clock rule on the built environment (`ideil-reach clocks`,
+  `LeanTests/Reach/Clocks.lean`), which is the one that decides.
 
   Why not Lean: Python, not Lean: it runs around `scripts/par.py` and the shell runners before
   anything is built.
@@ -1612,20 +1616,24 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/clock-allow.txt` (config)
 
-  The functions of LeanTests that read a clock outside the support module of the timing units, each
-  with its reason (a deadline that ends a wait, a time printed for a reader, the present time
-  handed to the shell's loop, or a wall-time bound left to move under the timing discipline).
+  The declarations of LeanTests that read a clock or sleep outside the support module of the timing
+  units, each with its reason (a deadline that ends a wait, a time printed for a reader, the
+  present time handed to the shell's loop, a wall-time bound left to move under the timing
+  discipline, the poll step of a wait, a pause before a file's next write, a stand-in that answers
+  late).
 
-  Why not Lean: A list that `scripts/retry_rule.py` reads.
+  Why not Lean: A list that the clock rule on the built environment (`lake exe ideil-reach clocks`)
+  and `scripts/retry_rule.py` read.
 
   License: Apache-2.0.
 
 : `scripts/native-allow.txt` (config)
 
-  The files of LeanTests that may hold unsafe, `implemented_by` or extern code, each with its
-  reason; a file named there names no measured time.
+  The files of LeanTests that may hold unsafe, `implemented_by`, extern or csimp code, each with
+  its reason; a file named there names no measured time.
 
-  Why not Lean: A list that `scripts/retry_rule.py` reads.
+  Why not Lean: A list that the clock rule on the built environment (`lake exe ideil-reach clocks`)
+  and `scripts/retry_rule.py` read.
 
   License: Apache-2.0.
 
@@ -3183,14 +3191,16 @@ file := "Test-suites-and-harness"
 
 : `tests/pty/run_par.py` (code)
 
-  The pty suite (`tests/pty`) in parallel worker processes, with the result of one serial run.
+  The pty suite (`tests/pty`) in parallel worker processes, with the result of one serial run. Each
+  test file runs with a TMPDIR of its own under one folder of the run, which the runner removes at
+  the end, so a killed app leaves no file in the shared temporary folder.
 
   Why not Lean: Python, not Lean: it is the runner around the Python unittest suite, and must use
   its API.
 
   License: Apache-2.0. The file defines `flatten`, `discover`, `has_class_fixture`, `units_of`,
-  `read_durations`, `assign`, `Tee`, `Recorder`, `worker`, `only_time_bounds`, `default_jobs`,
-  `run_shards`, `main`.
+  `read_durations`, `assign`, `Tee`, `Recorder`, `file_tmpdir`, `worker`, `only_time_bounds`,
+  `default_jobs`, `run_shards`, `run`, `main`.
 
 : `tests/pty/test_blueprint_commands.py` (code)
 

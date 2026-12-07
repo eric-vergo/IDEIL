@@ -755,26 +755,52 @@ names it. At or below that load, a failure fails the gate.
 A timing unit gets a measured time only as a `Span` ({file}`LeanTests/Support/Timing.lean`). A
 span is the carrier of an opaque constant of that module: it has no constructor, no field and no
 recursor, so no instance that a test writes or derives can see its value. A test can add, scale and
-sum spans, take their median, and show them as text. A test cannot compare a span. Only
-`boundCheck` compares a span with its limit. A failed bound has the name
+sum spans, take their median, and show them as text. In safe code that names no private constant
+of the support module, a comparison of a span does not compile. Only `boundCheck` compares a span
+with its limit. A failed bound has the name
 `time bound exceeded: <name>`. A state of the same run (a count, a cursor, a text) is an ordinary
 check, without that prefix. `measureTwice` measures one
 time more when a bound fails. A state passes only when it passed in the two tries. The retry rule
 lets a failed timing stage pass on its retry only when each failed check of the stage is a bound.
 
-The self-test of {file}`scripts/retry_rule.py` reads each function that a timing unit reaches. It
-refuses a clock read outside the support module, a recursor that opens a span, an instance that
-names a span outside the support module, and `unsafe`, `implemented_by` or `extern` code outside
-the files of {file}`scripts/native-allow.txt`. The type system refuses a comparison of a span and a
-derived instance of one: {file}`LeanTests/OpaqueTimes.lean` holds such forms, and the build must
-refuse each one. A wait for a state uses `waitUntil`, which reads the clock in the support module
-and returns nothing, or `waitCheck`, which makes a wait that ends at its limit a failed ordinary
-check.
+The type system refuses a comparison of a span and a derived instance of one:
+{file}`LeanTests/OpaqueTimes.lean` holds such forms, and the build must refuse each one. The type
+system does not see code that names a private constant of the support module, or code that the
+compiler takes from a different source (`unsafe`, `implemented_by`, `extern`, `csimp`). The clock
+rule on the built environment sees them, and it is the check that decides
+(`lake exe ideil-reach clocks`, {file}`LeanTests/Reach/Clocks.lean`, in the reach stage of the
+gate). It reads each constant that a test module declares, as the compiler sees it. Thus a macro, an
+`elab`, code that a command elaborates from a string, and a name for a clock are the same
+reference as the plain name. The rule refuses these constants:
+
+* a constant that refers to a private constant of the support module;
+* an unsafe constant, a constant with `implemented_by`, `extern` or `csimp` data, and a constant that
+  refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the evaluators of
+  Lean, outside the modules of {file}`scripts/native-allow.txt` (these modules name no measured time);
+* an instance of a class for `Span`, `Stamp`, `SpanText` or `Note`;
+* a constant that refers to a clock source, or to a sleep or a timer, when
+  {file}`scripts/clock-allow.txt` does not name its declaration with the reason.
+
+The clock sources come from the environment: the constants that the toolchain binds to its clocks
+in C, the file times, the `now` functions of `Std.Time`, and the clocks of IDEiL. The self-test
+(`ideil-reach clocks-selftest`) compiles planted modules in a scratch folder, and each plant must
+fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
+first line, and it also refuses a clock read in each function that a timing unit reaches.
+
+The rule does not see these things: a check callback of the test that a bound calls, a count that the
+test keeps itself, a wait of the support module that a test uses as a timer, the output or the log
+that a test reads back, a time that a different process gives, and a polymorphic function outside
+{file}`LeanTests/` that unsafe code implements. A wait for a state uses `waitUntil`, which reads the
+clock in the support module and returns nothing, or `waitCheck`, which makes a wait that ends at its
+limit a failed ordinary check.
 
 Each Lean test main keeps its scratch files in one folder in `$TMPDIR` and removes it when it ends,
 also after a failed check or an error (`withScratch` in {file}`LeanTests/Support/Check.lean`). The
 gate runs each shard of the stub suite with a `TMPDIR` of its own and fails when a shard leaves a
-temporary folder there.
+temporary folder or a file of one process (`ideil-stderr-<pid>.log` and the like) there. The
+terminal runner ({file}`tests/pty/run_par.py`) gives each test file a `TMPDIR` of its own and removes
+it when the run ends. {file}`scripts/gui-drive.sh` gives each GUI run the `tmp/` folder of its scratch
+home. Thus a killed instance leaves no file in the shared temporary folder.
 
 The load guard reads the 1-minute load average before and after each attempt of a timing unit, and
 uses the larger value (`sampledAround`). A latency bound checked outside the timing stages goes
