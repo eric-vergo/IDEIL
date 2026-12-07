@@ -67,7 +67,9 @@ position or a path join without a containment check.
   own descriptor, and an entry that cannot be removed is named and left.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
-  an absolute path or not on the trusted base's tool list (its `#tool <path>` lines).
+  an absolute path or not on the trusted base's tool list (its `#tool <path>` lines), and on every
+  form outside the closed set of `form_problems`, `arith_problems`, `anchor_problems`,
+  `git_problems` and `awk_problems`.
 
 Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
 Python, not Lean: it runs in the release's trusted phases, before any IDEiL program of the release
@@ -759,13 +761,19 @@ SEP = re.compile(r"\|\||&&|;;|[|;&{}`()]|\bthen\b|\bdo\b|\belse\b|\bif\b|\belif\
                  r"\buntil\b|!|\btime\b")
 
 
-def segment_command(line, a, b, base, no, out):
+def segment_command(line, a, b, base, no, out, prefixes=None):
     """The command words of the segment line[a:b] (after its assignments, and after `exec`,
     `command`, `builtin`, `env` and `xargs` with their options) appended to out as (line number,
-    word, offset); returns the segment's words."""
+    word, offset); returns the segment's words. With prefixes (a list), the name of each assignment
+    word in front of a command word, and of each `NAME=` argument of `env`, is appended to it as
+    (line number, name)."""
     words = [(m.group(), m.start()) for m in re.finditer(r"\S+", line[a:b])]
+    lead = []
     while words and re.match(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=", words[0][0]):
+        lead.append(re.match(r"[A-Za-z_][A-Za-z0-9_]*", words[0][0]).group())
         words = words[1:]
+    if prefixes is not None and words:
+        prefixes += [(no, n) for n in lead]
     while words and words[0][0] in ("exec", "command", "builtin", "env", "xargs",
                                     "/usr/bin/env", "/usr/bin/xargs"):
         if words[0][0] not in ("exec", "command", "builtin"):
@@ -774,13 +782,16 @@ def segment_command(line, a, b, base, no, out):
         while words and (words[0][0].startswith("-") or "=" in words[0][0]):
             takes = (head.endswith("xargs") and words[0][0] in ("-P", "-n", "-I", "-L", "-s", "-E", "-J", "-R")) \
                 or (head.endswith("env") and words[0][0] in ("-u", "-P", "-S"))
+            m = re.match(r"[A-Za-z_][A-Za-z0-9_]*(?==)", words[0][0])
+            if prefixes is not None and head.endswith("env") and m:
+                prefixes.append((no, m.group()))
             words = words[2:] if takes else words[1:]
     if words:
         out.append((no, words[0][0], base + a + words[0][1]))
     return words
 
 
-def substitutions(line, base, no, out):
+def substitutions(line, base, no, out, prefixes=None):
     """line with each command substitution or process substitution (`$(...)`, `<(...)`, `>(...)`)
     whose `)` is on the line replaced by one word `$` + `\\x01`s (an argument where it stands, a
     computed command in command position), its own commands appended to out (recursively); an
@@ -805,23 +816,26 @@ def substitutions(line, base, no, out):
             line = line[:k] + " ;" + line[k + 2:]
             i = k + 2
             continue
-        inner = substitutions(line[k + 2:close], base + k + 2, no, out)
+        inner = substitutions(line[k + 2:close], base + k + 2, no, out, prefixes)
         cuts = [0] + [p for s in SEP.finditer(inner) for p in (s.start(), s.end())] + [len(inner)]
         for a, b in zip(cuts[0::2], cuts[1::2]):
-            segment_command(inner, a, b, base + k + 2, no, out)
+            segment_command(inner, a, b, base + k + 2, no, out, prefixes)
         line = line[:k] + "$" + "\x01" * (close - k) + line[close + 1:]
         i = close + 1
 
 
-def shell_commands(text):
+def shell_commands(text, prefixes=None):
     """(line number, word, offset) for each command word of a bash script: the first word of each
     simple command after assignments and redirections, at the start of a line, after `|`, `;`,
     `&&`, `||`, `(`, `{`, `!`, a backquote, a keyword that starts a command list, inside `$(...)`,
-    and after `exec`, `command`, `env` and `xargs` with their options (a line that ends with a
-    backslash continues on the next line, as one command). A `$(...)` in command position is the word `$...` (a
-    computed command); quoted text stays inside its word (`\\x01`). Comments, heredoc bodies,
-    arithmetic and `case` patterns are skipped; the names of functions are left to the caller.
-    offset is the word's position in text."""
+    after the pattern of a `case` arm (also on the line of `case ... in` and after `;;`), and after
+    `exec`, `command`, `env` and `xargs` with their options (a line that ends with a backslash
+    continues on the next line, as one command). A `$(...)` in command position is the word `$...`
+    (a computed command); quoted text stays inside its word (`\\x01`). Comments, heredoc bodies,
+    arithmetic (`arith_problems` reads it) and `case` patterns are skipped; the names of functions
+    are left to the caller. offset is the word's position in text. With prefixes (a list), the
+    names of the assignments in front of a command, and of `env`'s, are appended to it
+    (`segment_command`)."""
     out, in_case, base = [], 0, 0
     # a line that ends with a backslash continues on the next one: one logical line, the offsets kept
     code = strip_text(text).replace("\\\n", "  ")
@@ -829,10 +843,13 @@ def shell_commands(text):
         no = text.count("\n", 0, base) + 1
         line = re.sub(r"[0-9]*(>>|>&|<&|&>|>|<)(?!\()\s*[^\s;|&()]*", lambda m: " " * len(m.group()), line)
         line = re.sub(r"(\bcase\b.*?\bin\b)([^()]*\))", lambda m: m.group(1) + " " * len(m.group(2)), line)
+        # the pattern of an arm after `;;`, `;&` or `;;&` on the same line (alternatives joined by `|`)
+        line = re.sub(r"(;;&?|;&)(\s*\(?[^\s();|&]+(?:\s*\|\s*[^\s();|&]+)*\))",
+                      lambda m: m.group(1) + " " * len(m.group(2)), line)
         line = re.sub(r"=~.*?\]\]", lambda m: " " * (len(m.group()) - 2) + "]]", line.replace("{}", "__"))
         # a parameter expansion `${...}` is one word whatever it holds (its braces are no group)
         line = re.sub(r"\$\{[^}\n]*\}", lambda m: "$" + "\x01" * (len(m.group()) - 1), line)
-        line = substitutions(line, base, no, out)
+        line = substitutions(line, base, no, out, prefixes)
         line = re.sub(r"(\s-(exec|execdir|ok)\s)", lambda m: " ;" + " " * (len(m.group()) - 2), line)
         if in_case and re.match(r"^\s*\(?[^\s()]+\)", line):
             k = line.index(")") + 1
@@ -842,20 +859,25 @@ def shell_commands(text):
             head = line[a:b].split()[:1]
             if head == ["case"]:
                 in_case += 1
+                m = re.search(r"\bin\b", line[a:b])
+                if m:  # the command of the first arm, on the line of `case ... in`
+                    segment_command(line, a + m.end(), b, base, no, out, prefixes)
                 continue
             if head == ["esac"]:
                 in_case = max(0, in_case - 1)
                 continue
-            segment_command(line, a, b, base, no, out)
+            segment_command(line, a, b, base, no, out, prefixes)
         base += len(line) + 1
     return out
 
 
-def strip_text(text):
+def strip_text(text, raw=False):
     """text with comments, heredoc bodies, arithmetic and the elements of array assignments
     (`name=(...)`) blanked (each removed character becomes a space) and the characters of quoted
     text replaced by `\\x01` (so a quoted part stays inside its word); newlines stay, so lines
-    and offsets are those of text; a `$(...)` inside double quotes stays code."""
+    and offsets are those of text; a `$(...)` inside double quotes stays code. With raw, only
+    comments, heredoc bodies and single-quoted text are blanked or filled: double-quoted text,
+    arithmetic and array elements stay as written (what `arith_problems` reads)."""
     out, i, stack, depth = [], 0, [None], [0]
     pending, n = [], len(text)
 
@@ -892,7 +914,7 @@ def strip_text(text):
             continue
         if q == '"':
             if c == "\\":
-                out.append(fill(i, i + 2))
+                out.append(text[i:i + 2] if raw else fill(i, i + 2))
                 i += 2
                 continue
             if c == '"':
@@ -906,8 +928,16 @@ def strip_text(text):
                 i += 2
                 continue
             else:
-                out.append(fill(i, i + 1))
+                out.append(text[i] if raw else fill(i, i + 1))
             i += 1
+            continue
+        if raw and text.startswith("$((", i):
+            j, d = i + 3, 2
+            while j < n and d:
+                d += {"(": 1, ")": -1}.get(text[j], 0)
+                j += 1
+            out.append(text[i:j])
+            i = j
             continue
         if text.startswith("$((", i):
             # arithmetic: blanked, except the command substitutions inside it, which stay code
@@ -969,6 +999,8 @@ def strip_text(text):
             out.append(c)
         i += 1
     code = "".join(out)
+    if raw:
+        return code
     for m in reversed(list(re.finditer(r"[A-Za-z0-9_\]]\+?=\(", code))):
         a, d = m.end(), 1
         for j in range(a, len(code)):
@@ -1149,6 +1181,29 @@ def python_problems(name, text, allowed, seen):
             probs.append(f"{name}:{no}: {w} is run without an absolute path")
         elif w not in allowed:
             probs.append(f"{name}:{no}: {w} is not on the trusted base's tool list")
+        # git in the list: each `-c` value of GIT_CONFIG_OK, and a literal subcommand one of
+        # GIT_SUBCOMMANDS (a subcommand passed through a wrapper's starred argument is read in review)
+        elts = node.elts
+        at = next((k for k, e in enumerate(elts) if isinstance(e, ast.Constant) and e.value == "/usr/bin/git"), None)
+        k = at + 1 if at is not None else len(elts)
+        while k < len(elts):
+            e = elts[k]
+            v = e.value if isinstance(e, ast.Constant) else None
+            if v == "-c":
+                c = elts[k + 1] if k + 1 < len(elts) else None
+                if not (isinstance(c, ast.Constant) and c.value in GIT_CONFIG_OK):
+                    probs.append(f"{name}:{no}: git -c {ast.unparse(c)[:40] if c else ''} is not a configuration "
+                                 "value the check takes")
+                k += 2
+            elif v == "-C":
+                k += 2
+            elif isinstance(v, str) and v.startswith("-") and v != "--version":
+                probs.append(f"{name}:{no}: git {v[:30]} is not a global option the check takes")
+                break
+            else:
+                if isinstance(v, str) and v != "--version" and v not in GIT_SUBCOMMANDS:
+                    probs.append(f"{name}:{no}: git {v[:30]} is not a subcommand the check takes")
+                break
     funcs = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
     parents = {}
     for f in funcs.values():
@@ -1196,13 +1251,6 @@ def python_problems(name, text, allowed, seen):
     return probs
 
 
-# The assignments of `here` and `root` that a `source` path may start from (the script's own folder
-# and the checkout above it), and the forms of `source` and of the runner of phase A that the form
-# rules accept (`form_problems`).
-ANCHORS = frozenset((
-    'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"',
-    'root="$(cd "$here/.." && pwd -P)"',
-    'root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"'))
 SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh", "csh", "tcsh", "fish"))
 # The one way a trusted script names another trusted script it runs, sources or hands to Python:
 # the folder of the scripts as one of these words, then a plain file name that the trusted base
@@ -1363,14 +1411,22 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
                            for t in (call_tokens(text, m.start()) for m in
                                      re.finditer(r"^\s*pa_run [a-z-]+", text, re.M))
                            for _ in [0] if len(t) > 2) if pa_body else False
-    used = set(re.findall(r'(?:source|\.)\s+"\$(here|root)/', text))
-    for m in re.finditer(r"(?:^|[;\s])(?:local\s+)?((here|root)=\S.*?)\s*(?:;|$)", text, re.M):
-        if m.group(2) in used and m.group(1).split("; ")[0] not in ANCHORS:
-            probs.append(f"{name}:{text.count(chr(10), 0, m.start(1)) + 1}: {m.group(1)[:60]} is not a "
-                         "fixed form of the script's own folder")
+    git_wrappers = {}
+    for f in re.finditer(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\(\) \{[ \t]*\n(.*?)^\}$|^\s*([A-Za-z_][A-Za-z0-9_]*)\(\) \{([^\n]*)\}$",
+                         text, re.M | re.S):
+        body_at = f.start(2) if f.group(1) else f.start(4)
+        for g in re.finditer(r"/usr/bin/git\b", f.group(2) or f.group(4)):
+            gargs = call_tokens(text, body_at + g.start())[1:]
+            if gargs[-1:] == ['"$@"']:
+                git_wrappers[f.group(1) or f.group(3)] = gargs[:-1]
     for no, w, off in shell_commands(text):
-        tok = orig_token(text, off) if w[:1] in ("$", '"', "'") else w
+        tok = orig_token(text, off) if (w[:1] in ("$", '"', "'") or
+                                        (w[:1] != "\x01" and any(c in w for c in "\\'\"\x01"))) else w
+        u = unquoted(tok)
+        tok = u if u is not None else tok
         args = call_tokens(text, off)[1:]
+        if tok in git_wrappers and not text.startswith(tok + "()", off):
+            probs += git_problems(f"{name}:{no}", git_wrappers[tok] + args)
         cm = COMMAND_VAR.match(tok)
         if cm and cm.group(1) in arrays:
             words = [x.strip('"') for x in arrays[cm.group(1)]]
@@ -1385,6 +1441,16 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
                 probs.append(f"{where}: a launcher with an option the check does not read ({args[0][:20]})")
             elif base in LAUNCHERS:
                 nxt = launched(base, args)
+                if base == "env":
+                    for a in args:
+                        m = re.match(r"([A-Za-z_][A-Za-z0-9_]*)=", a)
+                        if m and (m.group(1) not in PREFIX_NAMES or CODE_NAMES.match(m.group(1))):
+                            probs.append(f"{where}: env sets {m.group(1)}, not a name of the closed set")
+                        elif not m and not a.startswith("-"):
+                            break
+            elif base == "git":
+                if args[-1:] != ['"$@"']:
+                    probs += git_problems(where, args)
             elif tok == "trap":
                 act = args[0] if args else ""
                 if not (act in funcs or act in ("-", "''", '""')):
@@ -1407,6 +1473,19 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
                 elif not rest or not (rest[0] == "-" or trusted_path(rest[0], names)):
                     probs.append(f"{where}: python3 runs {(rest[0] if rest else 'standard input')[:40]}, not "
                                  "a here-document or a trusted script")
+                elif rest[0] == "-":
+                    end, k = off, off
+                    while True:
+                        end = text.find("\n", k)
+                        end = len(text) if end < 0 else end
+                        if text[end - 1:end] != "\\":
+                            break
+                        k = end + 1
+                    line_start = text.rfind("\n", 0, off) + 1
+                    if not re.search(r"<<-?'PY'(?:\s|$)", text[off:end]) or "<<<" in text[off:end] or \
+                            re.search(r"\|\s*$", text[line_start:off]):
+                        probs.append(f"{where}: python3 reads a program that is not a here-document quoted as "
+                                     "<<'PY' (an unquoted one expands variables and commands into the program)")
             elif base == "awk":
                 i, prog = 0, None
                 while i < len(args):
@@ -1427,10 +1506,8 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
                     body = literal(prog)
                     if body is None:
                         probs.append(f"{where}: an awk program that is not a literal")
-                    elif any(x in body for x in ("system(", "getline", "close(", "fflush(", "|&")) or \
-                            re.search(r"(?<!\|)\|(?!\|)", body) or re.search(r">(?!=)", body):
-                        probs.append(f"{where}: an awk program that runs a command, reads a file or writes "
-                                     "one (system(, getline, a pipe, >)")
+                    else:
+                        probs += awk_problems(where, body)
             elif base == "sed":
                 i, progs = 0, []
                 while i < len(args):
@@ -1459,6 +1536,306 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
             tok, args = nxt
             tok = tok.strip()
     return probs
+
+def unquoted(word):
+    """The value of the shell word word after quote removal, when it holds no expansion (no `$`, no
+    backquote) and no unclosed quote; else None. `\eval`, `"eval"`, `ev''al` and `e\val` are all
+    `eval`."""
+    if any(c in word for c in "$`"):
+        return None
+    out, i, q = [], 0, None
+    while i < len(word):
+        c = word[i]
+        if q == "'":
+            if c == "'":
+                q = None
+            else:
+                out.append(c)
+        elif q == '"':
+            if c == '"':
+                q = None
+            elif c == "\\" and i + 1 < len(word) and word[i + 1] in '"\\$`':
+                i += 1
+                out.append(word[i])
+            else:
+                out.append(c)
+        elif c in "'\"":
+            q = c
+        elif c == "\\":
+            i += 1
+            if i < len(word):
+                out.append(word[i])
+        else:
+            out.append(c)
+        i += 1
+    return None if q else "".join(out)
+
+
+# The builtins that run a string or a file as code, load code, or change what a later word means,
+# refused as commands in any quoting: none is a form the trusted scripts need.
+REFUSED_BUILTINS = frozenset((
+    "eval", "let", "enable", "mapfile", "readarray", "alias", "unalias", "hash", "coproc", "compgen",
+    "complete", "fc", "bind"))
+# The names whose value the shell or a started program runs or reads as code or as a search path;
+# an assignment of one, alone, in front of a command or as an argument of `env`, is refused.
+CODE_NAMES = re.compile(r"(BASH_ENV|ENV|PROMPT_COMMAND|PS[0-4]|SHELLOPTS|BASHOPTS|BASH_XTRACEFD|"
+                        r"BASH_LOADABLES_PATH|BASH_COMPAT|CDPATH|GLOBIGNORE|EXECIGNORE|FUNCNEST|"
+                        r"HISTFILE|INPUTRC|TMOUT|LD_[A-Z_]*|DYLD_[A-Z_]*|PYTHON[A-Z_]*|PERL5?[A-Z_]*|"
+                        r"RUBY[A-Z_]*|NODE_[A-Z_]*|GIT_(?!CONFIG_GLOBAL\b|CONFIG_NOSYSTEM\b|ATTR_NOSYSTEM\b|"
+                        r"ALLOW_PROTOCOL\b|TERMINAL_PROMPT\b|NO_LAZY_FETCH\b|LITERAL_PATHSPECS\b|"
+                        r"COMMITTER_NAME\b|COMMITTER_EMAIL\b|COMMITTER_DATE\b|AUTHOR_NAME\b|AUTHOR_EMAIL\b|"
+                        r"AUTHOR_DATE\b|NO_REPLACE_OBJECTS\b)[A-Z_]*)\Z")
+# The names a command may be given an assignment of in front of it (`NAME=value cmd`), or as an
+# argument of `env`: a closed set, each of which only sets data for the program it starts.
+PREFIX_NAMES = frozenset("""
+LC_ALL LANG TZ PATH HOME TMPDIR IFS SOURCE_DATE_EPOCH LEAN_PATH LEAN_SRC_PATH LEAN_SYSROOT LEAN_NUM_THREADS
+ELAN_HOME CFFIXED_USER_HOME USER LOGNAME SHELL TERM IDEIL_REAL_HOME IDEIL_CONFIG IDEIL_SEALED_HOME
+IDEIL_SEALED_CLEAN IDEIL_RELEASE_CLEAN IDEIL_SUITE_TOOLCHAIN_DIR IDEIL_PHASE_A IDEIL_BOOKS_DIR
+IDEIL_GENERATOR_SOURCES IDEIL_SEALED_ROOT IDEIL_SIGN LAKE_NO_CACHE LAKE_ARTIFACT_CACHE RL_TREES GIT_CONFIG_GLOBAL
+GIT_CONFIG_NOSYSTEM GIT_ATTR_NOSYSTEM GIT_ALLOW_PROTOCOL GIT_TERMINAL_PROMPT GIT_NO_LAZY_FETCH
+GIT_LITERAL_PATHSPECS GIT_NO_REPLACE_OBJECTS GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_COMMITTER_DATE
+GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE
+""".split())
+# The configuration values a trusted script may give git with `-c`, and its subcommands and their
+# options as the scripts use them (an option word is compared up to its `=`; the options of
+# `OPTION_VALUES` take the next word as their value). Every other `-c`, every other global option
+# (`--exec-path`, `--git-dir`, `--config-env`, `-p`, ...), every other subcommand (an alias among
+# them) and every other option is refused: each of these can make git run a program.
+GIT_CONFIG_OK = frozenset(("core.hooksPath=/dev/null", "core.fsmonitor=false", "advice.detachedHead=false",
+                           "core.attributesFile=/dev/null", "core.untrackedCache=false", "commit.gpgsign=false",
+                           "core.autocrlf=false", "core.fileMode=true", "core.symlinks=true",
+                           "core.precomposeUnicode=false", "core.quotepath=off", "gc.auto=0",
+                           "maintenance.auto=false"))
+GIT_SUBCOMMANDS = {
+    "init": {"-q", "--template", "-b"}, "add": {"-A", "-f"}, "commit": {"-q", "--no-verify", "-m"},
+    "rev-parse": {"--short", "--verify", "--end-of-options"}, "ls-files": {"-z", "-o", "--others", "--cached",
+    "--exclude-standard"}, "ls-tree": {"-r", "--name-only", "-z", "--full-tree"},
+    "check-ignore": {"--no-index", "--stdin"}, "diff": {"--quiet"}, "status": {"--porcelain"},
+    "log": {"-1", "--format"}, "cat-file": {"-t", "--batch"}, "fsck": {"--no-progress", "--strict", "--no-dangling"},
+    "checkout": {"-q", "--detach"}, "remote": set(),
+}
+GIT_OPTION_VALUES = frozenset(("-b", "-m"))
+# The assignments that may give the variables a trusted path starts from (`TRUSTED_PATH`) their
+# value: each assignment of such a variable in a file that names a trusted script through it must
+# be one of these, whatever its form (`name=`, `local name=`); `read`, `for`, `printf -v`,
+# `declare -n` and every other way to set it are refused. `here` and `root` are assigned once.
+ANCHOR_FORMS = {
+    "here": frozenset(('"$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"',
+                       '"$(cd "$(/usr/bin/dirname "$0")" && /bin/pwd -P)"')),
+    "root": frozenset(('"$(cd "$here/.." && pwd -P)"', '"$(cd "$here/.." && /bin/pwd -P)"',
+                       '"$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"',
+                       '"$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"',
+                       '"$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")/.." && pwd)"')),
+    "ck": frozenset(('"$root"', '"$dest"')),
+    "dest": frozenset(('""', '"$1"', '"$(cd "$dest" && pwd -P)"')),
+    "sc": frozenset(('"$3"',)),
+}
+ANCHOR_ONCE = frozenset(("here", "root"))
+# The functions that take a folder of the trusted scripts as an argument (`sc` above), with its
+# position, and the words a call may pass there.
+ANCHOR_PARAMS = {"rl_proofs_stage": (3, frozenset(('"$ck/scripts"', '"$root/scripts"')))}
+# The forms whose output a variable used in arithmetic may hold, or that may stand inside it: each
+# prints only digits (bash evaluates a variable's value in arithmetic as an expression, and an array
+# subscript there runs a command substitution).
+ARITH_SOURCES = (
+    re.compile(r"[0-9]+\Z"),
+    re.compile(r'"?\$\(\((?:[^()]|\([^()]*\))*\)\)"?\Z'),
+    re.compile(r'"?\$\(/bin/date \+%s\)"?\Z'),
+    re.compile(r'"?\$\(/usr/bin/stat -f %(?:Lp|f|z|u) "\$[A-Za-z_0-9]+"\)"?\Z'),
+    re.compile(r'"?\$\(/usr/bin/du -sk "\$[A-Za-z_][A-Za-z0-9_]*" \| /usr/bin/head -n 1 \| /usr/bin/cut -f1\)"?\Z'),
+)
+# The awk functions and keywords that a program may call or use before `(`.
+AWK_CALLS = frozenset("""
+if while for print printf return in length substr index split sub gsub match sprintf tolower toupper
+int sqrt exp log sin cos atan2 and or not
+""".split())
+
+
+def assignments(raw, code, name):
+    """(offset, right-hand side as written, how) of each way a bash script sets the variable name,
+    from its raw form raw (`strip_text(..., raw=True)`) and its code (`strip_text`): an assignment
+    word (`name=...`, also after `local`, `export`, `declare` or `readonly`, its right-hand side as
+    written), and `read`, `for`, `printf -v`, `getopts`, `mapfile`/`readarray` and
+    `declare`/`local`/`typeset` with `-n` outside quoted text, which are reported with an empty
+    right-hand side and how set to the form."""
+    out = []
+    for m in re.finditer(r"(?<![A-Za-z0-9_$\[{#/.-])" + re.escape(name) + r"\+?=", raw):
+        k = m.end() + (1 if raw.startswith('"$((', m.end()) else 0)
+        if raw.startswith("$((", k):
+            j, d = k + 3, 2
+            while j < len(raw) and d:
+                d += {"(": 1, ")": -1}.get(raw[j], 0)
+                j += 1
+            out.append((m.start(), raw[m.end():j + (1 if k > m.end() else 0)], "assign"))
+            continue
+        out.append((m.start(), orig_token(raw, m.end()), "assign"))
+    for form, pat in (("read", r"\bread\b[^;&|\n]*\b"), ("for", r"\bfor\s+"), ("printf -v", r"\bprintf\s+-v\s*"),
+                      ("getopts", r"\bgetopts\b[^;&|\n]*\b"), ("mapfile", r"\b(?:mapfile|readarray)\b[^;&|\n]*\b"),
+                      ("nameref", r"\b(?:declare|local|typeset)\s+-[A-Za-z]*n[A-Za-z]*\s+")):
+        for m in re.finditer(pat + re.escape(name) + r"\b", code):
+            out.append((m.start(), "", form))
+    return out
+
+
+def arith_problems(name, text, raw, funcs):
+    """The problems of the arithmetic of the bash script text (raw its `strip_text(text, True)`):
+    `let`, `((...))`, `$[...]`, the integer and nameref attributes, and the arithmetic comparisons of
+    `[[` are refused; an array subscript is `@`, `*` or digits; and in each `$((...))`, a command
+    substitution is one of `ARITH_SOURCES` and every variable (by name, `$name` or `${name}`) is set
+    only from those forms (a decimal literal, another arithmetic expansion, the output of a closed
+    set of commands that print digits) and never by `read`, `for` and the like, nor from the
+    environment."""
+    probs = []
+
+    def at(off):
+        """The line of offset off."""
+        return f"{name}:{text.count(chr(10), 0, off) + 1}"
+    code = strip_text(text)
+    for m in re.finditer(r"(?:^|(?<=[\s;&|(!{]))\(\(", code):
+        probs.append(f"{at(m.start())}: an arithmetic command ((...)) evaluates its variables as code")
+    for m in re.finditer(r"\$\[", raw):
+        probs.append(f"{at(m.start())}: $[...] arithmetic is refused")
+    for m in re.finditer(r"\[\[[^\n]*?\s-(eq|ne|lt|le|gt|ge)\s", raw):
+        probs.append(f"{at(m.start())}: [[ ... -{m.group(1)} ... ]] evaluates its operands as arithmetic")
+    for m in re.finditer(r"(?:^|(?<=[\s;&|(]))(?:declare|typeset|local|readonly|export)((?:\s+-[A-Za-z]+)+)", code):
+        if re.search(r"[inf]", "".join(m.group(1).split()).replace("-", "")):
+            probs.append(f"{at(m.start())}: the integer, nameref or function attribute (-i, -n, -f) is refused")
+    for m in re.finditer(r"\$\{[!#]?([A-Za-z_][A-Za-z0-9_]*)\[([^\]]*)\]", raw):
+        if not re.fullmatch(r"[@*]|[0-9]+", m.group(2)):
+            probs.append(f"{at(m.start())}: the subscript [{m.group(2)[:20]}] of {m.group(1)} is arithmetic")
+    for m in re.finditer(r"(?<![A-Za-z0-9_$])([A-Za-z_][A-Za-z0-9_]*)\[([^\]]*)\]\+?=", code):
+        if not re.fullmatch(r"[0-9]+", m.group(2)):
+            probs.append(f"{at(m.start())}: the subscript [{m.group(2)[:20]}] of {m.group(1)} is arithmetic")
+    safe, judged = {}, set()
+
+    def var_ok(v):
+        """Whether every way raw sets v is one of `ARITH_SOURCES` (and at least one sets it)."""
+        if v not in safe:
+            sets = assignments(raw, code, v)
+            safe[v] = bool(sets) and all(how == "assign" and any(f.match(rhs) for f in ARITH_SOURCES)
+                                         for _, rhs, how in sets)
+        return safe[v]
+    for m in re.finditer(r"\$\(\(", raw):
+        j, d = m.end(), 2
+        while j < len(raw) and d:
+            d += {"(": 1, ")": -1}.get(raw[j], 0)
+            j += 1
+        expr = raw[m.end():j - 2]
+        for sub in re.finditer(r"\$\((?!\()((?:[^()]|\([^()]*\))*)\)", expr):
+            if not any(f.match(sub.group()) for f in ARITH_SOURCES):
+                probs.append(f"{at(m.start())}: the output of $({sub.group(1)[:30]}) is evaluated as arithmetic; "
+                             "only commands that print digits may stand there")
+        expr = re.sub(r"\$\((?!\()((?:[^()]|\([^()]*\))*)\)", " 0 ", expr)
+        names = set(re.findall(r"\b[0-9]+#\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", expr))
+        expr = re.sub(r"\b[0-9]+#\$\{?[A-Za-z_][A-Za-z0-9_]*\}?", " 0 ", expr)
+        names |= set(re.findall(r"\$\{#?([A-Za-z_][A-Za-z0-9_]*)\}", expr)) | \
+            set(re.findall(r"\$([A-Za-z_][A-Za-z0-9_]*)", expr))
+        rest = re.sub(r"\$\{#?[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*", " 0 ", expr)
+        rest = re.sub(r"\b[0-9]+#[0-9A-Za-z@_]+|\b0[xX][0-9A-Fa-f]+|\b[0-9]+", " ", rest)
+        names |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", rest))
+        rest = re.sub(r"[A-Za-z_][A-Za-z0-9_]*", " ", rest)
+        if not re.fullmatch(r"[\s+\-*/%&|^~!<>=?:,()]*", rest):
+            probs.append(f"{at(m.start())}: arithmetic with a form the check does not read ({expr.strip()[:30]})")
+        for v in sorted(names):
+            if (m.start(), v) not in judged and not var_ok(v):
+                judged.add((m.start(), v))
+                probs.append(f"{at(m.start())}: {v} is used in arithmetic but is not set only from a literal, "
+                             "arithmetic or a command that prints digits")
+    return probs
+
+
+def anchor_problems(name, text, raw, names):
+    """The problems of the variables a trusted path starts from (`TRUSTED_PATH`: `here`, `root`,
+    `ck`, `dest`, `sc`) in the bash script text (raw its raw form): for each one the file names a
+    trusted script through, every way it is set must be an assignment of `ANCHOR_FORMS` (`here` and
+    `root` exactly once), and each call of an `ANCHOR_PARAMS` function passes one of its words."""
+    probs = []
+    used = set()
+    for m in re.finditer(r'\$(here|sc|root|ck|dest)/(?:scripts/)?([A-Za-z0-9_-]+\.(?:sh|py))', raw):
+        if m.group(2) in names:
+            used.add(m.group(1))
+    code = strip_text(text)
+    for v in sorted(used):
+        sets = assignments(raw, code, v)
+        for off, rhs, how in sets:
+            line = f"{name}:{text.count(chr(10), 0, off) + 1}"
+            if how != "assign":
+                probs.append(f"{line}: {v} is set by {how}; a trusted path starts only from a fixed assignment")
+            elif rhs not in ANCHOR_FORMS[v]:
+                probs.append(f"{line}: {v}={rhs[:60]} is not a fixed form of the scripts' folder")
+        if v in ANCHOR_ONCE and len(sets) != 1:
+            off = sets[1][0] if len(sets) > 1 else raw.find("$" + v + "/")
+            probs.append(f"{name}:{text.count(chr(10), 0, max(off, 0)) + 1}: {v} is set {len(sets)} times; a "
+                         "trusted path starts from one assignment")
+    for fn, (k, ok) in ANCHOR_PARAMS.items():
+        for m in re.finditer(r"(?:^|(?<=[\s;&|(]))" + re.escape(fn) + r"\s", strip_text(text)):
+            if text.startswith(fn + "()", m.start()):
+                continue
+            args = call_tokens(text, m.start())[1:]
+            if len(args) < k or args[k - 1] not in ok:
+                probs.append(f"{name}:{text.count(chr(10), 0, m.start()) + 1}: {fn} is given the scripts' folder "
+                             f"{(args[k - 1] if len(args) >= k else '')[:40]}, not one of its fixed forms")
+    return probs
+
+
+def git_problems(where, args):
+    """The problems of a git command with the arguments args (as written): its `-c` values in
+    `GIT_CONFIG_OK`, `-C` and `--version` the only other global options, its subcommand and each
+    option word in `GIT_SUBCOMMANDS`. A word that is not a literal stands only as an operand after
+    the subcommand."""
+    probs, i = [], 0
+    while i < len(args):
+        a = unquoted(args[i])
+        if a == "-c" and i + 1 < len(args):
+            v = unquoted(args[i + 1])
+            if v not in GIT_CONFIG_OK:
+                probs.append(f"{where}: git -c {args[i + 1][:40]} is not a configuration value the check takes")
+            i += 2
+        elif a == "-C" and i + 1 < len(args):
+            i += 2
+        elif a == "--version" and i == 0:
+            return probs
+        elif a is not None and a.startswith("-"):
+            return probs + [f"{where}: git {a[:30]} is not a global option the check takes"]
+        else:
+            break
+    if i >= len(args):
+        return probs + [f"{where}: git without a subcommand the check reads"]
+    sub = unquoted(args[i])
+    if sub not in GIT_SUBCOMMANDS:
+        return probs + [f"{where}: git {args[i][:30]} is not a subcommand the check takes"]
+    rest, j = args[i + 1:], 0
+    while j < len(rest):
+        a = unquoted(rest[j])
+        if a == "--":
+            break
+        if a is not None and a.startswith("-") and a != "-":
+            if a.split("=")[0] not in GIT_SUBCOMMANDS[sub]:
+                probs.append(f"{where}: git {sub} {a[:30]} is not an option the check takes")
+            if a in GIT_OPTION_VALUES:
+                j += 1
+        elif a is None and rest[j].lstrip('"').startswith("-"):
+            probs.append(f"{where}: git {sub} {rest[j][:30]}: an option from a variable")
+        j += 1
+    return probs
+
+
+def awk_problems(where, body):
+    """The problems of the awk program body (a literal): no `system`, `getline`, `close`, `fflush`,
+    `function`, no pipe, no output redirection (`>` in a `print` or `printf`, or any `>` that is not
+    `>=`), and a call only of `AWK_CALLS`."""
+    probs = []
+    code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', body)
+    if re.search(r"\b(system|getline|close|fflush|function|func)\b", code) or \
+            re.search(r"(?<!\|)\|(?!\|)", code) or re.search(r">(?!=)", code) or \
+            re.search(r"\bprintf?\b[^;}\n]*>", code):
+        probs.append(f"{where}: an awk program that runs a command, reads a file or writes one (system, getline, "
+                     "a pipe, an output redirection)")
+    for c in re.finditer(r"([A-Za-z_][A-Za-z0-9_]*)\s*\(", code):
+        if c.group(1) not in AWK_CALLS:
+            probs.append(f"{where}: the awk program calls {c.group(1)}, not a function of the closed list")
+    return probs
+
 
 
 def trusted_names(base):
@@ -1518,8 +1895,12 @@ def tool_problems(base, scripts):
 
         def judge(no, tok):
             """The problem with the command word tok (None when it is one the rules allow)."""
+            u = unquoted(tok)
+            tok = u if u is not None else tok
             if tok == "eval":
                 return f"{base_name}:{no}: eval is refused"
+            if tok in REFUSED_BUILTINS:
+                return f"{base_name}:{no}: {tok} is refused (it runs or loads code, or changes what a word means)"
             m = COMMAND_VAR.match(tok)
             if m and m.group(1) in cvars and not cvars[m.group(1)]:
                 return None
@@ -1552,12 +1933,31 @@ def tool_problems(base, scripts):
             m = re.search(r"^" + re.escape(name) + r"\(\) \{([^\n]*\}$|.*?^\}$)", text, re.M | re.S)
             if m:
                 wrapper_body[name] = (m.start(), m.end())
-        for no, w, off in shell_commands(text):
+        prefixes = []
+        words = shell_commands(text, prefixes)
+        for no, v in prefixes:
+            if v not in PREFIX_NAMES or CODE_NAMES.match(v):
+                out.append(f"{base_name}:{no}: {v}=... in front of a command: not a name of the closed set")
+        code = strip_text(text)
+        for m in re.finditer(r"(?:^|(?<=[\s;&|(]))([A-Za-z_][A-Za-z0-9_]*)\+?=", code):
+            if CODE_NAMES.match(m.group(1)):
+                out.append(f"{base_name}:{text.count(chr(10), 0, m.start()) + 1}: {m.group(1)} is set; the shell "
+                           "or a program it starts runs or searches its value")
+        for m in re.finditer(r"(?:^|(?<=[\s;&|(]))(?:export|declare|typeset|readonly|local)\b[^;&|\n]*", code):
+            for v in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", m.group()):
+                if CODE_NAMES.match(v):
+                    out.append(f"{base_name}:{text.count(chr(10), 0, m.start()) + 1}: {v} is exported or declared; "
+                               "the shell or a program it starts runs or searches its value")
+        raw = strip_text(text, raw=True)
+        out += arith_problems(base_name, text, raw, funcs)
+        out += anchor_problems(base_name, text, raw, names)
+        for no, w, off in words:
             if w in ('"', "'") or not w.strip("\x01"):
                 continue  # the end of a quoted text that began on an earlier line, or its middle
             if "*" in w and "/" in w and in_case_pattern(text, off):
                 continue
-            tok = orig_token(text, off) if w[:1] in ("$", '"', "'") else w
+            tok = orig_token(text, off) if (w[:1] in ("$", '"', "'") or
+                                            (w[:1] != "\x01" and any(c in w for c in "\\'\"\x01"))) else w
             if tok in ('"$@"', "$@") and any(a <= off < b for a, b in wrapper_body.values()):
                 continue  # a wrapper's own start of its argument: each call is judged below
             p = judge(no, tok)
@@ -1803,8 +2203,10 @@ def selftest():
             f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\nscripts/tree-export.py\nscripts/release-lib.sh\n")
         probs, _ = tool_problems(b, [s])
         flines = {int(p.split(":")[1]) for p in probs if not p.endswith("tool list") and "without an absolute" not in p}
+        # (line 14 defines the array that line 15 runs; the accepted forms' own assignment of `here` is its
+        # second one in the file, after the planted one on line 13)
         expect("every form that runs a string as code or a file named at run time is named on its line, "
-               "and only those", flines == (set(range(1, len(forms) + 1)) - {14}) | {15})
+               "and only those", flines == (set(range(1, len(forms) + 1)) - {14}) | {15, len(forms) + 7})
         # the closed forms: what a launcher starts is judged too, a shell or Python runs only a trusted
         # script, sed and awk programs are literals of their closed grammar, a command inside arithmetic
         # is a command, a source names a trusted script (each line one plant)
@@ -1823,7 +2225,8 @@ def selftest():
                   '/usr/bin/awk "{ print $1 }" x', "/usr/bin/env -i HOME=/x /bin/bash -c x",
                   "/usr/bin/xargs -0 /bin/sh -c x", "exec /bin/sh -c 'x'", "command -p /bin/sh -c 'x'",
                   "/usr/bin/env -S 'sh -c x'", "/bin/bash"]
-        fine = ['/bin/bash "$here/release-lib.sh" a', "/bin/bash scripts/release-lib.sh", '/bin/bash "$root/scripts/release-lib.sh"',
+        fine = ['here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"', 'root="$(cd "$here/.." && pwd -P)"',
+                '/bin/bash "$here/release-lib.sh" a', "/bin/bash scripts/release-lib.sh", '/bin/bash "$root/scripts/release-lib.sh"',
                 "/usr/bin/python3 -I -S - <<'PY'\nx = 1\nPY", "/usr/bin/sed -n '1s/^# id: //p' m",
                 "/usr/bin/sed 's|/|--|g; s|:|---|g' m", "/usr/bin/sed -n '/^a/,/b$/p' m", "/usr/bin/sed '/^$/d' m",
                 "/usr/bin/awk '$1 >= 2 { print $1 }' m", 't=$(( $(/bin/date +%s) - 1 ))',
@@ -1833,7 +2236,8 @@ def selftest():
         with open(b, "w") as f:
             f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\n#tool /bin/bash\n#tool /usr/bin/env\n"
                     "#tool /usr/bin/xargs\n#tool /usr/bin/sed\n#tool /usr/bin/sandbox-exec\n#tool /usr/bin/nohup\n"
-                    "#tool /bin/date\n#tool /usr/bin/perl\nscripts/tree-export.py\nscripts/release-lib.sh\n")
+                    "#tool /bin/date\n#tool /usr/bin/perl\n#tool /usr/bin/dirname\nscripts/tree-export.py\n"
+                    "scripts/release-lib.sh\n")
         probs, _ = tool_problems(b, [s])
         clines = {int(p.split(":")[1]) for p in probs if p.startswith("s.sh:")}
         expect("every closed-form plant is named on its line (launchers, shells, Python, sed, awk, arithmetic, "
@@ -1841,6 +2245,103 @@ def selftest():
                and [p for p in probs if p.startswith("tb.txt:")] ==
                ["tb.txt: the tool /usr/bin/perl is none of the kinds the check knows (a leaf tool, a launcher, an "
                 "interpreter): classify it in release-data.py"])
+        # each form that once hid a program from this check, alone in a script, is named, with the rule
+        # that names it (the arithmetic of a variable's value, a case arm, an assignment in front of a
+        # command or for env, the builtins that run code, git's configuration and subcommands, Python
+        # from a here-document that is not quoted, the variables a trusted path starts from, awk's calls)
+        sq = "'"
+        evasions = [
+            ("a command in a variable's value used in arithmetic", "a=(); i=" + sq + "x[$(/tmp/evil)]" + sq +
+             "; echo $(( i ))", "i is used in arithmetic"),
+            ("let", "let " + sq + "x[$(/tmp/evil)]=1" + sq, "let is refused"),
+            ("an awk print with >=", "/usr/bin/awk " + sq + '{print >= "/tmp/x"}' + sq, "an output redirection"),
+            ("an awk call of a function outside the list", "/usr/bin/awk " + sq + '{ sy" "stem("x") }' + sq,
+             "calls stem"),
+            ("BASH_ENV in front of a trusted script", 'BASH_ENV=/tmp/evil /bin/bash "$here/release-lib.sh"',
+             "BASH_ENV=... in front of a command"),
+            ("a trusted script run with -c after it", '/bin/bash "$here/release-lib.sh" -c x', "here is set 0 times"),
+            ("a program in a case arm", "case x in x) /tmp/evil ;; esac", "/tmp/evil is not on"),
+            ("enable -f", "enable -f /tmp/evil.dylib evil", "enable is refused"),
+            ("BASH_ENV given by env", '/usr/bin/env BASH_ENV=/tmp/evil /bin/bash "$here/release-lib.sh"',
+             "env sets BASH_ENV"),
+            ("an escaped eval", "\\eval /bin/echo", "eval is refused"),
+            ("export -f", "export -f f", "function attribute"),
+            ("git -c alias", "/usr/bin/git -c alias.x=" + sq + "!sh -c y" + sq + " x", "git -c alias.x"),
+            ("git -c core.pager", "/usr/bin/git -c core.pager=" + sq + "sh -c x" + sq + " log", "git -c core.pager"),
+            ("git -c diff.external", "/usr/bin/git -c diff.external=/tmp/evil diff", "git -c diff.external"),
+            ("git -c core.hooksPath", "/usr/bin/git -c core.hooksPath=/tmp/h commit -m x", "git -c core.hooksPath"),
+            ("here set to another folder", 'here=/tmp/evil\n/bin/bash "$here/release-lib.sh"', "here=/tmp/evil"),
+            ("here set to another folder for Python", 'here=/tmp/evil\n/usr/bin/python3 -I -S "$here/release-data.py" x',
+             "here=/tmp/evil"),
+            ("mapfile -C", "mapfile -C " + sq + "/bin/sh -c x" + sq + " -c 1 a < f", "mapfile is refused"),
+            ("PROMPT_COMMAND", "PROMPT_COMMAND=" + sq + "/bin/echo x" + sq, "PROMPT_COMMAND is set"),
+            ("Python from an unquoted here-document", "/usr/bin/python3 -I -S - <<PY\nimport os; os.system('$x')\nPY",
+             "not a here-document quoted"),
+            ("root taken from the working folder", 'cd /tmp/evil\nroot=$PWD\n/bin/bash "$root/scripts/release-lib.sh"',
+             "root=$PWD"),
+            ("awk's system with a blank before its parenthesis", "/usr/bin/awk " + sq + '{ system ("/tmp/evil") }' + sq,
+             "calls system"),
+            ("a quoted git", '"/usr/bin/git" -c core.pager=/tmp/evil log', "git -c core.pager"),
+            ("eval with an escaped letter", "e\\val /bin/echo x", "eval is refused"),
+            ("a subscript assigned from a command", "x[$(/tmp/evil)]=1", "the subscript"),
+            ("a subscript inside a quoted expansion", 'a=(1); /bin/echo "${a[$(/tmp/evil)]}"', "the subscript"),
+            ("Python from a here-document with another tag", "/usr/bin/python3 -I -S - <<" + sq + "EOF" + sq +
+             "\nimport os\nEOF", "not a here-document quoted"),
+            ("git -c core.sshCommand", "/usr/bin/git -c core.sshCommand=/tmp/evil status", "git -c core.sshCommand"),
+            ("git --exec-path", "/usr/bin/git --exec-path=/tmp/evil status", "git --exec-path"),
+            ("a program in the second arm of a one-line case", "case x in a) : ;; b|c) /tmp/evil ;; esac",
+             "/tmp/evil is not on"),
+            ("a nameref for here", 'declare -n here=x; x=/tmp/evil; /bin/bash "$here/release-lib.sh"', "nameref"),
+            ("here read from a file", 'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"\n'
+             'read -r here < /tmp/f\n/bin/bash "$here/release-lib.sh"', "here is set by read"),
+            ("an arithmetic command", "x=" + sq + "a[$(/tmp/evil)]" + sq + "; (( x ))", "an arithmetic command"),
+            ("[[ -eq ]]", "x=" + sq + "a[$(/tmp/evil)]" + sq + "; [[ $x -eq 1 ]]", "evaluates its operands"),
+            ("PYTHONSTARTUP given by env",
+             '/usr/bin/env PYTHONSTARTUP=/tmp/evil.py /usr/bin/python3 -I -S "$here/release-data.py" x',
+             "env sets PYTHONSTARTUP"),
+            ("root set by printf -v", 'printf -v root %s /tmp/evil; /bin/bash "$root/scripts/release-lib.sh"',
+             "root is set by printf -v"),
+            ("git -c alias of a subcommand", "/usr/bin/git -c alias.status=" + sq + "!/tmp/evil" + sq + " status",
+             "git -c alias.status"),
+            ("a file's text used in arithmetic", 't="$(/bin/cat /tmp/f)"; /bin/echo $(( t + 1 ))',
+             "t is used in arithmetic"),
+            ("Python fed by a pipe", "/bin/cat /tmp/p.py | /usr/bin/python3 -I -S - <<" + sq + "PY" + sq + "\nPY",
+             "not a here-document quoted"),
+            ("a loader variable in front of a command", "DYLD_INSERT_LIBRARIES=/tmp/evil.dylib /bin/date",
+             "DYLD_INSERT_LIBRARIES=... in front"),
+            ("an escaped trap", "\\trap " + sq + "/tmp/evil" + sq + " EXIT", "trap runs the string"),
+            ("git clone", "/usr/bin/git -C x clone --upload-pack=/tmp/evil a b", "git clone is not"),
+            ("$[...] arithmetic", "x=" + sq + "a[$(/tmp/evil)]" + sq + "; /bin/echo $[ x ]", "$[...]"),
+        ]
+        missed = []
+        for what, body, rule in evasions:
+            with open(s, "w") as f:
+                f.write("#!/bin/bash\n" + body + "\n")
+            probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [s])
+            if not any(rule in p for p in probs):
+                missed.append(f"{what}: {probs[:2]}")
+        expect(f"each of the {len(evasions)} forms that once hid a program is named by its rule"
+               + (f" (missed: {missed})" if missed else ""), not missed)
+        with open(py, "w") as f:
+            f.write("import subprocess\ndef f(x):\n    subprocess.run(['/usr/bin/git', '-c', 'core.pager=/tmp/evil', 'log'])\n"
+                    "    subprocess.run(['/usr/bin/git', 'clone', x])\n"
+                    "    subprocess.run(['/usr/bin/git', '-c', 'core.hooksPath=/dev/null', 'rev-parse', 'HEAD'])\n")
+        probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [py])
+        expect("Python: git's -c values and literal subcommands are held to the same closed sets",
+               sorted(int(p.split(":")[1]) for p in probs) == [3, 4])
+        # and the forms the release's scripts use for these are accepted
+        with open(s, "w") as f:
+            f.write('#!/bin/bash\nhere="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"\n'
+                    'root="$(cd "$here/.." && pwd -P)"\nt=$(/bin/date +%s); i=0; i=$((i + 1))\n'
+                    'echo "$(( $(/bin/date +%s) - t )) s $i"\n'
+                    'case "$x" in a) /bin/date ;; b|c) /bin/date ;; esac\n'
+                    'LC_ALL=C /usr/bin/sort x; /usr/bin/env -i PATH=/usr/bin:/bin HOME="$root" /bin/date\n'
+                    '/usr/bin/git -c core.hooksPath=/dev/null -C "$root" ls-files -z --others -- x\n'
+                    '/bin/bash "$here/release-lib.sh" a; /bin/bash "$root/scripts/release-lib.sh"\n'
+                    "/usr/bin/python3 -I -S - x <<'PY'\nimport sys\nPY\n"
+                    "/usr/bin/awk '$1 >= 2 { print substr($1, 1, 3) }' x\n")
+        probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [s])
+        expect("the accepted forms of these rules pass", probs == [] or print(probs))
         # a Python program in a quoted here-document is held to the Python rules
         with open(s, "w") as f:
             f.write("/usr/bin/python3 -I -S - <<'PY'\nimport subprocess\nsubprocess.run(['perl'])\nPY\n")

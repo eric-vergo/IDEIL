@@ -449,8 +449,13 @@ tag := "arch-testing-gates"
     {file}`scripts/release-data.py`). Each program has its full path on the list of the trusted
     base. No script runs a string as code: no `trap` with a string, no shell or Python with `-c`,
     no `awk` program that starts a command, and no `source` of a computed path. Python always runs
-    with `-I -S`, so a file beside a trusted
-    script cannot replace a module of the standard library.
+    with `-I -S`, so a file beside a trusted script cannot replace a module of the standard
+    library. The lint reads each command word after quote removal, also in each arm of a `case`.
+    It refuses the builtins that run code, such as `eval`, `let`, `enable` and `mapfile`. An
+    assignment before a command can set only a name of a closed set. A variable in arithmetic
+    can get its value only from digits. Git gets only the settings, subcommands and options that
+    the scripts use. The variables that a path to a trusted script starts from get only fixed
+    values. Each form that the self-test plants must be refused.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
   * Each constant that the package declares is exported with the `leanexport` of the toolchain, and

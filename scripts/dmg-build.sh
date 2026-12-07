@@ -109,14 +109,17 @@ hidden() { [ $(( $(/usr/bin/stat -f %f "$1") & 0x8000 )) != 0 ]; }  # hidden PAT
 custom_icon_bit() {  # custom_icon_bit DIR: status 0 when DIR's FinderInfo has kHasCustomIcon (0x0400)
   local hex
   hex="$(/usr/bin/xattr -px com.apple.FinderInfo "$1" 2>/dev/null | /usr/bin/tr -d ' \n')" || return 1
-  [ "${#hex}" = 64 ] && [ $(( 0x${hex:16:2} & 4 )) != 0 ]
+  [ "${#hex}" = 64 ] || return 1
+  case "${hex:17:1}" in [4567cdefCDEF]) return 0 ;; *) return 1 ;; esac
 }
 
 set_custom_icon_bit() {  # set_custom_icon_bit DIR: set kHasCustomIcon in DIR's FinderInfo, other bytes kept
-  local hex
+  local hex n
   hex="$(/usr/bin/xattr -px com.apple.FinderInfo "$1" 2>/dev/null | /usr/bin/tr -d ' \n')" || hex=""
   [ "${#hex}" = 64 ] || hex="$(printf '0%.0s' $(/usr/bin/seq 1 64))"
-  hex="${hex:0:16}$(printf '%02x' $(( 0x${hex:16:2} | 4 )))${hex:18}"
+  n="${hex:17:1}"  # the low four bits of the flags' first byte, with the bit 4 set
+  case "$n" in 0) n=4 ;; 1) n=5 ;; 2) n=6 ;; 3) n=7 ;; 8) n=c ;; 9) n=d ;; a|A) n=e ;; b|B) n=f ;; esac
+  hex="${hex:0:17}$n${hex:18}"
   /usr/bin/xattr -wx com.apple.FinderInfo "$hex" "$1"
 }
 
@@ -179,7 +182,7 @@ build_image() {  # build_image APP IMG VERSION ARCH [TIFF]: build the image (see
   /bin/ln -s /Applications "$s/Applications"
   /bin/cp "$work/background.tiff" "$s/.background/background.tiff"
   /bin/cp "$app/Contents/Resources/IDEiL.icns" "$s/.VolumeIcon.icns"
-  kb="$(/usr/bin/du -sk "$s" | /usr/bin/cut -f1)"
+  kb="$(/usr/bin/du -sk "$s" | /usr/bin/head -n 1 | /usr/bin/cut -f1)"
   echo "   read-write HFS+ image ($(( kb / 1024 )) MiB staged)"
   # a blank image (nothing is attached while it is made), attached under the scratch folder only
   /usr/bin/hdiutil create -quiet -type UDIF -fs HFS+ -volname IDEiL -size "$(( kb + kb / 10 + 16384 ))k" \

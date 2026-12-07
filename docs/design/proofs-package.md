@@ -1612,23 +1612,46 @@ The guarantee rests on these, and on nothing else the check could read:
    `scripts/trusted-base.txt` list them. `release-build.sh --selftest` runs a lint over the scripts
    of phases B and C (`release-data.py tools`); the scripts it reads are trusted-base files, so what
    the lint accepted is fixed by the trusted-base digest, and a reviewer reads the scripts, not only
-   the lint's result. It refuses a start of a program otherwise or of one not listed (no `eval`, no
-   program from a variable but a command array assigned once from absolute literals in the same file,
-   a toolchain or sealed place, or the program named at the listed argument of a wrapper function),
-   and every form outside a closed set: each tool of the list must be classified (a leaf tool, a
-   launcher whose operand is judged as a command of its own by every rule: `env`, `sandbox-exec`,
-   `xargs`, `nohup`, ...; or an interpreter), and a command inside arithmetic is a command. A
-   `trap` runs only a function; a shell runs only a trusted script named in the one allowed way
-   (`"$here/<name>"`, `scripts/<name>`, `"$root/scripts/<name>"` and the release's own checkouts,
-   `<name>` a script the trusted base lists), with no option word (the phase-A runner's
-   `-c "$script"` the one exception, every call passing one single-quoted literal to the sandbox);
-   `python3` runs only with `-I` and `-S` (and `-B`) a here-document or such a trusted script; an
-   `awk` program is a literal with no `system(`, `getline`, pipe or output redirection; a `sed`
-   program is a literal of a closed grammar (addresses, `s` with the flags `g`, `p`, `I` or a
-   number, `d`, `p`, `q`, `=`; no `w`, `r`, `e` or `w` flag) with the options `-n`, `-E`, `-e` only;
-   a `.` or `source` names only a trusted script. Closed forms, not patterns: a new form is refused
-   until it is added to the set. A Python script's process starts, and those of a Python program in
-   a quoted here-document, are read from its syntax tree; the self-tests' bodies and the launch mode
+   the lint's result. It refuses a start of a program otherwise or of one not listed (no program
+   from a variable but a command array assigned once from absolute literals in the same file, a
+   toolchain or sealed place, or the program named at the listed argument of a wrapper function),
+   and every form outside a closed set. Every command word is read after quote removal (`\eval`,
+   `"eval"` and `e\val` are `eval`), at the start of a line, after a separator or keyword, inside
+   `$(...)`, after a launcher, and after the pattern of each `case` arm (also on the line of `case`
+   and after `;;`). Refused in any quoting: `eval`, `let`, `enable`, `mapfile`, `readarray`, `alias`,
+   `hash`, `coproc`, `compgen`, `complete`, `fc`, `bind`, the attributes `-i`, `-n` and `-f` of
+   `declare`, `local`, `typeset`, `readonly` and `export`, a `trap` that does not run a function of
+   the scripts, `((...))`, `$[...]` and the arithmetic comparisons of `[[`. An assignment in front of
+   a command, and each `NAME=` argument of `env`, sets only a name of a closed set
+   (`release-data.py` `PREFIX_NAMES`), and no name whose value a shell or a started program runs or
+   searches (`BASH_ENV`, `ENV`, `PROMPT_COMMAND`, `SHELLOPTS`, `DYLD_*`, `PYTHON*`, git's own
+   variables but a closed few, ...) is set anywhere. In `$((...))`, a command substitution is one
+   of a closed set of commands that print digits, and each variable is set only by a decimal
+   literal, another arithmetic expansion or such a command, never by `read`, `for` or the
+   environment; an array subscript is `@`, `*` or digits. Each tool of the list must be classified
+   (a leaf tool, a launcher whose operand is judged as a command of its own by every rule: `env`,
+   `sandbox-exec`, `xargs`, `nohup`, ...; or an interpreter). `git` takes only the `-c` values, the
+   subcommands and the options the scripts use (`GIT_CONFIG_OK`, `GIT_SUBCOMMANDS`), with `-C` and
+   `--version` the only other global options, also through a wrapper function that ends in `"$@"`
+   and in a Python list literal (a subcommand that a Python wrapper takes as a starred argument is
+   read in review). A shell runs only a trusted script named in the one allowed way
+   (`"$here/<name>"`, `scripts/<name>`, `"$root/scripts/<name>"`, `"$sc/<name>"` and the release's
+   own checkouts, `<name>` a script the trusted base lists), with no option word (the phase-A
+   runner's `-c "$script"` the one exception, every call passing one single-quoted literal to the
+   sandbox); every variable such a path starts from (`here`, `root`, `ck`, `dest`, `sc`) is set only
+   by assignments of a fixed set (`ANCHOR_FORMS`; `here` and `root` once), never by `read`, `for`,
+   `printf -v` or a nameref, and a function given the scripts' folder is given one of its fixed
+   words. `python3` runs only with `-I` and `-S` (and `-B`) a trusted script or a here-document
+   quoted as `<<'PY'` (not piped into it), whose program is read from its syntax tree. An `awk`
+   program is a literal with no `system`, `getline`, `close`, `fflush`, `function`, pipe or output
+   redirection, and calls only functions of a closed list; a `sed` program is a literal of a closed
+   grammar (addresses, `s` with the flags `g`, `p`, `I` or a number, `d`, `p`, `q`, `=`; no `w`,
+   `r`, `e` or `w` flag) with the options `-n`, `-E`, `-e` only; a `.` or `source` names only a
+   trusted script. Closed forms, not patterns: a new form is refused until it is added to the set.
+   The lint reads the scripts' own forms, it is not a parser of the whole bash language: it names
+   every form of the plants in its self-test (each reviewed evasion among them), and what it accepts
+   is fixed by the trusted-base digest and read in review. A Python script's process starts are read
+   from its syntax tree; the self-tests' bodies and the launch mode
    of `product-check.sh` are not release code and are not read. The seal records the versions of git,
    shasum, Python and xcrun.
 2. **The check's own sources and scripts**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the

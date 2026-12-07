@@ -1542,8 +1542,14 @@ file := "Build-bundle-and-gate-scripts"
   the release's trees through folder descriptors without following a link, and lints each script of
   phases B and C: it starts only programs on the list of the trusted base (no eval, no program from
   a variable but checked command arrays; Python's process starts read from its syntax tree, also in
-  a here-document), and runs no string as code (no trap string, no shell or python3 with -c,
-  python3 only with -I and -S, no awk program that runs a command, no source of a computed path).
+  a here-document quoted as \<\<'PY'), and runs no string as code (no trap string, no shell or
+  python3 with -c, python3 only with -I and -S, no awk program that runs a command or calls a
+  function outside a closed list, no source of a computed path). It reads every command word after
+  quote removal and in each case arm, refuses the builtins that run code (eval, let, enable,
+  mapfile and others), holds assignments in front of a command and env's to a closed set of names,
+  the variables used in arithmetic to values that are digits, git to the configuration values,
+  subcommands and options the scripts use, and the variables a trusted path starts from to fixed
+  assignments.
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1557,7 +1563,8 @@ file := "Build-bundle-and-gate-scripts"
   `remove_entry`, `remove`, `sealed_version`, `segment_command`, `substitutions`, `orig_token`,
   `without_selftests`, `call_tokens`, `command_vars`, `in_case_pattern`, `toolchain_program`,
   `python_problems`, `shell_option_words`, `form_problems`, `sed_program_ok`, `literal`,
-  `trusted_path`, `launched`, `trusted_names`.
+  `trusted_path`, `launched`, `trusted_names`, `unquoted`, `assignments`, `arith_problems`,
+  `anchor_problems`, `git_problems`, `awk_problems`.
 
 : `scripts/proved-pages.py` (code)
 
