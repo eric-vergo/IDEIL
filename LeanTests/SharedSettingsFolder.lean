@@ -64,17 +64,17 @@ def textsOf (rdir : System.FilePath) (h : String) : IO (Array String) := do
 /-- Strict names: what `Instance.name` writes parses back, anything else does not. -/
 def nameChecks (check : Check) : IO Unit := do
   let old : Ideil.Project.Recovery.Instance := { pid := 412, start := 1796600067430394,
-                                                 nonce := "e1cf8f42" }
+                                                 nonce := "abcdefab" }
   let new := { old with host := hostA }
   let back := (Ideil.Project.Recovery.Instance.ofName? old.name,
     Ideil.Project.Recovery.Instance.ofName? new.name)
   check "names: an older name and a name with a computer's id parse back"
-    (back == (some old, some new) && new.name == s!"inst-{hostA}-412-1796600067430394-e1cf8f42")
+    (back == (some old, some new) && new.name == s!"inst-{hostA}-412-1796600067430394-abcdefab")
     s!"{repr back}"
-  let odd := #["inst-0412-5-e1cf8f42", "inst-1_412-5-e1cf8f42", "inst-+412-5-e1cf8f42",
-    "inst-412-5-E1CF8F42", "inst-412-5-e1cf8f421", "inst-412-5-e1cf", "inst-412--5-e1cf8f42",
-    "inst-412-5-e1-cf8f42", "inst-AAAAAAAAAAAAAAAA-412-5-e1cf8f42", "inst-aaaa-412-5-e1cf8f42",
-    "inst-412-5-e1cf8f4g", "inst-412-5"]
+  let odd := #["inst-0412-5-abcdefab", "inst-1_412-5-abcdefab", "inst-+412-5-abcdefab",
+    "inst-412-5-ABCDEFAB", "inst-412-5-abcdefabc", "inst-412-5-abcd", "inst-412--5-abcdefab",
+    "inst-412-5-ab-cdefab", "inst-AAAAAAAAAAAAAAAA-412-5-abcdefab", "inst-aaaa-412-5-abcdefab",
+    "inst-412-5-abcdefag", "inst-412-5"]
   let parsed := odd.filter fun n => (Ideil.Project.Recovery.Instance.ofName? n).isSome
   check "names: a sign, a _, a leading zero, capitals, another length are no instance's"
     parsed.isEmpty s!"{parsed}"
@@ -108,15 +108,15 @@ def oddChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.createDirAll proj
     let root ← Ideil.Project.ConfigDir.canonical proj.toString
     let mut planted := #[]
-    for (n, i) in #["inst-1_412-5-e1cf8f42", "old", "inst-0412-5-e1cf8f42"].zipIdx do
+    for (n, i) in #["inst-1_412-5-abcdefab", "old", "inst-0412-5-abcdefab"].zipIdx do
       let file := proj / s!"f{i}.lean"
       IO.FS.writeFile file "def f := 1\n"
       let canon ← Ideil.Project.Recovery.canonicalOf file
-      planted := planted.push (← plant (rdir / n) canon root s!"-- ODD{i}\n" (100 + i))
+      planted := planted.push (← plant (rdir / n) canon root s!"-- odd folder {i}\n" (100 + i))
     let (items, bad) ← Ideil.Project.Recovery.loadFor root
     let texts := (items.map (·.backup.text)).qsort (· < ·)
     check "odd folders: a folder whose name is no instance's but that holds copies is offered"
-      (texts == #["-- ODD0\n", "-- ODD1\n", "-- ODD2\n"] && bad.isEmpty &&
+      (texts == #["-- odd folder 0\n", "-- odd folder 1\n", "-- odd folder 2\n"] && bad.isEmpty &&
         items.all (!·.foreign)) s!"{texts} {bad}"
   finally
     Ideil.Project.Recovery.dirOverride.set saved
@@ -135,15 +135,18 @@ def order (check : Check) (tmp : System.FilePath) (name : String) (keys : Array 
   let tr ← Stub.new 60 12
   -- computer A: an edit, its copy written
   startOn hostA
-  let some sh ← stepKeys tr { st := ← initialState #[a] "" 60 12 } | check s!"order of events: {name}: A" false ""
+  let some sh ← stepKeys tr { st := ← initialState #[a] "" 60 12 }
+    | check s!"order of events: {name}: A" false ""
   let some sh ← stepKeys tr sh #[.char 'A'] | check s!"order of events: {name}: A types" false ""
   let some _ ← stepCopies tr sh | check s!"order of events: {name}: A's copy" false ""
   let aText := "Adef a := 1\n"
-  check s!"order of events: {name}: A's copy is written in A's folder" ((← textsOf rdir hostA) == #[aText]) ""
+  check s!"order of events: {name}: A's copy is written in A's folder"
+    ((← textsOf rdir hostA) == #[aText]) ""
   -- computer B starts on the same settings folder
   startOn hostB
   let st ← initialState #[a] "" 60 12
-  check s!"order of events: {name}: B restores A's text, and says it is another computer's copy, which stays"
+  check s!"order of events: {name}: B restores A's text, and says it is another computer's \
+    copy, which stays"
     (st.cur.buf.lines == #["Adef a := 1"] && st.cur.doc.dirty &&
       (st.message.splitOn "another computer's copy, which stays in the recovery folder until \
         IDEiL on that computer removes it").length == 2) st.message
@@ -164,7 +167,8 @@ def order (check : Check) (tmp : System.FilePath) (name : String) (keys : Array 
         let r2 ← stepKeys tr (r.getD sh') #[.tab, .enter]
         quit := r2.isNone
   check s!"order of events: {name}: B quit" quit ""
-  check s!"order of events: {name}: A's copy is still there with A's text after B" ((← textsOf rdir hostA) == #[aText])
+  check s!"order of events: {name}: A's copy is still there with A's text after B"
+    ((← textsOf rdir hostA) == #[aText])
     s!"{← textsOf rdir hostA}"
   -- computer A starts again
   startOn hostA
@@ -233,7 +237,8 @@ def heldChecks (check : Check) : IO Unit := withTempDir fun tmp => do
         throw (IO.userError "stand-in: the flush failed"))
     let r1 ← try Ideil.Project.Recovery.writeChecked (d / "c2") b.encode.toUTF8; pure ""
       catch e => pure (toString e)
-    check "flush: a folder flush that fails once is made again, and the copy is current" r1.isEmpty r1
+    check "flush: a folder flush that fails once is made again, and the copy is current"
+      r1.isEmpty r1
     -- it fails every time: the write fails with why
     fails.set 1000
     let r2 ← try Ideil.Project.Recovery.writeChecked (d / "c3") b.encode.toUTF8; pure ""

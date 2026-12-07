@@ -311,7 +311,8 @@ def timing (check : Check) : IO Unit := do
                  keystroke there (the search runs in a task)", median fk, 2 * k),
                ("find: the slowest key typed into the bar over 500,001 lines costs at most 4 × an \
                  editor keystroke there", maxOf fk, 4 * k)]
-             detail := note!"find keys {fk.map (·.usText)} µs, editor keystroke median {k.usText} µs" }
+             detail := note!"find keys {fk.map (·.usText)} µs,\
+               editor keystroke median {k.usText} µs" }
   LeanTests.Support.say note!"find bar keys over 500,001 lines: {m.detail}"
   m.report check
 

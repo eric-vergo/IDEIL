@@ -155,7 +155,8 @@ def withinBudget (ms limit : Nat) : Bool := ms ≤ limit
 #check_failure (fun (s : Span) => toString note!"{s.nsText}")
 #check_failure (fun (s : Span) => (note!"{s.nsText}").text)
 #check_failure (fun (s : Span) => s!"{note!"{s.nsText}"}")
-#check (fun (check : Check) (s : Span) => checkNote check "a note as a detail" true note!"{s.msText}")
+#check (fun (check : Check) (s : Span) =>
+  checkNote check "a note as a detail" true note!"{s.msText}")
 #check (fun (s : Span) => say note!"{s.msText} ms")
 
 -- the instances a span must not have

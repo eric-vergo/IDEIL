@@ -444,9 +444,9 @@ def runTiming (ck : Check) : IO Unit := do
   let first ← measure
   let (load, a, b) ← if first.1 > 33 then measure else pure first
   let pairs := ((cacheOf s0).pairs.map (·.size)).getD 0
-  let line := note!"seed nudge (edit, visible scene, re-score of {pairs} pairs) {a.1.msFloatText} ms \
-    median, {a.2.msFloatText} ms p95; reach {b.1.msFloatText} ms median, {b.2.msFloatText} ms p95 \
-    (load {load})"
+  let line := note!"seed nudge (edit, visible scene, re-score of {pairs} pairs) \
+    {a.1.msFloatText} ms median, {a.2.msFloatText} ms p95; reach {b.1.msFloatText} ms median, \
+    {b.2.msFloatText} ms p95 (load {load})"
   if load > 33 then
     LeanTests.Support.say note!"timing: not comparable (load {load}): {line}"
     ck "designer timing (not comparable above load 33)" true ""

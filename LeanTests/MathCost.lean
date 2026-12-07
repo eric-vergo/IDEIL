@@ -393,7 +393,8 @@ def costTiming (check : Check) : IO Unit := do
   check "masks: macros expanding to 270,000 tokens are rejected with a message" (n > 0) ""
   let (n0, tHover) ← LeanTests.Support.timeOfPure fun _ =>
     (PxHover.hoverOps (PaneMath.hoverScene (bombDoc leaf))).size
-  LeanTests.Support.say note!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
+  LeanTests.Support.say
+    note!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
     {tHover.msText} ms to its first frame ({n0} ops)"
   let hoverTex := ((bombDoc leaf).drop 10).dropEnd 6 |>.toString
   let (tb, _) ← ms fun _ => match TexMath.layout hoverTex false with | .ok _ => 1 | .error _ => 0
@@ -401,7 +402,8 @@ def costTiming (check : Check) : IO Unit := do
     match (LeAnTeX.parse hoverTex).result with | .ok t => t.size | .error _ => 0
   let (t6, _) ← ms fun _ =>
     match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
-  LeanTests.Support.say note!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb.msText} ms, \
+  LeanTests.Support.say
+    note!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb.msText} ms, \
     parsed in {tp.msText} ms; a formula of 6,000 glyphs laid out in {t6.msText} ms"
   LeanTests.Support.boundCheck check
       "hover: a docstring whose formula expands to 270,000 glyphs reaches its first frame \
@@ -434,7 +436,8 @@ def costTiming (check : Check) : IO Unit := do
   for (name, st) in [("editor", ed), ("preview", PixelHitPath.settle sp), ("hover", sh),
       ("infoview", si)] do
     let (first, key, mem) ← shellCost st 1440 900
-    LeanTests.Support.say note!"math cost: {name} with the review's formulas: first frame {first.msText} ms, \
+    LeanTests.Support.say
+      note!"math cost: {name} with the review's formulas: first frame {first.msText} ms, \
       keystroke frame {key.msText} ms, resident set +{mem} MiB"
     LeanTests.Support.boundCheck check
         s!"{name}: through the stub shell a keystroke frame under 25 ms" key (.ofMs 25)

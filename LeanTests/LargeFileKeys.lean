@@ -262,7 +262,8 @@ def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun 
     return { bounds := #[
                ("large file: Document.load costs at most 4 × reading the file", tL, 4 * tR),
                ("large file: the engine guard costs at most 4 × reading the file", tG, 4 * tR)]
-             detail := note!"read {tR.usText} µs, load {tL.usText} µs, engine guard {tG.usText} µs" }
+             detail := note!"read {tR.usText} µs, load {tL.usText} µs,\
+               engine guard {tG.usText} µs" }
   say note!"large file open: {m.detail}"
   m.report check
   let (_, b) ← Document.load p

@@ -158,7 +158,8 @@ def breakdown (_ck : Check) : IO Unit := do
       n + (ThemeRecipe.seedRgb e1.r e1.m sd t sfs).r.toNat
     let st1 ← ThProv.timeRuns 20 sfOnly
     let st2 ← ThProv.timeRuns 20 seedOnly
-    LeanTests.Support.say note!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
+    LeanTests.Support.say
+      note!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
       surfacesOf all {ThProv.statsText st1}; seed solves {ThProv.statsText st2}"
     IO.println s!"breakdown {w} × {h} (median / p95 ms, load {load}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, scene {fr.cols} × {fr.rows}, \
@@ -415,7 +416,8 @@ def timing (ck : Check) : IO Unit := do
   let mut bounds := #[]
   for (w, h, x) in rows do
     let (m, p) := ThProv.stats x.samples
-    LeanTests.Support.say note!"timing {w} × {h}: {x.name} {m.msFloatText} / {p.msFloatText} ms (budget \
+    LeanTests.Support.say
+      note!"timing {w} × {h}: {x.name} {m.msFloatText} / {p.msFloatText} ms (budget \
       {x.budget.msFloatText})"
     bounds := bounds.push (s!"{x.name} at {w} × {h}", p, x.budget)
   IO.println s!"timing: load {load}{if load > 8 then " (above 8: measure \

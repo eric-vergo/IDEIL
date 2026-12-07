@@ -443,6 +443,7 @@ class TwoComputersTest(unittest.TestCase):
     def test_b_types_and_hot_exits_while_a_runs(self):
         """A still runs; B types into the restored tab and hot-exits."""
         def steps(b):
+            """B types into the restored tab, its copy is written, B hot-exits."""
             b.send_keys("-- ONMACHINEB ")
             b.wait_until(lambda x: self.has_copy("ONMACHINEB"), "B's copy", 10)
             self.hot_exit(b)
@@ -451,6 +452,7 @@ class TwoComputersTest(unittest.TestCase):
     def test_b_saves_the_file(self):
         """B saves the restored text into the file, then quits: A's copy stays."""
         def steps(b):
+            """B saves the restored text, then hot-exits."""
             b.send_keys("<C-s>")
             b.wait_until(lambda x: "ONMACHINEA" in open(self.path).read(), "the save", 10)
             self.hot_exit(b)
@@ -459,6 +461,7 @@ class TwoComputersTest(unittest.TestCase):
     def test_b_discards_in_the_quit_dialog(self):
         """B's quit dialog names the restored tab and B discards it: B's own copy goes, A's stays."""
         def steps(b):
+            """B's quit dialog names a.lean; Tab and Enter discard it."""
             b.send_keys("<Esc><C-q>")
             b.wait_for(r"Unsaved changes in a\.lean")
             b.send_keys("<Tab><Enter>")

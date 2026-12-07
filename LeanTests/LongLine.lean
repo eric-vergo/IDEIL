@@ -202,7 +202,8 @@ def bench : IO Unit := do
     LeanTests.Support.say (LargeFileKeys.report s!"{n}: a live-resize step" ps)
     LeanTests.Support.say (LargeFileKeys.report s!"{n}: a Search list frame (hits on the long line)"
       (← framesOn (searchState n) 10 searchWheel))
-    LeanTests.Support.say (LargeFileKeys.report s!"{n}: the infoview and Problems quoting it (Down / Up)"
+    LeanTests.Support.say
+      (LargeFileKeys.report s!"{n}: the infoview and Problems quoting it (Down / Up)"
       (← framesOn (quoteState n) 10 quoteKey))
     LeanTests.Support.say (LargeFileKeys.report s!"{n}: a hover quoting it (a frame)"
       (← framesOn (hoverState n) 10 fun _ _ => #[]))
@@ -541,7 +542,8 @@ def timing (check : Check) : IO Unit := do
     let mid ← med 200000
     let big ← med 2000000
     let detail := note!"{small.usText} / {mid.usText} / {big.usText} µs"
-    LeanTests.Support.say note!"long line timing, {name}: {detail} at 2,000 / 200,000 / 2,000,000 characters"
+    LeanTests.Support.say
+      note!"long line timing, {name}: {detail} at 2,000 / 200,000 / 2,000,000 characters"
     LeanTests.Support.boundCheck check
         s!"long line: {name} with 2,000,000 characters on screen within the keystroke \
       budget" big budgetUs detail
@@ -578,7 +580,8 @@ def typeTable : IO Unit := do
       (v.splitOn ",").filterMap (·.toNat?)).getD [20000, 200000, 2000000, 20000000]
   for n in sizes do
     for utf8 in [false, true] do
-      let mut row : LeanTests.Support.Note := s!"type on the line, {n} characters, {if utf8 then "non-ASCII" else "ASCII"}:"
+      let mut row : LeanTests.Support.Note :=
+        s!"type on the line, {n} characters, {if utf8 then "non-ASCII" else "ASCII"}:"
       for (nm, col) in [("start", 5), ("middle", n / 2), ("end", n)] do
         row := row ++ note!" {nm} {(← typeOnMedian n col utf8).usText} µs"
       LeanTests.Support.say row

@@ -132,7 +132,8 @@ def lexAheadStart (check : Check) : IO Unit := do
                ("job start: the lexer's catch-up of 500,001 lines starts within the frame budget",
                  t1.span t2, budgetNs)]
              states := #[("job start: the lexer's catch-up task gives the lexing's result", got)]
-             detail := note!"the catch-up {(t0.span t1).usText} µs, runJob {(t1.span t2).usText} µs" }
+             detail := note!"the catch-up {(t0.span t1).usText} µs,\
+               runJob {(t1.span t2).usText} µs" }
   LeanTests.Support.say note!"job start, the lexer's catch-up: {m.detail}"
   m.report check
 

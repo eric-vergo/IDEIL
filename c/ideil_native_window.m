@@ -28,7 +28,7 @@
 static NSWindow *g_win; static IdeilWindowWatch *g_watch; static IdeilView *g_view;
 static int g_hidden, g_close, g_focused, g_live, g_resizes;
 @implementation IdeilWindowWatch
-- (BOOL)windowShouldClose:(NSWindow *)w { ideil_native_mark_commit(); g_close = 1; return NO; }  /* Lean decides */
+- (BOOL)windowShouldClose:(NSWindow *)w { ideil_native_mark_commit(); g_close = 1; return NO; }  /* noted for Lean, which decides */
 /* the system's quit (the Dock's Quit, a log-out): the close request Lean reads, then IDEiL quits itself */
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a { ideil_native_mark_commit(); g_close = 1; return NSTerminateCancel; }
 - (void)quit:(NSAppleEventDescriptor *)e reply:(NSAppleEventDescriptor *)r { ideil_native_mark_commit(); g_close = 1; }  /* the same */

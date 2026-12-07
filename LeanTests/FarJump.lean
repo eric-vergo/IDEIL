@@ -190,7 +190,8 @@ def jumpChecks (check : Check) (small big : State) : IO Unit := do
   let (s2, next, t) ← catchUp s1
   let s3 := s2.prepareFrame
   let d := s3.cur
-  LeanTests.Support.say note!"far jump: the frame lexed {lexed} lines; the catch-up task {t.msText} ms"
+  LeanTests.Support.say
+    note!"far jump: the frame lexed {lexed} lines; the catch-up task {t.msText} ms"
   check "far jump: the frame lexes at most its budget and the guessed window"
     (s1.cur.hl.wants && lexed ≤ s1.cur.hl.far.budget + s1.cur.hl.far.lookback + 200 &&
       s1.cur.hl.valid < 1000) s!"lexed {lexed}, valid {s1.cur.hl.valid}"

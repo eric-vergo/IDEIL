@@ -100,7 +100,8 @@ namespace IdeilGui
 open Ideil.Core Ideil.Term Ideil.UI
 
 /-- True if a quit dialog is open in `after` (`State.quitDialogOpen`) that was not open in `before`:
-none was open, or another one (other lines or buttons). A scroll of the same dialog is no new one. -/
+none was open, or another one (other lines or buttons). A scroll of the same dialog is no new
+one. -/
 def quitDialogOpened (before after : State) : Bool :=
   after.quitDialogOpen && (!before.quitDialogOpen ||
     (before.dialog?.map fun d => (d.body, d.buttons.map (·.1))) !=

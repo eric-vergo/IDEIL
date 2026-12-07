@@ -80,10 +80,13 @@ def lineCap (check : Check) : IO Unit := do
   let mib := 1024 * 1024
   let marker := " [line truncated at 16 MiB]"
   match ls with
-  | none => LeanTests.Support.checkNote check "child line: a 1 GiB line is read within 90 s" false note!"{dt.msText} ms"
+  | none =>
+    LeanTests.Support.checkNote check "child line: a 1 GiB line is read within 90 s" false
+      note!"{dt.msText} ms"
   | some ls =>
     let first := ls[0]?.getD ""
-    LeanTests.Support.checkNote check "child line: a 1 GiB line arrives cut to 16 MiB with the marker"
+    LeanTests.Support.checkNote check
+      "child line: a 1 GiB line arrives cut to 16 MiB with the marker"
       (ls.size == 2 && first.utf8ByteSize == 16 * mib + marker.utf8ByteSize &&
         first.endsWith marker && ls[1]? == some "after")
       note!"{ls.size} lines, the first {first.utf8ByteSize} bytes, {dt.msText} ms"

@@ -429,7 +429,7 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         a.send_keys("<Tab><Enter>")
         a.wait_for_not(r"Too small to list the items")
         self.assertTrue(a.proc.isalive())
-        with open(os.path.join(self.proj, "f00.lean")) as f:
+        with open(os.path.join(self.proj, names[0])) as f:
             self.assertEqual(f.read(), "def a := 1\n")
 
     def test_two_files_of_one_name_are_told_apart(self):

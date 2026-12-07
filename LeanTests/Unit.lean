@@ -196,7 +196,8 @@ def lexTiming (r : IO.Ref Result) : IO Unit := do
   let big := (Array.range (10000 + t)).map fun i => tmpl[i % tmpl.size]!
   -- CPU time, so a loaded machine does not fail it
   let ((spans, endSt), ms, wall) ← LeanTests.Support.timed (lexAll big)
-  LeanTests.Support.say note!"lex: 10k lines ({spans} spans) in {ms.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say
+    note!"lex: 10k lines ({spans} spans) in {ms.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "lex 10k lines < 200 ms" ms (.ofMs 200)
     (strict := true)
   check r "lex 10k lines: the lexer ends in the normal state with over 100,000 spans"
@@ -301,7 +302,8 @@ def abbrevTiming (r : IO.Ref Result) : IO Unit := do
     if i % 5 == 0 then table[j]!.1 ++ "#" else table[j]!.1
   let (hits, ms, wall) ← LeanTests.Support.timedPure fun _ =>
     ks.foldl (fun acc k => if (lookup k).isSome then acc + 1 else acc) 0
-  LeanTests.Support.say note!"abbrev: 10k lookups ({hits} hits) in {ms.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say
+    note!"abbrev: 10k lookups ({hits} hits) in {ms.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "abbrev 10k lookups < 50 ms" ms (.ofMs 50)
     (strict := true)
   check r "abbrev 10k lookups: at least 8,000 hits" (hits ≥ 8000)
@@ -2233,7 +2235,8 @@ def timing (r : IO.Ref Result) : IO Unit := do
       off := off + 65536
     return vtp
   let (vtp, dt, wall) ← LeanTests.Support.timedPure feedAll
-  LeanTests.Support.say note!"vt throughput: {seqOut.size} bytes in {dt.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say
+    note!"vt throughput: {seqOut.size} bytes in {dt.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "vt feeds 2 MB of seq output under 1 s" dt (.ofMs 1000)
     (strict := true)
   check r "vt feeds 2 MB of seq output: its last number on the last row"

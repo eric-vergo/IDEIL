@@ -1446,7 +1446,7 @@ file := "Build-bundle-and-gate-scripts"
   `read_jobs`, `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`,
   `pty_rows_bound`, `lean_strip`, `lean_defs`, `lean_timing_units`, `lean_resolve`, `lean_reached`,
   `quoted_name`, `read_clock_allow`, `lean_clocks_outside_support`, `selftest_timing_stages`,
-  `selftest_pty`, `main`.
+  `selftest_pty`, `main`, `lean_qualified`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -3251,15 +3251,18 @@ file := "Test-suites-and-harness"
 
   Terminal tests of the recovery copies of several instances on one settings folder: each keeps its
   own; a start never takes a live one's; two copies of one file, untitled tab or Scratchpad input
-  both come back. Also a copy that another program truncated, rewrote, removed or replaced by a
-  link, written again at the quit (or named with the true reason), and a recovery folder swapped
-  for a link, never written through. Each test starts the editor again on the same settings folder.
+  both come back; two computers on one settings folder (the test build's computer id), the other
+  computer's copy never removed. Also a copy that another program truncated, rewrote, removed or
+  replaced by a link, written again at the quit (or named with the true reason), and a recovery
+  folder swapped for a link, never written through. Each test starts the editor again on the same
+  settings folder.
 
   Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
   from outside the process under test. In this repository, Lean has no replacement for the
   `pty/pexpect/pyte/unittest` stack of Python.
 
-  License: Apache-2.0. The file defines `InstancesTest`, `ChangedCopyTest`, `SwappedFolderTest`.
+  License: Apache-2.0. The file defines `InstancesTest`, `ChangedCopyTest`, `SwappedFolderTest`,
+  `TwoComputersTest`, `subprocess_ended_pid`.
 
 : `tests/pty/test_quit_names_unsaved.py` (code)
 

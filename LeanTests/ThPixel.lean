@@ -375,7 +375,8 @@ def runTiming (ck : Check) : IO Unit := do
   let pairs := ((cacheOf s0).pairs.map (·.size)).getD 0
   let f (i : Nat) : LeanTests.Support.Note :=
     let (a, b) := r.getD i (.zero, .zero); note!"{a.msFloatText} / {b.msFloatText} ms"
-  LeanTests.Support.say note!"timing (GUI, 1440 × 900, median / p95): seed nudge (re-score of {pairs} \
+  LeanTests.Support.say
+    note!"timing (GUI, 1440 × 900, median / p95): seed nudge (re-score of {pairs} \
     pairs) {f 0}; reach {f 1}; designer pixel ops per pointer move {f 2}; whole frame with the \
     designer {f 3}; of the pixel ops: header {f 4}, list {f 5}, tray {f 6}, hint {f 7}, preview \
     layer {f 8} (load {load})"

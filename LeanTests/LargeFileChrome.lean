@@ -224,7 +224,8 @@ def bench : IO Unit := do
   -- outside
   if let some l := (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_PROFILE").bind String.toNat? then
     let s := declState 500000
-    LeanTests.Support.say (report s!"500,001 declarations, line {l}, 400 keys" (← keys s ⟨l - 1, 5⟩ 400))
+    LeanTests.Support.say
+      (report s!"500,001 declarations, line {l}, 400 keys" (← keys s ⟨l - 1, 5⟩ 400))
     return
   let s := declState 500000
   for (w, p) in places s do
