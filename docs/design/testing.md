@@ -139,6 +139,15 @@ pointer back on every exit path. Presses that must take AppKit's own event path 
 are injected inside the process (`IDEIL_GUI_INJECT=<file>`, `c/ideil_gui_inject.m`, verb `itap`):
 they are posted into the app's own queue, never to the system.
 
+**The stale-binary guard.** The drivers refuse a binary that is not the content of a fresh build of
+the checkout (`scripts/fresh-binary.sh`: Lake's trace for a build's binary; the normalised hash of a
+fresh GUI build for a copy; the bundle's source and output manifests for a bundle's program). A fresh
+verdict is cached under a key of every source the build can read that `git diff` does not report: the
+commit and the diff, the content of untracked and of ignored Lean, C and Objective-C sources outside
+the `.lake` folders, the content of files the index marks assume-unchanged or skip-worktree, and per
+package of `.lake/packages` its revision, diff, untracked sources and marked files. Its self-test
+changes each of these in a scratch repository and requires a new key.
+
 **No Apple Events from test instances.** The checks that start a real visible instance
 (`tests/gui/mac_tap_check.sh`, `tests/gui/mac_lights_check.sh`, `tests/gui/first_click_check.sh`)
 build `c/ideil_aeguard.c` into a dynamic library and start the instance with it inserted. It
@@ -422,3 +431,7 @@ engine output line) failed that suite after its retry, with every other check pa
 - The `NOT COMPARABLE` verdict means a timing bound was not judged on a loaded machine; it is not a
   pass.
 - Fixtures on another toolchain must not use a bare `lake`; this is documented, not checked.
+- The stale-binary guard's cache key reads git's view of each tree: an edit in a package folder that
+  is not a git checkout, or in a source outside the folders that hold the checkout's tracked sources,
+  does not change it. A verdict cached before such an edit is reused; Lake's trace, which the guard
+  asks for a new key, still sees the edit.

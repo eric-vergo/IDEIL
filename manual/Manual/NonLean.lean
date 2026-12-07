@@ -1293,15 +1293,19 @@ file := "Build-bundle-and-gate-scripts"
   built from the sources of the checkout as they are now (its source manifest and its output
   manifest).
 
-  The script caches a fresh verdict by the time of the binary, the commit, the diff and the content
-  of the untracked source files. It caches the hash of a binary by its path, size and time.
+  The script caches a fresh verdict by the time of the binary and by each source that the build can
+  read and that git diff does not report: the commit, the diff, the content of the untracked and
+  the ignored source files (outside the .lake folders), the content of the files that the index
+  marks assume-unchanged or skip-worktree, and the revision, diff, untracked sources and marked
+  files of each package in `.lake/packages`. An edit in a package folder that is not a git checkout
+  does not change the key. It caches the hash of a binary by its path, size and time.
   `GUI_DRIVE_STALE_OK`=1 runs a stale binary on purpose.
 
   Why not Lean: Shell, not Lean: it runs before the app that it checks, from the drivers, which are
   shell scripts.
 
   License: Apache-2.0. The file defines `lake_fresh`, `normal`, `verdict`, `key`, `check`,
-  `selftest`, `bundle_fresh`, `untracked`.
+  `selftest`, `bundle_fresh`, `untracked`, `ignored`, `marked`, `tree_state`.
 
 : `scripts/gate-slot.py` (code)
 
