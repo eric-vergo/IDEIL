@@ -666,8 +666,9 @@ Tested:
   `LeanTests/SharedSettingsFolder.lean` (the folder names parsed strictly, odd folders that hold
   copies offered, another computer's copies never removed, set aside or marked, every order of
   events; at a start, another computer's copy that the marker names, an older one of another computer
-  with the newest copy's text, and this computer's older copy when the newest is another computer's
-  all stay; File ▸ Restore from Recovery Copy of another computer's copy and a save leave that copy;
+  with the newest copy's text, this computer's older copy when the newest is another computer's,
+  another computer's older copy of another text (opened from where it is, not written again), and
+  another computer's old temporary file and its folder all stay; File ▸ Restore from Recovery Copy of another computer's copy and a save leave that copy;
   `ours?` refuses another computer's copy and folder and a write of such a copy throws; when the
   hardware UUID cannot be read, the kept random id, the same at the next start, and a random one per
   process when none can be kept; a removed instance folder held again, a folder flush that fails once

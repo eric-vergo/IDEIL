@@ -358,20 +358,25 @@ def labelChecks (check : Check) : IO Unit := do
 letter with a combining mark, `/` and `…`. -/
 def pieces : Array String := #["a", "b", "d", "e", "漢", "字", "e\u0301", "/", "…", "x"]
 
-/-- The `n`-th name of the generated family `seed`: a long shared start and end, and one or two
-glyphs of `pieces` that differ at a place the seed picks, so that `shortenMiddle` alone often
-gives two of them the same label. -/
+/-- The `n`-th name of the generated family `seed`: a long shared start `P` and end `Q` (runs of
+`pieces` without `/`, each wider than the half of `labelMax` that `shortenMiddle` keeps), one glyph
+between them that differs from name to name (and a second one a few glyphs on for odd `n`), as a
+path in a folder (`/w/P x Q/a.lean`) or, for every third family, an untitled name (`P x Q`), so
+that `shortenMiddle` alone gives them all the same label. -/
 def genName (seed n : Nat) : String := Id.run do
-  let mut x := seed * 7919 + 13
-  let mut out := "/w/"
-  let len := 30 + seed % 90
-  let at1 := (seed * 31) % len
-  for k in [0:len] do
-    x := (x * 1103515245 + 12345) % 2147483648
-    let shared := pieces[(seed + k * 3) % pieces.size]!
-    out := out ++ (if k == at1 || (k == at1 + 7 && n % 2 == 1) then pieces[(n + k) % pieces.size]!
-      else shared)
-  return out ++ (if n % 3 == 0 then "/a.lean" else ".lean")
+  let plain := pieces.filter (· != "/")
+  let run (len off : Nat) : String := Id.run do
+    let mut out := ""
+    let mut x := seed * 7919 + off
+    for _ in [0:len] do
+      x := (x * 1103515245 + 12345) % 2147483648
+      out := out ++ plain[(x / 65536) % plain.size]!
+    return out
+  let p := run (32 + seed % 40) 13
+  let q := run (32 + (seed * 3) % 40) 29
+  let mid := plain[n % plain.size]! ++ run (2 + seed % 3) 41 ++
+    (if n % 2 == 1 then plain[(n + 3) % plain.size]! else "")
+  return if seed % 3 == 2 then p ++ mid ++ q else s!"/w/{p}{mid}{q}/a.lean"
 
 /-- True if `t` shows no glyph split: no zero-width character right after `…` or at its start
 (each piece of a shortened name starts at a glyph). -/

@@ -289,6 +289,32 @@ def foreignStartChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     discard <| Ideil.Project.Recovery.loadFor root
     check "foreign at a start: this computer's older copy stays when the newest is another \
       computer's" ((← localOld.pathExists) && (← foreignNew.pathExists)) ""
+    -- 5. another computer's older copy of another text than the newest copy: opened from where it
+    -- is, never written again as an untitled copy or removed
+    let rdir5 := tmp / "recover-other-text"
+    Ideil.Project.Recovery.dirOverride.set (some rdir5)
+    startOn hostB
+    let canon5 ← fileAt "o.lean"
+    let fOld ← plant (aDir rdir5) canon5 root "-- A's older text\n" 1
+    discard <| plant (bDir rdir5) canon5 root "-- B's newer text\n" 2
+    let (items5, _) ← Ideil.Project.Recovery.loadFor root
+    let aNames ← Ideil.Rt.IO.listDir (aDir rdir5)
+    check "foreign at a start: another computer's older copy of another text opens from where it \
+      is, and is not written again or removed"
+      ((← fOld.pathExists) && aNames.size == 1 &&
+        items5.any (·.copy == fOld.toString)) s!"{aNames} {items5.map (·.copy)}"
+    -- 6. another computer's folder that holds only an old temporary file: both stay
+    let rdir6 := tmp / "recover-temp"
+    Ideil.Project.Recovery.dirOverride.set (some rdir6)
+    startOn hostB
+    IO.FS.createDirAll (aDir rdir6)
+    let stale := aDir rdir6 / ".x.lean.1-0.tmp"
+    IO.FS.writeFile stale "half"
+    discard <| Ideil.Rt.IO.runUngated
+      { cmd := "/usr/bin/touch", args := #["-t", "200001010000", stale.toString] }
+    discard <| Ideil.Project.Recovery.loadFor root
+    check "foreign at a start: another computer's old temporary file and its folder stay"
+      ((← stale.pathExists) && (← (aDir rdir6).pathExists)) ""
     -- the one gate of every change by path: another computer's copy and folder are refused
     let refusedC := (← Ideil.Project.Recovery.ours? foreignNew).isNone
     let refusedF := (← Ideil.Project.Recovery.ours? (aDir rdir)).isNone
