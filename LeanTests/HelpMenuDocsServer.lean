@@ -28,8 +28,9 @@ Run from `LeanTests/Gui.lean`'s `main`:
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
 4. Help: Proved Properties opens the chapter's first page directly (with and without the books) as
    an ordinary page of the manual (the web tab's toolbar shows its own buttons only, no mark, on
-   the chapter's pages and the manual's), and the server serves only the pages of the release-written folder, each with the strict policy,
-   in any letter case, and refuses every other file there;
+   the chapter's pages and the manual's), and the server serves only the pages of the
+   release-written folder, each with the strict policy, in any letter case, and refuses every
+   other file there;
 5. the menus: `Help` in the shared tree (Documentation, Proved Properties, Library, Key Reference,
    —, Verify This Build, About IDEiL;
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
