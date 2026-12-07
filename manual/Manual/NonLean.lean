@@ -1008,7 +1008,9 @@ file := "Build-bundle-and-gate-scripts"
   The script runs ideil-gui under a step script (`IDEIL_GUI_SCRIPT`, `IdeilGui/Script.lean`,
   `docs/QA-GUI.md`). It prints the PNG that each `shot` step wrote. When the app exits 0 before all
   `expect` steps run, the run fails and the output names the steps that did not run. The app's
-  TMPDIR is the run's own folder (the scratch home's tmp/) unless the caller names one.
+  TMPDIR is the run's own folder (the scratch home's tmp/) unless the caller names one. A work
+  folder that the script made itself, and its `.run` folder, are removed when the run passes; a
+  failed run keeps them and names them (`GUI_DRIVE_MADE` records each, for the gate's check).
   `--selftest` checks this with a flow that closes the app early.
 
   Why not Lean: Shell, not Lean: it builds and starts the app, stops it after a timeout and
@@ -1361,8 +1363,10 @@ file := "Build-bundle-and-gate-scripts"
   the own tests of the change with the units that pin recorded values. It runs the full stub suite
   in four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
   and no file of one process (a stderr log, a geometry file) at its end, and test mains that end on
-  a failed check or an error, which must leave none either. It runs each fast static and
-  documentation check of `qa.sh --quick`. It runs the proofs if the branch changed them.
+  a failed check or an error, which must leave none either. After the change's own tests, no folder
+  that `scripts/gui-drive.sh` made for them is left, and no new file of an ended process is in the
+  per-user temporary folder. It runs each fast static and documentation check of `qa.sh --quick`.
+  It runs the proofs if the branch changed them.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1370,8 +1374,8 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Shell, not Lean: it runs the build and the other gates as commands.
 
-  License: Apache-2.0. The file defines `step`, `cover`, `stub_suite`, `tmp_left`, `tmp_leak`,
-  `qa_stages`, `not_run`, `summary`, `main_branch`, `proofs_touched`, `claim_logs`.
+  License: Apache-2.0. The file defines `step`, `cover`, `stub_suite`, `tmp_left`, `left_after`,
+  `tmp_leak`, `qa_stages`, `not_run`, `summary`, `main_branch`, `proofs_touched`, `claim_logs`.
 
 : `scripts/merge-marker-check.py` (code)
 

@@ -243,11 +243,11 @@ inductive IdLock where
   deriving BEq, Repr
 
 /-- Runs `act` while this process holds the lock of the id file's folder `dir`: an exclusive file
-lock (`flock`, `IO.FS.Handle.tryLock`) on `dir/.id.lock`. The system gives such a lock back when the
-process that holds it ends in any way (also `SIGKILL` or a crash), so a lock never outlives its
-holder and no rule about stale locks is needed. The lock file is created exclusively (never through
-a link) when it is missing, and used only when it is a plain file. The function never waits:
-`busy` when another process holds the lock. -/
+lock (`flock`, the toolchain handle's `tryLock`) on `dir/.id.lock`. The system gives such a lock
+back when the process that holds it ends in any way (also `SIGKILL` or a crash), so a lock never
+outlives its holder and no rule about stale locks is needed. The lock file is created exclusively
+(never through a link) when it is missing, and used only when it is a plain file. The function
+never waits: `busy` when another process holds the lock. -/
 def withIdLock (dir : System.FilePath) (act : IO Unit) : IO IdLock := do
   let p := dir / idLockName
   try Ideil.Rt.IO.createExclusive p catch _ => pure ()

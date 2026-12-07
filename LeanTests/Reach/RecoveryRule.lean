@@ -14,8 +14,9 @@ change takes an `Ours` (`Recovery.ours?`), whose constructor is private to that 
 holds the code outside that file to it, on the built environment of the programs: no declaration
 outside `Ideil.Project.Recovery` refers both to a constant of `Ideil.Project.Recovery` and to a
 function that removes, renames or writes a file by its path (`changers`), unless
-`LeanTests/Reach/Allow.lean` (`recoveryAllow`) names it with its reason. So a path that the code gets from the recovery functions and changes in the
-same declaration is a finding: it must go through `Recovery.ours?`.
+`LeanTests/Reach/Allow.lean` (`recoveryAllow`) names it with its reason. So a path that the code
+gets from the recovery functions and changes in the same declaration is a finding: it must go
+through `Recovery.ours?`.
 
 What it does not see: a recovery path handed to a helper that does not itself refer to the
 recovery functions (the helper changes it unseen), or one kept in a structure and changed

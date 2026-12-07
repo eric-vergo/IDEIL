@@ -310,7 +310,7 @@ if [ "$selftest" = 1 ]; then
     { echo "selftest: a unit no shard claimed must fail the stub suite"; bad=1; }
   # the leftovers of a TMPDIR: a temporary folder and the files of a process are named, other names are not
   lt="$logs/left"; mkdir -p "$lt/ideil-12-34" "$lt/ideil-x-1" "$lt/ideil-gui-drive.aB3dE9" "$lt/ideil-gui-drive.aB3dE9.run" \
-    "$lt/ideil-gui-drive.IDEIL"
+    "$lt/ideil-gui-drive.short"
   touch "$lt/ideil-stderr-77.log" "$lt/ideil-stderr-77-2.log" "$lt/ideil-gui-geometry-5.txt" "$lt/ideil-stderr-x.log" \
     "$lt/ideil-gui-stderr-8-1.log" "$lt/other.log"
   [ "$(tmp_left "$lt" | tr ' ' '\n' | sort | tr '\n' ' ')" = \
