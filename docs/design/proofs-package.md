@@ -568,11 +568,11 @@ same bytes.
 
 A file of the commit that a build tool picks up by itself is a build input that the scan never
 reads. A force-added `proofs/.lake/build/lib/lean/Init.olean` with the toolchain's other `Init`
-files beside it, plus one module whose `meta initialize` writes a file, was exported, landed on the
-search path before the toolchain's `lib/lean`, and ran in every `lean` process of the sealed build:
-the file was written while the checker was built, before the scan (the scan then refused the
-commit, because Lake names no source for `Init`, but code of the commit had already run with the
-build's rights). The export now refuses such inputs by construction (`tree-export.py export
+files beside it, plus one module whose `meta initialize` writes a file, would land on the search
+path before the toolchain's `lib/lean` and run in every `lean` process of the sealed build: the
+file would be written while the checker is built, before the scan (the scan refuses the commit,
+because Lake names no source for `Init`, but only after code of the commit has run with the
+build's rights). The export refuses such inputs by construction (`tree-export.py export
 --build-inputs`, `input_fault`):
 
 - refused anywhere in the exported trees (the root's files, `Ideil/`, `IdeilGui/`, `c/`,
