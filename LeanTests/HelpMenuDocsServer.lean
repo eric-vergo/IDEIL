@@ -204,8 +204,10 @@ private def chapter (check : Check) : IO Unit := do
       IO.FS.writeFile f
         s!"<!DOCTYPE html><html><head><script>x()</script></head><body>{body}</body></html>"
     let srv ← listen root (strict := [Ideil.Project.Docs.provedDir root])
+    -- the policy as written here, not read from `chapterPolicy`: a weaker policy there fails
+    let strictHeader := "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; \
+      base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     try
-      let strictHeader := s!"Content-Security-Policy: {chapterPolicy}"
       let (a, ta) ← curlHead (srv.url ++ "Proved-Properties/")
       let (b, tb) ← curlHead (srv.url ++ "Proved-Properties/G/")
       let (c, tc) ← curlHead (srv.url ++ "proved-properties/g/")
@@ -226,6 +228,24 @@ private def chapter (check : Check) : IO Unit := do
           (to.splitOn strictHeader).length == 1) o
     finally
       srv.stop
+    -- the same manual reached through a symbolic link (in its own scratch folder; the link is
+    -- removed first, so no clean-up follows it): the folder is compared by its real path
+    withTempDir fun other => do
+      let link := other / "linked-manual"
+      discard <| IO.Process.output
+        { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
+      try
+        let srv2 ← listen link (strict := [Ideil.Project.Docs.provedDir link])
+        try
+          let (l, tl) ← curlHead (srv2.url ++ "Proved-Properties/")
+          let (lx, _) ← curlHead (srv2.url ++ "Proved-Properties/x.js")
+          check "server: a manual reached through a symbolic link: the chapter gets the strict policy"
+            ((← link.isDir) && l == "200" && (tl.splitOn strictHeader).length > 1 && lx == "403")
+            s!"{l} {lx}"
+        finally
+          srv2.stop
+      finally
+        try IO.FS.removeFile link catch _ => pure ()
 
 private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
