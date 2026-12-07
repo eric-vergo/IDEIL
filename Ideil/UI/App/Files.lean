@@ -858,6 +858,25 @@ def copyTrouble (w : WantedCopy) (writer : String) : IO (Option String) := do
     if b.text != wantedText w then return some "its recovery copy holds another text"
     return none
 
+/-- The words a quit dialog gives a tab whose input method's composition was not committed into it
+(`composingEntries`). -/
+def composingWhy : String :=
+  "the text that the input method composes in it is not in the tab yet"
+
+/-- `es` with the active tab marked as not kept (`QuitRule.Copy.failed`, `composingWhy`), added when
+it is not among them, while the input method composes text in it that is not committed
+(`State.composition`, where the editor takes typed text, `State.editorTakesText`). Each quit request
+of the GUI commits the composition first (the close button, the system's quit, a menu item, a key
+with Command: `c/ideil_native_mark.m`), so this holds only when that commit did not reach the
+editor before the quit's check; then the dialog names the tab instead of losing the text. -/
+def composingEntries (st : State) (es : Array QuitRule.Entry) : Array QuitRule.Entry :=
+  if st.composition.text.isEmpty || !st.editorTakesText || st.cur.readOnly then es else
+  let item := QuitRule.Item.tab (st.quitKey st.cur)
+  let name := st.labelIn st.unsavedLabels st.cur
+  if es.any (·.item == item) then
+    es.map fun e => if e.item == item then { e with copy := .failed, why := composingWhy } else e
+  else es.push { item, name, copy := .failed, why := composingWhy }
+
 /-- The check of every quit that is not a signal's (`Cmd.quit`, and the quit after the Save All of
 a quit dialog). The record of the quit dialog (`State.quitNamed`, empty when no dialog asked) says
 what the user chose to discard. These are the steps:
@@ -870,7 +889,8 @@ what the user chose to discard. These are the steps:
    check is not current, with the true reason.
 3. Each kept item without a current copy (`QuitRule.mustName`) stops the quit: the result is the
    shell with the dialog that names them (`State.uncopiedQuit`, which adds them to the record), and
-   `false`. The quit waits for the user.
+   `false`. The quit waits for the user. A tab with an input method's composition that did not
+   reach it is such an item (`composingEntries`).
 4. The copies of `QuitRule.removes` (what the record names) are removed, and each copy of this
    shell that no kept item has (`clearRecovery`); so are the copies whose removal failed earlier
    (`removeFailures`), unless a kept item has them.
@@ -918,7 +938,7 @@ def quitChecked (sh : Shell) : IO (Shell × Bool) := do
           | none, some later => s!"{why}, and writing it again failed ({later})"
           | _, none => s!"{why}, and it changed again after it was written")
     sh ← noteCopyResults sh
-  let entries := (← quitEntries sh.st).map fun e =>
+  let entries := composingEntries sh.st <| (← quitEntries sh.st).map fun e =>
     match checked.find? (·.1 == e.item) with
     | some (_, none) => { e with copy := .current, why := "" }
     | some (_, some why) => { e with copy := .failed, why }

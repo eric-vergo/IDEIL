@@ -541,6 +541,20 @@ def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
 
     let r ← stepKeys tr sh #[.tab, .enter]
     check "quit routes: … whose Quit (Tab, Enter) quits" r.isNone ""
+    -- an input method's composition that did not reach the clean tab before the quit's check:
+    -- the quit names the tab instead of ending without a word
+    IO.FS.writeFile a "def a := 1\n"
+    Ideil.Project.Recovery.dirOverride.set (some (tmp / "recover-compose"))
+    copyReports.set #[]
+    copyOutcomes.set {}
+    let st0 ← initialState #[a] "" 60 12
+    let st0 := { st0 with composition := { text := "かな", start := 2 } }
+    let some sh ← stepKeys tr { st := st0 } | check "quit routes: compose start" false ""; return
+    let r ← stepKeys tr sh #[.ctrl 'q']
+    check "quit routes: a composition that is not in the clean tab yet: the quit names the tab"
+      (r.isSome && dialogBody r == #["No recovery copy could be written for a.lean.",
+        s!"a.lean: {composingWhy}.", "Your changes will be lost if you don't save them."])
+      s!"{dialogBody r}"
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 

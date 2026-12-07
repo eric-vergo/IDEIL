@@ -9,8 +9,8 @@
  * never because AppKit's current event is a key press: an item chosen by the mouse, VoiceOver or Help's search while
  * an old key press is current is its command. With a panel or a web window key, keys fire no item but Cmd-W closes
  * it (and Cmd-Q quits from a web window); a focused page gets its edit keys first. Items fire on the main thread
- * into a 64-slot ring that ideil_gui_menu_poll drains (any thread, under g_mu). What the menus contain and what each
- * item does is Lean. Objective-C (ARC): NSMenu, target/action and activation are AppKit. */
+ * into a 64-slot ring that ideil_gui_menu_poll drains (any thread, under g_mu), after the input method's marked text
+ * is committed (as after a key with Command). Menus and items are Lean's. Objective-C (ARC): NSMenu, target/action. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -34,7 +34,7 @@ static int g_bykey;  /* inside the bar's key-equivalent dispatch (main thread) *
     if ([sender.keyEquivalent isEqualToString:@"w"]) [kw performClose:nil];
     if (!web || ![sender.keyEquivalent isEqualToString:@"q"]) return;
   }
-  pthread_mutex_lock(&g_mu);
+  ideil_native_mark_commit(); pthread_mutex_lock(&g_mu);  /* marked text goes in first, as before a key */
   if (g_tail - g_head < RING) g_ring[g_tail++ % RING] = (unsigned)sender.tag | (key ? 1u << 16 : 0);
   pthread_mutex_unlock(&g_mu);
 }

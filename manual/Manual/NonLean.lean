@@ -146,13 +146,15 @@ file := "Terminal-and-system-shims-C"
   The recovery folder held open (Ideil.Project.Recovery): a private folder opened once without
   following a link, and the copies created, renamed into place, read back and removed relative to
   its descriptor, so a folder swapped for a link while IDEiL runs is never written through; and the
-  start time of a process, which with its pid names an IDEiL instance that owns copies.
+  start time of a process, which with its pid names an IDEiL instance that owns copies; a read
+  error of a held copy is the answer, never a part read as the whole; and the machine's hardware
+  UUID, which Lean hashes into the computer's id of an instance.
 
-  Why not Lean: C: openat, renameat, unlinkat and `proc_pidinfo`(`PROC_PIDTBSDINFO`) are calls the
-  toolchain's IO.FS does not reach.
+  Why not Lean: C: openat, renameat, unlinkat, `proc_pidinfo`(`PROC_PIDTBSDINFO`) and gethostuuid
+  are calls the toolchain's IO.FS does not reach.
 
   License: Apache-2.0. The file defines `ideil_dir_hold`, `ideil_at_open_excl`, `ideil_at_rename`,
-  `ideil_at_read`, `ideil_at_unlink`, `ideil_proc_start_us`.
+  `ideil_at_read`, `ideil_at_unlink`, `ideil_proc_start_us`, `ideil_host_uuid`.
 
 : `c/ideil_term.c` (code)
 
@@ -1802,8 +1804,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_inject3.m` (code)
 
-  Test hooks: the lines of `$IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`) that are not taps. Nothing
-  goes out of the process.
+  Test hooks: the lines of `$IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`) that are not taps, among
+  them `close`, the window's close button pressed. Nothing goes out of the process.
 
   Why not Lean: Objective-C (ARC): NSEvent and NSWindow are AppKit API.
 
@@ -1839,7 +1841,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_mac.h` (code)
 
   Declarations shared by the Objective-C files of ideil-gui (`c/ideil_gui_*.m`): the editor window
-  (`IDEIL_NSWINDOW`) and the test of the editor window's view.
+  (`IDEIL_NSWINDOW`), the test of the editor window's view, and the commit of the input method's
+  marked text.
 
   Why not Lean: Objective-C because the declarations use AppKit and WebKit types.
 
@@ -1859,11 +1862,11 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   The native window: an NSWindow with the native view as its content, a minimum size and a title;
   its delegate, which is also the app's (the close request; the system's quit request, the Quit
   Apple event and applicationShouldTerminate:, noted as the same close request and cancelled, so
-  Lean decides; the focus, which also forgets the modifier keys held, a live resize); a hidden
-  window only in a background instance (`c/ideil_gui_bg.m` parks it); the event poll; a resize that
-  keeps the top-left corner; a close that forgets the window's state and the queued input. The
-  window can become key and main also while minimised, so Accessibility names it a standard window
-  then too.
+  Lean decides, each after the input method's marked text is committed as typed text; the focus,
+  which also forgets the modifier keys held, a live resize); a hidden window only in a background
+  instance (`c/ideil_gui_bg.m` parks it); the event poll; a resize that keeps the top-left corner;
+  a close that forgets the window's state and the queued input. The window can become key and main
+  also while minimised, so Accessibility names it a standard window then too.
 
   Why not Lean: Objective-C (ARC): NSWindow and NSApplication are AppKit API.
 
@@ -2019,7 +2022,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_menu.m` (code)
 
   The macOS menu bar and activation. An item is fired by its key only inside the key-equivalent
-  dispatch of the bar, not because the current event is a key press.
+  dispatch of the bar, not because the current event is a key press; an item that fires first
+  commits the input method's marked text, as a key with Command does.
 
   Why not Lean: Objective-C (ARC): NSMenu, `target/action` and activation are AppKit.
 
@@ -2624,6 +2628,18 @@ file := "Test-suites-and-harness"
   `live_resize_check.sh` does.
 
   License: Apache-2.0. The file defines `stop`, `run`.
+
+: `tests/gui/ime_quit_check.sh` (code)
+
+  Text an input method composes when a quit is asked, on hidden instances: with かな marked in a
+  clean tab, the close button (`close`) with copies on hot-exits with the committed text in its
+  copy and the next start shows it; with copies off the close button and the menu's Quit
+  (`menupick`) open the quit dialog naming the tab.
+
+  Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
+  inject file from outside.
+
+  License: Apache-2.0. The file defines `after_ok`, `marked`, `drive`.
 
 : `tests/gui/inline_ime_check.sh` (code)
 
