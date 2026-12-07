@@ -388,7 +388,9 @@ class QuitNamesUnsavedTest(unittest.TestCase):
                "IDEIL_CONFIG": self.cfg}
         a = App(paths, cols, rows, env=env)
         self.apps.append(a)
-        a.wait_start(r"IDEiL" if cols >= 60 else r".")
+        # the first frame itself (any character but a space: the empty screen is all spaces); a key
+        # sent before it can arrive before the terminal is in raw mode, which drops it
+        a.wait_start(r"IDEiL" if cols >= 60 else r"\S")
         for _ in names:
             a.send_keys("x")
             time.sleep(0.05)
