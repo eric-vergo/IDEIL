@@ -13,9 +13,10 @@
 # its time. A bundle's GUI program (`<app>/Contents/MacOS/IDEiL`) is also fresh when its bundle was
 # built from the checkout's sources as they are now (`bundle_fresh`): a bundle builds in its own copy
 # of the checkout and leaves the checkout's build folder as it was, so its program need not be the
-# content of that folder's build. A fresh verdict is kept for the binary's modification time, the commit and the working
-# tree's diff, and a binary's normalised hash for its path, size and time (/tmp/ideil-fresh-binary/),
-# so parallel flows ask Lake and hash a binary once.
+# content of that folder's build. A fresh verdict is kept for the binary's modification time, the
+# commit, the working tree's diff and the content of its untracked source files, and a binary's
+# normalised hash for its path, size and time (/tmp/ideil-fresh-binary/), so parallel flows ask Lake
+# and hash a binary once.
 #   bash scripts/fresh-binary.sh <binary>   exit 0 fresh, 1 stale (the reason on stderr)
 #   bash scripts/fresh-binary.sh --selftest
 # Environment: GUI_DRIVE_STALE_OK=1 accepts a stale binary with a note (a deliberate run against an old
@@ -88,12 +89,23 @@ verdict() {
   return 1
 }
 
-# key <binary>: the cache key of a verdict: the binary, its modification time, the commit and the diff,
-# and for a bundle's program its bundle's source manifest and output manifest.
+# untracked <root>: the path and sha256 of each untracked, not ignored source file of the checkout
+# <root> (Lean, C and Objective-C sources, lakefiles, manifests), sorted: a module a tracked file
+# imports can be such a file, and its content changes the build as much as a tracked file's.
+untracked() {
+  ( cd "$1" && git ls-files -z --others --exclude-standard -- '*.lean' '*.c' '*.h' '*.m' \
+      'lakefile.lean' 'lakefile.toml' 'lake-manifest.json' 'lean-toolchain' 2>/dev/null \
+    | LC_ALL=C sort -z | xargs -0 shasum -a 256 -- 2>/dev/null )
+}
+
+# key <binary> [root]: the cache key of a verdict: the binary, its modification time, the commit, the
+# diff and the untracked sources of the checkout <root> (default this one), and for a bundle's program
+# its bundle's source manifest and output manifest.
 key() {
-  local res="${1%/Contents/MacOS/IDEiL}/Contents/Resources"
-  { echo "$1"; stat -f %m "$1" 2>/dev/null; git -C "$root" rev-parse HEAD 2>/dev/null
-    git -C "$root" diff HEAD 2>/dev/null
+  local res="${1%/Contents/MacOS/IDEiL}/Contents/Resources" r="${2:-$root}"
+  { echo "$1"; stat -f %m "$1" 2>/dev/null; git -C "$r" rev-parse HEAD 2>/dev/null
+    git -C "$r" diff HEAD 2>/dev/null
+    untracked "$r"
     case "$1" in */Contents/MacOS/IDEiL) cat "$res/src/MANIFEST" "$res/BUILD-OUTPUTS.json" 2>/dev/null ;; esac
   } | shasum | cut -c1-40
 }
@@ -114,7 +126,8 @@ check() {
 
 # selftest: a fresh build binary passes; a byte-identical copy of it passes with an older time; a
 # copy with one byte of its code changed is refused with a newer time; another file is refused; the
-# override lets a refused one run.
+# override lets a refused one run; a bundle's program is judged by its bundle's sources; the cache key
+# follows an untracked source file's content and not an ignored file.
 selftest() {
   local ok=1 d bin="$root/.lake/build/bin/ideil-gui"
   [ -f "$bin" ] || { echo "fresh-binary: selftest SKIP (no ideil-gui built)"; return 0; }
@@ -148,6 +161,14 @@ selftest() {
     && { echo "  FAIL: a bundle of other sources was accepted"; ok=0; }
   printf '{"files": {"Contents/MacOS/IDEiL": {"sha256": "0"}}}\n' >"$app/Contents/Resources/BUILD-OUTPUTS.json"
   bundle_fresh "$app/Contents/MacOS/IDEiL" && { echo "  FAIL: a bundle that records another program was accepted"; ok=0; }
+  # the cache key: an untracked source file's content changes it, an ignored file does not
+  local g="$d/repo" k0 k1 k2 k3
+  mkdir -p "$g" && git -C "$g" init -q 2>/dev/null && printf 'x\n' >"$g/A.lean" && printf 'B.lean\n' >"$g/.gitignore"
+  printf 'bin' >"$d/bin"
+  k0="$(key "$d/bin" "$g")"; printf 'def b := 1\n' >"$g/New.lean"; k1="$(key "$d/bin" "$g")"
+  printf 'def b := 2\n' >"$g/New.lean"; k2="$(key "$d/bin" "$g")"; printf 'y\n' >"$g/B.lean"; k3="$(key "$d/bin" "$g")"
+  [ "$k0" != "$k1" ] && [ "$k1" != "$k2" ] && [ "$k2" = "$k3" ] \
+    || { echo "  FAIL: the cache key does not follow an untracked source file's content, or follows an ignored file"; ok=0; }
   chmod -R u+w "$d"
   rm -rf "$d"
   [ $ok = 1 ] && echo "fresh-binary: selftest PASS" || { echo "fresh-binary: selftest FAIL"; return 1; }
