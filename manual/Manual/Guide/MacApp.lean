@@ -144,11 +144,11 @@ tag := "help-menu"
   shows a check mark and the words "Written by this build from its proof check". The app draws this
   mark itself. It does not draw it on another page, on an error page, in a bundle of a checkout, in
   a test bundle, in a development build or with {env}`IDEIL_DOCS`. In these builds, the command
-  opens the chapter as an ordinary page of the documentation, with no mark. A page can show a check mark in
-  its own content. Only the mark in the toolbar row of the tab is the mark of the app. The other
-  pages of the manual are documentation, not checked claims. Another page can show a link with the
-  same name that goes to a different page. Thus use this command, and look for the mark in the
-  toolbar.
+  opens the chapter as an ordinary page of the documentation, with no mark. A page can show a check
+  mark in its own content. Only the mark in the toolbar row of the tab is the mark of the app. The
+  other pages of the manual are documentation, not checked claims. Another page can show a link
+  with the same name that goes to a different page. Thus use this command, and look for the mark in
+  the toolbar.
 
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
 

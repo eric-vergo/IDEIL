@@ -2950,8 +2950,8 @@ modules as data `env` (with `Ideil.Core.Version`), all imported with no initiali
 2. the decision: with any fault the verdict is FAIL, its faults and the summary are printed and
    nothing else happens: no file is written into `dir`, `printing` is not called and no
    initializer is enabled;
-3. only on PASS, the printing step: `printing` (`printEnv`: the toolchain's `Init`, the last import of the
-   process; its refusal is a fault), the statements, then the generated files into `dir`:
+3. only on PASS, the printing step: `printing` (`printEnv`: the toolchain's `Init`, the last import
+   of the process; its refusal is a fault), the statements, then the generated files into `dir`:
    `ProvedProperties.lean`, `proved.tsv`, `proved-subjects.tsv`, `proved-chapter.json` and
    `version.txt`.
 
@@ -3686,7 +3686,8 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
   ok := ok && pass
   -- the planted printing step: `printEnvWith` with a planted module in place of `Init`, whose
-  -- initializer leaves `planted-initializer-<module>-<pid>` in this folder (`ProofsPlanted.InitMark`)
+  -- initializer leaves `planted-initializer-<module>-<pid>` in this folder
+  -- (`ProofsPlanted.InitMark`)
   let pins ← IO.FS.readFile "../scripts/toolchain-pins.txt"
   let lib := (← findSysroot) / "lib" / "lean"
   let sp ← searchPathRef.get
@@ -3701,8 +3702,8 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
       searchPathRef.set sp
       return r
   let mark := `ProofsPlanted.InitMark
-  -- the verdict's order: with a fault, nothing is printed or written and the printing step's import,
-  -- with its initializers, does not happen
+  -- the verdict's order: with a fault, nothing is printed or written and the printing step's
+  -- import, with its initializers, does not happen
   let out : System.FilePath := "verdict-out-of-a-failed-check"
   let senv ← importModules #[{ module := `ProofsPlanted.Sorry }] {}
   let (said, failed) ← IO.FS.withIsolatedStreams (verdictOut out r senv pins (planted mark #[mark]))
@@ -3728,10 +3729,11 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   IO.println s!"{if pass then "ok  " else "FAIL"} the toolchain's modules read from the toolchain, \
     a stand-in Init on the search path named; the pinned Init modules: {tfaults}"
   ok := ok && pass
-  -- the verdict calls that check itself: a clean report whose only fault is the stand-in Init on the
-  -- search path fails, writes no file and runs no initializer
+  -- the verdict calls that check itself: a clean report whose only fault is the stand-in Init on
+  -- the search path fails, writes no file and runs no initializer
   let rClean ← load #[`ProofsPlanted.Clean] allowedAxioms plantedRoot cs
-  let venv ← importModules #[{ module := `ProofsPlanted.Clean }, { module := `Ideil.Core.Version }] {}
+  let venv ←
+    importModules #[{ module := `ProofsPlanted.Clean }, { module := `Ideil.Core.Version }] {}
   let out2 : System.FilePath := "verdict-out-of-a-stand-in-root"
   searchPathRef.set (fake :: sp)
   let (said2, failed2) ←
@@ -3739,8 +3741,8 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   searchPathRef.set sp
   let pass := failed2 == 1 && !(← out2.pathExists) && !(← (marker "InitMark").pathExists) &&
     (said2.splitOn "FAIL Init:").length > 1 && rClean.faults.isEmpty
-  IO.println s!"{if pass then "ok  " else "FAIL"} the verdict refuses a stand-in Init on the search \
-    path of an otherwise clean check, before any file or initializer"
+  IO.println s!"{if pass then "ok  " else "FAIL"} the verdict refuses a stand-in Init on the \
+    search path of an otherwise clean check, before any file or initializer"
   ok := ok && pass
   -- the printing step's own check: a set of modules other than the pinned one stops it before any
   -- initializer runs (the planted module is not among the pins here)
@@ -3783,8 +3785,8 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   if marked then IO.FS.removeFile (marker "InitMark")
   if ← out3.pathExists then IO.FS.removeDirAll out3
   let pass := passed == 0 && wrote && marked
-  IO.println s!"{if pass then "ok  " else "FAIL"} a clean verdict runs the printing step: its import \
-    ran the planted module's initializer, and the files were written \
+  IO.println s!"{if pass then "ok  " else "FAIL"} a clean verdict runs the printing step: its \
+    import ran the planted module's initializer, and the files were written \
     {if pass then "" else said3}"
   return ok && pass
 

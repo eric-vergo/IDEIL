@@ -30,8 +30,15 @@ Run from `LeanTests/Gui.lean`'s `main`:
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
 4. Help: Proved Properties opens the chapter's first page directly (with and without the books),
    and the server serves only the pages of the release-written folder, each with the strict policy,
-   in any letter case, and refuses every other file there;
-5. the menus: `Help` in the shared tree (Documentation, Proved Properties, Library, Key Reference,
+   in any letter case, and refuses every other file there; the chapter's own origin answers its
+   pages from memory whatever the request's headers, redirects every other path, reads no file and
+   refuses a request without its token; the mark only at the URLs of those pages (never on a 403,
+   400, redirect or other file); Back between the two origins after the tab's own ◀ only;
+5. the release's chapter (`ProvedChapter`): the release record's form, the program's own bundle,
+   the digest of the whole honest chapter equal to `scripts/proved-pages.py digest`'s, and no
+   chapter without a record, with another digest, with `IDEIL_DOCS`, for pages outside the bundle,
+   for a program outside a bundle or in another one, a changed page, an extra file or a link;
+6. the menus: `Help` in the shared tree (Documentation, Proved Properties, Library, Key Reference,
    —, Verify This Build, About IDEiL;
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
@@ -278,9 +285,11 @@ private def chapter (check : Check) : IO Unit := do
       -- the chapter's own origin: its pages from memory, a redirect to the manual's for the rest
       let (p, tp) ← curlHead (chs.url ++ "Proved-Properties/G/")
       let (p2, tp2) ← curlHead (chs.url ++ "Proved-Properties/index.html")
-      check "chapter origin: a chapter page from memory (not the disk's), strict policy, never stored"
+      check "chapter origin: a chapter page from memory (not the disk's), strict policy, \
+          never stored"
         (p == "200" && (tp.splitOn "SNAPGROUP").length > 1 && (tp.splitOn "GROUP<").length == 1 &&
-          (tp.splitOn strictHeader).length > 1 && (tp.splitOn "Cache-Control: no-store").length > 1 &&
+          (tp.splitOn strictHeader).length > 1 &&
+          (tp.splitOn "Cache-Control: no-store").length > 1 &&
           p2 == "200" && (tp2.splitOn "SNAPFIRST").length > 1) s!"{p} {p2}"
       -- a page written into the folder after the origin started is not served there
       IO.FS.createDirAll (root / "Proved-Properties" / "H")
@@ -319,7 +328,8 @@ private def chapter (check : Check) : IO Unit := do
       check "chapter origin: a page is answered with its bytes whatever the headers (70 KiB of \
           cookies, bytes that are not UTF-8, a head that does not end); another method gets a 303"
         (Ideil.Rt.IO.decodeLossy code == "200" &&
-          hit (pageAnswer? chs.pages (raw s!"GET {t} HTTP/1.1" ⟨#[0xff, 0xfe, 0x0d]⟩)) "SNAPGROUP" &&
+          hit (pageAnswer? chs.pages (raw s!"GET {t} HTTP/1.1" ⟨#[0xff, 0xfe, 0x0d]⟩))
+            "SNAPGROUP" &&
           hit (pageAnswer? chs.pages (raw s!"GET {t} HTTP/1.1")) "200 OK" &&
           hit (pageAnswer? chs.pages (raw s!"POST {t} HTTP/1.1")) "303 See Other" &&
           hit (pageAnswer? chs.pages (raw s!"HEAD {t} HTTP/1.1")) "200 OK" &&
@@ -407,8 +417,8 @@ private def releaseChapter (check : Check) : IO Unit := do
         let txt ← IO.FS.readFile f
         IO.FS.writeFile f (txt.dropEnd 1).toString
       else IO.FS.removeFile (manual / rel)
-    check "the restored chapter is the release's again" (← releaseAt exe (some want) none manual).isSome
-      ""
+    check "the restored chapter is the release's again"
+      (← releaseAt exe (some want) none manual).isSome ""
 
 private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
