@@ -372,6 +372,79 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         a.send_keys("<Esc>")
         a.wait_for_not(r"Unsaved changes in these")
 
+    def open_many(self, names, cols, rows):
+        """The app on the files `names` of the project (each made, then typed into: unsaved),
+        copies off, in a `cols × rows` terminal, at its first frame."""
+        paths = []
+        for n in names:
+            p = os.path.join(self.proj, n)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write("def a := 1\n")
+            paths.append(p)
+        with open(self.cfg, "w") as f:
+            f.write("version = 1\n")
+        env = {"IDEIL_HOME": self.home, "IDEIL_RECOVERY": "off", "IDEIL_ENGINE": "off",
+               "IDEIL_CONFIG": self.cfg}
+        a = App(paths, cols, rows, env=env)
+        self.apps.append(a)
+        a.wait_start(r"IDEiL" if cols >= 60 else r".")
+        for _ in names:
+            a.send_keys("x")
+            time.sleep(0.05)
+            a.send_keys("<C-PgDn>")
+            time.sleep(0.05)
+        return a
+
+    def test_scroll_hint_on_its_own_row_at_each_size(self):
+        """Forty unsaved files at 80 × 24, 60 × 16 and 40 × 10: the quit dialog's line that the list
+        scrolls is drawn whole, inside the box, at the first show and after Page Down; Esc leaves
+        every file unsaved."""
+        names = ["f%02d.lean" % i for i in range(40)]
+        for cols, rows in ((80, 24), (60, 16), (40, 10)):
+            a = self.open_many(names, cols, rows)
+            a.send_keys("<C-q>")
+            a.wait_for(r"│ The list scrolls: Page Down\.")
+            a.send_keys("<PgDn>")
+            time.sleep(0.3)
+            a.pump()
+            self.assertIn("│ The list scrolls: Page Down.", a.text(), "%dx%d\n%s" % (cols, rows, a.text()))
+            a.send_keys("<Esc>")
+            a.wait_for_not(r"The list scrolls")
+            self.assertTrue(a.proc.isalive())
+            a.close()
+
+    def test_too_small_for_the_list_offers_cancel_alone(self):
+        """Forty unsaved files in a 60 × 5 terminal: no row is left for the list, so the dialog
+        says so and offers Cancel alone; Tab and Enter cancel (no Discard nobody could read), the
+        files keep their changes."""
+        names = ["f%02d.lean" % i for i in range(40)]
+        a = self.open_many(names, 60, 5)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Too small to list the items")
+        self.assertIn("[Cancel]", a.text())
+        self.assertNotIn("[Discard]", a.text())
+        a.send_keys("<C-s>")
+        time.sleep(0.3)
+        a.send_keys("<Tab><Enter>")
+        a.wait_for_not(r"Too small to list the items")
+        self.assertTrue(a.proc.isalive())
+        with open(os.path.join(self.proj, "f00.lean")) as f:
+            self.assertEqual(f.read(), "def a := 1\n")
+
+    def test_two_files_of_one_name_are_told_apart(self):
+        """a.lean and sub/a.lean unsaved: the quit dialog and the message line list them as
+        proj/a.lean and sub/a.lean, as VS Code's tab labels tell them apart."""
+        a = self.open_many(["a.lean", "sub/a.lean"], 120, 30)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 2 items:")
+        a.wait_for(r"Unsaved changes in proj/a\.lean, sub/a\.lean\.")
+        rows = a.text().splitlines()
+        lead = next(i for i, r in enumerate(rows) if "Unsaved changes in these 2 items:" in r)
+        listed = [r.split("│")[1].strip() for r in rows[lead + 1:lead + 3]]
+        self.assertEqual(listed, ["proj/a.lean", "sub/a.lean"], "\n".join(rows))
+        a.send_keys("<Esc>")
+
     def test_two_quit_keys_in_one_write_lose_nothing(self):
         """Ctrl-Q twice in one write (a double press, a key repeat) with copies off: the dialog
         stays open and the app keeps running; Esc then leaves every item unsaved and unchanged."""
