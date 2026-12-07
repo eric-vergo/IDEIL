@@ -19,7 +19,8 @@ tag := "api-Ideil.Project.ProvedChapter"
 shortTitle := "Project.ProvedChapter"
 %%%
 
-*Layer:* {ref "api-layer-project"}[Project]
+*Layer:* {ref "api-layer-project"}[Project] · *Architecture:*
+{ref "arch-sites"}[Blueprints and Sites]
 
 {apiModule Ideil.Project.ProvedChapter}
 

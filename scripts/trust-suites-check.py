@@ -38,6 +38,7 @@ DIRECT = re.compile(r"home-isolate\.sh|\bhome_isolate\b|\bharness_py\b|\bIDEIL_T
 # Files that name a binary or the bundle without starting it, with the reason.
 NOT_LAUNCHERS = {
     "scripts/fresh-binary.sh": "compares a binary with its sources and a fresh build; starts no binary",
+    "scripts/proved-pages.py": "reads the release record from a bundle's program file; starts no binary",
     "scripts/api-coverage.sh": "builds the binaries and reads their API",
     "scripts/brand-check.sh": "names the binaries in its allow-list text",
     "scripts/tree-stamp.sh": "hashes the built binaries",

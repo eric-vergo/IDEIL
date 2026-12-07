@@ -143,7 +143,7 @@ selftest() {
   printf '{"files": {"Contents/MacOS/IDEiL": {"sha256": "%s"}}}\n' "$h" >"$app/Contents/Resources/BUILD-OUTPUTS.json"
   GUI_DRIVE_STALE_OK=0 check "$app/Contents/MacOS/IDEiL" 2>/dev/null \
     || { echo "  FAIL: the program of a bundle of the current sources was refused"; ok=0; }
-  chmod u+w "$app/Contents/Resources/src/MANIFEST"; echo "0  0  Ideil/Extra.lean" >>"$app/Contents/Resources/src/MANIFEST"
+  chmod u+w "$app/Contents/Resources/src/MANIFEST"; echo "0  0  Ideil.lean" >>"$app/Contents/Resources/src/MANIFEST"
   GUI_DRIVE_STALE_OK=0 check "$app/Contents/MacOS/IDEiL" 2>/dev/null \
     && { echo "  FAIL: a bundle of other sources was accepted"; ok=0; }
   printf '{"files": {"Contents/MacOS/IDEiL": {"sha256": "0"}}}\n' >"$app/Contents/Resources/BUILD-OUTPUTS.json"

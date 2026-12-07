@@ -11,6 +11,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintManifest
 import Ideil.Project.Serve
+import Ideil.Project.ProvedChapter
 import Ideil.Project.SiteMarks
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource

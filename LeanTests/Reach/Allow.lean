@@ -347,6 +347,9 @@ def classes : Array Class := #[
         "the names beside a settings file, for its writes' temporary files"⟩,
       ⟨`Ideil.Project.ElanToolchain, `Ideil.Project.ElanToolchain.installedIn, .flat,
         "the toolchains installed under elan's home"⟩,
+      ⟨`Ideil.Project.ProvedChapter, `Ideil.Project.ProvedChapter.pagesOf, .flat,
+        "the Proved Properties chapter of the manual of IDEiL's own bundle: its index.html and one \
+        level of group folders, by lstat, links refused, at most entryMax names"⟩,
       ⟨`Ideil.Project.BuildVerify, `Ideil.Project.BuildVerify.walk, .ownRules,
         "the app bundle IDEiL built, by lstat: every link and odd entry is reported (not skipped) \
         for Verify This Build, bounded by maxFiles entries looked at and maxWalkDepth"⟩,
