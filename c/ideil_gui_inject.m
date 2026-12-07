@@ -5,7 +5,8 @@
  * releases `ms` apart at content point (x, y) into this process's own event queue, the path the window
  * server's events take; nothing leaves the process. `menupick <menu> <item>`: Command-K pressed and dispatched
  * through AppKit (no release, so the press stays AppKit's current event; the main window made key first, as a hidden
- * instance's is not), then the item chosen as the mouse or VoiceOver chooses it (performActionForItemAtIndex:).
+ * instance's is not), then the item chosen as the mouse or VoiceOver chooses it (performActionForItemAtIndex:);
+ * `menuact <menu> <item>` the same without the key press; `terminate` the app's terminate: (applicationShouldTerminate:).
  * Other lines: c/ideil_gui_inject3.m, c/ideil_gui_inject2.m. Objective-C (ARC): NSEvent and NSApp are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
@@ -34,18 +35,20 @@ static int where(double x, double y, NSInteger *win, NSPoint *p) {
     *win = w.windowNumber; ok = 1; fprintf(stderr, "inject tap %.0f %.0f key=%d\n", x, y, (int)w.isKeyWindow);
   });
   return ok; }
-/* The `menupick` line (see the header); 0 when the line is not one. */
+/* The `menupick`, `menuact` and `terminate` lines (see the header); 0 when the line is not one. */
 static int menupick(const char *line) {
   char m[64], t[200];
-  if (sscanf(line, "menupick %63s %199[^\n]", m, t) != 2) return 0;
+  if (strncmp(line, "terminate", 9) == 0) { ideil_gui_on_main(^{ [NSApp terminate:nil]; }); return 1; }
+  int key = sscanf(line, "menupick %63s %199[^\n]", m, t) == 2;
+  if (!key && sscanf(line, "menuact %63s %199[^\n]", m, t) != 2) return 0;
   NSString *ms = @(m), *ts = @(t);
   ideil_gui_on_main(^{
     NSWindow *w = IDEIL_NSWINDOW(); if (!w) return;
     if (!w.isKeyWindow) [w makeKeyWindow];
-    [NSApp postEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand
+    if (key) [NSApp postEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand
       timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:@"k"
       charactersIgnoringModifiers:@"k" isARepeat:NO keyCode:40] atStart:YES];
-    [NSApp sendEvent:[NSApp nextEventMatchingMask:NSEventMaskKeyDown untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:YES]];
+    if (key) [NSApp sendEvent:[NSApp nextEventMatchingMask:NSEventMaskKeyDown untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:YES]];
     NSMenu *u = nil; for (NSMenuItem *it in NSApp.mainMenu.itemArray) if ([it.submenu.title isEqualToString:ms]) u = it.submenu;
     NSInteger i = u ? [u indexOfItemWithTitle:ts] : -1;
     fprintf(stderr, "inject menupick %s / %s: item %ld, current event %lu\n", ms.UTF8String, ts.UTF8String, (long)i,

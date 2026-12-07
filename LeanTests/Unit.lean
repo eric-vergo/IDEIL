@@ -4913,7 +4913,7 @@ def highlightTests (r : IO.Ref Result) : IO Unit := do
 untimed ones (the `unit` stage of `scripts/qa.sh`), `IDEIL_TEST_SHARD=timing` the timing units one
 after the other under the timing lock (the `unit-timing` stage); nothing set runs them all in
 order. -/
-def main : IO UInt32 := units% do
+def main : IO UInt32 := LeanTests.Support.withScratch <| units% do
   -- run as `LeanTests.SpawnHygiene`'s probe: that check's part, nothing else
   if let some code ← LeanTests.SpawnHygiene.probe? then return code
   let r ← IO.mkRef ({} : Result)

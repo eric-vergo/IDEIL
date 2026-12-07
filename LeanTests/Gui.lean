@@ -744,7 +744,7 @@ set_option maxRecDepth 1024 in
 `LeanTests.StubUnits.all` (`LeanTests/StubUnits.lean`, `LeanTests/Support/Units.lean`):
 `IDEIL_TEST_SHARD=k/n` runs one shard of them, `IDEIL_TEST_SHARD=timing` the timing units under the
 timing lock, `IDEIL_TEST_UNITS` the units it names. -/
-def main : IO UInt32 := do
+def main : IO UInt32 := LeanTests.Support.withScratch do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- the test build's frame loop, as the scripted flows run it: presented frames are kept for the

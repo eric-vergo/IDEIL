@@ -76,8 +76,33 @@ format). -/
 def failIndented (name detail : String) : String :=
   s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
 
-/-- Workspace trust for a test main: `Ideil.Project.Trust.override` set to a trust file in a fresh
-scratch folder that names the fixture roots (`/tmp`, `$TMPDIR` and the working directory, the
+/-- This test main's scratch folder (`scratchRoot`), once made. -/
+initialize scratchRef : IO.Ref (Option System.FilePath) ← IO.mkRef none
+
+/-- This test main's scratch folder: one `ideil-<n>-<k>` folder under `$TMPDIR`
+(`Rt.IO.createTempDir`, mode 0700), made at the first call and the same afterwards. The main
+removes it when it ends (`withScratch`). -/
+def scratchRoot : IO System.FilePath := do
+  if let some d ← scratchRef.get then return d
+  let d ← Ideil.Rt.IO.createTempDir 0o700
+  scratchRef.set (some d)
+  return d
+
+/-- Removes this test main's scratch folder (`scratchRoot`) and all it holds, when one was made;
+nothing else. -/
+def removeScratch : IO Unit := do
+  if let some d ← scratchRef.get then
+    try IO.FS.removeDirAll d catch _ => pure ()
+    scratchRef.set none
+
+/-- `act`, then this test main's scratch folder removed (`removeScratch`), also when a check of
+`act` failed or `act` threw. A test main that uses `disableHomeFiles` or `trustFixtureRoots` runs
+its body in it, so a run leaves no folder in `$TMPDIR` (a killed process leaves its one folder). -/
+def withScratch {α : Type} (act : IO α) : IO α := do
+  try act finally removeScratch
+
+/-- Workspace trust for a test main: `Ideil.Project.Trust.override` set to a trust file in the
+main's scratch folder (`scratchRoot`) that names the fixture roots (`/tmp`, `$TMPDIR` and the working directory, the
 checkout, each by its real path), so a test that opens a fixture runs its engine and git as before
 and no check reads or writes the user's `~/.config/ideil/trust`. -/
 def trustFixtureRoots : IO Unit := do
@@ -87,7 +112,7 @@ def trustFixtureRoots : IO Unit := do
   for r in roots do
     let c ← Ideil.Project.ConfigDir.canonical r
     text := Ideil.UI.TrustStore.add text c
-  let f := (← Ideil.Rt.IO.createTempDir) / "trust"
+  let f := (← scratchRoot) / "trust"
   IO.FS.writeFile f text
   Ideil.Project.Trust.override.set (some (.store (some f)))
   kept "the trust mode (Ideil.Project.Trust.override)" do
@@ -95,7 +120,7 @@ def trustFixtureRoots : IO Unit := do
 
 /-- The test mains never touch the user's settings files: config, recent list, theme, sessions,
 scratch history, blueprint fingerprints, trust records (`trustFixtureRoots`); crash-recovery
-copies go to a fresh scratch folder. -/
+copies go to the main's scratch folder (`scratchRoot`). -/
 def disableHomeFiles : IO Unit := do
   Ideil.Project.Config.disabled.set true  -- never the user's ~/.config/ideil/config
   Ideil.Project.Tree.recentDisabled.set true  -- nor its recent list
@@ -106,7 +131,7 @@ def disableHomeFiles : IO Unit := do
   Ideil.Project.AutoBlueprint.disabled.set true  -- nor auto-blueprint data
   Ideil.Project.Library.disabled.set true  -- nor the Library's downloads
   -- nor its recover/ folder
-  Ideil.Project.Recovery.dirOverride.set (some ((← Ideil.Rt.IO.createTempDir) / "recover"))
+  Ideil.Project.Recovery.dirOverride.set (some ((← scratchRoot) / "recover"))
   kept "the settings files switched off (Ideil.Project.*.disabled, Recovery.dirOverride)" do
     return toString [← Ideil.Project.Config.disabled.get, ← Ideil.Project.Tree.recentDisabled.get,
       ← Ideil.Project.ThemeFile.disabled.get, ← Ideil.Project.Session.disabled.get,

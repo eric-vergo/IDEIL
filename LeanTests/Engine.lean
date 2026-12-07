@@ -47,7 +47,7 @@ hand-built messages; worker protocol JSON round trips, `WireTokens`, `importKey`
 
 open Lean Ideil.Engine Ideil.Engine.Embedded
 
-open LeanTests.Support (Result count)
+open LeanTests.Support (Result count withScratch)
 
 /-- One check; a failure prints `FAIL: <name> (<detail>)`. -/
 def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
@@ -1343,7 +1343,7 @@ which program runs for a project and the bounded reads before trust (`LeanTests.
 (`LeanTests.AutoBlueprint`); `--workspace-symbols ROOT …` the workspace symbol index of a built
 project and `--workspace-symbols-server FILE …` the server's `workspace/symbol`, `--fuzzy-score
 FILE` the port of VS Code's fuzzy score (`LeanTests.WorkspaceSymbolsEngine`). -/
-def main (args : List String) : IO UInt32 := units% do
+def main (args : List String) : IO UInt32 := withScratch <| units% do
   if let some code ← selected? args then return code
   Lean.initSearchPath (← Lean.findSysroot)
   LeanTests.enableInits
