@@ -364,6 +364,25 @@ CLOCK_ALLOW = os.path.join(HERE, "clock-allow.txt")
 # what could open an opaque value outside its module: a recursor, a cast
 OPENERS = re.compile(r"\b(?:casesOn|recOn|brecOn|binductionOn|noConfusion|unsafeCast|ptrAddrUnsafe|sizeOf)\b|"
                      r"\b[A-Z][\w']*\.rec\b")
+# The four opaque types of the support module (a measured time and what is made from it). Their values are an opaque
+# constant's carrier, so no derive handler and no instance can see one (LeanTests/OpaqueTimes.lean); as a second
+# line, no file outside the support module derives or writes an instance that names one of them.
+MEASURED = re.compile(r"\b(?:Span|Stamp|SpanText|Note)\b")
+# what a test can use to make one without naming its type: the support module's measuring functions and `note!`
+MEASURING = re.compile(r"\b(?:Span|Stamp|SpanText|Note|timeOf|timeOfPure|timed|timedPure|cpuNow)\b|\bnote!")
+DERIVE_FOR = re.compile(r"^\s*deriving\s+instance\b[^\n]*\bfor\b")
+INSTANCE_HEAD = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|scoped|local|noncomputable|partial|unsafe)\s+)*"
+                           r"instance\b")
+# The one form of a derive the build must refuse on purpose (LeanTests/OpaqueTimes.lean): a single class for a single
+# type, the command under `#guard_msgs` that requires the handler's error, so the instance is never made.
+REFUSED_DERIVE_GUARD = "#guard_msgs (error, substring := true) in"
+REFUSED_DERIVE_DOC = "/-- error: Failed to delta derive -/"
+REFUSED_DERIVE = re.compile(r"^deriving instance [\w.]+ for [\w.]+\s*$")
+# Code the compiler takes from somewhere else than the Lean it reads: it can reach any value past its type (an
+# opaque carrier's too). Refused in LeanTests outside the support module, except in the files of
+# scripts/native-allow.txt, which mention no measuring name (`MEASURING`).
+NATIVE = re.compile(r"\bunsafe\b|\bimplemented_by\b|\bextern\b")
+NATIVE_ALLOW = os.path.join(HERE, "native-allow.txt")
 DECL = re.compile(r"^(?:@\[|theorem |lemma |def |private |protected |partial |noncomputable |instance |"
                   r"structure |inductive |abbrev |class |namespace |end |section |open |set_option |initialize |"
                   r"macro|syntax|elab|example )")
@@ -520,12 +539,74 @@ def read_clock_allow(path=None):
     return rows
 
 
+def seen_files(top=None):
+    """The `.lean` files of LeanTests (or the folder `top`), relative to its parent."""
+    out = []
+    for root, _, files in os.walk(top or LEAN):
+        out += [os.path.relpath(os.path.join(root, fn), os.path.dirname(top or LEAN)) for fn in files
+                if fn.endswith(".lean")]
+    return out
+
+
+def read_native_allow(path=None):
+    """The rows of `native-allow.txt` as {file: reason}: `<file>\t<reason>`, `#` comments and blank lines skipped; a
+    row without a reason, or a file given twice, is refused (raises ValueError)."""
+    rows = {}
+    with open(path or NATIVE_ALLOW, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.rstrip("\n")
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 2 or not parts[1].strip():
+                raise ValueError("native-allow.txt:%d: want <file>\\t<reason>: %r" % (n, line))
+            if parts[0] in rows:
+                raise ValueError("native-allow.txt:%d: a file given twice: %r" % (n, line))
+            rows[parts[0]] = parts[1]
+    return rows
+
+
+def lean_instances_and_native(rel, text, native_allow):
+    """The faults of one LeanTests file `rel` (its source `text`) outside the support module: a `deriving instance`
+    or an `instance` whose header names one of the opaque types (`MEASURED`), except the guarded refused derive
+    (`REFUSED_DERIVE` right after `REFUSED_DERIVE_GUARD` and `REFUSED_DERIVE_DOC`); and `unsafe`, `implemented_by` or
+    `extern` (`NATIVE`) in a file that `native_allow` does not name, or a measuring name (`MEASURING`) in one it
+    names. Returns the faults as `file:line: …`."""
+    bad = []
+    lines = lean_strip(text).split("\n")
+    rawl = text.split("\n")
+    head, start = None, 0
+    for n, line in enumerate(lines, 1):
+        if NATIVE.search(line) and rel not in native_allow:
+            bad.append("%s:%d: unsafe, implemented_by or extern outside the support module (code that can reach an "
+                       "opaque value past its type): %s" % (rel, n, NATIVE.search(line).group(0)))
+        if rel in native_allow and MEASURING.search(line):
+            bad.append("%s:%d: a file of scripts/native-allow.txt names a measured time: %s" %
+                       (rel, n, MEASURING.search(line).group(0)))
+        if DERIVE_FOR.match(line) and MEASURED.search(line.split(" for ", 1)[1]):
+            guarded = (n >= 3 and rawl[n - 2].strip() == REFUSED_DERIVE_GUARD and
+                       rawl[n - 3].strip() == REFUSED_DERIVE_DOC and REFUSED_DERIVE.match(rawl[n - 1].strip()))
+            if not guarded:
+                bad.append("%s:%d: a derived instance of an opaque time type outside the support module" % (rel, n))
+        if INSTANCE_HEAD.match(line):
+            head, start = "", n
+        if head is not None:
+            cut = re.split(r":=|\bwhere\b|\|", re.sub(r"\(priority\s*:=[^)]*\)", "", line), maxsplit=1)
+            head += " " + cut[0]
+            if len(cut) > 1 or (n > start and line[:1] not in (" ", "\t")):
+                if MEASURED.search(head):
+                    bad.append("%s:%d: an instance that names an opaque time type outside the support module" %
+                               (rel, start))
+                head = None
+    return bad
+
+
 def lean_qualified(d):
     """The fully qualified name of the def `d` of `lean_defs`: its namespaces and its name, joined by `.`."""
     return d[1] + "." + d[2] if d[1] else d[2]
 
 
-def lean_clocks_outside_support(top=None, allow=None):
+def lean_clocks_outside_support(top=None, allow=None, native_allow=None):
     """The faults of the clock rule in LeanTests (or the folder `top`), outside the support module (`SUPPORT`):
 
     * a clock read (`CLOCKS`) or another clock (`OTHER_CLOCKS`) in a def that `allow` (`clock-allow.txt`) does not
@@ -533,12 +614,17 @@ def lean_clocks_outside_support(top=None, allow=None):
     * the support module's random bit used other than bound to a name (`RUNTIME_BIT_OK`);
     * a measured time's text made a string to compare or parse (`TEXT_COMPARE`, on the raw source);
     * a recursor or a cast that could open an opaque value (`OPENERS`), and `open private`;
+    * a derived or written instance that names an opaque time type, and `unsafe`, `implemented_by` or `extern`
+      outside the files of `native_allow` (`native-allow.txt`), which name no measured time
+      (`lean_instances_and_native`);
     * a row of `allow` that names no def that reads a clock (a stale row), or that names more than one def (rows are
       keyed by the file and the def's fully qualified name, `lean_qualified`, so one row covers one def).
 
     Returns the faults as `file:line: …`."""
     if allow is None:
         allow = read_clock_allow() if top is None else {}
+    if native_allow is None:
+        native_allow = read_native_allow() if top is None else {}
     defs = lean_defs(top)
     seen, bad = lean_reached(defs, top)
     used = set()
@@ -576,6 +662,8 @@ def lean_clocks_outside_support(top=None, allow=None):
             if not fn.endswith(".lean") or rel == SUPPORT:
                 continue
             with open(path, encoding="utf-8") as f:
+                bad += lean_instances_and_native(rel, f.read(), native_allow)
+            with open(path, encoding="utf-8") as f:
                 # (a term of a `#check_failure` command is a form the build must refuse, on purpose)
                 refused = False
                 for n, line in enumerate(f, 1):
@@ -585,6 +673,8 @@ def lean_clocks_outside_support(top=None, allow=None):
                         bad.append("%s:%d: open private: opens a value outside its module" % (rel, n))
                     if TEXT_COMPARE.search(line) and not refused:
                         bad.append("%s:%d: a measured time's text made a string to compare or parse" % (rel, n))
+    for k in sorted(set(native_allow) - set(seen_files(top))):
+        bad.append("scripts/native-allow.txt: %s is no file of LeanTests (a stale row)" % k)
     for k in sorted(set(allow) - used):
         bad.append("scripts/clock-allow.txt: %s %s reads no clock (a stale row)" % k)
     named = {}
@@ -722,7 +812,42 @@ def selftest_timing_stages(d):
         f.write(PLANT)
     with open(os.path.join(top, "Opened.lean"), "w", encoding="utf-8") as f:
         f.write("open private LeanTests.Support.Span.ns from LeanTests.Support.Timing\n")
-    found = lean_clocks_outside_support(top, allow={(os.path.join("LeanTests", "Plant") + ".lean", "noSuchDef"): "a stale row"})
+    with open(os.path.join(top, "Instances.lean"), "w", encoding="utf-8") as f:
+        f.write("deriving instance Ord for LeanTests.Support.Span\n"
+                "/-- error: x -/\n#guard_msgs (drop all) in\nderiving instance DecidableEq for Span\n"
+                "/-- error: Failed to delta derive -/\n#guard_msgs (error, substring := true) in\n"
+                "deriving instance Ord, BEq for Note\n"
+                "/-- error: Failed to delta derive -/\n#guard_msgs (error, substring := true) in\n"
+                "deriving instance Hashable for Stamp\n"
+                "instance : Hashable\n    LeanTests.Support.SpanText := ⟨fun _ => 0⟩\n"
+                "noncomputable instance (priority := low) : DecidableEq Span := fun _ _ => Classical.propDecidable _\n"
+                "instance : Hashable Nat := ⟨fun _ => 0⟩\n"
+                "@[extern \"lean_peek\"] opaque peek {α : Type} : α → Nat\n"
+                "unsafe def peek2 (x : α) : Nat := unsafeCast x\n"
+                "@[implemented_by peek2] opaque peek3 (x : α) : Nat\n")
+    with open(os.path.join(top, "Allowed.lean"), "w", encoding="utf-8") as f:
+        f.write("unsafe def go : IO Unit := pure ()\ndef show (s : LeanTests.Support.Span) : Unit := ()\n")
+    native = {os.path.join("LeanTests", "Allowed.lean"): "a planted row",
+              os.path.join("LeanTests", "Gone.lean"): "a stale row"}
+    found = lean_clocks_outside_support(top, allow={(os.path.join("LeanTests", "Plant") + ".lean", "noSuchDef"): "a stale row"},
+                                        native_allow=native)
+    inst = os.path.join("LeanTests", "Instances.lean")
+    for what, want in (("a derived Ord of a Span", inst + ":1: a derived instance"),
+                       ("a derive under a guard that drops its messages", inst + ":4: a derived instance"),
+                       ("a guarded derive of two classes", inst + ":7: a derived instance"),
+                       ("an instance over two lines", inst + ":11: an instance that names"),
+                       ("a noncomputable instance with a priority", inst + ":13: an instance that names"),
+                       ("an extern", inst + ":15: unsafe, implemented_by or extern"),
+                       ("an unsafe def", inst + ":16: unsafe, implemented_by or extern"),
+                       ("an implemented_by", inst + ":17: unsafe, implemented_by or extern"),
+                       ("an allowed file that names a measured time",
+                        os.path.join("LeanTests", "Allowed.lean") + ":2: a file of scripts/native-allow.txt"),
+                       ("a stale row of native-allow.txt", "Gone.lean is no file of LeanTests")):
+        if not any(x.startswith(want) or want in x for x in found):
+            bad.append("timing unit plant: %s is not found: %s" % (what, found))
+    for clean in (inst + ":10:", inst + ":14:", os.path.join("LeanTests", "Allowed.lean") + ":1:"):
+        if any(x.startswith(clean) for x in found):
+            bad.append("timing unit plant: a fault found in a clean line %s: %s" % (clean, found))
     for fn in ("ifThenCheckFalse", "mutAcc", "ifMutFalse", "getElapsed", "countPairUse", "clockThroughHelper",
                "productClock", "sysNs", "dateProc", "mtimeClock", "sleepCount", "stdTime", "aliasClock"):
         if not any("(%s)" % fn in x for x in found):

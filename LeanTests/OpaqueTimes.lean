@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.Support.Check
+import Lean.ToExpr
+import Lean.Data.Json.FromToJson
 
 /-!
 # A measured time cannot be compared outside the support module
@@ -171,6 +173,121 @@ def withinBudget (ms limit : Nat) : Bool := ms ≤ limit
 -- the size of a span says nothing of it (the derived one is the time plus one)
 example (s : Span) : sizeOf s = 0 := rfl
 example (t : SpanText) : sizeOf t = 0 := rfl
+
+-- a derived instance outside the support module: each type is an opaque constant's carrier, so a
+-- derive handler looks through the definition, finds no instance of the carrier and fails (each
+-- `#guard_msgs` fails the build when its command elaborates without that error); beside them the
+-- same handler on a structure of this module that is not a time derives (a control)
+/-- A structure that is not a time: the derive handlers below work on it. -/
+structure Plain where
+  /-- A number. -/
+  n : Nat
+deriving instance Ord, DecidableEq, Hashable, BEq, Repr, Inhabited, Nonempty, TypeName, Lean.ToExpr,
+  Lean.ToJson for Plain
+example : compare (Plain.mk 1) (Plain.mk 2) = .lt := rfl
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Ord for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance DecidableEq for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Hashable for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance BEq for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Repr for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Inhabited for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Nonempty for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance TypeName for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Lean.ToExpr for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Lean.ToJson for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Ord for LeanTests.Support.Stamp
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance DecidableEq for LeanTests.Support.Stamp
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Hashable for LeanTests.Support.Stamp
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance BEq for LeanTests.Support.Stamp
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Repr for LeanTests.Support.Stamp
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Ord for LeanTests.Support.SpanText
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance DecidableEq for LeanTests.Support.SpanText
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Hashable for LeanTests.Support.SpanText
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance BEq for LeanTests.Support.SpanText
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Repr for LeanTests.Support.SpanText
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Ord for LeanTests.Support.Note
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance DecidableEq for LeanTests.Support.Note
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Hashable for LeanTests.Support.Note
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance BEq for LeanTests.Support.Note
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
+deriving instance Repr for LeanTests.Support.Note
+
+-- an instance written outside the support module has nothing to decide with: no constructor, no
+-- field, no recursor (`cases`, `match`, structure eta), and a classical decision does not compile
+/-- error: Tactic `cases` failed -/
+#guard_msgs (error, substring := true) in
+def casesOnSpan (a b : Span) : Bool := by cases a; exact true
+/-- error: Tactic `cases` failed -/
+#guard_msgs (error, substring := true) in
+def casesOnUnfolded (a : Span) : Nat := by unfold Span at a; cases a; exact 0
+/-- error: failed to compile definition -/
+#guard_msgs (error, substring := true) in
+def classicalEq (a b : Span) : Bool := @decide (a = b) (Classical.propDecidable _)
+/-- error: failed to compile definition -/
+#guard_msgs (error, substring := true) in
+def classicalNoteEq (a b : Note) : Bool := @decide (a = b) (Classical.propDecidable _)
+#check_failure (fun (s : Span) => match s with | .mk n => n)
+#check_failure (fun (s : Span) => { s with })
+#check_failure (fun (s : Note) => match s with | ⟨t⟩ => t)
+#check_failure (fun (s : SpanText) => match s with | ⟨t⟩ => t)
+#check_failure (fun (s : Stamp) => match s with | ⟨n⟩ => n)
+#check_failure ((⟨fun _ _ => rfl⟩ : Subsingleton Span))
+#check_failure (fun (a b : Note) => decide (a = b))
+#check_failure (fun (a b : Stamp) => decide (a = b))
+#check_failure (fun (a : Span) => (Lean.toExpr a))
+#check_failure (fun (a : Span) => (Lean.toJson a))
+#check_failure (fun (a : Span) => (TypeName.typeName Span))
+#check (fun (a : Plain) => decide (a = a))
+#check (fun (a : Plain) => (Lean.toJson a, Lean.toExpr a, hash a, repr a))
 
 /-- The module's checks ran when it was built (each `#check_failure` above fails the build if the
 term elaborates); this records that in the suite's count. -/

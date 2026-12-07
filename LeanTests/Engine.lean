@@ -26,6 +26,7 @@ import LeanTests.SharedRuntime
 import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
+import LeanTests.Initializers
 import LeanTests.OtherToolchains
 import LeanTests.WorkerStop
 import LeanTests.ToolchainSources
@@ -1345,7 +1346,7 @@ FILE` the port of VS Code's fuzzy score (`LeanTests.WorkspaceSymbolsEngine`). -/
 def main (args : List String) : IO UInt32 := units% do
   if let some code ← selected? args then return code
   Lean.initSearchPath (← Lean.findSysroot)
-  unsafe Lean.enableInitializersExecution
+  LeanTests.enableInits
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
   let r ← IO.mkRef ({} : Result)
   let ck : String → Bool → String → IO Unit := fun n ok d => check r n ok d

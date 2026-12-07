@@ -46,104 +46,152 @@ namespace LeanTests.Support
 /-- A check's callback: the check's name, whether it held, a detail shown on failure. -/
 abbrev Check := String → Bool → String → IO Unit
 
-/-- A measured time. Its value is private to this module: outside it, a span can be added,
-subtracted, scaled, summed and shown in a `Note`, never compared or read (see the module doc). -/
-structure Span where
-  private mk ::
-  /-- The time in nanoseconds. -/
-  private ns : Nat
+/-! ### The opaque carriers
 
-/-- A span's size says nothing of its value (the derived one would be the time plus one). -/
-instance : SizeOf Span := ⟨fun _ => 0⟩
+Each of the four types below is the carrier of an `opaque` constant (`NonemptyType`), as Lean's own
+`ST.Ref` is: it has no constructor, no field, no recursor and no `casesOn`, and the kernel cannot
+unfold it, so no `match`, `cases`, structure update, derived instance (`deriving instance`, which
+looks through the definition and finds no instance of the carrier), `decide` or `rfl` outside this
+module can see its value. The only maps between a value and a number or a string are the private
+`opaque` constants `mk` and `ns` (or `text`), compiled as the identity (`implemented_by` an
+`unsafeCast`: a carrier is held at run time as the `Nat` or `String` it was made from). -/
+
+/-- The carrier of `Span` (opaque). -/
+private opaque SpanPointed : NonemptyType.{0}
+
+/-- A measured time. Its value is opaque outside this module: a span can be added, subtracted,
+scaled, summed and shown in a `Note`, never compared or read (see the module doc). -/
+def Span : Type := SpanPointed.type
+
+instance : Nonempty Span := SpanPointed.property
+
+/-- The run-time form of `Span.mk`: the number itself. -/
+private unsafe def Span.mkImpl (n : Nat) : Span := unsafeCast n
+
+/-- The span of `n` nanoseconds. -/
+@[implemented_by Span.mkImpl] private opaque Span.mk (n : Nat) : Span
+
+/-- The run-time form of `Span.ns`: the number itself. -/
+private unsafe def Span.nsImpl (s : Span) : Nat := unsafeCast s
+
+/-- The time of `s` in nanoseconds. -/
+@[implemented_by Span.nsImpl] private opaque Span.ns (s : Span) : Nat
 
 namespace Span
 
 /-- No time. -/
-def zero : Span := ⟨0⟩
+def zero : Span := mk 0
 
 /-- `n` nanoseconds (a limit, or a constant of a bound). -/
-def ofNs (n : Nat) : Span := ⟨n⟩
+def ofNs (n : Nat) : Span := mk n
 
 /-- `n` microseconds. -/
-def ofUs (n : Nat) : Span := ⟨n * 1000⟩
+def ofUs (n : Nat) : Span := mk (n * 1000)
 
 /-- `n` milliseconds. -/
-def ofMs (n : Nat) : Span := ⟨n * 1000000⟩
+def ofMs (n : Nat) : Span := mk (n * 1000000)
 
 /-- `x` milliseconds (a fractional limit), rounded down to a nanosecond. -/
-def ofMsFloat (x : Float) : Span := ⟨(x * 1000000).toUInt64.toNat⟩
+def ofMsFloat (x : Float) : Span := mk (x * 1000000).toUInt64.toNat
 
-instance : Add Span := ⟨fun a b => ⟨a.ns + b.ns⟩⟩
+instance : Add Span := ⟨fun a b => mk (a.ns + b.ns)⟩
 /-- The time from `b` to `a` (zero when `b` is longer): a span again, which only a bound or a note
 can take. -/
-instance : Sub Span := ⟨fun a b => ⟨a.ns - b.ns⟩⟩
-instance : HMul Nat Span Span := ⟨fun k a => ⟨k * a.ns⟩⟩
-instance : HMul Span Nat Span := ⟨fun a k => ⟨a.ns * k⟩⟩
+instance : Sub Span := ⟨fun a b => mk (a.ns - b.ns)⟩
+instance : HMul Nat Span Span := ⟨fun k a => mk (k * a.ns)⟩
+instance : HMul Span Nat Span := ⟨fun a k => mk (a.ns * k)⟩
 /-- A span shared out over `k` runs (the time of one): a span again, which only a bound or a note
 can take. -/
-instance : HDiv Span Nat Span := ⟨fun a k => ⟨a.ns / k⟩⟩
+instance : HDiv Span Nat Span := ⟨fun a k => mk (a.ns / k)⟩
 instance : Inhabited Span := ⟨zero⟩
 
 /-- The sum of `xs`. -/
-def sum (xs : Array Span) : Span := ⟨xs.foldl (fun a x => a + x.ns) 0⟩
+def sum (xs : Array Span) : Span := mk (xs.foldl (fun a x => a + x.ns) 0)
 
 /-- `xs` sorted from the shortest. -/
 private def sorted (xs : Array Span) : Array Nat := (xs.map (·.ns)).qsort (· < ·)
 
 /-- The median of `xs` (the upper one of an even count; zero for none). -/
-def median (xs : Array Span) : Span := ⟨(sorted xs).getD (xs.size / 2) 0⟩
+def median (xs : Array Span) : Span := mk ((sorted xs).getD (xs.size / 2) 0)
 
 /-- The value at `num / den` of `xs` sorted from the shortest (`percentile xs 9 10`: the 90th
 percentile), zero for none. -/
 def percentile (xs : Array Span) (num den : Nat) : Span :=
-  ⟨(sorted xs).getD (xs.size * num / den) 0⟩
+  mk ((sorted xs).getD (xs.size * num / den) 0)
 
 /-- The shortest of `xs` (zero for none). -/
-def least (xs : Array Span) : Span := ⟨(sorted xs).getD 0 0⟩
+def least (xs : Array Span) : Span := mk ((sorted xs).getD 0 0)
 
 /-- The longest of `xs` (zero for none). -/
-def largest (xs : Array Span) : Span := ⟨xs.foldl (fun a x => max a x.ns) 0⟩
+def largest (xs : Array Span) : Span := mk (xs.foldl (fun a x => max a x.ns) 0)
 
 end Span
 
-/-- A span shown for a reader (`Span.msText` and the like): its value rounded to three significant
-digits (`1234567` µs shows as `1230000`), with no unit. It has no `ToString`, no equality, no order
-and no way back to a number or a string: it goes only into a `Note` (`note!`), which goes only to a
-check's detail or to standard output, so the text of a measured time decides no check. -/
-structure SpanText where
-  private mk ::
-  /-- The text. -/
-  private text : String
+/-- The carrier of `SpanText` (opaque). -/
+private opaque SpanTextPointed : NonemptyType.{0}
 
-instance : SizeOf SpanText := ⟨fun _ => 0⟩
+/-- A span shown for a reader (`Span.msText` and the like): its value rounded to three significant
+digits (`1234567` µs shows as `1230000`), with no unit. Like `Span`, it is opaque outside this
+module: it has no `ToString`, no equality, no order and no way back to a number or a string, and it
+goes only into a `Note` (`note!`), which goes only to a check's detail or to standard output, so
+the text of a measured time decides no check. -/
+def SpanText : Type := SpanTextPointed.type
+
+instance : Nonempty SpanText := SpanTextPointed.property
+
+/-- The run-time form of `SpanText.mk`: the string itself. -/
+private unsafe def SpanText.mkImpl (t : String) : SpanText := unsafeCast t
+
+/-- The span text `t`. -/
+@[implemented_by SpanText.mkImpl] private opaque SpanText.mk (t : String) : SpanText
+
+/-- The run-time form of `SpanText.text`: the string itself. -/
+private unsafe def SpanText.textImpl (t : SpanText) : String := unsafeCast t
+
+/-- The string of `t`. -/
+@[implemented_by SpanText.textImpl] private opaque SpanText.text (t : SpanText) : String
+
+/-- The carrier of `Note` (opaque). -/
+private opaque NotePointed : NonemptyType.{0}
 
 /-- A text for a reader that may hold span digits (`SpanText`), made by `note!` (an interpolated
-string whose parts are span texts, notes or any value with `ToString`), `++`, or a `String`. It has
-no `ToString` and no equality: it goes only to a check's detail (`checkNote`, the bounds' `detail`)
-or to standard output (`say`). -/
-structure Note where
-  private mk ::
-  /-- The text. -/
-  private text : String
+string whose parts are span texts, notes or any value with `ToString`), `++`, or a `String`. Like
+`Span`, it is opaque outside this module: it has no `ToString` and no equality, and it goes only to
+a check's detail (`checkNote`, the bounds' `detail`) or to standard output (`say`). -/
+def Note : Type := NotePointed.type
 
-instance : SizeOf Note := ⟨fun _ => 0⟩
-instance : Append Note := ⟨fun a b => ⟨a.text ++ b.text⟩⟩
-instance : Coe String Note := ⟨fun t => ⟨t⟩⟩
-instance : Inhabited Note := ⟨⟨""⟩⟩
+instance : Nonempty Note := NotePointed.property
+
+/-- The run-time form of `Note.mk`: the string itself. -/
+private unsafe def Note.mkImpl (t : String) : Note := unsafeCast t
+
+/-- The note `t`. -/
+@[implemented_by Note.mkImpl] private opaque Note.mk (t : String) : Note
+
+/-- The run-time form of `Note.text`: the string itself. -/
+private unsafe def Note.textImpl (n : Note) : String := unsafeCast n
+
+/-- The string of `n`. -/
+@[implemented_by Note.textImpl] private opaque Note.text (n : Note) : String
+
+instance : Append Note := ⟨fun a b => Note.mk (a.text ++ b.text)⟩
+instance : Coe String Note := ⟨Note.mk⟩
+instance : Inhabited Note := ⟨Note.mk ""⟩
 
 /-- The notes `ns` one after the other, `sep` between two. -/
-def Note.join (sep : String) (ns : Array Note) : Note := ⟨sep.intercalate (ns.map (·.text)).toList⟩
+def Note.join (sep : String) (ns : Array Note) : Note :=
+  Note.mk (sep.intercalate (ns.map (·.text)).toList)
 
 /-- What can be a part of a `Note`: a span's text, a note, or any value with `ToString`. -/
 class ToNote (α : Type) where
   /-- The value as a note. -/
   toNote : α → Note
 
-instance : ToNote SpanText := ⟨fun t => ⟨t.text⟩⟩
+instance : ToNote SpanText := ⟨fun t => Note.mk t.text⟩
 instance : ToNote Note := ⟨id⟩
-instance (priority := low) {α : Type} [ToString α] : ToNote α := ⟨fun a => ⟨toString a⟩⟩
+instance (priority := low) {α : Type} [ToString α] : ToNote α := ⟨fun a => Note.mk (toString a)⟩
 instance {α : Type} [ToNote α] : ToNote (Array α) :=
-  ⟨fun xs => ⟨"#[" ++ ", ".intercalate (xs.map fun x => (ToNote.toNote x).text).toList ++ "]"⟩⟩
+  ⟨fun xs => Note.mk ("#[" ++ ", ".intercalate (xs.map fun x => (ToNote.toNote x).text).toList ++ "]")⟩
 
 /-- `note!"…{x}…"`: an interpolated string as a `Note`, each part through `ToNote` (a span's text,
 a note, any value with `ToString`). -/
@@ -185,36 +233,48 @@ private def sig3Float (x : Float) : String :=
 namespace Span
 
 /-- The span in milliseconds, three significant digits, as text (`"12"`, `"1230"`). -/
-def msText (a : Span) : SpanText := ⟨toString (sig3 (a.ns / 1000000))⟩
+def msText (a : Span) : SpanText := SpanText.mk (toString (sig3 (a.ns / 1000000)))
 
 /-- The span in microseconds, three significant digits, as text (`"1230"`). -/
-def usText (a : Span) : SpanText := ⟨toString (sig3 (a.ns / 1000))⟩
+def usText (a : Span) : SpanText := SpanText.mk (toString (sig3 (a.ns / 1000)))
 
 /-- The span in nanoseconds, three significant digits, as text. -/
-def nsText (a : Span) : SpanText := ⟨toString (sig3 a.ns)⟩
+def nsText (a : Span) : SpanText := SpanText.mk (toString (sig3 a.ns))
 
 /-- The span in milliseconds with a fraction, three significant digits, as text (`"1.23"`). -/
-def msFloatText (a : Span) : SpanText := ⟨sig3Float (a.ns.toFloat / 1000000)⟩
+def msFloatText (a : Span) : SpanText := SpanText.mk (sig3Float (a.ns.toFloat / 1000000))
 
 /-- The span in microseconds with a fraction, three significant digits, as text. -/
-def usFloatText (a : Span) : SpanText := ⟨sig3Float (a.ns.toFloat / 1000)⟩
+def usFloatText (a : Span) : SpanText := SpanText.mk (sig3Float (a.ns.toFloat / 1000))
 
 /-- `n` items in `a`, as items per second, three significant digits, as text (`"∞"` for no time). -/
 def perSecondText (a : Span) (n : Nat) : SpanText :=
-  ⟨if a.ns == 0 then "∞" else toString (sig3 (n * 1000000000 / a.ns))⟩
+  SpanText.mk (if a.ns == 0 then "∞" else toString (sig3 (n * 1000000000 / a.ns)))
 
 end Span
 
-/-- A reading of the monotonic clock. Like `Span`, its value is private to this module. -/
-structure Stamp where
-  private mk ::
-  /-- The clock's nanoseconds. -/
-  private ns : Nat
+/-- The carrier of `Stamp` (opaque). -/
+private opaque StampPointed : NonemptyType.{0}
 
-instance : SizeOf Stamp := ⟨fun _ => 0⟩
+/-- A reading of the monotonic clock. Like `Span`, it is opaque outside this module. -/
+def Stamp : Type := StampPointed.type
+
+instance : Nonempty Stamp := StampPointed.property
+
+/-- The run-time form of `Stamp.mk`: the number itself. -/
+private unsafe def Stamp.mkImpl (n : Nat) : Stamp := unsafeCast n
+
+/-- The reading `n` (the clock's nanoseconds). -/
+@[implemented_by Stamp.mkImpl] private opaque Stamp.mk (n : Nat) : Stamp
+
+/-- The run-time form of `Stamp.ns`: the number itself. -/
+private unsafe def Stamp.nsImpl (t : Stamp) : Nat := unsafeCast t
+
+/-- The clock's nanoseconds of `t`. -/
+@[implemented_by Stamp.nsImpl] private opaque Stamp.ns (t : Stamp) : Nat
 
 /-- The monotonic clock now. -/
-def Stamp.now : IO Stamp := return ⟨← IO.monoNanosNow⟩
+def Stamp.now : IO Stamp := return Stamp.mk (← IO.monoNanosNow)
 
 /-- The time from `t0` to `t1` (zero when `t1` is earlier). -/
 def Stamp.span (t0 t1 : Stamp) : Span := Span.ofNs (t1.ns - t0.ns)
