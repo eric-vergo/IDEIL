@@ -27,8 +27,9 @@ that rule. The shell gives it what each item's copy holds after the writes of th
   `Named.ofItems`: the record of exactly the items a dialog lists.
 * `labels`: the name each unsaved tab is listed by, the shortest end of its path that tells it apart
   from the other tabs (as VS Code's tab labels do), shortened in the middle with `…` when it is
-  long (`shortenMiddle`), with each character that shows as nothing written as `⟨U+200B⟩`
-  (`Ideil.Core.Invisible.visibleName`), so two different names never read the same.
+  long (`shortenMiddle`), with each character that shows as nothing or changes the direction or
+  the spacing of the text written as `⟨U+200B⟩`, except a selector or a joiner inside a well-formed
+  sequence (`Ideil.Core.Invisible.visibleName`), so two different names give different labels.
 
 The record is taken when the dialog opens, never when a button is pressed: a copy write that fails
 while the dialog is open does not make the dialog name something it did not show.
@@ -235,8 +236,9 @@ shortened in the middle to `labelMax` display columns (`shortenMiddle`). When tw
 equal although the paths differ (a difference inside the part `…` stands for, or two names with no
 `/` and the same start and end), each of them shows instead the part where the paths first differ
 (`separate`, `fromDiff`). Two equal paths keep their whole path. Each path is first written in its
-visible form (`Ideil.Core.Invisible.visibleName`: a character that shows as nothing, or as another
-one, as `⟨U+200B⟩`), so labels that differ also read differently. -/
+visible form (`Ideil.Core.Invisible.visibleName`: a character that shows as nothing, or that
+changes the direction or the spacing of the text, as `⟨U+200B⟩`, unless it is a selector or a joiner
+inside a well-formed sequence), so labels that differ show a difference. -/
 def labels (ps : Array String) : Array String :=
   let ps := ps.map Ideil.Core.Invisible.visibleName
   let ends := ps.mapIdx fun i p =>

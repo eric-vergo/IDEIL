@@ -263,7 +263,7 @@ LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.runWith	sleep: the poll ste
 LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.worker	reaches a clock or a timer only through code it calls: Ideil.Engine.SharedRuntime.workerCommand (IO.FS.Metadata.modified, dbgSleep)
 LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.foreignStartChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.heldChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.dir (Ideil.Project.Recovery.procStartRaw); Ideil.Project.Recovery.writeChecked (Ideil.Rt.IO.sysMonoNs)
-LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.idChild	reaches a clock or a timer only through code it calls: IO.sleep (dbgSleep)
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.idChild	sleep: a start killed at a step of its write waits there for its own SIGKILL (the signal can land after kill returns); nothing of the write runs meanwhile
 LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.oddChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec)
 LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.order	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
 LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.orderChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.removeCopy (Ideil.Project.Recovery.procStartRaw)
