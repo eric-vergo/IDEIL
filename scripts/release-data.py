@@ -1341,7 +1341,7 @@ lake lean leanexport ld64.lld ideil-proofs-check ideil-engine ideil cat chmod cp
 mkdir ps pwd rm rmdir sleep sync basename chflags cmp codesign comm cpio cut diff dirname ditto
 dscl du find getconf git grep hdiutil head iconutil id ld mktemp nm openssl otool paste pgrep
 readlink seq shasum sort stat sw_vers tail tiffutil touch tr uname uniq wc xattr diskutil
-lsof sysctl true
+lsof sysctl tee true
 """.split())
 SED_OPTIONS = frozenset(("-n", "-E", "-e"))
 SED_ADDR = r"(?:[0-9]+|\$|/(?:[^/\\]|\\.)*/)"

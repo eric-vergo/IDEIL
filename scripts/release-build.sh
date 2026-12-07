@@ -5,7 +5,7 @@
 # from the repository's untrusted steps run in a sandbox, put together by trusted scripts only and
 # verified as the very last step (docs/design/proofs-package.md, "The release in three phases").
 #
-#   bash scripts/release-build.sh <folder> --name NAME --email EMAIL --date DATE
+#   bash scripts/release-build.sh [--log FILE] <folder> --name NAME --email EMAIL --date DATE
 #        [--message TEXT] [--packages-from CHECKOUT] [--books DIR | --no-books] [--no-docs]
 #        [--generator-sources LIST | --no-generator] [--phase-a-builds CHECKOUT] [--commit-only]
 #   bash scripts/release-build.sh --bundle [--flavour product|test] [--out DIR] [--dmg]
@@ -14,6 +14,8 @@
 #   bash scripts/release-build.sh --trusted-digest COMMIT
 #   bash scripts/release-build.sh --selftest
 #
+#   --log FILE   first, before every other argument (in any form of the command): the run's whole
+#              output also into FILE, which must not exist; the exit status stays the run's
 #   <folder>   must not exist or must be empty; it becomes the release checkout
 #   --name, --email   the author and committer of the one commit
 #   --date     its author and committer date, in a form git reads without the local time zone
@@ -88,7 +90,8 @@
 # only from their git objects. It never pushes, adds no remote, publishes nothing, installs nothing
 # and never opens the app.
 # --final-check: the final verification again, on a bundle or a disk image (attached read-only)
-# that a release made, run from the release's checkout (which holds COMMIT): SEALED's manifest has
+# that a release made, run from the release's checkout (`checkout_is`: COMMIT checked out, every
+# file of the trusted base and manual/proved-chapter.json as the commit has them): SEALED's manifest has
 # DIGEST and says PASS for COMMIT, every program is the checked one, the copied data are as the
 # phase-A MANIFEST lists, and the chapter is the verdict's for COMMIT's source tree. The release
 # keeps that manifest in its logs folder (<logs>/phase-a.manifest), prints the whole command at its
@@ -102,14 +105,27 @@
 # checkout that has no build yet.
 set -u
 # A clean environment for the whole run (as scripts/sealed-build.sh): only the listed variables
-# pass, PATH is the system's.
-if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
+# pass, PATH is the system's. With `--log FILE` first, the run's whole output (standard output and
+# standard error) also goes into FILE, a new file (an existing one is refused), and the exit status
+# is the run's own, not that of the copy.
+# clean_start ARGS...: this script again, in place of the calling shell, with the clean environment.
+clean_start() {
   exec /usr/bin/env -i IDEIL_RELEASE_CLEAN=1 PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
     LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" IDEIL_BOOKS_DIR="${IDEIL_BOOKS_DIR:-}" \
     IDEIL_GENERATOR_SOURCES="${IDEIL_GENERATOR_SOURCES:-}" IDEIL_SEALED_ROOT="${IDEIL_SEALED_ROOT:-}" \
     IDEIL_SIGN="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}" \
     IDEIL_REAL_HOME="$(/usr/bin/dscl . -read "/Users/$(/usr/bin/id -un)" NFSHomeDirectory | /usr/bin/awk '{ print $2 }')" \
     /bin/bash "$0" "$@"
+}
+if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
+  if [ "${1:-}" = --log ]; then
+    [ $# -ge 2 ] && [ -n "$2" ] || { echo "release-build: --log needs a file" >&2; exit 2; }
+    log="$2"; shift 2
+    (set -o noclobber; : >"$log") 2>/dev/null || { echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2; }
+    clean_start "$@" 2>&1 | /usr/bin/tee -a "$log"
+    exit "${PIPESTATUS[0]}"
+  fi
+  clean_start "$@"
 fi
 here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"; root="$(cd "$here/.." && pwd -P)"
 PY=(/usr/bin/python3 -I -S)
@@ -593,25 +609,131 @@ import sys
 t = open(sys.argv[1]).read()
 t = t[t.rindex('step "phase C: the final verification'):]  # the run's, not this test's own text
 marks = ['sealed-build.sh" verify', 'check "$data"', 'check "$A/out"', 'final_check "$app"', "dmg-build.sh build",
-         "attach -quiet -readonly", 'final_check "$mnt/IDEiL.app"', "release-build: image"]
+         "attach -quiet -readonly", 'final_check "$mnt/IDEiL.app"', "release-build: image",
+         # then, in release mode, the clean-up and the final check run again on the image and the bundle
+         'if [ "$mode" = release ]; then\n  # the final verification again', "\n  finish\n",
+         'for artifact in "$img" "$app"; do', 'release-build.sh" --final-check "${rc_args[@]}"',
+         '[ "${PIPESTATUS[0]}" = 0 ] || fail "the final check run again after the release ($artifact)"',
+         "release-build: DONE"]
 at = [t.find(m) for m in marks]
 if -1 in at or at != sorted(at):
-    print("the final verification is not in its order: " + ", ".join(f"{m}@{a}" for m, a in zip(marks, at)))
+    print("the final verification is not in its order: " + ", ".join(f"{m!r}@{a}" for m, a in zip(marks, at)))
 PY
 )"
   [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # the reader's check runs in every final check of a release (the bundle, the image, and the final
+  # check run again): final_check runs it, from the release checkout, whenever the origin is
+  # release, and a failure of it fails the final check; a release's origin is release
+  out="$("${PY[@]}" - "$0" <<'PY'
+import re, sys
+t = open(sys.argv[1]).read()
+body = re.search(r"^final_check\(\) \{\n(.*?)^\}\n", t, re.M | re.S).group(1)
+marks = ['if [ -d "$1/Contents/Resources/docs/html-multi" ]; then', 'if [ "$origin" = release ]; then',
+         '(cd "$ck" && /usr/bin/python3 -I -S scripts/proved-pages.py same "$1/Contents/Resources/docs/html-multi"',
+         'manual/proved-chapter.json --origin release --tree "$tree")', "the reader check: ",
+         '[ "${PIPESTATUS[0]}" = 0 ] || return 1\n    fi']
+at = [body.find(m) for m in marks]
+if -1 in at or at != sorted(at):
+    print("final_check does not run the reader's check: " + ", ".join(f"{m!r}@{a}" for m, a in zip(marks, at)))
+run = t[t.rindex('step "phase C: the proofs stage'):]
+if 'origin=release; [ "$mode" = release ] || origin=bundle' not in run:
+    print("a release's chapter is not checked with the origin release")
+rc = re.search(r"^recheck_release\(\) \{\n(.*?)^\}\n", t, re.M | re.S).group(1)
+if "origin=release" not in rc or 'final_check "$mnt/IDEiL.app"' not in rc or 'final_check "$target"' not in rc:
+    print("--final-check does not run the final check with the origin release on the image and the bundle")
+PY
+)"
+  [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # --log FILE: the run's whole output also in the new FILE, with the run's own exit status (a
+  # failing run fails through it), and an existing FILE refused and left as it was
+  out="$(cd "$T" && /usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/run.log" \
+    --final-check x y z 0000000000000000000000000000000000000000 "$T/fc/phase-a.manifest" 2>&1)"; rc=$?
+  [ "$rc" = 1 ] && [ "$(/bin/cat "$T/run.log")" = "$out" ] \
+    && case "$out" in *"release-build: FAIL (this checkout does not hold the commit"*) ;; *) false ;; esac \
+    || { echo "selftest: --log changed a failing run's status or output (status $rc): $out"; bad=1; }
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/run2.log" --trusted-digest HEAD 2>&1)"; rc=$?
+  [ "$rc" = 0 ] && [ "$(/bin/cat "$T/run2.log")" = "$out" ] \
+    && case "$out" in "release-build: trusted base "*) ;; *) false ;; esac \
+    || { echo "selftest: --log changed a passing run's status or output (status $rc): $out"; bad=1; }
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/run.log" --trusted-digest HEAD 2>&1)"; rc=$?
+  [ "$rc" = 2 ] && [ "$(/usr/bin/tail -n 1 "$T/run.log")" != "$(/usr/bin/tail -n 1 "$T/run2.log")" ] \
+    || { echo "selftest: --log wrote over an existing file (status $rc): $out"; bad=1; }
+  # --final-check runs only from the release's checkout of the commit (checkout_is): a checkout that
+  # holds the commit with another commit checked out, a changed trusted script and a changed
+  # manual/proved-chapter.json are refused
+  # before anything is checked; the checkout of the commit as it is gives the commit's tree
+  K="$T/rk"; /bin/mkdir -p "$K/scripts" "$K/manual"
+  /bin/cp "$here/proved-pages.py" "$K/scripts/" && printf 'scripts/proved-pages.py\n' >"$K/scripts/trusted-base.txt" \
+    && echo '{}' >"$K/manual/proved-chapter.json"
+  scratch_git init -q --template= && scratch_git add -A && scratch_git commit -q -m one && echo two >"$K/other" && scratch_git add -A && scratch_git commit -q -m two
+  local c1; c1="$(scratch_git rev-parse HEAD~1)"
+  out="$(checkout_is "$K" "$c1")" && { echo "selftest: --final-check ran with another commit checked out"; bad=1; }
+  case "$out" in *"checked out, not the commit $c1"*) ;; *) echo "selftest: another HEAD was not named: $out"; bad=1 ;; esac
+  scratch_git checkout -q --detach "$c1"
+  [ "$(checkout_is "$K" "$c1")" = "$(scratch_git rev-parse "$c1^{tree}")" ] || { echo "selftest: the checkout of the commit was refused"; bad=1; }
+  echo '# changed' >>"$K/scripts/proved-pages.py"
+  out="$( (root="$K"; recheck_release "$T/app" "$T/fc" 0 "$c1" "$T/fc/phase-a.manifest") )" \
+    && { echo "selftest: --final-check ran with a changed proved-pages.py"; bad=1; }
+  case "$out" in *"scripts/proved-pages.py: this checkout's file differs from the commit's"*"a trusted file of this checkout is not the commit's"*) ;;
+    *) echo "selftest: a changed proved-pages.py was not named: $out"; bad=1 ;; esac
+  case "$out" in *"the sealed build"*) echo "selftest: --final-check went on past a changed proved-pages.py: $out"; bad=1 ;; esac
+  scratch_git checkout -q -- scripts/proved-pages.py
+  echo '{"x": 1}' >"$K/manual/proved-chapter.json"
+  out="$(checkout_is "$K" "$c1")" && { echo "selftest: --final-check ran with a changed manual/proved-chapter.json"; bad=1; }
+  case "$out" in *"manual/proved-chapter.json of this checkout is not the commit's"*) ;; *) echo "selftest: a changed chapter file was not named: $out"; bad=1 ;; esac
   /bin/rm -rf "$T/victim" "$T/root" && /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "release-build selftest: PASS"; return 0; fi
   echo "release-build selftest: FAIL"; return 1
+}
+
+# scratch_git <args...>: git in the self-test's scratch repository $K, with a fixed author and no
+# setting of the machine.
+scratch_git() {
+  /usr/bin/env -i PATH=/usr/bin:/bin HOME="$K" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t \
+    GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com /usr/bin/git -C "$K" \
+    -c core.hooksPath=/dev/null "$@"
+}
+
+# repo_git <args...>: git in the checkout $repo (set by checkout_is) with no setting of the machine
+# (no global or system configuration, no hooks, no lazy fetch).
+repo_git() {
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 /usr/bin/git -C "$repo" \
+    -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+}
+
+# blob_id FILE: the git object id (SHA-1) of FILE's bytes as a blob, computed from the bytes
+# themselves (no git setting, filter or index entry applies).
+blob_id() {
+  { printf 'blob %s\0' "$(/usr/bin/stat -f %z "$1")"; /bin/cat "$1"; } | /usr/bin/shasum -a 1 | /usr/bin/cut -d' ' -f1
+}
+
+# checkout_is REPO COMMIT: whether the checkout REPO is the release's checkout of COMMIT as the
+# final check reads it: HEAD is COMMIT, every file of COMMIT's trusted base (trusted_base check:
+# the scripts the check runs, proved-pages.py among them) and manual/proved-chapter.json (which the
+# reader check reads) are byte for byte the commit's; prints COMMIT's tree, or the refusal and
+# returns 1.
+checkout_is() {
+  local repo="$1" commit="$2" head full ctree probs
+  full="$(repo_git rev-parse --verify --end-of-options "$commit^{commit}" 2>/dev/null)" \
+    && ctree="$(repo_git rev-parse --verify "$full^{tree}" 2>/dev/null)" \
+    || { echo "release-build: FAIL (this checkout does not hold the commit $commit; run the check from the release's checkout)"; return 1; }
+  head="$(repo_git rev-parse --verify HEAD 2>/dev/null)"
+  [ "$head" = "$full" ] \
+    || { echo "release-build: FAIL (this checkout has ${head:-no commit} checked out, not the commit $full; check out the commit first)"; return 1; }
+  probs="$(trusted_base check "$repo" "$full" 2>&1 >/dev/null)" \
+    || { printf '%s\n' "$probs" | /usr/bin/sed 's/^/   /'; echo "release-build: FAIL (a trusted file of this checkout is not the commit's)"; return 1; }
+  [ -f "$repo/manual/proved-chapter.json" ] && [ ! -L "$repo/manual/proved-chapter.json" ] \
+    && [ "$(blob_id "$repo/manual/proved-chapter.json")" \
+      = "$(repo_git rev-parse --verify "$full:manual/proved-chapter.json" 2>/dev/null)" ] \
+    || { echo "release-build: FAIL (manual/proved-chapter.json of this checkout is not the commit's)"; return 1; }
+  echo "$ctree"
 }
 
 # recheck_release APP|IMAGE SEALED DIGEST COMMIT MANIFEST [EDITOR]: the `--final-check` command.
 recheck_release() {
   local target="$1" ed="${6:-}" rc mnt T
   sealed="$2"; C="$(cd "$(/usr/bin/dirname "$5")" && pwd -P)"; sign="$IDEIL_SIGN"; ck="$root"; origin=release
-  tree="$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 /usr/bin/git -C "$root" -c core.hooksPath=/dev/null \
-    -c core.fsmonitor=false rev-parse --verify --end-of-options "$4^{tree}" 2>/dev/null)" \
-    || { echo "release-build: FAIL (this checkout does not hold the commit $4; run the check from the release's checkout)"; return 1; }
+  tree="$(checkout_is "$root" "$4")" || { echo "$tree"; return 1; }
   ptree=(--tree "$tree")
   [ "$(/usr/bin/basename "$5")" = phase-a.manifest ] || { T="$(rl_private_dir "$(rl_user_tmp)" ideil-final)"; /bin/cp "$5" "$T/phase-a.manifest"; C="$T"; }
   /bin/bash "$here/sealed-build.sh" verify "$sealed" --commit "$4" --digest "$3" "${bundle_programs[@]#*=}" \

@@ -134,6 +134,7 @@ c/
 #tool /usr/bin/stat
 #tool /usr/bin/sw_vers
 #tool /usr/bin/tail
+#tool /usr/bin/tee
 #tool /usr/bin/tiffutil
 #tool /usr/bin/touch
 #tool /usr/bin/tr
