@@ -759,7 +759,12 @@ scripts", below).
   (`proved-pages.py same`: none missing, extra, different or a link, and no other entry with the
   chapter's name in another letter case); the disk image built (`scripts/dmg-build.sh --background` with the
   checked picture), attached read-only and checked the same way; only then the image's SHA-256 is
-  printed. `--final-check` repeats this on a bundle or an image afterwards.
+  printed. In release mode the chapter is also checked with the reader's own command, as the
+  chapter's first page gives it (`proved-pages.py same … manual/proved-chapter.json --origin release
+  --tree <tree>`, from the release checkout). `--final-check` repeats the final verification on a
+  bundle or an image afterwards, from the release checkout while the sealed directory exists, with
+  the phase-A manifest the release keeps in its logs folder; the release prints the command and,
+  after its clean-up, runs it once itself on the image and on the bundle.
 - **The comparison across signing.** A program in the bundle is stamped (the identity slot) and signed;
   its sealed file is linker-signed. `scripts/build-manifest.py normal` hashes the bytes before the code
   signature, the load commands included, with the fields that describe the signature zeroed
@@ -920,9 +925,18 @@ the verdict of its own sealed build; no byte of phase A is in it.
   pages phase C wrote from the verdict, and the final verification the release printed, which
   compares every page in the bundle and in the image with the verdict's. The release's first page
   says so in its fixed first sentence (`proved-pages.py`, `ORIGINS["release"]`): the app makes no
-  claim of its own about these pages, and a reader tells that they are the release's by the
-  release's printed verification and by comparing them with the chapter published for the same
-  commit. Rejected: a mark drawn by the app on the release's chapter pages, at an origin of the
+  claim of its own about these pages; the release's final verification compared them with the
+  verdict's; the release was built from the source tree it names (`--tree`, the git tree id of the
+  release commit), whose commit the release notes name; a reader checks the pages with
+  `proved-pages.py same <app's html-multi> manual/proved-chapter.json --origin release --tree
+  <tree>` in a checkout of that commit, and checks that file with `proofs-check.sh` against a new
+  sealed build; and the group pages are byte for byte the published chapter's for the same source
+  tree, while the first page differs in its first paragraph. The release's final verification runs
+  that reader's command itself, from the release checkout, on the bundle and on the image, and the
+  self-test of `proved-pages.py` runs it on a fixture and compares the release's and the site's
+  pages. The page names the tree, not a commit of the public repository: the release commit is made
+  by the release and pushed by hand afterwards, so no page written during the build can know where
+  it will be published; the tree id is fixed by the exported files alone. Rejected: a mark drawn by the app on the release's chapter pages, at an origin of the
   chapter's own, from pages whose digest the release stamped into the GUI program (the code that
   reads the stamp and draws the mark is product source, outside the trusted base: a hostile commit
   can draw the mark on anything, and no script of the release can tell); a mark on the URL of the
@@ -931,10 +945,12 @@ the verdict of its own sealed build; no byte of phase A is in it.
   page of its own elsewhere in the manual (`Proved-Properties2/`), put misleading text around a
   link to the chapter, or paint a look-alike check mark inside its own content. It cannot show the
   chapter in a frame (the server's policy forbids frames on every page, `frame-src 'none'`, and the
-  chapter's adds `frame-ancestors 'none'`). The chapter's first page says that only the pages under
-  `Proved-Properties/` that Help ▸ Proved Properties opens come from the verdict. In a bundle that a
-  hostile commit built, the app's own code can show anything in place of the chapter; only the
-  release's printed verification and the published chapter say what the release's pages are. The
+  chapter's adds `frame-ancestors 'none'`). The chapter's first page says that only the pages in
+  the folder `Proved-Properties/` of the manual come from the verdict (it names the folder, not the
+  menu command: what the command opens is product source, and the published site has no menu). In a
+  bundle that a hostile commit built, the app's own code can show anything in place of the chapter;
+  only the release's checks (its printed verification, and the reader's command from the release's
+  source) say what the release's pages are. The
   manual's own chapter of figures is "Figures of Proved Statements"
   (`Figures-of-Proved-Statements/`), a name that cannot be taken for it. The authors' texts are
   shown as theirs, not checked: a docstring can still say something the statement does not.
@@ -1580,11 +1596,11 @@ copied as bytes, `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf
 holds, not what they contain. The manual outside `Proved-Properties/` is phase-A data shown as active
 content in the app's web view, under the app's own link gate: its pages are documentation, not
 checked claims, and one of them can show a link named "Proved Properties" that goes to a page of its
-own, or put misleading text around a link to the chapter; only the pages that Help ▸ Proved Properties
-opens come from the verdict. What the app shows: its behaviour is product source, which this check
-does not judge, so a bundle built from a hostile commit can show anything in place of the chapter; a
-reader tells the release's chapter only by the release's printed verification and by the chapter
-published for the same commit. The authors' texts in the chapter
+own, or put misleading text around a link to the chapter; only the pages in the folder
+`Proved-Properties/` come from the verdict. What the app shows: its behaviour is product source, which
+this check does not judge, so a bundle built from a hostile commit can show anything in place of the
+chapter; a reader tells the release's chapter only by the release's checks: its printed verification,
+and the reader's command from the release's source that the chapter's first page gives. The authors' texts in the chapter
 (docstrings, module titles and docstrings) are shown as the authors', not checked: one can say more
 or less than its statement. The engine processes' behaviour on project code: they run the user's
 toolchain on the user's files. Phase A's disk use: a step can fill the disk while it runs, a denial
@@ -1647,10 +1663,21 @@ The guarantee rests on these, and on nothing else the check could read:
    redirection, and calls only functions of a closed list; a `sed` program is a literal of a closed
    grammar (addresses, `s` with the flags `g`, `p`, `I` or a number, `d`, `p`, `q`, `=`; no `w`,
    `r`, `e` or `w` flag) with the options `-n`, `-E`, `-e` only; a `.` or `source` names only a
-   trusted script. Closed forms, not patterns: a new form is refused until it is added to the set.
-   The lint reads the scripts' own forms, it is not a parser of the whole bash language: it names
-   every form of the plants in its self-test (each reviewed evasion among them), and what it accepts
-   is fixed by the trusted-base digest and read in review. A Python script's process starts are read
+   trusted script. Also refused: a here-document whose tag is not quoted and whose body holds `$(` or
+   a backquote, `set -a` and `set -o allexport`, `unset -f` and an `unset` of a function name, a
+   function name that only a here-document, quoted text or a self-test defines, a compiler option
+   other than `-c`, `-o` and `--version`, `xcrun` starting a program the forms refuse, and the command
+   a wrapper function starts held to the same forms; in Python, a shell or `python3` with `-c` and an
+   `env` program off the list in a process's list, another name for `os`, `subprocess` or `pty` (an
+   alias, a name imported from them), `getattr` on them, and `exec`, `eval`, `compile` and
+   `__import__`. The lint refuses the forms it knows. It is a pattern check over the scripts' own
+   forms, not a parser of bash or Python: a form it does not know can pass it (for example a variable
+   set by `read` or `printf -v` and then exported by a form the lint does not read, a function defined
+   after its call or in a branch that never runs, a Python call through `importlib`, `ctypes`,
+   `pickle` or `asyncio`, a tool that loads code through its environment or a file, such as git with
+   `HOME` in front of it). What a release runs is fixed by the trusted-base digest and by review; the
+   lint helps the review. "What the tool check reads", below, lists the forms known to pass it. A
+   Python script's process starts are read
    from its syntax tree; the self-tests' bodies and the launch mode
    of `product-check.sh` are not release code and are not read. The seal records the versions of git,
    shasum, Python and xcrun.
@@ -1719,6 +1746,39 @@ The guarantee rests on these, and on nothing else the check could read:
    definition (the equation lemmas need the elaborator's extensions, which the verdict process does not
    load), and compiled code is the toolchain's compilation of the declarations the check reads (a fresh
    compilation in Lean 4.36 does not give back the stored code: below).
+
+### What the tool check reads
+
+The lint of `release-data.py tools` names each form of its refused plants (`evasions` in its
+self-test, among them each form below that is marked refused). The forms below were written as
+evasions of it, each a script whose payload ran code under bash 3.2. The ones marked *passes* are
+forms it does not know: its self-test keeps each of them in `known_pass` and requires that it pass,
+so this table and the lint agree. What a release runs is held by the trusted-base digest and by
+review, not by the lint.
+
+| Form | The lint |
+|---|---|
+| A command substitution (or a backquote) in an unquoted here-document | refused: the here-document is not quoted and holds a command substitution |
+| Two here-documents on the line of `python3 -` | refused: not a here-document quoted as `<<'PY'` |
+| `BASH_ENV` set by `read`, `printf -v`, `for` or `${BASH_ENV:=…}` under `set -a` | refused: `set -a` |
+| `GIT_EXTERNAL_DIFF` set by `read` under `set -a` | refused: `set -a` |
+| A function name that only a here-document defines | refused: the program is run without an absolute path |
+| A function defined only inside a self-test | refused: the program is run without an absolute path |
+| `unset -f` of a function, then a program of its name | refused: `unset` of a function |
+| `cc -fplugin=…` | refused: a compiler option the check does not take |
+| `xcrun python3 -c …` | refused: `python3 -c` |
+| `run` or `sealed_env` starting `bash -c`, `python3 -c`, an awk `system` or a sed `e` | refused: the started command is held to the forms |
+| Python: `bash -c` in a process's list; `env` starting a program off the list | refused |
+| Python: `__import__`, `exec`, `eval(compile(…))`, `getattr(os, …)` | refused |
+| Python: `from subprocess import run`, `from os import execv`, `import subprocess as …`, `import os as …` | refused |
+| A relative `scripts/<name>` after a `cd` elsewhere | passes |
+| A trusted script appended to through `exec 3>>` and then run | passes |
+| A function defined after its call, or in a branch that never runs | passes |
+| `HOME=…` in front of git (git reads its configuration file there) | passes |
+| Python: `asyncio.create_subprocess_shell`, `ctypes.CDLL(None).system`, `ctypes.CDLL(<library>)` | passes |
+| Python: git's options in a starred list (`[git, *a, …]`) | passes |
+| Python: `importlib.import_module("subprocess")`, `pickle.loads`, `sys.path` changed, then an import | passes |
+| Python: `open(<trusted script>, "a")`, then the script run | passes |
 
 ## Known limits
 

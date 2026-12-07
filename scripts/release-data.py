@@ -68,8 +68,10 @@ position or a path join without a containment check.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
   an absolute path or not on the trusted base's tool list (its `#tool <path>` lines), and on every
-  form outside the closed set of `form_problems`, `arith_problems`, `anchor_problems`,
-  `git_problems` and `awk_problems`.
+  form that `form_problems`, `shell_state_problems`, `arith_problems`, `anchor_problems`,
+  `git_problems`, `awk_problems` and `python_problems` refuse. It is a pattern check over the
+  scripts' own forms, not a parser of bash or Python: a form it does not know can pass it (its
+  self-test lists such forms); what a release runs is fixed by the trusted-base digest and review.
 
 Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
 Python, not Lean: it runs in the release's trusted phases, before any IDEiL program of the release
@@ -1444,8 +1446,9 @@ def launched(base, args):
 
 def form_problems(name, text, cvars_text, funcs, names=frozenset()):
     """The problems of the forms that run a string as code or a file named at run time, in the bash
-    script text (its self-tests already blanked). The forms are closed, each command judged through
-    the launchers it is started by (`launched`: `env`, `sandbox-exec`, `xargs`, `nohup`, ...):
+    script text (its self-tests already blanked), as far as this pattern check reads them (it is not
+    a parser of bash: a form it does not know is not named), each command judged through the
+    launchers it is started by (`launched`: `env`, `sandbox-exec`, `xargs`, `nohup`, ...):
 
     * a `trap` whose action is not a function of the scripts, `-` or empty;
     * a shell (`SHELLS`) other than `<shell> <trusted script> ARGS` with no option word: the script
@@ -2325,7 +2328,7 @@ def selftest():
         # second one in the file, after the planted one on line 13)
         expect("every form that runs a string as code or a file named at run time is named on its line, "
                "and only those", flines == (set(range(1, len(forms) + 1)) - {14}) | {15, len(forms) + 7})
-        # the closed forms: what a launcher starts is judged too, a shell or Python runs only a trusted
+        # the refused forms: what a launcher starts is judged too, a shell or Python runs only a trusted
         # script, sed and awk programs are literals of their closed grammar, a command inside arithmetic
         # is a command, a source names a trusted script (each line one plant)
         closed = ["echo $(( $(/usr/bin/id -u) + 1 ))", "y=$(( $(/usr/bin/id -u) + 1 ))",

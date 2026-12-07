@@ -140,12 +140,17 @@ tag := "help-menu"
   The command opens the chapter as an ordinary page of the documentation. The app makes no claim
   of its own about these pages, and it shows no mark for them. The code of the app is not part of
   what the release checks. Thus the app cannot tell you that the pages are the pages of the
-  release. Two things tell you this: the final verification that the release printed, which
-  compares each page of the chapter in the bundle and in the disk image with the pages that the
-  verdict gives, and a comparison of the pages with the Proved Properties chapter that is published
-  for the same commit. The first page of the chapter says who wrote it. In a bundle of a checkout
-  or a test bundle, it says that the bundle is not a release. A page can show a check mark in its
-  own content. That mark is part of the page, not a statement of the app. The other pages of the
+  release. When the release was built, its final verification compared each page of the chapter
+  in the bundle and in the disk image with the pages that the verdict gives. To check the pages
+  yourself, use the source of the release. The first page of the chapter names its source tree,
+  and the release notes name the commit. In a checkout of that commit, run
+  `python3 -I -S scripts/proved-pages.py same` on the folder `Contents/Resources/docs/html-multi`
+  of the app, with `manual/proved-chapter.json --origin release --tree` and the source tree. Then
+  run `bash scripts/proofs-check.sh` to check that file against a new sealed build. The pages of
+  each group are also the same as the pages of the published chapter for the same source tree. The
+  first page differs in its first paragraph. The first page of the chapter says who wrote it.
+  In a bundle of a checkout or a test bundle, it says that the bundle is not a release. A page can
+  show a check mark in its own content. That mark is part of the page, not a statement of the app. The other pages of the
   manual are documentation, not checked claims. Another page can show a link with the same name
   that goes to a different page. Thus use this command to open the chapter.
 

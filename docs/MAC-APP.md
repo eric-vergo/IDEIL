@@ -123,13 +123,23 @@ A different digest means the scripts that judged this release are not the review
    (its flags and entitlements), the data with the phase-A manifest, phase A's own folder with the same
    manifest, the bundle with its `BUILD-OUTPUTS.json`, every file of the chapter with the pages the
    verdict gives; then
-   the disk image is built, attached read-only and checked the same way. Only then it prints the commit
-   hash, the sealed directory and its seal's digest, the identity, and the size and SHA-256 of the
-   executable and of the image.
+   the disk image is built, attached read-only and checked the same way. In both, the chapter is also
+   checked with the reader's own command (below). Only then it prints the commit hash, the source
+   tree, the sealed directory and its seal's digest, the identity, and the size and SHA-256 of the
+   executable and of the image. Last, after its clean-up, it runs `--final-check` (below) on the image
+   and on the bundle, as an operator runs it afterwards.
 
-The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
-two steps by hand: push that one commit (the folder's `main`, a commit without a parent) to the
-repository under a tag of its own, and attach the image and its `.sha256` to a release of that tag.
+The script pushes nothing, adds no remote, installs nothing and never opens the app. Run it with its
+output saved (`bash scripts/release-build.sh … 2>&1 | tee release.log`). Publishing is then done by
+hand: push that one commit (the folder's `main`, a commit without a parent) to the public repository
+under a tag of its own; make a release of that tag whose notes name the commit and its source tree
+(the `tree` line the script prints, which the chapter's first page also names); and attach to it the
+image, its `.sha256` and `release.log` (the trusted-base digest, the commit, the tree, the seal, the
+binary's and the image's hashes, the final verification and its run again). The release keeps the
+phase-A manifest in its logs folder, so `bash scripts/release-build.sh --final-check <image or
+bundle> <sealed directory> <seal digest> <commit> <logs>/phase-a.manifest`, run from the release
+checkout while the sealed directory exists, repeats the final verification; the script prints that
+command.
 The bundle is signed ad hoc; a signature with a Developer ID and notarization
 are not part of this script (they need a Developer ID certificate, and re-signing changes the image's
 hash, so they come before the image is published). The bundled programs are the bytes the proofs check
@@ -144,10 +154,15 @@ wrote, not what they contain, and the proofs check says nothing about them. The 
 manual's `Proved-Properties/` are the release's own, written from the verdict, and the final
 verification printed by the release says that each of them, in the bundle and in the image, is the
 page the verdict gives. The app opens them (Help ▸ Proved Properties) as ordinary pages of the manual
-and makes no claim of its own about them: its code is product source, outside the trusted base, so a
-reader tells the release's chapter by the release's printed verification and by comparing it with the
-chapter published for the same commit, never by anything the app shows. The chapter's first page says
-so. Every other page of the manual is documentation, not a checked claim (a page can show a link named
+and makes no claim of its own about them: its code is product source, outside the trusted base, so
+nothing the app shows tells the release's chapter. A reader checks it from the release's source: the
+chapter's first page names the source tree, the release notes name the commit, and in a checkout of
+that commit `python3 -I -S scripts/proved-pages.py same <app>/Contents/Resources/docs/html-multi
+manual/proved-chapter.json --origin release --tree <tree>` compares every file of the app's chapter
+with the pages that file gives, and `bash scripts/proofs-check.sh` checks that file against a new
+sealed build. The pages of each group are byte for byte those of the chapter published for the same
+source tree; the first page differs in its first paragraph, which names who wrote the pages. The
+chapter's first page says all this. Every other page of the manual is documentation, not a checked claim (a page can show a link named
 "Proved Properties" that goes elsewhere, or a check mark in its own content). Only the release carries
 this claim: the
 gate's proofs stage runs in the developer's account beside unsandboxed tests, so its PASS is a

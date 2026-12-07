@@ -239,7 +239,7 @@ private def chapter (check : Check) : IO Unit := do
         try
           let (l, tl) ← curlHead (srv2.url ++ "Proved-Properties/")
           let (lx, _) ← curlHead (srv2.url ++ "Proved-Properties/x.js")
-          check "server: a manual reached through a symbolic link: the chapter gets the strict policy"
+          check "server: a manual reached through a symbolic link: the chapter's strict policy"
             ((← link.isDir) && l == "200" && (tl.splitOn strictHeader).length > 1 && lx == "403")
             s!"{l} {lx}"
         finally

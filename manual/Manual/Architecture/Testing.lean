@@ -447,15 +447,22 @@ tag := "arch-testing-gates"
     that have no sandbox, so a PASS of the gate is a check for the developer.
   * The scripts of the trusted phases go through a lint (the `tools` command of
     {file}`scripts/release-data.py`). Each program has its full path on the list of the trusted
-    base. No script runs a string as code: no `trap` with a string, no shell or Python with `-c`,
-    no `awk` program that starts a command, and no `source` of a computed path. Python always runs
+    base. In the forms that the lint reads, no script runs a string as code: no `trap` with a
+    string, no shell or Python with `-c`, no `awk` program that starts a command, and no `source` of
+    a computed path. Python always runs
     with `-I -S`, so a file beside a trusted script cannot replace a module of the standard
     library. The lint reads each command word after quote removal, also in each arm of a `case`.
     It refuses the builtins that run code, such as `eval`, `let`, `enable` and `mapfile`. An
     assignment before a command can set only a name of a closed set. A variable in arithmetic
     can get its value only from digits. Git gets only the settings, subcommands and options that
     the scripts use. The variables that a path to a trusted script starts from get only fixed
-    values. Each form that the self-test plants must be refused.
+    values. Each form that the self-test plants must be refused. The lint refuses the forms that it
+    knows. It is a pattern check over the forms of the scripts, not a parser of bash or Python. A
+    form that it does not know can pass it, for example a variable that `read` sets and a form
+    that the lint does not read exports, a function that is defined after its call, or a Python
+    call through `importlib` or `ctypes`. The self-test lists such forms and requires that each
+    pass. The digest of the trusted base and the review fix what a release runs. The lint helps
+    the review.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
   * Each constant that the package declares is exported with the `leanexport` of the toolchain, and

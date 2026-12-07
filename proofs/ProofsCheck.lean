@@ -2642,9 +2642,10 @@ each run:
   chapter with the pages that the verdict gives, in the bundle and in the disk image. It prints the
   result of this final verification. In the app, Help ▸ Proved Properties opens this chapter as an
   ordinary page of the manual. The app makes no claim of its own about these pages, and the code of
-  the app is not in the trusted base of the check. Only the final verification that the release
-  printed, and a comparison with the chapter published for the same commit, tell that these pages
-  are the pages of the release.
+  the app is not in the trusted base of the check. In a release, the first page of this chapter
+  names the source tree of the release and gives the commands that check these pages against the
+  verdict. The pages of each group are the same as those of the published chapter for the same
+  source tree.
 * The check says nothing about the generator library and the other data of the bundle, except
   this chapter. The other pages of the manual are documentation, not checked claims. It says
   nothing about what the engine processes do with the code of a project. The tests of the gate run

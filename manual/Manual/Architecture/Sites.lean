@@ -259,7 +259,9 @@ first page of the chapter directly ({name}`Ideil.UI.RunHelp.provedPage`), on the
 manual, as an ordinary page of the documentation. The app makes no claim of its own about these
 pages and draws no mark for them. Its code is product source, and the trusted base of the proofs
 check does not include it. What a release guarantees about the chapter is in the pages that the
-release wrote and in the final verification that the release printed.
+release wrote and in the final verification that the release printed. A reader can do the same
+check from the source of the release: the first page of the chapter names the source tree and gives
+the commands.
 
 *What a page can do.* Each response carries a content security policy
 ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`). It is defense

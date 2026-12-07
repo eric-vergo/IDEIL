@@ -1370,7 +1370,10 @@ file := "Build-bundle-and-gate-scripts"
   signature with the hardened runtime, and `ideil --verify-build` on a copy in the sandbox. The
   last step that touches the artifacts is the final check: each program against the normalized
   digest in the seal and its signature flags and entitlements, the data against the manifest of
-  phase A, and the same check in the disk image. It pushes and installs nothing.
+  phase A, the chapter against the verdict (also with the reader's command that the chapter's first
+  page gives), and the same check in the disk image. It keeps the manifest of phase A with its
+  logs, prints the --final-check command and runs it once after its clean-up. It pushes and
+  installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
@@ -1546,14 +1549,18 @@ file := "Build-bundle-and-gate-scripts"
   the release's trees through folder descriptors without following a link, and lints each script of
   phases B and C: it starts only programs on the list of the trusted base (no eval, no program from
   a variable but checked command arrays; Python's process starts read from its syntax tree, also in
-  a here-document quoted as \<\<'PY'), and runs no string as code (no trap string, no shell or
-  python3 with -c, python3 only with -I and -S, no awk program that runs a command or calls a
-  function outside a closed list, no source of a computed path). It reads every command word after
-  quote removal and in each case arm, refuses the builtins that run code (eval, let, enable,
-  mapfile and others), holds assignments in front of a command and env's to a closed set of names,
-  the variables used in arithmetic to values that are digits, git to the configuration values,
-  subcommands and options the scripts use, and the variables a trusted path starts from to fixed
-  assignments.
+  a here-document quoted as \<\<'PY'), and runs no string as code in the forms the lint reads (no
+  trap string, no shell or python3 with -c, also through a wrapper or in a Python list, python3
+  only with -I and -S, no awk program that runs a command or calls a function outside a closed
+  list, no source of a computed path, no unquoted here-document with a command substitution, no set
+  -a, no unset of a function, closed compiler options, no Python alias of os or subprocess and no
+  exec or eval). It reads every command word after quote removal and in each case arm, refuses the
+  builtins that run code (eval, let, enable, mapfile and others), holds assignments in front of a
+  command and env's to a closed set of names, the variables used in arithmetic to values that are
+  digits, git to the configuration values, subcommands and options the scripts use, and the
+  variables a trusted path starts from to fixed assignments. The lint refuses the forms it knows;
+  it is a pattern check, not a parser of bash or Python, and its self-test lists forms known to
+  pass it. What a release runs is fixed by the trusted-base digest and by review.
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1568,7 +1575,7 @@ file := "Build-bundle-and-gate-scripts"
   `without_selftests`, `call_tokens`, `command_vars`, `in_case_pattern`, `toolchain_program`,
   `python_problems`, `shell_option_words`, `form_problems`, `sed_program_ok`, `literal`,
   `trusted_path`, `launched`, `trusted_names`, `unquoted`, `assignments`, `arith_problems`,
-  `anchor_problems`, `git_problems`, `awk_problems`.
+  `anchor_problems`, `git_problems`, `awk_problems`, `defined_functions`, `shell_state_problems`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -1580,10 +1587,11 @@ file := "Build-bundle-and-gate-scripts"
   its own, each statement in its own box under a caption only the script writes, the authors' texts
   in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
   captions prefixed), anchors as Verso gives them (checked against the built manual), no script,
-  nothing loaded. It also compares every file of a chapter with the pages the verdict gives. The
-  first page of a release says that the app makes no claim of its own about the pages, and how a
-  reader tells that they are the release's: the release's printed final verification and the
-  chapter published for the same commit.
+  nothing loaded. It also compares every file and folder of a chapter with the pages the verdict
+  gives. The first page of a release says that the app makes no claim of its own about the pages,
+  names the source tree of the release, and gives the reader's own check: this script's comparison
+  of the app's chapter with the committed chapter file, and the proofs check of that file. The
+  pages of each group are the same as those of the chapter published for the same source tree.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
