@@ -452,14 +452,55 @@ def foreignCopy (p : System.FilePath) : IO Bool := do
   let some i := Instance.ofName? (up.fileName.getD "") | return false
   return i.foreignTo (← hostId)
 
-/-- Removes the copy `p`: through the held folder when `p` is in it (`removeHeld`), else by its
-path (`Rt.IO.remove`, which unlinks a link itself). A copy of another computer (`foreignCopy`) is
-left where it is. -/
+/-! ## What this computer may change
+
+Every removal, rename and write of a file or folder under the recovery folder by its path takes an
+`Ours`: a path checked not to be another computer's (`ours?`). Its constructor is private, so code
+outside this section cannot make one for a path `ours?` refused: a removal, a setting aside or a
+write of another computer's copy cannot be written with these functions. (The writes and removals
+relative to the held folder, `writeHeld` and `removeHeld`, change only this instance's own folder,
+which is never another computer's.) -/
+
+/-- A path under the recovery folder that this computer may remove, set aside or write: it is not
+a copy in the folder of an instance of another computer (`foreignCopy`), and not such a folder.
+Only `ours?` makes one. -/
+structure Ours where
+  private mk ::
+  /-- The path. -/
+  path : System.FilePath
+
+/-- `p` as `Ours` when this computer may change it: not a copy of another computer
+(`foreignCopy`), and not the folder of an instance of another computer (`Instance.foreignTo`);
+`none` otherwise. -/
+def ours? (p : System.FilePath) : IO (Option Ours) := do
+  if ← foreignCopy p then return none
+  if let some i := Instance.ofName? (p.fileName.getD "") then
+    if i.foreignTo (← hostId) then return none
+  return some ⟨p⟩
+
+/-- Removes the file `o`: through the held folder when it is in it (`removeHeld`), else by its
+path (`Rt.IO.remove`, which unlinks a link itself). -/
+def Ours.remove (o : Ours) : IO Unit := do
+  match ← heldFor o.path with
+  | some h => removeHeld h (o.path.fileName.getD "")
+  | none => Ideil.Rt.IO.remove o.path
+
+/-- Removes the empty folder `o` (`Rt.IO.remove`). -/
+def Ours.removeDir (o : Ours) : IO Unit := Ideil.Rt.IO.remove o.path
+
+/-- Writes `b` as the file `o` durably (`Rt.IO.writeDurable`); true when its folder was flushed
+too. -/
+def Ours.writeDurable (o : Ours) (b : ByteArray) : IO Bool := Ideil.Rt.IO.writeDurable o.path b
+
+/-- Renames the file `o` to `dst` in the same folder, exclusively (`Rt.IO.renameExclusive`: an
+existing `dst` is never replaced). -/
+def Ours.renameExclusive (o : Ours) (dst : System.FilePath) : IO Unit :=
+  Ideil.Rt.IO.renameExclusive o.path dst
+
+/-- Removes the copy `p`, when this computer may (`ours?`, `Ours.remove`). A copy of another
+computer is left where it is. -/
 def removeCopyFile (p : System.FilePath) : IO Unit := do
-  if ← foreignCopy p then return
-  match ← heldFor p with
-  | some h => removeHeld h (p.fileName.getD "")
-  | none => Ideil.Rt.IO.remove p
+  if let some o ← ours? p then o.remove
 
 /-- Removes this instance's folder when it holds nothing but temporary files of its own writes (a
 quit that keeps no copy, `Ideil.UI.quitChecked`), and then lets go of it (a later write holds it
@@ -470,7 +511,7 @@ def releaseOwn : IO Unit := do
     let names ← Ideil.Rt.IO.listDir h.path
     if names.all (·.startsWith ".") && (← heldCurrent h).isNone then
       for n in names do try removeHeld h n catch _ => pure ()
-      Ideil.Rt.IO.remove h.path
+      if let some o ← ours? h.path then o.removeDir
       discard <| Ideil.Rt.IO.sysClose h.fd
       heldRef.set none
   catch _ => pure ()
@@ -522,7 +563,9 @@ def write (rp : System.FilePath) (text : String) : IO Unit := do
   if let some d := rp.parent then ensureDir d
   match ← heldFor rp with
   | some h => discard <| writeHeld h (rp.fileName.getD "") text.toUTF8
-  | none => discard <| Ideil.Rt.IO.writeDurable rp text.toUTF8
+  | none =>
+    let some o ← ours? rp | throw (IO.userError s!"{rp}: another computer's recovery copy")
+    discard <| o.writeDurable text.toUTF8
 
 /-- Writes the copy `bytes` as `rp`, as `write` does, then reads it back. This fails unless the file
 now holds exactly `bytes`, they decode as a copy (`Backup.decode`), and the folder's entry was
@@ -539,7 +582,8 @@ def writeChecked (rp : System.FilePath) (bytes : ByteArray) : IO Unit := do
         let why ← writeHeld h name bytes
         pure (← readHeld h name (bytes.size + 1), why)
       | none =>
-        let flushed ← Ideil.Rt.IO.writeDurable rp bytes
+        let some o ← ours? rp | throw (IO.userError s!"{rp}: another computer's recovery copy")
+        let flushed ← o.writeDurable bytes
         pure (← Ideil.Rt.IO.readBytes rp, if flushed then none else some "the flush failed")
     unless back == bytes do throw (IO.userError "the copy read back differs from what was written")
     if let .error why := Ideil.UI.Backup.decode back then
@@ -565,10 +609,10 @@ def probe (d : System.FilePath) : IO (Option String) := do
       discard <| Ideil.Rt.IO.sysClose (← atOpenExcl h.fd ".probe" 0o600)
       removeHeld h ".probe"
     | none =>
-      let p := d / ".probe"
-      try Ideil.Rt.IO.remove p catch _ => pure ()
-      Ideil.Rt.IO.writePrivate p ""
-      Ideil.Rt.IO.remove p
+      let some o ← ours? (d / ".probe") | throw (IO.userError s!"{d}: another computer's folder")
+      try o.remove catch _ => pure ()
+      Ideil.Rt.IO.writePrivate o.path ""
+      o.remove
     return none
   catch e => return some (toString e)
 
@@ -709,9 +753,9 @@ def asideTries : Nat := 100
 it for the user to examine, and does not read it again. A copy set aside before is never replaced.
 If no name is free, the copy stays where it is. IDEiL refuses it again at the next start, and never
 removes it. -/
-def setAside (p : System.FilePath) : IO Unit := do
+def setAside (p : Ours) : IO Unit := do
   for n in [1:asideTries + 1] do
-    try Ideil.Rt.IO.renameExclusive p (asideName p n); return
+    try p.renameExclusive (asideName p.path n); return
     catch _ => continue
 
 /-- The age (seconds) at which a start removes a temporary file of the write of a copy
@@ -723,10 +767,10 @@ def staleTempSeconds : Nat := 600
 
 /-- Removes the temporary file `p` of the write of a copy when it is older than `staleTempSeconds`
 (`now`, seconds after 1970). A younger file can be a write in progress of a different IDEiL. -/
-def dropStaleTemp (p : System.FilePath) (now : Nat) : IO Unit := do
+def dropStaleTemp (p : Ours) (now : Nat) : IO Unit := do
   try
-    let st ← Ideil.Rt.IO.lstat p
-    if st.kind == .file && st.mtimeSec + staleTempSeconds < now then Ideil.Rt.IO.remove p
+    let st ← Ideil.Rt.IO.lstat p.path
+    if st.kind == .file && st.mtimeSec + staleTempSeconds < now then p.remove
   catch _ => pure ()
 
 /-- Seconds after 1970, now. -/
@@ -812,11 +856,12 @@ def readMarker (d : System.FilePath) : IO (Option (Array String)) := do
 `lines` is empty. True when that succeeded. -/
 def writeMarker (d : System.FilePath) (lines : Array String) : IO Bool := do
   try
+    let some o ← ours? (markerOf d) | return false
     if lines.isEmpty then
-      if ← Ideil.Rt.IO.fileExists (markerOf d) then Ideil.Rt.IO.remove (markerOf d)
+      if ← Ideil.Rt.IO.fileExists o.path then o.remove
     else
       let text := "\n".intercalate lines.toList ++ "\n"
-      discard <| Ideil.Rt.IO.writeDurable (markerOf d) text.toUTF8
+      discard <| o.writeDurable text.toUTF8
     return true
   catch _ => return false
 
@@ -929,7 +974,8 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
     for n in names do
       -- the temporary file of a write that never finished
       -- (only a dot name: a copy's own name never starts with a dot, whatever its file is called)
-      if n.startsWith "." && n.endsWith ".tmp" && !foreign then dropStaleTemp (f / n) now
+      if n.startsWith "." && n.endsWith ".tmp" then
+        if let some o ← ours? (f / n) then dropStaleTemp o now
       unless isCopyName n do continue
       let p := f / n
       -- a folder is never a copy (one whose name is no instance's is read as a folder of copies,
@@ -942,7 +988,7 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
             IO.eprintln s!"ideil: another computer's recovery copy cannot be read and is left \
               where it is: {markName d p}: {why}"
             continue
-          setAside p
+          if let some o ← ours? p then setAside o
           refused := refused.push s!"{markName d p}: {why}"
           continue
         | .ok none =>
@@ -953,7 +999,7 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
         | .ok (some b) => pure b
       -- a copy the user discarded (or whose file was saved) that a quit could not remove
       if !marked.isEmpty && marked.contains (markLine (markName d p) b) then
-        unless foreign do try Ideil.Rt.IO.remove p catch _ => pure ()
+        if let some o ← ours? p then try o.remove catch _ => pure ()
         continue
       let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
         try
@@ -981,7 +1027,8 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
     -- computer's goes (when the newest is this computer's too), another computer's stays
     if let some w := out.find? fun o =>
         placeKey o.backup == k && o.backup.text == it.backup.text then
-      if !it.foreign && !w.foreign then try Ideil.Rt.IO.remove p catch _ => pure ()
+      if !w.foreign then
+        if let some o ← ours? p then try o.remove catch _ => pure ()
       continue
     -- another computer's older copy of a text that a copy restored here holds already: nothing
     -- more to show (it stays where it is)
@@ -997,13 +1044,14 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
       continue
     let np := (p.parent.getD d) / untitledName b.root name
     let ok ← try
-        discard <| Ideil.Rt.IO.writeDurable np b.encode.toUTF8
+        let some o ← ours? np | pure false
+        discard <| o.writeDurable b.encode.toUTF8
         match ← readCopy np with
         | .ok (some back) => pure (back == b)
         | _ => pure false
       catch _ => pure false
     if ok then
-      try Ideil.Rt.IO.remove p catch _ => pure ()
+      if let some o ← ours? p then try o.remove catch _ => pure ()
       out := out.push { it with backup := b, copy := np.toString, disk := none, diskMtime := none }
     else
       refused := refused.push s!"{markName d p}: a second copy of one tab, kept where it is"
@@ -1018,8 +1066,9 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
     if i.foreignTo host then continue
     let names ← try Ideil.Rt.IO.listDir f catch _ => continue
     if names.all fun n => n.startsWith "." && n.endsWith ".tmp" then
-      for n in names do dropStaleTemp (f / n) now
-      try Ideil.Rt.IO.remove f catch _ => pure ()
+      for n in names do
+        if let some o ← ours? (f / n) then dropStaleTemp o now
+      if let some o ← ours? f then try o.removeDir catch _ => pure ()
   return (out, refused)
 
 end Ideil.Project.Recovery

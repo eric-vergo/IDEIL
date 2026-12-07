@@ -160,7 +160,7 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let x := d / "x"
   IO.FS.writeFile x "second damaged\n"
   IO.FS.writeFile (x.toString ++ ".bad") "first damaged\n"
-  Ideil.Project.Recovery.setAside x
+  if let some o ← Ideil.Project.Recovery.ours? x then Ideil.Project.Recovery.setAside o
   check "set aside: an earlier .bad is kept, the copy takes the next free name"
     ((← IO.FS.readFile (x.toString ++ ".bad")) == "first damaged\n" &&
       (← IO.FS.readFile (x.toString ++ ".2.bad")) == "second damaged\n" && !(← x.pathExists))
@@ -168,7 +168,7 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let y := d / "y"
   IO.FS.writeFile y "damaged\n"
   IO.setAccessRights d { user := { read := true, execution := true } }
-  Ideil.Project.Recovery.setAside y
+  if let some o ← Ideil.Project.Recovery.ours? y then Ideil.Project.Recovery.setAside o
   IO.setAccessRights d { user := { read := true, write := true, execution := true } }
   check "set aside: a copy that cannot be renamed stays where it is (never deleted)"
     ((← IO.FS.readFile y) == "damaged\n") ""
@@ -176,10 +176,12 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   -- a leftover temporary file of a write that never finished goes once it is old
   let old := d / ".c.5-0.tmp"
   IO.FS.writeFile old "half"
-  Ideil.Project.Recovery.dropStaleTemp old ((← Ideil.Project.Recovery.nowSeconds) + 3600)
+  if let some o ← Ideil.Project.Recovery.ours? old then
+    Ideil.Project.Recovery.dropStaleTemp o ((← Ideil.Project.Recovery.nowSeconds) + 3600)
   let young := d / ".c.6-0.tmp"
   IO.FS.writeFile young "half"
-  Ideil.Project.Recovery.dropStaleTemp young (← Ideil.Project.Recovery.nowSeconds)
+  if let some o ← Ideil.Project.Recovery.ours? young then
+    Ideil.Project.Recovery.dropStaleTemp o (← Ideil.Project.Recovery.nowSeconds)
   check "durable: an old leftover temporary file is removed, a young one (a write in progress) kept"
     (!(← old.pathExists) && (← young.pathExists)) ""
   IO.FS.removeFile young

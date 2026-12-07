@@ -209,6 +209,95 @@ def orderChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
+/-! ## Another computer's copies at a start and at a save -/
+
+/-- At a start on computer B, each of another computer's copies stays: one that the marker names,
+an older one with the text of the newest copy of its place, and this computer's older copy when the
+newest copy of its place is another computer's; File ▸ Restore from Recovery Copy of another
+computer's copy, then a save of the file, leaves that copy too. -/
+def foreignStartChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  try
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    let root ← Ideil.Project.ConfigDir.canonical proj.toString
+    let fileAt (n : String) : IO String := do
+      IO.FS.writeFile (proj / n) "def x := 1\n"
+      Ideil.Project.Recovery.canonicalOf (proj / n)
+    let aDir (rdir : System.FilePath) := rdir / s!"inst-{hostA}-7-1-0000abcd"
+    -- an ended instance of this computer (B): pid 7 did not start at time 1
+    let bDir (rdir : System.FilePath) := rdir / s!"inst-{hostB}-7-1-0000beef"
+    -- 1. the marker names another computer's copy: it stays
+    let rdir := tmp / "recover-marked"
+    Ideil.Project.Recovery.dirOverride.set (some rdir)
+    startOn hostB
+    let c ← plant (aDir rdir) (← fileAt "m.lean") root "-- A's text\n" 5
+    let line := match ← Ideil.Project.Recovery.readCopy c with
+      | .ok (some b) => Ideil.Project.Recovery.markLine (Ideil.Project.Recovery.markName rdir c) b
+      | _ => ""
+    discard <| Ideil.Project.Recovery.writeMarker rdir #[line]
+    discard <| Ideil.Project.Recovery.loadFor root
+    check "foreign at a start: a copy of another computer that the marker names stays"
+      (!line.isEmpty && (← c.pathExists)) line
+    -- 2. an older copy of another computer with the newest copy's text: it stays
+    let rdir := tmp / "recover-same"
+    Ideil.Project.Recovery.dirOverride.set (some rdir)
+    startOn hostB
+    let canon ← fileAt "s.lean"
+    let older ← plant (aDir rdir) canon root "-- the same text\n" 1
+    let newer ← plant (bDir rdir) canon root "-- the same text\n" 2
+    let (items, _) ← Ideil.Project.Recovery.loadFor root
+    check "foreign at a start: an older copy of another computer with the newest copy's text stays"
+      ((← older.pathExists) && (← newer.pathExists) && items.size == 1) s!"{items.size}"
+    -- 3. this computer's older copy, when the newest copy is another computer's: it stays
+    let rdir := tmp / "recover-local"
+    Ideil.Project.Recovery.dirOverride.set (some rdir)
+    startOn hostB
+    let canon ← fileAt "l.lean"
+    let localOld ← plant (bDir rdir) canon root "-- kept text\n" 1
+    let foreignNew ← plant (aDir rdir) canon root "-- kept text\n" 2
+    discard <| Ideil.Project.Recovery.loadFor root
+    check "foreign at a start: this computer's older copy stays when the newest is another \
+      computer's" ((← localOld.pathExists) && (← foreignNew.pathExists)) ""
+    -- the one gate of every change by path: another computer's copy and folder are refused
+    let refusedC := (← Ideil.Project.Recovery.ours? foreignNew).isNone
+    let refusedF := (← Ideil.Project.Recovery.ours? (aDir rdir)).isNone
+    let acceptedL := (← Ideil.Project.Recovery.ours? localOld).isSome
+    let wrote ← try Ideil.Project.Recovery.writeChecked foreignNew "x".toUTF8; pure true
+      catch _ => pure false
+    check "foreign: another computer's copy and folder cannot be changed (ours? refuses them, a \
+      write throws and leaves the copy), this computer's can"
+      (refusedC && refusedF && acceptedL && !wrote &&
+        (← IO.FS.readFile foreignNew).endsWith "-- kept text\n")
+      s!"{refusedC} {refusedF} {acceptedL} {wrote}"
+    -- 4. File ▸ Restore from Recovery Copy of another computer's copy, then a save
+    let rdir := tmp / "recover-told"
+    Ideil.Project.Recovery.dirOverride.set (some rdir)
+    startOn hostB
+    let r := proj / "r.lean"
+    IO.FS.writeFile r "def r := 1\n"
+    let tr ← Stub.new 60 12
+    let some sh ← stepKeys tr { st := ← initialState #[r] "" 60 12 }
+      | check "foreign at a save: B starts" false ""
+    -- A writes its copy while B runs, so B's start did not restore it
+    let ca ← plant (aDir rdir) (← Ideil.Project.Recovery.canonicalOf r) root "def r := 2\n" 9
+    let mut cur ← runJob {} sh (.readRecovery r)
+    for _ in [0:50] do
+      if cur.st.cur.buf.lines == #["def r := 2"] then break
+      IO.sleep 10
+      let some s2 ← stepKeys tr cur | break
+      cur := s2
+    let loaded := cur.st.cur.buf.lines == #["def r := 2"]
+    let told := (← toldCopies.get).contains ca
+    let some after ← stepKeys tr cur #[.ctrl 's'] | check "foreign at a save: B saves" false ""
+    discard <| stepCopies tr after
+    check "foreign at a save: Restore from Recovery Copy loads another computer's copy, and a save \
+      of the file leaves that copy" (loaded && told && (← IO.FS.readFile r) == "def r := 2\n" &&
+        (← ca.pathExists))
+      s!"loaded {loaded}, told {told}, file {← IO.FS.readFile r}, copy kept {← ca.pathExists}"
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
 /-! ## 4 and 5. The instance's folder removed, a folder flush that fails -/
 
 /-- A removed instance folder is held again at the next write; a write whose folder flush fails
@@ -256,6 +345,7 @@ def run (check : Check) : IO Unit := do
     nameChecks check
     oddChecks check
     orderChecks check
+    foreignStartChecks check
     heldChecks check
   finally
     Ideil.Project.Recovery.startOver
