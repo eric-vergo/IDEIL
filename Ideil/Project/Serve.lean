@@ -745,7 +745,7 @@ def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs)
 
 /-- The request targets of the chapter's pages `pages` (paths below the chapter folder, each
 `index.html` or `<group>/index.html`, with their bytes) for the token `token` and the path `rel` of
-the chapter folder below it (`Proved-Properties/`, or `manual/Proved-Properties/` with the books):
+the chapter folder below it (`Proved-Properties/`, after the manual's mount with the books):
 the page `index.html` is asked for as `/<token>/<rel>` and `/<token>/<rel>index.html`, a page
 `<group>/index.html` as `/<token>/<rel><group>/` and `/<token>/<rel><group>/index.html`. -/
 def chapterTargets (token rel : String) (pages : Array (String × ByteArray)) :

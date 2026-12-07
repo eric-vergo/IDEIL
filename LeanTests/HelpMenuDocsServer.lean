@@ -296,6 +296,13 @@ private def chapter (check : Check) : IO Unit := do
           (tq.splitOn "LATER").length == 1
       check "chapter origin: every other path goes to the manual's server, no file is read there"
         redirects ""
+      -- without its token, or with another, the origin refuses and names no other server
+      let mut tokenless := true
+      for t in ["", "x/", s!"{srv.token}/", "other/"] do
+        let (q, tq) ← curlHead s!"http://127.0.0.1:{chs.port}/{t}Proved-Properties/G/"
+        tokenless := tokenless && q == "403" && (tq.splitOn "Location:").length == 1 &&
+          (tq.splitOn "SNAPGROUP").length == 1
+      check "chapter origin: a request without its token gets 403 and no redirect" tokenless ""
       -- the page's answer depends on the request line alone: a head of any size or encoding
       let big := String.ofList (List.replicate 70000 'c')
       let cc ← Ideil.Rt.IO.spawnUngated

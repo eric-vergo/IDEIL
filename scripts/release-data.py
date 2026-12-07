@@ -1793,14 +1793,14 @@ def selftest():
                  "/usr/bin/awk -f prog.awk x", ". /tmp/computed", 'source "$x/thing"',
                  'here="$(/usr/bin/mktemp -d)"; source "$here/x.sh"', 'PY=(/usr/bin/python3 -c)',
                  '"${PY[@]}" "print(1)"']
-        accepted = ["f() { :; }", "trap f EXIT", "trap - INT", '/usr/bin/python3 -I -S "$here/x.py"',
+        accepted = ["f() { :; }", "trap f EXIT", "trap - INT", '/usr/bin/python3 -I -S "$here/tree-export.py"',
                     "/usr/bin/python3 --version",
                     "/usr/bin/awk -v k=1 '$1 == k || $2 == k { print $2 }' x",
-                    'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"', 'source "$here/lib.sh"']
+                    'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"', 'source "$here/release-lib.sh"']
         with open(s, "w") as f:
             f.write("\n".join(forms + accepted) + "\n")
         with open(b, "w") as f:
-            f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\nscripts/x.py\nscripts/lib.sh\n")
+            f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\nscripts/tree-export.py\nscripts/release-lib.sh\n")
         probs, _ = tool_problems(b, [s])
         flines = {int(p.split(":")[1]) for p in probs if not p.endswith("tool list") and "without an absolute" not in p}
         expect("every form that runs a string as code or a file named at run time is named on its line, "
@@ -1814,24 +1814,24 @@ def selftest():
                   "/usr/bin/sandbox-exec -f p.sb /bin/bash -c x", "/usr/bin/nohup sh -c x", "/usr/bin/nohup /bin/sh -c x",
                   'source "$here/../x.sh"', 'source "$here/other.sh"', "/usr/bin/python3 -I -S /tmp/evil.py",
                   "/usr/bin/python3 -I -S -- x.py", "/usr/bin/python3 -IS x.py",
-                  "/usr/bin/python3 -I -S -X importtime \"$here/x.py\"", "/usr/bin/sed -e 'e date' x",
+                  "/usr/bin/python3 -I -S -X importtime \"$here/tree-export.py\"", "/usr/bin/sed -e 'e date' x",
                   "/usr/bin/sed 'w /tmp/out' x", "/usr/bin/sed 's/a/b/w /tmp/out' x", "/usr/bin/sed -i '' 's/a/b/' x",
                   '/usr/bin/sed "s|^|$f|" x', "/usr/bin/awk 'BEGIN { print \"x\" > \"/tmp/out\" }'",
                   "/usr/bin/awk -v x=1 'BEGIN { while ((getline l < \"/tmp/f\") > 0) print l }'",
                   '/usr/bin/awk "{ print $1 }" x', "/usr/bin/env -i HOME=/x /bin/bash -c x",
                   "/usr/bin/xargs -0 /bin/sh -c x", "exec /bin/sh -c 'x'", "command -p /bin/sh -c 'x'",
                   "/usr/bin/env -S 'sh -c x'", "/bin/bash"]
-        fine = ['/bin/bash "$here/lib.sh" a', "/bin/bash scripts/lib.sh", '/bin/bash "$root/scripts/lib.sh"',
+        fine = ['/bin/bash "$here/release-lib.sh" a', "/bin/bash scripts/release-lib.sh", '/bin/bash "$root/scripts/release-lib.sh"',
                 "/usr/bin/python3 -I -S - <<'PY'\nx = 1\nPY", "/usr/bin/sed -n '1s/^# id: //p' m",
                 "/usr/bin/sed 's|/|--|g; s|:|---|g' m", "/usr/bin/sed -n '/^a/,/b$/p' m", "/usr/bin/sed '/^$/d' m",
                 "/usr/bin/awk '$1 >= 2 { print $1 }' m", 't=$(( $(/bin/date +%s) - 1 ))',
-                '/usr/bin/env -i HOME=/x /usr/bin/python3 -I -S "$here/x.py"']
+                '/usr/bin/env -i HOME=/x /usr/bin/python3 -I -S "$here/tree-export.py"']
         with open(s, "w") as f:
             f.write("\n".join(closed + fine) + "\n")
         with open(b, "w") as f:
             f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\n#tool /bin/bash\n#tool /usr/bin/env\n"
                     "#tool /usr/bin/xargs\n#tool /usr/bin/sed\n#tool /usr/bin/sandbox-exec\n#tool /usr/bin/nohup\n"
-                    "#tool /bin/date\n#tool /usr/bin/perl\nscripts/x.py\nscripts/lib.sh\n")
+                    "#tool /bin/date\n#tool /usr/bin/perl\nscripts/tree-export.py\nscripts/release-lib.sh\n")
         probs, _ = tool_problems(b, [s])
         clines = {int(p.split(":")[1]) for p in probs if p.startswith("s.sh:")}
         expect("every closed-form plant is named on its line (launchers, shells, Python, sed, awk, arithmetic, "
