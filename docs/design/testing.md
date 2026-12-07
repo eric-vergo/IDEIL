@@ -143,9 +143,10 @@ they are posted into the app's own queue, never to the system.
 the checkout (`scripts/fresh-binary.sh`: Lake's trace for a build's binary; the normalised hash of a
 fresh GUI build for a copy; the bundle's source and output manifests for a bundle's program). A fresh
 verdict is cached under a key of every source the build can read that `git diff` does not report: the
-commit and the diff, the content of untracked and of ignored Lean, C and Objective-C sources outside
-the `.lake` folders, the content of files the index marks assume-unchanged or skip-worktree, and per
-package of `.lake/packages` its revision, diff, untracked sources and marked files. Its self-test
+commit and the diff, the content of untracked Lean, C and Objective-C sources and of ignored ones at
+the checkout's top and in the folders that hold its tracked sources, outside the `.lake` folders, the
+content of files the index marks assume-unchanged or skip-worktree, and per package of
+`.lake/packages` its revision, diff, untracked sources and marked files. Its self-test
 changes each of these in a scratch repository and requires a new key.
 
 **No Apple Events from test instances.** The checks that start a real visible instance

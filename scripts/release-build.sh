@@ -646,17 +646,17 @@ PY
   [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
   # --log FILE: the run's whole output also in the new FILE, with the run's own exit status (a
   # failing run fails through it), and an existing FILE refused and left as it was
-  out="$(cd "$T" && /usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/run.log" \
+  out="$(cd "$T" && /usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/failing.log" \
     --final-check x y z 0000000000000000000000000000000000000000 "$T/fc/phase-a.manifest" 2>&1)"; rc=$?
-  [ "$rc" = 1 ] && [ "$(/bin/cat "$T/run.log")" = "$out" ] \
+  [ "$rc" = 1 ] && [ "$(/bin/cat "$T/failing.log")" = "$out" ] \
     && case "$out" in *"release-build: FAIL (this checkout does not hold the commit"*) ;; *) false ;; esac \
     || { echo "selftest: --log changed a failing run's status or output (status $rc): $out"; bad=1; }
-  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/run2.log" --trusted-digest HEAD 2>&1)"; rc=$?
-  [ "$rc" = 0 ] && [ "$(/bin/cat "$T/run2.log")" = "$out" ] \
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/passing.log" --trusted-digest HEAD 2>&1)"; rc=$?
+  [ "$rc" = 0 ] && [ "$(/bin/cat "$T/passing.log")" = "$out" ] \
     && case "$out" in "release-build: trusted base "*) ;; *) false ;; esac \
     || { echo "selftest: --log changed a passing run's status or output (status $rc): $out"; bad=1; }
-  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/run.log" --trusted-digest HEAD 2>&1)"; rc=$?
-  [ "$rc" = 2 ] && [ "$(/usr/bin/tail -n 1 "$T/run.log")" != "$(/usr/bin/tail -n 1 "$T/run2.log")" ] \
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/failing.log" --trusted-digest HEAD 2>&1)"; rc=$?
+  [ "$rc" = 2 ] && [ "$(/usr/bin/tail -n 1 "$T/failing.log")" != "$(/usr/bin/tail -n 1 "$T/passing.log")" ] \
     || { echo "selftest: --log wrote over an existing file (status $rc): $out"; bad=1; }
   # --final-check runs only from the release's checkout of the commit (checkout_is): a checkout that
   # holds the commit with another commit checked out, a changed trusted script and a changed

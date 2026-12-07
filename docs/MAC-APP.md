@@ -69,7 +69,7 @@ published, with a hash known before anything is built. `scripts/release-build.sh
 from the published tree (`scripts/release-tree.sh`) and builds from it:
 
 ```
-bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DATE \
+bash scripts/release-build.sh --log release.log <empty folder> --name NAME --email EMAIL --date DATE \
      [--books DIR | --no-books] [--no-docs] [--generator-sources LIST | --no-generator] \
      [--packages-from CHECKOUT] [--phase-a-builds CHECKOUT]
 ```
@@ -129,9 +129,11 @@ A different digest means the scripts that judged this release are not the review
    executable and of the image. Last, after its clean-up, it runs `--final-check` (below) on the image
    and on the bundle, as an operator runs it afterwards.
 
-The script pushes nothing, adds no remote, installs nothing and never opens the app. Run it with its
-output saved (`bash scripts/release-build.sh … 2>&1 | tee release.log`). Publishing is then done by
-hand: push that one commit (the folder's `main`, a commit without a parent) to the public repository
+The script pushes nothing, adds no remote, installs nothing and never opens the app. Run it with
+`--log release.log` as its first option, as above: its whole output then also goes into
+`release.log` (a new file; an existing one is refused), and its exit status stays the release's own.
+Publish only when the command exits with status 0 and the last line of `release.log` starts with
+`release-build: DONE`. Publishing is then done by hand: push that one commit (the folder's `main`, a commit without a parent) to the public repository
 under a tag of its own; make a release of that tag whose notes name the commit and its source tree
 (the `tree` line the script prints, which the chapter's first page also names); and attach to it the
 image, its `.sha256` and `release.log` (the trusted-base digest, the commit, the tree, the seal, the
@@ -139,7 +141,9 @@ binary's and the image's hashes, the final verification and its run again). The 
 phase-A manifest in its logs folder, so `bash scripts/release-build.sh --final-check <image or
 bundle> <sealed directory> <seal digest> <commit> <logs>/phase-a.manifest`, run from the release
 checkout while the sealed directory exists, repeats the final verification; the script prints that
-command.
+command. It runs only in a checkout that has the commit checked out, with every file of the trusted
+base and `manual/proved-chapter.json` as the commit has them: it refuses another checked-out commit
+and a changed file before it checks anything.
 The bundle is signed ad hoc; a signature with a Developer ID and notarization
 are not part of this script (they need a Developer ID certificate, and re-signing changes the image's
 hash, so they come before the image is published). The bundled programs are the bytes the proofs check
@@ -160,7 +164,8 @@ chapter's first page names the source tree, the release notes name the commit, a
 that commit `python3 -I -S scripts/proved-pages.py same <app>/Contents/Resources/docs/html-multi
 manual/proved-chapter.json --origin release --tree <tree>` compares every file of the app's chapter
 with the pages that file gives, and `bash scripts/proofs-check.sh` checks that file against a new
-sealed build. The pages of each group are byte for byte those of the chapter published for the same
+sealed build (the steps and what each needs: [Check the proved chapter
+yourself](#check-the-proved-chapter-yourself)). The pages of each group are byte for byte those of the chapter published for the same
 source tree; the first page differs in its first paragraph, which names who wrote the pages. The
 chapter's first page says all this. Every other page of the manual is documentation, not a checked claim (a page can show a link named
 "Proved Properties" that goes elsewhere, or a check mark in its own content). Only the release carries
@@ -176,6 +181,56 @@ IDEiL's signs, and an ad hoc signed program with the hardened runtime refuses al
 The test flavour keeps the plain ad hoc signature (its suites insert a guard library). A Developer ID
 signature must keep the same options and entitlements. `--no-books` leaves the book out
 (the release has no other way to the built Reference than `--books DIR`).
+
+## Check the proved chapter yourself
+
+A reader of a release checks its Proved Properties chapter from the public source, in two parts: the
+app's chapter against the committed verdict file `manual/proved-chapter.json`, and that file against a
+new sealed build of the same source.
+
+What you need:
+
+- a Mac with Apple silicon, macOS and the Xcode command line tools (`xcode-select --install`): the
+  sealed build compiles C with `/usr/bin/cc` and the SDK that `xcrun` finds;
+- git, `python3` (the command line tools have both) and the network, for the clone and the packages;
+- elan, with the Lean toolchain that the commit's `lean-toolchain` names installed in `~/.elan` (the
+  default place). The sealed build compares every file of that toolchain with
+  `scripts/toolchain-pins.txt` before it runs any of them, and stops with each file that differs,
+  is missing or is extra named;
+- the app of the release (below, `<app>` is its path, for example `/Applications/IDEiL.app`), the
+  commit that the release notes name, and the source tree that the chapter's first page names.
+
+The commands, in order, in a new folder:
+
+```
+git clone https://github.com/eric-vergo/IDEIL.git ideil-check
+cd ideil-check
+git checkout --detach <commit>
+git rev-parse 'HEAD^{tree}'
+elan toolchain install "$(cat lean-toolchain)"
+bash scripts/fetch-packages.sh
+python3 -I -S scripts/proved-pages.py same <app>/Contents/Resources/docs/html-multi \
+  manual/proved-chapter.json --origin release --tree <tree>
+bash scripts/proofs-check.sh
+```
+
+- `git rev-parse` prints the source tree: it must be the tree that the chapter's first page names.
+- `scripts/fetch-packages.sh` makes `.lake/packages/<name>` for each git package of `lake-manifest.json`:
+  a new git repository with every object of the pinned revision and its history, fetched from the
+  manifest's URL (a partial clone that `lake build` made is completed; any other folder there is
+  refused and left as it is). It prints each package with its URL, revision and size, then checks the
+  folders as the sealed build does and ends `fetch-packages: PASS`. The script is a convenience for the
+  reader, outside the trusted base: the sealed build checks the packages again itself (`git fsck
+  --strict` at the pinned revision on a copy of their objects, and the digests of their lakefiles and
+  manifests in `scripts/dependency-pins.txt`). A partial clone does not pass that check, so the sealed
+  build cannot use the folders that `lake build` alone makes.
+- `proved-pages.py same` passes with the line `proved-pages: every page of Proved-Properties/ is the
+  verdict's, and no other file or folder is there`.
+- `scripts/proofs-check.sh` makes the sealed build in a new private folder under the account's
+  temporary folder (`getconf DARWIN_USER_TEMP_DIR`), with no network, and removes it at the end. A
+  pass prints `proofs: the generated files equal the verdict's (manual/Manual/ProvedProperties.lean
+  manual/proved.tsv manual/proved-subjects.tsv manual/proved-chapter.json)` and ends with the line
+  `proofs: PASS (sealed <digest>)`.
 
 ## What is inside
 

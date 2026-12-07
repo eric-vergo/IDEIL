@@ -764,7 +764,14 @@ scripts", below).
   --tree <tree>`, from the release checkout). `--final-check` repeats the final verification on a
   bundle or an image afterwards, from the release checkout while the sealed directory exists, with
   the phase-A manifest the release keeps in its logs folder; the release prints the command and,
-  after its clean-up, runs it once itself on the image and on the bundle.
+  after its clean-up, runs it once itself on the image and on the bundle. It refuses a checkout whose
+  HEAD is not the commit, or whose trusted files or `manual/proved-chapter.json` differ from the
+  commit's (compared byte for byte, so no git setting or index mark hides a change), because the
+  reader's check reads those files from the working tree. `--log FILE`, given first, copies the run's
+  whole output into a new file while the exit status stays the run's own (the copy runs outside the
+  clean environment, beside the run, not after it); the self-test runs a failing and a passing run
+  through it and requires both statuses, and requires the order of the final verification's steps,
+  the reader's check inside it, and the final check run again after the clean-up.
 - **The comparison across signing.** A program in the bundle is stamped (the identity slot) and signed;
   its sealed file is linker-signed. `scripts/build-manifest.py normal` hashes the bytes before the code
   signature, the load commands included, with the fields that describe the signature zeroed
@@ -1446,6 +1453,18 @@ installation with the committed pins.
   folder). Rejected: either lets a step leave files outside its tree; phase A works in a copy of
   the checkout instead, as a release does.
 
+- **The reader's package folders prepared by `proofs-check.sh --fetch-packages`.** It would put code
+  that fetches from the network into a trusted script. Rejected for a separate script outside the
+  trusted base (`scripts/fetch-packages.sh`): the sealed build trusts nothing it did, since it copies
+  only the folders' objects and runs `git fsck --strict` at the pinned revision on them. A partial
+  clone that Lake made for the same URL and revision is completed (`git fetch --refetch
+  --no-filter`, which fetches the revision's objects as a new clone does) rather than refused,
+  because a reader who ran `lake build` first has exactly such folders; any other folder is refused
+  and left as it is.
+- **`set -o pipefail` in the documented publishing command** instead of `--log`. It works only when
+  the operator types it into the same shell. Rejected for the option, whose status is the run's
+  whatever the shell.
+
 - **Dropping the printing step's initializers.** Printing the statements from an import of `Init`
   without its extensions would run no initializer at all, but the tables the printing step copies
   (delaborators, unexpanders, formatters, parenthesizers, the parser tables, coercions) are states of
@@ -1709,7 +1728,8 @@ The guarantee rests on these, and on nothing else the check could read:
    `scripts/docs-build.sh`, `scripts/books-build.sh`, `scripts/generator-build.sh` and what they run):
    they produce data and the generator library, and cannot write the sealed directory, the toolchain
    or the bundle. Outside it too: the product's own source (the walked code, which the check judges
-   only by its theorems), and so everything the app does at run time; the app draws no mark and no
+   only by its theorems), and so everything the app does at run time; and `scripts/fetch-packages.sh`,
+   which prepares a reader's package folders (the sealed build checks the packages itself); the app draws no mark and no
    words about the chapter, and the release's claim rests on nothing it shows. Neither
    `scripts/crashpad-off.sh` nor `scripts/home-isolate.sh` runs in or around
    phases B and C: `scripts/bundle-app.sh` sources them only after its assembly, and re-executes

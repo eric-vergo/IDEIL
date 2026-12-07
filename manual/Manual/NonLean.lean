@@ -1372,15 +1372,18 @@ file := "Build-bundle-and-gate-scripts"
   digest in the seal and its signature flags and entitlements, the data against the manifest of
   phase A, the chapter against the verdict (also with the reader's command that the chapter's first
   page gives), and the same check in the disk image. It keeps the manifest of phase A with its
-  logs, prints the --final-check command and runs it once after its clean-up. It pushes and
-  installs nothing.
+  logs, prints the --final-check command and runs it once after its clean-up. The --final-check
+  command runs only in a checkout that has the commit checked out, with the trusted files and
+  `manual/proved-chapter.json` of the commit. With --log FILE first, the whole output also goes
+  into a new file, and the exit status stays that of the run. It pushes and installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
 
-  License: Apache-2.0. The file defines `trusted_base`, `usage`, `fail`, `step`, `clean_git`,
-  `size_hash`, `sha`, `normal`, `seal_line`, `pa_run`, `take`, `final_check`, `finish`, `sign_one`,
-  `selftest`, `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`.
+  License: Apache-2.0. The file defines `clean_start`, `trusted_base`, `usage`, `fail`, `step`,
+  `clean_git`, `size_hash`, `sha`, `normal`, `seal_line`, `pa_run`, `take`, `final_check`,
+  `finish`, `sign_one`, `selftest`, `scratch_git`, `repo_git`, `blob_id`, `checkout_is`,
+  `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`.
 
 : `scripts/release-check.sh` (code)
 

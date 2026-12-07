@@ -96,7 +96,11 @@ ORIGINS = {
                "python3 -I -S scripts/proved-pages.py same "
                "IDEiL.app/Contents/Resources/docs/html-multi manual/proved-chapter.json "
                "--origin release --tree {tree} (with the path of your copy of the app), and run "
-               "bash scripts/proofs-check.sh to check that file against a new sealed build. The pages "
+               "bash scripts/proofs-check.sh to check that file against a new sealed build. This "
+               "second check needs macOS with the Xcode command line tools and the Lean toolchain that "
+               "lean-toolchain names, installed with elan. It also needs full git clones of the "
+               "packages in lake-manifest.json: bash scripts/fetch-packages.sh makes them. The file "
+               "docs/MAC-APP.md in the source gives all the steps. The pages "
                "of each group are also the same as those of the published chapter for the same source "
                "tree; this first page differs in its first paragraph.",
     "bundle": "The bundle script wrote this page and the pages of each group from the verdict of "
@@ -637,11 +641,16 @@ def selftest():
         firsts = {o: html.unescape(pages_of(load(c), o, tree if o == "release" else None)["index.html"].decode())
                   for o in ORIGINS}
         expect("the release's first page names its source tree and the reader's own check: the command "
-               "of same and proofs-check.sh, the group pages shared with the site's, the app making no claim",
+               "of same and proofs-check.sh with what the second check needs and where the steps are, the "
+               "group pages shared with the site's, the app making no claim",
                f"the source tree {tree}." in firsts["release"]
                and "python3 -I -S scripts/proved-pages.py same IDEiL.app/Contents/Resources/docs/html-multi "
                f"manual/proved-chapter.json --origin release --tree {tree}" in firsts["release"]
-               and "bash scripts/proofs-check.sh" in firsts["release"]
+               and "and run bash scripts/proofs-check.sh to check that file against a new sealed build. "
+               "This second check needs macOS with the Xcode command line tools and the Lean toolchain "
+               "that lean-toolchain names, installed with elan. It also needs full git clones of the "
+               "packages in lake-manifest.json: bash scripts/fetch-packages.sh makes them. The file "
+               "docs/MAC-APP.md in the source gives all the steps." in firsts["release"]
                and "this first page differs in its first paragraph" in firsts["release"]
                and "the app makes no claim of its own" in firsts["release"])
         expect("the scope sentence names the folder, not a menu, on every origin",

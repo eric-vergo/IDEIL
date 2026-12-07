@@ -146,7 +146,11 @@ tag := "help-menu"
   and the release notes name the commit. In a checkout of that commit, run
   `python3 -I -S scripts/proved-pages.py same` on the folder `Contents/Resources/docs/html-multi`
   of the app, with `manual/proved-chapter.json --origin release --tree` and the source tree. Then
-  run `bash scripts/proofs-check.sh` to check that file against a new sealed build. The pages of
+  run `bash scripts/proofs-check.sh` to check that file against a new sealed build. This second
+  check needs macOS with the Xcode command line tools and the Lean toolchain that
+  `lean-toolchain` names, installed with elan. It also needs full git clones of the packages in
+  `lake-manifest.json`. Run `bash scripts/fetch-packages.sh` to make them before the check. The
+  file `docs/MAC-APP.md` in the source gives all the steps. The pages of
   each group are also the same as the pages of the published chapter for the same source tree. The
   first page differs in its first paragraph. The first page of the chapter says who wrote it.
   In a bundle of a checkout or a test bundle, it says that the bundle is not a release. A page can
