@@ -122,6 +122,16 @@ def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
         start reads"
         (Ideil.Project.Recovery.goodHostId x && x == y && now == x && left == #["id"])
         s!"{x} {y} {now} {left}"
+    -- a start that read a damaged file, while another wrote a good id there before it set the file
+    -- aside, puts that id back
+    let g2 := tmp / "taken" / "host" / "id"
+    IO.FS.createDirAll (g2.parent.getD tmp)
+    IO.FS.writeFile g2 "0123456789abcdef\n"
+    let moved ← Ideil.Project.Recovery.setAsideDamagedId g2
+    let back ← try pure (← IO.FS.readFile g2).trimAscii.toString catch _ => pure ""
+    let left2 := (← System.FilePath.readDir (g2.parent.getD tmp)).map (·.fileName)
+    check "computer's id: a good id set aside by a start that read a damaged file is put back"
+      (!moved && back == "0123456789abcdef" && left2 == #["id"]) s!"{moved} {back} {left2}"
     -- two starts at once on one damaged file end with one id (many rounds, four starts each)
     let mut agree := true
     let mut seen := ""
