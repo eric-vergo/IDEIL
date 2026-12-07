@@ -69,7 +69,7 @@ def niceLevel : IO Nat := do
 reading. -/
 def waitFor (pid : Nat) (ok : Array Nat → Bool) (ms : Nat := 3000) : IO (Array Nat) := do
   let last ← IO.mkRef (← priorities pid)
-  discard <| LeanTests.Support.waitUntil (stepMs := 50) (limitMs := ms) do
+  LeanTests.Support.waitUntil (stepMs := 50) (limitMs := ms) do
     let p ← last.get
     if ok p && !p.isEmpty then return true
     last.set (← priorities pid)

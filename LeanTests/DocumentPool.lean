@@ -178,12 +178,14 @@ def pollOnce (hk : Hooks) (s : State) (seen : IO.Ref Seen) : IO Unit := do
       return v
 
 /-- Polls `hk` with state `s` every 20 ms, folding the updates for `s`'s document into `seen`,
-until `done` holds or `ms` passed; whether it held. -/
+until `done` holds or `ms` passed; then whether `done` holds of `seen` (a read of the state the
+polls left, made after the wait). -/
 def pollUntil (hk : Hooks) (s : State) (seen : IO.Ref Seen) (done : Seen → Bool)
-    (ms : Nat := 60000) : IO Bool :=
+    (ms : Nat := 60000) : IO Bool := do
   LeanTests.Support.waitUntil (stepMs := 20) (limitMs := ms) do
     pollOnce hk s seen
     return done (← seen.get)
+  return done (← seen.get)
 
 /-- Polls `hk` with state `s` every 20 ms, folding the updates into `seen` (the bridge parks a
 worker only in its polls), until the priorities of process `pid` satisfy `ok` or `ms` passed; the

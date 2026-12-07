@@ -347,8 +347,12 @@ CLOCKS = re.compile(r"\b(?:monoMsNow|monoNanosNow|getNumHeartbeats|Timestamp\.no
                     r"procStart|NativeView\.stamps|FrameTrace\.stamp|FrameTrace\.liveStamp)\b")
 # Clocks that are not a clock call, where a simple exact pattern finds them: a process that prints the time
 # (`date`), a file's modification time read as a time (`metadata`'s `modified.sec`), and a loop that counts its
-# sleeps on one line. A loop that counts sleeps over several lines is not found (docs/design/testing.md).
-OTHER_CLOCKS = re.compile(r'\.modified\.(?:sec|nsec)\b|\bIO\.sleep\b[^\n]*\+ 1\b|\(· \+ 1\)[^\n]*\bIO\.sleep\b')
+# sleeps on one line (`+ 1`, `.succ` or `Nat.succ` on the line of an `IO.sleep`). This last one is a pattern, not
+# a rule: a count of sleeps kept on another line or in another def is not found (docs/design/testing.md, "What
+# the clock rule does not see").
+_COUNT = r"(?:\+ ?1\b|\.succ\b|\bNat\.succ\b)"
+OTHER_CLOCKS = re.compile(r"\.modified\.(?:sec|nsec)\b|\bIO\.sleep\b[^\n]*" + _COUNT + "|" + _COUNT +
+                          r"[^\n]*\bIO\.sleep\b")
 # the same in the raw source, where a string's contents count: a process that prints the time
 DATE_PROCESS = re.compile(r'\bcmd := "(?:/bin/|/usr/bin/)?date"')
 # the one form a test may use the random bit of the support module in: bound to a name
@@ -747,6 +751,10 @@ def sleepCount (check : Check) : IO Unit := do
   let n ← IO.mkRef 0
   while !(← flag.get) do IO.sleep 1; n.modify (· + 1)
   check "sleep count" ((← n.get) < 5) ""
+def sleepSucc (check : Check) : IO Unit := do
+  let n ← IO.mkRef 0
+  for _ in [0:9] do n.modify Nat.succ; IO.sleep 1
+  check "sleep count by succ" ((← n.get) < 5) ""
 def stdTime (check : Check) : IO Unit := do
   let t ← Std.Time.Timestamp.now
   check "std time" (t.toSecondsSinceUnixEpoch > 0) ""
@@ -774,13 +782,15 @@ def timing (check : Check) : IO Unit := do
   dateProc check
   mtimeClock check
   sleepCount check
+  sleepSucc check
   stdTime check
   aliasClock check
 def goodTiming (check : Check) : IO Unit := do
   let (n, ms, _) ← LeanTests.Support.timedPure fun _ => 3
   LeanTests.Support.boundCheck check "a bound" ms (.ofMs 5)
   check "the state of the same run" (n == 3) ""
-  discard <| LeanTests.Support.waitUntil (pure true) 100
+  LeanTests.Support.waitUntil (pure true) 100
+  LeanTests.Support.waitCheck check "a wait for a state" (pure true) 100
 end Plant
 """
 
@@ -849,7 +859,8 @@ def selftest_timing_stages(d):
         if any(x.startswith(clean) for x in found):
             bad.append("timing unit plant: a fault found in a clean line %s: %s" % (clean, found))
     for fn in ("ifThenCheckFalse", "mutAcc", "ifMutFalse", "getElapsed", "countPairUse", "clockThroughHelper",
-               "productClock", "sysNs", "dateProc", "mtimeClock", "sleepCount", "stdTime", "aliasClock"):
+               "productClock", "sysNs", "dateProc", "mtimeClock", "sleepCount", "sleepSucc", "stdTime",
+               "aliasClock"):
         if not any("(%s)" % fn in x for x in found):
             bad.append("timing unit plant: no clock read found in %s: %s" % (fn, found))
     for what, want in (("the recursor that opens a Span", "opened: opens a value"),

@@ -243,15 +243,17 @@ def alive (pid : Nat) : IO Bool := do
     | return false
   return !o.stdout.trimAscii.isEmpty
 
-/-- Polls every 20 ms until `done` holds of what is shown or `ms` passed; whether it held. -/
+/-- Polls every 20 ms until `done` holds of what is shown or `ms` passed; then whether `done`
+holds of what is shown (a read of the state the polls left, made after the wait). -/
 def pollUntil (hk : Hooks) (s : State) (seen : IO.Ref Shown) (done : Shown → Bool)
-    (ms : Nat := 60000) : IO Bool :=
+    (ms : Nat := 60000) : IO Bool := do
   LeanTests.Support.waitUntil (stepMs := 20) (limitMs := ms) do
     for u in ← hk.poll s do
       if u.path.any (· != s.doc.path) then continue
       if let some d := u.diagnostics then seen.modify ({ · with diags := some d.size })
       if let some l := u.engineLabel then seen.modify ({ · with label := l })
     return done (← seen.get)
+  return done (← seen.get)
 
 /-- The open file of a folder named through a symbolic link is deleted, restored and renamed
 outside IDEiL; its worker stays the pooled one throughout (module docstring, part 2). -/

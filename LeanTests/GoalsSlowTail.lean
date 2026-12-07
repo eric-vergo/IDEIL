@@ -47,7 +47,7 @@ def probe (eng : Engine) (path : System.FilePath) :
     IO (Bool × Option Nat × Option String × LeanTests.Support.Span) := do
   eng.openDoc path text
   -- the engine reaches the sleeping command (its progress line), at most 60 s
-  discard <| LeanTests.Support.waitUntil (do
+  LeanTests.Support.waitUntil (do
     let st ← eng.status
     return st.busy && st.progressLine.any (· ≥ 200)) 60000 20
   let st ← eng.status

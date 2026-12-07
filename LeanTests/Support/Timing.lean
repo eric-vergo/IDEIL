@@ -295,15 +295,31 @@ def timeOfPure {α : Type} (f : Unit → α) : IO (α × Span) := do
   return (a, t0.span (← Stamp.now))
 
 /-- Waits until `cond` holds, asking every `stepMs` milliseconds and at most `limitMs`
-milliseconds in all: whether it held. The wait is for a state; the limit only ends a wait that
-never sees it, and decides no bound. -/
-def waitUntil (cond : IO Bool) (limitMs : Nat) (stepMs : Nat := 10) : IO Bool := do
+milliseconds in all. It returns nothing: whether the state came before the limit depends on the
+wall time, so a test reads the state itself afterwards (an ordinary check of a state), or waits
+with `waitCheck`, which reports a wait that ended at its limit as a failed check. -/
+def waitUntil (cond : IO Bool) (limitMs : Nat) (stepMs : Nat := 10) : IO Unit := do
   let deadline := (← IO.monoMsNow) + limitMs
   repeat
-    if ← cond then return true
-    if (← IO.monoMsNow) ≥ deadline then return false
+    if ← cond then return
+    if (← IO.monoMsNow) ≥ deadline then return
     IO.sleep stepMs.toUInt32
-  return false
+  return
+
+/-- Waits as `waitUntil` does, then the check `name` through `check`: it holds when `cond` held
+before the limit. A wait that ended at the limit is an ordinary failed check, its detail
+`the state did not come within <limitMs> ms`, then `detail`; it is never named as a time bound
+(`timeBoundWords`), so no retry passes it. -/
+def waitCheck (check : Check) (name : String) (cond : IO Bool) (limitMs : Nat)
+    (stepMs : Nat := 10) (detail : Note := "") : IO Unit := do
+  let deadline := (← IO.monoMsNow) + limitMs
+  let mut came := false
+  repeat
+    if ← cond then came := true; break
+    if (← IO.monoMsNow) ≥ deadline then break
+    IO.sleep stepMs.toUInt32
+  let more := if detail.text.isEmpty then "" else s!"; {detail.text}"
+  check name came s!"the state did not come within {limitMs} ms{more}"
 
 /-- `0` or `1`, which the compiler cannot know: a unit sizes its work with it so that the work is
 not computed once at compile time. It is a random bit (`IO.getRandomBytes`), never a clock's, so

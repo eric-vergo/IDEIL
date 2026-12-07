@@ -201,8 +201,8 @@ def logEvent (dir : System.FilePath) (line : String) : IO Unit := do
   let h ← IO.FS.Handle.mk (dir / "lake.log") .append
   h.putStrLn line
 
-/-- Wait (at most `ms`) until `p` holds. -/
-def waitUntil (p : IO Bool) (ms : Nat := 20000) : IO Bool :=
+/-- Wait (at most `ms`) until `p` holds; the caller reads the state afterwards. -/
+def waitUntil (p : IO Bool) (ms : Nat := 20000) : IO Unit :=
   LeanTests.Support.waitUntil p ms (stepMs := 25)
 
 /-- Run `f` with the stand-in as `lake`, restoring the seam afterwards. -/
@@ -243,10 +243,12 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
     -- the second file: B's setup-file is held until the engine exists
     let (eb, ib) ← createSupervised (← LeanTests.Support.permit .engine) (root / "B.lean")
     logEvent tmp "engine started B.lean"
-    let started ← waitUntil (return (← logLines tmp).contains "start setup-file B.lean")
+    waitUntil (return (← logLines tmp).contains "start setup-file B.lean")
+    let started := (← logLines tmp).contains "start setup-file B.lean"
     IO.FS.writeFile (tmp / "release-B.lean") ""
+    if let some t := ib.check? then waitUntil (IO.hasFinished t)
     let done ← match ib.check? with
-      | some t => waitUntil (IO.hasFinished t)
+      | some t => IO.hasFinished t
       | none => pure false
     let ls ← logLines tmp
     check "second file: the engine starts before its setup-file returns"
@@ -262,8 +264,9 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
     -- the running engine pointed at a third file: judged behind it
     IO.FS.writeFile (tmp / "release-C.lean") ""
     let ic ← ib.recheck (← LeanTests.Support.permit .engine) (root / "C.lean")
+    if let some t := ic.check? then waitUntil (IO.hasFinished t)
     let doneC ← match ic.check? with
-      | some t => waitUntil (IO.hasFinished t)
+      | some t => IO.hasFinished t
       | none => pure false
     let vc ← ic.lateVerdict? (some (root / "C.lean"))
     check "switch to a third file: its own setup-file runs and is judged"
@@ -313,19 +316,21 @@ def restart (check : Check) : IO Unit := withTempDir fun tmp => do
       for u in ← hk.poll s do
         if let some d := u.diagnostics then diags.set (some d)
         if let some m := u.message then msgs.modify (·.push m)
-    let hasErr (p : Diag → Bool) : IO Bool := do
-      step
+    let errShown (p : Diag → Bool) : IO Bool := do
       return ((← diags.get).getD #[]).any fun d => d.severity == Ideil.UI.Severity.error && p d
-    let wrong ← waitUntil (hasErr (·.message.startsWith "unknown module prefix")) 60000
+    let prefixErr (d : Diag) : Bool := d.message.startsWith "unknown module prefix"
+    waitUntil (do step; errShown prefixErr) 60000
+    let wrong ← errShown prefixErr
     let wrongShown := (← diags.get).getD #[]
     IO.FS.writeFile (tmp / "release-B.lean") ""
-    let restarted ← waitUntil (do step; return (← msgs.get).any (·.contains "engine restarted"))
-      60000
+    waitUntil (do step; return (← msgs.get).any (·.contains "engine restarted")) 60000
+    let restarted := (← msgs.get).any (·.contains "engine restarted")
     diags.set none
-    let clean ← waitUntil (do
-        step
-        let some ds ← diags.get | return false
-        return !ds.any (·.severity == Ideil.UI.Severity.error) && !(← br.sh.opBusy.get)) 60000
+    let isClean : IO Bool := do
+      let some ds ← diags.get | return false
+      return !ds.any (·.severity == Ideil.UI.Severity.error) && !(← br.sh.opBusy.get)
+    waitUntil (do step; isClean) 60000
+    let clean ← isClean
     let ms ← msgs.get
     check "restart: the fast start first shows the import as missing"
       (c.isSome && wrong) s!"{repr wrongShown}"
@@ -376,12 +381,14 @@ def restartCheck (check : Check) : IO Unit := withTempDir fun tmp => do
       | none => #[]
     try
       hk.onOpen s
-      let first ← waitUntil (do step; return (← events.get).any isVerdict) 60000
+      waitUntil (do step; return (← events.get).any isVerdict) 60000
+      let first := (← events.get).any isVerdict
       IO.FS.writeFile (tmp / "release-B.lean") ""
-      let again ← waitUntil (do
-        step
+      let checkedAgain : IO Bool := do
         let after := labelsAfter (← events.get)
-        return after[0]? == some "check: -" && after.any isVerdict) 90000
+        return after[0]? == some "check: -" && after.any isVerdict
+      waitUntil (do step; checkedAgain) 90000
+      let again ← checkedAgain
       let es ← events.get
       check "restart with the checker on: the old check is not left shown, a new one runs"
         (first && (restartAt es).isSome && again) s!"first check {first}; {es}"

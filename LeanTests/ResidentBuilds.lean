@@ -41,7 +41,7 @@ open Ideil.Core Ideil.UI
 /-- Wait (up to `ms`) for a run to end; its exit code. The fake session answers in milliseconds;
 the bound only stops a hang (with three suites running at once, a first answer took over 10 s). -/
 def waitRun (r : Run) (ms : Nat := 60000) : IO (Option UInt32) := do
-  discard <| LeanTests.Support.waitUntil (do return (← r.exitCode.get).isSome) ms (stepMs := 20)
+  LeanTests.Support.waitUntil (do return (← r.exitCode.get).isSome) ms (stepMs := 20)
   r.exitCode.get
 
 /-- A fake `lake` speaking the session protocol. Every start and request is appended to `log`;

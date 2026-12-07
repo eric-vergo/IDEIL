@@ -289,9 +289,31 @@ def classicalNoteEq (a b : Note) : Bool := @decide (a = b) (Classical.propDecida
 #check (fun (a : Plain) => decide (a = a))
 #check (fun (a : Plain) => (Lean.toJson a, Lean.toExpr a, hash a, repr a))
 
+-- a wait gives the test no outcome: whether the state came before the limit is the wall time's
+#check_failure (fun (check : Check) => do
+  let ok ← waitUntil (pure true) 25 1
+  check "four polls within the limit" ok "")
+#check_failure (fun (check : Check) => do
+  if ← waitUntil (pure true) 25 then check "came in time" true "")
+#check (fun (check : Check) => do
+  waitUntil (pure true) 25 1
+  waitCheck check "the state came" (pure true) 25 1)
+
 /-- The module's checks ran when it was built (each `#check_failure` above fails the build if the
-term elaborates); this records that in the suite's count. -/
-def run (check : Check) : IO Unit :=
+term elaborates); this records that in the suite's count. A wait that ends at its limit reaches the
+test only as a failed ordinary check (`waitCheck`), never named as a time bound. -/
+def run (check : Check) : IO Unit := do
   check "opaque times: the ways past the bound helper do not compile (checked when built)" true ""
+  let seen ← IO.mkRef (#[] : Array (String × Bool × String))
+  let record : Check := fun n ok d => seen.modify (·.push (n, ok, d))
+  waitCheck record "a state that never comes" (pure false) 0 1
+  waitCheck record "a state that is there" (pure true) 0 1
+  let got ← seen.get
+  check "opaque times: a wait that ends at its limit is a failed ordinary check, not a time bound"
+    (match got with
+      | #[(n1, false, d1), (n2, true, _)] =>
+        n1 == "a state that never comes" && !n1.startsWith timeBoundWords &&
+          d1.startsWith "the state did not come within 0 ms" && n2 == "a state that is there"
+      | _ => false) s!"{got}"
 
 end LeanTests.OpaqueTimes

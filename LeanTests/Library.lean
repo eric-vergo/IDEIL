@@ -424,7 +424,7 @@ def cancelRun (tmp : System.FilePath) (id : String) (started : Bool) :
   let t ← IO.asTask do
     Ideil.Project.Library.runGit tmp #["-c", s!"alias.lb3wait=!{marker}", "lb3wait"] id
   if started then
-    discard <| LeanTests.Support.waitUntil (return !(← children).isEmpty) 60000 (stepMs := 20)
+    LeanTests.Support.waitUntil (return !(← children).isEmpty) 60000 (stepMs := 20)
   let (r, dt) ← LeanTests.Support.timeOf do
     Ideil.Project.Library.cancel id
     IO.wait t

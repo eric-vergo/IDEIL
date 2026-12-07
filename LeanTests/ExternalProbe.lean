@@ -107,9 +107,11 @@ def running (pid : Nat) : IO Bool := do
     | return false
   return o.exitCode == 0
 
-/-- Polls `cond` every 100 ms for at most `ms`. -/
-def waitFor (ms : Nat) (cond : IO Bool) : IO Bool :=
+/-- Polls `cond` every 100 ms for at most `ms`; then `cond` once more (a read of the state, made
+after the wait). -/
+def waitFor (ms : Nat) (cond : IO Bool) : IO Bool := do
   LeanTests.Support.waitUntil cond ms (stepMs := 100)
+  cond
 
 /-- A diagnostic as `L:C severity message` (one-based line, as the engine CLI prints). -/
 def diagLine (d : Diagnostic) : String :=

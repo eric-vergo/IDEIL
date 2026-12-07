@@ -62,7 +62,7 @@ private def readLines (script : String) (ms : Nat) :
       | some l => acc := acc.push l
       | none => break
     return acc
-  discard <| LeanTests.Support.waitUntil (IO.hasFinished task) ms (stepMs := 20)
+  LeanTests.Support.waitUntil (IO.hasFinished task) ms (stepMs := 20)
   let dt ← t0.elapsed
   unless ← IO.hasFinished task do
     Ideil.Rt.IO.killAll ((← Ideil.Rt.IO.descendants c.pid.toNat) ++ #[c.pid.toNat])

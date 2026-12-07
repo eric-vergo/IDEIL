@@ -211,14 +211,15 @@ def idleConns (port n : Nat) : IO (Array Ideil.Rt.IO.Child) :=
 /-- Ask `url` until the answer is `want` or `ms` milliseconds passed; the last answer. -/
 def statusUntil (url want : String) (ms : Nat) : IO String := do
   let last ← IO.mkRef ""
-  discard <| LeanTests.Support.waitUntil (stepMs := 100) (limitMs := ms) do
+  LeanTests.Support.waitUntil (stepMs := 100) (limitMs := ms) do
     last.set (← status url)
     return (← last.get) == want
   last.get
 
-/-- Wait until `srv` serves `n` connections, at most `ms` milliseconds; whether it did. -/
-def waitActive (srv : Server) (n ms : Nat) : IO Bool :=
-  LeanTests.Support.waitUntil (do return (← srv.active.get) == n) ms (stepMs := 20)
+/-- Wait until `srv` serves `n` connections, at most `ms` milliseconds: the check `name` through
+`check` holds when it did (`waitCheck`). -/
+def waitActive (check : Check) (name : String) (srv : Server) (n ms : Nat) : IO Unit :=
+  LeanTests.Support.waitCheck check name (do return (← srv.active.get) == n) ms (stepMs := 20)
 
 /-- Kill and reap the `nc` children. -/
 def stopAll (cs : Array Ideil.Rt.IO.Child) : IO Unit := do
@@ -243,10 +244,8 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
     -- a connection that sends nothing holds its slot only until the deadline
     let srv2 ← listen site (deadline := 300)
     let one ← idleConns srv2.port 1
-    let held ← waitActive srv2 1 3000
-    let freed ← waitActive srv2 0 3000
-    check "serve: a silent connection is dropped after the request deadline"
-      (held && freed) s!"{held} {freed}"
+    waitActive check "serve: a silent connection is served" srv2 1 3000
+    waitActive check "serve: a silent connection is dropped after the request deadline" srv2 0 3000
     stopAll one
     srv2.stop
   finally
@@ -331,15 +330,14 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
         if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => return
         IO.sleep 100
       sentAll.set true
-    let held ← waitActive srv2 1 3000
-    let freed ← waitActive srv2 0 30000
+    waitActive check "serve: a trickling client is served" srv2 1 3000
+    waitActive check "serve: a trickling client is dropped" srv2 0 30000
     let whileSending := !(← sentAll.get)
     stopTrickle.set true
     discard <| IO.wait trickle
     stopAll #[c]
     check "serve: a client trickling a byte every 100 ms is dropped at the 300 ms deadline of \
-      the whole head, while it still sends" (held && freed && whileSending)
-      s!"{held} {freed} {whileSending}"
+      the whole head, while it still sends" whileSending s!"{whileSending}"
     srv2.stop
   finally
     rmLinks site
