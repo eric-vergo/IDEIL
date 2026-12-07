@@ -602,7 +602,7 @@ rules-selftest`.
 The trusted Python scripts run as `/usr/bin/python3 -I -S` (Python 3.9.6 on macOS 26.6): `-I`
 leaves the script's folder, the current folder, the user's site folder and every `PYTHON*` variable
 off the search path, and `-S` skips `site`, so `.pth` files, `sitecustomize` and `usercustomize` are
-not read. A repository file beside a trusted script (`scripts/plistlib.py`, `scripts/json.py`) is
+not read. A repository file beside a trusted script (a `plistlib.py` or a `json.py` in `scripts/`) is
 therefore never imported; `release-data.py selftest` runs a copy of itself among stand-ins for
 `json`, `plistlib`, `hashlib`, `os`, `sitecustomize` and a `.pth` file, with `PYTHONPATH` set, and
 requires that none was imported, and the tool lint refuses a `python3` start in phases B and C

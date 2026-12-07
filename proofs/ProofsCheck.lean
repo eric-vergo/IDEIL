@@ -3671,6 +3671,7 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   -- stand-in `Init.olean` in a folder put first on the search path is found and named
   let lib := (← findSysroot) / "lib" / "lean"
   let cenv ← importModules #[{ module := `ProofsPlanted.Clean }] {}
+  let ienv ← importModules #[{ module := `ProofsPlanted.InitForms }] {}
   let tfaults ← toolchainRootFaults cenv lib
   let fake : System.FilePath := "verdict-stand-in-root"
   IO.FS.createDirAll fake
@@ -3688,7 +3689,6 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   -- writes a file (`ProofsPlanted.InitForms`, as data) and only the toolchain's `Init` loaded, with
   -- the stand-in still first on the search path; pins that list another set of `Init` modules stop
   -- it before any initializer runs
-  let ienv ← importModules #[{ module := `ProofsPlanted.InitForms }] {}
   let refused := match ← printEnv ienv "0  lib/lean/Init.olean\n" with
     | .ok _ => false
     | .error _ => true
