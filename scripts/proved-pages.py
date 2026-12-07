@@ -530,6 +530,11 @@ def tree_of(dfd, rel, out, probs):
             probs.append(f"{CHAPTER}/{p}: not a file or a folder")
 
 
+def case_twins(names):
+    """The names among names that are the chapter's folder name in another ASCII letter case."""
+    return [n for n in names if n.lower() == CHAPTER.lower() and n != CHAPTER]
+
+
 def same(site, chapter, origin):
     """The `same` command's problems (none when the chapter is exactly what render writes)."""
     want = pages_of(load(chapter), origin)
@@ -537,8 +542,7 @@ def same(site, chapter, origin):
     sfd = os.open(site, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         names = os.listdir(sfd)
-        probs += [f"{n}: another entry named like the chapter" for n in names
-                  if n.lower() == CHAPTER.lower() and n != CHAPTER]
+        probs += [f"{n}: another entry named like the chapter" for n in case_twins(names)]
         if CHAPTER not in names:
             return probs + [f"{CHAPTER}: missing"]
         st = os.stat(CHAPTER, dir_fd=sfd, follow_symlinks=False)
@@ -750,6 +754,11 @@ def selftest():
         os.remove(p)
         os.symlink(os.path.join(victim, "keep.html"), p)
         expect("same refuses a page that is a link", any("not a file or a folder" in x for x in same(s, c, "release")))
+        os.remove(p)
+        open(p, "wb").write(keep)
+        expect("same names another top-level entry named like the chapter (on a volume that tells letter "
+               "case apart)", case_twins(["index.html", CHAPTER, "proved-properties", "PROVED-PROPERTIES"]) ==
+               ["proved-properties", "PROVED-PROPERTIES"] and case_twins(["index.html", CHAPTER]) == [])
     print("proved-pages selftest: " + ("FAIL" if bad else "PASS"))
     return 1 if bad else 0
 

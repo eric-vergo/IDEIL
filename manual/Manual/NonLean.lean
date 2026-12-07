@@ -1587,7 +1587,7 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
   `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
   `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`, `neutral`,
-  `authors_box`, `anchors_of`, `anchors`.
+  `authors_box`, `anchors_of`, `anchors`, `case_twins`.
 
 : `scripts/phase-a.sb` (code)
 
