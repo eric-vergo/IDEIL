@@ -151,13 +151,16 @@ def cellScrollMax (d : Dialog) (cols rows : Nat) : Nat :=
   d.body.size - min d.body.size (d.bodyRows (d.rect cols rows))
 
 /-- What a dialog that lists items says when the terminal is too small to show one row of its
-list (`offered`). -/
+list or its buttons (`offered`). -/
 def tooSmallText : String := "Too small to list the items: enlarge the window"
 
 /-- True if `d` lists items (`listLead`) and a terminal of `cols × rows` cells leaves no row of the
-box for its list (`bodyRows`, with a `hint` line). -/
+box for its list (`bodyRows`, with a `hint` line), or a box too narrow for its buttons row
+(`buttonsWidth`, with the padding and the frame). -/
 def tooSmall (d : Dialog) (cols rows : Nat) : Bool :=
-  d.listLead.isSome && d.bodyRows ({ d with hint := tooSmallText }.rect cols rows) == 0
+  d.listLead.isSome &&
+    let rc := { d with hint := tooSmallText }.rect cols rows
+    d.bodyRows rc == 0 || rc.w < d.buttonsWidth + 4
 
 /-- The dialog as a terminal of `cols × rows` cells offers it: `d` itself, or, when it is
 `tooSmall`, the same box with `tooSmallText` as its `hint` and Cancel as its only button and key

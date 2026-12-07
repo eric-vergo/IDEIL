@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Term.Width
 
 /-!
 # The quit rule: unsaved text is never lost without a word
@@ -123,17 +124,60 @@ does not name. When `mustName named es` is empty, each of them has a current cop
 def keeps (named : Named) (es : Array Entry) : Array Item :=
   (es.filter fun e => !named.has e.item).map (·.item)
 
-/-- The longest name a dialog or the message line gives an item, in characters (`shortenMiddle`). -/
+/-- The longest name a dialog or the message line gives an item, in display columns
+(`shortenMiddle`). -/
 def labelMax : Nat := 60
 
-/-- `t` when it has at most `n` characters, else its first and last characters with `…` between
-them, `n` characters in all (the end, which names the file, gets the extra one). A name is never
-cut at its end without a mark. -/
+/-- The glyphs of `t`, in order: each character of nonzero display width (`Term.charWidth`) with
+the zero-width characters after it, so a combining mark stays with its base. Zero-width characters
+at the start of `t` make a glyph of their own. -/
+def glyphs (t : String) : Array String := Id.run do
+  let mut out : Array String := #[]
+  for c in t.toList do
+    if Ideil.Term.charWidth c == 0 && !out.isEmpty then
+      out := out.modify (out.size - 1) (·.push c)
+    else out := out.push c.toString
+  return out
+
+/-- The display columns of `t` (`Term.listWidth`: two for a wide character, none for a combining
+mark). -/
+def widthOf (t : String) : Nat := Ideil.Term.listWidth t.toList
+
+/-- The longest run of glyphs of `gs` from its end whose columns are at most `w`, starting no
+earlier than glyph `lo`: the index it starts at. -/
+def tailFrom (gs : Array String) (w lo : Nat) : Nat := Id.run do
+  let mut j := gs.size
+  let mut used := 0
+  while j > lo && used + widthOf gs[j - 1]! ≤ w do
+    used := used + widthOf gs[j - 1]!
+    j := j - 1
+  return j
+
+/-- The longest run of glyphs of `gs` from glyph `i` whose columns are at most `w`, ending no later
+than glyph `hi`: the index it ends at. -/
+def headTo (gs : Array String) (i w hi : Nat) : Nat := Id.run do
+  let mut k := i
+  let mut used := 0
+  while k < hi && used + widthOf gs[k]! ≤ w do
+    used := used + widthOf gs[k]!
+    k := k + 1
+  return k
+
+/-- `t` when it takes at most `n` display columns (or `n` is 0), else its first and last glyphs
+(`glyphs`) with `…` between them, at most `n` columns in all: the end, which names the file, gets
+the extra column, and gets at least its last glyph when that fits in `n - 1` columns. A glyph is
+never split (a combining mark stays with its base), and a name is never cut at its end without a
+mark. -/
 def shortenMiddle (n : Nat) (t : String) : String :=
-  if t.length ≤ n || n == 0 then t else
+  if n == 0 || widthOf t ≤ n then t else
+  let gs := glyphs t
   let keep := n - 1
-  let tail := (keep + 1) / 2
-  (t.take (keep - tail)).toString ++ "…" ++ (t.drop (t.length - tail)).toString
+  let last := (gs.back?.map widthOf).getD 0
+  let tailW := max ((keep + 1) / 2) (if last ≤ keep then last else 0)
+  let j := tailFrom gs tailW 0
+  let usedTail := widthOf (String.join (gs.extract j gs.size).toList)
+  let k := headTo gs 0 (keep - usedTail) j
+  String.join (gs.extract 0 k).toList ++ "…" ++ String.join (gs.extract j gs.size).toList
 
 /-- The last `k` components of the path `p` (split at `/`, empty components dropped), joined by
 `/`. -/
@@ -141,18 +185,62 @@ def lastParts (p : String) (k : Nat) : String :=
   let cs := (p.splitOn "/").filter (!·.isEmpty)
   "/".intercalate (cs.drop (cs.length - min cs.length k))
 
+/-- The glyphs before which the labels of a group that `shortenMiddle` made equal keep some context
+(`fromDiff`). -/
+def diffContext : Nat := 4
+
+/-- The label of the name `t` (its glyphs `gs`), when the names it was confused with agree with it
+on the glyphs before `d`: `…` and the rest from `diffContext` glyphs before `d`, shortened in the
+middle to `n - 1` columns (`shortenMiddle`), so the glyph where they differ is shown. -/
+def fromDiff (n : Nat) (gs : Array String) (d : Nat) : String :=
+  "…" ++ shortenMiddle (n - 1) (String.join (gs.extract (d - min d diffContext) gs.size).toList)
+
+/-- The first glyph index at which the glyph lists `gss` do not all agree (past the end of a list,
+its glyph counts as `""`); the longest length when they all agree. -/
+def firstDiff (gss : Array (Array String)) : Nat := Id.run do
+  let len := gss.foldl (fun m g => max m g.size) 0
+  for k in [0:len] do
+    let g0 := (gss[0]?.bind (·[k]?)).getD ""
+    if gss.any fun g => g.getD k "" != g0 then return k
+  return len
+
+/-- The labels `ls` of the names `full` (`full[i]` labelled `ls[i]`), each group of equal labels
+whose names differ relabelled to show the glyph where its names first differ (`fromDiff`), and
+again for each group that is still equal (its names agree further on), at most `fuel` times. -/
+def separate (n : Nat) (full : Array String) : Nat → Array String → Array String
+  | 0, ls => ls
+  | fuel + 1, ls => Id.run do
+    let mut out := ls
+    let mut changed := false
+    for i in [0:ls.size] do
+      let grp := (List.range ls.size).filter fun j => ls[j]! == ls[i]!
+      -- only the first member of a group relabels it, and only names that differ
+      unless grp.head? == some i && grp.length > 1 do continue
+      let names := grp.map fun j => full[j]!
+      unless names.any (· != names.head!) do continue
+      let gss := (names.map glyphs).toArray
+      let d := firstDiff gss
+      for j in grp do
+        out := out.set! j (fromDiff n (glyphs full[j]!) d)
+      changed := true
+    return if changed then separate n full fuel out else out
+
 /-- The names of the tabs whose paths (or untitled names) are `ps`, in order: each the last
 component of its path, or, when another path of `ps` ends in the same component, the shortest end
 of its path (`lastParts`) that no other path of `ps` ends in (`a.lean` and `sub/a.lean` are listed
 as `proj/a.lean` and `sub/a.lean`, as VS Code's tab labels tell two tabs of one name apart), each
-shortened in the middle to `labelMax` characters (`shortenMiddle`). Two equal paths keep their
-whole path. -/
+shortened in the middle to `labelMax` display columns (`shortenMiddle`). When two of these are
+equal although the paths differ (a difference inside the part `…` stands for, or two names with no
+`/` and the same start and end), each of them shows instead the part where the paths first differ
+(`separate`, `fromDiff`). Two equal paths keep their whole path. -/
 def labels (ps : Array String) : Array String :=
-  ps.mapIdx fun i p =>
+  let ends := ps.mapIdx fun i p =>
     let others := (ps.toList.zipIdx.filter fun (_, j) => j != i).map (·.1)
     let depth := ((p.splitOn "/").filter (!·.isEmpty)).length
     let k := ((List.range depth).map (· + 1)).find? (fun k =>
       others.all fun o => lastParts o k != lastParts p k) |>.getD depth
-    shortenMiddle labelMax (lastParts p (max 1 k))
+    lastParts p (max 1 k)
+  let fuel := ps.foldl (fun m p => max m (glyphs p).size) 0 + 1
+  separate labelMax ps fuel (ends.map (shortenMiddle labelMax))
 
 end Ideil.UI.QuitRule

@@ -345,7 +345,7 @@ def labelChecks (check : Check) : IO Unit := do
   let long := String.ofList (List.replicate 200 'L') ++ ".lean"
   let l := (labels #[s!"/p/{long}"])[0]!
   check "labels: a long name is shortened in the middle, its end kept"
-    (l.length == labelMax && l.endsWith "LLL.lean" && (l.splitOn "…").length == 2) l
+    (widthOf l == labelMax && l.endsWith "LLL.lean" && (l.splitOn "…").length == 2) l
   let st : State := { docs := #[tabNamed "a.lean", tabNamed "sub/a.lean"], active := 0,
                       cols := 80, rows := 24, tree := { root := "/p", cwd := "/p" } }
   let (q, _) := Command.quit.run st
@@ -353,6 +353,102 @@ def labelChecks (check : Check) : IO Unit := do
   check "labels: the quit dialog and the message line tell the two a.lean apart"
     (body.contains "  p/a.lean" && body.contains "  sub/a.lean" &&
       (q.message.splitOn "p/a.lean, sub/a.lean").length == 2) s!"{body} {q.message}"
+
+/-- A glyph list for the generated names of `labelProperty`: plain letters, a wide character, a
+letter with a combining mark, `/` and `…`. -/
+def pieces : Array String := #["a", "b", "d", "e", "漢", "字", "e\u0301", "/", "…", "x"]
+
+/-- The `n`-th name of the generated family `seed`: a long shared start and end, and one or two
+glyphs of `pieces` that differ at a place the seed picks, so that `shortenMiddle` alone often
+gives two of them the same label. -/
+def genName (seed n : Nat) : String := Id.run do
+  let mut x := seed * 7919 + 13
+  let mut out := "/w/"
+  let len := 30 + seed % 90
+  let at1 := (seed * 31) % len
+  for k in [0:len] do
+    x := (x * 1103515245 + 12345) % 2147483648
+    let shared := pieces[(seed + k * 3) % pieces.size]!
+    out := out ++ (if k == at1 || (k == at1 + 7 && n % 2 == 1) then pieces[(n + k) % pieces.size]!
+      else shared)
+  return out ++ (if n % 3 == 0 then "/a.lean" else ".lean")
+
+/-- True if `t` shows no glyph split: no zero-width character right after `…` or at its start
+(each piece of a shortened name starts at a glyph). -/
+def glyphsWhole (t : String) : Bool :=
+  let cs := t.toList
+  (cs.head?.all fun c => Ideil.Term.charWidth c != 0) &&
+    (cs.zip cs.tail).all fun (a, b) => !(a == '…' && Ideil.Term.charWidth b == 0)
+
+/-- The labels of many generated families of names (`genName`): distinct names always get
+distinct labels, each at most `labelMax` display columns, none with a split glyph. The first
+failure, if any. -/
+def labelProperty : Option String := Id.run do
+  for seed in [0:400] do
+    let names := ((List.range (2 + seed % 5)).map (genName seed)).toArray
+    let ls := labels names
+    for i in [0:names.size] do
+      if widthOf ls[i]! > labelMax || !glyphsWhole ls[i]! then
+        return some s!"{names[i]!} → {ls[i]!} ({widthOf ls[i]!} columns)"
+      for j in [0:names.size] do
+        if i < j && names[i]! != names[j]! && ls[i]! == ls[j]! then
+          return some s!"{names[i]!} and {names[j]!} both → {ls[i]!}"
+  return none
+
+/-- The labels where shortening made two of them equal, wide and combined characters, and the
+narrow terminal: two paths that differ only inside the part `…` stands for, and two long untitled
+names with the same start and end, get distinct labels that show the place where they differ; a
+name of wide characters is shortened by display columns and keeps its end; a combining mark stays
+with its base; a quit dialog too narrow for its buttons says so and offers Cancel alone. -/
+def labelEdgeChecks (check : Check) : IO Unit := do
+  let rep (c : Char) (k : Nat) := String.ofList (List.replicate k c)
+  let p1 := s!"/w/{rep 'd' 40}1{rep 'e' 40}/a.lean"
+  let p2 := s!"/w/{rep 'd' 40}2{rep 'e' 40}/a.lean"
+  let l := labels #[p1, p2]
+  check "labels: two paths that differ inside the shortened middle get distinct labels"
+    (l[0]! != l[1]! && (l[0]!.splitOn "d1e").length == 2 && (l[1]!.splitOn "d2e").length == 2 &&
+      l.all (widthOf · ≤ labelMax) && l.all (·.endsWith "/a.lean")) s!"{l}"
+  let u1 := s!"Untitled {rep 'x' 30}A{rep 'y' 40}"
+  let u2 := s!"Untitled {rep 'x' 30}B{rep 'y' 40}"
+  let lu := labels #[u1, u2]
+  check "labels: two long untitled names with the same start and end get distinct labels"
+    (lu[0]! != lu[1]! && (lu[0]!.splitOn "xA").length == 2 && (lu[1]!.splitOn "xB").length == 2 &&
+      lu.all (widthOf · ≤ labelMax)) s!"{lu}"
+  let wide := shortenMiddle labelMax (rep '漢' 100 ++ ".lean")
+  check "labels: a name of wide characters is shortened to the columns it may take, its end kept"
+    (widthOf wide ≤ labelMax && widthOf wide ≥ labelMax - 1 && wide.endsWith "漢.lean" &&
+      (wide.splitOn "…").length == 2) s!"{wide} ({widthOf wide} columns)"
+  let cjk := s!"/w/{rep '漢' 50}/{rep '字' 20}.lean"
+  let lc := labels #[cjk]
+  check "labels: a wide file name fits in its columns" (lc.all (widthOf · ≤ labelMax)) s!"{lc}"
+  let comb := String.join (List.replicate 70 "e\u0301") ++ ".lean"
+  let sc := shortenMiddle 20 comb
+  check "labels: a combining mark stays with its base when a name is shortened"
+    (glyphsWhole sc && widthOf sc ≤ 20 && sc.endsWith "e\u0301.lean" &&
+      ((sc.splitOn "…")[0]!).endsWith "e\u0301") s!"{sc}"
+  check "labels: a name that holds … keeps its own"
+    (labels #["/w/a…b.lean", "/v/a…b.lean"] == #["w/a…b.lean", "v/a…b.lean"]) ""
+  let prop := labelProperty
+  check "labels: distinct names always get distinct labels, each within its columns, no glyph \
+    split (generated families of names)" prop.isNone (prop.getD "")
+  -- a terminal too narrow for the buttons
+  let st : State := { docs := #[tabNamed "a.lean", tabNamed "b.lean"], active := 0, cols := 30,
+                      rows := 24, tree := { root := "/p", cwd := "/p" } }
+  let (q, _) := Command.quit.run st
+  let q := q.fitListHint
+  let rs := screenRows q
+  check "quit dialog 30×24: too narrow for its buttons, it says so and offers Cancel alone"
+    ((rs.any fun r => (r.splitOn "Too small").length == 2) &&
+      (rs.any fun r => (r.splitOn "[Cancel]").length == 2) &&
+      !(rs.any fun r => (r.splitOn "[Save All]").length == 2 ||
+        (r.splitOn "[Discard]").length == 2)) s!"{rs}"
+  let (qt, ct) := (q.updateKey .tab).1.updateKey .enter
+  check "quit dialog 30×24: Tab then Enter cancels (no Discard unseen)"
+    (!qt.quitDialogOpen && !ct.contains .quit) s!"{repr ct}"
+  let st2 : State := { st with cols := 40 }
+  let rs2 := screenRows (Command.quit.run st2).1.fitListHint
+  check "quit dialog 40×24: its buttons fit, all three drawn"
+    (rs2.any fun r => (r.splitOn "[Save All] [Discard] [Cancel]").length == 2) s!"{rs2}"
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
@@ -370,5 +466,6 @@ def run (check : Check) : IO Unit := do
   scrollChecks check
   sizeChecks check
   labelChecks check
+  labelEdgeChecks check
 
 end LeanTests.QuitRuleChecks

@@ -445,6 +445,73 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.assertEqual(listed, ["proj/a.lean", "sub/a.lean"], "\n".join(rows))
         a.send_keys("<Esc>")
 
+    def listed_rows(self, a, n):
+        """The `n` item rows of the open quit dialog's list, each its text inside the frame."""
+        rows = a.text().splitlines()
+        lead = next(i for i, r in enumerate(rows) if "Unsaved changes in these %d items:" % n in r)
+        return [r.split("│")[1].strip() for r in rows[lead + 1:lead + 1 + n]]
+
+    def test_names_shortening_makes_equal_are_told_apart(self):
+        """Two unsaved files whose folders differ only inside the part a shortened name drops:
+        the quit dialog lists them by labels that differ and show the place where they differ,
+        each within 60 columns."""
+        d1 = "d" * 40 + "1" + "e" * 40
+        d2 = "d" * 40 + "2" + "e" * 40
+        a = self.open_many([d1 + "/a.lean", d2 + "/a.lean"], 160, 30)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 2 items:")
+        listed = self.listed_rows(a, 2)
+        self.assertNotEqual(listed[0], listed[1], a.text())
+        self.assertIn("d1e", listed[0], a.text())
+        self.assertIn("d2e", listed[1], a.text())
+        self.assertTrue(all(len(x) <= 60 and x.endswith("/a.lean") for x in listed), listed)
+        a.send_keys("<Esc>")
+
+    def test_a_wide_name_fits_its_columns_and_keeps_its_end(self):
+        """An unsaved file whose name is 50 wide characters (100 columns): the quit dialog lists it
+        shortened in the middle to at most 60 columns, its end `.lean` kept, inside the box."""
+        name = "漢" * 50 + ".lean"
+        a = self.open_many([name, "b.lean"], 160, 30)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 2 items:")
+        rows = a.text().splitlines()
+        row = next(r for r in rows if "漢" in r and "│" in r)
+        label = self.listed_rows(a, 2)[0]
+        width = sum(2 if "\u4e00" <= c <= "\u9fff" else 1 for c in label)
+        self.assertTrue(label.endswith("漢.lean") and "…" in label and width <= 60,
+                        "%r (%d columns)" % (label, width))
+        self.assertTrue(row.rstrip().endswith("│"), row)
+        a.send_keys("<Esc>")
+
+    def test_a_combined_name_is_shortened_by_its_columns(self):
+        """An unsaved file whose name is 70 letters each with a combining accent (75 columns, 145
+        characters): the quit dialog shortens it to 60 columns, so 59 letters and `…` show (the
+        terminal draws a letter's cell without its accent; that an accent stays with its letter is
+        LeanTests/QuitRule.lean's check of the label)."""
+        name = "e\u0301" * 70 + ".lean"
+        a = self.open_many([name, "b.lean"], 160, 30)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 2 items:")
+        label = self.listed_rows(a, 2)[0]
+        self.assertTrue("…" in label and label.endswith("e.lean") and len(label) in (59, 60),
+                        "%r (%d cells)" % (label, len(label)))
+        a.send_keys("<Esc>")
+
+    def test_too_narrow_for_the_buttons_offers_cancel_alone(self):
+        """Two unsaved files in a 30 × 24 terminal: the box cannot hold Save All, Discard and
+        Cancel, so the dialog says it is too small and offers Cancel alone; Tab and Enter cancel,
+        the files keep their changes."""
+        a = self.open_many(["a.lean", "b.lean"], 30, 24)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Too small")
+        self.assertIn("[Cancel]", a.text())
+        self.assertNotIn("[Discard]", a.text())
+        a.send_keys("<Tab><Enter>")
+        a.wait_for_not(r"Too small")
+        self.assertTrue(a.proc.isalive())
+        with open(os.path.join(self.proj, "a.lean")) as f:
+            self.assertEqual(f.read(), "def a := 1\n")
+
     def test_two_quit_keys_in_one_write_lose_nothing(self):
         """Ctrl-Q twice in one write (a double press, a key repeat) with copies off: the dialog
         stays open and the app keeps running; Esc then leaves every item unsaved and unchanged."""

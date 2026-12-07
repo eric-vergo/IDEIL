@@ -119,8 +119,8 @@ def fitListHint (s : State) : State :=
 * Enter runs the selected button, and Esc runs the cancel button.
 * The own keys of the dialog run their buttons.
 * Page Up and Page Down scroll a terminal body that is taller than the box (`Dialog.cellScrollMax`).
-* In a terminal too small to show a dialog's list (`Dialog.tooSmall`), Enter and Esc cancel and
-  every other key does nothing (`Dialog.offered`).
+* In a terminal too small to show a dialog's list or its buttons (`Dialog.tooSmall`), Enter and
+  Esc cancel and every other key does nothing (`Dialog.offered`).
 -/
 def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : Dialog) (k : Key)
     (m : Mods) : State × Array Cmd :=
