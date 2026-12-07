@@ -273,16 +273,16 @@ deriving instance Repr for LeanTests.Support.Note
 -- field, no recursor (`cases`, `match`, structure eta), and a classical decision does not compile
 /-- error: Tactic `cases` failed -/
 #guard_msgs (error, substring := true) in
-def casesOnSpan (a b : Span) : Bool := by cases a; exact true
+private def casesOnSpan (a b : Span) : Bool := by cases a; exact true
 /-- error: Tactic `cases` failed -/
 #guard_msgs (error, substring := true) in
-def casesOnUnfolded (a : Span) : Nat := by unfold Span at a; cases a; exact 0
+private def casesOnUnfolded (a : Span) : Nat := by unfold Span at a; cases a; exact 0
 /-- error: failed to compile definition -/
 #guard_msgs (error, substring := true) in
-def classicalEq (a b : Span) : Bool := @decide (a = b) (Classical.propDecidable _)
+private def classicalEq (a b : Span) : Bool := @decide (a = b) (Classical.propDecidable _)
 /-- error: failed to compile definition -/
 #guard_msgs (error, substring := true) in
-def classicalNoteEq (a b : Note) : Bool := @decide (a = b) (Classical.propDecidable _)
+private def classicalNoteEq (a b : Note) : Bool := @decide (a = b) (Classical.propDecidable _)
 #check_failure (fun (s : Span) => match s with | .mk n => n)
 #check_failure (fun (s : Span) => { s with })
 #check_failure (fun (s : Note) => match s with | ⟨t⟩ => t)
