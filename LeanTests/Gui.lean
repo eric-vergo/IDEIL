@@ -748,6 +748,8 @@ def main : IO UInt32 := LeanTests.Support.withScratch do
   -- this executable started as a settings writer by the settings files' checks: first, before the
   -- scratch folder (`disableHomeFiles`), which a writer that kills itself would leave behind
   if let some code ← LeanTests.SettingsFiles.writerChild then return code
+  -- started as a start that only makes the computer's id (`LeanTests/SharedSettingsFolder.lean`)
+  if let some code ← LeanTests.SharedSettingsFolder.idChild then return code
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- the test build's frame loop, as the scripted flows run it: presented frames are kept for the

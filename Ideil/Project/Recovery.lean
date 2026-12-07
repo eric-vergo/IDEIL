@@ -222,52 +222,139 @@ def readHostId (f : System.FilePath) : IO (Option String) := do
     return if goodHostId t then some t else none
   | _ => return none
 
-/-- Moves a damaged id file `f` (one that holds no `goodHostId`: upper-case digits, a wrong length,
-other text) out of the way, so that a new id can be written there exclusively. The file is first
-renamed to a name of its own, which only one process can do; when what it renamed is a good id
-after all (another process wrote one after this one read `f`), that id is put back unless a file is
-at `f` again. Nothing of another process's good id is lost: either it is back at `f`, or `f` holds a
-newer one. True when this process set a damaged file aside (and removed it). -/
-def setAsideDamagedId (f : System.FilePath) : IO Bool := do
-  let some dir := f.parent | return false
-  let aside := dir / s!".id.{← randomHostId}.damaged"
-  try Ideil.Rt.IO.renameExclusive f aside catch _ => return false
-  if (← readHostId aside).isSome then
-    try Ideil.Rt.IO.renameExclusive aside f
-    catch _ => try Ideil.Rt.IO.remove aside catch _ => pure ()
-    return false
-  try Ideil.Rt.IO.remove aside catch _ => pure ()
-  return true
+/-- The name of the lock file beside the id file (`withIdLock`). -/
+def idLockName : String := ".id.lock"
+
+/-- True if `n` is the name of a file that an id write leaves when its process is killed before it
+ends: a temporary file of `writeId` (`.id.<hex>.tmp`), or a damaged file that an earlier IDEiL set
+aside (`.id.<hex>.damaged`). Never the id file, never the lock. -/
+def isIdLeftover (n : String) : Bool :=
+  n.startsWith ".id." && (n.endsWith ".tmp" || n.endsWith ".damaged") && n != idLockName
+
+/-- What `withIdLock` did. -/
+inductive IdLock where
+  /-- The lock was held and the action ran. -/
+  | ran
+  /-- Another process holds the lock now. -/
+  | busy
+  /-- No lock can be had here: the lock file cannot be made or opened, it is not a plain file, or
+  the file system has no file locks. -/
+  | unavailable
+  deriving BEq, Repr
+
+/-- Runs `act` while this process holds the lock of the id file's folder `dir`: an exclusive file
+lock (`flock`, `IO.FS.Handle.tryLock`) on `dir/.id.lock`. The system gives such a lock back when the
+process that holds it ends in any way (also `SIGKILL` or a crash), so a lock never outlives its
+holder and no rule about stale locks is needed. The lock file is created exclusively (never through
+a link) when it is missing, and used only when it is a plain file. The function never waits:
+`busy` when another process holds the lock. -/
+def withIdLock (dir : System.FilePath) (act : IO Unit) : IO IdLock := do
+  let p := dir / idLockName
+  try Ideil.Rt.IO.createExclusive p catch _ => pure ()
+  let plain ← try pure ((← Ideil.Rt.IO.lstat p).kind == .file) catch _ => pure false
+  unless plain do return .unavailable
+  let some h ← (try some <$> IO.FS.Handle.mk p .read catch _ => pure none) | return .unavailable
+  let got ← try h.tryLock catch _ => return .unavailable
+  unless got do return .busy
+  try
+    act
+    return .ran
+  finally
+    try h.unlock catch _ => pure ()
+
+/-- Writes the new id `id` to `f` through a temporary file of its own beside it
+(`Rt.IO.writeDurable`: created exclusively with mode 0600, flushed to the disk, then renamed). With
+`exclusive`, the rename takes the name only when nothing is at `f` (`Rt.IO.renameExclusive`), so it
+never replaces any file; without it, the rename replaces what is at `f`. The temporary file is
+removed when the write fails; a process killed during the write leaves it (`isIdLeftover`). -/
+def writeId (f : System.FilePath) (id : String) (exclusive : Bool) : IO Unit := do
+  let some dir := f.parent | throw (IO.userError s!"{f}: no folder")
+  let tmp := dir / s!".id.{← randomHostId}.tmp"
+  discard <| Ideil.Rt.IO.writeDurable f (id ++ "\n").toUTF8 (some tmp) exclusive
+
+/-- What is at the id file's path. -/
+inductive IdState where
+  /-- A plain file that holds an id (`readHostId`). -/
+  | good (id : String)
+  /-- Nothing. -/
+  | missing
+  /-- A plain file that holds no id: damaged. -/
+  | damaged
+  /-- A folder, a link or anything else that is not a plain file. -/
+  | other
+  deriving BEq, Repr
+
+/-- What is at `f` now: one read of its id, then one `lstat` when it holds none. -/
+def idState (f : System.FilePath) : IO IdState := do
+  if let some t ← readHostId f then return .good t
+  match ← try pure (some (← Ideil.Rt.IO.lstat f).kind) catch _ => pure none with
+  | none => return .missing
+  | some .file => return .damaged
+  | some _ => return .other
+
+/-- The most rounds of `storedHostId` before it gives up. -/
+def idRounds : Nat := 400
+
+/-- The step of `storedHostId` that runs while the lock of the id file's folder is held: what is at
+`f` read once more (`idState`), and the write that this read alone decides. An id there is left as
+it is; nothing there takes a new id exclusively; a damaged file is replaced by a new id (said once
+on standard error); anything else is left. The files that killed writes left (`isIdLeftover`) are
+removed first. A write that fails leaves `f` as it was. -/
+def idStepLocked (f dir : System.FilePath) : IO Unit := do
+  let st ← idState f
+  if st matches .good _ || st matches .other then return
+  for n in ← Ideil.Rt.IO.listDir dir do
+    if isIdLeftover n then try Ideil.Rt.IO.remove (dir / n) catch _ => pure ()
+  try
+    writeId f (← randomHostId) (exclusive := st == .missing)
+    if st == .damaged then
+      IO.eprintln s!"ideil: {f} held no computer id; a new one is written there"
+  catch _ => pure ()
 
 /-- The id kept in the file `f` (`goodHostId`), or, when it holds none, a new random one
-(`randomHostId`) written there for this user only (the folder made with mode 0700, the file
-written to a temporary name with mode 0600, then renamed to `f` only when nothing is there, so two
-processes that start at once keep one id: the second reads the first's). A file that holds no id
-(upper-case digits, a wrong length, other text) is replaced once (`setAsideDamagedId`), and the
-replacement is said once on standard error. `none` when no id can be kept there. -/
-def storedHostId (f : System.FilePath) : IO (Option String) := do
+(`randomHostId`) written there for this user only. `none` when no id can be kept there.
+
+The guarantee, for every start of this IDEiL on one id file: the result is the id that `f` holds
+when the start's decision ends (the last read of `f`), and once `f` holds an id, no start replaces
+or removes it. Thus starts at the same moment, in one process or in many, all get the one id that
+`f` keeps. The steps of each round:
+
+1. Read what is at `f` (`idState`): an id there is the result; a folder, a link or anything else
+   that is not a plain file means that no id can be kept (`none`).
+2. Else take the lock of the folder (`withIdLock`) and run `idStepLocked`, whose write only the
+   read made under the lock decides. Thus only the holder of the lock replaces a file, and only a
+   file that it read as damaged while it held the lock; nothing else removes `f`.
+3. When another process holds the lock, wait 5 ms. When the file system gives no lock, write a new
+   id only into an empty name, exclusively (`Rt.IO.renameExclusive`), and give up on a damaged
+   file (`none`).
+
+Then the next round reads `f` again. After `idRounds` rounds without an id, the result is `none`.
+`beforeLock` runs in each round just before the lock is asked for; the tests use it to let another
+start run there. -/
+def storedHostId (f : System.FilePath) (beforeLock : IO Unit := pure ()) :
+    IO (Option String) := do
   if let some t ← readHostId f then return some t
   try
     let some dir := f.parent | return none
     if let some up := dir.parent then Ideil.Rt.IO.mkdirAll up
     unless ← Ideil.Rt.IO.isDir dir do
       try Ideil.Rt.IO.mkdir dir 0o700 catch e => unless ← Ideil.Rt.IO.isDir dir do throw e
-    -- (a few rounds: a process that starts at the same moment can set a file aside or write one
-    -- between two steps of this one; each round ends with an id read or a file to write)
-    for _ in [0:4] do
-      if let some t ← readHostId f then return some t
-      let kind ← try pure (some (← Ideil.Rt.IO.lstat f).kind) catch _ => pure none
-      -- (only a plain file is replaced: a folder or a link there means no id can be kept)
-      if kind.isSome && kind != some .file then return none
-      if kind == some .file then
-        if ← setAsideDamagedId f then
-          IO.eprintln s!"ideil: {f} held no computer id; a new one is written there"
-        continue
-      let id ← randomHostId
-      let tmp := dir / s!".id.{← randomHostId}.tmp"
-      Ideil.Rt.IO.writePrivate tmp (id ++ "\n")
-      try Ideil.Rt.IO.renameExclusive tmp f
-      catch _ => try Ideil.Rt.IO.remove tmp catch _ => pure ()
+    for _ in [0:idRounds] do
+      let st ← idState f
+      match st with
+      | .good t => return some t
+      | .other => return none
+      | _ => pure ()
+      beforeLock
+      match ← withIdLock dir (idStepLocked f dir) with
+      | .ran => pure ()
+      | .busy => IO.sleep 5
+      | .unavailable =>
+        if st == .damaged then return none
+        try writeId f (← randomHostId) true
+        catch _ =>
+          -- (nothing there after a failed write: the folder takes no file)
+          if (← idState f) == .missing then return none
     readHostId f
   catch _ => return none
 

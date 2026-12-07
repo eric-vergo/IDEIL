@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.UnsavedWork
+import Ideil.Rt.TestBuild
 
 /-!
 # Recovery copies in a settings folder that two computers share
@@ -87,9 +88,83 @@ def nameChecks (check : Check) : IO Unit := do
   check "names: this computer has an id (its hardware UUID can be read)"
     (Ideil.Project.Recovery.goodHostId me) me
 
+/-- The variable that makes this executable a start of its own that only makes the computer's id
+(`idChild`). -/
+def idChildVar : String := "IDEIL_TEST_HOST_ID_CHILD"
+
+/-- True if `home` is a scratch folder: under `/tmp`, `/private/tmp`, `/private/var/folders` or the
+real `$TMPDIR`. The id child refuses any other home, so it never writes the user's cache folder. -/
+def scratchHome (home : String) : IO Bool := do
+  let tmp ← match ← IO.getEnv "TMPDIR" with
+    | some t => if t.isEmpty then pure #[] else
+        pure #[t, ← Ideil.Project.ConfigDir.canonical t]
+    | none => pure #[]
+  let roots := #["/tmp/", "/private/tmp/", "/private/var/folders/"] ++
+    tmp.map (fun t => if t.endsWith "/" then t else t ++ "/")
+  return !home.isEmpty && !(home.splitOn "/").contains ".." && roots.any (home.startsWith ·)
+
+/-- The id child of this executable, when `idChildVar` is set: its exit code (`none`: not a
+child). It makes the computer's id as a start of the test build does (`Recovery.hostId`, with the
+test build's hooks, so `IDEIL_TEST_HOST_ID=unread` stands for a hardware UUID that cannot be read)
+and prints it. `kill:<step>` kills this process with `SIGKILL` at that step of a durable write
+(`TestHooks.durableStandIn`: `data`, `rename`, `dir`). It refuses (exit 2) unless `HOME` is a
+scratch folder (`scratchHome`) and the hook says `unread`. -/
+def idChild : IO (Option UInt32) := do
+  let some v ← IO.getEnv idChildVar | return none
+  let home := (← IO.getEnv "HOME").getD ""
+  unless (← scratchHome home) && (← IO.getEnv "IDEIL_TEST_HOST_ID") == some "unread" do
+    IO.eprintln s!"id child: refused (HOME {home})"
+    return some 2
+  Ideil.Rt.TestBuild.install
+  if v.startsWith "kill:" then
+    let step := (v.drop 5).toString
+    Ideil.Rt.TestHooks.durableStandIn.set (some fun s => do
+      if s == step then
+        discard <| Ideil.Rt.IO.sysKill (← Ideil.Project.ConfigDir.selfPid).toUInt64 9
+        -- the signal may land after `kill` returns: nothing of the write runs meanwhile
+        IO.sleep 10000)
+  IO.println (← Ideil.Project.Recovery.hostId)
+  return some 0
+
+/-- Starts `n` id children (`idChild`) at once with the home `home` and the mode `mode`, and waits
+for each: what each printed (`""` when it printed no id; with what it said on standard error when it
+failed) and its exit status. -/
+def idChildren (home : System.FilePath) (n : Nat) (mode : String := "print") :
+    IO (Array (String × UInt32)) := do
+  let exe ← IO.appPath
+  let mut cs := #[]
+  for _ in [0:n] do
+    let c ← Ideil.Rt.IO.spawnUngated
+      { cmd := exe.toString,
+        env := #[(idChildVar, some mode), ("HOME", some home.toString),
+                 ("IDEIL_TEST_HOST_ID", some "unread"), ("XDG_CACHE_HOME", none),
+                 ("IDEIL_TEST_UNITS", none), ("IDEIL_TEST_SHARD", none)] }
+    cs := cs.push (c, ← Ideil.Rt.IO.drainTask c.stdout?, ← Ideil.Rt.IO.drainTask c.stderr?)
+  let mut out := #[]
+  for (c, t, e) in cs do
+    let code ← c.wait
+    let s := match ← IO.wait t with | .ok s => s.trimAscii.toString | .error _ => ""
+    -- (what a child that failed said, for the check's message)
+    let err := match ← IO.wait e with | .ok s => s | .error _ => ""
+    out := out.push (if code == 0 || code == 137 then s else s!"{s} [{err.trimAscii}]", code)
+  return out
+
+/-- The text of the file `f` without its spaces and line end (`""`: no such file). -/
+def kept (f : System.FilePath) : IO String :=
+  try pure (← IO.FS.readFile f).trimAscii.toString catch _ => pure ""
+
+/-- The names in the folder of `f` other than the id file and its lock: what a write left. -/
+def leftBeside (f : System.FilePath) : IO (Array String) := do
+  let some d := f.parent | return #[]
+  let names := (← System.FilePath.readDir d).map (·.fileName)
+  return names.filter fun n => n != "id" && n != Ideil.Project.Recovery.idLockName
+
 /-- When the hardware UUID cannot be read, the computer's id is a random one kept in its file
 (`Recovery.idFile`, here a scratch one), the same at each start; when that file cannot be written,
-each process has an id of its own; never empty. -/
+each process has an id of its own; never empty. Every start returns the id the file holds when it
+decides, and a good id in the file is never replaced: starts at once in one process (tasks) and in
+many (this executable's `idChild`), a start killed at each step of its write, a link or a folder at
+the file, a folder that takes no file. -/
 def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let saved ← Ideil.Project.Recovery.idFileOverride.get
   try
@@ -97,11 +172,11 @@ def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     Ideil.Project.Recovery.idFileOverride.set (some f)
     let a ← Ideil.Project.Recovery.hostIdFrom ""
     let b ← Ideil.Project.Recovery.hostIdFrom ""
-    let kept ← try pure (← IO.FS.readFile f).trimAscii.toString catch _ => pure ""
     let mode ← try pure (← f.metadata).byteSize catch _ => pure 0
     check "computer's id: when the hardware UUID cannot be read, a random id kept in its file, the \
       same at the next start"
-      (Ideil.Project.Recovery.goodHostId a && a == b && kept == a && mode == 17) s!"{a} {b} {kept}"
+      (Ideil.Project.Recovery.goodHostId a && a == b && (← kept f) == a && mode == 17)
+      s!"{a} {b} {← kept f}"
     let me ← Ideil.Project.Recovery.hostIdFrom "0e5a-uuid"
     check "computer's id: a hardware UUID that can be read gives its hash, as before"
       (me == Ideil.Project.Recovery.hostIdOf "0e5a-uuid") me
@@ -116,37 +191,122 @@ def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       Ideil.Project.Recovery.idFileOverride.set (some h)
       let x ← Ideil.Project.Recovery.hostIdFrom ""
       let y ← Ideil.Project.Recovery.hostIdFrom ""
-      let now ← try pure (← IO.FS.readFile h).trimAscii.toString catch _ => pure ""
-      let left := (← System.FilePath.readDir (h.parent.getD tmp)).map (·.fileName)
+      let left ← leftBeside h
       check s!"computer's id: a file with {what} is replaced once by a new id, which the next \
         start reads"
-        (Ideil.Project.Recovery.goodHostId x && x == y && now == x && left == #["id"])
-        s!"{x} {y} {now} {left}"
-    -- a start that read a damaged file, while another wrote a good id there before it set the file
-    -- aside, puts that id back
-    let g2 := tmp / "taken" / "host" / "id"
-    IO.FS.createDirAll (g2.parent.getD tmp)
-    IO.FS.writeFile g2 "0123456789abcdef\n"
-    let moved ← Ideil.Project.Recovery.setAsideDamagedId g2
-    let back ← try pure (← IO.FS.readFile g2).trimAscii.toString catch _ => pure ""
-    let left2 := (← System.FilePath.readDir (g2.parent.getD tmp)).map (·.fileName)
-    check "computer's id: a good id set aside by a start that read a damaged file is put back"
-      (!moved && back == "0123456789abcdef" && left2 == #["id"]) s!"{moved} {back} {left2}"
-    -- two starts at once on one damaged file end with one id (many rounds, four starts each)
+        (Ideil.Project.Recovery.goodHostId x && x == y && (← kept h) == x && left.isEmpty)
+        s!"{x} {y} {← kept h} {left}"
+    -- a start that read a damaged file (or none) while another start wrote an id before this one
+    -- took the lock: it keeps the other's id, which stays in the file
+    for (what, damaged) in [("a damaged file", true), ("no file", false)] do
+      let h := tmp / s!"between-{damaged}" / "host" / "id"
+      IO.FS.createDirAll (h.parent.getD tmp)
+      if damaged then IO.FS.writeFile h "DAMAGED\n"
+      let other ← IO.mkRef ""
+      let first ← IO.mkRef true
+      let mine ← Ideil.Project.Recovery.storedHostId h (beforeLock := do
+        if ← first.get then
+          first.set false
+          other.set ((← Ideil.Project.Recovery.storedHostId h).getD ""))
+      let o ← other.get
+      check s!"computer's id: a start that read {what} while another wrote an id before it took \
+        the lock keeps the other's id"
+        (Ideil.Project.Recovery.goodHostId o && mine == some o && (← kept h) == o)
+        s!"{mine} {o} {← kept h}"
+    -- starts at once in one process, on a damaged file, on no file and on a good id: each returns
+    -- the id the file holds afterwards, and a good id is never replaced
+    let good := "0123456789abcdef"
     let mut agree := true
     let mut seen := ""
-    for k in [0:40] do
+    for k in [0:50] do
       let h := tmp / s!"race-{k}" / "host" / "id"
       IO.FS.createDirAll (h.parent.getD tmp)
-      IO.FS.writeFile h "DAMAGED\n"
-      let ts ← (List.range 4).mapM fun _ => IO.asTask (Ideil.Project.Recovery.storedHostId h)
+      match k % 3 with
+      | 0 => IO.FS.writeFile h "DAMAGED\n"
+      | 1 => pure ()
+      | _ => IO.FS.writeFile h (good ++ "\n")
+      let ts ← (List.range 16).mapM fun _ => IO.asTask (Ideil.Project.Recovery.storedHostId h)
       let ids := ts.map fun t => match t.get with | .ok (some i) => i | _ => ""
-      let kept ← try pure (← IO.FS.readFile h).trimAscii.toString catch _ => pure ""
-      unless ids.all (· == kept) && Ideil.Project.Recovery.goodHostId kept do
+      let now ← kept h
+      let left ← leftBeside h
+      unless ids.all (· == now) && Ideil.Project.Recovery.goodHostId now && left.isEmpty &&
+          (k % 3 != 2 || now == good) do
         agree := false
-        seen := s!"{ids} {kept}"
-    check "computer's id: starts at once on a damaged file all keep the one id the file holds"
+        seen := s!"round {k}: {ids} {now} {left}"
+    check "computer's id: 16 starts at once in one process (50 rounds) all keep the one id the \
+      file holds; a good id is never replaced"
       agree seen
+    -- starts at once in separate processes of the test build, each in the same scratch home
+    let mut pagree := true
+    let mut pseen := ""
+    for k in [0:12] do
+      let home := tmp / s!"home-{k}"
+      let h := home / "Library" / "Caches" / "ideil" / "host" / "id"
+      IO.FS.createDirAll (h.parent.getD tmp)
+      if k % 2 == 0 then IO.FS.writeFile h "DAMAGED\n"
+      let outs ← idChildren home 8
+      let now ← kept h
+      unless outs.all (fun (s, c) => c == 0 && s == now) &&
+          Ideil.Project.Recovery.goodHostId now && (← leftBeside h).isEmpty do
+        pagree := false
+        pseen := s!"round {k}: {outs} {now} {← leftBeside h}"
+    check "computer's id: 8 test-build processes started at once (12 rounds) all keep the one id \
+      the file holds"
+      pagree pseen
+    -- a start killed at each step of its write: the next start keeps one id and leaves nothing
+    for step in ["data", "rename", "dir"] do
+      for damaged in [true, false] do
+        let home := tmp / s!"kill-{step}-{damaged}"
+        let h := home / "Library" / "Caches" / "ideil" / "host" / "id"
+        IO.FS.createDirAll (h.parent.getD tmp)
+        if damaged then IO.FS.writeFile h "DAMAGED\n"
+        let killed ← idChildren home 1 s!"kill:{step}"
+        let outs ← idChildren home 3
+        let now ← kept h
+        check s!"computer's id: a start killed at the step {step} of its write \
+          ({if damaged then "a damaged file" else "no file"}): the next starts keep one id, no \
+          temporary file is left and no lock blocks"
+          (killed.all (·.2 != 0) && outs.all (fun (s, c) => c == 0 && s == now) &&
+            Ideil.Project.Recovery.goodHostId now && (← leftBeside h).isEmpty)
+          s!"{killed} {outs} {now} {← leftBeside h}"
+    -- a link at the file: never followed, never replaced; each process gets an id of its own
+    let lk := tmp / "linked" / "host" / "id"
+    IO.FS.createDirAll (lk.parent.getD tmp)
+    let target := tmp / "linked" / "elsewhere"
+    IO.FS.writeFile target (good ++ "\n")
+    discard <| Ideil.Rt.IO.runUngated
+      { cmd := "/bin/ln", args := #["-s", target.toString, lk.toString] }
+    let viaLink ← Ideil.Project.Recovery.storedHostId lk
+    check "computer's id: a link at the file is not followed and not replaced: no id is kept"
+      (viaLink.isNone && (← Ideil.Rt.IO.isLink lk) && (← kept target) == good)
+      s!"{viaLink} {← kept target}"
+    -- a link at the lock: a damaged file is not replaced (no lock), an empty name still takes one
+    let ll := tmp / "lock-linked" / "host" / "id"
+    IO.FS.createDirAll (ll.parent.getD tmp)
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/ln", args := #["-s", target.toString,
+      ((ll.parent.getD tmp) / Ideil.Project.Recovery.idLockName).toString] }
+    IO.FS.writeFile ll "DAMAGED\n"
+    let r1 ← Ideil.Project.Recovery.storedHostId ll
+    let still ← kept ll
+    IO.FS.removeFile ll
+    let r2 ← Ideil.Project.Recovery.storedHostId ll
+    check "computer's id: with a link at the lock, a damaged file is left as it is and an empty \
+      name takes a new id exclusively"
+      (r1.isNone && still == "DAMAGED" && r2.isSome && r2 == some (← kept ll) &&
+        (← kept target) == good)
+      s!"{r1} {still} {r2} {← kept ll}"
+    -- a folder that takes no file: no id can be kept; a good id already there is read
+    let ro := tmp / "read-only" / "host"
+    IO.FS.createDirAll ro
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["500", ro.toString] }
+    let r3 ← Ideil.Project.Recovery.storedHostId (ro / "id")
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["700", ro.toString] }
+    IO.FS.writeFile (ro / "id") (good ++ "\n")
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["500", ro.toString] }
+    let r4 ← Ideil.Project.Recovery.storedHostId (ro / "id")
+    discard <| Ideil.Rt.IO.runUngated { cmd := "/bin/chmod", args := #["700", ro.toString] }
+    check "computer's id: a folder that takes no file keeps no id; a good id already there is read"
+      (r3.isNone && r4 == some good) s!"{r3} {r4}"
     -- a file that cannot be kept: a folder where the file should be
     let g := tmp / "blocked" / "id"
     IO.FS.createDirAll g
