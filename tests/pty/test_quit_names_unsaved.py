@@ -485,18 +485,21 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.assertTrue(row.rstrip().endswith("│"), row)
         a.send_keys("<Esc>")
 
-    def test_joiners_in_a_word_stay_and_a_stray_one_shows_its_code(self):
-        """Two unsaved files: a Persian word whose letters a zero width non-joiner (U+200C) keeps
-        apart, and a name with a zero width space (U+200B): the quit dialog lists the word with its
-        joiner as it is (no code) and writes the space as its code, `⟨U+200B⟩`."""
-        word = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645.lean"
-        a = self.open_many([word, "a\u200bb.lean"], 120, 30)
+    def test_joiners_and_the_placeholder_are_drawn_apart(self):
+        """Four unsaved files: an emoji pair joined by a zero width joiner (U+200D), the same pair
+        with the character `▯` (U+25AF) in its place, a Persian pair with a zero width non-joiner
+        (U+200C), and that pair with `▯`. The terminal draws a joiner as `▯`, so the quit dialog
+        writes each joiner as its code and lists four different rows."""
+        names = ["\U0001F468\u200d\U0001F469.lean", "\U0001F468\u25af\U0001F469.lean",
+                 "\u0645\u200c\u062e.lean", "\u0645\u25af\u062e.lean"]
+        a = self.open_many(names, 120, 30)
         a.send_keys("<C-q>")
-        a.wait_for(r"Unsaved changes in these 2 items:")
-        listed = self.listed_rows(a, 2)
-        self.assertIn("a⟨U+200B⟩b.lean", listed, listed)
-        self.assertFalse(any("⟨U+200C⟩" in x for x in listed), listed)
-        self.assertTrue(any(x.endswith(".lean") and "\u062e" in x for x in listed), listed)
+        a.wait_for(r"Unsaved changes in these 4 items:")
+        listed = self.listed_rows(a, 4)
+        self.assertEqual(len(set(listed)), 4, listed)
+        self.assertTrue(any("⟨U+200D⟩" in x for x in listed), listed)
+        self.assertTrue(any("⟨U+200C⟩" in x for x in listed), listed)
+        self.assertEqual(sum("\u25af" in x for x in listed), 2, listed)
         a.send_keys("<Esc>")
 
     def test_a_combined_name_is_shortened_by_its_columns(self):

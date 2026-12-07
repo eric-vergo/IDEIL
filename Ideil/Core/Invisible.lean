@@ -43,15 +43,13 @@ of VS Code do.
     Explorer, the title, dialogs and search results. In such a font, a hair space or a thin space is
     one point wide, and a name can read as a different name.
 * `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages; `code`: `U+202E` alone.
-* `visibleName`: a name with each character that shows as nothing or changes the direction or the
-  spacing of the text (`unseen`: the default-ignorable code points of Unicode, `defaultIgnorable`;
-  the flagged ones; the other spaces; the controls) written as `⟨U+200B⟩`, except a presentation
-  selector or a joiner inside a well-formed sequence (`inSequence`: an emoji sequence, a keycap, the
-  joiners between the letters of a script that uses them), which stays as it is. The quit dialog
-  and the message line name unsaved tabs and recovery copies in this form
-  (`Ideil.UI.QuitRule.labels`). The form is one to one, so two different names give different
-  labels; letters that look alike and the composed and decomposed forms of a letter show as they
-  are.
+* `visibleName`: a name with each character that shows as nothing or as another one (`unseen`: the
+  default-ignorable code points of Unicode, `defaultIgnorable`; the flagged ones; the other spaces;
+  the controls) written as `⟨U+200B⟩`. These are all the characters that a display path draws as
+  another character. The quit dialog and the message line name unsaved tabs and recovery copies in
+  this form (`Ideil.UI.QuitRule.labels`). Thus two names that differ in such a character show
+  different labels. Letters that look alike and the composed and decomposed forms of a letter show
+  as they are.
 * `Scan`: the counts for each line of a document, and the summary that the Problems row uses
   (`Scan.found`). The scan brings the counts up to date and reads only the lines that changed. It
   keeps the common prefix and suffix of the old and the new line arrays.
@@ -213,89 +211,25 @@ def unseen (c : Char) : Bool :=
   defaultIgnorable c || (kind? c).isSome || isOtherSpace c || n < 0x20 || n == 0x7F ||
     (0x80 ≤ n && n < 0xA0)
 
-/-- True if `c` is an emoji that a ZERO WIDTH JOINER sequence joins or an emoji presentation
-selector changes: the pictographic blocks U+1F000–U+1FAFF (with the skin tone modifiers), the
-symbols and dingbats U+2600–U+27BF (`♀`, `♂`, `❤`), the arrows and shapes U+2190–U+21FF,
-U+2300–U+23FF, U+24C2, U+25A0–U+25FF, U+2900–U+297F and U+2B00–U+2BFF, and the signs `©`, `®`,
-`‼`, `⁉`, `™`, `ℹ`, U+3030, U+303D, U+3297 and U+3299. -/
-def emojiChar (c : Char) : Bool :=
-  let n := c.toNat
-  (0x1F000 ≤ n && n ≤ 0x1FAFF) || (0x2600 ≤ n && n ≤ 0x27BF) || (0x2190 ≤ n && n ≤ 0x21FF) ||
-    (0x2300 ≤ n && n ≤ 0x23FF) || n == 0x24C2 || (0x25A0 ≤ n && n ≤ 0x25FF) ||
-    (0x2900 ≤ n && n ≤ 0x297F) || (0x2B00 ≤ n && n ≤ 0x2BFF) || n == 0xA9 || n == 0xAE ||
-    n == 0x203C || n == 0x2049 || n == 0x2122 || n == 0x2139 || n == 0x3030 || n == 0x303D ||
-    n == 0x3297 || n == 0x3299
+/-- `t` with each character that `unseen` holds, and each `⟨`, written as `⟨U+XXXX⟩` (`code`). A
+name without such characters is unchanged.
 
-/-- True if `c` is a letter or a mark of a script that writes U+200C ZERO WIDTH NON-JOINER and
-U+200D ZERO WIDTH JOINER between its letters to choose their joined or separate forms: Arabic
-(U+0606–U+06FF, U+0750–U+077F, U+08A0–U+08FF, U+FB50–U+FDFF, U+FE70–U+FEFC; Persian and Urdu
-too), Syriac (U+0700–U+074F), N'Ko (U+07C0–U+07FF), the scripts of India and its neighbours
-(U+0900–U+0DFF, Devanagari to Sinhala), Myanmar (U+1000–U+109F), Khmer (U+1780–U+17DD) and
-Mongolian (U+1820–U+18AF). The characters of these blocks that `unseen` holds (U+061C, U+17B4,
-U+17B5) and the number signs U+06DD and U+08E2 are not letters. -/
-def joinerScript (c : Char) : Bool :=
-  let n := c.toNat
-  ((0x0606 ≤ n && n ≤ 0x06FF && n != 0x061C && n != 0x06DD) || (0x0700 ≤ n && n ≤ 0x074F) ||
-    (0x0750 ≤ n && n ≤ 0x077F) || (0x07C0 ≤ n && n ≤ 0x07FF) ||
-    (0x08A0 ≤ n && n ≤ 0x08FF && n != 0x08E2) || (0x0900 ≤ n && n ≤ 0x0DFF) ||
-    (0x1000 ≤ n && n ≤ 0x109F) || (0x1780 ≤ n && n ≤ 0x17DD && n != 0x17B4 && n != 0x17B5) ||
-    (0x1820 ≤ n && n ≤ 0x18AF) || (0xFB50 ≤ n && n ≤ 0xFDFF) || (0xFE70 ≤ n && n ≤ 0xFEFC))
+`unseen` holds every character that a display path rewrites: `Ideil.Term.Screen.safeChar` (the
+cells of the terminal) and `Ideil.Term.Screen.safeText` (the pixel chrome of the GUI) show a
+control, a C1 control, a bidirectional or invisible character and a space other than U+0020 as
+another character (a control picture, U+FFFD, `⇄`, `▯`, `␣` or a blank), and keep every other
+character as it is. Thus these functions keep each character of the result as it is, and the
+result is what the display draws. This is also true for a joiner or a selector inside an emoji
+sequence or a word: the display draws one code point at a time and shows such a character as `▯`,
+so its code is written.
 
-/-- True if the character `c` sits inside a well-formed sequence and is kept as it is by
-`visibleName`. `prev` is the character before it, as `visibleName` shows it (`none`: `c` is the
-first character, or the one before it is written as its code), and `next` the character after it
-(`none`: the end of the name). The places:
-
-* U+FE0E or U+FE0F (the text and the emoji presentation selector) right after an emoji
-  (`emojiChar`), or U+FE0F between a keycap base (`#`, `*`, `0`–`9`) and U+20E3 COMBINING
-  ENCLOSING KEYCAP;
-* U+200D ZERO WIDTH JOINER between two emoji (`emojiChar`; before it also a U+FE0F kept after
-  one), as in a family or a profession sequence;
-* U+200C ZERO WIDTH NON-JOINER or U+200D between two letters of a script that uses them
-  (`joinerScript`).
-
-No other place keeps such a character: not at the start or the end of the name, not twice in a
-row, not next to a space or another character that `unseen` holds. -/
-def inSequence (prev : Option Char) (c : Char) (next : Option Char) : Bool :=
-  let n := c.toNat
-  match prev with
-  | none => false
-  | some p =>
-    if n == 0xFE0E || n == 0xFE0F then
-      emojiChar p || (n == 0xFE0F && (p == '#' || p == '*' || p.isDigit) &&
-        next == some '⃣')
-    else match next with
-      | none => false
-      | some q =>
-        (n == 0x200D && (emojiChar p || p.toNat == 0xFE0F) && emojiChar q) ||
-          ((n == 0x200C || n == 0x200D) && joinerScript p && joinerScript q)
-
-/-- `t` with each character that `unseen` holds, and each `⟨`, written as `⟨U+XXXX⟩` (`code`),
-except a presentation selector or a joiner that sits inside a well-formed sequence
-(`inSequence`: an emoji sequence, a keycap, a joined or separated letter of a script that uses
-them), which stays as it is. A name without such characters is unchanged.
-
-Thus a character that is invisible, or that changes the direction or the spacing of the text,
-shows its code where it can make a name read as another one, and the form is one to one: each `⟨`
-in it starts a code, so the name can be read back from it, and two different names never give
-the same form. Two names that differ only by a kept selector or joiner show the difference only as
-the font and the script draw it. Letters that look alike (`a` and `а`) and the composed and the
-decomposed forms of a letter (`é`) are shown as they are. -/
+The form is one to one: each `⟨` in it starts a code, so the name can be read back from it. Thus
+two names that differ in a character that is invisible, or that the display would replace, show
+different labels. Letters that look alike (`a` and `а`) and the composed and the decomposed forms
+of a letter (`é`) are shown as they are, so two such names can look the same. -/
 def visibleName (t : String) : String :=
-  if !t.any fun c => unseen c || c == '⟨' then t else Id.run do
-  let cs := t.toList.toArray
-  let mut out := ""
-  -- the character before, as the result shows it (`none`: written as its code, or the start)
-  let mut prev : Option Char := none
-  for h : i in [0:cs.size] do
-    let c := cs[i]
-    if c == '⟨' || (unseen c && !inSequence prev c cs[i + 1]?) then
-      out := out ++ s!"⟨{code c}⟩"
-      prev := none
-    else
-      out := out.push c
-      prev := some c
-  return out
+  if !t.any fun c => unseen c || c == '⟨' then t else
+  String.join (t.toList.map fun c => if unseen c || c == '⟨' then s!"⟨{code c}⟩" else c.toString)
 
 /-- The UTF-8 byte at `i` of `s` (0 past the end). -/
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=

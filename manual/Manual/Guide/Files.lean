@@ -521,15 +521,14 @@ shortened names are the same, the dialog shows the part where the two paths are 
 
 Some characters show as nothing, or change the direction or the spacing of the text: a zero-width
 space, a joiner, a soft hyphen, a bidirectional mark, a variation selector, a space that is not a
-usual space, or a control character. The dialog shows each of these characters as its code.
-Example: "a⟨U+200B⟩b.lean" for a name with a zero-width space between "a" and "b". There is one
-exception: a variation selector or a joiner that is part of an emoji, of a keycap, or of a word in
-a script that uses joiners (for example Persian or Hindi) stays as it is. Thus the dialog shows an
-emoji family or a Persian word as the script draws it. Two different names always give two
-different labels. But if two names are different only because of such a joiner, you see the
-difference only as the font draws it. Letters that look the same in two scripts, and an accented
-letter that is one character or two characters, show as they are. The message line and the list of
-recovery copies that IDEiL could not remove use the same form.
+usual space, or a control character. The screen shows these characters as a different character, for
+example "▯". Thus the dialog shows each of these characters as its code. Example: "a⟨U+200B⟩b.lean"
+for a name with a zero-width space between "a" and "b". This is also true for a joiner or a
+variation selector in an emoji or in a word, for example "👨⟨U+200D⟩👩.lean". Thus, if two names are
+different in such a character, the dialog shows two different labels. If the dialog shortens a name,
+it does not cut a code. Letters that look the same in two scripts, and an accented letter that is one
+character or two characters, show as they are. Thus two such names can look the same. The message
+line and the list of recovery copies that IDEiL could not remove use the same form.
 
 Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
 selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].

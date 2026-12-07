@@ -27,9 +27,10 @@ that rule. The shell gives it what each item's copy holds after the writes of th
   `Named.ofItems`: the record of exactly the items a dialog lists.
 * `labels`: the name each unsaved tab is listed by, the shortest end of its path that tells it apart
   from the other tabs (as VS Code's tab labels do), shortened in the middle with `…` when it is
-  long (`shortenMiddle`), with each character that shows as nothing or changes the direction or
-  the spacing of the text written as `⟨U+200B⟩`, except a selector or a joiner inside a well-formed
-  sequence (`Ideil.Core.Invisible.visibleName`), so two different names give different labels.
+  long (`shortenMiddle`, which never cuts inside a code), with each character that is invisible, or
+  that the display would draw as another character, written as `⟨U+200B⟩`
+  (`Ideil.Core.Invisible.visibleName`), so two names that differ in such a character give different
+  labels.
 
 The record is taken when the dialog opens, never when a button is pressed: a copy write that fails
 while the dialog is open does not make the dialog name something it did not show.
@@ -131,15 +132,34 @@ def keeps (named : Named) (es : Array Entry) : Array Item :=
 (`shortenMiddle`). -/
 def labelMax : Nat := 60
 
-/-- The glyphs of `t`, in order: each character of nonzero display width (`Term.charWidth`) with
-the zero-width characters after it, so a combining mark stays with its base. Zero-width characters
-at the start of `t` make a glyph of their own. -/
+/-- The length of the code `⟨U+XXXX⟩` (`Ideil.Core.Invisible.visibleName`) that starts at index
+`i` of `cs`: `⟨`, `U+`, four to six upper-case hex digits and `⟩`; 0 when no code starts there. -/
+def codeAt (cs : Array Char) (i : Nat) : Nat := Id.run do
+  unless cs[i]? == some '⟨' && cs[i + 1]? == some 'U' && cs[i + 2]? == some '+' do return 0
+  let hex (c : Char) : Bool := c.isDigit || ('A' ≤ c && c ≤ 'F')
+  let mut j := i + 3
+  while j < cs.size && j < i + 9 && (cs[j]?.map hex).getD false do j := j + 1
+  return if j - (i + 3) ≥ 4 && cs[j]? == some '⟩' then j + 1 - i else 0
+
+/-- The glyphs of `t`, in order: each code `⟨U+XXXX⟩` (`codeAt`) as one glyph, and each other
+character of nonzero display width (`Term.charWidth`) with the zero-width characters after it, so
+a combining mark stays with its base. Zero-width characters at the start of `t` make a glyph of
+their own. Thus a shortened name (`shortenMiddle`) never cuts inside a code. -/
 def glyphs (t : String) : Array String := Id.run do
+  let cs := t.toList.toArray
   let mut out : Array String := #[]
-  for c in t.toList do
-    if Ideil.Term.charWidth c == 0 && !out.isEmpty then
-      out := out.modify (out.size - 1) (·.push c)
-    else out := out.push c.toString
+  let mut i := 0
+  while i < cs.size do
+    let k := codeAt cs i
+    if k > 0 then
+      out := out.push (String.ofList (cs.extract i (i + k)).toList)
+      i := i + k
+    else
+      let c := cs[i]!
+      if Ideil.Term.charWidth c == 0 && !out.isEmpty then
+        out := out.modify (out.size - 1) (·.push c)
+      else out := out.push c.toString
+      i := i + 1
   return out
 
 /-- The display columns of `t` (`Term.listWidth`: two for a wide character, none for a combining
@@ -236,9 +256,10 @@ shortened in the middle to `labelMax` display columns (`shortenMiddle`). When tw
 equal although the paths differ (a difference inside the part `…` stands for, or two names with no
 `/` and the same start and end), each of them shows instead the part where the paths first differ
 (`separate`, `fromDiff`). Two equal paths keep their whole path. Each path is first written in its
-visible form (`Ideil.Core.Invisible.visibleName`: a character that shows as nothing, or that
-changes the direction or the spacing of the text, as `⟨U+200B⟩`, unless it is a selector or a joiner
-inside a well-formed sequence), so labels that differ show a difference. -/
+visible form (`Ideil.Core.Invisible.visibleName`: a character that is invisible, or that the
+display would draw as another character, as `⟨U+200B⟩`), so two names that differ in such a
+character show a difference. Letters that look alike and the composed and decomposed forms of a
+letter show as they are. -/
 def labels (ps : Array String) : Array String :=
   let ps := ps.map Ideil.Core.Invisible.visibleName
   let ends := ps.mapIdx fun i p =>

@@ -9,7 +9,7 @@ import LeanTests.Support.Check
 /-!
 # The quit rule over every combination
 
-Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=QuitRule.run`). The rule: at every
+Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=LeanTests.QuitRuleChecks.run`). The rule: at every
 quit, each piece of unsaved text is in a saved file, in a current recovery copy that the quit keeps,
 or named by a quit dialog that the user answered (`Ideil.UI.QuitRule`).
 
@@ -470,34 +470,6 @@ def unseenChars : Array (Char × String) :=
     (Char.ofNat 0xE0041, "tag letter A"), ('\u034F', "combining grapheme joiner"),
     (Char.ofNat 0x1D173, "musical begin beam"), ('\u2065', "unassigned default-ignorable")]
 
-/-- Names that differ only by a character that shows as nothing get labels that differ and read
-differently: the character is written as `⟨U+XXXX⟩` (`Invisible.visibleName`), short names and
-long ones (where the difference is inside the shortened middle), and no label holds such a
-character. A name that holds the text `⟨U+200B⟩` reads differently from one that holds U+200B. -/
-def invisibleLabelChecks (check : Check) : IO Unit := do
-  let rep (c : Char) (k : Nat) := String.ofList (List.replicate k c)
-  let clean (ls : Array String) := ls.all fun l => !l.any Ideil.Core.Invisible.unseen
-  let mut bad := #[]
-  for (c, what) in unseenChars do
-    let code := Ideil.Core.Invisible.code c
-    let short := labels #[s!"/p/a{c}b.lean", "/p/ab.lean"]
-    let long := labels #[s!"/p/{rep 'a' 80}{c}{rep 'a' 80}", s!"/p/{rep 'a' 160}"]
-    unless short[0]! != short[1]! && short[0]! == s!"a⟨{code}⟩b.lean" && clean short do
-      bad := bad.push s!"{what} (short): {short}"
-    unless long[0]! != long[1]! && (long[0]!.splitOn s!"⟨{code}⟩").length == 2 && clean long &&
-        long.all (cols · ≤ labelMax) do
-      bad := bad.push s!"{what} (long): {long}"
-  check "labels: names that differ only by a character that shows as nothing read differently, the \
-    character shown as its code" bad.isEmpty s!"{bad}"
-  let l := labels #["/p/a\u200Bb.lean", "/p/a⟨U+200B⟩b.lean"]
-  check "labels: a name that holds the text of a code reads differently from one that holds the \
-    character" (l[0]! != l[1]! && l[1]! == "a⟨U+27E8⟩U+200B⟩b.lean") s!"{l}"
-  check "labels: a name without such characters is unchanged"
-    (labels #["/p/naïve 漢字.lean"] == #["naïve 漢字.lean"]) ""
-  let spaces := labels #["/p/a b.lean", "/p/a\u00A0b.lean", "/p/a\tb.lean"]
-  check "labels: a space other than U+0020 and a tab read differently from a space"
-    (spaces == #["a b.lean", "a⟨U+00A0⟩b.lean", "a⟨U+0009⟩b.lean"]) s!"{spaces}"
-
 /-- The name that the visible form `v` (`Invisible.visibleName`) was made from: each `⟨U+XXXX⟩`
 read back as its character, every other character as itself; `none` when a `⟨` starts no code. -/
 def readBack (v : String) : Option String := Id.run do
@@ -529,68 +501,133 @@ def readBack (v : String) : Option String := Id.run do
     i := j + 1
   return some out
 
-/-- The visible form of a name keeps a presentation selector or a joiner inside a well-formed
-sequence and writes it as its code anywhere else: an emoji family, a flag, a keycap, a composed
-and a decomposed `é`, a Persian word with U+200C, a joiner at the end, a zero width space anywhere,
-bidirectional controls, a doubled joiner, a joiner beside a space. The form is one to one: every
-name of up to four characters from an alphabet of letters, emoji, joiners, selectors, the keycap
-mark, controls and the characters of a code is read back from its form (`readBack`), and no two
-of them give the same form. -/
-def visibleSequenceChecks (check : Check) : IO Unit := do
+/-- Names that differ only by a character that shows as nothing get labels that differ and read
+differently: the character is written as `⟨U+XXXX⟩` (`Invisible.visibleName`), short names and
+long ones (where the difference is inside the shortened middle), and no label holds such a
+character. A name that holds the text `⟨U+200B⟩` reads differently from one that holds U+200B. -/
+def invisibleLabelChecks (check : Check) : IO Unit := do
+  let rep (c : Char) (k : Nat) := String.ofList (List.replicate k c)
+  let clean (ls : Array String) := ls.all fun l => !l.any Ideil.Core.Invisible.unseen
+  let mut bad := #[]
+  for (c, what) in unseenChars do
+    let code := Ideil.Core.Invisible.code c
+    let short := labels #[s!"/p/a{c}b.lean", "/p/ab.lean"]
+    let long := labels #[s!"/p/{rep 'a' 80}{c}{rep 'a' 80}", s!"/p/{rep 'a' 160}"]
+    unless short[0]! != short[1]! && short[0]! == s!"a⟨{code}⟩b.lean" && clean short do
+      bad := bad.push s!"{what} (short): {short}"
+    unless long[0]! != long[1]! && (long[0]!.splitOn s!"⟨{code}⟩").length == 2 && clean long &&
+        long.all (cols · ≤ labelMax) do
+      bad := bad.push s!"{what} (long): {long}"
+  check "labels: names that differ only by a character that shows as nothing read differently, the \
+    character shown as its code" bad.isEmpty s!"{bad}"
+  let l := labels #["/p/a\u200Bb.lean", "/p/a⟨U+200B⟩b.lean"]
+  check "labels: a name that holds the text of a code reads differently from one that holds the \
+    character" (l[0]! != l[1]! && l[1]! == "a⟨U+27E8⟩U+200B⟩b.lean") s!"{l}"
+  check "labels: a name without such characters is unchanged"
+    (labels #["/p/naïve 漢字.lean"] == #["naïve 漢字.lean"]) ""
+  let spaces := labels #["/p/a b.lean", "/p/a\u00A0b.lean", "/p/a\tb.lean"]
+  check "labels: a space other than U+0020 and a tab read differently from a space"
+    (spaces == #["a b.lean", "a⟨U+00A0⟩b.lean", "a⟨U+0009⟩b.lean"]) s!"{spaces}"
+  -- a shortened name never cuts inside a code: every `⟩` closes a whole code, at every width
+  let many := String.join (List.replicate 30 "a\u200B") ++ "\uFE0F.lean"
+  let v := Ideil.Core.Invisible.visibleName many
+  let count (t : String) (c : Char) := (t.toList.filter (· == c)).length
+  let mut cut := #[]
+  for n in [4:70] do
+    let sh := shortenMiddle n v
+    unless count sh '⟨' == count sh '⟩' && (readBack sh).isSome && cols sh ≤ n do
+      cut := cut.push s!"{n}: {sh}"
+  check "labels: a name shortened to any width keeps each code whole (no cut inside ⟨U+XXXX⟩)"
+    cut.isEmpty s!"{cut.toList.take 3}"
+
+/-- The code points that a display path draws as another character: `Term.Screen.safeTextChar`
+(the pixel chrome of the GUI) or `Term.Screen.safeChar` (the cells of the terminal) gives back a
+different character for each of them. Read from every code point, not from a list. -/
+def rewritten : Array Char := Id.run do
+  let mut out := #[]
+  for n in [0:0x110000] do
+    if n ≥ 0xD800 && n ≤ 0xDFFF then continue
+    let c := Char.ofNat n
+    if Ideil.Term.Screen.safeTextChar c != c || Ideil.Term.Screen.safeChar c != c then
+      out := out.push c
+  return out
+
+/-- What the two display paths draw for the label text `t`: the pixel chrome
+(`Term.Screen.safeText`) and the cells of the terminal (`Term.Screen.safeChar` on each
+character). -/
+def drawn (t : String) : String × String :=
+  (Ideil.Term.Screen.safeText t, t.map Ideil.Term.Screen.safeChar)
+
+/-- The visible form of a name is what the display draws, and two different names are drawn
+differently:
+
+* every code point that a display path rewrites (`rewritten`) is written as its code, and every
+  character of the visible form of any code point is drawn as itself by both paths (so
+  `safeText ∘ visibleName` and the cell path are `visibleName`, which is one to one);
+* a joiner or a selector inside an emoji or keycap sequence or a word is written as its code, so
+  an emoji family, a keycap or a Persian word with U+200C is drawn differently from the same name
+  with the character `▯`;
+* every name of up to three characters of an alphabet of letters, emoji, joiners, selectors, the
+  keycap mark, controls, other spaces, the characters of a code and the glyphs that the display
+  draws in place of a rewritten character (`▯`, `⇄`, `␣`, U+FFFD, `␇`) is read back from its form
+  (`readBack`), and no two of them are drawn the same on either path. -/
+def visibleNameChecks (check : Check) : IO Unit := do
   let vn := Ideil.Core.Invisible.visibleName
-  let fam := "👨\u200D👩\u200D👧"
-  let kept := #[("an emoji family", fam), ("a flag", "🇫🇷"),
-    ("a keycap", "#\uFE0F\u20E3"), ("a digit keycap", "1\uFE0F\u20E3"),
-    ("a heart on fire", "\u2764\uFE0F\u200D🔥"), ("a text heart", "\u2764\uFE0E"),
-    ("a composed é", "caf\u00E9"), ("a decomposed é", "cafe\u0301"),
-    ("a Persian word with U+200C", "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645"),
-    ("a Hindi word with U+200D", "\u0915\u094D\u200D\u0937")]
-  let changed := kept.filter fun (_, t) => vn t != t
-  check "visible names: a selector or a joiner inside a well-formed sequence stays as it is"
-    changed.isEmpty s!"{changed.map fun (w, t) => (w, vn t)}"
-  check "visible names: the composed and the decomposed é give different forms"
-    (vn "caf\u00E9" != vn "cafe\u0301") ""
-  let escaped := #[("a joiner at the end", "a\u200D", "a⟨U+200D⟩"),
-    ("a joiner after an emoji at the end", "👨\u200D", "👨⟨U+200D⟩"),
-    ("a joiner between two ASCII letters", "a\u200Db", "a⟨U+200D⟩b"),
-    ("U+200C between two ASCII letters", "a\u200Cb", "a⟨U+200C⟩b"),
-    ("a selector after a letter", "a\uFE0Fb", "a⟨U+FE0F⟩b"),
-    ("a selector after a digit without the keycap mark", "1\uFE0F", "1⟨U+FE0F⟩"),
-    ("a selector at the start", "\uFE0F👨", "⟨U+FE0F⟩👨"),
-    ("a zero width space between emoji", "👨\u200B👩",
-      "👨⟨U+200B⟩👩"),
-    ("a zero width space in a Persian word", "\u0645\u200B\u062E", "\u0645⟨U+200B⟩\u062E"),
-    ("U+200C twice", "\u0645\u200C\u200C\u062E", "\u0645⟨U+200C⟩⟨U+200C⟩\u062E"),
-    ("U+200C beside a space", "\u0645 \u200C\u062E", "\u0645 ⟨U+200C⟩\u062E"),
-    ("U+200C at the start", "\u200C\u0645", "⟨U+200C⟩\u0645"),
+  let rw := rewritten
+  let notEscaped := rw.filter fun c => vn c.toString != s!"⟨{Ideil.Core.Invisible.code c}⟩"
+  check s!"visible names: every one of the {rw.size} code points the display draws as another \
+    character is written as its code" (notEscaped.isEmpty && rw.size > 0)
+    s!"{notEscaped.toList.take 8 |>.map Ideil.Core.Invisible.code}"
+  let mut changedByDisplay := #[]
+  for n in [0:0x110000] do
+    if n ≥ 0xD800 && n ≤ 0xDFFF then continue
+    let v := vn (Char.ofNat n).toString
+    if drawn v != (v, v) then changedByDisplay := changedByDisplay.push n
+  check "visible names: the display draws each character of the visible form of every code point \
+    as itself" changedByDisplay.isEmpty
+    s!"{changedByDisplay.toList.take 8 |>.map (Ideil.Core.Invisible.code ∘ Char.ofNat)}"
+  let pairs := #[("an emoji pair with U+200D", "👨\u200D👩", "👨▯👩"),
+    ("a Persian pair with U+200C", "\u0645\u200C\u062E", "\u0645▯\u062E"),
+    ("an emoji with U+FE0F", "😀\uFE0F", "😀▯"),
+    ("a keycap", "1\uFE0F\u20E3", "1▯\u20E3")]
+  let same := pairs.filter fun (_, a, b) => drawn (vn a) == drawn (vn b) ||
+    (labels #[a, b])[0]! == (labels #[a, b])[1]!
+  check "visible names: a joiner or a selector inside a sequence is drawn differently from the \
+    character ▯" same.isEmpty s!"{same.map fun (w, a, _) => (w, vn a)}"
+  let shown := #[("an emoji family", "👨\u200D👩\u200D👧", "👨⟨U+200D⟩👩⟨U+200D⟩👧"),
+    ("a keycap", "#\uFE0F\u20E3", "#⟨U+FE0F⟩\u20E3"),
+    ("a Persian word with U+200C", "\u0645\u06CC\u200C\u062E", "\u0645\u06CC⟨U+200C⟩\u062E"),
     ("a right-to-left override", "\u202Eabc", "⟨U+202E⟩abc"),
-    ("a right-to-left mark between Persian letters", "\u0645\u200F\u062E",
-      "\u0645⟨U+200F⟩\u062E"),
-    ("a joiner after an escaped selector", "a\uFE0F\u200D🔥",
-      "a⟨U+FE0F⟩⟨U+200D⟩🔥")]
-  let wrong := escaped.filter fun (_, t, want) => vn t != want
-  check "visible names: a selector or a joiner outside a well-formed sequence, and every other \
-    invisible or bidirectional character, is written as its code"
-    wrong.isEmpty s!"{wrong.map fun (w, t, _) => (w, vn t)}"
-  -- one to one: every name of up to four characters of the alphabet is read back from its form
+    ("the placeholder itself", "a▯b", "a▯b"), ("a flag", "🇫🇷", "🇫🇷"),
+    ("a composed é", "caf\u00E9", "caf\u00E9"), ("a decomposed é", "cafe\u0301", "cafe\u0301")]
+  let wrong := shown.filter fun (_, t, want) => vn t != want
+  check "visible names: every invisible, bidirectional or rewritten character is written as its \
+    code, and every other character stays as it is" wrong.isEmpty
+    s!"{wrong.map fun (w, t, _) => (w, vn t)}"
+  -- drawn one to one: every name of up to three characters of the alphabet
   let abc : Array Char := #['a', '1', '#', ' ', '\u0645', '\u062E', '\u200C', '\u200D',
     '\u200B', '\uFE0F', '\uFE0E', '\u20E3', '\u202E', Char.ofNat 0x1F468, '⟨', 'U', '+',
-    '0', 'C', '⟩']
+    '0', 'C', '⟩', '▯', '⇄', '␣', '\uFFFD', '␇', '\u0007', '\t', '\u00A0', '\u0085',
+    '\u200A']
   let mut names : Array String := #[""]
   let mut all : Array String := #[]
-  for _ in [0:4] do
+  for _ in [0:3] do
     names := names.flatMap fun n => abc.map (n.push ·)
     all := all ++ names
-  let mut seen : Std.HashMap String String := {}
+  let mut seenChrome : Std.HashMap String String := {}
+  let mut seenCells : Std.HashMap String String := {}
   let mut bad := #[]
   for n in all do
     let v := vn n
+    let (dc, dt) := drawn v
     unless readBack v == some n do bad := bad.push s!"{repr n} ↦ {repr v}"
-    if let some m := seen[v]? then bad := bad.push s!"{repr n} and {repr m} ↦ {repr v}"
-    seen := seen.insert v n
+    if let some m := seenChrome[dc]? then bad := bad.push s!"{repr n} and {repr m} ↦ {repr dc}"
+    if let some m := seenCells[dt]? then bad := bad.push s!"{repr n} and {repr m} ↦ {repr dt}"
+    seenChrome := seenChrome.insert dc n
+    seenCells := seenCells.insert dt n
     if bad.size > 5 then break
-  check s!"visible names: one to one over {all.size} names (each read back from its form, no two \
-    forms equal)" bad.isEmpty s!"{bad}"
+  check s!"visible names: drawn one to one over {all.size} names (each read back from its form, \
+    no two drawn the same in the chrome or in the cells)" bad.isEmpty s!"{bad}"
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
@@ -610,6 +647,6 @@ def run (check : Check) : IO Unit := do
   labelChecks check
   labelEdgeChecks check
   invisibleLabelChecks check
-  visibleSequenceChecks check
+  visibleNameChecks check
 
 end LeanTests.QuitRuleChecks

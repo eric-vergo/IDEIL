@@ -316,21 +316,23 @@ where the names first differ, shortened in the middle (`QuitRule.separate`, `fro
 each group still equal; distinct paths then get distinct labels (checked over generated families of
 names, not proved).
 
-**A character that shows as nothing is written as its code** (`Invisible.visibleName`): a
-default-ignorable code point, a bidirectional or invisible character, a space other than U+0020 or a
-control shows as `⟨U+200B⟩`, and `⟨` itself as `⟨U+27E8⟩`, so every `⟨` of a label starts a code and
-the name can be read back from it: the form is one to one (checked over every name of up to four
-characters of a test alphabet, not proved). A presentation selector (U+FE0E, U+FE0F) after an emoji
-or in a keycap, a ZERO WIDTH JOINER between two emoji, and U+200C or U+200D between two letters of a
-script that uses them (Arabic and Persian, the scripts of India, Myanmar, Khmer, Mongolian) stay as
-they are (`Invisible.inSequence`), so an emoji family or a Persian word reads as its script draws it.
-The alternatives: every such character as its code (rejected: an emoji with U+FE0F or a Persian or Hindi
-word with U+200C showed codes in the middle of an ordinary name), or each name with the codes beside it
-in a second form (rejected: twice the room in a list whose width is fixed). The cost: two names that
-differ only by a kept selector or joiner show the difference only as the font and the script draw it.
-Letters that look alike in two scripts, and the composed and decomposed forms of a letter, show as
-they are; the form promises that different names give different labels, not that they look
-different. The tabs and the other chrome show every such character as its marker (`▯`), kept or not.
+**A character that shows as nothing, or that the display would replace, is written as its code**
+(`Invisible.visibleName`): a default-ignorable code point, a bidirectional or invisible character, a
+space other than U+0020 or a control shows as `⟨U+200B⟩`, and `⟨` itself as `⟨U+27E8⟩`, so every `⟨`
+of a label starts a code and the name can be read back from it. These are all the characters that a
+display path rewrites (`Term.Screen.safeChar` for the cells, `Term.Screen.safeText` for the pixel
+chrome: a control picture, U+FFFD, `⇄`, `▯`, `␣` or a blank), so the display draws each character of
+a label as itself, and what it draws is one to one: two names that differ in such a character show
+different labels (checked over every code point for the rewritten set, and over every name of up to
+three characters of a test alphabet on both paths, not proved). A literal `▯` in a name needs no
+code: no character of a label is drawn as `▯` in its place. A shortened label never cuts inside a
+code (`QuitRule.glyphs` takes a code as one glyph). The alternatives: a presentation selector or a
+joiner inside an emoji, keycap or script sequence kept as it is (rejected: the display paths draw one
+code point at a time and show such a joiner as `▯`, so an emoji pair joined by U+200D and the same
+pair with a literal `▯` drew the same label), or each name with the codes beside it in a second form
+(rejected: twice the room in a list whose width is fixed). The cost: an emoji sequence or a word with
+U+200C shows codes in the middle of an ordinary name. Letters that look alike in two scripts, and the
+composed and decomposed forms of a letter, show as they are, so two such names can look the same.
 
 **No quit request answers a quit question.** While a quit dialog is open (`State.quitDialogOpen`),
 the quit key (Ctrl-Q, Cmd-Q), the menu's Quit, the window's close button and a quit request of the
