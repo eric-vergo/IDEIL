@@ -10,7 +10,10 @@
 # fresh: the same normalised sha256 (scripts/build-manifest.py normal: the bytes before the code
 # signature, the identity slot reset), so a byte-identical copy passes whatever its modification time
 # and a bundle's stamped and signed copy passes, while a copy of an older build is refused however new
-# its time. A fresh verdict is kept for the binary's modification time, the commit and the working
+# its time. A bundle's GUI program (`<app>/Contents/MacOS/IDEiL`) is also fresh when its bundle was
+# built from the checkout's sources as they are now (`bundle_fresh`): a bundle builds in its own copy
+# of the checkout and leaves the checkout's build folder as it was, so its program need not be the
+# content of that folder's build. A fresh verdict is kept for the binary's modification time, the commit and the working
 # tree's diff, and a binary's normalised hash for its path, size and time (/tmp/ideil-fresh-binary/),
 # so parallel flows ask Lake and hash a binary once.
 #   bash scripts/fresh-binary.sh <binary>   exit 0 fresh, 1 stale (the reason on stderr)
@@ -40,6 +43,27 @@ normal() {
   rm -f "$c/$k.$$"
 }
 
+# bundle_fresh <binary>: 0 when <binary> is the GUI program of a bundle of the checkout's sources as
+# they are now: the bundle's BUILD-OUTPUTS.json records the program's normalised sha256, and the
+# bundle's src/MANIFEST lists exactly the files, with the same sha256 and size, that
+# scripts/identity.sh source lists for the checkout now (the shipped source, tracked and untracked).
+bundle_fresh() {
+  local bin="$1" app res t ok=1
+  case "$bin" in */Contents/MacOS/IDEiL) ;; *) return 1 ;; esac
+  app="${bin%/Contents/MacOS/IDEiL}"; res="$app/Contents/Resources"
+  [ -f "$res/BUILD-OUTPUTS.json" ] && [ -f "$res/src/MANIFEST" ] || return 1
+  python3 -I -S - "$res/BUILD-OUTPUTS.json" "$(normal "$bin")" <<'PY' || return 1
+import json, sys
+entry = json.load(open(sys.argv[1])).get("files", {}).get("Contents/MacOS/IDEiL", {})
+sys.exit(0 if sys.argv[2] and entry.get("sha256") == sys.argv[2] else 1)
+PY
+  t="$(mktemp -d /tmp/fresh-binary-src.XXXXXX)"
+  if ( cd "$root" && bash scripts/identity.sh source "$t/src" >/dev/null 2>&1 ) \
+      && cmp -s <(sed 1d "$t/src/MANIFEST") <(sed 1d "$res/src/MANIFEST"); then ok=0; fi
+  chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"
+  return $ok
+}
+
 # verdict <binary>: 0 fresh, 1 stale with the reason on stdout.
 verdict() {
   local bin="$1" t tb h
@@ -59,14 +83,19 @@ verdict() {
     echo "$bin is this checkout's $t, which is older than its sources (lake build $t would rebuild it)"
     return 1
   done
-  echo "$bin is not the content of this checkout's GUI build (ideil-gui, ideil-gui-product)"
+  bundle_fresh "$bin" && return 0
+  echo "$bin is not the content of this checkout's GUI build (ideil-gui, ideil-gui-product), nor the program of a bundle of its sources as they are now"
   return 1
 }
 
-# key <binary>: the cache key of a verdict: the binary, its modification time, the commit and the diff.
+# key <binary>: the cache key of a verdict: the binary, its modification time, the commit and the diff,
+# and for a bundle's program its bundle's source manifest and output manifest.
 key() {
+  local res="${1%/Contents/MacOS/IDEiL}/Contents/Resources"
   { echo "$1"; stat -f %m "$1" 2>/dev/null; git -C "$root" rev-parse HEAD 2>/dev/null
-    git -C "$root" diff HEAD 2>/dev/null; } | shasum | cut -c1-40
+    git -C "$root" diff HEAD 2>/dev/null
+    case "$1" in */Contents/MacOS/IDEiL) cat "$res/src/MANIFEST" "$res/BUILD-OUTPUTS.json" 2>/dev/null ;; esac
+  } | shasum | cut -c1-40
 }
 
 # check <binary>: the guard itself (cache, verdict, override); its exit status.
@@ -104,6 +133,22 @@ selftest() {
   printf 'x' >"$d/IDEiL"; touch -t 200001010000 "$d/IDEiL"
   GUI_DRIVE_STALE_OK=0 check "$d/IDEiL" 2>/dev/null && { echo "  FAIL: an old binary was accepted"; ok=0; }
   GUI_DRIVE_STALE_OK=1 check "$d/IDEiL" 2>/dev/null || { echo "  FAIL: the override did not let it run"; ok=0; }
+  # a bundle of the checkout's sources as they are now (its program built elsewhere) is fresh; one
+  # whose source manifest differs, or whose outputs record another program, is not
+  local app="$d/T.app" h
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  printf 'a program built in a copy of the checkout %s\n' "$$" >"$app/Contents/MacOS/IDEiL"
+  ( cd "$root" && bash scripts/identity.sh source "$app/Contents/Resources/src" >/dev/null 2>&1 )
+  h="$(normal "$app/Contents/MacOS/IDEiL")"
+  printf '{"files": {"Contents/MacOS/IDEiL": {"sha256": "%s"}}}\n' "$h" >"$app/Contents/Resources/BUILD-OUTPUTS.json"
+  GUI_DRIVE_STALE_OK=0 check "$app/Contents/MacOS/IDEiL" 2>/dev/null \
+    || { echo "  FAIL: the program of a bundle of the current sources was refused"; ok=0; }
+  chmod u+w "$app/Contents/Resources/src/MANIFEST"; echo "0  0  Ideil/Extra.lean" >>"$app/Contents/Resources/src/MANIFEST"
+  GUI_DRIVE_STALE_OK=0 check "$app/Contents/MacOS/IDEiL" 2>/dev/null \
+    && { echo "  FAIL: a bundle of other sources was accepted"; ok=0; }
+  printf '{"files": {"Contents/MacOS/IDEiL": {"sha256": "0"}}}\n' >"$app/Contents/Resources/BUILD-OUTPUTS.json"
+  bundle_fresh "$app/Contents/MacOS/IDEiL" && { echo "  FAIL: a bundle that records another program was accepted"; ok=0; }
+  chmod -R u+w "$d"
   rm -rf "$d"
   [ $ok = 1 ] && echo "fresh-binary: selftest PASS" || { echo "fresh-binary: selftest FAIL"; return 1; }
 }
