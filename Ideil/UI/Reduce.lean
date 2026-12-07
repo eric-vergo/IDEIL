@@ -75,10 +75,11 @@ def State.unsavedLabels (s : State) : Array (String × String) :=
   keys.zip (QuitRule.labels keys)
 
 /-- The name of tab `d` in a quit dialog and on the message line, from `labels`
-(`unsavedLabels`); its tab's name when `labels` does not have it. -/
+(`unsavedLabels`); its tab's name in its visible form (`Invisible.visibleName`) when `labels` does
+not have it. -/
 def State.labelIn (s : State) (labels : Array (String × String)) (d : EditorDoc) : String :=
   ((labels.find? (·.1 == s.quitKey d)).map (·.2)).getD (QuitRule.shortenMiddle QuitRule.labelMax
-    d.tabName)
+    (Ideil.Core.Invisible.visibleName d.tabName))
 
 /-- What the quit question lists, in the order it lists them, each with its name: the input of the
 Scratchpad first when a quit will lose it (`scratchUnkept`), then each unsaved tab of the two editor

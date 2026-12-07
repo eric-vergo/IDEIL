@@ -42,7 +42,12 @@ of VS Code do.
     This is the pixel chrome of the GUI, which draws each file name outside the editor: tabs, the
     Explorer, the title, dialogs and search results. In such a font, a hair space or a thin space is
     one point wide, and a name can read as a different name.
-* `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages.
+* `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages; `code`: `U+202E` alone.
+* `visibleName`: a name with each character that shows as nothing or as another one (`unseen`: the
+  default-ignorable code points of Unicode, `defaultIgnorable`; the flagged ones; the other spaces;
+  the controls) written as `⟨U+200B⟩`. The quit dialog and the message line name unsaved tabs and
+  recovery copies in this form (`Ideil.UI.QuitRule.labels`), so two different names never read the
+  same.
 * `Scan`: the counts for each line of a document, and the summary that the Problems row uses
   (`Scan.found`). The scan brings the counts up to date and reads only the lines that changed. It
   keeps the common prefix and suffix of the old and the new line arrays.
@@ -168,16 +173,48 @@ def name (c : Char) : String :=
     else if 0xE0100 ≤ n && n ≤ 0xE01EF then s!"VARIATION SELECTOR-{n - 0xE0100 + 17}"
     else ""
 
-/-- `U+XXXX` (at least four upper-case digits) and the name: `U+202E RIGHT-TO-LEFT OVERRIDE`. -/
-def describe (c : Char) : String :=
+/-- `U+XXXX`: the code point of `c`, at least four upper-case digits (`U+200B`, `U+E0100`). -/
+def code (c : Char) : String :=
   let n := c.toNat
   -- a plane past the first: its digits without a leading zero (`U+E0100`, not `U+0E0100`)
   let plane := Hex.hexByteUpper (n / 0x10000)
   let hex := (if n ≥ 0x10000 then (if plane.startsWith "0" then (plane.drop 1).toString else plane)
       else "") ++
     Hex.hexByteUpper (n / 0x100) ++ Hex.hexByteUpper n
+  s!"U+{hex}"
+
+/-- `U+XXXX` (`code`) and the name: `U+202E RIGHT-TO-LEFT OVERRIDE`. -/
+def describe (c : Char) : String :=
   let nm := name c
-  if nm.isEmpty then s!"U+{hex}" else s!"U+{hex} {nm}"
+  if nm.isEmpty then code c else s!"{code c} {nm}"
+
+/-- True if `c` is a default-ignorable code point of Unicode 15.0 (the `Default_Ignorable_Code_Point`
+property: U+00AD, U+034F, U+061C, U+115F–U+1160, U+17B4–U+17B5, U+180B–U+180F, U+200B–U+200F,
+U+202A–U+202E, U+2060–U+206F, U+3164, U+FE00–U+FE0F, U+FEFF, U+FFA0, U+FFF0–U+FFF8,
+U+1BCA0–U+1BCA3, U+1D173–U+1D17A and U+E0000–U+E0FFF): a character that shows as nothing. -/
+def defaultIgnorable (c : Char) : Bool :=
+  let n := c.toNat
+  n == 0xAD || n == 0x34F || n == 0x61C || n == 0x115F || n == 0x1160 || n == 0x17B4 ||
+    n == 0x17B5 || (0x180B ≤ n && n ≤ 0x180F) || (0x200B ≤ n && n ≤ 0x200F) ||
+    (0x202A ≤ n && n ≤ 0x202E) || (0x2060 ≤ n && n ≤ 0x206F) || n == 0x3164 ||
+    (0xFE00 ≤ n && n ≤ 0xFE0F) || n == 0xFEFF || n == 0xFFA0 || (0xFFF0 ≤ n && n ≤ 0xFFF8) ||
+    (0x1BCA0 ≤ n && n ≤ 0x1BCA3) || (0x1D173 ≤ n && n ≤ 0x1D17A) || (0xE0000 ≤ n && n ≤ 0xE0FFF)
+
+/-- True if a name can show `c` as nothing, or as what another character shows: a default-ignorable
+code point (`defaultIgnorable`), a character of `kind?` (also the line and paragraph separators),
+a space other than U+0020 (`isOtherSpace`), a C0 or C1 control or DEL. -/
+def unseen (c : Char) : Bool :=
+  let n := c.toNat
+  defaultIgnorable c || (kind? c).isSome || isOtherSpace c || n < 0x20 || n == 0x7F ||
+    (0x80 ≤ n && n < 0xA0)
+
+/-- `t` with each character that `unseen` holds, and each `⟨`, written as `⟨U+XXXX⟩` (`code`).
+Thus two different names never read the same in this form: each such character shows its code,
+and a name that holds the text `⟨U+200B⟩` shows `⟨U+27E8⟩U+200B⟩`, never what U+200B shows. A
+name without such characters is unchanged. -/
+def visibleName (t : String) : String :=
+  if !t.any fun c => unseen c || c == '⟨' then t else
+  String.join (t.toList.map fun c => if unseen c || c == '⟨' then s!"⟨{code c}⟩" else c.toString)
 
 /-- The UTF-8 byte at `i` of `s` (0 past the end). -/
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=

@@ -226,7 +226,7 @@ def dropRecoveryOf (p : System.FilePath) : IO Unit := do
   for c in #[r] ++ told do
     if ← Ideil.Rt.IO.fileExists c then
       copyNames.modify fun m => if m.contains c.toString then m
-        else m.insert c.toString (p.fileName.getD p.toString)
+        else m.insert c.toString (Ideil.Core.Invisible.visibleName (p.fileName.getD p.toString))
       if ← removeCopy c then toldCopies.modify (·.filter (· != c))
 
 /-- The bytes that a save writes. -/

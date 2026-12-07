@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Invisible
 import Ideil.Term.Width
 
 /-!
@@ -26,7 +27,8 @@ that rule. The shell gives it what each item's copy holds after the writes of th
   `Named.ofItems`: the record of exactly the items a dialog lists.
 * `labels`: the name each unsaved tab is listed by, the shortest end of its path that tells it apart
   from the other tabs (as VS Code's tab labels do), shortened in the middle with `…` when it is
-  long (`shortenMiddle`).
+  long (`shortenMiddle`), with each character that shows as nothing written as `⟨U+200B⟩`
+  (`Ideil.Core.Invisible.visibleName`), so two different names never read the same.
 
 The record is taken when the dialog opens, never when a button is pressed: a copy write that fails
 while the dialog is open does not make the dialog name something it did not show.
@@ -232,8 +234,11 @@ as `proj/a.lean` and `sub/a.lean`, as VS Code's tab labels tell two tabs of one 
 shortened in the middle to `labelMax` display columns (`shortenMiddle`). When two of these are
 equal although the paths differ (a difference inside the part `…` stands for, or two names with no
 `/` and the same start and end), each of them shows instead the part where the paths first differ
-(`separate`, `fromDiff`). Two equal paths keep their whole path. -/
+(`separate`, `fromDiff`). Two equal paths keep their whole path. Each path is first written in its
+visible form (`Ideil.Core.Invisible.visibleName`: a character that shows as nothing, or as another
+one, as `⟨U+200B⟩`), so labels that differ also read differently. -/
 def labels (ps : Array String) : Array String :=
+  let ps := ps.map Ideil.Core.Invisible.visibleName
   let ends := ps.mapIdx fun i p =>
     let others := (ps.toList.zipIdx.filter fun (_, j) => j != i).map (·.1)
     let depth := ((p.splitOn "/").filter (!·.isEmpty)).length

@@ -459,6 +459,45 @@ def labelEdgeChecks (check : Check) : IO Unit := do
   check "quit dialog 40×24: its buttons fit, all three drawn"
     (rs2.any fun r => (r.splitOn "[Save All] [Discard] [Cancel]").length == 2) s!"{rs2}"
 
+/-- The characters that show as nothing (or as another one) in a name, each with a word for a
+check's name: zero-width, joiners, the word joiner, the byte order mark, the soft hyphen, the bidi
+marks, variation selectors, a tag, the combining grapheme joiner, a musical format character. -/
+def unseenChars : Array (Char × String) :=
+  #[('\u200B', "zero width space"), ('\u200C', "zero width non-joiner"),
+    ('\u200D', "zero width joiner"), ('\u2060', "word joiner"), ('\uFEFF', "byte order mark"),
+    ('\u00AD', "soft hyphen"), ('\u200E', "left-to-right mark"), ('\u200F', "right-to-left mark"),
+    ('\uFE0F', "variation selector 16"), ('\uFE00', "variation selector 1"),
+    (Char.ofNat 0xE0041, "tag letter A"), ('\u034F', "combining grapheme joiner"),
+    (Char.ofNat 0x1D173, "musical begin beam"), ('\u2065', "unassigned default-ignorable")]
+
+/-- Names that differ only by a character that shows as nothing get labels that differ and read
+differently: the character is written as `⟨U+XXXX⟩` (`Invisible.visibleName`), short names and
+long ones (where the difference is inside the shortened middle), and no label holds such a
+character. A name that holds the text `⟨U+200B⟩` reads differently from one that holds U+200B. -/
+def invisibleLabelChecks (check : Check) : IO Unit := do
+  let rep (c : Char) (k : Nat) := String.ofList (List.replicate k c)
+  let clean (ls : Array String) := ls.all fun l => !l.any Ideil.Core.Invisible.unseen
+  let mut bad := #[]
+  for (c, what) in unseenChars do
+    let code := Ideil.Core.Invisible.code c
+    let short := labels #[s!"/p/a{c}b.lean", "/p/ab.lean"]
+    let long := labels #[s!"/p/{rep 'a' 80}{c}{rep 'a' 80}", s!"/p/{rep 'a' 160}"]
+    unless short[0]! != short[1]! && short[0]! == s!"a⟨{code}⟩b.lean" && clean short do
+      bad := bad.push s!"{what} (short): {short}"
+    unless long[0]! != long[1]! && (long[0]!.splitOn s!"⟨{code}⟩").length == 2 && clean long &&
+        long.all (cols · ≤ labelMax) do
+      bad := bad.push s!"{what} (long): {long}"
+  check "labels: names that differ only by a character that shows as nothing read differently, the \
+    character shown as its code" bad.isEmpty s!"{bad}"
+  let l := labels #["/p/a\u200Bb.lean", "/p/a⟨U+200B⟩b.lean"]
+  check "labels: a name that holds the text of a code reads differently from one that holds the \
+    character" (l[0]! != l[1]! && l[1]! == "a⟨U+27E8⟩U+200B⟩b.lean") s!"{l}"
+  check "labels: a name without such characters is unchanged"
+    (labels #["/p/naïve 漢字.lean"] == #["naïve 漢字.lean"]) ""
+  let spaces := labels #["/p/a b.lean", "/p/a\u00A0b.lean", "/p/a\tb.lean"]
+  check "labels: a space other than U+0020 and a tab read differently from a space"
+    (spaces == #["a b.lean", "a⟨U+00A0⟩b.lean", "a⟨U+0009⟩b.lean"]) s!"{spaces}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   let mut failed := 0
@@ -476,5 +515,6 @@ def run (check : Check) : IO Unit := do
   sizeChecks check
   labelChecks check
   labelEdgeChecks check
+  invisibleLabelChecks check
 
 end LeanTests.QuitRuleChecks
