@@ -222,6 +222,9 @@ deriving instance Lean.ToExpr for LeanTests.Support.Span
 deriving instance Lean.ToJson for LeanTests.Support.Span
 /-- error: Failed to delta derive -/
 #guard_msgs (error, substring := true) in
+deriving instance ToString for LeanTests.Support.Span
+/-- error: Failed to delta derive -/
+#guard_msgs (error, substring := true) in
 deriving instance Ord for LeanTests.Support.Stamp
 /-- error: Failed to delta derive -/
 #guard_msgs (error, substring := true) in
@@ -291,6 +294,9 @@ def classicalNoteEq (a b : Note) : Bool := @decide (a = b) (Classical.propDecida
 #check_failure (fun (a : Span) => (Lean.toExpr a))
 #check_failure (fun (a : Span) => (Lean.toJson a))
 #check_failure (fun (a : Span) => (TypeName.typeName Span))
+#check_failure (Dynamic.mk (Span.ofMs 1))
+#check_failure (fun (a : Span) => a == default)
+#check_failure (inferInstance : Subsingleton Span)
 #check (fun (a : Plain) => decide (a = a))
 #check (fun (a : Plain) => (Lean.toJson a, Lean.toExpr a, hash a, repr a))
 

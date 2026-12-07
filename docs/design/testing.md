@@ -389,8 +389,8 @@ the kinds of oracle. The design choices:
   comparison of a span, of its text, of a note, or of any value made from them (a difference, the
   largest of two, a share over runs) does not compile, whatever the operations before it; and no
   instance written outside the module can decide anything about one: a derived instance (`deriving
-  instance Ord`, `DecidableEq`, `Hashable`, `BEq`, `Repr`, `Inhabited`, `Nonempty`, `TypeName`,
-  `ToExpr`, `ToJson` for any of the four) fails, because the handler looks through the definition and
+  instance Ord`, `DecidableEq`, `Hashable`, `BEq`, `Repr`, `ToString`, `Inhabited`, `Nonempty`,
+  `TypeName`, `ToExpr`, `ToJson` for any of the four) fails, because the handler looks through the definition and
   finds no instance of the carrier; `cases`, `match`, a structure update and `Subsingleton` by `rfl`
   do not elaborate; a decision made with `Classical.propDecidable` does not compile to code; `decide`
   and `rfl` cannot reduce the carrier. Only the support module compares: `boundCheck` (one bound),
