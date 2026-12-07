@@ -21,6 +21,9 @@
 #   The runner's own files are never in the work directory (the app's workspace, which the Explorer, Go to File and
 #     every search show and a replace can rewrite): the app's stderr `gui.log` and the timeout marker go to the
 #     sibling folder `<work>.run` (GUI_DRIVE_RUN=<dir> names another), which a caller reads (`<work>.run/gui.log`).
+#   A work folder the runner made itself (no GUI_DRIVE_WORK), and its `.run` (no GUI_DRIVE_RUN), are removed when
+#     the run passes; a failed run keeps them and names them on its last line. GUI_DRIVE_MADE=<file>: each folder
+#     the runner made is appended there (the gate checks that none is left after a passing run).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
 #   The app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
 #     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
@@ -73,6 +76,12 @@ mkdir -p "$out"
 if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="${GUI_DRIVE_WORK%/}"; mkdir -p "$work"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
 # the runner's files beside the workspace, never in it
 run="${GUI_DRIVE_RUN:-$work.run}"; mkdir -p "$run"; rm -f "$run/timeout"
+# the folders this run made itself, which it removes at its end (GUI_DRIVE_MADE: a file that records them, for
+# the gate's check that none is left)
+made=()
+[ -z "${GUI_DRIVE_WORK:-}" ] && made+=("$work")
+[ -z "${GUI_DRIVE_WORK:-}" ] && [ -z "${GUI_DRIVE_RUN:-}" ] && made+=("$run")
+[ -n "${GUI_DRIVE_MADE:-}" ] && for m in ${made[@]+"${made[@]}"}; do echo "$m" >> "$GUI_DRIVE_MADE"; done
 files=()
 for f in "$@"; do
   if [ -d "$f" ]; then files+=("$f"); continue; fi  # a folder argument as is
@@ -133,5 +142,9 @@ if [ "$code" -ne 0 ] || [ "$missing" = 1 ]; then
   echo "gui-drive: app log ($log):"; grep -v Connection "$log" | tail -20
 fi
 echo "gui-drive: exit $code"
-[ -n "${GUI_DRIVE_WORK:-}" ] || rm -f "$work"/*.lean
+# the folders this run made: removed when it passed; a failed run keeps them for its log, named here
+if [ ${#made[@]} -gt 0 ]; then
+  if [ "$code" -eq 0 ] && [ "$missing" = 0 ]; then rm -rf "${made[@]}"
+  else echo "gui-drive: kept for the failed run: ${made[*]}"; fi
+fi
 exit "$code"

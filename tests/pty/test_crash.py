@@ -394,12 +394,22 @@ class StderrLogTest(unittest.TestCase):
         self.user_tmp = subprocess.check_output(["getconf", "DARWIN_USER_TEMP_DIR"],
                                                 text=True).strip()
         self.cleanup = []
+        self.numbered = []
         self.apps = []
 
     def tearDown(self):
-        """Close the apps; remove the planted links, the logs and the temporary directory."""
+        """Close the apps; remove the planted links, the logs (with the numbered names a log takes
+        when a link holds its first name: `<name>-<pid>-<k>.log`) and the temporary directory."""
         for a in self.apps:
             a.close()
+        for folder, stem in self.numbered:
+            try:
+                names = os.listdir(folder)
+            except OSError:
+                names = []
+            for n in names:
+                if re.fullmatch(re.escape(stem) + r"-[0-9]+\.log", n):
+                    self.cleanup.append(os.path.join(folder, n))
         for p in self.cleanup:
             try:
                 os.unlink(p)
@@ -423,10 +433,12 @@ class StderrLogTest(unittest.TestCase):
         return w
 
     def logs(self, name, pid):
-        """The log's two possible paths: (in /tmp, in the per-user folder); both cleaned up."""
+        """The log's two possible paths: (in /tmp, in the per-user folder); both cleaned up, with
+        the numbered names beside each (`tearDown`)."""
         shared = "/tmp/%s-%d.log" % (name, pid)
         user = os.path.join(self.user_tmp, "%s-%d.log" % (name, pid))
         self.cleanup += [shared, user]
+        self.numbered += [("/tmp", "%s-%d" % (name, pid)), (self.user_tmp, "%s-%d" % (name, pid))]
         return shared, user
 
     def tui(self, plant):
