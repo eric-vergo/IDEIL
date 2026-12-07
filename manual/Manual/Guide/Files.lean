@@ -507,14 +507,17 @@ each item on a line of its own ("Unsaved changes in these 6 items:"). The Scratc
 always first. If the list is too long for the dialog, a line above the buttons says "The list
 scrolls: use the wheel." (in the terminal: "The list scrolls: Page Down."). That line stays in view
 when the list scrolls. Use the mouse wheel, or {kbd}[Page Down] in the terminal. If the terminal is
-too small to show the list, the dialog says "Too small to list the items: enlarge the window". It
-then shows only {menu}[Cancel], and {kbd}[Enter] and {kbd}[Esc] cancel. Make the terminal larger,
-and quit again.
+too small to show the list, or too narrow to show all the buttons, the dialog says "Too small to
+list the items: enlarge the window". It then shows only {menu}[Cancel], and {kbd}[Enter] and
+{kbd}[Esc] cancel. Make the terminal larger, and quit again.
 
 The dialog gives each tab the name of its file. If two unsaved tabs have the same file name, the
 dialog adds the folders that make the names different, as VS Code does in its tabs. Example:
 "proj/a.lean" and "sub/a.lean". The message line uses the same names. The dialog shortens a name
-of more than 60 characters in the middle with "…".
+that is wider than 60 columns in the middle with "…". A wide character, for example a Chinese
+character, takes two columns. An accent that is a separate character stays with its letter. If two
+shortened names are the same, the dialog shows the part where the two paths are different, after
+"…". Example: "…dddd1eeee/a.lean" and "…dddd2eeee/a.lean".
 
 Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
 selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].
@@ -681,13 +684,18 @@ copy has the same text as the newer one, IDEiL opens it only once.
 
 *Two computers.* Your settings folder can be on a network volume, or synchronized between two
 computers. The name of each folder in `recover/` contains an id of the computer. IDEiL makes this id
-from a hash of the hardware id of the Mac. The name does not contain the name of the computer. IDEiL
+from a hash of the hardware id of the Mac. The name does not contain the name of the computer. If
+IDEiL cannot read the hardware id, it makes a random id one time. It keeps this id in
+`~/Library/Caches/ideil/host/id`, outside the settings folder, because the settings folder can be
+synchronized. The log then says "this computer's hardware id cannot be read" one time. IDEiL
 cannot see if IDEiL on the other computer still runs. Thus a start restores the copies of the other
 computer, but it never removes them. The message line says "1 of them is another computer's copy,
 which stays in the recovery folder until IDEiL on that computer removes it". IDEiL on the other
 computer removes its copies when it restores them, or when you save or discard their text there.
 Until then, each start on this computer restores them again. A folder without a computer id (from
-an older IDEiL) counts as a folder of this computer.
+an older IDEiL) counts as a folder of this computer. Thus, on a shared settings folder, each
+computer can restore and remove the copies in such a folder. Do not use an older IDEiL on the other
+computer at the same time.
 
 IDEiL opens the folder of its copies one time and writes each copy through that open folder. If
 another program replaces the folder with a link, IDEiL writes nothing through the link. The

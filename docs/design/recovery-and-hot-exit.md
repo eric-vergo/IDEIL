@@ -63,17 +63,36 @@ the machine's hardware UUID (`gethostuuid`), the same for every user and setting
 computer, stored nowhere, and not the UUID itself (the folder can be synchronized; no host name or
 other personal data is in a name). A copy in a folder of another computer (`Recovery.foreignCopy`)
 is offered for restore and marked `foreign`, and this computer never removes, sets aside, rewrites
-or marks it: the restore does not take it over (`State.restoredCopies`), every removal skips it
-(`removeCopy`, `Recovery.removeCopyFile`, the start's own removals), and its folder stays. The
+or marks it: the restore does not take it over (`State.restoredCopies`), and its folder stays.
+Every removal, setting aside or write of a file or folder under the recovery folder by its path takes
+an `Ours` (`Recovery.ours?`: a path that is not a copy in another computer's instance folder, nor such
+a folder), whose constructor is private, so such a change of another computer's copy cannot be
+written with the functions that change files there (`Ours.remove`, `Ours.removeDir`,
+`Ours.renameExclusive`, `Ours.writeDurable`; `removeCopy`, `Recovery.removeCopyFile`, `setAside`,
+`dropStaleTemp`, the marker and the start's own removals all go through it). The writes and removals
+relative to the held folder change only this instance's own folder, which is never another
+computer's. The
 start's message says once: `1 of them is another computer's copy, which stays in the recovery folder
 until IDEiL on that computer removes it` (`… are another computer's copies, which stay … removes
 them` for several); a file's open message names such a leftover as `Recovery copy from another
 computer: File: Restore from Recovery Copy loads it; it stays until IDEiL on that computer removes
 it`. Another computer's older copy of a text that a copy restored here already holds is not shown
 again (it stays), so the copy this computer writes of a restored tab does not make the next start
-open the same text twice. A folder of an older IDEiL, whose name has no computer's id, counts as this
-computer's. When the system cannot tell the hardware UUID, this computer's folders have no id, as
-an older IDEiL's.
+open the same text twice. When the system cannot tell the hardware UUID (it refuses, or a build for
+another system), the id is 16 random hex digits made once and kept, for this user, in the file
+`host/id` of the platform's cache folder (`~/Library/Caches/ideil/host/id` on macOS,
+`$XDG_CACHE_HOME/ideil/host/id` or `~/.cache/ideil/host/id` elsewhere; `Recovery.idFile`), whatever
+`IDEIL_HOME` and `IDEIL_CONFIG` say: nothing inside a synchronized settings folder can be specific to
+one computer, so the file is outside it. It is written to a temporary name and renamed into place only
+when nothing is there, so two processes that start at once keep one id. The log says once that the
+hardware id cannot be read and where the id is kept. When no id can be kept there (no home folder, a
+cache folder that cannot be written), the process takes a random id of its own, which other processes
+treat as another computer's (its copies are offered and never removed). So this computer's folders
+always carry an id. A folder of an older IDEiL, whose name has no computer's id, counts as this
+computer's: on a settings folder that two computers share, each of them takes such a folder for its
+own and restores and removes its copies when its process id names no process there, so an older
+IDEiL that still runs on the other computer can lose such a copy. This IDEiL never writes such a
+folder.
 
 **Folder names are parsed strictly** (`Instance.ofName?`): `inst-`, an optional computer's id of
 16 lowercase hex digits, the pid and the start time as digits with no sign, `_` or leading zero, and
@@ -254,9 +273,10 @@ the list does not fit, a line of its own above the buttons says `The list scroll
 the terminal and `The list scrolls: use the wheel.` in the GUI (`Dialog.hint`, `State.fitListHint`,
 after each event, so a resize keeps it true); no scroll moves that line, and the box makes room for
 it at every size it can show. The terminal's box ends its last list row with `…` and the GUI draws a
-slider. When the terminal leaves no row for the list at all, the box says `Too small to list the
-items: enlarge the window` and offers `[Cancel]` alone (`Dialog.offered`): Enter and Esc cancel, and
-no other key answers, so nothing is discarded or saved from a list nobody could read. The message
+slider. When the terminal leaves no row for the list at all, or a box too narrow for its buttons
+row, the box says `Too small to list the items: enlarge the window` and offers `[Cancel]` alone
+(`Dialog.tooSmall`, `Dialog.offered`): Enter and Esc cancel, and no other key answers, so nothing is
+discarded or saved from a list or a button nobody could read. The message
 line names at most two items (`Unsaved changes in the Scratchpad's input, a.lean.`), else their
 number (`Unsaved changes in 6 items, listed in the dialog.`), never two names and a count.
 
@@ -264,10 +284,17 @@ number (`Unsaved changes in 6 items, listed in the dialog.`), never two names an
 file's name, or, when another unsaved tab has the same file name, the shortest end of its path that
 no other unsaved tab's path ends in (`a.lean` and `sub/a.lean` of the folder `proj` are listed as
 `proj/a.lean` and `sub/a.lean`, as VS Code's tab labels tell two tabs of one name apart), in the
-dialog, on the message line and in the names of the copies a quit could not remove. A name longer
-than 60 characters is shortened in the middle with `…` (`QuitRule.shortenMiddle`), and a terminal
-dialog line wider than its box is shortened the same way: a name is never cut at its end without a
-mark.
+dialog, on the message line and in the names of the copies a quit could not remove. A name wider
+than 60 display columns is shortened in the middle with `…` (`QuitRule.shortenMiddle`): the columns
+are counted as the screen counts them (`Term.charWidth`: two for a wide character, none for a
+combining mark), the cut falls between glyphs (a combining mark stays with its base), the end keeps
+the extra column and at least its last glyph. A terminal dialog line wider than its box is shortened
+the same way: a name is never cut at its end without a mark. When two of these labels are equal
+although their paths differ (a difference inside the part `…` stands for, or two long untitled names
+with the same start and end), each shows instead `…` and the part from a few glyphs before the place
+where the names first differ, shortened in the middle (`QuitRule.separate`, `fromDiff`), again for
+each group still equal; distinct paths then get distinct labels (checked over generated families of
+names, not proved).
 
 **No quit request answers a quit question.** While a quit dialog is open (`State.quitDialogOpen`),
 the quit key (Ctrl-Q, Cmd-Q), the menu's Quit, the window's close button and a quit request of the
@@ -493,7 +520,18 @@ diagnostics push always reaches the editor.
   is lost with that place), or the hardware UUID hashed (taken: stable, the same for every user and
   folder, nothing to store or lose; hashed so the UUID itself is never written into a folder that
   may be synchronized). A host name was rejected: it changes, two computers can share one, and it is
-  personal data in a file name.
+  personal data in a file name. When the UUID cannot be read: no id (rejected: the folders then look
+  like an older IDEiL's, and another computer takes them for its own and may remove copies of an
+  instance that runs elsewhere); a file inside the settings folder (rejected: a synchronized folder
+  gives both computers the same file); the per-user temporary folder (rejected: the system removes
+  old files there, and the id would change often); the platform's cache folder (taken: one per
+  computer and user, never synchronized; if the system clears it, the id changes once, and this
+  computer's older folders then count as another computer's: offered, never removed, which loses
+  nothing).
+- **Guarding the changes of another computer's copies.** A check at each call site (`foreign`
+  flags beside each removal; rejected: a removal written without the check removes such a copy, and
+  two such guards had no test), or one checked value that every change by path takes (`Ours`, made only
+  by `ours?`; taken: a new removal of a file under the recovery folder must go through it).
 - **Another computer's copies.** Removing them after the restore, as this computer's (that loses
   the text of a live instance on the other computer); asking at each start; a command that discards
   them; never changing them here (taken: the smallest behaviour that loses nothing, and the start
@@ -597,13 +635,18 @@ Tested:
   fails, and the route; each dialog lists every named item, the input first, with the count; a
   second quit key or a close request answers nothing; a list taller than the terminal says it
   scrolls, on a row of its own drawn whole at 80 × 24, 60 × 16 and 40 × 10; a terminal too small for
-  the list offers Cancel alone; two tabs of one name told apart, a long name shortened in the
-  middle), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
+  the list, or too narrow for its buttons, offers Cancel alone; two tabs of one name told apart, a
+  long name shortened in the middle; two paths that differ inside the shortened middle and two long
+  untitled names get distinct labels; a wide name shortened by display columns, its end kept; a
+  combining mark kept with its base; distinct names always get distinct labels over generated families
+  of names), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
   and Discard), `tests/pty/test_quit_names_unsaved.py` (each case ends with a start on the same
   settings folder: Discard after the input's copy failed while the dialog was open, copies off, a
   copy that cannot be removed after Discard, after Save All and after the no-recovery-copy dialog,
   nothing writable, six unsaved items each listed, and Ctrl-Q twice in one write that loses
-  nothing), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
+  nothing; two folders that differ inside the shortened middle listed apart, a wide name and a
+  combined name shortened by their columns, a 30-column terminal too narrow for the buttons that
+  offers Cancel alone), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
   `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
   `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
   `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,
@@ -622,9 +665,18 @@ Tested:
   and A's next start shows its text; a folder without a computer's id counts as this computer's),
   `LeanTests/SharedSettingsFolder.lean` (the folder names parsed strictly, odd folders that hold
   copies offered, another computer's copies never removed, set aside or marked, every order of
-  events, a removed instance folder held again, a folder flush that fails once and twice),
-  `tests/gui/ime_quit_check.sh` (marked text at the close button and the menu's Quit: kept by hot
-  exit and restored, or named by the quit dialog), the flow `quit-save-all` (`tests/gui/quit_save_all.txt` and
+  events; at a start, another computer's copy that the marker names, an older one of another computer
+  with the newest copy's text, and this computer's older copy when the newest is another computer's
+  all stay; File ▸ Restore from Recovery Copy of another computer's copy and a save leave that copy;
+  `ours?` refuses another computer's copy and folder and a write of such a copy throws; when the
+  hardware UUID cannot be read, the kept random id, the same at the next start, and a random one per
+  process when none can be kept; a removed instance folder held again, a folder flush that fails once
+  and twice), `tests/pty/test_instances.py` (two computers whose hardware ids cannot be read, each
+  with a home of its own: each folder carries an id, B shows A's copy as another computer's and leaves
+  it, A's next start takes its folder as its own), `tests/gui/ime_quit_check.sh` (marked text at the
+  close button, the menu's Quit chosen without a key, `terminate:` and the Quit Apple event: kept by
+  hot exit and restored, or named by the quit dialog; one case for each of the four places that commit
+  it), the flow `quit-save-all` (`tests/gui/quit_save_all.txt` and
   `tests/gui/quit_save_all_restore.txt`: the input's copy is the one left after Save All),
   `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
   (VS Code's behaviour observed in its pinned test copy, for the comparison);
@@ -672,9 +724,13 @@ the swap checks what it moved aside is the system's part, tested, not proved.
 - Another computer's copies are offered at every start of this computer until IDEiL on that
   computer removes them (it removes them when it restores them, or when its user saves or discards
   that text); this computer never removes them. Whether the other computer's IDEiL still runs is
-  not known here, so a restored copy of a live instance there may be older than its text there. When
-  the system cannot tell the hardware UUID, this computer's folders carry no id and count as any
-  computer's that has none (an older IDEiL's).
+  not known here, so a restored copy of a live instance there may be older than its text there.
+- When the system cannot tell the hardware UUID and the platform's cache folder is cleared, the kept
+  id changes once: this computer's older folders then count as another computer's (offered at every
+  start, never removed). When no id can be kept at all, each process has an id of its own, and its
+  copies are offered and never removed by the next start, so they stay in the folder.
+- A folder of an older IDEiL (no computer's id) on a settings folder that two computers share counts
+  as each computer's own: an older IDEiL that still runs on the other computer can lose such a copy.
 - A quit on a signal with no copy possible (copies off, a folder that cannot be written) loses that
   text without a word, as above.
 - What a crash loses is bounded by the delay above (the copy interval), not zero.

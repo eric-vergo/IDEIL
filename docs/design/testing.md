@@ -97,7 +97,16 @@ Saved Application State): path, kind, size, modification time and SHA-256. `comp
 and names every added, removed or changed path. It only reads and prints paths, never contents. Its
 self-test (stage `home-guard-selftest`) plants a write, an edit and a removal in a fake home and
 requires each to fail. Separately, each shard of the stub suite runs under a throwaway home that must
-stay empty (`scripts/home-leak-check.sh`).
+stay empty (`scripts/home-leak-check.sh`), and with a `TMPDIR` of its own that must hold no
+`ideil-<digits>-<digits>` folder (`Ideil.Rt.IO.createTempDir`'s) when the shard ends (the gate's
+`stub-suite` step). A Lean test main keeps its trust file and its recovery folder in one scratch folder
+(`scratchRoot`, `LeanTests/Support/Check.lean`), and runs its body in `withScratch`, which removes that
+folder when the main ends, also after a failed check or an error; the gate's `tmp-leak` step runs the
+stub and unit mains on a unit name that names no unit and on a malformed shard, each with a `TMPDIR` of
+its own, and fails when one leaves such a folder. A process that is killed still leaves its one
+folder; the settings writer that the settings files' checks kill on purpose runs before the folder is
+made. The gate compares only the folders of its own `TMPDIR`s and removes only those; the folders other
+runs left in the user's temporary folder are not touched.
 
 **Background instances.** With `IDEIL_GUI_BACKGROUND=1`, which `scripts/gui-drive.sh`,
 `scripts/reference-shots.sh` and `tests/gui/golden.sh` set, `c/ideil_gui_bg.m` replaces at load time, through
@@ -272,7 +281,7 @@ launching script goes through sets it: `home-isolate.sh` and `home_isolate.trust
 `IDEIL_TRUST=<scratch home>/.ideil-suite-trust` unless the caller named one, a file that trusts the
 fixture roots (the system's temporary folder, `$TMPDIR` and the checkout under test, each by its real
 path); the Lean test mains
-set `Trust.override` to such a file in a fresh scratch folder (`trustFixtureRoots` in
+set `Trust.override` to such a file in the main's scratch folder (`trustFixtureRoots` in
 `LeanTests/Support/Check.lean`), so an in-process check never reads or writes the user's trust file. A
 test of trust itself names its own file (an empty one for a restricted folder). It is never "trust
 everything", and never a folder outside the temporary folders and the code under test.
@@ -370,21 +379,30 @@ the kinds of oracle. The design choices:
   `Span` again. A span shows only as a `SpanText` (`msText`, `usText`, `msFloatText` and the like:
   its value rounded to three significant digits), and a `SpanText` goes only into a `Note` (`note!`,
   an interpolated string; `++`; a `String`), which goes only to a check's detail (`checkNote`, a
-  bound's `detail`) or to standard output (`say`, which returns nothing). `Span`, `Stamp`, `SpanText`
-  and `Note` have no `ToString`, `Repr`, `BEq`, `Hashable`, `Ord` or `DecidableEq` instance, their
-  fields and constructors are private, and their `SizeOf` is a constant (the derived one is the value
-  plus one). **What the types guarantee:** outside the support module no expression whose value
-  depends on a measured time has a type a program can inspect (a `Bool`, a `Nat`, a `String`), except
-  through the support module's comparisons: so a comparison of a span, of its text, of a note, or of
-  any value made from them (a difference, the largest of two, a share over runs) does not compile,
-  whatever the operations before it. Only the support module compares: `boundCheck` (one bound),
+  bound's `detail`) or to standard output (`say`, which returns nothing). Each of `Span`, `Stamp`,
+  `SpanText` and `Note` is the carrier of an `opaque` constant (`NonemptyType`, as Lean's `ST.Ref`):
+  it has no constructor, no field, no recursor and no `casesOn`, and the kernel cannot unfold it. The
+  maps between a value and its number or string are private `opaque` constants of the support module,
+  compiled as the identity (`implemented_by` an `unsafeCast`). **What the types guarantee:** outside
+  the support module no expression whose value depends on a measured time has a type a program can
+  inspect (a `Bool`, a `Nat`, a `String`), except through the support module's comparisons. A
+  comparison of a span, of its text, of a note, or of any value made from them (a difference, the
+  largest of two, a share over runs) does not compile, whatever the operations before it; and no
+  instance written outside the module can decide anything about one: a derived instance (`deriving
+  instance Ord`, `DecidableEq`, `Hashable`, `BEq`, `Repr`, `Inhabited`, `Nonempty`, `TypeName`,
+  `ToExpr`, `ToJson` for any of the four) fails, because the handler looks through the definition and
+  finds no instance of the carrier; `cases`, `match`, a structure update and `Subsingleton` by `rfl`
+  do not elaborate; a decision made with `Classical.propDecidable` does not compile to code; `decide`
+  and `rfl` cannot reduce the carrier. Only the support module compares: `boundCheck` (one bound),
   `boundCheckAll` (many rows as one check), `Measured.report` (a record's bounds and its slow-run
   bounds), `loadBoundTime` (a latency bound outside the timing stages), `floorCheck` (the floor of a
   wait, an ordinary check: load only lengthens a wait). **What remains** is outside what a type says:
-  `open private`, `unsafeCast`, `ptrAddrUnsafe` and the recursors (the static rule below refuses
-  them); a check callback of the test's own handed to a bound or to `checkNote`, which sees the
-  outcome or the detail's text; whether `measureTwice` retried; a test that reads back its own output
-  or log file; and the time of a whole process measured by another. A failed bound is named
+  `unsafe` code (`unsafeCast`, `ptrAddrUnsafe`, an `implemented_by` or `extern` function that reads
+  any value), which reaches a carrier's value past its type (the static rule below refuses it outside
+  the files of `scripts/native-allow.txt`, which name no measured time); a check callback of the test's
+  own handed to a bound, to `checkNote` or to `waitCheck`, which sees the outcome or the detail's
+  text; whether `measureTwice` retried; a test that counts its own sleeps or polls; a test that reads
+  back its own output or log file; and the time of a whole process measured by another. A failed bound is named
   `time bound exceeded: <name>`, as the terminal suite's `load_bound` words it, and a state of the
   same run (a count, a cursor, a text) is an ordinary check of its own; a bound on a count or a size
   goes through `countBound`. `measureTwice` and `measureTries` measure again while a bound of the last
@@ -409,7 +427,10 @@ the kinds of oracle. The design choices:
     for a reader, the present time handed to the shell's loop, or a wall bound outside the
     discipline, below). A row names one function by its file and its fully qualified name; a row
     that names no clock-reading function, or more than one, fails. A wait for a state goes through
-    `waitUntil` and needs no row.
+    `waitUntil` and needs no row. `waitUntil` returns nothing: whether the state came before the
+    limit depends on the wall time, so the test reads the state itself after the wait (an ordinary
+    check of a state), or waits with `waitCheck`, which reports a wait that ended at its limit as a
+    failed ordinary check (`the state did not come within <n> ms`), never named as a time bound.
   * No function a timing unit reaches reads a clock at all, row or not.
   * The support module's random bit (`runtimeBit`, a random number the compiler cannot fold, no
     clock behind it) is used only bound to a name.
@@ -418,11 +439,26 @@ the kinds of oracle. The design choices:
     The types already refuse each of these; this text check stays as a second line.
   * No recursor or cast opens a span outside the support module (`casesOn`, `rec`, `unsafeCast`,
     `sizeOf` and the like), and no `open private`.
+  * No file outside the support module derives or writes an instance whose header names `Span`,
+    `Stamp`, `SpanText` or `Note` (the types already refuse each; this is the second line). The one
+    exception is the guarded form the build must refuse on purpose: a single class for a single type
+    right after `#guard_msgs (error, substring := true) in` and its expected `Failed to delta derive`
+    error (`LeanTests/OpaqueTimes.lean`), which never makes the instance.
+  * No file of `LeanTests` outside the support module holds `unsafe`, `implemented_by` or `extern`
+    code unless `scripts/native-allow.txt` names it with its reason, and a file named there names no
+    measured time (`Span`, `Stamp`, `SpanText`, `Note`, `note!`, `timeOf`, `timeOfPure`, `timed`,
+    `timedPure`, `cpuNow`); a row that names no file fails. The one unsafe call the documentation
+    check and the engine suite need (letting the initializers of imported modules run) is
+    `LeanTests/Initializers.lean`'s.
   Its plants (a clock read in a unit, in a helper it calls, in a unit no timing unit reaches, a
   verdict accumulated in a loop or set in a branch, a bound handed to `countPair`, the runtime's and
-  the toolchain's other clocks, `date`, a file's time, a sleep-counting loop, the random bit in a
-  check, a span text made a string, a span opened by its recursor or `sizeOf`, `open private`, a
-  stale row, a row by a short name, a row that names two functions) must each be found. The
+  the toolchain's other clocks, `date`, a file's time, a sleep-counting loop by `+ 1` and by `succ`,
+  the random bit in a check, a span text made a string, a span opened by its recursor or `sizeOf`,
+  `open private`, a stale row, a row by a short name, a row that names two functions, a derived
+  instance of a span, a derive under a guard that drops its messages, a guarded derive of two
+  classes, an instance over two lines, a `noncomputable` instance with a priority, an `extern`, an
+  `unsafe` def, an `implemented_by`, an allowed file that names a measured time, a stale row of
+  `native-allow.txt`) must each be found, and the clean lines beside them must not be. The
   comparisons of a span (in an `if`, by `Nat.ble` or `Nat.blt`, `==`, a subtraction, through an
   alias of `check`, through a function outside `LeanTests`, in a flag set in a branch, handed to
   `countPair`, `decide`, `compare`, `max`, `hash`, `repr`, a pattern, a structure update), of its text
@@ -430,16 +466,22 @@ the kinds of oracle. The design choices:
   to a name and interpolated, compared after a saturating subtraction, a share over runs or the
   least or largest of two, `repr`, `hash`), and of a note (`==`, `toString`, its field, interpolated)
   are `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one elaborates;
-  beside each, the same term on a number that is not a time elaborates. `open private` and
-  `unsafeCast` compile; the static rule refuses them.
+  beside each, the same term on a number that is not a time elaborates. The derived instances of the
+  four types, `cases` on a span, and a classical decision are commands `#check_failure` cannot hold:
+  each is under `#guard_msgs`, which fails the build unless the command gives its error; beside them
+  the same handlers derive for a structure of that file that is not a time. A wait's outcome as a
+  `Bool` (`let ok ← waitUntil …`, `if ← waitUntil …`) is a `#check_failure` too. `unsafeCast` and an
+  `extern` compile; the static rule refuses them.
 - **What the clock rule does not cover.** Which functions a timing unit reaches is read from the
   names in its body, every def a name can mean (so the set is never smaller than the calls; a
-  function value built outside `LeanTests` and called through a variable is not followed). A loop
-  that counts its sleeps over several lines, or a time learnt from another process or file than the
-  patterns above, is not found. A test can still learn the outcome of a comparison it should not
-  make: from a check callback of its own handed to a bound or to `checkNote`, or from whether
-  `measureTwice` retried. Each takes a deliberate step that a review sees; the types refuse the
-  accidental bound in an ordinary check.
+  function value built outside `LeanTests` and called through a variable is not followed). The
+  sleep-count pattern is a pattern, not a rule: it finds `+ 1`, `.succ` or `Nat.succ` on the line of an
+  `IO.sleep`, and a count of sleeps or polls kept on another line or in another function (a wait's
+  condition that counts its own calls, then a check of the count) is not found. A time learnt from
+  another process or file than the patterns above is not found either. A test can still learn the
+  outcome of a comparison it should not make: from a check callback of its own handed to a bound, to
+  `checkNote` or to `waitCheck`, or from whether `measureTwice` retried. Each takes a deliberate step
+  that a review sees; the types refuse the accidental bound in an ordinary check.
 - **Wall bounds outside the discipline** (18 rows of `scripts/clock-allow.txt`, each marked so): an
   elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
   unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy

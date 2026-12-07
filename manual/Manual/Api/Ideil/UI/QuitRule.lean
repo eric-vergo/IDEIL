@@ -60,8 +60,24 @@ tag := "api-Ideil.UI.QuitRule-defs"
 
 {apiDecl Ideil.UI.QuitRule.labelMax}
 
+{apiDecl Ideil.UI.QuitRule.glyphs}
+
+{apiDecl Ideil.UI.QuitRule.widthOf}
+
+{apiDecl Ideil.UI.QuitRule.tailFrom}
+
+{apiDecl Ideil.UI.QuitRule.headTo}
+
 {apiDecl Ideil.UI.QuitRule.shortenMiddle}
 
 {apiDecl Ideil.UI.QuitRule.lastParts}
+
+{apiDecl Ideil.UI.QuitRule.diffContext}
+
+{apiDecl Ideil.UI.QuitRule.fromDiff}
+
+{apiDecl Ideil.UI.QuitRule.firstDiff}
+
+{apiDecl Ideil.UI.QuitRule.separate}
 
 {apiDecl Ideil.UI.QuitRule.labels}

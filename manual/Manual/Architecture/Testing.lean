@@ -752,19 +752,29 @@ wait for a core, and a measured time measures the wait. In this case, the unit r
 If it fails again above that load, it is reported *not comparable*, not failed. The stage passes and
 names it. At or below that load, a failure fails the gate.
 
-A timing unit gets a measured time only as a `Span` ({file}`LeanTests/Support/Timing.lean`). The
-value of a span is private to that module. A test can add, scale and sum spans, take their median,
-and show them as text. A test cannot compare a span. Only `boundCheck` compares a span with its
-limit. A failed bound has the name `time bound exceeded: <name>`. A state of the same run (a
-count, a cursor, a text) is an ordinary check, without that prefix. `measureTwice` measures one
+A timing unit gets a measured time only as a `Span` ({file}`LeanTests/Support/Timing.lean`). A
+span is the carrier of an opaque constant of that module: it has no constructor, no field and no
+recursor, so no instance that a test writes or derives can see its value. A test can add, scale and
+sum spans, take their median, and show them as text. A test cannot compare a span. Only
+`boundCheck` compares a span with its limit. A failed bound has the name
+`time bound exceeded: <name>`. A state of the same run (a count, a cursor, a text) is an ordinary
+check, without that prefix. `measureTwice` measures one
 time more when a bound fails. A state passes only when it passed in the two tries. The retry rule
 lets a failed timing stage pass on its retry only when each failed check of the stage is a bound.
 
 The self-test of {file}`scripts/retry_rule.py` reads each function that a timing unit reaches. It
-refuses a clock read outside the support module, and a recursor that opens a span. The type system
-refuses a comparison of a span: {file}`LeanTests/OpaqueTimes.lean` holds such comparisons, and the
-build must refuse each one. A wait for a state uses `waitUntil`, which reads the clock in the
-support module.
+refuses a clock read outside the support module, a recursor that opens a span, an instance that
+names a span outside the support module, and `unsafe`, `implemented_by` or `extern` code outside
+the files of {file}`scripts/native-allow.txt`. The type system refuses a comparison of a span and a
+derived instance of one: {file}`LeanTests/OpaqueTimes.lean` holds such forms, and the build must
+refuse each one. A wait for a state uses `waitUntil`, which reads the clock in the support module
+and returns nothing, or `waitCheck`, which makes a wait that ends at its limit a failed ordinary
+check.
+
+Each Lean test main keeps its scratch files in one folder in `$TMPDIR` and removes it when it ends,
+also after a failed check or an error (`withScratch` in {file}`LeanTests/Support/Check.lean`). The
+gate runs each shard of the stub suite with a `TMPDIR` of its own and fails when a shard leaves a
+temporary folder there.
 
 The load guard reads the 1-minute load average before and after each attempt of a timing unit, and
 uses the larger value (`sampledAround`). A latency bound checked outside the timing stages goes

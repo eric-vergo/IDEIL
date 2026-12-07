@@ -10,18 +10,23 @@ import Lean.Data.Json.FromToJson
 # A measured time cannot be compared outside the support module
 
 Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=OpaqueTimes.run`); its real checks run
-when the module is built. A timing unit gets a time only as a `LeanTests.Support.Span`, whose value
-is private to `LeanTests/Support/Timing.lean`, so a bound written outside `boundCheck` does not
-compile, and so does a comparison of its text (`SpanText`). Each `#check_failure` below is one such
-way past the helper, which the build must refuse:
+when the module is built. A timing unit gets a time only as a `LeanTests.Support.Span`, the carrier
+of an opaque constant of `LeanTests/Support/Timing.lean`, so a bound written outside `boundCheck`
+does not compile, and so does a comparison of its text (`SpanText`). Each `#check_failure` below is
+one such way past the helper, which the build must refuse:
 it fails the build if the term elaborates. Beside each, the same term on a number that is not a
 time elaborates (`#check`), so the refusal is the time's opacity and nothing else. A span's text
 (`SpanText`) and a note (`Note`, `note!`) have no `ToString`, no equality and no field a test can
 read: they go only to a check's detail (`checkNote`, a bound's detail) or to standard output
-(`say`). The ways that read a clock themselves, `open private`, `unsafeCast` and the recursors are
-the static check's (`scripts/retry_rule.py`, `lean_clocks_outside_support`); a check callback of a
-test's own, a test that reads back its own output, and the time of a whole process remain
-(`LeanTests/Support/Timing.lean`, "What remains").
+(`say`). The commands that `#check_failure` cannot hold (a derived instance of each of the four
+types, `cases` on a span, a classical decision) are under `#guard_msgs`, which fails the build
+unless the command gives its error; beside them the same derive handlers work on `Plain`, a
+structure that is not a time. A wait gives no outcome to branch on (`waitUntil` returns nothing),
+and a wait that ends at its limit is a failed ordinary check (`waitCheck`, checked by `run`). The
+ways that read a clock themselves and `unsafe`, `implemented_by` or `extern` code are the static
+check's (`scripts/retry_rule.py`, `lean_clocks_outside_support`); a check callback of a test's own,
+a test that counts its own sleeps, a test that reads back its own output, and the time of a whole
+process remain (`LeanTests/Support/Timing.lean`, "What remains").
 -/
 
 namespace LeanTests.OpaqueTimes
@@ -170,7 +175,7 @@ def withinBudget (ms limit : Nat) : Bool := ms ≤ limit
 #check_failure (fun (s : Span) => match s with | ⟨n⟩ => n)
 #check_failure (fun (s : Span) => { s with ns := 0 })
 #check_failure (fun (t : Stamp) => t.span t |>.nsText |> toString)
--- the size of a span says nothing of it (the derived one is the time plus one)
+-- the size of a span says nothing of it (a carrier has the default size, 0)
 example (s : Span) : sizeOf s = 0 := rfl
 example (t : SpanText) : sizeOf t = 0 := rfl
 

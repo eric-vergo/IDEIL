@@ -15,26 +15,36 @@ and no equality, so no such operation maps "within the bound" to a value a test 
 test can show a span, never compare one.
 
 **What the types guarantee.** Outside this module nothing turns a `Span` into a value a program
-can look at: `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText` and the like) and `Note` (a
-text with span digits in it, `note!`) have no `ToString`, `Repr`, `BEq`, `Hashable`, `Ord` or
-`DecidableEq` instance, their fields and constructors are private, and their `SizeOf` is a
-constant. The only functions that take one and give back something observable are the bounds
-(`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through the test's
-callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and the floor of
-a wait (`floorCheck`, an ordinary check), and a `Note`
-goes only to a check's detail (`checkNote` and the bounds' `detail`) or to standard output
-(`say`), which returns nothing. So a comparison of a time, of its text or of anything made from
-them does not compile; `LeanTests/OpaqueTimes.lean` holds each such form as a `#check_failure`.
+can look at. Each of `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText` and the like) and
+`Note` (a text with span digits in it, `note!`) is the carrier of an `opaque` constant
+(`NonemptyType`, as Lean's `ST.Ref`): it has no constructor, no field, no recursor and no
+`casesOn`, and the kernel cannot unfold it. So no instance written or derived outside this module
+can decide anything about one: `deriving instance` (`Ord`, `DecidableEq`, `Hashable`, `BEq`,
+`Repr`, `Inhabited`, `Nonempty`, `TypeName`, `ToExpr`, `ToJson`) fails, `cases`, `match` and a
+structure update do not elaborate, a classical decision does not compile to code, and `decide` and
+`rfl` cannot reduce a carrier. The only functions that take one and give back something observable
+are the bounds (`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through
+the test's callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and
+the floor of a wait (`floorCheck`, an ordinary check), and a `Note` goes only to a check's detail
+(`checkNote` and the bounds' `detail`) or to standard output (`say`), which returns nothing. So a
+comparison of a time, of its text or of anything made from them does not compile;
+`LeanTests/OpaqueTimes.lean` holds each such form as a `#check_failure`, and each derived instance
+and `cases` under `#guard_msgs`.
 
-**What remains** is outside what a type can say: `open private`, `unsafeCast`, `ptrAddrUnsafe` and
-the recursors (the static rule refuses them); a check callback of the test's own handed to a bound
-or to `checkNote`, which then sees the outcome or the detail's text; whether `measureTwice` retried;
-a test that reads back its own output or log file; the time of a whole process measured from
-outside it. The static check `lean_clocks_outside_support` (`scripts/retry_rule.py`) holds every
-function in `LeanTests` to reading no clock itself (the toolchain's, the runtime's and IDEiL's clock
-sources: `IO.monoMsNow`, `Ideil.Rt.IO.monoMs` and the like), unless `scripts/clock-allow.txt` names
-it with its reason, and every function a timing unit reaches to reading none at all. A wait for a
-state uses `waitUntil`, which reads the clock here and returns whether the state came.
+**What remains** is outside what a type can say: `unsafe` code (`unsafeCast`, `ptrAddrUnsafe`, an
+`implemented_by` or `extern` function), which reaches any value past its type (the static rule
+refuses it outside the files of `scripts/native-allow.txt`, which name no measured time); a check
+callback of the test's own handed to a bound, to `checkNote` or to `waitCheck`, which then sees the
+outcome or the detail's text; whether `measureTwice` retried; a test that counts its own sleeps or
+polls (the static rule finds a count on the line of an `IO.sleep` only); a test that reads back its
+own output or log file; the time of a whole process measured from outside it. The static check
+`lean_clocks_outside_support` (`scripts/retry_rule.py`) holds every function in `LeanTests` to
+reading no clock itself (the toolchain's, the runtime's and IDEiL's clock sources: `IO.monoMsNow`,
+`Ideil.Rt.IO.monoMs` and the like), unless `scripts/clock-allow.txt` names it with its reason, every
+function a timing unit reaches to reading none at all, and every file outside this module to no
+instance that names these four types. A wait for a state uses `waitUntil`, which reads the clock
+here and returns nothing (the test reads the state afterwards), or `waitCheck`, which reports a wait
+that ended at its limit as a failed ordinary check.
 
 The CPU time of the test process is read from `ps -o cputime=` (user plus system time, centiseconds
 on macOS and procps): a wall-clock bound measured the load (`50k first frame < 150 ms` failed at
@@ -191,7 +201,8 @@ instance : ToNote SpanText := ⟨fun t => Note.mk t.text⟩
 instance : ToNote Note := ⟨id⟩
 instance (priority := low) {α : Type} [ToString α] : ToNote α := ⟨fun a => Note.mk (toString a)⟩
 instance {α : Type} [ToNote α] : ToNote (Array α) :=
-  ⟨fun xs => Note.mk ("#[" ++ ", ".intercalate (xs.map fun x => (ToNote.toNote x).text).toList ++ "]")⟩
+  ⟨fun xs =>
+    Note.mk ("#[" ++ ", ".intercalate (xs.map fun x => (ToNote.toNote x).text).toList ++ "]")⟩
 
 /-- `note!"…{x}…"`: an interpolated string as a `Note`, each part through `ToNote` (a span's text,
 a note, any value with `ToString`). -/

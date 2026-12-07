@@ -778,10 +778,14 @@ session file). The names must not change, because they name the files of existin
 the file of the user. Each IDEiL instance writes its copies into a folder of its own,
 `recover/inst-<host>-<pid>-<start>-<random>` ({name}`Ideil.Project.Recovery.Instance`,
 {name}`Ideil.Project.Recovery.dir`), so two instances never write one file. The host part is the
-id of the computer ({name}`Ideil.Project.Recovery.hostId`: a hash of the hardware UUID of the Mac).
-A start reads the copies of the instances of this computer that no longer run, never those of a
-live one, and the copies of another computer, which it never removes
-({name}`Ideil.Project.Recovery.restorableFolders`, {name}`Ideil.Project.Recovery.foreignCopy`). The
+id of the computer ({name}`Ideil.Project.Recovery.hostId`: a hash of the hardware UUID of the Mac,
+or, when that cannot be read, a random id kept outside the settings folder,
+{name}`Ideil.Project.Recovery.idFile`). A start reads the copies of the instances of this computer
+that no longer run, never those of a live one, and the copies of another computer, which it never
+removes ({name}`Ideil.Project.Recovery.restorableFolders`,
+{name}`Ideil.Project.Recovery.foreignCopy`). Each removal, rename or write of a file under
+`recover/` by its path takes a checked value ({name}`Ideil.Project.Recovery.Ours`, made only by
+{name}`Ideil.Project.Recovery.ours?`), which another computer's copy never gets. The
 instance's folder is opened one time ({name}`Ideil.Project.Recovery.hold`), and each copy is
 written, read back and removed relative to its descriptor, never through a link; a folder that was
 moved or replaced takes no copy ({name}`Ideil.Project.Recovery.heldCurrent`), and a folder that was

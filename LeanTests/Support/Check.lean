@@ -102,9 +102,9 @@ def withScratch {α : Type} (act : IO α) : IO α := do
   try act finally removeScratch
 
 /-- Workspace trust for a test main: `Ideil.Project.Trust.override` set to a trust file in the
-main's scratch folder (`scratchRoot`) that names the fixture roots (`/tmp`, `$TMPDIR` and the working directory, the
-checkout, each by its real path), so a test that opens a fixture runs its engine and git as before
-and no check reads or writes the user's `~/.config/ideil/trust`. -/
+main's scratch folder (`scratchRoot`) that names the fixture roots (`/tmp`, `$TMPDIR` and the
+working directory, the checkout, each by its real path), so a test that opens a fixture runs its
+engine and git as before and no check reads or writes the user's `~/.config/ideil/trust`. -/
 def trustFixtureRoots : IO Unit := do
   let tmp? := (← IO.getEnv "TMPDIR").filter (!·.isEmpty)
   let roots := #["/tmp"] ++ tmp?.toArray ++ #[(← IO.currentDir).toString]

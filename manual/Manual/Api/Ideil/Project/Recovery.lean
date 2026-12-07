@@ -36,6 +36,8 @@ tag := "api-Ideil.Project.Recovery-types"
 
 {apiDecl Ideil.Project.Recovery.Held}
 
+{apiDecl Ideil.Project.Recovery.Ours}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Recovery-defs"
@@ -76,6 +78,18 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.hostIdOf}
 
 {apiDecl Ideil.Project.Recovery.hostRef}
+
+{apiDecl Ideil.Project.Recovery.idFileOverride}
+
+{apiDecl Ideil.Project.Recovery.idFile}
+
+{apiDecl Ideil.Project.Recovery.randomHostId}
+
+{apiDecl Ideil.Project.Recovery.storedHostId}
+
+{apiDecl Ideil.Project.Recovery.hostIdFrom}
+
+{apiDecl Ideil.Project.Recovery.unreadUuid}
 
 {apiDecl Ideil.Project.Recovery.hostId}
 
@@ -124,6 +138,16 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.removeHeld}
 
 {apiDecl Ideil.Project.Recovery.foreignCopy}
+
+{apiDecl Ideil.Project.Recovery.ours?}
+
+{apiDecl Ideil.Project.Recovery.Ours.remove}
+
+{apiDecl Ideil.Project.Recovery.Ours.removeDir}
+
+{apiDecl Ideil.Project.Recovery.Ours.writeDurable}
+
+{apiDecl Ideil.Project.Recovery.Ours.renameExclusive}
 
 {apiDecl Ideil.Project.Recovery.removeCopyFile}
 

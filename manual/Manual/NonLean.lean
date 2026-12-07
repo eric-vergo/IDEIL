@@ -1358,8 +1358,10 @@ file := "Build-bundle-and-gate-scripts"
 
   The one gate that a change runs before it lands. It does the build with warnings as errors, and
   the own tests of the change with the units that pin recorded values. It runs the full stub suite
-  in four shards at the same time. It runs each fast static and documentation check of
-  `qa.sh --quick`. It runs the proofs if the branch changed them.
+  in four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
+  at its end, and test mains that end on a failed check or an error, which must leave none either.
+  It runs each fast static and documentation check of `qa.sh --quick`. It runs the proofs if the
+  branch changed them.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1367,8 +1369,8 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Shell, not Lean: it runs the build and the other gates as commands.
 
-  License: Apache-2.0. The file defines `step`, `cover`, `stub_suite`, `qa_stages`, `not_run`,
-  `summary`, `main_branch`, `proofs_touched`, `claim_logs`.
+  License: Apache-2.0. The file defines `step`, `cover`, `stub_suite`, `tmp_left`, `tmp_leak`,
+  `qa_stages`, `not_run`, `summary`, `main_branch`, `proofs_touched`, `claim_logs`.
 
 : `scripts/merge-marker-check.py` (code)
 
@@ -1436,8 +1438,9 @@ file := "Build-bundle-and-gate-scripts"
   marks it, and FLAKY (a failure, its first log kept) otherwise. The self-test runs planted checks
   through par.py and the pty runner, and holds every function of LeanTests to reading no clock
   outside the support module unless `scripts/clock-allow.txt` names it with a reason, every
-  function a timing unit reaches to reading none, and a measured time's text to no comparison, with
-  planted units.
+  function a timing unit reaches to reading none, a measured time's text to no comparison, no file
+  outside the support module to an instance that names a measured-time type, and unsafe,
+  `implemented_by` or extern code to the files of `scripts/native-allow.txt`, with planted units.
 
   Why not Lean: Python, not Lean: it runs around `scripts/par.py` and the shell runners before
   anything is built.
@@ -1445,7 +1448,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `abnormal_end`,
   `read_jobs`, `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`,
   `pty_rows_bound`, `lean_strip`, `lean_defs`, `lean_timing_units`, `lean_resolve`, `lean_reached`,
-  `quoted_name`, `read_clock_allow`, `lean_clocks_outside_support`, `selftest_timing_stages`,
+  `quoted_name`, `read_clock_allow`, `seen_files`, `read_native_allow`,
+  `lean_instances_and_native`, `lean_clocks_outside_support`, `selftest_timing_stages`,
   `selftest_pty`, `main`, `lean_qualified`.
 
 : `scripts/release-allow.txt` (data)
@@ -1616,6 +1620,15 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0.
 
+: `scripts/native-allow.txt` (config)
+
+  The files of LeanTests that may hold unsafe, `implemented_by` or extern code, each with its
+  reason; a file named there names no measured time.
+
+  Why not Lean: A list that `scripts/retry_rule.py` reads.
+
+  License: Apache-2.0.
+
 : `scripts/timing-bound.txt` (config)
 
   The checks whose pass on a retry counts: each asserts a duration, a rate or a CPU budget. Each
@@ -1776,7 +1789,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   In-process test input, only in the test build. The file posts the `tap` lines of
   `IDEIL_GUI_INJECT` into the event queue of the app itself. A `menupick` line presses Command-K
-  through AppKit and then chooses a menu item, as the mouse or VoiceOver chooses it.
+  through AppKit and then chooses a menu item, as the mouse or VoiceOver chooses it; a `menuact`
+  line chooses it with no key press, and a `terminate` line calls the app's terminate:.
 
   Why not Lean: Objective-C (ARC): NSEvent and NSApp are AppKit API.
 
@@ -2633,8 +2647,10 @@ file := "Test-suites-and-harness"
 
   Text an input method composes when a quit is asked, on hidden instances: with かな marked in a
   clean tab, the close button (`close`) with copies on hot-exits with the committed text in its
-  copy and the next start shows it; with copies off the close button and the menu's Quit
-  (`menupick`) open the quit dialog naming the tab.
+  copy and the next start shows it; with copies off the close button, the menu's Quit chosen
+  without a key (`menuact`), terminate: (`terminate`) and the Quit Apple event to its own pid
+  (`c/ideil_selfquit.c`) each open the quit dialog naming the tab, one case for each place that
+  commits the text.
 
   Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
   inject file from outside.
