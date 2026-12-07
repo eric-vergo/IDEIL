@@ -22,10 +22,12 @@ key `docs`, so it runs next to a served blueprint.
 * The Documentation item of the activity bar (`PxSide.Item.docs`) runs the same command.
 
 **Help: Proved Properties** (`helpProved`) opens the first page of the manual's Proved Properties
-chapter directly (`RunHelp.provedPage`) at the chapter's own origin (`SiteState.chapterUrl?`,
-`Serve.startChapter`), with no other page of the manual on the way. A release writes every page of
-that chapter from the verdict of its sealed build; the other pages are documentation. That origin
-answers only those pages, and the web tab marks its pages so (`State.chapterShown`).
+chapter directly (`RunHelp.provedPage`), with no other page of the manual on the way. A release
+writes every page of that chapter from the verdict of its sealed build; the other pages are
+documentation. In a release, the chapter opens at its own origin (`SiteState.chapterUrl?`,
+`Serve.startChapter`, `ProvedChapter.release`), which answers only those pages, and the web tab
+marks them (`State.chapterShown`). In every other build there is no such origin: the chapter opens
+on the manual's server as an ordinary page, with no mark.
 
 With the bundled books (`Project.Docs.sites`), the root of the server lists the manual (`manual/`)
 and each book (`reference/`).
@@ -149,7 +151,7 @@ these:
 * otherwise the manual itself: `RunHelp.manualPage` when `books`, the bundled books, are served with
   it, and otherwise the root. -/
 def docsServedMsg (s : State) (url? : Option String) (err : String) (books : List String := [])
-    (chapter : String := "") : State × Array Cmd :=
+    (chapter : String := "") (pages : List String := []) : State × Array Cmd :=
   let ask := s.site.docsPage
   let page := if ask.isEmpty && !books.isEmpty then RunHelp.manualPage
     else RunHelp.resolvePage ask books
@@ -159,7 +161,8 @@ def docsServedMsg (s : State) (url? : Option String) (err : String) (books : Lis
   | some u =>
     let ch : Option String := if chapter.isEmpty then none else some chapter
     let s := { s with site := { s.site with docsUrl? := some u, docsBooks := books } }
-    let s := { s with site := { s.site with chapterUrl? := ch } }
+    let s := { s with site := { s.site with chapterUrl? := ch,
+                                            chapterPages := if ch.isSome then pages else [] } }
     -- without the chapter's own origin, the chapter's first page on the manual's (no mark)
     let v := if ask != RunHelp.chapterAsk then u ++ page
       else if chapter.isEmpty then chapterFirst u books

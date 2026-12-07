@@ -8,6 +8,9 @@
     proved-pages.py install SITE CHAPTER --origin ORIGIN
     proved-pages.py same SITE CHAPTER --origin ORIGIN
     proved-pages.py render CHAPTER --origin ORIGIN --into DIR
+    proved-pages.py digest SITE
+    proved-pages.py anchors SITE CHAPTER
+    proved-pages.py record APP (--present | --absent)
     proved-pages.py selftest
 
 CHAPTER is the verdict's `proved-chapter.json` (written by `ideil-proofs-check --out` in the
@@ -26,6 +29,19 @@ published site, from the verdict of a sealed proofs run).
   CHAPTER and ORIGIN: no file missing, extra or different, nothing but regular files and folders
   (no link), and no other top-level entry of SITE with that name in another letter case.
 * `render` writes the pages into the new folder DIR.
+* `digest` prints the digest of `SITE/Proved-Properties` (`chapter_digest`): the SHA-256 of the
+  lines `<SHA-256 of the page>  <path>`, sorted by path, of its pages; the folder must hold only
+  `index.html` and `<group>/index.html` files with plain names (no link, no other entry), else it
+  is refused. The release's trusted phase stamps it after the identity in the GUI program's
+  identity slot (`|proved-chapter=<digest>`), and the app serves the chapter at its own origin, with
+  its mark, only when the pages of its own bundle have that digest (`Ideil.Project.ProvedChapter`,
+  which computes the same digest).
+* `anchors` passes only when every anchor of the pages (`anchors_of`) is on the block of the same
+  theorem in the manual's own chapter as Verso built it under SITE (`manual/_out/html-multi`).
+* `record` reads the release record in the identity slot of `APP/Contents/MacOS/IDEiL`: with
+  `--present` it passes only when the record is there and names the digest of the chapter of
+  `APP/Contents/Resources/docs/html-multi`; with `--absent` only when the program carries no record
+  (a bundle of a checkout or a test bundle).
 
 The pages: the chapter's first page (`index.html`: the fixed statement of who wrote the pages and
 what they cover, the introduction, and per module its name, its title and its theorems, each
@@ -49,13 +65,15 @@ controls among them) are shown as `⟨U+XXXX⟩`. Docstrings are Markdown in the
 a fixed subset written here (paragraphs, headings, lists, code blocks, code spans, emphasis and
 strong text), every other character as text, so no markup of a docstring reaches the page. Each
 page holds no script, loads nothing (inline style written here), declares the content security
-policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Two
-theorems or two groups whose anchors (Verso's slugs) would be one are refused.
+policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Every
+anchor is the one Verso gives the same block in the manual's own chapter (`anchors_of`), so a link
+of the rest of the manual reaches the block it names.
 
 Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
 Python, not Lean: the release's phase C runs no repository program; this writes static HTML from
 JSON with the standard library.
 """
+import hashlib
 import html
 import importlib.util
 import json
@@ -92,7 +110,8 @@ ORIGINS = {
 STATEMENT_CAPTION = "Statement, as Lean printed it"
 AUTHORS_CAPTION = "Description by the authors. Not checked."
 AUTHORS_TAG = "authors' text"
-ELIDED = "Lean can leave out implicit arguments and universe levels when it prints a statement."
+ELIDED = ("Lean can leave out implicit arguments, arguments that have their default value, and "
+          "universe levels when it prints a statement.")
 CAPTIONS = (STATEMENT_CAPTION, AUTHORS_CAPTION, AUTHORS_TAG, ELIDED.split(".")[0])
 # The limit of what the pages cover (Simplified Technical English, as the manual).
 SCOPE = ("Only the pages under Proved-Properties/ that Help ▸ Proved Properties opens come from "
@@ -300,26 +319,56 @@ def load(path):
 
 
 def anchors_of(doc):
-    """{("group", module) | ("theorem", name): its anchor}, one for each group and theorem of the
-    chapter, all different: Verso's slug (`proved-<module>` for a group, the theorem's name),
-    and when that is taken already (`A.b` and `A___b` have one slug), the slug followed by `-2`,
-    `-3`, ... (the first such that is not taken), in the order of the chapter file. So every
-    link of the pages reaches the block it names."""
+    """{("group", module) | ("theorem", name): its anchor}, the one Verso gives the same block in the
+    manual's own chapter, so a link of the rest of the manual into a group page reaches the block
+    it names: a group's anchor is its tag `proved-<module>`, slugged (two groups with one tag are
+    refused, as Verso refuses them); a theorem's is Verso's slug of its name, and when that is
+    taken already (`A.b` and `A___b` have one slug; the honest chapter has `go₁_ascii` and
+    `go₂_ascii`), the slug followed by `-next`, again until it is free (Verso's `externalTag`), in
+    the order of the chapter file, which is the order of the Verso chapter. `anchors` checks every
+    anchor against a built manual."""
     out, taken = {}, set()
-
-    def give(key, base):
-        """Record the first free anchor for key, from base."""
-        a, n = base, 1
-        while a in taken:
-            n += 1
-            a = f"{base}-{n}"
-        taken.add(a)
-        out[key] = a
     for g in doc["groups"]:
-        give(("group", g["module"]), slug("proved-" + g["module"]))
+        a = slug("proved-" + g["module"])
+        if a in taken:
+            raise Refused(f"the chapter file: two groups with the anchor {a!r}")
+        taken.add(a)
+        out[("group", g["module"])] = a
+    for g in doc["groups"]:
         for t in g["theorems"]:
-            give(("theorem", t["name"]), slug(t["name"]))
+            a = slug(t["name"])
+            while a in taken:
+                a += "-next"
+            taken.add(a)
+            out[("theorem", t["name"])] = a
     return out
+
+
+def anchors(site, chapter):
+    """The `anchors` command's problems: every anchor of `anchors_of` against the manual's own
+    chapter as Verso built it under SITE (the development build, `manual/_out/html-multi`): the
+    group page holds the anchor, on the block of that theorem (the next anchor of the page comes
+    after the theorem's name)."""
+    doc, probs = load(chapter), []
+    ids = anchors_of(doc)
+    for g in doc["groups"]:
+        p = os.path.join(site, CHAPTER, page_of(g["module"]), "index.html")
+        try:
+            text = open(p, encoding="utf-8").read()
+        except OSError as e:
+            probs.append(f"{g['module']}: {e}")
+            continue
+        if f'id="{ids[("group", g["module"])]}"' not in text:
+            probs.append(f"{g['module']}: no block with the anchor {ids[('group', g['module'])]!r}")
+        for t in g["theorems"]:
+            a = ids[("theorem", t["name"])]
+            at = text.find(f'id="{a}"')
+            nxt = text.find(' id="', at + 1)
+            block = text[at:nxt if nxt > 0 else len(text)]
+            short = html.escape(t["name"].rsplit(".", 1)[-1], quote=False)
+            if at < 0 or short not in block:
+                probs.append(f"{t['name']}: the anchor {a!r} is not on its block in Verso's chapter")
+    return probs
 
 
 def page(title, body, depth):
@@ -490,6 +539,95 @@ def tree_of(dfd, rel, out, probs):
             probs.append(f"{CHAPTER}/{p}: not a file or a folder")
 
 
+CHAPTER_TAG = b"|proved-chapter="
+SLOT_MARKER, SLOT_SIZE = b"@ideil-identity@", 240
+PLAIN = re.compile(r"[A-Za-z0-9_-]{1,200}")
+
+
+def chapter_pages(site):
+    """{path: bytes} of the pages of SITE/Proved-Properties, read through folder descriptors: its
+    `index.html` and one `<group>/index.html` per group folder; Refused when the folder holds
+    anything else (a link, another file, a folder with another entry or without its page, a name
+    that is not plain), as `Ideil.Project.ProvedChapter.pagesOf`."""
+    out = {}
+    sfd = os.open(site, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        st = os.stat(CHAPTER, dir_fd=sfd, follow_symlinks=False)
+        if not stat.S_ISDIR(st.st_mode):
+            raise Refused(f"{CHAPTER}: not a folder")
+        cfd = os.open(CHAPTER, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=sfd)
+    finally:
+        os.close(sfd)
+
+    def page(dfd, name, rel):
+        """The bytes of the regular file name in dfd (Refused otherwise)."""
+        if not stat.S_ISREG(os.stat(name, dir_fd=dfd, follow_symlinks=False).st_mode):
+            raise Refused(f"{CHAPTER}/{rel}: not a regular file")
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dfd)
+        with os.fdopen(fd, "rb") as f:
+            out[rel] = f.read(MAX_JSON + 1)
+    try:
+        names = sorted(os.listdir(cfd))
+        if "index.html" not in names:
+            raise Refused(f"{CHAPTER}/index.html: missing")
+        for n in names:
+            if n == "index.html":
+                page(cfd, n, n)
+                continue
+            if not PLAIN.fullmatch(n) or \
+                    not stat.S_ISDIR(os.stat(n, dir_fd=cfd, follow_symlinks=False).st_mode):
+                raise Refused(f"{CHAPTER}/{n}: not a group folder")
+            gfd = os.open(n, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=cfd)
+            try:
+                if os.listdir(gfd) != ["index.html"]:
+                    raise Refused(f"{CHAPTER}/{n}: holds another entry than its index.html")
+                page(gfd, "index.html", f"{n}/index.html")
+            finally:
+                os.close(gfd)
+    finally:
+        os.close(cfd)
+    return out
+
+
+def chapter_digest(pages):
+    """The digest of pages ({path: bytes}): the SHA-256 of the lines `<SHA-256 of the page>  <path>`,
+    each ended by a line feed, sorted by path (the same as `ProvedChapter.digest`)."""
+    lines = "".join(f"{hashlib.sha256(pages[p]).hexdigest()}  {p}\n" for p in sorted(pages, key=str.encode))
+    return hashlib.sha256(lines.encode()).hexdigest()
+
+
+def slot_text(path):
+    """The text of the identity slot of the program at path, up to its `#` padding (Refused without
+    exactly one slot)."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as f:
+        data = f.read()
+    at = data.find(SLOT_MARKER)
+    if at < 0 or data.find(SLOT_MARKER, at + 1) >= 0:
+        raise Refused(f"{path}: not exactly one identity slot")
+    return data[at + len(SLOT_MARKER):at + len(SLOT_MARKER) + SLOT_SIZE].split(b"#")[0]
+
+
+def record_of(text):
+    """The digest of the release record in a slot text (`Ideil.provedChapterOf?`), or None."""
+    parts = text.split(b"|")
+    if len(parts) != 2 or not parts[0].strip() or not parts[1].startswith(CHAPTER_TAG[1:]):
+        return None
+    d = parts[1][len(CHAPTER_TAG) - 1:].decode("ascii", "replace")
+    return d if re.fullmatch(r"[0-9a-f]{64}", d) else None
+
+
+def record(app, present):
+    """The `record` command's problems (none when the program's record is as asked)."""
+    have = record_of(slot_text(os.path.join(app, "Contents", "MacOS", "IDEiL")))
+    if not present:
+        return [] if have is None else ["IDEiL carries a release record, and this is not a release"]
+    if have is None:
+        return ["IDEiL carries no release record"]
+    want = chapter_digest(chapter_pages(os.path.join(app, "Contents", "Resources", "docs", "html-multi")))
+    return [] if have == want else [f"the release record names {have}, the chapter's digest is {want}"]
+
+
 def same(site, chapter, origin):
     """The `same` command's problems (none when the chapter is exactly what render writes)."""
     want = pages_of(load(chapter), origin)
@@ -619,18 +757,19 @@ def selftest():
         expect("headings, titles and navigation name modules, not the authors' titles",
                "<title>Proved Properties: IdeilProofs.A</title>" in ga
                and STATEMENT_CAPTION not in re.search(r"<h1.*?</h1>", ga).group())
-        # names whose slugs are one (`A.b`, `A___b`): every anchor different, every link to its own block
+        # theorems whose slugs are one (`A.b`, `A___b`): Verso's `-next`, every link to its own block
         d = json.loads(json.dumps(honest))
-        d["groups"][1].update(module="IdeilProofs___A")
         d["groups"][1]["theorems"][0].update(name="IdeilProofs___A.a_one")
         dp = pages_of(load(chapter_file(d, "slugs.json")), "release")
         ids = re.findall(r'id="([^"]+)"', "".join(v.decode() for v in dp.values()))
         links = re.findall(r'href="([^"#]+)#([^"]+)"', dp["index.html"].decode())
         reach = all(f'id="{a}"' in dp[p].decode() for p, a in links)
-        expect("names with one slug get different anchors, and each link reaches its own block",
+        expect("theorems with one slug get Verso's anchors, and each link reaches its own block",
                len(ids) == len(set(ids)) == 4 and reach
-               and 'id="IdeilProofs___A___a_one-2"' in dp["IdeilProofs___A/index.html"].decode()
-               and 'id="proved-IdeilProofs___A-2"' in dp["IdeilProofs___A/index.html"].decode())
+               and 'id="IdeilProofs___A___a_one-next"' in dp["IdeilProofs-B/index.html"].decode())
+        d["groups"][1].update(module="IdeilProofs___A")
+        expect("two groups with one anchor are refused, as Verso refuses them",
+               refused(lambda d=d: pages_of(load(chapter_file(d, "slugs2.json")), "release")))
         # the chapter file's form
         for what, change in (("another schema", lambda d: d.update(schema="x")),
                              ("an axiom outside the three", lambda d: d["groups"][0]["theorems"][0].update(axioms=["sorryAx"])),
@@ -698,6 +837,46 @@ def selftest():
         os.remove(p)
         os.symlink(os.path.join(victim, "keep.html"), p)
         expect("same refuses a page that is a link", any("not a file or a folder" in x for x in same(s, c, "release")))
+        # the digest and the release record: the app's own reading (`Ideil.Project.ProvedChapter`)
+        app = os.path.join(t, "R.app")
+        site = os.path.join(app, "Contents", "Resources", "docs", "html-multi")
+        plant(site, "index.html", b"<p>root</p>")
+        install(site, c, "release")
+        dg = chapter_digest(chapter_pages(site))
+
+        def program(text):
+            """The GUI program of the scratch bundle with the slot text `text`."""
+            plant(app, "Contents/MacOS/IDEiL", b"code" + SLOT_MARKER + text.ljust(SLOT_SIZE, b"#") + b"tail")
+        program(b"0.0.1 (commit 1a2b3c4d5e6f)" + CHAPTER_TAG + dg.encode())
+        expect("the digest covers every page, and a record of it passes",
+               re.fullmatch(r"[0-9a-f]{64}", dg) and record(app, True) == [] and record(app, False) != [])
+        pg = os.path.join(site, CHAPTER, "IdeilProofs-A", "index.html")
+        keep = open(pg, "rb").read()
+        open(pg, "wb").write(keep + b" ")
+        expect("a changed page no longer has the stamped digest", record(app, True) != [])
+        open(pg, "wb").write(keep)
+        program(b"0.0.1 (commit 1a2b3c4d5e6f)")
+        expect("a program without a record: --absent passes, --present fails",
+               record(app, False) == [] and record(app, True) != [])
+        for what, text in (("two records", b"x" + CHAPTER_TAG + dg.encode() + CHAPTER_TAG + dg.encode()),
+                           ("no identity", CHAPTER_TAG + dg.encode()),
+                           ("upper-case digits", b"x" + CHAPTER_TAG + dg.upper().encode()),
+                           ("a short digest", b"x" + CHAPTER_TAG + dg[:63].encode())):
+            expect(f"a slot that is not a record: {what}", record_of(text) is None)
+        expect("a record is read as the app reads it", record_of(b"0.0.1 (x)" + CHAPTER_TAG + dg.encode()) == dg)
+        for what, make in (("an extra file", lambda: plant(site, f"{CHAPTER}/x.css", b"")),
+                           ("an extra file in a group", lambda: plant(site, f"{CHAPTER}/IdeilProofs-A/x.html", b"")),
+                           ("a link", lambda: os.symlink(victim, os.path.join(site, CHAPTER, "l"))),
+                           ("a group without its page", lambda: os.makedirs(os.path.join(site, CHAPTER, "Empty")))):
+            make()
+            expect(f"the digest refuses a chapter with {what}", refused(lambda: chapter_pages(site)))
+            for n in ("x.css", "l", "Empty", "IdeilProofs-A/x.html"):
+                q = os.path.join(site, CHAPTER, n)
+                if os.path.islink(q) or os.path.isfile(q):
+                    os.remove(q)
+                elif os.path.isdir(q):
+                    os.rmdir(q)
+        expect("the digest of the restored chapter is the stamped one", chapter_digest(chapter_pages(site)) == dg)
     print("proved-pages selftest: " + ("FAIL" if bad else "PASS"))
     return 1 if bad else 0
 
@@ -747,6 +926,24 @@ def run(argv):
             print(f"proved-pages: {p}")
         if not probs:
             print(f"proved-pages: every page of {CHAPTER}/ is the verdict's, and no other file is there")
+        return 1 if probs else 0
+    if len(argv) == 3 and argv[0] == "anchors":
+        probs = anchors(argv[1], argv[2])
+        for p in probs:
+            print(f"proved-pages: {p}")
+        if not probs:
+            print(f"proved-pages: every anchor is on the block Verso gives it ({len(anchors_of(load(argv[2])))} anchors)")
+        return 1 if probs else 0
+    if len(argv) == 2 and argv[0] == "digest":
+        print(chapter_digest(chapter_pages(argv[1])))
+        return 0
+    if len(argv) == 3 and argv[0] == "record" and argv[2] in ("--present", "--absent"):
+        probs = record(argv[1], argv[2] == "--present")
+        for p in probs:
+            print(f"proved-pages: {p}")
+        if not probs:
+            print("proved-pages: " + ("the release record names the digest of the chapter's pages"
+                                      if argv[2] == "--present" else "no release record"))
         return 1 if probs else 0
     if len(argv) == 6 and argv[0] == "render" and argv[2] == "--origin" and argv[4] == "--into":
         files = pages_of(load(argv[1]), argv[3])

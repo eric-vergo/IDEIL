@@ -35,21 +35,24 @@ namespace Ideil.UI
 
 open Ideil.Core
 
-/-- The fixed words of the mark that the web tab draws on a page of the Proved Properties
-chapter's own origin (`State.chapterShown`). -/
+/-- The fixed words of the mark that the web tab draws on a page of the release's Proved
+Properties chapter (`State.chapterShown`). -/
 def chapterNote : String := "Written by this build from its proof check"
 
-/-- True if web tab `w` shows a page of the Proved Properties chapter's own origin
-(`SiteState.chapterUrl?`, `Serve.startChapter`): its last load ended (`loading` false, no
-navigation of the page pending in `navTo`, not failed) at a URL below that origin's base. That
-origin serves only the pages that the release wrote from the verdict of its sealed build and sends
-every other request to the manual's server, and no page of another origin can put one of its URLs
-into the tab (the history API changes a page's path only within the page's own origin), so the
-mark of `chapterNote` is drawn for those pages and for no other page. -/
+/-- True if web tab `w` shows a page of the release's Proved Properties chapter: its last load ended
+(`loading` false, no navigation of the page pending in `navTo`, not failed) at one of the URLs of
+`SiteState.chapterPages`, the chapter's pages at the chapter's own origin, after the fragment. That
+list is empty in every build but a release: IDEiL starts the chapter's origin only when the pages
+in its own bundle have the digest that the release stamped into the program
+(`ProvedChapter.release`). That origin answers each of these URLs with its page, from memory,
+whatever the request's headers (`Serve.pageAnswer?`), and no page of another origin can put one of
+its URLs into the tab (the history API changes a page's path only within the page's own origin). So
+the mark of `chapterNote` is drawn on the release's chapter pages and on no other page, error page
+or file. -/
 def State.chapterShown (s : State) (w : WebTab) : Bool :=
-  match s.site.chapterUrl? with
-  | some c => !c.isEmpty && !w.failed && !w.loading && w.navTo.isEmpty && w.url.startsWith c
-  | none => false
+  let page := (w.url.splitOn "#").headD ""
+  s.site.chapterUrl?.isSome && !w.failed && !w.loading && w.navTo.isEmpty &&
+    s.site.chapterPages.contains page
 
 /-- True if `a` and `b` are both pages of the documentation's two origins: the manual's server
 (`SiteState.docsUrl?`) and the chapter's own (`SiteState.chapterUrl?`). A link between them (the
@@ -66,7 +69,7 @@ IDEiL itself:
 * the documentation server with the manual and the bundled books;
 * the server of the blueprint or of a generated site (`WebSource.of`);
 * the site that the tab was opened on;
-* the Proved Properties chapter's own origin (`chapterShown`).
+* the release's Proved Properties chapter (`chapterShown`).
 
 An external page, and a page that failed to load, keep the full row with the address. Thus the user
 always sees where an outside page is. -/

@@ -32,9 +32,12 @@
 #   --commit-only   stop after the commit and the release check: prints the hash and builds nothing
 #   --bundle   scripts/bundle-app.sh's assembly: the same three phases on this checkout's tracked
 #              files as they are (the sealed build's worktree mode), into --out (default dist, or
-#              dist/test for the test flavour). The test flavour takes its programs from this
-#              checkout's build folder (built in phase A): it is not covered by the claim, writes
-#              no disk image, and is never written into dist/ itself.
+#              dist/test for the test flavour). Phase A works in its own copy of the checkout
+#              (pa_bundle_tree: the tracked files, a git index, APFS clones of the build folders)
+#              and never writes the checkout's own build folders. The test flavour takes its
+#              programs from phase A's output (built in that copy): it is not covered by the
+#              claim, writes no disk image or release record, and is never written into dist/
+#              itself.
 #
 # First, before any other trusted script runs (this script's own code, `trusted_base`): every file of
 # scripts/trusted-base.txt in this checkout must be HEAD's (release mode), and the digest of the
@@ -42,10 +45,10 @@
 # COMMIT` prints a commit's without building, for the operator to compare with the reviewed one's).
 # Phase A, untrusted, before any sealed build exists: each step that builds or runs repository code
 # the proofs check does not scan runs under /usr/bin/sandbox-exec with scripts/phase-a.sb (writes
-# only in phase A's own tree, and with --bundle in this checkout's build folders; the sealed root,
-# the toolchain, phase C's folder and the trusted scripts denied; no network; no launchd job or
-# LaunchServices start; reads only its own tree, the toolchains and the system in a release, which
-# works in a copy of the exported commit with the generator's sources copied in), with a clean
+# only in phase A's own tree; the sealed root, the toolchain, phase C's folder and the trusted
+# scripts denied; no network; no launchd job or LaunchServices start; reads only its own tree, the
+# toolchains and the system: a release works in a copy of the exported commit, a bundle in its own
+# copy of the checkout, each with the generator's sources and the books copied in), with a clean
 # environment and a scratch HOME: the release check, the art
 # tool (`ideil-art`: the icon set, logo.png, file-icons.bin, the disk image's pictures), the manual
 # (scripts/docs-build.sh and its fingerprint), the Reference (scripts/books-build.sh), the generator
@@ -65,14 +68,16 @@
 # assembled from the sealed binaries (each copy checked against SEAL) and from a private copy of
 # phase A's data (checked against the phase-A manifest), the manual's Proved Properties chapter
 # (phase A's chapter folder removed, every page written from the verdict by proved-pages.py
-# install), the identity stamped (never into the chapter), product-check.sh
+# install), the identity stamped (never into the chapter; in release mode the GUI program's slot
+# also gets the release record, `|proved-chapter=` and the chapter's digest), product-check.sh
 # static (from scripts/c-symbols.txt), the output manifest, the signature; `ideil --verify-build`
 # on a copy of the bundle in a scratch folder under the sandbox (it cannot write the artifacts);
 # then the final verification, the last step that touches the artifacts: `sealed-build.sh verify`
 # against the seal digest kept in memory, every Mach-O file of the bundle and the editor beside it
 # against SEAL's normalised digest (the generator against the phase-A manifest's; any other Mach-O
 # file is a fault), the copied data against the phase-A manifest, BUILD-OUTPUTS.json against the
-# bundle, every file of the chapter against the pages the verdict gives (proved-pages.py same); the
+# bundle, every file of the chapter against the pages the verdict gives (proved-pages.py same), the
+# release record against the chapter's digest (proved-pages.py record; absent in a bundle); the
 # disk image built (scripts/dmg-build.sh with the checked picture), attached read-only
 # and checked the same way; only then the image's SHA-256 is printed.
 # Release mode before the phases: scripts/tree-export.py writes this checkout's HEAD into <folder>
@@ -290,10 +295,11 @@ bundle_programs=("Contents/MacOS/IDEiL=.lake/build/bin/ideil-gui-product"
 # fault, each program's signature flags and entitlements as SIGNING states, the data copied
 # unchanged from phase A, no symbolic link), the bundle against its BUILD-OUTPUTS.json, and with
 # the manual every file of its Proved Properties chapter against the pages the verdict gives
-# (scripts/proved-pages.py same: none missing, extra, different or a link); prints one line and
-# returns 1 on a problem.
+# (scripts/proved-pages.py same: none missing, extra, different or a link) and the GUI program's
+# release record (proved-pages.py record: in a release it names the digest of those pages, in a
+# bundle of a checkout it is absent); prints one line and returns 1 on a problem.
 final_check() {
-  local p rc
+  local p rc rec
   p="$("${RD[@]}" final "$1" --seal "$sealed/SEAL" --manifest "$C/phase-a.manifest" --sign "$sign" ${2:+--editor "$2"})"; rc=$?
   if [ $rc != 0 ] || [ -n "$p" ]; then printf '%s\n' "$p" | /usr/bin/sed 's/^/   FAIL: /'; return 1; fi
   "${PY[@]}" "$here/build-manifest.py" check "$1" ${2:+--extra "ideil=$2"} | /usr/bin/sed 's/^/   /'
@@ -301,6 +307,9 @@ final_check() {
   if [ -d "$1/Contents/Resources/docs/html-multi" ]; then
     "${PP[@]}" same "$1/Contents/Resources/docs/html-multi" "$sealed/out/proved-chapter.json" --origin "$origin" \
       | /usr/bin/sed 's/^/   /'
+    [ "${PIPESTATUS[0]}" = 0 ] || return 1
+    if [ "$origin" = release ]; then rec=--present; else rec=--absent; fi
+    "${PP[@]}" record "$1" "$rec" | /usr/bin/sed 's/^/   /'
     [ "${PIPESTATUS[0]}" = 0 ] || return 1
   fi
   echo "   every program as SEAL lists it (normalised) and signed as SIGNING states, the data as the phase-A manifest lists it"
@@ -881,7 +890,17 @@ if [ "$docs" = 1 ]; then
     || fail "the manual's Source links: $links"
   echo "   the manual's Source links: $links"
 fi
-/bin/bash scripts/identity.sh stamp "$macos/IDEiL" "$id" || fail "the stamp"
+# the release record (release mode only): the digest of the chapter just written from the verdict,
+# after the identity in the GUI program's identity slot; the app serves the chapter at its own origin,
+# with its mark, only when the pages of its own bundle have this digest (Ideil.Project.ProvedChapter)
+gui_id="$id"
+if [ "$mode" = release ] && [ "$docs" = 1 ]; then
+  pd="$("${PP[@]}" digest "$res_dir/docs/html-multi")" || fail "the chapter's digest: $pd"
+  [[ "$pd" =~ ^[0-9a-f]{64}$ ]] || fail "the chapter's digest is not 64 hexadecimal digits"
+  gui_id="$id|proved-chapter=$pd"
+  echo "   the release record: proved-chapter=$pd"
+fi
+/bin/bash scripts/identity.sh stamp "$macos/IDEiL" "$gui_id" || fail "the stamp"
 take .lake/build/bin/ideil-engine "$macos/ideil-engine" || fail "the engine"
 /bin/bash scripts/identity.sh stamp "$macos/ideil-engine" "$id" || fail "the stamp"
 take .lake/build/bin/ideil-engine-rt "$macos/ideil-engine-rt" || fail "the launcher"

@@ -260,7 +260,9 @@ def openWebTab (s : State) (url title : String) (side : Bool := false)
 /-- Loads `url` in web tab `id`. -/
 def loadWebTab (s : State) (id : Nat) (url : String) : State :=
   match s.webTab? id with
-  | some w => s.setWebTab { w with url, loadSeq := w.loadSeq + 1, loading := true, navTo := "" }
+  | some w =>
+    s.setWebTab { w with url, loadSeq := w.loadSeq + 1, loading := true, navTo := "",
+                         histStep := false }
   | none => s
 
 /-- Moves web tab `id` (a tab of the focused group) into its own window. -/
@@ -308,8 +310,8 @@ def focusWebTab (s : State) (id : Nat) : State × Array Cmd :=
 
 /-- A toolbar action on web tab `w` (`lean` belongs to `RunWebJump`). -/
 def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
-  | .back => (s, #[.io (.webTabGo w.id "back")])
-  | .forward => (s, #[.io (.webTabGo w.id "forward")])
+  | .back => (s.setWebTab { w with histStep := true }, #[.io (.webTabGo w.id "back")])
+  | .forward => (s.setWebTab { w with histStep := true }, #[.io (.webTabGo w.id "forward")])
   -- after a failed load the view holds the error page: load the URL again
   | .reload =>
     if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
@@ -361,7 +363,9 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         s.message == s!"Opening {s.siteShown w.url [w.site]}" ||
         (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
-    (s.setWebTab { w with url := arg, failed := false, loading := false, navTo := "" }, #[])
+    (s.setWebTab
+      { w with url := arg, failed := false, loading := false, navTo := "", histStep := false },
+      #[])
   | "title", some w =>
     if arg.trimAscii.isEmpty || w.failed then
       (s, #[]) else (s.setWebTab { w with title := arg }, #[])
@@ -373,11 +377,16 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
   -- another site; a new window): a redirect of IDEiL's own load of a page on the web (no press in
   -- the page since) is followed in the tab; otherwise only after a press in the page, at most
   -- `WebGate.openLimit` a while
+  -- the tab's own ◀ or ▶ between the manual's origin and the chapter's own (`State.docsPair`),
+  -- which the view cancels as a step to another origin: its page is loaded in the tab
   | "open", some w =>
+    if w.histStep && s.docsPair arg w.url then
+      (s.loadWebTab w.id arg, #[]) else
+    let s := s.setWebTab { w with histStep := false }
     if w.loading && !w.gate.recent s.nowMs && WebScheme.isHttp arg && WebScheme.isHttp w.url &&
         s.webSource w.url == .elsewhere then
       (s.loadWebTab w.id arg, #[]) else
-    s.webAskOutside w arg
+    s.webAskOutside { w with histStep := false } arg
   -- a lean: navigation WebKit does not mark as the user's (the native side's refusal)
   | "blocked", some w => (s.setWebTab { w with gate := w.gate.blocked }, #[])
   -- a press in the page: the native view's (with the focus) or a scripted run's click step
@@ -394,8 +403,9 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
         | some w' => s'.webAskOutside w' arg
         | none => (s', #[])
       else ({ s' with message := RunWebTab.navRefusedMsg arg }, #[])
-    else if WebTab.pageOf arg != WebTab.pageOf w.url then (s.setWebTab { w with navTo := arg }, #[])
-    else (s, #[])
+    else if WebTab.pageOf arg != WebTab.pageOf w.url then
+      (s.setWebTab { w with navTo := arg, histStep := false }, #[])
+    else (s.setWebTab { w with histStep := false }, #[])
   | "fail", some w =>
     let (u, why) := match arg.splitOn "\t" with
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
@@ -406,7 +416,8 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
       if WebScheme.outsideOk u then (s, #[]) else
       ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg u }, #[]) else
     let why := if why.isEmpty then "" else s!": {why}"
-    ({ s.setWebTab { w with url := u, failed := true, loading := false, navTo := "" } with
+    ({ s.setWebTab { w with url := u, failed := true, loading := false, navTo := "",
+                            histStep := false } with
         message :=
                               s!"Cannot load {s.siteShown u [w.site]}{why} (⟳ tries again)" }, #[])
   | "fail", none => s.say s!"Web view: could not load {arg}"

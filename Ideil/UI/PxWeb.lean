@@ -22,10 +22,11 @@ This module draws the row as the Simple Browser of VS Code draws its bar:
 Each item is drawn inside its own cells. Thus a press goes to the cell rules (`RunWebTab.buttonAt`)
 through the tile mapping. ◀ and ▶ are dimmed without history (`WebTab.canBack`, `canForward`).
 
-On a page of the Proved Properties chapter's own origin (`State.chapterShown`), the slim row shows
-the fixed mark `verified-filled` and the words `chapterNote` ("Written by this build from its
-proof check") between the history buttons and `Lean`, drawn by the app itself; on every other page
-it shows neither.
+On a page of the release's Proved Properties chapter (`State.chapterShown`: only in a release, only
+its chapter pages), the slim row shows the fixed mark `verified-filled` and the words `chapterNote`
+("Written by this build from its proof check") between the history buttons and `Lean`, drawn by
+the app itself; on every other page, and in every other build, it shows neither. A page can draw a
+look-alike check mark in its own content; only this mark, in the tab's toolbar row, is the app's.
 
 Each item is a named target (`targets`): `web:back`, `web:forward`, `web:reload`, `web:url`,
 `web:lean`, `web:browser`, `web:detach` and the chapter's mark `web:chapter`. The targets of the
@@ -118,7 +119,7 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         let room := bw - min bw (tx - bx)
         let text := if m.widthPt 12 400 note ≤ room then note else siteNoteShort
         out := out.push (.text tx (ty 12) (m.ellipsize 12 400 text room) 12 col)
-    -- a page of the chapter's own origin (`State.chapterShown`): the fixed mark and words
+    -- a page of the release's chapter (`State.chapterShown`): the fixed mark and words
     else if s.chapterShown w then
       let (nx, nw) := RunWebTab.noteSpan a.w
       let bx := colX nx
