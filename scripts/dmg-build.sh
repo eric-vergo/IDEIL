@@ -104,7 +104,7 @@ detach_rw() {  # detach_rw IMG: flush and detach the read-write volume of IMG ($
   die "$img is still attached after its detach"
 }
 
-hidden() { [ $(( $(stat -f %f "$1") & 0x8000 )) != 0 ]; }  # hidden PATH: the UF_HIDDEN flag is set
+hidden() { [ $(( $(/usr/bin/stat -f %f "$1") & 0x8000 )) != 0 ]; }  # hidden PATH: the UF_HIDDEN flag is set
 
 custom_icon_bit() {  # custom_icon_bit DIR: status 0 when DIR's FinderInfo has kHasCustomIcon (0x0400)
   local hex

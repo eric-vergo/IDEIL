@@ -46,10 +46,12 @@ set -u
 # the launch mode starts the app: no crash dumps from it, HOME a scratch directory (the static and
 # names modes start nothing and source nothing)
 here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-if [ "${1:-}" = launch ]; then
+# launch_isolate: the launch mode's guards, sourced (no release runs the launch mode)
+launch_isolate() {
   source "$here/crashpad-off.sh"
   source "$here/home-isolate.sh"
-fi
+}
+if [ "${1:-}" = launch ]; then launch_isolate; fi
 root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 
@@ -75,12 +77,14 @@ source_names() {
     for f in $(/usr/bin/find Ideil/ IdeilGui/ -name '*.lean' 2>/dev/null | /usr/bin/sed 's|//|/|' | LC_ALL=C /usr/bin/sort) ./*Main.lean; do
       [ -f "$f" ] || continue
       [ "$f" = Ideil/Rt/TestBuild.lean ] && continue
-      /usr/bin/grep -oE '"IDEIL_[A-Z0-9_]+"' "$f" | /usr/bin/tr -d '"' | LC_ALL=C /usr/bin/sort -u | /usr/bin/sed "s|\$| ${f#./}|"
+      /usr/bin/grep -oE '"IDEIL_[A-Z0-9_]+"' "$f" | /usr/bin/tr -d '"' | LC_ALL=C /usr/bin/sort -u \
+        | while read -r n; do printf '%s %s\n' "$n" "${f#./}"; done
     done
     for f in c/*.c c/*.m c/*.h; do
       [ -f "$f" ] || continue
       case " $(hook_sources | /usr/bin/tr '\n' ' ') " in *" ${f#c/} "*) continue ;; esac
-      /usr/bin/grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "$f" | /usr/bin/sed 's/getenv("//; s/")//' | LC_ALL=C /usr/bin/sort -u | /usr/bin/sed "s|\$| $f|"
+      /usr/bin/grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "$f" | /usr/bin/sed 's/getenv("//; s/")//' | LC_ALL=C /usr/bin/sort -u \
+        | while read -r n; do printf '%s %s\n' "$n" "$f"; done
     done )
 }
 
@@ -151,10 +155,11 @@ check_binary() {
   hook_names >"$t/hooks"; hook_symbols >"$t/hooksyms"; documented_names >"$t/doc"
   LC_ALL=C /usr/bin/grep -aoE 'IDEIL_[A-Z0-9_]+' "$b" | LC_ALL=C /usr/bin/sort -u >"$t/names"
   /usr/bin/nm "$b" 2>/dev/null | LC_ALL=C /usr/bin/grep -E ' _ideil_|Ideil_Rt_TestBuild' | /usr/bin/awk '{ print $NF }' | LC_ALL=C /usr/bin/sort -u >"$t/syms"
-  /usr/bin/grep -Fxf "$t/hooks" "$t/names" | /usr/bin/sed "s|^|$b: names the test hook |"
-  /usr/bin/grep -Fxvf "$t/doc" "$t/names" | /usr/bin/sed "s|^|$b: names the undocumented variable |"
+  /usr/bin/grep -Fxf "$t/hooks" "$t/names" | while read -r n; do printf '%s: names the test hook %s\n' "$b" "$n"; done
+  /usr/bin/grep -Fxvf "$t/doc" "$t/names" | while read -r n; do printf '%s: names the undocumented variable %s\n' "$b" "$n"; done
   /usr/bin/grep -c 'Ideil_Rt_TestBuild' "$t/syms" | /usr/bin/grep -qv '^0$' && echo "$b: links the Lean module Ideil.Rt.TestBuild"
-  [ -s "$t/hooksyms" ] && /usr/bin/grep -Fxf "$t/hooksyms" "$t/syms" | /usr/bin/sed "s|^|$b: links the C test object symbol |"
+  [ -s "$t/hooksyms" ] && /usr/bin/grep -Fxf "$t/hooksyms" "$t/syms" \
+    | while read -r n; do printf '%s: links the C test object symbol %s\n' "$b" "$n"; done
   /bin/rm -rf "$t"
 }
 
@@ -263,6 +268,25 @@ launch_probe() {
   [ "$ok" = 1 ]
 }
 
+# launch_mode [--control] APP: the launch mode (see the header); never run by a release.
+launch_mode() {
+  local control=0
+  [ "${1:-}" = --control ] && { control=1; shift; }
+  [ $# -eq 1 ] || { echo "usage: product-check.sh launch [--control] <IDEiL.app>" >&2; exit 2; }
+  [ "$(/usr/bin/uname -s)" = Darwin ] || { echo "product-check: launch: SKIP (not macOS)"; exit 0; }
+  app="$(cd "$1" 2>/dev/null && pwd)" || { echo "product-check: no app $1" >&2; exit 2; }
+  case "$app" in /Applications/*) echo "product-check: never the installed app" >&2; exit 2 ;; esac
+  if [ "$control" = 1 ]; then
+    if launch_probe "$app" 1; then echo "product-check: launch control PASS (the test build honours the hooks)"; exit 0; fi
+    echo "product-check: launch control FAIL"; exit 1
+  fi
+  if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then  # the product activates: under the GUI lock
+    exec /bin/bash scripts/gui-lock.sh run --why "product-check launch ($root)" bash "$0" launch "$app"
+  fi
+  if launch_probe "$app" 0; then echo "product-check: launch PASS (every hook ignored; quit by pid)"; exit 0; fi
+  echo "product-check: launch FAIL"; exit 1
+}
+
 case "${1:-}" in
   static)
     shift
@@ -280,21 +304,6 @@ case "${1:-}" in
     shift
     if [ "${1:-}" = --selftest ]; then names_selftest; exit $?; fi
     names_check "${1:-.}"; exit $? ;;
-  launch)
-    shift; control=0
-    [ "${1:-}" = --control ] && { control=1; shift; }
-    [ $# -eq 1 ] || { echo "usage: product-check.sh launch [--control] <IDEiL.app>" >&2; exit 2; }
-    [ "$(/usr/bin/uname -s)" = Darwin ] || { echo "product-check: launch: SKIP (not macOS)"; exit 0; }
-    app="$(cd "$1" 2>/dev/null && pwd)" || { echo "product-check: no app $1" >&2; exit 2; }
-    case "$app" in /Applications/*) echo "product-check: never the installed app" >&2; exit 2 ;; esac
-    if [ "$control" = 1 ]; then
-      if launch_probe "$app" 1; then echo "product-check: launch control PASS (the test build honours the hooks)"; exit 0; fi
-      echo "product-check: launch control FAIL"; exit 1
-    fi
-    if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then  # the product activates: under the GUI lock
-      exec /bin/bash scripts/gui-lock.sh run --why "product-check launch ($root)" bash "$0" launch "$app"
-    fi
-    if launch_probe "$app" 0; then echo "product-check: launch PASS (every hook ignored; quit by pid)"; exit 0; fi
-    echo "product-check: launch FAIL"; exit 1 ;;
+  launch) shift; launch_mode "$@"; exit $? ;;
   *) echo "usage: product-check.sh static <IDEiL.app | binary>... | static --selftest | names [ROOT | --selftest] | launch [--control] <IDEiL.app>" >&2; exit 2 ;;
 esac

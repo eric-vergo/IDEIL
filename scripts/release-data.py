@@ -910,9 +910,24 @@ def strip_text(text):
             i += 1
             continue
         if text.startswith("$((", i):
-            j = text.find("))", i)
-            j = n if j < 0 else j + 2
-            out.append("0" + blank(i + 1, j))
+            # arithmetic: blanked, except the command substitutions inside it, which stay code
+            j, d = i + 3, 2
+            while j < n and d:
+                d += {"(": 1, ")": -1}.get(text[j], 0)
+                j += 1
+            out.append("0")
+            k = i + 1
+            while k < j:
+                if text.startswith("$(", k) and not text.startswith("$((", k):
+                    e, d2 = k + 2, 1
+                    while e < j and d2:
+                        d2 += {"(": 1, ")": -1}.get(text[e], 0)
+                        e += 1
+                    out.append("$(" + strip_text(text[k + 2:e - 1]) + ")")
+                    k = e
+                else:
+                    out.append("\n" if text[k] == "\n" else "\x01")  # one word with the rest
+                    k += 1
             i = j
             continue
         if text.startswith("<<", i) and not text.startswith("<<<", i):
@@ -1014,8 +1029,9 @@ WRAPPERS = {"sealed_env": 0, "run": 2, "rl_sandboxed": 8}
 
 
 # The functions of a phase-B/C script that no release runs, besides the self-tests: product-check.sh's
-# launch of a bundle (its `launch` mode, a GUI test; the release runs its `static` mode only).
-OUTSIDE_RELEASE = {"product-check.sh": ("launch_probe",)}
+# launch of a bundle and the guards it sources for it (its `launch` mode, a GUI test; the release
+# runs its `static` mode only).
+OUTSIDE_RELEASE = {"product-check.sh": ("launch_probe", "launch_isolate", "launch_mode")}
 
 
 def without_selftests(text, script=""):
@@ -1187,31 +1203,158 @@ ANCHORS = frozenset((
     'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"',
     'root="$(cd "$here/.." && pwd -P)"',
     'root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"'))
-SOURCE_PATH = re.compile(r'"\$(here|root)/[A-Za-z0-9_./-]+"')
-SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh"))
+SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh", "csh", "tcsh", "fish"))
+# The one way a trusted script names another trusted script it runs, sources or hands to Python:
+# the folder of the scripts as one of these words, then a plain file name that the trusted base
+# lists as `scripts/<name>` (`trusted_names`). No `..`, no other variable, no path computed at run
+# time.
+TRUSTED_PATH = re.compile(r'\$(?:here|sc)/([A-Za-z0-9_-]+\.(?:sh|py))'
+                          r'|\$(?:root|ck|dest)/scripts/([A-Za-z0-9_-]+\.(?:sh|py))'
+                          r'|scripts/([A-Za-z0-9_-]+\.(?:sh|py))')
+# The programs on the tool list that run another program named in their arguments, with the parse
+# of their options: the operand that follows is judged as a command word of its own, by every rule
+# (the tool list, the forms). A tool of the list that is none of these, no interpreter (`SHELLS`,
+# `python3`, `awk`, `sed`) and not in `LEAF_TOOLS` is a fault: every tool is classified.
+LAUNCHERS = {
+    "env": ({"-i", "-0", "--"}, {"-u", "-P"}),
+    "sandbox-exec": (set(), {"-f", "-n", "-p", "-D"}),
+    "xargs": ({"-0", "-r", "-t", "-x", "-o"}, {"-P", "-n", "-L", "-I", "-J", "-s", "-E", "-R", "-S"}),
+    "nohup": (set(), set()), "nice": (set(), {"-n"}), "time": ({"-p", "-l"}, set()),
+    "caffeinate": ({"-d", "-i", "-m", "-s", "-u"}, {"-t", "-w"}), "timeout": (set(), set()),
+    "exec": ({"-c", "-l"}, {"-a"}), "command": ({"-p"}, set()), "builtin": (set(), set()),
+    "sudo": (set(), set()), "arch": (set(), set()), "script": ({"-q"}, set()),
+}
+# The tools of the list that never run a program or code from their arguments (their data may be
+# hostile; their arguments are never code). `find` is here because its `-exec` and `-ok` start a
+# new command word that the check judges by every rule (`shell_commands`).
+LEAF_TOOLS = frozenset("""
+lake lean leanexport clang ld64.lld ideil-proofs-check ideil-engine ideil cat chmod cp date ln ls
+mkdir ps pwd rm rmdir sleep sync basename cc chflags cmp codesign comm cpio cut diff dirname ditto
+dscl du find getconf git grep hdiutil head iconutil id ld mktemp nm openssl otool paste pgrep
+readlink seq shasum sort stat sw_vers tail tiffutil touch tr uname uniq wc xattr xcrun diskutil
+lsof sysctl true
+""".split())
+SED_OPTIONS = frozenset(("-n", "-E", "-e"))
+SED_ADDR = r"(?:[0-9]+|\$|/(?:[^/\\]|\\.)*/)"
+
+
+def sed_program_ok(prog):
+    """Whether the sed program prog (the text of one single-quoted literal) is in the closed
+    grammar: commands separated by `;` or new lines, each an optional address or address range
+    (a line number, `$`, `/regex/`), then `s` with any delimiter and the flags `g`, `p`, `I` or a
+    number, or `d`, `p`, `q` or `=`. No other command: `w`, `W`, `r`, `R` (files), `e` (a command),
+    `a`, `i`, `c`, `y` and the flags `w` and `e` are outside it."""
+    i, n = 0, len(prog)
+    while i < n:
+        while i < n and prog[i] in " \t\n;":
+            i += 1
+        if i >= n:
+            return True
+        m = re.match(SED_ADDR + r"(?:," + SED_ADDR + r")?", prog[i:])
+        if m:
+            i += m.end()
+        while i < n and prog[i] in " \t":
+            i += 1
+        if i >= n:
+            return False
+        c = prog[i]
+        if c in "dpq=":
+            i += 1
+        elif c == "s" and i + 1 < n and prog[i + 1] not in "\\\n ":
+            d, i, parts = prog[i + 1], i + 2, 0
+            while i < n and parts < 2:
+                if prog[i] == "\\":
+                    i += 2
+                    continue
+                if prog[i] == d:
+                    parts += 1
+                i += 1
+            if parts < 2:
+                return False
+            while i < n and (prog[i] in "gpI" or prog[i].isdigit()):
+                i += 1
+        else:
+            return False
+        while i < n and prog[i] in " \t":
+            i += 1
+        if i < n and prog[i] not in ";\n":
+            return False
+    return True
 
 
 def shell_option_words(args):
-    """The option words of a command's args before its first operand (`--` ends them)."""
+    """The option words of a command's args before its first operand (`--` ends them; `-` is an
+    operand, standard input)."""
     out = []
     for a in args:
-        if a == "--" or not a.startswith("-"):
+        if a in ("--", "-") or not a.startswith("-"):
             break
         out.append(a)
     return out
 
 
-def form_problems(name, text, cvars_text, funcs):
+def literal(word):
+    """The text of word when it is a literal: one single-quoted text, or a word with no quote,
+    expansion, escape or glob character; else None (a word with any expansion is never a literal)."""
+    if len(word) >= 2 and word[0] == word[-1] == "'" and "'" not in word[1:-1]:
+        return word[1:-1]
+    return word if word and not any(c in word for c in "$`\"'\\*?[") else None
+
+
+def trusted_path(word, names):
+    """Whether word names a trusted script in the one allowed way (`TRUSTED_PATH`, a name of
+    names)."""
+    w = word[1:-1] if len(word) >= 2 and word[0] == word[-1] == '"' else word
+    m = TRUSTED_PATH.fullmatch(w)
+    return bool(m) and next(g for g in m.groups() if g) in names
+
+
+def launched(base, args):
+    """The command word and arguments that the launcher base (`LAUNCHERS`) starts from its arguments
+    args, or None when it starts none (`command -v`) or its options are not ones the check reads."""
+    flags, valued = LAUNCHERS[base]
+    i = 0
+    if base == "timeout":
+        i = 1
+    if base == "command" and args[:1] in (["-v"], ["-V"]):
+        return None
+    while i < len(args):
+        a = args[i]
+        if base == "env" and re.match(r"[A-Za-z_][A-Za-z0-9_]*=", a):
+            i += 1
+        elif a in flags:
+            i += 1
+        elif a in valued:
+            i += 2
+        elif a.startswith("-") and a != "-":
+            return ("<unread option>", [a])
+        else:
+            return (a, args[i + 1:])
+    return None
+
+
+def form_problems(name, text, cvars_text, funcs, names=frozenset()):
     """The problems of the forms that run a string as code or a file named at run time, in the bash
-    script text (its self-tests already blanked): a `trap` whose action is not a function of the
-    scripts, `-` or empty; a shell started with `-c` (outside the phase-A runner `pa_run`, whose every
-    call passes its script as one single-quoted literal, run in the sandbox); `python3` with `-c` or
-    `-m`, or without both `-I` and `-S` (other than `--version`); an `awk` program from a file (`-f`)
-    or one holding `system(`, `|&` or a `|` that is not `||` (a pipe from or to a command, `cmd |
-    getline`); a `.` or `source` of a path other than `"$here/<literal>"` or `"$root/<literal>"`, and
-    an assignment of `here` or `root` other than the forms of `ANCHORS`. A Python program in a quoted
-    here-document (`<<'PY'`) is held to `python_problems` by the caller. cvars_text is the text the
-    command variables are read from."""
+    script text (its self-tests already blanked). The forms are closed, each command judged through
+    the launchers it is started by (`launched`: `env`, `sandbox-exec`, `xargs`, `nohup`, ...):
+
+    * a `trap` whose action is not a function of the scripts, `-` or empty;
+    * a shell (`SHELLS`) other than `<shell> <trusted script> ARGS` with no option word: the script
+      named in the one allowed way (`TRUSTED_PATH`, a name of names, or `"$0"`, the script itself);
+      the one exception is the phase-A runner `pa_run`, whose every call passes its script as one
+      single-quoted literal, run in the sandbox with `-c "$script"`;
+    * `python3` other than with the options `-I` and `-S` (and `-B`) only, then `-` (a quoted
+      here-document) or a trusted script, or `--version`;
+    * an `awk` program that is not a literal (`literal`), from a file (`-f`), or holding
+      `system(`, `getline`, `close(`, `fflush(`, a `|` that is not `||` or a `>` that is not `>=`
+      (an output redirection);
+    * a `sed` program that is not a literal (`literal`) in the closed grammar of
+      `sed_program_ok`, or an option other than `-n`, `-E` and `-e`;
+    * a `.` or `source` of anything but a trusted script (`TRUSTED_PATH`), and an assignment of
+      `here` or `root` other than the forms of `ANCHORS`.
+
+    A Python program in a quoted here-document (`<<'PY'`) is held to `python_problems` by the
+    caller. cvars_text is the text the command variables are read from."""
     probs = []
     arrays = {m.group(1): m.group(2).split() for m in re.finditer(
         r"(?:^|(?<=[;\s]))([A-Za-z_][A-Za-z0-9_]*)=\(([^()]*)\)", cvars_text, re.M)}
@@ -1234,52 +1377,99 @@ def form_problems(name, text, cvars_text, funcs):
             if words and COMMAND_VAR.match(words[0]) and COMMAND_VAR.match(words[0]).group(1) in arrays:
                 words = [x.strip('"') for x in arrays[COMMAND_VAR.match(words[0]).group(1)]] + words[1:]
             tok, args = (words[0], words[1:] + args) if words else (tok, args)
-        base = os.path.basename(tok.strip('"'))
         where = f"{name}:{no}"
-        if tok == "trap":
-            act = args[0] if args else ""
-            if not (act in funcs or act in ("-", "''", '""')):
-                probs.append(f"{where}: trap runs the string {act[:40]} as code")
-        elif base in SHELLS:
-            opts = shell_option_words(args)
-            if any(o == "-c" or (re.fullmatch(r"-[a-zA-Z]+", o) and "c" in o) for o in opts):
+        for _ in range(6):  # the command, then what each launcher starts
+            base = os.path.basename(tok.strip('"'))
+            nxt = None
+            if tok == "<unread option>":
+                probs.append(f"{where}: a launcher with an option the check does not read ({args[0][:20]})")
+            elif base in LAUNCHERS:
+                nxt = launched(base, args)
+            elif tok == "trap":
+                act = args[0] if args else ""
+                if not (act in funcs or act in ("-", "''", '""')):
+                    probs.append(f"{where}: trap runs the string {act[:40]} as code")
+            elif base in SHELLS:
                 inside = pa_body and pa_body.start() <= off < pa_body.end()
-                if not (inside and pa_calls_literal and '"$script"' in args):
-                    probs.append(f"{where}: {base} -c runs a string as code")
-        elif base == "python3":
-            opts = shell_option_words(args)
-            if opts in (["--version"], ["-V"]):
-                continue
-            if "-c" in opts or "-m" in opts or any(o.startswith(("-c", "-m")) for o in opts):
-                probs.append(f"{where}: python3 -c or -m runs code named by a string")
-            if not ({"-I", "-S"} <= set(opts) or "-IS" in opts or "-SI" in opts):
-                probs.append(f"{where}: python3 without -I and -S (the script's folder, the site "
-                             "packages and the environment must not reach it)")
-        elif base == "awk":
-            i, prog = 0, None
-            while i < len(args):
-                a = args[i]
-                if a in ("-v", "-F"):
-                    i += 2
-                elif a.startswith(("-v", "-F")) and len(a) > 2:
-                    i += 1
-                elif a.startswith("-f"):
-                    probs.append(f"{where}: awk runs a program from a file")
-                    break
-                elif a == "--":
-                    i += 1
-                else:
-                    prog = a
-                    break
-            if prog is not None:
-                body = prog[1:-1] if prog[:1] in "'\"" and prog[-1:] == prog[:1] else prog
-                if "system(" in body or "|&" in body or re.search(r"(?<!\|)\|(?!\|)", body):
-                    probs.append(f"{where}: an awk program that runs a command (system(, a pipe)")
-        elif tok in ("source", "."):
-            if not (args and SOURCE_PATH.fullmatch(args[0])):
-                probs.append(f"{where}: {tok} of {(args[0] if args else '')[:50]}, not a literal path "
-                             "below the script's own folder")
+                pa_ok = inside and pa_calls_literal and args[-1:] == ['"$script"'] and \
+                    all(a.startswith("-") for a in args[:-1])
+                if not pa_ok and not (args and (args[0] == '"$0"' or trusted_path(args[0], names))):
+                    probs.append(f"{where}: {base} {' '.join(args[:2])[:40]} is not a trusted script run "
+                                 "without options (no -c, no option word, no file named at run time)")
+            elif base == "python3":
+                opts = shell_option_words(args)
+                rest = args[len(opts):]
+                if opts in (["--version"], ["-V"]) and all(re.fullmatch(r"[0-9]?", r) for r in rest):
+                    pass
+                elif not (set(opts) <= {"-I", "-S", "-B", "-IS", "-SI"} and "I" in "".join(opts)
+                          and "S" in "".join(opts)) or "-" in opts:
+                    probs.append(f"{where}: python3 {' '.join(opts)[:30]}: only -I and -S (and -B) are taken")
+                elif not rest or not (rest[0] == "-" or trusted_path(rest[0], names)):
+                    probs.append(f"{where}: python3 runs {(rest[0] if rest else 'standard input')[:40]}, not "
+                                 "a here-document or a trusted script")
+            elif base == "awk":
+                i, prog = 0, None
+                while i < len(args):
+                    a = args[i]
+                    if a in ("-v", "-F"):
+                        i += 2
+                    elif a.startswith(("-v", "-F")) and len(a) > 2:
+                        i += 1
+                    elif a.startswith("-f"):
+                        probs.append(f"{where}: awk runs a program from a file")
+                        break
+                    elif a == "--":
+                        i += 1
+                    else:
+                        prog = a
+                        break
+                if prog is not None:
+                    body = literal(prog)
+                    if body is None:
+                        probs.append(f"{where}: an awk program that is not a literal")
+                    elif any(x in body for x in ("system(", "getline", "close(", "fflush(", "|&")) or \
+                            re.search(r"(?<!\|)\|(?!\|)", body) or re.search(r">(?!=)", body):
+                        probs.append(f"{where}: an awk program that runs a command, reads a file or writes "
+                                     "one (system(, getline, a pipe, >)")
+            elif base == "sed":
+                i, progs = 0, []
+                while i < len(args):
+                    a = args[i]
+                    if a == "-e" and i + 1 < len(args):
+                        progs.append(args[i + 1])
+                        i += 2
+                    elif a.startswith("-"):
+                        if a not in SED_OPTIONS:
+                            probs.append(f"{where}: sed {a[:10]} is not an option the check takes")
+                        i += 1
+                    else:
+                        if not progs:
+                            progs.append(a)
+                        break
+                for prog in progs:
+                    body = literal(prog)
+                    if body is None or not sed_program_ok(body):
+                        probs.append(f"{where}: a sed program outside the closed grammar ({prog[:40]})")
+            elif tok in ("source", "."):
+                if not (args and trusted_path(args[0], names) and args[0].strip('"').endswith(".sh")):
+                    probs.append(f"{where}: {tok} of {(args[0] if args else '')[:50]}, not a trusted script "
+                                 "named as \"$here/<name>\"")
+            if nxt is None:
+                break
+            tok, args = nxt
+            tok = tok.strip()
     return probs
+
+
+def trusted_names(base):
+    """The plain names of the trusted base's scripts: each line `scripts/<name>` of the list."""
+    out = set()
+    with open(base, encoding="utf-8") as f:
+        for line in f:
+            m = re.fullmatch(r"scripts/([A-Za-z0-9_-]+\.(?:sh|py))", line.strip())
+            if m:
+                out.add(m.group(1))
+    return out
 
 
 def tool_problems(base, scripts):
@@ -1292,7 +1482,13 @@ def tool_problems(base, scripts):
     bodies of the self-tests are not read (`without_selftests`). A Python script is checked by
     `python_problems`."""
     allowed = trusted_tools(base)
+    names = trusted_names(base)
     seen, out = set(), []
+    for t in sorted(allowed):
+        b = os.path.basename(t)
+        if b not in LEAF_TOOLS and b not in LAUNCHERS and b not in SHELLS and b not in ("python3", "awk", "sed"):
+            out.append(f"{os.path.basename(base)}: the tool {t} is none of the kinds the check knows (a leaf "
+                       "tool, a launcher, an interpreter): classify it in release-data.py")
     texts = {s: open(s, encoding="utf-8").read() for s in scripts}
     funcs = set()
     for text in texts.values():
@@ -1303,7 +1499,7 @@ def tool_problems(base, scripts):
             out += python_problems(base_name, full, allowed, seen)
             continue
         text = without_selftests(full, base_name)
-        out += form_problems(base_name, text, text, funcs)
+        out += form_problems(base_name, text, text, funcs, names)
         # a Python program in a quoted here-document: held to the rules of a Python script
         for m in re.finditer(r"<<-?\s*'PY'[^\n]*\n(.*?)\nPY$", text, re.M | re.S):
             out += python_problems(f"{base_name}@{text.count(chr(10), 0, m.start(1)) + 1}", m.group(1),
@@ -1597,17 +1793,52 @@ def selftest():
                  "/usr/bin/awk -f prog.awk x", ". /tmp/computed", 'source "$x/thing"',
                  'here="$(/usr/bin/mktemp -d)"; source "$here/x.sh"', 'PY=(/usr/bin/python3 -c)',
                  '"${PY[@]}" "print(1)"']
-        accepted = ["f() { :; }", "trap f EXIT", "trap - INT", "/usr/bin/python3 -I -S x.py", "/usr/bin/python3 --version",
+        accepted = ["f() { :; }", "trap f EXIT", "trap - INT", '/usr/bin/python3 -I -S "$here/x.py"',
+                    "/usr/bin/python3 --version",
                     "/usr/bin/awk -v k=1 '$1 == k || $2 == k { print $2 }' x",
                     'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"', 'source "$here/lib.sh"']
         with open(s, "w") as f:
             f.write("\n".join(forms + accepted) + "\n")
         with open(b, "w") as f:
-            f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\n")
+            f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\nscripts/x.py\nscripts/lib.sh\n")
         probs, _ = tool_problems(b, [s])
         flines = {int(p.split(":")[1]) for p in probs if not p.endswith("tool list") and "without an absolute" not in p}
         expect("every form that runs a string as code or a file named at run time is named on its line, "
                "and only those", flines == (set(range(1, len(forms) + 1)) - {14}) | {15})
+        # the closed forms: what a launcher starts is judged too, a shell or Python runs only a trusted
+        # script, sed and awk programs are literals of their closed grammar, a command inside arithmetic
+        # is a command, a source names a trusted script (each line one plant)
+        closed = ["echo $(( $(/usr/bin/id -u) + 1 ))", "y=$(( $(/usr/bin/id -u) + 1 ))",
+                  "[ $(( $(/usr/bin/whoami) )) ]", "/bin/bash -o errexit -c 'x'", "/bin/bash --norc -c 'x'",
+                  "/bin/bash /tmp/x.sh", "/usr/bin/sandbox-exec -p '(version 1)' /bin/sh -c 'x'",
+                  "/usr/bin/sandbox-exec -f p.sb /bin/bash -c x", "/usr/bin/nohup sh -c x", "/usr/bin/nohup /bin/sh -c x",
+                  'source "$here/../x.sh"', 'source "$here/other.sh"', "/usr/bin/python3 -I -S /tmp/evil.py",
+                  "/usr/bin/python3 -I -S -- x.py", "/usr/bin/python3 -IS x.py",
+                  "/usr/bin/python3 -I -S -X importtime \"$here/x.py\"", "/usr/bin/sed -e 'e date' x",
+                  "/usr/bin/sed 'w /tmp/out' x", "/usr/bin/sed 's/a/b/w /tmp/out' x", "/usr/bin/sed -i '' 's/a/b/' x",
+                  '/usr/bin/sed "s|^|$f|" x', "/usr/bin/awk 'BEGIN { print \"x\" > \"/tmp/out\" }'",
+                  "/usr/bin/awk -v x=1 'BEGIN { while ((getline l < \"/tmp/f\") > 0) print l }'",
+                  '/usr/bin/awk "{ print $1 }" x', "/usr/bin/env -i HOME=/x /bin/bash -c x",
+                  "/usr/bin/xargs -0 /bin/sh -c x", "exec /bin/sh -c 'x'", "command -p /bin/sh -c 'x'",
+                  "/usr/bin/env -S 'sh -c x'", "/bin/bash"]
+        fine = ['/bin/bash "$here/lib.sh" a', "/bin/bash scripts/lib.sh", '/bin/bash "$root/scripts/lib.sh"',
+                "/usr/bin/python3 -I -S - <<'PY'\nx = 1\nPY", "/usr/bin/sed -n '1s/^# id: //p' m",
+                "/usr/bin/sed 's|/|--|g; s|:|---|g' m", "/usr/bin/sed -n '/^a/,/b$/p' m", "/usr/bin/sed '/^$/d' m",
+                "/usr/bin/awk '$1 >= 2 { print $1 }' m", 't=$(( $(/bin/date +%s) - 1 ))',
+                '/usr/bin/env -i HOME=/x /usr/bin/python3 -I -S "$here/x.py"']
+        with open(s, "w") as f:
+            f.write("\n".join(closed + fine) + "\n")
+        with open(b, "w") as f:
+            f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\n#tool /bin/bash\n#tool /usr/bin/env\n"
+                    "#tool /usr/bin/xargs\n#tool /usr/bin/sed\n#tool /usr/bin/sandbox-exec\n#tool /usr/bin/nohup\n"
+                    "#tool /bin/date\n#tool /usr/bin/perl\nscripts/x.py\nscripts/lib.sh\n")
+        probs, _ = tool_problems(b, [s])
+        clines = {int(p.split(":")[1]) for p in probs if p.startswith("s.sh:")}
+        expect("every closed-form plant is named on its line (launchers, shells, Python, sed, awk, arithmetic, "
+               "source), and no accepted form", clines == set(range(1, len(closed) + 1))
+               and [p for p in probs if p.startswith("tb.txt:")] ==
+               ["tb.txt: the tool /usr/bin/perl is none of the kinds the check knows (a leaf tool, a launcher, an "
+                "interpreter): classify it in release-data.py"])
         # a Python program in a quoted here-document is held to the Python rules
         with open(s, "w") as f:
             f.write("/usr/bin/python3 -I -S - <<'PY'\nimport subprocess\nsubprocess.run(['perl'])\nPY\n")

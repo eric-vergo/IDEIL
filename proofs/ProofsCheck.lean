@@ -2828,43 +2828,49 @@ def toolchainRootFaults (env : Environment) (lib : System.FilePath) : IO (Array 
     | .error e => out := out.push s!"{m}: not found on the search path ({e})"
   return out
 
-/-- The environment the chapter's statements are printed in: `env`, the theorems' modules as data
-(no extension loaded), with the tables of the pretty printer that the toolchain's `Init` modules
-fill (delaborators, unexpanders, formatters, parenthesizers, the parser tables and coercions).
-These tables are imported from `Init` alone, with its extensions loaded, and only from the
-toolchain: the search path is set to the toolchain's own `lib/lean` (of `findSysroot`, the
-toolchain the sealed build names) and nothing else, every `Init` module the import reads must be
-a module that `pins` (the text of `scripts/toolchain-pins.txt`) lists, found under that folder,
-and the set of modules the import reads must be exactly the pinned `Init` modules; this is
-checked by an import without initializers first, so a difference stops the process before any
-initializer runs (`.error` with the reason). So the only initializers that run in this process
-are those of the toolchain's `Init`, the part of the toolchain that every `lean` process runs.
-No table holds an entry of a walked module, so no code of a walked module runs while a statement
-is printed, and the walked modules' own notation is printed as applications. Loading `Init`'s
-extensions needs initializers enabled, so this is the last import of the process, and the
-verdict calls it only when no fault was found (`verdictOut`). -/
-def printEnv (env : Environment) (pins : String) : IO (Except String Environment) := do
-  let lib := (← findSysroot) / "lib" / "lean"
+/-- The printing step's import, for the environment `env` of the theorems' modules as data (no
+extension loaded): the search path is set to `libs` and nothing else; `pins` (the text of
+`scripts/toolchain-pins.txt`) names the `Init` modules (`pinnedInitModules`), and the modules that
+`import root` reads must be exactly those and the modules `extra`, each found under one of `libs`
+(by real paths). This is checked by an import without initializers first, so a difference stops
+the step before any initializer is enabled (`.error` with the reason). Then initializers are
+enabled and `root` is imported with its extensions loaded, and the tables of the pretty printer
+that its modules fill (delaborators, unexpanders, formatters, parenthesizers, the parser tables and
+coercions) are copied into `env`. `printEnv` is this with the toolchain's `Init` alone; the
+self-test runs it with a planted module of its own as `root` (`ProofsPlanted.InitMark`), whose
+initializer leaves a marker file, to see whether an initializer ran.
+
+Loading extensions needs initializers enabled: `importModules (loadExts := true)` runs the `[init]`
+declarations (`runInitAttrs`) and refuses to run when they are not enabled. The flag
+(`isInitializerExecutionEnabled`) is set by `enableInitializersExecution` and cleared again at the
+end of every `importModules` (`withImporting` in `Lean/ImportingFlag.lean` sets it to `false` in its
+`finally`), so after the import it reads `false` whatever the import did; the self-test therefore
+observes the marker file, not the flag. -/
+def printEnvWith (env : Environment) (pins : String) (root : Name) (extra : Array Name)
+    (libs : List System.FilePath) : IO (Except String Environment) := do
   let pinned := pinnedInitModules pins
   if pinned.isEmpty then
     return .error "the toolchain's pins list no Init module"
-  searchPathRef.set [lib]
-  let libReal := (← IO.FS.realPath lib).toString ++ "/"
-  for m in pinned do
+  let want := extra.foldl (·.insert ·) pinned
+  searchPathRef.set libs
+  let mut reals : Array String := #[]
+  for l in libs do
+    if let .ok r ← (IO.FS.realPath l).toBaseIO then reals := reals.push (r.toString ++ "/")
+  for m in want do
     let ok ← match ← (findOLean m).toBaseIO with
       | .ok p => match ← (IO.FS.realPath p).toBaseIO with
-        | .ok r => pure (r.toString.startsWith libReal)
+        | .ok r => pure (reals.any (r.toString.startsWith ·))
         | .error _ => pure false
       | .error _ => pure false
-    unless ok do return .error s!"{m}: not found under the toolchain's {lib}"
+    unless ok do return .error s!"{m}: not found under {libs}"
   let same (e : Environment) : Bool :=
-    e.header.moduleNames.size == pinned.size && e.header.moduleNames.all pinned.contains
-  unless same (← importModules #[{ module := `Init }] {}) do
-    return .error "the modules of `import Init` are not the toolchain's pinned Init modules"
+    e.header.moduleNames.size == want.size && e.header.moduleNames.all want.contains
+  unless same (← importModules #[{ module := root }] {}) do
+    return .error s!"the modules of `import {root}` are not the toolchain's pinned Init modules"
   unsafe enableInitializersExecution
-  let init ← importModules #[{ module := `Init }] {} (loadExts := true)
+  let init ← importModules #[{ module := root }] {} (loadExts := true)
   unless same init do
-    return .error "the modules of `import Init` are not the toolchain's pinned Init modules"
+    return .error s!"the modules of `import {root}` are not the toolchain's pinned Init modules"
   let mut pe := env
   pe := copyExtState PrettyPrinter.Delaborator.delabAttribute.ext.ext init pe
   pe := copyExtState PrettyPrinter.Delaborator.appUnexpanderAttribute.ext.ext init pe
@@ -2875,6 +2881,22 @@ def printEnv (env : Environment) (pins : String) : IO (Except String Environment
   pe := copyExtState Meta.coeExt.ext init pe
   pe := copyExtState Parser.parserExtension.ext init pe
   return .ok pe
+
+/-- The environment the chapter's statements are printed in: `env`, the theorems' modules as data
+(no extension loaded), with the tables of the pretty printer that the toolchain's `Init` modules
+fill (`printEnvWith` with `root := Init`, no extra module, and the toolchain's own `lib/lean` of
+`findSysroot`, the toolchain the sealed build names, as the only folder of the search path). Every
+`Init` module the import reads must be one that `pins` lists, found under that folder, and the set
+must be exactly the pinned one, before any initializer is enabled. For a module whose compiled
+code is in this process, as every module of `Init` is (the checker is linked with it), the import
+with initializers enabled calls that module's compiled initialization function
+(`runInitAttrForMod` in `Lean/Compiler/InitAttr.lean`), which already ran when the process started,
+and runs no `[init]` declaration through the interpreter. No table holds an entry of a walked
+module, so no code of a walked module runs while a statement is printed, and the walked modules'
+own notation is printed as applications. This is the last import of the process, and the verdict
+calls it only when no fault was found (`verdictOut`). -/
+def printEnv (env : Environment) (pins : String) : IO (Except String Environment) := do
+  printEnvWith env pins `Init #[] [(← findSysroot) / "lib" / "lean"]
 
 /-- The signature of theorem `n` as Lean prints it in the environment `pe` (`printEnv`): its name,
 its binders and its statement (`PrettyPrinter.ppSignature`, lines of at most 100 columns). -/
@@ -2925,15 +2947,18 @@ modules as data `env` (with `Ideil.Core.Version`), all imported with no initiali
 1. the remaining checks: the version the build compiled (`versionOf`) and where the modules with
    a root of the toolchain were read from (`toolchainRootFaults`);
 2. the decision: with any fault the verdict is FAIL, its faults and the summary are printed and
-   nothing else happens: no file is written into `dir`, `printEnv` is not called and no
+   nothing else happens: no file is written into `dir`, `printing` is not called and no
    initializer is enabled;
-3. only on PASS, the printing step: `printEnv` (the toolchain's `Init`, the last import of the
+3. only on PASS, the printing step: `printing` (`printEnv`: the toolchain's `Init`, the last import of the
    process; its refusal is a fault), the statements, then the generated files into `dir`:
    `ProvedProperties.lean`, `proved.tsv`, `proved-subjects.tsv`, `proved-chapter.json` and
    `version.txt`.
 
-`pins` is the text of `scripts/toolchain-pins.txt`. Returns the exit code: 0 PASS, 1 FAIL. -/
-def verdictOut (dir : System.FilePath) (r : Report) (env : Environment) (pins : String) :
+`pins` is the text of `scripts/toolchain-pins.txt`; `printing` is the printing step's import
+(`printEnv` with `pins`; the self-test gives `printEnvWith` with a planted module whose initializer
+leaves a marker file, so it sees whether the step ran). Returns the exit code: 0 PASS, 1 FAIL. -/
+def verdictOut (dir : System.FilePath) (r : Report) (env : Environment) (pins : String)
+    (printing : Environment → IO (Except String Environment) := (printEnv · pins)) :
     IO UInt32 := do
   let nThm := r.mods.foldl (· + ·.thms.size) 0
   let allowed := ", ".intercalate (allowedAxioms.toList.map toString)
@@ -2948,7 +2973,7 @@ def verdictOut (dir : System.FilePath) (r : Report) (env : Environment) (pins : 
     for f in faults do IO.println s!"FAIL {f}"
     IO.println (summary faults.size)
     return 1
-  let pe ← match ← printEnv env pins with
+  let pe ← match ← printing env with
     | .ok pe => pure pe
     | .error e =>
       IO.println s!"FAIL {e}"
@@ -3659,57 +3684,108 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
   ok := ok && pass
-  -- the verdict's order: with a fault, nothing is printed or written and no initializer is enabled
+  -- the planted printing step: `printEnvWith` with a planted module in place of `Init`, whose
+  -- initializer leaves `planted-initializer-<module>-<pid>` in this folder (`ProofsPlanted.InitMark`)
   let pins ← IO.FS.readFile "../scripts/toolchain-pins.txt"
+  let lib := (← findSysroot) / "lib" / "lean"
+  let sp ← searchPathRef.get
+  let mut plib : System.FilePath := "."
+  for d in sp do
+    if ← (d / "ProofsPlanted" / "InitMark.olean").pathExists then plib := d
+  let pid ← IO.Process.getPID
+  let marker (m : String) : System.FilePath := s!"planted-initializer-{m}-{pid}"
+  let planted (m : Name) (extra : Array Name) : Environment → IO (Except String Environment) :=
+    fun e => do
+      let r ← printEnvWith e pins m extra [lib, plib]
+      searchPathRef.set sp
+      return r
+  let mark := `ProofsPlanted.InitMark
+  -- the verdict's order: with a fault, nothing is printed or written and the printing step's import,
+  -- with its initializers, does not happen
   let out : System.FilePath := "verdict-out-of-a-failed-check"
   let senv ← importModules #[{ module := `ProofsPlanted.Sorry }] {}
-  let (said, failed) ← IO.FS.withIsolatedStreams (verdictOut out r senv pins)
-  let pass := failed == 1 && !(← out.pathExists) && !(← isInitializerExecutionEnabled) &&
+  let (said, failed) ← IO.FS.withIsolatedStreams (verdictOut out r senv pins (planted mark #[mark]))
+  let pass := failed == 1 && !(← out.pathExists) && !(← (marker "InitMark").pathExists) &&
     (said.splitOn "FAIL ").length > 1
-  IO.println s!"{if pass then "ok  " else "FAIL"} a verdict with faults writes no file and enables \
-    no initializer"
+  IO.println s!"{if pass then "ok  " else "FAIL"} a verdict with faults writes no file and runs no \
+    initializer"
   ok := ok && pass
   -- where the toolchain's modules come from: the plants' import reads them from the toolchain; a
   -- stand-in `Init.olean` in a folder put first on the search path is found and named
-  let lib := (← findSysroot) / "lib" / "lean"
   let cenv ← importModules #[{ module := `ProofsPlanted.Clean }] {}
   let ienv ← importModules #[{ module := `ProofsPlanted.InitForms }] {}
   let tfaults ← toolchainRootFaults cenv lib
   let fake : System.FilePath := "verdict-stand-in-root"
   IO.FS.createDirAll fake
   IO.FS.writeFile (fake / "Init.olean") "not an olean"
-  let sp ← searchPathRef.get
   searchPathRef.set (fake :: sp)
   let shadowed ← toolchainRootFaults cenv lib
+  searchPathRef.set sp
   let pass := tfaults.isEmpty && shadowed.any (·.startsWith "Init:") &&
     (pinnedInitModules pins).size > 100 &&
     (pinnedInitModules "0  lib/lean/Init.olean\n0  lib/lean/Initx.olean\n").toList == [`Init]
   IO.println s!"{if pass then "ok  " else "FAIL"} the toolchain's modules read from the toolchain, \
     a stand-in Init on the search path named; the pinned Init modules: {tfaults}"
   ok := ok && pass
-  -- the printing step, the last import of this process: a walked module with an initializer that
-  -- writes a file (`ProofsPlanted.InitForms`, as data) and only the toolchain's `Init` loaded, with
-  -- the stand-in still first on the search path; pins that list another set of `Init` modules stop
-  -- it before any initializer runs
+  -- the verdict calls that check itself: a clean report whose only fault is the stand-in Init on the
+  -- search path fails, writes no file and runs no initializer
+  let rClean ← load #[`ProofsPlanted.Clean] allowedAxioms plantedRoot cs
+  let venv ← importModules #[{ module := `ProofsPlanted.Clean }, { module := `Ideil.Core.Version }] {}
+  let out2 : System.FilePath := "verdict-out-of-a-stand-in-root"
+  searchPathRef.set (fake :: sp)
+  let (said2, failed2) ←
+    IO.FS.withIsolatedStreams (verdictOut out2 rClean venv pins (planted mark #[mark]))
+  searchPathRef.set sp
+  let pass := failed2 == 1 && !(← out2.pathExists) && !(← (marker "InitMark").pathExists) &&
+    (said2.splitOn "FAIL Init:").length > 1 && rClean.faults.isEmpty
+  IO.println s!"{if pass then "ok  " else "FAIL"} the verdict refuses a stand-in Init on the search \
+    path of an otherwise clean check, before any file or initializer"
+  ok := ok && pass
+  -- the printing step's own check: a set of modules other than the pinned one stops it before any
+  -- initializer runs (the planted module is not among the pins here)
+  let early := `ProofsPlanted.InitMarkEarly
+  let refusedEarly := match ← planted early #[] cenv with
+    | .ok _ => false
+    | .error _ => true
+  let pass := refusedEarly && !(← (marker "InitMarkEarly").pathExists)
+  IO.println s!"{if pass then "ok  " else "FAIL"} the printing step refuses another set of modules \
+    before it enables initializers (no initializer of the planted module ran)"
+  ok := ok && pass
+  -- the printing step, as the verdict runs it: a walked module with an initializer that writes a
+  -- file (`ProofsPlanted.InitForms`, as data) and only the toolchain's `Init` loaded, with the
+  -- stand-in still first on the search path; pins that list another set of `Init` modules stop it
   let refused := match ← printEnv ienv "0  lib/lean/Init.olean\n" with
     | .ok _ => false
     | .error _ => true
-  let refused := refused && !(← isInitializerExecutionEnabled)
   searchPathRef.set (fake :: sp)
   let printed ← match ← printEnv ienv pins with
     | .ok pe => pure !(← statementOf pe `ProofsPlanted.InitForms.noisy).isEmpty
     | .error e => do IO.println s!"FAIL the printing environment: {e}"; pure false
+  searchPathRef.set sp
   IO.FS.removeDirAll fake
   IO.println s!"{if printed && refused then "ok  " else "FAIL"} the printing step prints from the \
-    toolchain's Init alone, and refuses another set of Init modules before any initializer"
+    toolchain's Init alone, and refuses another set of Init modules"
   ok := ok && printed && refused
-  -- `ProofsPlanted.InitForms` leaves this file in a process that runs its initializer
-  let marker : System.FilePath := s!"/tmp/ideil-proofs-planted-{← IO.Process.getPID}"
-  let ran ← marker.pathExists
-  if ran then IO.FS.removeFile marker
-  IO.println s!"{if ran then "FAIL" else "ok  "} no initializer of a planted module ran in this \
+  -- `ProofsPlanted.InitForms` leaves its file in a process that runs its initializer
+  let ran ← (marker "InitForms").pathExists
+  if ran then IO.FS.removeFile (marker "InitForms")
+  IO.println s!"{if ran then "FAIL" else "ok  "} no initializer of a walked module ran in this \
     process"
-  return ok && !ran
+  ok := ok && !ran
+  -- the positive control, the last import of this process: a clean verdict runs the printing step,
+  -- whose import runs the planted module's initializer, and writes its files
+  let out3 : System.FilePath := "verdict-out-of-a-clean-check"
+  let (said3, passed) ←
+    IO.FS.withIsolatedStreams (verdictOut out3 rClean venv pins (planted mark #[mark]))
+  let wrote ← (out3 / "proved-chapter.json").pathExists
+  let marked ← (marker "InitMark").pathExists
+  if marked then IO.FS.removeFile (marker "InitMark")
+  if ← out3.pathExists then IO.FS.removeDirAll out3
+  let pass := passed == 0 && wrote && marked
+  IO.println s!"{if pass then "ok  " else "FAIL"} a clean verdict runs the printing step: its import \
+    ran the planted module's initializer, and the files were written \
+    {if pass then "" else said3}"
+  return ok && pass
 
 /-- The constants the modules `mods` declare, imported together from their `.olean` files: every
 constant whose module is one of them, auxiliary ones included, without the unsafe ones and the
@@ -3792,9 +3868,11 @@ def usage : String :=
 end ProofsCheck
 
 open ProofsCheck in
-/-- Parses the arguments, runs the check or the self-test, sets the exit code. The process never
-enables initializers and imports without loading extensions, so no code of the modules it reads
-runs in it; it refuses to start if initializers are enabled. -/
+/-- Parses the arguments, runs the check or the self-test, sets the exit code. Every import of the
+check loads no extension and runs with initializers off, so no code of the modules it reads runs
+in it. Only the verdict's printing step, after every check passed, enables initializers for its
+one import, the toolchain's `Init` with its extensions (`printEnv`), the last import of the
+process. It refuses to start if initializers are enabled. -/
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   if ← isInitializerExecutionEnabled then

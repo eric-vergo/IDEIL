@@ -318,7 +318,8 @@ pins_checked() {
 # no `.lake` (in any letter case) exists under src/ or plants/ but src/.lake/packages (made by
 # materialize) and the packages' own; each package checkout passes the refusals of the build-input
 # rule (`tree-export.py inputs-check`: no build folder, no compiled artefact); then src/.lake/build,
-# src/proofs/.lake/build and each package's .lake/build are made here, and each must be empty.
+# src/proofs/.lake/build and each package's .lake/build are made here with mkdir, which fails on a
+# path that exists, so each is a new, empty folder (the refusals above already leave none there).
 build_folders_fresh() {
   local p d bad=0 extra
   extra="$(cd "$S" && /usr/bin/find src plants -iname .lake ! -path src/.lake -print)"
@@ -328,12 +329,13 @@ build_folders_fresh() {
     /usr/bin/python3 -I -S "$here/tree-export.py" inputs-check "${p%/}" || bad=1
   done
   [ $bad = 0 ] || return 1
-  for d in "$S/src/.lake/build" "$S/src/proofs/.lake/build" "$S"/src/.lake/packages/*/.lake/build; do
-    [ ! -e "$d" ] || { echo "sealed-build: $d exists before the build"; return 1; }
+  for d in "$S/src/.lake/build" "$S/src/proofs/.lake" "$S/src/proofs/.lake/build"; do
+    /bin/mkdir "$d" || { echo "sealed-build: $d could not be made as a new folder"; return 1; }
   done
-  for d in "$S/src/.lake/build" "$S/src/proofs/.lake/build" "$S"/src/.lake/packages/*/; do
-    case "$d" in */) d="$d.lake/build" ;; esac
-    /bin/mkdir -p "$d" && [ -z "$(/bin/ls -A "$d")" ] || { echo "sealed-build: $d is not a new, empty folder"; return 1; }
+  for p in "$S"/src/.lake/packages/*/; do
+    for d in "${p}.lake" "${p}.lake/build"; do
+      /bin/mkdir "$d" || { echo "sealed-build: $d could not be made as a new folder"; return 1; }
+    done
   done
 }
 
@@ -953,6 +955,28 @@ rules_selftest() {
    build_folders_fresh >/dev/null) && { echo "rules selftest: an exported proofs/.lake was not refused"; bad=1; }
   (S="$T/sb3"; /bin/mkdir -p "$S/src/.lake/packages/p/x" "$S/src/proofs" "$S/plants"; : >"$S/src/.lake/packages/p/x/A.olean"
    build_folders_fresh >/dev/null) && { echo "rules selftest: a package holding a compiled artefact was not refused"; bad=1; }
+  # the build's own order: every rule above is called by `build` (and `resolve`), at its place
+  /usr/bin/python3 -I -S - "$here/sealed-build.sh" <<'PY' || bad=1
+import re, sys
+t = open(sys.argv[1]).read()
+def body(name):
+    """The text of the shell function name (its definition line to the next line `}`)."""
+    m = re.search(r"^" + name + r"\(\) \{\n(.*?)^\}", t, re.S | re.M)
+    return m.group(1) if m else ""
+marks = {"build": ["toolchain_check \"$tc\"", "pins_checked || die", "build_folders_fresh || die",
+                   'searchpath_ok "$tc" "$S/src" "$lp" "$lpr" || die "the search path before the build"',
+                   "run checker proofs", "resolve || die", "check --scan", "run build proofs",
+                   'searchpath_ok "$tc" "$S/src" "$lp" "$lpr" || die "the search path after the build"',
+                   "link_check || die", "check --out"],
+         "resolve": ['root_named_sources "$tc" "${sroots[@]}" || return 1']}
+for f, ms in marks.items():
+    b = body(f)
+    at = [b.find(m) for m in ms]
+    if -1 in at or at != sorted(at):
+        print(f"rules selftest: {f} does not call its rules in their order: "
+              + ", ".join(f"{m[:40]}@{a}" for m, a in zip(ms, at)))
+        sys.exit(1)
+PY
   # the tree digest covers every exported file, one under a folder named .lake included
   (S="$T/td"; /bin/mkdir -p "$S/src/x/.lake" "$S/plants"; echo a >"$S/src/x/.lake/f"; d1="$(tree_digest)"
    echo b >"$S/src/x/.lake/f"; [ "$(tree_digest)" != "$d1" ]) || { echo "rules selftest: the tree digest left a file out"; bad=1; }
