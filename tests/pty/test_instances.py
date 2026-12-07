@@ -385,5 +385,121 @@ class SwappedFolderTest(unittest.TestCase):
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
 
 
+class TwoComputersTest(unittest.TestCase):
+    """A settings folder that two computers share (synchronized, or on a network volume), each computer staged by
+    the test build's IDEIL_TEST_HOST_ID: whether the other computer's IDEiL runs cannot be told, so its copies are
+    offered and never removed, whatever this computer does."""
+
+    setUp = InstancesTest.setUp
+    tearDown = InstancesTest.tearDown
+    start = InstancesTest.start
+    texts = InstancesTest.texts
+    has_copy = InstancesTest.has_copy
+    kill = InstancesTest.kill
+    hot_exit = InstancesTest.hot_exit
+
+    A = {"IDEIL_TEST_HOST_ID": "aaaaaaaaaaaaaaaa"}
+    B = {"IDEIL_TEST_HOST_ID": "bbbbbbbbbbbbbbbb"}
+
+    def folders_of(self, host):
+        """The instance folders of the computer `host`."""
+        return [f for f in instance_folders(self.rdir) if os.path.basename(f).startswith("inst-%s-" % host)]
+
+    def a_copy(self, word):
+        """True if a copy in computer A's folders holds `word`."""
+        for f in self.folders_of("aaaaaaaaaaaaaaaa"):
+            for n in os.listdir(f):
+                r = read_copy(os.path.join(f, n)) if not n.startswith(".") else None
+                if r and word in r[1]:
+                    return True
+        return False
+
+    def check_order(self, b_steps, kill_a):
+        """A types and its copy is written (A then runs on, or is killed); B starts, shows A's text and says the
+        copy is another computer's, runs `b_steps` and quits; A's copy is still there, and A's next start shows its
+        text."""
+        a = self.start(self.A)
+        self.assertTrue(os.path.basename(self.folders_of("aaaaaaaaaaaaaaaa")[0]).startswith("inst-aaaa"))
+        a.send_keys("-- ONMACHINEA ")
+        a.wait_until(lambda x: self.a_copy("ONMACHINEA"), "A's copy", 10)
+        if kill_a:
+            self.kill(a)
+        b = self.start(self.B)
+        b.wait_for(r"ONMACHINEA")
+        b.wait_for(r"another computer's copy")
+        b_steps(b)
+        b.wait_until(lambda x: not x.proc.isalive(), "B ended", 10)
+        self.assertTrue(self.a_copy("ONMACHINEA"), "B removed A's copy: %s" % self.texts())
+        if not kill_a:
+            self.hot_exit(a)
+            self.assertTrue(self.a_copy("ONMACHINEA"), self.texts())
+        c = self.start(self.A)
+        c.wait_for(r"ONMACHINEA")
+
+    def test_b_hot_exits_with_as_text(self):
+        """B restores A's copy and hot-exits; A is killed first."""
+        self.check_order(lambda b: self.hot_exit(b), kill_a=True)
+
+    def test_b_types_and_hot_exits_while_a_runs(self):
+        """A still runs; B types into the restored tab and hot-exits."""
+        def steps(b):
+            b.send_keys("-- ONMACHINEB ")
+            b.wait_until(lambda x: self.has_copy("ONMACHINEB"), "B's copy", 10)
+            self.hot_exit(b)
+        self.check_order(steps, kill_a=False)
+
+    def test_b_saves_the_file(self):
+        """B saves the restored text into the file, then quits: A's copy stays."""
+        def steps(b):
+            b.send_keys("<C-s>")
+            b.wait_until(lambda x: "ONMACHINEA" in open(self.path).read(), "the save", 10)
+            self.hot_exit(b)
+        self.check_order(steps, kill_a=True)
+
+    def test_b_discards_in_the_quit_dialog(self):
+        """B's quit dialog names the restored tab and B discards it: B's own copy goes, A's stays."""
+        def steps(b):
+            b.send_keys("<Esc><C-q>")
+            b.wait_for(r"Unsaved changes in a\.lean")
+            b.send_keys("<Tab><Enter>")
+        cfg = os.path.join(self.tmp, "ask.toml")
+        with open(cfg, "w") as f:
+            f.write("version = 1\naskToSaveOnQuit = on\n")
+        a = self.start(self.A)
+        a.send_keys("-- ONMACHINEA ")
+        a.wait_until(lambda x: self.a_copy("ONMACHINEA"), "A's copy", 10)
+        self.kill(a)
+        b = self.start(dict(self.B, IDEIL_CONFIG=cfg))
+        b.wait_for(r"ONMACHINEA")
+        steps(b)
+        b.wait_until(lambda x: not x.proc.isalive(), "B ended", 10)
+        self.assertTrue(self.a_copy("ONMACHINEA"), self.texts())
+        c = self.start(self.A)
+        c.wait_for(r"ONMACHINEA")
+
+    def test_a_folder_without_a_computers_id_counts_as_this_computers(self):
+        """A copy in an older instance folder (no computer's id) of an ended process is restored and then removed
+        by B, as on one computer."""
+        p = subprocess_ended_pid()
+        d = os.path.join(self.rdir, "inst-%d-1-0000abcd" % p)
+        os.makedirs(d, mode=0o700)
+        os.chmod(self.rdir, 0o700)
+        from harness_py import copy_name
+        with open(os.path.join(d, copy_name(self.path)), "wb") as f:
+            f.write(make_copy("file", self.path, self.proj, "def a := 1\n-- OLDERFOLDER\n"))
+        b = self.start(self.B)
+        b.wait_for(r"OLDERFOLDER")
+        b.wait_until(lambda x: not os.path.exists(d), "the older folder removed after B's own copy", 15)
+        self.hot_exit(b)
+
+
+def subprocess_ended_pid():
+    """The pid of a process that already ended."""
+    import subprocess
+    p = subprocess.Popen(["/usr/bin/true"])
+    p.wait()
+    return p.pid
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
