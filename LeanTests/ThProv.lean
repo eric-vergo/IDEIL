@@ -862,9 +862,9 @@ def withTimingLock {α : Type} (act : IO α)
 def stats (xs : Array Span) : Span × Span := (Span.median xs, Span.percentile xs 95 100)
 
 /-- The median and the 95th percentile of samples, in ms, as text (`"1.2 / 3.4"`). -/
-def statsText (xs : Array Span) : String :=
+def statsText (xs : Array Span) : LeanTests.Support.Note :=
   let (m, p) := stats xs
-  s!"{m.msFloatText} / {p.msFloatText}"
+  note!"{m.msFloatText} / {p.msFloatText}"
 
 /-- Time `n` runs of `f i` (each forcing its result's size). -/
 def timeRuns (n : Nat) (f : Nat → Nat) : IO (Array Span) := do
@@ -915,13 +915,13 @@ def runTiming (ck : Check) : IO Unit := do
     return (load, stats a, stats b)
   let first ← measure
   let (load, a, b) ← if first.1 > 33 then measure else pure first
-  let line := s!"real + value probe + decode {a.1.msFloatText} ms median, {a.2.msFloatText} ms \
+  let line := note!"real + value probe + decode {a.1.msFloatText} ms median, {a.2.msFloatText} ms \
     p95; owner job {b.1.msFloatText} ms median, {b.2.msFloatText} ms p95 (load {load})"
   if load > 33 then
-    IO.println s!"provenance timing: not comparable (load {load}): {line}"
+    LeanTests.Support.say note!"provenance timing: not comparable (load {load}): {line}"
     ck "probe timing (not comparable above load 33)" true ""
   else
-    IO.println s!"provenance timing: {line}"
+    LeanTests.Support.say note!"provenance timing: {line}"
     LeanTests.Support.boundCheck ck "real + value probe + decode p95 ≤ 10 ms" a.2 (.ofMs 10) line
     LeanTests.Support.boundCheck ck "owner job p95 ≤ 10 ms" b.2 (.ofMs 10) line
 

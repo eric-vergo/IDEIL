@@ -13,9 +13,13 @@ is private to `LeanTests/Support/Timing.lean`, so a bound written outside `bound
 compile, and so does a comparison of its text (`SpanText`). Each `#check_failure` below is one such
 way past the helper, which the build must refuse:
 it fails the build if the term elaborates. Beside each, the same term on a number that is not a
-time elaborates (`#check`), so the refusal is the time's opacity and nothing else. The ways that
-read a clock themselves are the static check's (`scripts/retry_rule.py`,
-`lean_clocks_outside_support`).
+time elaborates (`#check`), so the refusal is the time's opacity and nothing else. A span's text
+(`SpanText`) and a note (`Note`, `note!`) have no `ToString`, no equality and no field a test can
+read: they go only to a check's detail (`checkNote`, a bound's detail) or to standard output
+(`say`). The ways that read a clock themselves, `open private`, `unsafeCast` and the recursors are
+the static check's (`scripts/retry_rule.py`, `lean_clocks_outside_support`); a check callback of a
+test's own, a test that reads back its own output, and the time of a whole process remain
+(`LeanTests/Support/Timing.lean`, "What remains").
 -/
 
 namespace LeanTests.OpaqueTimes
@@ -102,7 +106,70 @@ def withinBudget (ms limit : Nat) : Bool := ms ≤ limit
 #check_failure (fun (a : SpanText) => a.text)
 -- a span shows only through its text forms, never through `toString` of the span itself
 #check_failure (fun (s : Span) => toString s)
-#check (fun (s : Span) => s!"{s.msText} ms")
+#check (fun (s : Span) => note!"{s.msText} ms")
+
+-- a span's text has no `ToString`: no interpolation, no `toString`, no length, no file write
+-- (each of these compared a saturating difference's text with "0")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  let t := s!"{(ms - Span.ofMs 5).nsText}"
+  check "a difference's text interpolated, compared later" (t == "0") "")
+#check (fun (check : Check) => do
+  let n : Nat := 3
+  let t := s!"{n - 5}"
+  check "a number's text interpolated" (t == "0") "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "piped through toString" ((ms - Span.ofMs 5).nsText |> toString |>.isEmpty) "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "toString <|" ((toString <| (ms - Span.ofMs 5).nsText) == "0") "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  IO.FS.writeFile "/nonexistent/opaque-times" s!"{(ms - Span.ofMs 5).nsText}"
+  check "written to a file and read back" ((← IO.FS.readFile "/nonexistent/opaque-times") == "0")
+    "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "the length of its text" (String.length s!"{(ms - Span.ofMs 5).nsText}" == 1) "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  let z := (ms - Span.ofMs 5).nsText
+  check "bound to a name, then interpolated" (s!"{z}" == "0") "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "ToString.toString on a let"
+    (let z := (ms - Span.ofMs 5).usText; ToString.toString z == "0") "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "a share over runs, its text" ((ms / 1000000000).nsText == (Span.ofMs 0).nsText) "")
+#check_failure (fun (check : Check) => do
+  let (_, ms, _) ← timedPure fun _ => 3
+  check "the least of two by its text" ((Span.least #[ms, .ofMs 5]).msText == (Span.ofMs 5).msText)
+    "")
+#check_failure (fun (s : Span) => repr s.msText)
+#check_failure (fun (s : Span) => hash s.msText)
+
+-- a note (a text with span digits in it) goes only to a check's detail or to standard output
+#check_failure (fun (s : Span) => note!"{s.nsText}" == note!"0")
+#check_failure (fun (s : Span) => toString note!"{s.nsText}")
+#check_failure (fun (s : Span) => (note!"{s.nsText}").text)
+#check_failure (fun (s : Span) => s!"{note!"{s.nsText}"}")
+#check (fun (check : Check) (s : Span) => checkNote check "a note as a detail" true note!"{s.msText}")
+#check (fun (s : Span) => say note!"{s.msText} ms")
+
+-- the instances a span must not have
+#check_failure (fun (a b : Span) => decide (a = b))
+#check_failure (fun (a : Span) => hash a)
+#check_failure (fun (a b : Span) => compare a b)
+#check_failure (fun (a : Span) => repr a)
+#check_failure (fun (a b : Span) => max a b)
+#check_failure (fun (s : Span) => match s with | ⟨n⟩ => n)
+#check_failure (fun (s : Span) => { s with ns := 0 })
+#check_failure (fun (t : Stamp) => t.span t |>.nsText |> toString)
+-- the size of a span says nothing of it (the derived one is the time plus one)
+example (s : Span) : sizeOf s = 0 := rfl
+example (t : SpanText) : sizeOf t = 0 := rfl
 
 /-- The module's checks ran when it was built (each `#check_failure` above fails the build if the
 term elaborates); this records that in the suite's count. -/

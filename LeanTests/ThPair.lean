@@ -502,7 +502,7 @@ embeds and with one, the live resize with both, and the parts of the difference 
 derived again, its scene drawn and resolved). Reported with the load average; no budget fails the
 check (a quiet machine gives the figures to read). -/
 def runTiming (ck : Check) : IO Unit := do
-  let mut lines : Array String := #[]
+  let mut lines : Array LeanTests.Support.Note := #[]
   for (w, h) in #[(1440, 900), (2560, 1440)] do
     let one := ThPixel.feedG (ThDesigner.withRecipe (ThPixel.openAt w h .ideilDark))
       [.focus true]
@@ -549,18 +549,18 @@ def runTiming (ck : Check) : IO Unit := do
       let x ← ThProv.timeRuns 30 probeOther
       let y ← ThProv.timeRuns 30 probeFrame
       return (← ThProv.loadAvg, #[a, b, c, d, e, f, g, x, y].map ThProv.stats)
-    let fmt (i : Nat) : String :=
-      let (a, b) := r.getD i (.zero, .zero); s!"{a.msFloatText} / {b.msFloatText} ms"
+    let fmt (i : Nat) : LeanTests.Support.Note :=
+      let (a, b) := r.getD i (.zero, .zero); note!"{a.msFloatText} / {b.msFloatText} ms"
     let over (ms : String) : String := s!" (p95 budget {ms} ms)"
     let added := (r.getD 3 (.zero, .zero)).1 - (r.getD 4 (.zero, .zero)).1
-    lines := lines.push s!"timing ({w} × {h} pt, each preview {pr.w} × {pr.h}, median / p95, \
+    lines := lines.push note!"timing ({w} × {h} pt, each preview {pr.w} × {pr.h}, median / p95, \
       load {load}): seed nudge with the Pair view {fmt 0}{over "4"}, with one preview {fmt 1}\
       {over "4"} (of the difference: the other mode derived again {fmt 7}, drawn and resolved \
       {fmt 8}); the light mode's own background with the Pair view {fmt 2}{over "4"}, with one \
       preview {fmt 6}{over "4"}; window frame with two embeds {fmt 3}, with one {fmt 4}, the \
       second adds {added.msFloatText} ms (budget 0.5 ms); live resize of both previews \
       {fmt 5}{over "4"}"
-  for l in lines do IO.println l
+  for l in lines do LeanTests.Support.say l
   ck "the Pair view's timing reported" true ""
 
 end ThPair

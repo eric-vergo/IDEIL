@@ -255,9 +255,9 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
 /-! ## 5. The request head's end, `nosniff`, a trickling client -/
 
 /-- The answer of the server at `port` to the bytes `req` sent at once by `nc` (its first line),
-and how long it took (ms). -/
-def rawAnswer (port : Nat) (req : ByteArray) : IO (String × Nat) := do
-  let t0 ← Ideil.Rt.IO.monoMs
+and how long it took. -/
+def rawAnswer (port : Nat) (req : ByteArray) : IO (String × LeanTests.Support.Span) :=
+  LeanTests.Support.timeOf do
   let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString port], stdin := .piped,
       stderr := .null }
@@ -266,8 +266,7 @@ def rawAnswer (port : Nat) (req : ByteArray) : IO (String × Nat) := do
     i.close
   let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
   discard <| c.wait
-  let line := ((Ideil.Rt.IO.decodeLossy out).splitOn "\r\n").headD ""
-  return (line, (← Ideil.Rt.IO.monoMs) - t0)
+  return ((Ideil.Rt.IO.decodeLossy out).splitOn "\r\n").headD ""
 
 private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
   let site ← mkSite t
@@ -277,8 +276,10 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     let bad := s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1\r\nX: ".toUTF8.push 0xff ++
       "\r\n\r\n".toUTF8
     let (l1, ms1) ← rawAnswer srv.port bad
-    check "serve: a request head that is not UTF-8 gets 400 at once, not after the deadline"
-      (l1.startsWith "HTTP/1.1 400" && ms1 < 3000) s!"{l1} in {ms1} ms"
+    check "serve: a request head that is not UTF-8 gets 400" (l1.startsWith "HTTP/1.1 400") l1
+    LeanTests.Support.loadBoundTime check
+      "serve: a request head that is not UTF-8 gets 400 at once, not after the deadline \
+        (within 3 s)" ms1 (.ofMs 3000) (strict := true)
     let long := s!"GET /{tok}/ HTTP/1.1\r\nX: {String.ofList (List.replicate 70000 'a')}".toUTF8
     let (l2, _) ← rawAnswer srv.port long
     check "serve: a head longer than 64 KiB without its end gets 431"

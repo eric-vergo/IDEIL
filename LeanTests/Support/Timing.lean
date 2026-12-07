@@ -9,16 +9,31 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 The one place where a timing unit reads a clock, and the one place where a measured time is
 compared with a bound. A test gets a time only as a `Span` (from `Stamp.now` and `Stamp.span`,
 `timeOf`, `timeOfPure`, `timed`, `timedPure`), whose value is private to this module: a test can
-add, subtract, scale, sum and take medians, percentiles, the least or the largest of spans, and show
-one (`SpanText`: rounded to three significant digits, with no equality, order or number behind
-it), but it cannot compare one with anything, and not its text either. The comparison happens only
-in `boundCheck`,
-`boundCheckAll`, `loadBoundTime` and `Measured.report`, which name a failed bound
-`time bound exceeded: <name>` (`timeBoundWords`). The static check `lean_clocks_outside_support`
-(`scripts/retry_rule.py`) holds every function in `LeanTests` to reading no clock itself (the
-toolchain's, the runtime's and IDEiL's clock sources: `IO.monoMsNow`, `Ideil.Rt.IO.monoMs` and the
-like), unless `scripts/clock-allow.txt` names it with its reason, and every function a timing unit
-reaches to reading none at all, and to using no recursor that could open a `Span`. A wait for a
+add, subtract (to zero at the least), scale, share out over runs, sum and take medians,
+percentiles, the least or the largest of spans: each result is a `Span` again, which has no text
+and no equality, so no such operation maps "within the bound" to a value a test can recognise. A
+test can show a span, never compare one.
+
+**What the types guarantee.** Outside this module nothing turns a `Span` into a value a program
+can look at: `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText` and the like) and `Note` (a
+text with span digits in it, `note!`) have no `ToString`, `Repr`, `BEq`, `Hashable`, `Ord` or
+`DecidableEq` instance, their fields and constructors are private, and their `SizeOf` is a
+constant. The only functions that take one and give back something observable are the bounds
+(`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through the test's
+callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and the floor of
+a wait (`floorCheck`, an ordinary check), and a `Note`
+goes only to a check's detail (`checkNote` and the bounds' `detail`) or to standard output
+(`say`), which returns nothing. So a comparison of a time, of its text or of anything made from
+them does not compile; `LeanTests/OpaqueTimes.lean` holds each such form as a `#check_failure`.
+
+**What remains** is outside what a type can say: `open private`, `unsafeCast`, `ptrAddrUnsafe` and
+the recursors (the static rule refuses them); a check callback of the test's own handed to a bound
+or to `checkNote`, which then sees the outcome or the detail's text; whether `measureTwice` retried;
+a test that reads back its own output or log file; the time of a whole process measured from
+outside it. The static check `lean_clocks_outside_support` (`scripts/retry_rule.py`) holds every
+function in `LeanTests` to reading no clock itself (the toolchain's, the runtime's and IDEiL's clock
+sources: `IO.monoMsNow`, `Ideil.Rt.IO.monoMs` and the like), unless `scripts/clock-allow.txt` names
+it with its reason, and every function a timing unit reaches to reading none at all. A wait for a
 state uses `waitUntil`, which reads the clock here and returns whether the state came.
 
 The CPU time of the test process is read from `ps -o cputime=` (user plus system time, centiseconds
@@ -32,11 +47,14 @@ namespace LeanTests.Support
 abbrev Check := String → Bool → String → IO Unit
 
 /-- A measured time. Its value is private to this module: outside it, a span can be added,
-subtracted, scaled, summed and shown, never compared (see the module doc). -/
+subtracted, scaled, summed and shown in a `Note`, never compared or read (see the module doc). -/
 structure Span where
   private mk ::
   /-- The time in nanoseconds. -/
   private ns : Nat
+
+/-- A span's size says nothing of its value (the derived one would be the time plus one). -/
+instance : SizeOf Span := ⟨fun _ => 0⟩
 
 namespace Span
 
@@ -56,9 +74,13 @@ def ofMs (n : Nat) : Span := ⟨n * 1000000⟩
 def ofMsFloat (x : Float) : Span := ⟨(x * 1000000).toUInt64.toNat⟩
 
 instance : Add Span := ⟨fun a b => ⟨a.ns + b.ns⟩⟩
+/-- The time from `b` to `a` (zero when `b` is longer): a span again, which only a bound or a note
+can take. -/
 instance : Sub Span := ⟨fun a b => ⟨a.ns - b.ns⟩⟩
 instance : HMul Nat Span Span := ⟨fun k a => ⟨k * a.ns⟩⟩
 instance : HMul Span Nat Span := ⟨fun a k => ⟨a.ns * k⟩⟩
+/-- A span shared out over `k` runs (the time of one): a span again, which only a bound or a note
+can take. -/
 instance : HDiv Span Nat Span := ⟨fun a k => ⟨a.ns / k⟩⟩
 instance : Inhabited Span := ⟨zero⟩
 
@@ -85,15 +107,59 @@ def largest (xs : Array Span) : Span := ⟨xs.foldl (fun a x => max a x.ns) 0⟩
 end Span
 
 /-- A span shown for a reader (`Span.msText` and the like): its value rounded to three significant
-digits (`1234567` µs shows as `1230000`), with no unit. It has no equality, no order and no way back
-to a number; a test can only show it (`ToString`, string interpolation), so the text of a measured
-time decides no check, and its digits are not the time's exact value. -/
+digits (`1234567` µs shows as `1230000`), with no unit. It has no `ToString`, no equality, no order
+and no way back to a number or a string: it goes only into a `Note` (`note!`), which goes only to a
+check's detail or to standard output, so the text of a measured time decides no check. -/
 structure SpanText where
   private mk ::
   /-- The text. -/
   private text : String
 
-instance : ToString SpanText := ⟨fun t => t.text⟩
+instance : SizeOf SpanText := ⟨fun _ => 0⟩
+
+/-- A text for a reader that may hold span digits (`SpanText`), made by `note!` (an interpolated
+string whose parts are span texts, notes or any value with `ToString`), `++`, or a `String`. It has
+no `ToString` and no equality: it goes only to a check's detail (`checkNote`, the bounds' `detail`)
+or to standard output (`say`). -/
+structure Note where
+  private mk ::
+  /-- The text. -/
+  private text : String
+
+instance : SizeOf Note := ⟨fun _ => 0⟩
+instance : Append Note := ⟨fun a b => ⟨a.text ++ b.text⟩⟩
+instance : Coe String Note := ⟨fun t => ⟨t⟩⟩
+instance : Inhabited Note := ⟨⟨""⟩⟩
+
+/-- The notes `ns` one after the other, `sep` between two. -/
+def Note.join (sep : String) (ns : Array Note) : Note := ⟨sep.intercalate (ns.map (·.text)).toList⟩
+
+/-- What can be a part of a `Note`: a span's text, a note, or any value with `ToString`. -/
+class ToNote (α : Type) where
+  /-- The value as a note. -/
+  toNote : α → Note
+
+instance : ToNote SpanText := ⟨fun t => ⟨t.text⟩⟩
+instance : ToNote Note := ⟨id⟩
+instance (priority := low) {α : Type} [ToString α] : ToNote α := ⟨fun a => ⟨toString a⟩⟩
+instance {α : Type} [ToNote α] : ToNote (Array α) :=
+  ⟨fun xs => ⟨"#[" ++ ", ".intercalate (xs.map fun x => (ToNote.toNote x).text).toList ++ "]"⟩⟩
+
+/-- `note!"…{x}…"`: an interpolated string as a `Note`, each part through `ToNote` (a span's text,
+a note, any value with `ToString`). -/
+syntax:max "note!" interpolatedStr(term) : term
+
+macro_rules
+  | `(note! $s) => do s.expandInterpolatedStr (← `(Note)) (← `(ToNote.toNote))
+
+/-- Writes `n` and a line end to standard output (the suite's log), and returns nothing. -/
+def say (n : Note) : IO Unit := IO.println n.text
+
+/-- The check `name` through `check`, with `ok`, its detail the note `detail` (it may hold span
+digits, which only the reader of the check's line sees). -/
+def checkNote (check : String → Bool → String → IO Unit) (name : String) (ok : Bool)
+    (detail : Note) : IO Unit :=
+  check name ok detail.text
 
 /-- `n` rounded to its three most significant digits (`123456` to `123000`; under 1000
 unchanged). -/
@@ -144,6 +210,8 @@ structure Stamp where
   private mk ::
   /-- The clock's nanoseconds. -/
   private ns : Nat
+
+instance : SizeOf Stamp := ⟨fun _ => 0⟩
 
 /-- The monotonic clock now. -/
 def Stamp.now : IO Stamp := return ⟨← IO.monoNanosNow⟩
@@ -231,32 +299,42 @@ def timeBoundWords : String := "time bound exceeded: "
 (`measured < limit` with `strict`). This is the one way a test asserts a time bound; a state of the
 same run (a count, a cursor, a text) is a check of its own, through `check`. A failed bound is named
 `timeBoundWords ++ name`, a bound that holds `name`; the detail gives both values, then `detail`. -/
-def boundCheck (check : Check) (name : String) (measured limit : Span) (detail : String := "")
+def boundCheck (check : Check) (name : String) (measured limit : Span) (detail : Note := "")
     (strict : Bool := false) : IO Unit :=
   let ok := if strict then measured.ns < limit.ns else measured.ns ≤ limit.ns
   let rel := if strict then "<" else "≤"
-  let more := if detail.isEmpty then "" else s!"; {detail}"
+  let more := if detail.text.isEmpty then "" else s!"; {detail.text}"
   check (if ok then name else timeBoundWords ++ name) ok
-    s!"measured {measured.usFloatText} µs, bound {rel} {limit.usFloatText} µs{more}"
+    s!"measured {measured.usFloatText.text} µs, bound {rel} {limit.usFloatText.text} µs{more}"
+
+/-- The floor of a wait (a wait that must last at least its timeout): the check `name` holds when
+`measured ≥ floor`. A busy machine only makes a wait longer, so a failure is no load's: it is an
+ordinary check, never named as a bound. The detail gives both values, then `detail`. -/
+def floorCheck (check : Check) (name : String) (measured floor : Span) (detail : Note := "") :
+    IO Unit :=
+  let more := if detail.text.isEmpty then "" else s!"; {detail.text}"
+  check name (measured.ns ≥ floor.ns)
+    s!"measured {measured.usFloatText.text} µs, floor ≥ {floor.usFloatText.text} µs{more}"
 
 /-- Many time bounds as one check `name`: it holds when each row's measured time is at most its
 limit (a row: what is measured, the time, the limit). A failed one is named as `boundCheck` names
 it, and its detail names each row over its limit, then `detail`. -/
 def boundCheckAll (check : Check) (name : String) (rows : Array (String × Span × Span))
-    (detail : String := "") : IO Unit :=
+    (detail : Note := "") : IO Unit :=
   let over := rows.filter fun (_, v, l) => v.ns > l.ns
   let ok := over.isEmpty
-  let shown := over.toList.map fun (n, v, l) => s!"{n}: {v.msFloatText} ms (bound {l.msFloatText})"
-  let more := if detail.isEmpty then "" else s!"; {detail}"
+  let shown := over.toList.map fun (n, v, l) =>
+    s!"{n}: {v.msFloatText.text} ms (bound {l.msFloatText.text})"
+  let more := if detail.text.isEmpty then "" else s!"; {detail.text}"
   check (if ok then name else timeBoundWords ++ name) ok
     s!"{rows.size} bounds, over: {shown}{more}"
 
 /-- A bound of a timing unit on something other than a time (a count, a size, a memory figure):
 the check `name` holds when `measured ≤ limit`, named as `boundCheck` names a time bound. -/
-def countBound (check : Check) (name : String) (measured limit : Nat) (detail : String := "") :
+def countBound (check : Check) (name : String) (measured limit : Nat) (detail : Note := "") :
     IO Unit :=
   let ok := measured ≤ limit
-  let more := if detail.isEmpty then "" else s!"; {detail}"
+  let more := if detail.text.isEmpty then "" else s!"; {detail.text}"
   check (if ok then name else timeBoundWords ++ name) ok
     s!"measured {measured}, bound ≤ {limit}{more}"
 
@@ -274,7 +352,7 @@ structure Measured where
   /-- The states: name, whether it holds. -/
   states : Array (String × Bool) := #[]
   /-- The numbers, for the report. -/
-  detail : String := ""
+  detail : Note := ""
 
 /-- The runs of `xs` slower than `k` times the median of `ref`. -/
 private def slowRuns (xs ref : Array Span) (k : Nat) : Nat :=
@@ -297,8 +375,8 @@ def Measured.report (check : Check) (m : Measured) : IO Unit := do
   for (n, v, l) in m.bounds do boundCheck check n v l m.detail
   for (n, xs, ref, k, e) in m.outliers do
     let (ok, nums) := outlierHolds xs ref k e
-    check (if ok then n else timeBoundWords ++ n) ok s!"{nums}; {m.detail}"
-  for (n, ok) in m.states do check n ok m.detail
+    check (if ok then n else timeBoundWords ++ n) ok s!"{nums}; {m.detail.text}"
+  for (n, ok) in m.states do check n ok m.detail.text
 
 /-- `measure`, and again while a bound of the last try failed (a busy moment of the machine), at
 most `tries` times in all: the last try, its detail naming the earlier ones'. A state holds only
@@ -309,7 +387,7 @@ def measureTries (tries : Nat) (measure : IO Measured) : IO Measured := do
     if m.boundsHold then break
     let m2 ← measure
     let states := m2.states.mapIdx fun i (n, ok) => (n, ok && (m.states[i]?.map (·.2)).getD true)
-    m := { m2 with states, detail := s!"{m2.detail} (an earlier try: {m.detail})" }
+    m := { m2 with states, detail := note!"{m2.detail} (an earlier try: {m.detail})" }
   return m
 
 /-- `measure` once, and once more when a bound of the first try failed (`measureTries 2`). -/
@@ -345,17 +423,19 @@ def timingMaxLoad : IO Float := do
 /-- `boundCheck` outside the timing stage (a suite without timing units, such as the engine suite,
 whose bound is on a round trip between processes): a failure while the 1-minute load average is
 above `timingMaxLoad` prints `NOT COMPARABLE: <name> (load <l> > <max>; <detail>)` on stderr and
-counts as not comparable instead of failed. -/
-def loadBoundTime (check : Check) (name : String) (measured limit : Span) (detail : String := "") :
-    IO Unit := do
-  if measured.ns ≤ limit.ns then return ← boundCheck check name measured limit detail
+counts as not comparable instead of failed. With `strict` the bound is `measured < limit`. -/
+def loadBoundTime (check : Check) (name : String) (measured limit : Span) (detail : Note := "")
+    (strict : Bool := false) : IO Unit := do
+  if (if strict then measured.ns < limit.ns else measured.ns ≤ limit.ns) then
+    return ← boundCheck check name measured limit detail strict
   let load ← loadAvg
   let maxLoad ← timingMaxLoad
   if load > maxLoad then
     IO.eprintln s!"NOT COMPARABLE: {name} (load {load} > {maxLoad}; measured \
-      {measured.usFloatText} µs, bound ≤ {limit.usFloatText} µs; {detail})"
+      {measured.usFloatText.text} µs, bound {if strict then "<" else "≤"} \
+      {limit.usFloatText.text} µs; {detail.text})"
     notComparable.modify (· + 1)
-  else boundCheck check name measured limit detail
+  else boundCheck check name measured limit detail strict
 
 /-- Whether this process holds the machine-wide timing lock, or measures without it because it
 gave up waiting (`withTimingLock` inside either runs its action at once). -/

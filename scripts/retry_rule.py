@@ -502,8 +502,9 @@ def quoted_name(line, k):
 
 
 def read_clock_allow(path=None):
-    """The rows of `clock-allow.txt` as {(file, def): reason}: `<file>\t<def>\t<reason>`, `#` comments and blank
-    lines skipped; a row without a reason is refused (raises ValueError)."""
+    """The rows of `clock-allow.txt` as {(file, qualified def): reason}: `<file>\t<def>\t<reason>`, the def by its
+    fully qualified name (its namespaces and its name, `lean_qualified`), `#` comments and blank lines skipped; a row
+    without a reason, or one given twice, is refused (raises ValueError)."""
     rows = {}
     with open(path or CLOCK_ALLOW, encoding="utf-8") as f:
         for n, line in enumerate(f, 1):
@@ -513,8 +514,15 @@ def read_clock_allow(path=None):
             parts = line.split("\t")
             if len(parts) != 3 or not parts[2].strip():
                 raise ValueError("clock-allow.txt:%d: want <file>\\t<def>\\t<reason>: %r" % (n, line))
+            if (parts[0], parts[1]) in rows:
+                raise ValueError("clock-allow.txt:%d: a row given twice: %r" % (n, line))
             rows[(parts[0], parts[1])] = parts[2]
     return rows
+
+
+def lean_qualified(d):
+    """The fully qualified name of the def `d` of `lean_defs`: its namespaces and its name, joined by `.`."""
+    return d[1] + "." + d[2] if d[1] else d[2]
 
 
 def lean_clocks_outside_support(top=None, allow=None):
@@ -525,7 +533,8 @@ def lean_clocks_outside_support(top=None, allow=None):
     * the support module's random bit used other than bound to a name (`RUNTIME_BIT_OK`);
     * a measured time's text made a string to compare or parse (`TEXT_COMPARE`, on the raw source);
     * a recursor or a cast that could open an opaque value (`OPENERS`), and `open private`;
-    * a row of `allow` that names no def that reads a clock (a stale row).
+    * a row of `allow` that names no def that reads a clock (a stale row), or that names more than one def (rows are
+      keyed by the file and the def's fully qualified name, `lean_qualified`, so one row covers one def).
 
     Returns the faults as `file:line: …`."""
     if allow is None:
@@ -541,13 +550,13 @@ def lean_clocks_outside_support(top=None, allow=None):
             with open(os.path.join(os.path.dirname(top or LEAN), d[0]), encoding="utf-8") as f:
                 raw[d[0]] = f.read().split("\n")
         unit = seen.get((d[0], d[1], d[2]))
-        allowed = (d[0], d[2]) in allow
+        allowed = (d[0], lean_qualified(d)) in allow
         for i, line in enumerate(d[4]):
             whole = raw[d[0]][d[3] + i - 1] if d[3] + i - 1 < len(raw[d[0]]) else ""
             for m in (list(CLOCKS.finditer(line)) + list(OTHER_CLOCKS.finditer(line)) +
                       list(DATE_PROCESS.finditer(whole))):
                 if allowed:
-                    used.add((d[0], d[2]))
+                    used.add((d[0], lean_qualified(d)))
                 if unit is not None:
                     bad.append("%s:%d: %s (%s): a clock read outside the support module: %s" %
                                (d[0], d[3] + i, unit, d[2], m.group(0)))
@@ -578,6 +587,14 @@ def lean_clocks_outside_support(top=None, allow=None):
                         bad.append("%s:%d: a measured time's text made a string to compare or parse" % (rel, n))
     for k in sorted(set(allow) - used):
         bad.append("scripts/clock-allow.txt: %s %s reads no clock (a stale row)" % k)
+    named = {}
+    for d in defs:
+        if (d[0], lean_qualified(d)) in allow:
+            named.setdefault((d[0], lean_qualified(d)), []).append(d[3])
+    for k, lines in sorted(named.items()):
+        if len(lines) > 1:
+            bad.append("scripts/clock-allow.txt: %s %s names %d defs (lines %s): one row covers one def" %
+                       (k[0], k[1], len(lines), ", ".join(map(str, lines))))
     return sorted(set(bad))
 
 
@@ -721,6 +738,22 @@ def selftest_timing_stages(d):
             bad.append("timing unit plant: %s is not found: %s" % (what, found))
     if any("(goodTiming)" in x or "goodTiming:" in x for x in found):
         bad.append("timing unit plant: a fault found in the clean unit: %s" % found)
+    # a row keyed by a def's short name covers nothing; a row that names two defs is refused
+    two = os.path.join(d, "two", "LeanTests")
+    os.makedirs(two)
+    with open(os.path.join(two, "Twice.lean"), "w", encoding="utf-8") as f:
+        f.write("namespace A\ndef run : IO Unit := do\n  discard IO.monoMsNow\nend A\n"
+                "namespace B\ndef run : IO Unit := do\n  discard IO.monoMsNow\nend B\n"
+                "namespace B\ndef run : IO Unit := do\n  pure ()\nend B\n")
+    rel = os.path.join("LeanTests", "Twice.lean")
+    found2 = lean_clocks_outside_support(two, allow={(rel, "run"): "short", (rel, "A.run"): "one",
+                                                     (rel, "B.run"): "two"})
+    for what, want in (("a row by a short name", "run reads no clock (a stale row)"),
+                       ("a row that names two defs", "B.run names 2 defs")):
+        if not any(want in x for x in found2):
+            bad.append("timing unit plant: %s is not found: %s" % (what, found2))
+    if any(" A.run " in x for x in found2):
+        bad.append("timing unit plant: a row that names one def is refused: %s" % found2)
     return bad
 
 

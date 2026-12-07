@@ -409,8 +409,8 @@ def infoTiming (check : Check) : IO Unit := do
     let mut k := 0
     for _ in [0:20] do k := k + (PxInfoBody.ops s).size
     return k
-  IO.println
-      s!"infoview, 200 hypotheses: composed frame {(frames / 20).usText} µs ({n / 20} chrome \
+  LeanTests.Support.say
+      note!"infoview, 200 hypotheses: composed frame {(frames / 20).usText} µs ({n / 20} chrome \
             ops), the body's pixel ops {(bodies / 20).usText} µs ({k / 20} ops)"
   LeanTests.Support.boundCheck check "infoview: 200 hypotheses redraw under 40 ms" (frames / 20)
     (.ofMs 40) "a frame" (strict := true)

@@ -537,14 +537,14 @@ def runTiming (ck : Check) : IO Unit := do
   let firsts := (rows.filter fun (n, _, _) => n.startsWith "first edit").map fun (n, _, p) =>
     (n, p, Span.ofMs 4)
   let all := rows.map fun (n, _, p) => (n, p, Span.ofMs 10)
-  let line := ", ".intercalate (rows.toList.map fun (n, m, p) =>
-    s!"{n} {m.msFloatText}/{p.msFloatText}")
-  let two (i : Nat) : String :=
-    let (m, p) := extra.getD i (.zero, .zero); s!"{m.msFloatText}/{p.msFloatText}"
-  let ex := s!"recipe arrival with a kept edit {two 0} ms; start-up read {two 1} ms (slot lines \
+  let line := LeanTests.Support.Note.join ", " (rows.map fun (n, m, p) =>
+    note!"{n} {m.msFloatText}/{p.msFloatText}")
+  let two (i : Nat) : LeanTests.Support.Note :=
+    let (m, p) := extra.getD i (.zero, .zero); note!"{m.msFloatText}/{p.msFloatText}"
+  let ex := note!"recipe arrival with a kept edit {two 0} ms; start-up read {two 1} ms (slot lines \
     only), {two 2} ms (with a recipe); before the job, the first edit's fit and derive on the main \
     thread {two 3} ms"
-  IO.println s!"timing (median/p95 ms, load {load}): {line}; {ex}"
+  LeanTests.Support.say note!"timing (median/p95 ms, load {load}): {line}; {ex}"
   if load > 33 then
     IO.println s!"timing: not comparable (load {load})"
     ck "designer key and click timing (not comparable above load 33)" true ""

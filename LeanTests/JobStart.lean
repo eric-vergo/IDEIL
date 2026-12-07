@@ -103,10 +103,10 @@ def engineSend (check : Check) : IO Unit := do
                  on 5,001 lines", big, 4 * small + .ofMs 2)]
              states := #[("job start: the engine's update after an edit sends the whole text",
                okS && okB)]
-             detail := s!"the send's start: {small.usText} µs (5,001 lines), {big.usText} µs \
+             detail := note!"the send's start: {small.usText} µs (5,001 lines), {big.usText} µs \
                (500,001 lines); the text it sends, made by the task (the starting frame's work \
                before): {text.usText} µs; whole texts sent: {okS && okB}" }
-  IO.println s!"job start, the engine's update: {m.detail}"
+  LeanTests.Support.say note!"job start, the engine's update: {m.detail}"
   m.report check
 
 /-- 2. The lexer's catch-up: `runJob` hands the lexing to the task. -/
@@ -132,8 +132,8 @@ def lexAheadStart (check : Check) : IO Unit := do
                ("job start: the lexer's catch-up of 500,001 lines starts within the frame budget",
                  t1.span t2, budgetNs)]
              states := #[("job start: the lexer's catch-up task gives the lexing's result", got)]
-             detail := s!"the catch-up {(t0.span t1).usText} µs, runJob {(t1.span t2).usText} µs" }
-  IO.println s!"job start, the lexer's catch-up: {m.detail}"
+             detail := note!"the catch-up {(t0.span t1).usText} µs, runJob {(t1.span t2).usText} µs" }
+  LeanTests.Support.say note!"job start, the lexer's catch-up: {m.detail}"
   m.report check
 
 /-- 3. The recovery copy: `writeRecoveryLater` serializes the tab in the task. -/
@@ -158,9 +158,9 @@ def recoveryStart (check : Check) : IO Unit :=
                  ("job start: the recovery copy of 500,001 lines starts within the frame budget",
                    t1.span t2, budgetNs)]
                states := #[("job start: the recovery copy's task ends with an outcome", written)]
-               detail := s!"the serialization {(t0.span t1).usText} µs, writeRecoveryLater \
+               detail := note!"the serialization {(t0.span t1).usText} µs, writeRecoveryLater \
                  {(t1.span t2).usText} µs" }
-    IO.println s!"job start, the recovery copy: {m.detail}"
+    LeanTests.Support.say note!"job start, the recovery copy: {m.detail}"
     m.report check
 
 /-- The three starting frames (a timing unit: each bounds a measured time). -/

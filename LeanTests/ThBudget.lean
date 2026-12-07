@@ -158,12 +158,12 @@ def breakdown (_ck : Check) : IO Unit := do
       n + (ThemeRecipe.seedRgb e1.r e1.m sd t sfs).r.toNat
     let st1 ← ThProv.timeRuns 20 sfOnly
     let st2 ← ThProv.timeRuns 20 seedOnly
-    IO.println s!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
+    LeanTests.Support.say note!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
       surfacesOf all {ThProv.statsText st1}; seed solves {ThProv.statsText st2}"
     IO.println s!"breakdown {w} × {h} (median / p95 ms, load {load}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, scene {fr.cols} × {fr.rows}, \
       {fr.chrome.size} ops):"
-    for (n, (a, b)) in r do IO.println s!"  {n}: {a.msFloatText} / {b.msFloatText}"
+    for (n, (a, b)) in r do LeanTests.Support.say note!"  {n}: {a.msFloatText} / {b.msFloatText}"
 
 end ThBudget
 
@@ -217,7 +217,7 @@ def checkBreakdown (_ck : Check) : IO Unit := do
   IO.println s!"check breakdown 1440 × 900 (median / p95 ms, load {load}; ↓ to scene \
     {(ted afterUpd).scene.key}, reach changed \
     {((cacheOf afterUpd).reach.map (·.1.sel)) != ((cacheOf px).reach.map (·.1.sel))}):"
-  for (n, (a, b)) in r do IO.println s!"  {n}: {a.msFloatText} / {b.msFloatText}"
+  for (n, (a, b)) in r do LeanTests.Support.say note!"  {n}: {a.msFloatText} / {b.msFloatText}"
 
 end ThBudget
 
@@ -415,7 +415,7 @@ def timing (ck : Check) : IO Unit := do
   let mut bounds := #[]
   for (w, h, x) in rows do
     let (m, p) := ThProv.stats x.samples
-    IO.println s!"timing {w} × {h}: {x.name} {m.msFloatText} / {p.msFloatText} ms (budget \
+    LeanTests.Support.say note!"timing {w} × {h}: {x.name} {m.msFloatText} / {p.msFloatText} ms (budget \
       {x.budget.msFloatText})"
     bounds := bounds.push (s!"{x.name} at {w} × {h}", p, x.budget)
   IO.println s!"timing: load {load}{if load > 8 then " (above 8: measure \

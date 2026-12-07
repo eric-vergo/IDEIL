@@ -241,7 +241,7 @@ def timing (check : Check) : IO Unit := do
     if i % 2 ==
         0 then s!"-- $\\alpha_\{{i % 7}}$ and $x^2 + \\beta$ {i}" else s!"def d{i} : Nat := {i}"
   let txt := "\n".intercalate body
-  let mut res : Array String := #[]
+  let mut res : Array LeanTests.Support.Note := #[]
   let mut times : Array LeanTests.Support.Span := #[]
   for on in [false, true] do
     let s := at' (gui txt (on := on)) ⟨21, 5⟩
@@ -258,7 +258,7 @@ def timing (check : Check) : IO Unit := do
       return k
     let one := all / n
     times := times.push one
-    res := res.push s!"{if on then "on" else "off"} {one.usText} µs ({drawn} formulas)"
+    res := res.push note!"{if on then "on" else "off"} {one.usText} µs ({drawn} formulas)"
   -- the named targets (set every frame of a scripted run, `Backend.setTargets`) with the
   -- formulas' `math:<i>` among them
   for on in [false, true] do
@@ -267,13 +267,13 @@ def timing (check : Check) : IO Unit := do
       let mut n := 0
       for _ in [0:20] do n := n + (PxTargets.lines s).size
       return n
-    res := res.push s!"targets {if on then "on" else "off"} {(all / 20).usText} µs"
-  IO.println
-      s!"keystroke frame (update + prepareFrame + render + composition, 1200×800 \
-            pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
+    res := res.push note!"targets {if on then "on" else "off"} {(all / 20).usText} µs"
+  LeanTests.Support.say
+      note!"keystroke frame (update + prepareFrame + render + composition, 1200×800 \
+            pt, 2000 lines, drawn formulas): {LeanTests.Support.Note.join ", " res}"
   LeanTests.Support.boundCheck check
       "timing: a keystroke frame with the formulas drawn stays under 9 ms"
-    (times.getD 1 .zero) (.ofMs 9) s!"{res}" (strict := true)
+    (times.getD 1 .zero) (.ofMs 9) (LeanTests.Support.Note.join ", " res) (strict := true)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

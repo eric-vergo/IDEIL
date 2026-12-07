@@ -71,7 +71,7 @@ declarations file (line 250,000) and on the long line (its middle). -/
 def bench : IO Unit := do
   let big := LargeFileKeys.at' (LargeFileChrome.declState 500000) ⟨250000, 5⟩
   let (f, r) ← stepFrames big 12
-  IO.println s!"undo step, 500,001 lines: first key median {(median f).usText} µs (max \
+  LeanTests.Support.say note!"undo step, 500,001 lines: first key median {(median f).usText} µs (max \
     {(LargeFileKeys.maxOf f).usText}), other keys median {(median r).usText} µs (max \
     {(LargeFileKeys.maxOf r).usText})"
   let n := 2000000
@@ -79,7 +79,7 @@ def bench : IO Unit := do
   let (f, r) ← stepFrames long 12
   let (ud, rd, ok) ← undoRedoUs 500001
   IO.println s!"undo of a one-line step on 500,001 lines {ud} µs, redo {rd} µs (redone: {ok})"
-  IO.println s!"undo step, a 2,000,000-character line: first key median {(median f).usText} µs \
+  LeanTests.Support.say note!"undo step, a 2,000,000-character line: first key median {(median f).usText} µs \
     (max {(LargeFileKeys.maxOf f).usText}), other keys median {(median r).usText} µs (max \
     {(LargeFileKeys.maxOf r).usText})"
 

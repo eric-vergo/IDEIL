@@ -162,7 +162,7 @@ def run (check : Check) : IO Unit := do
   for (nm, l, c) in [("ASCII start", la, 5), ("ASCII middle", la, n / 2), ("ASCII end", la, n),
       ("non-ASCII start", lm, 5), ("non-ASCII end", lm, n)] do
     let (sz, ms, _) ← LeanTests.Support.timedPure fun _ => typeAndErase l c 50
-    rows := rows.push s!"{nm} {ms.msText} ms"
+    rows := rows.push note!"{nm} {ms.msText} ms"
     -- the character lists cost about 25 ms an edit on the ASCII line and 50-85 ms on the other
     -- (4 MB); the cut by bytes costs the copies (and the runtime's count of the codepoints of
     -- each copy, slower on the non-ASCII line)
@@ -170,12 +170,14 @@ def run (check : Check) : IO Unit := do
     LeanTests.Support.boundCheck check s!"line cut: 100 edits on a 2,000,000-character line \
       ({nm}) cost at most {if l == la then "400 ms" else "3 s"} of CPU time, not a list each" ms
       (.ofMs (if l == la then 400 else 3000))
-  IO.println s!"line cut: 100 edits on a 2,000,000-character line, CPU: {rows}"
-  check "line cut: 100 edits on a 2,000,000-character line keep the line's length"
-    ok s!"{rows}"
+  LeanTests.Support.say note!"line cut: 100 edits on a 2,000,000-character line, CPU: \
+    {LeanTests.Support.Note.join ", " rows}"
+  LeanTests.Support.checkNote check
+    "line cut: 100 edits on a 2,000,000-character line keep the line's length" ok
+    (LeanTests.Support.Note.join ", " rows)
   -- the reads at the caret walk from the edit's cut (`Text.ColHint`), not from an end of the line
   let (nr, msr, _) ← LeanTests.Support.timedPure fun _ => readsAtCaret lm (n / 2) 1000
-  IO.println s!"line cut: 1,000 reads at the caret in the middle of the non-ASCII line, CPU: \
+  LeanTests.Support.say note!"line cut: 1,000 reads at the caret in the middle of the non-ASCII line, CPU: \
     {msr.msText} ms"
   LeanTests.Support.boundCheck check "line cut: 1,000 reads at the caret after an edit in the \
     middle of a 2,000,000-character non-ASCII line cost at most 200 ms of CPU time (a walk from \

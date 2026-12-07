@@ -520,15 +520,17 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   -- (its child may start during the cancel); the call returns (an orphan holding git's pipes kept
   -- it 30 s); its latency is `cancelTiming`'s
   let (r, dt, left) ← cancelRun tmp "slow" true
-  check "shell runGit: Cancel ends git and its child (the call returns, no child left)"
+  LeanTests.Support.checkNote check
+    "shell runGit: Cancel ends git and its child (the call returns, no child left)"
     ((match r with | .ok .cancelled => true | _ => false) && left.isEmpty)
-    s!"{dt.msText} ms; left {left}"
+    note!"{dt.msText} ms; left {left}"
   LeanTests.Support.boundCheck check "shell runGit: Cancel returns within 10 s" dt (.ofMs 10000)
     (strict := true)
   let (r2, dt2, left2) ← cancelRun tmp "early" false
-  check "shell runGit: Cancel while git is starting ends it and leaves no child"
+  LeanTests.Support.checkNote check
+    "shell runGit: Cancel while git is starting ends it and leaves no child"
     ((match r2 with | .ok .cancelled => true | _ => false) && left2.isEmpty)
-    s!"{dt2.msText} ms; left {left2}"
+    note!"{dt2.msText} ms; left {left2}"
   LeanTests.Support.boundCheck check "shell runGit: Cancel while git is starting returns within \
     10 s" dt2 (.ofMs 10000) (strict := true)
   -- the job with downloads off answers at once, nothing fetched

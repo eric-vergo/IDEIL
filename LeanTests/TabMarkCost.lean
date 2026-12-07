@@ -68,9 +68,9 @@ def timing (check : Check) : IO Unit := do
                4 * a + .ofUs 20)]
              states := #[("tab marks: every tab of the 20-tab windows shows the double tick",
                okA && okB)]
-             detail := s!"{(a / reps).nsText} ns per drawing of 20 marks with 10-line tabs, \
+             detail := note!"{(a / reps).nsText} ns per drawing of 20 marks with 10-line tabs, \
                {(b / reps).nsText} ns with 100,000-line tabs" }
-  IO.println s!"timing tab marks: {m.detail}"
+  LeanTests.Support.say note!"timing tab marks: {m.detail}"
   m.report check
 
 end TabMarkCost

@@ -1,71 +1,64 @@
 # The defs of LeanTests that read a clock outside LeanTests/Support/Timing.lean, each with why
 # (scripts/retry_rule.py, lean_clocks_outside_support; docs/design/testing.md "The clock rule").
-# Columns: file, def, reason (tab-separated). A def a timing unit reaches may read no clock even when
-# named here; a row that names no def reading a clock fails the rule. A new wait uses
-# LeanTests.Support.waitUntil and needs no row; a new wall-time bound goes through the timing
-# discipline (boundCheck in a timing unit, loadBoundTime), never through a row here.
-LeanTests/AutoBlueprint.lean	challenge	elapsed: shown in a check's detail, decides nothing
-LeanTests/BlueprintFolders.lean	summary	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/CodeSiteUi.lean	lock	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/DocumentPool.lean	bridge	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/DocumentPool.lean	kernelReturn	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/DocumentPool.lean	pollForLevel	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Engine.lean	embeddedScratchGuardTests	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
+# Columns: file, the def's fully qualified name (its namespaces and its name), reason (tab-separated). A row
+# names exactly one def: a row that names none that reads a clock, or more than one, fails the rule. A def a
+# timing unit reaches may read no clock even when named here. A new wait uses LeanTests.Support.waitUntil and
+# needs no row; a new wall-time bound goes through the timing discipline (boundCheck in a timing unit,
+# loadBoundTime, floorCheck for the floor of a wait), never through a row here.
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.challenge	elapsed: shown in a check's detail, decides nothing
+LeanTests/BlueprintFolders.lean	LeanTests.BlueprintFolders.summary	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.bridge	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.kernelReturn	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.pollForLevel	deadline: ends a wait for a state that never comes, decides no bound
 LeanTests/Engine.lean	helloTests	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Engine.lean	scratchRssCapTests	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/Engine.lean	scratchRunawayTests	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/EngineClient.lean	timed	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/EngineItemSwitch.lean	switchFrom	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/ExternalNav.lean	probe	a time printed for a reader, compared with nothing
-LeanTests/ExternalProbe.lean	pollDoc	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/ExternalProbe.lean	pollLabels	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/ExternalProbe.lean	run	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/ExternalProbe.lean	runPool	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/FindLarge.lean	replaceChecks	a time printed for a reader, compared with nothing
-LeanTests/Fuzz/Extreme.lean	run	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/Fuzz/Runner.lean	runTarget	a time printed for a reader, compared with nothing
-LeanTests/FuzzMain.lean	main	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/GoalTiming.lean	loopChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/GoalsSlowTail.lean	probe	deadline of a wait for the engine's progress, and a time printed for a reader
-LeanTests/HotExit.lean	durableChecks	a time printed for a reader, compared with nothing
-LeanTests/IdleFrames.lean	framesOf	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/Interp.lean	ms	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/JsonNesting.lean	quick	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/KeptEngines.lean	revoke	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/LakeReuseProbe.lean	run	a time printed for a reader, compared with nothing
-LeanTests/LakeReuseProbe.lean	runLate	a time printed for a reader, compared with nothing
-LeanTests/Library.lean	partials	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/LookupPermit.lean	sleepUnder	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/NativeView.lean	stamps	the clock the event stamps are on: a stamp read between two readings of it (the stamps' clock, no bound)
-LeanTests/OtherToolchains.lean	crashProbe	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/OtherToolchains.lean	misbehaving	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/PendingFrames.lean	idleSteps	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/PendingFrames.lean	run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/PixelHitPath.lean	perCall	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/ProjectToolchain.lean	timed	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/SearchScale.lean	drainChecks	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/ServeHardening.lean	rawAnswer	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/SettingsFiles.lean	reader	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/SiteGenerator.lean	runs	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/SpawnHygiene.lean	run	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Support/Events.lean	shellDrive	the present time handed to the shell's loop, compared with nothing
-LeanTests/Support/Units.lean	runUnitNow	the runner of the units: the time a unit took, printed for a reader
-LeanTests/Support/Units.lean	timingAttempt	the runner of the timing units: the time a unit took, printed for a reader
-LeanTests/SymbolTiming.lean	run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/TexBackend.lean	approxChecks	elapsed times printed for a reader, compared with nothing
-LeanTests/TexBackend.lean	costChecks	a time printed for a reader, compared with nothing
-LeanTests/TexMacros.lean	loadChecks	elapsed: shown in a check's detail, decides nothing
-LeanTests/TexMacros.lean	pureChecks	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/ThFile.lean	run	a time printed for a reader, compared with nothing
-LeanTests/ThRecipe.lean	fitChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/ThRecipe.lean	run	a time printed for a reader, compared with nothing
-LeanTests/UndoSteps.lean	undoRedoUs	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/Unit.lean	collect	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Unit.lean	run	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Unit.lean	waitExit	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/VerdictOracle.lean	diskUnits	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/ViewConsistency.lean	reloadedBackground	a time printed for a reader, compared with nothing
-LeanTests/WebJumpTrust.lean	stepUntil	a wall-time bound in an ordinary check, left to move under the timing discipline (docs/design/testing.md)
-LeanTests/WorkerStop.lean	timed	returns an elapsed time to its callers: a comparison there is a wall-time bound left to move (docs/design/testing.md)
-LeanTests/WorkspaceSymbolsEngine.lean	probe	a time printed for a reader, compared with nothing
-LeanTests/WorkspaceSymbolsEngine.lean	serverProbe	a time printed for a reader, compared with nothing
+LeanTests/Engine.lean	scratchRssCapTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/Engine.lean	scratchRunawayTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/EngineClient.lean	LeanTests.EngineClient.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/EngineItemSwitch.lean	LeanTests.EngineItemSwitch.switchFrom	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/ExternalNav.lean	LeanTests.ExternalNav.probe	a time printed for a reader, compared with nothing
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollDoc	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollLabels	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.runPool	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/FindLarge.lean	FindLarge.replaceChecks	a time printed for a reader, compared with nothing
+LeanTests/Fuzz/Extreme.lean	LeanTests.Fuzz.Extreme.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/Fuzz/Runner.lean	LeanTests.Fuzz.runTarget	a time printed for a reader, compared with nothing
+LeanTests/FuzzMain.lean	main	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/GoalTiming.lean	LeanTests.GoalTiming.loopChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/HotExit.lean	LeanTests.HotExit.durableChecks	a time printed for a reader, compared with nothing
+LeanTests/IdleFrames.lean	IdleFrames.framesOf	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/Interp.lean	ms	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.revoke	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.run	a time printed for a reader, compared with nothing
+LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.runLate	a time printed for a reader, compared with nothing
+LeanTests/Library.lean	LeanTests.Library.partials	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/LookupPermit.lean	LeanTests.LookupPermit.sleepUnder	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/NativeView.lean	NativeViewTest.stamps	the clock the event stamps are on: a stamp read between two readings of it (the stamps' clock, no bound)
+LeanTests/PendingFrames.lean	PendingFrames.idleSteps	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/PendingFrames.lean	PendingFrames.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/PixelHitPath.lean	PixelHitPath.perCall	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/SearchScale.lean	SearchScaleTests.drainChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/SiteGenerator.lean	LeanTests.SiteGenerator.runs	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.run	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/Support/Events.lean	LeanTests.Support.shellDrive	deadline: ends a wait for the shell's jobs to answer (at most 10 s), decides no bound
+LeanTests/Support/Units.lean	LeanTests.Support.runUnitNow	the runner of the units: the time a unit took, printed for a reader
+LeanTests/Support/Units.lean	LeanTests.Support.timingAttempt	the runner of the timing units: the time a unit took, printed for a reader
+LeanTests/SymbolTiming.lean	LeanTests.SymbolTiming.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/TexBackend.lean	LeanTests.TexBackend.approxChecks	elapsed times printed for a reader, compared with nothing
+LeanTests/TexBackend.lean	LeanTests.TexBackend.costChecks	a time printed for a reader, compared with nothing
+LeanTests/TexMacros.lean	TexMacrosTest.loadChecks	elapsed: shown in a check's detail, decides nothing
+LeanTests/TexMacros.lean	TexMacrosTest.pureChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/ThFile.lean	ThFile.run	a time printed for a reader, compared with nothing
+LeanTests/ThRecipe.lean	ThRecipe.fitChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/ThRecipe.lean	ThRecipe.run	a time printed for a reader, compared with nothing
+LeanTests/UndoSteps.lean	UndoSteps.undoRedoUs	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/Unit.lean	PtyT.collect	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/Unit.lean	PtyT.run	deadline: ends a wait for a state that never comes, decides no bound; and a drain time printed for a reader (the bounds of the poll's floor and of the write go through floorCheck and loadBoundTime)
+LeanTests/Unit.lean	PtyT.waitExit	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.diskUnits	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/ViewConsistency.lean	ViewConsistency.reloadedBackground	a time printed for a reader, compared with nothing
+LeanTests/WebJumpTrust.lean	LeanTests.WebJumpTrust.stepUntil	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/WorkerStop.lean	LeanTests.WorkerStop.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.probe	a time printed for a reader, compared with nothing
+LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.serverProbe	a time printed for a reader, compared with nothing

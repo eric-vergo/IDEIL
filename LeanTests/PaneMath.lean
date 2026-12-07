@@ -475,7 +475,7 @@ private def timingRun : IO Unit := do
   let iN ← timeUs 15 (fun _ =>
     let s := ({ s0 with texCache := {} }.setDiagnostics (msgs false)).prepareFrame; frameOf s)
     (·.chrome.size)
-  IO.println s!"tx6 timing: hover open (prepareFrame + frame) with 10 formulas {hF.usText} µs, \
+  LeanTests.Support.say note!"tx6 timing: hover open (prepareFrame + frame) with 10 formulas {hF.usText} µs, \
     without {hN.usText} µs; infoview update with 50 formulas {iF.usText} µs, without \
     {iN.usText} µs (medians of 15)"
 
@@ -498,11 +498,11 @@ def scrollTiming (check : Check) : IO Unit := do
     return t / 10 + .ofNs (acc % 1)
   let small ← time (evalScene 600)
   let big ← time s0
-  IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small.usText} µs, 6000 numbers \
+  LeanTests.Support.say note!"tx6: infoview frame while scrolled: 600 numbers {small.usText} µs, 6000 numbers \
     {big.usText} µs"
   LeanTests.Support.boundCheck check
       "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
-    big (3 * small + .ofMs 3) s!"a tenth of the content {small.usText} µs"
+    big (3 * small + .ofMs 3) note!"a tenth of the content {small.usText} µs"
   if (← IO.getEnv "IDEIL_PANE_MATH_TIMING").isSome then timingRun
 
 /-- Every check of the module (the timing checks: `scrollTiming`). -/

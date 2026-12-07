@@ -196,7 +196,7 @@ def lexTiming (r : IO.Ref Result) : IO Unit := do
   let big := (Array.range (10000 + t)).map fun i => tmpl[i % tmpl.size]!
   -- CPU time, so a loaded machine does not fail it
   let ((spans, endSt), ms, wall) ← LeanTests.Support.timed (lexAll big)
-  IO.println s!"lex: 10k lines ({spans} spans) in {ms.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say note!"lex: 10k lines ({spans} spans) in {ms.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "lex 10k lines < 200 ms" ms (.ofMs 200)
     (strict := true)
   check r "lex 10k lines: the lexer ends in the normal state with over 100,000 spans"
@@ -301,7 +301,7 @@ def abbrevTiming (r : IO.Ref Result) : IO Unit := do
     if i % 5 == 0 then table[j]!.1 ++ "#" else table[j]!.1
   let (hits, ms, wall) ← LeanTests.Support.timedPure fun _ =>
     ks.foldl (fun acc k => if (lookup k).isSome then acc + 1 else acc) 0
-  IO.println s!"abbrev: 10k lookups ({hits} hits) in {ms.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say note!"abbrev: 10k lookups ({hits} hits) in {ms.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "abbrev 10k lookups < 50 ms" ms (.ofMs 50)
     (strict := true)
   check r "abbrev 10k lookups: at least 8,000 hits" (hits ≥ 8000)
@@ -932,9 +932,9 @@ def timing (res : IO.Ref Result) : IO Unit := do
   -- a keystroke at the end: incremental
   let sBig2 := typeStr sBig "x"
   let ((sBig2, scrBig2), f2, w2) ← LeanTests.Support.timed (first sBig2)
-  let again := s!" (the two tries {f1a.msText} and {f1b.msText} ms CPU)"
-  IO.println
-    s!"highlight: 50k lines, cursor at end: first frame {f1.msText} ms CPU ({w1.msText} ms \
+  let again := note!" (the two tries {f1a.msText} and {f1b.msText} ms CPU)"
+  LeanTests.Support.say
+    note!"highlight: 50k lines, cursor at end: first frame {f1.msText} ms CPU ({w1.msText} ms \
     wall){again}, lexed {sBig.cur.hl.lastLexed}, frame after a keystroke {f2.msText} ms CPU \
     ({w2.msText} ms wall)"
   -- the first frame lexes at most the frame's budget past the exact states (`FarLex.budget`, 1,000
@@ -946,12 +946,12 @@ def timing (res : IO.Ref Result) : IO Unit := do
     (sBig.cur.hl.lastLexed ≤ budget + 24 && (scrBig.get 0 0).ch != '\x00')
     s!"lexed {sBig.cur.hl.lastLexed} (budget {budget})"
   LeanTests.Support.boundCheck checkH "50k first frame < 50 ms" f1 (.ofMs 50)
-    s!"CPU time; {w1.msText} ms wall{again}" (strict := true)
+    note!"CPU time; {w1.msText} ms wall{again}" (strict := true)
   checkH "50k keystroke frame lexes at most two lines"
     (sBig2.cur.hl.lastLexed ≤ 2 && (scrBig2.get 0 0).ch != '\x00')
     s!"lexed {sBig2.cur.hl.lastLexed}"
   LeanTests.Support.boundCheck checkH "50k keystroke frame < 100 ms" f2 (.ofMs 100)
-    s!"CPU time; {w2.msText} ms wall" (strict := true)
+    note!"CPU time; {w2.msText} ms wall" (strict := true)
 
 end HighlightTests
 
@@ -2208,7 +2208,7 @@ private def throughput (r : IO.Ref Result) : IO Unit := do
     i := i + 1
   let (n, ms, wall) ← LeanTests.Support.timedPure fun _ =>
     ((VtScreen.new 80 24).feed b).scrollback.size
-  IO.println s!"vt: {b.size} bytes fed in {ms.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say note!"vt: {b.size} bytes fed in {ms.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "vt 1 MB < 500 ms" ms (.ofMs 500) (strict := true)
   check r "vt 1 MB: 2,000 to 2,256 rows of scrollback" (n ≥ 2000 && n ≤ 2256)
 
@@ -2233,7 +2233,7 @@ def timing (r : IO.Ref Result) : IO Unit := do
       off := off + 65536
     return vtp
   let (vtp, dt, wall) ← LeanTests.Support.timedPure feedAll
-  IO.println s!"vt throughput: {seqOut.size} bytes in {dt.msText} ms CPU ({wall.msText} ms wall)"
+  LeanTests.Support.say note!"vt throughput: {seqOut.size} bytes in {dt.msText} ms CPU ({wall.msText} ms wall)"
   LeanTests.Support.boundCheck (boundsOf r) "vt feeds 2 MB of seq output under 1 s" dt (.ofMs 1000)
     (strict := true)
   check r "vt feeds 2 MB of seq output: its last number on the last row"
@@ -2579,17 +2579,16 @@ def run (r : IO.Ref Result) : IO Unit := do
       IO.sleep 20
     IO.println s!"pty busy: idle={idle} running={running}"
     check r "pty busy: shell idle → false, sleep → true" (!idle && running)
-  -- poll with no fds waits the timeout
-  let t0 ← monoMs
-  let rdy ← poll #[] 10
-  let t1 ← monoMs
-  check r "poll #[] 10 ms" (rdy.isEmpty && t1 - t0 ≥ 10)
+  -- poll with no fds waits the timeout (its floor: a busy machine only makes it longer)
+  let (rdy, waited) ← LeanTests.Support.timeOf (poll #[] 10)
+  check r "poll #[] 10 ms: nothing ready" rdy.isEmpty
+  LeanTests.Support.floorCheck (boundsOf r) "poll #[] 10 ms: waits its timeout" waited
+    (.ofMs 10)
   -- a 200 KB write never blocks; the queue drains as `cat` reads
   withPty "/bin/cat" #[] 80 24 fun p => do
     let line := String.ofList (List.replicate 99 'x') ++ "\n"
     let big := (String.join (List.replicate 2000 line)).toUTF8
-    let t0 ← monoMs
-    p.write big
+    let (_, wrote) ← LeanTests.Support.timeOf (p.write big)
     let t1 ← monoMs
     let q0 ← p.pending
     let deadline := t1 + 20000
@@ -2606,10 +2605,12 @@ def run (r : IO.Ref Result) : IO Unit := do
       if now ≥ deadline then break
       discard <| poll #[(p.master, .input)] 5
     let q1 ← p.pending
-    IO.println
-      s!"pty 200 KB write: returned in {t1 - t0} ms with {q0} pending; drained to {q1}, read {got} \
-      bytes in {(← monoMs) - t1} ms"
-    check r "pty big write does not block" (t1 - t0 < 1000 && q0 > 0 && q1 == 0 && got > big.size)
+    LeanTests.Support.say
+      note!"pty 200 KB write: returned in {wrote.msText} ms with {q0} pending; drained to {q1}, \
+      read {got} bytes in {(← monoMs) - t1} ms"
+    check r "pty big write: queued and drained" (q0 > 0 && q1 == 0 && got > big.size)
+    LeanTests.Support.loadBoundTime (boundsOf r) "pty big write does not block (returns within 1 s)"
+      wrote (.ofMs 1000) (strict := true)
 
 end PtyT
 
@@ -4886,8 +4887,8 @@ def pasteTiming (r : IO.Ref Result) : IO Unit := do
     (ps, ps.buf.lines.size)
   let (scr, draw) ← LeanTests.Support.timeOfPure fun _ => render ps 100 24
   let ok := pevs.size == 1 && lines == 40001 && scr.rows == 24
-  let parts := s!"decode {decode.msText} ms, apply {apply.msText} ms, render {draw.msText} ms"
-  IO.println s!"2 MB paste: {parts}"
+  let parts := note!"decode {decode.msText} ms, apply {apply.msText} ms, render {draw.msText} ms"
+  LeanTests.Support.say note!"2 MB paste: {parts}"
   LeanTests.Support.boundCheck (boundsOf r) "2 MB paste < 1 s" (decode + apply + draw)
     (.ofMs 1000) parts (strict := true)
   check r "2 MB paste: one event, 40,001 lines, 24 rows drawn" ok

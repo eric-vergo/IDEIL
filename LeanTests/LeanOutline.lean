@@ -391,11 +391,11 @@ def timing (check : Check) : IO Unit := do
   let big := (Array.range (50000 + t)).map fun i => tmpl[i % tmpl.size]!
   -- CPU time, so a loaded machine does not fail it
   let (bs, ms, wall) ← LeanTests.Support.timedPure fun _ => Outline.symbols .lean big
-  IO.println s!"syntactic Lean outline: 50k lines, {bs.size} symbols in {ms.msText} ms CPU \
+  LeanTests.Support.say note!"syntactic Lean outline: 50k lines, {bs.size} symbols in {ms.msText} ms CPU \
     ({wall.msText} ms wall)"
   -- 150 ms: the bound for a full pass over 50k lines, measured on an Apple M2 Ultra
   LeanTests.Support.boundCheck check
-      "scanner: 50k lines < 150 ms" ms (.ofMs 150) s!"CPU time; {wall.msText} ms wall"
+      "scanner: 50k lines < 150 ms" ms (.ofMs 150) note!"CPU time; {wall.msText} ms wall"
     (strict := true)
   check "scanner: 50k lines give one symbol for every two lines" (bs.size == (big.size + 1) / 2)
     s!"{bs.size} symbols"

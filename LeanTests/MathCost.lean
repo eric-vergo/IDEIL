@@ -393,7 +393,7 @@ def costTiming (check : Check) : IO Unit := do
   check "masks: macros expanding to 270,000 tokens are rejected with a message" (n > 0) ""
   let (n0, tHover) ← LeanTests.Support.timeOfPure fun _ =>
     (PxHover.hoverOps (PaneMath.hoverScene (bombDoc leaf))).size
-  IO.println s!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
+  LeanTests.Support.say note!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
     {tHover.msText} ms to its first frame ({n0} ops)"
   let hoverTex := ((bombDoc leaf).drop 10).dropEnd 6 |>.toString
   let (tb, _) ← ms fun _ => match TexMath.layout hoverTex false with | .ok _ => 1 | .error _ => 0
@@ -401,7 +401,7 @@ def costTiming (check : Check) : IO Unit := do
     match (LeAnTeX.parse hoverTex).result with | .ok t => t.size | .error _ => 0
   let (t6, _) ← ms fun _ =>
     match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
-  IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb.msText} ms, \
+  LeanTests.Support.say note!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb.msText} ms, \
     parsed in {tp.msText} ms; a formula of 6,000 glyphs laid out in {t6.msText} ms"
   LeanTests.Support.boundCheck check
       "hover: a docstring whose formula expands to 270,000 glyphs reaches its first frame \
@@ -424,7 +424,7 @@ def costTiming (check : Check) : IO Unit := do
   LeanTests.Support.boundCheck check
       "per frame: Laid.extent makes no ops (2,000 calls under a fifth of making the ops)"
     (tExt * 5) tOps
-    s!"2,000 calls {tExt.usText} µs, making the ops {tOps.usText} µs" (strict := true)
+    note!"2,000 calls {tExt.usText} µs, making the ops {tOps.usText} µs" (strict := true)
   check "per frame: the 2,000 extents and ops were made" (acc > 0) ""
   -- a keystroke frame through the stub shell in each place a formula is drawn
   let ed := MathEdges.gui leanDoc "/w/W.lean" 1440 900 (fontPt := 14)
@@ -434,11 +434,11 @@ def costTiming (check : Check) : IO Unit := do
   for (name, st) in [("editor", ed), ("preview", PixelHitPath.settle sp), ("hover", sh),
       ("infoview", si)] do
     let (first, key, mem) ← shellCost st 1440 900
-    IO.println s!"math cost: {name} with the review's formulas: first frame {first.msText} ms, \
+    LeanTests.Support.say note!"math cost: {name} with the review's formulas: first frame {first.msText} ms, \
       keystroke frame {key.msText} ms, resident set +{mem} MiB"
     LeanTests.Support.boundCheck check
         s!"{name}: through the stub shell a keystroke frame under 25 ms" key (.ofMs 25)
-      s!"first frame {first.msText} ms" (strict := true)
+      note!"first frame {first.msText} ms" (strict := true)
     LeanTests.Support.countBound check
         s!"{name}: through the stub shell a keystroke frame under 200 MiB more memory" mem
       199 "MiB"
@@ -583,7 +583,7 @@ def linearTiming (check : Check) : IO Unit := do
     | .ok l => l.missing.size | .error _ => 0
   LeanTests.Support.boundCheck check
       "linear: 6,000 distinct characters without an advance take about four times 1,500's"
-    t8 (8 * t2 + .ofMs 40) s!"{t8.msText} ms against {t2.msText} ms"
+    t8 (8 * t2 + .ofMs 40) note!"{t8.msText} ms against {t2.msText} ms"
   check "linear: 6,000 distinct characters without an advance are each noted as missing"
     (n8 == 6000) s!"{n8}"
   let evalLine (n : Nat) : String := "[" ++ ", ".intercalate ((List.range n).map toString) ++ "]"
@@ -591,7 +591,7 @@ def linearTiming (check : Check) : IO Unit := do
   let (w4, _) ← ms fun _ => (wrapLine 80 (evalLine 80000)).size
   LeanTests.Support.boundCheck check
       "linear: wrapping a line of 80,000 numbers takes about four times 20,000's" w4
-    (8 * w1 + .ofMs 40) s!"{w4.msText} ms against {w1.msText} ms"
+    (8 * w1 + .ofMs 40) note!"{w4.msText} ms against {w1.msText} ms"
   -- the TeX approximation of nested root indices
   let roots (n : Nat) : String := rep "\\sqrt[" n ++ "x" ++ rep "]{y}" n
   let (a1, _) ← ms fun _ => (Ideil.Lang.TexUnicode.approx (roots 10000)).length
@@ -599,7 +599,7 @@ def linearTiming (check : Check) : IO Unit := do
   let (c4, _) ← ms fun _ => (Ideil.Lang.TexUnicode.approx (rep "\\sqrt" 40000 ++ "x")).length
   LeanTests.Support.boundCheck check
       "linear: the TeX approximation of 40,000 nested root indices takes about four times \
-    10,000's" a4 (8 * a1 + .ofMs 40) s!"{a4.msText} ms against {a1.msText} ms"
+    10,000's" a4 (8 * a1 + .ofMs 40) note!"{a4.msText} ms against {a1.msText} ms"
   LeanTests.Support.boundCheck check
       "linear: the TeX approximation of 40,000 nested `\\sqrt` takes under 2 s" c4 (.ofMs 2000)
     (strict := true)

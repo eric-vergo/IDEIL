@@ -480,9 +480,9 @@ def runTiming (ck : Check) : IO Unit := do
   let load := max first.1 second.1
   let rows := (first.2.zip second.2).map fun ((n, m1, p1), (_, m2, p2)) =>
     (n, Span.least #[m1, m2], Span.least #[p1, p2])
-  let line := ", ".intercalate (rows.toList.map fun (n, m, p) =>
-    s!"{n} {m.msFloatText}/{p.msFloatText}")
-  IO.println s!"timing (median/p95 ms, load {load}): {line}"
+  let line := LeanTests.Support.Note.join ", " (rows.map fun (n, m, p) =>
+    note!"{n} {m.msFloatText}/{p.msFloatText}")
+  LeanTests.Support.say note!"timing (median/p95 ms, load {load}): {line}"
   if load > 33 then
     ck "Check page key timing (not comparable above load 33)" true ""
   else

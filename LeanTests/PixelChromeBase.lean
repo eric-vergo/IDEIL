@@ -239,14 +239,14 @@ def timing (check : Check) : IO Unit := do
     for i in [0:100] do
       k := k + (PxChrome.ops { s2 with message := toString i }).size
     return k
-  IO.println s!"pixel chrome ops: {(ops / 100).usText} µs per frame ({k / 100} ops)"
-  IO.println
-      s!"GUI frame (composed, all chrome in pixels), 50k lines: first frame {first.msText} ms \
+  LeanTests.Support.say note!"pixel chrome ops: {(ops / 100).usText} µs per frame ({k / 100} ops)"
+  LeanTests.Support.say
+      note!"GUI frame (composed, all chrome in pixels), 50k lines: first frame {first.msText} ms \
             ({n1} ops), keystroke frame {kms.msText} ms CPU ({kwall.msText} ms wall; {n2} ops, \
             chrome {scr1.chrome.size})"
   LeanTests.Support.boundCheck check
       "timing: 50k keystroke frame with the pixel status bar < 100 ms" kms (.ofMs 100)
-    s!"CPU time; {kwall.msText} ms wall" (strict := true)
+    note!"CPU time; {kwall.msText} ms wall" (strict := true)
   check "timing: the 50k keystroke frame draws its ops and the pixel chrome"
     (n2 > 0 && scr1.chrome.size > 5) s!"{n2} ops, chrome {scr1.chrome.size}"
 

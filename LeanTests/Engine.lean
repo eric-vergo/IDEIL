@@ -1126,17 +1126,20 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
     !scratchRunsCode "#check evaluate -- #eval later" && !scratchRunsCode "#guard_msgs in #check 1"
       && !scratchRunsCode "") ""
   -- a file of this run only (concurrent test processes removed each other's copy)
-  let f := s!"/tmp/ideil-fv-embedded-guard-{← IO.monoNanosNow}.lean"
+  let tag := (← IO.getRandomBytes 8).foldl (fun n b => n * 256 + b.toNat) 0
+  let f := s!"/tmp/ideil-fv-embedded-guard-{tag}.lean"
   IO.FS.writeFile f "def two := 2\n"
   let (eng, _) ← Ideil.UI.EngineBridge.createEngine {} .embedded f
   eng.openDoc f "def two := 2\n"
   let _ ← eng.waitIdle 60000
-  let t0 ← IO.monoMsNow
-  let ds ← eng.evalScratch "#eval (List.range 100000000000).length"
-  let dt := (← IO.monoMsNow) - t0
-  check r "the app's embedded engine refuses a runaway #eval at once"
-    (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error &&
-      dt < 500) s!"{repr ds} in {dt} ms"
+  let (ds, dt) ← LeanTests.Support.timeOf
+    (eng.evalScratch "#eval (List.range 100000000000).length")
+  check r "the app's embedded engine refuses a runaway #eval"
+    (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error)
+    s!"{repr ds}"
+  LeanTests.Support.loadBoundTime (fun n ok d => check r n ok d)
+    "the app's embedded engine refuses a runaway #eval at once (within 500 ms)" dt (.ofMs 500)
+    (strict := true)
   check r "scratch: the embedded engine refuses #eval with its message" (embeddedEvalRefusedMsg ==
     "#eval is not available with the embedded engine (use the default supervised engine); \
       #check/#print/#reduce work") ""

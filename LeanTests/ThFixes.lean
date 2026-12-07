@@ -454,7 +454,7 @@ def breakdown (_ck : Check) : IO Unit := do
       return (← ThProv.loadAvg, out)
     for (n, xs) in rows do
       let (m, p) := ThProv.stats xs
-      IO.println s!"THFIX breakdown {w} × {h}: {n} {m.msFloatText} / {p.msFloatText} ms (load \
+      LeanTests.Support.say note!"THFIX breakdown {w} × {h}: {n} {m.msFloatText} / {p.msFloatText} ms (load \
         {load})"
     -- the frame's parts after the recipe job's answer to `m` (the theme switched to light)
     let (s1, ev?) ← pure (ThBudget.askedJob s0 [k 'm'] ThBudget.workAnswer)
@@ -469,7 +469,7 @@ def breakdown (_ck : Check) : IO Unit := do
       for (n, f) in parts do
         let a ← ThProv.timeRuns 5 (f sA)
         let b ← ThProv.timeRuns 5 (f s0)
-        IO.println s!"THFIX parts {w} × {h}: {n} after m {(ThProv.stats a).1.msFloatText} ms, \
+        LeanTests.Support.say note!"THFIX parts {w} × {h}: {n} after m {(ThProv.stats a).1.msFloatText} ms, \
           before {(ThProv.stats b).1.msFloatText} ms"
     -- the GUI shell's whole steps on the stub backend: the key's, then the next ones while the
     -- jobs answer (2 ms apart)
@@ -486,7 +486,7 @@ def breakdown (_ck : Check) : IO Unit := do
         sh := sh'.getD sh
         out := out.push t.msFloatText
         IO.sleep 2
-      IO.println s!"THFIX frames {w} × {h}: {c}: {out} ms"
+      LeanTests.Support.say note!"THFIX frames {w} × {h}: {c}: {out} ms"
 
 /-- A timing unit (under the timing lock): in the GUI shell on the stub backend at 2560 × 1440,
 the step that takes `m`, `o`, `C` or `s` costs at most 4 ms more than a step with no input (the
@@ -515,7 +515,7 @@ def shellTiming (ck : Check) : IO Unit := do
       out := out.push (c, (ThProv.stats diffs).1)
     return (← ThProv.loadAvg, out)
   for (c, d) in rows do
-    IO.println s!"  shell: {c} adds {d.msFloatText} ms to a step (load {load})"
+    LeanTests.Support.say note!"  shell: {c} adds {d.msFloatText} ms to a step (load {load})"
   LeanTests.Support.boundCheckAll ck
       "jobs: m, o, C and s add at most 4 ms to the GUI shell's step (the work runs in the tasks)"
     (rows.map fun (c, d) => (c.toString, d, Span.ofMs 4)) s!"load {load}"

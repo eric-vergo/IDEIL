@@ -369,7 +369,7 @@ def timing (check : Check) : IO Unit := do
   let body := (List.range 2000).map fun i =>
     if i % 2 == 0 then s!"-- $\\alpha_{i}$ and $x^2 + \\beta$ {i}" else s!"def d{i} : Nat := {i}"
   let txt := "\n".intercalate body
-  let mut res : Array String := #[]
+  let mut res : Array LeanTests.Support.Note := #[]
   let mut times : Array LeanTests.Support.Span := #[]
   for on in [false, true] do
     let s := (tui "/tmp/m1/T.lean" txt (on := on) (cols := 200) (rows := 60)).prepareFrame
@@ -386,13 +386,13 @@ def timing (check : Check) : IO Unit := do
       return k
     let one := all / n
     times := times.push one
-    res := res.push s!"{if on then "on" else "off"} {one.usText} µs"
-  IO.println
-      s!"keystroke frame (update + prepareFrame + render, 200×60, 2000 lines, ~50 formulas on \
-            screen): {", ".intercalate res.toList}"
+    res := res.push note!"{if on then "on" else "off"} {one.usText} µs"
+  LeanTests.Support.say
+      note!"keystroke frame (update + prepareFrame + render, 200×60, 2000 lines, ~50 formulas on \
+            screen): {LeanTests.Support.Note.join ", " res}"
   LeanTests.Support.boundCheck check
       "timing: a keystroke frame with the preview on stays under 9 ms" (times.getD 1 .zero)
-    (.ofMs 9) s!"{res}" (strict := true)
+    (.ofMs 9) (LeanTests.Support.Note.join ", " res) (strict := true)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

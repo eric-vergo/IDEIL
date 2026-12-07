@@ -347,7 +347,7 @@ value key changes (real and value probe and decode, ≤ 10 ms); the all-scene re
 provenance; the selection's reach (≤ 4 ms); a live resize's frame of the preview (as a colour
 edit); the window frame with the preview embedded, and what the embed adds to it (≤ 0.5 ms). -/
 def runTiming (ck : Check) : IO Unit := do
-  let mut lines : Array String := #[]
+  let mut lines : Array LeanTests.Support.Note := #[]
   for (w, h) in #[(1440, 900), (2560, 1440)] do
     let s0 := openAt w h .ideilDark
     let s0 := ThDesigner.withRecipe s0
@@ -394,17 +394,17 @@ def runTiming (ck : Check) : IO Unit := do
       let f ← ThProv.timeRuns 40 frame
       let g ← ThProv.timeRuns 40 bare
       return (← ThProv.loadAvg, #[a, b, c, d, e, f, g].map ThProv.stats)
-    let fmt (i : Nat) : String :=
-      let (a, b) := r.getD i (.zero, .zero); s!"{a.msFloatText} / {b.msFloatText} ms"
+    let fmt (i : Nat) : LeanTests.Support.Note :=
+      let (a, b) := r.getD i (.zero, .zero); note!"{a.msFloatText} / {b.msFloatText} ms"
     let added := (r.getD 5 (.zero, .zero)).1 - (r.getD 6 (.zero, .zero)).1
     let budget (ms : String) : String := s!" (p95 budget {ms} ms)"
-    lines := lines.push s!"timing ({w} × {h} pt, scene {pr.w} × {pr.h}, \
+    lines := lines.push note!"timing ({w} × {h} pt, scene {pr.w} × {pr.h}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, median / p95, load {load}): seed nudge {fmt 0}\
       {budget "4"}; probes on a value-key change {fmt 1}{budget "10"}; all-scene re-score \
       {fmt 2}; reach {fmt 3}{budget "4"}; live resize of the preview {fmt 4}{budget "4"}; \
       window frame {fmt 5}, without the embed {fmt 6}, the embed adds {added.msFloatText} ms \
       (budget 0.5 ms)"
-  for l in lines do IO.println l
+  for l in lines do LeanTests.Support.say l
   ck "composed preview timing reported" true ""
 
 /-- Every check of this module (`IDEIL_THEME_SUITES_ONLY=1`, `IDEIL_THEME_COMPOSE_ONLY=1`). -/

@@ -205,11 +205,11 @@ def keysKept (s : State) (k : Nat) (keep : Bool) : IO (Array Span) := do
 
 /-- Keystrokes at the end of the declarations file with and without each frame's state kept in a
 global reference: the medians (µs), for the bench and the timing unit's report. -/
-def keptReport (s : State) : IO String := do
+def keptReport (s : State) : IO LeanTests.Support.Note := do
   let e := at' s ⟨s.buf.lines.size - 2, 5⟩
   let a ← keysKept e 20 false
   let b ← keysKept e 20 true
-  return s!"a keystroke at the end {(median a).usText} µs; with the state kept in a global \
+  return note!"a keystroke at the end {(median a).usText} µs; with the state kept in a global \
     reference after each frame, as the test build's frame loop keeps it, {(median b).usText} µs"
 
 /-- Prints the phase table of the declarations file (`IDEIL_LARGE_FILE_CHROME_MEM=<frames>`: the
@@ -224,18 +224,18 @@ def bench : IO Unit := do
   -- outside
   if let some l := (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_PROFILE").bind String.toNat? then
     let s := declState 500000
-    IO.println (report s!"500,001 declarations, line {l}, 400 keys" (← keys s ⟨l - 1, 5⟩ 400))
+    LeanTests.Support.say (report s!"500,001 declarations, line {l}, 400 keys" (← keys s ⟨l - 1, 5⟩ 400))
     return
   let s := declState 500000
   for (w, p) in places s do
-    IO.println (report s!"500,001 declarations, {w}" (← keys s p 20))
+    LeanTests.Support.say (report s!"500,001 declarations, {w}" (← keys s p 20))
   let mid := at' s ⟨250000, 5⟩
   let eb ← enterBackspace mid 10
-  IO.println s!"Enter / Backspace in the middle: median {(median eb).usText} µs, \
+  LeanTests.Support.say note!"Enter / Backspace in the middle: median {(median eb).usText} µs, \
     max {(maxOf eb).usText} µs"
   let os := (← adoptChain mid 6).extract 1 6
-  IO.println s!"frames adopting the outline's answers: {os.map (·.usText)} µs"
-  IO.println s!"frames kept for scripts: {← keptReport s}"
+  LeanTests.Support.say note!"frames adopting the outline's answers: {os.map (·.usText)} µs"
+  LeanTests.Support.say note!"frames kept for scripts: {← keptReport s}"
 
 /-- 1. Keystrokes at line 400,000 against keystrokes at line 1: the whole frame and the screen with
 the targets at most 1.5 × (both grew with the symbols before the caret). -/
@@ -254,8 +254,8 @@ def placeChecks (check : Check) (s : State) : IO Unit := do
                  2 * tot b, 3 * tot near),
                ("large file of declarations: the screen and the targets of a keystroke at line \
                  400,000 cost at most 1.5 × those at line 1", 2 * scr b, 3 * scr near)]
-             detail := s!"{report "line 400,000" b}; {report "line 1" near}" }
-  IO.println s!"declarations, keystrokes by line: {m.detail}"
+             detail := note!"{report "line 400,000" b}; {report "line 1" near}" }
+  LeanTests.Support.say note!"declarations, keystrokes by line: {m.detail}"
   m.report check
 
 /-- 2. Enter and Backspace in the middle against typed characters there: at most 2 ×. -/
@@ -268,9 +268,9 @@ def lineChecks (check : Check) (s : State) : IO Unit := do
     let k := median ((a ++ c).map Phases.total)
     return { bounds := #[("large file of declarations: Enter and Backspace in the middle cost at \
                most 2 × a typed character there", median eb, 2 * k)]
-             detail := s!"Enter / Backspace median {(median eb).usText} µs, a character \
+             detail := note!"Enter / Backspace median {(median eb).usText} µs, a character \
                {k.usText} µs" }
-  IO.println s!"declarations, Enter and Backspace in the middle: {m.detail}"
+  LeanTests.Support.say note!"declarations, Enter and Backspace in the middle: {m.detail}"
   m.report check
 
 /-- 3. The frames adopting outline answers one after another (each replacing the outline before it,
@@ -286,8 +286,8 @@ def outlineChecks (check : Check) (s : State) : IO Unit := do
     return { bounds := #[("large file of declarations: a frame adopting the outline's answer (the \
                replaced outline freed elsewhere) costs at most 2 × a keystroke frame", median os,
                2 * k)]
-             detail := s!"adoption frames {os.map (·.usText)} µs, a keystroke {k.usText} µs" }
-  IO.println s!"declarations, the outline's answers adopted: {m.detail}"
+             detail := note!"adoption frames {os.map (·.usText)} µs, a keystroke {k.usText} µs" }
+  LeanTests.Support.say note!"declarations, the outline's answers adopted: {m.detail}"
   m.report check
 
 /-- A global reference, as the frame loop's `IdeilGui.Probe` keeps every state it draws. -/
@@ -314,9 +314,9 @@ def sharedChecks (check : Check) : IO Unit := do
                shared, so the frame that keeps it does not walk its symbols", 5 * theirs, mine)]
              states := #[("large file of declarations: the outline task's answer has the symbols \
                of a scan made here", ans.size == own.size)]
-             detail := s!"the task's answer stored in {theirs.usText} µs, one made here in \
+             detail := note!"the task's answer stored in {theirs.usText} µs, one made here in \
                {mine.usText} µs" }
-  IO.println s!"declarations, the outline answer's marking: {m.detail}"
+  LeanTests.Support.say note!"declarations, the outline answer's marking: {m.detail}"
   m.report check
 
 /-- The per-line caches' splices done in place (`Chars.insertAfter`, `Chars.deleteAt`) and the
@@ -391,7 +391,7 @@ def timing (check : Check) : IO Unit := do
   lineChecks check s
   outlineChecks check s
   sharedChecks check
-  IO.println s!"declarations, frames kept for scripts: {← keptReport s}"
-  IO.println s!"large file of declarations checks: {(← t0.elapsed).msText} ms"
+  LeanTests.Support.say note!"declarations, frames kept for scripts: {← keptReport s}"
+  LeanTests.Support.say note!"large file of declarations checks: {(← t0.elapsed).msText} ms"
 
 end LargeFileChrome

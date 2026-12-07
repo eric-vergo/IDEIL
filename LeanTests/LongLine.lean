@@ -183,15 +183,15 @@ def quoteKey (i : Nat) (_ : State) : Array Event := #[key (if i % 2 == 0 then .d
 def bench : IO Unit := do
   for n in [2000, 200000, 2000000] do
     let s := longState n
-    IO.println (LargeFileKeys.report s!"{n}: Down / Up over the long line"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: Down / Up over the long line"
       (← framesOn s 20 fun i _ => #[key (if i < 10 then .down else .up)]))
     let s5 := longState n ⟨10, 3⟩
-    IO.println (LargeFileKeys.report s!"{n}: a typed character on line 11"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: a typed character on line 11"
       (← framesOn s5 10 fun _ _ => #[key (.char 'x')]))
     let s0 := longState n ⟨0, 5⟩
-    IO.println (LargeFileKeys.report s!"{n}: a typed character on the long line"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: a typed character on the long line"
       (← framesOn s0 10 fun _ _ => #[key (.char 'x')]))
-    IO.println (LargeFileKeys.report s!"{n}: a horizontal wheel notch"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: a horizontal wheel notch"
       (← framesOn s 20 hwheel))
     let mut ps := #[]
     let mut st := s
@@ -199,12 +199,12 @@ def bench : IO Unit := do
       let (st', ph) ← frameWith (resizedGeom i st) (st.nowMs + 60) (resizeStep i)
       st := st'
       ps := ps.push ph
-    IO.println (LargeFileKeys.report s!"{n}: a live-resize step" ps)
-    IO.println (LargeFileKeys.report s!"{n}: a Search list frame (hits on the long line)"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: a live-resize step" ps)
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: a Search list frame (hits on the long line)"
       (← framesOn (searchState n) 10 searchWheel))
-    IO.println (LargeFileKeys.report s!"{n}: the infoview and Problems quoting it (Down / Up)"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: the infoview and Problems quoting it (Down / Up)"
       (← framesOn (quoteState n) 10 quoteKey))
-    IO.println (LargeFileKeys.report s!"{n}: a hover quoting it (a frame)"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n}: a hover quoting it (a frame)"
       (← framesOn (hoverState n) 10 fun _ _ => #[]))
 
 /-- One frame kind (`down`, `type`, `typeOn`, `typeMid`, `typeEnd` (on a non-ASCII line with
@@ -231,7 +231,7 @@ def profile (kind : String) (n k : Nat) (utf8 : Bool := false) : IO Unit := do
         ps := ps.push ph
       pure ps
     | _ => framesOn (longState n) k fun i _ => #[key (if i % 20 < 10 then .down else .up)]
-  IO.println (LargeFileKeys.report s!"{n}: {kind}" ps)
+  LeanTests.Support.say (LargeFileKeys.report s!"{n}: {kind}" ps)
 
 /-! ### What a user sees and does -/
 
@@ -540,8 +540,8 @@ def timing (check : Check) : IO Unit := do
     let small ← med 2000
     let mid ← med 200000
     let big ← med 2000000
-    let detail := s!"{small.usText} / {mid.usText} / {big.usText} µs"
-    IO.println s!"long line timing, {name}: {detail} at 2,000 / 200,000 / 2,000,000 characters"
+    let detail := note!"{small.usText} / {mid.usText} / {big.usText} µs"
+    LeanTests.Support.say note!"long line timing, {name}: {detail} at 2,000 / 200,000 / 2,000,000 characters"
     LeanTests.Support.boundCheck check
         s!"long line: {name} with 2,000,000 characters on screen within the keystroke \
       budget" big budgetUs detail
@@ -578,10 +578,10 @@ def typeTable : IO Unit := do
       (v.splitOn ",").filterMap (·.toNat?)).getD [20000, 200000, 2000000, 20000000]
   for n in sizes do
     for utf8 in [false, true] do
-      let mut row := s!"type on the line, {n} characters, {if utf8 then "non-ASCII" else "ASCII"}:"
+      let mut row : LeanTests.Support.Note := s!"type on the line, {n} characters, {if utf8 then "non-ASCII" else "ASCII"}:"
       for (nm, col) in [("start", 5), ("middle", n / 2), ("end", n)] do
-        row := row ++ s!" {nm} {(← typeOnMedian n col utf8).usText} µs"
-      IO.println row
+        row := row ++ note!" {nm} {(← typeOnMedian n col utf8).usText} µs"
+      LeanTests.Support.say row
 
 /-- With `IDEIL_LONG_LINE_BENCH=1`, prints the table and answers true (the test binary then stops);
 with `IDEIL_LONG_LINE_TYPE=1` prints `typeTable` likewise;

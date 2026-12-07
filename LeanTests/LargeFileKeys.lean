@@ -39,7 +39,7 @@ slows both alike; a check over its bound is measured up to twice more before it 
 namespace LargeFileKeys
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (Check Span Stamp)
+open LeanTests.Support (Check Span Stamp Note say)
 
 /-- The parity runner's file: `n` comment lines and a theorem. -/
 def bigLines (n : Nat) : Array String :=
@@ -119,9 +119,9 @@ def keysOn (s : State) (k : Nat) : IO (Array Phases) := do
 def keys (s : State) (p : Pos) (k : Nat) : IO (Array Phases) := keysOn (at' s p) k
 
 /-- A line of phase medians and the worst total (µs). -/
-def report (label : String) (ps : Array Phases) : String :=
+def report (label : String) (ps : Array Phases) : Note :=
   let m (f : Phases → Span) := (median (ps.map f)).usText
-  s!"{label}: total median {m Phases.total} µs, p90 {(p90 (ps.map Phases.total)).usText} µs, \
+  note!"{label}: total median {m Phases.total} µs, p90 {(p90 (ps.map Phases.total)).usText} µs, \
     max {(maxOf (ps.map Phases.total)).usText} µs \
     (update {m (·.update)}, prepare {m (·.prepare)}, screen {m (·.screen)}, \
     targets {m (·.targets)})"
@@ -136,7 +136,7 @@ def bench : IO Unit := do
   for n in [5000, 500000] do
     let s := bigState n
     for (w, p) in places s do
-      IO.println (report s!"{n} lines, {w}" (← keys s p 20))
+      say (report s!"{n} lines, {w}" (← keys s p 20))
 
 /-- The keystrokes of the large file `big` against those of the small file `small`, interleaved
 (the small file, the large file, the small file again), at the place `w`: four bounds (the median
@@ -163,7 +163,7 @@ def measureFrames (w : String) (small big : State) : IO LeanTests.Support.Measur
              (s!"large file: no run of slow keystroke frames in 500,001 lines at the {w} (over \
                10 × a 5,001-line frame: the outline is not scanned in the frame)",
                b.map Phases.total, sm.map Phases.total, 10, 2)]
-           detail := s!"{report "500,001 lines" b}; {report "5,001 lines" sm}" }
+           detail := note!"{report "500,001 lines" b}; {report "5,001 lines" sm}" }
 
 /-- 1. The keystroke frames of the large file against the small file's, at each place (a place
 whose numbers miss a bound is measured up to twice more). -/
@@ -172,7 +172,7 @@ def frameChecks (check : Check) (small big : State) : IO Unit := do
     -- placed once (the lines down to the caret lexed), so a try costs only its keys
     let (sp, bp) := (at' small ps, at' big pb)
     let r ← LeanTests.Support.measureTries 3 (measureFrames w sp bp)
-    IO.println s!"large file keystrokes, {w}: {r.detail}"
+    say note!"large file keystrokes, {w}: {r.detail}"
     r.report check
 
 /-- A shell on `st` after an edit (`changed`), dirty, with its recovery copy due at once. -/
@@ -201,7 +201,7 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
     let tB ← medianTime 5 (discard <| afterTick {} {} (editedShell big))
     return { bounds := #[("large file: after an edit the GUI shell does not serialize the buffer \
                for a crash handler", tB, 4 * tS + .ofMs 2)]
-             detail := s!"after an edit: 500,001 lines {tB.usText} µs, 5,001 lines \
+             detail := note!"after an edit: 500,001 lines {tB.usText} µs, 5,001 lines \
                {tS.usText} µs" }
   m.report check
   -- the recovery copy of a large tab is written by a task, with the tab's text
@@ -218,7 +218,7 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
     waitRecoveryWrites
     return { bounds := #[("large file: its recovery copy is written by a task", tB,
                4 * tS + .ofMs 2)]
-             detail := s!"the copy due: 500,001 lines {tB.usText} µs, 5,001 lines \
+             detail := note!"the copy due: 500,001 lines {tB.usText} µs, 5,001 lines \
                {tS.usText} µs" }
   m.report check
   let some rp ← Ideil.Project.Recovery.path? big.doc.path | check "recovery path" false ""; return
@@ -262,8 +262,8 @@ def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun 
     return { bounds := #[
                ("large file: Document.load costs at most 4 × reading the file", tL, 4 * tR),
                ("large file: the engine guard costs at most 4 × reading the file", tG, 4 * tR)]
-             detail := s!"read {tR.usText} µs, load {tL.usText} µs, engine guard {tG.usText} µs" }
-  IO.println s!"large file open: {m.detail}"
+             detail := note!"read {tR.usText} µs, load {tL.usText} µs, engine guard {tG.usText} µs" }
+  say note!"large file open: {m.detail}"
   m.report check
   let (_, b) ← Document.load p
   check "large file: Document.load gives its 500,001 lines" (b.lines.size == 500001) ""
@@ -273,10 +273,10 @@ def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun 
     let tG ← medianTime 3 (discard <| EngineBridge.guardEngine "embedded" p (lines? := b.lines))
     return { bounds := #[("large file: the engine guard of an opened tab costs under a tenth of \
                reading the file", 10 * tG, tR)]
-             detail := s!"read {tR.usText} µs, guard of the tab's lines {tG.usText} µs" }
+             detail := note!"read {tR.usText} µs, guard of the tab's lines {tG.usText} µs" }
   let (name, msg) ← EngineBridge.guardEngine "embedded" p (lines? := b.lines)
   let (name0, msg0) ← EngineBridge.guardEngine "embedded" p
-  IO.println s!"large file guard: {m.detail}"
+  say note!"large file guard: {m.detail}"
   m.report check
   check "large file: the engine guard of an opened tab gives the verdict of the guard that reads \
     the file" (name == name0 && msg == msg0) s!"{msg} / {msg0}"
@@ -297,9 +297,9 @@ def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun 
     let tB ← edits st true
     return { bounds := #[("large file: telling the engine bridge of an edit does not make the \
                next edit copy the tab's lines", tB, 2 * tA + .ofMs 2)]
-             detail := s!"20 edits {tA.usText} µs alone, {tB.usText} µs with the bridge told of \
+             detail := note!"20 edits {tA.usText} µs alone, {tB.usText} µs with the bridge told of \
                each" }
-  IO.println s!"large file edits and the bridge: {m.detail}"
+  say note!"large file edits and the bridge: {m.detail}"
   m.report check
   check "large file: the engine bridge marks the edit as waiting to be sent"
     (← br.loc.get).pending ""
@@ -321,7 +321,7 @@ def outlineChecks (check : Check) : IO Unit := do
     return { bounds := #[("large file: the outline task scans in the task, not while it is made",
                4 * t1.span t2, t0.span t1)]
              states := #[("large file: the outline task gives the scan's symbols", got)]
-             detail := s!"scan {(t0.span t1).usText} µs, runJob {(t1.span t2).usText} µs, \
+             detail := note!"scan {(t0.span t1).usText} µs, runJob {(t1.span t2).usText} µs, \
                {syms.size} symbols" }
   m.report check
 
@@ -335,6 +335,6 @@ def timing (check : Check) : IO Unit := do
   recoveryChecks check small big
   openChecks check
   outlineChecks check
-  IO.println s!"large file checks: {(← t0.elapsed).msText} ms"
+  LeanTests.Support.say note!"large file checks: {(← t0.elapsed).msText} ms"
 
 end LargeFileKeys
