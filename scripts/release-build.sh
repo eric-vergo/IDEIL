@@ -548,6 +548,9 @@ for p in sys.stdin.buffer.read().decode("utf-8", "replace").split("\0"):
     PATH=/usr/bin:/bin /bin/bash scripts/bundle-app.sh --test-only --out "$T/ba/dist" >"$T/ba/out-test.log" 2>&1)
   [ ! -e "$T/ba/calls" ] && /usr/bin/grep -q 'no .* to test' "$T/ba/out-test.log" \
     || { echo "selftest: bundle-app.sh --test-only lost its arguments when it re-executed"; bad=1; }
+  # a bundle's Source links: identity.sh names the commit, or says the tree is dirty
+  [[ "$(/bin/bash "$here/identity.sh" ref)" =~ ^(blob/[0-9a-f]{40}|dirty)$ ]] \
+    || { echo "selftest: identity.sh ref does not name where a bundle's Source links point"; bad=1; }
   # every untrusted step goes through pa_run (the sandbox): its commands appear nowhere else
   out="$("${PY[@]}" - "$0" <<'PY'
 import re, sys

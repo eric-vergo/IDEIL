@@ -19,6 +19,8 @@
 #   bash scripts/identity.sh srclinks DIR      point the Source links of the manual under DIR at
 #                                              the build's commit; print where they point
 #                                              (scripts/release-data.py srclinks)
+#   bash scripts/identity.sh ref               print where the Source links of a bundle of this
+#                                              checkout point: blob/<commit>, or dirty
 #   bash scripts/identity.sh links DIR         print where the manual under DIR links its source
 #
 # The identity: `<version> (commit <12 hex>[-dirty], source <12 hex>[, inputs <12 hex>],
@@ -80,7 +82,7 @@ SPECS=(Ideil.lean IdeilGui.lean Main.lean ProductMain.lean EngineMain.lean Engin
   proofs/lake-manifest.json 'manual/Manual/Figures/*.lean')
 
 # usage: print the header's usage lines and exit 2
-usage() { /usr/bin/sed -n '7,20p' "$0" >&2; exit 2; }
+usage() { /usr/bin/sed -n '7,25p' "$0" >&2; exit 2; }
 
 # dirty: status 0 when the source is not exactly HEAD's: a tracked file differs from HEAD, or a
 # file of the shipped source is untracked (it ships, but no commit holds it)
@@ -243,6 +245,9 @@ PY
   srclinks)
     [ $# -eq 2 ] || usage
     "${PY[@]}" "$here/release-data.py" srclinks "$2" "$(link_ref)" ;;
+  ref)
+    [ $# -eq 1 ] || usage
+    link_ref ;;
   links)
     [ $# -eq 2 ] || usage
     url="$(source_url "$2")"
