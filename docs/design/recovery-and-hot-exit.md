@@ -90,13 +90,18 @@ another system), the id is 16 random hex digits made once and kept, for this use
 `host/id` of the platform's cache folder (`~/Library/Caches/ideil/host/id` on macOS,
 `$XDG_CACHE_HOME/ideil/host/id` or `~/.cache/ideil/host/id` elsewhere; `Recovery.idFile`), whatever
 `IDEIL_HOME` and `IDEIL_CONFIG` say: nothing inside a synchronized settings folder can be specific to
-one computer, so the file is outside it. It is written to a temporary name and renamed into place only
-when nothing is there, so two processes that start at once keep one id. A file there that holds no
-id (upper-case digits, a wrong length, other text, nothing) is replaced once: it is renamed to a name
-of its own (only one process can), removed, and a new id is written as above; a good id that a
-process renamed this way because another wrote it after the first read is put back. So two
-processes that start at once on a damaged file still keep one id, and the log says once that the
-file held no id. A folder or a link at that name is never touched (no id can be kept then). The log
+one computer, so the file is outside it. Every start returns the id that the file holds when its
+decision ends, and once the file holds an id, no start replaces or removes it (`Recovery.storedHostId`).
+A new id is written to a temporary name of its own and renamed into place. Into an empty name the
+rename is exclusive, so it fails when anything is there. A file there that holds no id (upper-case
+digits, a wrong length, other text, nothing) is replaced only by the holder of a file lock (`flock`)
+on `.id.lock` beside it, and only after the holder read the file again while it held the lock
+(`Recovery.idStepLocked`); the log then says once that the file held no id. After each step the
+start reads the file again and returns what is there. The system gives a file lock back when its
+process ends in any way, a `SIGKILL` too, so a lock never blocks a later start, and the holder
+removes the temporary files that killed writes left (`.id.<hex>.tmp`). On a file system without
+file locks, a start writes only into an empty name and gives up on a damaged file. A folder or a link
+at that name is never touched (no id can be kept then). The log
 says once that the hardware id cannot be read and where the id is kept. When no id can be kept there (no home folder, a
 cache folder that cannot be written), the process takes a random id of its own, which other processes
 treat as another computer's (its copies are offered and never removed). So this computer's folders
@@ -550,9 +555,15 @@ diagnostics push always reaches the editor.
   type of their own would change every one of those places. The rule's limit (a path handed to a helper
   that names no recovery function) is stated above.
 - **A damaged computer-id file.** Leaving it (every start then takes a random id, and its copies pile
-  up as another computer's), or replacing it in place (two starts could each write their own id), or
-  renaming it aside exclusively and writing a new one exclusively (taken: one process sets it aside,
-  every start ends with the one id the file then holds).
+  up as another computer's); replacing it in place (two starts could each write their own id);
+  renaming it aside exclusively and writing a new one exclusively (rejected: a start that renamed it
+  aside on a stale read could move a good id that another start had written and returned, and then
+  remove it, so live instances carried ids the file no longer held; 16 starts at once failed this);
+  a lock file made with `O_EXCL` and a rule for stale locks by the holder's process id and start time
+  (rejected: breaking a stale lock is a second race, and a lock left by a killed start must wait for
+  the rule); a `flock` on a lock file beside the id, under which only the holder replaces a damaged
+  file after it read it again, and exclusive renames into an empty name (taken: the system releases
+  the lock when its process ends, and a good id is never replaced or removed by construction).
 - **Another computer's copies.** Removing them after the restore, as this computer's (that loses
   the text of a live instance on the other computer); asking at each start; a command that discards
   them; never changing them here (taken: the smallest behaviour that loses nothing, and the start
