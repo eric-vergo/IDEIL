@@ -65,5 +65,5 @@ expect 20000 page 1 url ~ /Proved-Properties/IdeilProofs-Core-Undo/
 web 1 eval (location.href = '../../framer/', 1)
 expect 20000 page 1 url ~ /framer/
 wait 2000
-expect page 1 js (() => { try { const d=document.querySelector('iframe').contentDocument; return !!d && d.body.textContent.includes('Only the pages under') } catch (x) { return false } })() = false
+expect page 1 js (() => { try { const d=document.querySelector('iframe').contentDocument; return !!d && d.body.textContent.includes('Only the pages in the folder') } catch (x) { return false } })() = false
 quit
