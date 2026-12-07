@@ -551,6 +551,7 @@ ideil_gui_inject3.o	U	_objc_msgSend$frame
 ideil_gui_inject3.o	U	_objc_msgSend$isFlipped
 ideil_gui_inject3.o	U	_objc_msgSend$mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:
 ideil_gui_inject3.o	U	_objc_msgSend$otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:
+ideil_gui_inject3.o	U	_objc_msgSend$performClose:
 ideil_gui_inject3.o	U	_objc_msgSend$postEvent:atStart:
 ideil_gui_inject3.o	U	_objc_msgSend$processInfo
 ideil_gui_inject3.o	U	_objc_msgSend$runMode:beforeDate:
@@ -710,6 +711,7 @@ ideil_gui_menu.o	U	___stack_chk_guard
 ideil_gui_menu.o	U	__objc_empty_cache
 ideil_gui_menu.o	U	_ideil_gui_background
 ideil_gui_menu.o	U	_ideil_gui_on_main
+ideil_gui_menu.o	U	_ideil_native_mark_commit
 ideil_gui_menu.o	U	_ideil_webview_key
 ideil_gui_menu.o	U	_lean_alloc_object
 ideil_gui_menu.o	U	_lean_alloc_small_object_core
@@ -2441,6 +2443,7 @@ ideil_native_window.o	U	_OBJC_METACLASS_$_NSWindow
 ideil_native_window.o	U	__objc_empty_cache
 ideil_native_window.o	U	_ideil_gui_background
 ideil_native_window.o	U	_ideil_native_keys_reset
+ideil_native_window.o	U	_ideil_native_mark_commit
 ideil_native_window.o	U	_ideil_native_queue_reset
 ideil_native_window.o	U	_ideil_native_view_new
 ideil_native_window.o	U	_objc_alloc
@@ -2810,11 +2813,14 @@ ideil_recdir.o	U	___stack_chk_fail
 ideil_recdir.o	U	___stack_chk_guard
 ideil_recdir.o	U	_close
 ideil_recdir.o	U	_fstat
+ideil_recdir.o	U	_gethostuuid
 ideil_recdir.o	U	_getuid
 ideil_recdir.o	U	_lean_alloc_object
 ideil_recdir.o	U	_lean_alloc_small_object_core
+ideil_recdir.o	U	_lean_dec_ref_cold
 ideil_recdir.o	U	_lean_decode_io_error
 ideil_recdir.o	U	_lean_internal_panic_overflow
+ideil_recdir.o	U	_lean_mk_string
 ideil_recdir.o	U	_lean_notify_assert
 ideil_recdir.o	U	_mkdirat
 ideil_recdir.o	U	_openat
@@ -2822,11 +2828,13 @@ ideil_recdir.o	U	_proc_pidinfo
 ideil_recdir.o	U	_read
 ideil_recdir.o	U	_renameat
 ideil_recdir.o	U	_unlinkat
+ideil_recdir.o	U	_uuid_unparse_lower
 ideil_recdir.o	D	_ideil_at_open_excl
 ideil_recdir.o	D	_ideil_at_read
 ideil_recdir.o	D	_ideil_at_rename
 ideil_recdir.o	D	_ideil_at_unlink
 ideil_recdir.o	D	_ideil_dir_hold
+ideil_recdir.o	D	_ideil_host_uuid
 ideil_recdir.o	D	_ideil_proc_start_us
 ideil_rmtree.o	U	___error
 ideil_rmtree.o	U	_close

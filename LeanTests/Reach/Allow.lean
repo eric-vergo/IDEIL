@@ -343,6 +343,9 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.copyFolders, .flat,
         "the instances' folders in IDEiL's own recovery folder, real folders by their exact name \
         pattern, links not followed"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.oddFolders, .flat,
+        "the folders of IDEiL's own recovery folder whose names are no instance's, one level, for \
+        the names of the copies they hold; links not followed"⟩,
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.releaseOwn, .flat,
         "this instance's own folder in the recovery folder, to remove it when it keeps no copy"⟩,
       ⟨`Ideil.Project.Ilean, `Ideil.Project.Ilean.packages, .flat,
