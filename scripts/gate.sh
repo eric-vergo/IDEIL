@@ -227,7 +227,7 @@ step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 
 step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
 step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
 step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/qa.sh --tools-selftest &&
-  bash scripts/fresh-binary.sh --selftest && bash scripts/release-build.sh --selftest &&
+  bash scripts/fresh-binary.sh --selftest && bash scripts/release-build.sh --selftest && bash scripts/fetch-packages.sh --selftest &&
   /usr/bin/python3 -I -S scripts/tree-export.py selftest &&
   bash scripts/crashdump-check.sh selftest &&
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&

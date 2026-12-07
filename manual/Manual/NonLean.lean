@@ -1777,6 +1777,21 @@ file := "Build-bundle-and-gate-scripts"
   `put`, `record`, `started`, `slot_holder`, `claim`, `release`, `lockdir`, `lock_busy`, `front`,
   `pace_ms`, `pace`, `want`, `drive`, `status`, `selftest`.
 
+: `scripts/fetch-packages.sh` (code)
+
+  Prepares the package folders that the proofs check reads, for a reader who checks a release from
+  a new clone of the public repository. For each git package of lake-manifest.json it makes a new
+  git repository with every object of the pinned revision and its history from the URL of the
+  manifest, completes a partial clone that Lake made for the same URL and revision, keeps a full
+  clone at that revision, and refuses any other folder. Then it checks the folders with the check
+  of the sealed build (`scripts/sealed-build.sh packages`). It is not part of the release and not
+  in the trusted base: the sealed build checks the packages itself.
+
+  Why not Lean: Shell, not Lean: it runs git before any Lean package of the checkout is present.
+
+  License: Apache-2.0. The file defines `fpgit`, `packages`, `size`, `prepare`, `run`, `checkout`,
+  `selftest`, `main`.
+
 : `scripts/proofs-check.sh` (code)
 
   The proofs gate (stage `proofs` of `scripts/qa.sh`). It runs the sealed build
