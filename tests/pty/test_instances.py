@@ -483,8 +483,8 @@ class TwoComputersTest(unittest.TestCase):
     def test_computers_whose_hardware_id_cannot_be_read_stay_apart(self):
         """Neither computer can read its hardware id (the test build's IDEIL_TEST_HOST_ID=unread), each has a home
         of its own: each folder still carries a computer's id (a random one kept in that home's cache folder, the
-        same at the next start), so B shows A's copy as another computer's and leaves it, and A's next start takes
-        its folder as its own."""
+        same at the next start), so B shows A's copy as another computer's and leaves it, and A's next start writes
+        under the same id."""
         def unread(name):
             """The environment of the computer `name`: an unreadable hardware id and a home of its own."""
             home = os.path.join(self.tmp, "user-" + name)
@@ -509,7 +509,11 @@ class TwoComputersTest(unittest.TestCase):
         self.assertTrue(self.has_copy("ONMACHINEA"), "B removed A's copy: %s" % self.texts())
         c = self.start(unread("a"))
         c.wait_for(r"ONMACHINEA")
-        self.assertNotIn("another computer's copy", c.text())
+        # A's next start carries the same id: its new folder is named with host_a, beside the earlier one
+        c.wait_until(lambda x: len([f for f in instance_folders(self.rdir)
+                                    if os.path.basename(f).split("-")[1] == host_a]) == 2,
+                     "A's new folder with the same id", 15)
+        self.assertTrue(os.path.isdir(os.path.join(self.rdir, names[0])), instance_folders(self.rdir))
 
     def test_a_folder_without_a_computers_id_counts_as_this_computers(self):
         """A copy in an older instance folder (no computer's id) of an ended process is restored and then removed
