@@ -887,7 +887,8 @@ def selftest_pty(d, lst):
     """The pty runner (tests/pty/run_par.py) on a planted suite: tests that fail once then pass: unmarked
     (FLAKY); marked, failed by a time bound (RETRIED); marked, failed by a state check, by a bound and a state
     check in two subtests, by a state check in a subtest and then a bound of the test, or by an exception that
-    names a bound (each FLAKY); one that always fails (FAIL); returns the faults found."""
+    names a bound (each FLAKY); one that always fails (FAIL); a test file's TMPDIR, its own under the run's folder,
+    removed with what a test left there; returns the faults found."""
     bad = []
     suite = os.path.join(d, "pty")
     os.makedirs(suite)
@@ -925,7 +926,11 @@ def selftest_pty(d, lst):
                 "    def test_always(self):\n"
                 "        self.fail('always')\n"
                 "    def test_fine(self):\n"
-                "        pass\n" % suite)
+                "        pass\n"
+                "    def test_tmpdir(self):\n"
+                "        t = os.environ.get('TMPDIR', '')\n"
+                "        open(os.path.join(D, 'tmpdir.txt'), 'w').write(t)\n"
+                "        open(os.path.join(t, 'ideil-stderr-1.log'), 'w').close()\n" % suite)
     with open(lst, "a", encoding="utf-8") as f:
         f.write("pty test_plant.Plant.test_marked* reason: the planted tests are marked\n")
     env = dict(os.environ, IDEIL_PTY_START=suite, IDEIL_TIMING_BOUND_LIST=lst, IDEIL_TEST_SLOTS="0")
@@ -943,6 +948,15 @@ def selftest_pty(d, lst):
             bad.append("pty runner: no %r in its output:\n%s" % (want, out[-1500:]))
     if p.returncode != 1:
         bad.append("pty runner: exit %d with a FLAKY and a FAIL test, want 1" % p.returncode)
+    # a test file's TMPDIR is its own, under the run's folder, and the runner removes it with what a test left there
+    try:
+        with open(os.path.join(suite, "tmpdir.txt"), encoding="utf-8") as f:
+            tmp = f.read()
+    except OSError:
+        tmp = ""
+    if (os.path.basename(tmp) != "test_plant" or not os.path.basename(os.path.dirname(tmp)).startswith("ideil-pty-tmp.")
+            or os.path.exists(tmp)):
+        bad.append("pty runner: the test file's TMPDIR %r is not its own under the run's folder, or is left" % tmp)
     return bad
 
 
