@@ -745,14 +745,15 @@ set_option maxRecDepth 1024 in
 `IDEIL_TEST_SHARD=k/n` runs one shard of them, `IDEIL_TEST_SHARD=timing` the timing units under the
 timing lock, `IDEIL_TEST_UNITS` the units it names. -/
 def main : IO UInt32 := LeanTests.Support.withScratch do
+  -- this executable started as a settings writer by the settings files' checks: first, before the
+  -- scratch folder (`disableHomeFiles`), which a writer that kills itself would leave behind
+  if let some code ← LeanTests.SettingsFiles.writerChild then return code
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- the test build's frame loop, as the scripted flows run it: presented frames are kept for the
   -- probes (`IdeilGui.Probe.wanted`), and no hook is read (the caller's `IDEIL_*` variables are
   -- not honoured; a check that needs a hook installs its own table and restores this one)
   Ideil.Rt.TestHooks.table.set (some { read := fun _ => pure none, names := #[] })
-  -- this executable started as a settings writer by the settings files' checks
-  if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
   if ← FarJump.benchesAsked then return 0
   if ← LongLine.benchAsked then return 0  -- the long-line table only

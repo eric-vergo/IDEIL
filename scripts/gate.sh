@@ -19,6 +19,9 @@
 #    untimed units in STUB_SHARDS shards side by side that claim them as they go, as qa.sh's
 #    `gui-<k>` stages run them, each under a home that must stay empty; the step fails when a shard
 #    fails or the claims do not cover every untimed unit (no retry: a shard holds no timing unit).
+#    Each shard runs with a TMPDIR of its own, which must hold no `ideil-<digits>-<digits>` folder
+#    (Ideil.Rt.IO.createTempDir's) when the shards end. Every time, also the step tmp-leak: the test
+#    mains that end with a failed check or an error leave no such folder either (tmp_leak).
 #    Each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
 #    piped into `tail` still fails when the command fails).
@@ -119,16 +122,21 @@ stub_suite() {
   rm -rf "$dir/claims"; mkdir -p "$dir"
   [ -f "$costs" ] || costs=""
   for k in $(seq 1 "$n"); do
+    # each shard's own TMPDIR (made here, removed below), so a folder left there is the shard's
+    rm -rf "$dir/tmp-$k"; mkdir -m 700 "$dir/tmp-$k"
     # the scratch home and its trust records first (as qa.sh), then the home that must stay empty
     bash -c 'source scripts/home-isolate.sh >/dev/null && "$@"' _ bash scripts/home-leak-check.sh env \
-      IDEIL_TEST_SHARD="$k/$n" IDEIL_TEST_CLAIMS="$dir/claims" ${costs:+IDEIL_TEST_COSTS="$costs"} \
-      IDEIL_TEST_UNIT_TIMES=1 "$bin" >"$dir/shard-$k.log" 2>&1 &
+      TMPDIR="$dir/tmp-$k/" IDEIL_TEST_SHARD="$k/$n" IDEIL_TEST_CLAIMS="$dir/claims" \
+      ${costs:+IDEIL_TEST_COSTS="$costs"} IDEIL_TEST_UNIT_TIMES=1 "$bin" >"$dir/shard-$k.log" 2>&1 &
     pids+=("$!")
   done
   for k in $(seq 1 "$n"); do
     if ! wait "${pids[$((k - 1))]}"; then
       bad=1; echo "stub-suite: shard $k/$n failed:"; grep -E '^(FAIL|  )' "$dir/shard-$k.log" | head -40
     fi
+    left="$(tmp_left "$dir/tmp-$k")"
+    [ -z "$left" ] || { bad=1; echo "stub-suite: shard $k/$n left temporary folders in its TMPDIR: $left"; }
+    rm -rf "$dir/tmp-$k"
   done
   total="$(sed -n 's/^units: [0-9]* claimed here of \([0-9]*\) untimed$/\1/p' "$dir"/shard-*.log | sort -u)"
   claimed="$(find "$dir/claims" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')"
@@ -136,6 +144,36 @@ stub_suite() {
     bad=1; echo "stub-suite: the shards claimed $claimed units of ${total:-an unknown number of} untimed"
   fi
   [ "$bad" = 0 ] && echo "stub-suite: $n shards, $claimed units, every check passed"
+  return "$bad"
+}
+
+# tmp_left <dir>: the names of the folders `ideil-<digits>-<digits>` (Ideil.Rt.IO.createTempDir's) directly in <dir>,
+# space-separated (empty: none)
+tmp_left() {
+  find "$1" -mindepth 1 -maxdepth 1 -type d -name 'ideil-*' 2>/dev/null | sed 's|.*/||' |
+    grep -E '^ideil-[0-9]+-[0-9]+$' | tr '\n' ' ' | sed 's/ $//'
+}
+
+# tmp_leak <dir>: the test mains that end with a failed check (a unit name that names no unit) or an error (a
+# malformed shard), each with a TMPDIR of its own under <dir> (made here, removed after), must leave no
+# `ideil-<digits>-<digits>` folder there (LeanTests/Support/Check.lean, withScratch); status 0 when none did
+tmp_leak() {
+  local dir="$1" bad=0 i=0 bin sel left
+  for run in "ideil-gui-test IDEIL_TEST_UNITS=NoUnitOfThisName" "ideil-gui-test IDEIL_TEST_SHARD=0/0" \
+      "ideil-test IDEIL_TEST_UNITS=NoUnitOfThisName"; do
+    i=$((i + 1)); bin="${run%% *}"; sel="${run#* }"
+    rm -rf "$dir/tmp-$i"; mkdir -p -m 700 "$dir/tmp-$i"
+    if bash -c 'source scripts/home-isolate.sh >/dev/null && "$@"' _ env TMPDIR="$dir/tmp-$i/" "$sel" \
+        ".lake/build/bin/$bin" >"$dir/run-$i.log" 2>&1; then
+      bad=1; echo "tmp-leak: $bin $sel passed, a failure was wanted"
+    elif ! grep -q 'IDEIL_TEST_' "$dir/run-$i.log"; then
+      bad=1; echo "tmp-leak: $bin $sel did not end on its selector: $(tail -2 "$dir/run-$i.log")"
+    fi
+    left="$(tmp_left "$dir/tmp-$i")"
+    if [ -n "$left" ]; then bad=1; echo "tmp-leak: $bin $sel left $left"
+    else echo "tmp-leak: $bin $sel left no temporary folder"; fi
+    rm -rf "$dir/tmp-$i"
+  done
   return "$bad"
 }
 
@@ -293,6 +331,7 @@ step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST
 # the whole stub suite, every time: a change to the loop, the reducer or the input path can break a check
 # in any module, which the units a change names do not reach
 step stub-suite stub_suite "$STUB_SHARDS" "$logs/stub-suite" ./.lake/build/bin/ideil-gui-test
+step tmp-leak tmp_leak "$logs/tmp-leak"
 cover "$SUITE_STAGES"
 # the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
