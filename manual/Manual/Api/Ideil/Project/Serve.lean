@@ -130,7 +130,11 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.answerHead}
 
+{apiDecl Ideil.Project.Serve.pageAnswer?}
+
 {apiDecl Ideil.Project.Serve.serveConn}
+
+{apiDecl Ideil.Project.Serve.chapterTargets}
 
 {apiDecl Ideil.Project.Serve.newToken}
 
@@ -151,6 +155,8 @@ tag := "api-Ideil.Project.Serve-defs"
 {apiDecl Ideil.Project.Serve.chapterKey}
 
 {apiDecl Ideil.Project.Serve.startChapter}
+
+{apiDecl Ideil.Project.Serve.Server.pageUrls}
 
 {apiDecl Ideil.Project.Serve.get?}
 

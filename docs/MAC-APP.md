@@ -115,13 +115,14 @@ A different digest means the scripts that judged this release are not the review
    statement as Lean printed it in the verdict's process in a box under a caption only the script
    writes, its docstring in a separate box marked as the authors' and not checked, and its axioms;
    no script), the
-   identity, `Info.plist` from a fixed key set with that version, the product check, the signature (the programs with the hardened runtime), `ideil
+   identity (in the GUI program also the release record: the digest of the chapter just written),
+   `Info.plist` from a fixed key set with that version, the product check, the signature (the programs with the hardened runtime), `ideil
    --verify-build` on a copy in the sandbox, and last the **final verification**: every program of the
    bundle and the terminal editor beside it is compared with the seal's normalised digest of its sealed
    file (the signature cut off and the identity slot reset) and its signature with the release's policy
    (its flags and entitlements), the data with the phase-A manifest, phase A's own folder with the same
    manifest, the bundle with its `BUILD-OUTPUTS.json`, every file of the chapter with the pages the
-   verdict gives; then
+   verdict gives, and the GUI program's release record with the digest of those pages; then
    the disk image is built, attached read-only and checked the same way. Only then it prints the commit
    hash, the sealed directory and its seal's digest, the identity, and the size and SHA-256 of the
    executable and of the image.
@@ -140,11 +141,14 @@ book, the fonts from phase A; the catalogue, the licences and the source from th
 blueprint site generator, a library that only the shared-runtime launcher loads, in its own process,
 built in phase A from its own pinned packages: the release checks that these are the bytes phase A
 wrote, not what they contain, and the proofs check says nothing about them. The pages under the
-manual's `Proved-Properties/`, which Help ▸ Proved Properties opens at an origin of its own that
-serves nothing else, are the release's own, written from the verdict, and only they carry the app's
-mark "Written by this build from its proof check" on the web tab; every other page of the manual is
-documentation, not a checked claim (a page can show a link named "Proved Properties" that goes
-elsewhere). Only the release carries this claim: the
+manual's `Proved-Properties/` are the release's own, written from the verdict; the release stamps
+their digest into the GUI program (after the identity in its identity slot), and the app serves them
+at an origin of its own, from memory, only when the pages of the running program's own bundle have
+that digest. The web tab draws the app's mark "Written by this build from its proof check" only on
+those pages, and in no other build (a bundle of a checkout, a test bundle, a development build,
+`IDEIL_DOCS`). Every other page of the manual is documentation, not a checked claim (a page can show
+a link named "Proved Properties" that goes elsewhere, or a check mark in its own content; only the
+mark in the tab's toolbar row is the app's). Only the release carries this claim: the
 gate's proofs stage runs in the developer's account beside unsandboxed tests, so its PASS is a
 development check, and the published site carries none.
 

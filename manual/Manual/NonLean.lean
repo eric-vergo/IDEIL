@@ -1289,7 +1289,9 @@ file := "Build-bundle-and-gate-scripts"
   Stale-binary guard of the test drivers. A binary of the build of the checkout is fresh when the
   trace of Lake says that no rebuild of its target is necessary. Another binary (a copy, or the
   binary of a bundle) is fresh when it has the content of a fresh GUI build. That is, it has the
-  same normalized sha256, at any time.
+  same normalized sha256, at any time. The program of a bundle is also fresh when its bundle was
+  built from the sources of the checkout as they are now (its source manifest and its output
+  manifest).
 
   The script caches a fresh verdict by the time of the binary, the commit and the diff. It caches
   the hash of a binary by its path, size and time. `GUI_DRIVE_STALE_OK`=1 runs a stale binary on
@@ -1299,7 +1301,7 @@ file := "Build-bundle-and-gate-scripts"
   shell scripts.
 
   License: Apache-2.0. The file defines `lake_fresh`, `normal`, `verdict`, `key`, `check`,
-  `selftest`.
+  `selftest`, `bundle_fresh`.
 
 : `scripts/gate-slot.py` (code)
 
@@ -1445,7 +1447,7 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `hook_names`, `documented_names`, `source_names`,
   `names_check`, `names_selftest`, `hook_sources`, `hook_symbols`, `check_binary`, `binaries_of`,
-  `static_check`, `static_selftest`, `launch_probe`.
+  `static_check`, `static_selftest`, `launch_probe`, `launch_isolate`, `launch_mode`.
 
 : `scripts/c-symbols.txt` (data)
 
@@ -1554,7 +1556,8 @@ file := "Build-bundle-and-gate-scripts"
   `tool_problems`, `selftest`, `deep`, `raises_os`, `main`, `run`, `usage`, `clear_user_flags`,
   `remove_entry`, `remove`, `sealed_version`, `segment_command`, `substitutions`, `orig_token`,
   `without_selftests`, `call_tokens`, `command_vars`, `in_case_pattern`, `toolchain_program`,
-  `python_problems`, `shell_option_words`, `form_problems`.
+  `python_problems`, `shell_option_words`, `form_problems`, `sed_program_ok`, `literal`,
+  `trusted_path`, `launched`, `trusted_names`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -1565,8 +1568,10 @@ file := "Build-bundle-and-gate-scripts"
   every value escaped, invisible characters shown, a docstring through a small Markdown subset of
   its own, each statement in its own box under a caption only the script writes, the authors' texts
   in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
-  captions prefixed), anchors made different, no script, nothing loaded. It also compares every
-  file of a chapter with the pages the verdict gives.
+  captions prefixed), anchors as Verso gives them (checked against the built manual), no script,
+  nothing loaded. It also compares every file of a chapter with the pages the verdict gives, prints
+  the digest of a chapter that the release stamps into the GUI program (its release record), and
+  checks that record against the chapter of a bundle.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
@@ -1574,7 +1579,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
   `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
   `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`, `neutral`,
-  `authors_box`, `anchors_of`.
+  `authors_box`, `anchors_of`, `anchors`, `chapter_pages`, `chapter_digest`, `slot_text`,
+  `record_of`, `record`.
 
 : `scripts/phase-a.sb` (code)
 

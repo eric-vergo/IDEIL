@@ -32,6 +32,16 @@ tag := "api-Ideil.Core.Version-defs"
 
 {apiDecl Ideil.identitySlot}
 
+{apiDecl Ideil.slotText}
+
+{apiDecl Ideil.chapterTag}
+
+{apiDecl Ideil.identityOf?}
+
+{apiDecl Ideil.provedChapterOf?}
+
 {apiDecl Ideil.identity?}
+
+{apiDecl Ideil.provedChapter?}
 
 {apiDecl Ideil.versionLine}

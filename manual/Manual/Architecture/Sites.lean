@@ -256,13 +256,19 @@ no script and no load. It refuses each other file there with 403
 ({name}`Ideil.Project.Serve.chapterAnswer`). The server compares real paths, so a request in a
 different letter case or through a link gets the same answer. The server sends these pages with
 `Cache-Control: no-store`. Help: Proved Properties opens the first page of the chapter directly
-({name}`Ideil.UI.RunHelp.provedPage`), at the chapter's own origin
-({name}`Ideil.Project.Serve.startChapter`). This second server has the same folders on a different
-port and token ({name}`Ideil.Project.Serve.Site.only`). It serves only the pages of the chapter, and
-it sends each other request to the same path on the server of the manual. A page of the manual can
-change its own address within its origin, but it cannot get an address of the chapter's origin.
-Thus the web tab shows its mark ({name}`Ideil.UI.chapterNote`) only when the last load of the tab
-ended at the chapter's origin ({name}`Ideil.UI.State.chapterShown`).
+({name}`Ideil.UI.RunHelp.provedPage`). Only in a release does it open the chapter at the chapter's
+own origin ({name}`Ideil.Project.Serve.startChapter`). The app starts this origin only when the
+pages of its own bundle have the digest that the release wrote into the program
+({name}`Ideil.Project.ProvedChapter.release`, {name}`Ideil.provedChapter?`). The module
+{module}`Ideil.Project.ProvedChapter` makes this decision and reads the pages. Then the app keeps
+these pages in memory. This second server has the same folders on a different port and token
+({name}`Ideil.Project.Serve.Site.only`). It answers each page of the chapter from memory, whatever
+the headers of the request ({name}`Ideil.Project.Serve.pageAnswer?`). It reads no file, and it sends
+each other request to the same path on the server of the manual. A page of the manual can change
+its own address within its origin, but it cannot get an address of the chapter's origin. Thus the
+web tab shows its mark ({name}`Ideil.UI.chapterNote`) only when the last load of the tab ended at
+the URL of a page of the chapter ({name}`Ideil.UI.State.chapterShown`). In every other build, the
+chapter opens on the server of the manual as an ordinary page, with no mark.
 
 *What a page can do.* Each response carries a content security policy
 ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`). It is defense

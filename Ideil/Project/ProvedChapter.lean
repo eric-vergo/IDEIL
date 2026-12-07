@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Version
+import Ideil.Project.ConfigDir
 import Ideil.Project.Docs
 import Ideil.Rt.SharedRuntime
 
@@ -123,8 +124,8 @@ def releaseAt (exe : System.FilePath) (record? docsEnv? : Option String)
   let some want := record? | return none
   if docsEnv?.isSome then return none
   let some own := ownManual? exe | return none
-  let some ownReal ← (try some <$> IO.FS.realPath own catch _ => pure none) | return none
-  let some real ← (try some <$> IO.FS.realPath manual catch _ => pure none) | return none
+  let some ownReal ← ConfigDir.realPath? own.toString | return none
+  let some real ← ConfigDir.realPath? manual.toString | return none
   if real != ownReal then return none
   let some pages ← pagesOf real | return none
   let d := digest pages
@@ -133,8 +134,8 @@ def releaseAt (exe : System.FilePath) (record? docsEnv? : Option String)
 /-- The chapter of this program (`releaseAt` with its own executable, its own release record and
 the environment), for the manual `manual`. -/
 def release (manual : System.FilePath) : IO (Option Chapter) := do
-  let some exe ← (try some <$> (IO.FS.realPath (← IO.appPath)) catch _ => pure none)
-    | return none
+  let some app ← (try some <$> IO.appPath catch _ => pure none) | return none
+  let some exe ← ConfigDir.realPath? app.toString | return none
   releaseAt exe Ideil.provedChapter? (← IO.getEnv "IDEIL_DOCS") manual
 
 /-- The request targets of the chapter's pages below the prefix `pre` (the token and the manual's

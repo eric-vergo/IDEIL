@@ -927,7 +927,7 @@ sign_one "$macos/IDEiL" Contents/MacOS/IDEiL && sign_one "$app" Contents/MacOS/I
 echo "   $(/usr/bin/du -sh "$app" | /usr/bin/cut -f1) $app; $(( $(/bin/date +%s) - t_c )) s"
 
 if [ "$flavour" = test ]; then
-  echo "release-build: OK $app (the test build: from this checkout's build folder, not covered by the claim)"
+  echo "release-build: OK $app (the test build: built in phase A's own copy of this checkout, not covered by the claim)"
   exit 0
 fi
 
