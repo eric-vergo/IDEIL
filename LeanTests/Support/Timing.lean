@@ -42,23 +42,32 @@ clock is the same reference as the plain spelling. No such constant refers to a 
 this module; none is unsafe, implemented by another function, bound to C or a `csimp`
 replacement, or refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the
 evaluators of `Lean`, outside the modules of `scripts/native-allow.txt` (which name no measured
-time); none is an instance of a class for the four types; and none refers to a clock source or to
-a sleep or a timer unless `scripts/clock-allow.txt` names its declaration with the reason. The
+time and declare no native code over any type); none is an instance of a class for the four types;
+and none refers to a clock source or to a timer source (a sleep, a timer, an observer of a task's
+end) unless `scripts/clock-allow.txt` names its declaration with the reason. The sources are every
+constant, of the toolchain and of IDEiL, from which a clock or a timer is reachable, whatever its
+name and its type. The
 static rule over the source text (`scripts/retry_rule.py`, `lean_clocks_outside_support`) is a
 fast first line; it also holds every function that a timing unit reaches to reading no clock at
 all.
 
 **What remains** is outside what either says: a check callback of the test's own handed to a
 bound, to `checkNote` or to `waitCheck`, which then sees the outcome or the detail's text; whether
-`measureTwice` retried; a count the test keeps itself (how often its wait's condition was asked);
-a wait of this module used as a timer (the work in a task, `waitUntil`, then the state read: the
-documented form of a wait for a state, which a slow machine fails as an ordinary check, never
-retried); a sleep in a declaration that `clock-allow.txt` names (each row says why it sleeps); a
-test that reads back its own output or log file; a time that another process reports (a child
-that prints one) or the time of a whole process measured from outside it; and a polymorphic
-function outside `LeanTests` compiled from unsafe code. A wait for a state uses `waitUntil`, which
-reads the clock here and returns nothing (the test reads the state afterwards), or `waitCheck`,
-which reports a wait that ended at its limit as a failed ordinary check.
+`measureTwice` retried; a count the test keeps itself (how often its wait's condition was asked, or
+a counter that a task increments while the work runs and that the test reads after it, with no
+observer of the task's end); a wait of this module used as a timer (the work in a task,
+`waitUntil`, then the state read: the documented form of a wait for a state, which a slow machine
+fails as an ordinary check, never retried); a second clock or sleep in a declaration that
+`clock-allow.txt` already names (rows are per declaration, so the reading of a row checks that the
+declaration holds no other one and takes no time from what its row names); a test that reads back
+its own output or log file; a time that another process reports (a child that prints one) or the
+time of a whole process measured from outside it; a polymorphic function outside `LeanTests`
+compiled from unsafe code; a clock reading that native code keeps in memory and another function
+gives back, when the native call graph does not see it and it is not listed by hand; and a wait
+that native code makes through Objective-C messages (the window's event poll). A wait for a state
+uses `waitUntil`, which reads the clock here and returns nothing (the test reads the state
+afterwards), or `waitCheck`, which reports a wait that ended at its limit as a failed ordinary
+check.
 
 The CPU time of the test process is read from `ps -o cputime=` (user plus system time, centiseconds
 on macOS and procps): a wall-clock bound measured the load (`50k first frame < 150 ms` failed at

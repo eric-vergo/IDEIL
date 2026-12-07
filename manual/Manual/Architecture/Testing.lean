@@ -777,23 +777,41 @@ reference as the plain name. The rule refuses these constants:
 * an unsafe constant, a constant with `implemented_by`, `extern` or `csimp` data, and a constant
   that refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the
   evaluators of Lean, outside the modules of {file}`scripts/native-allow.txt` (these modules name no
-  measured time);
+  measured time, and their native code does not take a type as a parameter);
 * an instance of a class for `Span`, `Stamp`, `SpanText` or `Note`;
-* a constant that refers to a clock source, or to a sleep or a timer, when
+* a constant that refers to a clock source, or to a timer source (a sleep, a timer, or a function
+  that tells if a task ended, such as `IO.hasFinished` and `IO.waitAny`), when
   {file}`scripts/clock-allow.txt` does not name its declaration with the reason.
 
-The clock sources come from the environment: the constants that the toolchain binds to its clocks
-in C, the file times, the `now` functions of `Std.Time`, and the clocks of IDEiL. The self-test
+The clock sources come from the environment, not from a list of names. A clock source is each
+constant of the toolchain or of IDEiL from which a clock is reachable through values, whatever its
+name and whatever its type. The clocks are a short list: the functions that the toolchain and IDEiL
+bind to clocks in C, and the fields that hold a file time. A call graph of the native code found
+these functions. The timer sources are the same for the sleeps, the timers and the functions that
+tell if a task ended. Two functions are not sources, and each has its reason in the rule
+(`exclusions`). Thus a wait of IDEiL that gives back a `Bool` or an `Option` is a source too. A row
+of {file}`scripts/clock-allow.txt` is for a whole declaration. The self-test
 (`ideil-reach clocks-selftest`) compiles planted modules in a scratch folder, and each plant must
 fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
 first line, and it also refuses a clock read in each function that a timing unit reaches.
 
-The rule does not see these things: a check callback of the test that a bound calls, a count that
-the test keeps itself, a wait of the support module that a test uses as a timer, the output or the
-log that a test reads back, a time that a different process gives, and a polymorphic function
-outside {file}`LeanTests/` that unsafe code implements. A wait for a state uses `waitUntil`, which
-reads the clock in the support module and returns nothing, or `waitCheck`, which makes a wait that
-ends at its limit a failed ordinary check.
+The rule does not see these things:
+
+* a check callback of the test that a bound calls;
+* a count that the test keeps itself, also a counter that a task increments while the work runs;
+* a wait of the support module that a test uses as a timer;
+* a second clock or sleep in a declaration that has a row (the reading of a row must check this);
+* the output or the log that a test reads back;
+* a time that a different process gives, and the time of a process that a test measures from
+  outside;
+* a polymorphic function outside {file}`LeanTests/` that unsafe code implements;
+* a clock reading that native code keeps in memory and that a different function gives back, when
+  the rule does not list that function, and a wait that native code makes through Objective-C
+  messages.
+
+A wait for a state uses `waitUntil`, which reads the clock in the support module and returns
+nothing, or `waitCheck`, which makes a wait that ends at its limit a failed ordinary check. A check
+that something did not occur comes after an event that shows the decision, not after a pause.
 
 Each Lean test main keeps its scratch files in one folder in `$TMPDIR` and removes it when it ends,
 also after a failed check or an error (`withScratch` in {file}`LeanTests/Support/Check.lean`). The

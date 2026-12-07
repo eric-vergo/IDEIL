@@ -427,7 +427,9 @@ the kinds of oracle. The design choices:
     `ptrAddrUnsafe`, `lcProof`, `unsafeIO`, `unsafeBaseIO`, `unsafeEIO` or an evaluator of `Lean` (every
     constant of the toolchain under `Lean` named `evalConst`, `evalConstCheck`, `evalExpr`, `evalExpr'`,
     `evalDecl` or `evalTerm`), unless `scripts/native-allow.txt` names the module; then no constant of
-    that module refers to a constant whose type names `Span`, `Stamp`, `SpanText` or `Note`. The one code
+    that module refers to a constant whose type names `Span`, `Stamp`, `SpanText` or `Note`, and none of
+    its native code takes a type as a parameter (`overAnyType`: a measured time could instantiate it
+    from another module). The one code
     Lean makes unsafe by itself in a test module, the run-time constructor index of an inductive type of
     that module (`I.ctorIdx._impl`, `fun x => getObjTagNat x`, referring to nothing else), is not a
     finding. A row whose module holds no native code is stale.
@@ -435,30 +437,48 @@ the kinds of oracle. The design choices:
     for one of the four types, a local instance too.
   * **clock**: no constant refers to a clock source unless `scripts/clock-allow.txt` names its
     declaration (file and fully qualified name) with the reason.
-  * **timer**: no constant refers to a sleep or a timer (`IO.sleep`, `dbgSleep`, libuv's timers) unless
+  * **timer**: no constant refers to a timer source (a sleep, a timer, an observer of a task's end:
+    `IO.sleep`, `dbgSleep`, libuv's timers, `IO.hasFinished`, `IO.getTaskState`, `IO.waitAny`) unless
     `scripts/clock-allow.txt` names its declaration. A sleep in a task beside the work is a timer without
-    a clock read (the task sets a flag after the sleep; the test reads the flag after the work), so every
-    sleep outside the support module is named and its reason read. A row that names no declaration with a
-    clock or a timer is stale.
-  The clock sources come from the environment, not from a list of names. The toolchain's runtime C
-  functions that read a clock and give the reading back were found from the toolchain itself:
-  `objdump -d -r` of `lib/lean/libleanrt.a`, `lib/lean/libleancpp.a` and `lib/libuv.a`, the call graph
-  from the branch relocations, every exported `lean_` function that calls a clock of the system
-  (`clock_gettime`, `mach_absolute_time`, `gettimeofday`, `std::chrono` `now`, `uv_hrtime`, `uv_uptime`,
-  `getrusage`, `stat`) directly or through one helper, each read; kept are those that give a reading back
-  (`lean_io_mono_ms_now`, `lean_io_mono_nanos_now`, `lean_get_current_time`,
-  `lean_io_get_num_heartbeats`, `lean_io_timeit`, `lean_uv_hrtime`, `lean_uv_uptime`,
-  `lean_uv_getrusage`); those that bound a wait of their own (`lean_task_get`, `lean_io_wait`) or keep
-  their own bookkeeping give none. The check takes the constants bound to these symbols, the fields of a
-  toolchain structure whose type is a file time (`IO.FS.Metadata.accessed`, `modified`), the
-  toolchain's functions whose name starts with `now` and that reach one of them (`Std.Time`'s
-  `Timestamp.now`, `PlainDateTime.now` and the others), the constants bound to IDEiL's C clocks
-  (`ideil_sys_mono_ns`, `ideil_proc_start_us`), and, to a fixed point, every constant outside the
-  toolchain and outside `LeanTests` that refers to a source and gives back a number or a time (a reading:
-  `Ideil.Rt.IO.monoMs` and `monoNanos`, `Recovery.nowSeconds` and `procStart`, `Embedded.nowNs`, the frame
-  trace's `stamp` and `liveStamp`, and the script driver's default `now`, which a call that leaves it out
-  takes). The timers are the constants bound to
-  `lean_dbg_sleep` and libuv's timer functions, and the toolchain's functions named `sleep` that reach
+    a clock read (the task sets a flag after the sleep; the test reads the flag after the work), and so is
+    a task that only spins, raced against the work with an observer, so every such reference outside the
+    support module is named and its reason read. A row that names no declaration with a clock or a timer
+    is stale. A row covers its whole declaration: a second clock or sleep added to a declaration that has
+    a row is not reported, so the reading of a row checks that the declaration holds no other one and
+    takes no time from what its row names.
+  The clock sources come from the environment, not from a list of names: they are every constant, of
+  the toolchain and of IDEiL alike, from which a clock primitive is reachable through values
+  (`ClockSources.of`, `reachingFrom`), whatever its name and whatever its type gives back, and the
+  timer sources are the same for the timer primitives. The search stops at the test modules (each test
+  helper has a row of its own) and at two exclusions, each with its reason (`exclusions`:
+  `Recovery.storedHostId`, whose pause only spaces its tries for a lock and which gives back an id or
+  none after a count of tries; `Rt.IO.writeDurable`, whose clock only names its own temporary file).
+  The primitives are a short list. The clock primitives are the constants bound to the C functions that
+  read a clock and give the reading back (the toolchain's `lean_io_mono_ms_now`,
+  `lean_io_mono_nanos_now`, `lean_get_current_time`, `lean_io_get_num_heartbeats`, `lean_io_timeit`,
+  `lean_uv_hrtime`, `lean_uv_uptime`, `lean_uv_getrusage`; IDEiL's `ideil_sys_mono_ns`,
+  `ideil_proc_start_us`, `ideil_proc_sample` and `ideil_native_stamps`), the fields of a toolchain
+  structure whose type is a file time (`IO.FS.Metadata.accessed`, `modified`) and IDEiL's fields of a
+  file time (`Rt.IO.Stat.mtimeSec`, `mtimeNsec`). The timer primitives are the constants bound to
+  `lean_dbg_sleep` and libuv's timer functions, to the observers of a task's end
+  (`lean_io_get_task_state`, `lean_io_wait_any`) and to IDEiL's wait with a time limit
+  (`ideil_pty_poll`). The C functions were found by a call graph of the native code: `objdump -d -r` of
+  the toolchain's `lib/lean/libleanrt.a`, `lib/lean/libleancpp.a` and `lib/libuv.a` and of the objects
+  built from `c/`, the calls read from the branch and page relocations, and every exported function from
+  which a clock of the system (`clock_gettime`, `mach_absolute_time`, `gettimeofday`, `std::chrono`
+  `now`, `uv_hrtime`, `uv_uptime`, `getrusage`, `proc_pidinfo`, `stat`) or a timed wait (`usleep`,
+  `nanosleep`, `poll`, `kevent`, `pthread_cond_timedwait`, `alarm`) is reachable, each read; kept are
+  those that give a reading or a wait's outcome back. Not kept: `lean_task_get` and `lean_io_wait`
+  (they bound a wait of their own), `ideil_gui_begin` and `ideil_gui_init` (a stamp kept for the frame
+  trace), `ideil_sig_install` and `ideil_term_enable_raw` (a handler that waits at the process's
+  exit). The graph does not see a reading that one function keeps in memory and another gives back:
+  `ideil_native_stamps` (the event queue's stamps) is listed by hand for that reason. So
+  `Std.Time.Timestamp.since`, `Std.Async.System.getHighResolutionTime` and `getUpTime`,
+  `Std.Async.Sleep.mk` and `wait`, a wait of the product that gives back a `Bool`, an `Option` or a
+  structure (`Rt.IO.runUngated`, `Embedded.waitIdle`, `AutoBlueprint.waitFor`), the GUI's frame loop
+  and a file's identity (`Rt.IO.Stat.fileId`, which holds its modification time) are sources: a test
+  declaration that refers to one has a row (398 rows; a row of this kind says which code it reaches
+  the clock or the timer through).
   one. The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
   libuv's modules), so a renamed runtime function fails it. Its plants, each compiled into a module of
   its own in a scratch folder, never part of the suite (`LeanTests/Reach/ClockPlants.lean`): a private
@@ -467,7 +487,11 @@ the kinds of oracle. The design choices:
   `csimp` replacement, an evaluation; an instance and a local instance for the measured types; a clock
   behind a name, inside an interpolated string, through a macro, `Std.Time`'s wall clock, the runtime's
   clock, the heartbeats, libuv's clock, `Recovery.procStart`; a file's modification time; a sleeping
-  task as a timer; a listed module that names a measured time; a stale row of each list. Each must be
+  task as a timer; a listed module that names a measured time; the toolchain's wrappers that the
+  reachability finds (`Timestamp.since`, `getHighResolutionTime`, `getUpTime`, `Sleep.mk` and `wait`),
+  a product wait whose result is no number, the native view's event times, a private declaration, an
+  instance that Lean names, a race of a spinning task against the work (`IO.hasFinished`,
+  `IO.waitAny`), native code over any type in a listed module; a stale row of each list. Each must be
   reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
   waits, a `partial def`, an inductive type with data, a `where` helper) must give nothing.
 - **The text rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so in
@@ -492,14 +516,19 @@ the kinds of oracle. The design choices:
   shell, `date`, the product, `lean`) gets whatever that process prints, a time too (the text rule finds
   the one exact form `cmd := "date"`), and the time of a whole process can be measured from outside it.
   What a test reads back from a file it wrote, from its own output or from a log. A count the test keeps
-  itself (how often its wait's condition was asked, how many times a loop ran). A wait of the support
-  module used as a timer (the work in a task, `waitUntil`, then the state read), which is the documented
-  form of a wait for a state: a slow machine makes it fail as an ordinary check, never retried. A sleep
-  in a declaration that `clock-allow.txt` names. A check callback of the test's own handed to a bound,
-  to `checkNote` or to `waitCheck`, or whether `measureTwice` retried. A polymorphic function outside
-  `LeanTests` compiled from unsafe code (the toolchain's safe functions are parametric; IDEiL's native
-  code is the reach gate's). Each takes a deliberate step that a review sees; the types and the rules
-  refuse the accidental bound in an ordinary check.
+  itself (how often its wait's condition was asked, how many times a loop ran, or a counter that a task
+  increments while the work runs and that the test reads after it, with no observer of the task's end).
+  A wait of the support module used as a timer (the work in a task, `waitUntil`, then the state read),
+  which is the documented form of a wait for a state: a slow machine makes it fail as an ordinary check,
+  never retried. A second clock or sleep in a declaration that `clock-allow.txt` already names (rows are
+  per declaration; the reading of a row checks for it). A check callback of the test's own handed to a
+  bound, to `checkNote` or to `waitCheck`, or whether `measureTwice` retried. A polymorphic function
+  outside `LeanTests` compiled from unsafe code (the toolchain's safe functions are parametric; IDEiL's
+  native code is the reach gate's). A clock reading that native code keeps in memory and another
+  function gives back, when it is not listed by hand, and a wait that native code makes through
+  Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
+  them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
+  bound in an ordinary check.
 - **Wall bounds outside the discipline** (17 rows of `scripts/clock-allow.txt`, each marked so): an
   elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
   unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
@@ -522,9 +551,16 @@ the kinds of oracle. The design choices:
   and uses the larger (`sampledAround`, `attemptLoad`): the average follows the machine's work with
   a delay of about a minute, so a reading after the attempt alone missed a burst that ended during
   it (a bound failed twice at a load of 7.86 read after the attempt, against a limit of 8).
-- Waits are by time, not by count of polls, and a terminal scenario's alarm is the larger of 90 s
-  and three times its longest `timeout` step: the alarm guards against hangs, the steps bound the
-  waits.
+- The support module's waits (`waitUntil`, `waitCheck`) and a terminal scenario's steps are bounded
+  by time; 38 waits in test modules are bounded by a count of polls instead (their rows of
+  `clock-allow.txt` say so), so a slow machine gives them less time, and each fails as an ordinary
+  check. A terminal scenario's alarm is the larger of 90 s and three times its longest `timeout` step:
+  the alarm guards against hangs, the steps bound the waits.
+- A check that something did not happen is read after a positive event that shows that the decision
+  was made, never after a pause, so that load cannot hide a late, wrong start:
+  `ExternalEngine.trust` reads the test build's record of starts after the refusal;
+  `WorkspaceTrust.bridge` checks the tab after the poll that takes the restart, with no op in flight
+  (the bridge starts an engine only from a poll, through an op).
 
 Two product rules are pinned by these checks. The terminal input decoder keeps a bracketed paste open
 until its end marker or 5 s of silence (`Ideil.Term.Input.pasteQuietMs`, `Ideil/Term/Input.lean`), so a
