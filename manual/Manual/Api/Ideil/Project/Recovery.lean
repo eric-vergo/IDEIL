@@ -32,6 +32,10 @@ shortTitle := "Project.Recovery"
 tag := "api-Ideil.Project.Recovery-types"
 %%%
 
+{apiDecl Ideil.Project.Recovery.IdLock}
+
+{apiDecl Ideil.Project.Recovery.IdState}
+
 {apiDecl Ideil.Project.Recovery.Instance}
 
 {apiDecl Ideil.Project.Recovery.Held}
@@ -87,7 +91,19 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.readHostId}
 
-{apiDecl Ideil.Project.Recovery.setAsideDamagedId}
+{apiDecl Ideil.Project.Recovery.idLockName}
+
+{apiDecl Ideil.Project.Recovery.isIdLeftover}
+
+{apiDecl Ideil.Project.Recovery.withIdLock}
+
+{apiDecl Ideil.Project.Recovery.writeId}
+
+{apiDecl Ideil.Project.Recovery.idState}
+
+{apiDecl Ideil.Project.Recovery.idRounds}
+
+{apiDecl Ideil.Project.Recovery.idStepLocked}
 
 {apiDecl Ideil.Project.Recovery.storedHostId}
 
