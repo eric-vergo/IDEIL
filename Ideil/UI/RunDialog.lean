@@ -142,7 +142,7 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
   | .pageDown | .pageUp =>
     if s.isGui then (s, #[]) else
     let mx := d.cellScrollMax s.cols s.rows
-    let page := max 1 ((d.rect s.cols s.rows).h - min (d.rect s.cols s.rows).h 3)
+    let page := max 1 (d.bodyRows (d.rect s.cols s.rows))
     let t := if k == .pageDown then min mx (d.scroll + page) else d.scroll - min d.scroll page
     put { d with scroll := t }
   | .enter | .char ' ' => s.dialogRun run d.selected

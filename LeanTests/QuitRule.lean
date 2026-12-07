@@ -303,6 +303,15 @@ def sizeChecks (check : Check) : IO Unit := do
       (hintShown q) s!"{screenRows q}"
     let (q2, _) := q.updateKey .pageDown
     check s!"quit dialog {cols}×{rows}: … also after Page Down" (hintShown q2) s!"{screenRows q2}"
+    -- Page Down through the whole list shows every item (a page is the rows the list has)
+    let mut qp := q
+    let mut seen : Array String := screenRows q
+    for _ in [0:40] do
+      qp := (qp.updateKey .pageDown).1
+      seen := seen ++ screenRows qp
+    let missing := (tabNames 40).filter fun n => !(seen.any fun r => (r.splitOn n).length > 1)
+    check s!"quit dialog {cols}×{rows}: Page Down reaches every item, none skipped"
+      missing.isEmpty s!"{missing}"
     check s!"quit dialog {cols}×{rows}: … and the buttons are drawn"
       ((screenRows q).any fun r => (r.splitOn "[Save All]").length == 2) s!"{screenRows q}"
   -- too small for one row of the list: said, Cancel alone
