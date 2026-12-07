@@ -223,10 +223,14 @@ def run (check : Check) : IO Unit := do
     let (r9, m9) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args false
     let c9 ← waitRun r9
     let live9 ← residentSession.get
-    -- (the session ends by itself after its idle time: a wait for that state)
-    LeanTests.Support.waitUntil (return (← residentSession.get).isNone) 10000
+    let alive9Now : IO Bool := match live9 with | some s => s.alive.get | none => pure true
+    -- (the session ends by itself after its idle time: a wait for that state. The watchdog takes
+    -- the session off `residentSession` before it closes its stdin and sends SIGTERM, so the
+    -- process can still be alive just after; the wait is for both)
+    LeanTests.Support.waitUntil
+      (return (← residentSession.get).isNone && !(← alive9Now)) 10000
     let after ← residentSession.get
-    let alive9 ← match live9 with | some s => s.alive.get | none => pure true
+    let alive9 ← alive9Now
     check "resident idle: the session ends after the idle time (no request)"
       (c9 == some 0 && m9 == "resident (new session)" && live9.isSome && after.isNone && !alive9)
           s!"{c9} {m9} {after.isSome} {alive9}"

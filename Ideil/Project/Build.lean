@@ -553,6 +553,9 @@ private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit :
   if (← s.current.get).isNone && now ≥ (← s.lastUse.get) + idle then
     let cur ← residentSession.get
     if cur.any (·.id == s.id) then
+      -- the session is taken off first, before its process ends: a build asked for in between
+      -- then starts a new session instead of being sent to one that is ending. The old process
+      -- is idle (no request runs), and a replaced session (`stopResident`) ends the same way
       residentSession.set none
       closeIn s
       try s.child.kill 15 catch _ => pure ()
