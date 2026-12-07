@@ -200,7 +200,8 @@ private unsafe def Note.textImpl (n : Note) : String := unsafeCast n
 
 instance : Append Note := ⟨fun a b => Note.mk (a.text ++ b.text)⟩
 /-- The note of the text `t` (a text with no span digits). The coercion from `String` unfolds to
-this function, so a test that makes a note from a string names no private constant of this module. -/
+this function, so a test that makes a note from a string names no private constant of this
+module. -/
 def Note.ofString (t : String) : Note := Note.mk t
 
 instance : Coe String Note := ⟨Note.ofString⟩

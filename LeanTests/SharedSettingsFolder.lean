@@ -118,8 +118,8 @@ def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       let y ← Ideil.Project.Recovery.hostIdFrom ""
       let now ← try pure (← IO.FS.readFile h).trimAscii.toString catch _ => pure ""
       let left := (← System.FilePath.readDir (h.parent.getD tmp)).map (·.fileName)
-      check s!"computer's id: a file with {what} is replaced once by a new id, which the next start \
-        reads"
+      check s!"computer's id: a file with {what} is replaced once by a new id, which the next \
+        start reads"
         (Ideil.Project.Recovery.goodHostId x && x == y && now == x && left == #["id"])
         s!"{x} {y} {now} {left}"
     -- two starts at once on one damaged file end with one id (many rounds, four starts each)

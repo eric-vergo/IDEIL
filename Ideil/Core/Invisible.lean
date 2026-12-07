@@ -188,10 +188,11 @@ def describe (c : Char) : String :=
   let nm := name c
   if nm.isEmpty then code c else s!"{code c} {nm}"
 
-/-- True if `c` is a default-ignorable code point of Unicode 15.0 (the `Default_Ignorable_Code_Point`
-property: U+00AD, U+034F, U+061C, U+115F–U+1160, U+17B4–U+17B5, U+180B–U+180F, U+200B–U+200F,
-U+202A–U+202E, U+2060–U+206F, U+3164, U+FE00–U+FE0F, U+FEFF, U+FFA0, U+FFF0–U+FFF8,
-U+1BCA0–U+1BCA3, U+1D173–U+1D17A and U+E0000–U+E0FFF): a character that shows as nothing. -/
+/-- True if `c` is a default-ignorable code point of Unicode 15.0 (the
+`Default_Ignorable_Code_Point` property: U+00AD, U+034F, U+061C, U+115F–U+1160, U+17B4–U+17B5,
+U+180B–U+180F, U+200B–U+200F, U+202A–U+202E, U+2060–U+206F, U+3164, U+FE00–U+FE0F, U+FEFF,
+U+FFA0, U+FFF0–U+FFF8, U+1BCA0–U+1BCA3, U+1D173–U+1D17A and U+E0000–U+E0FFF): a character that
+shows as nothing. -/
 def defaultIgnorable (c : Char) : Bool :=
   let n := c.toNat
   n == 0xAD || n == 0x34F || n == 0x61C || n == 0x115F || n == 0x1160 || n == 0x17B4 ||

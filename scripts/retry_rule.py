@@ -395,8 +395,8 @@ DECL = re.compile(r"^(?:@\[|theorem |lemma |def |private |protected |partial |no
 
 
 def lean_strip(text):
-    """Lean source with its comments and string literals blanked (a string, a raw one too, is `""` and blanks), so that line
-    breaks and columns are kept."""
+    """Lean source with its comments and string literals blanked (a string, a raw one too, is `""` and blanks), so
+    that line breaks and columns are kept."""
     out, i, n = [], 0, len(text)
     while i < n:
         if text.startswith("/-", i):

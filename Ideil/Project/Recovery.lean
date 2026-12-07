@@ -233,7 +233,8 @@ def setAsideDamagedId (f : System.FilePath) : IO Bool := do
   let aside := dir / s!".id.{← randomHostId}.damaged"
   try Ideil.Rt.IO.renameExclusive f aside catch _ => return false
   if (← readHostId aside).isSome then
-    try Ideil.Rt.IO.renameExclusive aside f catch _ => try Ideil.Rt.IO.remove aside catch _ => pure ()
+    try Ideil.Rt.IO.renameExclusive aside f
+    catch _ => try Ideil.Rt.IO.remove aside catch _ => pure ()
     return false
   try Ideil.Rt.IO.remove aside catch _ => pure ()
   return true

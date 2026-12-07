@@ -180,8 +180,8 @@ planted modules of `selftest`). -/
 def isTest (extra : Array Name) (m : Name) : Bool := (`LeanTests).isPrefixOf m || extra.contains m
 
 /-- The clock sources and the timers of `w` (the module doc). -/
-def ClockSources.of (w : World) (users : Std.HashMap Name (Array Name)) (extra : Array Name := #[]) :
-    ClockSources := Id.run do
+def ClockSources.of (w : World) (users : Std.HashMap Name (Array Name))
+    (extra : Array Name := #[]) : ClockSources := Id.run do
   let (rt, rtMiss) := boundTo w runtimeClockSymbols
   let (own, ownMiss) := boundTo w ideilClockSymbols
   let (tm, tmMiss) := boundTo w timerSymbols
@@ -341,7 +341,8 @@ def fileOf (m : Name) : String := "/".intercalate (m.components.map (·.toString
 
 /-- The rows of `scripts/clock-allow.txt` (`<file>\t<declaration>\t<reason>`; `#` comments and blank
 lines skipped), and the rows that are not of that form or are given twice. -/
-def readClockAllow (text : String) : Std.HashMap (String × String) String × Array String := Id.run do
+def readClockAllow (text : String) : Std.HashMap (String × String) String × Array String :=
+  Id.run do
   let mut rows : Std.HashMap (String × String) String := {}
   let mut bad := #[]
   for l in text.splitOn "\n" do
@@ -363,7 +364,8 @@ def readNativeAllow (text : String) : Std.HashMap String String × Array String 
     if l.trimAscii.isEmpty || l.startsWith "#" then continue
     match l.splitOn "\t" with
     | [f, why] =>
-      if why.trimAscii.isEmpty then bad := bad.push s!"native-allow.txt: a row without a reason: {l}"
+      if why.trimAscii.isEmpty then
+        bad := bad.push s!"native-allow.txt: a row without a reason: {l}"
       else if rows.contains f then bad := bad.push s!"native-allow.txt: a file given twice: {l}"
       else rows := rows.insert f why
     | _ => bad := bad.push s!"native-allow.txt: want <file>\t<reason>: {l}"
@@ -479,7 +481,8 @@ def check : IO UInt32 := do
   for p in all do IO.println p
   let per := ["private", "native", "instance", "clock", "timer"].map fun r =>
     s!"{r} {counts.getD r 0}"
-  IO.println s!"ideil-reach: clocks {if all.isEmpty then "PASS" else s!"FAIL ({all.size} problem(s))"} \
+  let verdict := if all.isEmpty then "PASS" else s!"FAIL ({all.size} problem(s))"
+  IO.println s!"ideil-reach: clocks {verdict} \
     ({modules.size} test modules in {roots.size + (if rest.isEmpty then 0 else 1)} environments; \
     findings: {", ".intercalate per}; {clock.size} rows of clock-allow.txt, {native.size} of \
     native-allow.txt)"

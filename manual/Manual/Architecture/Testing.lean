@@ -774,9 +774,10 @@ gate). It reads each constant that a test module declares, as the compiler sees 
 reference as the plain name. The rule refuses these constants:
 
 * a constant that refers to a private constant of the support module;
-* an unsafe constant, a constant with `implemented_by`, `extern` or `csimp` data, and a constant that
-  refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the evaluators of
-  Lean, outside the modules of {file}`scripts/native-allow.txt` (these modules name no measured time);
+* an unsafe constant, a constant with `implemented_by`, `extern` or `csimp` data, and a constant
+  that refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the
+  evaluators of Lean, outside the modules of {file}`scripts/native-allow.txt` (these modules name no
+  measured time);
 * an instance of a class for `Span`, `Stamp`, `SpanText` or `Note`;
 * a constant that refers to a clock source, or to a sleep or a timer, when
   {file}`scripts/clock-allow.txt` does not name its declaration with the reason.
@@ -787,20 +788,20 @@ in C, the file times, the `now` functions of `Std.Time`, and the clocks of IDEiL
 fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
 first line, and it also refuses a clock read in each function that a timing unit reaches.
 
-The rule does not see these things: a check callback of the test that a bound calls, a count that the
-test keeps itself, a wait of the support module that a test uses as a timer, the output or the log
-that a test reads back, a time that a different process gives, and a polymorphic function outside
-{file}`LeanTests/` that unsafe code implements. A wait for a state uses `waitUntil`, which reads the
-clock in the support module and returns nothing, or `waitCheck`, which makes a wait that ends at its
-limit a failed ordinary check.
+The rule does not see these things: a check callback of the test that a bound calls, a count that
+the test keeps itself, a wait of the support module that a test uses as a timer, the output or the
+log that a test reads back, a time that a different process gives, and a polymorphic function
+outside {file}`LeanTests/` that unsafe code implements. A wait for a state uses `waitUntil`, which
+reads the clock in the support module and returns nothing, or `waitCheck`, which makes a wait that
+ends at its limit a failed ordinary check.
 
 Each Lean test main keeps its scratch files in one folder in `$TMPDIR` and removes it when it ends,
 also after a failed check or an error (`withScratch` in {file}`LeanTests/Support/Check.lean`). The
 gate runs each shard of the stub suite with a `TMPDIR` of its own and fails when a shard leaves a
 temporary folder or a file of one process (`ideil-stderr-<pid>.log` and the like) there. The
-terminal runner ({file}`tests/pty/run_par.py`) gives each test file a `TMPDIR` of its own and removes
-it when the run ends. {file}`scripts/gui-drive.sh` gives each GUI run the `tmp/` folder of its scratch
-home. Thus a killed instance leaves no file in the shared temporary folder.
+terminal runner ({file}`tests/pty/run_par.py`) gives each test file a `TMPDIR` of its own and
+removes it when the run ends. {file}`scripts/gui-drive.sh` gives each GUI run the `tmp/` folder of
+its scratch home. Thus a killed instance leaves no file in the shared temporary folder.
 
 The load guard reads the 1-minute load average before and after each attempt of a timing unit, and
 uses the larger value (`sampledAround`). A latency bound checked outside the timing stages goes
