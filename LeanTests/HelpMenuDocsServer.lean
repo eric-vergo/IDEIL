@@ -348,29 +348,27 @@ private def releaseChapter (check : Check) : IO Unit := do
     let t ← IO.FS.realPath tmp
     let manual := t / "X.app" / "Contents" / "Resources" / "docs" / "html-multi"
     let exe := t / "X.app" / "Contents" / "MacOS" / "IDEiL"
-    for (rel, body) in [("index.html", "ROOT"), ("Proved-Properties/index.html", "FIRST"),
-        ("Proved-Properties/IdeilProofs-A/index.html", "GROUP A")] do
-      let f := manual / rel
-      if let some p := f.parent then IO.FS.createDirAll p
-      IO.FS.writeFile f body
+    let py (args : Array String) : IO String := do
+      let c ← Ideil.Rt.IO.spawnUngated
+        { cmd := "/usr/bin/python3", args := #["-I", "-S", "scripts/proved-pages.py"] ++ args,
+          stderr := .null }
+      let out ← match c.stdout? with | some h => h.readToEnd | none => pure .empty
+      discard <| c.wait
+      return (Ideil.Rt.IO.decodeLossy out).trimAscii.toString
+    -- the honest chapter, written by the release's script from the committed verdict
+    let other := t / "docs"
+    for m in [manual, other] do
+      IO.FS.createDirAll m
+      IO.FS.writeFile (m / "index.html") "ROOT"
+      discard <| py #["render", "manual/proved-chapter.json", "--origin", "release", "--into",
+        (m / "Proved-Properties").toString]
     let some pages ← pagesOf manual | do check "the chapter's pages are read" false ""; return
-    let py ← Ideil.Rt.IO.spawnUngated
-      { cmd := "/usr/bin/python3", args := #["-I", "-S", "scripts/proved-pages.py", "digest",
-          manual.toString], stderr := .null }
-    let out ← match py.stdout? with | some h => h.readToEnd | none => pure .empty
-    discard <| py.wait
     let want := digest pages
-    check "the digest is the one proved-pages.py digest prints (two pages)"
-      (pages.size == 2 && (Ideil.Rt.IO.decodeLossy out).trimAscii.toString == want) want
+    check "the digest of the whole honest chapter is the one proved-pages.py digest prints"
+      (pages.size > 10 && (← py #["digest", manual.toString]) == want) want
     let ok ← releaseAt exe (some want) none manual
     check "a release: its own bundle's manual, the stamped digest, no IDEIL_DOCS → the chapter"
-      (ok.any fun c => c.digest == want && c.pages.size == 2) ""
-    let other := t / "docs"
-    for (rel, body) in [("index.html", "ROOT"), ("Proved-Properties/index.html", "FIRST"),
-        ("Proved-Properties/IdeilProofs-A/index.html", "GROUP A")] do
-      let f := other / rel
-      if let some p := f.parent then IO.FS.createDirAll p
-      IO.FS.writeFile f body
+      (ok.any fun c => c.digest == want && c.pages.size == pages.size) ""
     let negs : List (String × IO (Option Chapter)) := [
       ("no release record (a bundle, a test bundle, a development build)",
         releaseAt exe none none manual),
@@ -383,20 +381,24 @@ private def releaseChapter (check : Check) : IO Unit := do
     for (what, act) in negs do
       check s!"no chapter: {what}" (← act).isNone ""
     let planted : List (String × String × IO Unit) := [
-      ("a page changed", "Proved-Properties/index.html", IO.FS.writeFile
-        (manual / "Proved-Properties" / "index.html") "FIRST forged"),
+      ("a page changed", "Proved-Properties/index.html", do
+        let f := manual / "Proved-Properties" / "index.html"
+        IO.FS.writeFile f ((← IO.FS.readFile f) ++ " ")),
       ("an extra file", "Proved-Properties/x.css", IO.FS.writeFile
         (manual / "Proved-Properties" / "x.css") ""),
       ("a link", "Proved-Properties/l", do
         discard <| Ideil.Rt.IO.runUngated
           { cmd := "/bin/ln", args := #["-s", other.toString,
               (manual / "Proved-Properties" / "l").toString] }),
-      ("a file beside a group's page", "Proved-Properties/IdeilProofs-A/x.html",
-        IO.FS.writeFile (manual / "Proved-Properties" / "IdeilProofs-A" / "x.html") "")]
+      ("a file beside a group's page", "Proved-Properties/IdeilProofs-Core-Text/x.html",
+        IO.FS.writeFile (manual / "Proved-Properties" / "IdeilProofs-Core-Text" / "x.html") "")]
     for (what, rel, plant) in planted do
       plant
       check s!"no chapter: {what}" (← releaseAt exe (some want) none manual).isNone ""
-      if rel == "Proved-Properties/index.html" then IO.FS.writeFile (manual / rel) "FIRST"
+      if rel == "Proved-Properties/index.html" then
+        let f := manual / rel
+        let txt ← IO.FS.readFile f
+        IO.FS.writeFile f (txt.dropEnd 1).toString
       else IO.FS.removeFile (manual / rel)
     check "the restored chapter is the release's again" (← releaseAt exe (some want) none manual).isSome
       ""
