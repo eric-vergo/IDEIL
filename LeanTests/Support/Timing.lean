@@ -14,18 +14,18 @@ percentiles, the least or the largest of spans: each result is a `Span` again, w
 and no equality, so no such operation maps "within the bound" to a value a test can recognise. A
 test can show a span, never compare one.
 
-**What the types guarantee.** Outside this module nothing turns a `Span` into a value a program
-can look at. Each of `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText` and the like) and
+**What the types guarantee.** Outside this module nothing turns a `Span` into a value a program can
+look at. Each of `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText` and the like) and
 `Note` (a text with span digits in it, `note!`) is the carrier of an `opaque` constant
-(`NonemptyType`, as Lean's `ST.Ref`): it has no constructor, no field, no recursor and no
-`casesOn`, and the kernel cannot unfold it. So no instance written or derived outside this module
-can decide anything about one: `deriving instance` (`Ord`, `DecidableEq`, `Hashable`, `BEq`,
-`Repr`, `ToString`, `Inhabited`, `Nonempty`, `TypeName`, `ToExpr`, `ToJson`) fails, `cases`,
-`match` and a structure update do not elaborate, a classical decision does not compile to code,
-and `decide` and `rfl` cannot reduce a carrier. The only functions that take one and give back
-something observable are the bounds (`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through
-the test's callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and
-the floor of a wait (`floorCheck`, an ordinary check), and a `Note` goes only to a check's detail
+(`NonemptyType`, as Lean's `ST.Ref`): it has no constructor, no field, no recursor and no `casesOn`,
+and the kernel cannot unfold it. So no instance written or derived outside this module can decide
+anything about one: `deriving instance` (`Ord`, `DecidableEq`, `Hashable`, `BEq`, `Repr`,
+`ToString`, `Inhabited`, `Nonempty`, `TypeName`, `ToExpr`, `ToJson`) fails, `cases`, `match` and a
+structure update do not elaborate, a classical decision does not compile to code, and `decide` and
+`rfl` cannot reduce a carrier. The only functions that take one and give back something observable
+are the bounds (`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through
+the test's callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and the
+floor of a wait (`floorCheck`, an ordinary check), and a `Note` goes only to a check's detail
 (`checkNote` and the bounds' `detail`) or to standard output (`say`), which returns nothing. So a
 comparison of a time, of its text or of anything made from them does not compile;
 `LeanTests/OpaqueTimes.lean` holds each such form as a `#check_failure`, and each derived instance
