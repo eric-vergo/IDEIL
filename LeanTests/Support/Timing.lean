@@ -22,8 +22,8 @@ can look at. Each of `Span`, `Stamp`, `SpanText` (a span's digits, `Span.msText`
 can decide anything about one: `deriving instance` (`Ord`, `DecidableEq`, `Hashable`, `BEq`,
 `Repr`, `ToString`, `Inhabited`, `Nonempty`, `TypeName`, `ToExpr`, `ToJson`) fails, `cases`,
 `match` and a structure update do not elaborate, a classical decision does not compile to code,
-and `decide` and `rfl` cannot reduce a carrier. The only functions that take one and give back something observable
-are the bounds (`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through
+and `decide` and `rfl` cannot reduce a carrier. The only functions that take one and give back
+something observable are the bounds (`boundCheck`, `boundCheckAll`, `loadBoundTime`, `Measured.report`: a check through
 the test's callback, its name `time bound exceeded: <name>` when it fails, `timeBoundWords`) and
 the floor of a wait (`floorCheck`, an ordinary check), and a `Note` goes only to a check's detail
 (`checkNote` and the bounds' `detail`) or to standard output (`say`), which returns nothing. So a
