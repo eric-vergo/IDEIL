@@ -148,7 +148,7 @@ private def chapter (check : Check) : IO Unit := do
   let url := "http://127.0.0.1:43000/t/"
   let ch := "http://127.0.0.1:43001/c/"
   let (g2, _) := evs g1 [.app (.docsServed (some url) "" [] ch)]
-  check "docsServed: the web tab opens on Proved-Properties/ at the chapter's origin (no other page)"
+  check "docsServed: the web tab opens on Proved-Properties/ at the chapter's origin"
     (g2.cur.kind.isWeb && g2.webTabs.any (·.url == ch ++ "Proved-Properties/") &&
       g2.site.chapterUrl? == some ch) s!"{g2.webTabs.map (·.url)}"
   let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"] ch)]
@@ -244,7 +244,8 @@ private def chapter (check : Check) : IO Unit := do
       for rel in ["", "index.html", "other/", "other/index.html", "Proved-Properties/x.js",
           "Proved-Properties/G/sub/", "missing/"] do
         let (q, tq) ← curlHead (chs.url ++ rel)
-        redirects := redirects && q == "302" && (tq.splitOn s!"Location: {srv.url}{rel}").length > 1 &&
+        redirects := redirects && q == "302" &&
+          (tq.splitOn s!"Location: {srv.url}{rel}").length > 1 &&
           (tq.splitOn "OTHER").length == 1 && (tq.splitOn "ROOT").length == 1
       check "chapter origin: every other path goes to the manual's server, and no other page shows"
         redirects ""

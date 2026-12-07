@@ -2609,7 +2609,8 @@ each run:
   new private directory. It writes only the tracked sources of the checked libraries into it, each
   file from its git blob. It accepts only Lean sources, the C sources of `c/` and a short list of
   files. It refuses a build folder, a hidden file and a compiled file, so the commit cannot bring
-  its own build output. The script makes the build folders itself, and they are empty. It puts each package that IDEiL requires there at its pinned revision,
+  its own build output. The script makes the build folders itself, and they are empty. It puts
+  each package that IDEiL requires there at its pinned revision,
   from the git objects of the package. Each program runs there with a clean environment and the
   pinned toolchain. Before a program of the toolchain runs, the script compares each file of the
   toolchain with its pinned digest (`scripts/toolchain-pins.txt`). Before and after the build, no
@@ -2638,7 +2639,8 @@ each run:
   under the caption \"Statement, as Lean printed it\". The docstrings are in a different box under
   the caption \"Description by the authors. Not checked.\" Help ▸ Proved Properties opens this
   chapter at an address of its own, and IDEiL shows its mark \"Written by this build from its proof
-  check\" only on those pages. As its last step, the release script compares each program of the bundle with its
+  check\" only on those pages. As its last step, the release script compares each program of the
+  bundle with its
   digest in the seal manifest, and each page of this chapter with the pages that the verdict
   gives.
 * The check says nothing about the generator library and the other data of the bundle, except

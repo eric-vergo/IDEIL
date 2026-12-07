@@ -28,7 +28,8 @@ proof check") between the history buttons and `Lean`, drawn by the app itself; o
 it shows neither.
 
 Each item is a named target (`targets`): `web:back`, `web:forward`, `web:reload`, `web:url`,
-`web:lean`, `web:browser`, `web:detach` and the chapter's mark `web:chapter`. The targets of the other group have a `2:` prefix
+`web:lean`, `web:browser`, `web:detach` and the chapter's mark `web:chapter`. The targets of the
+other group have a `2:` prefix
 (`web:2:back` and others), as `tab:2:<name>` for its tabs. With the editor split, the bar of each
 group ends at the border between the groups, so no bar covers the other.
 -/

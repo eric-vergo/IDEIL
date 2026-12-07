@@ -448,7 +448,8 @@ tag := "arch-testing-gates"
   * The scripts of the trusted phases go through a lint (the `tools` command of
     {file}`scripts/release-data.py`). Each program has its full path on the list of the trusted
     base. No script runs a string as code: no `trap` with a string, no shell or Python with `-c`,
-    no `awk` program that starts a command, and no `source` of a computed path. Python always runs with `-I -S`, so a file beside a trusted
+    no `awk` program that starts a command, and no `source` of a computed path. Python always runs
+    with `-I -S`, so a file beside a trusted
     script cannot replace a module of the standard library.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
