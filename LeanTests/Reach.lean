@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.Reach.Allow
+import LeanTests.Reach.Clocks
 import LeanTests.Reach.Plants
 import LeanTests.Reach.Theorems
 
@@ -50,19 +51,6 @@ process (`--group`): an imported environment stays mapped until its process ends
 open Lean
 
 namespace LeanTests.Reach
-
-/-- The module of a source file (`Ideil/Rt/IO.lean` is `Ideil.Rt.IO`). -/
-def moduleOfFile (f : String) : Name :=
-  (((f.dropEnd ".lean".length).toString.splitOn "/").foldl Name.str .anonymous)
-
-/-- The `.lean` files below `dir` (relative paths), sorted. -/
-partial def leanFilesIn (dir : System.FilePath) : IO (Array String) := do
-  let mut out := #[]
-  for e in ← dir.readDir do
-    if ← e.path.isDir then
-      unless e.fileName.startsWith "." do out := out ++ (← leanFilesIn e.path)
-    else if e.fileName.endsWith ".lean" then out := out.push e.path.toString
-  return out.qsort (· < ·)
 
 /-- The groups of modules to import together: each program root (a file named `…Main.lean`) on
 its own, with what it imports. -/
@@ -502,6 +490,12 @@ def run (args : List String) : IO UInt32 := do
   | "--group" :: files =>
     let w ← World.load sysroot (files.toArray.map moduleOfFile)
     for l in (analyse w classes).lines do IO.println l
+    return 0
+  | ["clocks"] => Clocks.check
+  | ["clocks-selftest"] => Clocks.selftest
+  | "--clocks-group" :: mods =>
+    let w ← World.load sysroot (mods.toArray.map String.toName)
+    for l in Clocks.lines w do IO.println l
     return 0
   | ["--reached", file] =>
     for l in ← Theorems.reachedLines sysroot (moduleOfFile file) do IO.println l
