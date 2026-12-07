@@ -87,6 +87,36 @@ def nameChecks (check : Check) : IO Unit := do
   check "names: this computer has an id (its hardware UUID can be read)"
     (Ideil.Project.Recovery.goodHostId me) me
 
+/-- When the hardware UUID cannot be read, the computer's id is a random one kept in its file
+(`Recovery.idFile`, here a scratch one), the same at each start; when that file cannot be written,
+each process has an id of its own; never empty. -/
+def unreadIdChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.idFileOverride.get
+  try
+    let f := tmp / "cache" / "host" / "id"
+    Ideil.Project.Recovery.idFileOverride.set (some f)
+    let a ← Ideil.Project.Recovery.hostIdFrom ""
+    let b ← Ideil.Project.Recovery.hostIdFrom ""
+    let kept ← try pure (← IO.FS.readFile f).trimAscii.toString catch _ => pure ""
+    let mode ← try pure (← f.metadata).byteSize catch _ => pure 0
+    check "computer's id: when the hardware UUID cannot be read, a random id kept in its file, the \
+      same at the next start"
+      (Ideil.Project.Recovery.goodHostId a && a == b && kept == a && mode == 17) s!"{a} {b} {kept}"
+    let me ← Ideil.Project.Recovery.hostIdFrom "0e5a-uuid"
+    check "computer's id: a hardware UUID that can be read gives its hash, as before"
+      (me == Ideil.Project.Recovery.hostIdOf "0e5a-uuid") me
+    -- a file that cannot be kept: a folder where the file should be
+    let g := tmp / "blocked" / "id"
+    IO.FS.createDirAll g
+    Ideil.Project.Recovery.idFileOverride.set (some g)
+    let c ← Ideil.Project.Recovery.hostIdFrom ""
+    let d ← Ideil.Project.Recovery.hostIdFrom ""
+    check "computer's id: when no id can be kept, each process gets a random one, never empty"
+      (Ideil.Project.Recovery.goodHostId c && Ideil.Project.Recovery.goodHostId d && c != d)
+      s!"{c} {d}"
+  finally
+    Ideil.Project.Recovery.idFileOverride.set saved
+
 /-- A copy of `file` (canonical path `canon`, root `root`) with the text `text`, written at `time`
 into the folder `f` (made when missing). -/
 def plant (f : System.FilePath) (canon root text : String) (time : Nat) : IO System.FilePath := do
@@ -343,6 +373,7 @@ def run (check : Check) : IO Unit := do
   let host ← Ideil.Project.Recovery.hostRef.get
   try
     nameChecks check
+    unreadIdChecks check
     oddChecks check
     orderChecks check
     foreignStartChecks check

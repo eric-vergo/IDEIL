@@ -8,6 +8,7 @@ import Ideil.Core.Hex
 import Ideil.Core.Path
 import Ideil.Project.Document
 import Ideil.Project.ConfigDir
+import Ideil.Project.CacheDir
 import Ideil.Rt.TestHooks
 import Ideil.UI.BackupText
 
@@ -157,6 +158,11 @@ header (`Backup.writer`).
 The computer's id (`hostId`) is 16 hex digits of the FNV-1a hash of the machine's hardware UUID
 (`gethostuuid`, `c/ideil_recdir.c`): stable on one computer, the same for every user and every
 settings folder, never stored, and not the UUID itself (the settings folder can be synchronized).
+When the UUID cannot be read (the system refuses, or a build for another system), the id is 16
+random hex digits made once and kept in a file of this user on this computer, outside the settings
+folder (`idFile`: the platform's cache folder, which no synchronized settings folder holds), and
+the log says so once. It is never empty, so a folder of this computer never looks like an older
+IDEiL's.
 
 At a start, the copies of this computer's instances that no longer run (`Instance.alive` false:
 the process is gone, or its id now names another process) are offered for restore, as are the
@@ -165,7 +171,10 @@ no instance's (`oddFolders`). The copies of a live instance of this computer are
 removed by another one. Whether an instance of another computer runs cannot be told here: its copies
 are offered for restore and never removed, set aside or written by this computer
 (`Instance.foreignTo`, `foreignCopy`). A folder of an older IDEiL, whose name has no computer's id,
-counts as this computer's. -/
+counts as this computer's: on a settings folder that two computers share, each of them takes it
+for its own, and may restore and remove its copies when its process id names no process here, so an
+older IDEiL that still runs on the other computer can lose such a copy. This IDEiL never writes
+such a folder. -/
 
 /-- `c/ideil_recdir.c`: this machine's hardware UUID as text (`""`: the system cannot tell). -/
 @[extern "ideil_host_uuid"] private opaque hostUuidRaw : IO String
@@ -184,14 +193,87 @@ def hostIdOf (uuid : String) : String :=
 /-- This computer's id, made once (`hostId`). -/
 initialize hostRef : IO.Ref (Option String) ← IO.mkRef none
 
-/-- This computer's id (`hostIdOf` its hardware UUID; `""` when the system cannot tell, and then
-this process's folders carry no computer's id, as an older IDEiL's). The test build's `hostId` hook
-gives another one when it is a `goodHostId`. The same for the life of the process. -/
+/-- Set by the test mains: the file of `idFile` instead of the one in the platform's cache
+folder. -/
+initialize idFileOverride : IO.Ref (Option System.FilePath) ← IO.mkRef none
+
+/-- The file that keeps this computer's id when its hardware UUID cannot be read: `host/id` in the
+platform's cache folder (`~/Library/Caches/ideil/host/id` on macOS, `$XDG_CACHE_HOME/ideil/host/id`
+or `~/.cache/ideil/host/id` elsewhere), whatever `IDEIL_HOME` and `IDEIL_CONFIG` say, because the
+settings folder can be synchronized between computers and this file must not be. `none` without a
+home folder. `idFileOverride` when set. -/
+def idFile : IO (Option System.FilePath) := do
+  if let some f ← idFileOverride.get then return some f
+  let dir := CacheDir.dirFor "host" none none (← Ideil.Rt.IO.homeDir?)
+    (← Ideil.Rt.IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX
+  return dir.map (· / "id")
+
+/-- 16 random lowercase hex digits (`IO.getRandomBytes`). -/
+def randomHostId : IO String := do
+  let bytes ← IO.getRandomBytes 8
+  return Ideil.Core.Hex.hexLower (bytes.foldl (fun n b => n * 256 + b.toNat) 0) 16
+
+/-- The id kept in the file `f` (`goodHostId`), or, when it holds none, a new random one
+(`randomHostId`) written there for this user only (the folder made with mode 0700, the file
+written to a temporary name with mode 0600, then renamed to `f` only when nothing is there, so two
+processes that start at once keep one id: the second reads the first's). `none` when no id can be
+kept there. -/
+def storedHostId (f : System.FilePath) : IO (Option String) := do
+  let readBack : IO (Option String) := do
+    match ← Ideil.Rt.IO.readControl f 64 with
+    | .ok b =>
+      let t := (Ideil.Rt.IO.decodeLossy b).trimAscii.toString
+      return if goodHostId t then some t else none
+    | _ => return none
+  if let some t ← readBack then return some t
+  try
+    let some dir := f.parent | return none
+    if let some up := dir.parent then Ideil.Rt.IO.mkdirAll up
+    unless ← Ideil.Rt.IO.isDir dir do
+      try Ideil.Rt.IO.mkdir dir 0o700 catch e => unless ← Ideil.Rt.IO.isDir dir do throw e
+    let id ← randomHostId
+    let tmp := dir / s!".id.{← randomHostId}.tmp"
+    Ideil.Rt.IO.writePrivate tmp (id ++ "\n")
+    try Ideil.Rt.IO.renameExclusive tmp f
+    catch _ => try Ideil.Rt.IO.remove tmp catch _ => pure ()
+    readBack
+  catch _ => return none
+
+/-- This computer's id when its hardware UUID reads as `uuid`: `hostIdOf uuid`, or, when `uuid` is
+empty (the system cannot tell), the id kept in `idFile` (`storedHostId`), else a random one for
+this process alone; the second case and the third are said once on standard error. Never empty. -/
+def hostIdFrom (uuid : String) : IO String := do
+  if !uuid.isEmpty then return hostIdOf uuid
+  let kept ← match ← idFile with
+    | some f => storedHostId f
+    | none => pure none
+  match kept with
+  | some t =>
+    IO.eprintln s!"ideil: this computer's hardware id cannot be read; its recovery folders carry \
+      the id kept in {(← idFile).getD ""}"
+    return t
+  | none =>
+    IO.eprintln "ideil: this computer's hardware id cannot be read and no id can be kept; this \
+      process's recovery folders carry an id of their own, which other processes treat as \
+      another computer's"
+    randomHostId
+
+/-- The value of the test build's `hostId` hook that stands for a hardware UUID that cannot be
+read. -/
+def unreadUuid : String := "unread"
+
+/-- This computer's id (`hostIdFrom` its hardware UUID: `hostIdOf` the UUID, or the id kept in
+`idFile` when the system cannot tell). The test build's `hostId` hook gives another one when it is
+a `goodHostId`, and `unreadUuid` reads the UUID as if the system could not tell. The same for the
+life of the process, and never empty. -/
 def hostId : IO String := do
   if let some h ← hostRef.get then return h
   let h ← match ← Ideil.Rt.TestHooks.get .hostId with
-    | some t => if goodHostId t then pure t else pure (hostIdOf (← hostUuidRaw))
-    | none => pure (hostIdOf (← hostUuidRaw))
+    | some t =>
+      if goodHostId t then pure t
+      else if t == unreadUuid then hostIdFrom ""
+      else hostIdFrom (← hostUuidRaw)
+    | none => hostIdFrom (← hostUuidRaw)
   hostRef.set (some h)
   return h
 
@@ -213,8 +295,7 @@ structure Instance where
   start : Nat
   /-- Eight lowercase hex digits, random. -/
   nonce : String
-  /-- The computer's id (`hostId`; `""`: none, a folder of an older IDEiL or a computer that cannot
-  tell its id). -/
+  /-- The computer's id (`hostId`; `""`: none, a folder of an older IDEiL). -/
   host : String := ""
 deriving BEq, Repr, Inhabited
 

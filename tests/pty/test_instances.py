@@ -480,6 +480,37 @@ class TwoComputersTest(unittest.TestCase):
         c = self.start(self.A)
         c.wait_for(r"ONMACHINEA")
 
+    def test_computers_whose_hardware_id_cannot_be_read_stay_apart(self):
+        """Neither computer can read its hardware id (the test build's IDEIL_TEST_HOST_ID=unread), each has a home
+        of its own: each folder still carries a computer's id (a random one kept in that home's cache folder, the
+        same at the next start), so B shows A's copy as another computer's and leaves it, and A's next start takes
+        its folder as its own."""
+        def unread(name):
+            """The environment of the computer `name`: an unreadable hardware id and a home of its own."""
+            home = os.path.join(self.tmp, "user-" + name)
+            os.makedirs(home, exist_ok=True)
+            return {"IDEIL_TEST_HOST_ID": "unread", "HOME": home}
+        a = self.start(unread("a"))
+        a.send_keys("-- ONMACHINEA ")
+        a.wait_until(lambda x: self.has_copy("ONMACHINEA"), "A's copy", 10)
+        names = [os.path.basename(f) for f in instance_folders(self.rdir)]
+        self.assertEqual(len(names), 1, names)
+        host_a = names[0].split("-")[1]
+        self.assertTrue(len(host_a) == 16 and all(c in "0123456789abcdef" for c in host_a), names)
+        with open(os.path.join(self.tmp, "user-a", "Library", "Caches", "ideil", "host", "id")) as f:
+            self.assertEqual(f.read().strip(), host_a)
+        self.kill(a)
+        b = self.start(unread("b"))
+        b.wait_for(r"ONMACHINEA")
+        b.wait_for(r"another computer's copy")
+        self.hot_exit(b)
+        hosts = sorted({os.path.basename(f).split("-")[1] for f in instance_folders(self.rdir)})
+        self.assertEqual(len(hosts), 2, hosts)
+        self.assertTrue(self.has_copy("ONMACHINEA"), "B removed A's copy: %s" % self.texts())
+        c = self.start(unread("a"))
+        c.wait_for(r"ONMACHINEA")
+        self.assertNotIn("another computer's copy", c.text())
+
     def test_a_folder_without_a_computers_id_counts_as_this_computers(self):
         """A copy in an older instance folder (no computer's id) of an ended process is restored and then removed
         by B, as on one computer."""
