@@ -485,6 +485,20 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.assertTrue(row.rstrip().endswith("│"), row)
         a.send_keys("<Esc>")
 
+    def test_joiners_in_a_word_stay_and_a_stray_one_shows_its_code(self):
+        """Two unsaved files: a Persian word whose letters a zero width non-joiner (U+200C) keeps
+        apart, and a name with a zero width space (U+200B): the quit dialog lists the word with its
+        joiner as it is (no code) and writes the space as its code, `⟨U+200B⟩`."""
+        word = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645.lean"
+        a = self.open_many([word, "a\u200bb.lean"], 120, 30)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 2 items:")
+        listed = self.listed_rows(a, 2)
+        self.assertIn("a⟨U+200B⟩b.lean", listed, listed)
+        self.assertFalse(any("⟨U+200C⟩" in x for x in listed), listed)
+        self.assertTrue(any(x.endswith(".lean") and "\u062e" in x for x in listed), listed)
+        a.send_keys("<Esc>")
+
     def test_a_combined_name_is_shortened_by_its_columns(self):
         """An unsaved file whose name is 70 letters each with a combining accent (75 columns, 145
         characters): the quit dialog shortens it to 60 columns, so 59 letters and `…` show (the

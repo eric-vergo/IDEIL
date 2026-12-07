@@ -498,6 +498,100 @@ def invisibleLabelChecks (check : Check) : IO Unit := do
   check "labels: a space other than U+0020 and a tab read differently from a space"
     (spaces == #["a b.lean", "a⟨U+00A0⟩b.lean", "a⟨U+0009⟩b.lean"]) s!"{spaces}"
 
+/-- The name that the visible form `v` (`Invisible.visibleName`) was made from: each `⟨U+XXXX⟩`
+read back as its character, every other character as itself; `none` when a `⟨` starts no code. -/
+def readBack (v : String) : Option String := Id.run do
+  let cs := v.toList.toArray
+  let mut out := ""
+  let mut i := 0
+  while h : i < cs.size do
+    let c := cs[i]
+    if c != '⟨' then
+      out := out.push c
+      i := i + 1
+      continue
+    -- a code: `U+`, hex digits, `⟩`
+    let mut j := i + 1
+    unless cs[j]? == some 'U' && cs[j + 1]? == some '+' do return none
+    j := j + 2
+    let mut n := 0
+    let mut digits := 0
+    while h2 : j < cs.size do
+      let d := cs[j]
+      let v? := if d.isDigit then some (d.toNat - '0'.toNat)
+        else if 'A' ≤ d && d ≤ 'F' then some (d.toNat - 'A'.toNat + 10) else none
+      let some x := v? | break
+      n := n * 16 + x
+      digits := digits + 1
+      j := j + 1
+    unless digits ≥ 4 && cs[j]? == some '⟩' do return none
+    out := out.push (Char.ofNat n)
+    i := j + 1
+  return some out
+
+/-- The visible form of a name keeps a presentation selector or a joiner inside a well-formed
+sequence and writes it as its code anywhere else: an emoji family, a flag, a keycap, a composed
+and a decomposed `é`, a Persian word with U+200C, a joiner at the end, a zero width space anywhere,
+bidirectional controls, a doubled joiner, a joiner beside a space. The form is one to one: every
+name of up to four characters from an alphabet of letters, emoji, joiners, selectors, the keycap
+mark, controls and the characters of a code is read back from its form (`readBack`), and no two
+of them give the same form. -/
+def visibleSequenceChecks (check : Check) : IO Unit := do
+  let vn := Ideil.Core.Invisible.visibleName
+  let fam := "👨\u200D👩\u200D👧"
+  let kept := #[("an emoji family", fam), ("a flag", "🇫🇷"),
+    ("a keycap", "#\uFE0F\u20E3"), ("a digit keycap", "1\uFE0F\u20E3"),
+    ("a heart on fire", "\u2764\uFE0F\u200D🔥"), ("a text heart", "\u2764\uFE0E"),
+    ("a composed é", "caf\u00E9"), ("a decomposed é", "cafe\u0301"),
+    ("a Persian word with U+200C", "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645"),
+    ("a Hindi word with U+200D", "\u0915\u094D\u200D\u0937")]
+  let changed := kept.filter fun (_, t) => vn t != t
+  check "visible names: a selector or a joiner inside a well-formed sequence stays as it is"
+    changed.isEmpty s!"{changed.map fun (w, t) => (w, vn t)}"
+  check "visible names: the composed and the decomposed é give different forms"
+    (vn "caf\u00E9" != vn "cafe\u0301") ""
+  let escaped := #[("a joiner at the end", "a\u200D", "a⟨U+200D⟩"),
+    ("a joiner after an emoji at the end", "👨\u200D", "👨⟨U+200D⟩"),
+    ("a joiner between two ASCII letters", "a\u200Db", "a⟨U+200D⟩b"),
+    ("U+200C between two ASCII letters", "a\u200Cb", "a⟨U+200C⟩b"),
+    ("a selector after a letter", "a\uFE0Fb", "a⟨U+FE0F⟩b"),
+    ("a selector after a digit without the keycap mark", "1\uFE0F", "1⟨U+FE0F⟩"),
+    ("a selector at the start", "\uFE0F👨", "⟨U+FE0F⟩👨"),
+    ("a zero width space between emoji", "👨\u200B👩",
+      "👨⟨U+200B⟩👩"),
+    ("a zero width space in a Persian word", "\u0645\u200B\u062E", "\u0645⟨U+200B⟩\u062E"),
+    ("U+200C twice", "\u0645\u200C\u200C\u062E", "\u0645⟨U+200C⟩⟨U+200C⟩\u062E"),
+    ("U+200C beside a space", "\u0645 \u200C\u062E", "\u0645 ⟨U+200C⟩\u062E"),
+    ("U+200C at the start", "\u200C\u0645", "⟨U+200C⟩\u0645"),
+    ("a right-to-left override", "\u202Eabc", "⟨U+202E⟩abc"),
+    ("a right-to-left mark between Persian letters", "\u0645\u200F\u062E",
+      "\u0645⟨U+200F⟩\u062E"),
+    ("a joiner after an escaped selector", "a\uFE0F\u200D🔥",
+      "a⟨U+FE0F⟩⟨U+200D⟩🔥")]
+  let wrong := escaped.filter fun (_, t, want) => vn t != want
+  check "visible names: a selector or a joiner outside a well-formed sequence, and every other \
+    invisible or bidirectional character, is written as its code"
+    wrong.isEmpty s!"{wrong.map fun (w, t, _) => (w, vn t)}"
+  -- one to one: every name of up to four characters of the alphabet is read back from its form
+  let abc : Array Char := #['a', '1', '#', ' ', '\u0645', '\u062E', '\u200C', '\u200D',
+    '\u200B', '\uFE0F', '\uFE0E', '\u20E3', '\u202E', Char.ofNat 0x1F468, '⟨', 'U', '+',
+    '0', 'C', '⟩']
+  let mut names : Array String := #[""]
+  let mut all : Array String := #[]
+  for _ in [0:4] do
+    names := names.flatMap fun n => abc.map (n.push ·)
+    all := all ++ names
+  let mut seen : Std.HashMap String String := {}
+  let mut bad := #[]
+  for n in all do
+    let v := vn n
+    unless readBack v == some n do bad := bad.push s!"{repr n} ↦ {repr v}"
+    if let some m := seen[v]? then bad := bad.push s!"{repr n} and {repr m} ↦ {repr v}"
+    seen := seen.insert v n
+    if bad.size > 5 then break
+  check s!"visible names: one to one over {all.size} names (each read back from its form, no two \
+    forms equal)" bad.isEmpty s!"{bad}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   let mut failed := 0
@@ -516,5 +610,6 @@ def run (check : Check) : IO Unit := do
   labelChecks check
   labelEdgeChecks check
   invisibleLabelChecks check
+  visibleSequenceChecks check
 
 end LeanTests.QuitRuleChecks
