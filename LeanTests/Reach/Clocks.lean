@@ -31,42 +31,50 @@ constant (`World.owners`).
   or `Note` (a local instance too).
 * **clock**: a constant refers to a clock source (`ClockSources`), and the declaration that
   holds it has no row in `scripts/clock-allow.txt`.
-* **timer**: a constant refers to a sleep or a timer of the toolchain (`IO.sleep` and the like),
-  and the declaration that holds it has no row in `scripts/clock-allow.txt`. A sleep that runs
-  beside other work (a task) is a clock without a clock read: a flag that the sleeping task sets
-  tells whether the work took longer.
+* **timer**: a constant refers to a timer source: a sleep, a timer or an observer of a task's end
+  (`IO.hasFinished`, `IO.waitAny`), and the declaration that holds it has no row in
+  `scripts/clock-allow.txt`. A sleep that runs beside other work (a task) is a clock without a
+  clock read: a flag that the sleeping task sets tells whether the work took longer. A task that
+  only spins, raced against the work and observed, is the same without a sleep.
 
 A row of `clock-allow.txt` that names no declaration with a clock or a timer is stale, and the
 check fails on it; so does a row of `native-allow.txt` that names no module of `LeanTests`.
 
 ## The clock sources
 
-`ClockSources.of` finds them in the environment; no name is written by hand except the C symbols
-below.
+`ClockSources.of` finds them in the environment, from a short list of primitives: the clock
+sources and the timer sources are every constant, of the toolchain and of IDEiL alike, from which a
+primitive is reachable through values (`World.reach`, `reachingFrom`), whatever its name and
+whatever its type gives back. The search stops at the test modules (their own helpers each need a
+row) and at `exclusions`, each of which has its reason there.
 
-* The toolchain's C functions that read a clock and give the reading back, by their symbols
-  (`runtimeClockSymbols`), and the Lean constants bound to them (`@[extern]`). The list was made
-  from the toolchain's own runtime: `objdump -d -r` of `lib/lean/libleanrt.a`,
-  `lib/lean/libleancpp.a` and `lib/libuv.a`, the call graph read from the branch relocations, and
-  every exported `lean_` function that calls a clock of the system (`clock_gettime`,
-  `mach_absolute_time`, `gettimeofday`, `std::chrono` `now`, `uv_hrtime`, `uv_uptime`,
-  `getrusage`, `stat`) directly or through one helper, each read and kept when the reading is
-  given back to Lean code (the monotonic clock, the wall clock, the run's heartbeats, the
-  file times, the time of an action written to standard error, the CPU times). The functions that
-  use a clock only to bound a wait of their own (`lean_task_get`, `lean_io_wait`) give no reading
-  and are not sources. `selftest` requires each symbol to be bound by a constant of the toolchain.
-* The fields of a structure of the toolchain whose type is a file time (`IO.FS.SystemTime`):
-  `IO.FS.Metadata.accessed` and `modified`.
-* Every constant of the toolchain whose last name component starts with `now` and from which a
-  source above is reachable (`Std.Time.Timestamp.now`, `Std.Time.PlainDateTime.now` and the like).
-* IDEiL's own clocks: the constants bound to the C symbols of `c/` that read a clock
-  (`ideilClockSymbols`), and, to a fixed point, every constant outside the toolchain and outside
-  `LeanTests` whose value refers to a source and that gives back a reading (`givesReading`: a
-  number or a time, under a monad): `Ideil.Rt.IO.monoMs`, `Recovery.nowSeconds`, the script
-  driver's default `now` (which a call that leaves it out takes) and the like.
+* The clock primitives: the toolchain's C functions that read a clock and give the reading back,
+  by their symbols (`runtimeClockSymbols`), bound by `@[extern]`; IDEiL's own (`ideilClockSymbols`);
+  the fields of a structure of the toolchain whose type is a file time (`IO.FS.SystemTime`:
+  `IO.FS.Metadata.accessed` and `modified`); and IDEiL's fields of a file time
+  (`ideilFileTimeFields`).
+* The timer primitives: the toolchain's sleeps and timers (`timerSymbols`), the observers of a
+  task's end (`observerSymbols`), and IDEiL's waits with a time limit (`ideilTimerSymbols`).
 
-The sleeps and timers (`timerSymbols`, and the constants of the toolchain from which one is
-reachable and whose last name component is `sleep`) are a group of their own.
+The lists of C symbols come from a call graph of the native code: `objdump -d -r` of the
+toolchain's `lib/lean/libleanrt.a`, `lib/lean/libleancpp.a` and `lib/libuv.a`, and of the objects
+built from `c/`, the calls read from the branch and page relocations, and every exported function
+from which a clock of the system (`clock_gettime`, `mach_absolute_time`, `gettimeofday`,
+`std::chrono` `now`, `uv_hrtime`, `uv_uptime`, `getrusage`, `proc_pidinfo`, `stat`) or a wait with
+a time (`usleep`, `nanosleep`, `poll`, `kevent`, `pthread_cond_timedwait`, `alarm`) is reachable,
+each read and kept when the reading or the wait's outcome is given back to Lean code. Of IDEiL's
+functions that the graph finds, these give nothing back and are not sources: `ideil_gui_begin`
+and `ideil_gui_init` (a stamp kept for the frame trace), `ideil_sig_install` and
+`ideil_term_enable_raw` (a handler that waits at the process's exit). The graph does not see a
+reading kept in memory and given back by another function: `ideil_native_stamps` gives back the
+times that the event queue stamped, and is listed by hand. The functions that use a clock only to
+bound a wait of their own (`lean_task_get`, `lean_io_wait`) give no reading and are not sources.
+`selftest` requires each symbol to be bound by a constant of the toolchain or of IDEiL.
+
+So `Std.Time.Timestamp.since`, `Std.Async.System.getHighResolutionTime`, `Std.Async.Sleep.mk`, a
+product wait that gives back a `Bool` or an `Option` after a time limit (`Rt.IO.runUngated`,
+`Embedded.waitIdle`), the GUI's frame loop and a file's identity (`Rt.IO.Stat.fileId`, which holds
+its modification time) are sources: a test declaration that refers to one has a row.
 
 ## What it does not see
 
@@ -77,11 +85,17 @@ reachable and whose last name component is `sleep`) are a group of their own.
   to standard output (`say`) and to a check's detail, and a test that reads its own log reads
   them.
 * A count kept by the test itself: how often its wait's condition was asked, how many times a
-  loop ran. A loop that counts its own sleeps holds a reference to `IO.sleep` and needs a row.
+  loop ran, or a counter that a task increments while the work runs and that the test reads after
+  it, with no observer of the task's end. A loop that counts its own sleeps holds a reference to
+  `IO.sleep` and needs a row.
+* A second clock or sleep in a declaration that already has a row: rows are per declaration, so
+  the reading of a row checks that the declaration holds no other one and takes no time from what
+  its row names.
 * What a polymorphic function outside `LeanTests` does with a value: a function of IDEiL or of a
   package that is safe in its type and compiled from unsafe code could read a carrier. The
   toolchain's safe functions are parametric; the native code of IDEiL is the reach gate's
-  (`LeanTests/Reach.lean`, the `implemented_by` and `extern` inventory).
+  (`LeanTests/Reach.lean`, the `implemented_by` and `extern` inventory). Inside `LeanTests`, a
+  module of `native-allow.txt` may declare no native code over any type (`overAnyType`).
 * A wait of the support module (`waitUntil`) used as a timer: the work in a task, the wait, then
   the state read. That is the documented form of a wait for a state; a slow machine makes it
   fail as an ordinary check, which is never retried.
@@ -132,11 +146,40 @@ def timerSymbols : Array (String × String) :=
     ("lean_uv_timer_next", "a libuv timer"),
     ("lean_uv_timer_reset", "a libuv timer")]
 
-/-- The C symbols of `c/` that read a clock and give the reading back to Lean code, each with what
-it reads. -/
+/-- The C symbols of the toolchain's runtime that tell whether a task has ended without waiting
+for it: a test that races a task against its work with one of them (a task that spins and the work)
+has a timer without a clock read. -/
+def observerSymbols : Array (String × String) :=
+  #[("lean_io_get_task_state", "the state of a task now (IO.getTaskState, IO.hasFinished): a race"),
+    ("lean_io_wait_any", "the first of several tasks to end (IO.waitAny): a race")]
+
+/-- The C symbols of `c/` that read a clock, or hold a clock's reading, and give it back to Lean
+code, each with what it reads (how the list was made: the module doc). -/
 def ideilClockSymbols : Array (String × String) :=
   #[("ideil_sys_mono_ns", "the monotonic clock (c/ideil_sys.c)"),
-    ("ideil_proc_start_us", "when a process started (c/ideil_recdir.c)")]
+    ("ideil_proc_start_us", "when a process started (c/ideil_recdir.c)"),
+    ("ideil_proc_sample", "a process's CPU time (c/ideil_procinfo.c)"),
+    ("ideil_native_stamps",
+      "the arrival times of the native view's events (c/ideil_native_queue.c)")]
+
+/-- The C symbols of `c/` that wait with a time limit or sleep, each with what it does. -/
+def ideilTimerSymbols : Array (String × String) :=
+  #[("ideil_pty_poll", "a wait for a pseudo-terminal with a time limit (c/ideil_pty.c)")]
+
+/-- The fields of IDEiL's own structures that hold a file time (the `stat` of `c/ideil_sys.c`, as
+`Ideil.Rt.IO.decodeStat` reads it). -/
+def ideilFileTimeFields : Array Name :=
+  #[`Ideil.Rt.IO.Stat.mtimeSec, `Ideil.Rt.IO.Stat.mtimeNsec]
+
+/-- The functions from which a clock or a timer is reachable but whose result does not depend on
+the reading, each with the reason. They are not sources, and the search does not go past them. -/
+def exclusions : Array (Name × String) := #[
+  (`Ideil.Project.Recovery.storedHostId,
+    "its 5 ms pause only spaces its tries for a lock that another start holds; it gives back the \
+    id that the file holds, or none after a count of tries (`idRounds`), never a reading"),
+  (`Ideil.Rt.IO.writeDurable,
+    "the clock only names its own temporary file (`durableTemp`), which it renames or removes \
+    before it returns; it gives back whether the folder's entry was flushed, never a reading")]
 
 /-- The clock sources and the timers of an environment (see the module doc), each with the
 reason it is one. -/
@@ -161,23 +204,26 @@ def boundTo (w : World) (syms : Array (String × String)) : Std.HashMap Name Str
   let bound := out.toArray.map fun (_, r) => (r.splitOn ":").headD ""
   return (out, (syms.map (·.1)).filter (!bound.contains ·))
 
-/-- The types a clock's reading is given back as: numbers and the toolchain's times. -/
-def readingTypes : Array Name :=
-  #[`Nat, `Int, `UInt64, `Float, `IO.FS.SystemTime, `Std.Time.Timestamp,
-    `Std.Time.PlainDateTime, `Std.Time.Duration]
-
-/-- Whether a constant of type `ty` gives back a reading (`readingTypes`): its result, after its
-parameters and under a monad (`IO`, `BaseIO`, `EIO` and the like: the last argument of the result's
-application), is one of them. -/
-def givesReading (ty : Expr) : Bool :=
-  let body := ty.getForallBody
-  let res := if body.getAppNumArgs > 0 && !readingTypes.any body.isConstOf then
-    body.getAppArgs.back! else body
-  readingTypes.any res.isConstOf
-
 /-- Whether the module `m` is a test module: a module of `LeanTests`, or one of `extra` (the
 planted modules of `selftest`). -/
 def isTest (extra : Array Name) (m : Name) : Bool := (`LeanTests).isPrefixOf m || extra.contains m
+
+/-- The constants of `w` outside the test modules from which one of `prims` is reachable through
+values (`World.reach`), each with its reason: a primitive's own (`prims`), or the primitive it
+reaches and the constant it reaches it through. The search does not go through a test module or a
+constant of `exclusions`, and neither is in the result. -/
+def reachingFrom (w : World) (users : Std.HashMap Name (Array Name)) (extra : Array Name)
+    (prims : Std.HashMap Name String) : Std.HashMap Name String := Id.run do
+  let stop := fun (n : Name) => isTest extra (w.moduleOf n) || exclusions.any (·.1 == n)
+  let via := World.reach users (prims.toArray.map (·.1)) stop
+  let mut out : Std.HashMap Name String := {}
+  for (n, next) in via do
+    if stop n then continue
+    if let some why := prims[n]? then out := out.insert n why
+    else
+      let end_ := (World.pathOf via n 64).getLast?.getD next
+      out := out.insert n s!"reaches {privateToUserName end_} through {privateToUserName next}"
+  return out
 
 /-- The clock sources and the timers of `w` (the module doc). -/
 def ClockSources.of (w : World) (users : Std.HashMap Name (Array Name))
@@ -185,40 +231,30 @@ def ClockSources.of (w : World) (users : Std.HashMap Name (Array Name))
   let (rt, rtMiss) := boundTo w runtimeClockSymbols
   let (own, ownMiss) := boundTo w ideilClockSymbols
   let (tm, tmMiss) := boundTo w timerSymbols
-  let mut clocks := rt
-  -- the fields whose type is a file time
+  let (ob, obMiss) := boundTo w observerSymbols
+  let (ot, otMiss) := boundTo w ideilTimerSymbols
+  let mut clockPrims := rt
+  for (n, why) in own do clockPrims := clockPrims.insert n why
+  -- the fields whose type is a file time, and IDEiL's own fields of a file time
   for (n, ci) in w.env.constants.map₁ do
     if w.isSubject n then continue
     if let some v := ci.value? then
       if ci.type.getForallBody.isConstOf `IO.FS.SystemTime && v.getLambdaBody.isProj then
-        clocks := clocks.insert n "a file time"
-  -- the toolchain's `now` functions from which a source is reachable
-  let reached := World.reach users (clocks.toArray.map (·.1)) fun _ => false
-  for (n, via) in reached do
-    if !w.isSubject n && (n.components.getLast?.map (·.toString.startsWith "now")).getD false then
-      unless clocks.contains n do clocks := clocks.insert n s!"reaches {via}"
-  -- IDEiL's own clocks, and the constants outside the toolchain and the tests that refer to one
-  for (n, why) in own do clocks := clocks.insert n why
-  -- (to a fixed point: a wrapper of a wrapper)
-  let mut more := true
-  while more do
-    more := false
-    for (n, ci) in w.env.constants.map₁ do
-      unless w.isSubject n && !isTest extra (w.moduleOf n) && !clocks.contains n &&
-          givesReading ci.type do continue
-      if ci matches .thmInfo _ then continue
-      if let some s := (w.uses ci).find? clocks.contains then
-        clocks := clocks.insert n s!"refers to {privateToUserName s}"
-        more := true
-  -- the sleeps: the timers' constants and the toolchain's `sleep` functions that reach one
-  let mut timers := tm
-  for (n, via) in World.reach users (tm.toArray.map (·.1)) (fun _ => false) do
-    if !w.isSubject n && (n.components.getLast?.map (·.toString == "sleep")).getD false then
-      unless timers.contains n do timers := timers.insert n s!"reaches {via}"
+        clockPrims := clockPrims.insert n "a file time"
+  for n in ideilFileTimeFields do
+    if w.env.contains n then clockPrims := clockPrims.insert n "a file time (IDEiL's stat)"
+  let mut timerPrims := tm
+  for (n, why) in ob do timerPrims := timerPrims.insert n why
+  for (n, why) in ot do timerPrims := timerPrims.insert n why
+  let clocks := reachingFrom w users extra clockPrims
+  let timers := reachingFrom w users extra timerPrims
   let evaluators := (w.env.constants.map₁.toArray.map (·.1)).filter fun n =>
     !w.isSubject n && (`Lean).isPrefixOf n &&
       (n.components.getLast?.map (evaluatorNames.contains ·.toString)).getD false
-  return { clocks, timers, evaluators, unbound := rtMiss ++ ownMiss ++ tmMiss }
+  let fields := ideilFileTimeFields.filter fun n =>
+    (w.env.contains `Ideil.Rt.IO.Stat) && !w.env.contains n
+  return { clocks, timers, evaluators,
+           unbound := rtMiss ++ ownMiss ++ tmMiss ++ obMiss ++ otMiss ++ fields.map (·.toString) }
 
 /-- The classes of `w` (the names of every class declared in an imported module). -/
 def classesOf (w : World) : Std.HashSet Name := Id.run do
@@ -242,6 +278,23 @@ def ctorIdxImpl (w : World) (n : Name) (ci : ConstantInfo) : Bool :=
         v.getLambdaBody.getAppFn.isConstOf `getObjTagNat &&
           v.getUsedConstants.all fun c => c == `getObjTagNat || c == i)
   | _ => false
+
+/-- Whether a constant of type `ty` takes a type as a parameter (a binder whose type is a sort,
+`{α : Type}` and the like), so that a measured time can be given for it. -/
+def overAnyType (ty : Expr) : Bool := Id.run do
+  let mut e := ty
+  repeat
+    match e with
+    | .forallE _ dom body _ =>
+      if dom.getForallBody.isSort then return true
+      e := body
+    | .mdata _ b => e := b
+    | _ => break
+  return false
+
+/-- What a finding of native code over any type says (`overAnyType`). -/
+def overAnyTypeText : String :=
+  "is native code over any type (a measured time can instantiate it)"
 
 /-- One finding: the rule group, the module, the declaration that holds the constant (its name as
 written), the constant, and what it refers to or is. -/
@@ -289,12 +342,16 @@ def findings (w : World) (src : ClockSources) (extra : Array Name := #[]) : Arra
     for u in uses do
       if supportPrivate.isPrefixOf u then
         out := add out "private" s!"refers to {privateToUserName u} (private to {supportModule})"
+    let before := out.size
     if ci.isUnsafe && !ctorIdxImpl w n ci then out := add out "native" "is unsafe"
     if let some t := w.implBy[n]? then
       unless t == n ++ `_impl && ctorIdxImpl w t ((w.env.find? t).getD ci) do
         out := add out "native" s!"is implemented by {privateToUserName t}"
     if let some s := w.externOf n then out := add out "native" s!"is bound to C ({s})"
     if w.externs.contains n && (w.externOf n).isNone then out := add out "native" "is extern"
+    -- native code over any type: a measured time can instantiate it, from any module
+    if out.size > before && overAnyType ci.type then
+      out := add out "native" overAnyTypeText
     for u in uses do
       if nativeEscapes.contains u || src.evaluators.contains u then
         out := add out "native" s!"refers to {u}"
@@ -399,7 +456,11 @@ def problems (ls : Array String) (clock : Std.HashMap (String × String) String)
       let at_ := s!"{f}: {decl}" ++ (if c != decl then s!" ({c})" else "")
       match rule with
       | "native" =>
-        if native.contains f then usedNative := usedNative.insert f
+        if what == overAnyTypeText then
+          if native.contains f then
+            out := out.push s!"native: {f}: {decl} is native code over any type in a module of \
+              scripts/native-allow.txt (a measured time can instantiate it)"
+        else if native.contains f then usedNative := usedNative.insert f
         else out := out.push s!"native: {at_} {what}: code that can read a value past its \
           type (a row in scripts/native-allow.txt names the module, which then names no \
           measured time)"

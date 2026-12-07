@@ -8,128 +8,396 @@
 # LeanTests.Support.waitUntil or waitCheck and needs no row; a new wall-time bound goes through the timing
 # discipline (boundCheck in a timing unit, loadBoundTime, floorCheck for the floor of a wait), never through a
 # row here.
+# A row whose reason starts "reaches a clock or a timer only through code it calls" names the code of IDEiL
+# or of the toolchain that the declaration calls and from which a clock, a sleep or a task observer is
+# reachable (the rule's sources, which it finds in the environment). A row covers its whole declaration: a
+# second clock or sleep added to a declaration that has a row is not reported, so the reading of a row checks
+# that the declaration takes no time from what it names and holds no other clock or sleep.
 LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.challenge	elapsed: shown in a check's detail, decides nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.fixture	reaches a clock or a timer only through code it calls: Ideil.Project.AutoBlueprint.run (IO.monoMsNow, dbgSleep)
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.moduleDocs	reaches a clock or a timer only through code it calls: Ideil.Project.CodeSite.generate (IO.monoMsNow, dbgSleep)
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.plugins	reaches a clock or a timer only through code it calls: Ideil.Project.AutoBlueprint.run (IO.monoMsNow, dbgSleep)
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.realLayoutCheck	reaches a clock or a timer only through code it calls: Ideil.Project.CodeSite.generate (IO.monoMsNow, dbgSleep); Ideil.Project.CodeSite.layoutProblems? (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.CodeSite.migrateWith (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.statements	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/BlueprintBuild.lean	BlueprintBuild.run	reaches a clock or a timer only through code it calls: Ideil.Project.Run.cancel (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Run.message (Ideil.Rt.IO.sysMonoNs); Ideil.Project.Run.snapshot (Ideil.Rt.IO.sysMonoNs); and more
+LeanTests/BlueprintFolders.lean	LeanTests.BlueprintFolders.bridge	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Run.snapshot (Ideil.Rt.IO.sysMonoNs); Ideil.UI.EngineBridge.onBlueprint (IO.monoMsNow, dbgSleep); and more
 LeanTests/BlueprintFolders.lean	LeanTests.BlueprintFolders.summary	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/BlueprintFreshness.lean	BlueprintFreshness.project	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/BlueprintFreshness.lean	BlueprintFreshness.realTiming	reaches a clock or a timer only through code it calls: Ideil.Project.BlueprintCache.compute (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/BlueprintFreshness.lean	BlueprintFreshness.statsPage	reaches a clock or a timer only through code it calls: Ideil.Project.BlueprintCache.compute (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/BoundsCommandBar.lean	BoundsCommandBar.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/BuildVerify.lean	BuildVerifyTests.checkApp	reaches a clock or a timer only through code it calls: Ideil.Project.BuildVerify.check (dbgSleep)
+LeanTests/BuildVerify.lean	BuildVerifyTests.onApps	reaches a clock or a timer only through code it calls: Ideil.Project.BuildVerify.job (dbgSleep)
+LeanTests/CellPagesPixel.lean	CellPagesPixel.pressCold	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/CellPagesPixel.lean	CellPagesPixel.scriptedHover	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/CodeSiteUi.lean	LeanTests.CodeSiteUi.checkText	reaches a clock or a timer only through code it calls: Ideil.Project.CodeSite.check (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep)
 LeanTests/CodeSiteUi.lean	LeanTests.CodeSiteUi.helpers	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/CodeSiteUi.lean	LeanTests.CodeSiteUi.lock	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/CodeSiteUi.lean	LeanTests.CodeSiteUi.nested	reaches a clock or a timer only through code it calls: Ideil.Project.CodeSite.currentGenerator (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep); Ideil.Project.CodeSite.inputsOf (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.CodeSite.keysOf (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/ComparatorSearchRegressions.lean	ComparatorSearchRegressions.inputTests	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/DialogsMouse.lean	DialogsMouse.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/DocCheck.lean	LeanTests.DocCheck.selftest	reaches a clock or a timer only through code it calls: Lean.Elab.runFrontend (IO.monoNanosNow, Std.Internal.UV.Timer.mk)
+LeanTests/DocsBooks.lean	LeanTests.DocsBooks.server	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.alive	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/DocumentPool.lean	LeanTests.DocumentPool.bridge	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
 LeanTests/DocumentPool.lean	LeanTests.DocumentPool.kernelReturn	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/DocumentPool.lean	LeanTests.DocumentPool.pollForLevel	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/EditDiff.lean	EditDiff.loadChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
 LeanTests/EditorFileRegressions.lean	EditorFileRegressions.run	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/EmbeddedRefusal.lean	LeanTests.EmbeddedRefusal.run	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.createEngine (Std.Time.Timestamp.now, dbgSleep)
 LeanTests/Engine.lean	bigMessageTests	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/Engine.lean	embeddedScratchGuardTests	reaches a clock or a timer only through code it calls: Ideil.Project.createEmbedded (Std.Time.Timestamp.now, dbgSleep); Ideil.UI.EngineBridge.createEngine (Std.Time.Timestamp.now, dbgSleep)
+LeanTests/Engine.lean	goalHoverTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.hoverInExpr (IO.getNumHeartbeats); Ideil.Engine.Embedded.ppExprSpans (IO.getNumHeartbeats)
+LeanTests/Engine.lean	goalWidthTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.create (Std.Time.Timestamp.now, dbgSleep)
 LeanTests/Engine.lean	helloTests	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/Engine.lean	importSerialTests	sleep: the switch lands at a different moment of a slow import in each round (0 to 250 ms); the state after it is checked
+LeanTests/Engine.lean	ppSpansTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.ppExprSpans (IO.getNumHeartbeats); Lean.PrettyPrinter.ppExpr (IO.getNumHeartbeats)
 LeanTests/Engine.lean	scratchRssCapTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
 LeanTests/Engine.lean	scratchRunawayTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Engine.lean	scratchTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.create (Std.Time.Timestamp.now, dbgSleep)
+LeanTests/Engine.lean	sorryActionTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.create (Std.Time.Timestamp.now, dbgSleep)
+LeanTests/Engine.lean	withBody	reaches a clock or a timer only through code it calls: Lean.Core.CoreM.toIO (IO.getNumHeartbeats); Lean.Elab.Term.elabTerm (IO.getNumHeartbeats); Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing (IO.getNumHeartbeats, IO.getTaskState)
 LeanTests/EngineClient.lean	LeanTests.EngineClient.FakePipe.read	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/EngineClient.lean	LeanTests.EngineClient.externalTests	reaches a clock or a timer only through code it calls: Ideil.Engine.External.create (IO.monoMsNow, dbgSleep)
 LeanTests/EngineClient.lean	LeanTests.EngineClient.lifetimeTests	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/EngineClient.lean	LeanTests.EngineClient.requestTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Client.Client.await (IO.monoMsNow, dbgSleep); Ideil.Engine.Client.Client.write (IO.monoMsNow); Ideil.Engine.waitTimeout (IO.monoMsNow, dbgSleep)
+LeanTests/EngineClient.lean	LeanTests.EngineClient.supervisedTests	reaches a clock or a timer only through code it calls: Ideil.Engine.Supervised.create (IO.monoMsNow, dbgSleep)
 LeanTests/EngineClient.lean	LeanTests.EngineClient.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/EngineItemSwitch.lean	LeanTests.EngineItemSwitch.switchFrom	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/ExternalEngine.lean	LeanTests.ExternalEngine.leanChildren	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.descendants (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/ExternalEngine.lean	LeanTests.ExternalEngine.routing	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
 LeanTests/ExternalEngine.lean	LeanTests.ExternalEngine.trust	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/ExternalEngine.lean	LeanTests.ExternalEngine.wire	reaches a clock or a timer only through code it calls: Ideil.Engine.External.create (IO.monoMsNow, dbgSleep); Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
 LeanTests/ExternalNav.lean	LeanTests.ExternalNav.probe	a time printed for a reader, compared with nothing
+LeanTests/ExternalNav.lean	LeanTests.ExternalNav.switchedOff	reaches a clock or a timer only through code it calls: Ideil.Engine.External.Nav.extend (IO.monoMsNow, dbgSleep); Ideil.Engine.External.engineOf (IO.monoMsNow, dbgSleep); Ideil.Engine.External.start (IO.monoMsNow, dbgSleep); and more
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.commandOf	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollDoc	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollLabels	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.runPool	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.runRoutes	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.running	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.workersOf	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.descendants (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/FeatureGaps.lean	FeatureGaps.part4	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/FindAndSearch.lean	FindAndSearch.projectSearch	reaches a clock or a timer only through code it calls: Ideil.Project.Search.replaceOnDisk (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Search.searchFiles (IO.monoMsNow)
+LeanTests/FindAndSearch.lean	FindAndSearch.web	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/FindLarge.lean	FindLarge.replaceChecks	a time printed for a reader, compared with nothing
+LeanTests/FindLarge.lean	FindLarge.runFindJobs	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
 LeanTests/FindReferences.lean	FindReferences.bridgeTests	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/FindReferences.lean	FindReferences.findTests	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/FindReferences.lean	FindReferences.readerTests	reaches a clock or a timer only through code it calls: Ideil.Project.Ilean.isStale (IO.FS.Metadata.modified); Ideil.Project.Ilean.modules (IO.FS.Metadata.modified)
 LeanTests/FindReferences.lean	FindReferences.writeWorkspace	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/FramePace.lean	FramePace.run	reaches a clock or a timer only through code it calls: IdeilGui.liveResize (IO.getTaskState, IO.monoNanosNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/FramePrimitives.lean	FramePrimitives.frameOf	reaches a clock or a timer only through code it calls: IdeilGui.frame (IO.getTaskState)
 LeanTests/Fuzz/Extreme.lean	LeanTests.Fuzz.Extreme.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/Fuzz/Runner.lean	LeanTests.Fuzz.runTarget	a time printed for a reader, compared with nothing
 LeanTests/FuzzMain.lean	main	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/GlyphWarm.lean	GlyphWarm.run	reaches a clock or a timer only through code it calls: IdeilGui.run (IO.getTaskState, IO.monoMsNow)
 LeanTests/GoalTiming.lean	LeanTests.GoalTiming.loopChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
 LeanTests/GoalTiming.lean	LeanTests.GoalTiming.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/GoalTiming.lean	LeanTests.GoalTiming.stubEngine	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/GoalTiming.lean	LeanTests.GoalTiming.tick	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.pollGoals (IO.monoMsNow, dbgSleep)
+LeanTests/GoalsSlowTail.lean	LeanTests.GoalsSlowTail.run	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.create (Std.Time.Timestamp.now, dbgSleep); Ideil.Engine.Supervised.create (IO.monoMsNow, dbgSleep)
 LeanTests/GoalsWhileChecking.lean	LeanTests.GoalsWhileChecking.startChecks	sleep: a pause longer than the goals' rest time (goalsRestMs), so the next tick asks; the state after it is checked
 LeanTests/GoalsWhileChecking.lean	LeanTests.GoalsWhileChecking.step	sleep: a pause longer than the goals' rest time (goalsRestMs), so the next tick asks; the state after it is checked
 LeanTests/Gui.lean	coreChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/GuiFeatures.lean	GuiFeatures.run	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.path? (Ideil.Project.Recovery.procStartRaw); Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.runCmds (IO.monoMsNow, dbgSleep); and more
+LeanTests/GuiFeatures.lean	GuiFeatures.stepN	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/GuiFlowHarness.lean	GuiFlowHarness.frameKept	reaches a clock or a timer only through code it calls: IdeilGui.Probe.probe (IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/GuiFlowHarness.lean	GuiFlowHarness.quitWithDialog	the present time handed to the script driver by its default argument (Script.wrap's now), compared with nothing
+LeanTests/GuiScriptHarness.lean	GuiScriptHarness.findClose	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/GuiScriptHarness.lean	GuiScriptHarness.panelPills	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/GuiScriptHarness.lean	GuiScriptHarness.run	reaches a clock or a timer only through code it calls: IdeilGui.Probe.probe (IO.monoMsNow); IdeilGui.Script.wrap (IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/GuiScriptHarness.lean	GuiScriptHarness.statusLang	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/GuiScriptHarness.lean	GuiScriptHarness.statusProblems	reaches a clock or a timer only through code it calls: IdeilGui.Probe.probe (IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/HeaderDiags.lean	LeanTests.HeaderDiags.run	reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.create (Std.Time.Timestamp.now, dbgSleep)
+LeanTests/HelpMenuDocsServer.lean	HelpMenuDocsServer.serve	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.start (IO.getTaskState, Ideil.Rt.IO.sysMonoNs); Ideil.Project.Serve.get? (IO.getTaskState)
+LeanTests/HostileFolder.lean	LeanTests.HostileFolder.link	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/HotExit.lean	LeanTests.HotExit.durableChecks	a time printed for a reader, compared with nothing
+LeanTests/HotExit.lean	LeanTests.HotExit.modeOf	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/HotExit.lean	LeanTests.HotExit.shellChecks	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/IdleFrames.lean	IdleFrames.framesOf	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/ImageViewer.lean	ImageViewer.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/InlineCompose.lean	InlineCompose.beforePush	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/InlineCompose.lean	InlineCompose.movedPush	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/InlineCompose.lean	InlineCompose.onFile	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/Interp.lean	elabFile	reaches a clock or a timer only through code it calls: Lean.Elab.IO.processCommands (IO.getNumHeartbeats, IO.getTaskState)
 LeanTests/Interp.lean	main	a time printed for a reader, compared with nothing (the totals of the two evaluators)
+LeanTests/InvisibleChars.lean	LeanTests.InvisibleChars.gui	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/InvisibleChars.lean	LeanTests.InvisibleChars.problems	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/InvisibleChars.lean	LeanTests.InvisibleChars.terminal	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/JobStart.lean	JobStart.lexAheadStart	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/JobStart.lean	JobStart.recoveryStart	reaches a clock or a timer only through code it calls: Ideil.UI.writeRecoveryLater (Std.Time.Timestamp.now)
+LeanTests/JobStart.lean	JobStart.sendCost	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.poll (IO.getTaskState, IO.monoMsNow)
 LeanTests/JobStart.lean	JobStart.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/JsonNesting.lean	LeanTests.JsonNesting.run	reaches a clock or a timer only through code it calls: Ideil.Project.WorkspaceSymbols.readFile (IO.FS.Metadata.modified)
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.alive	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/KeptEngines.lean	LeanTests.KeptEngines.handover	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.kindChange	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.load	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
 LeanTests/KeptEngines.lean	LeanTests.KeptEngines.outlineNote	sleep: a stand-in engine whose outline answers late, and the poll step of the wait for it; the state is checked after it
 LeanTests/KeptEngines.lean	LeanTests.KeptEngines.pollN	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/KeptEngines.lean	LeanTests.KeptEngines.revoke	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.stableKey	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.start	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
 LeanTests/KeptEngines.lean	LeanTests.KeptEngines.waitOps	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/Kernel.lean	main	reaches a clock or a timer only through code it calls: Ideil.Kernel.Verify.check (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Kernel.Verify.checkerPath (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Kernel.Verify.stageChecker (Ideil.Rt.IO.sysMonoNs, dbgSleep); and more
+LeanTests/KeySequenceRegressions.lean	KeySequenceRegressions.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.fastStart	IO.hasFinished: reads whether the setup-file's task ended after a wait for that state (waitUntil), not a race; also code it calls that reaches a clock or a timer: Ideil.Project.ProjectInfo.recheck (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep); Ideil.Project.cached? (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.createSupervised (IO.monoMsNow, dbgSleep); and more
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.record	reaches a clock or a timer only through code it calls: Ideil.Project.record? (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.recordFor	reaches a clock or a timer only through code it calls: Ideil.Project.stampOf (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.restart	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.searchPath (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep); and more
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.restartCheck	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.searchPath (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep); Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.standIn	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.sysroot (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/LakeReuse.lean	LeanTests.LakeReuse.trust	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.run	a time printed for a reader, compared with nothing; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.runLate	a time printed for a reader, compared with nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/LakeServerSetup.lean	LeanTests.LakeServerSetup.diagsOf	reaches a clock or a timer only through code it calls: Ideil.Project.createSupervised (IO.monoMsNow, dbgSleep)
+LeanTests/LakeServerSetup.lean	LeanTests.LakeServerSetup.plugins	reaches a clock or a timer only through code it calls: Ideil.Project.createSupervised (IO.monoMsNow, dbgSleep); Ideil.Rt.sysroot (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.ProjectInfo.lateVerdict? (IO.getTaskState)
+LeanTests/LakeServerSetup.lean	LeanTests.LakeServerSetup.threads	reaches a clock or a timer only through code it calls: Ideil.Project.computeFull (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/LargeFileChrome.lean	LargeFileChrome.adoptChain	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/LargeFileChrome.lean	LargeFileChrome.sharedChecks	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/LargeFileChrome.lean	LargeFileChrome.withJobs	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/LargeFileKeys.lean	LargeFileKeys.openChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.EngineBridge.onDocChanged (IO.monoMsNow)
+LeanTests/LargeFileKeys.lean	LargeFileKeys.outlineChecks	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/LargeFileKeys.lean	LargeFileKeys.recoveryChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.path? (Ideil.Project.Recovery.procStartRaw); Ideil.UI.afterTick (IO.getTaskState, IO.monoMsNow); Ideil.UI.dropRecoveryOf (Ideil.Project.Recovery.procStartRaw); and more
 LeanTests/Library.lean	LeanTests.Library.cancelRun	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/Library.lean	LeanTests.Library.filterRead	reaches a clock or a timer only through code it calls: Ideil.Project.Git.git (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Library.guardedGit (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/Library.lean	LeanTests.Library.partials	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Library.lean	LeanTests.Library.record	reaches a clock or a timer only through code it calls: Ideil.Project.Library.fetchInto (Std.Time.Timestamp.now, dbgSleep)
+LeanTests/Library.lean	LeanTests.Library.shell	reaches a clock or a timer only through code it calls: Ideil.Project.Library.fetchInto (Std.Time.Timestamp.now, dbgSleep); Ideil.Project.Library.removeIn (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/Library.lean	LeanTests.Library.trustAfterMove	reaches a clock or a timer only through code it calls: Ideil.Project.Library.fetchInto (Std.Time.Timestamp.now, dbgSleep); Ideil.Project.Library.removeIn (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/Library.lean	LeanTests.Library.unreadable	reaches a clock or a timer only through code it calls: Ideil.Project.Library.scan (Std.Time.Timestamp.now)
+LeanTests/LiveResize.lean	LiveResize.run	reaches a clock or a timer only through code it calls: IdeilGui.liveResize (IO.getTaskState, IO.monoNanosNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/LiveResize.lean	LiveResize.shellAt	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/LocalHardening.lean	LocalHardening.modeOf	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/LocalHardening.lean	LocalHardening.readLines	IO.hasFinished: reads whether the reader's task ended after a wait for that state (waitUntil), not a race; also code it calls that reaches a clock or a timer: Ideil.Rt.IO.descendants (Ideil.Rt.IO.sysMonoNs, dbgSleep); IO.hasFinished (IO.getTaskState)
+LeanTests/LocalHardening.lean	LocalHardening.recovery	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.openMessage (Ideil.Rt.IO.Stat.mtimeSec); and more
+LeanTests/LocalHardening.lean	LocalHardening.recoveryChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.path? (Ideil.Project.Recovery.procStartRaw); Ideil.Project.Recovery.self (Ideil.Project.Recovery.procStartRaw); Ideil.Project.Recovery.write (Ideil.Rt.IO.sysMonoNs); and more
+LeanTests/LocalHardening.lean	LocalHardening.tempChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.write (Ideil.Rt.IO.sysMonoNs); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/LongLine.lean	LongLine.outlineAfterKey	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
 LeanTests/LookupPermit.lean	LeanTests.LookupPermit.run	sleep: a task takes trust back 400 ms into a child's run (a timer on purpose: the case under test); the outcome is checked as a state, and the run's elapsed time goes through sleepUnder's row
 LeanTests/LookupPermit.lean	LeanTests.LookupPermit.sleepUnder	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/MacKeysRegressions.lean	MacKeysRegressions.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep); IdeilGui.frame (IO.getTaskState)
+LeanTests/MacMenuBar.lean	MacMenuBar.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.run (IO.getTaskState, IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/MarkdownPreview.lean	MarkdownPreview.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/MathCost.lean	LeanTests.MathCost.shellCost	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/MathCost.lean	LeanTests.MathCost.shownChecks	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/MathEdges.lean	LeanTests.MathEdges.advanceChecks	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/MathEdges.lean	LeanTests.MathEdges.storeChecks	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/MathlibDocs.lean	MathlibDocs.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/NativeView.lean	NativeViewTest.stamps	the clock the event stamps are on: a stamp read between two readings of it (the stamps' clock, no bound)
 LeanTests/NotBuiltImports.lean	LeanTests.NotBuiltImports.paths	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/NotBuiltImports.lean	LeanTests.NotBuiltImports.project	reaches a clock or a timer only through code it calls: Ideil.Project.notBuiltFor (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/OtherToolchains.lean	LeanTests.OtherToolchains.crashProbe	reaches a clock or a timer only through code it calls: Ideil.Project.createExternal (IO.monoMsNow, dbgSleep)
+LeanTests/OtherToolchains.lean	LeanTests.OtherToolchains.elanHomes	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/OtherToolchains.lean	LeanTests.OtherToolchains.misbehaving	reaches a clock or a timer only through code it calls: Ideil.Engine.External.Nav.extend (IO.monoMsNow, dbgSleep); Ideil.Engine.External.engineOf (IO.monoMsNow, dbgSleep); Ideil.Engine.External.start (IO.monoMsNow, dbgSleep); and more
+LeanTests/OtherToolchains.lean	LeanTests.OtherToolchains.probe	reaches a clock or a timer only through code it calls: Ideil.Project.binDir (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/OutlineHelpScratch.lean	OutlineHelpScratch.hoverShell	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/OutlineSash.lean	LeanTests.OutlineSash.drive	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ParityHarness.lean	ParityHarness.run	reaches a clock or a timer only through code it calls: IdeilGui.Probe.probe (IO.monoMsNow); IdeilGui.Script.wrap (IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PathPromptRegressions.lean	PathPromptRegressions.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/PendingFrames.lean	PendingFrames.idleSteps	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/PendingFrames.lean	PendingFrames.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/PerTypeLanguages.lean	PerTypeLanguages.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PixelChrome.lean	PixelChrome.pick	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PixelChrome.lean	PixelChrome.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PixelChrome.lean	PixelChrome.side	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PixelChrome.lean	PixelChrome.tabs	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PixelChromeBase.lean	PixelChromeBase.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep); IdeilGui.frame (IO.getTaskState)
 LeanTests/PixelHitPath.lean	PixelHitPath.perCall	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/PointLayout.lean	PointLayout.resizeStep	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PointLayout.lean	PointLayout.shellAt	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/PointLayout.lean	PointLayout.stepWith	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/ProcSample.lean	LeanTests.ProcSample.run	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/ProductBuild.lean	LeanTests.ProductBuild.programHooks	reaches a clock or a timer only through code it calls: Ideil.Engine.SharedRuntime.workerCommand (IO.FS.Metadata.modified, dbgSleep); Ideil.Project.SiteGenerator.locate (IO.FS.Metadata.modified, dbgSleep)
+LeanTests/ProjectSettings.lean	LeanTests.ProjectSettings.rewriteKeepingTime	reaches a clock or a timer only through code it calls: Ideil.Project.fileStamp (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/ProjectSettings.lean	LeanTests.ProjectSettings.run	reaches a clock or a timer only through code it calls: Ideil.Project.record? (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.settingsScan (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.stampOf (Ideil.Rt.IO.Stat.mtimeSec); and more
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.childSees	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.findCrafted	reaches a clock or a timer only through code it calls: Ideil.Project.lakeFor (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.ownFile	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.reader	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.realPath	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.server	reaches a clock or a timer only through code it calls: Ideil.Project.lakeFor (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.ownLean (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.sh	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/QuickPickMouse.lean	QuickPickMouse.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ReadyToProve.lean	ReadyToProve.run	reaches a clock or a timer only through code it calls: Ideil.Project.BlueprintAnchors.graphNodeDeclsOf (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Serve.start (IO.getTaskState, Ideil.Rt.IO.sysMonoNs)
+LeanTests/ReplaceInFilesDialog.lean	LeanTests.ReplaceInFilesDialog.bothGroupsChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/ReplaceInFilesDialog.lean	LeanTests.ReplaceInFilesDialog.checksFor	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/ReplaceInFilesDialog.lean	LeanTests.ReplaceInFilesDialog.goneChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Core.Document.save (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Search.replaceOnDiskReport (Ideil.Rt.IO.Stat.mtimeSec); and more
+LeanTests/ReplaceInFilesDialog.lean	LeanTests.ReplaceInFilesDialog.partStaleChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/ReplaceInFilesDialog.lean	LeanTests.ReplaceInFilesDialog.readOnlyTabChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/RepoHardening.lean	RepoHardening.fixtureGit	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/RepoHardening.lean	RepoHardening.gitConfig	reaches a clock or a timer only through code it calls: Ideil.Project.Git.diffU0 (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Git.show (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Git.status (Ideil.Rt.IO.sysMonoNs, dbgSleep); and more
+LeanTests/RepoHardening.lean	RepoHardening.gitFixture	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/RepoHardening.lean	RepoHardening.gitInstalled	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/RepoHardening.lean	RepoHardening.pathspecsAndEnv	reaches a clock or a timer only through code it calls: Ideil.Project.Git.diffU0 (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Git.run (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/RepoHardening.lean	RepoHardening.toolchainNames	reaches a clock or a timer only through code it calls: Ideil.Project.binDir (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.sysroot (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/RepoHardening.lean	RepoHardening.userGitFilters	reaches a clock or a timer only through code it calls: Ideil.Project.Git.git (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Git.run (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/ResidentBuilds.lean	ResidentBuilds.run	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/Rt.lean	main	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.Stat.mtimeSec (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs); Ideil.Rt.IO.instReprStat (Ideil.Rt.IO.Stat.mtimeSec); and more
+LeanTests/SafeSave.lean	LeanTests.SafeSave.answerChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.appearedChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.observe (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.propertyChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.save (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.observe (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.replaceChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.observe (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.saveText	reaches a clock or a timer only through code it calls: Ideil.Core.Document.save (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SameFileRegressions.lean	SameFileRegressions.run	reaches a clock or a timer only through code it calls: Ideil.Project.Run.message (Ideil.Rt.IO.sysMonoNs); Ideil.Project.Run.snapshot (Ideil.Rt.IO.sysMonoNs); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/Scaffold.lean	LeanTests.Scaffold.exclusiveChecks	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/Scaffold.lean	LeanTests.Scaffold.folderChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Scaffold.create (IO.monoNanosNow)
+LeanTests/ScratchpadPanel.lean	ScratchpadPanel.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ScrollbarsTabsMouse.lean	ScrollbarsTabsMouse.part1	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/SearchScale.lean	SearchScaleTests.drainChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/SearchScale.lean	SearchScaleTests.jobChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Search.searchFiles (IO.monoMsNow)
+LeanTests/ServeHardening.lean	ServeHardening.capChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
 LeanTests/ServeHardening.lean	ServeHardening.headChecks	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/ServeHardening.lean	ServeHardening.serverChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/ServePolicy.lean	ServePolicy.wireChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/SessionRestore.lean	SessionRestore.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.run (IO.getTaskState, IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/SettingsFiles.lean	LeanTests.SettingsFiles.sh	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/SettingsFiles.lean	LeanTests.SettingsFiles.writerChild	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
 LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.checks	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.libDir	reaches a clock or a timer only through code it calls: Ideil.Rt.sysroot (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.place	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.runWith	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.worker	reaches a clock or a timer only through code it calls: Ideil.Engine.SharedRuntime.workerCommand (IO.FS.Metadata.modified, dbgSleep)
 LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.foreignStartChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.heldChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.dir (Ideil.Project.Recovery.procStartRaw); Ideil.Project.Recovery.writeChecked (Ideil.Rt.IO.sysMonoNs)
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.idChild	reaches a clock or a timer only through code it calls: IO.sleep (dbgSleep)
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.oddChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.order	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.orderChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.removeCopy (Ideil.Project.Recovery.procStartRaw)
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.unreadIdChecks	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/SiteGenerator.lean	LeanTests.SiteGenerator.lookup	reaches a clock or a timer only through code it calls: Ideil.Project.SiteGenerator.locateWith (IO.FS.Metadata.modified, dbgSleep); Ideil.Rt.sysroot (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/SiteGenerator.lean	LeanTests.SiteGenerator.runs	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/SorryTracker.lean	SorryTracker.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/SpawnClass.lean	LeanTests.SpawnClass.buildChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SpawnClass.lean	LeanTests.SpawnClass.niceLevel	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/SpawnClass.lean	LeanTests.SpawnClass.priorities	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/SpawnClass.lean	LeanTests.SpawnClass.workerChecks	reaches a clock or a timer only through code it calls: Ideil.Engine.Supervised.create (IO.monoMsNow, dbgSleep)
+LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.groupPids	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.probe	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.psField	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.run	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/SplitEditor.lean	SplitEditor.run	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.runCmds (IO.monoMsNow, dbgSleep); IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/StayRestricted.lean	LeanTests.StayRestricted.disk	reaches a clock or a timer only through code it calls: Ideil.Project.Trust.subjectsOf (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/SubPoint.lean	LeanTests.SubPoint.stubCalls	reaches a clock or a timer only through code it calls: IdeilGui.frame (IO.getTaskState)
+LeanTests/Support/Check.lean	LeanTests.Support.scratchRoot	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/Support/Ctors.lean	LeanTests.Support.«_aux_LeanTests_Support_Ctors___elabRules_LeanTests_Support_termCtorNames%__1»	reaches a clock or a timer only through code it calls: Lean.Elab.realizeGlobalConstNoOverloadWithInfo (IO.getNumHeartbeats)
 LeanTests/Support/Events.lean	LeanTests.Support.shellDrive	deadline: ends a wait for the shell's jobs to answer (at most 10 s), decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Support/Kept.lean	LeanTests.Support.keptEngine	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.settingsToken (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/Support/TempDir.lean	LeanTests.Support.withRtTempDir	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
 LeanTests/Support/Units.lean	LeanTests.Support.runUnitNow	the runner of the units: the time a unit took, printed for a reader
 LeanTests/Support/Units.lean	LeanTests.Support.timingAttempt	the runner of the timing units: the time a unit took, printed for a reader
 LeanTests/SymbolTiming.lean	LeanTests.SymbolTiming.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/SymbolTiming.lean	LeanTests.SymbolTiming.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SymlinkOperations.lean	LeanTests.SymlinkOperations.fallback	reaches a clock or a timer only through code it calls: Ideil.Project.Tree.trashWith (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/SymlinkOperations.lean	LeanTests.SymlinkOperations.removal	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SymlinkOperations.lean	LeanTests.SymlinkOperations.walks	reaches a clock or a timer only through code it calls: Ideil.Project.Search.searchFiles (IO.monoMsNow)
 LeanTests/SymlinkOperations.lean	LeanTests.SymlinkOperations.within10s	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SymlinkScanDeleteDialogs.lean	LeanTests.SymlinkScanDeleteDialogs.drawn	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/SymlinkScanDeleteDialogs.lean	LeanTests.SymlinkScanDeleteDialogs.replace	reaches a clock or a timer only through code it calls: Ideil.Project.Search.replaceOnDisk (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Search.searchFiles (IO.monoMsNow)
+LeanTests/SymlinkScanDeleteDialogs.lean	LeanTests.SymlinkScanDeleteDialogs.walks	reaches a clock or a timer only through code it calls: Ideil.Project.Search.searchFiles (IO.monoMsNow)
 LeanTests/SymlinkScanDeleteDialogs.lean	LeanTests.SymlinkScanDeleteDialogs.within10s	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/TabStripRegressions.lean	TabStripRegressions.hoverAfterMove	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/TabStripRegressions.lean	TabStripRegressions.tapTargets	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/TabStripRegressions.lean	TabStripRegressions.trash	reaches a clock or a timer only through code it calls: Ideil.Project.Tree.moveToTrashWith (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/TabStripRegressions.lean	TabStripRegressions.treeFocus	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/TargetsFile.lean	TargetsFile.callsOver	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/TargetsFile.lean	TargetsFile.run	the present time handed to the script driver by its default argument (Script.wrap's now), compared with nothing
+LeanTests/TermToolchain.lean	LeanTests.TermToolchain.run	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/TexBackend.lean	LeanTests.TexBackend.approxChecks	elapsed times printed for a reader, compared with nothing
 LeanTests/TexBackend.lean	LeanTests.TexBackend.costChecks	a time printed for a reader, compared with nothing
+LeanTests/TexBackend.lean	LeanTests.TexBackend.shellChecks	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/TexMacros.lean	TexMacrosTest.loadChecks	elapsed: shown in a check's detail, decides nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/TexMacros.lean	TexMacrosTest.projectChecks	reaches a clock or a timer only through code it calls: Ideil.Project.TexMacros.load (Ideil.Rt.IO.Stat.mtimeSec)
 LeanTests/TexMacros.lean	TexMacrosTest.pureChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/ThCompose.lean	ThCompose.runLive	reaches a clock or a timer only through code it calls: IdeilGui.liveResize (IO.getTaskState, IO.monoNanosNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/ThFile.lean	ThFile.run	a time printed for a reader, compared with nothing
 LeanTests/ThFixes.lean	ThFixes.breakdown	sleep: a pause between the frames of a breakdown printed for a reader, compared with nothing
+LeanTests/ThFixes.lean	ThFixes.shellTiming	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ThImport.lean	ThImport.diskChecks	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/ThPair.lean	ThPair.loopChecks	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/ThRecipe.lean	ThRecipe.fitChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
 LeanTests/ThRecipe.lean	ThRecipe.run	a time printed for a reader, compared with nothing
+LeanTests/ThRecipeJobs.lean	ThRecipeJobs.runTiming	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
+LeanTests/ThemeDesignerMouse.lean	ThemeDesignerMouse.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ToolchainCommitRegressions.lean	ToolchainCommitRegressions.pseudoSaveTests	reaches a clock or a timer only through code it calls: Ideil.Core.Document.save (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/ToolchainSources.lean	LeanTests.ToolchainSources.run	reaches a clock or a timer only through code it calls: Ideil.Project.Trust.subjectsOf (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Trust.toolchainSource (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs); and more
+LeanTests/TreeWalks.lean	LeanTests.TreeWalks.gitLink	reaches a clock or a timer only through code it calls: Ideil.Project.Search.replaceOnDisk (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Search.searchFiles (IO.monoMsNow)
 LeanTests/TreeWalks.lean	LeanTests.TreeWalks.within10s	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/TrustFixes.lean	LeanTests.TrustFixes.hooks	reaches a clock or a timer only through code it calls: Ideil.Kernel.Verify.checkerPath (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/TrustFixes.lean	LeanTests.TrustFixes.orphanCopies	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Recovery.write (Ideil.Rt.IO.sysMonoNs); Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/TrustFixes.lean	LeanTests.TrustFixes.stopTrusting	reaches a clock or a timer only through code it calls: Ideil.Project.Trust.subjectsOf (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/TrustPrompt.lean	LeanTests.TrustPrompt.runJobs	reaches a clock or a timer only through code it calls: Ideil.UI.runJob (IO.monoMsNow, dbgSleep)
+LeanTests/TrustPrompt.lean	LeanTests.TrustPrompt.store	reaches a clock or a timer only through code it calls: Ideil.Project.Trust.subjectsOf (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/TypedBreaks.lean	TypedBreaks.counted	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/UndoSteps.lean	UndoSteps.undoRedoUs	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/Unit.lean	GitT.run	reaches a clock or a timer only through code it calls: Ideil.Project.Git.diffU0 (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Git.git (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.Project.Git.show (Ideil.Rt.IO.sysMonoNs, dbgSleep); and more
 LeanTests/Unit.lean	PtyT.collect	deadline: ends a wait for a state that never comes, decides no bound
 LeanTests/Unit.lean	PtyT.run	deadline: ends a wait for a state that never comes, decides no bound; and a drain time printed for a reader (the bounds of the poll's floor and of the write go through floorCheck and loadBoundTime); its sleeps (IO.sleep) pace its polls and steps
 LeanTests/Unit.lean	PtyT.waitExit	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Unit.lean	PtyT.withPty	reaches a clock or a timer only through code it calls: Ideil.Rt.Pty.close (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/Unit.lean	SearchT.run	reaches a clock or a timer only through code it calls: Ideil.Project.Search.replaceOnDisk (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Search.searchFiles (IO.monoMsNow)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.loadChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.markerChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.openMessage (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.quitRouteChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Recovery.loadFor (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.quitSteps	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.keepCopies (Std.Time.Timestamp.now)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.restoreChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.save (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.shellChecks	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.keepCopies (Std.Time.Timestamp.now); Ideil.UI.uncopied (Ideil.Project.Recovery.procStartRaw)
+LeanTests/UnsavedWork.lean	LeanTests.UnsavedWork.stepKeys	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/UserFileOpen.lean	LeanTests.UserFileOpen.mkfifo	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/UserFileOpen.lean	LeanTests.UserFileOpen.run	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep); Ideil.UI.afterTick (IO.getTaskState, IO.monoMsNow); and more
 LeanTests/UserFileOpen.lean	LeanTests.UserFileOpen.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/UserFileOpen.lean	LeanTests.UserFileOpen.within	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.op	sleep: random pauses that vary the interleaving of the bridge and the stand-in engines; the marks are checked as states
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.replaceWithAnswerWaiting	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.step	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.stepHeld	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.till	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.watch	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.diskUnits	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.explore	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.forcedFastOp	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.forcedOrder	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.forcedRestartRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.heldVisitRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.hiddenOpRun	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.hiddenUnaskedRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.launchRun	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.load	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.noEngineItemRun	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.noSettingsRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.reloadedSameRun	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.restartAsksRun	reaches a clock or a timer only through code it calls: Ideil.Project.record? (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.stampOf (Ideil.Rt.IO.Stat.mtimeSec)
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.silentFrontRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.silentTextRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.simEngine	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.waitSilent	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.waitWhile	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.withScene	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.withWide	reaches a clock or a timer only through code it calls: Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
 LeanTests/ViewConsistency.lean	ViewConsistency.reloadedBackground	a time printed for a reader, compared with nothing
+LeanTests/ViewConsistency.lean	ViewConsistency.shellStep	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/VisibleDefects.lean	LeanTests.VisibleDefects.mouseAt	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/VisibleDefects.lean	LeanTests.VisibleDefects.tap	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/WebCommands.lean	WebCommands.run	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/WebJumpTrust.lean	LeanTests.WebJumpTrust.siteCopy	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/WebJumpTrust.lean	LeanTests.WebJumpTrust.stepUntil	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/WebLinkSource.lean	LeanTests.WebLinkSource.scratch	reaches a clock or a timer only through code it calls: Ideil.UI.wantedCopies (Ideil.Project.Recovery.procStartRaw)
+LeanTests/WebPageRegressions.lean	WebPageRegressions.nestedWorkspace	reaches a clock or a timer only through code it calls: Ideil.Project.computeSearchPath (Ideil.Rt.IO.Stat.mtimeSec, dbgSleep)
+LeanTests/WebPageRegressions.lean	WebPageRegressions.splitInfoview	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/WebTabs.lean	WebTabs.anchorsPart	reaches a clock or a timer only through code it calls: Ideil.Project.BlueprintAnchors.pageDecls (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/WebTabs.lean	WebTabs.servePart	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/WebTabs.lean	WebTabs.stubPart	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/WebToolbarKeyRegressions.lean	WebToolbarKeyRegressions.budgetChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Search.searchFiles (IO.monoMsNow)
+LeanTests/WelcomeTab.lean	WelcomeTab.run	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/WorkerStop.lean	LeanTests.WorkerStop.deafServer	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
 LeanTests/WorkerStop.lean	LeanTests.WorkerStop.fake	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/WorkerStop.lean	LeanTests.WorkerStop.realMissingRoute	reaches a clock or a timer only through code it calls: Ideil.Project.createExternal (IO.monoMsNow, dbgSleep); Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
 LeanTests/WorkerStop.lean	LeanTests.WorkerStop.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/WorkerStop.lean	LeanTests.WorkerStop.treeRss	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.answerFor	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.freshTests	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.indexTests	sleep: a pause so the next write gets a later modification time, which the code under test compares
@@ -137,4 +405,9 @@ LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.pollAnswer	sleep: the poll step
 LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.writeMore	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.probe	a time printed for a reader, compared with nothing
 LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.serverProbe	a time printed for a reader, compared with nothing
+LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.withFake	reaches a clock or a timer only through code it calls: Ideil.Engine.External.Nav.extend (IO.monoMsNow, dbgSleep); Ideil.Engine.External.engineOf (IO.monoMsNow, dbgSleep); Ideil.Engine.External.start (IO.monoMsNow, dbgSleep); and more
 LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.bridge	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.gitJobs	IO.hasFinished: a refused job's answer is a task that has already ended (Task.pure), so the read is no race; also code it calls that reaches a clock or a timer: Ideil.UI.runJob (IO.monoMsNow, dbgSleep); IO.hasFinished (IO.getTaskState)
+LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.stateOn	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.storeDisk	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
+LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.suites	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)

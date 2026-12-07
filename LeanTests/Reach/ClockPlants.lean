@@ -15,7 +15,12 @@ suite: they exist only as these strings and in the scratch folder.
 Among them are the routes a check over source text cannot see: a private constant of the support
 module named by its mangled name in an `elab`, code elaborated from a string literal, a clock read
 inside an interpolated string, a clock through a macro or through a name bound to it, and a sleep
-in a task as a timer.
+in a task as a timer. Others are found only by the reachability of a clock: the toolchain's
+wrappers whose names do not say `now` or `sleep` (`Timestamp.since`, `getHighResolutionTime`,
+`getUpTime`, `Sleep.mk` and `wait`), a wait of the product whose result is no number, the native
+view's event times, a private declaration, an instance that Lean names, and a race of a spinning
+task against the work (`IO.hasFinished`, `IO.waitAny`). A module of `native-allow.txt` may hold no
+native code over any type.
 -/
 
 namespace LeanTests.Reach.ClockPlants
@@ -144,11 +149,65 @@ def raceFast (act : IO Unit) : IO Bool := do
   act
   return !(← flag.get)
 "#),
+  ("ClockPlantReach", r#"
+import Std.Time
+import Std.Async
+import Ideil.Rt.IO
+import Ideil.Rt.Proc
+import Ideil.Rt.Pty
+import IdeilGui.NativeView
+
+/-- The time since a wall-clock reading (no `now` in its name). -/
+def sinceIt (t : Std.Time.Timestamp) : IO Std.Time.Duration := t.since
+
+/-- libuv's high-resolution clock through the toolchain's wrapper. -/
+def hr : IO Std.Time.Nanosecond.Offset := Std.Async.System.getHighResolutionTime
+
+/-- The machine's uptime through the toolchain's wrapper. -/
+def up : IO Std.Time.Second.Offset := Std.Async.System.getUpTime
+
+/-- A sleep of the toolchain's asynchronous tasks, made and waited for. -/
+def asleep : Std.Async.Async Unit := do
+  let s ← Std.Async.Sleep.mk 10
+  s.wait
+
+/-- A wait of the product with a time limit, whose result is no number: whether it ended in time. -/
+def waitsOption : IO Bool := do
+  return (← Ideil.Rt.IO.runUngated { cmd := "/usr/bin/true" } (some 10)).isSome
+
+/-- The arrival times of the native view's events. -/
+def nativeStamps : IO Nat := return (← IdeilGui.NativeView.stamps).size
+
+/-- A private declaration that reads a clock. -/
+private def privClock : IO Nat := IO.monoMsNow
+
+/-- An instance, named by Lean, whose value reads a clock. -/
+instance : Inhabited (IO Nat) := ⟨IO.monoMsNow⟩
+
+/-- A race without a clock or a sleep: a task that spins, and whether it ended before the work. -/
+def spinRace (act : IO Unit) : IO Bool := do
+  let t ← IO.asTask (pure ((List.range 1000000).foldl (· + ·) 0))
+  act
+  return !(← IO.hasFinished t)
+
+/-- The same race through the first task of two to end. -/
+def anyRace (act : IO Unit) : IO Bool := do
+  let spin ← IO.asTask (pure ((List.range 1000000).foldl (· + ·) 0))
+  let work ← IO.asTask act
+  match ← IO.waitAny [spin.map (fun _ => true), work.map (fun _ => false)] with
+  | b => return b
+"#),
   ("ClockPlantListed", r#"
 import LeanTests.Support.Timing
 
 /-- Unsafe code in a module of the allow-list: allowed. -/
 unsafe def castNat (n : Nat) : Nat := unsafeCast n
+
+/-- Unsafe code over any type, which a measured time can instantiate. -/
+unsafe def peekAny {α : Type} (x : α) : Nat := unsafeCast x
+
+/-- A safe wrapper over any type, compiled from that code: refused in a module of the list. -/
+@[implemented_by peekAny] def peek {α : Type} (_x : α) : Nat := 0
 
 /-- A measured time in the same module: refused. -/
 def spanOf : IO LeanTests.Support.Span := do
@@ -189,6 +248,7 @@ def expected : List String := [
   "private: ClockPlantPrivate.lean: leakFast",
   "native: ClockPlantText.lean: peekS (peekU) is unsafe",
   "native: ClockPlantText.lean: peekS is implemented by peekU",
+  "clock: ClockPlantText.lean: _aux_ClockPlantText___elabRules_commandRun_text__1",
   "native: ClockPlantNative.lean: bound",
   "native: ClockPlantNative.lean: twin._unsafe_rec",
   "native: ClockPlantNative.lean: f_eq_g",
@@ -206,6 +266,19 @@ def expected : List String := [
   "clock: ClockPlantFileTime.lean: mtime",
   "timer: ClockPlantRace.lean: raceFast",
   "native: ClockPlantListed.lean: spanOf names a measured time",
+  "native: ClockPlantListed.lean: peek is native code over any type",
+  "native: ClockPlantListed.lean: peekAny is native code over any type",
+  "clock: ClockPlantReach.lean: sinceIt",
+  "clock: ClockPlantReach.lean: hr",
+  "clock: ClockPlantReach.lean: up",
+  "timer: ClockPlantReach.lean: asleep",
+  "timer: ClockPlantReach.lean: waitsOption",
+  "clock: ClockPlantReach.lean: waitsOption",
+  "clock: ClockPlantReach.lean: nativeStamps",
+  "clock: ClockPlantReach.lean: privClock",
+  "clock: ClockPlantReach.lean: instInhabitedIONat",
+  "timer: ClockPlantReach.lean: spinRace",
+  "timer: ClockPlantReach.lean: anyRace",
   "scripts/clock-allow.txt: ClockPlantControl.lean noSuchDecl has no clock",
   "scripts/native-allow.txt: ClockPlantFileTime.lean holds no native code"]
 
