@@ -85,6 +85,10 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.randomHostId}
 
+{apiDecl Ideil.Project.Recovery.readHostId}
+
+{apiDecl Ideil.Project.Recovery.setAsideDamagedId}
+
 {apiDecl Ideil.Project.Recovery.storedHostId}
 
 {apiDecl Ideil.Project.Recovery.hostIdFrom}

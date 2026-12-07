@@ -60,7 +60,15 @@ tag := "api-Ideil.Core.Invisible-defs"
 
 {apiDecl Ideil.Core.Invisible.name}
 
+{apiDecl Ideil.Core.Invisible.code}
+
 {apiDecl Ideil.Core.Invisible.describe}
+
+{apiDecl Ideil.Core.Invisible.defaultIgnorable}
+
+{apiDecl Ideil.Core.Invisible.unseen}
+
+{apiDecl Ideil.Core.Invisible.visibleName}
 
 {apiDecl Ideil.Core.Invisible.mayHold}
 
