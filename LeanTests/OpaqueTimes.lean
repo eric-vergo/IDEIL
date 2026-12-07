@@ -293,7 +293,7 @@ def classicalNoteEq (a b : Note) : Bool := @decide (a = b) (Classical.propDecida
 #check_failure (fun (a b : Stamp) => decide (a = b))
 #check_failure (fun (a : Span) => (Lean.toExpr a))
 #check_failure (fun (a : Span) => (Lean.toJson a))
-#check_failure (fun (a : Span) => (TypeName.typeName Span))
+#check_failure (fun (_ : Span) => (TypeName.typeName Span))
 #check_failure (Dynamic.mk (Span.ofMs 1))
 #check_failure (fun (a : Span) => a == default)
 #check_failure (inferInstance : Subsingleton Span)
