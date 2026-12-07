@@ -871,13 +871,15 @@ def shell_commands(text, prefixes=None):
     return out
 
 
-def strip_text(text, raw=False):
+def strip_text(text, raw=False, heredocs=None):
     """text with comments, heredoc bodies, arithmetic and the elements of array assignments
     (`name=(...)`) blanked (each removed character becomes a space) and the characters of quoted
     text replaced by `\\x01` (so a quoted part stays inside its word); newlines stay, so lines
     and offsets are those of text; a `$(...)` inside double quotes stays code. With raw, only
     comments, heredoc bodies and single-quoted text are blanked or filled: double-quoted text,
-    arithmetic and array elements stay as written (what `arith_problems` reads)."""
+    arithmetic and array elements stay as written (what `arith_problems` reads). With heredocs (a
+    list), each here-document is appended to it as (offset of its `<<`, its tag, whether the tag is
+    quoted, its body)."""
     out, i, stack, depth = [], 0, [None], [0]
     pending, n = [], len(text)
 
@@ -895,7 +897,8 @@ def strip_text(text, raw=False):
             out.append("\n")
             i += 1
             while pending:
-                tag, dash = pending.pop(0)
+                tag, dash, quoted, at = pending.pop(0)
+                lines = []
                 while i < n:
                     j = text.find("\n", i)
                     j = n if j < 0 else j
@@ -904,6 +907,9 @@ def strip_text(text, raw=False):
                     i = j + 1
                     if (body.lstrip("\t") if dash else body) == tag:
                         break
+                    lines.append(body)
+                if heredocs is not None:
+                    heredocs.append((at, tag, quoted, "\n".join(lines)))
             continue
         if q == "'":
             if c == "'":
@@ -963,7 +969,7 @@ def strip_text(text, raw=False):
         if text.startswith("<<", i) and not text.startswith("<<<", i):
             m = re.match(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2", text[i:])
             if m:
-                pending.append((m.group(3), bool(m.group(1))))
+                pending.append((m.group(3), bool(m.group(1)), bool(m.group(2)), i))
                 out.append(blank(i, i + m.end()))
                 i += m.end()
                 continue
@@ -1158,7 +1164,10 @@ def python_problems(name, text, allowed, seen):
     a list) or that the enclosing function assigns once from such a list. `shell=True`,
     `os.system`, `os.popen` and every other form are problems."""
     import ast
-    tree = ast.parse(text)
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError) as e:
+        return [f"{name}: a Python program the check cannot parse ({type(e).__name__})"]
     probs = []
     starters = {"subprocess.run", "subprocess.Popen", "subprocess.call", "subprocess.check_call",
                 "subprocess.check_output", "pty.spawn"}
@@ -1181,6 +1190,23 @@ def python_problems(name, text, allowed, seen):
             probs.append(f"{name}:{no}: {w} is run without an absolute path")
         elif w not in allowed:
             probs.append(f"{name}:{no}: {w} is not on the trusted base's tool list")
+        # what the list starts through a shell, Python or env: no program text (`-c`), and env's
+        # program on the list too
+        base = os.path.basename(w)
+        consts = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in node.elts[1:]]
+        if (base in SHELLS or base == "python3") and "-c" in consts:
+            probs.append(f"{name}:{no}: {base} -c runs a string as code")
+        if base == "env":
+            k = 0
+            while k < len(consts) and consts[k] is not None and (consts[k].startswith("-") or "=" in consts[k]):
+                k += 1
+            if k < len(consts):
+                if consts[k] is None:
+                    probs.append(f"{name}:{no}: env starts a program that is not a literal path")
+                else:
+                    seen.add(consts[k])
+                    if consts[k] not in allowed:
+                        probs.append(f"{name}:{no}: env starts {consts[k][:40]}, not a program on the tool list")
         # git in the list: each `-c` value of GIT_CONFIG_OK, and a literal subcommand one of
         # GIT_SUBCOMMANDS (a subcommand passed through a wrapper's starred argument is read in review)
         elts = node.elts
@@ -1210,6 +1236,28 @@ def python_problems(name, text, allowed, seen):
         for sub in ast.walk(f):
             parents.setdefault(id(sub), f)
     wrappers = set()
+    # the forms that hide a start from the rules below: another name for os, subprocess or pty (an
+    # alias, a name imported from them), a call of a name built at run time (getattr on them), and
+    # the builtins that run a string as code
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name in ("os", "subprocess", "pty") and a.asname:
+                    probs.append(f"{name}:{node.lineno}: import {a.name} as {a.asname}: another name for a "
+                                 "module that starts processes")
+        elif isinstance(node, ast.ImportFrom) and node.module in ("os", "subprocess", "pty"):
+            for a in node.names:
+                if a.name == "*" or a.name in ("system", "popen", "run", "Popen", "call", "check_call",
+                                               "check_output", "spawn") or re.match(r"(exec|spawn|posix_spawn)", a.name):
+                    probs.append(f"{name}:{node.lineno}: from {node.module} import {a.name}: another name for a "
+                                 "function that starts processes")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in ("exec", "eval", "compile", "__import__"):
+                probs.append(f"{name}:{node.lineno}: {node.func.id} runs a string as code or imports a module by "
+                             "a computed name")
+            elif node.func.id == "getattr" and node.args and isinstance(node.args[0], ast.Name) \
+                    and node.args[0].id in ("os", "subprocess", "pty"):
+                probs.append(f"{name}:{node.lineno}: getattr on {node.args[0].id}: a function chosen at run time")
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -1271,15 +1319,26 @@ LAUNCHERS = {
     "caffeinate": ({"-d", "-i", "-m", "-s", "-u"}, {"-t", "-w"}), "timeout": (set(), set()),
     "exec": ({"-c", "-l"}, {"-a"}), "command": ({"-p"}, set()), "builtin": (set(), set()),
     "sudo": (set(), set()), "arch": (set(), set()), "script": ({"-q"}, set()),
+    "xcrun": (set(), set()),
 }
-# The tools of the list that never run a program or code from their arguments (their data may be
-# hostile; their arguments are never code). `find` is here because its `-exec` and `-ok` start a
-# new command word that the check judges by every rule (`shell_commands`).
+# The options of xcrun that start no program (they print a path or a version); with any other
+# option xcrun is a launcher with an option the check does not read.
+XCRUN_QUERIES = frozenset(("--show-sdk-path", "--show-sdk-version", "--version", "-f", "--find"))
+# The compilers of the list and the only options a trusted script may give them: a compiler loads
+# code through other options (`-fplugin=`, `-Xclang -load`, `-B`), so their options are closed.
+COMPILER_OPTIONS = {"cc": frozenset(("-c", "-o", "--version")), "clang": frozenset(("-c", "-o", "--version"))}
+# The tools of the list whose arguments the check does not read as a command word. This is a
+# classification, not a guarantee: several of them run a program or load code through an option, a
+# file or their environment (`lake` and `lean` build and run Lean code, `git` runs what its
+# configuration names, `ld` loads plug-ins); what a release passes them is fixed by the trusted-base
+# digest and by review. git's options are held to closed sets (`git_problems`). `find` is here
+# because its `-exec` and `-ok` start a new command word that the check judges by every rule
+# (`shell_commands`).
 LEAF_TOOLS = frozenset("""
-lake lean leanexport clang ld64.lld ideil-proofs-check ideil-engine ideil cat chmod cp date ln ls
-mkdir ps pwd rm rmdir sleep sync basename cc chflags cmp codesign comm cpio cut diff dirname ditto
+lake lean leanexport ld64.lld ideil-proofs-check ideil-engine ideil cat chmod cp date ln ls
+mkdir ps pwd rm rmdir sleep sync basename chflags cmp codesign comm cpio cut diff dirname ditto
 dscl du find getconf git grep hdiutil head iconutil id ld mktemp nm openssl otool paste pgrep
-readlink seq shasum sort stat sw_vers tail tiffutil touch tr uname uniq wc xattr xcrun diskutil
+readlink seq shasum sort stat sw_vers tail tiffutil touch tr uname uniq wc xattr diskutil
 lsof sysctl true
 """.split())
 SED_OPTIONS = frozenset(("-n", "-E", "-e"))
@@ -1365,6 +1424,8 @@ def launched(base, args):
     if base == "timeout":
         i = 1
     if base == "command" and args[:1] in (["-v"], ["-V"]):
+        return None
+    if base == "xcrun" and args[:1] and args[0] in XCRUN_QUERIES:
         return None
     while i < len(args):
         a = args[i]
@@ -1483,6 +1544,7 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
                         k = end + 1
                     line_start = text.rfind("\n", 0, off) + 1
                     if not re.search(r"<<-?'PY'(?:\s|$)", text[off:end]) or "<<<" in text[off:end] or \
+                            len(re.findall(r"<<", text[off:end])) != 1 or \
                             re.search(r"\|\s*$", text[line_start:off]):
                         probs.append(f"{where}: python3 reads a program that is not a here-document quoted as "
                                      "<<'PY' (an unquoted one expands variables and commands into the program)")
@@ -1527,6 +1589,11 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
                     body = literal(prog)
                     if body is None or not sed_program_ok(body):
                         probs.append(f"{where}: a sed program outside the closed grammar ({prog[:40]})")
+            elif base in COMPILER_OPTIONS:
+                for a in args:
+                    if a.startswith("-") and a not in COMPILER_OPTIONS[base]:
+                        probs.append(f"{where}: {base} {a[:30]} is not an option the check takes (a compiler "
+                                     "option can load code)")
             elif tok in ("source", "."):
                 if not (args and trusted_path(args[0], names) and args[0].strip('"').endswith(".sh")):
                     probs.append(f"{where}: {tok} of {(args[0] if args else '')[:50]}, not a trusted script "
@@ -1838,6 +1905,48 @@ def awk_problems(where, body):
 
 
 
+def defined_functions(full, script=""):
+    """The names of the functions a bash script defines where the check reads it: a definition
+    `name() {` at a command position of the code (`strip_text`: no here-document body, no quoted
+    text, no comment), outside the functions `without_selftests` blanks; and the names of those
+    blanked functions themselves."""
+    code = strip_text(without_selftests(full, script))
+    names = set(re.findall(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{", code, re.M))
+    blanked = "|".join(re.escape(n) for n in OUTSIDE_RELEASE.get(script, ()))
+    names |= set(re.findall(r"^((?:[A-Za-z_][A-Za-z0-9_]*_)?selftest" + (f"|{blanked}" if blanked else "")
+                            + r")\(\) \{", full, re.M))
+    return names
+
+
+def shell_state_problems(name, text, funcs):
+    """The problems of the forms that change what the shell runs later, in the bash script text
+    (its self-tests blanked): a here-document whose tag is not quoted and whose body holds `$(` or
+    a backquote (the shell runs the command when it reads the document); `set -a` or `set -o
+    allexport` (every later assignment of any form, `read` and `printf -v` among them, is then
+    exported, `BASH_ENV` too); and `unset -f` or an `unset` of a function name (a later call then
+    runs a program of that name)."""
+    probs = []
+
+    def at(off):
+        """The line of offset off."""
+        return f"{name}:{text.count(chr(10), 0, off) + 1}"
+    docs = []
+    code = strip_text(text, heredocs=docs)
+    for off, tag, quoted, body in docs:
+        if not quoted and ("$(" in body or "`" in body):
+            probs.append(f"{at(off)}: the here-document {tag} is not quoted and holds a command substitution, "
+                         "which the shell runs")
+    for m in re.finditer(r"(?:^|(?<=[\s;&|(]))set\s+((?:[-+]o\s+[a-z]+\s*|[-+][A-Za-z]+\s*)+)", code):
+        flags = m.group(1)
+        if re.search(r"(?:^|\s)-[A-Za-z]*a", flags) or re.search(r"-o\s+allexport", flags):
+            probs.append(f"{at(m.start())}: set -a (allexport) exports every later assignment, of any form")
+    for m in re.finditer(r"(?:^|(?<=[\s;&|(]))unset\b([^;&|\n]*)", code):
+        words = m.group(1).split()
+        if any(w.startswith("-") and "f" in w for w in words) or any(w in funcs for w in words):
+            probs.append(f"{at(m.start())}: unset of a function: a later call runs a program of that name")
+    return probs
+
+
 def trusted_names(base):
     """The plain names of the trusted base's scripts: each line `scripts/<name>` of the list."""
     out = set()
@@ -1863,13 +1972,15 @@ def tool_problems(base, scripts):
     seen, out = set(), []
     for t in sorted(allowed):
         b = os.path.basename(t)
-        if b not in LEAF_TOOLS and b not in LAUNCHERS and b not in SHELLS and b not in ("python3", "awk", "sed"):
+        if b not in LEAF_TOOLS and b not in LAUNCHERS and b not in SHELLS and b not in COMPILER_OPTIONS \
+                and b not in ("python3", "awk", "sed"):
             out.append(f"{os.path.basename(base)}: the tool {t} is none of the kinds the check knows (a leaf "
                        "tool, a launcher, an interpreter): classify it in release-data.py")
     texts = {s: open(s, encoding="utf-8").read() for s in scripts}
     funcs = set()
-    for text in texts.values():
-        funcs |= set(re.findall(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{", text, re.M))
+    for s, text in texts.items():
+        if not s.endswith(".py"):
+            funcs |= defined_functions(text, os.path.basename(s))
     for script, full in texts.items():
         base_name = os.path.basename(script)
         if script.endswith(".py"):
@@ -1881,6 +1992,7 @@ def tool_problems(base, scripts):
         for m in re.finditer(r"<<-?\s*'PY'[^\n]*\n(.*?)\nPY$", text, re.M | re.S):
             out += python_problems(f"{base_name}@{text.count(chr(10), 0, m.start(1)) + 1}", m.group(1),
                                    allowed, seen)
+        out += shell_state_problems(base_name, text, funcs)
         cvars = command_vars(text, allowed, seen)
         for v, probs in cvars.items():
             out += [f"{base_name}: {p}" for p in probs]
@@ -1928,6 +2040,7 @@ def tool_problems(base, scripts):
             if re.fullmatch(r"[A-Za-z0-9_.+-]+", tok):
                 return f"{base_name}:{no}: {tok} is run without an absolute path"
             return f"{base_name}:{no}: {tok[:60]} is not a command word the check reads"
+        pa_body = re.search(r"^pa_run\(\) \{.*?^\}$", text, re.M | re.S)
         wrapper_body = {}
         for name in WRAPPERS:
             m = re.search(r"^" + re.escape(name) + r"\(\) \{([^\n]*\}$|.*?^\}$)", text, re.M | re.S)
@@ -1986,6 +2099,11 @@ def tool_problems(base, scripts):
                 p = judge(no, rest[0])
                 if p:
                     out.append(p + f" (the program of {w})")
+                # the command the wrapper starts, held to the forms as if it stood alone (the phase-A
+                # runner's own start of its literal script is the one exception, `form_problems`)
+                if not (pa_body and pa_body.start() <= off < pa_body.end()):
+                    out += [f"{base_name}:{no}:" + q.split(":", 2)[2] + f" (the program of {w})"
+                            for q in form_problems(base_name, " ".join(rest) + "\n", "", funcs, names)]
     return out, seen
 
 
@@ -2312,6 +2430,53 @@ def selftest():
             ("an escaped trap", "\\trap " + sq + "/tmp/evil" + sq + " EXIT", "trap runs the string"),
             ("git clone", "/usr/bin/git -C x clone --upload-pack=/tmp/evil a b", "git clone is not"),
             ("$[...] arithmetic", "x=" + sq + "a[$(/tmp/evil)]" + sq + "; /bin/echo $[ x ]", "$[...]"),
+            ("a command substitution in an unquoted here-document", "/bin/cat >/dev/null <<TXT\n$(/tmp/evil)\nTXT",
+             "the here-document TXT is not quoted"),
+            ("a backquote in an unquoted here-document", "/bin/cat >/dev/null <<TXT\n`/tmp/evil`\nTXT",
+             "the here-document TXT is not quoted"),
+            ("two here-documents on the line of python3",
+             "/usr/bin/python3 -I -S - <<PY 3<<" + sq + "PY" + sq + "\nprint(1)\nPY\nx\nPY", "not a here-document quoted"),
+            ("BASH_ENV set by read under set -a", 'set -a\nread -r BASH_ENV <<< /tmp/evil\n/bin/bash "$here/identity.sh"',
+             "set -a"),
+            ("BASH_ENV set by printf -v under set -o allexport",
+             'set -o allexport\nprintf -v BASH_ENV %s /tmp/evil\n/bin/bash "$here/identity.sh"', "set -a"),
+            ("BASH_ENV set by a default expansion under set -a",
+             'set -ea\n: "${BASH_ENV:=/tmp/evil}"\n/bin/bash "$here/identity.sh"', "set -a"),
+            ("a function name read from a here-document", "/bin/cat >/dev/null <<" + sq + "TXT" + sq +
+             "\nperl() {\nTXT\nperl -e x", "perl is run without an absolute path"),
+            ("a function defined only inside a self-test", "x_selftest() {\n  perl() { :; }\n}\nperl -e x",
+             "perl is run without an absolute path"),
+            ("unset -f of a function", "perl() { :; }\nunset -f perl\nperl -e x", "unset of a function"),
+            ("unset of a function name", "perl() { :; }\nunset perl\nperl -e x", "unset of a function"),
+            ("a compiler plug-in", "/usr/bin/cc -fplugin=/tmp/evil.dylib -c -x c /dev/null", "cc -fplugin"),
+            ("xcrun starting python3 -c", "/usr/bin/xcrun python3 -c x", "python3 -c"),
+            ("a wrapper starting bash -c", "run() { shift 2; \"$@\"; }\nrun a b /bin/bash -c x", "bash -c x"),
+            ("a wrapper starting awk's system", "run() { shift 2; \"$@\"; }\nrun a b /usr/bin/awk " + sq +
+             'BEGIN{system("x")}' + sq, "an awk program that runs a command"),
+            ("a wrapper starting sed's e", "run() { shift 2; \"$@\"; }\nrun a b /usr/bin/sed -n " + sq + "1e x" + sq +
+             " f", "a sed program outside"),
+            ("a wrapper starting python3 -c", "sealed_env() { /usr/bin/env -i \"$@\"; }\n"
+             "sealed_env /usr/bin/python3 -c x", "python3 -c"),
+            ("Python: bash -c in a list", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport subprocess\nsubprocess.run(['/bin/bash', '-c', 'x'])\nPY", "bash -c runs a string"),
+            ("Python: env starting a program off the list", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport subprocess\nsubprocess.run(['/usr/bin/env', '/usr/bin/perl', '-e', 'x'])\nPY",
+             "env starts /usr/bin/perl"),
+            ("Python: __import__", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\n__import__('os').system('x')\nPY", "__import__ runs"),
+            ("Python: exec", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq + "\nexec('x')\nPY", "exec runs"),
+            ("Python: eval of compile", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\neval(compile('x', 'x', 'exec'))\nPY", "eval runs"),
+            ("Python: a name imported from subprocess", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nfrom subprocess import run\nrun(['/tmp/evil'])\nPY", "from subprocess import run"),
+            ("Python: a name imported from os", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nfrom os import execv\nexecv('/bin/sh', ['sh'])\nPY", "from os import execv"),
+            ("Python: getattr on os", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport os\ngetattr(os, 'sys' + 'tem')('x')\nPY", "getattr on os"),
+            ("Python: subprocess under another name", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport subprocess as sp\nsp.run(['/tmp/evil'])\nPY", "import subprocess as sp"),
+            ("Python: os under another name", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport os as o\no.posix_spawn('/bin/sh', ['sh'], {})\nPY", "import os as o"),
         ]
         missed = []
         for what, body, rule in evasions:
@@ -2322,6 +2487,46 @@ def selftest():
                 missed.append(f"{what}: {probs[:2]}")
         expect(f"each of the {len(evasions)} forms that once hid a program is named by its rule"
                + (f" (missed: {missed})" if missed else ""), not missed)
+        # the forms the check does not know: each passes it and runs code. The check is a pattern
+        # check over the scripts' own forms, not a parser of bash or Python; what a release runs is
+        # fixed by the trusted-base digest and by review (docs/design/proofs-package.md, "What the
+        # tool check reads"). A form closed later moves to the list above.
+        known_pass = [
+            ("a relative trusted path after a cd elsewhere", 'cd /tmp/evil && /bin/bash scripts/identity.sh'),
+            ("a trusted script appended to through a redirection",
+             'exec 3>>"$here/identity.sh"\nprintf x >&3\n/bin/bash "$here/identity.sh"'),
+            ("a function defined after its call", "perl -e x\nperl() { :; }"),
+            ("a function defined in a branch that never runs", "if false; then\n  perl() { :; }\nfi\nperl -e x"),
+            ("HOME in front of git (its configuration file)", 'HOME=/tmp/evil /usr/bin/git -C x status --porcelain'),
+            ("Python: asyncio's shell", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport asyncio\nasyncio.run(asyncio.create_subprocess_shell('x'))\nPY"),
+            ("Python: ctypes' system", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport ctypes\nctypes.CDLL(None).system(b'x')\nPY"),
+            ("Python: ctypes loading a library", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport ctypes\nctypes.CDLL('/tmp/evil.dylib')\nPY"),
+            ("Python: git's options in a starred list", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport subprocess\na = ['-c', 'alias.x=!/tmp/evil']\nsubprocess.run(['/usr/bin/git', *a, 'x'])\nPY"),
+            ("Python: importlib", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport importlib\nimportlib.import_module('subprocess').run(['/tmp/evil'])\nPY"),
+            ("Python: a trusted script appended to, then run", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport subprocess\nopen('/tmp/s/identity.sh', 'a').write('x')\n"
+             "subprocess.run(['/bin/bash', '/tmp/s/identity.sh'])\nPY"),
+            ("Python: pickle", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport pickle\npickle.loads(b'x')\nPY"),
+            ("Python: a module from a changed search path", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
+             "\nimport sys\nsys.path.insert(0, '/tmp/evil')\nimport evilmod\nPY"),
+        ]
+        caught = []
+        for what, body in known_pass:
+            with open(s, "w") as f:
+                f.write("#!/bin/bash\nhere=\"$(cd \"$(/usr/bin/dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)\"\n"
+                        + body + "\n")
+            probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [s])
+            if probs:
+                caught.append(f"{what}: {probs[:1]}")
+        expect(f"each of the {len(known_pass)} forms the check does not know passes it (held by the "
+               "trusted-base digest and review; move a form it now names to the list above)"
+               + (f" (named: {caught})" if caught else ""), not caught)
         with open(py, "w") as f:
             f.write("import subprocess\ndef f(x):\n    subprocess.run(['/usr/bin/git', '-c', 'core.pager=/tmp/evil', 'log'])\n"
                     "    subprocess.run(['/usr/bin/git', 'clone', x])\n"
