@@ -792,7 +792,7 @@ scripts", below).
   Event guard into a test instance through `DYLD_INSERT_LIBRARIES`.
 - **The test flavour** (`--bundle --flavour test`) takes its programs from phase A's output, built in
   phase A's own copy of the checkout (the checkout's build folder is not written): it is not covered
-  by the claim, writes no disk image and no release record, and is never written into `dist/`
+  by the claim, writes no disk image, and is never written into `dist/`
   itself.
 - **Reproducibility.** Two releases of the same commit from clean scratch roots give the same commit and
   the same sealed product files; the disk image is not byte-reproducible (`scripts/dmg-build.sh`: its
@@ -893,80 +893,49 @@ the verdict of its own sealed build; no byte of phase A is in it.
   entry named `Proved-Properties` in any ASCII letter case (whatever phase A put there: a folder with
   any files, a file, a read-only folder), through folder descriptors without following a link, and
   writes the pages into a new folder (`proved-pages.py install`). The identity and the Source links
-  are never put into a page of the chapter. In release mode it then stamps the **release record**
-  into the GUI program, after the identity in its identity slot: `|proved-chapter=` and the digest
-  of the chapter just written (`proved-pages.py digest`: the SHA-256 of the lines `<SHA-256 of the
-  page>  <path>`, sorted by path; the folder must hold only `index.html` and `<group>/index.html`
-  files with plain names). The final verification re-renders the pages and compares every file of
-  the chapter, and compares the release record with the digest of those pages, in the bundle and
-  inside the disk image (`proved-pages.py same`, `proved-pages.py record --present`; a bundle of a
-  checkout must carry no record, `--absent`). The test bundle writes the pages from the committed
-  `manual/proved-chapter.json` (no sealed build; the first page says so); a bundle of a checkout
-  (`--bundle`, product) from its sealed build's verdict; neither stamps a release record.
+  are never put into a page of the chapter. The final verification re-renders the pages and compares
+  every file of the chapter with them, in the bundle and inside the disk image (`proved-pages.py
+  same`), and prints the result. The test bundle writes the pages from the committed
+  `manual/proved-chapter.json` (no sealed build; the first page says that a test bundle is not a
+  release and makes no claim); a bundle of a checkout (`--bundle`, product) from its sealed build's
+  verdict (the first page says that a bundle is not a release).
 - **How the app opens them.** Help ▸ Proved Properties (`Command.helpProved`) opens the chapter's
-  first page directly (`RunHelp.provedPage`), with no other page of the manual on the way. **The web
-  tab draws the mark only on the chapter pages of the release's own bundle, and in no other build.**
-  The app decides once, when Help ▸ Documentation serves the manual (`ProvedChapter.release`), and
-  starts the chapter's own origin only when all of these hold: `IDEIL_DOCS` is not set; the real path
-  of the running executable is `<name>.app/Contents/MacOS/<program>` and the manual served is that
-  bundle's `Contents/Resources/docs/html-multi`; the program carries a release record
-  (`Ideil.provedChapter?`); the chapter folder holds only the pages `proved-pages.py` writes; and
-  their digest (`ProvedChapter.digest`, the same as the script's) is the stamped one. The pages so
-  compared are read into memory, and the chapter's origin (`Serve.startChapter`, `Site.only`, a
-  second server on another port under another token) answers a request line that names one of
-  them (`/<token>/Proved-Properties/` and `…/index.html`, `…/<group>/` and `…/<group>/index.html`;
-  after the manual's mount with the books) with that page from memory, whatever the request's
-  headers (`Serve.pageAnswer?`: only the request line is read, so no header's size or encoding can
-  turn the answer into an error page; another method gets a 303 to the same target). It reads no
-  file and sends every other request to the same path on the manual's server (302, never stored);
-  a request without its token gets 403. The answer carries the policy `default-src 'none';
-  style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` and
-  `Cache-Control: no-store`. The manual's server serves below the chapter's folder only `index.html`
-  and `<folder>/index.html`, with the same policy, and refuses every other file there; the folder is
-  compared by its real path, so another letter case or a link that reaches it gets the same answer.
-  The web tab draws a fixed mark of its own, the codicon `verified-filled` and the words "Written by
-  this build from its proof check", on the slim row between the history buttons and `Lean`
-  (`PxWeb`, target `web:chapter`), exactly when its last load ended (not while a load or a
-  navigation of the page is pending, not after a failure) at one of the URLs of those pages, after
-  the fragment (`State.chapterShown`, `SiteState.chapterPages`). Every such URL is answered with its
-  page, so no 403, 400, redirect, missing page or other file gets the mark. A URL on one origin
-  would not be enough: a page of the manual can rewrite its own address into the chapter's
-  (`history.replaceState`, which changes the path within the page's own origin, during its load and
-  so before the tab follows the address), so the mark rests on the chapter's own origin, which no
-  other page can take, and that origin exists only in a release. In every other build (a bundle of a
-  checkout, a test bundle, a development build, any `IDEIL_DOCS` folder, a program copied into
-  another folder whose pages have another digest) there is no chapter origin: the command opens the
-  chapter on the manual's own server as an ordinary page, with the neutral first sentence the
-  writer of that copy gives it, and no mark. The chapter's link to the manual's root goes from one
-  origin to the other and stays in the tab (`State.docsPair`); the tab's own ◀ and ▶ between the two
-  origins, which the view cancels as a step to another origin, load the page in the tab
-  (`WebTab.histStep`), while a page's own `history.back()` does not (and could reach only a page of
-  that list, which is the release's page). The hidden flow `proved` checks a build that is not a
-  release: no mark on the chapter's first page, a group page, a look-alike that writes the chapter's
-  address into the tab, after ◀ from the manual's root, and on a hand-forged chapter page.
-- **Who can write what the mark rests on.** The executable's path comes from the kernel, not from
-  the environment. The release record is in the GUI program's own bytes: phase C stamps it after it
-  wrote the chapter, then signs the program; the program is the sealed build's, compared by its
-  normalised digest (the slot reset) in the final verification, and phase A cannot write any
-  program of the bundle (a Mach-O file from phase A other than the generator is a fault). The pages
-  are phase C's, compared with the verdict's and with the record. Hostile repository content
-  reaches none of the three in a release: the product's own source is the reviewed commit's, the
-  manual's pages (phase A) never decide anything, and a test bundle's chapter (from the committed
-  `manual/proved-chapter.json`) carries no record. Phase C's scripts are the trusted base, checked
-  against HEAD in release mode and compared by the operator through the trusted-base digest; a
-  bundle of a checkout and a test bundle run the same scripts, which write no record there. A file
-  in the bundle's resources was not chosen as the ground: phase A writes most of the resources, and
-  any bundle script could write such a file; the record is in the program, which only phase C
-  stamps. After the release, the account is trusted (it could change the bundle and sign it again
-  ad hoc, as for every other part of the release).
+  first page directly (`RunHelp.provedPage`), with no other page of the manual on the way, on the
+  manual's own server, as an ordinary page of the documentation, in every build. **The app makes no
+  claim of its own about the chapter**: the web tab draws no mark and no words about it, and the
+  toolbar has the same buttons on it as on every other page of the manual. The manual's server
+  serves below the chapter's folder only `index.html` and `<folder>/index.html`, with the policy
+  `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'`, and refuses every other file there; the folder is compared by its real
+  path, so another letter case or a link that reaches it gets the same answer. The hidden flow
+  `proved` checks the command with `IDEIL_DOCS` (the chapter's first page, a group page, ◀ and ▶
+  between a page of the manual and the chapter, a look-alike that writes the chapter's address into
+  the tab, a hand-forged chapter page: no toolbar mark or words on any of them), and `bundle-proved`
+  checks it in a bundle's own app without `IDEIL_DOCS`.
+- **Why the app shows no mark.** The app's behaviour is product source. Product source is hostile
+  repository content in this design (the adversary above), and the proofs check judges the theorems
+  about it, not what the app draws: a hostile commit can change the code that would decide or draw a
+  mark, and its release still ends DONE. So nothing the app shows can say that a chapter is the
+  release's. What a release guarantees about the chapter rests only on what no app code affects: the
+  pages phase C wrote from the verdict, and the final verification the release printed, which
+  compares every page in the bundle and in the image with the verdict's. The release's first page
+  says so in its fixed first sentence (`proved-pages.py`, `ORIGINS["release"]`): the app makes no
+  claim of its own about these pages, and a reader tells that they are the release's by the
+  release's printed verification and by comparing them with the chapter published for the same
+  commit. Rejected: a mark drawn by the app on the release's chapter pages, at an origin of the
+  chapter's own, from pages whose digest the release stamped into the GUI program (the code that
+  reads the stamp and draws the mark is product source, outside the trusted base: a hostile commit
+  can draw the mark on anything, and no script of the release can tell); a mark on the URL of the
+  manual's own origin (a page of the manual can rewrite its own address into the chapter's).
 - **What it does not cover.** A page of phase A can still link the words "Proved Properties" to a
   page of its own elsewhere in the manual (`Proved-Properties2/`), put misleading text around a
-  link to the chapter, or paint a look-alike check mark and the mark's words inside its own content;
-  only the mark in the tab's toolbar row, which the app draws, counts. It cannot show the chapter in
-  a frame (the server's policy forbids frames on every page, `frame-src 'none'`, and the chapter's
-  adds `frame-ancestors 'none'`), and it never gets the app's mark. The chapter's first page says
-  so: only the pages under `Proved-Properties/` that Help ▸ Proved Properties opens come from the
-  verdict. The manual's own chapter of figures is "Figures of Proved Statements"
+  link to the chapter, or paint a look-alike check mark inside its own content. It cannot show the
+  chapter in a frame (the server's policy forbids frames on every page, `frame-src 'none'`, and the
+  chapter's adds `frame-ancestors 'none'`). The chapter's first page says that only the pages under
+  `Proved-Properties/` that Help ▸ Proved Properties opens come from the verdict. In a bundle that a
+  hostile commit built, the app's own code can show anything in place of the chapter; only the
+  release's printed verification and the published chapter say what the release's pages are. The
+  manual's own chapter of figures is "Figures of Proved Statements"
   (`Figures-of-Proved-Statements/`), a name that cannot be taken for it. The authors' texts are
   shown as theirs, not checked: a docstring can still say something the statement does not.
 - **The published site.** `scripts/docs-publish.sh` (outside any release) replaces the built
@@ -1002,7 +971,6 @@ and how it reads them:
 | the search path Lake gives (`searchpath_ok`) | folder names | every entry the toolchain's `lib/lean` or under `src/`; no entry but the toolchain's named like a toolchain root, in any letter case |
 | the verdict's chapter data (`proved-pages.py`) | JSON from the sealed process | `json` of the standard library, at most 64 MiB, its form checked; every string HTML-escaped with invisible characters shown, a docstring through the script's own Markdown subset; every text of the authors in its own box under the fixed caption, its headings demoted, its code tagged and the script's captions prefixed; anchors Verso's |
 | the manual's chapter folder (phase A) | any entry named `Proved-Properties` | never read: removed through folder descriptors, whatever it is |
-| the chapter phase C wrote (`proved-pages.py digest`, `record`) | its files, the GUI program's identity slot | read through folder descriptors without following a link, only `index.html` and `<group>/index.html` with plain names taken, anything else refused; the slot read from the program's bytes, the record taken only in its exact form (`|proved-chapter=` and 64 lowercase hexadecimal digits) |
 | the object store of the checkout (`tree-export.py`) | the blobs `git cat-file --batch` gives | each blob hashed again in the repository's hash format and refused when it is not the object its id names |
 | `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf`, `mac/library/catalogue.txt`, `mac/Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
 
@@ -1458,24 +1426,10 @@ installation with the committed pins.
 - **Refusing two theorems whose anchors would be one.** Rejected: the honest chapter has two
   (`go₁_ascii`, `go₂_ascii`), so the release would stop; the anchors are made different instead,
   which is what a link needs.
-- **The mark from the URL of the manual's own origin.** Rejected: a page of the manual can rewrite
-  its address into the chapter's within its origin (`history.replaceState`, during its load); the
-  chapter has an origin of its own that serves nothing else.
 - **A bundle's phase A with writes allowed for a here-document** (`/var/tmp`, or the checkout's top
   folder). Rejected: either lets a step leave files outside its tree; phase A works in a copy of
   the checkout instead, as a release does.
 
-- **The ground of the app's mark.** A URL prefix of the manual's origin was rejected (a page can
-  rewrite its own address into the chapter's). The chapter's own origin alone was rejected: it was
-  started for whatever folder the manual came from (the development tree, a test bundle, an
-  `IDEIL_DOCS` folder, an installed app beside a program without docs), so a hand-written page there
-  got the mark. A marker file in the bundle's resources was rejected: phase A writes most of the
-  resources and every bundle script could write such a file. A check of the bundle's code signature
-  was rejected: a release's signature here is ad hoc, which anyone can make again. Chosen: the
-  release record in the GUI program's own identity slot, which only phase C of a release stamps,
-  tied to the pages by their digest and checked against the pages of the running program's own
-  bundle, served from memory; and the mark only on the URLs of those pages, each answered with its
-  page whatever the request's headers, so no error page can carry it.
 - **Dropping the printing step's initializers.** Printing the statements from an import of `Init`
   without its extensions would run no initializer at all, but the tables the printing step copies
   (delaborators, unexpanders, formatters, parenthesizers, the parser tables, coercions) are states of
@@ -1527,19 +1481,15 @@ installation with the committed pins.
   file), a walked module's initializer (never run), and a clean verdict (its printing step runs the
   planted initializer and writes the files). The pages: `proved-pages.py selftest` plants a
   docstring with a `# Statement` heading, a code fence and the script's own captions, a module title
-  and docstring that try the same, theorems with one slug, and the digest and release record (a
-  changed page, an extra file, a link, a record of another form). The tool lint: `release-data.py
+  and docstring that try the same, theorems with one slug, the release's first sentence (how a
+  reader tells its pages) and the other writers' (no claim of a release). The tool lint: `release-data.py
   selftest` plants each refused form (with every closed form: launchers, shells, Python, `sed`,
   `awk`, a command inside arithmetic, `source`) and a Python here-document, and runs a copy of a
-  trusted script among stand-ins for the standard library. The mark: `LeanTests/HelpMenuDocsServer.lean`
-  (the release record, the program's own bundle, the digest equal to the script's on the whole
-  honest chapter, no chapter with `IDEIL_DOCS`, another digest, a changed page, an extra file or a
-  link; the origin's pages from memory whatever the headers, its redirects and its 403 without the
-  token; `chapterShown` on the pages only, never on a 403, 400, redirect or other file; Back between
-  the two origins) and the hidden flow `proved` (no mark in a build that is not a release, on the
-  chapter, a look-alike, after Back and on a hand-forged page). The mark itself on a real release is
-  checked by the release (`proved-pages.py record --present` in the final verification) and is the
-  hand check of a released app.
+  trusted script among stand-ins for the standard library. The command: `LeanTests/HelpMenuDocsServer.lean`
+  (the chapter's first page opened directly, with and without the books; the toolbar's own buttons
+  only, no mark, on the chapter's pages and the manual's) and the hidden flows `proved` (◀ and ▶
+  between the manual and the chapter, no toolbar mark or words on the chapter, a look-alike or a
+  hand-forged page) and `bundle-proved` (a bundle's own app without `IDEIL_DOCS`).
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `CompiledRewrite.lean`, the rules of
@@ -1597,9 +1547,10 @@ theorem of the verdict, its statement as Lean printed it in the verdict's proces
 caption only the release writes, its docstring and its module's text in a separate box marked as
 the authors' and not checked, and its axioms, and nothing else (no byte of phase A; no script;
 nothing loaded); the final verification compared every file there with the pages the verdict gives,
-in the bundle and inside the image. Help ▸ Proved Properties opens that chapter directly at an
-origin of its own that serves nothing else, the app's server runs no script in it, and the web tab
-draws the app's mark "Written by this build from its proof check" on those pages and on no other. The bundle's
+in the bundle and inside the image, and the release printed that result. The app opens that chapter
+(Help ▸ Proved Properties) as an ordinary page of its manual and makes no claim of its own about it:
+the app's behaviour is product source, outside the trusted base, and this claim does not rest on it.
+The bundle's
 `Info.plist` holds only the release's fixed keys, with the version the sealed build compiled and the
 checked identity. The release printed the digest of its trusted base (the files of
 `scripts/trusted-base.txt` at the release commit) before phase A and at the end, after it had checked
@@ -1630,7 +1581,10 @@ holds, not what they contain. The manual outside `Proved-Properties/` is phase-A
 content in the app's web view, under the app's own link gate: its pages are documentation, not
 checked claims, and one of them can show a link named "Proved Properties" that goes to a page of its
 own, or put misleading text around a link to the chapter; only the pages that Help ▸ Proved Properties
-opens come from the verdict, and only those carry the app's mark. The authors' texts in the chapter
+opens come from the verdict. What the app shows: its behaviour is product source, which this check
+does not judge, so a bundle built from a hostile commit can show anything in place of the chapter; a
+reader tells the release's chapter only by the release's printed verification and by the chapter
+published for the same commit. The authors' texts in the chapter
 (docstrings, module titles and docstrings) are shown as the authors', not checked: one can say more
 or less than its statement. The engine processes' behaviour on project code: they run the user's
 toolchain on the user's files. Phase A's disk use: a step can fill the disk while it runs, a denial
@@ -1704,7 +1658,10 @@ The guarantee rests on these, and on nothing else the check could read:
    (`IdeilArt/`, `manual/`, `generator/`, `scripts/release-check.sh`, `scripts/release_check.py`,
    `scripts/docs-build.sh`, `scripts/books-build.sh`, `scripts/generator-build.sh` and what they run):
    they produce data and the generator library, and cannot write the sealed directory, the toolchain
-   or the bundle. Neither `scripts/crashpad-off.sh` nor `scripts/home-isolate.sh` runs in or around
+   or the bundle. Outside it too: the product's own source (the walked code, which the check judges
+   only by its theorems), and so everything the app does at run time; the app draws no mark and no
+   words about the chapter, and the release's claim rests on nothing it shows. Neither
+   `scripts/crashpad-off.sh` nor `scripts/home-isolate.sh` runs in or around
    phases B and C: `scripts/bundle-app.sh` sources them only after its assembly, and re-executes
    under `crashpad-off.sh` only on its test paths.
 3. **The pinned dependency revisions**: LeAnTeX and PILean at the revisions of the root manifest, taken

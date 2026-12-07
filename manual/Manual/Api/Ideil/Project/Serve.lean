@@ -114,8 +114,6 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.redirect}
 
-{apiDecl Ideil.Project.Serve.redirectOnce}
-
 {apiDecl Ideil.Project.Serve.mountOf}
 
 {apiDecl Ideil.Project.Serve.respond}
@@ -130,11 +128,7 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.answerHead}
 
-{apiDecl Ideil.Project.Serve.pageAnswer?}
-
 {apiDecl Ideil.Project.Serve.serveConn}
-
-{apiDecl Ideil.Project.Serve.chapterTargets}
 
 {apiDecl Ideil.Project.Serve.newToken}
 
@@ -151,12 +145,6 @@ tag := "api-Ideil.Project.Serve-defs"
 {apiDecl Ideil.Project.Serve.preferredPort}
 
 {apiDecl Ideil.Project.Serve.start}
-
-{apiDecl Ideil.Project.Serve.chapterKey}
-
-{apiDecl Ideil.Project.Serve.startChapter}
-
-{apiDecl Ideil.Project.Serve.Server.pageUrls}
 
 {apiDecl Ideil.Project.Serve.get?}
 

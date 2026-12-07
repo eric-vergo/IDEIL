@@ -433,9 +433,9 @@ tag := "arch-testing-gates"
     statement is in its own box under a caption that only the script writes. The docstrings are in
     a different box, marked as text of the authors that the check did not examine. The pages have
     no script and load nothing. The release script compares each page with the pages that the data
-    gives, in the bundle and in the disk image. The command Help ▸ Proved Properties opens the
-    first page directly at an address of its own, the server of the manual runs no script in the
-    chapter, and the web tab shows its mark only on these pages.
+    gives, in the bundle and in the disk image, and prints the result. The command Help ▸ Proved
+    Properties opens the first page directly, as an ordinary page of the manual, and the server of
+    the manual runs no script in the chapter. The app makes no claim of its own about these pages.
   * The process of the verdict also writes the version that the sealed build compiled. The release
     uses this version, and it must be the same as the version that the release read first.
   * As its last step, the release script compares each program of the bundle and of the disk image

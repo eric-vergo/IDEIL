@@ -319,23 +319,17 @@ path): below it only `index.html` and `<folder>/index.html` are served, each wit
 (`default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
 frame-ancestors 'none'`), and every other file there is refused (403), whatever put it there. The
 comparison is on real paths, so another letter case (the volume is case-insensitive) or a link that
-reaches the folder gets the same answer, and the pages are sent with `Cache-Control: no-store`.
-Help: Proved Properties opens the chapter's first page directly, so a reader reaches it without
-passing through a page of the manual's build. In a release only (`ProvedChapter.release`: no
-`IDEIL_DOCS`, the manual of the running program's own bundle, the release record stamped in the
-program naming the digest of the chapter's pages there), it opens it at the chapter's own origin: a
-second server beside the manual's (`Serve.startChapter`, `Site.only`: the same root, mounts and
-folders, another port and token) that answers the chapter's pages from memory, whatever the
-request's headers (`Serve.pageAnswer?`), reads no file and sends every other request to the same
-path on the manual's server (302, `no-store`). The web tab draws the app's mark ("Written by this
-build from its proof check") exactly when its last load ended at the URL of one of those pages
-(`State.chapterShown`, `SiteState.chapterPages`); in every other build there is no such origin and
-no mark. One origin would not do: a page of the manual can rewrite its own address
-into the chapter's (`history.replaceState`, during its load) and the tab follows the address it
-reports; no page can take another origin's address. A link from the chapter to the manual's root
-crosses the origins and stays in the tab (`State.docsPair`). Rejected: a check of the pages' content
-in the server (a page can be made to look like anything; the release already compares every file of
-the folder).
+reaches the folder gets the same answer. Help: Proved Properties opens the chapter's first page
+directly on the manual's server, so a reader reaches it without passing through a page of the manual's
+build. It is an ordinary page of the documentation: the web tab draws no mark and no words of its own
+about it, in any build. The app's code is product source, outside the trusted base of the proofs check
+and the release, so anything it drew about the chapter would be no evidence; what a release guarantees
+about the chapter rests on the pages it wrote and the final verification it printed
+(`docs/design/proofs-package.md`). Rejected: a check of the pages' content in the server (a page can be
+made to look like anything; the release already compares every file of the folder); an app-drawn mark
+on the release's pages, on its own origin, from pages whose digest the release stamped into the program
+(the code that decides and draws the mark is outside the trusted base, so a hostile commit could draw
+it on anything and still get a release that ends DONE).
 
 ## Alternatives considered
 

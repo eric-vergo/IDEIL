@@ -137,16 +137,9 @@ documentation server with the manual and the bundled books, and a blueprint or a
 in Browser and Detach are commands of the View menu, the palette and the menu of the tab. An
 external page, and an own page whose load failed, have the full toolbar.
 
-The Proved Properties chapter's own origin is also an own site
-({name Ideil.UI.State.chapterShown}`State.chapterShown`). Only a release has this origin. On its
-pages, the slim row shows the mark `verified-filled` and the words of
-{name Ideil.UI.chapterNote}`chapterNote` between `⟳` and `Lean`. The app draws this mark, and its
-target is `web:chapter`. The mark shows only when the last load of the tab ended at the URL of one
-of the chapter's pages ({name Ideil.UI.SiteState.chapterPages}`SiteState.chapterPages`). It does not
-show while a load or a navigation is pending, after a failed load, or on any other URL of that
-origin. A page can draw a check mark in its own content. Only the mark in the toolbar row is the
-mark of the app. The tab's own back and forward buttons between the manual's origin and the
-chapter's origin load the page in the tab ({name Ideil.UI.WebTab.histStep}`WebTab.histStep`).
+The pages of the Proved Properties chapter are pages of the documentation server, so they also get
+the slim row. The toolbar shows the same buttons on these pages as on each other page of the
+manual. It shows no mark and no words of its own about them.
 
 The full toolbar shows a page of the own sites of IDEiL by its path in the site
 ({name Ideil.UI.WebLocation.shown}`WebLocation.shown`). The tab remembers the base of the site on

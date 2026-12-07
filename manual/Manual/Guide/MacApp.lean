@@ -137,18 +137,17 @@ tag := "help-menu"
   box with the caption "Description by the authors. Not checked." The pages hold no script, and the
   app runs no script in them.
 
-  The web tab draws the mark only on the chapter pages of the release's own bundle, and in no other
-  build. The release writes the digest of the chapter into the program `IDEiL` of its bundle. When
-  the pages in the bundle of the running program have this digest, the app keeps them in memory and
-  opens them at an address that serves only these pages. On these pages, the toolbar of the tab
-  shows a check mark and the words "Written by this build from its proof check". The app draws this
-  mark itself. It does not draw it on another page, on an error page, in a bundle of a checkout, in
-  a test bundle, in a development build or with {env}`IDEIL_DOCS`. In these builds, the command
-  opens the chapter as an ordinary page of the documentation, with no mark. A page can show a check
-  mark in its own content. Only the mark in the toolbar row of the tab is the mark of the app. The
-  other pages of the manual are documentation, not checked claims. Another page can show a link
-  with the same name that goes to a different page. Thus use this command, and look for the mark in
-  the toolbar.
+  The command opens the chapter as an ordinary page of the documentation. The app makes no claim
+  of its own about these pages, and it shows no mark for them. The code of the app is not part of
+  what the release checks. Thus the app cannot tell you that the pages are the pages of the
+  release. Two things tell you this: the final verification that the release printed, which
+  compares each page of the chapter in the bundle and in the disk image with the pages that the
+  verdict gives, and a comparison of the pages with the Proved Properties chapter that is published
+  for the same commit. The first page of the chapter says who wrote it. In a bundle of a checkout
+  or a test bundle, it says that the bundle is not a release. A page can show a check mark in its
+  own content. That mark is part of the page, not a statement of the app. The other pages of the
+  manual are documentation, not checked claims. Another page can show a link with the same name
+  that goes to a different page. Thus use this command to open the chapter.
 
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
 

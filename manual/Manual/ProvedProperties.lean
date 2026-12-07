@@ -138,13 +138,14 @@ each run:
   that the sandboxed manual build made. It then writes each page of this chapter from the verdict
   of the sealed build. Each statement as Lean printed it in the process of the verdict is in a box
   under the caption "Statement, as Lean printed it". The docstrings are in a different box under
-  the caption "Description by the authors. Not checked." The release script then writes the
-  digest of these pages into the program `IDEiL` of the bundle. As its last step, it compares each
-  program of the bundle with its digest in the seal manifest, each page of this chapter with the
-  pages that the verdict gives, and that digest with these pages. In the app of a release, Help ▸
-  Proved Properties opens this chapter at an address of its own when the pages of its bundle have
-  that digest, and IDEiL shows its mark "Written by this build from its proof check" only on
-  those pages. No other build shows the mark.
+  the caption "Description by the authors. Not checked." As its last step, the release script
+  compares each program of the bundle with its digest in the seal manifest, and each page of this
+  chapter with the pages that the verdict gives, in the bundle and in the disk image. It prints the
+  result of this final verification. In the app, Help ▸ Proved Properties opens this chapter as an
+  ordinary page of the manual. The app makes no claim of its own about these pages, and the code of
+  the app is not in the trusted base of the check. Only the final verification that the release
+  printed, and a comparison with the chapter published for the same commit, tell that these pages
+  are the pages of the release.
 * The check says nothing about the generator library and the other data of the bundle, except
   this chapter. The other pages of the manual are documentation, not checked claims. It says
   nothing about what the engine processes do with the code of a project. The tests of the gate run

@@ -1293,15 +1293,15 @@ file := "Build-bundle-and-gate-scripts"
   built from the sources of the checkout as they are now (its source manifest and its output
   manifest).
 
-  The script caches a fresh verdict by the time of the binary, the commit and the diff. It caches
-  the hash of a binary by its path, size and time. `GUI_DRIVE_STALE_OK`=1 runs a stale binary on
-  purpose.
+  The script caches a fresh verdict by the time of the binary, the commit, the diff and the content
+  of the untracked source files. It caches the hash of a binary by its path, size and time.
+  `GUI_DRIVE_STALE_OK`=1 runs a stale binary on purpose.
 
   Why not Lean: Shell, not Lean: it runs before the app that it checks, from the drivers, which are
   shell scripts.
 
   License: Apache-2.0. The file defines `lake_fresh`, `normal`, `verdict`, `key`, `check`,
-  `selftest`, `bundle_fresh`.
+  `selftest`, `bundle_fresh`, `untracked`.
 
 : `scripts/gate-slot.py` (code)
 
@@ -1569,9 +1569,10 @@ file := "Build-bundle-and-gate-scripts"
   its own, each statement in its own box under a caption only the script writes, the authors' texts
   in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
   captions prefixed), anchors as Verso gives them (checked against the built manual), no script,
-  nothing loaded. It also compares every file of a chapter with the pages the verdict gives, prints
-  the digest of a chapter that the release stamps into the GUI program (its release record), and
-  checks that record against the chapter of a bundle.
+  nothing loaded. It also compares every file of a chapter with the pages the verdict gives. The
+  first page of a release says that the app makes no claim of its own about the pages, and how a
+  reader tells that they are the release's: the release's printed final verification and the
+  chapter published for the same commit.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
@@ -1579,8 +1580,7 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
   `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
   `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`, `neutral`,
-  `authors_box`, `anchors_of`, `anchors`, `chapter_pages`, `chapter_digest`, `slot_text`,
-  `record_of`, `record`.
+  `authors_box`, `anchors_of`, `anchors`.
 
 : `scripts/phase-a.sb` (code)
 

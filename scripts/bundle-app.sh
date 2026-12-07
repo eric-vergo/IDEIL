@@ -25,7 +25,7 @@
 # blueprint site generator, a library the shared-runtime launcher runs in its own process
 # (docs/design/proofs-package.md, "What the release bundles"). The test flavour takes its programs
 # from phase A's test build, made in phase A's own copy of the checkout (the checkout's build folder
-# is not written), as the suites run them: it is not covered by the claim, carries no release record,
+# is not written), as the suites run them: it is not covered by the claim,
 # and is never written into dist/ itself or into a disk image.
 #
 # Two flavours of one tree (docs/design/product-build.md, lakefile.lean "Two builds of one
