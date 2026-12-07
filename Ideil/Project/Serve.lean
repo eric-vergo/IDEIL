@@ -86,10 +86,6 @@ them stay in the tab. Each check below applies to each mounted site against its 
   server serves only `index.html` and `<folder>/index.html`, with the strict policy
   `chapterPolicy` (no script at all), and refuses (403) every other file there. The test is on the
   real path, so a request in another letter case or through a link gets the same answer.
-* The chapter's own origin (`startChapter`, only in a release: `ProvedChapter.release`). It holds
-  the chapter's pages in memory and answers a request line that names one of them with that page,
-  whatever the headers (`pageAnswer?`). It sends every other request to the manual's server (302)
-  and reads no file.
 * What a page can do. Each response carries these headers:
   * the content policy `contentPolicy` (defense in depth, in `head`, so no answer goes without
     it);
@@ -174,13 +170,6 @@ structure Site where
   `Proved-Properties/`, `Docs.provedDir`): below one, only `index.html` and `<folder>/index.html`
   are served, each with `chapterPolicy` (`chapterAnswer`). -/
   strict : List System.FilePath := []
-  /-- The chapter's own origin (`some main`, `startChapter`): `respond` reads no file for this
-  site and redirects every request to the same path below `main`, the base URL of the manual's
-  server (`http://127.0.0.1:<port>/<token>/`); only the chapter's pages, which the server holds in
-  memory, are answered at this origin (`pageAnswer?`). No other page is ever shown at this origin,
-  so a page of the manual cannot write a URL of it into its address bar (the history API changes
-  the path only within its own origin). `none`: an ordinary site. -/
-  only : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- True if `h` is a `Host` header that names this server: `127.0.0.1:<port>` or `localhost:<port>`
@@ -571,7 +560,7 @@ def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) 
 /-- The answer with the bytes `data` of the file `name` (its content type). It obeys `Range` and
 `HEAD`. Its content policy is `policy`, else `policyFor name data`. -/
 def fileResponse (req : Request) (name : String) (data : ByteArray)
-    (policy : Option String := none) (cache : String := "no-cache") : ByteArray :=
+    (policy : Option String := none) : ByteArray :=
   let ct := contentType name
   let pol := policy.getD (policyFor name data)
   let body := if req.method == "HEAD" then ByteArray.empty else data
@@ -584,21 +573,16 @@ def fileResponse (req : Request) (name : String) (data : ByteArray)
     (head 206 "Partial Content"
       [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
        ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
-       ("Cache-Control", cache)] pol).toUTF8 ++ part
+       ("Cache-Control", "no-cache")] pol).toUTF8 ++ part
   | none =>
     (head 200 "OK"
       [("Content-Type", ct), ("Content-Length", toString data.size),
-       ("Accept-Ranges", "bytes"), ("Cache-Control", cache)] pol).toUTF8 ++
+       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] pol).toUTF8 ++
       body
 
 /-- A 301 to `loc`. -/
 def redirect (loc : String) : ByteArray :=
   (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
-
-/-- A 302 to `loc`, never stored (the chapter's origin sends every other path to the manual's). -/
-def redirectOnce (loc : String) : ByteArray :=
-  (head 302 "Found" [("Location", loc), ("Content-Length", "0"),
-    ("Cache-Control", "no-store")]).toUTF8
 
 /-- Which site of `site` the path segments `segs` are in. The result is its real root, the segments
 that name it (`[]` without mounts, `[name]` for a mount) and the segments below it. It is `none`
@@ -615,9 +599,7 @@ def mountOf (site : Site) (segs : List String) :
 (`mountOf`). With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first
 segment that names no mount gives 404. Below a folder of `site.strict` (compared on real paths, so
 any letter case or link that reaches it counts), only its pages are served, with `chapterPolicy`
-(`chapterAnswer`), never stored (`Cache-Control: no-store`). On the chapter's own origin
-(`site.only = some main`) no file is read: every admitted request is sent to the same path below
-`main` (302). That origin answers its pages from memory before `respond` (`pageAnswer?`). -/
+(`chapterAnswer`). -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
     m ByteArray := do
   if !admitted site req then return textResponse 403 "Forbidden" req.method
@@ -629,43 +611,34 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
   let file (root : System.FilePath) (segs : List String) : System.FilePath :=
     segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
   let index := fileResponse req "index.html" site.index.toUTF8
-  -- the chapter's origin: any request that is not a chapter page goes to the manual's server
-  let elsewhere : m ByteArray := match site.only with
-    | some main => return redirectOnce (main ++ (target.drop 1).toString)
-    | none => return textResponse 403 "Forbidden" req.method
-  let notFound : m ByteArray :=
-    if site.only.isSome then elsewhere else pure (textResponse 404 "Not Found" req.method)
   -- a file below a release-written folder: only its pages, with the strict policy
   let serveFile (rp : System.FilePath) (name : String) : m ByteArray := do
-    match chapterAnswer site.strict rp, site.only with
-    | some true, none => return fileResponse req name (← fs.read rp) (some chapterPolicy) "no-store"
-    | some false, none => return textResponse 403 "Forbidden" req.method
-    | none, none => return fileResponse req name (← fs.read rp)
-    | _, some _ => elsewhere
+    match chapterAnswer site.strict rp with
+    | some false => return textResponse 403 "Forbidden" req.method
+    | some true => return fileResponse req name (← fs.read rp) (some chapterPolicy)
+    | none => return fileResponse req name (← fs.read rp)
   match resolvePath target with
   | .forbidden => return textResponse 403 "Forbidden" req.method
   | .bad => return textResponse 400 "Bad Request" req.method
   | .dir segs _ =>
-    if !site.mounts.isEmpty && segs.isEmpty then
-      return ← if site.only.isSome then elsewhere else pure index
+    if !site.mounts.isEmpty && segs.isEmpty then return index
     let some (root, _, rest) := mountOf site segs
-      | notFound
+      | return textResponse 404 "Not Found" req.method
     match ← locate fs root (file root (rest ++ ["index.html"])) with
     | .file rp => serveFile rp "index.html"
     | .outside => return textResponse 403 "Forbidden" req.method
-    | _ => notFound
+    | _ => return textResponse 404 "Not Found" req.method
   | .file segs =>
-    if !site.mounts.isEmpty && segs == ["index.html"] then
-      return ← if site.only.isSome then elsewhere else pure index
+    if !site.mounts.isEmpty && segs == ["index.html"] then return index
     let some (root, pre, rest) := mountOf site segs
-      | notFound
+      | return textResponse 404 "Not Found" req.method
     match ← locate fs root (file root rest) with
     | .dir =>
       return redirect ("/" ++ site.token ++ "/" ++
         "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/")
     | .file rp => serveFile rp (segs.getLast?.getD "")
     | .outside => return textResponse 403 "Forbidden" req.method
-    | .missing => notFound
+    | .missing => return textResponse 404 "Not Found" req.method
 
 /-- The most connections served at the same time. The next one gets 503 and is closed. -/
 def maxConns : Nat := 32
@@ -710,50 +683,14 @@ def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
   | some req => respond FS.disk site req
   | none => return textResponse 400 "Bad Request" "GET"
 
-/-- The answer of the chapter's own origin to the bytes `raw` of a request head, when its request
-line asks for one of the targets `pages` (`chapterTargets`), and `none` for every other request.
-Only the request line is read (the bytes up to the first line feed), whatever follows it: its
-headers, their size and their encoding do not matter, so a page of the chapter is always answered
-with its bytes. `GET` and `HEAD` get the page (200, `chapterPolicy`, never stored); any other method
-gets a 303 to the same target, which the browser then asks for with `GET`. So every answer that
-this origin gives at the URL of one of its pages is that page. -/
-def pageAnswer? (pages : Array (String × ByteArray)) (raw : ByteArray) : Option ByteArray := do
-  guard !pages.isEmpty
-  let stop := (findBytes raw "\n" 0).getD raw.size
-  let line ← String.fromUTF8? (raw.extract 0 stop)
-  let (method, target) ← match (line.trimAsciiEnd.toString.splitOn " ") with
-    | [m, t, v] => if v.startsWith "HTTP/" then some (m, t) else none
-    | _ => none
-  let (_, bytes) ← pages.find? (·.1 == target)
-  if method == "GET" || method == "HEAD" then
-    return fileResponse { method, target } "index.html" bytes (some chapterPolicy) "no-store"
-  return (head 303 "See Other" [("Location", target), ("Content-Length", "0"),
-    ("Cache-Control", "no-store")]).toUTF8
-
-/-- Serves one connection: reads the head (in `ms` milliseconds), answers (`pageAnswer?` for the
-chapter's pages `pages`, else `answerHead`), and closes. A head that is not complete in time is
-closed without an answer. -/
-def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs)
-    (pages : Array (String × ByteArray) := #[]) : IO Unit := do
+/-- Serves one connection: reads the head (in `ms` milliseconds), answers (`answerHead`), and
+closes. A head that is not complete in time is closed without an answer. -/
+def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) : IO Unit := do
   try
     if let some raw ← readHead c ms then
-      c.writeAll (← match pageAnswer? pages raw with
-        | some r => pure r
-        | none => answerHead site raw)
+      c.writeAll (← answerHead site raw)
   catch _ => pure ()
   c.close
-
-/-- The request targets of the chapter's pages `pages` (paths below the chapter folder, each
-`index.html` or `<group>/index.html`, with their bytes) for the token `token` and the path `rel` of
-the chapter folder below it (`Proved-Properties/`, after the manual's mount with the books):
-the page `index.html` is asked for as `/<token>/<rel>` and `/<token>/<rel>index.html`, a page
-`<group>/index.html` as `/<token>/<rel><group>/` and `/<token>/<rel><group>/index.html`. -/
-def chapterTargets (token rel : String) (pages : Array (String × ByteArray)) :
-    Array (String × ByteArray) :=
-  let pre := s!"/{token}/{rel}"
-  pages.foldl (init := #[]) fun acc (page, b) =>
-    let dir := (page.dropEnd "index.html".length).toString
-    (acc.push (pre ++ dir, b)).push (pre ++ page, b)
 
 /-- A fresh path token: 16 random bytes as 32 lower-case hex digits. -/
 def newToken : IO String := do
@@ -772,13 +709,6 @@ structure Server where
   mounts : List (String × System.FilePath) := []
   /-- The release-written folders, as given to `listen` (`Site.strict`). -/
   strict : List System.FilePath := []
-  /-- The manual's server base when this is the chapter's own origin (`Site.only`). -/
-  only : Option String := none
-  /-- The chapter's own origin: the request targets of its pages (`chapterTargets`), answered from
-  memory (`pageAnswer?`); `#[]` for every other server. -/
-  pages : Array (String × ByteArray) := #[]
-  /-- The digest of the chapter's pages that the chapter's own origin serves (`""`: none). -/
-  digest : String := ""
   /-- The listening socket. The accept loop closes it after `stopRef` is set. -/
   listenFd : Fd
   /-- `Server.stop` sets it. The accept loop checks it every 200 ms. -/
@@ -800,15 +730,11 @@ private def takeSlot (active : IO.Ref Nat) : IO Bool :=
 directory), the server serves those sites instead, each under `/<token>/<name>/`, and `index` at
 `/<token>/` (`Site.mounts`). `root` then only names the server (`start`, `preferredPort`). The
 folders `strict` that exist are the release-written ones (`Site.strict`, by their real paths). The
-server is not registered under a key, so the caller stops it (`Server.stop`). With `only`, the
-chapter's own origin (`Site.only`), which answers the pages `chapter` (the chapter folder's path
-below the token and the pages below it, `chapterTargets`) from memory, with the digest `digest`.
-Fails when `root` or a mounted directory does not exist. -/
+server is not registered under a key, so the caller stops it (`Server.stop`). Fails when `root` or
+a mounted directory does not exist. -/
 def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs)
     (mounts : List (String × System.FilePath) := []) (index : String := "")
-    (strict : List System.FilePath := []) (only : Option String := none)
-    (chapter : String × Array (String × ByteArray) := ("", #[])) (digest : String := "") :
-    IO Server := do
+    (strict : List System.FilePath := []) : IO Server := do
   let some real ← FS.disk.realPath root | throw (IO.userError s!"no such directory: {root}")
   let mut reals := []
   for (name, dir) in mounts do
@@ -818,9 +744,8 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
   for d in strict do
     if let some r ← FS.disk.realPath d then stricts := stricts ++ [r]
   let token ← newToken
-  let pages := chapterTargets token chapter.1 chapter.2
   let (fd, port) ← Net.listen (port?.getD 0)
-  let site : Site := { root := real, port, token, mounts := reals, index, strict := stricts, only }
+  let site : Site := { root := real, port, token, mounts := reals, index, strict := stricts }
   let stopRef ← IO.mkRef false
   let active ← IO.mkRef 0
   let loop ← IO.asTask (prio := .dedicated) do
@@ -834,7 +759,7 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
             | some c =>
               if ← takeSlot active then
                 discard <| IO.asTask (prio := .dedicated) do
-                  try serveConn site c deadline pages finally active.modify (· - 1)
+                  try serveConn site c deadline finally active.modify (· - 1)
               else
                 try c.writeAll (textResponse 503 "Service Unavailable" "GET") catch _ => pure ()
                 c.close
@@ -842,8 +767,7 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
     finally
       stopRef.set true
       fd.close
-  return { root, port, token, mounts, strict, only, pages, digest, listenFd := fd, stopRef, active,
-           loop }
+  return { root, port, token, mounts, strict, listenFd := fd, stopRef, active, loop }
 
 /-- Stops the accept loop. The loop closes the socket in 200 ms, and connections in progress finish.
 -/
@@ -878,33 +802,6 @@ def start (root : System.FilePath) (key : String) (mounts : List (String × Syst
     catch _ => listen root (mounts := mounts) (index := index) (strict := strict)
   servers.modify (·.insert key s)
   return s
-
-/-- The key of the chapter's own server (Help: Proved Properties, `startChapter`). -/
-def chapterKey : String := "docs-chapter"
-
-/-- The chapter's own origin beside `main`, the manual's server: the same root, mounts and
-release-written folders, on a free port under a new token. It answers the pages `pages` (paths
-below the chapter folder with their bytes, as `ProvedChapter.release` read and checked them against
-the digest `digest`) from memory, at the chapter folder's path `rel` below the token, and sends
-every other request to `main` (`Site.only`, `pageAnswer?`). It is the server that runs when it
-serves the same digest for the same `main`; else a new one, and the old one stops. -/
-def startChapter (main : Server) (rel : String) (pages : Array (String × ByteArray))
-    (digest : String) : IO Server := do
-  if let some s := (← servers.get)[chapterKey]? then
-    if s.root == main.root && s.mounts == main.mounts && s.strict == main.strict &&
-        s.only == some main.url && s.digest == digest && !(← s.stopRef.get) &&
-        !(← IO.hasFinished s.loop) then
-      return s
-    s.stop
-  let s ← listen main.root (mounts := main.mounts) (strict := main.strict) (only := some main.url)
-    (chapter := (rel, pages)) (digest := digest)
-  servers.modify (·.insert chapterKey s)
-  return s
-
-/-- The URLs of the chapter's pages at the chapter's own origin `s` (`Server.pages`), in the form
-the web tab reports a loaded page (`http://127.0.0.1:<port>/<token>/…`). -/
-def Server.pageUrls (s : Server) : List String :=
-  s.pages.toList.map fun (t, _) => s!"http://127.0.0.1:{s.port}{t}"
 
 /-- The server of `key` that runs, if there is one. -/
 def get? (key : String) : IO (Option Server) := do

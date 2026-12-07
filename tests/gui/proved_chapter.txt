@@ -1,15 +1,14 @@
-# Help ▸ Proved Properties (tests/gui/app-flows.sh flow proved) in a build that is not a release: IDEIL_DOCS
-# points at a stand-in manual (a copy of the fixture site) whose Proved-Properties/ folder scripts/proved-pages.py
-# wrote from the committed verdict data (manual/proved-chapter.json, the test origin: "makes no claim"), whose root
-# page redirects to a forged look-alike in Proved-Properties2/ (its script rewrites the address to
-# Proved-Properties/), and which has a page (framer/) that frames the chapter under misleading text. With
-# IDEIL_DOCS set, and in every build that is not a release, IDEiL starts no chapter origin: the command opens the
-# chapter's first page directly on the manual's own server, as an ordinary page of the documentation, and the
-# toolbar never shows the app's mark (no web:chapter target) on it, on a group page, on the look-alike or after
-# Back. The page holds no script and runs none (the strict policy of the release-written folder), says that it
-# makes no claim, and the group page shows each statement in its own box under the script's caption; ◀ from the
-# manual's root returns to the group page; the framing page cannot show the chapter (`frame-src 'none'` on every
-# page, `frame-ancestors 'none'` on the chapter's).
+# Help ▸ Proved Properties (tests/gui/app-flows.sh flow proved): IDEIL_DOCS points at a stand-in manual (a copy of
+# the fixture site) whose Proved-Properties/ folder scripts/proved-pages.py wrote from the committed verdict data
+# (manual/proved-chapter.json, the test origin: "makes no claim"), whose root page redirects to a forged look-alike
+# in Proved-Properties2/ (its script rewrites the address to Proved-Properties/), and which has a page (framer/)
+# that frames the chapter under misleading text. The command opens the chapter's first page in a web tab on the
+# manual's own server, as an ordinary page of the documentation. The page holds no script and runs none (the
+# strict policy of the release-written folder), says that it makes no claim, and the group page shows each
+# statement in its own box under the script's caption. ◀ and ▶ move between a page of the manual and the
+# chapter's group page. On every page the toolbar has only its own buttons and draws no words of its own about
+# the page (IDEiL shows no mark of its own on the chapter). The framing page cannot show the chapter
+# (`frame-src 'none'` on every page, `frame-ancestors 'none'` on the chapter's).
 resize 140 40
 wait 1500
 menu Help Proved Properties
@@ -21,7 +20,9 @@ expect page 1 js document.scripts.length = 0
 expect page 1 js document.body.textContent.includes('A test bundle is not a release and makes no claim') = true
 expect page 1 count a[href="IdeilProofs-Core-Undo/index.html#proved-IdeilProofs___Core___Undo"] = 1
 wait 1000
+expect targets ~ web:reload
 expect targets !~ web:chapter
+expect chrome !~ proof check
 shot proved_chapter_first.png
 web 1 click a[href="IdeilProofs-Core-Undo/index.html#proved-IdeilProofs___Core___Undo"]
 expect 20000 page 1 url ~ /Proved-Properties/IdeilProofs-Core-Undo/
@@ -33,18 +34,34 @@ expect page 1 js document.querySelectorAll('div.authors h1, div.authors h2, div.
 expect page 1 js document.body.textContent.includes('IdeilProofs.Core.Undo.undo_redo') = true
 wait 1000
 expect targets !~ web:chapter
+expect chrome !~ proof check
 shot proved_chapter_group.png
 web 1 click a[href="../../index.html"]
 expect 20000 page 1 js document.body.textContent.includes('forged') = true
 expect 10000 page 1 url ~ /Proved-Properties/
 expect targets !~ web:chapter
+expect chrome !~ proof check
 shot proved_chapter_lookalike.png
+mouse click @web:back
+expect 20000 page 1 url ~ /Proved-Properties/IdeilProofs-Core-Undo/
+expect 10000 page 1 text h1 = Module IdeilProofs.Core.Undo
+web 1 eval (location.href = '../../Chapter-One/', 1)
+expect 20000 page 1 url ~ /Chapter-One/
+expect 10000 page 1 js document.body.textContent.includes('CHAPTER ONE') = true
+wait 1000
 mouse click @web:back
 expect 20000 page 1 url ~ /Proved-Properties/IdeilProofs-Core-Undo/
 expect 10000 page 1 text h1 = Module IdeilProofs.Core.Undo
 wait 1000
 expect targets !~ web:chapter
+expect chrome !~ proof check
 shot proved_chapter_back.png
+mouse click @web:forward
+expect 20000 page 1 url ~ /Chapter-One/
+expect 10000 page 1 js document.body.textContent.includes('CHAPTER ONE') = true
+wait 1000
+mouse click @web:back
+expect 20000 page 1 url ~ /Proved-Properties/IdeilProofs-Core-Undo/
 web 1 eval (location.href = '../../framer/', 1)
 expect 20000 page 1 url ~ /framer/
 wait 2000

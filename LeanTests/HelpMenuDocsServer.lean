@@ -7,13 +7,11 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.Project.Serve
 import Ideil.Project.Docs
-import Ideil.Project.ProvedChapter
 import LeanTests.WebTabs
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.TempDir
 import Ideil.UI.Panel
-import Ideil.UI.PxWeb
 
 /-!
 # Help menu and the documentation server
@@ -28,17 +26,11 @@ Run from `LeanTests/Gui.lean`'s `main`:
 3. the reducer: Help: Documentation asks for `serveDocs`; the answer opens a web tab on the URL
    (GUI; a second answer reuses it, a served blueprint keeps its URL) or the viewer (terminal); no
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
-4. Help: Proved Properties opens the chapter's first page directly (with and without the books),
-   and the server serves only the pages of the release-written folder, each with the strict policy,
-   in any letter case, and refuses every other file there; the chapter's own origin answers its
-   pages from memory whatever the request's headers, redirects every other path, reads no file and
-   refuses a request without its token; the mark only at the URLs of those pages (never on a 403,
-   400, redirect or other file); Back between the two origins after the tab's own ◀ only;
-5. the release's chapter (`ProvedChapter`): the release record's form, the program's own bundle,
-   the digest of the whole honest chapter equal to `scripts/proved-pages.py digest`'s, and no
-   chapter without a record, with another digest, with `IDEIL_DOCS`, for pages outside the bundle,
-   for a program outside a bundle or in another one, a changed page, an extra file or a link;
-6. the menus: `Help` in the shared tree (Documentation, Proved Properties, Library, Key Reference,
+4. Help: Proved Properties opens the chapter's first page directly (with and without the books) as
+   an ordinary page of the manual (the web tab's toolbar shows its own buttons only, no mark, on
+   the chapter's pages and the manual's), and the server serves only the pages of the release-written folder, each with the strict policy,
+   in any letter case, and refuses every other file there;
+5. the menus: `Help` in the shared tree (Documentation, Proved Properties, Library, Key Reference,
    —, Verify This Build, About IDEiL;
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
@@ -150,89 +142,45 @@ private def chapter (check : Check) : IO Unit := do
   -- the command: the chapter's first page, directly
   let g := WebTabs.gui
   let (g1, c1) := cmd g .helpProved
-  check "Help: Proved Properties → serveDocs for the chapter's first page at its own origin"
-    (c1.contains (.io .serveDocs) && g1.site.docsPage == RunHelp.chapterAsk)
-    s!"{repr c1} {g1.site.docsPage}"
+  check "Help: Proved Properties → serveDocs for the chapter's first page"
+    (c1.contains (.io .serveDocs) &&
+      g1.site.docsPage == RunHelp.inManual ++ RunHelp.provedPage) s!"{repr c1} {g1.site.docsPage}"
   let url := "http://127.0.0.1:43000/t/"
-  let ch := "http://127.0.0.1:43001/c/"
-  let pages := [ch ++ "Proved-Properties/", ch ++ "Proved-Properties/index.html",
-    ch ++ "Proved-Properties/G/", ch ++ "Proved-Properties/G/index.html"]
-  let (g2, _) := evs g1 [.app (.docsServed (some url) "" [] ch pages)]
-  check "docsServed: the web tab opens on Proved-Properties/ at the chapter's origin"
-    (g2.cur.kind.isWeb && g2.webTabs.any (·.url == ch ++ "Proved-Properties/") &&
-      g2.site.chapterUrl? == some ch && g2.site.chapterPages == pages)
+  let (g2, _) := evs g1 [.app (.docsServed (some url) "")]
+  check "docsServed: the web tab opens on Proved-Properties/ itself (no other page first)"
+    (g2.cur.kind.isWeb && g2.webTabs.any (·.url == url ++ "Proved-Properties/"))
     s!"{g2.webTabs.map (·.url)}"
-  let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"] ch pages)]
+  let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"])]
   check "docsServed with the books: the manual's mount, then the chapter"
-    (g3.webTabs.any (·.url == ch ++ RunHelp.manualPage ++ RunHelp.provedPage))
+    (g3.webTabs.any (·.url == url ++ RunHelp.manualPage ++ RunHelp.provedPage))
     s!"{g3.webTabs.map (·.url)}"
-  let (g3b, _) := evs g1 [.app (.docsServed (some url) "")]
-  check "docsServed without the chapter's origin (every build but a release): the chapter on the \
-      manual's, never marked"
-    (g3b.webTabs.any (·.url == url ++ "Proved-Properties/") && g3b.site.chapterUrl?.isNone &&
-      g3b.site.chapterPages.isEmpty && !g3b.webTabs.any g3b.chapterShown)
-    s!"{g3b.webTabs.map (·.url)}"
   let (g4, c4) := cmd g2 .helpProved
   check "Help: Proved Properties with the manual's tab open loads the chapter there"
-    (!c4.contains (.io .serveDocs) && g4.webTabs.any (·.url == ch ++ "Proved-Properties/")) ""
-  -- the mark: only a loaded page of the chapter's own origin that is one of its pages
-  let some w := g2.webTabs.find? (·.url.startsWith ch)
-    | do check "a chapter tab" false ""; return
-  let loaded := { w with loading := false, failed := false, navTo := "" }
-  check "chapterShown: a loaded page of the chapter's origin; not while it loads, after a failure, \
-      with a navigation pending, nor on the manual's origin (another letter case, a look-alike)"
-    (g2.chapterShown loaded && !g2.chapterShown { loaded with loading := true } &&
-      !g2.chapterShown { loaded with failed := true } &&
-      !g2.chapterShown { loaded with navTo := url ++ "x/" } &&
-      !g2.chapterShown { loaded with url := url ++ "Proved-Properties/" } &&
-      !g2.chapterShown { loaded with url := url ++ "proved-properties/" } &&
-      !g2.chapterShown { loaded with url := url ++ "Proved-Properties2/" } &&
-      !g2.chapterShown { loaded with url := "http://127.0.0.1:43001/x/Proved-Properties/" } &&
-      !({ g2 with site := { g2.site with chapterUrl? := none } }).chapterShown loaded)
-    s!"{repr loaded.url}"
-  -- the origin answers 403 (`..`, a NUL, a backslash), 400 (no leading `/`, bad percent-encoding)
-  -- or a redirect at every other URL: none of them is one of its pages, so none gets the mark
-  check "chapterShown: the chapter's pages with a fragment; never a URL the origin answers with \
-      403, 400, a redirect or another file (an asset, a missing page, another letter case, a query)"
-    (g2.chapterShown { loaded with url := ch ++ "Proved-Properties/G/#IdeilProofs___X" } &&
-      g2.chapterShown { loaded with url := ch ++ "Proved-Properties/G/index.html#a" } &&
-      ["Proved-Properties/../index.html", "Proved-Properties/%2e%2e/", "Proved-Properties/%00/",
-        "Proved-Properties/a%5Cb/", "Proved-Properties/%zz/", "Proved-Properties/x.js",
-        "Proved-Properties/G/style.css", "Proved-Properties/Missing/", "Proved-Properties/G/sub/",
-        "proved-properties/", "Proved-Properties/?q=1", "Proved-Properties//index.html",
-        "Proved-Properties/%47/", "Proved-Properties", "", "index.html"].all fun rel =>
-        !g2.chapterShown { loaded with url := ch ++ rel }) ""
-  -- Back from the manual to the chapter: the view cancels the step to the other origin and reports
-  -- it as `open`; after the tab's own ◀ the reducer loads the page, a page's own step does nothing
-  let onManual := { loaded with url := url ++ "index.html" }
-  let gb := g2.setWebTab onManual
-  let (gb1, _) := gb.webAction onManual .back
-  let (gb2, _) := evs gb1 [.app (.webEvent "open" w.id (ch ++ "Proved-Properties/"))]
-  check "Back from the manual to the chapter: after ◀, the chapter's page is loaded in the tab"
-    ((gb2.webTab? w.id).any fun x => x.url == ch ++ "Proved-Properties/" && x.loading &&
-      !x.histStep) s!"{(gb2.webTab? w.id).map (·.url)}"
-  let (gb3, _) := evs gb [.app (.webEvent "open" w.id (ch ++ "Proved-Properties/"))]
-  check "a page's own history.back() to the chapter (no ◀, no press) loads nothing"
-    ((gb3.webTab? w.id).any fun x => x.url == url ++ "index.html") ""
-  let (gb4, _) := evs gb1 [.app (.webEvent "open" w.id "http://127.0.0.1:43002/z/")]
-  check "after ◀, a step to an origin outside the documentation pair is not loaded"
-    ((gb4.webTab? w.id).any fun x => x.url == url ++ "index.html" && !x.histStep) ""
-  let (gb5, _) := evs gb1 [.app (.webEvent "done" w.id (url ++ "other/"))]
-  let (gb6, _) := evs gb5 [.app (.webEvent "open" w.id (ch ++ "Proved-Properties/"))]
-  check "the step ◀ asked for ends with its load: a later open of the chapter loads nothing"
-    ((gb6.webTab? w.id).any fun x => x.url == url ++ "other/") ""
+    (!c4.contains (.io .serveDocs) && g4.webTabs.any (·.url == url ++ "Proved-Properties/")) ""
+  -- the chapter is an ordinary page of the manual: the toolbar shows no mark of its own on it
   let px : PxGeom := { winW := 1440, winH := 900, cellW := 722, cellH := 1800, dpi := 200 }
-  let gm := { g2.setWebTab loaded with pxGeom := some px, uiMetrics := { icons := true } }
-  let gm := { gm with cols := (PxFrame.gridFor gm px).1, rows := (PxFrame.gridFor gm px).2 }
-  check "the toolbar draws the mark and names its target on the chapter's page, and on no other"
-    ((PxWeb.targets gm).any (·.1 == "web:chapter") &&
-        (PxWeb.targets gm).any (·.1 == "web:reload") &&
-      !(PxWeb.targets (gm.setWebTab { loaded with url := url ++ "Proved-Properties/" })).any
-        (·.1 == "web:chapter"))
-    s!"{(PxWeb.targets gm).map (·.1)} slim {gm.webSlim loaded} cur {gm.curWeb?.map (·.url)}"
-  check "a link between the manual's origin and the chapter's stays in the tab"
-    (gm.docsPair (url ++ "index.html") (ch ++ "Proved-Properties/") &&
-      !gm.docsPair "https://example.com/" (ch ++ "Proved-Properties/")) ""
+  let shown (s : State) (u : String) : State :=
+    match s.webTabs.find? (·.url.startsWith url) with
+    | some w =>
+      let s := { s.setWebTab { w with url := u, loading := false, failed := false, navTo := "" }
+                 with pxGeom := some px, uiMetrics := { icons := true } }
+      { s with cols := (PxFrame.gridFor s px).1, rows := (PxFrame.gridFor s px).2 }
+    | none => s
+  let plain := ["web:back", "web:forward", "web:reload", "web:url", "web:lean", "web:lean.off",
+    "web:browser", "web:detach"]
+  let noMark (s : State) : Bool :=
+    (PxWeb.targets s).all (fun (t : String × PxRect) => plain.contains t.1) &&
+      (PxWeb.groupOps s).all fun
+        | .icon cp .. => cp != Codicon.cp "verified-filled" && cp != Codicon.cp "verified"
+        | .text _ _ t .. => (t.splitOn "proof check").length == 1
+        | _ => true
+  let pages : List (State × String) := [(g2, url ++ "Proved-Properties/"),
+    (g2, url ++ "Proved-Properties/G/#a"), (g2, url ++ "index.html"),
+    (g3, url ++ RunHelp.manualPage ++ RunHelp.provedPage)]
+  let names (p : State × String) : Array String := (PxWeb.targets (shown p.1 p.2)).map Prod.fst
+  check "the chapter's pages and the manual's: the toolbar has its own buttons only, no mark"
+    (pages.all fun p => noMark (shown p.1 p.2) && (names p).contains "web:reload")
+    s!"{pages.map names}"
   check "the command is in the palette, in both UIs"
     (Command.helpProved.title == "Help: Proved Properties" && Command.all.contains .helpProved &&
       !Command.helpProved.guiOnly) ""
@@ -255,10 +203,6 @@ private def chapter (check : Check) : IO Unit := do
       IO.FS.writeFile f
         s!"<!DOCTYPE html><html><head><script>x()</script></head><body>{body}</body></html>"
     let srv ← listen root (strict := [Ideil.Project.Docs.provedDir root])
-    let snap : Array (String × ByteArray) :=
-      #[("index.html", "SNAPFIRST".toUTF8), ("G/index.html", "SNAPGROUP".toUTF8)]
-    let chs ← listen root (strict := [Ideil.Project.Docs.provedDir root]) (only := some srv.url)
-      (chapter := ("Proved-Properties/", snap)) (digest := "d")
     try
       let strictHeader := s!"Content-Security-Policy: {chapterPolicy}"
       let (a, ta) ← curlHead (srv.url ++ "Proved-Properties/")
@@ -279,146 +223,8 @@ private def chapter (check : Check) : IO Unit := do
       check "server: a page outside the folder keeps the manual's own policy"
         (o == "200" && (to.splitOn "default-src 'self'").length > 1 &&
           (to.splitOn strictHeader).length == 1) o
-      check "server: the chapter's pages are never stored, other pages revalidated"
-        ((ta.splitOn "Cache-Control: no-store").length > 1 &&
-          (to.splitOn "Cache-Control: no-cache").length > 1) ""
-      -- the chapter's own origin: its pages from memory, a redirect to the manual's for the rest
-      let (p, tp) ← curlHead (chs.url ++ "Proved-Properties/G/")
-      let (p2, tp2) ← curlHead (chs.url ++ "Proved-Properties/index.html")
-      check "chapter origin: a chapter page from memory (not the disk's), strict policy, \
-          never stored"
-        (p == "200" && (tp.splitOn "SNAPGROUP").length > 1 && (tp.splitOn "GROUP<").length == 1 &&
-          (tp.splitOn strictHeader).length > 1 &&
-          (tp.splitOn "Cache-Control: no-store").length > 1 &&
-          p2 == "200" && (tp2.splitOn "SNAPFIRST").length > 1) s!"{p} {p2}"
-      -- a page written into the folder after the origin started is not served there
-      IO.FS.createDirAll (root / "Proved-Properties" / "H")
-      IO.FS.writeFile (root / "Proved-Properties" / "H" / "index.html") "LATER"
-      let mut redirects := true
-      for rel in ["", "index.html", "other/", "other/index.html", "Proved-Properties/x.js",
-          "Proved-Properties/G/sub/", "missing/", "Proved-Properties/H/",
-          "Proved-Properties/G/?q=1", "proved-properties/g/"] do
-        let (q, tq) ← curlHead (chs.url ++ rel)
-        redirects := redirects && q == "302" &&
-          (tq.splitOn s!"Location: {srv.url}{rel}").length > 1 &&
-          (tq.splitOn "OTHER").length == 1 && (tq.splitOn "ROOT").length == 1 &&
-          (tq.splitOn "LATER").length == 1
-      check "chapter origin: every other path goes to the manual's server, no file is read there"
-        redirects ""
-      -- without its token, or with another, the origin refuses and names no other server
-      let mut tokenless := true
-      for t in ["", "x/", s!"{srv.token}/", "other/"] do
-        let (q, tq) ← curlHead s!"http://127.0.0.1:{chs.port}/{t}Proved-Properties/G/"
-        tokenless := tokenless && q == "403" && (tq.splitOn "Location:").length == 1 &&
-          (tq.splitOn "SNAPGROUP").length == 1
-      check "chapter origin: a request without its token gets 403 and no redirect" tokenless ""
-      -- the page's answer depends on the request line alone: a head of any size or encoding
-      let big := String.ofList (List.replicate 70000 'c')
-      let cc ← Ideil.Rt.IO.spawnUngated
-        { cmd := "/usr/bin/curl", args := #["-s", "-o", "/dev/null", "-w", "%{http_code}",
-            "--max-time", "5", "-H", s!"Cookie: x={big}", chs.url ++ "Proved-Properties/G/"],
-          stderr := .null }
-      let code ← match cc.stdout? with | some h => h.readToEnd | none => pure .empty
-      discard <| cc.wait
-      let raw (line : String) (rest : ByteArray := .empty) : ByteArray :=
-        line.toUTF8 ++ "\r\n".toUTF8 ++ rest
-      let t := s!"/{chs.token}/Proved-Properties/G/"
-      let hit (r : Option ByteArray) (txt : String) : Bool :=
-        r.any fun b => ((Ideil.Rt.IO.decodeLossy b).splitOn txt).length > 1
-      check "chapter origin: a page is answered with its bytes whatever the headers (70 KiB of \
-          cookies, bytes that are not UTF-8, a head that does not end); another method gets a 303"
-        (Ideil.Rt.IO.decodeLossy code == "200" &&
-          hit (pageAnswer? chs.pages (raw s!"GET {t} HTTP/1.1" ⟨#[0xff, 0xfe, 0x0d]⟩))
-            "SNAPGROUP" &&
-          hit (pageAnswer? chs.pages (raw s!"GET {t} HTTP/1.1")) "200 OK" &&
-          hit (pageAnswer? chs.pages (raw s!"POST {t} HTTP/1.1")) "303 See Other" &&
-          hit (pageAnswer? chs.pages (raw s!"HEAD {t} HTTP/1.1")) "200 OK" &&
-          (pageAnswer? chs.pages (raw s!"GET {t}x HTTP/1.1")).isNone &&
-          (pageAnswer? chs.pages (raw s!"GET {t}?a HTTP/1.1")).isNone &&
-          (pageAnswer? #[] (raw s!"GET {t} HTTP/1.1")).isNone &&
-          (pageAnswer? chs.pages (raw "GET /other/Proved-Properties/G/ HTTP/1.1")).isNone &&
-          chs.pageUrls.contains s!"http://127.0.0.1:{chs.port}{t}") (Ideil.Rt.IO.decodeLossy code)
     finally
       srv.stop
-      chs.stop
-
-open Ideil.Project.ProvedChapter in
-/-- The release's chapter: the release record in the identity slot, the program's own bundle, the
-pages and their digest (the same as `scripts/proved-pages.py digest`). -/
-private def releaseChapter (check : Check) : IO Unit := do
-  let d := String.ofList (List.replicate 64 'a')
-  check "the release record: after the identity, `|proved-chapter=` and 64 lowercase hex digits"
-    (Ideil.provedChapterOf? s!"0.0.1 (commit x){Ideil.chapterTag}{d}" == some d &&
-      Ideil.identityOf? s!"0.0.1 (commit x){Ideil.chapterTag}{d}" == some "0.0.1 (commit x)" &&
-      Ideil.provedChapterOf? "0.0.1 (commit x)" == none &&
-      Ideil.provedChapterOf? s!"{Ideil.chapterTag}{d}" == none &&
-      Ideil.provedChapterOf? s!"x{Ideil.chapterTag}{d.toUpper}" == none &&
-      Ideil.provedChapterOf? s!"x{Ideil.chapterTag}{d.drop 1}" == none &&
-      Ideil.provedChapterOf? s!"x{Ideil.chapterTag}{d}{Ideil.chapterTag}{d}" == none &&
-      Ideil.provedChapter? == none) ""
-  check "the program's own manual: <name>.app/Contents/MacOS/<program> only"
-    (ownManual? "/A/X.app/Contents/MacOS/IDEiL" ==
-        some "/A/X.app/Contents/Resources/docs/html-multi" &&
-      ownManual? "/A/dist/ideil" == none && ownManual? "/A/.app/Contents/MacOS/IDEiL" == none &&
-      ownManual? "/A/X/Contents/MacOS/IDEiL" == none) ""
-  withTempDir fun tmp => do
-    let t ← IO.FS.realPath tmp
-    let manual := t / "X.app" / "Contents" / "Resources" / "docs" / "html-multi"
-    let exe := t / "X.app" / "Contents" / "MacOS" / "IDEiL"
-    let py (args : Array String) : IO String := do
-      let c ← Ideil.Rt.IO.spawnUngated
-        { cmd := "/usr/bin/python3", args := #["-I", "-S", "scripts/proved-pages.py"] ++ args,
-          stderr := .null }
-      let out ← match c.stdout? with | some h => h.readToEnd | none => pure .empty
-      discard <| c.wait
-      return (Ideil.Rt.IO.decodeLossy out).trimAscii.toString
-    -- the honest chapter, written by the release's script from the committed verdict
-    let other := t / "docs"
-    for m in [manual, other] do
-      IO.FS.createDirAll m
-      IO.FS.writeFile (m / "index.html") "ROOT"
-      discard <| py #["render", "manual/proved-chapter.json", "--origin", "release", "--into",
-        (m / "Proved-Properties").toString]
-    let some pages ← pagesOf manual | do check "the chapter's pages are read" false ""; return
-    let want := digest pages
-    check "the digest of the whole honest chapter is the one proved-pages.py digest prints"
-      (pages.size > 10 && (← py #["digest", manual.toString]) == want) want
-    let ok ← releaseAt exe (some want) none manual
-    check "a release: its own bundle's manual, the stamped digest, no IDEIL_DOCS → the chapter"
-      (ok.any fun c => c.digest == want && c.pages.size == pages.size) ""
-    let negs : List (String × IO (Option Chapter)) := [
-      ("no release record (a bundle, a test bundle, a development build)",
-        releaseAt exe none none manual),
-      ("another digest", releaseAt exe (some d) none manual),
-      ("IDEIL_DOCS set", releaseAt exe (some want) (some manual.toString) manual),
-      ("the same pages in a folder outside the bundle", releaseAt exe (some want) none other),
-      ("the program in another bundle", releaseAt (t / "Y.app" / "Contents" / "MacOS" / "IDEiL")
-        (some want) none manual),
-      ("the program outside a bundle", releaseAt (t / "dist" / "ideil") (some want) none manual)]
-    for (what, act) in negs do
-      check s!"no chapter: {what}" (← act).isNone ""
-    let planted : List (String × String × IO Unit) := [
-      ("a page changed", "Proved-Properties/index.html", do
-        let f := manual / "Proved-Properties" / "index.html"
-        IO.FS.writeFile f ((← IO.FS.readFile f) ++ " ")),
-      ("an extra file", "Proved-Properties/x.css", IO.FS.writeFile
-        (manual / "Proved-Properties" / "x.css") ""),
-      ("a link", "Proved-Properties/l", do
-        discard <| Ideil.Rt.IO.runUngated
-          { cmd := "/bin/ln", args := #["-s", other.toString,
-              (manual / "Proved-Properties" / "l").toString] }),
-      ("a file beside a group's page", "Proved-Properties/IdeilProofs-Core-Text/x.html",
-        IO.FS.writeFile (manual / "Proved-Properties" / "IdeilProofs-Core-Text" / "x.html") "")]
-    for (what, rel, plant) in planted do
-      plant
-      check s!"no chapter: {what}" (← releaseAt exe (some want) none manual).isNone ""
-      if rel == "Proved-Properties/index.html" then
-        let f := manual / rel
-        let txt ← IO.FS.readFile f
-        IO.FS.writeFile f (txt.dropEnd 1).toString
-      else IO.FS.removeFile (manual / rel)
-    check "the restored chapter is the release's again"
-      (← releaseAt exe (some want) none manual).isSome ""
 
 private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
@@ -470,7 +276,6 @@ def run (check : Check) : IO Unit := do
   docsDir check
   reducer check
   chapter check
-  releaseChapter check
   menus check
 
 end HelpMenuDocsServer

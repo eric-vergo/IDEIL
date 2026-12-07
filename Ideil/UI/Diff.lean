@@ -100,11 +100,6 @@ structure WebTab where
   yet. While this is true, the tab follows a redirect of that load to a different origin (the `open`
   of `State.webTabMsg`). -/
   loading : Bool := true
-  /-- True after the tab's own ◀ or ▶ (`RunWebTab.Action.back`, `forward`) until the step it asked
-  for ends (`done`, `nav`, `open`, `fail`). Such a step between the manual's origin and the
-  chapter's own (`State.docsPair`) is cancelled by the view as a step to another origin; the
-  reducer then loads its page in the tab. A page's own `history.back()` does not set it. -/
-  histStep : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace WebTab

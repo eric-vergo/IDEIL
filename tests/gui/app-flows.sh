@@ -10,7 +10,8 @@
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
-#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); policy and launch-elan run a built bundle's app
+#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); bundle-proved (likewise, Help ▸ Proved
+#        Properties in the bundle's own app); policy and launch-elan run a built bundle's app
 #        instead of the test build when IDEIL_BUNDLE_APP is set; bundle-codesite (likewise: the generated
 #        blueprint site from the bundle's own generator, which calls no `dot` on the PATH)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
@@ -238,15 +239,16 @@ PY
         run web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
           rm -rf "$w"
       else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
-    proved)  # Help ▸ Proved Properties in a build that is not a release: the chapter's first page opened directly on
-      # the manual's own server, no script on it or on a group page opened from it, the app's mark on none of them,
-      # on a look-alike or after Back, and no page that frames it shows it (tests/gui/proved_chapter.txt); then a
-      # hand-forged chapter page with a look-alike check mark in its content, also without the app's mark
-      # (tests/gui/proved_chapter_forged.txt). The pages are scripts/proved-pages.py's, written from the committed
-      # verdict data (manual/proved-chapter.json) into a stand-in manual named by IDEIL_DOCS, whose root page
-      # redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into the
-      # address), and which has a page that frames the chapter with misleading text. The release's own mark is
-      # checked by the release itself (scripts/proved-pages.py record) and by LeanTests/HelpMenuDocsServer.lean.
+    proved)  # Help ▸ Proved Properties: the chapter's first page opened directly in a web tab on the manual's own
+      # server, as an ordinary page of the documentation; no script on it or on a group page opened from it; ◀ and ▶
+      # between a page of the manual and the chapter; the toolbar's own buttons only, no words of its own about any
+      # of these pages, a look-alike or a page reached by Back; no page that frames the chapter shows it
+      # (tests/gui/proved_chapter.txt); then a hand-forged chapter page with a look-alike check mark in its content,
+      # opened the same way (tests/gui/proved_chapter_forged.txt). The pages are scripts/proved-pages.py's, written
+      # from the committed verdict data (manual/proved-chapter.json) into a stand-in manual named by IDEIL_DOCS, whose
+      # root page redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into
+      # the address), and which has a page that frames the chapter with misleading text. The flow bundle-proved runs
+      # the same command in a bundle's own app, without IDEIL_DOCS.
       w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
       mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"
       printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
@@ -1566,6 +1568,19 @@ PY
           if [ "$opened" = "https://lean-lang.org/doc/tutorials/4.36.0/" ]; then rm -rf "$w"
           else echo "app-flows: FAIL (bundle-books: the browser got '$(echo $opened)', want the tutorials' address once)"; fail=1; fi
         fi
+        unset GUI_DRIVE_BIN
+      fi ;;
+    bundle-proved)  # Help ▸ Proved Properties in a bundle's own app (not in the default: it runs a built bundle,
+      # IDEIL_BUNDLE_APP, default dist/test/IDEiL.app), with no IDEIL_DOCS: the chapter that the bundle script wrote
+      # into the bundle's manual, opened as an ordinary page that says a bundle is not a release, Back and Forward
+      # to the manual's first page, no words of the toolbar's own about it (tests/gui/proved_chapter_bundle.txt)
+      app="${IDEIL_BUNDLE_APP:-$root/dist/test/IDEiL.app}"
+      if [ ! -f "$app/Contents/Resources/docs/html-multi/Proved-Properties/index.html" ]; then
+        echo "app-flows: FAIL (bundle-proved: no Proved Properties chapter in $app)"; fail=1
+      else
+        w="$(mktemp -d /tmp/ideil-app-bundle-proved.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
+        run proved_chapter_bundle "$w" "IDEIL_ENGINE=off IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w"
         unset GUI_DRIVE_BIN
       fi ;;
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before

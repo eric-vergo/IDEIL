@@ -22,15 +22,8 @@ This module draws the row as the Simple Browser of VS Code draws its bar:
 Each item is drawn inside its own cells. Thus a press goes to the cell rules (`RunWebTab.buttonAt`)
 through the tile mapping. ◀ and ▶ are dimmed without history (`WebTab.canBack`, `canForward`).
 
-On a page of the release's Proved Properties chapter (`State.chapterShown`: only in a release, only
-its chapter pages), the slim row shows the fixed mark `verified-filled` and the words `chapterNote`
-("Written by this build from its proof check") between the history buttons and `Lean`, drawn by
-the app itself; on every other page, and in every other build, it shows neither. A page can draw a
-look-alike check mark in its own content; only this mark, in the tab's toolbar row, is the app's.
-
 Each item is a named target (`targets`): `web:back`, `web:forward`, `web:reload`, `web:url`,
-`web:lean`, `web:browser`, `web:detach` and the chapter's mark `web:chapter`. The targets of the
-other group have a `2:` prefix
+`web:lean`, `web:browser` and `web:detach`. The targets of the other group have a `2:` prefix
 (`web:2:back` and others), as `tab:2:<name>` for its tabs. With the editor split, the bar of each
 group ends at the border between the groups, so no bar covers the other.
 -/
@@ -119,18 +112,6 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         let room := bw - min bw (tx - bx)
         let text := if m.widthPt 12 400 note ≤ room then note else siteNoteShort
         out := out.push (.text tx (ty 12) (m.ellipsize 12 400 text room) 12 col)
-    -- a page of the release's chapter (`State.chapterShown`): the fixed mark and words
-    else if s.chapterShown w then
-      let (nx, nw) := RunWebTab.noteSpan a.w
-      let bx := colX nx
-      let bw := nw * cw / 100
-      let col := s.theme.fgOr .abbrevFg th.accent.fg
-      if bw > 40 then
-        if m.icons then
-          out := out.push (.icon (Codicon.cp "verified-filled") bx (y0 + (h - min h 16) / 2) 16 col)
-        let tx := bx + (if m.icons then 20 else 0)
-        out := out.push (.text tx (ty 12) (m.ellipsize 12 400 chapterNote (bw - min bw (tx - bx)))
-          12 col)
   -- the URL in an input box
   let (ux, uw) := RunWebTab.urlSpan a.w (s.webSlim w)
   if uw > 2 then
@@ -180,11 +161,6 @@ def groupTargets (s : State) (pre : String) (l : Layout := layout s) :
         (s!"web:{pre}lean.off", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
   let (ux, uw) := RunWebTab.urlSpan a.w (s.webSlim w)
   if uw > 2 then out := out.push (s!"web:{pre}url", ⟨colX ux, y0, uw * cw / 100, h⟩)
-  -- the chapter's mark (`State.chapterShown`), where `ops` draws it
-  if s.webSlim w && (s.siteNote? w).isNone && s.chapterShown w then
-    let (nx, nw) := RunWebTab.noteSpan a.w
-    if nw * cw / 100 > 40 then
-      out := out.push (s!"web:{pre}chapter", ⟨colX nx, y0, nw * cw / 100, h⟩)
   return out
 
 /-- The named targets of the toolbar, the rectangles in which the buttons are drawn. First come the

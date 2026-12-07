@@ -149,14 +149,6 @@ structure SiteState where
   /-- The bundled books served with the manual, by their path below `docsUrl?` (`reference`). Only
   their pages can put code into the Scratchpad (`WebSource.book`). -/
   docsBooks : List String := []
-  /-- The URL of the Proved Properties chapter's own origin, beside the manual's server
-  (`Serve.startChapter`: only in a release, it answers only the pages the release wrote from the
-  verdict, from memory, and sends every other path to the manual's server). `none` in every other
-  build. -/
-  chapterUrl? : Option String := none
-  /-- The URLs of the chapter's pages at the chapter's own origin (`Serve.Server.pageUrls`): the web
-  tab draws its mark on exactly these pages (`State.chapterShown`). Empty without that origin. -/
-  chapterPages : List String := []
   /-- What each served blueprint site says of its marks, by its URL, most recent first (eight at
   most). A site is a written blueprint or a site generated from code. It is read from the record of
   the site itself when the site was served (`AppMsg.siteServed`). -/
