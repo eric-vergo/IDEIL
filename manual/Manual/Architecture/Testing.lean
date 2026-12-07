@@ -403,7 +403,7 @@ tag := "arch-testing-gates"
   * In the sealed directory, Lake builds the checker first. Lake then names the source file of each
     checked module. The checker scans those files before Lake builds anything of IDEiL. Lake then
     builds the theorems and the product programs, and the checker reads the built modules.
-  * The export takes only Lean sources, the C sources of `c/` and a short list of files. It
+  * The export takes only Lean sources, the C sources of {file}`c/` and a short list of files. It
     refuses a build folder, a hidden file and a compiled file. The script makes the build folders
     itself, and they are empty before the build. Before and after the build, no folder of the
     search path of Lean other than the toolchain's has an entry with the name of a module root of
@@ -445,10 +445,10 @@ tag := "arch-testing-gates"
     compares the generated chapter with the committed one. It runs the self-test and con-leche.
     Only the release gives the guarantee of the check. The gate runs its proofs stage near tests
     that have no sandbox, so a PASS of the gate is a check for the developer.
-  * The scripts of the trusted phases go through a lint (`release-data.py tools`). Each program
-    has its full path on the list of the trusted base. No script runs a string as code: no `trap`
-    with a string, no shell or Python with `-c`, no `awk` program that starts a command, and no
-    `source` of a computed path. Python always runs with `-I -S`, so a file beside a trusted
+  * The scripts of the trusted phases go through a lint (the `tools` command of
+    {file}`scripts/release-data.py`). Each program has its full path on the list of the trusted
+    base. No script runs a string as code: no `trap` with a string, no shell or Python with `-c`,
+    no `awk` program that starts a command, and no `source` of a computed path. Python always runs with `-I -S`, so a file beside a trusted
     script cannot replace a module of the standard library.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.

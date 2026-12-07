@@ -2817,7 +2817,9 @@ def toolchainRootFaults (env : Environment) (lib : System.FilePath) : IO (Array 
     unless roots.contains m.getRoot do continue
     match ← (findOLean m).toBaseIO with
     | .ok p =>
-      let real := (← IO.FS.realPath p).toString
+      let real := match ← (IO.FS.realPath p).toBaseIO with
+        | .ok r => r.toString
+        | .error _ => p.toString
       unless real.startsWith libReal do
         out := out.push s!"{m}: a module named like the toolchain's, read from {real}, not from \
           the toolchain's {lib}"
@@ -2848,7 +2850,9 @@ def printEnv (env : Environment) (pins : String) : IO (Except String Environment
   let libReal := (← IO.FS.realPath lib).toString ++ "/"
   for m in pinned do
     let ok ← match ← (findOLean m).toBaseIO with
-      | .ok p => pure ((← IO.FS.realPath p).toString.startsWith libReal)
+      | .ok p => match ← (IO.FS.realPath p).toBaseIO with
+        | .ok r => pure (r.toString.startsWith libReal)
+        | .error _ => pure false
       | .error _ => pure false
     unless ok do return .error s!"{m}: not found under the toolchain's {lib}"
   let same (e : Environment) : Bool :=
