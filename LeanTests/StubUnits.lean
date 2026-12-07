@@ -137,6 +137,7 @@ import LeanTests.SessionPoints
 import LeanTests.SessionRestore
 import LeanTests.SettingsFiles
 import LeanTests.SharedHelpers
+import LeanTests.SharedSettingsFolder
 import LeanTests.SiteGenerator
 import LeanTests.SmartCase
 import LeanTests.SmoothScroll
@@ -346,6 +347,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
   LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
   LeanTests.QuitRuleChecks.run ck  -- every quit route names unsaved text before it is lost
+  LeanTests.SharedSettingsFolder.run ck  -- recovery copies in a settings folder two computers share
   LeanTests.TimingGuard.run ck  -- the timing stage's load guard reads the load before and after
   LeanTests.OpaqueTimes.run ck  -- a measured time cannot be compared outside the bound helper
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)

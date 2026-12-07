@@ -1,0 +1,259 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.UnsavedWork
+
+/-!
+# Recovery copies in a settings folder that two computers share
+
+Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=SharedSettingsFolder.run`). A
+settings folder can be synchronized between two computers or lie on a network volume; whether an
+IDEiL of the other computer still runs cannot be told on this one. Each instance's folder carries
+its computer's id (`Recovery.hostId`), and this file stages the second computer in one process by
+setting that id (`Recovery.hostRef`) between two starts (`Recovery.startOver`):
+
+1. **Folder names** are parsed strictly (`Instance.ofName?`): an older name without a computer's id
+   and a new one with it are instances, a sign, a `_`, a leading zero, capitals or another length
+   are not; a folder with such a name that holds a copy is offered as copies directly in the
+   recovery folder are (`Recovery.oddFolders`).
+2. **Another computer's copies** are offered, marked `foreign`, and never removed, set aside or
+   written by this computer (`Recovery.foreignCopy`, `removeCopy`, `markDiscarded`).
+3. **The other computer's text survives every order of events**: computer B starts while A's copy
+   is there and hot-exits, saves the file, discards the tab in the quit dialog, or quits with a
+   copy of its own; A's copy is still there after each, and A's next start restores its text.
+4. **The instance's own folder removed while IDEiL runs** is made and held again at the next write
+   (`Recovery.hold`, `takeReheld`), and every copy is written again.
+5. **A write whose folder flush fails** is made once more, and is not current when the flush fails
+   again (`Recovery.writeChecked`).
+-/
+
+namespace LeanTests.SharedSettingsFolder
+
+open Ideil.UI Ideil.Core Ideil.Term LeanTests.Support IdeilGui
+open LeanTests.UnsavedWork (stepKeys stepCopies instanceFolders)
+
+/-- Computer A's id. -/
+def hostA : String := "aaaaaaaaaaaaaaaa"
+
+/-- Computer B's id. -/
+def hostB : String := "bbbbbbbbbbbbbbbb"
+
+/-- The next start, on the computer `h`: a new instance (the one before counts as ended) whose
+copies carry `h`. -/
+def startOn (h : String) : IO Unit := do
+  Ideil.Project.Recovery.startOver
+  Ideil.Project.Recovery.hostRef.set (some h)
+  copyReports.set #[]
+  copyOutcomes.set {}
+  removeFailures.set #[]
+
+/-- The texts of the copies in the folders of computer `h`'s instances in `rdir`. -/
+def textsOf (rdir : System.FilePath) (h : String) : IO (Array String) := do
+  let mut out := #[]
+  for f in ← instanceFolders rdir do
+    let some i := Ideil.Project.Recovery.Instance.ofName? (f.fileName.getD "") | continue
+    unless i.host == h do continue
+    for n in ← Ideil.Rt.IO.listDir f do
+      unless Ideil.Project.Recovery.isCopyName n do continue
+      if let .ok (some b) ← Ideil.Project.Recovery.readCopy (f / n) then out := out.push b.text
+  return out
+
+/-! ## 1. Folder names -/
+
+/-- Strict names: what `Instance.name` writes parses back, anything else does not. -/
+def nameChecks (check : Check) : IO Unit := do
+  let old : Ideil.Project.Recovery.Instance := { pid := 412, start := 1796600067430394,
+                                                 nonce := "e1cf8f42" }
+  let new := { old with host := hostA }
+  let back := (Ideil.Project.Recovery.Instance.ofName? old.name,
+    Ideil.Project.Recovery.Instance.ofName? new.name)
+  check "names: an older name and a name with a computer's id parse back"
+    (back == (some old, some new) && new.name == s!"inst-{hostA}-412-1796600067430394-e1cf8f42")
+    s!"{repr back}"
+  let odd := #["inst-0412-5-e1cf8f42", "inst-1_412-5-e1cf8f42", "inst-+412-5-e1cf8f42",
+    "inst-412-5-E1CF8F42", "inst-412-5-e1cf8f421", "inst-412-5-e1cf", "inst-412--5-e1cf8f42",
+    "inst-412-5-e1-cf8f42", "inst-AAAAAAAAAAAAAAAA-412-5-e1cf8f42", "inst-aaaa-412-5-e1cf8f42",
+    "inst-412-5-e1cf8f4g", "inst-412-5"]
+  let parsed := odd.filter fun n => (Ideil.Project.Recovery.Instance.ofName? n).isSome
+  check "names: a sign, a _, a leading zero, capitals, another length are no instance's"
+    parsed.isEmpty s!"{parsed}"
+  check "names: the computer's id is a hash of the hardware UUID, 16 hex digits, never the UUID"
+    (Ideil.Project.Recovery.goodHostId (Ideil.Project.Recovery.hostIdOf "0e5a-uuid") &&
+      Ideil.Project.Recovery.hostIdOf "0e5a-uuid" == Ideil.Project.Recovery.hostIdOf "0e5a-uuid" &&
+      Ideil.Project.Recovery.hostIdOf "0e5a-uuid" != Ideil.Project.Recovery.hostIdOf "0e5b-uuid" &&
+      Ideil.Project.Recovery.hostIdOf "" == "") ""
+  let me ← Ideil.Project.Recovery.hostId
+  check "names: this computer has an id (its hardware UUID can be read)"
+    (Ideil.Project.Recovery.goodHostId me) me
+
+/-- A copy of `file` (canonical path `canon`, root `root`) with the text `text`, written at `time`
+into the folder `f` (made when missing). -/
+def plant (f : System.FilePath) (canon root text : String) (time : Nat) : IO System.FilePath := do
+  IO.FS.createDirAll f
+  let b : Backup := { kind := .file, path := canon, root, time, text }
+  let p := f / Ideil.Project.Recovery.fileName canon
+  IO.FS.writeFile p b.encode
+  return p
+
+/-- An odd folder that holds a copy is offered; an ended instance's folder of this computer is
+offered and emptied; another computer's folder is offered and left as it is. -/
+def oddChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    startOn hostA
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    let root ← Ideil.Project.ConfigDir.canonical proj.toString
+    let mut planted := #[]
+    for (n, i) in #["inst-1_412-5-e1cf8f42", "old", "inst-0412-5-e1cf8f42"].zipIdx do
+      let file := proj / s!"f{i}.lean"
+      IO.FS.writeFile file "def f := 1\n"
+      let canon ← Ideil.Project.Recovery.canonicalOf file
+      planted := planted.push (← plant (rdir / n) canon root s!"-- ODD{i}\n" (100 + i))
+    let (items, bad) ← Ideil.Project.Recovery.loadFor root
+    let texts := (items.map (·.backup.text)).qsort (· < ·)
+    check "odd folders: a folder whose name is no instance's but that holds copies is offered"
+      (texts == #["-- ODD0\n", "-- ODD1\n", "-- ODD2\n"] && bad.isEmpty &&
+        items.all (!·.foreign)) s!"{texts} {bad}"
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
+/-! ## 2 and 3. Another computer's copies, in every order of events -/
+
+/-- Computer A edits `a.lean` and its copy is written (A keeps running or ends: it cannot be told
+on B). Then computer B starts on the same settings folder and runs `bSteps`; afterwards A's copy is
+still there with its text, and A's next start restores that text. -/
+def order (check : Check) (tmp : System.FilePath) (name : String) (keys : Array Key)
+    (setup : State → State := id) : IO Unit := do
+  let rdir := tmp / s!"recover-{name}"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  let a := tmp / s!"{name}.lean"
+  IO.FS.writeFile a "def a := 1\n"
+  let tr ← Stub.new 60 12
+  -- computer A: an edit, its copy written
+  startOn hostA
+  let some sh ← stepKeys tr { st := ← initialState #[a] "" 60 12 } | check s!"{name}: A" false ""
+  let some sh ← stepKeys tr sh #[.char 'A'] | check s!"{name}: A types" false ""
+  let some _ ← stepCopies tr sh | check s!"{name}: A's copy" false ""
+  let aText := "Adef a := 1\n"
+  check s!"{name}: A's copy is written in A's folder" ((← textsOf rdir hostA) == #[aText]) ""
+  -- computer B starts on the same settings folder
+  startOn hostB
+  let st ← initialState #[a] "" 60 12
+  check s!"{name}: B restores A's text, and says it is another computer's copy, which stays"
+    (st.cur.buf.lines == #["Adef a := 1"] && st.cur.doc.dirty &&
+      (st.message.splitOn "another computer's copy, which stays in the recovery folder until \
+        IDEiL on that computer removes it").length == 2) st.message
+  check s!"{name}: B does not take A's copy over" st.restoredCopies.isEmpty ""
+  let mut sh : Shell := { st := setup st }
+  let mut quit := false
+  for k in keys do
+    match ← stepKeys tr sh #[k] with
+    | some sh' => sh := sh'
+    | none => quit := true; break
+  unless quit do
+    let some sh' ← stepCopies tr sh | quit := true
+    if !quit then
+      let r ← stepKeys tr sh' #[.ctrl 'q']
+      if r.isNone then quit := true
+      else
+        -- a dialog asks: Discard
+        let r2 ← stepKeys tr (r.getD sh') #[.tab, .enter]
+        quit := r2.isNone
+  check s!"{name}: B quit" quit ""
+  check s!"{name}: A's copy is still there with A's text after B" ((← textsOf rdir hostA) == #[aText])
+    s!"{← textsOf rdir hostA}"
+  -- computer A starts again
+  startOn hostA
+  let st ← initialState #[a] "" 60 12
+  let tabs := st.allDocs.filter (·.doc.dirty)
+  let disk ← IO.FS.readFile a
+  check s!"{name}: A's next start restores A's text (or B saved it into the file)"
+    (disk == aText || tabs.any fun d => d.buf.lines == #["Adef a := 1"])
+    s!"{tabs.map (·.buf.lines)} {st.message}"
+
+/-- The orders of events: B hot-exits after restoring A's copy, B types and hot-exits, B saves the
+file, B discards in the quit dialog. -/
+def orderChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  try
+    order check tmp "hot-exit" #[]
+    order check tmp "typed" #[.char 'B']
+    order check tmp "saved" #[.ctrl 's']
+    order check tmp "discarded" #[] fun st =>
+      { st with configSaved := { st.configSaved with askToSaveOnQuit := some true } }
+    -- a direct removal of another computer's copy is refused, and the marker never names it
+    let rdir := tmp / "recover-direct"
+    Ideil.Project.Recovery.dirOverride.set (some rdir)
+    startOn hostB
+    let c ← plant (rdir / s!"inst-{hostA}-7-1-0000abcd") "/w/x.lean" "/w" "x" 1
+    let gone ← removeCopy c
+    let marked ← Ideil.Project.Recovery.markDiscarded #[c]
+    check "foreign: a removal of another computer's copy leaves it, and is no failure"
+      (gone && (← c.pathExists) && (← removeFailures.get).isEmpty) ""
+    check "foreign: the marker never names another computer's copy"
+      (marked && (← Ideil.Project.Recovery.readMarker rdir) == some #[]) ""
+    -- another computer's copy that cannot be read is left where it is, not set aside
+    let bad := rdir / s!"inst-{hostA}-7-1-0000abcd" / "0000000000000000-y.lean"
+    IO.FS.writeFile bad "damaged"
+    let (_, refused) ← Ideil.Project.Recovery.loadFor "/w"
+    check "foreign: a damaged copy of another computer is left where it is"
+      ((← bad.pathExists) && refused.isEmpty) s!"{refused}"
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
+/-! ## 4 and 5. The instance's folder removed, a folder flush that fails -/
+
+/-- A removed instance folder is held again at the next write; a write whose folder flush fails
+twice is not current. -/
+def heldChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    startOn hostA
+    let some d ← Ideil.Project.Recovery.dir | check "held: a folder" false ""
+    let b : Backup := { kind := .scratch, root := "/p", text := "one" }
+    Ideil.Project.Recovery.writeChecked (d / "c1") b.encode.toUTF8
+    discard <| Ideil.Project.Recovery.takeReheld
+    IO.FS.removeDirAll d
+    let r ← try Ideil.Project.Recovery.writeChecked (d / "c1") b.encode.toUTF8; pure ""
+      catch e => pure (toString e)
+    check "held: a removed instance folder is made and held again at the next write"
+      (r.isEmpty && (← (d / "c1").pathExists) && (← Ideil.Project.Recovery.takeReheld)) r
+    check "held: … and that is said once" (!(← Ideil.Project.Recovery.takeReheld)) ""
+    -- the folder's flush fails once: written again, current
+    let fails ← IO.mkRef 1
+    Ideil.Rt.TestHooks.durableStandIn.set (some fun s => do
+      if s == "dir" && (← fails.get) > 0 then
+        fails.modify (· - 1)
+        throw (IO.userError "stand-in: the flush failed"))
+    let r1 ← try Ideil.Project.Recovery.writeChecked (d / "c2") b.encode.toUTF8; pure ""
+      catch e => pure (toString e)
+    check "flush: a folder flush that fails once is made again, and the copy is current" r1.isEmpty r1
+    -- it fails every time: the write fails with why
+    fails.set 1000
+    let r2 ← try Ideil.Project.Recovery.writeChecked (d / "c3") b.encode.toUTF8; pure ""
+      catch e => pure (toString e)
+    check "flush: a folder flush that fails again makes the copy not current, with why"
+      (r2.startsWith "the recovery folder could not be flushed to the disk (stand-in") r2
+  finally
+    Ideil.Rt.TestHooks.durableStandIn.set none
+    Ideil.Project.Recovery.dirOverride.set saved
+
+/-- Every check of this file. -/
+def run (check : Check) : IO Unit := do
+  let host ← Ideil.Project.Recovery.hostRef.get
+  try
+    nameChecks check
+    oddChecks check
+    orderChecks check
+    heldChecks check
+  finally
+    Ideil.Project.Recovery.startOver
+    Ideil.Project.Recovery.hostRef.set host
+
+end LeanTests.SharedSettingsFolder

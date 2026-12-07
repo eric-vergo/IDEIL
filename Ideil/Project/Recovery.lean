@@ -895,7 +895,9 @@ IDEiL reads only the header (`readCopy` with the root). Thus a start does not re
 copies of other workspaces.
 
 **Two copies of one place** (`placeKey`: the same file, untitled tab name or Scratchpad input, of
-two instances that ended): the newest is restored into the place; each older one is written again,
+two instances that ended): the newest is restored into the place; an older one with the same text
+keeps nothing more and is removed (left, when either is another computer's); each other older one
+is written again,
 in its folder, as the copy of an untitled tab named after the place and its time (`secondName`),
 then its old copy is removed, so that it opens in a tab of its own and nothing is lost. When that
 write fails, the older copy stays where it is and is named in the second result.
@@ -930,6 +932,9 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
       if n.startsWith "." && n.endsWith ".tmp" && !foreign then dropStaleTemp (f / n) now
       unless isCopyName n do continue
       let p := f / n
+      -- a folder is never a copy (one whose name is no instance's is read as a folder of copies,
+      -- `oddFolders`)
+      if ← (try pure ((← Ideil.Rt.IO.lstat p).kind == .dir) catch _ => pure false) then continue
       -- the header alone first: a copy of another workspace is not read further
       let b ← match ← readCopy p (some root) with
         | .error why =>
@@ -972,6 +977,12 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
       out := out.push it
       continue
     let p : System.FilePath := it.copy
+    -- an older copy of the text the place's newest copy holds keeps nothing more: this
+    -- computer's goes (when the newest is this computer's too), another computer's stays
+    if let some w := out.find? fun o =>
+        placeKey o.backup == k && o.backup.text == it.backup.text then
+      if !it.foreign && !w.foreign then try Ideil.Rt.IO.remove p catch _ => pure ()
+      continue
     -- another computer's older copy of a text that a copy restored here holds already: nothing
     -- more to show (it stays where it is)
     if it.foreign && out.any (·.backup.text == it.backup.text) then continue
