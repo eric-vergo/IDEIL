@@ -679,7 +679,7 @@ partial def createTempDir (mode : UInt32 := 0o755) : IO System.FilePath := do
 
 /-- What a child's standard stream is connected to. -/
 inductive Stdio where
-  /-- `/dev/null`. -/
+  /-- `/dev/null`: opened to read for standard input, to write for standard output and error. -/
   | null
   /-- The parent's own stream. -/
   | inherit
@@ -787,13 +787,19 @@ def spawnUngated (a : SpawnArgs) : IO Child := do
   let opened ← IO.mkRef (#[] : Array Fd)  -- every descriptor opened here: closed on any failure
   let guard ← IO.mkRef (none : Option UInt64)
   try
+    -- `/dev/null` opened to read for standard input and to write for the output streams, so a
+    -- child that writes to a `.null` stream goes on (opened read-only, each such write would fail)
     let devnull ← Fd.openRead "/dev/null"
     opened.modify (·.push devnull)
+    let devnullW ← Fd.openWrite "/dev/null" (append := true)
+    opened.modify (·.push devnullW)
     let mut childFds : Array UInt32 := #[]
     let mut parent : Array (Option Fd) := #[]
     for (i, s) in [(0, a.stdin), (1, a.stdout), (2, a.stderr)] do
       match s with
-      | .null => childFds := childFds.push devnull.fd.toUInt32; parent := parent.push none
+      | .null =>
+        childFds := childFds.push (if i == 0 then devnull else devnullW).fd.toUInt32
+        parent := parent.push none
       | .inherit => childFds := childFds.push (UInt32.ofNat i); parent := parent.push none
       | .piped =>
         let (r, w) ← pipe
