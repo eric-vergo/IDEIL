@@ -7,6 +7,7 @@ import IdeilGui.Loop
 import LeanTests.PixelChrome
 import LeanTests.Support.Check
 import LeanTests.Support.Events
+import LeanTests.Support.TempDir
 
 /-!
 # Regression tests: web toolbars, regular-expression budget, macOS keys
@@ -99,7 +100,7 @@ private def budgetChecks (check : Check) : IO Unit := do
   check "find bar: a complete search has a plain count"
     (g.cutLines == 0 && g.countText == "1/2")
     g.countText
-  let root : System.FilePath := s!"/tmp/ideil-toolbar-budget-{← IO.monoNanosNow}"
+  let root : System.FilePath := s!"/tmp/ideil-toolbar-budget-{← LeanTests.Support.uniqueTag}"
   try
     IO.FS.createDirAll root
     IO.FS.writeFile (root / "a-long.txt") (line ++ "\n")

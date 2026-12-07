@@ -182,12 +182,14 @@ example (t : SpanText) : sizeOf t = 0 := rfl
 -- a derived instance outside the support module: each type is an opaque constant's carrier, so a
 -- derive handler looks through the definition, finds no instance of the carrier and fails (each
 -- `#guard_msgs` fails the build when its command elaborates without that error); beside them the
--- same handler on a structure of this module that is not a time derives (a control)
+-- same handler on a structure of this module that is not a time derives (a control; `TypeName`'s
+-- handler makes unsafe code, which the clock rule refuses in a test module, so its control is not
+-- derived here)
 /-- A structure that is not a time: the derive handlers below work on it. -/
 structure Plain where
   /-- A number. -/
   n : Nat
-deriving instance Ord, DecidableEq, Hashable, BEq, Repr, Inhabited, Nonempty, TypeName, Lean.ToExpr,
+deriving instance Ord, DecidableEq, Hashable, BEq, Repr, Inhabited, Nonempty, Lean.ToExpr,
   Lean.ToJson for Plain
 example : compare (Plain.mk 1) (Plain.mk 2) = .lt := rfl
 /-- error: Failed to delta derive -/

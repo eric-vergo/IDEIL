@@ -13,6 +13,7 @@ import LeanTests.Support.Events
 import LeanTests.Support.Timing
 import LeanTests.Support.Mouse
 import Ideil.UI.Panel
+import LeanTests.Support.TempDir
 
 /-!
 # Find, regular expressions, project search and web tabs
@@ -190,7 +191,7 @@ private def projectSearch (check : Check) : IO Unit := do
   check "Search: an invalid regex is not searched"
       (!cbad.any fun | .io (.searchFiles ..) => true | _ => false) s!"{repr cbad}"
   -- on disk
-  let root : System.FilePath := s!"/tmp/ideil-search-toggles-{← IO.monoMsNow}"
+  let root : System.FilePath := s!"/tmp/ideil-search-toggles-{← LeanTests.Support.uniqueTag}"
   try
     IO.FS.createDirAll (root / "sub")
     IO.FS.writeFile (root / "a.lean") "theorem t1 : True := trivial\ndef t22 := 1\n"

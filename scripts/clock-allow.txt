@@ -1,64 +1,140 @@
-# The defs of LeanTests that read a clock outside LeanTests/Support/Timing.lean, each with why
-# (scripts/retry_rule.py, lean_clocks_outside_support; docs/design/testing.md "The clock rule").
-# Columns: file, the def's fully qualified name (its namespaces and its name), reason (tab-separated). A row
-# names exactly one def: a row that names none that reads a clock, or more than one, fails the rule. A def a
-# timing unit reaches may read no clock even when named here. A new wait uses LeanTests.Support.waitUntil and
-# needs no row; a new wall-time bound goes through the timing discipline (boundCheck in a timing unit,
-# loadBoundTime, floorCheck for the floor of a wait), never through a row here.
-LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.challenge	elapsed: shown in a check's detail, decides nothing
-LeanTests/BlueprintFolders.lean	LeanTests.BlueprintFolders.summary	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/DocumentPool.lean	LeanTests.DocumentPool.bridge	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/DocumentPool.lean	LeanTests.DocumentPool.kernelReturn	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/DocumentPool.lean	LeanTests.DocumentPool.pollForLevel	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Engine.lean	helloTests	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Engine.lean	scratchRssCapTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/Engine.lean	scratchRunawayTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+# The declarations of LeanTests that read a clock or sleep outside LeanTests/Support/Timing.lean, each with why.
+# The check that decides is the clock rule on the built environment (`lake exe ideil-reach clocks`,
+# LeanTests/Reach/Clocks.lean; docs/design/testing.md "The clock rule"): a declaration (with every constant made
+# from it: a `where` helper, a matcher, a lambda) that refers to a clock source or to a sleep or a timer needs a
+# row here. Columns: file, the declaration's fully qualified name (its namespaces and its name), reason
+# (tab-separated). A row that names no declaration with a clock or a sleep fails the rule. A declaration a timing
+# unit reaches may read no clock even when named here (scripts/retry_rule.py). A new wait for a state uses
+# LeanTests.Support.waitUntil or waitCheck and needs no row; a new wall-time bound goes through the timing
+# discipline (boundCheck in a timing unit, loadBoundTime, floorCheck for the floor of a wait), never through a
+# row here.
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.challenge	elapsed: shown in a check's detail, decides nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/AutoBlueprint.lean	LeanTests.AutoBlueprint.statements	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/BlueprintFolders.lean	LeanTests.BlueprintFolders.summary	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/BlueprintFreshness.lean	BlueprintFreshness.project	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/CodeSiteUi.lean	LeanTests.CodeSiteUi.helpers	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/CodeSiteUi.lean	LeanTests.CodeSiteUi.lock	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.bridge	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.kernelReturn	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/DocumentPool.lean	LeanTests.DocumentPool.pollForLevel	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/EditorFileRegressions.lean	EditorFileRegressions.run	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/Engine.lean	bigMessageTests	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/Engine.lean	helloTests	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Engine.lean	importSerialTests	sleep: the switch lands at a different moment of a slow import in each round (0 to 250 ms); the state after it is checked
+LeanTests/Engine.lean	scratchRssCapTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Engine.lean	scratchRunawayTests	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/EngineClient.lean	LeanTests.EngineClient.FakePipe.read	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/EngineClient.lean	LeanTests.EngineClient.lifetimeTests	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
 LeanTests/EngineClient.lean	LeanTests.EngineClient.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/EngineItemSwitch.lean	LeanTests.EngineItemSwitch.switchFrom	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/EngineItemSwitch.lean	LeanTests.EngineItemSwitch.switchFrom	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/ExternalEngine.lean	LeanTests.ExternalEngine.trust	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
 LeanTests/ExternalNav.lean	LeanTests.ExternalNav.probe	a time printed for a reader, compared with nothing
-LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollDoc	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollLabels	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollDoc	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollLabels	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.runPool	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/FindLarge.lean	FindLarge.replaceChecks	a time printed for a reader, compared with nothing
+LeanTests/FindReferences.lean	FindReferences.bridgeTests	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/FindReferences.lean	FindReferences.findTests	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/FindReferences.lean	FindReferences.writeWorkspace	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/Fuzz/Extreme.lean	LeanTests.Fuzz.Extreme.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/Fuzz/Runner.lean	LeanTests.Fuzz.runTarget	a time printed for a reader, compared with nothing
 LeanTests/FuzzMain.lean	main	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/GoalTiming.lean	LeanTests.GoalTiming.loopChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/GoalTiming.lean	LeanTests.GoalTiming.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/GoalTiming.lean	LeanTests.GoalTiming.stubEngine	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/GoalsWhileChecking.lean	LeanTests.GoalsWhileChecking.startChecks	sleep: a pause longer than the goals' rest time (goalsRestMs), so the next tick asks; the state after it is checked
+LeanTests/GoalsWhileChecking.lean	LeanTests.GoalsWhileChecking.step	sleep: a pause longer than the goals' rest time (goalsRestMs), so the next tick asks; the state after it is checked
+LeanTests/Gui.lean	coreChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/GuiFlowHarness.lean	GuiFlowHarness.quitWithDialog	the present time handed to the script driver by its default argument (Script.wrap's now), compared with nothing
 LeanTests/HotExit.lean	LeanTests.HotExit.durableChecks	a time printed for a reader, compared with nothing
 LeanTests/IdleFrames.lean	IdleFrames.framesOf	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
-LeanTests/Interp.lean	ms	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/KeptEngines.lean	LeanTests.KeptEngines.revoke	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.run	a time printed for a reader, compared with nothing
-LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.runLate	a time printed for a reader, compared with nothing
-LeanTests/Library.lean	LeanTests.Library.partials	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/Interp.lean	main	a time printed for a reader, compared with nothing (the totals of the two evaluators)
+LeanTests/JobStart.lean	JobStart.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.handover	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.outlineNote	sleep: a stand-in engine whose outline answers late, and the poll step of the wait for it; the state is checked after it
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.pollN	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.revoke	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/KeptEngines.lean	LeanTests.KeptEngines.waitOps	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/LakeReuse.lean	LeanTests.LakeReuse.trust	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.run	a time printed for a reader, compared with nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/LakeReuseProbe.lean	LeanTests.LakeReuseProbe.runLate	a time printed for a reader, compared with nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Library.lean	LeanTests.Library.cancelRun	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/Library.lean	LeanTests.Library.partials	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/LookupPermit.lean	LeanTests.LookupPermit.run	sleep: a task takes trust back 400 ms into a child's run (a timer on purpose: the case under test); the outcome is checked as a state, and the run's elapsed time goes through sleepUnder's row
 LeanTests/LookupPermit.lean	LeanTests.LookupPermit.sleepUnder	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/NativeView.lean	NativeViewTest.stamps	the clock the event stamps are on: a stamp read between two readings of it (the stamps' clock, no bound)
-LeanTests/PendingFrames.lean	PendingFrames.idleSteps	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/NotBuiltImports.lean	LeanTests.NotBuiltImports.paths	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/PendingFrames.lean	PendingFrames.idleSteps	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/PendingFrames.lean	PendingFrames.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
 LeanTests/PixelHitPath.lean	PixelHitPath.perCall	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/ProcSample.lean	LeanTests.ProcSample.run	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/ProjectToolchain.lean	LeanTests.ProjectToolchain.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/SearchScale.lean	SearchScaleTests.drainChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/SiteGenerator.lean	LeanTests.SiteGenerator.runs	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
-LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.run	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Support/Events.lean	LeanTests.Support.shellDrive	deadline: ends a wait for the shell's jobs to answer (at most 10 s), decides no bound
+LeanTests/ResidentBuilds.lean	ResidentBuilds.run	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/SearchScale.lean	SearchScaleTests.drainChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/ServeHardening.lean	ServeHardening.headChecks	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/SettingsFiles.lean	LeanTests.SettingsFiles.writerChild	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.checks	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/SharedRuntime.lean	LeanTests.SharedRuntime.runWith	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SharedSettingsFolder.lean	LeanTests.SharedSettingsFolder.foreignStartChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SiteGenerator.lean	LeanTests.SiteGenerator.runs	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline"); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/SpawnClass.lean	LeanTests.SpawnClass.buildChecks	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.probe	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/SpawnHygiene.lean	LeanTests.SpawnHygiene.run	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Support/Events.lean	LeanTests.Support.shellDrive	deadline: ends a wait for the shell's jobs to answer (at most 10 s), decides no bound; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/Support/Units.lean	LeanTests.Support.runUnitNow	the runner of the units: the time a unit took, printed for a reader
 LeanTests/Support/Units.lean	LeanTests.Support.timingAttempt	the runner of the timing units: the time a unit took, printed for a reader
-LeanTests/SymbolTiming.lean	LeanTests.SymbolTiming.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/SymbolTiming.lean	LeanTests.SymbolTiming.run	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/SymbolTiming.lean	LeanTests.SymbolTiming.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SymlinkOperations.lean	LeanTests.SymlinkOperations.removal	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SymlinkOperations.lean	LeanTests.SymlinkOperations.within10s	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/SymlinkScanDeleteDialogs.lean	LeanTests.SymlinkScanDeleteDialogs.within10s	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/TargetsFile.lean	TargetsFile.run	the present time handed to the script driver by its default argument (Script.wrap's now), compared with nothing
 LeanTests/TexBackend.lean	LeanTests.TexBackend.approxChecks	elapsed times printed for a reader, compared with nothing
 LeanTests/TexBackend.lean	LeanTests.TexBackend.costChecks	a time printed for a reader, compared with nothing
-LeanTests/TexMacros.lean	TexMacrosTest.loadChecks	elapsed: shown in a check's detail, decides nothing
+LeanTests/TexMacros.lean	TexMacrosTest.loadChecks	elapsed: shown in a check's detail, decides nothing; its sleeps (IO.sleep) pace its polls and steps
 LeanTests/TexMacros.lean	TexMacrosTest.pureChecks	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/ThFile.lean	ThFile.run	a time printed for a reader, compared with nothing
+LeanTests/ThFixes.lean	ThFixes.breakdown	sleep: a pause between the frames of a breakdown printed for a reader, compared with nothing
 LeanTests/ThRecipe.lean	ThRecipe.fitChecks	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
 LeanTests/ThRecipe.lean	ThRecipe.run	a time printed for a reader, compared with nothing
+LeanTests/TreeWalks.lean	LeanTests.TreeWalks.within10s	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/UndoSteps.lean	UndoSteps.undoRedoUs	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/Unit.lean	PtyT.collect	deadline: ends a wait for a state that never comes, decides no bound
-LeanTests/Unit.lean	PtyT.run	deadline: ends a wait for a state that never comes, decides no bound; and a drain time printed for a reader (the bounds of the poll's floor and of the write go through floorCheck and loadBoundTime)
-LeanTests/Unit.lean	PtyT.waitExit	deadline: ends a wait for a state that never comes, decides no bound
+LeanTests/Unit.lean	PtyT.run	deadline: ends a wait for a state that never comes, decides no bound; and a drain time printed for a reader (the bounds of the poll's floor and of the write go through floorCheck and loadBoundTime); its sleeps (IO.sleep) pace its polls and steps
+LeanTests/Unit.lean	PtyT.waitExit	deadline: ends a wait for a state that never comes, decides no bound; its sleeps (IO.sleep) pace its polls and steps
+LeanTests/UserFileOpen.lean	LeanTests.UserFileOpen.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/UserFileOpen.lean	LeanTests.UserFileOpen.within	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.op	sleep: random pauses that vary the interleaving of the bridge and the stand-in engines; the marks are checked as states
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.replaceWithAnswerWaiting	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.settle	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.step	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.till	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.Run.watch	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.diskUnits	the present time handed to the shell's loop (its idle and poll clocks), compared with nothing
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.forcedFastOp	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.forcedOrder	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.forcedRestartRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.heldVisitRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.hiddenUnaskedRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.noSettingsRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.reloadedSameRun	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.silentFrontRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.silentTextRun	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.simEngine	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.waitSilent	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/VerdictOracle.lean	LeanTests.VerdictOracle.waitWhile	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/ViewConsistency.lean	ViewConsistency.reloadedBackground	a time printed for a reader, compared with nothing
+LeanTests/WebJumpTrust.lean	LeanTests.WebJumpTrust.siteCopy	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/WebJumpTrust.lean	LeanTests.WebJumpTrust.stepUntil	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/WorkerStop.lean	LeanTests.WorkerStop.deafServer	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
+LeanTests/WorkerStop.lean	LeanTests.WorkerStop.fake	sleep: a stand-in (an engine, a pipe, a child, a client) that answers late or holds on purpose; the delay is the case under test
 LeanTests/WorkerStop.lean	LeanTests.WorkerStop.timed	a wall bound outside the timing discipline: returns an elapsed time that its callers compare in ordinary checks (docs/design/testing.md, "Wall bounds outside the discipline")
+LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.answerFor	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.freshTests	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.indexTests	sleep: a pause so the next write gets a later modification time, which the code under test compares
+LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.pollAnswer	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
+LeanTests/WorkspaceSymbols.lean	WorkspaceSymbols.writeMore	sleep: a pause so the next write gets a later modification time, which the code under test compares
 LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.probe	a time printed for a reader, compared with nothing
 LeanTests/WorkspaceSymbolsEngine.lean	LeanTests.WorkspaceSymbolsEngine.serverProbe	a time printed for a reader, compared with nothing
+LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.bridge	sleep: a pause that lets a process or IDEiL's own timer move on before the next step; the state after it is checked

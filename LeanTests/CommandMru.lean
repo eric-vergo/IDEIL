@@ -7,6 +7,7 @@ import LeanTests.QuickPickMouse
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Mouse
+import LeanTests.Support.TempDir
 
 /-!
 # Recently used commands
@@ -196,7 +197,7 @@ def run (check : Check) : IO Unit := do
      (Ideil.Project.Config.parseCommands
        (String.join ((Command.all.extract 0 15).toList.map (·.key ++ "\n")))).size == 10) ""
   let tmp := ((← IO.getEnv "TMPDIR").getD "/tmp")
-  let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-mru-{← IO.monoNanosNow}"
+  let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-mru-{← LeanTests.Support.uniqueTag}"
   try
     let f := Ideil.Project.Config.commandsPathFor (dir / "config")
     let ok ← Ideil.Project.Config.saveCommandsTo f #["toggleSidebar", "save"]

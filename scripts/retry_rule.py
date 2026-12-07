@@ -36,7 +36,9 @@ argument. `verdict` prints the word and exits 0 for RETRIED, 1 otherwise. `selft
 through par.py and `rerun` (a check that fails once then passes, unmarked and marked; one that always
 fails) and checks that every runner above goes through this file; the Lean suites' timing stages under the list, and the
 defs of LeanTests reading no clock outside the support module unless `clock-allow.txt` names them with a reason,
-and those a timing unit reaches reading none at all (`lean_clocks_outside_support`, with planted units).
+and those a timing unit reaches reading none at all (`lean_clocks_outside_support`, with planted units: the fast
+first line over the source text); and that the reach stages of scripts/gate.sh and scripts/qa.sh run the clock rule
+on the built environment (`ideil-reach clocks-selftest`, `ideil-reach clocks`), which is the one that decides.
 
 Python, not Lean: it runs around scripts/par.py and the shell runners before anything is built.
 """
@@ -387,13 +389,13 @@ REFUSED_DERIVE = re.compile(r"^deriving instance [\w.]+ for [\w.]+\s*$")
 # scripts/native-allow.txt, which mention no measuring name (`MEASURING`).
 NATIVE = re.compile(r"\bunsafe\b|\bimplemented_by\b|\bextern\b")
 NATIVE_ALLOW = os.path.join(HERE, "native-allow.txt")
-DECL = re.compile(r"^(?:@\[|theorem |lemma |def |private |protected |partial |noncomputable |instance |"
+DECL = re.compile(r"^(?:@\[|theorem |lemma |def |private |protected |partial |noncomputable |unsafe |instance |"
                   r"structure |inductive |abbrev |class |namespace |end |section |open |set_option |initialize |"
                   r"macro|syntax|elab|example )")
 
 
 def lean_strip(text):
-    """Lean source with its comments and string literals blanked (a string is `""` and blanks), so that line
+    """Lean source with its comments and string literals blanked (a string, a raw one too, is `""` and blanks), so that line
     breaks and columns are kept."""
     out, i, n = [], 0, len(text)
     while i < n:
@@ -408,6 +410,15 @@ def lean_strip(text):
                     j += 1
             out.append("".join(c if c == "\n" else " " for c in text[i:j]))
             i = j
+        elif text[i] == "r" and re.match(r'r(#*)"', text[i:i + 70]) and not (i > 0 and (text[i - 1].isalnum() or
+                                                                                    text[i - 1] in "_.'")):
+            # a raw string `r#"…"#`: its contents end only at the quote and the same number of `#`
+            hashes = re.match(r'r(#*)"', text[i:]).group(1)
+            start = i + 2 + len(hashes)
+            j = text.find('"' + hashes, start)
+            j = n if j < 0 else j
+            out.append('""' + "".join(c if c == "\n" else " " for c in text[i + 2:j + 1 + len(hashes)]))
+            i = j + 1 + len(hashes)
         elif text.startswith("--", i):
             j = text.find("\n", i)
             i = n if j < 0 else j
@@ -442,7 +453,7 @@ def lean_defs(top=None):
                     ns.append(m.group(1))
                 elif re.match(r"^end\b", line) and ns and line.split()[1:] in ([ns[-1]], [ns[-1].split(".")[-1]]):
                     ns.pop()
-                d = re.match(r"^(?:(?:private|protected|partial|noncomputable) )*def ([\w.'!?]+)", line)
+                d = re.match(r"^(?:(?:private|protected|partial|noncomputable|unsafe) )*def ([\w.'!?]+)", line)
                 if d:
                     cur = [os.path.relpath(path, os.path.dirname(top)), ".".join(ns), d.group(1), i + 1, []]
                     defs.append(cur)
@@ -617,12 +628,16 @@ def lean_clocks_outside_support(top=None, allow=None, native_allow=None):
       name, and in any def a timing unit reaches, named or not;
     * the support module's random bit used other than bound to a name (`RUNTIME_BIT_OK`);
     * a measured time's text made a string to compare or parse (`TEXT_COMPARE`, on the raw source);
-    * a recursor or a cast that could open an opaque value (`OPENERS`), and `open private`;
+    * a recursor or a cast that could open an opaque value (`OPENERS`);
     * a derived or written instance that names an opaque time type, and `unsafe`, `implemented_by` or `extern`
       outside the files of `native_allow` (`native-allow.txt`), which name no measured time
       (`lean_instances_and_native`);
-    * a row of `allow` that names no def that reads a clock (a stale row), or that names more than one def (rows are
-      keyed by the file and the def's fully qualified name, `lean_qualified`, so one row covers one def).
+    * a row of `native_allow` that names no file of LeanTests.
+
+    This is the fast first line over the source text. The clock rule on the built environment (`lake exe ideil-reach
+    clocks`, LeanTests/Reach/Clocks.lean) is the one that decides: it sees what no text shows (a clock read inside an
+    interpolated string, through a macro, an `elab` or a default argument; a private constant named by its mangled
+    name; code elaborated from a string), and it alone says whether a row of `allow` is stale.
 
     Returns the faults as `file:line: …`."""
     if allow is None:
@@ -631,7 +646,6 @@ def lean_clocks_outside_support(top=None, allow=None, native_allow=None):
         native_allow = read_native_allow() if top is None else {}
     defs = lean_defs(top)
     seen, bad = lean_reached(defs, top)
-    used = set()
     raw = {}
     for d in defs:
         if d[0] == SUPPORT:
@@ -645,8 +659,6 @@ def lean_clocks_outside_support(top=None, allow=None, native_allow=None):
             whole = raw[d[0]][d[3] + i - 1] if d[3] + i - 1 < len(raw[d[0]]) else ""
             for m in (list(CLOCKS.finditer(line)) + list(OTHER_CLOCKS.finditer(line)) +
                       list(DATE_PROCESS.finditer(whole))):
-                if allowed:
-                    used.add((d[0], lean_qualified(d)))
                 if unit is not None:
                     bad.append("%s:%d: %s (%s): a clock read outside the support module: %s" %
                                (d[0], d[3] + i, unit, d[2], m.group(0)))
@@ -673,22 +685,12 @@ def lean_clocks_outside_support(top=None, allow=None, native_allow=None):
                 for n, line in enumerate(f, 1):
                     if line[:1] not in (" ", "\t", "\n", ""):
                         refused = line.startswith("#check_failure")
-                    if re.match(r"^\s*open private\b", line):
-                        bad.append("%s:%d: open private: opens a value outside its module" % (rel, n))
                     if TEXT_COMPARE.search(line) and not refused:
                         bad.append("%s:%d: a measured time's text made a string to compare or parse" % (rel, n))
+    # (whether a row of either list is stale is the environment check's to say: it sees every clock, sleep and
+    # native constant, the text sees fewer)
     for k in sorted(set(native_allow) - set(seen_files(top))):
         bad.append("scripts/native-allow.txt: %s is no file of LeanTests (a stale row)" % k)
-    for k in sorted(set(allow) - used):
-        bad.append("scripts/clock-allow.txt: %s %s reads no clock (a stale row)" % k)
-    named = {}
-    for d in defs:
-        if (d[0], lean_qualified(d)) in allow:
-            named.setdefault((d[0], lean_qualified(d)), []).append(d[3])
-    for k, lines in sorted(named.items()):
-        if len(lines) > 1:
-            bad.append("scripts/clock-allow.txt: %s %s names %d defs (lines %s): one row covers one def" %
-                       (k[0], k[1], len(lines), ", ".join(map(str, lines))))
     return sorted(set(bad))
 
 
@@ -820,8 +822,6 @@ def selftest_timing_stages(d):
         f.write(PLANT_UNITS)
     with open(os.path.join(top, "Plant.lean"), "w", encoding="utf-8") as f:
         f.write(PLANT)
-    with open(os.path.join(top, "Opened.lean"), "w", encoding="utf-8") as f:
-        f.write("open private LeanTests.Support.Span.ns from LeanTests.Support.Timing\n")
     with open(os.path.join(top, "Instances.lean"), "w", encoding="utf-8") as f:
         f.write("deriving instance Ord for LeanTests.Support.Span\n"
                 "/-- error: x -/\n#guard_msgs (drop all) in\nderiving instance DecidableEq for Span\n"
@@ -839,8 +839,7 @@ def selftest_timing_stages(d):
         f.write("unsafe def go : IO Unit := pure ()\ndef show (s : LeanTests.Support.Span) : Unit := ()\n")
     native = {os.path.join("LeanTests", "Allowed.lean"): "a planted row",
               os.path.join("LeanTests", "Gone.lean"): "a stale row"}
-    found = lean_clocks_outside_support(top, allow={(os.path.join("LeanTests", "Plant") + ".lean", "noSuchDef"): "a stale row"},
-                                        native_allow=native)
+    found = lean_clocks_outside_support(top, allow={}, native_allow=native)
     inst = os.path.join("LeanTests", "Instances.lean")
     for what, want in (("a derived Ord of a Span", inst + ":1: a derived instance"),
                        ("a derive under a guard that drops its messages", inst + ":4: a derived instance"),
@@ -867,29 +866,20 @@ def selftest_timing_stages(d):
                        ("sizeOf of a Span", "sized: opens a value"),
                        ("the random bit in a check", "runtimeBitUse: the random bit"),
                        ("a time's text made a string", "a measured time's text made a string"),
-                       ("a clock read in a unit no timing unit reaches", "untimedClock: a clock read"),
-                       ("open private", "open private: opens a value"),
-                       ("a stale row of the allow-list", "noSuchDef reads no clock")):
+                       ("a clock read in a unit no timing unit reaches", "untimedClock: a clock read")):
         if not any(want in x for x in found):
             bad.append("timing unit plant: %s is not found: %s" % (what, found))
     if any("(goodTiming)" in x or "goodTiming:" in x for x in found):
         bad.append("timing unit plant: a fault found in the clean unit: %s" % found)
-    # a row keyed by a def's short name covers nothing; a row that names two defs is refused
-    two = os.path.join(d, "two", "LeanTests")
-    os.makedirs(two)
-    with open(os.path.join(two, "Twice.lean"), "w", encoding="utf-8") as f:
-        f.write("namespace A\ndef run : IO Unit := do\n  discard IO.monoMsNow\nend A\n"
-                "namespace B\ndef run : IO Unit := do\n  discard IO.monoMsNow\nend B\n"
-                "namespace B\ndef run : IO Unit := do\n  pure ()\nend B\n")
-    rel = os.path.join("LeanTests", "Twice.lean")
-    found2 = lean_clocks_outside_support(two, allow={(rel, "run"): "short", (rel, "A.run"): "one",
-                                                     (rel, "B.run"): "two"})
-    for what, want in (("a row by a short name", "run reads no clock (a stale row)"),
-                       ("a row that names two defs", "B.run names 2 defs")):
-        if not any(want in x for x in found2):
-            bad.append("timing unit plant: %s is not found: %s" % (what, found2))
-    if any(" A.run " in x for x in found2):
-        bad.append("timing unit plant: a row that names one def is refused: %s" % found2)
+    # the environment check runs where the text rule runs: in the reach stage of the gate and of qa.sh, its plants
+    # first
+    root = os.path.dirname(HERE)
+    for script in ("scripts/gate.sh", "scripts/qa.sh"):
+        with open(os.path.join(root, script), encoding="utf-8") as f:
+            text = f.read()
+        for want in ("ideil-reach clocks-selftest", "ideil-reach clocks"):
+            if want not in text:
+                bad.append("%s does not run `%s` (the clock rule on the built environment)" % (script, want))
     return bad
 
 

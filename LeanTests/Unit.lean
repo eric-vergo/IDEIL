@@ -3430,7 +3430,7 @@ def run (r : IO.Ref Result) : IO Unit := do
       ((ContextMenu.forPanel (some 0)).map (·.title) == #["Jump", "Hide Panel"])
   -- disk: CRLF and the final newline survive; skip rules
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
-  let root : System.FilePath := (tmp : System.FilePath) / s!"ideil-unit-{← Ideil.Rt.IO.monoNanos}"
+  let root : System.FilePath := (tmp : System.FilePath) / s!"ideil-unit-{← LeanTests.Support.uniqueTag}"
   try
     Ideil.Rt.IO.mkdirAll (root / ".lake")
     Ideil.Rt.IO.mkdirAll (root / "src")
