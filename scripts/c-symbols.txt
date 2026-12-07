@@ -379,6 +379,7 @@ ideil_gui_inject.o	U	_OBJC_CLASS_$_NSProcessInfo
 ideil_gui_inject.o	U	_OBJC_CLASS_$_NSString
 ideil_gui_inject.o	U	__Block_object_assign
 ideil_gui_inject.o	U	__Block_object_dispose
+ideil_gui_inject.o	U	__NSConcreteGlobalBlock
 ideil_gui_inject.o	U	__NSConcreteStackBlock
 ideil_gui_inject.o	U	__Unwind_Resume
 ideil_gui_inject.o	U	___CFConstantStringClassReference
@@ -423,6 +424,7 @@ ideil_gui_inject.o	U	_objc_msgSend$sendEvent:
 ideil_gui_inject.o	U	_objc_msgSend$stringWithUTF8String:
 ideil_gui_inject.o	U	_objc_msgSend$submenu
 ideil_gui_inject.o	U	_objc_msgSend$systemUptime
+ideil_gui_inject.o	U	_objc_msgSend$terminate:
 ideil_gui_inject.o	U	_objc_msgSend$title
 ideil_gui_inject.o	U	_objc_msgSend$type
 ideil_gui_inject.o	U	_objc_msgSend$windowNumber
@@ -435,7 +437,8 @@ ideil_gui_inject.o	U	_sscanf
 ideil_gui_inject.o	U	_strchr
 ideil_gui_inject.o	U	_strdup
 ideil_gui_inject.o	U	_usleep
-ideil_gui_inject.o	D	___block_descriptor_48_e8_32s40s_e5_v8?0l
+ideil_gui_inject.o	D	___block_descriptor_32_e5_v8?0l
+ideil_gui_inject.o	D	___block_descriptor_52_e8_32s40s_e5_v8?0l
 ideil_gui_inject.o	D	___block_descriptor_72_e8_32r_e5_v8?0l
 ideil_gui_inject.o	D	___copy_helper_block_e8_32r
 ideil_gui_inject.o	D	___copy_helper_block_e8_32s40s
