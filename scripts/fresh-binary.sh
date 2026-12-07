@@ -13,10 +13,15 @@
 # its time. A bundle's GUI program (`<app>/Contents/MacOS/IDEiL`) is also fresh when its bundle was
 # built from the checkout's sources as they are now (`bundle_fresh`): a bundle builds in its own copy
 # of the checkout and leaves the checkout's build folder as it was, so its program need not be the
-# content of that folder's build. A fresh verdict is kept for the binary's modification time, the
-# commit, the working tree's diff and the content of its untracked source files, and a binary's
-# normalised hash for its path, size and time (/tmp/ideil-fresh-binary/), so parallel flows ask Lake
-# and hash a binary once.
+# content of that folder's build. A fresh verdict is kept (/tmp/ideil-fresh-binary/) under a key of
+# every source the build can read that `git diff` does not report (`key`): the binary's modification
+# time, the commit, the working tree's diff, the content of the untracked and of the ignored source
+# files (outside the .lake folders), the content of the files the index marks assume-unchanged or
+# skip-worktree, and for each package of .lake/packages its revision, diff, untracked sources and
+# marked files; a binary's normalised hash is kept for its path, size and time. So parallel flows ask
+# Lake and hash a binary once. The key reads git's view of each tree: a change to a file of a package
+# that is not a git checkout, or to a source outside the source folders the checkout tracks, does not
+# change it (Lake's own trace, which the verdict asks first, still sees it).
 #   bash scripts/fresh-binary.sh <binary>   exit 0 fresh, 1 stale (the reason on stderr)
 #   bash scripts/fresh-binary.sh --selftest
 # Environment: GUI_DRIVE_STALE_OK=1 accepts a stale binary with a note (a deliberate run against an old
@@ -98,14 +103,46 @@ untracked() {
     | LC_ALL=C sort -z | xargs -0 shasum -a 256 -- 2>/dev/null )
 }
 
-# key <binary> [root]: the cache key of a verdict: the binary, its modification time, the commit, the
-# diff and the untracked sources of the checkout <root> (default this one), and for a bundle's program
-# its bundle's source manifest and output manifest.
+# ignored <root>: the path and sha256 of each ignored source file of the checkout <root> (Lean, C and
+# Objective-C sources at its top and in the folders that hold its tracked sources), outside every
+# .lake folder, sorted: an ignored module can be imported as well as a tracked one.
+ignored() {
+  local r specs=(':(glob)*.lean' ':(glob)*.c' ':(glob)*.h' ':(glob)*.m') e
+  for r in $(cd "$1" && git ls-files -- '*.lean' '*.c' '*.h' '*.m' 2>/dev/null | awk -F/ 'NF > 1 { print $1 }' | sort -u); do
+    for e in lean c h m; do specs+=(":(glob)$r/**/*.$e"); done
+  done
+  ( cd "$1" && git ls-files -z --others --ignored --exclude-standard -- "${specs[@]}" 2>/dev/null \
+    | tr '\0' '\n' | grep -v '\(^\|/\)\.lake/' | LC_ALL=C sort | while IFS= read -r p; do shasum -a 256 -- "$p"; done )
+}
+
+# marked <root>: the path and sha256 of each file the index of the checkout <root> marks
+# assume-unchanged (a lower-case tag of `git ls-files -v`) or skip-worktree (`S`): `git diff` does not
+# look at their content.
+marked() {
+  ( cd "$1" && git ls-files -v -z 2>/dev/null | while IFS= read -r -d '' rec; do
+      case "${rec%% *}" in [a-z]|S) p="${rec#* }"; echo "$p"; shasum -a 256 -- "$p" 2>/dev/null ;; esac
+    done )
+}
+
+# tree_state <root>: what `key` reads of one git checkout: its commit, its diff, its untracked and
+# ignored sources and its marked files.
+tree_state() {
+  git -C "$1" rev-parse HEAD 2>/dev/null
+  git -C "$1" diff HEAD 2>/dev/null
+  untracked "$1"; ignored "$1"; marked "$1"
+}
+
+# key <binary> [root]: the cache key of a verdict: the binary, its modification time, the state of the
+# checkout <root> (default this one) and of each package of its .lake/packages (`tree_state`), and
+# for a bundle's program its bundle's source manifest and output manifest.
 key() {
-  local res="${1%/Contents/MacOS/IDEiL}/Contents/Resources" r="${2:-$root}"
-  { echo "$1"; stat -f %m "$1" 2>/dev/null; git -C "$r" rev-parse HEAD 2>/dev/null
-    git -C "$r" diff HEAD 2>/dev/null
-    untracked "$r"
+  local res="${1%/Contents/MacOS/IDEiL}/Contents/Resources" r="${2:-$root}" p
+  { echo "$1"; stat -f %m "$1" 2>/dev/null
+    tree_state "$r"
+    for p in "$r"/.lake/packages/*/; do
+      [ -e "$p/.git" ] || { echo "$p: not a git checkout"; continue; }
+      echo "$p"; tree_state "$p"
+    done
     case "$1" in */Contents/MacOS/IDEiL) cat "$res/src/MANIFEST" "$res/BUILD-OUTPUTS.json" 2>/dev/null ;; esac
   } | shasum | cut -c1-40
 }
@@ -127,7 +164,9 @@ check() {
 # selftest: a fresh build binary passes; a byte-identical copy of it passes with an older time; a
 # copy with one byte of its code changed is refused with a newer time; another file is refused; the
 # override lets a refused one run; a bundle's program is judged by its bundle's sources; the cache key
-# follows an untracked source file's content and not an ignored file.
+# follows the content of an untracked source file, of an ignored source file, of a file marked
+# assume-unchanged or skip-worktree, and a package's commit and edits, and not an ignored file that
+# is no source.
 selftest() {
   local ok=1 d bin="$root/.lake/build/bin/ideil-gui"
   [ -f "$bin" ] || { echo "fresh-binary: selftest SKIP (no ideil-gui built)"; return 0; }
@@ -161,14 +200,34 @@ selftest() {
     && { echo "  FAIL: a bundle of other sources was accepted"; ok=0; }
   printf '{"files": {"Contents/MacOS/IDEiL": {"sha256": "0"}}}\n' >"$app/Contents/Resources/BUILD-OUTPUTS.json"
   bundle_fresh "$app/Contents/MacOS/IDEiL" && { echo "  FAIL: a bundle that records another program was accepted"; ok=0; }
-  # the cache key: an untracked source file's content changes it, an ignored file does not
-  local g="$d/repo" k0 k1 k2 k3
-  mkdir -p "$g" && git -C "$g" init -q 2>/dev/null && printf 'x\n' >"$g/A.lean" && printf 'B.lean\n' >"$g/.gitignore"
+  # the cache key: each source the build can read that git diff does not report changes it (an
+  # untracked source, an ignored source, a file marked assume-unchanged or skip-worktree, a package's
+  # commit and its edits), and an ignored file that is no source does not
+  local g="$d/repo" pk k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 gq=(git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false)
+  mkdir -p "$g/Src" && git -C "$g" init -q 2>/dev/null && printf 'x\n' >"$g/A.lean" && printf 'y\n' >"$g/Src/C.lean" \
+    && printf 'B.lean\nSrc/Gen.lean\nnotes.txt\n.lake/\n' >"$g/.gitignore" && "${gq[@]}" -C "$g" add -A \
+    && "${gq[@]}" -C "$g" commit -q -m t
+  pk="$g/.lake/packages/dep"
+  mkdir -p "$pk" && git -C "$pk" init -q && printf 'p\n' >"$pk/P.lean" && "${gq[@]}" -C "$pk" add -A \
+    && "${gq[@]}" -C "$pk" commit -q -m t
   printf 'bin' >"$d/bin"
   k0="$(key "$d/bin" "$g")"; printf 'def b := 1\n' >"$g/New.lean"; k1="$(key "$d/bin" "$g")"
-  printf 'def b := 2\n' >"$g/New.lean"; k2="$(key "$d/bin" "$g")"; printf 'y\n' >"$g/B.lean"; k3="$(key "$d/bin" "$g")"
-  [ "$k0" != "$k1" ] && [ "$k1" != "$k2" ] && [ "$k2" = "$k3" ] \
-    || { echo "  FAIL: the cache key does not follow an untracked source file's content, or follows an ignored file"; ok=0; }
+  printf 'def b := 2\n' >"$g/New.lean"; k2="$(key "$d/bin" "$g")"
+  printf 'notes\n' >"$g/notes.txt"; k3="$(key "$d/bin" "$g")"
+  printf 'def g := 1\n' >"$g/Src/Gen.lean"; k4="$(key "$d/bin" "$g")"
+  git -C "$g" update-index --assume-unchanged A.lean; printf 'changed\n' >"$g/A.lean"; k5="$(key "$d/bin" "$g")"
+  git -C "$g" update-index --skip-worktree Src/C.lean; printf 'changed\n' >"$g/Src/C.lean"; k6="$(key "$d/bin" "$g")"
+  printf 'edited\n' >"$pk/P.lean"; k7="$(key "$d/bin" "$g")"
+  "${gq[@]}" -C "$pk" commit -q -am t2; k8="$(key "$d/bin" "$g")"
+  printf 'new\n' >"$pk/Q.lean"; k9="$(key "$d/bin" "$g")"
+  [ "$k0" != "$k1" ] && [ "$k1" != "$k2" ] || { echo "  FAIL: the cache key does not follow an untracked source file's content"; ok=0; }
+  [ "$k2" = "$k3" ] || { echo "  FAIL: the cache key follows an ignored file that is no source"; ok=0; }
+  [ "$k3" != "$k4" ] || { echo "  FAIL: the cache key does not follow an ignored source file"; ok=0; }
+  [ "$k4" != "$k5" ] || { echo "  FAIL: the cache key does not follow a file marked assume-unchanged"; ok=0; }
+  [ "$k5" != "$k6" ] || { echo "  FAIL: the cache key does not follow a file marked skip-worktree"; ok=0; }
+  [ "$k6" != "$k7" ] || { echo "  FAIL: the cache key does not follow an edit in a package"; ok=0; }
+  [ "$k7" != "$k8" ] || { echo "  FAIL: the cache key does not follow a package's commit"; ok=0; }
+  [ "$k8" != "$k9" ] || { echo "  FAIL: the cache key does not follow an untracked source in a package"; ok=0; }
   chmod -R u+w "$d"
   rm -rf "$d"
   [ $ok = 1 ] && echo "fresh-binary: selftest PASS" || { echo "fresh-binary: selftest FAIL"; return 1; }
