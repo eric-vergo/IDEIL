@@ -256,7 +256,11 @@ def trust (check : Check) : IO Unit := do
     let file := proj / "Beam436" / "Basic.lean"
     -- every start of this process is recorded (the test build's record of starts) while the engine
     -- is asked for; the refusal is the decision, so the record read after it holds every start
-    -- that the decision made
+    -- that the decision made. This holds only while every engine start is synchronous with the
+    -- decision: a start that code began later (a task that starts a server some time after the
+    -- refusal) would not be in the record yet. The product's own guard is the permit: a start of
+    -- a folder's code takes a `Permit`, which only `Permit.ask` gives, after the installed trust
+    -- decision allowed that path; there is no record of starts and no refusal kept per folder
     let starts := tmp / "starts"
     IO.FS.writeFile starts ""
     let hooks ← Ideil.Rt.TestHooks.table.get

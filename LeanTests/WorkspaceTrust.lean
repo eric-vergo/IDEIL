@@ -357,7 +357,11 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     hk.onRestart s
     -- the bridge starts an engine only from a poll, through an op: the poll after the restart is
     -- its decision for the tab, and once it has returned with no op in flight and the tab's record
-    -- saying restricted, nothing of the restart can start later, whatever the load
+    -- saying restricted, nothing of the restart can start later, whatever the load. This negative
+    -- check holds only while every engine start is synchronous with that decision: a start that
+    -- code began later, outside an op (a task that starts an engine some time after the refusal),
+    -- is not seen. The product's guard is the permit (a start of a folder's code takes a `Permit`
+    -- from `Permit.ask`); it keeps no record of starts and no refusal per folder
     discard <| hk.poll s
     let after ← br.loc.get
     check "onRestart, restricted: the poll after the restart refuses: no engine, no op in flight"

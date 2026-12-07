@@ -569,7 +569,14 @@ the kinds of oracle. The design choices:
   was made, never after a pause, so that load cannot hide a late, wrong start:
   `ExternalEngine.trust` reads the test build's record of starts after the refusal;
   `WorkspaceTrust.bridge` checks the tab after the poll that takes the restart, with no op in flight
-  (the bridge starts an engine only from a poll, through an op).
+  (the bridge starts an engine only from a poll, through an op). Such a check holds only while every
+  start it guards is synchronous with the decision: a start that code began later (a task that
+  starts an engine some time after the refusal) is not seen, and a planted start 100 ms after the
+  refusal passed both checks. The product's guard is the permit, not a record: a start of a folder's
+  code takes a `Permit` (`Ideil/Rt/Permit.lean`), which only `Permit.ask` gives, after the installed
+  trust decision allowed that path, and the reach gate holds every start to it. There is no single
+  function that records each engine start and refuses one after a refusal recorded for that
+  workspace, and `Permit.spawn` does not ask again (`Permit.stillHeld` exists for that).
 
 Two product rules are pinned by these checks. The terminal input decoder keeps a bracketed paste open
 until its end marker or 5 s of silence (`Ideil.Term.Input.pasteQuietMs`, `Ideil/Term/Input.lean`), so a
