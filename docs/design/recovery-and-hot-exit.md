@@ -72,9 +72,12 @@ cannot make one (`Ours.remove`, `Ours.removeDir`, `Ours.renameExclusive`, `Ours.
 `Recovery.removeCopyFile`, `setAside`, `dropStaleTemp`, the marker and the start's own removals all go
 through it). The reach gate holds the code outside that file to it (`LeanTests/Reach/RecoveryRule.lean`):
 no declaration outside `Ideil.Project.Recovery` refers both to a recovery function and to a function
-that removes, renames or writes a file by its path, unless `LeanTests/Reach/Allow.lean` names it with
-why its write is not under the recovery folder (one: the shell's job dispatcher, whose rename is the
-Explorer's). The rule covers removals, renames and writes of files and folders; the creation of a
+that removes, renames, moves to the Trash or writes a file by its path (a checked save, and a handle
+of the toolchain opened for anything but reading, included), unless `LeanTests/Reach/Allow.lean` names
+it with why its change is not the recovery code's (one: the shell's job dispatcher, whose renames,
+moves to the Trash and deletions are the Explorer's, on the files that the user selects: any file,
+those under the settings folder's `recover/` too when the user opens that folder as a project, the
+user's own action on files). The rule covers removals, renames and writes of files and folders; the creation of a
 missing folder (`ensureRoot`, `ensureDir`, `mkdir`) removes and overwrites nothing and is not covered.
 It does not follow a recovery path handed to a helper that does not itself name a recovery function.
 The writes and removals relative to the held folder change only this instance's own folder, which is
@@ -696,7 +699,7 @@ Tested:
   types, saves or discards in the quit dialog after it restored A's copy, A's copy is still there
   and A's next start shows its text; a folder without a computer's id counts as this computer's),
   `LeanTests/SharedSettingsFolder.lean` (the folder names parsed strictly, odd folders that hold
-  copies offered, another computer's copies never removed, set aside or marked, every order of
+  copies offered, another computer's copies never removed, set aside or marked by the recovery code, every order of
   events; at a start, another computer's copy that the marker names, an older one of another computer
   with the newest copy's text, this computer's older copy when the newest is another computer's,
   another computer's older copy of another text (opened from where it is, not written again), and

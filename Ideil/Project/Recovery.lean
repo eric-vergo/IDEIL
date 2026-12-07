@@ -169,7 +169,7 @@ the process is gone, or its id now names another process) are offered for restor
 copies directly in the recovery folder (written by no instance) and those in a folder whose name is
 no instance's (`oddFolders`). The copies of a live instance of this computer are never restored or
 removed by another one. Whether an instance of another computer runs cannot be told here: its copies
-are offered for restore and never removed, set aside or written by this computer
+are offered for restore and never removed, set aside or written by this recovery code
 (`Instance.foreignTo`, `foreignCopy`). A folder of an older IDEiL, whose name has no computer's id,
 counts as this computer's: on a settings folder that two computers share, each of them takes it
 for its own, and may restore and remove its copies when its process id names no process here, so an
@@ -659,8 +659,11 @@ Every removal, rename and write of a file or folder under the recovery folder by
 file, so code outside this file cannot make one for a path `ours?` refused: a removal, a setting
 aside or a write of another computer's copy cannot be written with these functions. The reach gate
 holds the code outside this file to it (`LeanTests/Reach/RecoveryRule.lean`): a declaration that
-names a function of this module and removes, renames or writes a path by itself is a finding unless
-`LeanTests/Reach/Allow.lean` lists it. The creation of a missing folder (`ensureRoot`, `ensureDir`)
+names a function of this module and removes, renames, moves to the Trash or writes a path by itself
+is a finding unless `LeanTests/Reach/Allow.lean` lists it. The one listed is the shell's job
+dispatcher: the Explorer acts on the files that the user selects, those under the settings folder's
+`recover/` too when the user opens that folder as a project; that is the user's own action on
+files, not this code's. The creation of a missing folder (`ensureRoot`, `ensureDir`)
 removes and overwrites nothing and is not such a change. (The writes and removals relative to the
 held folder, `writeHeld` and `removeHeld`, change only this instance's own folder, which is never
 another computer's.) -/
@@ -888,7 +891,7 @@ def copyFolders (d : System.FilePath) (keep : Instance → IO Bool) :
 folders with names of no instance that hold copies, the folder of each instance of this computer
 that does not run now (`Instance.alive`), never this instance's own and never a live one's, and the
 folder of each instance of another computer (`Instance.foreignTo`), whose liveness cannot be told
-here (its copies are offered, and never removed by this computer). -/
+here (its copies are offered, and never removed by this recovery code). -/
 def restorableFolders (d : System.FilePath) : IO (Array (System.FilePath × Option Instance)) := do
   let me ← self
   let host ← hostId

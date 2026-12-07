@@ -352,7 +352,8 @@ def selftest : IO UInt32 := do
         ok := false
     for name in Plants.controls do
       if problems.any fun p => (p.splitOn s!": ReachPlants: {name} ").length > 1 then
-        IO.println s!"  selftest: the control {name} was reported"
+        IO.println s!"  selftest: the control {name} was reported: \
+          {problems.filter fun p => (p.splitOn s!": ReachPlants: {name} ").length > 1}"
         ok := false
     -- the theorems' comparison: a theorem about what runs passes, one about a definition no
     -- program runs is reported unless listed, a specification definition passes, stale entries

@@ -19,7 +19,7 @@ setting that id (`Recovery.hostRef`) between two starts (`Recovery.startOver`):
    are not; a folder with such a name that holds a copy is offered as copies directly in the
    recovery folder are (`Recovery.oddFolders`).
 2. **Another computer's copies** are offered, marked `foreign`, and never removed, set aside or
-   written by this computer (`Recovery.foreignCopy`, `removeCopy`, `markDiscarded`).
+   written by the recovery code (`Recovery.foreignCopy`, `removeCopy`, `markDiscarded`).
 3. **The other computer's text survives every order of events**: computer B starts while A's copy
    is there and hot-exits, saves the file, discards the tab in the quit dialog, or quits with a
    copy of its own; A's copy is still there after each, and A's next start restores its text.

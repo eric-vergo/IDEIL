@@ -269,6 +269,9 @@ def classes : Array Class := #[
         nothing is read"⟩,
       ⟨`Ideil.Project.CodeSite, `Ideil.Project.CodeSite.withGenerationLock, .write,
         "an append open of IDEiL's own lock file"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.withIdLock, .noEffect,
+        "a read open of IDEiL's own lock file beside the computer's id, only to hold its flock: \
+        made exclusively first, used only when it is a plain file, nothing read"⟩,
       ⟨`IdeilGui.Native, `IdeilGui.Native.backend, .test,
         "a window shot the same process just wrote (test hook)"⟩,
       ⟨`IdeilGui.Shot, `IdeilGui.Shot.overlay, .test,
@@ -321,6 +324,9 @@ def classes : Array Class := #[
         "the Explorer's listing of one expanded folder"⟩,
       ⟨`Ideil.UI.Launch, `Ideil.UI.Launch.cleanStale, .flat,
         "stale per-process files in $TMPDIR, removed by name"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.idStepLocked, .flat,
+        "the names in the folder of the computer's id, to remove what killed writes of the id \
+        left (`isIdLeftover`), under the id's lock"⟩,
       ⟨`Ideil.Project.BlueprintAnchors, `Ideil.Project.BlueprintAnchors.resolveSource, .flat,
         "a source file in the root's folders, then in each .lake/packages folder"⟩,
       ⟨`Ideil.Project.BlueprintCache, `Ideil.Project.BlueprintCache.findGenerator, .flat,
@@ -451,12 +457,14 @@ def externAllow : Array (Name × String × String) := #[]
 def exportAllow : Array (Name × String × String) := #[]
 
 /-- The declarations outside `Ideil.Project.Recovery` that refer to a recovery function and change a
-path by themselves (`RecoveryRule`): module, declaration, why the path they change is not under the
-recovery folder. -/
+path by themselves (`RecoveryRule`): module, declaration, why the path that they change is not the
+recovery code's to change. -/
 def recoveryAllow : Array (Name × Name × String) := #[
   (`Ideil.UI.App.Jobs, `Ideil.UI.runJob,
-    "the shell's job dispatcher: its rename is the Explorer's rename of a path the user chose \
-    (`renamePath`), and its recovery functions only read copies (`readRecovery`)")]
+    "the shell's job dispatcher: its changes are the Explorer's (rename, move to the Trash, \
+    delete for good) of the files that the user selects, any file, those under the settings \
+    folder's `recover/` too when the user opens that folder as a project: the user's own action \
+    on files; its recovery functions only read copies (`readRecovery`)")]
 
 /-- The axioms in modules linked into the product: declaration and why it is there. -/
 def axiomAllow : Array (Name × String) := #[]

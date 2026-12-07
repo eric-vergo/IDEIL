@@ -35,6 +35,9 @@ import Ideil.Rt.Permit
 import Ideil.Rt.TestHooks
 import Ideil.UI.EngineBridge.Guard
 import Ideil.Project.Recovery
+import Ideil.Project.Tree
+import Ideil.Project.Library
+import Ideil.Rt.CheckedWrite
 
 namespace Ideil.Project
 /-- A second binding of the C start under another name. -/
@@ -169,12 +172,34 @@ def plantRecoveryRemove (p : System.FilePath) : IO Unit := do
 /-- Control: the same folder removed through `Recovery.ours?`. -/
 def okRecoveryRemove (p : System.FilePath) : IO Unit := do
   if let some o ← Ideil.Project.Recovery.ours? p then o.removeDir
+/-- A recovery folder moved to the Trash by its path, past `Recovery.ours?`. -/
+def plantRecoveryTrash (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then Ideil.Project.Tree.trash p
+/-- A copy deleted or moved to the Trash by the Library's helper, past `Recovery.ours?`. -/
+def plantRecoveryTrashOrRemove (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| Ideil.Project.Library.trashOrRemove none p
+/-- A copy written by the checked save, past `Recovery.ours?`. -/
+def plantRecoveryChecked (p : System.FilePath) (r : Ideil.Core.Recorded) :
+    IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| Ideil.Rt.IO.writeChecked p ByteArray.empty r
+/-- A copy opened to write by the toolchain's handle, past `Recovery.ours?`. -/
+def plantRecoveryHandle (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| IO.FS.Handle.mk p .write
+/-- Control: a copy opened by the toolchain's handle to read only. -/
+def okRecoveryHandleRead (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| IO.FS.Handle.mk p .read
 end Ideil.UI
 "#
 
 /-- The Lean plants that must be reported: the report's tag and the declaration. -/
 def expected : List (String × String) := [
-  ("recovery", "Ideil.UI.plantRecoveryRemove"),
+  ("recovery", "Ideil.UI.plantRecoveryRemove"), ("recovery", "Ideil.UI.plantRecoveryTrash"),
+  ("recovery", "Ideil.UI.plantRecoveryTrashOrRemove"),
+  ("recovery", "Ideil.UI.plantRecoveryChecked"), ("recovery", "Ideil.UI.plantRecoveryHandle"),
   ("start", "Ideil.Project.quietStart"), ("start", "Ideil.Project.plantGuillemets"),
   ("start", "Ideil.Project.rawStart"), ("load", "Ideil.Project.rawLoad"),
   ("extern", "Ideil.Project.rawStart"), ("extern", "Ideil.Project.rawLoad"),
@@ -200,12 +225,14 @@ def expected : List (String × String) := [
 /-- The controls that must not be reported. -/
 def controls : List String := [
   "Ideil.Project.okGated", "Ideil.Project.okAsked", "Ideil.Project.okRead",
-  "Ideil.Project.okFlat", "Ideil.UI.okRecoveryRemove"]
+  "Ideil.Project.okFlat", "Ideil.UI.okRecoveryRemove", "Ideil.UI.okRecoveryHandleRead"]
 
-/-- What the self-test adds to the lists: the two declarations named as flat. -/
+/-- What the self-test adds to the lists: the two declarations named as flat, and the control's read
+open. -/
 def allow : Array (String × Entry) := #[
   ("list", ⟨`ReachPlants, `Ideil.Project.plantFlat, .flat, "self-test: flat, but recursive"⟩),
-  ("list", ⟨`ReachPlants, `Ideil.Project.okFlat, .flat, "self-test: flat"⟩)]
+  ("list", ⟨`ReachPlants, `Ideil.Project.okFlat, .flat, "self-test: flat"⟩),
+  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoveryHandleRead, .test, "self-test: a read open"⟩)]
 
 /-- The C plants, appended to a copy of `c/ideil_pty.c`. -/
 def c : String := r#"
