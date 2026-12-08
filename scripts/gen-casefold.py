@@ -311,6 +311,7 @@ def class_ranges(cats):
 def classes_self_check(marks, unassigned):
     """Exit with a message unless the classes have the known members right."""
     def has(rs, v):
+        """Whether the code point `v` is in one of the ranges `rs`."""
         return any(a <= v <= b for a, b in rs)
     for v in (0x300, 0x301, 0x36F, 0x20DD, 0x941, 0x11D45, 0xE0100, 0x1AB0):
         if not has(marks, v):

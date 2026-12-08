@@ -107,7 +107,8 @@ def quitChecks (check : Check) : IO Unit := do
     (c5b.contains .quit && !q5b.quitUncopiedAsked && q5b.quitKeeps && q5b.quitNamed.isEmpty) ""
   let (q6, c6) := Command.quit.run { s with backupsOn := false }
   check "quit: when copies cannot be written now, the quit asks about every unsaved tab"
-    (!c6.contains .quit && q6.message.startsWith "Unsaved changes in A.lean, B.lean ") q6.message
+    (!c6.contains .quit && q6.message.startsWith "Unsaved changes in A.lean, B.lean⟨U+0020⟩")
+    q6.message
   -- the Scratchpad's unrun input: named when copies are on but cannot be written now
   let typed := { s.scratch with input := "#eval 6 * 7" }
   let (q7, c7) := Command.quit.run
@@ -306,12 +307,12 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let some sh ← stepKeys tr { sh with st } #[.char 'w'] | check "shell: edit b" false ""; return
     let some sh ← stepCopies tr sh | check "shell: copies due 4" false ""; return
     check "shell: the tab that can have no copy is named once, with why"
-      (sh.st.message == "No recovery copy of b.lean : its path begins or ends with a blank; \
+      (sh.st.message == "No recovery copy of b.lean⟨U+0020⟩: its path begins or ends with a blank; \
         a quit asks before discarding its changes") sh.st.message
     let some sh ← stepKeys tr sh #[.ctrl 'q'] | check "shell: the quit asked" false ""; return
     check "shell: the quit asks about that tab alone"
       (sh.st.mode == .confirmQuit && (sh.st.dialog?.map (·.body[0]!)) ==
-        some "No recovery copy could be written for b.lean .")
+        some "No recovery copy could be written for b.lean⟨U+0020⟩.")
       s!"{sh.st.dialog?.map (·.body)}"
     let r ← stepKeys tr sh #[.tab, .enter]
     let texts := (← Ideil.Project.Recovery.scan rdir).map fun (_, c) =>
