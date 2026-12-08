@@ -430,7 +430,7 @@ manifest that records another standing makes the verdict "source differs from it
 checks no theorem. A standing that is not well formed, a label that IDEiL does not know, and a
 record format that IDEiL does not know make the record no record at all, so the row shows no
 label. To establish a label, run the audit of PILean yourself (see
-{ref "proved-pictures"}[Proved Properties in Pictures]).
+{ref "proved-pictures"}[Figures of Proved Statements]).
 
 The built blueprint site of the workspace can have a page for the figure (`Figures/<name>/`). Then
 the row ends with " · p: figure page". The key `p` on the image tab then opens that page through

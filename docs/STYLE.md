@@ -439,6 +439,10 @@ theorems is one new file and nothing else:
   design change, made with its reason recorded;
 * no theorem about a definition the compiler replaces (`implemented_by`, `extern`, `csimp`): the
   proof would be about code that does not run;
+* outside the toolchain's own modules (IDEiL's and the packages it requires alike), no `@[csimp]`
+  attribute, no declaration of the form of a `csimp` lemma (`@f = @g`, both constants) and no
+  `@[export]`: a `csimp` rewrite can replace a core function in compiled code while the kernel keeps
+  it, and an exported symbol can stand for a function of the toolchain at link time;
 * lemmas several modules share live in `IdeilProofs.Support` (built, exported and checked like every
   module, not listed in the chapter); IDEiL's own modules hold no `theorem` (a proof a product
   definition needs is written inside that definition).

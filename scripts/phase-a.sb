@@ -1,0 +1,87 @@
+;; Released under Apache 2.0 license as described in the file LICENSE.
+;; Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+;; The sandbox of a release's untrusted steps (scripts/release-build.sh, phase A; docs/design/
+;; proofs-package.md, "The release in three phases"): every step that builds or runs code of the
+;; repository that the proofs check did not scan (the art tool, the manual, the books, the
+;; generator, the release check, the test build) runs under `/usr/bin/sandbox-exec -f` this file,
+;; and so does the product's own check of a copy of the bundle in phase C.
+;; Writes are denied everywhere except in the folders the caller names (OUT: the phase's own tree;
+;; BUILD1..BUILD5: the build trees a developer bundle reuses, or the same folder again), the
+;; terminal devices and /dev/null. Writes to the sealed root, the toolchain, the phase-C folder and
+;; the trusted scripts are denied again after those rules (the later rule wins), so no parameter can
+;; open them. Reads of the account's home, of the shared temporary folder (/private/tmp), of
+;; /Volumes and of the account's folder under /private/var/folders (USERDIR: its temporary and cache
+;; folders, where the release's own folders and the sealed root are) are denied except the Lean
+;; toolchains (ELAN), the phase's own tree (OUT), the build trees (BUILD1..BUILD5) and the folders
+;; the caller names (READ1..READ6). A release names no other folder: phase A works in its copy of
+;; the exported commit, with the generator's sources copied into its tree, so a step can read only
+;; that tree, the toolchains and the system, and cannot copy another file of the account into its
+;; output. A bundle of a checkout names the checkout (it builds there), so its steps can read that
+;; checkout's files, its ignored files too. A path's metadata stays readable (whether it exists, its
+;; size and dates), its contents and listings do not. The network
+;; is denied. Every mach service is denied except the few that the honest steps need (listed below,
+;; each with its reason): so no step reaches the preferences daemon (which would write the real
+;; ~/Library/Preferences), launchd or LaunchServices (which would start a program outside the
+;; sandbox), the pasteboard, the keychain, TCC, login items or the notification centres (notify(3)
+;; included, so no step posts a Darwin notification that a process outside sees). No step may
+;; send Apple events, signal or inspect a process outside the sandbox, create a launchd job, write a
+;; sysctl or NVRAM, open a system socket or start a setuid or setgid program of the system.
+;; Parameters (sandbox-exec -D NAME=VALUE, each an absolute path without symbolic links):
+;; OUT BUILD1..BUILD5 SEALROOT TOOLCHAIN PHASEC TRUSTED HOME ELAN USERDIR READ1..READ6.
+(version 1)
+(allow default)
+(deny network*)
+(deny appleevent-send)
+(deny job-creation)
+(deny sysctl-write)
+(allow sysctl-read)
+(deny nvram*)
+(deny system-socket)
+(deny signal)
+(allow signal (target same-sandbox))
+(deny process-info*)
+(allow process-info* (target same-sandbox))
+(deny process-exec*
+  (literal "/bin/ps") (literal "/usr/bin/at") (literal "/usr/bin/atq") (literal "/usr/bin/atrm")
+  (literal "/usr/bin/batch") (literal "/usr/bin/crontab") (literal "/usr/bin/login")
+  (literal "/usr/bin/newgrp") (literal "/usr/bin/quota") (literal "/usr/bin/su")
+  (literal "/usr/bin/sudo") (literal "/usr/bin/top") (literal "/usr/bin/write")
+  (literal "/usr/libexec/authopen") (literal "/usr/libexec/security_authtrampoline")
+  (literal "/usr/sbin/postdrop") (literal "/usr/sbin/postqueue") (literal "/usr/sbin/traceroute")
+  (literal "/usr/sbin/traceroute6") (literal "/usr/bin/osascript") (literal "/usr/bin/open")
+  (literal "/bin/launchctl") (literal "/usr/bin/pbcopy") (literal "/usr/bin/pbpaste")
+  (literal "/usr/bin/security") (literal "/usr/bin/defaults")
+  (literal "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/MacOS/ARDAgent"))
+(deny mach-lookup)
+(allow mach-lookup
+  ;; the path of the account's temporary folder (confstr), which the system's tool shims (xcrun:
+  ;; /usr/bin/cc, git, python3) ask for
+  (global-name "com.apple.bsd.dirhelper")
+  ;; user and group lookups (getpwuid, getgrgid: git, Python, the shell's ~) and group membership
+  ;; (the access checks of clang's temporary folder)
+  (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.system.opendirectoryd.membership")
+  ;; the system log (os_log from the system's libraries; refused messages are only lost)
+  (global-name "com.apple.logd") (global-name "com.apple.system.logger")
+  (global-name "com.apple.diagnosticd"))
+(deny iokit-open)
+(deny file-write*)
+(allow file-write*
+  (subpath (param "OUT"))
+  (subpath (param "BUILD1")) (subpath (param "BUILD2")) (subpath (param "BUILD3"))
+  (subpath (param "BUILD4")) (subpath (param "BUILD5"))
+  (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper")
+  (regex #"^/dev/fd/") (regex #"^/dev/ttys[0-9]+$"))
+(deny file-write*
+  (subpath (param "SEALROOT")) (subpath (param "TOOLCHAIN")) (subpath (param "PHASEC"))
+  (subpath (param "TRUSTED")))
+(deny file-read* (subpath (param "HOME")) (subpath "/private/tmp") (subpath "/Volumes")
+  (subpath (param "USERDIR")))
+(allow file-read-metadata (subpath (param "HOME")) (subpath "/private/tmp") (subpath "/Volumes")
+  (subpath (param "USERDIR")))
+(allow file-read*
+  (subpath (param "ELAN")) (subpath (param "OUT"))
+  (subpath (param "BUILD1")) (subpath (param "BUILD2")) (subpath (param "BUILD3"))
+  (subpath (param "BUILD4")) (subpath (param "BUILD5"))
+  (subpath (param "READ1")) (subpath (param "READ2")) (subpath (param "READ3"))
+  (subpath (param "READ4")) (subpath (param "READ5")) (subpath (param "READ6")))

@@ -24,9 +24,12 @@
 #    command line looks a file up to the end and applies its project's options.
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
 #    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
-#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, con-leche's check
-#    and the generated manual page) run when the branch changed `proofs/` or a module the proofs
-#    import, or with --proofs.
+#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the sealed build, the
+#    check on it, con-leche's check and the generated manual page; never this checkout's build
+#    folders) run every time (about five minutes): what decides their result (the walked
+#    modules, the lakefiles, manifests and pins, .gitattributes, the toolchain, the trusted base,
+#    the generated files) is most of the tree, so no list of paths is kept; --proofs is accepted
+#    and changes nothing.
 # 4. --frames (the change alters what a frame draws): the stub units that guard the recorded digests
 #    (tests/digests/hit-digests.txt, tests/digests/frame-digests.txt, tests/digests/screen-digests.txt) must pass on
 #    the merged head; re-record a file whose guard fails.
@@ -135,21 +138,6 @@ main_branch() {
   git worktree list --porcelain | sed -n 's|^branch refs/heads/||p' | head -1
 }
 
-# proofs_touched: exit 0 when the branch (commits since main and the working tree) changed
-# `proofs/` or an IDEiL module a proofs module imports
-proofs_touched() {
-  local base changed imp
-  base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0
-  changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
-  echo "$changed" | grep -q '^proofs/' && return 0
-  # every module the proofs import, as a path (a module outside the checkout matches no change)
-  for imp in $(grep -rhoE '^import [A-Za-z0-9.]+' proofs/IdeilProofs --include='*.lean' |
-      sed 's/^import //' | sort -u); do
-    echo "$changed" | grep -qx "${imp//.//}.lean" && return 0
-  done
-  return 1
-}
-
 if [ "$selftest" = 1 ]; then
   logs="$(mktemp -d /tmp/gate-selftest.XXXXXX)"; id=selftest; bad=0
   step good true; step bad false; step good2 bash -c 'echo hi'
@@ -239,7 +227,8 @@ step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 
 step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
 step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
 step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/qa.sh --tools-selftest &&
-  bash scripts/fresh-binary.sh --selftest &&
+  bash scripts/fresh-binary.sh --selftest && bash scripts/release-build.sh --selftest && bash scripts/fetch-packages.sh --selftest &&
+  /usr/bin/python3 -I -S scripts/tree-export.py selftest &&
   bash scripts/crashdump-check.sh selftest &&
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
@@ -261,10 +250,9 @@ step api bash scripts/api-coverage.sh
 step docs-coverage bash scripts/docs-coverage.sh
 # shellcheck disable=SC2086
 cover $STATIC_STAGES
-if [ "$proofs" = 1 ] || proofs_touched; then
-  step proofs bash scripts/proofs-check.sh
-  cover proofs
-fi
+# the proofs, every time ($proofs is kept for the callers that still pass --proofs)
+step proofs bash scripts/proofs-check.sh
+cover proofs
 if [ "$manual" = 1 ]; then
   # the full manual build is a heavy run: it starts only with a gate place, and fails without one
   slot=0

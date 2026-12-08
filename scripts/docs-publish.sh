@@ -25,7 +25,9 @@
 #    - this machine's home folder or repository path in any file.
 # 4. Adds a temporary worktree of origin's gh-pages branch (or a new orphan branch when there is
 #    none), replaces its files with the site, adds `.nojekyll` (GitHub Pages then serves the
-#    folders whose names start with `-` or `_`, such as `-verso-search/`), and stamps the copy with
+#    folders whose names start with `-` or `_`, such as `-verso-search/`), replaces the Proved
+#    Properties chapter by the pages written from the verdict of a sealed proofs run of the commit
+#    (scripts/proofs-check.sh --render; the published site carries no claim of a release), and stamps the copy with
 #    the build identity (scripts/identity.sh: `source` computes it, with the commit's date as
 #    SOURCE_DATE_EPOCH, so the same commit gives the same pages; `html` writes it into the footer
 #    of every page and the "This Build" page; `srclinks` points the Source links at the commit).
@@ -119,6 +121,12 @@ fi
 find "$wt" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -R "$site"/. "$wt"/
 touch "$wt/.nojekyll"
+
+# The Proved Properties chapter, written from the verdict of a sealed proofs run of this commit
+# (scripts/proofs-check.sh --render: the proofs gate, then scripts/proved-pages.py, which removes the
+# chapter the manual's build made and writes every page from the verdict). The published chapter
+# holds nothing of the manual's build; the published site carries no claim of a release.
+bash scripts/proofs-check.sh --render "$wt"
 
 # Stamp the copy: the footer of every page names the commit that the site was built from.
 srcdir="$(mktemp -d "${TMPDIR:-/tmp}/ideil-publish-src.XXXXXX")"

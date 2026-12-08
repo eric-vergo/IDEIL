@@ -257,9 +257,10 @@ starts.
 
 ### Figures presented as proved: PILean diagrams with the label `linked`
 
-The chapter *Proved Properties in Pictures* (`manual/Manual/ProvedPictures.lean`) shows a concrete instance of a
-theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
-function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a PILean diagram
+The chapter *Figures of Proved Statements* (`manual/Manual/ProvedPictures.lean`, folder
+`Figures-of-Proved-Statements/`, a name that cannot be taken for the release-written `Proved-Properties/`) shows
+a concrete instance of a theorem of the proofs package, drawn by calling the function the theorem is about, so the
+picture is that function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a PILean diagram
 (`PILean.Diagram.Diagram`: marks with exact rational coordinates in the colour roles of PILean's house style, with
 the manual's text face) made by a drawing function of `manual/Manual/Figures/ProofPics.lean` from named data
 (`splitFigure := splitDiagram splitStart splitSizes`), and comes with a theorem of the figure's own module,

@@ -248,7 +248,7 @@ for bk in $books; do
   t0=$(date +%s)
   if ! fetch_src "$bk" || ! setup "$bk"; then fail=1; continue; fi
   echo "== $bk: building"
-  log="$(mktemp /tmp/ideil-books-$bk.XXXXXX)"
+  log="$(mktemp "${TMPDIR:-/tmp}"/ideil-books-$bk.XXXXXX)"
   if ! out="$(generate "$bk" 2>"$log")"; then
     grep -v '^✔' "$log" | tail -30; echo "books-build: $bk: FAIL (build; log $log)"; fail=1; continue
   fi

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import IdeilGui.CacheNative
 import IdeilGui.Lower
 import Std.Data.HashSet
 
@@ -12,8 +13,7 @@ The caches of the native backend (`IdeilGui.Native`): the glyph atlas (`IdeilGui
 of the formulas' masks and the store of the pictures (`IdeilGui.MaskStore`), with the texture ids
 (`IdeilGui.TexCmd.Ids`) that they share. Lean decides what each cache keeps and where, and the
 lowering of a frame draws from the caches' view (`IdeilGui.CacheState.View`). The native side
-rasterizes, decodes and carries out the texture commands (`c/ideil_gui_raster.c`,
-`c/ideil_gui_image.c`, `c/ideil_gui_imgmem.c`).
+rasterizes, decodes and carries out the texture commands (`IdeilGui.CacheNative`).
 
 Before a frame's chrome or a run of cells is lowered, the Lean thread gives the caches the glyphs,
 text metrics and picture files that the view does not hold (`ensure`, `runBytes`): it rasterizes
@@ -25,7 +25,7 @@ Each frame notes the masks and pictures that it draws as uses, in their order of
 
 ## Main definitions
 
-* `state`: the caches.
+* `state` (private): the caches; `view`, their view.
 * `ensure`, `runBytes`: the glyphs, metrics and pictures that a lowering needs.
 * `uiMeasure`, `uiAdvances`, `glyphAdvance`, `warm`: text measured from the atlas.
 * `memPut`, `memHas`, `memStats`: the mask store of `Backend`.
@@ -38,46 +38,37 @@ Each frame notes the masks and pictures that it draws as uses, in their order of
 share are copied on each change (the runtime never treats them as unshared), so the tables are
 balanced trees, where a change copies one path, and the glyphs of a lowering are added in one
 batch.
+
+**Writes.** `state` starts as the empty state. Each write of it is `state.modify (run op)` or
+`state.modifyGet (runGet op)`, with `op` an operation of `CacheState.Op` or `CacheState.OpGet`, and
+each read is `state.get` bound to a name that only the projections `State.view`, `State.atlas` and
+`State.masks` take. The proofs check refuses any other use of `state`
+(`ProofsCheck.guarded`).
 -/
 
 namespace IdeilGui.Caches
 
-open IdeilGui.TexCmd IdeilGui.CacheState
+open IdeilGui.TexCmd IdeilGui.CacheState IdeilGui.CacheNative
 
-/-- Carries out the texture commands `cmds` (`IdeilGui.TexCmd.Cmds`) on the main thread. The
-result is the ids of the textures that `new` could not make. -/
-@[extern "ideil_gui_tex_run"] opaque rlTexRun (cmds : @& ByteArray) : IO (Array UInt32)
+/-- The caches of the window, from the empty state. It is private, and every use of it is
+`state.get` (bound to a name that only the projections `State.view`, `State.atlas` and
+`State.masks` take), `state.modify (run op)` or `state.modifyGet (runGet op)`: each change is an
+operation, which keeps the view or makes its generation larger (`IdeilProofs.Gui.Caches.run_view`,
+`runGet_view`). Other modules read the view with `view`. The proofs check refuses any other use
+(`ProofsCheck.guarded`). -/
+private initialize state : IO.Ref State ← IO.mkRef {}
 
-/-- The glyphs of the requests `req` (`CacheState.rasterReq`) rasterized by CoreText on the main
-thread, in the form that `CacheState.State.glyphs` reads (`c/ideil_gui_raster.c`). -/
-@[extern "ideil_gui_glyph_raster"] opaque rlGlyphRaster (req : @& ByteArray) : IO ByteArray
+/-- The caches' view (`CacheState.View`): what a lowering reads. -/
+def view : IO View := return (← state.get).view
 
-/-- For each (em in points, weight) of `req` (two 32-bit words), the line box and the ascent of the
-UI text in points, as the bits of two 32-bit floats. Main thread. -/
-@[extern "ideil_gui_text_metrics"] opaque rlTextMetrics (req : @& ByteArray) : IO ByteArray
-
-/-- The editor font's em in canvas pixels, then its line box and ascent there (the bits of 32-bit
-floats). Main thread. -/
-@[extern "ideil_gui_mono_metrics"] opaque rlMonoMetrics : IO (Array UInt32)
-
-/-- The window's device pixels per point (`ideil_gui_dpi`), as the bits of a 32-bit float. Main
-thread. -/
-@[extern "ideil_gui_dpi_bits"] opaque rlDpi : IO UInt32
-
-/-- `bytes` decoded as the format of extension `ext`: the width and height (32-bit words), then the
-RGBA pixels, rows from the top. The result is empty when they do not decode. Any thread. -/
-@[extern "ideil_gui_image_decode"]
-opaque rlImageDecode (ext : @& String) (bytes : @& ByteArray) : IO ByteArray
-
-/-- The picture at `path` decoded, as `rlImageDecode` gives it. The file is read only when it is a
-regular file of at most 64 MiB, opened without a wait (`c/ideil_gui_image.c`). Any thread. -/
-@[extern "ideil_gui_image_load"] opaque rlImageLoad (path : @& String) : IO ByteArray
-
-/-- The caches of the window. -/
-initialize state : IO.Ref State ← IO.mkRef {}
+/-- The atlas's count of resets (`Atlas.Cache.resets`) and the view, read together: what
+`Lower.Needs.supply` reads after each call. -/
+def resetsView : IO (Nat × View) := do
+  let s ← state.get
+  return (s.atlas.resets, s.view)
 
 /-- The commands carried out, when there are some. -/
-def run (cmds : Cmds) : IO Unit := unless cmds.bytes.isEmpty do discard <| rlTexRun cmds.bytes
+def exec (cmds : Cmds) : IO Unit := unless cmds.bytes.isEmpty do discard <| rlTexRun cmds.bytes
 
 /-- The glyphs `rs` that the atlas does not hold rasterized, placed and uploaded (each once). -/
 def ensureGlyphs (rs : Array Req) : IO Unit := do
@@ -91,7 +82,7 @@ def ensureGlyphs (rs : Array Req) : IO Unit := do
       todo := todo.push r
   if todo.isEmpty then return
   let out ← rlGlyphRaster (rasterReq todo)
-  run (← state.modifyGet fun s => let (s, cmds) := s.glyphs todo out; (cmds, s))
+  exec (← state.modifyGet (runGet (.glyphs todo out)))
 
 /-- The text metrics of the (em, weight) pairs `ks` that the view does not hold, from CoreText. -/
 def ensureMetrics (ks : Array (Nat × Nat)) : IO Unit := do
@@ -101,7 +92,7 @@ def ensureMetrics (ks : Array (Nat × Nat)) : IO Unit := do
   let req := ks.foldl (init := ByteArray.empty) fun b (sz, wt) =>
     ByteArray.mk (b.data ++ (wordList [sz.toUInt32, wt.toUInt32]))
   let out ← rlTextMetrics req
-  state.modify (·.metricsPut ks out)
+  state.modify (run (.metricsPut ks out))
 where
   /-- The bytes of the words `ws`, the lowest byte first. -/
   wordList (ws : List UInt32) : Array UInt8 :=
@@ -115,12 +106,12 @@ def ensurePictures (ps : Array String) : IO Unit := do
   for p in ps do
     unless (← state.get).view.pictures.contains p do
       let img ← rlImageLoad p
-      run (← state.modifyGet fun s => let (s, cmds) := s.picturePut p img trilinear; (cmds, s))
+      exec (← state.modifyGet (runGet (.picturePut p img trilinear)))
 
 /-- What a lowering of the chrome needs, given to the caches, and given again from the new view
 when the glyph atlas was emptied meanwhile (`Lower.Needs.supply`). -/
 def ensure (n : Lower.Needs) : IO Unit :=
-  n.supply state.get fun n => do
+  n.supply resetsView fun n => do
     ensureMetrics n.metrics
     ensureGlyphs n.glyphs
     ensurePictures n.pictures
@@ -131,19 +122,19 @@ def refreshMono : IO Unit := do
   let mono : Mono :=
     { em := (a.getD 0 0).toNat, box := Float32.ofBits (a.getD 1 0),
       asc := Float32.ofBits (a.getD 2 0) }
-  state.modify (·.setMono mono)
+  state.modify (run (.setMono mono))
 
 /-- Whether the Codicons font is loaded. -/
 def setIcons (ok : Bool) : IO Unit :=
-  state.modify (·.setIcons ok)
+  state.modify (run (.setIcons ok))
 
 /-- The atlas emptied (a glyph face changed), its pages freed. -/
 def clearAtlas : IO Unit := do
-  run (← state.modifyGet fun s => let (s, c) := s.clearAtlas; (c, s))
+  exec (← state.modifyGet (runGet .clearAtlas))
 
 /-- The masks (`false`) and pictures (`true`) of `u` noted as uses, in their order. -/
 def touchDrawn (u : Array (Bool × String)) : IO Unit :=
-  unless u.isEmpty do state.modify fun s => u.foldl (fun s (p, k) => s.touch p k) s
+  unless u.isEmpty do state.modify (run (.touchAll u))
 
 /-- The glyphs that `need` names given to the caches, again while it names some (at most four
 rounds: a glyph's own size, the size that fits, the `?` and its size that fits). -/
@@ -201,16 +192,14 @@ def glyphAdvance (face cp : Nat) : IO (Option Nat) := do
 /-- Stores the RGBA pixels `px` (`w × h`) as the mask `key` (`Backend.memPut`), with the store's
 rules (`MaskStore.Store.put`). -/
 def memPut (key : String) (px : ByteArray) (w h : Nat) : IO Unit := do
-  let (cmds, id) ← state.modifyGet fun s =>
-    let (s, cmds, id) := s.maskPut key px w h
-    ((cmds, id), s)
+  let (cmds, id) ← state.modifyGet (runGet (.maskPut key px w h))
   let failed ← rlTexRun cmds.bytes
   if id != 0 && failed.contains id then
-    state.modify (·.maskNoBytes key)
+    state.modify (run (.maskNoBytes key))
 
 /-- True if the mask store holds `key`; the use is noted (`Backend.memHas`). -/
 def memHas (key : String) : IO Bool :=
-  state.modifyGet (·.maskHas key)
+  state.modifyGet (runGet (.maskHas key))
 
 /-- The masks held, their bytes, and the masks evicted and refused after the start
 (`Backend.memStats`). -/
@@ -218,7 +207,7 @@ def memStats : IO (Nat × Nat × Nat × Nat) := return (← state.get).masks.sta
 
 /-- True if the picture store holds `key`; the use is noted. -/
 def pictureHas (key : String) : IO Bool :=
-  state.modifyGet (·.pictureHas key)
+  state.modifyGet (runGet (.pictureHas key))
 
 /-- Decodes `bytes` (an image file that the shell read and hashed) as the format of extension `ext`,
 and stores the picture as `key`. Bytes that are empty or over 64 MiB store nothing; bytes that do
@@ -226,12 +215,12 @@ not decode store a picture without a texture. -/
 def picturePutBytes (key ext : String) (bytes : ByteArray) : IO Unit := do
   if bytes.size == 0 || bytes.size > 67108864 then return
   let img ← rlImageDecode ext bytes
-  run (← state.modifyGet fun s => let (s, cmds) := s.picturePut key img; (cmds, s))
+  exec (← state.modifyGet (runGet (.picturePut key img bilinear)))
 
 /-- The sampling of the picture `key` of an image tab set to `filter` (`TexCmd.point` from 300 %,
 else `TexCmd.bilinear`), as VS Code pixelates a picture from that scale. -/
 def pictureFilter (key : String) (filter : UInt32) : IO Unit := do
   if let some (id, _) := (← state.get).view.pictures[key]? then
-    run (({} : Cmds).filter id filter)
+    exec (({} : Cmds).filter id filter)
 
 end IdeilGui.Caches

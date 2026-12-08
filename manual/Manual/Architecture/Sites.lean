@@ -247,6 +247,22 @@ each read. Thus "nothing outside the root is read" is a checked property, and ca
 *Ranges.* `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when the
 range cannot be satisfied. Content types come from the file extension.
 
+*The release-written chapter.* Help: Documentation names the folder of the manual's Proved
+Properties chapter ({name}`Ideil.Project.Docs.provedDir`) as a release-written folder
+({name}`Ideil.Project.Serve.Site.strict`). A release writes each page of that folder from the
+verdict of its sealed build. Below this folder, the server serves only `index.html` and
+`<folder>/index.html`, each with the policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits
+no script and no load. It refuses each other file there with 403
+({name}`Ideil.Project.Serve.chapterAnswer`). The server compares real paths, so a request in a
+different letter case or through a link gets the same answer. Help: Proved Properties opens the
+first page of the chapter directly ({name}`Ideil.UI.RunHelp.provedPage`), on the server of the
+manual, as an ordinary page of the documentation. The app makes no claim of its own about these
+pages and draws no mark for them. Its code is product source, and the trusted base of the proofs
+check does not include it. What a release guarantees about the chapter is in the pages that the
+release wrote and in the final verification that the release printed. A reader can do the same
+check from the source of the release: the first page of the chapter names the source tree and gives
+the commands.
+
 *What a page can do.* Each response carries a content security policy
 ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`). It is defense
 in depth for the manual, the books, blueprint sites and generated sites. The policy permits these

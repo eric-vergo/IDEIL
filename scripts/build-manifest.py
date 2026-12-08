@@ -14,7 +14,8 @@ docs/design/build-manifests.md):
     generator/lake-manifest.json, the project's verso-blueprint, verso and subverso forks among them,
     and that file's hash; scripts/generator-build.sh), the vendored dependencies, the C compiler, the
     linkers and the SDK (the GUI links no library outside it), the build
-    settings, and the host (for information). The build identity names its hash
+    settings, the host (for information), and for a release the digest of the trusted base
+    (`--trusted-digest`, scripts/release-build.sh). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
   * BUILD-OUTPUTS.json: the sha256 and size of every file of the bundle (and of the terminal editor
     built with it), the manual as one tree hash; a Mach-O file is hashed normalised (`normal_macho`:
@@ -25,11 +26,13 @@ No value names the builder's home or account: a path under the repository is wri
 it, one under the home directory as `~/...`, and `check` refuses a manifest holding `/Users/`.
 
     build-manifest.py inputs OUT --flavour F --source-hash H --commit C --dirty 0|1 --links REF
-                             [--rsp FILE] [--docs-fingerprint FP]
+                             [--rsp FILE] [--docs-fingerprint FP] [--version V] [--trusted-digest D]
     build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
     build-manifest.py check APP [--extra NAME=PATH ...] [--same REL=PATH ...]
     build-manifest.py paths [--toolchain DIR] FILE...
-    build-manifest.py normal FILE          print the normalised sha256 of one file
+    build-manifest.py normal FILE          print the normalised sha256 of one file (exit 1 for a
+                                           Mach-O file that is universal, 32-bit or malformed, or
+                                           whose code signature does not end the file)
     build-manifest.py selftest
 
 `check` re-hashes the bundle against BUILD-OUTPUTS.json, checks both manifests' form, that the
@@ -128,21 +131,106 @@ def tree_hash(top, skip=()):
     return len(lines), sha256_bytes(("\n".join(lines) + "\n").encode())
 
 
+FAT_MAGICS = (0xCAFEBABE, 0xBEBAFECA, 0xCAFEBABF, 0xBFBAFECA)
+THIN_32 = (0xFEEDFACE, 0xCEFAEDFE)
+
+
 def macho_load_commands(data):
     """The offsets of __LINKEDIT's and LC_CODE_SIGNATURE's load commands in a thin 64-bit Mach-O
-    (None for each that is absent), or None when data is no such file."""
+    (None for each that is absent), or None when data is no Mach-O file. A universal (fat) or a
+    32-bit Mach-O file, load commands that do not lie exactly in the header's `sizeofcmds`, two
+    LC_CODE_SIGNATURE commands, and a code signature that does not end exactly at the end of the
+    file raise ValueError: such a file is never normalised."""
+    if len(data) >= 4:
+        be = struct.unpack_from(">I", data, 0)[0]
+        if be in FAT_MAGICS:
+            raise ValueError("a universal (fat) Mach-O file")
+        if struct.unpack_from("<I", data, 0)[0] in THIN_32:
+            raise ValueError("a 32-bit Mach-O file")
+        if struct.unpack_from("<I", data, 0)[0] == 0xCFFAEDFE:
+            raise ValueError("a big-endian Mach-O file")
     if len(data) < 32 or struct.unpack_from("<I", data, 0)[0] != 0xFEEDFACF:
         return None
-    ncmds = struct.unpack_from("<I", data, 16)[0]
+    ncmds, sizeofcmds = struct.unpack_from("<II", data, 16)
+    end = 32 + sizeofcmds
+    if end > len(data):
+        raise ValueError("the load commands run past the end of the file")
     off, linkedit, sig = 32, None, None
     for _ in range(ncmds):
+        if off + 8 > end:
+            raise ValueError("the load commands run past sizeofcmds")
         cmd, size = struct.unpack_from("<II", data, off)
+        if size < 8 or size % 8 or off + size > end:
+            raise ValueError(f"a load command of size {size} at {off}")
         if cmd == 0x19 and data[off + 8:off + 24].rstrip(b"\0") == b"__LINKEDIT":
             linkedit = off
         elif cmd == 0x1D:
+            if sig is not None or size != 16:
+                raise ValueError("two LC_CODE_SIGNATURE commands, or one of the wrong size")
             sig = off
         off += size
+    if off != end:
+        raise ValueError("the load commands do not fill sizeofcmds exactly")
+    if sig is not None:
+        dataoff, datasize = struct.unpack_from("<II", data, sig + 8)
+        if dataoff < end or dataoff + datasize != len(data):
+            raise ValueError(f"the code signature ({dataoff}+{datasize}) does not end exactly at the "
+                             f"end of the file ({len(data)} bytes)")
     return linkedit, sig
+
+
+# Code signature blobs (the superblob and the slots this script reads), and the code directory's
+# flags (codesign(1) `--options`; `adhoc` for an ad hoc signature).
+CS_SUPERBLOB, CS_CODEDIRECTORY, CS_ENTITLEMENTS = 0xFADE0CC0, 0xFADE0C02, 0xFADE7171
+CS_FLAGS = {0x2: "adhoc", 0x100: "hard", 0x200: "kill", 0x800: "restrict", 0x1000: "enforcement",
+            0x2000: "library-validation", 0x10000: "runtime", 0x20000: "linker-signed"}
+
+
+def signature_info(data):
+    """(flags, entitlements) of a thin 64-bit Mach-O's embedded code signature: the flags that all
+    its code directories carry (they must agree) and the entitlements dictionary (empty when the
+    signature carries none). Raises ValueError when data has no signature or a malformed one."""
+    cmds = macho_load_commands(data)
+    if not cmds or cmds[1] is None:
+        raise ValueError("no code signature")
+    dataoff, datasize = struct.unpack_from("<II", data, cmds[1] + 8)
+    blob = bytes(data[dataoff:dataoff + datasize])
+    if len(blob) < 12 or struct.unpack_from(">I", blob, 0)[0] != CS_SUPERBLOB:
+        raise ValueError("the code signature is not a superblob")
+    length, count = struct.unpack_from(">II", blob, 4)
+    if length > len(blob) or 12 + 8 * count > length:
+        raise ValueError("the code signature's index runs past its length")
+    flags, ents = set(), None
+    for k in range(count):
+        typ, off = struct.unpack_from(">II", blob, 12 + 8 * k)
+        if off + 8 > length:
+            raise ValueError("a code signature slot runs past its length")
+        magic, size = struct.unpack_from(">II", blob, off)
+        if size < 8 or off + size > length:
+            raise ValueError("a code signature blob runs past its length")
+        if magic == CS_CODEDIRECTORY:
+            if size < 16:
+                raise ValueError("a short code directory")
+            flags.add(struct.unpack_from(">I", blob, off + 12)[0])
+        elif magic == CS_ENTITLEMENTS:
+            if ents is not None:
+                raise ValueError("two entitlements blobs")
+            try:
+                ents = plistlib.loads(blob[off + 8:off + size])
+            except Exception as e:  # noqa: BLE001 (any parse failure is a malformed signature)
+                raise ValueError(f"the entitlements do not parse: {e}") from None
+            if not isinstance(ents, dict):
+                raise ValueError("the entitlements are not a dictionary")
+    if len(flags) != 1:
+        raise ValueError("no code directory, or code directories with different flags")
+    return flags.pop(), ents or {}
+
+
+def flag_names(flags):
+    """The names of a code directory's flags, for messages (`0x10002(adhoc,runtime)`)."""
+    names = [n for b, n in sorted(CS_FLAGS.items()) if flags & b]
+    rest = flags & ~sum(CS_FLAGS)
+    return f"{flags:#x}(" + ",".join(names + ([f"{rest:#x}"] if rest else [])) + ")"
 
 
 def reset_slot(data):
@@ -184,18 +272,15 @@ def editor_problems(data, identity):
     """What is wrong with a program beside the bundle (the terminal editor) in the parts the
     normalisation leaves out: a Mach-O file must carry a code signature that ends the file, and its
     identity slot must hold exactly stamped_slot(identity). Not a Mach-O file: nothing."""
-    cmds = macho_load_commands(data)
+    try:
+        cmds = macho_load_commands(data)
+    except ValueError as e:
+        return [str(e)]
     if cmds is None:
         return []
     out = []
     if cmds[1] is None:
         out.append("it carries no code signature")
-    else:
-        dataoff, datasize = struct.unpack_from("<II", data, cmds[1] + 8)
-        if len(data) > dataoff + datasize:
-            out.append(f"{len(data) - dataoff - datasize} bytes follow its code signature")
-        elif len(data) < dataoff + datasize:
-            out.append("its code signature runs past the end of the file")
     at = data.find(MARKER)
     if at < 0:
         out.append("it holds no identity slot")
@@ -220,7 +305,11 @@ def file_entry(path):
     """The outputs entry of one file: the sha256 and size of its normalised bytes (a Mach-O file's;
     any other file's as shipped), whether it is Mach-O."""
     with open(path, "rb") as f:
-        data = f.read()
+        return file_entry_bytes(f.read())
+
+
+def file_entry_bytes(data):
+    """file_entry of a file with these bytes."""
     macho = macho_load_commands(data) is not None
     if macho:
         data = normal_macho(data)
@@ -228,9 +317,9 @@ def file_entry(path):
 
 
 def toolchain_dir():
-    """The Lean toolchain folder the build uses (`lean --print-prefix`, as scripts/env.sh puts it on
-    PATH)."""
-    return run(["lean", "--print-prefix"]) or os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
+    """The Lean toolchain folder the build uses: IDEIL_SUITE_TOOLCHAIN_DIR, which scripts/env.sh
+    sets from the checkout's lean-toolchain and the release passes for the toolchain it checked."""
+    return os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
 
 
 def sdk_of(rsp):
@@ -286,10 +375,15 @@ def inputs(args):
                   "lake_manifest_sha256": sha256_file(os.path.join(ROOT, "manual/lake-manifest.json"))}
     doc = {
         "schema": INPUTS_SCHEMA,
-        "version": re.search(r'def version : String := "([^"]+)"',
-                             open(os.path.join(ROOT, "Ideil/Core/Version.lean"), encoding="utf-8").read()).group(1),
+        "version": args.version or re.search(r'def version : String := "([^"]+)"',
+                                             open(os.path.join(ROOT, "Ideil/Core/Version.lean"),
+                                                  encoding="utf-8").read()).group(1),
         "flavour": args.flavour,
-        "source": {"commit": args.commit, "tree": run(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT),
+        "source": {"commit": args.commit, "tree": run(["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null",
+                                                           "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_REPLACE_OBJECTS=1",
+                                                           "GIT_GRAFT_FILE=/dev/null", "/usr/bin/git", "-c",
+                                                           "advice.graftFileDeprecated=false", "rev-parse",
+                                                           "HEAD^{tree}"], cwd=ROOT),
                    "dirty": args.dirty == "1", "manifest_sha256": args.source_hash,
                    "manual_source_links": args.links},
         "toolchain": {"name": toolchain, "lean": run([os.path.join(tc, "bin/lean"), "--version"]) if tc else "",
@@ -298,10 +392,10 @@ def inputs(args):
         "lake_packages": lake_packages(),
         "generator": generator_packages(),
         "vendored": vendored,
-        "compiler": {"cc": run(["cc", "--version"]),
+        "compiler": {"cc": run(["/usr/bin/cc", "--version"]),
                      "lean_clang": run([os.path.join(tc, "bin/clang"), "--version"]) if tc else "",
                      "lean_lld": run([os.path.join(tc, "bin/ld64.lld"), "--version"]) if tc else "",
-                     "ld": run(["ld", "-v"])},
+                     "ld": run(["/usr/bin/ld", "-v"])},
         "sdk": {"path": mapped(sdk), "version": sdk_version,
                 "settings_sha256": sha256_file(sdk_settings) if os.path.exists(sdk_settings) else ""},
         "manual": manual,
@@ -309,9 +403,14 @@ def inputs(args):
                      "signing": "ad-hoc" if sign == "-" else "named identity",
                      "MACOSX_DEPLOYMENT_TARGET": os.environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
                      "SDKROOT": mapped(os.environ["SDKROOT"]) if os.environ.get("SDKROOT") else ""},
-        "host": {"macos": run(["sw_vers", "-productVersion"]), "macos_build": run(["sw_vers", "-buildVersion"]),
-                 "cpu": run(["sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["uname", "-m"])},
+        "host": {"macos": run(["/usr/bin/sw_vers", "-productVersion"]), "macos_build": run(["/usr/bin/sw_vers", "-buildVersion"]),
+                 "cpu": run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["/usr/bin/uname", "-m"])},
     }
+    if args.trusted_digest:
+        if not re.fullmatch(r"[0-9a-f]{64}", args.trusted_digest):
+            print("build-manifest: inputs: the trusted digest is not 64 hexadecimal digits", file=sys.stderr)
+            return 1
+        doc["trusted_base_sha256"] = args.trusted_digest
     problems = value_problems(doc)
     if problems:
         print("\n".join(f"build-manifest: inputs: {p}" for p in problems), file=sys.stderr)
@@ -538,7 +637,25 @@ def selftest(_args):
         editor = fake_macho(b"code" + MARKER + stamped_slot(ident), 40)
         expect("a stamped, signed editor has no problem", editor_problems(editor, ident) == [])
         expect("bytes after the editor's signature are caught",
-               editor_problems(editor + b"\0" * 8, ident) == ["8 bytes follow its code signature"])
+               len(editor_problems(editor + b"\0" * 8, ident)) == 1
+               and "does not end exactly" in editor_problems(editor + b"\0" * 8, ident)[0])
+        expect("bytes after a signature are never normalised away",
+               raises(lambda: normal_macho(signed1 + b"\0" * 8)))
+        short = bytearray(signed1)
+        struct.pack_into("<I", short, 32 + 72 + 8 + 4, 1 << 30)
+        expect("a signature that runs past the end of the file is refused", raises(lambda: normal_macho(short)))
+        expect("a universal (fat) Mach-O file is refused",
+               raises(lambda: normal_macho(struct.pack(">II", 0xCAFEBABE, 1) + bytes(64))))
+        expect("a 32-bit Mach-O file is refused", raises(lambda: normal_macho(struct.pack("<I", 0xFEEDFACE) + bytes(64))))
+        bent = bytearray(signed1)
+        struct.pack_into("<I", bent, 20, 80)
+        expect("load commands that run past sizeofcmds are refused", raises(lambda: normal_macho(bent)))
+        expect("a well-formed planted binary is taken (the two plants below differ from it in one rule each)",
+               not raises(lambda: normal_macho(fake_macho(b"code" + slot, 40))))
+        expect("load commands that end before sizeofcmds (8 bytes left in it) are refused",
+               raises(lambda: normal_macho(fake_macho(b"code" + slot, 40, slack=8))))
+        expect("two LC_CODE_SIGNATURE commands are refused",
+               raises(lambda: normal_macho(fake_macho(b"code" + slot, 40, sigs=2))))
         expect("an editor with another identity is caught",
                editor_problems(editor, "0.0.9-FORGED") == ["its identity is not this build's"])
         expect("an unstamped editor is caught", editor_problems(signed1, ident) == ["its identity is not this build's"])
@@ -561,16 +678,19 @@ def selftest(_args):
     return 0 if ok else 1
 
 
-def fake_macho(code, sig_size):
-    """A minimal thin 64-bit Mach-O: a header, a __LINKEDIT segment and LC_CODE_SIGNATURE, then
-    code and a signature blob of sig_size bytes (the segment's sizes follow the blob's)."""
+def fake_macho(code, sig_size, sigs=1, slack=0):
+    """A minimal thin 64-bit Mach-O: a header, a __LINKEDIT segment and `sigs` LC_CODE_SIGNATURE
+    commands (each naming the one blob), `slack` zero bytes that the header's `sizeofcmds` counts
+    after the commands, then code and a signature blob of sig_size bytes (the segment's sizes
+    follow the blob's)."""
     hdr, seg, sig = 32, 72, 16
-    dataoff = hdr + seg + sig + len(code)
-    out = bytearray(struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 2, seg + sig, 0, 0))
+    cmds = seg + sig * sigs
+    dataoff = hdr + cmds + slack + len(code)
+    out = bytearray(struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 1 + sigs, cmds + slack, 0, 0))
     out += struct.pack("<II16sQQQQiiII", 0x19, seg, b"__LINKEDIT", 0, 0x4000 + sig_size, 0,
                        len(code) + sig_size, 1, 1, 0, 0)
-    out += struct.pack("<IIII", 0x1D, sig, dataoff, sig_size)
-    return bytes(out + code + b"S" * sig_size)
+    out += struct.pack("<IIII", 0x1D, sig, dataoff, sig_size) * sigs
+    return bytes(out + b"\0" * slack + code + b"S" * sig_size)
 
 
 def argparse_ns(**kw):
@@ -610,6 +730,8 @@ def main(argv):
     p.add_argument("--links", required=True)
     p.add_argument("--rsp")
     p.add_argument("--docs-fingerprint")
+    p.add_argument("--version")
+    p.add_argument("--trusted-digest")
     p = sub.add_parser("outputs")
     p.add_argument("app")
     p.add_argument("out")
@@ -628,10 +750,15 @@ def main(argv):
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code else 0
-    if args.cmd == "normal":
-        print(file_entry(args.file)["sha256"])
-        return 0
-    return {"inputs": inputs, "outputs": outputs, "check": check, "paths": paths, "selftest": selftest}[args.cmd](args)
+    try:
+        if args.cmd == "normal":
+            print(file_entry(args.file)["sha256"])
+            return 0
+        return {"inputs": inputs, "outputs": outputs, "check": check, "paths": paths,
+                "selftest": selftest}[args.cmd](args)
+    except ValueError as e:
+        print(f"build-manifest: {e}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

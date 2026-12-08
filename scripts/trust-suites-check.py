@@ -45,6 +45,7 @@ NOT_LAUNCHERS = {
     "scripts/crashdump-check.sh": "writes fake crash dumps naming the binary",
     "scripts/watch.sh": "matches the app's process name",
     "scripts/gui-lock.sh": "names the lock and the app's process",
+    "scripts/release-data.py": "names the bundle's programs to compare their digests and signatures",
 }
 # Lean test mains that link none of the workspace's trust checks (no job interpreter, no engine bridge).
 EXEMPT_MAINS = {

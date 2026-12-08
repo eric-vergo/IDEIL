@@ -60,7 +60,7 @@ for a in "$@"; do
     *) echo "usage: $0 [--update] [--strict]" >&2; exit 2 ;;
   esac
 done
-scratch="$(mktemp -d /tmp/ideil-api.XXXXXX)"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-api.XXXXXX)"
 trap 'rm -rf "$scratch"' EXIT
 
 # the modules' environment (doc-check reads the .olean files) and the three programs
