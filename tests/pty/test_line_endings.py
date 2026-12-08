@@ -6,7 +6,9 @@
 
 The real `ideil` binary opens files with CRLF, mixed and lone CR line ends; the tests edit them,
 undo and redo, change the sequence through the status bar item and the command palette, save,
-and compare the bytes on disk. Opening and quitting without an edit leaves the file as it was.
+and compare the bytes on disk. Opening and quitting without an edit leaves the file as it was. A
+file with a lone CR, which Lean reads differently than the editor shows it, opens modified and
+says why; only a save writes it.
 
 Python because the tests drive the real binary through a pseudo-terminal from outside the process
 under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
@@ -126,6 +128,24 @@ class LineEndingsTest(unittest.TestCase):
         a.send_keys("<Home>x<C-s>")
         a.wait_for(r"Saved")
         App.assert_file(p, b"-- a\n-- b\nx-- c\n")
+
+    def test_lone_cr_file_opens_modified_and_is_written_only_by_a_save(self):
+        """A file with a lone CR opens as a modified tab that says why (Lean does not read the CR
+        as a line end). A quit asks about the tab; the answer that discards leaves the bytes and
+        the time of the file as they were."""
+        data = b"-- a\r-- b\n-- c\n"
+        p = self.write("cr.lean", data)
+        t0 = os.stat(p).st_mtime_ns
+        a = self.open(p)
+        a.wait_for(r"cr\.lean ?[*•]")
+        a.wait_for(r"cr\.lean: a carriage return without a line feed is shown as a line end, but "
+                   r"Lean does not read it as one")
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in cr\.lean")
+        a.send_keys("<Tab><Enter>")
+        a.wait_exit(10)
+        self.assertEqual(self.read(p), data)
+        self.assertEqual(os.stat(p).st_mtime_ns, t0)
 
     def test_status_item_changes_the_sequence(self):
         """A press on the LF item opens the pick; CRLF chosen makes the tab dirty and the bar show
