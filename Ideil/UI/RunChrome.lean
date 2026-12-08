@@ -164,6 +164,8 @@ inductive StatusHit
   | gitRefresh
   /-- The language item (`{} Markdown`, or `| Markdown` of the plain bar): Change Language Mode. -/
   | lang
+  /-- The end-of-line item (`LF`, `CRLF`): Change End of Line Sequence. -/
+  | eol
   /-- The blueprint item (`▤ blueprint [:port]`, or `| blueprint` of the plain bar). On its
   freshness suffix, it opens the stale menu (`bpStatusClick?`). Otherwise, it runs Blueprint: Open.
   -/
@@ -204,6 +206,14 @@ def langItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) 
     if lp.isEmpty then none else
     (findSubLast t lp).map fun i => (i + 3, name.length)
 
+/-- The cells (first codepoint index, width) of the end-of-line item (`LF`, `CRLF`) in the shown
+status text. Only the bar with `prefs.chrome.statusItems` shows it, right before the language item.
+The value is `none` when the bar has no such item. -/
+def eolItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
+  if !s.prefs.chrome.statusItems || s.cur.kind != .text then none else
+  let eol := if s.doc.crlf then "CRLF" else "LF"
+  (findSubLast t (eol ++ "  {} " ++ s.cur.lang.name)).map fun i => (i, eol.length)
+
 /-- The cells (first codepoint index, width) of the blueprint item in the shown status text, in both
 chrome modes. The value is `none` when the bar has no such item. -/
 def blueprintItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
@@ -225,7 +235,7 @@ def sorryItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat)
 /-- The ranges of the status items in the status text `t` (codepoint indices `[from, to)`), in the
 order in which a column is compared with them:
 
-* the language, blueprint and sorry items;
+* the language, end-of-line, blueprint and sorry items;
 * the labels that both bars carry (`| engine ✓ |`, the check label, `N fixes`, `F1 commands`, the
   file name);
 * with `prefs.chrome.statusItems`, the position, the problem counts and the branch.
@@ -238,8 +248,8 @@ def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := I
     | some (i, w) => #[(h, i, i + w)]
     | none => #[]
   -- the language, `▤ blueprint` / `| blueprint`, `? N sorries` items, both modes
-  out := out ++ item .lang (langItemCols s t) ++ item .blueprint (blueprintItemCols s t) ++
-    item .sorries (sorryItemCols s t)
+  out := out ++ item .lang (langItemCols s t) ++ item .eol (eolItemCols s t) ++
+    item .blueprint (blueprintItemCols s t) ++ item .sorries (sorryItemCols s t)
   let found (h : StatusHit) (pat : String) : Array (StatusHit × Nat × Nat) :=
     if pat.isEmpty then #[] else item h ((findSub t pat).map (·, pat.length))
   -- the engine / check / fixes / help / file items
@@ -355,6 +365,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .gitRefresh =>
       some (s.showMenu (ContextMenu.forStatusBranch s.isGui) m.col m.row .status, #[])
     | some .lang => some (run .changeLanguage s)
+    | some .eol => some (run .changeEol s)
     -- the stale menu
     | some .blueprint =>
       some ((s.bpStatusClick? m.col m.row).map (·, #[]) |>.getD (run .blueprintOpen s))

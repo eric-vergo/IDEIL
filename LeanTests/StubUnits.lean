@@ -73,6 +73,7 @@ import LeanTests.LargeFileEdits
 import LeanTests.LeanOutline
 import LeanTests.Library
 import LeanTests.LibraryPointer
+import LeanTests.LineEndings
 import LeanTests.ListSliders
 import LeanTests.LiveResize
 import LeanTests.LocalHardening
@@ -256,6 +257,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   WelcomeTab.run ck  -- the Welcome tab, Open Folder / File / Recent, the workspace switch
   ImageViewer.run ck  -- the image viewer (LeanTests/ImageViewer.lean)
   PerTypeLanguages.run ck  -- per-type languages (LeanTests/PerTypeLanguages.lean)
+  LineEndings.run ck  -- one end-of-line sequence per document (LeanTests/LineEndings.lean)
   CommandMru.run ck  -- recently used commands in the palette (LeanTests/CommandMru.lean)
   MarkdownPreview.run ck  -- the Markdown preview and hover markdown
   SplitEditor.run ck  -- the split editor (LeanTests/SplitEditor.lean)

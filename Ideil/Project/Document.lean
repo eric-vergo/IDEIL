@@ -11,7 +11,7 @@ import Ideil.Rt.CheckedWrite
 `Document.load` and `Document.save` read and write the file behind a buffer through `Ideil.Rt.IO`.
 They use the rules of `Ideil.Core.Document`:
 
-* the final newline and CRLF;
+* the final newline and the end-of-line sequence (one per document, `Document.decode`);
 * the identity of the file recorded at load. It refuses to overwrite a file that changed on disk. It
   also refuses to overwrite a file that came into view at a path that the tab knew as empty;
 * the load error, which refuses each save.
@@ -51,9 +51,9 @@ def load (path : System.FilePath) : IO (Document × Buffer) := do
   | .ok bytes st =>
     try
       let raw ← Ideil.Rt.IO.decodeUtf8 path.toString bytes
-      let crlf := detectCrlf raw
-      let (b, nl) := parse (toLf crlf raw)
-      let d : Document := { path, displayName, finalNewline := nl, existed := true, crlf }
+      let (b, nl, crlf) := decode raw
+      let d : Document :=
+        { path, displayName, finalNewline := nl, existed := true, crlf, savedCrlf := crlf }
       return (d.withFile (Ideil.Rt.IO.Stat.fileId st), b)
     catch e =>
       let loadError := some (← loadErrorText path e)
@@ -98,7 +98,8 @@ def save (d : Document) (b : Buffer) (recorded : Recorded := d.recorded) (create
     throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
   let bytes := (fromLf d.crlf (serialize b d.finalNewline)).toUTF8
   match ← Ideil.Rt.IO.writeChecked d.path bytes recorded create with
-  | .written id => return .saved ({ d with existed := true, dirty := false }.withFile id)
+  | .written id =>
+    return .saved ({ d with existed := true, dirty := false, savedCrlf := d.crlf }.withFile id)
   | .conflict found => return .changedOnDisk found
   | .refused why => throw (IO.userError s!"{d.displayName} {why}; nothing was written")
 

@@ -4619,12 +4619,38 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       (Document.detectCrlf "a\r\nb\r\n" && !Document.detectCrlf "a\nb\r\n" &&
     !Document.detectCrlf "one line")
   let crlfText := "def a := 1\r\ndef b := 2\r\n"
-  let (cb, cnl) := Document.parse (Document.toLf true crlfText)
+  let (cb, cnl) := Document.parse (Document.toLf crlfText)
   check r "document: CRLF text parses into lines" (cb.lines == #["def a := 1", "def b := 2"] && cnl)
   check r "document: CRLF text serialises back unchanged"
       (Document.fromLf true (Document.serialize cb cnl) == crlfText)
   check r "empty file stays empty"
     (Document.serialize (Document.parse "").1 (Document.parse "").2 == "")
+  -- the end-of-line sequence: what decode gives, and what encode writes back
+  let rt (raw : String) : Array String × Bool × Bool × String :=
+    let (b, nl, crlf) := Document.decode raw
+    (b.lines, nl, crlf, Document.encode b nl crlf)
+  check r "line endings: an LF file round-trips byte for byte"
+    (rt "a\nb\n" == (#["a", "b"], true, false, "a\nb\n"))
+  check r "line endings: a CRLF file round-trips byte for byte"
+    (rt "a\r\nb\r\n" == (#["a", "b"], true, true, "a\r\nb\r\n"))
+  check r "line endings: no final newline round-trips, LF and CRLF"
+    (rt "a\nb" == (#["a", "b"], false, false, "a\nb") &&
+      rt "a\r\nb" == (#["a", "b"], false, true, "a\r\nb"))
+  check r "line endings: an empty file and a file of one line without an end are LF, unchanged"
+    (rt "" == (#[""], false, false, "") && rt "x" == (#["x"], false, false, "x"))
+  check r "line endings: a mixed file takes the sequence of most of its line ends, for every line"
+    (rt "a\nb\r\nc\r\n" == (#["a", "b", "c"], true, true, "a\r\nb\r\nc\r\n") &&
+      rt "a\r\nb\nc\n" == (#["a", "b", "c"], true, false, "a\nb\nc\n"))
+  check r "line endings: one CRLF and one LF is LF (CRLF needs more than half)"
+    (rt "a\r\nb\n" == (#["a", "b"], true, false, "a\nb\n"))
+  check r "line endings: a lone CR is a line end and counts with CRLF, as in VS Code"
+    (rt "a\rb\r" == (#["a", "b"], true, true, "a\r\nb\r\n") &&
+      rt "a\rb\nc\n" == (#["a", "b", "c"], true, false, "a\nb\nc\n"))
+  check r "line endings: the buffer of any file holds no CR"
+    (["a\r\nb\rc\n", "\r", "\r\r\n", "x\r\n\r"].all fun t =>
+      (rt t).1.all fun l => !l.contains '\r')
+  check r "line endings: the counts of each kind"
+    (Document.eolCounts "a\r\nb\nc\rd\r\n" == { lf := 1, crlf := 2, cr := 1 })
   check r "text: long paths are shortened from the left"
       (shortenPath "MyProj/Analysis/Normed.lean" 22 ==
     "…/Analysis/Normed.lean" &&

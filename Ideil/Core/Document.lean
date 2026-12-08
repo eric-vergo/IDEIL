@@ -17,7 +17,12 @@ N lines, each with a newline at its end, shows N lines. A save adds the newline 
 
 The record carries these rules:
 
-* CRLF files (`crlf`): `\r\n` is a line end on load, and a save writes each `\n` as `\r\n`.
+* One end-of-line sequence per document, as VS Code has (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
+  takes the sequence that most line ends of the file use (`detectCrlf`; a lone `\r` counts with
+  CRLF, and a file without a line end is LF), and changes every line end (`\r\n`, `\n` and a lone
+  `\r`) to `\n` in the buffer (`toLf`). A save writes each `\n` as that sequence (`fromLf`). Thus a
+  file with mixed line ends is saved with one sequence, and a lone `\r` becomes a line end. The
+  user changes the sequence with Change End of Line Sequence. A load never writes the file.
 * `mtime` and `node` are what IDEiL saw of the file at load or at the last save (`recorded`). That
   is its modification time, device, inode and size, or no file at all (`mtime` none). `save` writes
   only when the path holds that file, or nothing (`Ideil.Core.SaveStep.decide`). If a different file
@@ -42,8 +47,12 @@ structure Document where
   existed : Bool := false
   /-- True if the buffer has changes that are not saved. -/
   dirty : Bool := false
-  /-- True if the line ends are `\r\n` (the first line end of the file decides this). -/
+  /-- True if the end-of-line sequence is `\r\n` (CRLF), false for `\n` (LF). A load takes the
+  sequence that most line ends of the file use (`detectCrlf`); a new file has LF. -/
   crlf : Bool := false
+  /-- The end-of-line sequence of the file at load or at the last save (`crlf` then). A document
+  whose `crlf` differs from it has a change to save, as a changed line is. -/
+  savedCrlf : Bool := false
   /-- Modification time at load / last save (`none`: no file was there, or the tab saw it go). -/
   mtime : Option (Nat × Nat) := none  -- (seconds, nanoseconds) from `Ideil.Rt.IO.stat`
   /-- `(device, inode, size)` of the file at load / last save, when known (`recorded`). -/
@@ -68,21 +77,61 @@ def serialize (b : Buffer) (finalNewline : Bool) : String :=
   let s := b.toString
   if finalNewline then s ++ "\n" else s
 
-/-- True if the first line end of `text` is `\r\n` (the function reads only the bytes up to it). -/
-def detectCrlf (text : String) : Bool := Id.run do
+/-- The line ends of a text by kind. -/
+structure EolCounts where
+  /-- The `\n` that follow no `\r`. -/
+  lf : Nat := 0
+  /-- The `\r\n` pairs. -/
+  crlf : Nat := 0
+  /-- The `\r` that no `\n` follows. -/
+  cr : Nat := 0
+deriving Repr, BEq, Inhabited
+
+/-- The line ends of `text` by kind. The function reads each byte of the text one time. -/
+def eolCounts (text : String) : EolCounts := Id.run do
+  let n := text.utf8ByteSize
   let byte (i : Nat) : UInt8 :=
     if h : (⟨i⟩ : String.Pos.Raw) < text.rawEndPos then text.getUTF8Byte ⟨i⟩ h else 0
-  for i in [0:text.utf8ByteSize] do
-    if byte i == 10 then return i > 0 && byte (i - 1) == 13
-  return false
+  let mut c : EolCounts := {}
+  let mut i := 0
+  while i < n do
+    let b := byte i
+    if b == 10 then c := { c with lf := c.lf + 1 }
+    else if b == 13 then
+      if i + 1 < n && byte (i + 1) == 10 then
+        c := { c with crlf := c.crlf + 1 }
+        i := i + 1
+      else c := { c with cr := c.cr + 1 }
+    i := i + 1
+  return c
 
-/-- File text as the buffer sees it (`\r\n` → `\n` when `crlf`). -/
-def toLf (crlf : Bool) (text : String) : String :=
-  if crlf then text.replace "\r\n" "\n" else text
+/-- True if the end-of-line sequence of `text` is `\r\n`. This is the rule of VS Code: CRLF when
+`\r\n` and lone `\r` together are more than half of the line ends, LF otherwise, and LF when the
+text has no line end (a new or empty file, and a file of one line). -/
+def detectCrlf (text : String) : Bool :=
+  let c := eolCounts text
+  2 * (c.crlf + c.cr) > c.lf + c.crlf + c.cr
 
-/-- Buffer text as the file has it (`\n` → `\r\n` when `crlf`). This is the inverse of `toLf`. -/
+/-- File text as the buffer sees it: each `\r\n` and each lone `\r` becomes `\n`. A text without
+`\r` is given back as it is. -/
+def toLf (text : String) : String :=
+  if text.contains '\r' then (text.replace "\r\n" "\n").replace "\r" "\n" else text
+
+/-- Buffer text as the file has it (`\n` → `\r\n` when `crlf`). This is the inverse of `toLf` on a
+text that has no `\r`. -/
 def fromLf (crlf : Bool) (text : String) : String :=
   if crlf then text.replace "\n" "\r\n" else text
+
+/-- File text as a buffer, its final newline (`parse`) and its end-of-line sequence (`crlf`,
+`detectCrlf`). -/
+def decode (text : String) : Buffer × Bool × Bool :=
+  let (b, nl) := parse (toLf text)
+  (b, nl, detectCrlf text)
+
+/-- The file text of buffer `b` with its final newline and end-of-line sequence (`serialize`, then
+`fromLf`). `decode` of it gives back `b`'s lines when they hold no `\r`. -/
+def encode (b : Buffer) (finalNewline crlf : Bool) : String :=
+  fromLf crlf (serialize b finalNewline)
 
 /-- What the document recorded of its file (`Recorded`). It is the file with its modification time
 (and device, inode and size when known). It is no file when no time is recorded. -/

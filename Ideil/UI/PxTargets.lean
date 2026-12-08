@@ -29,8 +29,8 @@ Names are `kind:key`. These are the kinds:
 
 - `card:<title|activity|sidebar|editor|panel|status>` and `tile:<tile name>`;
 - `status:<item>`: the status items, named by what a click does (`RunChrome.StatusHit`: `gotoLine`,
-  `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `check`, `fixes`, `help`, `file`,
-  `sorries`). Other items are `status:<n>` (their index).
+  `problems`, `gitRefresh`, `lang`, `eol`, `blueprint`, `engine`, `check`, `fixes`, `help`,
+  `file`, `sorries`). Other items are `status:<n>` (their index).
 - `split.sash`, and `math:<i>` (the drawn formulas in screen order).
 
 These targets of the frame are semantic (`FrameTarget`). The targets of each surface follow them, in
@@ -46,6 +46,7 @@ open Ideil.Term
 def hitKey : RunChrome.StatusHit → String
   | .gotoLine =>
     "gotoLine" | .problems => "problems" | .gitRefresh => "gitRefresh" | .lang => "lang"
+  | .eol => "eol"
   | .blueprint => "blueprint" | .engine => "engine" | .check => "check"
   | .fixes => "fixes" | .help => "help" | .file => "file" | .sorries => "sorries"
 
