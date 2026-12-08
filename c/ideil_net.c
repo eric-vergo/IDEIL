@@ -1,18 +1,21 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
- * listening and accepting socket, and the shutdown that ends a connection when the server stops; reads and
- * writes reuse c/ideil_sys.c, readiness Rt.poll
+ * listening and accepting socket, the shutdown that ends a connection when the server stops, and the path of
+ * an open file (the server checks the file it opened, not the path it looked up); reads and writes reuse
+ * c/ideil_sys.c, readiness Rt.poll
  * (c/ideil_pty.c). Everything HTTP is Lean. C: the toolchain's TCP is libuv under Std.Internal, which
  * Ideil/ may not use (scripts/purity-check.sh). Any thread. */
 #include <lean/lean.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <stdint.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <stdio.h>
 #include <unistd.h>
 
 static lean_obj_res fail(int fd) {  /* errno as an IO.Error, closing fd (if >= 0) first */
@@ -67,4 +70,20 @@ LEAN_EXPORT lean_obj_res ideil_net_accept(uint64_t fd, lean_obj_arg w) {
 LEAN_EXPORT lean_obj_res ideil_net_shutdown(uint64_t fd, lean_obj_arg w) {
   shutdown((int)fd, SHUT_RDWR);
   return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* The path of the file open on descriptor `fd`, as the system names it now (fcntl F_GETPATH on macOS, the
+ * link /proc/self/fd/<fd> elsewhere): every link resolved. */
+LEAN_EXPORT lean_obj_res ideil_fd_path(uint64_t fd, lean_obj_arg w) {
+  char buf[PATH_MAX];
+#ifdef F_GETPATH
+  if (fcntl((int)fd, F_GETPATH, buf) < 0) return fail(-1);
+#else
+  char l[64];
+  snprintf(l, sizeof l, "/proc/self/fd/%d", (int)fd);
+  ssize_t n = readlink(l, buf, sizeof buf - 1);
+  if (n < 0) return fail(-1);
+  buf[n] = 0;
+#endif
+  return lean_io_result_mk_ok(lean_mk_string(buf));
 }

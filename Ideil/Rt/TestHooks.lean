@@ -235,9 +235,18 @@ initialize saveStandIn : IO.Ref (Option (String → System.FilePath → IO Unit)
 
 /-- The stand-in of a unit test for the exchange of two names in `Ideil.Rt.IO.writeChecked` (the
 system's `renamex_np` with `RENAME_SWAP`), called with the two paths instead of it. A test uses it
-to act as a volume whose exchange does something else: a plain rename, or a failure with a given
-error. Only the unit tests set it (it is not an environment variable). It is `none` in the apps. -/
+to stand for a volume after whose exchange the first name holds nothing, or for an exchange that
+fails with a given error. Only the unit tests set it (it is not an environment variable). It is `none` in the apps. -/
 initialize swapCall : IO.Ref (Option (String → String → IO Unit)) ← IO.mkRef none
+
+/-- The stand-in of a unit test for a different program while the site server answers
+(`Ideil.Project.Serve`), called with the name of the step and a path:
+
+* `"open"`: the server checked the real path of a file, and is about to open it.
+
+It can change files or links to simulate a program that changes the site at that moment. Only the
+unit tests set it (it is not an environment variable). It is `none` in the apps. -/
+initialize serveStandIn : IO.Ref (Option (String → System.FilePath → IO Unit)) ← IO.mkRef none
 
 /-- IDEiL obeys the `off` value of the trust hook (workspace trust switched off, and each folder
 runs all of its code). This is true in the test build only. The product reads no trust hook at all,

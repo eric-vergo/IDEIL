@@ -117,6 +117,7 @@ def traceFS (real : System.FilePath → Option System.FilePath)
   stat p := pure (kind p)
   size p := do modify (p :: ·); pure (bytes p).size
   readRange p off len := do modify (p :: ·); pure ((bytes p).extract off (off + len))
+  pageHead p len f := do modify (p :: ·); pure (f ((bytes p).extract 0 len))
 
 /-- What `locate` returns over `traceFS`, as a value. -/
 private def locPure (real : FilePath → Option FilePath) (kind : FilePath → Option Ideil.Rt.IO.Kind)

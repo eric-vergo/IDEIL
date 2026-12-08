@@ -558,6 +558,10 @@ structure FS (m : Type → Type) where
   size : System.FilePath → m Nat
   /-- At most `len` bytes of the file `p` from the byte `off` (fewer at its end). -/
   readRange : System.FilePath → (off len : Nat) → m ByteArray
+  /-- `f` of the first `len` bytes of the file `p` (fewer at its end): the content policy of a page
+  from its head. The disk reads one page head at a time in the process, so the memory that page
+  heads take is one head. -/
+  pageHead : System.FilePath → (len : Nat) → (f : ByteArray → String) → m String
 
 /-- The size of the file to send in one piece, and of each read of a span (64 KiB). -/
 def pieceBytes : Nat := 65536
@@ -581,6 +585,7 @@ def FS.disk : FS IO where
   stat p := do try return some (← Ideil.Rt.IO.stat p).kind catch _ => return none
   size p := do try return (← Ideil.Rt.IO.stat p).size catch _ => return 0
   readRange := readSpan
+  pageHead p len f := return f (← readSpan p 0 len)
 
 /-- True if the real path `p` is inside the real root `root` (the root itself included). The check
 is textual, on paths whose links are already resolved (`Ideil.Core.Path.within`). Thus `/site2` is
@@ -667,7 +672,7 @@ def fileAnswer {m : Type → Type} [Monad m] (fs : FS m) (req : Request) (name :
     | some p => pure p
     | none =>
       if (contentType name).startsWith "text/html" then
-        pure (policyFor name (← fs.readRange rp 0 (min size pageHeadMax)))
+        fs.pageHead rp (min size pageHeadMax) (policyFor name)
       else pure contentPolicy
   return fileReply rp (fileHead req name size pol)
 
@@ -746,6 +751,76 @@ def respondBytes {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : 
     m ByteArray := do
   (← respond fs site req).toBytes fs
 
+/-! ### The file an answer uses, opened once -/
+
+/-- The real paths of the roots that `site` serves: its root, or the root of each mounted site. -/
+def Site.roots (site : Site) : List System.FilePath :=
+  if site.mounts.isEmpty then [site.root] else site.mounts.map (·.2)
+
+/-- A file that an answer uses, open on `fd`: the real path that `respond` checked, and its size
+from the open descriptor. -/
+structure OpenFile where
+  /-- The real path that `respond` checked (`locate`). -/
+  path : System.FilePath
+  /-- The open descriptor that every read of the answer uses. -/
+  fd : Fd
+  /-- The size of the open file (`fstat`). -/
+  size : Nat
+
+/-- Opens the file at the real path `rp` that `respond` checked, without following a link at its
+end (`Fd.openNoFollow`). Then it checks the path of the open file itself (`Net.fdPath`) against
+the roots `roots`: a link put into the path after the check cannot make the server read outside
+them. It throws when the file is not a regular file or not inside a root. -/
+def openInside (roots : List System.FilePath) (rp : System.FilePath) : IO OpenFile := do
+  if let some k ← TestHooks.serveStandIn.get then k "open" rp
+  let f ← Fd.openNoFollow rp
+  try
+    let st ← f.stat
+    unless st.kind == .file do throw (IO.userError s!"{rp} is not a regular file")
+    let real ← Net.fdPath f
+    unless roots.any (inside · real) do
+      throw (IO.userError s!"{rp} is not inside the site once it is open")
+    return { path := rp, fd := f, size := st.size }
+  catch e => f.close; throw e
+
+/-- At most `len` bytes of the open file `f` from the byte `off`. A regular file gives them in one
+read, into one array of `len` bytes; a shorter read is completed by further reads. -/
+def readAt (f : Fd) (off len : Nat) : IO ByteArray := do
+  discard <| f.seek off
+  let mut acc ← f.readSome len
+  while acc.size < len do
+    let b ← f.readSome (len - acc.size)
+    if b.isEmpty then break
+    acc := acc ++ b
+  return acc
+
+/-- The lock that lets the process read one page head at a time (`FS.pageHead`). -/
+initialize pageHeadLock : Std.Mutex Unit ← Std.Mutex.new ()
+
+/-- The file of `cur` when it is the file at `rp`. If not, the function closes the file of `cur`,
+opens `rp` (`openInside`), and keeps it in `cur`. -/
+def fileOf (roots : List System.FilePath) (cur : IO.Ref (Option OpenFile))
+    (rp : System.FilePath) : IO OpenFile := do
+  if let some f ← cur.get then
+    if f.path == rp then return f
+    f.fd.close
+    cur.set none
+  let f ← openInside roots rp
+  cur.set (some f)
+  return f
+
+/-- The disk for one answer of `site`. The file that the answer uses is opened once
+(`openInside`) and kept in `cur`: its size, the head of a page and the body all come from that one
+descriptor. The page head is read under `pageHeadLock`. The caller closes the file of `cur`. -/
+def FS.answer (site : Site) (cur : IO.Ref (Option OpenFile)) : FS IO where
+  realPath := FS.disk.realPath
+  stat := FS.disk.stat
+  size p := return (← fileOf site.roots cur p).size
+  readRange p off len := do readAt (← fileOf site.roots cur p).fd off len
+  pageHead p len f := do
+    let o ← fileOf site.roots cur p
+    pageHeadLock.atomically (do return f (← readAt o.fd 0 len))
+
 /-- The most connections served at the same time. The next one gets 503 and is closed. -/
 def maxConns : Nat := 32
 
@@ -775,8 +850,9 @@ partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) :
 
 * 431 for a head longer than `maxHeadBytes` (its blank line included), with or without its end;
 * 400 when it is not UTF-8 or not a request;
-* else the answer of `respond`. -/
-def answerHead (site : Site) (raw : ByteArray) : IO Reply := do
+* else the answer of `respond` through `fs`; 404 when a file of the answer cannot be opened and
+  checked (`openInside`). -/
+def answerHead (site : Site) (raw : ByteArray) (fs : FS IO := FS.disk) : IO Reply := do
   let some stop := findBytes raw "\r\n\r\n" 0
     | if raw.size > maxHeadBytes then
         return .ofBytes (textResponse 431 "Request Header Fields Too Large" "GET")
@@ -786,34 +862,33 @@ def answerHead (site : Site) (raw : ByteArray) : IO Reply := do
   let some headTxt := String.fromUTF8? (raw.extract 0 stop)
     | return .ofBytes (textResponse 400 "Bad Request" "GET")
   match parseRequest headTxt with
-  | some req => respond FS.disk site req
+  | some req =>
+    try respond fs site req
+    catch _ => return .ofBytes (textResponse 404 "Not Found" req.method)
   | none => return .ofBytes (textResponse 400 "Bad Request" "GET")
 
-/-- Sends `len` bytes of the file `p` from the byte `off` to the connection `c`, in pieces of
+/-- Sends `len` bytes of the open file `f` from the byte `off` to the connection `c`, in pieces of
 `pieceBytes`. Thus a span of any size takes one piece of memory. Before each piece, the function
 stops when `stopped` is true. It also stops at the end of the file, when the file became shorter
 after its size was read (the peer then gets fewer bytes than the head said). -/
-def sendFileSpan (c : Fd) (p : System.FilePath) (off len : Nat) (stopped : IO Bool) :
-    IO Unit := do
-  let f ← Fd.openUser p
-  try
-    discard <| f.seek off
-    let mut left := len
-    while left > 0 do
-      if ← stopped then return
-      let b ← f.readSome (min pieceBytes left)
-      if b.isEmpty then return
-      c.writeAll b
-      left := left - b.size
-  finally f.close
+def sendFileSpan (c : Fd) (f : Fd) (off len : Nat) (stopped : IO Bool) : IO Unit := do
+  discard <| f.seek off
+  let mut left := len
+  while left > 0 do
+    if ← stopped then return
+    let b ← f.readSome (min pieceBytes left)
+    if b.isEmpty then return
+    c.writeAll b
+    left := left - b.size
 
-/-- Sends the answer `r` to the connection `c`: the head, then the body (a file span through
-`sendFileSpan`). -/
-def sendReply (c : Fd) (r : Reply) (stopped : IO Bool) : IO Unit := do
+/-- Sends the answer `r` to the connection `c`: the head, then the body. A file span comes from the
+file that `file` gives for its path (the descriptor that the answer opened). -/
+def sendReply (c : Fd) (r : Reply) (stopped : IO Bool) (file : System.FilePath → IO OpenFile) :
+    IO Unit := do
   c.writeAll r.head
   match r.body with
   | .bytes b => unless b.isEmpty do c.writeAll b
-  | .file p off len => sendFileSpan c p off len stopped
+  | .file p off len => sendFileSpan c (← file p).fd off len stopped
 
 /-- Serves one connection: reads the head (in `ms` milliseconds) and answers it (`answerHead`). A
 head that is not complete in time gets no answer. When `stopped` is true after the head arrived,
@@ -821,11 +896,14 @@ the connection gets no answer, and the body of a file stops between two pieces. 
 `c`. -/
 def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) (stopped : IO Bool := pure false) :
     IO Unit := do
+  let cur ← IO.mkRef (none : Option OpenFile)
   try
     if let some raw ← readHead c ms then
       unless ← stopped do
-        sendReply c (← answerHead site raw) stopped
+        sendReply c (← answerHead site raw (FS.answer site cur)) stopped
+          (fileOf site.roots cur)
   catch _ => pure ()
+  if let some f ← cur.get then f.fd.close
 
 /-- A fresh path token: 16 random bytes as 32 lower-case hex digits. -/
 def newToken : IO String := do

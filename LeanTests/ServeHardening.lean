@@ -33,7 +33,10 @@ Who may read through the loopback site server (`Ideil.Project.Serve`), run from
    and the memory of the process while 8 clients ask one byte and one reads the file whole;
 7. the stop: an idle connection, a request half sent, a slow reader of a large file and 32
    connections are all closed at once, a request after the stop gets no answer, and no descriptor
-   is left.
+   is left;
+8. the file an answer uses is opened once and its descriptor's path checked: a folder swapped for a
+   link out of the site after the check is refused; 32 clients asking at once for a page with a
+   16 MiB head take one page head of memory at a time.
 
 The checks of part 3 and 4 use only `listen`, `Server.url` and `Server.port`, so they ran
 unchanged against the server before the hardening, where each of them failed (SECURITY S-2, S-3).
@@ -103,6 +106,7 @@ def Disk.fs (d : Disk) : FS (StateM (Array String)) where
     modify (·.push p.toString)
     pure ((d.files.lookup p.toString).getD "").utf8ByteSize
   readRange p off len := pure (((d.files.lookup p.toString).getD "").toUTF8.extract off (off + len))
+  pageHead p len f := pure (f (((d.files.lookup p.toString).getD "").toUTF8.extract 0 len))
 
 /-- A site `/s` holding `index.html`, `in.html → index.html`, `out.txt → /secret/key.txt` and the
 directory link `od → /secret`. -/
@@ -562,6 +566,62 @@ private def stopChecks (check : Check) : IO Unit := withTempDir fun t => do
   check "serve stop: no descriptor is left open (counted before the servers and after their stop)"
     (fds1 ≤ fds0) s!"{fds0} → {fds1}"
 
+
+/-! ## 8. The file an answer opens -/
+
+/-- `k` with the stand-in `f` for a program that changes the site while the server answers. -/
+private def withServeStandIn {α} (f : String → System.FilePath → IO Unit) (k : IO α) : IO α := do
+  Ideil.Rt.TestHooks.serveStandIn.set (some f)
+  try k finally Ideil.Rt.TestHooks.serveStandIn.set none
+
+private def openChecks (check : Check) : IO Unit := withTempDir fun t => do
+  let site := t / "site"
+  let out := t / "outside"
+  IO.FS.createDirAll (site / "sub")
+  IO.FS.createDirAll out
+  IO.FS.writeFile (site / "sub" / "f.txt") "INSIDE"
+  IO.FS.writeFile (out / "f.txt") "OUTSIDE SECRET"
+  let srv ← listen site
+  try
+    -- after the server checked the real path, the folder on it becomes a link out of the site
+    let (st, _, body) ← withServeStandIn (fun step _ => do
+        if step == "open" && !(← (site / "sub.orig").pathExists) then
+          IO.FS.rename (site / "sub") (site / "sub.orig")
+          WebTabLinks.symlink out (site / "sub")) (fetch (srv.url ++ "sub/f.txt"))
+    let b := Ideil.Rt.IO.decodeLossy body
+    check "serve open: a folder swapped for a link out of the site after the check is refused, \
+        nothing outside is read" (st.startsWith "HTTP/1.1 404" && !(b.splitOn "SECRET").length > 1)
+      s!"{st} {b}"
+    -- the same answer without the swap: the file is served from the descriptor it opened
+    try IO.FS.removeFile (site / "sub") catch _ => pure ()
+    IO.FS.rename (site / "sub.orig") (site / "sub")
+    let (st2, _, body2) ← fetch (srv.url ++ "sub/f.txt")
+    check "serve open: the file inside is served from the one descriptor it opened"
+      (st2.startsWith "HTTP/1.1 200" && body2 == "INSIDE".toUTF8) st2
+  finally
+    srv.stop
+    try IO.FS.removeFile (site / "sub") catch _ => pure ()
+
+/-- 32 clients ask at once for a page whose head does not end in its first 16 MiB: the process
+reads one page head at a time (`pageHeadLock`), so its memory grows by less than 64 MiB. -/
+private def pageHeadChecks (check : Check) : IO Unit := withTempDir fun t => do
+  let site := t / "site"
+  IO.FS.createDirAll site
+  -- a 20 MiB page: an open head, then spaces (no end of the head in its first 16 MiB)
+  writeAt (site / "big.html")
+    [(0, "<html><head><script>".toUTF8), (20 * 1024 * 1024 - 1, " ".toUTF8)]
+  let srv ← listen site
+  try
+    let (before, peak) ← peakRss do
+      let cs ← (Array.range 32).mapM fun _ => Ideil.Rt.IO.spawnUngated
+        { cmd := "/usr/bin/curl", args := #["-s", "--max-time", "60", "-o", "/dev/null",
+            srv.url ++ "big.html"], stdout := .null, stderr := .null }
+      for c in cs do discard c.wait
+    check "serve memory: 32 requests at once for a page with a 16 MiB head raise the resident size \
+        by less than 64 MiB" (peak < before + 64 * 1024) s!"{before} → {peak} KiB"
+  finally
+    srv.stop
+
 /-- The hardening checks. -/
 def run (check : Check) : IO Unit := do
   pureChecks check
@@ -571,5 +631,7 @@ def run (check : Check) : IO Unit := do
   headChecks check
   rangeChecks check
   stopChecks check
+  openChecks check
+  pageHeadChecks check
 
 end ServeHardening
