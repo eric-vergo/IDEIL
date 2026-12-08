@@ -1984,6 +1984,10 @@ open Ideil.Term.Vt
 
 private def vfeed (vt : VtScreen) (s : String) : VtScreen := vt.feed s.toUTF8
 
+/-- The text of a row of cells, trailing blanks dropped. -/
+private def rowStr (row : Array Cell) : String :=
+  (String.ofList (row.toList.filter (!·.cont) |>.map (·.ch))).trimAsciiEnd.toString
+
 private def chunked (vt : VtScreen) (b : ByteArray) (n : Nat) : VtScreen := Id.run do
   let mut vt := vt
   for k in [0:(b.size + n - 1) / n] do vt := vt.feed (b.extract (k * n) (k * n + n))
@@ -2075,12 +2079,27 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
     for i in [0:5000] do s := s ++ s!"line {i}\r\n"
     return s
   let sb := vfeed (VtScreen.new 80 24) big
-  check r "vt: the scrollback is capped"
-      (sb.scrollback.size ≤ 2000 + 256 && sb.scrollback.size ≥ 2000 &&
-    sb.maxScroll == sb.scrollback.size)
+  -- every one of the 5000 lines past the screen was a step at which the bound must hold
+  let mut most := 0
+  let mut step := VtScreen.new 80 24
+  for i in [0:5000] do
+    step := vfeed step s!"line {i}\r\n"
+    most := max most (max step.scrollback.size step.maxScroll)
+  check r "vt: the scrollback never holds more than its 2000 rows, at any step"
+    (most == 2000 && sb.scrollback.size == 2000 && sb.maxScroll == 2000)
+  check r "vt: the scrollback keeps the newest 2000 rows, oldest first"
+    (rowStr (sb.sbRow 0) == "line 2977" && rowStr (sb.sbRow 1999) == "line 4976" &&
+      sb.sbRows.size == 2000 && rowStr (sb.sbRows[0]!) == "line 2977")
   check r "vt render off shows scrollback" ((sb.render 1).size == 24 &&
-    (sb.render 1)[0]! == sb.scrollback.back! && (sb.render 0)[0]! == sb.grid[0]! &&
+    (sb.render 1)[0]! == sb.sbRow 1999 && rowStr ((sb.render 2000)[0]!) == "line 2977" &&
+    (sb.render 0)[0]! == sb.grid[0]! &&
     (sb.render 100000).size == 24)
+  -- a taller screen takes the newest rows back from a ring that has wrapped round
+  let tall := sb.resize 80 30
+  check r "vt: a taller screen takes the newest rows back from a full scrollback, in order"
+    (tall.rowText 0 == "line 4971" && tall.rowText 5 == "line 4976" &&
+      tall.maxScroll == 1994 && rowStr (tall.sbRow 1993) == "line 4970" &&
+      rowStr (tall.sbRow 0) == "line 2977")
   let alt := vfeed (VtScreen.new 10 3) "\x1b[?1049h1\r\n2\r\n3\r\n4\r\n5"
   check r "vt alt screen no scrollback" (alt.scrollback.size == 0 && alt.rowText 2 == "5")
   let reg := vfeed (VtScreen.new 10 4) "\x1b[1;3r1\r\n2\r\n3\r\n4\r\n5"
@@ -2203,7 +2222,7 @@ private def throughput (r : IO.Ref Result) : IO Unit := do
   let (n, ms, wall) ← LeanTests.Support.timedPure fun _ =>
     ((VtScreen.new 80 24).feed b).scrollback.size
   IO.println s!"vt: {b.size} bytes fed in {ms} ms CPU ({wall} ms wall)"
-  check r "vt 1 MB < 500 ms" (ms < 500 && n ≥ 2000 && n ≤ 2256)
+  check r "vt 1 MB < 500 ms" (ms < 500 && n == 2000)
 
 /-- The VT emulator checks (its throughput is `timing`). -/
 def run (r : IO.Ref Result) : IO Unit := do
