@@ -20,7 +20,7 @@ The record carries these rules:
 * One end-of-line sequence per document, as VS Code has (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
   takes the sequence that most line ends of the file use (`detectCrlf`; a lone `\r` counts with
   CRLF, and a file without a line end is LF), and changes every line end (`\r\n`, `\n` and a lone
-  `\r`) to `\n` in the buffer (`toLf`). A save writes each `\n` as that sequence (`encode`). Thus a
+  `\r`) to `\n` in the buffer (`toLf`). A save writes each line end as that sequence (`encode`). Thus a
   file with mixed line ends is saved with one sequence, and a lone `\r` becomes a line end. The
   user changes the sequence with Change End of Line Sequence. A load never writes the file.
 * Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
@@ -82,13 +82,6 @@ def parse (text : String) : Buffer × Bool :=
   else
     (Buffer.ofString text, false)
 
-/-- Inverse of `parse`: the lines of `b` with `\n` between them, and a `\n` at the end with
-`finalNewline`. It is private, as `fromLf` is: `encode` is the one function that makes the text of
-a file from a buffer. -/
-private def serialize (b : Buffer) (finalNewline : Bool) : String :=
-  let s := b.toString
-  if finalNewline then s ++ "\n" else s
-
 /-- The line ends of a text by kind. -/
 structure EolCounts where
   /-- The `\n` that follow no `\r`. -/
@@ -139,11 +132,6 @@ def toLfWith (c : EolCounts) (text : String) : String :=
 `\r` is given back as it is. -/
 def toLf (text : String) : String := toLfWith (eolCounts text) text
 
-/-- Buffer text as the file has it (`\n` → `\r\n` when `crlf`). This is the inverse of `toLf` on a
-text that has no `\r`. -/
-private def fromLf (crlf : Bool) (text : String) : String :=
-  if crlf then text.replace "\n" "\r\n" else text
-
 /-- A file text as a document holds it (`decode`). -/
 structure Decoded where
   /-- The lines of the text (`toLf`, `parse`). -/
@@ -183,11 +171,16 @@ def Decoded.doc (x : Decoded) (path : System.FilePath) (displayName : String) : 
   { path, displayName, finalNewline := x.finalNewline, existed := true, crlf := x.crlf,
     savedCrlf := x.crlf, leanDiffers := x.leanDiffers, dirty := x.leanDiffers }
 
-/-- The file text of buffer `b` with its final newline and end-of-line sequence: each line end is
-`\r\n` when `crlf`, and `\n` if not. Each write of the text of a document uses this function.
-`decode` of the text gives back the lines of `b` when they hold no `\r`. -/
+/-- The file text of buffer `b` with its final newline and end-of-line sequence: the lines of `b`
+with the sequence between them (`\r\n` when `crlf`, and `\n` if not), and the sequence at the end
+with `finalNewline`. This is the one function that makes the text of a file from a buffer: a save,
+a recovery copy and the text for the crash handler use it, and the engine gets
+`encode b finalNewline false`. With `crlf` false it is the inverse of `parse`. `decode` of the text
+gives back the lines of `b` when they hold no `\r`. The work is one pass over the lines. -/
 def encode (b : Buffer) (finalNewline crlf : Bool) : String :=
-  fromLf crlf (serialize b finalNewline)
+  let eol := if crlf then "\r\n" else "\n"
+  let s := eol.intercalate b.lines.toList
+  if finalNewline then s ++ eol else s
 
 /-- True if Lean reads `encode b finalNewline crlf` as a different text than
 `encode b finalNewline false`, the text with `\n` line ends that the engine gets. That is a CRLF text in which a line that has a line end after it ends

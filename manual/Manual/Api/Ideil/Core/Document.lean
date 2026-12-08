@@ -37,6 +37,8 @@ tag := "api-Ideil.Core.Document-types"
 
 {apiDecl Ideil.Core.Document.EolCounts}
 
+{apiDecl Ideil.Core.Document.Decoded}
+
 # Definitions
 %%%
 tag := "api-Ideil.Core.Document-defs"
@@ -44,21 +46,33 @@ tag := "api-Ideil.Core.Document-defs"
 
 {apiDecl Ideil.Core.Document.parse}
 
-{apiDecl Ideil.Core.Document.serialize}
-
 {apiDecl Ideil.Core.Document.eolCountsFrom}
 
 {apiDecl Ideil.Core.Document.eolCounts}
 
+{apiDecl Ideil.Core.Document.EolCounts.majorityCrlf}
+
 {apiDecl Ideil.Core.Document.detectCrlf}
+
+{apiDecl Ideil.Core.Document.toLfWith}
 
 {apiDecl Ideil.Core.Document.toLf}
 
-{apiDecl Ideil.Core.Document.fromLf}
-
 {apiDecl Ideil.Core.Document.decode}
 
+{apiDecl Ideil.Core.Document.copyCrlf}
+
+{apiDecl Ideil.Core.Document.leanLines}
+
+{apiDecl Ideil.Core.Document.Decoded.doc}
+
 {apiDecl Ideil.Core.Document.encode}
+
+{apiDecl Ideil.Core.Document.encodeDiffers}
+
+{apiDecl Ideil.Core.Document.unsaved}
+
+{apiDecl Ideil.Core.Document.saved}
 
 {apiDecl Ideil.Core.Document.recorded}
 

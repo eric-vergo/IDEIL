@@ -64,9 +64,9 @@ does the IO.
   choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
   The conversions have one implementation each: `decode` counts the line ends once and calls the
   count-based vote (`EolCounts.majorityCrlf`, which `detectCrlf` is) and `toLfWith` (which `toLf` is);
-  `encode` is the only function that makes a file's text from a buffer (the two it joins are private to
-  the module), so a save, a recovery copy and the crash handler's text cannot differ; a paste and a
-  restored recovery copy call `toLf`.
+  `encode` is the only function that makes a file's text from a buffer (the lines joined with the
+  sequence, one pass), so a save, a recovery copy and the crash handler's text cannot differ, and the
+  engine's text is `encode` with LF; a paste and a restored recovery copy call `toLf`.
 - **A document without unsaved changes holds the text Lean reads from its file.** Lean reads a file, and a
   text it is handed, with `String.crlfToLf`: a `\r\n` is a line end and a lone `\r` is not (an error in
   white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For

@@ -66,10 +66,11 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- The text the engine gets for buffer `b`: its lines, and a final newline when the file has
-one. -/
+/-- The text the engine gets for buffer `b`: its lines with `\n` between them, and a final newline
+when the file has one. This is the file text of the buffer with LF line ends (`Document.encode`),
+the bytes that a save of an LF document writes. -/
 def textOf (b : Buffer) (finalNewline : Bool) : String :=
-  b.toString ++ (if finalNewline then "\n" else "")
+  Document.encode b finalNewline false
 
 /-- `textOf` of the active document. -/
 def stateText (s : State) : String := textOf s.buf s.doc.finalNewline

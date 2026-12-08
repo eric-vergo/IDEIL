@@ -331,8 +331,8 @@ the buffer of a file text: it counts the line ends one time
 also uses), the text with `\n` line ends ({name}`Ideil.Core.Document.toLfWith`, which
 {name}`Ideil.Core.Document.toLf` also uses) and the lines ({name}`Ideil.Core.Document.parse`).
 {name}`Ideil.Core.Document.encode` makes the file text of a buffer. Each write of the text of a
-document uses it: a save, a recovery copy and the text for the crash handler. The functions that
-it joins are private to the module, so no other module can make a file text without it. A paste
+document uses it: a save, a recovery copy and the text for the crash handler. The engine gets
+the same text with LF line ends. A paste
 and a restored recovery copy change their line ends with {name}`Ideil.Core.Document.toLf`. Thus
 you can do tests on the functions that the product uses, without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and a save
 writes CRLF for each line:
