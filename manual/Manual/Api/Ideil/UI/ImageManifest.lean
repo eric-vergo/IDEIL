@@ -49,6 +49,8 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 
 {apiDecl Ideil.UI.ImageManifest.formatNames}
 
+{apiDecl Ideil.UI.ImageManifest.keyedFormats}
+
 {apiDecl Ideil.UI.ImageManifest.arrayFormats}
 
 {apiDecl Ideil.UI.ImageManifest.entryKeys}
@@ -60,12 +62,6 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 {apiDecl Ideil.UI.ImageManifest.safePath}
 
 {apiDecl Ideil.UI.ImageManifest.field?}
-
-{apiDecl Ideil.UI.ImageManifest.cycleDigits}
-
-{apiDecl Ideil.UI.ImageManifest.cycleOk}
-
-{apiDecl Ideil.UI.ImageManifest.stillsOk}
 
 {apiDecl Ideil.UI.ImageManifest.motionOf}
 

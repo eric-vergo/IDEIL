@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Build the IDEiL manual and check it (the docs gate).
 #
-#   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest]
+#   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest] [--figure-statements]
 #
 # The manual is the Lake package manual/ (Verso's Manual genre on the eric-vergo forks of verso and
 # subverso, on their branches `release/v4.36.0` and `release/verso-v4.36.0`, pinned by revision in
@@ -40,15 +40,24 @@
 #      stylesheet from the network, that every screenshot a page shows is in the site, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
 #      build log and only marks them on the page, so an unused variable would pass unseen), and
-#      that every figure's page shows its code as highlighted source, not signatures, and that every
+#      that every figure's page shows its code as highlighted source, not signatures, that every
 #      anchor the release's chapter pages give (scripts/proved-pages.py anchors) is on the block of the
-#      same theorem in the Verso chapter, so a link of the manual reaches it on a release's page;
+#      same theorem in the Verso chapter, so a link of the manual reaches it on a release's page, and
+#      that PILean's audit agrees with the figures' labels (figure_audit: the pinned PILean's
+#      pilean-audit, started from an empty environment, on clean copies of the compiled files and the
+#      site's manifest of figures), that each page shows a figure with the label that the audit gives
+#      it, that every figure of the chapter Figures of Proved Statements is `linked` and the chapter
+#      states their number (shown_figures), and that the statement and the pins of each linked
+#      figure are those of the tracked record manual/figure-statements.txt (figure_statements);
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
-# --selftest runs the generator-log and example-message checks on planted inputs, and the ratchet's
-# self-test, and exits
+# --figure-statements builds the figures' modules, writes manual/figure-statements.txt from them and
+# exits: run it after reading what a change did to the figures, and commit the record with the change.
+# --selftest runs the generator-log and example-message checks on planted inputs, the check of the
+# figures that pages show on planted pages, the self-test of scripts/figure-audit.sh and the
+# ratchet's self-test, and exits
 # (scripts/qa.sh stage docs-selftest).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
 # skips it). The first build fetches and builds verso (~1 GB under manual/.lake, a few minutes).
@@ -70,7 +79,64 @@ generator_problems() {
 example_messages() {
   grep -rlE --include='*.html' -- 'class="has-info (warning|error)' "$1" || true
 }
-# selftest: both checks on planted inputs, then the ratchet's self-test (scripts/docs-ratchet.py);
+# shown_figures SITE AUDIT: the figures that the pages of SITE show against the lines of PILean's
+# audit in the file AUDIT. A page shows a figure as PILean's figure block (`<figure
+# class="pilean-figure …">`), which names its declaration in its `Source` item and, for a figure
+# with a linked theorem, has the theorem under a key with the class of the label
+# (`pilean-source-linked`, `-partial`, `-conditional`, `-unchecked`). Fails unless
+# - each block with a theorem has an `ok:` line of the audit with the same label;
+# - each block of the chapter Figures of Proved Statements (the folder Figures-of-Proved-Statements)
+#   has a theorem under the label `linked`, so a picture without a theorem or with a weaker label
+#   cannot stand in that chapter;
+# - the chapter says "All N pictures of this chapter", with N the number of its blocks as a word.
+shown_figures() {
+  python3 -I - "$1" "$2" <<'PY'
+import html, os, re, sys
+site, audit = sys.argv[1], sys.argv[2]
+ok = dict(m.groups() for l in open(audit, encoding="utf-8").read().splitlines()
+          if (m := re.match(r'ok: "([^"\\]+)" (\w+)$', l)))
+words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+         "nineteen", "twenty"]
+chapter = "Figures-of-Proved-Statements"
+bad, in_chapter, shown, text = [], 0, 0, ""
+for d, _, fs in sorted(os.walk(site)):
+    if "index.html" not in fs:
+        continue
+    rel = os.path.relpath(d, site)
+    page = open(os.path.join(d, "index.html"), encoding="utf-8").read()
+    proved = rel == chapter or rel.startswith(chapter + os.sep)
+    if proved:
+        text += re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page)))
+    for block in re.findall(r'<figure\b[^>]*\bclass="pilean-figure(?: [^"]*)?"[^>]*>.*?</figure>', page, re.S):
+        src = re.search(r'<span class="pilean-source-key">Source</span>(.*?)</span>', block, re.S)
+        name = re.search(r'>([^<>]+)<', src.group(1) + "<") if src else None
+        decl = html.unescape(name.group(1)).strip() if name else "?"
+        key = re.search(r'class="pilean-source-key pilean-source-(\w+)"', block)
+        label = key.group(1) if key else None
+        shown += 1
+        if label and ok.get(decl) != label:
+            bad.append(f"{rel}: {decl} is shown with the label {label}; the audit gives {ok.get(decl, 'no ok line')}")
+        if proved:
+            in_chapter += 1
+            if label != "linked":
+                bad.append(f"{rel}: {decl} is in the chapter of proved statements with "
+                           + (f"the label {label}" if label else "no linked theorem"))
+m = re.search(r"All (\w+) pictures of this chapter", text)
+if in_chapter == 0:
+    bad.append(f"no figure in {chapter}")
+elif not m or in_chapter >= len(words) or m.group(1) != words[in_chapter]:
+    bad.append(f"{chapter} shows {in_chapter} figures and says "
+               + (f'"All {m.group(1)} pictures"' if m else "no number of pictures"))
+for b in bad:
+    print(f"   FAIL: {b}")
+print(f"   figures on the pages: {shown} blocks, {in_chapter} in {chapter}" + ("" if bad else ", each as the audit gives it"))
+sys.exit(1 if bad else 0)
+PY
+}
+# selftest: both checks on planted inputs, the check of the figures that pages show on planted pages
+# and audit lines, then the self-tests of scripts/figure-audit.sh and of the ratchet
+# (scripts/docs-ratchet.py);
 # exit 0 when each catches what it should and passes the rest.
 selftest() {
   local d ok=0; d="$(mktemp -d)"
@@ -84,7 +150,32 @@ selftest() {
   [ -n "$(generator_problems 1 "$d/clean.log")" ] && echo "  ok   a non-zero exit fails" || { echo "  FAIL a non-zero exit"; ok=1; }
   [ -z "$(example_messages "$d/s1")" ] && echo "  ok   an example with an information message passes" || { echo "  FAIL information"; ok=1; }
   [ -n "$(example_messages "$d/s2")" ] && echo "  ok   an example with a warning fails" || { echo "  FAIL a warning"; ok=1; }
+  # the figures that pages show against an audit's lines (shown_figures)
+  local blk='<figure class="pilean-figure pilean-figure-has-dark" id="x"><figcaption><span class="pilean-figure-source"><span class="pilean-source-item"><span class="pilean-source-key">Source</span><a class="pilean-lean-link" href="lean:decl/F.DECL">F.DECL</a></span>KEY</span></figcaption></figure>'
+  local key='<span class="pilean-source-item"><span class="pilean-source-key pilean-source-LABEL">words</span>T</span>'
+  page() {  # page DIR SENTENCE BLOCK...: a site whose chapter of proved statements has the blocks
+    local dir="$1" sentence="$2"; shift 2
+    mkdir -p "$dir/Figures-of-Proved-Statements" "$dir/Architecture"
+    { echo "<p>$sentence</p>"; printf '%s\n' "$@"; } >"$dir/Figures-of-Proved-Statements/index.html"
+  }
+  local linked="${blk/KEY/${key/LABEL/linked}}" partial="${blk/KEY/${key/LABEL/partial}}" bare="${blk/KEY/}"
+  printf 'ok: "F.a" linked\nok: "F.b" linked\nok: "F.c" partial\nok: "F.d" illustration\n' >"$d/audit.txt"
+  page "$d/p1" "All two pictures of this chapter have the label" "${linked//DECL/a}" "${linked//DECL/b}"
+  page "$d/p2" "All three pictures of this chapter have the label" "${linked//DECL/a}" "${linked//DECL/b}" "${partial//DECL/c}"
+  page "$d/p3" "All three pictures of this chapter have the label" "${linked//DECL/a}" "${linked//DECL/b}" "${bare//DECL/d}"
+  page "$d/p4" "All seven pictures of this chapter have the label" "${linked//DECL/a}" "${linked//DECL/b}"
+  page "$d/p5" "All two pictures of this chapter have the label" "${linked//DECL/a}" "${linked//DECL/c}"
+  page "$d/p6" "All two pictures of this chapter have the label" "${linked//DECL/a}" "${linked//DECL/b}"
+  echo "${linked//DECL/c}" >"$d/p6/Architecture/index.html"
+  shown_figures "$d/p1" "$d/audit.txt" >/dev/null && echo "  ok   a chapter of linked figures with its number passes" || { echo "  FAIL a chapter of linked figures"; ok=1; }
+  ! shown_figures "$d/p2" "$d/audit.txt" >/dev/null && echo "  ok   a figure with a partial label in the chapter fails" || { echo "  FAIL a partial figure in the chapter"; ok=1; }
+  ! shown_figures "$d/p3" "$d/audit.txt" >/dev/null && echo "  ok   a figure without a theorem in the chapter fails" || { echo "  FAIL a figure without a theorem"; ok=1; }
+  ! shown_figures "$d/p4" "$d/audit.txt" >/dev/null && echo "  ok   a wrong number of pictures in the chapter's sentence fails" || { echo "  FAIL a wrong number"; ok=1; }
+  ! shown_figures "$d/p5" "$d/audit.txt" >/dev/null && echo "  ok   a figure shown as linked that the audit gives another label fails" || { echo "  FAIL a label the audit does not give"; ok=1; }
+  ! shown_figures "$d/p6" "$d/audit.txt" >/dev/null && echo "  ok   a figure of another page shown as linked that the audit gives another label fails" || { echo "  FAIL another page's label"; ok=1; }
   rm -rf "$d"
+  # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
+  bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   python3 -I scripts/docs-ratchet.py --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   [ "$ok" = 0 ] && echo "docs-build selftest: PASS" || echo "docs-build selftest: FAIL"
   return "$ok"
@@ -93,14 +184,15 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-force=0; printfp=0
+force=0; printfp=0; writestatements=0
 for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
     --selftest) selftest; exit $? ;;
+    --figure-statements) writestatements=1 ;;
     -h|--help) sed -n '4,40p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--force] [--fingerprint] [--selftest]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--force] [--fingerprint] [--selftest] [--figure-statements]" >&2; exit 2 ;;
   esac
 done
 
@@ -165,6 +257,84 @@ checks_stamp() {
     find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1
 }
+# figure_audit SITE: runs PILean's audit (pilean-audit of the PILean that the root pins, built in
+# .lake/packages/pilean) on the manual's figures: the standings that it establishes again from the
+# compiled files must be those of the site's manifest of figures and of every file that it lists
+# (exit status 0), and the pages must show each figure as the audit gives it (shown_figures: every
+# figure of the chapter of proved statements `linked`). The audit reads only .olean files of this
+# Lean, so the folders that it reads are APFS copies, made for the run by scripts/figure-audit.sh
+# (`folders`: its header says what the copies leave out). It runs with --self-check: the PILean is
+# the one this workspace pins, so the run is the build's own check, not the audit that PILean's
+# "Establish a label yourself" asks a reader to run (`figure-audit.sh prepare` prepares that one).
+# It is started from an empty environment (`env -i`), as the audit refuses Lake's and Lean's
+# variables, on a copy of the site's figures folder, as it refuses a manifest in a home folder
+# other than its own (this script runs under a scratch home).
+figure_audit() {
+  local site="$1" pl=.lake/packages/pilean man out mods out_file l st=0
+  local -a args=()
+  man="$site/-verso-data/pilean-figures/manifest.json"
+  [ -s "$man" ] || { echo "   FAIL: no manifest of figures ($man)"; return 1; }
+  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  out="$(mktemp -d /tmp/ideil-figure-audit.XXXXXX)"; out="$(cd "$out" && pwd -P)"
+  while IFS= read -r l; do args+=(--lib "$l"); done < <(bash scripts/figure-audit.sh folders "$out/copies")
+  [ "${#args[@]}" -gt 0 ] || { echo "   FAIL: no compiled files to audit (scripts/figure-audit.sh folders)"; return 1; }
+  mods="$(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$man")"
+  for m in $mods; do args+=(--module "$m"); done
+  # the figures folder copied beside them: the audit reads a manifest only outside every home folder
+  # but the one it runs under, and this script runs under a scratch home
+  cp -c -R "$(dirname "$man")" "$out/figures"
+  out_file="$out/audit.txt"
+  env -i HOME="$HOME" PATH=/usr/bin:/bin "$pl/.lake/build/bin/pilean-audit" "${args[@]}" \
+    --manifest "$out/figures/manifest.json" --self-check >"$out_file" 2>&1 || st=$?
+  grep '^summary:' "$out_file" | sed 's/^/   pilean-audit /'
+  if [ "$st" != 0 ]; then
+    echo "   FAIL: pilean-audit exit $st:"; grep -E '^(refused|not established|difference|not registered|not listed|refused link):' "$out_file" | cut -c1-400 | sed 's/^/     /'
+  else
+    shown_figures "$site" "$out_file" || st=1
+  fi
+  [ "$st" = 0 ] && rm -rf "$out"
+  [ "$st" = 0 ] || echo "   (the audit's output: $out_file)"
+  return "$st"
+}
+# figure_statements MODE: elaborates manual/tests/FigureStatements.lean (in manual/, with the
+# manual's build), which prints the hash of the statement of each theorem linked to a figure and of
+# each pin of it. MODE `check` compares the lines with the tracked record
+# manual/figure-statements.txt and fails on a difference, naming how to write the record again;
+# MODE `write` writes the record. The comparison makes a change to a figure's drawing function, data
+# or a function of IDEiL that it uses a difference in a tracked file; it proves nothing.
+figure_statements() {
+  local rec=manual/figure-statements.txt new
+  new="$(cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" env lean tests/FigureStatements.lean 2>&1)" ||
+    { echo "   FAIL: manual/tests/FigureStatements.lean:"; echo "$new" | tail -5 | sed 's/^/     /'; return 1; }
+  if ! printf '%s\n' "$new" | grep -q '^figure ' || printf '%s\n' "$new" | grep -qvE '^(figure|theorem|pin) [^ ]+( [0-9]+)?$'; then
+    echo "   FAIL: manual/tests/FigureStatements.lean printed other lines:"; printf '%s\n' "$new" | grep -vE '^(figure|theorem|pin) ' | head -5 | sed 's/^/     /'; return 1
+  fi
+  if [ "$1" = write ]; then
+    { sed -n '/^#/p' "$rec" 2>/dev/null; printf '%s\n' "$new"; } >"$rec.new" && mv "$rec.new" "$rec"
+    echo "   wrote $rec ($(printf '%s\n' "$new" | grep -c '^figure ') figures)"; return 0
+  fi
+  if [ "$(grep -v '^#' "$rec" 2>/dev/null)" != "$new" ]; then
+    echo "   FAIL: the statements of the linked figures are not those of $rec:"
+    diff <(grep -v '^#' "$rec" 2>/dev/null) <(printf '%s\n' "$new") | grep '^[<>]' | head -12 | sed 's/^/     /'
+    echo "     read what changed in the figures; then \`bash scripts/docs-build.sh --figure-statements\` writes the record, to commit with the change"
+    return 1
+  fi
+  echo "   figure statements: $(printf '%s\n' "$new" | grep -c '^figure ') figures, $(printf '%s\n' "$new" | grep -c '^pin ') pins, as $rec records them"
+}
+# verso_manual_alias: makes manual/.lake/packages/«pilean-verso-manual» a link to the folder
+# pilean-verso-manual. PILean's trust check of the site's renderer (`workspacePackages` in
+# PILean.Trust.Attr) looks for a package's folder under the name that lake-manifest.json writes,
+# which has guillemets around a name with a hyphen, while Lake clones the package into the folder
+# without them; without the link the check refuses the renderer and the build of any figure with a
+# linked theorem fails. The link points into the same package folder, so it trusts nothing more.
+verso_manual_alias() {
+  local pkgs=manual/.lake/packages
+  [ -d "$pkgs/pilean-verso-manual" ] || return 0
+  [ -L "$pkgs/«pilean-verso-manual»" ] && [ "$(readlink "$pkgs/«pilean-verso-manual»")" = pilean-verso-manual ] && return 0
+  [ -e "$pkgs/«pilean-verso-manual»" ] && { echo "docs-build: $pkgs/«pilean-verso-manual» exists and is not the link" >&2; return 1; }
+  ln -s pilean-verso-manual "$pkgs/«pilean-verso-manual»"
+}
 # highlight: builds the highlighted JSON of every module of hl_modules (dropping the JSON of a
 # module whose source is gone); then, when what the checked roles read changed since the last
 # build, removes the Lake traces of the pages that use them, so Lake elaborates them again (Lake
@@ -218,6 +388,12 @@ print(f"   {len(expects)} broken uses, {len(texts)} errors" + ("" if bad or extr
 sys.exit(1 if bad or extra else 0)
 PY
 }
+if [ "$writestatements" = 1 ]; then
+  echo "== the record of the figures' statements (manual/figure-statements.txt)"
+  (cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build Manual.Figures.Proofs Manual.Figures.Arch Manual.Figures.Shots) >/dev/null 2>&1 ||
+    { echo "docs-build: FAIL (lake build of the figures' modules in manual/)"; exit 1; }
+  figure_statements write; exit $?
+fi
 fp="$(fingerprint)"
 if [ "$printfp" = 1 ]; then echo "$fp"; exit 0; fi
 
@@ -227,6 +403,7 @@ if [ "$force" = 0 ] && [ -f "$site/index.html" ] && [ "$(cat "$stamp" 2>/dev/nul
   echo "docs-build: fresh ($fp)"
 else
   t0=$(date +%s)
+  verso_manual_alias || { echo "docs-build: FAIL (the link of the Verso adapter's package folder)"; exit 1; }
   highlight || { echo "docs-build: FAIL (highlighted sources)"; exit 1; }
   # the logo the manual shows, drawn by PILean into the root's build folder (IdeilArt)
   echo "== lake build ideil-art-logo (the manual's logo)"
@@ -292,6 +469,8 @@ sigpages="$(grep -rl 'Shown by its signature' "$site/Figures" --include=index.ht
 if [ -n "$sigpages" ]; then
   echo "   FAIL: figure pages that show signatures instead of highlighted source:"; echo "$sigpages" | sed 's/^/     /'; fail=1
 fi
+figure_audit "$site" || fail=1
+figure_statements check || fail=1
 # the release's chapter pages carry the anchors Verso gives the same blocks (proved-pages.py anchors)
 /usr/bin/python3 -I -S scripts/proved-pages.py anchors "$site" manual/proved-chapter.json | sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: an anchor of the release's chapter pages is not on its block in the Verso chapter"; fail=1; }

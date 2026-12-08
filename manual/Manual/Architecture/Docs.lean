@@ -167,18 +167,19 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
 
   * The declaration has `@[figure]`.
   * There is a text alternative.
-  * With `proves`, the theorem is proved on the standard axioms, and its statement names the figure
-    itself. This is the rule of PILean for `figure_proves`. The constant of the figure must occur
-    in the statement after its `let`s and `have`s are replaced by their values and its
-    beta-redexes are reduced. The block refuses a statement about a definition from which the
-    figure is built.
+  * With `proves`, a link command of PILean links the theorem to the figure, and PILean gives the
+    theorem a class (`linked`, `partial` or `conditional`). The theorem must be proved on the
+    standard axioms, and its statement must name the figure itself.
 
-  Thus the figure theorems of the manual start with the equation `fig = builder data`, proved by
-  `rfl`. They state the value of each datum (`splitSizes = [520, 720, 960]`, …), and then continue
-  about `data`. The check `#assert_figures_pinned` of PILean, run at the end of
-  {file}`manual/Manual/Figures/Proofs.lean`, holds them to that. A statement that leaves a datum
-  of the module open makes the build fail. The drawing functions of
-  {file}`manual/Manual/Figures/ProofPics.lean` are their vocabulary, not stated and not proved.
+  The figures of the proved properties are PILean diagrams (`PILean.Diagram.Diagram`), which
+  the library of PILean draws, so PILean trusts the code that draws them. Their drawing functions
+  are in {file}`manual/Manual/Figures/ProofPics.lean`. Each figure theorem starts with the
+  equation `fig = builder data`, proved by `rfl`, then `figure_pins% fig`: the value of each
+  definition outside the libraries of Lean and PILean that the figure uses (the drawing function,
+  the data and the functions of IDEiL), each proved by `rfl`. Then it states the value of each
+  datum again and the property of IDEiL. The command `figure_proves` after each theorem stops the
+  build unless PILean gives the class `linked`. The check `#assert_figures_pinned`, at the end of
+  {file}`manual/Manual/Figures/Proofs.lean`, also holds each link to its pins.
 
   On the page, the block shows the light or the dark picture by the theme of the page (stylesheet
   only, no script). It also shows these items:
@@ -188,11 +189,13 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
     read-only, like the source locations of the API reference. The figure modules are part of the
     source of the app.
   * the fingerprint
-  * "Linked theorem" with the linked theorem, when it is given.
+  * the label of the figure after "Claimed by the build:", with the linked theorem, when it is
+    given.
 
   The link is a pointer to a statement about the figure for the reader to read. It is not a
-  certificate that the picture is correct. The rule checks which names the statement contains and
-  the axioms of its proof, not what the statement says. `:::drawn` puts a diagram on a page, and
+  certificate that the picture is correct. The label `linked` says that the statement gives the
+  figure as an equation with every value written out; it does not say what the rest of the
+  statement says. `:::drawn` puts a diagram on a page, and
   `:::annotated` puts a screenshot with its callouts and legend (`Manual.Figures.Legend`). The
   *Figures* page lists each figure with its files.
 
@@ -209,8 +212,51 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
 
   Each figure also gets its own page below the figures page: its picture, standing, code and
   provenance. Each figure that the chapters link to a theorem (`proves :=`) has the matching
-  `figure_proves` command after that theorem ({file}`manual/Manual/Figures/Proofs.lean`). The page
-  records this as its standing.
+  `figure_proves` command after that theorem ({file}`manual/Manual/Figures/Proofs.lean`):
+  `:::drawn` is an error for a theorem that `figure_proves` did not link to the figure. The page
+  shows the label that `site_figures%` gives the figure, the checked text of PILean and the section
+  "Establish a label yourself".
+
+: The trust of the renderer
+
+  PILean trusts the code of the renderer of a site only when the package of that code is in its own
+  folder. PILean looks for that folder under the name that {file}`manual/lake-manifest.json` writes.
+  Lake writes the name `«pilean-verso-manual»` with guillemets, but it clones the package into a
+  folder without them. Thus {file}`scripts/docs-build.sh` adds the link `«pilean-verso-manual»` to
+  the folder `pilean-verso-manual` in `manual/.lake/packages`. The link goes into the same package,
+  so PILean trusts no other code. Without the link, the build of a figure with a linked theorem
+  fails.
+
+: The audit
+
+  After the site is written, {file}`scripts/docs-build.sh` runs the audit of PILean (`pilean-audit`)
+  on the figures. It builds the program in the PILean that the root pins.
+  {file}`scripts/figure-audit.sh` makes copies of the compiled files of the current Lean for the
+  run, because the audit refuses a folder that holds a file of an older Lean, and a module that is
+  in two folders. The build gives the audit the manifest of the figures of the site and the modules
+  that the manifest names. The audit classifies each figure again from the compiled files and checks
+  each theorem again with the Lean kernel. The build fails unless the audit ends with the exit code
+  0 (each standing of the manifest and of its files is the one that the audit gives). Then the
+  build reads the pages of the site. It fails unless each figure that a page shows with a theorem
+  has the same label in the audit, and each figure of the chapter
+  {ref "proved-pictures"}[Figures of Proved Statements] has the label `linked`, and that chapter
+  gives the correct number of its figures. Thus a change cannot make a page show a different label
+  than the audit gives, or put a figure with a weaker label into that chapter, without a failure.
+  The run uses `--self-check`, because the PILean is the copy of this workspace: it is the check of
+  the build, not the audit that a reader runs from a PILean of their own. For that audit,
+  `scripts/figure-audit.sh prepare` builds the module of the figures in a new clone, makes the
+  copies and prints the command that the reader then starts.
+
+: The record of the statements
+
+  `figure_pins%` writes the pins of a theorem again each time its module is elaborated. Thus a
+  change to a drawing function or to a function of IDEiL that leaves the theorem provable does
+  not stop the build of the module. {file}`manual/tests/FigureStatements.lean` prints a hash of the
+  statement of each linked theorem and of each of its pins, and {file}`scripts/docs-build.sh`
+  compares these lines with the tracked file {file}`manual/figure-statements.txt`. The build fails
+  on a difference until `bash scripts/docs-build.sh --figure-statements` writes the file again.
+  Thus such a change is a difference in a tracked file, which a person examines. The record finds
+  a change. It is not a proof.
 
 : Drawn from the code
 
