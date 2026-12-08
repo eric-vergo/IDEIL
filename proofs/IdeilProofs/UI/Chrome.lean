@@ -32,6 +32,13 @@ namespace IdeilProofs.UI.Chrome
 
 open Ideil.UI Ideil.UI.Chrome IdeilProofs.UI.State.TabCheck
 
+/-- The derived `==` of mark kinds is equality, so `simp` can read the tests of `declMark` on a
+known kind without evaluating them. -/
+private instance : LawfulBEq MarkKind where
+  eq_of_beq {a b} h := by
+    cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
 /-- The glyph of declaration `x` is the double tick (`declGlyph` of kind `proved`) only when the
 second checker's word on it is `verified`. -/
 private theorem declGlyph_proved {x : UIDeclStatus} {g : String}
@@ -93,7 +100,7 @@ theorem declMark_proved {s : State} {line : Nat} {g : String}
     | some p =>
       obtain ⟨g', k⟩ := p
       simp only [hg, Option.bind_some] at h
-      cases k <;> simp +decide at h
+      cases k <;> simp at h
       -- a dash or the mark of a declaration in progress is never the double tick
       case elaborated | pending => split at h <;> simp_all
       -- the double tick: the word of the rule of the document on the declaration is `verified`
