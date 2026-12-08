@@ -650,6 +650,11 @@ def fileResponse (req : Request) (name : String) (data : ByteArray)
   let (h, off, len) := fileHead req name data.size (policy.getD (policyFor name data))
   h ++ data.extract off (off + len)
 
+/-- The answer with the head and the span `(head, off, len)` that `fileHead` gives for the file at
+the real path `rp`: the body is that span of the file, or nothing when the span is empty. -/
+def fileReply (rp : System.FilePath) (x : ByteArray × Nat × Nat) : Reply :=
+  { head := x.1, body := if x.2.2 == 0 then .bytes .empty else .file rp x.2.1 x.2.2 }
+
 /-- The answer for the file at the real path `rp`, whose name is `name`. The function reads its size
 from the metadata, and for a page the first `pageHeadMax` bytes for the content policy (when
 `policy` does not give one). The body is the span of the file that `fileHead` selects; the server
@@ -663,8 +668,7 @@ def fileAnswer {m : Type → Type} [Monad m] (fs : FS m) (req : Request) (name :
       if (contentType name).startsWith "text/html" then
         pure (policyFor name (← fs.readRange rp 0 (min size pageHeadMax)))
       else pure contentPolicy
-  let (h, off, len) := fileHead req name size pol
-  return { head := h, body := if len == 0 then .bytes .empty else .file rp off len }
+  return fileReply rp (fileHead req name size pol)
 
 /-- A 301 to `loc`. -/
 def redirect (loc : String) : ByteArray :=

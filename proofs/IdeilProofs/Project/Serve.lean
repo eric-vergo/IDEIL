@@ -188,6 +188,13 @@ private theorem mountOf_root (site : Site) (segs : List String) (r : FilePath)
       exact ⟨(name, r'), mem_of_lookup _ _ _ hl, rfl⟩
     · simp at h
 
+/-- The answer `fileReply` sends bytes only from its file. -/
+private theorem fileReply_file (rp p : FilePath) (x : ByteArray × Nat × Nat)
+    (h : (fileReply rp x).file? = some p) : p = rp := by
+  unfold fileReply Reply.file? at h
+  by_cases hl : x.2.2 == 0 <;> simp [hl] at h
+  exact h.symm
+
 /-- `fileAnswer` over `traceFS` reads only the file `rp`, and its answer sends bytes only from `rp`.
 -/
 private theorem fileAnswer_trace (real : FilePath → Option FilePath)
@@ -197,7 +204,23 @@ private theorem fileAnswer_trace (real : FilePath → Option FilePath)
       (∀ p ∈ reads, p = rp) ∧
       ∀ p, ((fileAnswer (traceFS real kind bytes) req name rp pol).run log).1.file? = some p →
         p = rp := by
-  sorry
+  cases pol with
+  | some q =>
+    exact ⟨[rp], rfl, by simp, fun p hp => fileReply_file rp p _ hp⟩
+  | none =>
+    by_cases hh : (contentType name).startsWith "text/html" = true
+    · refine ⟨[rp, rp], ?_, by simp, fun p hp => ?_⟩
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure]
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure] at hp
+        exact fileReply_file rp p _ hp
+    · refine ⟨[rp], ?_, by simp, fun p hp => ?_⟩
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure]
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure] at hp
+        exact fileReply_file rp p _ hp
 
 /-- Take any file system and any request. The links of the file system can go to any location,
 thus `real` is any function. Then each file that `respond` reads (its size or its bytes) is at a
@@ -213,7 +236,15 @@ theorem respond_reads_inside (real : System.FilePath → Option System.FilePath)
       (∀ p ∈ reads, ∃ r ∈ servedRoots site, inside r p = true) ∧
       ∀ p, ((respond (traceFS real kind bytes) site req).run log).1.file? = some p →
         ∃ r ∈ servedRoots site, inside r p = true := by
-  sorry
+  simp only [respond, locate_trace, pure_bind]
+  repeat' split
+  all_goals first
+    | exact ⟨[], rfl, by simp, fun p hp => by simp [Reply.ofBytes, Reply.file?] at hp⟩
+    | (obtain ⟨reads, hrun, hin, hout⟩ := fileAnswer_trace real kind bytes req _ _ _ log
+       have hr : ∃ r ∈ servedRoots site, inside r _ = true :=
+         ⟨_, mountOf_root _ _ _ _ _ ‹mountOf _ _ = some _›,
+           locPure_file _ _ _ _ _ ‹locPure _ _ _ _ = .file _›⟩
+       exact ⟨reads, hrun, fun p hp => (hin p hp) ▸ hr, fun p hp => (hout p hp) ▸ hr⟩)
 
 /-- A request that the server does not admit reads nothing. Such a request has a `Host` other than
 the host of the server, a foreign `Origin`, or `Sec-Fetch-Site: cross-site`. -/
