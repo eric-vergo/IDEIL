@@ -23,6 +23,10 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
 
 * `ftc` for each frame: the end of the work, the present and the start of the poll. It also has
   the end of the frame call, and the arrival of the first input of the frame at the native view.
+  Its `d` is `1` when the present got a drawable and `0` when it did not. A window that is not
+  visible (a hidden test window) gets no drawable, and the screen shows none of its frames. All
+  these times are times on the CPU: the time of the present is the time when the present call
+  returned, not the time when the screen showed the frame.
 * `fwh` for each scroll event of the native view (`c/ideil_native_queue.c`), with the phase of the
   scroll event (`ph`) at the end;
 * `ftk` for each tick of the display link (`c/ideil_gui_link.m`): the time of the refresh and its
@@ -34,7 +38,8 @@ The Lean side also adds `ft-pace` one time: `src=link` when the display link pac
 `src=timer` when the timer of `c/ideil_gui_pace.c` does.
 
 `scripts/trace-stats.py` changes a trace into the figures of the parity metrics: frame rates,
-input to swap, scroll distances, and the layout stability of the resize.
+input to swap, scroll distances, and the layout stability of the resize. It counts the frames that
+got a drawable separately.
 
 The format, version 1. Each line is a tag and `key=value` words. A reader ignores keys that it does
 not know, and later versions only add keys at the end of a line. Times are nanoseconds of the

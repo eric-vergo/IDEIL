@@ -363,7 +363,7 @@ file := "GUI-drawing-interface-Objective-C-Metal"
   The Metal backend: the device, the CAMetalLayer of the native view (BGRA8, untagged, opaque), the
   window's size in points and pixels, the texture the window's frame is drawn into, and the
   present, which copies that texture into the layer's next drawable (none for a window that is not
-  visible).
+  visible) and says whether it acquired one.
 
   Why not Lean: Objective-C (ARC): Metal, Core Animation and AppKit have no C interface.
 
@@ -589,7 +589,9 @@ file := "GUI-shims-C"
   present of `c/ideil_r.h`, and the wait for the pace of the display; the event poll is not in it.
   The trace records the stamps of the end of the work, the present and the poll of the step. It
   also records the arrival of the first input at the native view. It writes the `ftc` / `fwh` /
-  `ftk` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1); `ftk` is one tick of the display link.
+  `ftk` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1); `ftk` is one tick of the display link. The `ftc`
+  line records whether the present acquired a drawable. The stamps are times on the CPU: a present
+  stamp is when the present call returned, not when the screen showed the frame.
 
   Why not Lean: C: plain counters and stderr.
 
@@ -1256,15 +1258,17 @@ file := "Build-bundle-and-gate-scripts"
   The reader of the frame trace. It changes an `IDEIL_GUI_TRACE`=1 log into the figures of the
   parity metrics, for the two versions of the C line. The figures are live-resize pace and layout,
   scroll distance and rate, and input to swap. Others are the wait from an idle wake to the
-  dispatch of the event, frame work, and the pace of the display link (the share of frames on
-  refresh, and the quiet of the link after the last frame). The script has a self-test.
+  dispatch of the event, frame work, the frames that acquired a drawable, and the pace of the
+  display link (the share of frames scheduled on tick, and the quiet of the link after the last
+  frame). The figures are of scheduling: the stamps are when the present call returned, not when a
+  frame was shown. The script has a self-test.
 
   Why not Lean: Python, not Lean: a test tool that reads logs from outside the app, run without a
   build. No part of it is supplied in the app.
 
   License: Apache-2.0. The file defines `parse`, `num`, `frames`, `pct`, `summary`, `bursts`,
-  `pacing`, `link`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`, `stats`,
-  `selftest`, `main`.
+  `pacing`, `link`, `drawable`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`,
+  `stats`, `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 

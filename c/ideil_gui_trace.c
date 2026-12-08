@@ -63,18 +63,19 @@ void ideil_gui_stamp_add(uint64_t first, unsigned n, unsigned nw) {
 }
 /* After ideil_gui_compose (main thread): flush, swap, the pace's wait, stamped; `ftc` when tracing (v=2:
  * `q` is the poll at the start of this frame's step, `qp` the poll before it, `r` the pace in ns, `k` the
- * display link's refresh the wait ended at, 0: the timer, or a wait that timed out). */
+ * display link's refresh the wait ended at, 0: the timer, or a wait that timed out; `d` 1 when the present
+ * acquired a drawable, 0 when it did not: a window that is not visible shows nothing). */
 void ideil_gui_end_frame(void) {
   ideil_r_flush(); uint64_t w = ideil_gui_now_ns();
-  ideil_r_present(); uint64_t s = ideil_gui_now_ns();
+  int d = ideil_r_present(); uint64_t s = ideil_gui_now_ns();
   ideil_gui_livelayer_swapped();
   ideil_gui_pace_wait();
   if (!ideil_gui_trace_on()) return;
-  fprintf(stderr, "ftc v=2 n=%u b=%llu w=%llu s=%llu p=%llu in=%llu ni=%u nw=%u q=%llu qp=%llu r=%llu k=%llu\n",
+  fprintf(stderr, "ftc v=2 n=%u b=%llu w=%llu s=%llu p=%llu in=%llu ni=%u nw=%u q=%llu qp=%llu r=%llu k=%llu d=%d\n",
     ++g_frame, (unsigned long long)g_b, (unsigned long long)w, (unsigned long long)s,
     (unsigned long long)ideil_gui_now_ns(), (unsigned long long)(g_take_n ? g_take_first : 0), g_take_n, g_take_nw,
     (unsigned long long)g_q, (unsigned long long)g_qp, (unsigned long long)ideil_gui_pace_interval(),
-    (unsigned long long)ideil_gui_pace_seen());
+    (unsigned long long)ideil_gui_pace_seen(), d);
   g_take_n = g_take_nw = 0;
 }
 #endif

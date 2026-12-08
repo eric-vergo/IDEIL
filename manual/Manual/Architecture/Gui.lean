@@ -312,6 +312,12 @@ are frame rates, input to swap, scroll distances and the movement of the layout 
 Another figure is the width of the editor groups when the side bar first changes. The module
 docstring of {api}`IdeilGui.FrameTrace` gives the line format.
 
+The times of the trace are times on the CPU. The time of a present is the time when the present
+call returned. It is not the time when the screen showed the frame. {cfun}`ideil_r_present` gives 1
+when it got a drawable from the layer, and the `ftc` line records this value (`d`). A hidden window
+gets no drawable, thus the screen shows none of its frames. {file}`scripts/trace-stats.py` counts
+the frames with a drawable separately.
+
 Scroll events get to the reducer one by one, each with its own size:
 
 * {file}`c/ideil_native_queue.c` puts each scroll event of the native view in a queue with its

@@ -12,9 +12,14 @@ link's pace.
     python3 -I scripts/trace-stats.py --selftest
 
 Definitions (all from the trace's own stamps; nothing is inferred from wall clocks outside it; the first
-frame, the launch's, is left out):
+frame, the launch's, is left out). The stamps are taken on the CPU: a "swap" stamp (ftc.s) is when the
+backend's present call returned, which says when a frame was scheduled and submitted, not when the window
+server showed it. Whether the frame acquired a drawable at all is `drawable` below; a hidden window
+acquires none, so nothing of a hidden run is shown:
   frame work      ftc.w - ft.t0: the step's start to the end of the frame's drawing work (before the swap).
   swap            ftc.s - ftc.w.
+  drawable        the main frames whose ftc line says whether the present acquired a drawable (ftc.d):
+                  acquired (d=1), not acquired (d=0), unknown (no d: a trace from a build without the flag).
   interval        between consecutive frames' swaps (main: ftc.s; live: ft.te), in a burst (gaps < 100 ms).
   one refresh     an interval below 1.5 refresh periods (the frame made the next refresh).
   rate            frames per second over a burst: (n - 1) / (last swap - first swap); bursts of 10+ frames.
@@ -47,11 +52,13 @@ frame, the launch's, is left out):
                   events the reducer got (wv); steps = the reducer's sizes summed (a size of 0, a scripted
                   step, is 1); travel per step = travel / the scroll offsets' sum (or / steps without fwh):
                   50 for notches, 10 for precise deltas (0.1 a point, as the native view scales them).
-  link            the pace's source (ft-pace: link or timer) and the display link's ticks (ftk). on refresh: of
-                  the pairs of main frames in a burst whose second frame drew input (ft.ev > 0), the share where the second frame's swap lies in the
-                  refresh that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the second
-                  wait ended on the next refresh (its ftc.k one period later, within a quarter); a wait the link
-                  did not end (k = 0) is a miss; misses: the pairs not on refresh; none without ticks (the timer). wait after refresh: for each wait the
+  link            the pace's source (ft-pace: link or timer) and the display link's ticks (ftk). on tick
+                  (scheduling, not display): of the pairs of main frames in a burst whose second frame drew
+                  input (ft.ev > 0), the share where the second frame's present call returned within the
+                  tick interval that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the
+                  second wait ended on the next tick (its ftc.k one period later, within a quarter; ftc.k is
+                  the link's tick time projected from its phase); a wait the link did not end (k = 0) is a
+                  miss; off tick: the pairs not on tick; none without ticks (the timer). wait after refresh: for each wait the
                   link ended, the time from that refresh (ftc.k) to the wait's end (ftc.p): the wait ends at the
                   refresh, not later in it. quiet: the ticks after the last frame's swap, and the time from
                   the last tick to the trace's last stamp (an idle wait's return, fi.t): the link stopped.
@@ -169,10 +176,18 @@ def link(recs, main):
     late = [num(c, "p") - num(c, "k") for c in cs if num(c, "k")]
     last = num(cs[-1], "s") if cs else 0
     end = max([num(d, "t") for tag, d in recs if tag in ("fi", "ftk")] + [last])
-    return {"source": src, "ticks": len(ticks), "pairs": n, "misses": n - on if n and ticks else None,
-            "on_refresh": round(100 * on / n, 1) if n and ticks else None, "wait_after_refresh": summary(late),
+    return {"source": src, "ticks": len(ticks), "pairs": n, "off_tick": n - on if n and ticks else None,
+            "on_tick": round(100 * on / n, 1) if n and ticks else None, "wait_after_refresh": summary(late),
             "ticks_after_last_frame": sum(1 for t in ticks if t > last),
             "quiet_ms": round((end - max(ticks + [last])) / 1e6, 1) if ticks else None}
+
+
+def drawable(main):
+    """The drawable figure (see the module docstring): of the main frames with an ftc line, how many
+    acquired a drawable (ftc.d = 1), how many did not (0), and how many do not say."""
+    ds = [f["c"].get("d") for f in main if "c" in f]
+    return {"frames": len(ds), "acquired": ds.count("1"), "not_acquired": ds.count("0"),
+            "unknown": sum(1 for d in ds if d not in ("0", "1"))}
 
 
 def input_latency(fs):
@@ -339,7 +354,7 @@ def stats(recs, refresh=None, t_from=0, t_to=None):
             "work": summary(work), "swap": summary([num(f["c"], "s") - num(f["c"], "w") for f in main if "c" in f]),
             "main_pacing": pacing([num(f["c"], "s") for f in main if "c" in f], refresh),
             "latency": input_latency(main), "wheel": wheel(fs, refresh), "resize": resize(fs, refresh),
-            "link": link(recs, main)}
+            "drawable": drawable(main), "link": link(recs, main)}
 
 
 def selftest():
