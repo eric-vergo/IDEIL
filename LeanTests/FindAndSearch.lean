@@ -13,6 +13,7 @@ import LeanTests.Support.Events
 import LeanTests.Support.Timing
 import LeanTests.Support.Mouse
 import Ideil.UI.Panel
+import LeanTests.Support.TempDir
 
 /-!
 # Find, regular expressions, project search and web tabs
@@ -190,7 +191,7 @@ private def projectSearch (check : Check) : IO Unit := do
   check "Search: an invalid regex is not searched"
       (!cbad.any fun | .io (.searchFiles ..) => true | _ => false) s!"{repr cbad}"
   -- on disk
-  let root : System.FilePath := s!"/tmp/ideil-search-toggles-{← IO.monoMsNow}"
+  let root : System.FilePath := s!"/tmp/ideil-search-toggles-{← LeanTests.Support.uniqueTag}"
   try
     IO.FS.createDirAll (root / "sub")
     IO.FS.writeFile (root / "a.lean") "theorem t1 : True := trivial\ndef t22 := 1\n"
@@ -300,8 +301,9 @@ def scanTiming (check : Check) : IO Unit := do
     let mut n := 0
     for k in [0:2000] do n := n + (State.enclosingScan ss ⟨(k * 25) % 50000, 0⟩).size
     return n
-  check s!"enclosingScan: 2000 lookups on 50k lines in {ms} ms (< 200)"
-      (ms < 200 && n > 0) ""
+  LeanTests.Support.boundCheck check "enclosingScan: 2000 lookups on 50k lines in under 200 ms" ms
+    (.ofMs 200) "CPU time" (strict := true)
+  check "enclosingScan: the 2000 lookups find enclosing rows" (n > 0) ""
 
 /-- The external engine's reader takes `$/lean/fileProgress` without a JSON parse; the
 fields agree with the full parse on the bodies `lean --server` writes (`Json.compress`). -/

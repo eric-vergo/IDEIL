@@ -172,6 +172,7 @@ def backend (r : Rec) : Backend where
   endFrame := r.log.modify (·.push "end")
   pollEvents := r.keys.modifyGet fun ks => (ks, #[])
   shouldClose := r.closeRef.modifyGet fun c => (c, false)
+  bringForward := r.log.modify (·.push "bring forward")
   size := r.sizeRef.get
   shutdown := r.log.modify (·.push "shutdown")
   warmGlyphs cps := r.log.modify (·.push s!"warm {cps.length}")
@@ -264,6 +265,7 @@ def backend (r : Rec) : Backend where
   chromeTilesMark := r.log.modify (·.push "ui tiles-here")
   setTiles ts := r.log.modify (·.push s!"tiles {ts.size / 6}")
   drawCursorPt x y := r.log.modify (·.push s!"cursor-pt {x} {y}")
+  setImeRect x y w h t n := r.log.modify (·.push s!"ime-rect {x} {y} {w} {h} {n} {t}")
   -- A live frame ends with `live frame <w> <h>` (the window in points), not `end`.
   drawOnly := do
     let (w, h) ← r.pixRef.get

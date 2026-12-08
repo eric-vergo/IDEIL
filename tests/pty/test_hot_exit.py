@@ -22,7 +22,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, copy_text, make_copy, read_copy, recovery_path  # noqa: E402
+from harness_py import App, copy_text, instance_folders, make_copy, read_copy, recovery_path  # noqa: E402
 
 
 class HotExitTest(unittest.TestCase):
@@ -57,16 +57,25 @@ class HotExitTest(unittest.TestCase):
         return a
 
     def copies(self):
-        """The copies in the recovery folder: {name: (header, text)} (no .tmp, no .bad)."""
+        """The copies in the recovery folder and its instance folders: {name: (header, text)} (no
+        .tmp, no .bad; a name in two folders, a restored copy and the new instance's own copy of the
+        same buffer, counts once)."""
         out = {}
-        if os.path.isdir(self.rdir):
-            for n in os.listdir(self.rdir):
-                if n.endswith(".tmp") or n.endswith(".bad"):
+        for d in [self.rdir] + instance_folders(self.rdir):
+            if not os.path.isdir(d):
+                continue
+            for n in sorted(os.listdir(d)):
+                if n.endswith(".tmp") or n.endswith(".bad") or n.startswith("inst-"):
                     continue
-                r = read_copy(os.path.join(self.rdir, n))
+                r = read_copy(os.path.join(d, n))
                 if r:
                     out[n] = r
         return out
+
+    def copy(self):
+        """Where the copy of the saved file is now (`recovery_path`: in the instance's folder once
+        written)."""
+        return recovery_path(self.path, {"IDEIL_HOME": self.home})
 
     def kinds(self):
         """The copies' (kind, text) pairs, sorted."""
@@ -113,9 +122,12 @@ class HotExitTest(unittest.TestCase):
         want = [("file", "-- kept def a := 1\n"), ("scratch", "#eval 6 * 7"),
                 ("untitled", "new words\n")]
         a.wait_until(lambda x: self.kinds() == want, "the three copies written", 10)
+        folders = instance_folders(self.rdir)
+        self.assertEqual(len(folders), 1, "one instance folder")
         for n in self.copies():
-            self.assertEqual(os.stat(os.path.join(self.rdir, n)).st_mode & 0o777, 0o600)
+            self.assertEqual(os.stat(os.path.join(folders[0], n)).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(self.rdir).st_mode & 0o777, 0o700)
+        self.assertEqual(os.stat(folders[0]).st_mode & 0o777, 0o700)
         self.kill(a)
         b = self.start()
         self.assert_three_back(b)
@@ -148,17 +160,21 @@ class HotExitTest(unittest.TestCase):
         self.assert_three_back(b)
 
     def test_setting_brings_the_prompt_back(self):
-        """askToSaveOnQuit = on: Ctrl-Q asks; a second Ctrl-Q discards and removes the copy."""
+        """askToSaveOnQuit = on: Ctrl-Q asks; a second Ctrl-Q does not answer it; Discard (Tab,
+        then Enter) discards and removes the copy."""
         cfg = os.path.join(self.tmp, "config")
         with open(cfg, "w") as f:
             f.write("version = 1\naskToSaveOnQuit = on\n")
         a = self.start(env={"IDEIL_CONFIG": cfg})
         a.send_keys("-- x ")
-        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
-        a.wait_until(lambda x: os.path.exists(copy), "the copy written", 10)
+        a.wait_until(lambda x: os.path.exists(self.copy()), "the copy written", 10)
+        copy = self.copy()
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in a\.lean")
         a.send_keys("<C-q>")
+        time.sleep(0.5)
+        self.assertTrue(a.proc.isalive(), "a second Ctrl-Q left the question open")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertFalse(os.path.exists(copy), "Discard removed the copy")
 
@@ -173,8 +189,7 @@ class HotExitTest(unittest.TestCase):
         the file changed; a save then asks before overwriting the newer file."""
         a = self.start()
         a.send_keys("-- mine ")
-        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
-        a.wait_until(lambda x: "-- mine" in (copy_text(copy) or ""), "the copy written", 10)
+        a.wait_until(lambda x: "-- mine" in (copy_text(self.copy()) or ""), "the copy written", 10)
         self.kill(a)
         with open(self.path, "w") as f:
             f.write("def a := 2 -- someone else\n")
@@ -193,8 +208,8 @@ class HotExitTest(unittest.TestCase):
         file again. Started on the folder (no file given), the tab opens by itself."""
         a = self.start()
         a.send_keys("-- orphan ")
-        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
-        a.wait_until(lambda x: "-- orphan" in (copy_text(copy) or ""), "the copy written", 10)
+        a.wait_until(lambda x: "-- orphan" in (copy_text(self.copy()) or ""), "the copy written", 10)
+        copy = self.copy()
         self.kill(a)
         os.remove(self.path)
         b = self.start(paths=self.proj)
@@ -219,7 +234,7 @@ class HotExitTest(unittest.TestCase):
         a = self.start()
         a.wait_for(r"2 recovery copies could not be read and were set aside as \.bad")
         a.wait_for(r"def a := 1")
-        names = sorted(os.listdir(self.rdir))
+        names = sorted(n for n in os.listdir(self.rdir) if not n.startswith("inst-"))
         self.assertEqual(names, ["0000000000000000-cut.lean.bad", "0000000000000001-junk.bad"])
         a.send_keys("x")
         a.wait_for(r"xdef a := 1")
@@ -252,8 +267,7 @@ class HotExitTest(unittest.TestCase):
         mode as on any open; no engine, Lake or git process starts."""
         a = self.start()
         a.send_keys("-- restricted ")
-        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
-        a.wait_until(lambda x: "-- restricted" in (copy_text(copy) or ""), "the copy written", 10)
+        a.wait_until(lambda x: "-- restricted" in (copy_text(self.copy()) or ""), "the copy written", 10)
         self.kill(a)
         trust = os.path.join(self.tmp, "trust-empty")
         open(trust, "w").close()

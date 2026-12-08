@@ -153,7 +153,11 @@ tag := "arch-ui-state-cmds"
 The reducer asks for an array of {name}`Ideil.UI.Cmd`s, which the shell runs in order. Examples are
 these:
 
-* save, save all, quit and redraw
+* save, save all, quit and redraw. The Save All of a quit dialog asks for save all and then
+  `quitIfSaved`: the shell quits only when no tab with unsaved changes is left, and then checks the
+  quit again with nothing named. A quit removes only the recovery copies of what it saved or what a
+  quit dialog named (`Files.quitChecked`,
+  {name Ideil.UI.QuitRule.removes}`QuitRule.removes`).
 * a message to the engine that the text changed (`docChanged`) or that the tab switched
   (`docSwitched`)
 * restart the engine, and build

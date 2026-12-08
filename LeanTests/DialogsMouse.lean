@@ -117,14 +117,19 @@ def run (check : Check) : IO Unit := do
       (q.mode == .confirmQuit && cq.isEmpty && q.message == q.quitPromptFor &&
     (dialogOf q).map (·.buttons.map (·.1)) == some #["Save All", "Discard", "Cancel"] &&
     (dialogOf q).map (·.body) == some #["Unsaved changes in a.lean."]) q.message
-  check "quit: Ctrl-Q again quits" ((keys q [.ctrl 'q']).2.contains .quit) ""
+  let (qq, cqq) := keys q [.ctrl 'q']
+  check "quit: Ctrl-Q again is ignored: the dialog stays, nothing quits"
+    (!cqq.contains .quit && qq.mode == .confirmQuit && (dialogOf qq).isSome) ""
+  check "quit: Tab then Enter (Discard) quits" ((keys q [.tab, .enter]).2.contains .quit) ""
   let (qs, cs) := keys q [.ctrl 's']
-  check "quit: Ctrl-S saves all, dialog gone"
-      (cs == #[.saveAll] && qs.overlay.isNone && qs.mode == .normal && qs.message == "") ""
+  check "quit: Ctrl-S saves all and then quits when each save succeeded, dialog gone"
+      (cs == #[.saveAll, .quitIfSaved] && qs.overlay.isNone && qs.mode == .normal &&
+        qs.message == "") ""
   let (qe, ce) := keys q [.esc]
   check "quit dialog: Esc cancels the dialog"
       (ce.isEmpty && qe.overlay.isNone && qe.mode == .normal && qe.message == "") ""
-  check "quit: Enter = Save All (selected)" ((keys q [.enter]).2 == #[.saveAll]) ""
+  check "quit: Enter = Save All (selected), then the quit when each save succeeded"
+    ((keys q [.enter]).2 == #[.saveAll, .quitIfSaved]) ""
   check "quit: Right Enter = Discard" ((keys q [.right, .enter]).2.contains .quit) ""
   check "quit: Tab Tab Enter = Cancel; Left wraps to Cancel"
       ((keys q [.tab, .tab, .enter]).1.overlay.isNone &&
@@ -134,7 +139,8 @@ def run (check : Check) : IO Unit := do
   check "quit: other keys are swallowed (modal)"
       (cx.isEmpty && (dialogOf qx).isSome && qx.buf.lines == tuiDirty.buf.lines) ""
   let (c0, c1, c2) := (buttonCell q 0, buttonCell q 1, buttonCell q 2)
-  check "quit: click [Save All]" ((evs q (click c0.1 c0.2)).2 == #[.saveAll]) s!"{c0}"
+  check "quit: click [Save All]: the saves, then the quit when each succeeded"
+    ((evs q (click c0.1 c0.2)).2 == #[.saveAll, .quitIfSaved]) s!"{c0}"
   check "quit dialog: clicking Discard quits" ((evs q (click c1.1 c1.2)).2.contains .quit) s!"{c1}"
   let (qc, ccm) := evs q (click c2.1 c2.2)
   check "quit dialog: clicking Cancel closes the dialog"
@@ -144,8 +150,9 @@ def run (check : Check) : IO Unit := do
       (co.isEmpty && (dialogOf qo).isSome && qo.mode == .confirmQuit && qo.buf.cur == q.buf.cur) ""
   let (qm, _) := evs q [mouse .drag c1.1 c1.2 .none]
   check "quit: motion over a button selects it" ((dialogOf qm).map (·.sel) == some 1) ""
-  check "quit: the close button is Ctrl-Q (closeRequest twice quits)"
-      ((evs tuiDirty [.closeRequest, .closeRequest]).2.contains .quit) ""
+  let (cr, ccr) := evs tuiDirty [.closeRequest, .closeRequest]
+  check "quit: the close button asks as Ctrl-Q does; a second close request leaves the dialog"
+      (!ccr.contains .quit && cr.mode == .confirmQuit && (dialogOf cr).isSome) ""
   -- only the terminal's command in the way: [Quit] [Cancel]
   let busy : State :=
       { docs := #[doc "/w/a.lean" "x\n"], cols := 80, rows := 24, term :=
@@ -153,8 +160,8 @@ def run (check : Check) : IO Unit := do
   let (qb, _) := keys busy [.ctrl 'q']
   check "quit: terminal busy → [Quit] [Cancel], Cancel selected"
       ((dialogOf qb).map (·.buttons.map (·.1)) == some #["Quit", "Cancel"] &&
-    (dialogOf qb).map (·.sel) == some 1 && (keys qb [.ctrl 'q']).2.contains .quit &&
-    !(keys qb [.enter]).2.contains .quit) ""
+    (dialogOf qb).map (·.sel) == some 1 && !(keys qb [.ctrl 'q']).2.contains .quit &&
+    (keys qb [.tab, .enter]).2.contains .quit && !(keys qb [.enter]).2.contains .quit) ""
   -- 3. the close flow (Ctrl-W on a dirty tab; the tab's ×)
   let two : State :=
       { docs := #[doc "/w/a.lean" "a\n", doc "/w/b.lean" "b\n" true], active := 1, cols :=

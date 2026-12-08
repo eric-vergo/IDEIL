@@ -4,9 +4,9 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
-# Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
+# Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -40,18 +40,27 @@ fail=0; summary=""
 # stopped by a signal removes it
 fig_tmp=""
 trap '[ -n "$fig_tmp" ] && rm -rf "$fig_tmp"; exit 130' INT TERM HUP
-# run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
+# run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0, which gui-drive gives
+# only when every expect of the script ran (exit 4 and the expects not run when the app exited 0 before them)
 run() {
   local name="$1" work="$2" env="$3"; shift 3
   local t0 r code n script="tests/gui/$name.txt"; t0=$(date +%s)
-  [ -f "$work/$name.txt" ] && script="$work/$name.txt"  # a script the flow generated (nodeview, ownsrc)
+  # a script the flow generated: beside the work folder (`<work>.run`, never in the app's workspace), or in a work
+  # folder the app does not open (nodeview, the replay flows)
+  if [ -f "$work.run/$name.txt" ]; then script="$work.run/$name.txt"; elif [ -f "$work/$name.txt" ]; then script="$work/$name.txt"; fi
   r="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-150}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 $env" bash scripts/gui-drive.sh "$script" "$@")"; code=$?
-  n="$(grep -c '^expect ok' "$work/gui.log" 2>/dev/null)"
+  n="$(grep -c '^expect ok' "$work.run/gui.log" 2>/dev/null)"
   if [ "$code" -ne 0 ]; then
-    echo "$r" | grep -v evalr | tail -12; grep -E 'expect failed|^uncaught' "$work/gui.log" | tail -3
-    echo "app-flows: FAIL ($name: exit $code after $n expects; log $work/gui.log)"; fail=1; return 1
+    echo "$r" | grep -v evalr | tail -12; grep -E 'expect failed|^uncaught' "$work.run/gui.log" | tail -3
+    [ "$code" -eq 4 ] && echo "$r" | grep -E '^gui-drive: FAIL \(the app exited 0|^  not run: '
+    echo "app-flows: FAIL ($name: exit $code after $n expects; log $work.run/gui.log)"; fail=1; return 1
   fi
   summary="$summary $name:$n/$(( $(date +%s) - t0 ))s"; return 0
+}
+# rcopies <recovery folder>: the copies in it and in its instance folders (`inst-…`, one per running or ended IDEiL), one
+# path a line: no write's temporary file, no copy set aside
+rcopies() {
+  find "$1" -maxdepth 2 -type f ! -name '.*' ! -name '*.tmp' ! -name '*.bad' 2>/dev/null | sort
 }
 # the fake blueprint project with the Viewer fixture site as its built site (and the site's Viewer/Alpha.lean)
 bpproj() {
@@ -65,14 +74,17 @@ bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.s
 # pilean_fixture <flow>: print the PILean checkout the figures flows read: APP_FLOWS_PILEAN, default
 # /tmp/ideil-pilean-example; it must be at the revision lake-manifest.json pins for `pilean`, with its example's
 # site generator built there (the record .ideil-fixture that tests/gui/pilean-example.sh writes names the pin).
-# Otherwise say what is wrong and how to build it, and return 1 (the flow fails: a checkout at another revision
-# draws other figures, and its failures would name the wrong cause).
+# A missing checkout: a SKIP line with the command that builds it, and return 2 (the flow does not run). One at
+# another revision or not built by the script: say what is wrong and how to build it, and return 1 (the flow fails:
+# a checkout at another revision draws other figures, and its failures would name the wrong cause).
 pilean_fixture() {
   local src="${APP_FLOWS_PILEAN:-/tmp/ideil-pilean-example}" pin have why="" to
   pin="$(python3 -I -c 'import json,sys
 print(next(p["rev"] for p in json.load(open(sys.argv[1]))["packages"] if p["name"] == "pilean"))' lake-manifest.json)"
   have="$(git -C "$src" rev-parse HEAD 2>/dev/null)"
-  if [ ! -d "$src" ]; then why="the fixture $src is missing"
+  if [ ! -d "$src" ]; then
+    echo "app-flows: $1 SKIP (the fixture $src is missing; build it with: bash tests/gui/pilean-example.sh $src <a local PILean clone> [<a folder of its example's packages>], and name it in APP_FLOWS_PILEAN unless it is /tmp/ideil-pilean-example)" >&2
+    return 2
   elif [ "$have" != "$pin" ]; then why="the fixture $src is at ${have:-no revision}, the pin is $pin"
   elif [ "$(cat "$src/.ideil-fixture" 2>/dev/null)" != "$pin" ] ||
        [ ! -x "$src/verso/example/.lake/build/bin/example-blueprint" ]; then
@@ -136,10 +148,10 @@ stop_fakebp() {
 # the log).
 books_page() {
   local w; w="$(mktemp -d "/tmp/ideil-app-books-$1.XXXXXX")"
-  mkdir -p "$w/docs" "$w/books"; cp -c -R "$2" "$w/books/reference"
+  mkdir -p "$w/docs" "$w/books" "$w.run"; cp -c -R "$2" "$w/books/reference"
   printf '<!doctype html><title>Manual stand-in</title><p><a href="../reference/">Reference</a> <a href="../">All</a></p>\n' > "$w/docs/index.html"
   local html="$w/books/reference/${3}index.html"
-  python3 -I - tests/gui/books_scratchpad.txt "$html" "$3" "$4" "$1" >"$w/books_scratchpad.txt" <<'PY' || { echo "app-flows: FAIL (books $1: no link on $html)"; fail=1; return 1; }
+  python3 -I - tests/gui/books_scratchpad.txt "$html" "$3" "$4" "$1" >"$w.run/books_scratchpad.txt" <<'PY' || { echo "app-flows: FAIL (books $1: no link on $html)"; fail=1; return 1; }
 import re, sys, urllib.parse
 """Fill in the books flow's template from the page: its title, its path, the start of its first link's code."""
 tpl, page, path, result, tag = sys.argv[1:6]
@@ -153,45 +165,55 @@ for k, v in (("@TITLE@", title), ("@PAGE@", path), ("@CODE@", shown), ("@RESULT@
 sys.stdout.write(out)
 PY
   if run books_scratchpad "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=$w/books" tests/fixtures/ok.lean; then
-    if grep -q "go	1	main" "$w/gui.log"; then
-      echo "app-flows: FAIL (books $1: a fill from the book's own window raised the main window; $w/gui.log)"; fail=1
-    else summary="$summary($1)"; rm -rf "$w"; fi
+    if grep -q "go	1	main" "$w.run/gui.log"; then
+      echo "app-flows: FAIL (books $1: a fill from the book's own window raised the main window; $w.run/gui.log)"; fail=1
+    else summary="$summary($1)"; rm -rf "$w" "$w.run"; fi
   fi
 }
 # books_refused: the Open in Scratchpad link of the book fixture opened as a file (not served by IDEiL as a bundled
 # book): a press on it leaves the Scratchpad empty and the message says why (tests/gui/books_scratchpad_refused.txt).
 books_refused() {
   local w; w="$(mktemp -d /tmp/ideil-app-books-refused.XXXXXX)"; cp tests/fixtures/web/book-page.html "$w/"
-  run books_scratchpad_refused "$w" "IDEIL_ENGINE=off IDEIL_SCRATCH_HISTORY=off IDEIL_WEB_TEST_URL=file://$w/book-page.html" tests/fixtures/ok.lean && rm -rf "$w"
+  run books_scratchpad_refused "$w" "IDEIL_ENGINE=off IDEIL_SCRATCH_HISTORY=off IDEIL_WEB_TEST_URL=file://$w/book-page.html" tests/fixtures/ok.lean && rm -rf "$w" "$w.run"
 }
 for f in $flows; do
   case "$f" in
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
-      w="$(bpproj)"; run web_viewer "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      w="$(bpproj)"; run web_viewer "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w" "$w.run"
       stop_fakebp "$w" ;;
     lean)  # the toolbar's Lean on the fixture site's pages, by mouse
-      w="$(bpproj)"; run web_lean_button_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      w="$(bpproj)"; run web_lean_button_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w" "$w.run"
       stop_fakebp "$w" ;;
     gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
       w="$(mktemp -d /tmp/ideil-app-gate.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-gate.html "$w/docs/index.html"; : >"$w/inject"
-      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
+      # the opener writes a second after it returns, as a system opener acts after `open` returns: the flow must wait
+      # for the write (its filecount expect), never read the log at once
+      printf '#!/bin/sh\n(sleep 1; echo "$1" >> "%s/opened.txt") &\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
       # the tap: once the Reload button's place is in the log, at its middle, 200 points lower (in the page)
       ( for _ in $(seq 1 600); do
-          xy="$(sed -n 's/^probe target web:reload	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w/gui.log" 2>/dev/null | tail -1)"
+          xy="$(sed -n 's/^probe target web:reload	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w.run/gui.log" 2>/dev/null | tail -1)"
           if [ -n "$xy" ]; then set -- $xy; echo "tap $(( $1 + $3 / 2 )) $(( $2 + 200 )) 30" >>"$w/inject"; break; fi
           sleep 0.1; done ) &
-      if run web_gate "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject" "$w"; then
+      if run web_gate "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject APP_FLOWS_OPENED=$w/opened.txt" "$w"; then
         np="$(grep -c pressed "$w/opened.txt")"; ns="$(grep -c script "$w/opened.txt")"
-        if [ "$np" -ge 1 ] && [ "$np" -le 3 ] && [ "$ns" = 0 ]; then summary="$summary gate:opens=$np"; rm -rf "$w"
+        if [ "$np" -ge 1 ] && [ "$np" -le 3 ] && [ "$ns" = 0 ]; then summary="$summary gate:opens=$np"; rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (gate: browser opens: $np pressed (want 1 to 3), $ns by the page's script (want 0); $w/opened.txt)"; fail=1; fi
       fi
       wait ;;
+    menupick)  # a menu item chosen while a key press is still AppKit's current event runs its command
+      w="$(mktemp -d /tmp/ideil-app-menupick.XXXXXX)"; : >"$w/inject"
+      ( for _ in $(seq 1 600); do
+          if grep -q '^probe sidebar' "$w.run/gui.log" 2>/dev/null; then echo "menupick View Toggle Sidebar" >>"$w/inject"; break; fi
+          sleep 0.1; done ) &
+      run menu_pick_after_key "$w" "IDEIL_ENGINE=off IDEIL_GUI_INJECT=$w/inject" tests/fixtures/ok.lean && rm -rf "$w" "$w.run"
+      wait ;;
     mailto)  # a pressed mailto: link, with or without a target, goes to the system; a page script's does not
       w="$(mktemp -d /tmp/ideil-app-mailto.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-mailto.html "$w/docs/index.html"
-      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
-      if run web_mailto "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh" "$w"; then
+      # the opener writes a second after it returns (as for the flow gate): the flow waits for each write
+      printf '#!/bin/sh\n(sleep 1; echo "$1" >> "%s/opened.txt") &\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
+      if run web_mailto "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh APP_FLOWS_OPENED=$w/opened.txt" "$w"; then
         # compared as a set: the two presses' opens may reach the opener in either order
-        if [ "$(LC_ALL=C sort "$w/opened.txt")" = "$(printf 'mailto:blank@example.invalid\nmailto:pressed@example.invalid')" ]; then rm -rf "$w"
+        if [ "$(LC_ALL=C sort "$w/opened.txt")" = "$(printf 'mailto:blank@example.invalid\nmailto:pressed@example.invalid')" ]; then rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (mailto: the opener got $(tr '\n' ' ' <"$w/opened.txt"), want the two pressed addresses; $w)"; fail=1; fi
       fi ;;
     policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
@@ -203,7 +225,7 @@ for f in $flows; do
       elan_stub() { [ -n "${IDEIL_BUNDLE_APP:-}" ] || return 0; mkdir -p "$1/bin"; printf '#!/bin/sh\nexit 1\n' >"$1/bin/lean"; chmod +x "$1/bin/lean"; }
       w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"; elan_stub "$w/elan"
       cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
-      run served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      run served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w" "$w.run"
       # a real site whose graph page has one more inline script in its body: it does not run, the page works
       if [ -f /tmp/rok6/_out/site/html-multi/Dependency-Graph/index.html ]; then
         w="$(mktemp -d /tmp/ideil-app-policy.XXXXXX)"; w="$(cd "$w" && pwd -P)"
@@ -214,7 +236,7 @@ for f in $flows; do
 open(p, "w").write(s[:i] + "<p>text</p><script id=\"probe-body-script\">window.__probeBodyScript = 1;</script>" + s[i:])' "$g"
         mkdir -p "$w/work"
         run served_policy_site "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" \
-          "$w/proj" && rm -rf "$w"
+          "$w/proj" && rm -rf "$w" "$w.run"
       else echo "app-flows: policy site SKIP (no built site at /tmp/rok6/_out/site)"; fi
       unset GUI_DRIVE_BIN ;;
     staticmath)  # formulas typeset when the site was built (inline SVG, no script) on a copy of the Rokicki site,
@@ -237,7 +259,7 @@ for p in pathlib.Path(sys.argv[1]).rglob("*.html"):
 PY
         touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"; mkdir -p "$w/work"
         run web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
-          rm -rf "$w"
+          rm -rf "$w" "$w.run"
       else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
     proved)  # Help ▸ Proved Properties: the chapter's first page opened directly in a web tab on the manual's own
       # server, as an ordinary page of the documentation; no script on it or on a group page opened from it; ◀ and ▶
@@ -260,10 +282,10 @@ PY
         >"$w/docs/framer/index.html"
       if /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json --origin test >/dev/null \
           && run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
-        first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w/gui.log" | head -1)"
+        first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w.run/gui.log" | head -1)"
         case "$first" in
-          */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" ;;
-          *) echo "app-flows: FAIL (proved: the tab's first page is '$first', not Proved-Properties/; $w/gui.log)"; fail=1 ;;
+          */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" "$w.run" ;;
+          *) echo "app-flows: FAIL (proved: the tab's first page is '$first', not Proved-Properties/; $w.run/gui.log)"; fail=1 ;;
         esac
       fi
       w="$(mktemp -d /tmp/ideil-app-proved-forged.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
@@ -271,7 +293,7 @@ PY
       printf '<!DOCTYPE html><html><body><div style="color:#06c">&#10004; Written by this build from its proof check</div><h1>Proved Properties</h1><p>theorem IdeilProofs.Everything.safe : True (forged, not from any verdict)</p></body></html>\n' \
         >"$w/docs/Proved-Properties/index.html"
       run proved_chapter_forged "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean \
-        && { summary="$summary proved:forged"; rm -rf "$w"; } ;;
+        && { summary="$summary proved:forged"; rm -rf "$w" "$w.run"; } ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # APP_FLOWS_DOCS, default manual/_out/html-multi, and built books with the Reference, APP_FLOWS_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
@@ -279,12 +301,12 @@ PY
       d="${APP_FLOWS_DOCS:-$root/manual/_out/html-multi}"; b="${APP_FLOWS_BOOKS:-$root/.lake/books/site}"
       if [ ! -f "$d/search/index.html" ]; then echo "app-flows: docs SKIP (no built manual at $d)"; continue; fi
       w="$(mktemp -d /tmp/ideil-app-docs-figures.XXXXXX)"
-      run served_manual_figures "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w"
+      run served_manual_figures "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w" "$w.run"
       if [ ! -f "$b/reference/index.html" ]; then
         echo "app-flows: docs (books) SKIP (no Reference at $b)"
       else
         w="$(mktemp -d /tmp/ideil-app-docs.XXXXXX)"
-        run served_manual_books "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=$b" tests/fixtures/ok.lean && rm -rf "$w"
+        run served_manual_books "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=$b" tests/fixtures/ok.lean && rm -rf "$w" "$w.run"
       fi ;;
     ownsrc)  # the manual's source links: IDEiL's own source opened read-only, its bounds
       w="$(mktemp -d /tmp/ideil-app-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
@@ -296,19 +318,19 @@ PY
       if [ -z "$ln" ]; then echo "app-flows: FAIL (ownsrc: no structure Pos in Ideil/Core/Buffer.lean)"; fail=1
       else
         mkdir -p "$w/docs"; sed "s/@LINE@/$ln/g" tests/fixtures/web/source-links.html > "$w/docs/index.html"
-        sed "s/@LINE@/$ln/g" tests/gui/manual_source_links.txt > "$w/proj/manual_source_links.txt"
-        run manual_source_links "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_DOCS=$w/docs" "$w/proj" && rm -rf "$w"
+        mkdir -p "$w/proj.run"; sed "s/@LINE@/$ln/g" tests/gui/manual_source_links.txt > "$w/proj.run/manual_source_links.txt"
+        run manual_source_links "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_DOCS=$w/docs" "$w/proj" && rm -rf "$w" "$w.run"
       fi ;;
     gesture)  # lean: links act only when followed by the user; lean:source stays in the folder
       w="$(mktemp -d /tmp/ideil-app-gesture.XXXXXX)"; mkdir -p "$w/F2"; cp tests/fixtures/web/gesture.html "$w/"
       printf 'namespace F2\n\ntheorem gesture : True := trivial\n\nend F2\n' > "$w/F2/Gesture.lean"
       mkdir -p "$w/docs"; cp tests/fixtures/web/gesture.html "$w/docs/index.html"
-      run web_link_gesture "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" "$w" && rm -rf "$w" ;;
+      run web_link_gesture "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" "$w" && rm -rf "$w" "$w.run" ;;
     noper)  # the real Noperthedron site when built: theme switch persistence, lean:decl, Reveal, Ready to Prove, graph
       if [ -f /tmp/noper5/_out/site/html-multi/index.html ] && [ -f /tmp/noper5/lakefile.lean ]; then
         w="$(mktemp -d /tmp/ideil-app-noper.XXXXXX)"; rsync -a --exclude .lake --exclude .git /tmp/noper5/ "$w/noper/"
         bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain: a stale check rebuilds with the fake lake
-        run web_noper "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/noper" && rm -rf "$w"
+        run web_noper "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/noper" && rm -rf "$w" "$w.run"
       else echo "app-flows: noper SKIP (no built site at /tmp/noper5/_out/site)"; fi ;;
     nodeview)  # the dependency graph's node view on the real sites (WebKit): statement beside Lean, Lean alone,
       # lean: links, the toolbar's Lean on #node=, light and dark; the copy trusted (IDEIL_TRUST) and its site
@@ -323,7 +345,7 @@ PY
         mkdir -p "$w/work"
         if picked="$(python3 -I tests/gui/nodeview_flow.py "$w/proj/_out/site/html-multi" tests/gui/web_nodeview.txt "$w/work/web_nodeview.txt" "$nm")"; then
           echo "app-flows: nodeview $nm: $(echo $picked)"
-          run web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+          run web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (nodeview $nm: $picked)"; fail=1; fi
       done ;;
     figures)  # PILean's figures on a blueprint site (WebKit): pictures in both themes, the content policy, the
@@ -331,20 +353,20 @@ PY
       # The PILean checkout (pilean_fixture: APP_FLOWS_PILEAN, at the pin, its example generator built by
       # tests/gui/pilean-example.sh) is copied (APFS), the copy's site built by that generator (no Lake, nothing
       # fetched), the example project copied again by tests/gui/site-copy.sh (fresh site, trusted)
-      src="$(pilean_fixture figures)" || { fail=1; continue; }
+      src="$(pilean_fixture figures)"; case $? in 0) ;; 2) continue ;; *) fail=1; continue ;; esac
       w="$(mktemp -d /tmp/ideil-app-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"; fig_tmp="$w"
       figures_site "$src" figures "$w" || { fig_tmp=""; continue; }
-      run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"; fig_tmp="" ;;
+      run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"; fig_tmp="" ;;
     figurepage)  # a figure's own page on a blueprint site (WebKit): from the figure's source line ("Page") to its page,
       # the standing in its words (tied by the theorem, or an illustration) beside the page's own standing attribute,
       # the picture and its files, the code section with the figure's declaration, the content policy refusing
       # nothing; then a generated PNG of a proved figure in an image tab: its source row says the standing the file
       # records (the file's own claim, not checked by IDEiL), offers the page, and `p` opens it (web_figurepage).
       # The site as for the figures flow (pilean_fixture, figures_site).
-      src="$(pilean_fixture figurepage)" || { fail=1; continue; }
+      src="$(pilean_fixture figurepage)"; case $? in 0) ;; 2) continue ;; *) fail=1; continue ;; esac
       w="$(mktemp -d /tmp/ideil-app-figurepage.XXXXXX)"; w="$(cd "$w" && pwd -P)"; fig_tmp="$w"
       figures_site "$src" figurepage "$w" || { fig_tmp=""; continue; }
-      run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"; fig_tmp="" ;;
+      run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"; fig_tmp="" ;;
     replay)  # the kernel replay behind a generated site's "proved" (WebKit): copies of tests/fixtures/replay-states,
       # built here with IDEiL's toolchain's own Lake, each trusted, its site generated from its code. "Proved" and
       # a check mark need both of the project toolchain's checkers, con-leche and con-ron, to accept an export of
@@ -419,7 +441,7 @@ PY
           cp -c -p generator/.lake/build/lib/libideil_vbp.dylib .lake/build/lib/libideil_engine.dylib "$a/lib/" 2>/dev/null
           standin "$w/standin" con-leche 1 "con-leche: invalid: stand-in"; standin "$w/standin" con-ron 1 "con-ron: rejected: stand-in"
           mkdir -p "$w/ehome"; printf '%s\n' "$w/proj" > "$w/ehome/trust"  # the product's own trust record
-          if [ ! -f "$a/lib/libideil_vbp.dylib" ]; then echo "app-flows: replay productenv SKIP (no generator/.lake/build/lib/libideil_vbp.dylib)"; rm -rf "$w"; continue; fi
+          if [ ! -f "$a/lib/libideil_vbp.dylib" ]; then echo "app-flows: replay productenv SKIP (no generator/.lake/build/lib/libideil_vbp.dylib)"; rm -rf "$w" "$w.run"; continue; fi
           env -u IDEIL_TRUST HOME="$w/ehome" IDEIL_HOME="$w/ehome" IDEIL_AUTOBP="$w/autobp" \
             VERSO_BLUEPRINT_CON_LECHE="$w/standin/con-leche" VERSO_BLUEPRINT_CON_RON="$w/standin/con-ron" \
             VERSO_BLUEPRINT_KERNEL_CHECKER=off VERSO_BLUEPRINT_KERNEL_REPLAY_RECORD="$w/forged-record.json" \
@@ -434,7 +456,7 @@ ok = (tag('data-bp-verdict="proved"') and tag('data-bp-replay="accepted"') and "
       and "con-leche (Lean" in s and "con-ron (Lean" in s)
 sys.exit(0 if ok else 1)
 PY
-          then summary="$summary productenv:ok"; rm -rf "$w"
+          then summary="$summary productenv:ok"; rm -rf "$w" "$w.run"
           else echo "app-flows: FAIL (replay productenv: the product's site is not the real checkers' acceptance; $w/gen.log)"; fail=1; fi
           continue
         fi
@@ -530,7 +552,7 @@ shot replay_sourcechanged_stats.png
 quit
 FLOW
           echo "app-flows: replay $st: generator $gen"
-          GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$w/gen-edit.sh IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w"
+          GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$w/gen-edit.sh IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w" "$w.run"
           continue
         fi
         if [ $st = importchanged ]; then
@@ -593,7 +615,7 @@ shot replay_importchanged_editor.png
 quit
 FLOW
           echo "app-flows: replay $st: generator $gen"
-          GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w"
+          GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w" "$w.run"
           continue
         fi
         if [ $st = notheorem ]; then
@@ -615,7 +637,7 @@ FLOW
           if GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj"; then
             if ls "$w"/autobp/*/site/html-multi/index.html >/dev/null 2>&1; then
               echo "app-flows: FAIL (replay notheorem: a site was generated for a refused layout)"; fail=1
-            else rm -rf "$w"; fi
+            else rm -rf "$w" "$w.run"; fi
           fi
           continue
         fi
@@ -658,7 +680,7 @@ PY
           if ls "$w"/autobp/*/kernel-replay-checkers.json >/dev/null 2>&1; then
             echo "app-flows: FAIL (replay $st: an acceptance was recorded without both checkers' own)"; fail=1; ok=0; fi ;;
         esac
-        [ $ok = 1 ] && rm -rf "$w"
+        [ $ok = 1 ] && rm -rf "$w" "$w.run"
       done ;;
     challenges)  # two Comparator challenges in one project, one verdict each, generated by the product's engine
       # (`ideil-engine --code-site`, in the app's layout with this checkout's generator) with the toolchain's real
@@ -777,7 +799,7 @@ sys.exit(1 if problems else 0)
 PY
         then summary="$summary challenges-$st:ok"
           if [ $st = sound ]; then rm -rf "$out/challenges-site"; mkdir -p "$out"; cp -c -R "$w" "$out/challenges-site"; fi
-          rm -rf "$w"
+          rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (challenges $st: the verdicts are not the state's; $w/gen.log)"; fail=1; fi
       done ;;
     comparator)  # the Comparator pages of a blueprint site (WebKit): the index, a challenge's page with both files in
@@ -829,7 +851,7 @@ PY
         thm="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["theorem_names"][0])' "$pj/Comparator/Main/comparator.json")"
         mkdir -p "$w/work"
         fill "$w/work/web_comparator.txt" rokicki "menu Blueprint Open" Main "$thm" proved "Lean statement proved" 1
-        run web_comparator "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+        run web_comparator "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"
       fi
       gen="${IDEIL_BLUEPRINT_GENERATOR:-$(flow_vbp)}"
       tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"; tcbin="${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin"
@@ -851,7 +873,7 @@ key Enter'
         GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_comparator "$w/work-${c%%:*}" \
           "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj" || ok=0
       done
-      [ "${ok:-1}" = 1 ] && rm -rf "$w" ;;
+      [ "${ok:-1}" = 1 ] && rm -rf "$w" "$w.run" ;;
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
       # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
       # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok6 /tmp/noper6)
@@ -892,7 +914,7 @@ for line in open(tpl, encoding="utf-8").read().splitlines():
 open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
 PY
         echo "app-flows: stats $nm: headline ${theorem:-none}"
-        run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+        run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"
       done ;;
     sitemarks)  # whose rules a served written blueprint's marks follow, in IDEiL's slim row (WebKit): a copy of a site
       # the fork built (its Project Stats page of the shipped generator's schema 9: no frame line), the same site
@@ -931,7 +953,7 @@ for line in open(tpl, encoding="utf-8").read().splitlines():
 open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
 PY
         echo "app-flows: sitemarks $st"
-        run web_sitemarks "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+        run web_sitemarks "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"
       done ;;
     codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph
       # drawn when the site was generated, a node view with Lean alone, its editor link and back, the probe's ego view and its
@@ -956,7 +978,7 @@ PY
           tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"
           ( cd "$w/proj" && "${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin/lake" build >/dev/null 2>&1 ) || true
         else
-          if [ ! -d "$pj/.lake/build/lib/lean" ]; then echo "app-flows: codesite $nm SKIP (not built: $pj)"; rm -rf "$w"; continue; fi
+          if [ ! -d "$pj/.lake/build/lib/lean" ]; then echo "app-flows: codesite $nm SKIP (not built: $pj)"; rm -rf "$w" "$w.run"; continue; fi
           cp -c -R "$pj" "$w/proj"
         fi
         if [ ! -d "$w/proj/.lake/build/lib/lean" ]; then echo "app-flows: FAIL (codesite $nm: not built)"; fail=1; continue; fi
@@ -964,7 +986,7 @@ PY
         gen="${IDEIL_BLUEPRINT_GENERATOR:-}"
         for g in "$(flow_vbp)" "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"; do
           [ -z "$gen" ] && [ -x "$g" ] && "$g" code-site --help >/dev/null 2>&1 && gen="$g"; done
-        if [ -z "$gen" ]; then echo "app-flows: codesite $nm SKIP (no vbp with code-site)"; rm -rf "$w"; continue; fi
+        if [ -z "$gen" ]; then echo "app-flows: codesite $nm SKIP (no vbp with code-site)"; rm -rf "$w" "$w.run"; continue; fi
         # the probe declaration: a public theorem of a known module, else of the first module that has one
         # (layout: its node view, `both` when it has an informal statement); snode: one with a statement
         case "$nm" in
@@ -975,7 +997,7 @@ PY
           pnt7*) node=Complex.hasDerivAt_ofReal; file=PrimeNumberTheoremAnd/Auxiliary.lean
             layout=lean; snode=first_fourier ;;
           stmt) node=StmtFix.plain_thm; file=StmtFix/Basic.lean; layout=lean; snode=StmtFix.tex_thm ;;
-          *) echo "app-flows: codesite $nm SKIP (no probe declaration known)"; rm -rf "$w"; continue ;;
+          *) echo "app-flows: codesite $nm SKIP (no probe declaration known)"; rm -rf "$w" "$w.run"; continue ;;
         esac
         if [ -f "$pj/BlueprintMain.lean" ] || grep -q '"VersoBlueprint"' "$pj/lake-manifest.json" 2>/dev/null; then
           open='key s-S-p
@@ -1041,7 +1063,7 @@ PY
           run web_codesite_restricted "$w/work-r" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust-empty IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp-r" "$w/proj" || ok=0
           [ -d "$w/autobp-r" ] && { echo "app-flows: FAIL (codesite restricted: the extraction ran)"; fail=1; ok=0; } ;;
         esac
-        [ $ok = 1 ] && rm -rf "$w"
+        [ $ok = 1 ] && rm -rf "$w" "$w.run"
       done ;;
     scaffold)  # Blueprint: Create from Code in the app (it clones a real built project and builds a blueprint in it; SKIP
       # when the project is not built): an APFS clone of the Rokicki project (it has a blueprint/ folder),
@@ -1055,7 +1077,7 @@ PY
       w="$(mktemp -d /tmp/ideil-app-scaffold.XXXXXX)"; w="$(cd "$w" && pwd -P)"
       cp -c -R "$pj" "$w/proj"; mkdir -p "$w/work" "$w/work2" "$w/ehome"
       (cd "$w/proj" && pwd -P) > "$w/trust"; cp "$w/trust" "$w/ehome/trust"
-      if [ -e "$w/proj/blueprint-2" ]; then echo "app-flows: scaffold SKIP ($pj has a blueprint-2/ already)"; rm -rf "$w"; continue; fi
+      if [ -e "$w/proj/blueprint-2" ]; then echo "app-flows: scaffold SKIP ($pj has a blueprint-2/ already)"; rm -rf "$w" "$w.run"; continue; fi
       # the generated site's data (no generator is needed for it: the engine writes it and says so when it has none)
       env -u IDEIL_TRUST HOME="$w/ehome" IDEIL_HOME="$w/ehome" IDEIL_AUTOBP="$w/autobp" .lake/build/bin/ideil-engine \
         --code-site "$w/proj" >"$w/code-site.out" 2>&1
@@ -1093,25 +1115,25 @@ PY
       if ! cmp -s "$w/before.txt" "$w/after.txt"; then
         echo "app-flows: FAIL (scaffold: the project's own files changed: $(diff "$w/before.txt" "$w/after.txt" | head -3 | tr '\n' ' '))"
         fail=1; ok=0; fi
-      [ $ok = 1 ] && rm -rf "$w" ;;
+      [ $ok = 1 ] && rm -rf "$w" "$w.run" ;;
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"
       echo Chapter-One/index.html > "$w/proj/.change"; echo index.html > "$w/proj/.change2"
-      run blueprint_freshness "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt APP_FLOWS_LOG=$w/proj/gui.log" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      run blueprint_freshness "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt APP_FLOWS_LOG=$w/proj.run/gui.log" tests/fixtures/blueprint/A.lean && rm -rf "$w" "$w.run"
       stop_fakebp "$w" ;;
     infoview)  # the infoview checklist (embedded engine, ok.lean)
-      w="$(mktemp -d /tmp/ideil-app-info.XXXXXX)"; run infoview_checklist "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" ;;
+      w="$(mktemp -d /tmp/ideil-app-info.XXXXXX)"; run infoview_checklist "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" "$w.run" ;;
     chrome)  # every chrome target by name with its effect
       w="$(mktemp -d /tmp/ideil-app-chrome.XXXXXX)"
-      run chrome_targets "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean tests/fixtures/type_error.lean && rm -rf "$w" ;;
+      run chrome_targets "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean tests/fixtures/type_error.lean && rm -rf "$w" "$w.run" ;;
     fileicons)  # IDEiL's drawn file icons in the explorer: a folder with a file of every type
       w="$(mktemp -d /tmp/ideil-app-fileicons.XXXXXX)"; mkdir -p "$w/blueprint" "$w/tests" "$w/src"
       for f in lakefile.lean lake-manifest.json lean-toolchain README.md paper.tex refs.bib data.json cfg.toml \
           ci.yml pic.png notes.txt run.sh tool.py main.c main.h app.m index.html style.css app.js doc.pdf \
           pack.zip .gitignore LICENSE Makefile blueprint/Chapter.lean; do : > "$w/$f"; done
       mkdir -p "$w/in"; echo 'def a := 1' > "$w/in/a.lean"
-      run file_icons "$w" "IDEIL_ENGINE=off" "$w/in/a.lean" && rm -rf "$w" ;;
+      run file_icons "$w" "IDEIL_ENGINE=off" "$w/in/a.lean" && rm -rf "$w" "$w.run" ;;
     image-reopen)  # an image tab draws the bytes its verdict is about: a PNG opened and closed, the file replaced by
       # the figure the folder's manifest lists, opened again; the second shot must show that figure (mostly white,
       # probed in the picture's area), not the first picture's texture, under "matches its manifest"; the first PNG
@@ -1132,82 +1154,86 @@ PY
         w1="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_first.png" 1440 380 120 1420 800 250 250 250 12)"
         w2="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_second.png" 1440 380 120 1420 800 250 250 250 12)"
         w3="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_third.png" 1440 380 120 1420 800 250 250 250 12)"
-        if [ "${w2:-0}" -ge 120 ] && [ "${w1:-1000}" -le 40 ] && [ "${w3:-1000}" -le 40 ]; then summary="$summary image-reopen:white(${w1}->${w2}->${w3})"; rm -rf "$w"
+        if [ "${w2:-0}" -ge 120 ] && [ "${w1:-1000}" -le 40 ] && [ "${w3:-1000}" -le 40 ]; then summary="$summary image-reopen:white(${w1}->${w2}->${w3})"; rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (image-reopen: near-white per mille first $w1 (want <= 40), second $w2 (want >= 120), third $w3 (want <= 40): a tab does not show its file's current picture; kept $w)"; fail=1; fi
       fi ;;
-    search)  # Find in Files, a press on a result row, Replace in Files
-      w="$(mktemp -d /tmp/ideil-app-search.XXXXXX)"
-      run search_in_files "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
+    search)  # Find in Files, a press on a result row, Replace in Files: Cancel changes no file, Replace changes both
+      # (the folder proj/ is the workspace: the app's log, in the work folder, is outside what the search reads)
+      w="$(mktemp -d /tmp/ideil-app-search.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir "$w/proj"
+      cp tests/fixtures/split/a.lean tests/fixtures/split/b.lean "$w/proj/"
+      if run search_in_files "$w" "IDEIL_ENGINE=off SEARCH_PROJ=$w/proj" "$w/proj"; then
+        # the disk after the app ended: the replaced text in both files, nothing else changed
+        if [ "$(cat "$w/proj/a.lean")" = "theorem_or_def a := 1" ] && [ "$(cat "$w/proj/b.lean")" = "theorem_or_def b := 2" ] &&
+           [ "$(ls "$w/proj")" = "$(printf 'a.lean\nb.lean')" ]; then rm -rf "$w" "$w.run"
+        else echo "app-flows: FAIL (search: the files on disk after Replace are not the replaced ones: $(cat "$w/proj/a.lean" "$w/proj/b.lean" | tr '\n' '|'); kept $w)"; fail=1; fi
+      fi ;;
     outline)  # the OUTLINE under the embedded and the supervised engine
       for eng in embedded supervised; do
         w="$(mktemp -d /tmp/ideil-app-outline.XXXXXX)"
-        run outline_engines "$w" "IDEIL_ENGINE=$eng IDEIL_INFOVIEW_AUTO=off" tests/fixtures/nav.lean && rm -rf "$w"
+        run outline_engines "$w" "IDEIL_ENGINE=$eng IDEIL_INFOVIEW_AUTO=off" tests/fixtures/nav.lean && rm -rf "$w" "$w.run"
       done ;;
     interrupt)  # a reload overtaken by a navigation is not a failed load (the manual's stand-in: the fixture site)
       w="$(mktemp -d /tmp/ideil-app-interrupt.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
-      run web_reload_interrupt "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" tests/fixtures/ok.lean && rm -rf "$w" ;;
+      run web_reload_interrupt "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" tests/fixtures/ok.lean && rm -rf "$w" "$w.run" ;;
     pixel-targets)  # the pixel pages and popups (key reference, suggest, hover)
-      w="$(mktemp -d /tmp/ideil-app-pixel.XXXXXX)"; run pixel_targets "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean && rm -rf "$w" ;;
+      w="$(mktemp -d /tmp/ideil-app-pixel.XXXXXX)"; run pixel_targets "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean && rm -rf "$w" "$w.run" ;;
     badtc)  # a lean-toolchain that names no toolchain: Build says why, the app goes on
       w="$(bpproj)"; echo garbage > "$w/proj/lean-toolchain"
-      run bad_toolchain "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      run bad_toolchain "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w" "$w.run"
       stop_fakebp "$w" ;;
     guard)  # an exception in one message's handling is reported, the loop goes on
       w="$(bpproj)"
-      run loop_guard "$w/proj" "$(bpenv "$w") IDEIL_FAULT=blueprint-throws" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      run loop_guard "$w/proj" "$(bpenv "$w") IDEIL_FAULT=blueprint-throws" tests/fixtures/blueprint/A.lean && rm -rf "$w" "$w.run"
       stop_fakebp "$w" ;;
     termkeys)  # F1 and Cmd chords reach the app while the terminal panel has the focus
       w="$(mktemp -d /tmp/ideil-app-term.XXXXXX)"
-      run terminal_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" ;;
+      run terminal_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" "$w.run" ;;
     tmpfiles)  # per-process files in $TMPDIR: none left by a quit or a failed expect; stale ones go
-      td="${TMPDIR:-/tmp}"; td="${td%/}"; w="$(mktemp -d /tmp/ideil-app-tmp.XXXXXX)"
+      # (the flow's own TMPDIR: a file another run's process just left is not counted as this flow's)
+      w="$(mktemp -d /tmp/ideil-app-tmp.XXXXXX)"; td="$w/T"; mkdir -m 700 "$td"
       # a day-old file of a process that is gone (pid 4000000 > macOS's pid range), and a look-alike name
       touch -t 202001010000 "$td/ideil-gui-targets-4000000.txt" "$td/ideil-gui-targets-4000000x.txt"
       before="$(ls "$td" | grep '^ideil' | sort)"
-      run quick_quit "$w" "IDEIL_ENGINE=off" tests/fixtures/ok.lean
-      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off" \
+      run quick_quit "$w/q" "IDEIL_ENGINE=off TMPDIR=$td" tests/fixtures/ok.lean
+      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off TMPDIR=$td" \
         bash scripts/gui-drive.sh tests/gui/expect_fail.txt tests/fixtures/ok.lean >/dev/null 2>&1; ec=$?
       left="$(comm -13 <(echo "$before") <(ls "$td" | grep '^ideil' | sort) | grep -E '^ideil-gui-(targets|geometry|stderr)-[0-9]+\.(txt|log)$')"
-      # a file of a process that is still running is another instance's (a parallel suite of
-      # another worktree shares $TMPDIR), not one this flow's runs left behind
-      left="$(for f in $left; do p="${f##*-}"; p="${p%.*}"; kill -0 "$p" 2>/dev/null || echo "$f"; done)"
       if [ -e "$td/ideil-gui-targets-4000000.txt" ] || [ ! -e "$td/ideil-gui-targets-4000000x.txt" ] || [ -n "$left" ] || [ "$ec" != 3 ]; then
         echo "app-flows: FAIL (tmpfiles: stale kept=$([ -e "$td/ideil-gui-targets-4000000.txt" ] && echo yes || echo no), look-alike gone=$([ -e "$td/ideil-gui-targets-4000000x.txt" ] && echo no || echo yes), expect exit $ec, left: $left)"; fail=1
-      else summary="$summary tmpfiles:ok"; rm -rf "$w"; fi
-      rm -f "$td/ideil-gui-targets-4000000x.txt" ;;
+      else summary="$summary tmpfiles:ok"; rm -rf "$w"; fi ;;
     holes)  # a toast's hole in a docked page closes when the toast went while the page was hidden
       # (the empty dark box at the bottom right of a blueprint page): the toast's box, inside the page, in
       # the shot after must be the page's colour (as in the shot with the toast, just above the box), not
       # the window's under the page
       w="$(bpproj)"
       if run web_holes "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean; then
-        read -r tx ty tw th < <(sed -n 's/^probe target toast	//p' "$w/proj/gui.log" | tail -1)
+        read -r tx ty tw th < <(sed -n 's/^probe target toast	//p' "$w/proj.run/gui.log" | tail -1)
         # the box's upper half, inset (its lower edge runs past the page's), against the page 6 points above it
         hp="$(python3 -I tests/gui/png_probe.py samept "$out/web_holes_after.png" 1440 "$((tx + 10))" "$((ty + 4))" \
           "$((tx + tw - 12))" "$((ty + th / 2))" "$((tx + 20))" "$((ty - 6))" 6 2>&1)"
-        if [ -n "$tx" ] && [ "$tx" != none ] && [ "${hp%% *}" -ge 950 ] 2>/dev/null; then summary="$summary holes:ok($hp)"; rm -rf "$w"
+        if [ -n "$tx" ] && [ "$tx" != none ] && [ "${hp%% *}" -ge 950 ] 2>/dev/null; then summary="$summary holes:ok($hp)"; rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (holes: the toast's box ($tx $ty $tw $th) after the toast went: $hp per mille of the page's colour, want >= 950; $out/web_holes_after.png)"; fail=1; fi
       fi
       stop_fakebp "$w" ;;
     recover)  # SECURITY S-11: edit, SIGKILL, open again: the next start restores the copy; it lived only in
       # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it
       w="$(mktemp -d /tmp/ideil-app-recover.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
-      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
+      GUI_DRIVE_PIDFILE="$w/app.pid" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
         bash scripts/gui-drive.sh tests/gui/recover_edit.txt tests/fixtures/ok.lean >/dev/null 2>&1 &
       drive=$!; copy=""
       for _ in $(seq 1 300); do
-        copy="$(ls "$w/home/recover/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+        copy="$(rcopies "$w/home/recover" | grep -e '-ok\.lean$' | head -1)"; [ -n "$copy" ] && break; sleep 0.1
       done
-      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      sleep 0.5; pid="$(cat "$w/app.pid" 2>/dev/null)"
       [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
-      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)"
-      modes="$(stat -f %Lp "$w/home/recover" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
-      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj" ] || [ "$modes" != 700/600 ] || grep -q unsaved "$w/proj/ok.lean"; then
+      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean)"
+      modes="$(stat -f %Lp "$w/home/recover" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$(dirname "$copy")")/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj" ] || [ "$modes" != 700/700/600 ] || grep -q unsaved "$w/proj/ok.lean"; then
         echo "app-flows: FAIL (recover: copy '$copy', pid '$pid', in the project folder '$inproj', modes $modes)"; fail=1
       elif run recover_offer "$w/proj" "$renv" tests/fixtures/ok.lean; then
-        if [ -n "$(ls -A "$w/home/recover")" ] || ! grep -q unsaved "$w/proj/ok.lean" || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)" ]; then
-          echo "app-flows: FAIL (recover: after the save, copies '$(ls -A "$w/home/recover")', project '$(ls -A "$w/proj")')"; fail=1
-        else summary="$summary recover:ok"; rm -rf "$w"; fi
+        if [ -n "$(ls -A "$w/home/recover")" ] || ! grep -q unsaved "$w/proj/ok.lean" || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean)" ]; then
+          echo "app-flows: FAIL (recover: after the save, left in the recovery folder '$(ls -AR "$w/home/recover")', project '$(ls -A "$w/proj")')"; fail=1
+        else summary="$summary recover:ok"; rm -rf "$w" "$w.run"; fi
       fi ;;
     books)  # Open in Scratchpad: a bundled book's code block into the Scratchpad beside a Lean file, then its Run
       # button runs it (Enter does not); on tests/fixtures/web/book-page.html, and on a page of the built Theorem
@@ -1221,7 +1247,7 @@ PY
       books_refused ;;
     library)  # the Library on a local file:// source (nothing from the network): Get (licence refused, then
       # accepted), trust on Get, Update, Remove, a link-only item; the folders, the trust file, the browser log
-      w="$(mktemp -d /tmp/ideil-app-library.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/src" "$w/work" "$w/lib"
+      w="$(mktemp -d /tmp/ideil-app-library.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/src" "$w/work" "$w/work.run" "$w/lib"
       lv="$(sed -n 's/.*:v//p' lean-toolchain)"; gq() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$w/src" -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
       printf 'import Lake\nopen Lake DSL\npackage book\n' > "$w/src/lakefile.lean"; printf 'leanprover/lean4:v%s\n' "$lv" > "$w/src/lean-toolchain"
       printf 'example : 1 + 1 = 2 := rfl\n' > "$w/src/C01.lean"
@@ -1229,11 +1255,11 @@ PY
       printf 'example : 2 + 2 = 4 := rfl\n' > "$w/src/C02.lean"; gq add . && gq commit -qm two && gq tag "v$lv"; c2="$(gq rev-parse HEAD)"
       printf '[book]\ntitle = The Book\nauthors = A. Author\nkind = get\nlicence = MIT\nsource = file://%s/src\npage = https://example.invalid/book\nref = start\ncommit = %s\nupdate-tag = v{lean}\nsize = tiny\n\n[notes]\ntitle = Some Notes\nauthors = B. Author\nkind = link\nlicence = none stated\npage = https://example.invalid/notes\n' "$w" "$c1" > "$w/catalogue.txt"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : > "$w/opened.txt"; : > "$w/trust"
-      sed -e "s|@C1@|${c1:0:7}|g" -e "s|@C2@|${c2:0:7}|g" -e "s|@LIB@|$w/lib|g" tests/gui/library_local.txt > "$w/work/library_local.txt"
+      sed -e "s|@C1@|${c1:0:7}|g" -e "s|@C2@|${c2:0:7}|g" -e "s|@LIB@|$w/lib|g" tests/gui/library_local.txt > "$w/work.run/library_local.txt"
       if run library_local "$w/work" "IDEIL_ENGINE=off IDEIL_LIBRARY=$w/lib IDEIL_LIBRARY_CATALOGUE=$w/catalogue.txt IDEIL_TRUST=$w/trust IDEIL_TRASH=off IDEIL_OPEN_URL=$w/open.sh APP_FLOWS_LIBRARY_OPENED=$w/opened.txt" "$w/work"; then
         left="$(ls -A "$w/lib")"; opened="$(cat "$w/opened.txt")"
         if [ -z "$left" ] && [ "$opened" = "https://example.invalid/notes" ] && [ ! -s "$w/trust" ]; then
-          summary="$summary library:get-trust-update-remove"; rm -rf "$w"
+          summary="$summary library:get-trust-update-remove"; rm -rf "$w" "$w.run"
         else echo "app-flows: FAIL (library: left in the Library '$(echo $left)', browser '$(echo $opened)', trust '$(cat "$w/trust")')"; fail=1; fi
       fi ;;
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
@@ -1242,19 +1268,19 @@ PY
       w="$(mktemp -d /tmp/ideil-app-recover.XXXXXX)"; mkdir -p "$w/proj" "$w/T"; chmod 700 "$w/T"
       rdir="$(cd "$w/T" && pwd -P)/ideil-recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on TMPDIR=$w/T"; unset_=""
       if [ "$f" = recover-off ]; then renv="$renv IDEIL_HOME=off"; else unset_=HOME; fi
-      GUI_DRIVE_UNSET="$unset_" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
+      GUI_DRIVE_PIDFILE="$w/app.pid" GUI_DRIVE_UNSET="$unset_" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
         GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" bash scripts/gui-drive.sh tests/gui/recover_edit.txt tests/fixtures/ok.lean \
         >/dev/null 2>&1 &
       drive=$!; copy=""
       for _ in $(seq 1 300); do
-        copy="$(ls "$rdir/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+        copy="$(rcopies "$rdir" | grep -e '-ok\.lean$' | head -1)"; [ -n "$copy" ] && break; sleep 0.1
       done
-      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      sleep 0.5; pid="$(cat "$w/app.pid" 2>/dev/null)"
       [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
-      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)"
+      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean)"
       inhome="$(find "$HOME" -name '*-ok.lean' 2>/dev/null)"; intmp="$(ls -d /tmp/ideil-recover* 2>/dev/null)"
-      modes="$(stat -f %Lp "$rdir" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
-      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj$inhome$intmp" ] || [ "$modes" != 700/600 ] \
+      modes="$(stat -f %Lp "$rdir" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$(dirname "$copy")")/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj$inhome$intmp" ] || [ "$modes" != 700/700/600 ] \
           || grep -q unsaved "$w/proj/ok.lean"; then
         echo "app-flows: FAIL ($f: copy '$copy', pid '$pid', in the project folder '$inproj', home '$inhome', /tmp '$intmp', modes $modes)"
         fail=1
@@ -1262,9 +1288,9 @@ PY
         export GUI_DRIVE_UNSET="$unset_"
         if run recover_offer_nohome "$w/proj" "$renv" tests/fixtures/ok.lean; then
           if [ -n "$(ls -A "$rdir")" ] || ! grep -q unsaved "$w/proj/ok.lean" \
-              || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)" ]; then
+              || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean)" ]; then
             echo "app-flows: FAIL ($f: after the save, copies '$(ls -A "$rdir")', project '$(ls -A "$w/proj")')"; fail=1
-          else summary="$summary $f:ok"; rm -rf "$w"; fi
+          else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
         fi
         unset GUI_DRIVE_UNSET
       fi ;;
@@ -1272,8 +1298,8 @@ PY
       # (tests/gui/save_conflict.txt): the runner deletes ok.lean once the tab has unsaved text, makes another file
       # at its name once the tab said it is gone, and reads the file while the dialog's Cancel holds
       w="$(mktemp -d /tmp/ideil-app-saveconflict.XXXXXX)"; mkdir -p "$w/proj"; printf 'precious\n' > "$w/proj/made.lean"
-      sed "s|@DIR@|$w/proj|g" tests/gui/save_conflict.txt > "$w/proj/save_conflict.txt"
-      log="$w/proj/gui.log"; : > "$log"
+      mkdir -p "$w/proj.run"; sed "s|@DIR@|$w/proj|g" tests/gui/save_conflict.txt > "$w/proj.run/save_conflict.txt"
+      log="$w/proj.run/gui.log"; : > "$log"
       # seen <text> [n]: wait (bounded) until the flow's log has the line (n times)
       seen() { for _ in $(seq 1 400); do [ "$(grep -cF "$1" "$log" 2>/dev/null)" -ge "${2:-1}" ] && return 0; sleep 0.05; done; return 1; }
       ( seen "expect ok: dirty = true" && rm -f "$w/proj/ok.lean" \
@@ -1286,27 +1312,27 @@ PY
         if [ "$(cat "$w/after-cancel" 2>/dev/null)" != "external text" ] || ! grep -q "^-- mine" "$w/proj/ok.lean" \
             || [ "$(cat "$w/after-replace-cancel" 2>/dev/null)" != "precious" ] || ! grep -q "^def fresh := 7$" "$w/proj/made.lean"; then
           echo "app-flows: FAIL ($f: after Cancel '$(cat "$w/after-cancel" 2>/dev/null)' / '$(cat "$w/after-replace-cancel" 2>/dev/null)', at the end '$(head -1 "$w/proj/ok.lean")' / '$(head -1 "$w/proj/made.lean")')"; fail=1
-        else summary="$summary $f:ok"; rm -rf "$w"; fi
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
       # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
       # app ends); the next start restores all three with their notices, and the file on disk is untouched
       w="$(mktemp -d /tmp/ideil-app-hotexit.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
       edit=hotexit_edit; [ "$f" = hotexit-quit ] && edit=hotexit_quit
-      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
+      GUI_DRIVE_PIDFILE="$w/app.pid" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
         bash scripts/gui-drive.sh "tests/gui/$edit.txt" tests/fixtures/ok.lean >/dev/null 2>&1 &
       drive=$!; n=0; pid="(quit)"
       # copies: the recovery folder's files but a write's temporary file and a refused copy
-      copies() { ls "$w/home/recover/" 2>/dev/null | grep -cv -e '\.tmp$' -e '\.bad$'; }
+      copies() { rcopies "$w/home/recover" | grep -c .; }
       if [ "$f" = hotexit ]; then
         for _ in $(seq 1 300); do n="$(copies)"; [ "$n" -ge 3 ] && break; sleep 0.1; done
-        sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"; [ -n "$pid" ] && kill -9 "$pid"
+        sleep 0.5; pid="$(cat "$w/app.pid" 2>/dev/null)"; [ -n "$pid" ] && kill -9 "$pid"
       fi
       wait "$drive" 2>/dev/null; n="$(copies)"
       if [ "$n" != 3 ] || [ -z "$pid" ] || grep -q "kept by hot exit" "$w/proj/ok.lean"; then
-        echo "app-flows: FAIL ($f: $n copies, pid '$pid', file '$(head -1 "$w/proj/ok.lean")', log $w/proj/gui.log)"; fail=1
+        echo "app-flows: FAIL ($f: $n copies, pid '$pid', file '$(head -1 "$w/proj/ok.lean")', log $w/proj.run/gui.log)"; fail=1
       elif run hotexit_restore "$w/proj" "$renv" tests/fixtures/ok.lean; then
-        summary="$summary $f:ok"; rm -rf "$w"
+        summary="$summary $f:ok"; rm -rf "$w" "$w.run"
       fi
       # hotexit-quit also: the close button and the menu's Quit ask when a copy could not be written (a recovery
       # folder at mode 0500; a file whose name ends in a blank), and the files on disk stay as they were
@@ -1316,17 +1342,112 @@ PY
         if run hotexit_nocopy "$w/proj" "$renv" tests/fixtures/ok.lean; then
           if ! cmp -s tests/fixtures/ok.lean "$w/proj/ok.lean"; then
             echo "app-flows: FAIL ($f nocopy: the file changed)"; fail=1
-          else summary="$summary $f-nocopy:ok"; chmod 700 "$w/home/recover"; rm -rf "$w"; fi
+          else summary="$summary $f-nocopy:ok"; chmod 700 "$w/home/recover"; rm -rf "$w" "$w.run"; fi
         else chmod 700 "$w/home/recover"; fi
         w="$(mktemp -d /tmp/ideil-app-hotexit-noname.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
         cp tests/fixtures/ok.lean "$w/src/notes.lean "; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
         if run hotexit_noname "$w/proj" "$renv" "$w/src/notes.lean "; then
-          if [ -n "$(ls -A "$w/home/recover" 2>/dev/null)" ]; then
-            echo "app-flows: FAIL ($f noname: copies '$(ls -A "$w/home/recover")')"; fail=1
-          else summary="$summary $f-noname:ok"; rm -rf "$w"; fi
+          if [ -n "$(rcopies "$w/home/recover")" ]; then
+            echo "app-flows: FAIL ($f noname: copies '$(rcopies "$w/home/recover")')"; fail=1
+          else summary="$summary $f-noname:ok"; rm -rf "$w" "$w.run"; fi
         fi
       fi
       ;;
+    system-quit)  # the system's quit request (the Dock's Quit, a log-out) as the app's own Quit Application Apple event
+      # from the test-only c/ideil_selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
+      # once the runner sees the flow's state): a clean window quits at once (tests/gui/system_quit_clean.txt), unsaved
+      # text with copies on hot-exits with its copy kept (system_quit_dirty.txt), and with copies off the quit dialog
+      # opens and the app stays until its Discard (system_quit_ask.txt)
+      w="$(mktemp -d /tmp/ideil-app-sysquit.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      if ! cc -Werror -dynamiclib -framework CoreServices -o "$w/selfquit.dylib" c/ideil_selfquit.c 2>"$w/cc.log"; then
+        echo "app-flows: FAIL ($f: the test library did not build: $(tail -3 "$w/cc.log"))"; fail=1
+      else
+        # sysquit <case> <flow> <state line> <env>: the flow run with the library, the trigger made once gui.log shows
+        # <state line>; prints gui-drive's exit code and its output in <case>.out
+        sysquit() {
+          local c="$1" flow="$2" line="$3" env="$4" drive code
+          mkdir -p "$w/$c"
+          GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/$c/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $env \
+DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w/$c/selfquit.log" \
+            bash scripts/gui-drive.sh "tests/gui/$flow.txt" tests/fixtures/ok.lean >"$w/$c.out" 2>&1 &
+          drive=$!
+          for _ in $(seq 1 1200); do grep -q "^expect ok: $line" "$w/$c/proj.run/gui.log" 2>/dev/null && break; sleep 0.1; done
+          touch "$w/$c/fire"; wait "$drive"; code=$?; echo "$code"
+        }
+        r1="$(sysquit clean system_quit_clean "dirty = false" "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/clean/home")"
+        r2="$(sysquit dirty system_quit_dirty "dirty = true" "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/dirty/home")"
+        r3="$(sysquit ask system_quit_ask "dirty = true" "IDEIL_ENGINE=off IDEIL_RECOVERY=off")"
+        never="  not run: expect 60000 tab = still-running-after-the-quit-request"
+        kept=""; for c in $(rcopies "$w/dirty/home/recover"); do grep -q '^-- kept through the system.s quit' "$c" && kept="$c"; done
+        if [ "$r1" != 4 ] || ! grep -qx "$never" "$w/clean.out" || ! grep -q "sent, status 0" "$w/clean/selfquit.log"; then
+          echo "app-flows: FAIL ($f clean: exit $r1, $(tail -2 "$w/clean.out" | tr '\n' ' '), $(cat "$w/clean/selfquit.log" 2>/dev/null))"; fail=1
+        elif [ "$r2" != 4 ] || ! grep -qx "$never" "$w/dirty.out" || [ -z "$kept" ] || cmp -s "$w/dirty/proj/ok.lean" /dev/null \
+            || grep -q "kept through" "$w/dirty/proj/ok.lean"; then
+          echo "app-flows: FAIL ($f dirty: exit $r2, copy '$kept', $(tail -2 "$w/dirty.out" | tr '\n' ' '))"; fail=1
+        elif [ "$r3" != 0 ] || ! grep -q "sent, status 0" "$w/ask/selfquit.log" || grep -q "asked about" "$w/ask/proj/ok.lean"; then
+          echo "app-flows: FAIL ($f ask: exit $r3, $(tail -3 "$w/ask.out" | tr '\n' ' '), log $w/ask/proj.run/gui.log)"; fail=1
+        else summary="$summary $f:clean-quits,dirty-kept,asks"; rm -rf "$w"; fi
+      fi ;;
+    quit-names)  # two unsaved files whose names differ only in their middle, in the window of the smallest width:
+      # the quit dialog draws each row of its list as one line, the two rows apart, each showing where the names
+      # differ (tests/gui/quit_names_apart.txt)
+      w="$(mktemp -d /tmp/ideil-app-quit-names.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home"
+      n1="$(printf 'a%.0s' $(seq 30))X$(printf 'b%.0s' $(seq 30)).lean"; n2="${n1/X/Y}"
+      printf 'def a := 1\n' > "$w/$n1"; printf 'def b := 2\n' > "$w/$n2"
+      run quit_names_apart "$w/proj" "IDEIL_ENGINE=off IDEIL_RECOVERY=off IDEIL_HOME=$w/home" \
+        "$w/$n1" "$w/$n2" && rm -rf "$w" ;;
+    quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved and IDEiL quits,
+      # the Scratchpad input's recovery copy the only one left, and the next start restores the input
+      # (tests/gui/quit_save_all.txt, tests/gui/quit_save_all_restore.txt); then with recovery copies on and their folder not
+      # writable, the Scratchpad's input asked about alone after Save All (tests/gui/quit_save_all_nocopy.txt); then with
+      # recovery copies off, likewise (tests/gui/quit_save_all_input_off.txt); then with one file read-only: the other
+      # saved, IDEiL stays open
+      # and names the file (tests/gui/quit_save_all_one_fails.txt). After each app exited, the runner reads the disk.
+      w="$(mktemp -d /tmp/ideil-app-quit-save.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home"
+      printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"
+      # (recovery copies on, and askToSaveOnQuit = on so that the quit asks)
+      printf 'version = 1\naskToSaveOnQuit = on\n' > "$w/home/config"
+      if run quit_save_all "$w/proj" \
+          "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home IDEIL_CONFIG=$w/home/config APP_FLOWS_DIR=$w/proj" \
+          "$w/a.lean" "$w/b.lean"; then
+        if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
+            [ "$(cat "$w/proj/b.lean")" != "-- saved toodef b := 2" ]; then
+          echo "app-flows: FAIL ($f: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
+        elif [ "$(rcopies "$w/home/recover" | grep -c .)" != 1 ] ||
+            ! grep -q '^kind = scratch$' $(rcopies "$w/home/recover") || ! grep -q '^#eval 6 \* 7$' $(rcopies "$w/home/recover"); then
+          echo "app-flows: FAIL ($f: the copies after the quit are not the input's alone: $(rcopies "$w/home/recover" | tr '\n' ' '))"; fail=1
+        elif ! run quit_save_all_restore "$w/proj" \
+            "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home IDEIL_CONFIG=$w/home/config APP_FLOWS_DIR=$w/proj" \
+            "$w/a.lean" "$w/b.lean"; then
+          :
+        else
+          summary="$summary $f:saved"; rm -rf "$w" "$w.run"
+          w="$(mktemp -d /tmp/ideil-app-quit-save-nocopy.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home/recover"
+          chmod 500 "$w/home/recover"
+          if run quit_save_all_nocopy "$w/proj" "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home APP_FLOWS_DIR=$w/proj" \
+              tests/fixtures/ok.lean; then
+            if [ "$(head -1 "$w/proj/ok.lean")" != "-- saved although no copy could be written$(head -1 tests/fixtures/ok.lean)" ] ||
+                [ "$(tail -n +2 "$w/proj/ok.lean")" != "$(tail -n +2 tests/fixtures/ok.lean)" ]; then
+              echo "app-flows: FAIL ($f nocopy: on disk after the quit: '$(head -1 "$w/proj/ok.lean")')"; fail=1
+            else summary="$summary $f-nocopy:saved"; chmod 700 "$w/home/recover"; rm -rf "$w" "$w.run"; fi
+          else chmod 700 "$w/home/recover"; fi
+          w="$(mktemp -d /tmp/ideil-app-quit-save-off.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
+          if run quit_save_all_input_off "$w/proj" "IDEIL_ENGINE=off IDEIL_RECOVERY=off APP_FLOWS_DIR=$w/proj" \
+              tests/fixtures/ok.lean; then
+            if [ "$(head -1 "$w/proj/ok.lean")" != "-- saved with recovery copies off$(head -1 tests/fixtures/ok.lean)" ]; then
+              echo "app-flows: FAIL ($f copies off: on disk after the quit: '$(head -1 "$w/proj/ok.lean")')"; fail=1
+            else summary="$summary $f-copies-off:saved"; rm -rf "$w" "$w.run"; fi
+          fi
+          w="$(mktemp -d /tmp/ideil-app-quit-save-fails.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
+          printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"; chmod 444 "$w/b.lean"
+          if run quit_save_all_one_fails "$w/proj" "IDEIL_ENGINE=off APP_FLOWS_DIR=$w/proj" "$w/a.lean" "$w/b.lean"; then
+            if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
+                [ "$(cat "$w/proj/b.lean")" != "def b := 2" ]; then
+              echo "app-flows: FAIL ($f one-fails: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
+            else summary="$summary $f-one-fails:ok"; chmod 644 "$w/b.lean" "$w/proj/b.lean"; rm -rf "$w" "$w.run"; fi
+          else chmod 644 "$w/b.lean" "$w/proj/b.lean" 2>/dev/null; fi
+        fi
+      fi ;;
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
       # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or
@@ -1378,7 +1499,7 @@ PY
         if run trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
           wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
           if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
-            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; [ "$fail" = 0 ] && rm -rf "$w"
+            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; [ "$fail" = 0 ] && rm -rf "$w" "$w.run"
           else echo "app-flows: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
         else wait "$sp"; fi
       fi
@@ -1386,7 +1507,7 @@ PY
       # serves and shows no site (Blueprint: Open leads to the prompt); after Trust (by mouse) the site is served and shown
       w="$(bpproj)"; : > "$w/trust-empty"
       if run trust_site "$w/proj" "$(bpenv "$w") IDEIL_TRUST=$w/trust-empty" tests/fixtures/blueprint/A.lean; then
-        summary="$summary trust:site-refused-then-served"; rm -rf "$w"; fi
+        summary="$summary trust:site-refused-then-served"; rm -rf "$w" "$w.run"; fi
       ;;
     hostile)  # the trust audit: the hostile project of tests/gui/hostile-project.sh (a lakefile, a Lean file, git's
       # configuration and hooks, a blueprint and a figure that reach outside, links out of the tree, files named like
@@ -1519,7 +1640,7 @@ PY
         done
         summary="$summary hostile-detectors:$(echo $fired | tr ' ' ',')"
       fi
-      [ "$fail" = 0 ] && rm -rf "$w"
+      [ "$fail" = 0 ] && rm -rf "$w" "$w.run"
       fi ;;
     trust-fsmonitor)  # workspace trust and a repository's own configuration: a repository whose core.fsmonitor names a
       # program that writes a marker (a plain `git status` there writes it: the fixture is live). Restricted (an empty
@@ -1545,14 +1666,14 @@ PY
             echo "app-flows: FAIL (trust-fsmonitor restricted: git calls $gitcalls, monitor '$(cat "$w/marks/fsmonitor" 2>/dev/null)')"; fail=1
           elif run trust_fsmonitor_trusted "$w/repo" "$fenv IDEIL_TRUST=$w/trust" "$w/repo" "$w/src/README.md"; then
             if [ -s "$w/git.log" ] && [ ! -e "$w/marks/fsmonitor" ]; then
-              summary="$summary trust-fsmonitor:restricted-no-git,trusted-git($(wc -l < "$w/git.log" | tr -d ' '))-no-monitor"; rm -rf "$w"
+              summary="$summary trust-fsmonitor:restricted-no-git,trusted-git($(wc -l < "$w/git.log" | tr -d ' '))-no-monitor"; rm -rf "$w" "$w.run"
             else echo "app-flows: FAIL (trust-fsmonitor trusted: git calls $(wc -l < "$w/git.log" 2>/dev/null), monitor '$(cat "$w/marks/fsmonitor" 2>/dev/null)')"; fail=1; fi
           fi
         fi
       fi ;;
     bidi)  # SECURITY S-10: bidirectional and invisible characters shown as markers, one Problems row
       w="$(mktemp -d /tmp/ideil-app-bidi.XXXXXX)"
-      run bidi_markers "$w" "IDEIL_ENGINE=off" tests/fixtures/bidi.lean && rm -rf "$w" ;;
+      run bidi_markers "$w" "IDEIL_ENGINE=off" tests/fixtures/bidi.lean && rm -rf "$w" "$w.run" ;;
     bundle-books)  # the bundled Reference offline in a bundle's own app: the listing, a link inside, the page
       # path, no request leaving the local server, Open in Scratchpad, the tutorials link to the browser, the
       # Library's rows; the browser log holds exactly the tutorials' address
@@ -1565,7 +1686,7 @@ PY
         export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
         if run bundle_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_OPEN_URL=$w/open.sh BOOKS_OPENED=$w/opened.txt" tests/fixtures/ok.lean; then
           opened="$(cat "$w/opened.txt")"
-          if [ "$opened" = "https://lean-lang.org/doc/tutorials/4.36.0/" ]; then rm -rf "$w"
+          if [ "$opened" = "https://lean-lang.org/doc/tutorials/4.36.0/" ]; then rm -rf "$w" "$w.run"
           else echo "app-flows: FAIL (bundle-books: the browser got '$(echo $opened)', want the tutorials' address once)"; fail=1; fi
         fi
         unset GUI_DRIVE_BIN
@@ -1580,7 +1701,7 @@ PY
       else
         w="$(mktemp -d /tmp/ideil-app-bundle-proved.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
-        run proved_chapter_bundle "$w" "IDEIL_ENGINE=off IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w"
+        run proved_chapter_bundle "$w" "IDEIL_ENGINE=off IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w" "$w.run"
         unset GUI_DRIVE_BIN
       fi ;;
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
@@ -1677,7 +1798,7 @@ PY
           fail=1; ok=0
         fi
       else ok=0; fi
-      [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal; the project's toolchain once trusted: at launch, mid-session; IDEiL's own after Stop Trusting)"; rm -rf "$w"; }
+      [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal; the project's toolchain once trusted: at launch, mid-session; IDEiL's own after Stop Trusting)"; rm -rf "$w" "$w.run"; }
       unset GUI_DRIVE_BIN ;;
     bundle-codesite)  # the generated blueprint site from a bundle's own generator: a built copy of the autobp
       # fixture (no VersoBlueprint), trusted, no IDEIL_BLUEPRINT_GENERATOR, the bundle's files in a folder not named
@@ -1706,7 +1827,7 @@ PY
         if [ -s "$w/dot.log" ]; then echo "app-flows: FAIL (bundle-codesite: a dot was called: $(head -1 "$w/dot.log"))"; fail=1; ok=0; fi
         if find "$w/proj" -name vbp -o -name VersoBlueprint | grep -q .; then echo "app-flows: FAIL (bundle-codesite: a VersoBlueprint in the project)"; fail=1; ok=0; fi
         unset GUI_DRIVE_UNSET GUI_DRIVE_BIN
-        [ $ok = 1 ] && rm -rf "$w"
+        [ $ok = 1 ] && rm -rf "$w" "$w.run"
       fi ;;
     *) echo "app-flows: unknown flow $f"; fail=1 ;;
   esac

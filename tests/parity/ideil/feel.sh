@@ -108,7 +108,7 @@ drive() {
     GUI_DRIVE_ENV="$env_base ${FEEL_ENV:-} ${RUN_ENV:-} IDEIL_GUI_INJECT=$work/inject.txt" bash scripts/gui-drive.sh "$script" "$file" \
     >"$work/drive.out" 2>&1)
   wait
-  grep -E '^(ft|ftc|ftk|fwh|fi|ft-clock|ft-pace) ' "$work/gui.log" > "$out/$name.trace"
+  grep -E '^(ft|ftc|ftk|fwh|fi|ft-clock|ft-pace) ' "$work.run/gui.log" > "$out/$name.trace"
   python3 -I "$root/scripts/trace-stats.py" --json "$out/$name.trace" > "$out/$name.json"
   echo "feel-baseline: $name: $(tail -1 "$work/drive.out"), $(grep -c '^ft ' "$out/$name.trace") frames"
 }
@@ -170,7 +170,7 @@ notches_at() { sleep "${PANE_SETTLE:-6}"; for i in 1 2 3 4; do echo "wheel $1 $2
 # cursor_at <file>: CX, CY: a point in the completion list, under the caret the script's `probe cursorpt` printed
 # into the run's log (waited for up to 40 s; the editor's middle when it never came).
 cursor_at() {
-  local log l i; log="$(dirname "$1")/gui.log"
+  local log l i; log="$(dirname "$1").run/gui.log"
   for i in $(seq 1 400); do l="$(grep -a -m1 "^probe cursorpt" "$log" 2>/dev/null)"; [ -n "$l" ] && break; sleep 0.1; done
   set -- ${l#probe cursorpt}; CX=$(( ${1:-440} + 60 )); CY=$(( ${2:-240} + 60 ))
 }
@@ -186,13 +186,13 @@ pane_build_tp60_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 16.667 "$1"; }
 # target_at <file> <name>: TX, TY: the centre of the named target the script's `probe target <name>` printed into the
 # run's log (waited for up to 90 s; the editor's middle when it never came).
 target_at() {
-  local log l i; log="$(dirname "$1")/gui.log"
+  local log l i; log="$(dirname "$1").run/gui.log"
   for i in $(seq 1 900); do l="$(grep -a -m1 "^probe target $2" "$log" 2>/dev/null)"; [ -n "$l" ] && break; sleep 0.1; done
   set -- ${l#probe target $2}; TX=$(( ${1:-500} + ${3:-0} / 2 )); TY=$(( ${2:-300} + ${4:-0} / 2 ))
 }
 # ready_at <file>: waits (up to 90 s) for the `probe mode` line the script prints once its surface is ready.
 ready_at() {
-  local log i; log="$(dirname "$1")/gui.log"
+  local log i; log="$(dirname "$1").run/gui.log"
   for i in $(seq 1 900); do grep -a -q "^probe mode" "$log" 2>/dev/null && return; sleep 0.1; done
 }
 # pane_outline_lines <file> and the swipes: over the OUTLINE section's rows (the side bar's lower half).

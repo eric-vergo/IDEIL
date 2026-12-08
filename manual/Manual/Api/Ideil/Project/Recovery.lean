@@ -23,9 +23,26 @@ shortTitle := "Project.Recovery"
 {ref "arch-project"}[Project Services], {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Recovery"}[Recovery copy places]:
-`dirFrom_eq_some_iff`, `dir_some`, `fileName_one_component`
+`dirFrom_eq_some_iff`, `fileName_one_component`, `root_some`
 
 {apiModule Ideil.Project.Recovery}
+
+# Types
+%%%
+tag := "api-Ideil.Project.Recovery-types"
+%%%
+
+{apiDecl Ideil.Project.Recovery.IdLock}
+
+{apiDecl Ideil.Project.Recovery.IdState}
+
+{apiDecl Ideil.Project.Recovery.IdMiss}
+
+{apiDecl Ideil.Project.Recovery.Instance}
+
+{apiDecl Ideil.Project.Recovery.Held}
+
+{apiDecl Ideil.Project.Recovery.Ours}
 
 # Definitions
 %%%
@@ -56,15 +73,119 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.tempDir}
 
+{apiDecl Ideil.Project.Recovery.inTemp}
+
+{apiDecl Ideil.Project.Recovery.root}
+
+{apiDecl Ideil.Project.Recovery.hexLowerChar}
+
+{apiDecl Ideil.Project.Recovery.goodHostId}
+
+{apiDecl Ideil.Project.Recovery.hostIdOf}
+
+{apiDecl Ideil.Project.Recovery.hostRef}
+
+{apiDecl Ideil.Project.Recovery.idFileOverride}
+
+{apiDecl Ideil.Project.Recovery.idFile}
+
+{apiDecl Ideil.Project.Recovery.randomHostId}
+
+{apiDecl Ideil.Project.Recovery.readHostId}
+
+{apiDecl Ideil.Project.Recovery.idLockName}
+
+{apiDecl Ideil.Project.Recovery.isIdLeftover}
+
+{apiDecl Ideil.Project.Recovery.withIdLock}
+
+{apiDecl Ideil.Project.Recovery.writeId}
+
+{apiDecl Ideil.Project.Recovery.idState}
+
+{apiDecl Ideil.Project.Recovery.idRounds}
+
+{apiDecl Ideil.Project.Recovery.IdMiss.text}
+
+{apiDecl Ideil.Project.Recovery.idStepLocked}
+
+{apiDecl Ideil.Project.Recovery.storedHostIdWhy}
+
+{apiDecl Ideil.Project.Recovery.storedHostId}
+
+{apiDecl Ideil.Project.Recovery.hostIdFrom}
+
+{apiDecl Ideil.Project.Recovery.unreadUuid}
+
+{apiDecl Ideil.Project.Recovery.hostId}
+
+{apiDecl Ideil.Project.Recovery.procStart}
+
+{apiDecl Ideil.Project.Recovery.instancePrefix}
+
+{apiDecl Ideil.Project.Recovery.Instance.name}
+
+{apiDecl Ideil.Project.Recovery.plainDigits}
+
+{apiDecl Ideil.Project.Recovery.Instance.ofName?}
+
+{apiDecl Ideil.Project.Recovery.Instance.foreignTo}
+
+{apiDecl Ideil.Project.Recovery.endedRef}
+
+{apiDecl Ideil.Project.Recovery.Instance.alive}
+
+{apiDecl Ideil.Project.Recovery.selfRef}
+
+{apiDecl Ideil.Project.Recovery.self}
+
 {apiDecl Ideil.Project.Recovery.dir}
 
-{apiDecl Ideil.Project.Recovery.inTemp}
+{apiDecl Ideil.Project.Recovery.heldRef}
+
+{apiDecl Ideil.Project.Recovery.heldCurrent}
+
+{apiDecl Ideil.Project.Recovery.ensureRoot}
+
+{apiDecl Ideil.Project.Recovery.reheldRef}
+
+{apiDecl Ideil.Project.Recovery.takeReheld}
+
+{apiDecl Ideil.Project.Recovery.heldRemoved}
+
+{apiDecl Ideil.Project.Recovery.hold}
+
+{apiDecl Ideil.Project.Recovery.heldFor}
+
+{apiDecl Ideil.Project.Recovery.writeHeld}
+
+{apiDecl Ideil.Project.Recovery.readHeld}
+
+{apiDecl Ideil.Project.Recovery.removeHeld}
+
+{apiDecl Ideil.Project.Recovery.foreignCopy}
+
+{apiDecl Ideil.Project.Recovery.ours?}
+
+{apiDecl Ideil.Project.Recovery.Ours.remove}
+
+{apiDecl Ideil.Project.Recovery.Ours.removeDir}
+
+{apiDecl Ideil.Project.Recovery.Ours.writeDurable}
+
+{apiDecl Ideil.Project.Recovery.Ours.renameExclusive}
+
+{apiDecl Ideil.Project.Recovery.removeCopyFile}
+
+{apiDecl Ideil.Project.Recovery.releaseOwn}
 
 {apiDecl Ideil.Project.Recovery.canonicalOf}
 
 {apiDecl Ideil.Project.Recovery.pathCache}
 
 {apiDecl Ideil.Project.Recovery.path?}
+
+{apiDecl Ideil.Project.Recovery.startOver}
 
 {apiDecl Ideil.Project.Recovery.ensureDir}
 
@@ -79,6 +200,14 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.scratchName}
 
 {apiDecl Ideil.Project.Recovery.isCopyName}
+
+{apiDecl Ideil.Project.Recovery.oddLogged}
+
+{apiDecl Ideil.Project.Recovery.oddFolders}
+
+{apiDecl Ideil.Project.Recovery.copyFolders}
+
+{apiDecl Ideil.Project.Recovery.restorableFolders}
 
 {apiDecl Ideil.Project.Recovery.readHead}
 
@@ -101,5 +230,27 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.stampOf}
 
 {apiDecl Ideil.Project.Recovery.orphan?}
+
+{apiDecl Ideil.Project.Recovery.markerOf}
+
+{apiDecl Ideil.Project.Recovery.markerMaxBytes}
+
+{apiDecl Ideil.Project.Recovery.markName}
+
+{apiDecl Ideil.Project.Recovery.markLine}
+
+{apiDecl Ideil.Project.Recovery.readMarker}
+
+{apiDecl Ideil.Project.Recovery.writeMarker}
+
+{apiDecl Ideil.Project.Recovery.markDiscarded}
+
+{apiDecl Ideil.Project.Recovery.isMarked}
+
+{apiDecl Ideil.Project.Recovery.leftovers}
+
+{apiDecl Ideil.Project.Recovery.placeKey}
+
+{apiDecl Ideil.Project.Recovery.secondName}
 
 {apiDecl Ideil.Project.Recovery.loadFor}

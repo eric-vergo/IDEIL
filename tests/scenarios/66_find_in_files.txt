@@ -31,7 +31,7 @@ shot scenario-66-search-rows
 key Down Enter
 expect_row -1 Ln 2, Col 4
 # Replace in Files from the palette: the query (F-3: pre-filled with the last one), the
-# replacement, then the confirmation naming both
+# replacement, then the confirmation naming both; Cancel first, then Replace
 key F1
 type replace in files
 expect Search: Replace in Files…
@@ -41,6 +41,28 @@ expect > needle
 key Enter
 expect Replace needle in files with
 type pin<Enter>
+expect Replace "needle" → "pin": 6 matches in 3 files\?
+# Cancel (Right selects it, Enter runs it): no file and no buffer changes
+key Right Enter
+expect_not Replace "needle"
+expect_not Replaced
+expect needle three
+expect_not pin three
+# (a replace's disk job would have written by now)
+sleep 500
+assert_file $TMP/proj/c.txt one Needle\r\ntwo needle\r\n
+assert_file $TMP/proj/sub/b.lean theorem t : needle = 1 := rfl\n
+assert_file $TMP/proj/a.lean def needle := 1\n-- needle here\n
+# again: the replacement input holds the last one; Enter on the default button replaces
+key F1
+type replace in files
+expect Search: Replace in Files…
+key Enter
+expect > needle
+key Enter
+expect Replace needle in files with
+expect > pin
+key Enter
 expect Replace "needle" → "pin": 6 matches in 3 files\?
 key Enter
 expect Replaced 6 matches in 3 files

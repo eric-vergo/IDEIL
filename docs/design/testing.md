@@ -65,13 +65,20 @@ fresh scratch folder `ideil-home.<random>` in the system's temporary folder, one
 `HOME` for `NSHomeDirectory`, the Caches and Application Support folders and WebKit's data store. What
 needs the real home is passed explicitly: `ELAN_HOME` (and the toolchain's `bin`, below),
 `PYTHONUSERBASE`, `PLAYWRIGHT_BROWSERS_PATH`; `IDEIL_REAL_HOME` keeps the real home for the read-only
-tools. Nested scripts keep the scratch home they got. The shell or Python process that made a scratch
-home removes it when it exits (an `EXIT` trap that calls `ideil_home_done`, `atexit` in Python), by
-the path it recorded when it made it, and removes no other folder: a folder found by its name and age
-may be another run's live home, since a long run's top folder keeps its first time stamp while its
-files change. A script that sets its own `EXIT` trap calls `ideil_home_done` in it;
-`tests/build/home_isolate_test.sh` checks that, and plants a foreign home in a private folder
-(`IDEIL_HOME_ROOT`) that a run must leave.
+tools. Nested scripts keep the scratch home they got. A home records its holder (`.ideil-home-holder`:
+the pid of the shell or Python process that made it and that pid's start time; `.ideil-home-group`: its
+process group when it leads one) and is removed when that process exits (an EXIT trap set when the shell
+has none; `atexit` in Python, only in the process that made it), unless a process it started still runs
+(a descendant of the holder) or a running process's environment names the home (`ps -E`, which shows the
+environment of processes that are not the system's own): a removal under a running child would take its
+settings, trust file and caches away. Such a home is left to the sweep. No run removes another's home:
+`home_isolate.py sweep` (run first by `qa.sh` and `accept.sh`) removes only homes whose holder is gone,
+the pid not running or running with another start time, and that no running process may still use (its
+environment names the home, or it is a member of the recorded group), and keeps every home whose holder
+cannot be told (no record, an empty or unreadable one, one without a start time), which an older
+checkout's run may still use. An age rule was rejected: a long run's home is old and still in use. The script finds its own folder
+before it changes anything (`BASH_SOURCE` in bash, `%x` in zsh) and refuses with status 1 where it
+cannot.
 `open -n` does not pass the shell's environment to the app it starts, so launches through it add the
 `--env` arguments in `IDEIL_OPEN_ISOLATE`. There is no switch to turn the isolation off.
 
@@ -90,13 +97,40 @@ Saved Application State): path, kind, size, modification time and SHA-256. `comp
 and names every added, removed or changed path. It only reads and prints paths, never contents. Its
 self-test (stage `home-guard-selftest`) plants a write, an edit and a removal in a fake home and
 requires each to fail. Separately, each shard of the stub suite runs under a throwaway home that must
-stay empty (`scripts/home-leak-check.sh`).
+stay empty (`scripts/home-leak-check.sh`), and with a `TMPDIR` of its own that must hold no
+`ideil-<digits>-<digits>` folder (`Ideil.Rt.IO.createTempDir`'s) when the shard ends (the gate's
+`stub-suite` step). A Lean test main keeps its trust file and its recovery folder in one scratch folder
+(`scratchRoot`, `LeanTests/Support/Check.lean`), and runs its body in `withScratch`, which removes that
+folder when the main ends, also after a failed check or an error; the gate's `tmp-leak` step runs the
+stub and unit mains on a unit name that names no unit and on a malformed shard, each with a `TMPDIR` of
+its own, and fails when one leaves such a folder. A process that is killed still leaves its one
+folder; the settings writer that the settings files' checks kill on purpose runs before the folder is
+made. The gate compares only the folders of its own `TMPDIR`s and removes only those; the folders other
+runs left in the user's temporary folder are not touched. The same holds for the gate's own tests
+(`--test`): each runs with a private `TMPDIR` (`/tmp/<ID>-gate/tmp-test-<n>`), and the `leftovers`
+step fails when one of those folders holds a temporary folder or a file of one process, or when a
+folder `scripts/gui-drive.sh` recorded is left. The shared per-user temporary folder is not read
+(the alternative, a new file there whose process ended, failed a gate at random when another
+checkout ran its terminal or crash tests at the same time). The terminal harness gives every
+process a test starts a private `TMPDIR` too (`private_tmpdir` in `tests/pty/harness_py.py`: the
+test file's folder under `tests/pty/run_par.py`, else the scratch home's `tmp/`), whatever its
+settings folder; the one test that unsets `TMPDIR` on purpose (the stderr logs without a
+`TMPDIR`, `tests/pty/test_crash.py`) removes what it makes in the shared folder itself.
 
 **Background instances.** With `IDEIL_GUI_BACKGROUND=1`, which `scripts/gui-drive.sh`,
 `scripts/reference-shots.sh` and `tests/gui/golden.sh` set, `c/ideil_gui_bg.m` replaces at load time, through
 the Objective-C runtime:
 
-- the activation methods of `NSApplication` and `NSRunningApplication` by no-ops;
+- the activation methods of `NSApplication` and `NSRunningApplication` by no-ops, and the two
+  methods through which AppKit asks the window server to be in front by its own decision
+  (`_activateWithInfo:` and `_activateUnconditionally`: the request at the end of the launch, and its
+  retry when a window is ordered in after a refusal) by no-ops that count the request. AppKit makes
+  the launch request in every run; when a regular app is frontmost the window server drops it without a
+  line, but when the login window is frontmost (the screen locked) it logs `Denying … the right to be
+  in front`, and AppKit then keeps the refusal and retries it, so the hidden instance's state differs
+  from the usual one. Without the request there is nothing to refuse, and `tests/gui/native_view.sh`
+  fails when the system log shows any front request of its program's pid
+  (`tests/gui/front_requests.py`);
 - the activation policy by Prohibited, always (no Dock tile, no menu bar; an Accessory app started from a
   terminal of the frontmost application is made frontmost for a moment, and the user's keys and the input
   methods then reach it; a watched instance stays Accessory);
@@ -210,10 +244,24 @@ prints nothing.
   first leaves); the engine lanes that build or import Mathlib twice; the Mathlib pty tests (one
   Mathlib process per run); `tests/pty/test_crash.py`, a serial pass after the shards so its signals
   and aborting fixtures never compete with them; `scripts/mathlib-check.sh` under its own lock.
-- **Retries are reported, never silent.** A pty test, an engine lane, a GUI flow or a test binary that
-  fails under parallel load runs once more alone and is named (`pty: retried alone: <id> …`,
-  `ok(retried)`); `accept.sh` reruns a whole check once after the others. A check passes only when
-  that run passes, so a real breakage fails twice.
+- **A pass on a retry is green only for a timing-bound check.** A pty test, an engine lane, a GUI
+  flow, a test binary's stage or an acceptance check that fails beside other work runs once more alone,
+  through one rule (`scripts/retry_rule.py`: the shell runners hand it par.py's job list and summary,
+  the pty runner calls its verdict). When the retry passes, the result is RETRIED, a counted pass, only
+  when every check that failed the first time is a row of `scripts/timing-bound.txt` (runner, check
+  glob, reason: the check asserts only a time, CPU or memory bound, and a test that also checks a state
+  is split so that the bound is a test of its own); otherwise it is FLAKY, a failure of the stage and the
+  run with the first log kept and named. A first run that crashed, was killed by a signal, timed out or
+  ended with another status than the runner's "checks failed" one (`--fail-codes`, default 1) is never
+  RETRIED, whatever `FAIL` lines it printed: the job itself is then among its failed checks. In the pty
+  runner a listed test is RETRIED only when its first run's word is FAIL and each failure in it starts
+  with `load_bound`'s words (`time bound exceeded: `): an error, a dead shard or another assertion is
+  FLAKY. A failed subtest makes its test FAIL (or ERROR) in the pty runner, as in the serial run, and a
+  later failure of the same test is added to its record, never put in its place, so a state check that
+  failed in a subtest still counts when a bound fails after it. A retry that fails again fails. Only the
+  checks that were retried before are retried; the retry is kept for the others because it tells a
+  flaky check (an intermittent defect, to be found) from a broken one. A per-runner allow-list of
+  retried checks was rejected for one list with a reason per row, read by every runner.
 - **Result stamps.** `scripts/tree-stamp.sh` keys a pass on a hash of the working tree's content
   (tracked and untracked files written as a git tree through a scratch index) and of the built
   binaries the checks run, so `accept.sh` and `mac-smoke.sh` do not run a check that already passed on
@@ -252,7 +300,7 @@ launching script goes through sets it: `home-isolate.sh` and `home_isolate.trust
 `IDEIL_TRUST=<scratch home>/.ideil-suite-trust` unless the caller named one, a file that trusts the
 fixture roots (the system's temporary folder, `$TMPDIR` and the checkout under test, each by its real
 path); the Lean test mains
-set `Trust.override` to such a file in a fresh scratch folder (`trustFixtureRoots` in
+set `Trust.override` to such a file in the main's scratch folder (`trustFixtureRoots` in
 `LeanTests/Support/Check.lean`), so an in-process check never reads or writes the user's trust file. A
 test of trust itself names its own file (an empty one for a restricted folder). It is never "trust
 everything", and never a folder outside the temporary folders and the code under test.
@@ -277,7 +325,11 @@ listed in the manual. Three steps assert or act inside pages without any new inp
   (`find`, `button`, `close`).
 
 Probes (`IdeilGui/Probe.lean`) read the state and the composed screen of the last presented frame,
-which the shell keeps in two references; a normal run does no work for them. Page queries
+which the shell keeps in two references; a normal run does no work for them. The module's docstring
+lists every probe key. Three read an open dialog: `overlay` (its title and buttons), `quit-discard`
+(the Tab presses from the selected button to the one that quits without a save) and `dialogrows`
+(the body lines the box shows, as the GUI draws them, so a flow such as
+`tests/gui/quit_names_apart.txt` sees where a long name is cut). Page queries
 (`IdeilGui/WebTest.lean`) go through `c/ideil_gui_webtest.m`, and the answer returns on the web event
 queue, filtered out of the reducer's events; a waiting `expect page` asks again every 150 ms. A state
 dump file per frame was rejected (I/O every frame and a parser in the shell); synthesized key events
@@ -287,8 +339,8 @@ background instance does not have. JavaScript clicks follow the same navigation 
 
 ### Golden images
 
-`tests/gui/golden.sh` drives fixed chrome states (`tests/gui/golden_*mouse.txt` and
-`tests/gui/golden_pane_math.txt`), each shot preceded by an `expect` for the state it shows, so a golden
+`tests/gui/golden.sh` drives fixed chrome states (`tests/gui/golden_*mouse.txt`, among them an input
+method's composition at the caret, and `tests/gui/golden_pane_math.txt`), each shot preceded by an `expect` for the state it shows, so a golden
 never compares a frame still being drawn. The fixture is copied to a fixed path, so the side bar's
 root, the command centre and the status bar's path are the same in every run and need no mask.
 `tests/gui/golden_cmp.py` stores goldens at point resolution (the Retina shot averaged over 2 × 2
@@ -343,12 +395,229 @@ the kinds of oracle. The design choices:
   more; failing again so, each failed check is reported `NOT COMPARABLE` instead of failed. At or
   below that load under the lock, a failure fails the gate. The same rule applies wherever the unit
   runs.
-- A latency bound inside a flow of real processes (the engine suite's) goes through `loadBoundCheck`
-  with the same rule; the functional half of the property is a check of its own, with a wait that
-  does not measure the machine.
-- Waits are by time, not by count of polls, and a terminal scenario's alarm is the larger of 90 s
-  and three times its longest `timeout` step: the alarm guards against hangs, the steps bound the
-  waits.
+- A timing unit gets a measured time only as a `Span` (`LeanTests/Support/Timing.lean`: `Stamp.now`
+  and `Stamp.span`, `timeOf`, `timeOfPure`, `timed`, `timedPure`, `cpuNow`). Its value is private to
+  that module: a test can add, subtract (a span less a longer one is no time), scale, share out over
+  runs and sum spans, take their median, a percentile, the least or the largest; each result is a
+  `Span` again. A span shows only as a `SpanText` (`msText`, `usText`, `msFloatText` and the like:
+  its value rounded to three significant digits), and a `SpanText` goes only into a `Note` (`note!`,
+  an interpolated string; `++`; a `String`), which goes only to a check's detail (`checkNote`, a
+  bound's `detail`) or to standard output (`say`, which returns nothing). Each of `Span`, `Stamp`,
+  `SpanText` and `Note` is the carrier of an `opaque` constant (`NonemptyType`, as Lean's `ST.Ref`):
+  it has no constructor, no field, no recursor and no `casesOn`, and the kernel cannot unfold it. The
+  maps between a value and its number or string are private `opaque` constants of the support module,
+  compiled as the identity (`implemented_by` an `unsafeCast`). **What the types guarantee:** outside
+  the support module no expression whose value depends on a measured time has a type a program can
+  inspect (a `Bool`, a `Nat`, a `String`), except through the support module's comparisons. A
+  comparison of a span, of its text, of a note, or of any value made from them (a difference, the
+  largest of two, a share over runs) does not compile, whatever the operations before it; and no
+  instance written outside the module can decide anything about one: a derived instance (`deriving
+  instance Ord`, `DecidableEq`, `Hashable`, `BEq`, `Repr`, `ToString`, `Inhabited`, `Nonempty`,
+  `TypeName`, `ToExpr`, `ToJson` for any of the four) fails, because the handler looks through the definition and
+  finds no instance of the carrier; `cases`, `match`, a structure update and `Subsingleton` by `rfl`
+  do not elaborate; a decision made with `Classical.propDecidable` does not compile to code; `decide`
+  and `rfl` cannot reduce the carrier. Only the support module compares: `boundCheck` (one bound),
+  `boundCheckAll` (many rows as one check), `Measured.report` (a record's bounds and its slow-run
+  bounds), `loadBoundTime` (a latency bound outside the timing stages), `floorCheck` (the floor of a
+  wait, an ordinary check: load only lengthens a wait). **What the types do not cover** is code that names a private constant of the support module (by
+  its mangled name, from an `elab`) and code the compiler takes from something else than the Lean it
+  reads (`unsafe`, `unsafeCast`, `ptrAddrUnsafe`, an `implemented_by`, `extern` or `csimp`
+  declaration), which reaches a carrier's value past its type: the clock rule on the built environment
+  below refuses both. A failed bound is named
+  `time bound exceeded: <name>`, as the terminal suite's `load_bound` words it, and a state of the
+  same run (a count, a cursor, a text) is an ordinary check of its own; a bound on a count or a size
+  goes through `countBound`. `measureTwice` and `measureTries` measure again while a bound of the last
+  try failed; a state holds only when it held in every try. So the retry rule decides on the checks
+  themselves: a failed `unit-timing` or `gui-timing` stage is RETRIED only when every failed check of
+  its first run carries that prefix (`scripts/timing-bound.txt`), never by the stage's name. Deciding
+  by a list of stage names was rejected: a state check of a timing unit that failed once passed on
+  its retry.
+- **The clock rule on the built environment** (`lake exe ideil-reach clocks`,
+  `LeanTests/Reach/Clocks.lean`, in the reach stage of `scripts/gate.sh` and `scripts/qa.sh`, its plants
+  first: `ideil-reach clocks-selftest`) is the check that decides. It imports the environment `lake
+  build` wrote for each test program's root (each in a process of its own, since each declares `main`)
+  and, together, the test modules no root imports; then it reads every constant that a module of
+  `LeanTests` other than `LeanTests.Support.Timing` declares: the declarations written in the source and
+  every one the elaborator made from them (a `where` helper, a matcher, a lambda, the unsafe twin of a
+  `partial def`, a declaration a macro or an `elab` made, a command elaborated from a string literal).
+  So no macro, `elab`, string or alias hides a use. Each finding is named by the declaration of the
+  source that holds the constant (`World.owners`). Its rules:
+  * **private**: no constant refers to a private constant of the support module
+    (`_private.LeanTests.Support.Timing.0.…`). The coercion from `String` to `Note` unfolds to the public
+    `Note.ofString`, so a note made from a string names none.
+  * **native**: no constant is `unsafe`, carries `implemented_by`, `extern` or `csimp` data (a `csimp`
+    replacement a test module declares, whatever constant it replaces), or refers to `unsafeCast`,
+    `ptrAddrUnsafe`, `lcProof`, `unsafeIO`, `unsafeBaseIO`, `unsafeEIO` or an evaluator of `Lean` (every
+    constant of the toolchain under `Lean` named `evalConst`, `evalConstCheck`, `evalExpr`, `evalExpr'`,
+    `evalDecl` or `evalTerm`), unless `scripts/native-allow.txt` names the module; then no constant of
+    that module refers to a constant whose type names `Span`, `Stamp`, `SpanText` or `Note`, and none of
+    its native code takes a type as a parameter (`overAnyType`: a measured time could instantiate it
+    from another module). The one code
+    Lean makes unsafe by itself in a test module, the run-time constructor index of an inductive type of
+    that module (`I.ctorIdx._impl`, `fun x => getObjTagNat x`, referring to nothing else), is not a
+    finding. A row whose module holds no native code is stale.
+  * **instance**: no constant's type is an instance of a class (any class an imported module declares)
+    for one of the four types, a local instance too.
+  * **clock**: no constant refers to a clock source unless `scripts/clock-allow.txt` names its
+    declaration (file and fully qualified name) with the reason.
+  * **timer**: no constant refers to a timer source (a sleep, a timer, an observer of a task's end:
+    `IO.sleep`, `dbgSleep`, libuv's timers, `IO.hasFinished`, `IO.getTaskState`, `IO.waitAny`) unless
+    `scripts/clock-allow.txt` names its declaration. A sleep in a task beside the work is a timer without
+    a clock read (the task sets a flag after the sleep; the test reads the flag after the work), and so is
+    a task that only spins, raced against the work with an observer, so every such reference outside the
+    support module is named and its reason read. A row that names no declaration with a clock or a timer
+    is stale. A row covers its whole declaration: a second clock or sleep added to a declaration that has
+    a row is not reported, so the reading of a row checks that the declaration holds no other one and
+    takes no time from what its row names.
+  The clock sources come from the environment, not from a list of names: they are every constant, of
+  the toolchain and of IDEiL alike, from which a clock primitive is reachable through values
+  (`ClockSources.of`, `reachingFrom`), whatever its name and whatever its type gives back, and the
+  timer sources are the same for the timer primitives. The search stops at the test modules (each test
+  helper has a row of its own) and at two exclusions, each with its reason (`exclusions`:
+  `Recovery.storedHostIdWhy`, whose pause spaces its tries for a lock and whose count of tries is a time
+  limit of about 0.2 s that matters only while another process holds the lock; it gives back an id or
+  why none is kept, never a reading; `Rt.IO.writeDurable`, whose clock only names its own temporary
+  file).
+  The primitives are a short list. The clock primitives are the constants bound to the C functions that
+  read a clock and give the reading back (the toolchain's `lean_io_mono_ms_now`,
+  `lean_io_mono_nanos_now`, `lean_get_current_time`, `lean_io_get_num_heartbeats`, `lean_io_timeit`,
+  `lean_uv_hrtime`, `lean_uv_uptime`, `lean_uv_getrusage`; IDEiL's `ideil_sys_mono_ns`,
+  `ideil_proc_start_us`, `ideil_proc_sample` and `ideil_native_stamps`), the fields of a toolchain
+  structure whose type is a file time (`IO.FS.Metadata.accessed`, `modified`) and IDEiL's fields of a
+  file time (`Rt.IO.Stat.mtimeSec`, `mtimeNsec`). The timer primitives are the constants bound to
+  `lean_dbg_sleep` and libuv's timer functions, to the observers of a task's end
+  (`lean_io_get_task_state`, `lean_io_wait_any`) and to IDEiL's wait with a time limit
+  (`ideil_pty_poll`). The C functions were found by a call graph of the native code: `objdump -d -r` of
+  the toolchain's `lib/lean/libleanrt.a`, `lib/lean/libleancpp.a` and `lib/libuv.a` and of the objects
+  built from `c/`, the calls read from the branch and page relocations, and every exported function from
+  which a clock of the system (`clock_gettime`, `mach_absolute_time`, `gettimeofday`, `std::chrono`
+  `now`, `uv_hrtime`, `uv_uptime`, `getrusage`, `proc_pidinfo`, `stat`) or a timed wait (`usleep`,
+  `nanosleep`, `poll`, `kevent`, `pthread_cond_timedwait`, `alarm`) is reachable, each read; kept are
+  those that give a reading or a wait's outcome back: a native wait is kept only when its outcome
+  (whether it ended by its time limit) is given back to the caller. Not kept: `lean_task_get` and
+  `lean_io_wait` (they bound a wait of their own), `ideil_gui_begin` and `ideil_gui_init` (a stamp kept
+  for the frame trace), `ideil_sig_install` and `ideil_term_enable_raw` (a handler that waits at the
+  process's exit), `ideil_gui_pace_wait` (the frame's pace: it gives nothing back; the GUI's frame
+  loop is a source already, through its own `IO.monoMsNow`). The graph does not see a reading that one function keeps in memory and another gives back:
+  `ideil_native_stamps` (the event queue's stamps) is listed by hand for that reason. So
+  `Std.Time.Timestamp.since`, `Std.Async.System.getHighResolutionTime` and `getUpTime`,
+  `Std.Async.Sleep.mk` and `wait`, a wait of the product that gives back a `Bool`, an `Option` or a
+  structure (`Rt.IO.runUngated`, `Embedded.waitIdle`, `AutoBlueprint.waitFor`), the GUI's frame loop
+  and a file's identity (`Rt.IO.Stat.fileId`, which holds its modification time) are sources: a test
+  declaration that refers to one has a row (398 rows; a row of this kind says which code it reaches
+  the clock or the timer through).
+  one. The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
+  libuv's modules), so a renamed runtime function fails it. Its plants, each compiled into a module of
+  its own in a scratch folder, never part of the suite (`LeanTests/Reach/ClockPlants.lean`): a private
+  constant of the support module named by its mangled name in an `elab`; an `unsafe` def and an
+  `implemented_by` elaborated from string literals; an `extern`, a hand-written `_unsafe_rec` twin, a
+  `csimp` replacement, an evaluation; an instance and a local instance for the measured types; a clock
+  behind a name, inside an interpolated string, through a macro, `Std.Time`'s wall clock, the runtime's
+  clock, the heartbeats, libuv's clock, `Recovery.procStart`; a file's modification time; a sleeping
+  task as a timer; a listed module that names a measured time; the toolchain's wrappers that the
+  reachability finds (`Timestamp.since`, `getHighResolutionTime`, `getUpTime`, `Sleep.mk` and `wait`),
+  a product wait whose result is no number, the native view's event times, a private declaration, an
+  instance that Lean names, a race of a spinning task against the work (`IO.hasFinished`,
+  `IO.waitAny`), native code over any type in a listed module; a stale row of each list. Each must be
+  reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
+  waits, a `partial def`, an inductive type with data, a `where` helper) must give nothing.
+- **The text rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so in
+  every gate) is the fast first line over the source text, with string literals (raw ones too) and
+  comments blanked. It refuses, in a def outside the support module, a clock read that the
+  `clock-allow.txt` row does not cover (`IO.monoMsNow` and the toolchain's and IDEiL's clocks by name, a
+  process that prints the time, `cmd := "date"`, a file's `modified.sec`, a loop that counts its sleeps on
+  one line); in every def a timing unit reaches, any clock read, row or not (the environment rule does
+  not hold this one); the support module's random bit used other than bound to a name; a span text made
+  a string to compare or parse; a recursor or a cast that opens a span; a derived or written instance
+  whose header names one of the four types (except the guarded derive the build must refuse,
+  `LeanTests/OpaqueTimes.lean`); and `unsafe`, `implemented_by` or `extern` outside the files of
+  `native-allow.txt`. Whether a row of either list is stale is the environment rule's to say: the text
+  sees fewer clocks. The self-test also requires the reach stages of `scripts/gate.sh` and `scripts/qa.sh`
+  to run `ideil-reach clocks-selftest` and `ideil-reach clocks`. The comparisons of a span, of its text
+  and of a note are `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one
+  elaborates; beside each, the same term on a number that is not a time elaborates. The derived
+  instances of the four types, `cases` on a span, and a classical decision are under `#guard_msgs`,
+  which fails the build unless the command gives its error. A wait's outcome as a `Bool` (`let ok ←
+  waitUntil …`) is a `#check_failure` too.
+- **What the clock rules do not cover.** What another program does: a test that starts a process (a
+  shell, `date`, the product, `lean`) gets whatever that process prints, a time too (the text rule finds
+  the one exact form `cmd := "date"`), and the time of a whole process can be measured from outside it.
+  What a test reads back from a file it wrote, from its own output or from a log. A count the test keeps
+  itself (how often its wait's condition was asked, how many times a loop ran, or a counter that a task
+  increments while the work runs and that the test reads after it, with no observer of the task's end).
+  A flag that a task sets after its work, a channel's `tryRecv` or a child's `tryWait`, read as the
+  signal of a race between the work and a spinning task: none of them observes a task's end or reads a
+  clock, so the rule does not see such a race.
+  A wait of the support module used as a timer (the work in a task, `waitUntil`, then the state read),
+  which is the documented form of a wait for a state: a slow machine makes it fail as an ordinary check,
+  never retried. A second clock or sleep in a declaration that `clock-allow.txt` already names (rows are
+  per declaration; the reading of a row checks for it). A check callback of the test's own handed to a
+  bound, to `checkNote` or to `waitCheck`, or whether `measureTwice` retried. A polymorphic function
+  outside `LeanTests` compiled from unsafe code (the toolchain's safe functions are parametric; IDEiL's
+  native code is the reach gate's). A clock reading that native code keeps in memory and another
+  function gives back, when it is not listed by hand, and a wait that native code makes through
+  Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
+  them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
+  bound in an ordinary check.
+- **Wall bounds outside the discipline** (19 rows of `scripts/clock-allow.txt`, each marked so): an
+  elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
+  unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
+  machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
+  `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
+  `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `SpawnHygiene.run`, `TexMacrosTest.pureChecks`,
+  `WebJumpTrust.stepUntil`, `WorkerPreamble.run`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
+  `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
+  `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
+  behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
+  its deadline, the poll's timeout and the pty's write) go through `loadBoundTime` and `floorCheck`
+  (`GoalsSlowTail`, `Engine.embeddedScratchGuardTests`, `OtherToolchains.misbehaving` and
+  `crashProbe`, `SettingsFiles.reader`, `CodeSiteUi.lock`, `ServeHardening`, `JsonNesting.quick`,
+  `PtyT.run`), each with its state checked on its own.
+- **Time limits on a probe or a wait** (25 rows of `scripts/clock-allow.txt`, each starting "sets a time
+  limit of"): a declaration that gives a process it starts, or a wait of the product's, a time limit of
+  its own. A busy machine can hit such a limit; each is written so that the limit fails the check and
+  never gives the value that makes it pass: a probe that did not answer is a value of its own that no
+  check accepts (`none`), an error, or a wait's outcome that the check requires. A failed start or
+  an unexpected exit status of the probed program is treated the same way. The probes:
+  `Rt.IO.descendants?` (`pgrep`; `none` on a timeout or a failure, used by every check that reads
+  "no descendants" as a fact: `ExternalEngine.leanChildren`, `ExternalProbe.workersOf`,
+  `EditorFileRegressions.run`; `Rt.IO.descendants`, which gives a partial list, serves only the
+  cleanups that end what they find), `KeptEngines.alive` and `DocumentPool.alive` (`ps`, an error on an
+  answer other than "found" or "not found"), the terminal harness's `App.descendants` (`pgrep`, an
+  error after 10 s or on a failure) and `test_settings_files.rss_mb` (`ps`, an error when no number
+  is read),
+  `ExternalProbe.running` (`kill -0`), `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
+  `SpawnHygiene.groupPids` and `psField` (`ps`), `WorkerStop.treeRss` (`ps`),
+  `ProjectToolchain.childSees` (`env`) and `sh`, `ToolchainSources.run` (`ln -s`),
+  `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`). The waits for an engine or its
+  log: `Engine.sorryActionTests`, `goalWidthTests` and `embeddedScratchGuardTests`,
+  `EngineClient.externalTests` and `supervisedTests`, `ExternalEngine.wire`, `HeaderDiags.run`,
+  `LakeServerSetup.diagsOf` and `plugins`, `OtherToolchains.crashProbe` and `misbehaving`,
+  `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`.
+- A latency bound inside a flow of real processes (the engine suite's) goes through
+  `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the
+  functional half of the property is a check of its own, with a wait that does not measure the
+  machine.
+- The load guard of the timing stage reads the 1-minute load average before and after each attempt
+  and uses the larger (`sampledAround`, `attemptLoad`): the average follows the machine's work with
+  a delay of about a minute, so a reading after the attempt alone missed a burst that ended during
+  it (a bound failed twice at a load of 7.86 read after the attempt, against a limit of 8).
+- The support module's waits (`waitUntil`, `waitCheck`) and a terminal scenario's steps are bounded
+  by time; 38 waits in test modules are bounded by a count of polls instead (their rows of
+  `clock-allow.txt` say so), so a slow machine gives them less time, and each fails as an ordinary
+  check. A terminal scenario's alarm is the larger of 90 s and three times its longest `timeout` step:
+  the alarm guards against hangs, the steps bound the waits.
+- A check that something did not happen is read after a positive event that shows that the decision
+  was made, never after a pause, so that load cannot hide a late, wrong start:
+  `ExternalEngine.trust` reads the test build's record of starts after the refusal;
+  `WorkspaceTrust.bridge` checks the tab after the poll that takes the restart, with no op in flight
+  (the bridge starts an engine only from a poll, through an op). Such a check holds only while every
+  start it guards is synchronous with the decision: a start that code began later (a task that
+  starts an engine some time after the refusal) is not seen. The product's guard is the permit, not a record: a start of a folder's
+  code takes a `Permit` (`Ideil/Rt/Permit.lean`), which only `Permit.ask` gives, after the installed
+  trust decision allowed that path, and the reach gate holds every start to it. There is no single
+  function that records each engine start and refuses one after a refusal recorded for that
+  workspace, and `Permit.spawn` does not ask again (`Permit.stillHeld` exists for that).
 
 Two product rules are pinned by these checks. The terminal input decoder keeps a bracketed paste open
 until its end marker or 5 s of silence (`Ideil.Term.Input.pasteQuietMs`, `Ideil/Term/Input.lean`), so a
@@ -407,7 +676,14 @@ engine output line) failed that suite after its retry, with every other check pa
 ## What is tested and what is proved
 
 - The tooling's self-tests run as gate stages: `scripts/gui-lock.sh selftest`, `scripts/watch.sh
-  selftest`, `scripts/mac-drive.sh selftest`, `scripts/home_guard.py selftest`,
+  selftest`, `scripts/mac-drive.sh selftest`, `scripts/home_guard.py selftest`, `scripts/home_isolate.py
+  selftest` (the sweep on a private root, the removal at exit from bash and zsh, the refusal without the
+  script's folder), `scripts/retry_rule.py selftest` (a planted check that fails once then passes:
+  FLAKY unmarked, RETRIED marked; marked, but its first run killed by a signal, timed out or ended with
+  status 2: FLAKY; one that always fails: FAIL; through par.py; and through the pty runner a marked test
+  failed by a state check, by a bound and a state check in two subtests, by a state check in a subtest
+  and then a bound of the test, or by an exception: FLAKY; and
+  the list's pty rows each one test that asserts only through `load_bound`),
   `scripts/crashdump-check.sh selftest`, `tests/build/par_groups.sh` (`par-selftest`),
   `scripts/toolchain-suites-check.py` and `scripts/trust-suites-check.py` with planted cases.
 - `LeanTests/ConfigDirectory.lean` (the settings directory rule) and `tests/pty/test_settings_directory.py` (real runs
@@ -438,6 +714,14 @@ engine output line) failed that suite after its retry, with every other check pa
 - The `NOT COMPARABLE` verdict means a timing bound was not judged on a loaded machine; it is not a
   pass.
 - Fixtures on another toolchain must not use a bare `lake`; this is documented, not checked.
+- A time limit that a test declaration chooses for a probe or a wait is found only by reading the rows
+  of `scripts/clock-allow.txt` that say "reaches a clock or a timer only through code it calls": the
+  clock rule sees that the declaration reaches a clock through the product, not that it chose the
+  limit. A follow-up design would close this in two parts: a check at each call site of a function
+  that takes a time limit (`Rt.IO.runUngated`'s `timeoutMs?`, an engine's `waitIdle`, a wait helper's
+  limit) that a literal limit there has a row that says so; and a short product-side list of the
+  functions whose results carry no reading (an id, a path, a parsed file), at which reachability
+  stops, so that the remaining "only through code it calls" rows are few enough to read one by one.
 - The stale-binary guard's cache key reads git's view of each tree: an edit in a package folder that
   is not a git checkout, or in a source outside the folders that hold the checkout's tracked sources,
   does not change it. A verdict cached before such an edit is reused; Lake's trace, which the guard

@@ -14,10 +14,21 @@
 #    change touched what they contain), LEAN_NUM_THREADS=8. `ideil-gui-test` is always built (the
 #    pinned units below need it).
 # 2. The change's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
-#    scratch home), with the units that pin recorded values across themes (PINNED_UNITS) always
-#    added; each --test is one shell command run from the checkout (a unit-suite selector, a
+#    scratch home; a timing unit too), with the units that pin recorded values across themes
+#    (PINNED_UNITS) always added. Every time, also the whole stub suite (step stub-suite): its
+#    untimed units in STUB_SHARDS shards side by side that claim them as they go, as qa.sh's
+#    `gui-<k>` stages run them, each under a home that must stay empty; the step fails when a shard
+#    fails or the claims do not cover every untimed unit (no retry: a shard holds no timing unit).
+#    Each shard runs with a TMPDIR of its own, which must hold no `ideil-<digits>-<digits>` folder
+#    (Ideil.Rt.IO.createTempDir's) and no file of one process (`ideil-stderr-<pid>.log` and the like) when the
+#    shards end. Every time, also the step tmp-leak: the test
+#    mains that end with a failed check or an error leave no such folder either (tmp_leak).
+#    Each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
-#    piped into `tail` still fails when the command fails).
+#    piped into `tail` still fails when the command fails), each with a private TMPDIR of its own. After them, the
+#    step leftovers: no folder that scripts/gui-drive.sh made for them is left (GUI_DRIVE_MADE records each), and
+#    the tests' private TMPDIRs hold no temporary folder and no file of one process. The shared per-user temporary
+#    folder is not read: another checkout's run may write there at the same time.
 #    A flow of tests/gui/app-flows.sh takes its output folder first: --test "bash tests/gui/app-flows.sh
 #    /tmp/<ID>-app replay codesite" (the runner refuses a flow's name in that place).
 #    Every time, also the engine suite's `lookup` lane (step engine-lookup): `ideil-engine` on the
@@ -37,7 +48,8 @@
 #    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once) and fails
 #    without building when none is free after 40 waits.
 #
-# Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, then the
+# Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/ (a folder that a gate
+# still running owns is refused; one left by an earlier run is moved aside to /tmp/<ID>-gate.old-<date-time>), then the
 # `qa.sh --quick` stages this run did not cover (`not run: ...`), and the
 # last line is `GATE PASS` (exit 0) or `GATE FAIL` (exit 1). Start it as an ordinary
 # command of your shell (in the background if it is long), never under nohup or a detached `&`.
@@ -75,8 +87,11 @@ par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-
 dmg-layout menu-check-guard feature-coverage api generator"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
+# the stub suite's shards, run every time (step stub-suite), and how many run side by side
+SUITE_STAGES="gui-<k>"
+STUB_SHARDS="${IDEIL_GUI_SHARDS:-4}"
 # the stages left to a full `qa.sh --quick` run (whole suites, slow or machine-wide checks)
-LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance pace
+LEFT_STAGES="unit unit-timing gui-timing engine-unit auto-blueprint fuzz pty provenance pace
 dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current), and the
 # umbrella modules that no executable imports
@@ -85,9 +100,9 @@ ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-produc
 +Ideil.UI.Layout +IdeilGui +LeanTests.Support"
 
 # what the reach gate reads: every program of both builds and the native view's test program (their modules'
-# environments, every object of c/)
+# environments, every object of c/), and every test module (the clock rule on the built environment)
 REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks
-ideil-native-test"
+ideil-native-test LeanTests"
 
 names=(); results=(); logs=""; covered=""
 
@@ -102,6 +117,96 @@ step() {
 
 # cover <stage>…: record qa.sh stages this run covered
 cover() { covered="$covered $*"; }
+
+# stub_suite <shards> <dir> <binary>: the stub suite's untimed units in <shards> shards side by side, each the
+# binary under scripts/home-leak-check.sh with IDEIL_TEST_SHARD=k/<shards> and the claims folder <dir>/claims
+# (LeanTests/Support/Units.lean: a unit runs in the shard that claims it first, the costliest first by the unit
+# times of the checkout's last qa.sh run when it left them), shard k's output in <dir>/shard-k.log; status 0 when
+# every shard passed and the claims cover every untimed unit the shards counted
+stub_suite() {
+  local n="$1" dir="$2" bin="$3" k bad=0 total claimed costs=.lake/qa/gui-unit-costs.tsv
+  local pids=()
+  rm -rf "$dir/claims"; mkdir -p "$dir"
+  [ -f "$costs" ] || costs=""
+  for k in $(seq 1 "$n"); do
+    # each shard's own TMPDIR (made here, removed below), so a folder left there is the shard's
+    rm -rf "$dir/tmp-$k"; mkdir -m 700 "$dir/tmp-$k"
+    # the scratch home and its trust records first (as qa.sh), then the home that must stay empty
+    bash -c 'source scripts/home-isolate.sh >/dev/null && "$@"' _ bash scripts/home-leak-check.sh env \
+      TMPDIR="$dir/tmp-$k/" IDEIL_TEST_SHARD="$k/$n" IDEIL_TEST_CLAIMS="$dir/claims" \
+      ${costs:+IDEIL_TEST_COSTS="$costs"} IDEIL_TEST_UNIT_TIMES=1 "$bin" >"$dir/shard-$k.log" 2>&1 &
+    pids+=("$!")
+  done
+  for k in $(seq 1 "$n"); do
+    if ! wait "${pids[$((k - 1))]}"; then
+      bad=1; echo "stub-suite: shard $k/$n failed:"; grep -E '^(FAIL|  )' "$dir/shard-$k.log" | head -40
+    fi
+    left="$(tmp_left "$dir/tmp-$k")"
+    [ -z "$left" ] || { bad=1; echo "stub-suite: shard $k/$n left temporary folders in its TMPDIR: $left"; }
+    rm -rf "$dir/tmp-$k"
+  done
+  total="$(sed -n 's/^units: [0-9]* claimed here of \([0-9]*\) untimed$/\1/p' "$dir"/shard-*.log | sort -u)"
+  claimed="$(find "$dir/claims" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')"
+  if [ -z "$total" ] || [ "$(echo "$total" | wc -l | tr -d ' ')" != 1 ] || [ "$claimed" != "$total" ]; then
+    bad=1; echo "stub-suite: the shards claimed $claimed units of ${total:-an unknown number of} untimed"
+  fi
+  [ "$bad" = 0 ] && echo "stub-suite: $n shards, $claimed units, every check passed"
+  return "$bad"
+}
+
+# tmp_left <dir>: the names of the folders `ideil-<digits>-<digits>` (Ideil.Rt.IO.createTempDir's) and
+# `ideil-gui-drive.XXXXXX` with its `.run` (scripts/gui-drive.sh's own), and of the files of one process
+# (`ideil-stderr-<pid>.log`, `ideil-gui-stderr-<pid>.log`, `ideil-gui-targets-<pid>.txt`, `ideil-gui-geometry-<pid>.txt`,
+# a log also `…-<pid>-<k>.log`: Ideil.UI.Launch.processFilePid?) directly in <dir>, space-separated (empty: none)
+tmp_left() {
+  { find "$1" -mindepth 1 -maxdepth 1 -type d -name 'ideil-*' 2>/dev/null | sed 's|.*/||' |
+      grep -E '^ideil-([0-9]+-[0-9]+|gui-drive\.[A-Za-z0-9]{6}(\.run)?)$'
+    find "$1" -mindepth 1 -maxdepth 1 -type f -name 'ideil-*' 2>/dev/null | sed 's|.*/||' |
+      grep -E '^ideil-((gui-)?stderr-[0-9]+(-[0-9]+)?\.log|gui-(targets|geometry)-[0-9]+\.txt)$'
+  } | tr '\n' ' ' | sed 's/ $//'
+}
+
+# left_after <record> <dir>...: status 1 when a folder that <record> lists still exists, or when one of the private
+# TMPDIRs <dir> that the gate gave its tests holds a temporary folder or a file of one process (tmp_left). The shared
+# per-user temporary folder is not read: another checkout's run can leave files there at any time, and every test
+# the gate runs has a TMPDIR of its own (the one test that unsets TMPDIR on purpose checks that folder itself)
+left_after() {
+  local bad=0 f d n
+  while IFS= read -r f; do
+    [ -n "$f" ] && [ -e "$f" ] && { echo "leftovers: a runner's folder is left: $f"; bad=1; }
+  done < "$1"
+  shift
+  for d in "$@"; do
+    for n in $(tmp_left "$d"); do
+      echo "leftovers: a test left this in its private temporary folder: $d/$n"; bad=1
+    done
+  done
+  [ "$bad" = 0 ] && echo "leftovers: none"
+  return "$bad"
+}
+
+# tmp_leak <dir>: the test mains that end with a failed check (a unit name that names no unit) or an error (a
+# malformed shard), each with a TMPDIR of its own under <dir> (made here, removed after), must leave no
+# `ideil-<digits>-<digits>` folder there (LeanTests/Support/Check.lean, withScratch); status 0 when none did
+tmp_leak() {
+  local dir="$1" bad=0 i=0 bin sel left
+  for run in "ideil-gui-test IDEIL_TEST_UNITS=NoUnitOfThisName" "ideil-gui-test IDEIL_TEST_SHARD=0/0" \
+      "ideil-test IDEIL_TEST_UNITS=NoUnitOfThisName"; do
+    i=$((i + 1)); bin="${run%% *}"; sel="${run#* }"
+    rm -rf "$dir/tmp-$i"; mkdir -p -m 700 "$dir/tmp-$i"
+    if bash -c 'source scripts/home-isolate.sh >/dev/null && "$@"' _ env TMPDIR="$dir/tmp-$i/" "$sel" \
+        ".lake/build/bin/$bin" >"$dir/run-$i.log" 2>&1; then
+      bad=1; echo "tmp-leak: $bin $sel passed, a failure was wanted"
+    elif ! grep -q 'IDEIL_TEST_' "$dir/run-$i.log"; then
+      bad=1; echo "tmp-leak: $bin $sel did not end on its selector: $(tail -2 "$dir/run-$i.log")"
+    fi
+    left="$(tmp_left "$dir/tmp-$i")"
+    if [ -n "$left" ]; then bad=1; echo "tmp-leak: $bin $sel left $left"
+    else echo "tmp-leak: $bin $sel left no temporary folder"; fi
+    rm -rf "$dir/tmp-$i"
+  done
+  return "$bad"
+}
 
 # qa_stages: the stage names of scripts/qa.sh (a shard stage `gui-$k` as `gui-<k>`; the helper's
 # own `stage "$@"` left out), one per line
@@ -138,8 +243,36 @@ main_branch() {
   git worktree list --porcelain | sed -n 's|^branch refs/heads/||p' | head -1
 }
 
+# claim_logs <dir>: make <dir> this run's log folder, its holder file (`.gate-holder`: this shell's pid and its start
+# time) inside. A folder whose holder still runs is refused (status 1, nothing changed); any other is moved aside to
+# `<dir>.old-<date-time>` (never deleted), then made afresh.
+claim_logs() {
+  local d="$1" old
+  if [ -f "$d/.gate-holder" ] && python3 -I scripts/home_isolate.py alive "$d/.gate-holder"; then
+    echo "gate: $d belongs to a gate that still runs (pid $(cut -d' ' -f1 "$d/.gate-holder")); choose another --id" >&2
+    return 1
+  fi
+  if [ -e "$d" ]; then
+    old="$d.old-$(date +%Y%m%d-%H%M%S)"; [ -e "$old" ] && old="$old-$$"
+    mv "$d" "$old" || return 1
+    echo "gate: the logs of an earlier run of this id are in $old"
+  fi
+  mkdir -p "$d" || return 1
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$d/.gate-holder"
+}
+
 if [ "$selftest" = 1 ]; then
   logs="$(mktemp -d /tmp/gate-selftest.XXXXXX)"; id=selftest; bad=0
+  # a log folder of a live run is refused and kept; one of a finished run is moved aside, not deleted
+  cl="$logs/claim"; mkdir -p "$cl"; echo keep >"$cl/x.log"
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$cl/.gate-holder"
+  ( claim_logs "$cl" ) 2>/dev/null && { echo "selftest: a live run's log folder was taken"; bad=1; }
+  [ -f "$cl/x.log" ] || { echo "selftest: a live run's logs were changed"; bad=1; }
+  printf '1 Thu Jan  1 00:00:00 1970\n' >"$cl/.gate-holder"
+  ( claim_logs "$cl" ) >/dev/null 2>&1 || { echo "selftest: a finished run's log folder was refused"; bad=1; }
+  ls "$cl".old-*/x.log >/dev/null 2>&1 || { echo "selftest: a finished run's logs were not kept aside"; bad=1; }
+  [ -d "$cl" ] && [ ! -e "$cl/x.log" ] || { echo "selftest: the log folder was not made afresh"; bad=1; }
+  rm -rf "$cl" "$cl".old-*
   step good true; step bad false; step good2 bash -c 'echo hi'
   out="$(summary)"; st=$?
   echo "$out" | grep -q "^  bad *FAIL$" || { echo "selftest: the failed step is not listed"; bad=1; }
@@ -149,10 +282,50 @@ if [ "$selftest" = 1 ]; then
   [ "$st" = 0 ] && [ "$(echo "$out" | tail -1)" = "GATE PASS" ] || { echo "selftest: all ok must pass"; bad=1; }
   names=(); results=(); out="$(summary)"; st=$?
   [ "$st" = 1 ] || { echo "selftest: a gate that ran nothing must not pass"; bad=1; }
+  # the whole stub suite's step on a stand-in for the test binary that claims what is left of three units:
+  # all shards passing with every unit claimed passes; a failed shard, or a unit no shard claimed, fails
+  sb="$logs/stub-bin"
+  printf '%s\n' '#!/usr/bin/env bash' 'mkdir -p "$IDEIL_TEST_CLAIMS"; n=0' \
+    'for u in 0 1 2; do [ "${PLANT_SKIP:-}" = "$u" ] && continue' \
+    '  mkdir "$IDEIL_TEST_CLAIMS/$u" 2>/dev/null && n=$((n + 1)); done' \
+    'echo "units: $n claimed here of 3 untimed"' \
+    '[ "${PLANT_FAIL:-}" = "${IDEIL_TEST_SHARD%/*}" ] && { echo "FAIL: planted"; exit 1; }; exit 0' >"$sb"
+  chmod +x "$sb"
+  ( stub_suite 2 "$logs/suite-ok" "$sb" ) >/dev/null || { echo "selftest: a passing stub suite was failed"; bad=1; }
+  ( export PLANT_FAIL=2; stub_suite 2 "$logs/suite-fail" "$sb" ) >/dev/null &&
+    { echo "selftest: a failed shard must fail the stub suite"; bad=1; }
+  ( export PLANT_SKIP=1; stub_suite 2 "$logs/suite-gap" "$sb" ) >/dev/null &&
+    { echo "selftest: a unit no shard claimed must fail the stub suite"; bad=1; }
+  # the leftovers of a TMPDIR: a temporary folder and the files of a process are named, other names are not
+  lt="$logs/left"; mkdir -p "$lt/ideil-12-34" "$lt/ideil-x-1" "$lt/ideil-gui-drive.aB3dE9" "$lt/ideil-gui-drive.aB3dE9.run" \
+    "$lt/ideil-gui-drive.short"
+  touch "$lt/ideil-stderr-77.log" "$lt/ideil-stderr-77-2.log" "$lt/ideil-gui-geometry-5.txt" "$lt/ideil-stderr-x.log" \
+    "$lt/ideil-gui-stderr-8-1.log" "$lt/other.log"
+  [ "$(tmp_left "$lt" | tr ' ' '\n' | sort | tr '\n' ' ')" = \
+    "ideil-12-34 ideil-gui-drive.aB3dE9 ideil-gui-drive.aB3dE9.run ideil-gui-geometry-5.txt ideil-gui-stderr-8-1.log ideil-stderr-77-2.log ideil-stderr-77.log " ] ||
+    { echo "selftest: the leftovers of a TMPDIR are not named exactly: $(tmp_left "$lt")"; bad=1; }
+  # a runner's recorded folder that is gone passes, one that is left fails; a file left in a test's private TMPDIR
+  # fails, a clean one passes; a file of an unrelated process in the shared folder is not read, even when that
+  # process ends while the step runs
+  printf '%s\n' "$lt/no-such-folder" > "$lt/made.txt"
+  left_after "$lt/made.txt" >/dev/null || { echo "selftest: a removed runner's folder was reported"; bad=1; }
+  echo "$lt/ideil-x-1" >> "$lt/made.txt"
+  left_after "$lt/made.txt" >/dev/null && { echo "selftest: a runner's folder left was not reported"; bad=1; }
+  : > "$lt/made.txt"
+  left_after "$lt/made.txt" "$lt" >/dev/null && { echo "selftest: a file left in a private TMPDIR was not reported"; bad=1; }
+  mkdir -m 700 "$lt/clean"
+  left_after "$lt/made.txt" "$lt/clean" >/dev/null || { echo "selftest: a clean private TMPDIR was reported"; bad=1; }
+  # (a stand-in for the shared folder, also the caller's TMPDIR; a process that ends while the step runs)
+  mkdir -m 700 "$lt/shared"; sleep 1 & other=$!; : >"$lt/shared/ideil-stderr-$other.log"
+  TMPDIR="$lt/shared" left_after "$lt/made.txt" "$lt/clean" >/dev/null ||
+    { echo "selftest: another process's file in the shared folder was reported"; bad=1; }
+  wait "$other"
+  TMPDIR="$lt/shared" left_after "$lt/made.txt" "$lt/clean" >/dev/null ||
+    { echo "selftest: another ended process's file in the shared folder was reported"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # every qa.sh stage is named here, as run every time, run when needed or left to a full `qa.sh --quick` run
-  known=" $(echo $STATIC_STAGES $COND_STAGES $LEFT_STAGES) "
+  known=" $(echo $STATIC_STAGES $COND_STAGES $SUITE_STAGES $LEFT_STAGES) "
   for s in $(qa_stages); do
     case "$known" in *" $s "*) ;; *) echo "selftest: qa.sh stage $s is not named in gate.sh"; bad=1 ;; esac
   done
@@ -168,16 +341,17 @@ if [ "$selftest" = 1 ]; then
   qa_stages | grep -qx planted-check || { echo "selftest: a new qa.sh stage is not found"; bad=1; }
   unset QA_SH
   # the summary names what it did not cover
-  names=(); results=(); covered="$STATIC_STAGES"; step only true; out="$(summary)"
+  names=(); results=(); covered="$STATIC_STAGES $SUITE_STAGES"; step only true; out="$(summary)"
   echo "$out" | grep -q "^  not run (qa.sh --quick stages): .*pty" || { echo "selftest: the summary must name the stages not run"; bad=1; }
   echo "$out" | grep "^  not run" | grep -q " feature-coverage" && { echo "selftest: a covered stage is named as not run"; bad=1; }
+  echo "$out" | grep "^  not run" | grep -qF "gui-<k>" && { echo "selftest: the stub suite's shards are named as not run"; bad=1; }
   rm -rf "$logs"
   if [ "$bad" = 0 ]; then echo "gate selftest: PASS"; exit 0; fi
   echo "gate selftest: FAIL"; exit 1
 fi
 
 [ -n "$id" ] || { echo "gate: --id <ID> is required" >&2; exit 2; }
-logs="/tmp/$id-gate"; rm -rf "$logs"; mkdir -p "$logs"
+logs="/tmp/$id-gate"; claim_logs "$logs" || exit 2
 # shellcheck disable=SC1091
 source scripts/env.sh >/dev/null || { echo "gate: scripts/env.sh failed" >&2; exit 2; }
 export LEAN_NUM_THREADS=8
@@ -196,6 +370,11 @@ if [ "$build" = 1 ]; then
 fi
 sel="${units:+$units,}$PINNED_UNITS"; [ "$frames" = 1 ] && sel="$sel,$FRAME_UNITS"
 step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST_UNITS="$1" .lake/build/bin/ideil-gui-test' _ "$sel"
+# the whole stub suite, every time: a change to the loop, the reducer or the input path can break a check
+# in any module, which the units a change names do not reach
+step stub-suite stub_suite "$STUB_SHARDS" "$logs/stub-suite" ./.lake/build/bin/ideil-gui-test
+step tmp-leak tmp_leak "$logs/tmp-leak"
+cover "$SUITE_STAGES"
 # the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
 # (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the full run's, and a
@@ -203,20 +382,29 @@ step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST
 # is removed first, so the lane runs as in a fresh worktree and must make that folder itself.
 step engine-lookup bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
   rm -rf .lake/engine-test-out && ENGINE_LANE=lookup bash tests/engine/run.sh'
-n=0
+# the change's own tests, each with a private TMPDIR of its own (made here); every folder scripts/gui-drive.sh makes
+# for them is recorded (GUI_DRIVE_MADE)
+export GUI_DRIVE_MADE="$logs/gui-drive-made.txt"; : > "$GUI_DRIVE_MADE"
+n=0; test_tmps=()
 for t in "${tests[@]+"${tests[@]}"}"; do
-  n=$((n + 1)); step "test-$n" bash -o pipefail -c "$t"
+  n=$((n + 1)); rm -rf "$logs/tmp-test-$n"; mkdir -m 700 "$logs/tmp-test-$n"; test_tmps+=("$logs/tmp-test-$n")
+  step "test-$n" env TMPDIR="$logs/tmp-test-$n" bash -o pipefail -c "$t"
 done
+# no runner's folder left after the tests (a failed run keeps its own, named in its log, and fails its step too), and
+# nothing left in the tests' private TMPDIRs; the shared per-user temporary folder is not read (left_after)
+step leftovers left_after "$GUI_DRIVE_MADE" "${test_tmps[@]+"${test_tmps[@]}"}"
 step style bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
 step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand-check.sh'
 step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
 step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'
 # the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
-# its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
+# its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check;
+# then the clock rule on the built test modules (LeanTests/Reach/Clocks.lean): its plants, then the check
 # shellcheck disable=SC2086
 step reach bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest &&
-  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check' _ "$(echo $REACH_TARGETS)"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check &&
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks-selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks' _ "$(echo $REACH_TARGETS)"
 step product-names bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
   bash scripts/product-check.sh static --selftest &&
   bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
@@ -230,9 +418,11 @@ step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/ga
   bash scripts/fresh-binary.sh --selftest && bash scripts/release-build.sh --selftest && bash scripts/fetch-packages.sh --selftest &&
   /usr/bin/python3 -I -S scripts/tree-export.py selftest &&
   bash scripts/crashdump-check.sh selftest &&
-  python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
+  python3 -I scripts/home_guard.py selftest && python3 -I scripts/home_isolate.py selftest &&
+  bash tests/build/qa_first_failures.sh && python3 -I scripts/retry_rule.py selftest &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh && bash tests/gui/flicker_check.sh --selftest &&
+  python3 -I tests/gui/front_requests.py selftest &&
   bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
 # the generated files against their generators (the qa.sh stages *-sync, each named in STATIC_STAGES)
 step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&

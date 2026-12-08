@@ -45,7 +45,7 @@ on the ten scenes and on the pure whole-window states of `LeanTests/PixelHitPath
 namespace ThProv
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.Scene
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 
 /-! ## Front ends and frames -/
 
@@ -858,20 +858,22 @@ def withTimingLock {α : Type} (act : IO α)
     (owner : String := "(LeanTests/ThProv.lean timing)") : IO α :=
   LeanTests.Support.withTimingLock act owner
 
-/-- The median and the 95th percentile of samples (ms). -/
-def stats (xs : Array Float) : Float × Float :=
-  let s := xs.qsort (· < ·)
-  (s.getD (s.size / 2) 0, s.getD ((s.size * 95) / 100) 0)
+/-- The median and the 95th percentile of samples. -/
+def stats (xs : Array Span) : Span × Span := (Span.median xs, Span.percentile xs 95 100)
 
-/-- Time `n` runs of `f i` (each forcing its result's size), in ms. -/
-def timeRuns (n : Nat) (f : Nat → Nat) : IO (Array Float) := do
-  let mut out : Array Float := #[]
+/-- The median and the 95th percentile of samples, in ms, as text (`"1.2 / 3.4"`). -/
+def statsText (xs : Array Span) : LeanTests.Support.Note :=
+  let (m, p) := stats xs
+  note!"{m.msFloatText} / {p.msFloatText}"
+
+/-- Time `n` runs of `f i` (each forcing its result's size). -/
+def timeRuns (n : Nat) (f : Nat → Nat) : IO (Array Span) := do
+  let mut out : Array Span := #[]
   let mut sink := 0
   for i in [0:n] do
-    let t0 ← IO.monoNanosNow
-    sink := sink + f i
-    let t1 ← IO.monoNanosNow
-    out := out.push ((t1 - t0).toFloat / 1e6)
+    let (v, t) ← LeanTests.Support.timeOfPure fun _ => f i
+    sink := sink + v
+    out := out.push t
   if sink == 0xFFFFFFFFFFFF then IO.println ""
   return out
 
@@ -905,7 +907,7 @@ def runTiming (ck : Check) : IO Unit := do
     match decodeOwners real ofr ob opal (programBoxes st) with
     | .ok o => o.size
     | .error _ => 1
-  let measure : IO (Float × (Float × Float) × (Float × Float)) := withTimingLock do
+  let measure : IO (Float × (Span × Span) × (Span × Span)) := withTimingLock do
     let _ ← timeRuns 5 step
     let a ← timeRuns 40 step
     let b ← timeRuns 40 job
@@ -913,16 +915,15 @@ def runTiming (ck : Check) : IO Unit := do
     return (load, stats a, stats b)
   let first ← measure
   let (load, a, b) ← if first.1 > 33 then measure else pure first
-  let line := s!"real + value probe + decode {a.1} ms median, {a.2} ms p95; owner job {b.1} ms \
-    median, {b.2} ms p95 (load {load})"
+  let line := note!"real + value probe + decode {a.1.msFloatText} ms median, {a.2.msFloatText} ms \
+    p95; owner job {b.1.msFloatText} ms median, {b.2.msFloatText} ms p95 (load {load})"
   if load > 33 then
-    IO.println s!"provenance timing: not comparable (load {load}): {line}"
+    LeanTests.Support.say note!"provenance timing: not comparable (load {load}): {line}"
     ck "probe timing (not comparable above load 33)" true ""
   else
-    IO.println s!"provenance timing: {line}"
-    ck "real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms"
-      (a.2 ≤ 10 && b.2 ≤ 10)
-      line
+    LeanTests.Support.say note!"provenance timing: {line}"
+    LeanTests.Support.boundCheck ck "real + value probe + decode p95 ≤ 10 ms" a.2 (.ofMs 10) line
+    LeanTests.Support.boundCheck ck "owner job p95 ≤ 10 ms" b.2 (.ofMs 10) line
 
 /-! ## Running -/
 

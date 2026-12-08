@@ -32,7 +32,11 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
 * `ftk` for each tick of the display link (`c/ideil_gui_link.m`): the time of the refresh and its
   period. The `k` of an `ftc` line is the refresh at which the wait of the pace after the frame
   ended (`0`: the timer paces, or the wait timed out);
-* `ft-clock` one time.
+* `ft-clock` one time;
+* `fcr` for each commit that the native view refuses (`c/ideil_native_text.c`), with the time
+  `t`, the UTF-16 units `u` of the text, the code points `k` it would erase, and the reason `why`
+  (`convert`, `filter` or `room`). The view also beeps for it. `scripts/trace-stats.py` does not
+  read it.
 
 The Lean side also adds `ft-pace` one time: `src=link` when the display link paces the frames,
 `src=timer` when the timer of `c/ideil_gui_pace.c` does.

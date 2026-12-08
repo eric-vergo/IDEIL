@@ -163,6 +163,9 @@ structure Shell where
   crashTextStale : Bool := false
   /-- True if the quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
   sigQuit : Bool := false
+  /-- The tabs that the last `Cmd.saveAll` did not save: each tab's name and the reason. The Save
+  All of a quit question (`Cmd.quitIfSaved`) names them when it does not quit. -/
+  saveAllFailed : Array (String × String) := #[]
   /-- What the message line already said about recovery copies that IDEiL was unable to write
   (`Files.noteCopyResults`). The entry is `""` for the recovery folder, else the name of a tab. Each
   is said one time, and the folder again after a write succeeded. -/
@@ -196,6 +199,30 @@ structure Shell where
   webSync : WebSync := {}
   /-- GUI: the palette last given to the backend (`IdeilGui.Palette.ofTheme`). -/
   shownPalette : Array UInt32 := #[]
+  /-- GUI: the place of the input method's candidate window and the text before the caret last
+  given to the backend (`Ideil.UI.Composition.rect?`, `Ideil.UI.Composition.before`). -/
+  shownIme : Option (Nat × Nat × Nat × Nat × String) := none
+  /-- GUI: the memo of `Ideil.UI.Composition.beforeMemo` (the caret's line and column, that line,
+  the text before the caret). -/
+  imeBefore : Option (Nat × Nat × String × String) := none
+  /-- GUI: the next frame gives the backend the text before the caret, also when it did not change
+  (after typed text, a replacement or a composition: `Ideil.UI.Composition.refreshes`; after a move
+  of the caret: `Ideil.UI.noteCaret`); a frame without a place for the candidate window gives the
+  last place and the empty text (`Ideil.UI.Composition.push?`). -/
+  imeDue : Bool := false
+  /-- The number of events from the native view's text messages (`Composition.isTextMessage`)
+  whose text the editor took (`Composition.tookText`), since the start. The GUI gives it to the
+  backend with the text before the caret, less `imeMoved` (`Ideil.UI.Composition.count`). -/
+  imeTaken : Nat := 0
+  /-- The number of the moves of the caret, or changes of its line, that no text message of the
+  native view whose text the editor took made (`Composition.movedCaret`), since the start: a click,
+  a key that moves the caret, a tab switch, a reload. Each time the GUI gives the backend the empty
+  text because the editor does not have the caret or the frame has no place for the candidate
+  window, it counts one more (`Ideil.UI.Composition.push?`). -/
+  imeMoved : Nat := 0
+  /-- The caret when the moves were last counted (`Composition.caretOf`; none before the first
+  event). -/
+  imeCaret : Option (Nat × Ideil.Core.Pos × String) := none
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)

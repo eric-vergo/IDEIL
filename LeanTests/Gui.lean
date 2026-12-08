@@ -496,7 +496,16 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let log ← Stub.take lr
   check r "loop: title follows dirty" (log.contains "title untitled.lean • — IDEiL") s!"{log}"
   let log := log.filter (!·.startsWith "title ")
-  check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
+  -- After the frame the loop gives the input method the place of its candidate window and the
+  -- text before the caret (`Composition.push?`, due after typed text). This stub has no pixel
+  -- chrome, so there is no place: the call gives the last place (0 0 1 1) and the empty text.
+  -- It is one call after the frame's end, not a second frame.
+  let ends := log.filter (· == "end")
+  let after := log.extract ((log.findIdx? (· == "end")).getD log.size + 1) log.size
+  check r "loop: one frame presented"
+    (log[0]? == some "begin" && (log.filter (· == "begin")).size == 1 && ends.size == 1 &&
+      after.size == 1 && after.all fun l => l.startsWith "ime-rect 0 0 1 1 " && l.endsWith " ")
+    s!"{log.filter (!·.startsWith "run ")}"
   lr.sizeRef.set (80, 20)
   let some sh ← step lb {} sh | check r "loop resize" false; return
   check r "gui loop: a resize changes the size and repaints"
@@ -536,9 +545,10 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let log ← Stub.take lr
   check r "loop: F10 shows the problems panel" (sh.st.find?.isNone && sh.st.build.visible &&
     (runs log).any fun l => (l.splitOn "[Problems (0)]").length > 1) s!"{log}"
-  lr.keys.set #[.ctrl 'q', .ctrl 'q']
+  lr.keys.set #[.ctrl 'q', .ctrl 'q', .tab, .enter]
   let quit ← step lb {} sh
-  check r "loop: quit (dirty buffer, confirmed)" quit.isNone
+  check r "loop: quit (dirty buffer, confirmed by its Discard; the second Ctrl-Q answers nothing)"
+    quit.isNone
   -- In the focused infoview, Down then Enter collapses the first goal
   -- The infoview auto-shows only when the editor keeps 60 columns: 100 wide
   let ir ← Stub.new 100 20
@@ -584,8 +594,11 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let some sh ← step mb {} sh | check r "close edge" false; return
   check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
   mr.closeRef.set true
+  let some sh ← step mb {} sh | check r "step: a second close does not answer the question" false
+  check r "step: a second close does not answer the question" (sh.st.mode == .confirmQuit)
+  mr.keys.set #[.tab, .enter]
   let quit ← step mb {} sh
-  check r "step: second close quits" quit.isNone
+  check r "step: the question's Discard quits" quit.isNone
   let _ ← Stub.take mr
   let sh ← runCmds {} (platformOf mb) sh #[.setTitle "a.lean • IDEiL", .setClipboard "x y"]
   let log ← Stub.take mr
@@ -731,15 +744,18 @@ set_option maxRecDepth 1024 in
 `LeanTests.StubUnits.all` (`LeanTests/StubUnits.lean`, `LeanTests/Support/Units.lean`):
 `IDEIL_TEST_SHARD=k/n` runs one shard of them, `IDEIL_TEST_SHARD=timing` the timing units under the
 timing lock, `IDEIL_TEST_UNITS` the units it names. -/
-def main : IO UInt32 := do
+def main : IO UInt32 := LeanTests.Support.withScratch do
+  -- this executable started as a settings writer by the settings files' checks: first, before the
+  -- scratch folder (`disableHomeFiles`), which a writer that kills itself would leave behind
+  if let some code ← LeanTests.SettingsFiles.writerChild then return code
+  -- started as a start that only makes the computer's id (`LeanTests/SharedSettingsFolder.lean`)
+  if let some code ← LeanTests.SharedSettingsFolder.idChild then return code
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- the test build's frame loop, as the scripted flows run it: presented frames are kept for the
   -- probes (`IdeilGui.Probe.wanted`), and no hook is read (the caller's `IDEIL_*` variables are
   -- not honoured; a check that needs a hook installs its own table and restores this one)
   Ideil.Rt.TestHooks.table.set (some { read := fun _ => pure none, names := #[] })
-  -- this executable started as a settings writer by the settings files' checks
-  if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
   if ← FarJump.benchesAsked then return 0
   if ← LongLine.benchAsked then return 0  -- the long-line table only

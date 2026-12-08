@@ -12,9 +12,14 @@
 #   3. a window zoom performed from the main run loop (`zoomq`: where AppKit performs a menu item chosen
 #      through Accessibility, Window > Zoom, mostly while the loop waits idle): AppKit's animated resize
 #      draws live frames presented as the layer's contents, as in a drag, and the layer is dropped after.
+# Each case needs at least one live frame inside the live resize, every one presented as the case says,
+# the window at its final size and the layer dropped (or none): how many frames an animation of a fixed
+# length presents depends on the machine's load, so their number is no check.
 # What the screen shows is measured on the display by tests/gui/flicker_check.sh (the acceptance's
 # locked tail); this is the part that runs anywhere.
 #   bash tests/gui/live_present_check.sh [<binary>]   (default .lake/build/bin/ideil-gui)
+#   bash tests/gui/live_present_check.sh --rejudge <log>   (the verdict of this rule on the summary lines a run
+#                                                           printed, `live-present <case>: …`)
 # Exit status: 0 when both cases hold; 1 otherwise.
 # Shell, not Lean: it launches the built app and reads its log, as tests/gui/live_resize_check.sh does.
 set -u
@@ -22,6 +27,32 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 cd "$root" || exit 1
 source scripts/home-isolate.sh
+# judge: the verdict of one case from its numbers (the rule above), shared by a run and --rejudge
+judge='
+def judge(want, frames, presented, sized, dropped):
+    """Whether a case holds: a live frame, each presented as `want`, the final size, the layer dropped."""
+    return frames >= 1 and presented == [want] and sized and dropped
+'
+if [ "${1:-}" = "--rejudge" ]; then
+  python3 -I -c "$judge"'
+import re, sys
+bad = []
+for line in open(sys.argv[1], errors="replace"):
+    m = re.match(r"live-present (\w+): \w+ \((\d+) live frames in the live resize, presented (\S+); window (\d+)x(\d+) -> (\d+)x(\d+); layer (.*)\)", line)
+    if not m:
+        continue
+    name, n, got, w0, h0, w1, h1, layer = m.groups()
+    want = "p=swap" if name == "swap" else "p=layer"
+    w0, h0, w1, h1 = map(int, (w0, h0, w1, h1))
+    sized = (w1, h1) != (w0, h0) if name == "zoom" else (w1, h1) == (w0 + 60, h0 + 40)
+    dropped = layer == ("none" if want == "p=swap" else "dropped after the resize")
+    ok = judge(want, int(n), got.split("/") if got != "-" else [], sized, dropped)
+    print("live-present %s: %s (rejudged)" % (name, "OK" if ok else "FAIL"))
+    bad += [] if ok else [name]
+print("live-present: %s" % ("PASS" if not bad else "FAIL (%s)" % ", ".join(bad)))
+sys.exit(1 if bad else 0)' "$2"
+  exit $?
+fi
 bin="${1:-.lake/build/bin/ideil-gui}"
 tmp="$(mktemp -d /tmp/ideil-live-present.XXXXXX)"; pid=""
 # stop: end the instance this script started (by its pid).
@@ -53,7 +84,8 @@ run() {
 run layer on
 run swap swap
 run zoom on zoomq
-python3 -I - "$tmp" <<'PY' || res=1
+python3 -I -c "$judge$(cat <<'PY'
+
 import os, sys
 tmp, bad = sys.argv[1], []
 for name, want in (("layer", "p=layer"), ("swap", "p=swap"), ("zoom", "p=layer")):
@@ -65,8 +97,8 @@ for name, want in (("layer", "p=layer"), ("swap", "p=swap"), ("zoom", "p=layer")
     dropped = [i for i, l in enumerate(log) if l.startswith("live layer dropped")]
     last = max([i for i, l in enumerate(log) if l.startswith("live ") and not l.startswith("live layer")] or [-1])
     sized = (w1, h1) != (w0, h0) if name == "zoom" else (w1, h1) == (w0 + 60, h0 + 40)
-    ok = len(inside) >= 5 and got == [want] and sized
-    ok = ok and (bool(dropped) and dropped[-1] > last if want == "p=layer" else not dropped)
+    ok = judge(want, len(inside), got, sized,
+               bool(dropped) and dropped[-1] > last if want == "p=layer" else not dropped)
     print("live-present %s: %s (%d live frames in the live resize, presented %s; window %dx%d -> %dx%d; layer %s)" % (
         name, "OK" if ok else "FAIL", len(inside), "/".join(got) or "-", w0, h0, w1, h1,
         "dropped after the resize" if dropped and dropped[-1] > last else "not dropped" if want == "p=layer" else "none"))
@@ -74,4 +106,5 @@ for name, want in (("layer", "p=layer"), ("swap", "p=swap"), ("zoom", "p=layer")
 print("live-present: %s" % ("PASS" if not bad else "FAIL (%s)" % ", ".join(bad)))
 sys.exit(1 if bad else 0)
 PY
+)" "$tmp" || res=1
 exit $res

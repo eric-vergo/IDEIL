@@ -64,6 +64,10 @@ tag := "api-Ideil.UI.BackupText-defs"
 
 {apiDecl Ideil.UI.Backup.pathTrouble}
 
+{apiDecl Ideil.UI.Backup.maxWriterBytes}
+
+{apiDecl Ideil.UI.Backup.goodWriter}
+
 {apiDecl Ideil.UI.Backup.goodTabName}
 
 {apiDecl Ideil.UI.Backup.valid}

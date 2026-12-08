@@ -39,7 +39,7 @@ slows both alike; a check over its bound is measured up to twice more before it 
 namespace LargeFileKeys
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span Stamp Note say)
 
 /-- The parity runner's file: `n` comment lines and a theorem. -/
 def bigLines (n : Nat) : Array String :=
@@ -59,49 +59,45 @@ def bigState (n : Nat) : State :=
 /-- Nanoseconds spent in each phase of one keystroke frame. -/
 structure Phases where
   /-- The reducer (the tick and the key). -/
-  update : Nat := 0
+  update : Span := .zero
   /-- `State.prepareFrame`. -/
-  prepare : Nat := 0
+  prepare : Span := .zero
   /-- The hit map and the composed screen. -/
-  screen : Nat := 0
+  screen : Span := .zero
   /-- The named targets. -/
-  targets : Nat := 0
+  targets : Span := .zero
 deriving Inhabited
 
 /-- The sum of the phases. -/
-def Phases.total (p : Phases) : Nat := p.update + p.prepare + p.screen + p.targets
+def Phases.total (p : Phases) : Span := p.update + p.prepare + p.screen + p.targets
 
 /-- One keystroke frame of the GUI loop on `s` at clock `now` (its commands are not run: a task
 the reducer asks for runs elsewhere): the new state and the phases' times. -/
 def keyFrame (s : State) (now : Nat) (c : Char := 'x') : IO (State × Phases) := do
-  let t0 ← IO.monoNanosNow
+  let t0 ← Stamp.now
   let s ← IO.lazyPure fun _ => (update (update s (.tick now)).1 (.key (.char c) {})).1
-  let t1 ← IO.monoNanosNow
+  let t1 ← Stamp.now
   let s ← IO.lazyPure fun _ => s.prepareFrame
-  let t2 ← IO.monoNanosNow
+  let t2 ← Stamp.now
   let h := VM.Hit.Map.of s
   let scr ← IO.lazyPure fun _ => screenOf s h.l
   let k := scr.cells.size
-  let t3 ← IO.monoNanosNow
+  let t3 ← Stamp.now
   let n := h.lines.size + k % 1
-  let t4 ← IO.monoNanosNow
+  let t4 ← Stamp.now
   let ph : Phases :=
-    { update := t1 - t0, prepare := t2 - t1, screen := t3 - t2, targets := t4 - t3 }
+    { update := t0.span t1, prepare := t1.span t2, screen := t2.span t3, targets := t3.span t4 }
   return ({ s with nowMs := now + n % 1 }, ph)
 
 /-- The median of `xs`. -/
-def median (xs : Array Nat) : Nat :=
-  let ys := xs.qsort (· < ·)
-  ys.getD (ys.size / 2) 0
+def median (xs : Array Span) : Span := Span.median xs
 
 /-- The largest of `xs`. -/
-def maxOf (xs : Array Nat) : Nat := xs.foldl max 0
+def maxOf (xs : Array Span) : Span := Span.largest xs
 
 /-- The 90th percentile of `xs` (a frame in five slower shows; one stall of a loaded machine does
 not). -/
-def p90 (xs : Array Nat) : Nat :=
-  let ys := xs.qsort (· < ·)
-  ys.getD (ys.size * 9 / 10) 0
+def p90 (xs : Array Span) : Span := Span.percentile xs 9 10
 
 /-- `s` with the caret at `p`, scrolled to it and drawn once (the lines down to it lexed). -/
 def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).ensureVisible.prepareFrame
@@ -123,10 +119,10 @@ def keysOn (s : State) (k : Nat) : IO (Array Phases) := do
 def keys (s : State) (p : Pos) (k : Nat) : IO (Array Phases) := keysOn (at' s p) k
 
 /-- A line of phase medians and the worst total (µs). -/
-def report (label : String) (ps : Array Phases) : String :=
-  let m (f : Phases → Nat) := median (ps.map f) / 1000
-  s!"{label}: total median {m Phases.total} µs, p90 {p90 (ps.map Phases.total) / 1000} µs, \
-    max {maxOf (ps.map Phases.total) / 1000} µs \
+def report (label : String) (ps : Array Phases) : Note :=
+  let m (f : Phases → Span) := (median (ps.map f)).usText
+  note!"{label}: total median {m Phases.total} µs, p90 {(p90 (ps.map Phases.total)).usText} µs, \
+    max {(maxOf (ps.map Phases.total)).usText} µs \
     (update {m (·.update)}, prepare {m (·.prepare)}, screen {m (·.screen)}, \
     targets {m (·.targets)})"
 
@@ -140,33 +136,14 @@ def bench : IO Unit := do
   for n in [5000, 500000] do
     let s := bigState n
     for (w, p) in places s do
-      IO.println (report s!"{n} lines, {w}" (← keys s p 20))
+      say (report s!"{n} lines, {w}" (← keys s p 20))
 
-/-- `ok` of two tries of `measure` (the second only when the first is over its bound), with the
-detail of the last. -/
-def twice (measure : IO (Bool × String)) : IO (Bool × String) := do
-  let (ok, d) ← measure
-  if ok then return (ok, d)
-  let (ok2, d2) ← measure
-  return (ok2, s!"{d2} (first try: {d})")
-
-/-- What one place's keystrokes give: whether each bound holds (the median frame, the worst
-frame, the screen and targets, `prepareFrame`), and the numbers. -/
-structure FrameResult where
-  /-- The median frame at most 4 × the small file's. -/
-  median : Bool
-  /-- At most two more slow frames (over 10 × the small file's median) than the small file had. -/
-  worst : Bool
-  /-- The screen and the targets at most 4 × the small file's. -/
-  screen : Bool
-  /-- `prepareFrame` under the small file's median frame. -/
-  prepare : Bool
-  /-- The phase tables. -/
-  detail : String
-
-/-- The keystrokes of the large file `big` at `pb` against those of the small file at `ps`,
-interleaved (the small file, the large file, the small file again). -/
-def measureFrames (small big : State) : IO FrameResult := do
+/-- The keystrokes of the large file `big` against those of the small file `small`, interleaved
+(the small file, the large file, the small file again), at the place `w`: four bounds (the median
+frame at most 4 × the small file's; at most two more slow frames, over 10 × the small file's
+median, than the small file had; the screen and the targets at most 4 × the small file's;
+`prepareFrame` under the small file's median frame) and the phase tables. -/
+def measureFrames (w : String) (small big : State) : IO LeanTests.Support.Measured := do
   let a ← keysOn small 12
   let b ← keysOn big 20
   let c ← keysOn small 12
@@ -175,51 +152,38 @@ def measureFrames (small big : State) : IO FrameResult := do
   let scrS := median (sm.map fun p => p.screen + p.targets)
   -- slow frames: the outline scanned in the frame made one in five (four of twenty) slow; a stall
   -- of a loaded machine hits both files alike
-  let slow (ps : Array Phases) : Nat := (ps.filter (·.total > 10 * medS)).size
-  return { median := median (b.map Phases.total) ≤ 4 * medS
-           worst := slow b ≤ slow sm + 2
-           screen := median (b.map fun p => p.screen + p.targets) ≤ 4 * scrS
-           prepare := median (b.map (·.prepare)) ≤ medS
-           detail := s!"{report "500,001 lines" b}; {report "5,001 lines" sm}" }
+  return { bounds := #[
+             (s!"large file: a keystroke frame in 500,001 lines at the {w} at most 4 × one in \
+               5,001 lines", median (b.map Phases.total), 4 * medS),
+             (s!"large file: the screen and targets (the scrollbar's block rows) at the {w} at \
+               most 4 × the small file's", median (b.map fun p => p.screen + p.targets), 4 * scrS),
+             (s!"large file: prepareFrame (the per-line caches) at the {w} under a whole \
+               5,001-line frame", median (b.map (·.prepare)), medS)]
+           outliers := #[
+             (s!"large file: no run of slow keystroke frames in 500,001 lines at the {w} (over \
+               10 × a 5,001-line frame: the outline is not scanned in the frame)",
+               b.map Phases.total, sm.map Phases.total, 10, 2)]
+           detail := note!"{report "500,001 lines" b}; {report "5,001 lines" sm}" }
 
 /-- 1. The keystroke frames of the large file against the small file's, at each place (a place
 whose numbers miss a bound is measured up to twice more). -/
 def frameChecks (check : Check) (small big : State) : IO Unit := do
-  let mut rs : Array (String × FrameResult) := #[]
   for ((w, pb), (_, ps)) in (places big).zip (places small) do
-    let ok (r : FrameResult) := r.median && r.worst && r.screen && r.prepare
     -- placed once (the lines down to the caret lexed), so a try costs only its keys
     let (sp, bp) := (at' small ps, at' big pb)
-    let mut r ← measureFrames sp bp
-    for _ in [0:2] do
-      if ok r then break
-      let r2 ← measureFrames sp bp
-      r := { r2 with detail := s!"{r2.detail} (an earlier try: {r.detail})" }
-    IO.println s!"large file keystrokes, {w}: {r.detail}"
-    rs := rs.push (w, r)
-  let misses (f : FrameResult → Bool) : String :=
-    "; ".intercalate (rs.toList.filterMap fun (w, r) =>
-      if f r then none else some s!"{w}: {r.detail}")
-  check "large file: a keystroke frame in 500,001 lines (end, start, middle) at most 4 × one in \
-    5,001 lines" (rs.all (·.2.median)) (misses (·.median))
-  check "large file: no run of slow keystroke frames in 500,001 lines (over 10 × a 5,001-line \
-    frame: the outline is not scanned in the frame)" (rs.all (·.2.worst)) (misses (·.worst))
-  check "large file: the screen and targets (the scrollbar's block rows) at most 4 × the small \
-    file's" (rs.all (·.2.screen)) (misses (·.screen))
-  check "large file: prepareFrame (the per-line caches) under a whole 5,001-line frame"
-    (rs.all (·.2.prepare)) (misses (·.prepare))
+    let r ← LeanTests.Support.measureTries 3 (measureFrames w sp bp)
+    say note!"large file keystrokes, {w}: {r.detail}"
+    r.report check
 
 /-- A shell on `st` after an edit (`changed`), dirty, with its recovery copy due at once. -/
 def editedShell (st : State) : Shell :=
   { st := st.modifyDoc (fun d => { d with doc := { d.doc with dirty := true } }), changed := true }
 
-/-- The median time (ns) of `act` over `n` runs. -/
-def medianTime (n : Nat) (act : IO Unit) : IO Nat := do
+/-- The median time of `act` over `n` runs. -/
+def medianTime (n : Nat) (act : IO Unit) : IO Span := do
   let mut ts := #[]
   for _ in [0:n] do
-    let t0 ← IO.monoNanosNow
-    act
-    ts := ts.push ((← IO.monoNanosNow) - t0)
+    ts := ts.push (← LeanTests.Support.timeOf act).2
   return median ts
 
 /-- 2. The shell's recovery work after an edit of a large tab. -/
@@ -232,15 +196,16 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
   let small ← mk 5000 small0
   let big ← mk 500000 big0
   -- the GUI's platform has no crash handler: nothing is serialized for one
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let tS ← medianTime 5 (discard <| afterTick {} {} (editedShell small))
     let tB ← medianTime 5 (discard <| afterTick {} {} (editedShell big))
-    return (tB ≤ 4 * tS + 2000000, s!"after an edit: 500,001 lines {tB / 1000} µs, \
-      5,001 lines {tS / 1000} µs")
-  check "large file: after an edit the GUI shell does not serialize the buffer for a crash handler"
-    ok d
+    return { bounds := #[("large file: after an edit the GUI shell does not serialize the buffer \
+               for a crash handler", tB, 4 * tS + .ofMs 2)]
+             detail := note!"after an edit: 500,001 lines {tB.usText} µs, 5,001 lines \
+               {tS.usText} µs" }
+  m.report check
   -- the recovery copy of a large tab is written by a task, with the tab's text
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let tS ← medianTime 3
       (discard <| syncRecovery { editedShell small with recoverDue := some 0 } 1)
     waitRecoveryWrites
@@ -248,16 +213,18 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
     -- first task leaves it)
     discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1
     waitRecoveryWrites
-    let t0 ← IO.monoNanosNow
-    discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1
-    let tB := (← IO.monoNanosNow) - t0
+    let (_, tB) ← LeanTests.Support.timeOf
+      (discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1)
     waitRecoveryWrites
-    return (tB ≤ 4 * tS + 2000000, s!"the copy due: 500,001 lines {tB / 1000} µs, \
-      5,001 lines {tS / 1000} µs")
+    return { bounds := #[("large file: its recovery copy is written by a task", tB,
+               4 * tS + .ofMs 2)]
+             detail := note!"the copy due: 500,001 lines {tB.usText} µs, 5,001 lines \
+               {tS.usText} µs" }
+  m.report check
   let some rp ← Ideil.Project.Recovery.path? big.doc.path | check "recovery path" false ""; return
   let text := ((Backup.decode (← Ideil.Rt.IO.readBytes rp)).toOption.map (·.text)).getD ""
-  check "large file: its recovery copy is written by a task, with the tab's text"
-    (ok && text == docDiskText big.cur) s!"{d}; copy {text.utf8ByteSize} bytes"
+  check "large file: its recovery copy holds the tab's text"
+    (text == docDiskText big.cur) s!"copy {text.utf8ByteSize} bytes"
   -- a removal waits for a write in flight
   discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1
   dropRecoveryOf big.doc.path
@@ -288,75 +255,87 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
 def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun tmp => do
   let p := tmp / "big500k.lean"
   IO.FS.writeFile p ("\n".intercalate (bigLines 500000).toList)
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let tR ← medianTime 3 (discard <| Ideil.Rt.IO.readFile p)
     let tL ← medianTime 3 (discard <| Document.load p)
     let tG ← medianTime 3 (discard <| EngineBridge.guardEngine "embedded" p)
-    return (tL ≤ 4 * tR && tG ≤ 4 * tR, s!"read {tR / 1000} µs, load {tL / 1000} µs, \
-      engine guard {tG / 1000} µs")
-  IO.println s!"large file open: {d}"
+    return { bounds := #[
+               ("large file: Document.load costs at most 4 × reading the file", tL, 4 * tR),
+               ("large file: the engine guard costs at most 4 × reading the file", tG, 4 * tR)]
+             detail := note!"read {tR.usText} µs, load {tL.usText} µs,\
+               engine guard {tG.usText} µs" }
+  say note!"large file open: {m.detail}"
+  m.report check
   let (_, b) ← Document.load p
-  check "large file: Document.load and the engine guard cost at most 4 × reading the file"
-    (ok && b.lines.size == 500001) d
+  check "large file: Document.load gives its 500,001 lines" (b.lines.size == 500001) ""
   -- a tab's open guards its own lines: no second read of the file
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let tR ← medianTime 3 (discard <| Ideil.Rt.IO.readFile p)
     let tG ← medianTime 3 (discard <| EngineBridge.guardEngine "embedded" p (lines? := b.lines))
-    return (10 * tG ≤ tR, s!"read {tR / 1000} µs, guard of the tab's lines {tG / 1000} µs")
+    return { bounds := #[("large file: the engine guard of an opened tab costs under a tenth of \
+               reading the file", 10 * tG, tR)]
+             detail := note!"read {tR.usText} µs, guard of the tab's lines {tG.usText} µs" }
   let (name, msg) ← EngineBridge.guardEngine "embedded" p (lines? := b.lines)
   let (name0, msg0) ← EngineBridge.guardEngine "embedded" p
-  IO.println s!"large file guard: {d}"
-  check "large file: the engine guard of an opened tab costs under a tenth of reading the file, \
-    with the same verdict" (ok && name == name0 && msg == msg0) s!"{d}; {msg} / {msg0}"
+  say note!"large file guard: {m.detail}"
+  m.report check
+  check "large file: the engine guard of an opened tab gives the verdict of the guard that reads \
+    the file" (name == name0 && msg == msg0) s!"{msg} / {msg0}"
   -- an edit is only marked for the engine, so the tab's lines are not shared with the bridge
   let br ← EngineBridge.new {} p
   let st := (bigState 500000).modifyDoc fun d => { d with doc := { d.doc with path := p } }
-  let (ok, d) ← twice do
-    let edits (s0 : State) (withBridge : Bool) : IO Nat := do
+  let m ← LeanTests.Support.measureTwice do
+    let edits (s0 : State) (withBridge : Bool) : IO Span := do
       let mut s := s0
-      let t0 ← IO.monoNanosNow
+      let t0 ← Stamp.now
       for _ in [0:20] do
         -- (in place, as the reducer edits: the tab's buffer taken out of the state)
         s := s.modifyDoc fun d => { d with buf := d.buf.insertChar 'x' }
         if withBridge then EngineBridge.onDocChanged br s
       let s' ← IO.lazyPure fun _ => s
-      return (← IO.monoNanosNow) - t0 + s'.buf.lines.size % 1
+      return (← t0.elapsed) + Span.ofNs (s'.buf.lines.size % 1)
     let tA ← edits st false
     let tB ← edits st true
-    return (tB ≤ 2 * tA + 2000000, s!"20 edits {tA / 1000} µs alone, {tB / 1000} µs with the \
-      bridge told of each")
-  IO.println s!"large file edits and the bridge: {d}"
-  check "large file: telling the engine bridge of an edit does not make the next edit copy the \
-    tab's lines" (ok && (← br.loc.get).pending) d
+    return { bounds := #[("large file: telling the engine bridge of an edit does not make the \
+               next edit copy the tab's lines", tB, 2 * tA + .ofMs 2)]
+             detail := note!"20 edits {tA.usText} µs alone, {tB.usText} µs with the bridge told of \
+               each" }
+  say note!"large file edits and the bridge: {m.detail}"
+  m.report check
+  check "large file: the engine bridge marks the edit as waiting to be sent"
+    (← br.loc.get).pending ""
 
 /-- 4. The outline task: `runJob` hands the scan to the task. -/
 def outlineChecks (check : Check) : IO Unit := do
   let lines := bigLines 500000
-  let (ok, d) ← twice do
-    let t0 ← IO.monoNanosNow
+  let m ← LeanTests.Support.measureTwice do
+    let t0 ← Stamp.now
     let syms ← IO.lazyPure fun _ => Outline.symbols .lean lines
-    let t1 ← IO.monoNanosNow
+    let t1 ← Stamp.now
     let sh ← runJob {} { st := State.ofDoc {} } (.leanOutline "/w/big.lean" 3 1 lines)
-    let t2 ← IO.monoNanosNow
+    let t2 ← Stamp.now
     let got ← match sh.jobs.back? with
       | some t => pure (match t.get with
           | .ok (.app (.leanOutline _ 3 1 ss)) => ss.size == syms.size
           | _ => false)
       | none => pure false
-    return (got && 4 * (t2 - t1) ≤ t1 - t0, s!"scan {(t1 - t0) / 1000} µs, runJob \
-      {(t2 - t1) / 1000} µs, {syms.size} symbols")
-  check "large file: the outline task scans in the task, not while it is made" ok d
+    return { bounds := #[("large file: the outline task scans in the task, not while it is made",
+               4 * t1.span t2, t0.span t1)]
+             states := #[("large file: the outline task gives the scan's symbols", got)]
+             detail := note!"scan {(t0.span t1).usText} µs, runJob {(t1.span t2).usText} µs, \
+               {syms.size} symbols" }
+  m.report check
 
 /-- Runs the checks of this module, reporting each through `check`. Each bounds a measured time
 against the small file's, so the module is one timing unit (the timing stage of `scripts/qa.sh`
 runs it). -/
 def timing (check : Check) : IO Unit := do
-  let t0 ← IO.monoMsNow
+  let t0 ← Stamp.now
   let (small, big) := (bigState 5000, bigState 500000)
   frameChecks check small big
   recoveryChecks check small big
   openChecks check
   outlineChecks check
-  IO.println s!"large file checks: {(← IO.monoMsNow) - t0} ms"
+  LeanTests.Support.say note!"large file checks: {(← t0.elapsed).msText} ms"
 
 end LargeFileKeys

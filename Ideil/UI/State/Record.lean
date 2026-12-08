@@ -21,6 +21,7 @@ import Ideil.UI.FileTree
 import Ideil.UI.Find
 import Ideil.UI.Panel
 import Ideil.UI.Search
+import Ideil.UI.QuitRule
 
 /-!
 # Editor state record
@@ -57,7 +58,8 @@ open Ideil.Core
 inductive Mode where
   /-- The edit mode: keys go to the focused pane or the overlay. -/
   | normal
-  /-- Ctrl-Q was pressed with unsaved changes. The editor waits for a second Ctrl-Q or Esc. -/
+  /-- A quit asks first (`State.quitAsks`). The quit dialog waits for its own buttons (Enter on the
+  selected one, Ctrl-S for Save All) or Esc; no quit request answers it (`State.quitDialogOpen`). -/
   | confirmQuit
   /-- The key reference is shown (F1). `State.helpScroll` is its first row. -/
   | help
@@ -254,6 +256,9 @@ structure State where
   rows : Nat := 24
   /-- The modal state (quit or close confirmation, the key reference). -/
   mode : Mode := .normal
+  /-- The text that the input method of the GUI composes (empty: none). The GUI shows it at the
+  editor's caret, and the input method commits it or ends it (`Event.compose`). -/
+  composition : Ideil.Term.Composition := {}
   /-- Transient message for the message line (overrides the diagnostic). -/
   message : String := ""
   /-- The short forms of recent messages, `(message, short form)`, the newest last, at most
@@ -494,11 +499,21 @@ structure State where
   writable at the start, and the last copy write succeeded. The shell keeps it current. A quit then
   keeps the copies, and does not ask (`quitAsks`). -/
   backupsOn : Bool := false
-  /-- The quit that ran keeps the unsaved buffers' copies for the next start (no save prompt). -/
+  /-- The quit that ran keeps the unsaved buffers' copies for the next start (no save prompt).
+  Else it discards the unsaved changes the quit dialog named. The shell acts on `quitNamed`, which
+  says the same: this flag is true exactly when the quit started without naming anything. -/
   quitKeeps : Bool := false
-  /-- The quit dialog for unsaved tabs that got no recovery copy is open, or was answered. A quit
-  from it continues, and does not check the copies again (`State.uncopiedQuit`). -/
+  /-- The quit dialog for unsaved items that got no recovery copy is open, or was answered
+  (`State.uncopiedQuit`). -/
   quitUncopiedAsked : Bool := false
+  /-- What the open (or last answered) quit dialog named, recorded when it opened
+  (`QuitRule.Named`). A quit acts on this record: it removes the copies of what the record names,
+  and requires a current copy of everything else (`QuitRule.mustName`). The empty record names
+  nothing (a quit that keeps every unsaved buffer). -/
+  quitNamed : QuitRule.Named := {}
+  /-- The quit already told the user which recovery copies it could not remove
+  (`State.removeFailedQuit`). The next quit command clears it. -/
+  quitRemoveTold : Bool := false
   /-- Copies this state restored, for the shell to take as its own (removed on save, close, a
   quit that discards). -/
   restoredCopies : Array String := #[]

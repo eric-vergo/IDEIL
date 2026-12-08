@@ -107,13 +107,14 @@ def reader (ck : Check) : IO Unit := withRtTempDir fun d => do
   ck "settings reader: nothing there, or a link that leads nowhere, is no file"
     (isAbsent (← ConfigDir.read (d / "none.conf") ConfigDir.themeCap) &&
       isAbsent (← ConfigDir.read (d / "dangling.conf") ConfigDir.themeCap)) ""
-  let t0 ← IO.monoMsNow
-  let zero ← ConfigDir.read (d / "zero.conf") ConfigDir.themeCap
-  let fifo ← ConfigDir.read (d / "fifo.conf") ConfigDir.themeCap
-  let took := (← IO.monoMsNow) - t0
-  ck "settings reader: a link to /dev/zero and a FIFO are refused at once, never read or waited on"
-    (isRefused zero "not a regular file" && isRefused fifo "not a regular file" && took < 1000)
-    s!"{took} ms"
+  let ((zero, fifo), took) ← LeanTests.Support.timeOf do
+    return (← ConfigDir.read (d / "zero.conf") ConfigDir.themeCap,
+      ← ConfigDir.read (d / "fifo.conf") ConfigDir.themeCap)
+  ck "settings reader: a link to /dev/zero and a FIFO are refused, never read or waited on"
+    (isRefused zero "not a regular file" && isRefused fifo "not a regular file") ""
+  LeanTests.Support.loadBoundTime ck
+    "settings reader: a link to /dev/zero and a FIFO are refused at once (within 1 s)" took
+    (.ofMs 1000) (strict := true)
   ck "settings reader: a folder is refused"
     (isRefused (← ConfigDir.read (d / "dir.conf") ConfigDir.themeCap) "a folder") ""
   Ideil.Rt.IO.writeFile (d / "big.conf") (String.ofList (List.replicate 5000 'x'))

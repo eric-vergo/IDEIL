@@ -34,6 +34,21 @@ structure SearchHit where
   text : String
 deriving Repr, BEq, Inhabited
 
+/-- A file of a replace in which IDEiL did not replace some of the matches that it planned to
+replace. It has the file (absolute), how many matches it did not replace (`missed`), how many
+matches of the file the replace planned (`planned`), and the reason. `missed < planned` when IDEiL
+replaced the other matches of the file. -/
+structure NotReplaced where
+  /-- The file, absolute. -/
+  path : System.FilePath
+  /-- The matches of the file that IDEiL did not replace. -/
+  missed : Nat
+  /-- The matches of the file that the replace planned. -/
+  planned : Nat
+  /-- Why IDEiL did not replace them (for example `read-only`). -/
+  why : String
+deriving Repr, BEq, Inhabited
+
 end Ideil.UI
 
 namespace Ideil.UI

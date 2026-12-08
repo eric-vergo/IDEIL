@@ -620,11 +620,16 @@ def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool 
             pure s!"stand-in: silent {x.silent}, answers held {x.holdInputs}, asked {x.asked}, \
               incarnation {x.incarnation}, runs {x.runs}, finished {x.finished.isSome}"
           | _ => pure "no stand-in"
+        -- the answers of a round that ended after the last poll read them (key, asked in front,
+        -- at which op epoch, whether it answered)
+        let pending := (← run.br.sh.inputsAnswers.get).map fun a =>
+          (a.key, a.front, a.epoch, a.answer.isSome)
         let note := s!" [bridge: follows {loc.path}, no engine {loc.noEngine}, label \
           {repr loc.label}, op epoch {← run.br.sh.opEpoch.get}, inputs confirmed at \
           {loc.inputsEpoch?}, silent keys {← run.br.sh.inputsSilent.get}, front key \
           {repr (← EngineBridge.frontKey run.br)}, a round in flight \
-          {← run.br.sh.inputsBusy.get}, rounds {← run.br.sh.inputsRounds.get}; {simNote}]"
+          {← run.br.sh.inputsBusy.get}, rounds {← run.br.sh.inputsRounds.get}, answers not taken \
+          yet {pending}; {simNote}]"
         run.bad.modify (·.push
           s!"after {what}{if lvl == .settled then " (at rest)" else ""}: {v}{note}")
   return ok
@@ -2762,8 +2767,56 @@ def silentText (check : Check) : IO Unit := do
       moving: the tab keeps no positive mark (a statement is of the lines the engine was handed)"
     (!positive m) s!"{repr m}"
 
+/-- The settle check (`EngineBridge.unrest?`) does not call the bridge at rest while an answer of a
+round of questions about the inputs that changes what the marks say waits to be read
+(`Shared.inputsAnswers`: no answer, or an input that changed, even for a key that gave no answer
+before; or a confirmation for a key that gave no answer before, `Shared.inputsSilent`): such an
+answer acts only at the next poll, and a reader that asserted rest in between would read marks that
+are about to change. Any other answer that confirms does not keep it from rest (the periodic round
+goes on at rest). -/
+def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
+  let path := tmp / "A.lean"
+  IO.FS.writeFile path "def a := 1\n"
+  let br ← EngineBridge.new { kind := .supervised, checker := .off } path
+  let s : State := { tree := { root := tmp } }
+  let before ← EngineBridge.unrest? br s
+  br.sh.inputsSilent.modify (·.push "")
+  br.sh.inputsAnswers.modify (·.push
+    { key := "", front := true, epoch := 0, afterBuild := false, guard? := none, answer := none })
+  let waits ← EngineBridge.unrest? br s
+  check "verdict oracle: a no-answer about the inputs not read yet keeps the bridge from rest"
+    (waits == some "an answer about the inputs waits" && before != waits) s!"{before} {waits}"
+  discard <| br.sh.inputsAnswers.swap #[]
+  let after ← EngineBridge.unrest? br s
+  check "verdict oracle: … and once it is read, that reason is gone"
+    (after != some "an answer about the inputs waits") s!"{after}"
+  let answer (a : Option Ideil.Engine.InputsState) : EngineBridge.InputsAnswer :=
+    { key := "", front := true, epoch := 0, afterBuild := false, guard? := none, answer := a }
+  br.sh.inputsAnswers.modify (·.push (answer (some (.changed "B"))))
+  let changed ← EngineBridge.unrest? br s
+  discard <| br.sh.inputsAnswers.swap #[]
+  -- (a confirmation for an engine that answers: no longer a silent one)
+  br.sh.inputsSilent.set #[]
+  br.sh.inputsAnswers.modify (·.push (answer (some (.unchanged 3))))
+  let confirms ← EngineBridge.unrest? br s
+  discard <| br.sh.inputsAnswers.swap #[]
+  check "verdict oracle: an unread answer that an input changed waits too; one that confirms not"
+    (changed == some "an answer about the inputs waits" &&
+      confirms != some "an answer about the inputs waits") s!"{changed} {confirms}"
+  -- a confirmation for an engine that gave no answer before: once read, its marks can come back
+  br.sh.inputsSilent.modify fun ks => if ks.contains "" then ks else ks.push ""
+  br.sh.inputsAnswers.modify (·.push (answer (some (.unchanged 3))))
+  let silentConfirms ← EngineBridge.unrest? br s
+  discard <| br.sh.inputsAnswers.swap #[]
+  let silentRead ← EngineBridge.unrest? br s
+  check "verdict oracle: an unread answer that confirms the inputs of an engine that gave no \
+      answer before keeps the bridge from rest, and once read that reason is gone"
+    (silentConfirms == some "an answer about the inputs waits" &&
+      silentRead != some "an answer about the inputs waits") s!"{silentConfirms} {silentRead}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
+  settleAnswers check
   silentText check
   diskUnits check
   forced check

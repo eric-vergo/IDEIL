@@ -215,4 +215,44 @@ theorem bit_eq (H m : UInt32) (i : Nat) (hm : m.toNat = 2 ^ i) (v : Bool)
   rw [Bool.eq_iff_iff, bne_iff_ne, ne_eq, this, ← ne_eq, and_pow_ne_zero, hv]
   cases v <;> simp
 
+/-- The modifier bits of a packed event word of the GUI (bit 24 for Ctrl or Cmd, 25 for Shift, 26
+for Alt, 27 for Cmd) as a number. -/
+theorem mods_toNat (s c a u : Bool) :
+    ((if c || u then (1 : UInt32) <<< 24 else 0) ||| (if s then (1 : UInt32) <<< 25 else 0) |||
+      (if a then (1 : UInt32) <<< 26 else 0) ||| (if u then (1 : UInt32) <<< 27 else 0)).toNat =
+      2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat := by
+  cases s <;> cases c <;> cases a <;> cases u <;> decide
+
+/-- A packed key word of the GUI as a number: a code below `2 ^ 16`, then the modifier bits. -/
+theorem key_toNat (code : Nat) (hc : code < 65536) (s c a u : Bool) :
+    (code.toUInt32 ||| ((if c || u then (1 : UInt32) <<< 24 else 0) |||
+      (if s then (1 : UInt32) <<< 25 else 0) ||| (if a then (1 : UInt32) <<< 26 else 0) |||
+      (if u then (1 : UInt32) <<< 27 else 0))).toNat =
+      code + 2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat := by
+  have h1 := Bool.toNat_le (c || u)
+  have h2 := Bool.toNat_le s
+  have h3 := Bool.toNat_le a
+  have h4 := Bool.toNat_le u
+  rw [UInt32.toNat_or, mods_toNat, Nat.toUInt32, UInt32.toNat_ofNat',
+    Nat.mod_eq_of_lt (by omega), or_eq_add (n := 24) (by omega) (by omega)]
+  omega
+
+/-- A packed character word of the GUI as a number: a code point below `2 ^ 21`, bit 30, then the
+modifier bits. -/
+theorem char_toNat (cp : Nat) (hc : cp < 2 ^ 21) (s c a u : Bool) :
+    ((cp.toUInt32 ||| (1 : UInt32) <<< 30) ||| ((if c || u then (1 : UInt32) <<< 24 else 0) |||
+      (if s then (1 : UInt32) <<< 25 else 0) ||| (if a then (1 : UInt32) <<< 26 else 0) |||
+      (if u then (1 : UInt32) <<< 27 else 0))).toNat = cp + 2 ^ 30 +
+      (2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat) := by
+  have h1 := Bool.toNat_le (c || u)
+  have h2 := Bool.toNat_le s
+  have h3 := Bool.toNat_le a
+  have h4 := Bool.toNat_le u
+  rw [UInt32.toNat_or, UInt32.toNat_or, mods_toNat, Nat.toUInt32,
+    UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega), show ((1 : UInt32) <<< 30).toNat = 2 ^ 30
+      from rfl, Nat.or_assoc, Nat.or_comm (2 ^ 30),
+    or_eq_add (y := 2 ^ 30) (n := 30) (by omega) (by omega),
+    or_eq_add (x := cp) (n := 21) (by omega) (by omega)]
+  omega
+
 end IdeilProofs.Support

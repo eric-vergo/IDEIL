@@ -9,6 +9,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Permits
 import Ideil.UI.Panel
+import LeanTests.Support.TempDir
 
 /-!
 # Resident blueprint builds
@@ -40,14 +41,9 @@ open Ideil.Core Ideil.UI
 
 /-- Wait (up to `ms`) for a run to end; its exit code. The fake session answers in milliseconds;
 the bound only stops a hang (with three suites running at once, a first answer took over 10 s). -/
-partial def waitRun (r : Run) (ms : Nat := 60000) : IO (Option UInt32) := do
-  let deadline := (← IO.monoMsNow) + ms
-  let rec go : IO (Option UInt32) := do
-    if let some c ← r.exitCode.get then return some c
-    if (← IO.monoMsNow) > deadline then return none
-    IO.sleep 20
-    go
-  go
+def waitRun (r : Run) (ms : Nat := 60000) : IO (Option UInt32) := do
+  LeanTests.Support.waitUntil (do return (← r.exitCode.get).isSome) ms (stepMs := 20)
+  r.exitCode.get
 
 /-- A fake `lake` speaking the session protocol. Every start and request is appended to `log`;
 a request whose project has a `FAIL` file fails; a `RESTART` file makes the next request print
@@ -124,7 +120,7 @@ def run (check : Check) : IO Unit := do
     (h4 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")]) s!"{repr h4}"
   -- 2. feature detection
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
-  let root : System.FilePath := s!"{tmp}/ideil-resident-{← IO.monoNanosNow}"
+  let root : System.FilePath := s!"{tmp}/ideil-resident-{← LeanTests.Support.uniqueTag}"
   let vbpMain (dir : System.FilePath) (text : String) : IO Unit := do
     Ideil.Rt.IO.mkdirAll (dir / "src" / "VersoBlueprint")
     Ideil.Rt.IO.writeFile (dir / "src" / "VersoBlueprint" / "VbpMain.lean") text
@@ -201,8 +197,10 @@ def run (check : Check) : IO Unit := do
         (c5 == some 0 && (← countLines log "start") == 2 &&
       (← r5.lines.get).any (·.startsWith "vbp resident: restart")) s!"{c5} {← r5.lines.get}"
     Ideil.Rt.IO.writeFile (root / "SLOW") ""
+    let asked ← countLines log "request"
     let (r6, _) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args false
-    IO.sleep 300
+    -- (the cancel comes once the session has the request and holds it)
+    LeanTests.Support.waitUntil (return (← countLines log "request") > asked) 10000
     r6.cancel
     let c6 ← waitRun r6
     let _ ← Ideil.Rt.IO.runUngated { cmd := "/bin/rm", args := #["-f", (root / "SLOW").toString] }
@@ -225,9 +223,14 @@ def run (check : Check) : IO Unit := do
     let (r9, m9) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args false
     let c9 ← waitRun r9
     let live9 ← residentSession.get
-    IO.sleep 1500
+    let alive9Now : IO Bool := match live9 with | some s => s.alive.get | none => pure true
+    -- (the session ends by itself after its idle time: a wait for that state. The watchdog takes
+    -- the session off `residentSession` before it closes its stdin and sends SIGTERM, so the
+    -- process can still be alive just after; the wait is for both)
+    LeanTests.Support.waitUntil
+      (return (← residentSession.get).isNone && !(← alive9Now)) 10000
     let after ← residentSession.get
-    let alive9 ← match live9 with | some s => s.alive.get | none => pure true
+    let alive9 ← alive9Now
     check "resident idle: the session ends after the idle time (no request)"
       (c9 == some 0 && m9 == "resident (new session)" && live9.isSome && after.isNone && !alive9)
           s!"{c9} {m9} {after.isSome} {alive9}"
@@ -236,7 +239,7 @@ def run (check : Check) : IO Unit := do
       let c10 ← waitRun r10
       check s!"resident idle: the next build starts a new session ({i})"
           (c10 == some 0 && m10 == "resident (new session)") s!"{m10}"
-      IO.sleep 1500
+      LeanTests.Support.waitUntil (return (← residentSession.get).isNone) 10000
     residentIdleTest.set (some none)
     stopResident
     residentIdleTest.set none

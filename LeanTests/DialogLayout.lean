@@ -73,8 +73,11 @@ def dialogs (s : State) : IO (Array (String × State)) := do
       buttons := #[("Replace 12", .replaceAll), ("Cancel", .cancel)] }
   return #[
     ("quit", s.openDialog (s.quitDialog)),
-    ("quit, no recovery copy", (s.uncopiedQuit #[("a.lean", "the settings folder is read-only"),
-      ("b.lean", "x"), ("c.lean", "y")])),
+    ("quit, no recovery copy", (s.uncopiedQuit
+      #[{ item := .tab "a.lean", name := "a.lean", copy := .failed,
+          why := "the settings folder is read-only" },
+        { item := .tab "b.lean", name := "b.lean", copy := .failed, why := "x" },
+        { item := .tab "c.lean", name := "c.lean", copy := .failed, why := "y" }])),
     ("close", s.openDialog (State.closeDialogFor "and-a-file-with-a-longer-name.lean")),
     ("overwrite", s.openDialog (State.overwriteDialog "and-a-file-with-a-longer-name.lean")),
     ("delete, Trash", { s with trashOn := true }.treeDeleteDialog p false),

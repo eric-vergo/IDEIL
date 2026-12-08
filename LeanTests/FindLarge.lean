@@ -294,7 +294,7 @@ editor of that file: the median at most 2 ×, the slowest at most 4 × the edito
 def timing (check : Check) : IO Unit := do
   let big := declState 500000
   let ed := at' big ⟨250000, 5⟩
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let a ← keysOn ed 12
     let mut s := (update ed (.key (.ctrl 'f') {})).1
     let mut fk := #[]
@@ -306,10 +306,14 @@ def timing (check : Check) : IO Unit := do
       now := now + 2500
     let b ← keysOn ed 12
     let k := median ((a ++ b).map Phases.total)
-    return (median fk ≤ 2 * k && maxOf fk ≤ 4 * k,
-      s!"find keys {fk.map (· / 1000)} µs, editor keystroke median {k / 1000} µs")
-  IO.println s!"find bar keys over 500,001 lines: {d}"
-  check "find: each key typed into the bar over 500,001 lines costs at most 2 × an editor \
-    keystroke there (the search runs in a task)" ok d
+    return { bounds := #[
+               ("find: each key typed into the bar over 500,001 lines costs at most 2 × an editor \
+                 keystroke there (the search runs in a task)", median fk, 2 * k),
+               ("find: the slowest key typed into the bar over 500,001 lines costs at most 4 × an \
+                 editor keystroke there", maxOf fk, 4 * k)]
+             detail := note!"find keys {fk.map (·.usText)} µs,\
+               editor keystroke median {k.usText} µs" }
+  LeanTests.Support.say note!"find bar keys over 500,001 lines: {m.detail}"
+  m.report check
 
 end FindLarge

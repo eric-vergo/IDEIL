@@ -15,8 +15,10 @@
 # Parallel runs (docs/design/testing.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
-# stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `unit-timing`, `engine-unit` (the test binaries' waits are
-# load-sensitive), is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and
+# stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `unit-timing`, `engine-unit`, is run once more alone
+# (scripts/retry_rule.py): when it then passes it is `<stage>=RETRIED(…)`, a counted pass, only when every check that
+# failed the first time is timing-bound (scripts/timing-bound.txt), and `<stage>=FLAKY(…)`, a failure, otherwise,
+# with the first run's logs kept as `<stage>.first.log` and `<stage>.stderr.first.log`; their stdout and
 # stderr go to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # The stub suite runs as IDEIL_GUI_SHARDS (4) shards `gui-<k>` that share out its units, and its timing checks in
 # `gui-timing` under the machine-wide timing lock: a failure there while the load stays above IDEIL_TIMING_MAX_LOAD
@@ -24,7 +26,7 @@
 # the unit suite's timing checks likewise in `unit-timing`.
 # A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its
 # limit for lack of headroom: every limit is at least 1.5 times the longest run seen beside other gates
-# (docs/design/gates.md, docs/design/gates.md), so `ok(retried)` means a check failed. The
+# (docs/design/gates.md), so a retry means a check failed. The
 # summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
 # every stage passed, 1 on any failure, 2 on a bad argument.
@@ -108,6 +110,8 @@ export IDEIL_QA_QUICK=$QUICK
 
 LOG_DIR="${IDEIL_QA_LOG_DIR:-$HERE/.lake/qa}"
 mkdir -p "$LOG_DIR"
+# the scratch homes of earlier runs whose holder is gone (never a live run's, never one without an holder record)
+python3 -I scripts/home_isolate.py sweep >"$LOG_DIR/home-sweep.log" 2>&1
 # the crashdump stage at the end fails if this run added crash dumps (Crashpad folders)
 bash scripts/crashdump-check.sh snapshot "$LOG_DIR/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$HERE"
 START=$(date +%s)
@@ -143,9 +147,9 @@ if [ $FAILED -eq 0 ]; then
   stage unit-build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test
 fi
 # first_failures LOG...: the names of the failed checks in a test binary's logs (its `FAIL: <name>` lines),
-# at most three, `; `-separated, each cut to 70 characters ("" when none is named).
+# at most three, `; `-separated, each whole ("" when none is named).
 first_failures() {
-  cat "$@" 2>/dev/null | sed -n 's/^FAIL: //p' | cut -c1-70 | head -3 | paste -sd ';' - | sed 's/;/; /g'
+  cat "$@" 2>/dev/null | sed -n 's/^FAIL: //p' | head -3 | awk 'NR > 1 { printf "; " } { printf "%s", $0 }'
 }
 # the test stages: name, timeout, command (in the serial run's order; between them the build stages)
 T=()
@@ -190,9 +194,11 @@ if [ $FAILED -eq 0 ]; then
   # the one tree walk, except the declarations its lists name. Every program of both builds and the native view's
   # test program first (built by the prebuild below when the stages run at once; the default targets by the build
   # stage); then its plants (each must be reported), the trust checks removed one at a time (each must fail to
-  # compile), the check
-  tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks ideil-native-test &&
-    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check'
+  # compile), the check; then the clock rule on every built test module (LeanTests/Reach/Clocks.lean), its plants
+  # first
+  tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks ideil-native-test LeanTests &&
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check &&
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks-selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks'
   # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
   # new raw read fails until it is documented or made a hook) and on the three product programs just built
   # (its limit guards against a hang: the work is about a quarter of a minute of one core, and a loaded
@@ -211,7 +217,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && python3 -I tests/gui/front_requests.py selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
@@ -220,8 +226,10 @@ if [ $FAILED -eq 0 ]; then
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest
-  tstage home-guard-selftest 60 python3 -I scripts/home_guard.py selftest  # a planted write fails
-  tstage qa-retry-selftest 60 bash tests/build/qa_first_failures.sh  # a retry names the failed checks
+  # a planted write fails; the sweep removes only homes whose holder is gone, and a run's own home goes with it
+  tstage home-guard-selftest 60 bash -c 'python3 -I scripts/home_guard.py selftest && python3 -I scripts/home_isolate.py selftest'
+  # a retry names the failed checks; only a timing-bound check passes on its retry (RETRIED), any other is FLAKY
+  tstage qa-retry-selftest 120 bash -c 'bash tests/build/qa_first_failures.sh && python3 -I scripts/retry_rule.py selftest'
   tstage par-selftest 60 bash tests/build/par_groups.sh  # par.py ends each job's process group with the job
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   tstage accept-selftest 60 bash scripts/accept.sh --selftest  # the acceptance's skip rows and verdict line
@@ -311,26 +319,23 @@ if [ ${#T[@]} -gt 0 ]; then
   gui_units="$(sed -n 's/^units: [0-9]* claimed here of \([0-9]*\) untimed$/\1/p' "${gui_logs[@]}" 2>/dev/null | sort -u)"
   gui_claimed="$(find "$GUI_CLAIMS" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')"
   cat "${gui_logs[@]}" 2>/dev/null | grep $'^unit\t' >"$GUI_COSTS.new" && mv "$GUI_COSTS.new" "$GUI_COSTS"
+  # a failed test-binary stage runs once more alone (scripts/retry_rule.py: a shard runs again exactly the units it
+  # claimed, IDEIL_TEST_RERUN); it turns green (RETRIED) only when every check that failed the first time is
+  # timing-bound (scripts/timing-bound.txt), else its pass is FLAKY, which fails the run with the first logs kept
+  python3 -I scripts/retry_rule.py rerun --runner qa --jobs "$jobs" --logs "$LOG_DIR/par" \
+    --only 'unit,unit-timing,gui-[0-9]*,gui-timing,engine-unit' --env IDEIL_TEST_RERUN=1 --checks '^FAIL: (.*)' \
+    --keep "$LOG_DIR/{name}.log" --keep "$LOG_DIR/{name}.stderr.log" >"$LOG_DIR/retry.out" 2>&1
+  cat "$LOG_DIR/retry.out"
+  RETRIED_STAGES=""
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
-    case "$n" in unit|unit-timing|gui-[0-9]*|gui-timing|engine-unit) retry=1 ;; *) retry=0 ;; esac
-    if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
-      echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
-      # the first attempt's stderr (the test binaries' FAIL lines) is kept too, and the
-      # checks that failed are named in the result
-      cp "$LOG_DIR/$n.stderr.log" "$LOG_DIR/$n.first.stderr.log" 2>/dev/null
-      firstfail="$(first_failures "$LOG_DIR/$n.first.log" "$LOG_DIR/$n.first.stderr.log")"
-      [ -n "$firstfail" ] && echo "   first attempt failed: $firstfail (logs $n.first.log, $n.first.stderr.log)"
-      # a shard runs again exactly the units it claimed (IDEIL_TEST_RERUN); through scripts/par.py, so the retry's
-      # process group ends with it as the first attempt's did
-      printf '%s\tIDEIL_TEST_RERUN=1 %s >%q 2>%q\n' "$n" "$(cat "$LOG_DIR/$n.cmd")" "$log" "$LOG_DIR/$n.stderr.log" \
-        >"$LOG_DIR/$n.retry.tsv"
-      python3 -I scripts/par.py -j 1 --no-slot '*' --logs "$LOG_DIR/par-retry" --title retry "$LOG_DIR/$n.retry.tsv" \
-        >>"$LOG_DIR/par.out" 2>&1
-      rst="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par-retry/summary.tsv" 2>/dev/null)"
-      if [ "$rst" = ok ]; then st="ok(retried${firstfail:+; first run failed: $firstfail})"; else st="${rst:-FAIL(2)}"; fi
-    fi
+    firstfail="$(first_failures "$LOG_DIR/$n.first.log" "$LOG_DIR/$n.stderr.first.log")"
+    case "$st" in
+      RETRIED) st="RETRIED(${firstfail:+first run failed: $firstfail; }logs $n.first.log, $n.stderr.first.log)"
+        RETRIED_STAGES="$RETRIED_STAGES $n" ;;
+      FLAKY) st="FLAKY(failed, then passed alone; ${firstfail:+first run failed: $firstfail; }logs $LOG_DIR/$n.first.log, $LOG_DIR/$n.stderr.first.log)" ;;
+    esac
     # a failed test binary's result names the checks that failed (its FAIL lines)
     if [ "${st%%(*}" = FAIL ]; then
       failed="$(first_failures "$log" "$LOG_DIR/$n.stderr.log")"
@@ -347,7 +352,8 @@ if [ ${#T[@]} -gt 0 ]; then
       fi ;;
     esac
     echo "== $n"
-    if [ "${st%%(*}" = ok ]; then RESULTS+=("$n=$st"); tail -n 3 "$log"
+    if [ "${st%%(*}" = ok ] || [ "${st%%(*}" = RETRIED ]; then RESULTS+=("$n=$st"); tail -n 3 "$log"
+    elif [ "${st%%(*}" = FLAKY ]; then FAILED=1; RESULTS+=("$n=$st"); echo "-- $n is FLAKY ($st)"
     else FAILED=1; RESULTS+=("$n=FAIL${st#FAIL}"); tail -n 40 "$log"; echo "-- $n failed ($st); full log: $log"; fi
   done
 fi
@@ -362,10 +368,11 @@ for r in "${RESULTS[@]}"; do case " ${ORD[*]} " in *" ${r%%=*} "*) ;; *) SORTED+
 RESULTS=("${SORTED[@]}")
 ELAPSED=$(( $(date +%s) - START ))
 MODE=full; [ $QUICK -eq 1 ] && MODE=quick
+RETRIED_NOTE=""; [ -n "${RETRIED_STAGES:-}" ] && RETRIED_NOTE="; retried:${RETRIED_STAGES}"
 if [ $FAILED -eq 0 ]; then
-  echo "QA PASS ($MODE, ${ELAPSED}s): ${RESULTS[*]}"
+  echo "QA PASS ($MODE, ${ELAPSED}s${RETRIED_NOTE}): ${RESULTS[*]}"
   exit 0
 else
-  echo "QA FAIL ($MODE, ${ELAPSED}s): ${RESULTS[*]}"
+  echo "QA FAIL ($MODE, ${ELAPSED}s${RETRIED_NOTE}): ${RESULTS[*]}"
   exit 1
 fi

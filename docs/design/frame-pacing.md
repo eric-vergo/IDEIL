@@ -423,8 +423,10 @@ Nothing in this note is proved; the pace and the scheduling are properties of th
 
 - `LeanTests/FramePace.lean`: `tickPlan`'s table (when a tick draws, waits and how long, holds; never
   holding a frame that shows new goals), the poll before any input is read, input the poll delivers drawn
-  in that step, no frame from a bare wake, the poll skipped after a timed-out wait, a resize inside the
-  poll drawn live and then at the new size.
+  in that step, no frame from a bare wake (checked once the jobs the first step started have answered,
+  since an answer asks for its own frame), no frame while a job has not answered and its answer taken
+  in the next step, the poll skipped after a timed-out wait, a resize inside the poll drawn live and
+  then at the new size.
 - `LeanTests/IdleFrames.lean`: a background frame whose screen is the one shown is not drawn; one with
   recent input or a changed screen is.
 - `LeanTests/FrameTrace.lean`: the trace's lines and fields.

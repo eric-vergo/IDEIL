@@ -72,6 +72,8 @@ tag := "api-Ideil.Core.Undo-defs"
 
 {apiDecl Ideil.Core.Undo.breakGroup}
 
+{apiDecl Ideil.Core.Undo.replacing}
+
 {apiDecl Ideil.Core.Undo.continues}
 
 {apiDecl Ideil.Core.Undo.recordGrouped}

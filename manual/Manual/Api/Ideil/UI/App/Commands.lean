@@ -31,4 +31,6 @@ tag := "api-Ideil.UI.App.Commands-defs"
 
 {apiDecl Ideil.UI.openElsewhere}
 
+{apiDecl Ideil.UI.saveFailReason}
+
 {apiDecl Ideil.UI.runCmds}

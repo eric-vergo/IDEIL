@@ -4,6 +4,7 @@ web
 lean
 gesture
 gate
+menupick
 mailto
 policy
 proved
@@ -40,6 +41,9 @@ recover-nohome
 saveconflict
 hotexit
 hotexit-quit
+system-quit
+quit-save-all
+quit-names
 bidi
 books
 library

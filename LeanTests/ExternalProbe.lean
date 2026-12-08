@@ -8,6 +8,7 @@ import Ideil.Project.Trust
 import Ideil.Rt.IO
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Permits
+import LeanTests.Support.Timing
 import Ideil.Engine.Pool
 import Ideil.UI.Panel
 
@@ -86,35 +87,38 @@ def pidOf (label : String) : Option Nat :=
   | [_, rest] => ((rest.splitOn ")").headD "").toNat?
   | _ => none
 
-/-- The command line of process `pid` (`""` when it is gone). -/
-def commandOf (pid : Nat) : IO String := do
+/-- The command line of process `pid` (`some ""` when it is gone); `none` when `ps` did not answer
+within its 2 s limit, which no check reads as a command line. -/
+def commandOf (pid : Nat) : IO (Option String) := do
   let some o ← Ideil.Rt.IO.runUngated
     { cmd := "ps", args := #["-o", "command=", "-p", toString pid] }
-      (some 2000) | return ""
-  return o.stdout.trimAscii.toString
+      (some 2000) | return none
+  return some o.stdout.trimAscii.toString
 
-/-- The `lean --worker` processes under the server `pid`. -/
-def workersOf (pid : Nat) : IO (Array Nat) := do
+/-- The `lean --worker` processes under the server `pid`; `none` when its descendants
+(`Rt.IO.descendants?`) or the command line of one of them (`commandOf`) could not be read, so a
+count of workers is never short. -/
+def workersOf (pid : Nat) : IO (Option (Array Nat)) := do
   let mut out := #[]
-  for p in ← Ideil.Rt.IO.descendants pid do
-    if ((← commandOf p).splitOn "--worker").length > 1 then out := out.push p
-  return out
+  let some ds ← Ideil.Rt.IO.descendants? pid | return none
+  for p in ds do
+    let some c ← commandOf p | return none
+    if (c.splitOn "--worker").length > 1 then out := out.push p
+  return some out
 
-/-- Whether process `pid` still runs. -/
-def running (pid : Nat) : IO Bool := do
+/-- Whether process `pid` still runs (`kill -0`); `none` when the probe did not answer within its
+2 s limit. A check compares with `some true` or `some false`, so a probe that did not answer fails
+both a check that the process runs and a check that it ended. -/
+def running (pid : Nat) : IO (Option Bool) := do
   let some o ← Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-0", toString pid] } (some 2000)
-    | return false
-  return o.exitCode == 0
+    | return none
+  return some (o.exitCode == 0)
 
-/-- Polls `cond` every 100 ms for at most `ms`. -/
-partial def waitFor (ms : Nat) (cond : IO Bool) : IO Bool := do
-  let deadline := (← IO.monoMsNow) + ms
-  let rec go : IO Bool := do
-    if ← cond then return true
-    if (← IO.monoMsNow) ≥ deadline then return false
-    IO.sleep 100
-    go
-  go
+/-- Polls `cond` every 100 ms for at most `ms`; then `cond` once more (a read of the state, made
+after the wait). -/
+def waitFor (ms : Nat) (cond : IO Bool) : IO Bool := do
+  LeanTests.Support.waitUntil cond ms (stepMs := 100)
+  cond
 
 /-- A diagnostic as `L:C severity message` (one-based line, as the engine CLI prints). -/
 def diagLine (d : Diagnostic) : String :=
@@ -163,11 +167,11 @@ def run (args : List String) : IO UInt32 := do
   -- 4. a killed file worker: the request ends at its deadline, the document is re-sent
   let some pid := pidOf (← eng.status).label
     | check s!"{tag} server pid" false (← eng.status).label; return 1
-  let ws ← workersOf pid
+  let ws := (← workersOf pid).getD #[]
   check s!"{tag} a file worker runs" (!ws.isEmpty) ""
   for w in ws do
     discard <| Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-9", toString w] } (some 2000)
-  discard <| waitFor 3000 (return !(← ws.anyM running))
+  discard <| waitFor 3000 (return !(← ws.anyM fun w => return (← running w) != some false))
   let t0 ← IO.monoMsNow
   let hung? ← goalText
   let ms := (← IO.monoMsNow) - t0
@@ -195,7 +199,7 @@ def run (args : List String) : IO UInt32 := do
   -- 6. shutdown
   eng.shutdown
   let gone ← match pid2? with
-    | some p => waitFor 5000 (return !(← running p))
+    | some p => waitFor 5000 (return (← running p) == some false)
     | none => pure true
   check s!"{tag} shutdown ends the server" gone ""
   let p ← passed.get
@@ -272,7 +276,7 @@ def runPool (args : List String) : IO UInt32 := do
     check "pool: the second file of the project uses the same server, one member per project"
       (okB && pidB == pidA && keys == #[s!"project:{dir}"]) s!"{labB} {pidA} {pidB} {keys}"
     let w2 ← workersOf (pidA.getD 0)
-    check "pool: the server keeps a worker per open file" (w2.size == 2) s!"{w2}"
+    check "pool: the server keeps a worker per open file" (w2.map (·.size) == some 2) s!"{w2}"
     let t0 ← IO.monoMsNow
     hk.onDocSwitched sA
     let (back, labBack, dBack) ← pollDoc hk sA "external idle" 1 10000
@@ -284,12 +288,12 @@ def runPool (args : List String) : IO UInt32 := do
     let sOne : State := { sA with docs := #[da], active := 0 }
     let closed ← waitFor 10000 do
       discard <| hk.poll sOne
-      return (← workersOf (pidA.getD 0)).size == 1
+      return (← workersOf (pidA.getD 0)).map (·.size) == some 1
     check "pool: closing a tab closes its document on the server, which is kept"
-      (closed && (← running (pidA.getD 0)) && (← br.sh.pool.get).size == 1)
+      (closed && (← running (pidA.getD 0)) == some true && (← br.sh.pool.get).size == 1)
       s!"{← workersOf (pidA.getD 0)}"
     hk.onQuit
-    let gone ← waitFor 5000 (return !(← running (pidA.getD 0)))
+    let gone ← waitFor 5000 (return (← running (pidA.getD 0)) == some false)
     check "pool: the quit ends the server" gone ""
   catch e =>
     hk.onQuit

@@ -531,8 +531,8 @@ if [ "$test" = 1 ]; then
     if GUI_DRIVE_BIN="$macos/IDEiL" GUI_DRIVE_OUT="$dw" GUI_DRIVE_WORK="$dw" GUI_DRIVE_TIMEOUT=120 \
          GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1" \
          bash scripts/gui-drive.sh tests/gui/bundle_manual_source.txt >"$dw/drive.out" 2>&1; then
-      echo "   source link: PASS ($(grep -c '^expect ok' "$dw/gui.log") expects; shots in $dw)"
-    else echo "   source link: FAIL"; tail -15 "$dw/drive.out"; grep 'expect failed' "$dw/gui.log" | tail -3; exit 1; fi
+      echo "   source link: PASS ($(grep -c '^expect ok' "$dw.run/gui.log") expects; shots in $dw)"
+    else echo "   source link: FAIL"; tail -15 "$dw/drive.out"; grep 'expect failed' "$dw.run/gui.log" | tail -3; exit 1; fi
   fi
   if [ "$books" = 1 ]; then  # the bundled Reference offline (a background instance, scripted)
     echo "== test: the bundled Reference offline (tests/gui/app-flows.sh bundle-books)"
