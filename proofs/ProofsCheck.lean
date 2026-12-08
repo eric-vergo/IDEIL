@@ -2564,11 +2564,11 @@ proved in Lean about those definitions as the source of IDEiL defines them. The 
 (`lake exe ideil-reach check`) checks each statement against what the shipped programs run:
 
 * Most theorems are about definitions that a shipped program runs.
-* Some theorems are about a definition of IDEiL that no shipped program runs: a fold that is
-  written in `proofs/`, or a property of the drawing of the GUI that no program calculates.
-  `LeanTests/Reach/Allow.lean` names each of these theorems, with the reason.
-* Some theorems are lemmas about the operations of Lean itself on strings, lists and characters
-  that the code of IDEiL uses.
+* Some theorems are about a definition of IDEiL that no shipped program refers to. Examples are a
+  fold that is written in `proofs/`, and a property of the drawing of the GUI that no program
+  calculates. `LeanTests/Reach/Allow.lean` names each of these theorems, with the reason.
+* Some theorems are lemmas about the operations of Lean itself on strings, lists, arrays and
+  characters that the code of IDEiL uses.
 
 The README of the repository gives the number of each kind. The gate makes sure that these
 numbers agree with the list of theorems (`lake exe ideil-reach counts --check`).

@@ -635,7 +635,7 @@ structure CodeAction where
   /-- This document only, in codepoints, with no overlaps, sorted in decreasing order by start. -/
   edits : Array TextEdit := #[]
   /-- The reason why the action cannot be applied (`overlapping edits`, `edits another file`, or the
-  own `disabled` reason of the provider). `edits` is then `#[]`. -/
+  provider's own `disabled` reason). `edits` is then `#[]`. -/
   unavailable? : Option String := none
   /-- An IDEiL action with no edit of its own (`Try exact? here`). When you select it, it asks for
   the code actions at this position, where the engine runs the search. -/

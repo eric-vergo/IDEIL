@@ -1127,8 +1127,9 @@ The parser turns a `get` row into a link if the row has no stated license, or if
 kind. The theorem `IdeilProofs.UI.Library.actions_get_only` proves this
 ({ref "proved-IdeilProofs.UI.Library"}[Proved Properties: the Library]).
 
-Get and Update run git as a call of IDEiL's own, in IDEiL's own folder. Thus workspace trust
-classes them as a program that IDEiL chooses ({name}`Ideil.UI.Effect.tool`). The steps are these:
+IDEiL itself runs git for Get and Update, in IDEiL's own folder. Thus workspace trust
+classes these git runs as a program that IDEiL chooses ({name}`Ideil.UI.Effect.tool`). The steps are
+these:
 
 1. Make an empty repository with no template (thus no hook) in a partial folder.
 2. Do one shallow `git fetch` of the revision.

@@ -502,7 +502,7 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   return out
 
 /-- The semantic token types of the server, in the order of its legend (from `initialize`). If the
-server sent none, the result is Lean's own list 4.36. -/
+server sent none, the result is the list of Lean 4.36 itself. -/
 def tokenLegend (st : State) : IO (Array String) := do
   let caps ← st.caps.get
   let types := (caps.getObjVal? "semanticTokensProvider").toOption.bind fun p =>

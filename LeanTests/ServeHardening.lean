@@ -200,7 +200,7 @@ private def serverChecks (check : Check) : IO Unit := withTempDir fun t => do
     let c5 ← status base #["-H", "Origin: http://evil.example"]
     let c5b ← status base #["-H", "Sec-Fetch-Site: cross-site"]
     let c5c ← status base #["-H", s!"Origin: http://{host}"]
-    check "serve: a foreign Origin or a cross-site fetch → 403, the own origin → 200"
+    check "serve: a foreign Origin or a cross-site fetch → 403, the server's own origin → 200"
       (c5 == "403" && c5b == "403" && c5c == "200") s!"{c5} {c5b} {c5c}"
     let c6 ← status s!"http://{host}/index.html"
     let c6b ← status s!"http://{host}/"

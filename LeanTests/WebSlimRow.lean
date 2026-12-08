@@ -67,7 +67,7 @@ def run (check : Check) : IO Unit := do
   let failed := match own.curWeb? with
     | some w => own.setWebTab { w with failed := true }
     | none => own
-  check "slim row: an own page that failed to load shows its address (and why)"
+  check "slim row: a page of IDEiL's own sites that failed to load shows its address (and why)"
     ((webTargets failed).contains "web:url") ""
   -- Open in Browser and Detach from the menus
   check "slim row: the View menu has Open Web Page in Browser and Move Web Page to New Window"

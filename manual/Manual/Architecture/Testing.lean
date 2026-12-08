@@ -554,9 +554,9 @@ tag := "arch-testing-gates"
   ({file}`scripts/crashdump-check.sh`, which only reads the crash folders).
 
   Test scripts first detach from an inherited crash reporter. Thus a child that aborts writes a
-  small report, not a full memory dump. A test whose own child crashes on purpose starts it under an
-  own handler of the test, which answers the crash as handled. This is `QuietCrashes` in
-  {file}`scripts/crashpad_off.py`, and `App(quiet_crash=True)` in the terminal harness. Thus the
+  small report, not a full memory dump. A test whose own child crashes on purpose starts it under a
+  handler that the test installs itself, which answers the crash as handled. This is `QuietCrashes`
+  in {file}`scripts/crashpad_off.py`, and `App(quiet_crash=True)` in the terminal harness. Thus the
   system writes no report and shows no dialog for it. The children that IDEiL starts itself still
   get to the reporter of the system, because IDEiL resets their crash ports under any inherited
   handler.
@@ -665,12 +665,12 @@ tag := "arch-testing-gates"
   {file}`LeanTests/Reach/Allow.lean`.
 
   The README of the repository gives the number of theorems of each kind. `counts --check`
-  calculates these numbers from {file}`manual/proved-subjects.tsv` and the list of theorems that
-  no shipped program runs, and compares them with the README. A theorem whose row names no IDEiL
-  definition is about the operations of Lean itself. A theorem on that list is not run. All the
-  other theorems are about what runs. The gate step runs `counts --check` after `check`, and `check`
-  makes sure that the shipped programs give the same numbers. `counts --update` writes the numbers
-  into the README.
+  calculates these numbers from {file}`manual/proved-subjects.tsv` and the list of theorems about
+  a definition that no shipped program runs, and compares them with the README. A theorem whose row
+  names no IDEiL definition is about the operations of Lean itself. A theorem on that list is about
+  a definition that no shipped program runs. All the other theorems are about what runs. The gate
+  step runs `counts --check` after `check`, and `check` makes sure that the shipped programs give
+  the same numbers. `counts --update` writes the numbers into the README.
 
   `selftest` compiles plants (Lean, C, Objective-C), and each must be reported. `plants` removes a
   trust check from each start site in turn, and the compiler must refuse the module.

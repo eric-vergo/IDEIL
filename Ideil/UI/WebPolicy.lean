@@ -289,8 +289,9 @@ def of (url : String) (docs? : Option String) (books : List String) (sites : Lis
 /-- True if a link of a page from `src` can act. These links can act:
 
 * `lean:scratch/` (`scratch`, which puts code where the next Run runs it) only from a bundled book;
-* `lean:decl`, `lean:source` and `ideil:source` (which open a file in the editor) from any own page
-  of IDEiL;
+* `lean:decl`, `lean:source` and `ideil:source` (which open a file in the editor) from a book and
+  from any other page of IDEiL's own sites (`ownSite`: the manual, and the sites of IDEiL's other
+  servers);
 * nothing from elsewhere. -/
 def allows (src : WebSource) (scratch : Bool) : Bool :=
   match src with

@@ -75,7 +75,7 @@ process never stops the editor.
   {name}`Ideil.Project.engineWorkspace?` then goes up more while the enclosing workspace includes
   the found workspace as a package (a path dependency, or a package under `.lake/packages`). That
   is the workspace that Lake and the Lean server use from the root. Thus IDEiL never resolves the
-  own manifest of a nested package by mistake.
+  manifest of a nested package itself by mistake.
 
 : The toolchain
 

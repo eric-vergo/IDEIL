@@ -209,21 +209,22 @@ def countsBlock (c : Counts) : String :=
   one row each in `manual/proved-subjects.tsv`, which `bash scripts/proofs-check.sh --update`
   writes (the lemmas the proofs share and private lemmas are checked the same way and are not
   counted). \"Proved\" here means only this: `bash scripts/proofs-check.sh`, described below,
-  passes on the commit in question; the gate runs that check every time. Each statement is about
-  named functions of IDEiL's source: the text buffer's edits, undo, the wheel's bookkeeping, the
-  parsing of a `lean-toolchain` file, the buttons the Library offers, and more.
-  - {c.product} are about functions a shipped program runs: the statement mentions a definition
-    that the code of the terminal program, the app or the engine refers to, and every other IDEiL
-    definition it mentions is one written only to state the property (named, with its reason, in
-    `specificationDefs` of `LeanTests/Reach/Allow.lean`). The gate checks this against the built
-    programs (`lake exe ideil-reach check`). It is a fact about references in the built
-    programs, not about which branches run.
-  - {c.notRun} are about an IDEiL definition that no shipped program runs, for example a fold
-    written in `proofs/`, or a stated invariant of the GUI's drawing (`balanced`, `Valid`) that no
-    program computes. `theoremsNotRun` in the same file names each of them with the reason it is
-    kept.
+  passes on the commit in question; the gate runs that check every time. The theorems fall into
+  three groups, by the definitions their statements mention:
+  - {c.product} are about functions a shipped program runs (the text buffer's edits, undo, the
+    wheel's bookkeeping, the parsing of a `lean-toolchain` file, the buttons the Library offers,
+    and more): the statement mentions a definition that the code of the terminal program, the app
+    or the engine refers to, and every other IDEiL definition it mentions is one written only to
+    state the property (named, with its reason, in `specificationDefs` of
+    `LeanTests/Reach/Allow.lean`). The gate checks this against the compiled Lean environments of
+    those programs' root modules (`lake exe ideil-reach check`). It is a fact about references in
+    that compiled code, not about which branches run.
+  - {c.notRun} are about an IDEiL definition that no shipped program refers to: for example a fold
+    written in `proofs/`, a stated invariant of the GUI's drawing (`balanced`, `Valid`) that no
+    program computes, or a Lean decoder of the GUI's frame bytes that only the tests run.
+    `theoremsNotRun` in the same file names each of them with the reason it is kept.
   - {c.lean} mention no IDEiL definition: they are lemmas about Lean's own operations on strings,
-    lists and characters that IDEiL's code uses.
+    lists, arrays and characters that IDEiL's code uses.
 "
 
 /-- `text` with the block of counts replaced by `block`, or `none` when the two marker lines are
