@@ -256,10 +256,12 @@ def run (check : Check) : IO Unit := do
   check "descendants: the child and its child are found"
     (ds.contains sh.pid.toNat && grand.size == 1 && grand.all ds.contains) s!"{ds} {grand}"
   Ideil.Rt.IO.killAll (grand ++ #[sh.pid.toNat])
-  LeanTests.Support.waitUntil (return (← Ideil.Rt.IO.descendants sh.pid.toNat).isEmpty) 10000
-  let after ← Ideil.Rt.IO.descendants sh.pid.toNat
+  -- (a list that did not answer in time is `none`, which the check does not take as empty)
+  LeanTests.Support.waitUntil
+    (return (← Ideil.Rt.IO.descendants? sh.pid.toNat) == some #[]) 10000
+  let after ← Ideil.Rt.IO.descendants? sh.pid.toNat
   discard <| sh.wait
-  check "killAll: no child left" after.isEmpty s!"{after}"
+  check "killAll: no child left" (after == some #[]) s!"{after}"
   -- the GUI key reference has the rounded outline, no `+--+` frame
   let gh := { g with mode := .help }
   let hr := (helpRect? gh).getD {}

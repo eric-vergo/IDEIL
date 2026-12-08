@@ -95,11 +95,13 @@ def commandOf (pid : Nat) : IO (Option String) := do
       (some 2000) | return none
   return some o.stdout.trimAscii.toString
 
-/-- The `lean --worker` processes under the server `pid`; `none` when the command line of one of
-its descendants could not be read (`commandOf`), so a count of workers is never short. -/
+/-- The `lean --worker` processes under the server `pid`; `none` when its descendants
+(`Rt.IO.descendants?`) or the command line of one of them (`commandOf`) could not be read, so a
+count of workers is never short. -/
 def workersOf (pid : Nat) : IO (Option (Array Nat)) := do
   let mut out := #[]
-  for p in ← Ideil.Rt.IO.descendants pid do
+  let some ds ← Ideil.Rt.IO.descendants? pid | return none
+  for p in ds do
     let some c ← commandOf p | return none
     if (c.splitOn "--worker").length > 1 then out := out.push p
   return some out

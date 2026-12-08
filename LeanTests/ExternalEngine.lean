@@ -227,14 +227,16 @@ def wire (check : Check) : IO Unit := do
   finally
     discard <| (IO.FS.removeDirAll dir).toBaseIO
 
-/-- The `lean --server` processes among `pid`'s descendants (`ps` of each); `none` when `ps` did
-not answer within its 2 s limit for one of them, which no check reads as "no server". -/
-private def leanChildren (pid : Nat) : IO (Option (Array String)) := do
+/-- The `lean --server` processes among `pid`'s descendants (`ps` of each); `none` when the list
+of descendants (`Rt.IO.descendants?`) or one `ps` did not answer within its 2 s limit, which no
+check reads as "no server". -/
+private def leanChildren (pid : Nat) (limitMs : Nat := 2000) : IO (Option (Array String)) := do
   let mut out := #[]
-  for p in ← Ideil.Rt.IO.descendants pid do
+  let some ds ← Ideil.Rt.IO.descendants? pid (limitMs := limitMs) | return none
+  for p in ds do
     let some o ← Ideil.Rt.IO.runUngated
       { cmd := "ps", args := #["-o", "command=", "-p", toString p] }
-        (some 2000) | return none
+        (some limitMs) | return none
     let c := o.stdout.trimAscii.toString
     if (c.splitOn "lean --server").length > 1 then out := out.push c
   return some out

@@ -36,13 +36,15 @@ MAX_RSS_MB = 400
 
 
 def rss_mb(pid):
-    """The resident memory of process `pid` in MB (0 when it cannot be read)."""
+    """The resident memory of process `pid` in MB. Raises RuntimeError when `ps` does not answer
+    within 5 s or gives no number: a reading that failed is no measurement, so it never counts as a
+    small one under the memory bound."""
     try:
         out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True,
                              text=True, timeout=5).stdout.strip()
-        return int(out or 0) // 1024
+        return int(out) // 1024
     except (subprocess.SubprocessError, ValueError):
-        return 0
+        raise RuntimeError("the resident memory of %d could not be read" % pid)
 
 
 def launch(file, theme):

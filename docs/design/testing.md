@@ -563,7 +563,15 @@ the kinds of oracle. The design choices:
   limit of"): a declaration that gives a process it starts, or a wait of the product's, a time limit of
   its own. A busy machine can hit such a limit; each is written so that the limit fails the check and
   never gives the value that makes it pass: a probe that did not answer is a value of its own that no
-  check accepts (`none`), an error, or a wait's outcome that the check requires. The probes:
+  check accepts (`none`), an error, or a wait's outcome that the check requires. A failed start or
+  an unexpected exit status of the probed program is treated the same way. The probes:
+  `Rt.IO.descendants?` (`pgrep`; `none` on a timeout or a failure, used by every check that reads
+  "no descendants" as a fact: `ExternalEngine.leanChildren`, `ExternalProbe.workersOf`,
+  `EditorFileRegressions.run`; `Rt.IO.descendants`, which gives a partial list, serves only the
+  cleanups that end what they find), `KeptEngines.alive` and `DocumentPool.alive` (`ps`, an error on an
+  answer other than "found" or "not found"), the terminal harness's `App.descendants` (`pgrep`, an
+  error after 10 s or on a failure) and `test_settings_files.rss_mb` (`ps`, an error when no number
+  is read),
   `ExternalProbe.running` (`kill -0`), `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
   `SpawnHygiene.groupPids` and `psField` (`ps`), `WorkerStop.treeRss` (`ps`),
   `ProjectToolchain.childSees` (`env`) and `sh`, `ToolchainSources.run` (`ln -s`),

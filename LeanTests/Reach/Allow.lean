@@ -30,6 +30,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.startGuard, .own,
         "/bin/sleep, the stopped leader of a build's group"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.descendants, .own, "/usr/bin/pgrep over IDEiL's own children"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.descendants?, .own,
+        "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.stopTree, .own, "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.Proc, `Ideil.Rt.Proc.psSample, .own, "/bin/ps of a child's memory"⟩,
       ⟨`Ideil.Rt.Sysroot, `Ideil.Rt.askPrefix, .own,

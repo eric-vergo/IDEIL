@@ -141,12 +141,17 @@ def pidIn (label : String) : Option Nat :=
   | _ :: rest :: _ => (rest.takeWhile Char.isDigit).toString.toNat?
   | _ => none
 
-/-- Whether process `pid` is alive. -/
+/-- Whether process `pid` is alive (`ps -p`: exit status 0 with the pid, 1 with nothing). Any
+other answer of `ps` throws, so a probe that failed is never read as "gone" by a check that a
+process ended. -/
 def alive (pid : Nat) : IO Bool := do
   let some o ← Ideil.Rt.IO.runUngated
     { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
-    | return false
-  return !o.stdout.trimAscii.isEmpty
+    | throw <| IO.userError s!"ps -p {pid} did not answer"
+  let shown := o.stdout.trimAscii.toString
+  if o.exitCode == 0 && shown == toString pid then return true
+  if o.exitCode == 1 && shown.isEmpty then return false
+  throw <| IO.userError s!"ps -p {pid}: exit status {o.exitCode}, {shown} {o.stderr}"
 
 /-- What the bridge's polls reported, accumulated: the label, the diagnostics, the messages and
 the worker list. -/

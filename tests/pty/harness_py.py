@@ -417,12 +417,20 @@ class App:
         return self.proc.pid
 
     def descendants(self):
-        """[(pid, comm)] of every process below the app, found with pgrep -P."""
+        """[(pid, comm)] of every process below the app, found with pgrep -P. A pgrep that does not
+        answer within 10 s, or fails (an exit status other than 0, found, and 1, none found), raises
+        RuntimeError: a check that no process is left never reads a failed probe as an empty list."""
         out, todo = [], [self.proc.pid]
         while todo:
             p = todo.pop()
-            kids = subprocess.run(["pgrep", "-P", str(p)], capture_output=True,
-                                  text=True).stdout.split()
+            try:
+                r = subprocess.run(["pgrep", "-P", str(p)], capture_output=True, text=True,
+                                   timeout=10)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError("pgrep -P %d did not answer within 10 s" % p)
+            if r.returncode not in (0, 1):
+                raise RuntimeError("pgrep -P %d failed (%d): %s" % (p, r.returncode, r.stderr))
+            kids = r.stdout.split()
             for k in map(int, kids):
                 try:
                     with open("/proc/%d/comm" % k) as f:
