@@ -45,12 +45,12 @@ open LeanTests.Support (Check Span Stamp Note say)
 def bigLines (n : Nat) : Array String :=
   (Array.range n).map (fun i => s!"-- line {i + 1}") ++ #["theorem t : 1 + 1 = 2 := rfl", ""]
 
-/-- The pixel GUI state (1440 × 900 pt, chrome and math preview on) on one Lean tab of `n` lines,
-drawn once. -/
-def bigState (n : Nat) : State :=
+/-- The pixel GUI state (1440 × 900 pt, chrome and math preview on) on one Lean tab of `n` lines
+(`lines`, by default `bigLines n`), drawn once. -/
+def bigState (n : Nat) (lines : Array String := bigLines n) : State :=
   let s := PixelChromeBase.guiPx 1440 900 (m := { icons := true })
   let d : EditorDoc :=
-    ({ buf := Buffer.ofLines (bigLines n), doc := { path := "/w/big.lean" } } : EditorDoc).withLang
+    ({ buf := Buffer.ofLines lines, doc := { path := "/w/big.lean" } } : EditorDoc).withLang
   let s := { s with docs := #[d], active := 0, mathPreview := State.mathPreviewDefault }
   let s := s.withChrome (some "on")
   let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
@@ -71,11 +71,11 @@ deriving Inhabited
 /-- The sum of the phases. -/
 def Phases.total (p : Phases) : Span := p.update + p.prepare + p.screen + p.targets
 
-/-- One keystroke frame of the GUI loop on `s` at clock `now` (its commands are not run: a task
+/-- One frame of the GUI loop on `s` at clock `now` for key `k` (its commands are not run: a task
 the reducer asks for runs elsewhere): the new state and the phases' times. -/
-def keyFrame (s : State) (now : Nat) (c : Char := 'x') : IO (State × Phases) := do
+def keyEventFrame (s : State) (now : Nat) (k : Key) : IO (State × Phases) := do
   let t0 ← Stamp.now
-  let s ← IO.lazyPure fun _ => (update (update s (.tick now)).1 (.key (.char c) {})).1
+  let s ← IO.lazyPure fun _ => (update (update s (.tick now)).1 (.key k {})).1
   let t1 ← Stamp.now
   let s ← IO.lazyPure fun _ => s.prepareFrame
   let t2 ← Stamp.now
@@ -88,6 +88,10 @@ def keyFrame (s : State) (now : Nat) (c : Char := 'x') : IO (State × Phases) :=
   let ph : Phases :=
     { update := t0.span t1, prepare := t1.span t2, screen := t2.span t3, targets := t3.span t4 }
   return ({ s with nowMs := now + n % 1 }, ph)
+
+/-- One keystroke frame of character `c` (`keyEventFrame`). -/
+def keyFrame (s : State) (now : Nat) (c : Char := 'x') : IO (State × Phases) :=
+  keyEventFrame s now (.char c)
 
 /-- The median of `xs`. -/
 def median (xs : Array Span) : Span := Span.median xs

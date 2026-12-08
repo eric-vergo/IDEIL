@@ -69,6 +69,7 @@ import LeanTests.KeptShots
 import LeanTests.KeyChordRegressions
 import LeanTests.KeySequenceRegressions
 import LeanTests.LargeFileChrome
+import LeanTests.LargeFileEdits
 import LeanTests.LeanOutline
 import LeanTests.Library
 import LeanTests.LibraryPointer
@@ -313,6 +314,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   MathRendered.timing ck  -- a timing unit
   -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
   FarJump.timingWithKeys ck
+  -- a timing unit: line breaks, undo and scrolling in 500,001 lines of 70 characters
+  LargeFileEdits.timing ck
   -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
   LargeFileChrome.run ck
   LargeFileChrome.timing ck
