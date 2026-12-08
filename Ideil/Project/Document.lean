@@ -37,7 +37,9 @@ def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
     return "not valid UTF-8 text"
   return s
 
-/-- Loads `path`. A missing file gives an empty buffer. A file that cannot be read gives an empty
+/-- Loads `path` (`Document.decode`, `Decoded.doc`). A file that Lean reads as a different text
+than the buffer (`Document.leanDiffers`) opens with a change to save. A missing file gives an empty
+buffer. A file that cannot be read gives an empty
 buffer with `loadError`. `Ideil.Rt.IO.readUser` reads the file, so no path stalls the caller.
 These get an immediate answer, with the reason as the load error: a directory, a FIFO, a device,
 a socket, a symbolic link loop. A file over `Ideil.Rt.IO.userFileMax` bytes also gets one. -/
@@ -51,17 +53,16 @@ def load (path : System.FilePath) : IO (Document × Buffer) := do
   | .ok bytes st =>
     try
       let raw ← Ideil.Rt.IO.decodeUtf8 path.toString bytes
-      let (b, nl, crlf) := decode raw
-      let d : Document :=
-        { path, displayName, finalNewline := nl, existed := true, crlf, savedCrlf := crlf }
-      return (d.withFile (Ideil.Rt.IO.Stat.fileId st), b)
+      let x := decode raw
+      return ((x.doc path displayName).withFile (Ideil.Rt.IO.Stat.fileId st), x.buf)
     catch e =>
       let loadError := some (← loadErrorText path e)
       return ({ path, displayName, existed := true, loadError }, {})
 
 /-- The outcome of `save` when it did not throw. -/
 inductive SaveResult where
-  /-- Written. `d` is the document with the identity of the file written, and it is not dirty. -/
+  /-- Written. `d` is the document with the identity of the file written (`Document.saved`). It is
+  not dirty, unless Lean reads the written text differently (`Document.encodeDiffers`). -/
   | saved (d : Document)
   /-- Nothing was written. The path holds a file that the document did not record (`found`). The
   file changed after it was loaded or last saved, or it came into view where there was none. -/
@@ -96,10 +97,10 @@ def save (d : Document) (b : Buffer) (recorded : Recorded := d.recorded) (create
     throw (IO.userError s!"{d.displayName} is not a file; nothing was written")
   if let some e := d.loadError then
     throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
-  let bytes := (fromLf d.crlf (serialize b d.finalNewline)).toUTF8
+  let bytes := (encode b d.finalNewline d.crlf).toUTF8
   match ← Ideil.Rt.IO.writeChecked d.path bytes recorded create with
   | .written id =>
-    return .saved ({ d with existed := true, dirty := false, savedCrlf := d.crlf }.withFile id)
+    return .saved ((d.saved b).withFile id)
   | .conflict found => return .changedOnDisk found
   | .refused why => throw (IO.userError s!"{d.displayName} {why}; nothing was written")
 

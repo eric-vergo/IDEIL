@@ -62,7 +62,7 @@ message line names a tab that can have no copy one time (`warnUncopiable`). -/
 
 /-- The bytes that a save of tab `d` writes. -/
 def docDiskText (d : EditorDoc) : String :=
-  Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
+  Document.encode d.buf d.doc.finalNewline d.doc.crlf
 
 /-- Above this many lines a tab's text for the terminal's crash handler is serialized in a task,
 not in the frame. -/
@@ -185,7 +185,7 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
     let r ← try
         let text ← match src with
           | .buffer buf crlf nl =>
-            IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl)
+            IO.lazyPure fun _ => Document.encode buf nl crlf
           | .text t => pure t
         if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
@@ -231,7 +231,7 @@ def dropRecoveryOf (p : System.FilePath) : IO Unit := do
 
 /-- The bytes that a save writes. -/
 def diskText (s : State) : String :=
-  Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
+  Document.encode s.buf s.doc.finalNewline s.doc.crlf
 
 /-- How many folders up from an image `imageVerdict` looks for a `manifest.json`. -/
 def manifestLevels : Nat := 8
@@ -498,6 +498,7 @@ def openUrl (url : String) : IO Unit := do
 /-- The message shown on open, in this order:
 
 * a load error;
+* the notice of a file that Lean reads as a different text than the buffer (`State.loneCrMessage`);
 * a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder,
   or of an instance that no longer runs), with the path of the copy. This does not include
   `restoring`, the copies that a start restores without help. A copy that a quit discarded and
@@ -510,6 +511,10 @@ def openMessage (doc : Document) (extra : String) (restoring : Array String := #
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
+  -- a file that Lean reads as a different text than the buffer: the tab is modified, and says why
+  if doc.leanDiffers then
+    parts := parts.push
+      (State.loneCrMessage ((System.FilePath.mk doc.displayName).fileName.getD doc.displayName))
   let left := (← Ideil.Project.Recovery.leftovers doc.path).filter (!restoring.contains ·.toString)
   if let some rp := left[0]? then
     let temp ← match ← Ideil.Project.Recovery.root with
@@ -821,7 +826,7 @@ def keepCopies (sh : Shell) : IO Shell := do
 /-- The text that the copy `w` must hold now: its tab's text as a save writes it, or the input. -/
 def wantedText (w : WantedCopy) : String :=
   match w.src with
-  | .buffer buf crlf nl => Document.fromLf crlf (Document.serialize buf nl)
+  | .buffer buf crlf nl => Document.encode buf nl crlf
   | .text t => t
 
 /-- Why the copy of `w` on disk does not hold what it must (`none`: it does). The copy is read
@@ -1025,6 +1030,7 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
         | none =>
           st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
           reloaded := reloaded.push d.tabName
+          if doc.leanDiffers then notices := notices.push (State.loneCrMessage d.tabName)
           if i == st.active && pass == 0 then changedActive := true
         | some why => (notices, st) := failed why
       catch e => (notices, st) := failed (toString e)

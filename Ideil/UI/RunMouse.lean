@@ -404,7 +404,7 @@ def hunkTreeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       match t? with
       | none => some (s.say "Revert hunk: no HEAD version of this file")
       | some text =>
-        let head := (Document.decode text).1.lines
+        let head := Document.leanLines text
         match Git.hunkAt hs line s.buf.lineCount >>= fun i =>
           Git.revertHunk hs i head s.buf.lines with
         | none => some (s.say "Revert hunk: the hunk could not be matched")

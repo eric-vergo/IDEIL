@@ -37,7 +37,7 @@ namespace State
 
 /-- The lines of the text of a file, as the editor splits them. -/
 def textLines (t : String) : Array String :=
-  (Document.decode t).1.lines
+  (Document.decode t).buf.lines
 
 /-- The (pseudo) path of a diff tab. It is unique for each right-hand file and left title. -/
 def diffDocPath (base : System.FilePath) (other : String) : System.FilePath :=

@@ -202,8 +202,8 @@ namespace State
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
 /-- `dirty` and `savedLines` after the buffer of `d` becomes `b`. The document is dirty when its
-lines differ from the saved lines, or its end-of-line sequence from its file's
-(`Document.savedCrlf`).
+lines differ from the saved lines, or it has one of the other changes to save of
+`Document.unsaved` (its end-of-line sequence, a file that Lean reads as a different text).
 
 The current lines of a clean document are its saved text. They are recorded here, so the load and
 save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
@@ -222,7 +222,7 @@ def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none) :
           sv[df.pre + i]! != b.lines[df.pre + i]!) ||
         sv != b.lines
     | _, _ => saved != some b.lines
-  (differs || d.doc.crlf != d.doc.savedCrlf, saved)
+  (d.doc.unsaved differs, saved)
 
 /-- Applies an edit:
 
@@ -360,8 +360,33 @@ def recordNav (s : State) : State :=
   | some l => { s with nav := s.nav.push l }
   | none => s
 
+/-- The notice of a tab whose file has a carriage return that no line feed follows
+(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and what the marks are for. -/
+def loneCrMessage (name : String) : String :=
+  s!"{name}: a carriage return without a line feed is shown as a line end, but Lean does not read \
+    it as one. The tab has unsaved changes and its marks are for the text shown, not for the \
+    file, until a save rewrites these line ends"
+
+/-- The notice of a tab whose save wrote a text that Lean reads differently
+(`Document.encodeDiffers`): a line of a CRLF document ends in a carriage return. -/
+def crLineMessage (name : String) : String :=
+  s!"{name}: a line ends in a carriage return, which Lean reads differently when the line ends \
+    are CRLF. The tab keeps unsaved changes until that character is removed or the end-of-line \
+    sequence is LF"
+
+/-- The notice of tab `d` when Lean reads its file as a different text than the text of its buffer
+(`Document.leanDiffers`): `crLineMessage` when a save of the buffer writes such a text, and
+`loneCrMessage` if not. The value is `none` for each other tab. -/
+def leanDiffersNotice (d : EditorDoc) : Option String :=
+  if !d.doc.leanDiffers then none
+  else if Document.encodeDiffers d.buf d.doc.finalNewline d.doc.crlf then
+    some (crLineMessage d.tabName)
+  else some (loneCrMessage d.tabName)
+
 /-- Makes tab `i` active, and emits `docSwitched`. For the active tab, it does nothing. With
-`record`, the place left goes to the back history (this is off for back and forward themselves). -/
+`record`, the place left goes to the back history (this is off for back and forward themselves). A
+tab that was restored from its recovery copy says so while it has unsaved changes, and a tab whose
+file Lean reads differently says so (`leanDiffersNotice`). -/
 def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd :=
   if i ≥ s.docs.size || i == s.active then (s, #[]) else
   let s := if record then s.recordNav else s
@@ -370,6 +395,9 @@ def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd
   -- a tab restored from its recovery copy says so while it has unsaved changes
   let s := match s.cur.restored with
     | some n => if s.cur.doc.dirty then s.withMessage n else s
+    | none => s
+  let s := match leanDiffersNotice s.cur with
+    | some n => s.withMessage n
     | none => s
   (s, #[.docSwitched])
 
@@ -445,8 +473,7 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
     else s.closeTabNow i
 
 /-- Changes the line endings of pasted text to `\n`. -/
-def normalizePaste (t : String) : String :=
-  (t.replace "\r\n" "\n").replace "\r" "\n"
+def normalizePaste (t : String) : String := Document.toLf t
 
 /-- The `declFresh` of `d` after its text became `b`: at most their common prefix. -/
 def freshAfter (d : EditorDoc) (b : Buffer) : Option Nat :=
@@ -1104,7 +1131,8 @@ def markSaved (s : State) (doc : Document) : State :=
   -- an earlier state of the project, so the next audit asks again (an answer still awaited stays)
   let s := { s with auditCache := s.auditCache.filter fun e => !e.ready || e.path == doc.path }
   let s := { (s.setDoc doc).setOverwriteArmed false with
-    message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
+    message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" ++
+      (if doc.leanDiffers then "; " ++ crLineMessage s.cur.tabName else "") }
   -- saving lakefile / manifest / toolchain changes the engine's search path
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
     { s with projectConfigNoticed := true,

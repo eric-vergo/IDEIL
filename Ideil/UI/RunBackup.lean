@@ -102,9 +102,9 @@ def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
     let displayName := Document.relativeName s.tree.cwd b.path
     match it.disk with
     | some t =>
-      let (buf, nl, crlf) := Document.decode t
-      ({ buf, doc := { path := b.path, displayName, finalNewline := nl, existed := true, crlf,
-                       savedCrlf := crlf, mtime := it.diskMtime } } : EditorDoc).withLang
+      let x := Document.decode t
+      ({ buf := x.buf, doc := { x.doc b.path displayName with mtime := it.diskMtime } } :
+        EditorDoc).withLang
     | none =>
       ({ doc := { path := b.path, displayName, existed := it.diskMtime.isSome } } :
         EditorDoc).withLang
@@ -136,9 +136,10 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
     | none =>
       let s := if s.isSplit && b.group != s.activeGroup then (s.focusGroup b.group).1 else s
       s.insertTabAt b.index (s.restoreFresh it)
-  let (nb, nl, crlf) := Document.decode b.text
+  let x := Document.decode b.text
+  let (nb, nl) := (x.buf, x.finalNewline)
   -- the copy's end-of-line sequence, when its text has a line end to tell it
-  let crlf := if (Document.eolCounts b.text) == {} then s.doc.crlf else crlf
+  let crlf := Document.copyCrlf b.text s.doc.crlf
   let s := s.modifyDoc (RunEol.withEol · crlf)
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
   if !s.doc.dirty then (s, false) else

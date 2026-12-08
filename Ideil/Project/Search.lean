@@ -52,8 +52,7 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
     let b ← Ideil.Rt.IO.readBytes p
     if looksBinary b || Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return none
     let some raw := String.fromUTF8? b | return none
-    let (buf, _, _) := Document.decode raw
-    return some buf.lines
+    return some (Document.decode raw).buf.lines
   catch _ => return none
 
 /-- What a search gives when it runs (the `emit` of `searchFiles`). It is the hits of the files up
@@ -198,6 +197,9 @@ def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : 
       if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
       let (d, b) ← Document.load p
       if d.loadError.isSome then skipped := skipped.push (skip "not readable"); continue
+      -- a save of such a file also changes line ends that no hit is in: left to its tab
+      if d.leanDiffers then
+        skipped := skipped.push (skip "a carriage return without a line feed"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then skipped := skipped.push (skip "changed since the search"); continue
       if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue

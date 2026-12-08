@@ -46,7 +46,8 @@ def openPick (s : State) : State :=
   { s with overlay := some (.quickPick q) }
 
 /-- `d` with the end-of-line sequence `crlf`. Its dirty mark is set when the sequence is not that of
-its file (`Document.savedCrlf`) or its lines are not the saved lines, and cleared otherwise. The
+its file (`Document.savedCrlf`), its lines are not the saved lines, or Lean reads its file as a
+different text (`Document.unsaved`), and cleared otherwise. The
 saved lines are recorded first when the document was clean (as `State.dirtyAfter` does), so a later
 edit compares with them. -/
 def withEol (d : EditorDoc) (crlf : Bool) : EditorDoc :=
@@ -54,8 +55,8 @@ def withEol (d : EditorDoc) (crlf : Bool) : EditorDoc :=
   let linesChanged := match saved with
     | some sv => !sameLines sv d.buf.lines
     | none => true
-  { d with doc := { d.doc with crlf, dirty := linesChanged || crlf != d.doc.savedCrlf },
-           savedLines := saved }
+  let doc := { d.doc with crlf }
+  { d with doc := { doc with dirty := doc.unsaved linesChanged }, savedLines := saved }
 
 /-- Sets the end-of-line sequence of the active tab (`withEol`). It refuses a tab that is not a text
 tab and a read-only tab. The message names the sequence. -/
