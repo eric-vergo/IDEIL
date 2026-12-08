@@ -72,14 +72,22 @@ cannot make one (`Ours.remove`, `Ours.removeDir`, `Ours.renameExclusive`, `Ours.
 `Recovery.removeCopyFile`, `setAside`, `dropStaleTemp`, the marker and the start's own removals all go
 through it). The reach gate holds the code outside that file to it (`LeanTests/Reach/RecoveryRule.lean`):
 no declaration outside `Ideil.Project.Recovery` refers both to a recovery function and to a function
-that removes, renames, moves to the Trash or writes a file by its path (a checked save, and a handle
-of the toolchain opened for anything but reading, included), unless `LeanTests/Reach/Allow.lean` names
+that removes, renames, moves to the Trash, writes or changes the permissions of a file by its path,
+unless `LeanTests/Reach/Allow.lean` names
 it with why its change is not the recovery code's (one: the shell's job dispatcher, whose renames,
 moves to the Trash and deletions are the Explorer's, on the files that the user selects: any file,
 those under the settings folder's `recover/` too when the user opens that folder as a project, the
-user's own action on files). The rule covers removals, renames and writes of files and folders; the creation of a
-missing folder (`ensureRoot`, `ensureDir`, `mkdir`) removes and overwrites nothing and is not covered.
-It does not follow a recovery path handed to a helper that does not itself name a recovery function.
+user's own action on files). Those functions are found by what they do, not by a list of wrappers:
+every function of IDEiL's runtime (`Ideil.Rt`) and of the toolchain from which a removal, a rename, a
+change of permissions (`IO.setAccessRights`), a creation of a file or an open to write (`Rt.IO.sysOpen`
+with a kind that writes, a handle of the toolchain opened for anything but reading) is reachable, so a
+checked save, `Rt.IO.createExclusive` and each later wrapper are included; the Explorer's moves to the
+Trash are named. The alternative, a list of the runtime's writers, was rejected: a writer added
+later, or one the list forgot (`IO.setAccessRights`, `Rt.IO.sysOpen` with a kind that writes), was
+reported only as a read. The creation of a missing folder (`ensureRoot`, `ensureDir`, `mkdir`) removes
+and overwrites nothing and is not covered. The rule does not follow a recovery path handed to a helper
+outside the runtime that does not itself name a recovery function, a path kept in a structure and
+changed elsewhere, or a write through a descriptor that another declaration opened.
 The writes and removals relative to the held folder change only this instance's own folder, which is
 never another computer's. The
 start's message says once: `1 of them is another computer's copy, which stays in the recovery folder
