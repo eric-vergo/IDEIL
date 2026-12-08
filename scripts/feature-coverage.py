@@ -21,7 +21,10 @@ variables grepped from the sources. Checks:
                      stub: the ones ideil-gui-test runs), or `engine: text` (unit only) found in
                      tests/engine/run.sh;
        pty           `NAME` = tests/scenarios/NAME.txt, or `test_x.py::[Class.]test_name`;
-       gui script    `NAME` = tests/gui/NAME.txt or .sh, or scripts/NAME.sh;
+       gui script    `NAME` = tests/gui/NAME.txt or .sh, or scripts/NAME.sh, run by a runner: the
+                     .sh file is one the runners (RUNNER_ROOTS: scripts/qa.sh, scripts/accept.sh,
+                     scripts/gate.sh) run, directly or through the scripts they run (`reached`), and
+                     the .txt step script is named in one of those files;
        real QA       free text (only backticked `scripts/*.sh` / `docs/*` paths are checked);
   3. a cell is a `; `-separated list of backticked refs, or `none`, `n.a.` / `n.a. (why)`,
      `pending (who)`; anything else is a format error.
@@ -37,8 +40,8 @@ words under three letters dropped, the command id split at its capitals), or, fo
 one of the key labels the Key bindings section binds to the command (whole token, so `Ctrl-R` is not
 found in `Ctrl-Right`), or, on a key row, the word `keymap`. A citation that fails this is an error
 unless UNIT_NAME_EXCEPTIONS lists it with a reason (a test that exercises the feature without
-naming it). `--selftest` runs that rule on two in-memory rows and exits 1 on a wrong answer; it
-needs no dump.
+naming it). `--selftest` runs that rule on two in-memory rows, and the runner rule on an in-memory
+tree with a planted script that no runner runs, and exits 1 on a wrong answer; it needs no dump.
 """
 import os
 import re
@@ -53,6 +56,8 @@ UNIT_FILES = {"Unit", "Engine", "Kernel", "Rt", "Interp", "SpawnClass", "LakeReu
               "KeptEngines", "ExternalProbe", "GoalsSlowTail", "WorkerPreamble"}
 # SpawnClass, LakeReuse, LakeServerSetup, SharedRuntime, ProjectToolchain, WorkerStop, ToolchainSources,
 # KeptEngines, ExternalProbe, GoalsSlowTail, WorkerPreamble: run by Engine; NotBuiltImports by LakeServerSetup
+# the runners of the gates: a test in the gui script column must be run by one of them
+RUNNER_ROOTS = ["scripts/qa.sh", "scripts/accept.sh", "scripts/gate.sh"]
 SECTIONS = OrderedDict([
     ("Commands", "command"), ("Menu items", "menu"), ("Key bindings", "key"),
     ("Mouse targets", "mouse"), ("Settings and environment", "setting"), ("Behaviours", "behaviour"),
@@ -217,9 +222,52 @@ def unit_name_error(kind, ids, name, keys_of):
            f"or keys ({', '.join(keys) or 'none'})"
 
 
+def reached(roots, read_file, exists):
+    """The files the runners `roots` run, directly or through the files they run, roots included: in
+    each reached file, every `scripts/...` or `tests/...` path of a .sh, .py or .mjs file, and every
+    bare `NAME.sh` that lies in the same folder. `read_file(path)` gives a file's text, `exists(path)`
+    whether it is there (paths relative to the checkout)."""
+    seen, todo = set(), list(roots)
+    while todo:
+        p = todo.pop()
+        if p in seen or not exists(p):
+            continue
+        seen.add(p)
+        text = read_file(p)
+        todo += re.findall(r"((?:scripts|tests)/[A-Za-z0-9_./-]+\.(?:sh|py|mjs))", text)
+        for name in re.findall(r"[\"/ ]([A-Za-z0-9_-]+\.sh)\b", text):
+            q = os.path.join(os.path.dirname(p), name)
+            if exists(q):
+                todo.append(q)
+    return seen
+
+
+def unrun_error(path, ref, runs, runner_text):
+    """None if the gui script `path` (tests/gui/NAME.txt or .sh, scripts/NAME.sh; `ref` is NAME) is
+    run by a runner, else the error text: a .sh file must be in `runs` (`reached`), a .txt step
+    script must be named in `runner_text` (the text of those files)."""
+    if path.endswith(".txt"):
+        return None if ref in runner_text else \
+            f"{path} is run by no runner (named in no file that {', '.join(RUNNER_ROOTS)} run)"
+    return None if path in runs else f"{path} is run by no runner ({', '.join(RUNNER_ROOTS)} or a script they run)"
+
+
 def selftest():
-    """Run `unit_name_error` on two in-memory rows (a related citation, an unrelated one); 1 if it
-    answers wrongly, else 0."""
+    """Run `unit_name_error` on two in-memory rows (a related citation, an unrelated one), and the
+    runner rule on an in-memory tree (a runner that runs one script, which runs a second beside it; a
+    third that nothing runs, and a step script nothing names, must be refused); 1 if it answers
+    wrongly, else 0."""
+    tree = {"scripts/qa.sh": "bash tests/gui/run_a.sh\n", "tests/gui/run_a.sh": 'bash "$here/run_b.sh" flow_a\n',
+            "tests/gui/run_b.sh": "", "tests/gui/planted.sh": "", "scripts/accept.sh": "", "scripts/gate.sh": ""}
+    runs = reached(RUNNER_ROOTS, tree.get, lambda p: p in tree)
+    text = "".join(tree[p] for p in runs)
+    plant = [unrun_error("tests/gui/run_a.sh", "run_a", runs, text), unrun_error("tests/gui/run_b.sh", "run_b", runs, text),
+             unrun_error("tests/gui/flow_a.txt", "flow_a", runs, text) is None,
+             unrun_error("tests/gui/planted.sh", "planted", runs, text) is not None,
+             unrun_error("tests/gui/flow_z.txt", "flow_z", runs, text) is not None]
+    if plant != [None, None, True, True, True]:
+        print(f"selftest: FAIL (runner rule: {plant!r})")
+        return 1
     keys_of = {"quit": ["Ctrl-Q"]}
     ids = ["`quit`", "Quit"]
     good = unit_name_error("command", ids, "quit: with unsaved changes the first Ctrl-Q asks", keys_of)
@@ -270,13 +318,10 @@ class Tests:
             if fn.endswith(".lean"):
                 self.lean[fn[:-5]] = join_string_gaps(read(os.path.join(d, fn)))
         self.engine = read(os.path.join(ROOT, "tests", "engine", "run.sh"))
-        # what runs the gui scripts, and their text (for the stricter checks)
-        self.runners = ""
-        for f in ["scripts/gui-smoke.sh", "scripts/gui-regress.sh", "scripts/reference-shots.sh", "scripts/gui-session-check.sh",
-                  "scripts/mac-smoke.sh", "scripts/mac-menu-check.sh"] + [os.path.join("tests", "gui", n) for n in os.listdir(os.path.join(ROOT, "tests", "gui")) if n.endswith(".sh")]:
-            fp = os.path.join(ROOT, f)
-            if os.path.exists(fp):
-                self.runners += read(fp) + "\n"
+        # the files the runners run, and their text (for the stricter checks)
+        self.runs = reached(RUNNER_ROOTS, lambda p: read(os.path.join(ROOT, p)),
+                            lambda p: os.path.isfile(os.path.join(ROOT, p)))
+        self.runners = "".join(read(os.path.join(ROOT, f)) + "\n" for f in sorted(self.runs))
         self.guitext = {}
         gd = os.path.join(ROOT, "tests", "gui")
         for fn in os.listdir(gd):
@@ -324,10 +369,8 @@ class Tests:
         if layer == "gui script":
             for p in [("tests", "gui", ref + ".txt"), ("tests", "gui", ref + ".sh"), ("scripts", ref + ".sh")]:
                 if os.path.exists(os.path.join(ROOT, *p)):
-                    # a step script nothing runs tests nothing
-                    if p[-1].endswith(".txt") and ref not in self.runners:
-                        return f"tests/gui/{ref}.txt is run by no runner (gui-smoke, gui-regress, tests/gui/*.sh)"
-                    return None
+                    # a test that no runner runs tests nothing
+                    return unrun_error("/".join(p), ref, self.runs, self.runners)
             return f"no tests/gui/{ref}.txt|.sh or scripts/{ref}.sh"
         if layer == "real QA":
             if re.fullmatch(r"(scripts|docs|tests)/\S+", ref):

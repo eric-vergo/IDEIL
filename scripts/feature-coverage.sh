@@ -5,7 +5,9 @@
 # command registry `Command.all`, the macOS menu bar + the terminal's menu tree, `KeyMap.table` +
 # `KeyMap.chords`, the UI config keys), then scripts/feature-coverage.py checks docs/FEATURES.md
 # against it (and against the `IDEIL_*` variables grepped from the sources): every registered
-# feature has a row, no row names a feature that is gone, every test a row names exists.
+# feature has a row, no row names a feature that is gone, every test a row names exists and, in the
+# gui script column, is run by a runner (scripts/qa.sh, scripts/accept.sh, scripts/gate.sh or a
+# script they run). The checker's self-test runs first.
 #   scripts/feature-coverage.sh            check (exit 1 on any error), print the counts
 #   scripts/feature-coverage.sh --missing  skeleton rows for unregistered features
 #   scripts/feature-coverage.sh --suggest  heuristic rows for every feature (bootstrap; review)
@@ -22,4 +24,6 @@ lake="${LAKE:-$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake}"  # the pinned toolchain's ow
 dump="$(mktemp "${TMPDIR:-/tmp}"/ideil-features.XXXXXX)"
 trap 'rm -f "$dump"; ideil_home_done' EXIT
 ./.lake/build/bin/ideil-features >"$dump" || { echo "feature-coverage: FAIL (dump)"; exit 1; }
+# the rules' self-test first (a cited test that no runner runs must be refused), then the check
+python3 -I scripts/feature-coverage.py --selftest >/dev/null || { python3 -I scripts/feature-coverage.py --selftest; echo "feature-coverage: FAIL (selftest)"; exit 1; }
 python3 -I scripts/feature-coverage.py --dump "$dump" "$@"
