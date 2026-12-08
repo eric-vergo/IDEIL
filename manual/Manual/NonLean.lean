@@ -393,7 +393,9 @@ file := "GUI-drawing-interface-Objective-C-Metal"
   The Metal backend: the device, the CAMetalLayer of the native view (BGRA8, untagged, opaque), the
   window's size in points and pixels, the texture the window's frame is drawn into, and the
   present, which copies that texture into the layer's next drawable (none for a window that is not
-  visible) and says whether it acquired one.
+  visible) and says whether it acquired one; when the frame trace is on, the drawable's presented
+  handler hands the trace when it reached the screen (the drawable flag and the handler take five
+  of its 88 lines).
 
   Why not Lean: Objective-C (ARC): Metal, Core Animation and AppKit have no C interface.
 
@@ -620,15 +622,17 @@ file := "GUI-shims-C"
   The trace records the stamps of the end of the work, the present and the poll of the step. It
   also records the arrival of the first input at the native view. It writes the `ftc` / `fwh` /
   `ftk` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1); `ftk` is one tick of the display link. The `ftc`
-  line records whether the present acquired a drawable. The stamps are times on the CPU: a present
-  stamp is when the present call returned, not when the screen showed the frame.
+  line records whether the present acquired a drawable (taken, its present queued). A drawable's
+  presented handler hands, from its Metal thread through a ring of atomics, whether and when the
+  frame reached the screen, which the poll writes as `ftp` lines. The stamps are times on the CPU:
+  a present stamp is when the present call returned, not when the screen showed the frame.
 
   Why not Lean: C: plain counters and stderr.
 
-  License: Apache-2.0. The file defines `ideil_gui_now_ns`, `ideil_gui_trace_on`,
-  `ideil_gui_stamp_input`, `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`,
-  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `ideil_gui_trace_clock`, `ideil_gui_trace_tick`,
-  `ideil_gui_stamp_add`, `ideil_gui_end_frame`.
+  License: Apache-2.0. The file defines `ideil_gui_now_ns`, `ideil_gui_trace_presented`,
+  `drain_presented`, `ideil_gui_trace_on`, `ideil_gui_trace_tag`, `ideil_gui_stamp_input`,
+  `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`,
+  `ideil_gui_trace_clock`, `ideil_gui_trace_tick`, `ideil_gui_stamp_add`, `ideil_gui_end_frame`.
 
 : `c/ideil_gui_wheelinj.c` (code)
 
@@ -1319,17 +1323,17 @@ file := "Build-bundle-and-gate-scripts"
   The reader of the frame trace. It changes an `IDEIL_GUI_TRACE`=1 log into the figures of the
   parity metrics, for the two versions of the C line. The figures are live-resize pace and layout,
   scroll distance and rate, and input to swap. Others are the wait from an idle wake to the
-  dispatch of the event, frame work, the frames that acquired a drawable, and the pace of the
-  display link (the share of frames scheduled on tick, and the quiet of the link after the last
-  frame). The figures are of scheduling: the stamps are when the present call returned, not when a
-  frame was shown. The script has a self-test.
+  dispatch of the event, frame work, the frames that acquired a drawable and, apart, those the
+  screen showed, and the pace of the display link (the share of frames scheduled on tick, and the
+  quiet of the link after the last frame). The figures are of scheduling: the stamps are when the
+  present call returned, not when a frame was shown. The script has a self-test.
 
   Why not Lean: Python, not Lean: a test tool that reads logs from outside the app, run without a
   build. No part of it is supplied in the app.
 
   License: Apache-2.0. The file defines `parse`, `num`, `frames`, `pct`, `summary`, `bursts`,
-  `pacing`, `link`, `drawable`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`,
-  `stats`, `selftest`, `main`.
+  `pacing`, `link`, `drawable`, `presented`, `input_latency`, `position`, `has_pane`, `wheel`,
+  `resize`, `stats`, `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -2575,7 +2579,7 @@ file := "Test-only-native-code-Objective-C"
   Why not Lean: Objective-C (ARC): AppKit, Core Animation and ImageIO have no C interface.
 
   License: Apache-2.0. The file defines `UncoverView`, `pump`, `visibleAfter`, `frame`, `centre`,
-  `isRed`, `isGreen`, `main`.
+  `isRed`, `isGreen`, `main`, `ideil_gui_trace_tag`, `ideil_gui_trace_presented`.
 
 : `tests/tools/uncover/build.sh` (code)
 

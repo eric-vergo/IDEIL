@@ -6,12 +6,14 @@
 # text of tests/fixtures/big5k.lean, under the machine-wide timing lock; then the app idles) with the frame
 # trace on, read by scripts/trace-stats.py. What it measures is scheduling: when the app ended a frame's wait
 # and when its present call returned, against the display link's ticks. A hidden window takes no drawable, so
-# nothing of it is shown; the trace says per frame whether a drawable was acquired (`ftc` `d`), and that count
-# is printed apart.
+# nothing of it is shown; the trace says per frame whether a drawable was acquired (`ftc` `d`: taken and its
+# present queued) and, from the drawable's presented handler, whether and when it reached the screen (`ftp`); both
+# counts are printed apart from the scheduling figures.
 # First, whatever the load and the number of frames, the mode (a failure here is FAIL, never SKIP):
 #   1. the display link paced the run (`ft-pace src=link`; c/ideil_gui_link.m) and ticked (`ftk` lines);
 #   2. the same run with IDEIL_GUI_PACE=timer is paced by the timer (`ft-pace src=timer`) with no tick;
-#   3. every frame of both runs says whether it acquired a drawable (`ftc` `d`).
+#   3. every frame of both runs says whether it acquired a drawable (`ftc` `d`), and on a hidden run (not watched,
+#      PACE_HIDDEN=0 says otherwise) no frame acquired one and none reached the screen (`ftp`).
 # Then the timing, when the run is comparable (else SKIP, exit 0, with a `NOT COMPARABLE:` line on stderr):
 # the one-minute load average (the higher of the readings before and after) is at most half the core count N
 # (or IDEIL_TIMING_MAX_LOAD when that is lower), and the link run has at least PACE_MIN_PAIRS frame pairs
@@ -38,7 +40,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 # classify <link.json> <timer.json> <l0> <l1> <ncpu>: the verdict on two runs' statistics (exit 0 PASS or SKIP)
 classify() {
   python3 -I - "$@" "${PACE_MIN_SHARE:-98.9}" "${PACE_BUSY_MISSES:-2}" "${PACE_MIN_PAIRS:-100}" \
-    "${IDEIL_TIMING_MAX_LOAD:-}" <<'EOF'
+    "${IDEIL_TIMING_MAX_LOAD:-}" "${PACE_HIDDEN:-1}" <<'EOF'
 import json, sys
 j, t = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
 l0, l1, ncpu = float(sys.argv[3]), float(sys.argv[4]), int(sys.argv[5])
@@ -46,13 +48,16 @@ least, busy, minpairs = float(sys.argv[6]), int(sys.argv[7]), int(sys.argv[8])
 load = max(l0, l1)
 max_load = ncpu / 2 if not sys.argv[9] else min(ncpu / 2, float(sys.argv[9]))
 k, m, tk = j["link"], j["main_pacing"], t["link"]
+hidden = sys.argv[10] != "0"  # the runs were hidden instances (not watched): no drawable, nothing shown
 
 
 def drawn(r):
-    """The drawable counts of one run, as text, and whether every frame carried the flag."""
-    d = r.get("drawable") or {}
-    return ("acquired on %s of %s frames" % (d.get("acquired"), d.get("frames")),
-            bool(d.get("frames")) and d.get("unknown") == 0)
+    """The drawable and screen counts of one run, as text; whether every frame carried the flag; and whether
+    no frame acquired a drawable or reached the screen."""
+    d, p = r.get("drawable") or {}, r.get("presented") or {}
+    return ("drawable acquired on %s of %s frames, shown on screen %s" % (d.get("acquired"), d.get("frames"),
+                                                                         p.get("shown")),
+            bool(d.get("frames")) and d.get("unknown") == 0, d.get("acquired") == 0 and p.get("shown") == 0)
 
 
 def report(checks):
@@ -62,17 +67,20 @@ def report(checks):
     return sum(1 for _, ok, _ in checks if not ok)
 
 
-(dl, dl_ok), (dt, dt_ok) = drawn(j), drawn(t)
+(dl, dl_ok, dl_none), (dt, dt_ok, dt_none) = drawn(j), drawn(t)
 mode = [("the display link paced the run and ticked", k["source"] == "link" and bool(k["ticks"]),
          "%s, %s ticks" % (k["source"], k["ticks"])),
         ("IDEIL_GUI_PACE=timer: the timer paced the run, no tick", tk["source"] == "timer" and not tk["ticks"],
          "%s, %s ticks" % (tk["source"], tk["ticks"])),
         ("every frame says whether it acquired a drawable", dl_ok and dt_ok, "link: %s; timer: %s" % (dl, dt))]
+if hidden:  # a hidden window acquires no drawable and shows nothing; a run that does was not the hidden one
+    mode.append(("hidden: no frame acquired a drawable or reached the screen", dl_none and dt_none,
+                 "link: %s; timer: %s" % (dl, dt)))
 if report(mode):
     print("pace-check: FAIL (the pacing mode)")
     sys.exit(1)
-print("pace-check: drawables: link run %s, timer run %s (a hidden window takes none: the stamps are when "
-      "frames were scheduled and their present calls returned, not when they were shown)" % (dl, dt))
+print("pace-check: link run %s; timer run %s (the stamps below are when frames were scheduled and their "
+      "present calls returned, not when they were shown)" % (dl, dt))
 why = None
 if load > max_load:
     why = "load %g / %g above %g" % (l0, l1, max_load)
@@ -175,6 +183,8 @@ trap '[ "$own" = 1 ] && rm -rf "$out"; ideil_home_done' EXIT
 # load: the one-minute load average.
 load() { sysctl -n vm.loadavg | awk '{print $2}'; }
 l0="$(load)"
+# a watched run (scripts/watch.sh drive) shows the window: only a hidden one must acquire nothing
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && export PACE_HIDDEN=0
 FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" bash tests/parity/ideil/feel.sh "$out" wheel-stream || exit 1
 FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" FEEL_ENV="IDEIL_GUI_PACE=timer" \
   bash tests/parity/ideil/feel.sh "$out/timer" wheel-stream || exit 1

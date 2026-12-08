@@ -20,6 +20,11 @@ acquires none, so nothing of a hidden run is shown:
   swap            ftc.s - ftc.w.
   drawable        the main frames whose ftc line says whether the present acquired a drawable (ftc.d):
                   acquired (d=1), not acquired (d=0), unknown (no d: a trace from a build without the flag).
+                  Acquired means a drawable was taken and its present queued, not that it was shown.
+  presented       the screen's answer, apart from `drawable`: a drawable's presented handler reports, for
+                  the frame numbered ftp.n, when it reached the screen (ftp.t, the trace clock; 0: not shown).
+                  shown: the main frames with an answer t > 0; not shown: the others (no drawable, no answer
+                  yet, or t = 0); call to screen: ftp.t - ftc.s of the shown frames, in ms.
   interval        between consecutive frames' swaps (main: ftc.s; live: ft.te), in a burst (gaps < 100 ms).
   one refresh     an interval below 1.5 refresh periods (the frame made the next refresh).
   rate            frames per second over a burst: (n - 1) / (last swap - first swap); bursts of 10+ frames.
@@ -79,7 +84,7 @@ def parse(lines):
     out = []
     for ln in lines:
         parts = ln.split()
-        if not parts or parts[0] not in ("ft", "ftc", "ftk", "fwh", "fi", "ft-clock", "ft-pace"):
+        if not parts or parts[0] not in ("ft", "ftc", "ftk", "fwh", "fi", "ft-clock", "ft-pace", "ftp"):
             continue
         d = {}
         for w in parts[1:]:
@@ -188,6 +193,16 @@ def drawable(main):
     ds = [f["c"].get("d") for f in main if "c" in f]
     return {"frames": len(ds), "acquired": ds.count("1"), "not_acquired": ds.count("0"),
             "unknown": sum(1 for d in ds if d not in ("0", "1"))}
+
+
+def presented(recs, main):
+    """The screen's answer (see the module docstring): of the main frames with an ftc line, how many the
+    screen showed (an `ftp` line with t > 0 for its number), how many it did not (no answer, or t = 0), and the
+    time from the present call's return (ftc.s) to the screen (ms) of those shown."""
+    at = {d.get("n"): num(d, "t") for tag, d in recs if tag == "ftp"}
+    cs = [f["c"] for f in main if "c" in f]
+    shown = [(at[c.get("n")] - num(c, "s")) / 1e6 for c in cs if at.get(c.get("n"))]
+    return {"frames": len(cs), "shown": len(shown), "not_shown": len(cs) - len(shown), "call_to_screen": summary(shown, 1)}
 
 
 def input_latency(fs):
@@ -354,7 +369,7 @@ def stats(recs, refresh=None, t_from=0, t_to=None):
             "work": summary(work), "swap": summary([num(f["c"], "s") - num(f["c"], "w") for f in main if "c" in f]),
             "main_pacing": pacing([num(f["c"], "s") for f in main if "c" in f], refresh),
             "latency": input_latency(main), "wheel": wheel(fs, refresh), "resize": resize(fs, refresh),
-            "drawable": drawable(main), "link": link(recs, main)}
+            "drawable": drawable(main), "presented": presented(recs, main), "link": link(recs, main)}
 
 
 def selftest():

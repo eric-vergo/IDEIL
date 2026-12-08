@@ -1332,6 +1332,7 @@ ideil_gui_trace.o	U	_ideil_gui_livelayer_swapped
 ideil_gui_trace.o	U	_ideil_gui_pace_interval
 ideil_gui_trace.o	U	_ideil_gui_pace_seen
 ideil_gui_trace.o	U	_ideil_gui_pace_wait
+ideil_gui_trace.o	U	_ideil_native_trace_ns
 ideil_gui_trace.o	U	_ideil_r_flush
 ideil_gui_trace.o	U	_ideil_r_present
 ideil_gui_trace.o	D	_ideil_gui_end_frame
@@ -1343,6 +1344,8 @@ ideil_gui_trace.o	D	_ideil_gui_stamp_poll
 ideil_gui_trace.o	D	_ideil_gui_stamp_take
 ideil_gui_trace.o	D	_ideil_gui_trace_clock
 ideil_gui_trace.o	D	_ideil_gui_trace_on
+ideil_gui_trace.o	D	_ideil_gui_trace_presented
+ideil_gui_trace.o	D	_ideil_gui_trace_tag
 ideil_gui_trace.o	D	_ideil_gui_trace_tick
 ideil_gui_trace.o	D	_ideil_gui_trace_wheel
 ideil_gui_watch.o	U	_NSStringFromClass
@@ -2700,11 +2703,15 @@ ideil_r_metal.o	U	_OBJC_CLASS_$_CAMetalLayer
 ideil_r_metal.o	U	_OBJC_CLASS_$_MTLTextureDescriptor
 ideil_r_metal.o	U	_OBJC_CLASS_$_NSNotificationCenter
 ideil_r_metal.o	U	__NSConcreteGlobalBlock
+ideil_r_metal.o	U	__NSConcreteStackBlock
+ideil_r_metal.o	U	_ideil_gui_trace_presented
+ideil_r_metal.o	U	_ideil_gui_trace_tag
 ideil_r_metal.o	U	_ideil_m_bury
 ideil_r_metal.o	U	_ideil_r_target
 ideil_r_metal.o	U	_objc_claimAutoreleasedReturnValue
 ideil_r_metal.o	U	_objc_loadWeakRetained
 ideil_r_metal.o	U	_objc_msgSend$addObserverForName:object:queue:usingBlock:
+ideil_r_metal.o	U	_objc_msgSend$addPresentedHandler:
 ideil_r_metal.o	U	_objc_msgSend$backingScaleFactor
 ideil_r_metal.o	U	_objc_msgSend$blitCommandEncoder
 ideil_r_metal.o	U	_objc_msgSend$bounds
@@ -2723,6 +2730,7 @@ ideil_r_metal.o	U	_objc_msgSend$nextDrawable
 ideil_r_metal.o	U	_objc_msgSend$object
 ideil_r_metal.o	U	_objc_msgSend$occlusionState
 ideil_r_metal.o	U	_objc_msgSend$presentDrawable:
+ideil_r_metal.o	U	_objc_msgSend$presentedTime
 ideil_r_metal.o	U	_objc_msgSend$setColorspace:
 ideil_r_metal.o	U	_objc_msgSend$setDevice:
 ideil_r_metal.o	U	_objc_msgSend$setDrawableSize:
@@ -2739,6 +2747,7 @@ ideil_r_metal.o	U	_objc_release
 ideil_r_metal.o	U	_objc_retain
 ideil_r_metal.o	U	_objc_storeWeak
 ideil_r_metal.o	D	___block_descriptor_32_e24_v16?0"NSNotification"8l
+ideil_r_metal.o	D	___block_descriptor_36_e23_v16?0"<MTLDrawable>"8l
 ideil_r_metal.o	D	_ideil_m_device
 ideil_r_metal.o	D	_ideil_m_queue
 ideil_r_metal.o	D	_ideil_m_window_texture
