@@ -29,12 +29,12 @@ namespace HiddenTabsPublish
 open Ideil.Core Ideil.UI
 open LeanTests.Support (Check Span)
 
-/-- A window of `n` saved Lean tabs in folder `dir` (each its own file `T<i>.lean`), a second tab
+/-- A window of `n` saved Lean tabs in folder `dir` (each its own file `tab <i>.lean`), a second tab
 of the first file, and the active tab `Active.lean` last. -/
 def window (dir : System.FilePath) (n : Nat) : State :=
   let tab (name : String) : EditorDoc := ({ doc := { path := dir / name } } : EditorDoc).withLang
-  let docs := (Array.range n).map (fun i => tab s!"T{i}.lean")
-  let docs := docs ++ #[tab "T0.lean", tab "Active.lean"]
+  let docs := (Array.range n).map (fun i => tab s!"tab {i}.lean")
+  let docs := docs ++ #[tab "tab 0.lean", tab "Active.lean"]
   { docs, active := docs.size - 1, cols := 200, rows := 40 }
 
 /-- One publish of `s` from a new bridge whose followed tab is `s`'s active one, trust due: the
@@ -76,7 +76,7 @@ def cost (n : Nat) : IO (Span × Bool) := do
   return (t, ← ok.get)
 
 /-- The rows of a refused window of 300 tabs: one `restricted` row for each of the 300 files (the
-second tab of `T0` gives none). -/
+second tab of the first file gives none). -/
 def windowRows (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun dir => do
   let before ← Ideil.Project.Trust.override.get
   -- trust on with no record: every folder is restricted

@@ -52,8 +52,16 @@ does the IO.
 - Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N newline-terminated
   lines shows N lines; saving adds it back. A new file defaults to `finalNewline := true`. An existing
   empty file stays empty.
-- A CRLF file (`crlf`, found by reading up to the first line ending, `Document.detectCrlf`) has `\r\n`
-  as its line ending on load, and every `\n` is written back as `\r\n`.
+- One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
+  `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
+  counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
+  `\r` into `\n` (`Document.toLf`), so the buffer never holds a `\r` and a column or a search never
+  counts one; saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
+  one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
+  whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
+  change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
+  and the theorems about the history are about lines). Keeping each line's own ending was the other
+  choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
 - `save` refuses to overwrite a file whose modification time changed since it was loaded or last saved,
   unless forced (the overwrite dialog in `view-models.md`). A file that cannot be read (not UTF-8, a
   directory, no permission) opens as an empty buffer with `loadError` set, and saving it is refused.

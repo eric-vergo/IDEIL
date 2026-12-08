@@ -576,9 +576,11 @@ exclusively (`Rt.IO.createExclusive`), its Rename and the Library's Get move wit
 written with `writeDurable`; a damaged copy is set aside under the first free `.bad` name by an
 exclusive rename, and a copy that cannot be renamed stays (never deleted).
 
-Line endings: the first line ending decides. If it is `\r\n`, the file is loaded with every `\r\n`
-turned into `\n` and every `\n` is written back as `\r\n`, so the file stays CRLF throughout; a file
-whose first ending is LF is kept byte for byte. An existing file without a final newline is saved
+Line endings: one sequence per document, as in VS Code (`editor-buffer.md`): the sequence most of the
+file's line ends use (a lone `\r` counted with CRLF), every line end turned into `\n` on load and every
+`\n` written back as the sequence; an LF or a CRLF file is kept byte for byte, a file with mixed ends is
+saved with one sequence. A recovery copy holds the tab's text with its sequence, and a restored copy gives
+the tab that sequence back. An existing file without a final newline is saved
 without one (an empty file stays 0 bytes); a new file gets one.
 
 ### Logs and input caps
@@ -807,7 +809,7 @@ Tested:
 - sessions: `LeanTests/SessionRestore.lean`, `LeanTests/SessionFolderRegressions.lean`,
   `tests/scenarios/84_session_restore.txt`, `tests/gui/session_mouse_1.txt` and
   `tests/gui/session_mouse_2.txt` through `scripts/gui-session-check.sh`;
-- saving and loading: `tests/scenarios/crlf_edit_end_of_line.txt`,
+- saving and loading: `tests/scenarios/crlf_edit_end_of_line.txt`, `tests/pty/test_line_endings.py`,
   `external_change_not_overwritten.txt`, `open_invalid_utf8_or_dir.txt`,
   `empty_file_roundtrip.txt`, `save_appeared_file.txt`, `save_as_existing_file.txt`,
   `LeanTests/UserFileOpen.lean`, `LeanTests/SafeSave.lean` (the writer on real files: a file that

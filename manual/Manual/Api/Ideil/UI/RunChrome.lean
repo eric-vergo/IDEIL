@@ -57,6 +57,8 @@ tag := "api-Ideil.UI.RunChrome-defs"
 
 {apiDecl Ideil.UI.RunChrome.langItemCols}
 
+{apiDecl Ideil.UI.RunChrome.eolItemCols}
+
 {apiDecl Ideil.UI.RunChrome.blueprintItemCols}
 
 {apiDecl Ideil.UI.RunChrome.sorryItemCols}

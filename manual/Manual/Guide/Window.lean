@@ -375,8 +375,9 @@ The bar shows the state of the file and of the tools that work on it. Every item
 : `Spaces: 2`, `UTF-8`, `LF`, `{} Lean 4`
 
   These items show the indentation, the encoding, the line ending and the language of the file. A
-  click on the language opens {cmd}[Change Language Mode]. When the window is narrow, IDEiL drops
-  the items at the right first.
+  click on the language opens {cmd}[Change Language Mode]. A click on the line ending (`LF` or
+  `CRLF`) opens {cmd}[Change End of Line Sequence] ({ref "line-endings"}[Line Endings]). When the
+  window is narrow, IDEiL drops the items at the right first.
 
 On an image tab, the right side shows the zoom, the size of the picture and the size of the file
 instead.
