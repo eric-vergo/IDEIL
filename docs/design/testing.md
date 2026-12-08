@@ -325,7 +325,11 @@ listed in the manual. Three steps assert or act inside pages without any new inp
   (`find`, `button`, `close`).
 
 Probes (`IdeilGui/Probe.lean`) read the state and the composed screen of the last presented frame,
-which the shell keeps in two references; a normal run does no work for them. Page queries
+which the shell keeps in two references; a normal run does no work for them. The module's docstring
+lists every probe key. Three read an open dialog: `overlay` (its title and buttons), `quit-discard`
+(the Tab presses from the selected button to the one that quits without a save) and `dialogrows`
+(the body lines the box shows, as the GUI draws them, so a flow such as
+`tests/gui/quit_names_apart.txt` sees where a long name is cut). Page queries
 (`IdeilGui/WebTest.lean`) go through `c/ideil_gui_webtest.m`, and the answer returns on the web event
 queue, filtered out of the reducer's events; a waiting `expect page` asks again every 150 ms. A state
 dump file per frame was rejected (I/O every frame and a parser in the shell); synthesized key events

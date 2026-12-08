@@ -248,7 +248,7 @@ def inputOnlyChecks (check : Check) : IO Unit := do
       u2.quitNamed == { tabs := #["/p/a.lean"], input := true }) s!"{u2.dialog?.map (·.body)}"
 
 /-- The record is taken when the dialog opens: a copy write that fails afterwards changes neither
-the record nor the dialog (the reviewer's sequence, pure). -/
+the record nor the dialog (the sequence checked on the pure state). -/
 def recordChecks (check : Check) : IO Unit := do
   let s : State := { docs := #[tab], active := 0, tree := { root := "/p", cwd := "/p" },
                      recoveryOn := true, backupsOn := true, scratch := { input := "#eval 6 * 7" } }
