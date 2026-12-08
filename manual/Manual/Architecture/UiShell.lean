@@ -296,6 +296,11 @@ The hooks only record what is wanted, and look at what the tasks left.
   also when it failed. The operation that gives the kept engine of a hidden tab its changed text
   does not change the epoch. Thus what was answered about the shown document stays current.
 
+  The rows of the hidden tabs come from one look-up in a hash table for each tab: the first tab
+  of each path, the folders that trust refuses, and the kept engine of each file
+  ({name}`Ideil.UI.EngineBridge.hiddenTabs`, {name}`Ideil.UI.EngineBridge.memberIndex`). Thus the
+  work is linear in the number of open tabs.
+
   The end of "busy" reads the diagnostics and starts the checks. A poll that finds the engine not
   busy at a different epoch than the last such poll counts as such an end. This is true also when no
   poll between them saw it busy ({name Ideil.UI.EngineBridge.Local.idleEpoch?}`Local.idleEpoch?`).

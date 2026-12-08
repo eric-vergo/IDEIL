@@ -138,6 +138,10 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.liveVerdict}
 
+{apiDecl Ideil.UI.EngineBridge.hiddenTabs}
+
+{apiDecl Ideil.UI.EngineBridge.memberIndex}
+
 {apiDecl Ideil.UI.EngineBridge.hiddenHoldMs}
 
 {apiDecl Ideil.UI.EngineBridge.publish}

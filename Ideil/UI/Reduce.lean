@@ -201,7 +201,9 @@ namespace State
 /-- The message for an edit on a read-only tab. -/
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
-/-- `dirty` and `savedLines` after the buffer of `d` becomes `b`.
+/-- `dirty` and `savedLines` after the buffer of `d` becomes `b`. The document is dirty when its
+lines differ from the saved lines, or its end-of-line sequence from its file's
+(`Document.savedCrlf`).
 
 The current lines of a clean document are its saved text. They are recorded here, so the load and
 save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
@@ -220,7 +222,7 @@ def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none) :
           sv[df.pre + i]! != b.lines[df.pre + i]!) ||
         sv != b.lines
     | _, _ => saved != some b.lines
-  (differs, saved)
+  (differs || d.doc.crlf != d.doc.savedCrlf, saved)
 
 /-- Applies an edit:
 

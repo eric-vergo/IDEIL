@@ -17,10 +17,11 @@ skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a f
 valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at `cap` hits (the
 20,000 of VS Code), and early when `live` says that a newer search started.
 
-`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus CRLF
-line endings and the final newline stay as they were. The shell runs both on a job thread
-(`App.runCmd`). The module also finds where a declaration is defined (`findDecl`), and lists the
-`sorry`s of the workspace (`sorryHits`).
+`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
+end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
+ends is written with the sequence that most of its line ends use, as an editor tab saves it). The
+shell runs both on a job thread (`App.runCmd`). The module also finds where a declaration is defined
+(`findDecl`), and lists the `sorry`s of the workspace (`sorryHits`).
 
 ## Main definitions
 
@@ -51,7 +52,7 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
     let b ← Ideil.Rt.IO.readBytes p
     if looksBinary b || Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return none
     let some raw := String.fromUTF8? b | return none
-    let (buf, _) := Document.parse (Document.toLf (Document.detectCrlf raw) raw)
+    let (buf, _, _) := Document.decode raw
     return some buf.lines
   catch _ => return none
 

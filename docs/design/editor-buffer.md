@@ -52,8 +52,16 @@ does the IO.
 - Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N newline-terminated
   lines shows N lines; saving adds it back. A new file defaults to `finalNewline := true`. An existing
   empty file stays empty.
-- A CRLF file (`crlf`, found by reading up to the first line ending, `Document.detectCrlf`) has `\r\n`
-  as its line ending on load, and every `\n` is written back as `\r\n`.
+- One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
+  `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
+  counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
+  `\r` into `\n` (`Document.toLf`), so the buffer never holds a `\r` and a column or a search never
+  counts one; saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
+  one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
+  whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
+  change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
+  and the theorems about the history are about lines). Keeping each line's own ending was the other
+  choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
 - `save` refuses to overwrite a file whose modification time changed since it was loaded or last saved,
   unless forced (the overwrite dialog in `view-models.md`). A file that cannot be read (not UTF-8, a
   directory, no permission) opens as an empty buffer with `loadError` set, and saving it is refused.
@@ -274,6 +282,14 @@ and the tag characters; the module docstring lists them).
   ideil-gui-test`): wrong start states with no look-back 2,975 (11.77 %), 50 lines 78 (0.30 %), 200
   lines 31 (0.12 %), 1,000 lines 0. A count; it depends on no machine (the Mathlib revision and the date
   are not recorded).
+- Edits in a file of 500,001 lines of 70 characters (34 MB), one frame each on the GUI state with the
+  chrome (`LeanTests/LargeFileEdits.lean`; a load average of about 8 on 24 cores; medians): a typed
+  character 5.8 ms (1.9 ms in 5,001 lines), Enter or Backspace that joins two lines 7.3 ms, Enter then Undo
+  15 ms, Page Down 1.0 ms (the same as in 5,001 lines). One copy of the line array, with its release, takes
+  3.0 ms there: an edit of a line array that the state before it still holds copies the array and counts a
+  reference to every line, so an edit is linear in the line count; Undo of a line break makes about five such
+  passes. No step is worse than linear in the line count. Only a different storage of lines (below) would
+  make these independent of it.
 
 ## What is tested and what is proved
 
@@ -312,9 +328,11 @@ Tested:
 - `LeanTests/UndoSteps.lean`: 300 random sequences of edits, undos and redos give the same buffers as the
   snapshot reference; a planted fault is caught.
 - `LeanTests/LargeFileKeys.lean`, `LeanTests/FarJump.lean`, `LeanTests/LargeFileChrome.lean`,
-  `LeanTests/LongLine.lean`, `LeanTests/JobStart.lean`: the keystroke frame on a file of 500,001 lines
-  against the same work on 5,001 lines in the same run (a ratio, so a loaded machine slows both alike),
-  far jumps and the catch-up, very long lines; their time bounds are timing units (`testing.md`).
+  `LeanTests/LongLine.lean`, `LeanTests/JobStart.lean`, `LeanTests/LargeFileEdits.lean`: the keystroke
+  frame on a file of 500,001 lines against the same work on 5,001 lines in the same run (a ratio, so a
+  loaded machine slows both alike), line breaks, undo and Page Down in 500,001 lines of 70 characters
+  (bounded by the small file's frame and a measured copy of the line array), far jumps and the catch-up,
+  very long lines; their time bounds are timing units (`testing.md`).
 - `LeanTests/Fuzz/EditCaches.lean` (fuzz target `edit-caches`): after random edits, undos, redos and
   frames, every per-line cache equals a scan from nothing; `LeanTests/Fuzz/Extreme.lean`: very long lines.
 - `LeanTests/InvisibleChars.lean`, `tests/scenarios/113_bidi_markers.txt` and the `bidi` flow of
@@ -332,6 +350,8 @@ Tested:
 - Typing on a very long non-ASCII line costs a walk to the caret and a copy of the line; only a
   different storage of lines (a piece tree, a rope, chunked lines) would make an edit independent of the
   line's length.
+- An edit in a very large file copies the line array (measured above: about 3 ms per copy at 500,001
+  lines, a few copies per frame); chunked lines would make it independent of the line count.
 - After a far jump in a very large file, visible lines may be coloured from a guessed state until the
   catch-up arrives; with 1,000 lines of look-back the measurement above found no wrong state.
 - An edit that changes many lines (Replace All over a large file) is one synchronous step with an undo

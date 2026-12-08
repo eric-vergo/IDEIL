@@ -46,6 +46,8 @@ tag := "api-IdeilGui.Prim-defs"
 
 {apiDecl IdeilGui.Box.ofFloats}
 
+{apiDecl IdeilGui.Box.meet}
+
 {apiDecl IdeilGui.texCanvas}
 
 {apiDecl IdeilGui.Prim.code}
@@ -77,6 +79,8 @@ tag := "api-IdeilGui.Prim-defs"
 {apiDecl IdeilGui.decodeList}
 
 {apiDecl IdeilGui.decode}
+
+{apiDecl IdeilGui.clipKept}
 
 {apiDecl IdeilGui.Prim.step}
 

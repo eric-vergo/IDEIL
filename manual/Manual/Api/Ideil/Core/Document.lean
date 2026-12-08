@@ -35,6 +35,8 @@ tag := "api-Ideil.Core.Document-types"
 
 {apiDecl Ideil.Core.Document}
 
+{apiDecl Ideil.Core.Document.EolCounts}
+
 # Definitions
 %%%
 tag := "api-Ideil.Core.Document-defs"
@@ -44,11 +46,19 @@ tag := "api-Ideil.Core.Document-defs"
 
 {apiDecl Ideil.Core.Document.serialize}
 
+{apiDecl Ideil.Core.Document.eolCountsFrom}
+
+{apiDecl Ideil.Core.Document.eolCounts}
+
 {apiDecl Ideil.Core.Document.detectCrlf}
 
 {apiDecl Ideil.Core.Document.toLf}
 
 {apiDecl Ideil.Core.Document.fromLf}
+
+{apiDecl Ideil.Core.Document.decode}
+
+{apiDecl Ideil.Core.Document.encode}
 
 {apiDecl Ideil.Core.Document.recorded}
 

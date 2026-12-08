@@ -424,8 +424,35 @@ tag := "saving"
 of the same form. The first save asks where to put the file. {menu}[Save] in the question about
 the close of the tab does the same.
 
-IDEiL keeps the line endings of a file (LF or CRLF, shown in the status bar when it is shown). It
-also keeps if the file ends with a newline. Lean files are indented with spaces, two at a time.
+IDEiL keeps if the file ends with a newline. Lean files are indented with spaces, two at a time.
+
+## Line Endings
+%%%
+tag := "line-endings"
+%%%
+
+Each file has one end-of-line sequence: LF (`\n`) or CRLF (`\r\n`). VS Code does the same. The
+status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar shows its items.
+
+* When IDEiL opens a file, it counts the line ends of the file. If more than half of the line ends
+  are CRLF, the sequence is CRLF. If not, the sequence is LF. A file with no line end, and a new
+  file, use LF.
+* A lone `\r` (a CR with no LF after it) is a line end, as in VS Code. It counts with CRLF.
+* The editor shows each line end as one line break. The cursor columns and the search do not
+  see a `\r`.
+* A save writes the sequence of the tab for each line.
+
+*A save can change line ends that you did not edit.* If a file has mixed line ends, the first
+save writes all of them with one sequence. For example, a file with two CRLF line ends and one LF
+line end gets CRLF for all three. A lone `\r` becomes the sequence of the file. Your version
+control shows these changes. If you open a file and close it without a save, IDEiL does not
+change the file. Replace in Files saves the files that it changes in the same way.
+
+To change the sequence of a tab, click `LF` or `CRLF` in the status bar, or use
+{cmd}[Change End of Line Sequence] in the Command Palette. Select `LF` or `CRLF` in the list. The
+tab then has a change to save. The lines do not change. The next save writes the new sequence for
+each line. If you select the sequence of the file again, the tab has no change to save (if you did
+not edit it). You cannot undo this change with {kbd}[Cmd-Z]: select the other sequence again.
 
 A save never writes over a file that IDEiL did not see. It writes only where the path of the tab
 holds nothing, or holds the very file that the tab read or last saved. The very file has the same

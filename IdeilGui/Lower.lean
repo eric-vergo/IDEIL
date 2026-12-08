@@ -27,7 +27,10 @@ The parts of a frame, in their order of draw:
 * the cursor (`lowerCursor`).
 
 Each part is balanced (`IdeilGui.balanced`): a part pops every clip that it pushes, and a pop
-that finds no clip of the part is dropped. A part that ends with clips pushed pops them.
+that finds no clip of the part is dropped. A part that ends with clips pushed pops them. A part
+never has more than `IdeilGui.clipKept` clips pushed, the clips that the C side keeps. A clip
+nested deeper than that replaces the top clip with its meet with the top (`Box.meet`), and its
+unclip puts the top back.
 
 ## Device pixels
 
@@ -302,17 +305,35 @@ def drawOp (g : Geom) (faces : UInt32) (v : View) (ox oy : Float32) (out : Array
 structure Seg where
   /-- The primitives so far. -/
   out : Array Prim := #[]
-  /-- The clips pushed and not popped. -/
+  /-- The clips pushed and not popped, at most `clipKept`. -/
   depth : Nat := 0
+  /-- The box of the last clip pushed. When `depth` is `clipKept`, it is the top of the stack. -/
+  top : Box := ⟨0, 0, 0, 0⟩
+  /-- For each clip nested deeper than `clipKept`, the innermost first: the box that the top held
+  before that clip replaced it. -/
+  over : List Box := []
 deriving Inhabited
 
-/-- The segment with the stored op `op` lowered after it, moved by (`ox`, `oy`): a clip pushes,
-an unclip pops (nothing when the segment has no clip), any other op draws (`drawOp`). -/
+/-- The segment with the stored op `op` lowered after it, moved by (`ox`, `oy`), any other op
+draws (`drawOp`):
+
+* a clip pushes its box. On `clipKept` clips, it pops the top and pushes the box met with the top
+  (`Box.meet`) instead, and keeps the top in `over`;
+* an unclip of a clip in `over` pops and pushes the top that it kept. Any other unclip pops, and
+  does nothing when the segment has no clip. -/
 def Seg.add (g : Geom) (faces : UInt32) (v : View) (ox oy : Float32) (s : Seg) : PxOp → Seg
   | .clip x y w h =>
-    { out := s.out.push (.clipPush (bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w))
-        (fi (i32 h)))), depth := s.depth + 1 }
-  | .unclip => if s.depth = 0 then s else { out := s.out.push .clipPop, depth := s.depth - 1 }
+    let b := bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w)) (fi (i32 h))
+    if s.depth < clipKept then
+      { s with out := s.out.push (.clipPush b), depth := s.depth + 1, top := b }
+    else
+      let m := b.meet s.top
+      { s with out := (s.out.push .clipPop).push (.clipPush m), top := m, over := s.top :: s.over }
+  | .unclip =>
+    match s.over with
+    | t :: rest =>
+      { s with out := (s.out.push .clipPop).push (.clipPush t), top := t, over := rest }
+    | [] => if s.depth = 0 then s else { s with out := s.out.push .clipPop, depth := s.depth - 1 }
   | op => { s with out := drawOp g faces v ox oy s.out op }
 
 /-- The segment's primitives closed: the end of its run of boxes, then a pop for each clip that

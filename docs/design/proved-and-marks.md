@@ -453,6 +453,9 @@ So nothing is stored with a tab. The design has three parts:
    is in the same run, without error, and states the same version finished. Made again when any record
    changed (`Shared.rev`), and at the first poll one second after the last such reading (`hiddenHoldMs`)
    for what the world changes without telling anyone: a worker that died, a link given another target.
+   The work is linear in the open tabs: the first tab of each path, the refused folders and the kept engine
+   of each file are hash-table look-ups (`hiddenTabs`, `memberIndex`), so a window of thousands of tabs
+   adds no scan per tab (`LeanTests/HiddenTabsPublish.lean`, a timing unit).
 3. **The tab derives** (`State.verdictOf`): the board's row under its own path, if it is of this very tab
    (`EditorDoc.uid`); then the rule of the tick.
 4. **Only the followed tab can be positive.** The bridge reads one engine on every poll: that of the

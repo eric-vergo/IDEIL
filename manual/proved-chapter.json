@@ -1354,7 +1354,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.snap_mono {a b : Int} (d : Nat) (h : a ≤ b) :\n  IdeilGui.Lower.snap a d ≤ IdeilGui.Lower.snap b d",
      "name": "IdeilProofs.Gui.Lower.snap_mono",
-     "line": 59,
+     "line": 63,
      "kind": "theorem",
      "doc": "For every `d`, if `a ≤ b` then `snap a d ≤ snap b d`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1363,7 +1363,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.snap_add (v n : Int) {d : Nat} (hd : 0 < d) :\n  IdeilGui.Lower.snap (v + n * ↑d) d = IdeilGui.Lower.snap v d + n",
      "name": "IdeilProofs.Gui.Lower.snap_add",
-     "line": 68,
+     "line": 72,
      "kind": "theorem",
      "doc":
      "For all integers `v`, `n` and every natural number `d` with `0 < d`,\n`snap (v + n * d) d = snap v d + n`: a move by whole pixels moves the snapped coordinate by the\nsame number of pixels, at every position.",
@@ -1373,7 +1373,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.snap_mul (n : Int) {d : Nat} (hd : 0 < d) : IdeilGui.Lower.snap (n * ↑d) d = n",
      "name": "IdeilProofs.Gui.Lower.snap_mul",
-     "line": 78,
+     "line": 82,
      "kind": "theorem",
      "doc": "For `0 < d`, `snap (n * d) d = n`: a value on the grid of `d` stays where it is.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1382,7 +1382,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.snapH_mono (g : IdeilGui.Lower.Geom) {a b : Int} (h : a ≤ b) :\n  IdeilGui.Lower.Geom.snapH g a ≤ IdeilGui.Lower.Geom.snapH g b",
      "name": "IdeilProofs.Gui.Lower.snapH_mono",
-     "line": 90,
+     "line": 94,
      "kind": "theorem",
      "doc": "For every geometry `g`, if `a ≤ b` then `g.snapH a ≤ g.snapH b`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1391,7 +1391,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.lowerChrome_balanced (g : IdeilGui.Lower.Geom) (faces : UInt32)\n  (v : IdeilGui.CacheState.View) (ops : Array IdeilGui.Lower.PxOp) :\n  IdeilGui.balanced (Array.toList (Prod.fst (IdeilGui.Lower.lowerChrome g faces v ops))) ∧\n    IdeilGui.balanced (Array.toList (Prod.snd (IdeilGui.Lower.lowerChrome g faces v ops)))",
      "name": "IdeilProofs.Gui.Lower.lowerChrome_balanced",
-     "line": 229,
+     "line": 263,
      "kind": "theorem",
      "doc":
      "For every geometry `g`, glyph faces `faces`, view of the caches `v` and stored ops `ops`, both\nlists of `lowerChrome g faces v ops` (the chrome under the tiles and the chrome over them) are\nbalanced.",
@@ -1401,7 +1401,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.parts_balanced (g : IdeilGui.Lower.Geom) (faces : UInt32)\n  (v : IdeilGui.CacheState.View) (ops : Array IdeilGui.Lower.PxOp)\n  (ds : Array IdeilGui.Lower.DecoOp) (ts : Array Nat) (dx dy : Int)\n  (imgs : Array IdeilGui.Lower.ImgOp) (clear : UInt32) (cell pt : Option (Nat × Nat))\n  (cursor : UInt32) :\n  IdeilGui.balanced\n    (Array.toList\n      (IdeilGui.Lower.Parts.prims\n        (IdeilGui.Lower.parts g faces v ops ds ts dx dy imgs clear cell pt cursor)))",
      "name": "IdeilProofs.Gui.Lower.parts_balanced",
-     "line": 319,
+     "line": 354,
      "kind": "theorem",
      "doc":
      "For all stored layers and every view of the caches `v`, the primitives of the lowered frame\n`(parts g faces v ops ds ts dx dy imgs clear cell pt cursor).prims` are balanced.",
@@ -1411,7 +1411,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.valid_empty (v : IdeilGui.CacheState.View) : IdeilProofs.Gui.Lower.Valid { } v",
      "name": "IdeilProofs.Gui.Lower.valid_empty",
-     "line": 366,
+     "line": 401,
      "kind": "theorem",
      "doc": "For every view `v`, the empty store is valid.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1425,7 +1425,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.frame_bytes (s : IdeilGui.Lower.Store) (g : IdeilGui.Lower.Geom)\n  (v : IdeilGui.CacheState.View) (h : IdeilProofs.Gui.Lower.Valid s v) :\n  Prod.fst (IdeilGui.Lower.Store.frame s g v) =\n    IdeilGui.encode (IdeilGui.Lower.Parts.prims (IdeilGui.Lower.Store.parts s g v))",
      "name": "IdeilProofs.Gui.Lower.frame_bytes",
-     "line": 399,
+     "line": 434,
      "kind": "theorem",
      "doc":
      "For every store `s`, geometry `g` and view of the caches `v` with `Valid s v`, the bytes of\n`s.frame g v` are the bytes of the store's parts: `(s.frame g v).1 = encode (s.parts g v).prims`.",
@@ -1435,7 +1435,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.frame_valid (s : IdeilGui.Lower.Store) (g : IdeilGui.Lower.Geom)\n  (v : IdeilGui.CacheState.View) (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (Prod.snd (IdeilGui.Lower.Store.frame s g v)) v",
      "name": "IdeilProofs.Gui.Lower.frame_valid",
-     "line": 406,
+     "line": 441,
      "kind": "theorem",
      "doc":
      "For every store `s`, geometry `g` and view `v` with `Valid s v`, the store after\n`s.frame g v` is valid for `v`.",
@@ -1445,7 +1445,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.valid_of_gen_lt (s : IdeilGui.Lower.Store) (v v' : IdeilGui.CacheState.View)\n  (h : IdeilProofs.Gui.Lower.Valid s v)\n  (hg : IdeilGui.CacheState.View.gen v < IdeilGui.CacheState.View.gen v') :\n  IdeilProofs.Gui.Lower.Valid s v'",
      "name": "IdeilProofs.Gui.Lower.valid_of_gen_lt",
-     "line": 436,
+     "line": 471,
      "kind": "theorem",
      "doc":
      "For every store `s` valid for `v` and every view `v'` of a larger generation, `s` is valid\nfor `v'`: a change of the caches' view in a new generation keeps a store valid.",
@@ -1455,7 +1455,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.push_valid (s : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (op : IdeilGui.Lower.PxOp) (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (IdeilGui.Lower.Store.push s op) v",
      "name": "IdeilProofs.Gui.Lower.push_valid",
-     "line": 446,
+     "line": 481,
      "kind": "theorem",
      "doc": "For every store `s` valid for `v` and op `op`, `s.push op` is valid for `v`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1464,7 +1464,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.chromeClear_valid (s : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (IdeilGui.Lower.Store.chromeClear s) v",
      "name": "IdeilProofs.Gui.Lower.chromeClear_valid",
-     "line": 458,
+     "line": 493,
      "kind": "theorem",
      "doc": "For every store `s` valid for `v`, `s.chromeClear` is valid for `v`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1473,7 +1473,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.deco_valid (s : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (d : IdeilGui.Lower.DecoOp) (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (IdeilGui.Lower.Store.deco s d) v",
      "name": "IdeilProofs.Gui.Lower.deco_valid",
-     "line": 466,
+     "line": 501,
      "kind": "theorem",
      "doc": "For every store `s` valid for `v` and decoration `d`, `s.deco d` is valid for `v`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1482,7 +1482,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.decoClear_valid (s : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (IdeilGui.Lower.Store.decoClear s) v",
      "name": "IdeilProofs.Gui.Lower.decoClear_valid",
-     "line": 477,
+     "line": 512,
      "kind": "theorem",
      "doc": "For every store `s` valid for `v`, `s.decoClear` is valid for `v`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1491,7 +1491,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.setImages_valid (s : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (ds : Array IdeilGui.Lower.ImgOp) (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (IdeilGui.Lower.Store.setImages s ds) v",
      "name": "IdeilProofs.Gui.Lower.setImages_valid",
-     "line": 485,
+     "line": 520,
      "kind": "theorem",
      "doc":
      "For every store `s` valid for `v` and pictures `ds`, `s.setImages ds` is valid for `v`.",
@@ -1501,7 +1501,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.valid_of_layers (s t : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (h : IdeilProofs.Gui.Lower.Valid s v)\n  (hops : IdeilGui.Lower.Store.ops t = IdeilGui.Lower.Store.ops s)\n  (hgen : IdeilGui.Lower.Store.opsGen t = IdeilGui.Lower.Store.opsGen s)\n  (hds : IdeilGui.Lower.Store.decos t = IdeilGui.Lower.Store.decos s)\n  (hdg : IdeilGui.Lower.Store.decoGen t = IdeilGui.Lower.Store.decoGen s)\n  (him : IdeilGui.Lower.Store.images t = IdeilGui.Lower.Store.images s)\n  (hig : IdeilGui.Lower.Store.imgGen t = IdeilGui.Lower.Store.imgGen s)\n  (hc : IdeilGui.Lower.Store.chromeMemo t = IdeilGui.Lower.Store.chromeMemo s)\n  (hd : IdeilGui.Lower.Store.decoMemo t = IdeilGui.Lower.Store.decoMemo s)\n  (ht : IdeilGui.Lower.Store.tileMemo t = IdeilGui.Lower.Store.tileMemo s)\n  (hi : IdeilGui.Lower.Store.imageMemo t = IdeilGui.Lower.Store.imageMemo s) :\n  IdeilProofs.Gui.Lower.Valid t v",
      "name": "IdeilProofs.Gui.Lower.valid_of_layers",
-     "line": 496,
+     "line": 531,
      "kind": "theorem",
      "doc":
      "For every store `s` valid for `v`, a store `t` with the same chrome ops, decorations, image\ntabs, generations and caches of bytes as `s` is valid for `v`: a change of the tiles, the shift,\nthe clear color, the cursor, its color or the faces (as `withStore`, `Store.begin` and the backend\nmake) keeps a store valid.",
@@ -1511,7 +1511,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.drawn_valid (s : IdeilGui.Lower.Store) (v : IdeilGui.CacheState.View)\n  (h : IdeilProofs.Gui.Lower.Valid s v) :\n  IdeilProofs.Gui.Lower.Valid (Prod.snd (IdeilGui.Lower.Store.drawn s)) v",
      "name": "IdeilProofs.Gui.Lower.drawn_valid",
-     "line": 506,
+     "line": 541,
      "kind": "theorem",
      "doc": "For every store `s` valid for `v`, the store after `s.drawn` is valid for `v`.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -1524,7 +1524,7 @@
      "statement":
      "IdeilProofs.Gui.Lower.frame_balanced (s : IdeilGui.Lower.Store) (g : IdeilGui.Lower.Geom)\n  (v : IdeilGui.CacheState.View) (h : IdeilProofs.Gui.Lower.Valid s v) :\n  ∃ ps,\n    Prod.fst (IdeilGui.Lower.Store.frame s g v) = IdeilGui.encode ps ∧\n      IdeilGui.balanced (Array.toList ps)",
      "name": "IdeilProofs.Gui.Lower.frame_balanced",
-     "line": 512,
+     "line": 547,
      "kind": "theorem",
      "doc":
      "For every store `s`, geometry `g` and view `v` with `Valid s v`, the bytes of `s.frame g v`\nare the bytes of a balanced list of primitives: `(s.frame g v).1 = encode ps` with\n`balanced ps.toList`.",
@@ -1533,7 +1533,7 @@
    "source": "proofs/IdeilProofs/Gui/Lower.lean",
    "module": "IdeilProofs.Gui.Lower",
    "body":
-   "These are properties of `IdeilGui.Lower`, which lowers the stored layers of a frame (the chrome,\nthe canvas tiles, the cell decorations, the cursor) to the primitives that the C side draws.\n\n`snap` puts a coordinate on its device pixel: the nearest integer to `v / d`, with a tie up.\nIt is monotone, so the order of two coordinates stays after snapping, and an edge never\npasses the edge after it. A value that is already on the grid stays where it is. `Geom.snapH`,\nwhich the lowering calls for a coordinate in hundredths of a point, is monotone too.\n\nEach part of a lowered frame pops every clip that it pushes (`IdeilGui.balanced`), whatever the\nstored ops are: a pop without a clip of the part is dropped, and a part that ends with clips pushed\npops them. Thus the whole frame is balanced (`parts_balanced`).\n\nThe app does not send `parts` itself. It sends the bytes of `Store.frame`, which joins the bytes of\nthe parts that it kept from the last frame (`Memo`) with the bytes of the parts that it lowered\nagain. `frame_bytes` says that these bytes are the bytes of `Store.parts`, the parts of the\nstore's current layers and of the caches' view, for every store that the backend can make\n(`Valid`: each kept value was lowered from the layers that its key names, and from the view when\nits generation is the view's). A new view keeps a store valid when its generation is larger\n(`valid_of_gen_lt`); each operation of the caches leaves the view as it is or makes its\ngeneration larger (`IdeilProofs.Gui.Caches`). `frame_balanced` joins the two results: the bytes\nthat the app sends are the bytes of a balanced list of primitives. These properties are about the\nlist of primitives. They do not say what the C side's stack of eight clips draws.\n\n## Main statements\n\n* `IdeilProofs.Gui.Lower.snap_mono`: snapping is monotone.\n* `IdeilProofs.Gui.Lower.snap_mul`: a multiple of the divisor snaps to its quotient.\n* `IdeilProofs.Gui.Lower.snap_add`: a move by whole pixels moves the snapped coordinate by as many.\n* `IdeilProofs.Gui.Lower.snapH_mono`: the device pixel of a coordinate is monotone in it.\n* `IdeilProofs.Gui.Lower.lowerChrome_balanced`: both parts of the lowered chrome are balanced.\n* `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame are balanced.\n* `IdeilProofs.Gui.Lower.frame_bytes`: the bytes that `Store.frame` gives are the bytes of the\n  store's parts.\n* `IdeilProofs.Gui.Lower.frame_balanced`: the bytes that `Store.frame` gives are the bytes of a\n  balanced list of primitives.\n* `IdeilProofs.Gui.Lower.valid_empty`, `frame_valid`, `push_valid`, `chromeClear_valid`,\n  `deco_valid`, `decoClear_valid`, `setImages_valid`, `drawn_valid`, `valid_of_layers`,\n  `valid_of_gen_lt`: every store that the backend makes keeps its cache valid."},
+   "These are properties of `IdeilGui.Lower`, which lowers the stored layers of a frame (the chrome,\nthe canvas tiles, the cell decorations, the cursor) to the primitives that the C side draws.\n\n`snap` puts a coordinate on its device pixel: the nearest integer to `v / d`, with a tie up.\nIt is monotone, so the order of two coordinates stays after snapping, and an edge never\npasses the edge after it. A value that is already on the grid stays where it is. `Geom.snapH`,\nwhich the lowering calls for a coordinate in hundredths of a point, is monotone too.\n\nEach part of a lowered frame pops every clip that it pushes, and never has more than the eight clips\nthat the C side keeps pushed at a time (`IdeilGui.balanced`, `IdeilGui.clipKept`), whatever the\nstored ops are: a pop without a clip of the part is dropped, a part that ends with clips pushed\npops them, and a clip nested deeper than eight replaces the top clip and its unclip puts the top\nback. Thus the whole frame is balanced (`parts_balanced`).\n\nThe app does not send `parts` itself. It sends the bytes of `Store.frame`, which joins the bytes of\nthe parts that it kept from the last frame (`Memo`) with the bytes of the parts that it lowered\nagain. `frame_bytes` says that these bytes are the bytes of `Store.parts`, the parts of the\nstore's current layers and of the caches' view, for every store that the backend can make\n(`Valid`: each kept value was lowered from the layers that its key names, and from the view when\nits generation is the view's). A new view keeps a store valid when its generation is larger\n(`valid_of_gen_lt`); each operation of the caches leaves the view as it is or makes its\ngeneration larger (`IdeilProofs.Gui.Caches`). `frame_balanced` joins the two results: the bytes\nthat the app sends are the bytes of a balanced list of primitives. These properties are about the\nlist of primitives. That the C side draws each op in the clip that it asked for is read from its\nsource (`c/ideil_r_metal_rec.c`) and tested on a model of its stack\n(`LeanTests/FramePrimitives.lean`), not proved.\n\n## Main statements\n\n* `IdeilProofs.Gui.Lower.snap_mono`: snapping is monotone.\n* `IdeilProofs.Gui.Lower.snap_mul`: a multiple of the divisor snaps to its quotient.\n* `IdeilProofs.Gui.Lower.snap_add`: a move by whole pixels moves the snapped coordinate by as many.\n* `IdeilProofs.Gui.Lower.snapH_mono`: the device pixel of a coordinate is monotone in it.\n* `IdeilProofs.Gui.Lower.lowerChrome_balanced`: both parts of the lowered chrome are balanced.\n* `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame are balanced.\n* `IdeilProofs.Gui.Lower.frame_bytes`: the bytes that `Store.frame` gives are the bytes of the\n  store's parts.\n* `IdeilProofs.Gui.Lower.frame_balanced`: the bytes that `Store.frame` gives are the bytes of a\n  balanced list of primitives.\n* `IdeilProofs.Gui.Lower.valid_empty`, `frame_valid`, `push_valid`, `chromeClear_valid`,\n  `deco_valid`, `decoClear_valid`, `setImages_valid`, `drawn_valid`, `valid_of_layers`,\n  `valid_of_gen_lt`: every store that the backend makes keeps its cache valid."},
   {"title": "The texture stores' caps",
    "theorems":
    [{"subjects": ["IdeilGui.MaskStore.Store.put"],
@@ -1611,7 +1611,7 @@
      "statement":
      "IdeilProofs.Gui.Prim.encode_data (ps : Array IdeilGui.Prim) :\n  Array.toList (ByteArray.data (IdeilGui.encode ps)) =\n    List.flatMap IdeilGui.Prim.bytes (Array.toList ps)",
      "name": "IdeilProofs.Gui.Prim.encode_data",
-     "line": 83,
+     "line": 84,
      "kind": "theorem",
      "doc":
      "The bytes of `encode ps` are the bytes `Prim.bytes` of each primitive of `ps`, in order:\n`(encode ps).data.toList = ps.toList.flatMap Prim.bytes`.",
@@ -1621,7 +1621,7 @@
      "statement":
      "IdeilProofs.Gui.Prim.decode_encode (ps : Array IdeilGui.Prim) :\n  IdeilGui.decode (IdeilGui.encode ps) = Option.some ps",
      "name": "IdeilProofs.Gui.Prim.decode_encode",
-     "line": 122,
+     "line": 123,
      "kind": "theorem",
      "doc": "For every array of primitives `ps`, `decode (encode ps) = some ps`.",
      "axioms": ["propext", "Quot.sound"],
@@ -1630,7 +1630,7 @@
      "statement":
      "IdeilProofs.Gui.Prim.balanced_append {a b : List IdeilGui.Prim} (ha : IdeilGui.balanced a)\n  (hb : IdeilGui.balanced b) : IdeilGui.balanced (a ++ b)",
      "name": "IdeilProofs.Gui.Prim.balanced_append",
-     "line": 130,
+     "line": 131,
      "kind": "theorem",
      "doc": "If `a` and `b` are balanced (`balanced a`, `balanced b`), then `balanced (a ++ b)`.",
      "axioms": ["propext", "Quot.sound"],
@@ -1638,7 +1638,7 @@
    "source": "proofs/IdeilProofs/Gui/Prim.lean",
    "module": "IdeilProofs.Gui.Prim",
    "body":
-   "These are properties of `IdeilGui.encode`, the bytes of a frame's primitives that the GUI sends to\nthe C side, of `IdeilGui.decode`, which reads them back in Lean, and of `IdeilGui.balanced`, the\nrule that a list of primitives pops every clip that it pushes.\n\nThe encoder writes the bytes that the spec `Prim.bytes` gives, one primitive after the other. The\ndecoder gives back the primitives of those bytes. It is not proved that the C side\n(`c/ideil_gui_pxplay.c`) reads the bytes as `decode` does. This agreement is read from the source.\n\n## Main statements\n\n* `IdeilProofs.Gui.Prim.encode_data`: the bytes of `encode` are those of `Prim.bytes`, in order.\n* `IdeilProofs.Gui.Prim.decode_encode`: `decode` gives back the primitives that `encode` wrote.\n* `IdeilProofs.Gui.Prim.balanced_append`: two balanced lists one after the other are balanced."},
+   "These are properties of `IdeilGui.encode`, the bytes of a frame's primitives that the GUI sends to\nthe C side, of `IdeilGui.decode`, which reads them back in Lean, and of `IdeilGui.balanced`, the\nrule that a list of primitives pops every clip that it pushes, with at most the eight clips that\nthe C side keeps (`IdeilGui.clipKept`) pushed at a time.\n\nThe encoder writes the bytes that the spec `Prim.bytes` gives, one primitive after the other. The\ndecoder gives back the primitives of those bytes. It is not proved that the C side\n(`c/ideil_gui_pxplay.c`) reads the bytes as `decode` does. This agreement is read from the source.\n\n## Main statements\n\n* `IdeilProofs.Gui.Prim.encode_data`: the bytes of `encode` are those of `Prim.bytes`, in order.\n* `IdeilProofs.Gui.Prim.decode_encode`: `decode` gives back the primitives that `encode` wrote.\n* `IdeilProofs.Gui.Prim.balanced_append`: two balanced lists one after the other are balanced."},
   {"title": "Source links of blueprint pages",
    "theorems":
    [{"subjects": ["Ideil.Project.BlueprintAnchors.sourceRelOk"],

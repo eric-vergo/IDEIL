@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict saveappears hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict saveappears lineendings hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -1324,6 +1324,22 @@ PY
           echo "app-flows: FAIL ($f: fresh.lean '$(cat "$w/proj/fresh.lean" 2>/dev/null)', folder '$(ls -A "$w/proj")')"; fail=1
         else summary="$summary $f:ok"; rm -rf "$w"; fi
       fi ;;
+    lineendings)  # one end-of-line sequence per document (tests/gui/line_endings.txt): a CRLF file edited and saved
+      # stays CRLF; the status item's pick changes it to LF and the next save writes LF for every line
+      w="$(mktemp -d /tmp/ideil-app-lineendings.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+      printf 'def a := 1\r\ndef b := 2\r\n' > "$w/src/crlf.lean"
+      log="$w/proj.run/gui.log"; mkdir -p "$w/proj.run"; : > "$log"
+      # seen <text> [n]: wait (bounded) until the flow's log has the line (n times)
+      seen() { for _ in $(seq 1 400); do [ "$(grep -cF "$1" "$log" 2>/dev/null)" -ge "${2:-1}" ] && return 0; sleep 0.05; done; return 1; }
+      ( seen "expect ok: message ~ Saved" && cat "$w/proj/crlf.lean" > "$w/after-first" ) &
+      side=$!
+      if run line_endings "$w/proj" "IDEIL_ENGINE=off" "$w/src/crlf.lean"; then
+        wait "$side"
+        if [ "$(od -An -c "$w/after-first" 2>/dev/null | tr -s ' ')" != "$(printf 'xdef a := 1\r\ndef b := 2\r\n' | od -An -c | tr -s ' ')" ] \
+            || [ "$(od -An -c "$w/proj/crlf.lean" | tr -s ' ')" != "$(printf 'xdef a := 1\ndef b := 2\n' | od -An -c | tr -s ' ')" ]; then
+          echo "app-flows: FAIL ($f: after the first save '$(od -An -c "$w/after-first" 2>/dev/null)', at the end '$(od -An -c "$w/proj/crlf.lean")')"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
+      else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
       # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
       # app ends); the next start restores all three with their notices, and the file on disk is untouched

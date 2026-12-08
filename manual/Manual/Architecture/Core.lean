@@ -209,6 +209,12 @@ bounded:
 
 The history always keeps the newest step. A file of 500,001 lines keeps 1000 steps of typing.
 
+The lines of a buffer are one array. An edit of an array that an earlier state still holds copies
+the array. Thus an edit costs time that is linear in the number of lines. In a file of 500,001
+lines of 70 characters, one copy takes about 3 ms, and a frame of a line break or of an undo makes
+a few copies. A timing test keeps this cost within its bound
+({file}`LeanTests/LargeFileEdits.lean`).
+
 The theorems say these facts:
 
 * An undo after an edit gives back exactly the buffer before the edit. This is true for a
@@ -272,8 +278,15 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
 
 : Line endings
 
-  A file whose first line ends in `\r\n` is a CRLF file (`crlf`). Load changes `\r\n` to `\n`, and
-  save writes each `\n` as `\r\n`. The buffer itself only sees `\n`.
+  A document has one end-of-line sequence, LF or CRLF (`crlf`), as VS Code has. Load counts the
+  line ends of the file ({name}`Ideil.Core.Document.eolCounts`). The sequence is CRLF when `\r\n`
+  and a lone `\r` together are more than half of the line ends, and LF in all other cases. A
+  file with no line end is LF. Load changes each `\r\n` and each lone `\r` to `\n`
+  ({name}`Ideil.Core.Document.toLf`). Thus the buffer only sees `\n`, and the cursor columns and the
+  search see a CRLF line end as one line break. Save writes each `\n` as the sequence of the
+  document. Thus a save writes a file with mixed line ends with one sequence. The sequence that
+  the file had at load or at the last save is `savedCrlf`. A document whose sequence is not
+  `savedCrlf` has a change to save. Load never writes the file.
 
 : Changed on disk
 
@@ -299,20 +312,22 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
 
 The pure halves of these rules are separate functions ({name}`Ideil.Core.Document.parse`,
 {name}`Ideil.Core.Document.serialize`, {name}`Ideil.Core.Document.toLf`, `fromLf`,
-{name}`Ideil.Core.Document.detectCrlf`). Thus you can do tests on them and use them without a file:
+{name}`Ideil.Core.Document.detectCrlf`, and {name}`Ideil.Core.Document.decode` and
+{name}`Ideil.Core.Document.encode`, which join them). Thus you can do tests on them and use them
+without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and a save
+writes CRLF for each line:
 
 ```lean (name := coreDocEx)
 open Ideil.Core in
 #eval
-  let raw := "a\r\nb\r\n"
-  let crlf := Document.detectCrlf raw
-  let (b, nl) := Document.parse (Document.toLf crlf raw)
-  let back := Document.serialize b nl
-  (b.lines, nl, Document.fromLf crlf back == raw)
+  let raw := "a\r\nb\nc\r\n"
+  let (b, nl, crlf) := Document.decode raw
+  let back := Document.encode b nl crlf
+  (b.lines, nl, crlf, back == "a\r\nb\r\nc\r\n")
 ```
 
 ```leanOutput coreDocEx
-(#["a", "b"], true, true)
+(#["a", "b", "c"], true, true, true)
 ```
 
 `load` and `save` make their file system calls through {api}`Ideil.Rt.IO`
@@ -474,7 +489,8 @@ tag := "arch-core-tests"
 The unit suite (`ideil-test`, {file}`LeanTests/Unit.lean`) covers the core with these tests:
 
 * buffer edits and motions through the reducer
-* the round trips of the final newline and of CRLF
+* the round trips of the final newline and of the end-of-line sequence (LF, CRLF, mixed, a lone
+  `\r`)
 * an empty file that stays empty
 * a file that is not text. The editor opens no tab for it.
 
@@ -515,7 +531,7 @@ tag := "arch-core-modules"
 
 : {api}`Ideil.Core.Document`
 
-  The document record. The pure halves of the final-newline and CRLF rules.
+  The document record. The pure halves of the final-newline and end-of-line rules.
 
 : {api}`Ideil.Core.SaveCheck`
 
@@ -524,8 +540,8 @@ tag := "arch-core-modules"
 
 : {api}`Ideil.Project.Document` (a project service)
 
-  Load and save with the rules for the final newline, CRLF, a file changed on disk and an
-  unreadable file.
+  Load and save with the rules for the final newline, the end-of-line sequence, a file changed on
+  disk and an unreadable file.
 
 : {api}`Ideil.Core.Path`, {api}`Ideil.Core.Text`, {api}`Ideil.Core.Hex`, {api}`Ideil.Core.Url`
 
