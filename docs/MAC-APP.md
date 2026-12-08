@@ -202,7 +202,9 @@ What you need:
   default place). The sealed build compares every file of that toolchain with
   `scripts/toolchain-pins.txt` before it runs any of them, and stops with each file that differs,
   is missing or is extra named;
-- free disk space: @DISK@;
+- free disk space: about 8 GB (measured: about 0.5 GB for the clone with its packages, up to about
+  5 GB for the sealed build while it runs, which it removes at the end, and about 2.5 GB for the
+  toolchain when elan does not have it yet);
 - the app of the release (below, `<app>` is its path, for example `/Applications/IDEiL.app`; keep the
   quotes in the commands, the path can hold a blank), and from the release notes the commit, the
   source tree that the chapter's first page also names, and the digest of the trusted base, which
