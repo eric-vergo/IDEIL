@@ -559,13 +559,13 @@ the kinds of oracle. The design choices:
   Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
   them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
   bound in an ordinary check.
-- **Wall bounds outside the discipline** (18 rows of `scripts/clock-allow.txt`, each marked so): an
+- **Wall bounds outside the discipline** (19 rows of `scripts/clock-allow.txt`, each marked so): an
   elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
   unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
   machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
   `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
   `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `SpawnHygiene.run`, `TexMacrosTest.pureChecks`,
-  `WebJumpTrust.stepUntil`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
+  `WebJumpTrust.stepUntil`, `WorkerPreamble.run`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
   `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
   `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
   behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
