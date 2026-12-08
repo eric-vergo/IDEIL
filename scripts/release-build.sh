@@ -903,7 +903,7 @@ rl_marker "$R"
 /bin/mkdir -p "$R/logs" "$R/c" "$R/home" "$R/a/home" "$R/a/tmp" "$R/a/out" || fail "mkdir"
 export HOME="$R/home" TMPDIR="$R/home/"
 A="$R/a"; C="$R/c"
-trap finish EXIT
+trap 'finish; ideil_home_done' EXIT
 
 if [ "$mode" = release ]; then
   [ -n "$dest" ] && [ -n "$name" ] && [ -n "$email" ] && [ -n "$date" ] || usage

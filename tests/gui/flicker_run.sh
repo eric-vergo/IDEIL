@@ -132,7 +132,7 @@ env_args=(IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESS
 pid=$!
 # cleanup: stop the instance this script started (by its pid) and remove the scratch folder.
 cleanup() { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
-trap cleanup EXIT
+trap 'cleanup; ideil_home_done' EXIT
 export IDEIL_PID=$pid
 drive() { bash scripts/mac-drive.sh "$@"; }  # the guarded driver, pinned to this instance
 # rested: succeed after 2 s without mouse or keyboard use (the user's hands), as edgedrag requires

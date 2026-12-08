@@ -7,7 +7,8 @@
 # It points HOME (and CFFIXED_USER_HOME, which AppKit and Foundation read instead of HOME:
 # NSHomeDirectory, the Caches and Application Support folders, WebKit's data store) at a fresh
 # per-run scratch directory /tmp/ideil-home.<random> (IDEIL_HOME_ROOT in place of /tmp when set: a test of
-# this file names a private folder), so that even a product bug cannot write the
+# this file names a private folder), which the shell that made it removes when it exits (an EXIT trap;
+# `ideil_home_done` below), so that even a product bug cannot write the
 # real ~/.config/ideil, ~/Library/Caches/ideil or the like (docs/design/testing.md).
 # What still needs the real home is passed explicitly: ELAN_HOME (and on PATH the bin of the
 # toolchain the checkout names, then elan's: scripts/env.sh, sourced below), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
@@ -22,6 +23,14 @@
 # Exit status: none of its own (it is sourced).
 # Shell, not Lean: it sets the calling shell's environment before any program is started, which only
 # sourcing can do.
+# ideil_home_done: remove the scratch home this shell made (the path recorded when it was made, and
+# nothing else: never a folder found by its name, which may be another run's live home); nothing in a
+# shell that made none. A script that sets its own EXIT trap after sourcing this file calls it there
+# (tests/build/home_isolate_test.sh checks that every one does).
+ideil_home_done() {
+  if [ -n "${_IDEIL_HOME_MADE:-}" ] && [ -d "$_IDEIL_HOME_MADE" ]; then rm -rf "$_IDEIL_HOME_MADE"; fi
+  _IDEIL_HOME_MADE=""
+}
 if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   export IDEIL_REAL_HOME="$HOME"
   export ELAN_HOME="${ELAN_HOME:-$HOME/.elan}"
@@ -35,11 +44,12 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
       && [ -d "$HOME/Library/Caches/ms-playwright" ]; then
     export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/ms-playwright"
   fi
-  # scratch homes of earlier runs: removed after a day (only this exact name pattern, own ones)
-  find "${IDEIL_HOME_ROOT:-/tmp}/" -maxdepth 1 -name 'ideil-home.*' -type d -mtime +0 -user "$(id -u)" \
-    -exec rm -rf {} + 2>/dev/null || true
   _hi_h="$(mktemp -d "${IDEIL_HOME_ROOT:-/tmp}/ideil-home.XXXXXX")"
   export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
+  # the home this shell made, by its path (not exported: a nested script keeps its home and removes
+  # nothing); removed when this shell exits, and no other folder is
+  _IDEIL_HOME_MADE="$_hi_h"
+  trap ideil_home_done EXIT
   unset _hi_h
 fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"

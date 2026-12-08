@@ -65,7 +65,13 @@ fresh scratch folder `ideil-home.<random>` in the system's temporary folder, one
 `HOME` for `NSHomeDirectory`, the Caches and Application Support folders and WebKit's data store. What
 needs the real home is passed explicitly: `ELAN_HOME` (and the toolchain's `bin`, below),
 `PYTHONUSERBASE`, `PLAYWRIGHT_BROWSERS_PATH`; `IDEIL_REAL_HOME` keeps the real home for the read-only
-tools. Nested scripts keep the scratch home they got; scratch homes older than a day are removed.
+tools. Nested scripts keep the scratch home they got. The shell or Python process that made a scratch
+home removes it when it exits (an `EXIT` trap that calls `ideil_home_done`, `atexit` in Python), by
+the path it recorded when it made it, and removes no other folder: a folder found by its name and age
+may be another run's live home, since a long run's top folder keeps its first time stamp while its
+files change. A script that sets its own `EXIT` trap calls `ideil_home_done` in it;
+`tests/build/home_isolate_test.sh` checks that, and plants a foreign home in a private folder
+(`IDEIL_HOME_ROOT`) that a run must leave.
 `open -n` does not pass the shell's environment to the app it starts, so launches through it add the
 `--env` arguments in `IDEIL_OPEN_ISOLATE`. There is no switch to turn the isolation off.
 

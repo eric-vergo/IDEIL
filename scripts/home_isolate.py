@@ -5,8 +5,9 @@
     sys.path.insert(0, "<checkout>/scripts"); import home_isolate; home_isolate.isolate()
 
 Test modules that start IDEiL or a test executable call `isolate()` before they start anything:
-HOME and CFFIXED_USER_HOME become a fresh /tmp/ideil-home.<random> (unless the caller already
-runs under one: IDEIL_REAL_HOME set and HOME different from it), ELAN_HOME, PYTHONUSERBASE and
+HOME and CFFIXED_USER_HOME become a fresh /tmp/ideil-home.<random> (IDEIL_HOME_ROOT in place of
+/tmp when set), removed when the process exits (unless the caller already
+runs under one: IDEIL_REAL_HOME set and HOME different from it, kept as it is), ELAN_HOME, PYTHONUSERBASE and
 PLAYWRIGHT_BROWSERS_PATH keep naming the real ones, and IDEIL_REAL_HOME keeps the real home for
 tools that read it. Children inherit the environment, so even a product bug cannot write the real
 ~/.config/ideil (docs/design/testing.md). `isolate()` also switches the Library's
@@ -24,8 +25,10 @@ Python, not Lean: the pty and QA suites are Python and must set their own proces
 before they spawn anything.
 """
 
+import atexit
 import json
 import os
+import shutil
 import site
 import subprocess
 import sys
@@ -55,6 +58,9 @@ def isolate():
     if sys.platform == "darwin" and not env.get("PLAYWRIGHT_BROWSERS_PATH") and os.path.isdir(pw):
         env["PLAYWRIGHT_BROWSERS_PATH"] = pw
     scratch = tempfile.mkdtemp(prefix="ideil-home.", dir=os.environ.get("IDEIL_HOME_ROOT") or "/tmp")
+    # the home this process made, by its path, is removed when it exits (no other folder is: one
+    # found by its name may be another run's live home)
+    atexit.register(shutil.rmtree, scratch, True)
     env["HOME"] = scratch
     env["CFFIXED_USER_HOME"] = scratch
     env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh

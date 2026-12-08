@@ -39,7 +39,7 @@ bin="$root/.lake/build/bin/ideil-gui"
 [ -x "$bin" ] || { echo "pace-check: no $bin (lake build ideil-gui)"; exit 2; }
 out="${1:-}"; own=0
 [ -n "$out" ] || { out="$(mktemp -d /tmp/ideil-pace.XXXXXX)"; own=1; }
-trap '[ "$own" = 1 ] && rm -rf "$out"' EXIT
+trap '[ "$own" = 1 ] && rm -rf "$out"; ideil_home_done' EXIT
 ncpu="$(sysctl -n hw.ncpu)"
 max_load="$(awk -v n="$ncpu" -v m="${IDEIL_TIMING_MAX_LOAD:-$ncpu}" 'BEGIN { print (m < n / 2 ? m : n / 2) }')"
 # load: the one-minute load average.

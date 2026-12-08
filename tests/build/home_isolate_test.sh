@@ -15,6 +15,7 @@ set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 bad=0; rh="${IDEIL_REAL_HOME:-$HOME}"  # the real home: the runs below start as from a fresh shell
+# fail <what>: report a failed check
 fail() { echo "home-isolate test: FAIL $*"; bad=1; }
 priv="$(mktemp -d /tmp/ideil-home-test.XXXXXX)" || exit 2
 trap 'rm -rf "$priv"' EXIT  # the private root, made above by this run
@@ -45,7 +46,7 @@ made="$(env -u IDEIL_REAL_HOME IDEIL_HOME_ROOT="$priv" HOME="$rh" \
 case "$made" in "$priv"/ideil-home.*) [ -e "$made" ] && fail "the Python run left its own home $made" ;;
   *) fail "the Python run made no home under the root (got '$made')" ;; esac
 # every own EXIT trap of a script that sources home-isolate.sh removes the home
-for f in $(git grep -l 'home-isolate\.sh' -- '*.sh' ':!scripts/home-isolate.sh' ':!tests/build/home_isolate_test.sh'); do
+for f in $(git grep -l -E '^[^#]*(source|\.) [^#]*home-isolate\.sh' -- '*.sh' ':!scripts/home-isolate.sh' ':!tests/build/home_isolate_test.sh'); do
   grep -E '^[^#]*\btrap [^#]*EXIT' "$f" | grep -vq 'ideil_home_done' &&
     fail "$f sets an EXIT trap that does not call ideil_home_done"
 done

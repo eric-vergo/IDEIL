@@ -25,7 +25,7 @@ max="${IDLE_CPU_MAX:-3}"
 tmp="$(mktemp -d)"; cp tests/fixtures/ok.lean "$tmp/ok.lean"; cp -R tests/fixtures/web-site "$tmp/docs"
 printf 'wait 1500\nmenu Help Documentation\n' >"$tmp/web.txt"
 pid=""
-trap '[ -n "$pid" ] && { kill $pid 2>/dev/null; sleep 0.5; kill -9 $pid 2>/dev/null; }; rm -rf "$tmp"' EXIT
+trap '[ -n "$pid" ] && { kill $pid 2>/dev/null; sleep 0.5; kill -9 $pid 2>/dev/null; }; rm -rf "$tmp"; ideil_home_done' EXIT
 # cpu: print the app process's accumulated CPU time in hundredths of a second (from `ps -o time=`).
 cpu() { ps -o time= -p "$pid" | awk -F'[:.]' '{ n = NF; s = 0; for (i = 1; i < n; i++) s = s * 60 + $i; print s * 100 + $n }'; }
 # measure WHAT ENV...: start the app with the extra settings, settle, measure 10 s, stop it; prints

@@ -20,6 +20,6 @@ cd "$root" || exit 2
 lake="${LAKE:-$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake}"  # the pinned toolchain's own (scripts/env.sh)
 "$lake" build --wfail ideil-features >/dev/null 2>&1 || { "$lake" build --wfail ideil-features 2>&1 | tail -20; echo "feature-coverage: FAIL (build)"; exit 1; }
 dump="$(mktemp "${TMPDIR:-/tmp}"/ideil-features.XXXXXX)"
-trap 'rm -f "$dump"' EXIT
+trap 'rm -f "$dump"; ideil_home_done' EXIT
 ./.lake/build/bin/ideil-features >"$dump" || { echo "feature-coverage: FAIL (dump)"; exit 1; }
 python3 -I scripts/feature-coverage.py --dump "$dump" "$@"

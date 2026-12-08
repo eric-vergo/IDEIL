@@ -1075,12 +1075,13 @@ file := "Build-bundle-and-gate-scripts"
   Each script that starts IDEiL or a test executable sources this file. HOME and
   `CFFIXED_USER_HOME` become a scratch directory for each run. `ELAN_HOME`, the Python user base
   and the Playwright browsers continue to name the real ones. Thus no test or QA run can write the
-  real home.
+  real home. When the shell that made the scratch directory exits, it removes that directory, by
+  the path it recorded, and no other directory.
 
   Why not Lean: Shell, not Lean: it sets the environment of the calling shell before a program
   starts, and only a sourced file can do that.
 
-  License: Apache-2.0.
+  License: Apache-2.0. The file defines `ideil_home_done`.
 
 : `scripts/home_guard.py` (code)
 
@@ -2619,6 +2620,19 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it tests a shell function of a shell script on files.
 
   License: Apache-2.0. The file defines `names`.
+
+: `tests/build/home_isolate_test.sh` (code)
+
+  A test run removes only the scratch home that it made. In a private folder, a foreign scratch
+  home stays after a run of `scripts/home-isolate.sh` and of `scripts/home_isolate.py`, and the
+  home that each run made is gone after the run. A nested run removes nothing. Each script that
+  sources `scripts/home-isolate.sh` and sets its own EXIT trap calls `ideil_home_done` in that
+  trap.
+
+  Why not Lean: Shell, not Lean: it tests how a sourced shell file and a Python module act on
+  folders.
+
+  License: Apache-2.0. The file defines `fail`, `plant`.
 
 : `tests/build/par_groups.sh` (code)
 

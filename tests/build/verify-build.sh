@@ -100,7 +100,7 @@ esac
 
 bin="$root/.lake/build/bin/ideil"
 [ -x "$bin" ] || { echo "verify-build: build ideil first ($bin)" >&2; exit 1; }
-tmp="$(mktemp -d /tmp/ideil-verify-build.XXXXXX)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d /tmp/ideil-verify-build.XXXXXX)"; trap 'rm -rf "$tmp"; ideil_home_done' EXIT
 fail=0
 # ok NAME COND...: run COND; print the result line; remember a failure
 ok() { local n="$1"; shift; if "$@"; then echo "  ok   $n"; else echo "  FAIL $n"; fail=1; fi; }
