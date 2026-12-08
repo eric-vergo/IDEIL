@@ -8,6 +8,8 @@
 #   bash scripts/gate.sh --id <ID> [--targets "<exe> ..."] [--units <a,b,...>]
 #        [--test "<command>"]... [--manual] [--frames] [--proofs] [--no-build]
 #   bash scripts/gate.sh --selftest
+# <ID> names the log folder /tmp/<ID>-gate: letters, digits, `.`, `_` and `-`, not starting with `.`, at most
+# 64 characters (anything else exits 2 before a folder is made or moved).
 #
 # 1. The build with warnings as errors: `lake build --wfail` and the executables of --targets
 #    (`ideil-gui-test ideil-test ideil-engine-test ideil-fuzz`, the product executables when the
@@ -324,6 +326,11 @@ if [ "$selftest" = 1 ]; then
     { echo "selftest: another ended process's file in the shared folder was reported"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
+  # an id names a folder under /tmp: one that could reach another folder, or a hidden or overlong name, is refused
+  # before anything is made or moved (exit 2)
+  for badid in "../x" "a/b" ".." ".hidden" "a b" "x;y" "$(printf 'x%.0s' $(seq 1 65))"; do
+    bash "$0" --id "$badid" --no-build >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: the id '$badid' was taken"; bad=1; }
+  done
   # every qa.sh stage is named here, as run every time, run when needed or left to a full `qa.sh --quick` run
   known=" $(echo $STATIC_STAGES $COND_STAGES $SUITE_STAGES $LEFT_STAGES) "
   for s in $(qa_stages); do
@@ -351,6 +358,10 @@ if [ "$selftest" = 1 ]; then
 fi
 
 [ -n "$id" ] || { echo "gate: --id <ID> is required" >&2; exit 2; }
+# the id names the log folder /tmp/<ID>-gate: letters, digits, `.`, `_` and `-` only, not starting with `.`,
+# at most 64 characters, so it can name no other folder
+case "$id" in .*|*[!A-Za-z0-9._-]*) echo "gate: --id must be letters, digits, '.', '_' or '-', not starting with '.': $id" >&2; exit 2 ;; esac
+[ "${#id}" -le 64 ] || { echo "gate: --id is longer than 64 characters" >&2; exit 2; }
 logs="/tmp/$id-gate"; claim_logs "$logs" || exit 2
 # shellcheck disable=SC1091
 source scripts/env.sh >/dev/null || { echo "gate: scripts/env.sh failed" >&2; exit 2; }
