@@ -57,7 +57,9 @@ periodic rounds of questions about the inputs (`Shared.inputsRounds`: each asks 
 tab's engine and compares the settings of every engine's project; the kept engines of the other
 tabs are asked only when a build ends); the marks are then held to the oracle in
 full (current inputs, a live engine for hidden tabs too, and for the stronger mark the file on
-disk holding exactly the tab's text). A positive mark also needs an engine that the bridge keeps
+disk holding the tab's text as Lean reads both: `String.crlfToLf` of the file is `String.crlfToLf`
+of the text the engine was handed. The files that another program writes have `\n`, `\r\n`,
+`\r\r\n` and lone `\r` line ends, `withLineEnds`). A positive mark also needs an engine that the bridge keeps
 for the tab's file as it is named now and that was handed exactly the tab's text: for the shown
 tab at once, for every tab at rest. The oracle examines the tabs of the focused editor group
 (`s.docs`) only: that a tab shown in the other group shows no positive mark is held by a stub
@@ -562,14 +564,26 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
   -- rule decides both: `EditorDoc.recheckAccepted`)
   if strong then
     if d.doc.dirty then return fail "the buffer is not saved"
-    -- "saved" is about the file: once the product had its time to look, it holds this text
+    -- "saved" is about the file: once the product had its time to look, Lean reads this text
+    -- from it (`String.crlfToLf`, Lean's own reading of a file and of a text it is handed)
     if lvl == .settled then
       let onDisk ← try some <$> IO.FS.readFile d.doc.path catch _ => pure none
-      if onDisk != some text then
+      if onDisk.map (·.crlfToLf) != some text.crlfToLf then
         return fail s!"the file on disk holds {repr onDisk}"
   return none
 
 /-! ## The loop -/
+
+/-- The text another program writes into a Lean file: `stem`, the number `n`, and line ends that
+`n` chooses. Three in eight are not the plain `\n`: `\r\n` (Lean reads the same text as with
+`\n`), a `\r` that no `\n` follows inside the text (a line end in the editor, none for Lean) and
+`\r\r\n`. -/
+def withLineEnds (stem : String) (n : Nat) : String :=
+  match n % 8 with
+  | 5 => s!"{stem}{n}\r\nmore\r\n"
+  | 6 => s!"{stem}{n}\rmore\n"
+  | 7 => s!"{stem}{n}\r\r\n"
+  | _ => s!"{stem}{n}\n"
 
 /-- The test's shell: the stub window, the bridge and its hooks, the loop's state, the stand-ins
 of the two Lean tabs (by tab index) and their files. -/
@@ -887,7 +901,7 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     if !s.docs[i]!.lang.hasEngine then return sh
     let c := #["a", "b", "c", "E", "U", "W"][← run.w.rand 6]!
     -- (nothing when the path leads nowhere: a link to a folder that was renamed away)
-    let wrote ← try IO.FS.writeFile p s!"disk{c}{← run.w.rand 1000}\n"; pure true
+    let wrote ← try IO.FS.writeFile p (withLineEnds s!"disk{c}" (← run.w.rand 1000)); pure true
       catch _ => pure false
     if !wrote then return sh
     runCmds run.hk pf sh #[.checkDisk true false]
@@ -897,7 +911,8 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let i ← run.w.rand 2
     if !s.docs[i]!.lang.hasEngine then return sh
     let c := #["a", "b", "c", "E", "W", "F"][← run.w.rand 6]!
-    try IO.FS.writeFile s.docs[i]!.doc.path s!"other{c}{← run.w.rand 1000}\n" catch _ => pure ()
+    try IO.FS.writeFile s.docs[i]!.doc.path (withLineEnds s!"other{c}" (← run.w.rand 1000))
+    catch _ => pure ()
     return sh
   | "gone" =>
     -- another program deletes a Lean file
@@ -2663,6 +2678,33 @@ def diskUnits (check : Check) : IO Unit :=
             2 &&
           sh2.st.docs[1]!.editGen == sh.st.docs[1]!.editGen)
         s!"{repr (sh.st.tabCheck? 1)} {sh.st.message}"
+      -- the shown, re-checked tab's file rewritten with a carriage return that no line feed
+      -- follows: the editor shows a line end there and Lean reads none, so the reloaded tab has a
+      -- change to save, says why, and takes no double tick whatever its engine and the re-check
+      -- say of its text
+      IO.FS.writeFile b "beta\n"
+      let s3 := passedAll { sh.st with docs := #[← load a, ← load b], active := 1 }
+      check "verdict oracle: the shown re-checked tab has the double tick (the control of the \
+          line-end checks)" (s3.tabCheck? 1 matches some (.passed _)) s!"{repr (s3.tabCheck? 1)}"
+      IO.FS.writeFile b "beta\rgamma\n"
+      let sh ← afterTick {} pf { sh with st := s3, diskPollMs := 0 }
+      let s4 := passedAll sh.st
+      check "verdict oracle: a file reloaded with a carriage return that no line feed follows is \
+          a tab with a change to save, which says why and takes no double tick"
+        (s4.docs[1]!.buf.lines == #["beta", "gamma"] && s4.docs[1]!.doc.dirty &&
+          s4.docs[1]!.doc.leanDiffers && !(s4.tabCheck? 1 matches some (.passed _)) &&
+          (sh.st.message.splitOn "B.lean: a carriage return without a line feed").length == 2)
+        s!"{s4.docs[1]!.buf.lines} {repr (s4.tabCheck? 1)} {sh.st.message}"
+      -- the same lines with CRLF line ends are the text that Lean reads: no change to save
+      IO.FS.writeFile b "beta\ngamma\n"
+      let s5 := passedAll { sh.st with docs := #[← load a, ← load b], active := 1 }
+      IO.FS.writeFile b "beta\r\ngamma\r\n"
+      let sh ← afterTick {} pf { sh with st := s5, diskPollMs := 0 }
+      check "verdict oracle: a file reloaded with CRLF line ends holds the text Lean reads: the \
+          tab has no change to save"
+        (sh.st.docs[1]!.buf.lines == #["beta", "gamma"] && !sh.st.docs[1]!.doc.dirty &&
+          sh.st.docs[1]!.doc.crlf && !sh.st.docs[1]!.doc.leanDiffers)
+        s!"{sh.st.docs[1]!.buf.lines} {sh.st.docs[1]!.doc.dirty}"
     finally Ideil.Project.Trust.override.set old
 
 /-- A planted fault: a loop that never looks at the disk on its own (as one that looks

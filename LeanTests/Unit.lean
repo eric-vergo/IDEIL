@@ -4641,13 +4641,13 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let (cb, cnl) := Document.parse (Document.toLf crlfText)
   check r "document: CRLF text parses into lines" (cb.lines == #["def a := 1", "def b := 2"] && cnl)
   check r "document: CRLF text serialises back unchanged"
-      (Document.fromLf true (Document.serialize cb cnl) == crlfText)
+      (Document.encode cb cnl true == crlfText)
   check r "empty file stays empty"
     (Document.serialize (Document.parse "").1 (Document.parse "").2 == "")
   -- the end-of-line sequence: what decode gives, and what encode writes back
   let rt (raw : String) : Array String × Bool × Bool × String :=
-    let (b, nl, crlf) := Document.decode raw
-    (b.lines, nl, crlf, Document.encode b nl crlf)
+    let x := Document.decode raw
+    (x.buf.lines, x.finalNewline, x.crlf, Document.encode x.buf x.finalNewline x.crlf)
   check r "line endings: an LF file round-trips byte for byte"
     (rt "a\nb\n" == (#["a", "b"], true, false, "a\nb\n"))
   check r "line endings: a CRLF file round-trips byte for byte"

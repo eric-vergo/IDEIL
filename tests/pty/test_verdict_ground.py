@@ -54,6 +54,16 @@ change what a tick rests on in ways the editor is not told about, with the real 
   the files that were read as they were, and the tab leaves the double tick and shows the error.
   A second file of such a project, shown after the first was checked, starts from its own answer
   of Lake: no error flash, no restart, and the double tick.
+* **A file that Lean reads differently than the editor shows it.** A carriage return that no line
+  feed follows is a line end in the editor and is none for Lean. Such a file that Lake rejects
+  (the character in white space) and one that Lake accepts (the character in a comment, with a
+  false theorem after it) each open as a modified tab that says why, and never show the double
+  tick while the file on disk is as it was; the file keeps its bytes and its time until a save,
+  and after the save the tab and Lake agree. For each kind of line end and of other unusual
+  bytes (a carriage return at the end of the file, before a CRLF and after a line feed; CRLF;
+  mixed line ends; no final newline; a byte order mark; a NUL), a tab that is not modified shows
+  the double tick only when Lake accepts the bytes on disk, and shows errors only when Lake
+  rejects them.
 * **A project module named under a toolchain library's name.** A module of the project under
   `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
   imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
@@ -1102,6 +1112,132 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), "the tick of the other checkout stays")
         load_bound(self, took <= 3.0, "the tick of the other checkout stayed %.1f s" % took)
         app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def eol_project(self, files):
+        """A project with one library for each `(name, bytes)` of `files` and the file `C.lean`;
+        the paths of the files in order, and for each whether Lake accepts its bytes on disk."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["C"] + [n for n, _ in files]))
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        paths, accepted = [], []
+        for name, data in files:
+            path = os.path.join(self.proj, name + ".lean")
+            with open(path, "wb") as f:
+                f.write(data)
+            paths.append(path)
+            accepted.append(self.build(name) == 0)
+        return paths, accepted
+
+    def settled(self, app, name, secs=90):
+        """The mark of the shown tab `name` once it is a final one (not the neutral mark, a check
+        or a re-check in progress) and stayed the same for 3 s; every mark read on the way."""
+        seen, same_since, last = [], None, None
+        end = time.time() + secs
+        while time.time() < end:
+            app.pump()
+            got = re.search(r"(?<!\S)" + re.escape(name) + r"\*?((?: \S+)?)  ", app.row(0) + "  ")
+            m = got.group(1).strip() if got else None
+            if m != last:
+                seen.append(m)
+                last, same_since = m, time.time()
+            final = m in ("✓✓", "–", "K∅") or (m or "").startswith(("⊗", "⚠"))
+            if final and time.time() - same_since >= 3.0:
+                break
+            time.sleep(0.05)
+        return last, seen
+
+    @staticmethod
+    def file_bytes(path):
+        """The bytes of the file at `path`."""
+        with open(path, "rb") as f:
+            return f.read()
+
+    def test_lone_carriage_return_that_lake_rejects(self):
+        """`by\\r  rfl`: Lake rejects the file on disk (an isolated carriage return), and the
+        editor's text, with a line end there, is a correct proof. The tab opens modified with the
+        notice and never shows the double tick; the file keeps its bytes and time. A save writes
+        the line end, and then Lake accepts the file and the tab takes the double tick."""
+        data = b"theorem t : 1 = 1 := by\r  rfl\n"
+        (a,), (ok,) = self.eol_project([("A", data)])
+        self.assertFalse(ok, "Lake accepts a file with an isolated carriage return in white space")
+        t0 = os.stat(a).st_mtime_ns
+        app = self.start([self.other, a])
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean\*", timeout=30)
+        app.wait_for(r"A\.lean: a carriage return without a line feed is shown as a line end")
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick for a file that Lake rejects")
+        self.assertEqual(last, "–", "the editor's text is a correct proof: %r" % (seen,))
+        self.assertEqual(tabs_named(app, "A.lean"), 1)
+        self.assertEqual(self.file_bytes(a), data)
+        self.assertEqual(os.stat(a).st_mtime_ns, t0, "opening the file wrote it")
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        self.assertEqual(self.file_bytes(a), b"theorem t : 1 = 1 := by\n  rfl\n")
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
+
+    def test_lone_carriage_return_that_lake_accepts(self):
+        """`-- note\\rtheorem …` with a false theorem: for Lean the whole file is one comment, and
+        Lake accepts it; the editor's text has the false theorem on its own line. The tab opens
+        modified with the notice and shows the error of its text, never the double tick. After a
+        save the file holds the false theorem, and the tab and Lake both reject it."""
+        data = b"-- note\rtheorem t : 1 = 2 := by decide\n"
+        (a,), (ok,) = self.eol_project([("A", data)])
+        self.assertTrue(ok, "Lake rejects a file whose carriage return is in a comment")
+        app = self.start([self.other, a])
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean\*", timeout=30)
+        app.wait_for(r"A\.lean: a carriage return without a line feed is shown as a line end")
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen)
+        self.assertTrue((last or "").startswith("⊗"), "the error of the shown text: %r" % (seen,))
+        self.assertEqual(self.file_bytes(a), data)
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        self.assertEqual(self.file_bytes(a), b"-- note\ntheorem t : 1 = 2 := by decide\n")
+        app.wait_for(r"A\.lean ⊗\d", timeout=120)
+        self.assertNotEqual(self.build("A"), 0)
+
+    def test_tab_and_lake_agree_for_each_kind_of_line_end(self):
+        """One file for each kind of line end and of other unusual bytes. A tab the load made
+        modified (a carriage return that no line feed follows) shows the notice and no double
+        tick. A tab that is not modified shows the double tick exactly when Lake accepts the
+        bytes on disk. No file is written by being opened."""
+        thm = b"theorem t : 1 = 1 := rfl"
+        files = [("CrEnd", thm + b"\r"), ("CrCrLf", thm + b"\r\r\n"), ("LfCr", thm + b"\n\r"),
+                 ("CrLf", thm + b"\r\ntheorem u : 2 = 2 := rfl\r\n"),
+                 ("Mixed", thm + b"\r\ntheorem u : 2 = 2 := rfl\ntheorem v : 3 = 3 := rfl\n"),
+                 ("NoFinal", thm), ("Bom", b"\xef\xbb\xbf" + thm + b"\n"),
+                 ("Nul", thm + b"\n\x00\n")]
+        modified = {"CrEnd", "CrCrLf", "LfCr"}
+        paths, accepted = self.eol_project(files)
+        times = [os.stat(p).st_mtime_ns for p in paths]
+        app = self.start([self.other] + paths, cols=200)
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        for (name, data), path, ok, t0 in zip(files, paths, accepted, times):
+            tab = name + ".lean"
+            app.send_keys(NEXT_TAB)
+            last, seen = self.settled(app, tab)
+            star = re.search(r"(?<!\S)" + re.escape(tab) + r"\*", app.row(0)) is not None
+            print("%s: Lake %s the bytes on disk; the tab is %s and shows %r"
+                  % (name, "accepts" if ok else "rejects", "modified" if star else "not modified", last))
+            with self.subTest(file=name, lake=ok, mark=last):
+                self.assertEqual(star, name in modified, "modified: %r" % app.row(0).rstrip())
+                if star:
+                    self.assertNotIn("✓✓", seen)
+                    self.assertRegex(app.text(), "carriage return without a line feed")
+                else:
+                    self.assertEqual(last == "✓✓", ok,
+                                     "the tab says %r (%r), Lake %s the file on disk"
+                                     % (last, seen, "accepts" if ok else "rejects"))
+                    if not ok:
+                        self.assertTrue((last or "").startswith("⊗"), repr(seen))
+                self.assertEqual(self.file_bytes(path), data)
+                self.assertEqual(os.stat(path).st_mtime_ns, t0)
 
 
 if __name__ == "__main__":

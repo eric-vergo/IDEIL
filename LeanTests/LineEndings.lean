@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Loop
 import Ideil.Project.Document
+import Ideil.Project.Search
+import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Mouse
@@ -25,6 +27,30 @@ A document has one end-of-line sequence, LF or CRLF, as in VS Code (`Ideil.Core.
    Line Sequence; a read-only tab refuses the change.
 3. **Edits in a CRLF tab**: a typed character, a line break, Undo and Redo keep the sequence, and
    Undo back to the saved text makes the tab clean; a file with mixed line ends opens clean.
+4. **What Lean reads** (`Document.leanDiffers`). Lean reads a file, and a text that it is handed,
+   with `String.crlfToLf`. The property: a document that has no change to save holds the text that
+   Lean reads from its file, that is, `crlfToLf` of the text the engine gets
+   (`EngineBridge.textOf`) is `crlfToLf` of the file text.
+   * Each file text of at most nine characters over `a`, `\r` and `\n` (`Document.decode`): the
+     conversions are the one implementation (`toLf`, `detectCrlf`), the buffer is VS Code's (each
+     `\r\n` and each other `\r` a line end), and the mark `leanDiffers` is set exactly when Lean
+     reads the file as a different text than the engine gets; without the mark, the engine's text
+     is `crlfToLf` of the file text, and the lines are Lean's lines (`Document.leanLines`).
+   * Each buffer of at most three lines over `a` and `\r`, with each final newline and sequence
+     (`Document.encode`, `Document.saved`): the mark after a save is set exactly when Lean reads
+     the written text as a different text than the engine gets.
+   * Each sequence of at most four operations (a typed character, a line break, Undo, Redo, LF,
+     CRLF, a paste with a `\r`, Save) on a tab of each of nine file texts, through the reducer:
+     after each operation, a tab that is not dirty holds the text Lean reads from its file.
+   * Files on disk: a file with a lone `\r` loads with a change to save and keeps its bytes and
+     its time; its save writes the line end; a CRLF document one of whose lines ends in `\r` keeps
+     a change to save after its save, and says why.
+   * The notices: the open message, a tab switch and a save name the reason; the tab of a start
+     that restores a recovery copy over such a file has a change to save; Replace in Files does
+     not write such a file.
+5. **A recovery copy restored by the command** gives the tab the end-of-line sequence of the copy,
+   as a start that restores the copy does; the hunks of git count lines as Lean does
+   (`Document.leanLines`).
 -/
 
 namespace LineEndings
@@ -35,11 +61,9 @@ open LeanTests.Support.Mouse (press release)
 
 /-- The GUI state with the VS Code chrome on one tab of `raw` (as a load of that file makes it). -/
 def gui (raw : String) (cols := 140) (rows := 40) : State :=
-  let (buf, finalNewline, crlf) := Document.decode raw
+  let x := Document.decode raw
   let p : System.FilePath := "/tmp/ideil-line-endings/sample.lean"
-  let d : EditorDoc :=
-    ({ buf, doc := { path := p, displayName := "sample.lean", finalNewline, existed := true, crlf,
-                     savedCrlf := crlf } } : EditorDoc).withLang
+  let d : EditorDoc := ({ buf := x.buf, doc := x.doc p "sample.lean" } : EditorDoc).withLang
   let s : State := { State.ofDoc d cols rows with isGui := true, engineLabel := "engine: -",
                                                   checkLabel := "check: -" }
   ((s.initTheme {}).withBar none |>.withChrome (some "on")).ensureVisible
@@ -133,10 +157,205 @@ def edits (check : Check) : IO Unit := do
   let m := gui "a\r\nb\nc\r\n"
   check "edits: a file with mixed line ends opens clean, as CRLF" (!m.doc.dirty && m.doc.crlf) ""
 
+/-! ## What Lean reads -/
+
+/-- Each text of exactly `n` characters over `cs`. -/
+def textsOf (cs : List Char) : Nat → List String
+  | 0 => [""]
+  | n + 1 => (textsOf cs n).flatMap fun t => cs.map fun c => t.push c
+
+/-- The text the engine gets of buffer `b`, as Lean reads it. -/
+def leanOf (b : Buffer) (finalNewline : Bool) : String :=
+  (EngineBridge.textOf b finalNewline).crlfToLf
+
+/-- 4a. Every short file text: one implementation, VS Code's buffer, and the mark exactly when
+Lean reads another text. The value is the first texts that fail each check. -/
+def decodeFaults : Array String := Id.run do
+  let mut bad := #[]
+  for n in List.range 10 do
+    for raw in textsOf ['a', '\r', '\n'] n do
+      let x := Document.decode raw
+      let text := EngineBridge.textOf x.buf x.finalNewline
+      let vscode := (raw.replace "\r\n" "\n").replace "\r" "\n"
+      let d := x.doc "/tmp/x.lean" "x.lean"
+      let fault :=
+        if text != vscode then some "the buffer is not VS Code's"
+        else if text != Document.toLf raw then some "the buffer is not toLf"
+        else if x.crlf != Document.detectCrlf raw then some "the sequence is not detectCrlf"
+        else if x.leanDiffers != (text.crlfToLf != raw.crlfToLf) then
+          some "the mark is not exact"
+        else if !x.leanDiffers && (text != raw.crlfToLf || x.buf.lines != Document.leanLines raw)
+          then some "without the mark, the buffer is not Lean's reading"
+        else if d.dirty != x.leanDiffers || d.leanDiffers != x.leanDiffers || d.crlf != d.savedCrlf
+          then some "the document"
+        else none
+      if let some why := fault then
+        if bad.size < 5 then bad := bad.push s!"{repr raw}: {why}"
+  return bad
+
+/-- 4b. Every small buffer, final newline and sequence: the mark after a save is exact. -/
+def encodeFaults : Array String := Id.run do
+  let lines := ["", "a", "\r", "a\r", "\ra", "\r\r"]
+  let mut bad := #[]
+  for n in [1, 2, 3] do
+    for ls in (List.range n).foldl (fun acc _ => acc.flatMap fun xs => lines.map (xs.push ·))
+        [(#[] : Array String)] do
+      for nl in [false, true] do
+        for crlf in [false, true] do
+          let b := Buffer.ofLines ls
+          let written := Document.encode b nl crlf
+          let d := ({ path := "/tmp/x.lean", finalNewline := nl, crlf, dirty := true } :
+            Document).saved b
+          let differs := leanOf b nl != written.crlfToLf
+          if d.leanDiffers != differs || d.dirty != differs || d.savedCrlf != crlf ||
+              (!crlf && written != EngineBridge.textOf b nl) then
+            if bad.size < 5 then bad := bad.push s!"{ls} {nl} {crlf}: {repr written}"
+  return bad
+
+/-- The operations of `walkFaults`. -/
+inductive Op where
+  | char | enter | undo | redo | lf | crlf | paste | save
+deriving Repr, Inhabited
+
+/-- `s` with its file text `disk` after `op`, through the reducer. A save writes what
+`Document.encode` gives and records it as the shell does (`Document.saved`, `State.markSaved`). -/
+def Op.apply (s : State) (disk : String) : Op → State × String
+  | .char => ((keys s [.char 'x']).1, disk)
+  | .enter => ((keys s [.enter]).1, disk)
+  | .undo => ((cmd s .undo).1, disk)
+  | .redo => ((cmd s .redo).1, disk)
+  | .lf => ((cmd s (.setEol false)).1, disk)
+  | .crlf => ((cmd s (.setEol true)).1, disk)
+  | .paste => ((keys s [.paste "q\rz"]).1, disk)
+  | .save => (s.markSaved (s.doc.saved s.buf), Document.encode s.buf s.doc.finalNewline s.doc.crlf)
+
+/-- 4c. Every sequence of at most four operations on a tab of each file text: after each
+operation, a tab that is not dirty holds the text that Lean reads from its file. -/
+def walkFaults : Array String := Id.run do
+  let ops : List Op := [.char, .enter, .undo, .redo, .lf, .crlf, .paste, .save]
+  let seqs := (List.range 4).foldl (fun acc _ => acc ++ (acc.flatMap fun xs => ops.map (xs ++ [·])))
+    [([] : List Op)]
+  let mut bad := #[]
+  for raw in ["a\nb\n", "a\r\nb\r\n", "a\r\nb\n", "a\rb\n", "a\r\r\n", "a\n\r", "a\r", "a",
+      ""] do
+    for seq in seqs do
+      let mut (s, disk) := (gui raw, raw)
+      for op in seq do
+        (s, disk) := op.apply s disk
+        if !s.doc.dirty && leanOf s.buf s.doc.finalNewline != disk.crlfToLf then
+          if bad.size < 5 then
+            bad := bad.push s!"{repr raw} {repr seq}: {s.buf.lines} over {repr disk}"
+  return bad
+
+/-- 4. What Lean reads. -/
+def leanReading (check : Check) : IO Unit := do
+  check "lean reading: each file text of at most nine characters over a, CR and LF: one \
+      implementation, VS Code's buffer, and the mark exactly when Lean reads another text"
+    decodeFaults.isEmpty s!"{decodeFaults}"
+  check "lean reading: each small buffer saved with each sequence: the mark is exact"
+    encodeFaults.isEmpty s!"{encodeFaults}"
+  check "lean reading: after each of at most four operations, a tab that is not dirty holds the \
+      text Lean reads from its file" walkFaults.isEmpty s!"{walkFaults}"
+  -- files on disk
+  LeanTests.Support.withRtTempDir fun dir => do
+    let p := dir / "cr.lean"
+    IO.FS.writeFile p "theorem t : 1 = 1 := by\r  rfl\n"
+    let t0 ← Ideil.Rt.IO.mtime? p
+    let (d, b) ← Document.load p
+    check "lean reading: a file with a lone CR loads with a change to save, and keeps its bytes \
+        and its time"
+      (d.dirty && d.leanDiffers && b.lines == #["theorem t : 1 = 1 := by", "  rfl"] &&
+        (← Ideil.Rt.IO.mtime? p) == t0 &&
+        (← IO.FS.readFile p) == "theorem t : 1 = 1 := by\r  rfl\n")
+      s!"{d.dirty} {b.lines}"
+    match ← d.save b with
+    | .saved d' =>
+      let (d2, b2) ← Document.load p
+      check "lean reading: its save writes the line end; the saved and the loaded document have \
+          no change to save"
+        (!d'.dirty && !d'.leanDiffers && !d2.dirty && !d2.leanDiffers &&
+          (← IO.FS.readFile p) == "theorem t : 1 = 1 := by\n  rfl\n" && sameLines b.lines b2.lines)
+        s!"{d'.dirty} {d2.dirty}"
+    | .changedOnDisk _ => check "lean reading: the save of a file with a lone CR" false "conflict"
+    let q := dir / "crline.lean"
+    IO.FS.writeFile q "a\r\nb\r\n"
+    let (d, b) ← Document.load q
+    match ← d.save { b with lines := #["a\r", "b"] } with
+    | .saved d' =>
+      let s := (gui "a\r\nb\r\n").markSaved d'
+      check "lean reading: a CRLF document one of whose lines ends in CR keeps a change to save \
+          after its save, and the message says why"
+        (d'.dirty && d'.leanDiffers && (← IO.FS.readFile q) == "a\r\r\nb\r\n" &&
+          (s.message.splitOn "a line ends in a carriage return").length == 2) s.message
+    | .changedOnDisk _ => check "lean reading: the save of a line that ends in CR" false "conflict"
+    -- Replace in Files does not write a file that a save changes elsewhere
+    let root := dir / "tree"
+    IO.FS.createDirAll root
+    IO.FS.writeFile (root / "r.lean") "-- one\r-- two one\n"
+    IO.FS.writeFile (root / "k.lean") "-- one\r\n-- two\n-- three\r\n"
+    let (hits, _) ← Ideil.Project.Search.searchFiles root { text := "one" }
+    let (files, n, skipped) ← Ideil.Project.Search.replaceOnDiskReport root hits "1" { text := "one" }
+    check "lean reading: Replace in Files leaves a file with a lone CR as it is, with the reason, \
+        and writes a file with mixed line ends with its one sequence"
+      (hits.size == 3 && files == 1 && n == 1 &&
+        (← IO.FS.readFile (root / "r.lean")) == "-- one\r-- two one\n" &&
+        (← IO.FS.readFile (root / "k.lean")) == "-- 1\r\n-- two\r\n-- three\r\n" &&
+        skipped.map (·.why) == #["a carriage return without a line feed"])
+      s!"{hits.size} {files} {n} {skipped.map (·.why)}"
+  -- the notices
+  let g := gui "-- note\rtheorem t : 1 = 2 := by decide\n"
+  let two := { g with docs := #[(gui "a\n").cur, g.cur], active := 0 }
+  let (shown, _) := cmd two .nextTab
+  check "lean reading: a tab whose file has a lone CR is dirty, and says why when it is shown"
+    (g.doc.dirty && shown.active == 1 &&
+      shown.message == State.loneCrMessage "sample.lean" &&
+      (shown.message.splitOn "a carriage return without a line feed is shown as a line end, but \
+        Lean does not read it as one").length == 2 &&
+      (cmd shown .prevTab).1.message != shown.message) shown.message
+  let (e1, _) := keys g [.char 'x']
+  let (e2, _) := cmd e1 .undo
+  let (e3, _) := cmd (cmd g (.setEol true)).1 (.setEol false)
+  check "lean reading: Undo back to the loaded lines, and the sequence chosen again, leave it dirty"
+    (sameLines e2.buf.lines g.buf.lines && e2.doc.dirty && e3.doc.dirty) ""
+  let b : Backup := { kind := .file, path := g.doc.path.toString, text := "-- note\ntheorem t : 1 = 2 := \
+    by decide\n" }
+  let fresh := (gui "a\n").restoreFresh
+    { backup := b, copy := "", disk := some "-- note\rtheorem t : 1 = 2 := by decide\n", diskMtime := some (1, 0) }
+  check "lean reading: the tab of a start that restores a copy over a file with a lone CR has a \
+      change to save, though the copy has the lines of the tab"
+    (fresh.doc.dirty && fresh.doc.leanDiffers && fresh.buf.lines.size == 2) s!"{fresh.buf.lines}"
+
+/-- 5. A recovery copy restored by the command, and the lines of git. -/
+def recoveryAndGit (check : Check) : IO Unit := do
+  let g := gui "a\nb\n"
+  let p := g.doc.path
+  let (r1, _) := g.restoreRecovery p (some "a\r\nc\r\n")
+  check "recovery: Restore from Recovery Copy gives the tab the copy's CRLF and its lines"
+    (r1.doc.crlf && r1.doc.dirty && r1.buf.lines == #["a", "c"] &&
+      Document.encode r1.buf r1.doc.finalNewline r1.doc.crlf == "a\r\nc\r\n") s!"{r1.buf.lines}"
+  let (r2, _) := g.restoreRecovery p (some "a\r\nb\r\n")
+  check "recovery: a copy with the tab's lines and another sequence changes the sequence"
+    (r2.doc.crlf && r2.doc.dirty && sameLines r2.buf.lines g.buf.lines) r2.message
+  let (r3, _) := g.restoreRecovery p (some "a\nb\n")
+  check "recovery: a copy with the tab's lines and its sequence matches the buffer"
+    (!r3.doc.dirty && (r3.message.splitOn "matches the buffer").length == 2) r3.message
+  let (r4, _) := (gui "a\r\nb\r\n").restoreRecovery p (some "one line")
+  check "recovery: a copy without a line end keeps the tab's sequence"
+    (r4.doc.crlf && r4.buf.lines == #["one line"]) s!"{r4.doc.crlf}"
+  let ro := g.modifyDoc fun d => { d with readOnly := true }
+  let (r5, _) := ro.restoreRecovery p (some "a\r\nc\r\n")
+  check "recovery: a read-only tab keeps its sequence and its lines"
+    (!r5.doc.crlf && !r5.doc.dirty && sameLines r5.buf.lines g.buf.lines) r5.message
+  check "git: the lines of a HEAD text are counted as git and Lean count them"
+    (Document.leanLines "a\rb\r\nc\n" == #["a\rb", "c"] && Document.leanLines "a\nb" == #["a", "b"] &&
+      Document.leanLines "" == #[""]) ""
+
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
   files check
   statusItem check
   edits check
+  leanReading check
+  recoveryAndGit check
 
 end LineEndings
