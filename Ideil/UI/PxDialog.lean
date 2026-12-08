@@ -24,7 +24,11 @@ Each button stands for its cell (`Dialog.buttonCells`).
 
 The body is laid out by measured width (`bodyLines`), and never cut. Each line wraps between words,
 and a word wider than a line wraps between its characters (the dialog text of VS Code,
-`word-wrap: break-word`). A wrapped line keeps its indent.
+`word-wrap: break-word`). A wrapped line keeps its indent. The rows of a list of items
+(`Dialog.listSpan`, the quit dialogs) are the exception: each is one line, fitted to the width as
+the terminal fits it (`QuitRule.fitRows` in the font's points), so two items are never drawn alike.
+A wrap could draw two different names as the same lines (a name broken at a space and one broken
+inside a word).
 
 The rows of a table (`Dialog.stops`, the groups of Verify This Build) are cut into cells drawn at
 measured columns. Thus they line up in the proportional font. The last cell of a row wraps inside
@@ -120,6 +124,9 @@ def rowCells? (stops : Array Nat) (l : String) : Option (Array String) := do
 /-- The body of `d` laid out in `tw` points, line by line as drawn:
 
 * Each line wraps (`wrapPt`), and its first blanks stay as an indent of each piece.
+* A row of the list (`Dialog.listSpan`) is one line: the rows of `QuitRule.fitRows` in the points
+  of the font (shortened in the middle, apart from each other), each with its first blanks as its
+  indent. Only a box too narrow for `1. …` wraps them as other lines.
 * A row of the table (`rowCells?`) is cut into cells, each drawn at its column. Each column is as
   wide as its widest cell in any row, and columns are `colGap` apart.
 * The last cell wraps inside its column, which is at least `minCol` wide. -/
@@ -132,9 +139,21 @@ def bodyLines (m : UiMetrics) (d : Dialog) (tw : Nat) : Array VLine := Id.run do
       for i in [0:n] do colW := colW.set! i (max colW[i]! (m.widthPt font 400 (cs[i]?.getD "")))
   let mut xs : Array Nat := #[0]
   for i in [0:n] do xs := xs.push (xs[i]! + colW[i]! + colGap)
+  -- the rows of the list, fitted together in hundredths of a point (`UiMetrics.width` adds up)
+  let span := d.listSpan
+  let fitted := span.bind fun (s, k) =>
+    QuitRule.fitRows (m.width font 400) (tw * 100) (d.body.extract s (s + k))
   let mut out : Array VLine := #[]
   for h : i in [0:d.body.size] do
     let l := d.body[i]
+    let listRow := match span, fitted with
+      | some (s, k), some rs => if s ≤ i && i < s + k then rs[i - s]? else none
+      | _, _ => none
+    if let some r := listRow then
+      let k := (r.toList.takeWhile (· == ' ')).length
+      let ind := m.widthPt font 400 (String.ofList (List.replicate k ' '))
+      out := out.push #[(ind, (r.drop k).toString)]
+      continue
     match rows[i]? with
     | some (some cs) =>
       let lx := xs[n]!

@@ -121,10 +121,11 @@ def State.listLines (lead : String) (items : Array String) : Array String :=
   | _ => #[s!"{lead} these {items.size} items:"] ++ items.map ("  " ++ ·)
 
 /-- The dialog `d` with its list's lead line marked (`Dialog.listLead`): the line at `i` of the
-body when the body lists more than one item (`n`), so that the dialog says when its list scrolls
-(`State.fitListHint`). -/
+body when the body lists more than one item (`n`), followed by the `n` rows of the list
+(`Dialog.listSize`), so that the dialog says when its list scrolls (`State.fitListHint`) and never
+draws two items alike (`Dialog.fitList`). -/
 def Dialog.withListLead (d : Dialog) (i n : Nat) : Dialog :=
-  if n < 2 then d else { d with listLead := (d.body[i]?.map fun t => (i, t)) }
+  if n < 2 then d else { d with listLead := (d.body[i]?.map fun t => (i, t)), listSize := n }
 
 /-- The keys of a quit dialog on the message line, after its names. The dialog takes no quit key:
 Ctrl-S (Cmd-S) saves all, Tab and then Enter runs the next button, Esc cancels. -/

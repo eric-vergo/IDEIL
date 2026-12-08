@@ -469,6 +469,39 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         self.assertTrue(all(len(x) <= 60 and x.endswith("/a.lean") for x in listed), listed)
         a.send_keys("<Esc>")
 
+    def test_names_that_differ_in_the_middle_are_drawn_apart_in_a_narrow_terminal(self):
+        """Two unsaved files whose names (56 characters) differ only in their 21st character, in a
+        40 x 24 terminal: the box is narrower than the names, and the quit dialog draws them as two
+        different rows that show the character where they differ, each ending with `.lean`."""
+        n1 = "a" * 20 + "X" + "b" * 30 + ".lean"
+        n2 = "a" * 20 + "Y" + "b" * 30 + ".lean"
+        a = self.open_many([n1, n2], 40, 24)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 2 items:")
+        listed = self.listed_rows(a, 2)
+        self.assertNotEqual(listed[0], listed[1], a.text())
+        self.assertIn("aX", listed[0], a.text())
+        self.assertIn("aY", listed[1], a.text())
+        self.assertTrue(all(x.endswith(".lean") for x in listed), listed)
+        self.assertIn("[Discard]", a.text())
+        a.send_keys("<Esc>")
+
+    def test_names_that_draw_alike_are_listed_apart(self):
+        """Six unsaved files whose names draw alike as they are: a space at the end, two spaces, a
+        braille blank (U+2800) in place of a space, two private-use characters, and a letter with
+        an accent written twice. The quit dialog writes each such character as its code and lists
+        six different rows."""
+        names = ["a.lean ", "a  b.lean", "a\u2800b.lean", "c\ue000.lean", "c\ue001.lean",
+                 "e\u0301\u0301.lean"]
+        a = self.open_many(names, 120, 30)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in these 6 items:")
+        listed = self.listed_rows(a, 6)
+        self.assertEqual(len(set(listed)), 6, listed)
+        for code in ("⟨U+0020⟩", "⟨U+2800⟩", "⟨U+E000⟩", "⟨U+E001⟩", "e⟨U+0301⟩⟨U+0301⟩"):
+            self.assertTrue(any(code in x for x in listed), (code, listed))
+        a.send_keys("<Esc>")
+
     def test_a_wide_name_fits_its_columns_and_keeps_its_end(self):
         """An unsaved file whose name is 50 wide characters (100 columns): the quit dialog lists it
         shortened in the middle to at most 60 columns, its end `.lean` kept, inside the box."""
@@ -503,16 +536,16 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         a.send_keys("<Esc>")
 
     def test_a_combined_name_is_shortened_by_its_columns(self):
-        """An unsaved file whose name is 70 letters each with a combining accent (75 columns, 145
-        characters): the quit dialog shortens it to 60 columns, so 59 letters and `…` show (the
-        terminal draws a letter's cell without its accent; that an accent stays with its letter is
-        LeanTests/QuitRule.lean's check of the label)."""
+        """An unsaved file whose name is 70 letters each with a combining accent: the terminal's
+        cells would drop each accent, so the quit dialog writes it as its code (`e⟨U+0301⟩`) and
+        shortens the name to 60 columns, never inside a code."""
         name = "e\u0301" * 70 + ".lean"
         a = self.open_many([name, "b.lean"], 160, 30)
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in these 2 items:")
         label = self.listed_rows(a, 2)[0]
-        self.assertTrue("…" in label and label.endswith("e.lean") and len(label) in (59, 60),
+        self.assertTrue("…" in label and label.endswith("e⟨U+0301⟩.lean") and len(label) <= 60
+                        and label.count("⟨") == label.count("⟩"),
                         "%r (%d cells)" % (label, len(label)))
         a.send_keys("<Esc>")
 

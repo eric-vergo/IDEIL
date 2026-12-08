@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Invisible
 import Ideil.Term.Width
+import Std.Data.HashMap
 
 /-!
 # The quit rule: unsaved text is never lost without a word
@@ -166,40 +167,41 @@ def glyphs (t : String) : Array String := Id.run do
 mark). -/
 def widthOf (t : String) : Nat := Ideil.Term.listWidth t.toList
 
-/-- The longest run of glyphs of `gs` from its end whose columns are at most `w`, starting no
-earlier than glyph `lo`: the index it starts at. -/
-def tailFrom (gs : Array String) (w lo : Nat) : Nat := Id.run do
+/-- The longest run of glyphs of `gs` from its end whose width (`wf`, by default display columns)
+is at most `w`, starting no earlier than glyph `lo`: the index it starts at. -/
+def tailFrom (gs : Array String) (w lo : Nat) (wf : String → Nat := widthOf) : Nat := Id.run do
   let mut j := gs.size
   let mut used := 0
-  while j > lo && used + widthOf gs[j - 1]! ≤ w do
-    used := used + widthOf gs[j - 1]!
+  while j > lo && used + wf gs[j - 1]! ≤ w do
+    used := used + wf gs[j - 1]!
     j := j - 1
   return j
 
-/-- The longest run of glyphs of `gs` from glyph `i` whose columns are at most `w`, ending no later
-than glyph `hi`: the index it ends at. -/
-def headTo (gs : Array String) (i w hi : Nat) : Nat := Id.run do
+/-- The longest run of glyphs of `gs` from glyph `i` whose width (`wf`, by default display columns)
+is at most `w`, ending no later than glyph `hi`: the index it ends at. -/
+def headTo (gs : Array String) (i w hi : Nat) (wf : String → Nat := widthOf) : Nat := Id.run do
   let mut k := i
   let mut used := 0
-  while k < hi && used + widthOf gs[k]! ≤ w do
-    used := used + widthOf gs[k]!
+  while k < hi && used + wf gs[k]! ≤ w do
+    used := used + wf gs[k]!
     k := k + 1
   return k
 
-/-- `t` when it takes at most `n` display columns (or `n` is 0), else its first and last glyphs
-(`glyphs`) with `…` between them, at most `n` columns in all: the end, which names the file, gets
-the extra column, and gets at least its last glyph when that fits in `n - 1` columns. A glyph is
-never split (a combining mark stays with its base), and a name is never cut at its end without a
-mark. -/
-def shortenMiddle (n : Nat) (t : String) : String :=
-  if n == 0 || widthOf t ≤ n then t else
+/-- `t` when its width is at most `n` (or `n` is 0), else its first and last glyphs (`glyphs`) with
+`…` between them, at most `n` wide in all: the end, which names the file, gets the extra room, and
+gets at least its last glyph when that fits beside `…`. A glyph is never split (a combining mark
+stays with its base, a code `⟨U+XXXX⟩` is whole), and a name is never cut at its end without a
+mark. The width is `wf`: display columns by default, the points of the GUI's font for its dialog
+(`Ideil.UI.PxDialog.bodyLines`); `wf` must add up over a concatenation. -/
+def shortenMiddle (n : Nat) (t : String) (wf : String → Nat := widthOf) : String :=
+  if n == 0 || wf t ≤ n then t else
   let gs := glyphs t
-  let keep := n - 1
-  let last := (gs.back?.map widthOf).getD 0
+  let keep := n - min n (wf "…")
+  let last := (gs.back?.map wf).getD 0
   let tailW := max ((keep + 1) / 2) (if last ≤ keep then last else 0)
-  let j := tailFrom gs tailW 0
-  let usedTail := widthOf (String.join (gs.extract j gs.size).toList)
-  let k := headTo gs 0 (keep - usedTail) j
+  let j := tailFrom gs tailW 0 wf
+  let usedTail := wf (String.join (gs.extract j gs.size).toList)
+  let k := headTo gs 0 (keep - min keep usedTail) j wf
   String.join (gs.extract 0 k).toList ++ "…" ++ String.join (gs.extract j gs.size).toList
 
 /-- The last `k` components of the path `p` (split at `/`, empty components dropped), joined by
@@ -214,9 +216,33 @@ def diffContext : Nat := 4
 
 /-- The label of the name `t` (its glyphs `gs`), when the names it was confused with agree with it
 on the glyphs before `d`: `…` and the rest from `diffContext` glyphs before `d`, shortened in the
-middle to `n - 1` columns (`shortenMiddle`), so the glyph where they differ is shown. -/
-def fromDiff (n : Nat) (gs : Array String) (d : Nat) : String :=
-  "…" ++ shortenMiddle (n - 1) (String.join (gs.extract (d - min d diffContext) gs.size).toList)
+middle (`shortenMiddle`) to `n` less the width of `…`, so the glyph where they differ is shown when
+the room allows. -/
+def fromDiff (n : Nat) (gs : Array String) (d : Nat) (wf : String → Nat := widthOf)
+    (context : Nat := diffContext) : String :=
+  "…" ++ shortenMiddle (n - min n (wf "…"))
+    (String.join (gs.extract (d - min d context) gs.size).toList) wf
+
+/-- True if no two of `rows` are equal unless their `lines` are equal (`rows[i]` drawn for
+`lines[i]`). One pass with a map from each row to the line it was first drawn for. -/
+def rowsApart (lines rows : Array String) : Bool := Id.run do
+  let mut seen : Std.HashMap String String := {}
+  for h : i in [0:rows.size] do
+    let l := lines.getD i ""
+    match seen[rows[i]]? with
+    | some l' => if l' != l then return false
+    | none => seen := seen.insert rows[i] l
+  return true
+
+/-- The rows `fromDiff` gives the names `names` (agreeing on the glyphs before `d`) in a room of
+`n` each, with `diffContext` glyphs before the difference, or with none when those rows would
+still be equal for two different names (wide glyphs before the difference, such as codes
+`⟨U+XXXX⟩`, leave no room for the glyph where they differ). -/
+def fromDiffAll (n : Array Nat) (names : Array String) (d : Nat) (wf : String → Nat := widthOf) :
+    Array String :=
+  let with_ (c : Nat) := names.mapIdx fun i t => fromDiff (n.getD i 0) (glyphs t) d wf c
+  let rs := with_ diffContext
+  if rowsApart names rs then rs else with_ 0
 
 /-- The first glyph index at which the glyph lists `gss` do not all agree (past the end of a list,
 its glyph counts as `""`); the longest length when they all agree. -/
@@ -239,13 +265,14 @@ def separate (n : Nat) (full : Array String) : Nat → Array String → Array St
       let grp := (List.range ls.size).filter fun j => ls[j]! == ls[i]!
       -- only the first member of a group relabels it, and only names that differ
       unless grp.head? == some i && grp.length > 1 do continue
-      let names := grp.map fun j => full[j]!
-      unless names.any (· != names.head!) do continue
-      let gss := (names.map glyphs).toArray
-      let d := firstDiff gss
-      for j in grp do
-        out := out.set! j (fromDiff n (glyphs full[j]!) d)
-      changed := true
+      let names := (grp.map fun j => full[j]!).toArray
+      unless names.any (· != names[0]!) do continue
+      let d := firstDiff (names.map glyphs)
+      let rs := fromDiffAll (names.map fun _ => n) names d
+      for (j, r) in grp.zip rs.toList do
+        if r != out[j]! then
+          out := out.set! j r
+          changed := true
     return if changed then separate n full fuel out else out
 
 /-- The names of the tabs whose paths (or untitled names) are `ps`, in order: each the last
@@ -270,5 +297,80 @@ def labels (ps : Array String) : Array String :=
     lastParts p (max 1 k)
   let fuel := ps.foldl (fun m p => max m (glyphs p).size) 0 + 1
   separate labelMax ps fuel (ends.map (shortenMiddle labelMax))
+
+/-- The leading blanks of `l` and the rest of it. -/
+def splitIndent (l : String) : String × String :=
+  let k := (l.toList.takeWhile (· == ' ')).length
+  (String.ofList (List.replicate k ' '), (l.drop k).toString)
+
+/-- The rows of the lines `bodies`, each `heads[i] ++ rows[i]`, with each group of equal rows whose
+bodies differ relabelled from the glyph where its bodies first differ (`fromDiff` at each one's
+room `budgets[i]`), again for each group still equal, at most `fuel` times and only while a round
+changes a row. A body whose room cannot hold `…` twice keeps its row. -/
+def separateRows (wf : String → Nat) (budgets : Array Nat) (bodies heads : Array String) :
+    Nat → Array String → Array String
+  | 0, rows => rows
+  | fuel + 1, rows => Id.run do
+    let mut groups : Std.HashMap String (Array Nat) := {}
+    for h : i in [0:rows.size] do
+      let key := heads.getD i "" ++ rows[i]
+      groups := groups.insert key ((groups.getD key #[]).push i)
+    let mut out := rows
+    let mut changed := false
+    for (_, grp) in groups do
+      if grp.size < 2 then continue
+      let names := grp.map (bodies.getD · "")
+      unless names.any (· != names[0]!) do continue
+      let d := firstDiff (names.map glyphs)
+      let bs := grp.map (budgets.getD · 0)
+      let rs := fromDiffAll bs names d wf
+      for h : g in [0:grp.size] do
+        let j := grp[g]
+        if bs[g]! < 2 * wf "…" then continue
+        let r := rs[g]!
+        if r != out[j]! then
+          out := out.set! j r
+          changed := true
+    return if changed then separateRows wf budgets bodies heads fuel out else out
+
+/-- The rows that a box `n` wide draws for the lines `ls` of a list, each at most `n` wide (`wf`:
+display columns in the terminal, the points of the GUI's font in its dialog), with no two rows equal
+unless their lines are equal; `none` when the box cannot hold such rows. Each line keeps its
+leading blanks (its indent), and the rest of it is fitted to the room after them:
+
+1. a line that fits is drawn as it is;
+2. a wider one is shortened in the middle with `…` (`shortenMiddle`);
+3. each group of rows that are then equal although their lines differ shows instead `…` and the
+   part from a few glyphs before the place where its lines first differ (`separateRows`,
+   `fromDiff`), again for each group still equal;
+4. when rows are still equal (the box too narrow to show where the lines differ), each row starts,
+   after its indent, with its place in the list (`1. `, `2. `, …) and the rest of the line fitted
+   to the room left by steps 1 to 3: the numbers keep the rows apart;
+5. when not even the number and `…` fit, the value is `none`.
+
+When every line fits, the lines are the rows and nothing else is computed, so a box wide enough for
+its list does no work here. -/
+def fitRows (wf : String → Nat) (n : Nat) (ls : Array String) : Option (Array String) := Id.run do
+  if ls.all (wf · ≤ n) then return some ls
+  let parts := ls.map splitIndent
+  let bodies := parts.map (·.2)
+  let fuel := bodies.foldl (fun m b => max m (glyphs b).size) 0 + 1
+  let attempt (pre : Nat → String) : Option (Array String) := Id.run do
+    let heads := parts.mapIdx fun i (ind, _) => ind ++ pre i
+    let budgets := heads.map fun h => n - min n (wf h)
+    let mut rows : Array String := #[]
+    for h : i in [0:bodies.size] do
+      let b := budgets.getD i 0
+      if wf bodies[i] ≤ b then rows := rows.push bodies[i]
+      else if b < wf "…" then return none
+      else rows := rows.push (shortenMiddle b bodies[i] wf)
+    let sep := separateRows wf budgets bodies heads fuel rows
+    let out := heads.mapIdx fun i h => h ++ sep.getD i ""
+    return if out.all (wf · ≤ n) then some out else none
+  if let some rows := attempt fun _ => "" then
+    if rowsApart ls rows then return some rows
+  match attempt fun i => s!"{i + 1}. " with
+  | some rows => return if rowsApart ls rows then some rows else none
+  | none => return none
 
 end Ideil.UI.QuitRule

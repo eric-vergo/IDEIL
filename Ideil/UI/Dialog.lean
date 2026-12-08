@@ -111,6 +111,9 @@ structure Dialog where
   dialog lists several (the quit dialogs). When the list does not fit, the dialog says so on a line
   of its own (`hint`, `State.fitListHint`). -/
   listLead : Option (Nat × String) := none
+  /-- How many body lines after `listLead` are the rows of the list, one item each. Two of them are
+  never drawn alike unless they are equal (`QuitRule.fitRows`, `fitList`). -/
+  listSize : Nat := 0
   /-- A line of its own above the buttons, never scrolled away (`""`: none): that the list scrolls
   and how (`State.fitListHint`), or that the box is too small to show the list (`offered`). -/
   hint : String := ""
@@ -141,6 +144,19 @@ def rect (d : Dialog) (cols rows : Nat) : Rect :=
   let h := min (d.body.size + 3 + d.hintRows) rows
   ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
 
+/-- The body lines that are the rows of the list (`listLead`, `listSize`): the index of the first
+and their number; `none` without a list. -/
+def listSpan (d : Dialog) : Option (Nat × Nat) :=
+  d.listLead.map fun (i, _) => (i + 1, min d.listSize (d.body.size - min d.body.size (i + 1)))
+
+/-- The rows the terminal draws for the list in a box whose inner width is `w` columns
+(`QuitRule.fitRows`): each at most `w` columns, no two alike unless their lines are equal; `none`
+when the box cannot hold such rows. Without a list, no rows. -/
+def fitList (d : Dialog) (w : Nat) : Option (Array String) :=
+  match d.listSpan with
+  | some (s, k) => QuitRule.fitRows QuitRule.widthOf w (d.body.extract s (s + k))
+  | none => some #[]
+
 /-- The rows the box `rc` has for the body: its height less the frame, the buttons and the
 `hint`. -/
 def bodyRows (d : Dialog) (rc : Rect) : Nat := rc.h - min rc.h (3 + d.hintRows)
@@ -155,12 +171,13 @@ list or its buttons (`offered`). -/
 def tooSmallText : String := "Too small to list the items: enlarge the window"
 
 /-- True if `d` lists items (`listLead`) and a terminal of `cols × rows` cells leaves no row of the
-box for its list (`bodyRows`, with a `hint` line), or a box too narrow for its buttons row
-(`buttonsWidth`, with the padding and the frame). -/
+box for its list (`bodyRows`, with a `hint` line), a box too narrow for its buttons row
+(`buttonsWidth`, with the padding and the frame), or a box too narrow to draw the rows of the list
+apart (`fitList` is `none`). -/
 def tooSmall (d : Dialog) (cols rows : Nat) : Bool :=
   d.listLead.isSome &&
     let rc := { d with hint := tooSmallText }.rect cols rows
-    d.bodyRows rc == 0 || rc.w < d.buttonsWidth + 4
+    d.bodyRows rc == 0 || rc.w < d.buttonsWidth + 4 || (d.fitList (rc.w - min rc.w 4)).isNone
 
 /-- The dialog as a terminal of `cols × rows` cells offers it: `d` itself, or, when it is
 `tooSmall`, the same box with `tooSmallText` as its `hint` and Cancel as its only button and key
@@ -218,8 +235,11 @@ def keyButton? (d : Dialog) (k : Key) : Option Nat :=
 * the buttons (the selected one in `popupSel`, the others in `accent`).
 
 In the terminal, a body that is taller than the box shows its lines from `scroll` on. The last row
-shown ends with `…` while more lines follow it. A line wider than the box is shortened in the
-middle with `…` (`QuitRule.shortenMiddle`), never cut at its end without a mark. -/
+shown ends with `…` while more lines follow it, unless it is a row of the list, whose scrolling the
+`hint` states. A line wider than the box is shortened in the middle with `…`
+(`QuitRule.shortenMiddle`), never cut at its end without a mark. The rows of a list (`listSpan`)
+are the rows of `fitList`, so two items are never drawn alike; when the box cannot draw them apart
+(`fitList` is `none`, and the dialog is `tooSmall`), no row of the list is drawn. -/
 def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Screen := Id.run do
   if rc.w < 6 || rc.h < 3 then return scr
   let mut scr := scr
@@ -240,13 +260,21 @@ def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Scr
   -- a line wider than the box: shortened in the middle, never clipped silently
   let fit (ln : String) : String :=
     if listWidth ln.toList ≤ rc.w - 4 then ln else QuitRule.shortenMiddle (rc.w - 4) ln
+  -- the rows of the list: fitted together, so that no two items are drawn alike
+  let span := d.listSpan
+  let rowsOfList := d.fitList (rc.w - 4)
   for i in [0:rowsFor] do
-    let ln := d.body.getD (top + i) ""
-    -- a body line below the last row shown: that row says so
-    let ln := if !gui && i + 1 == rowsFor && top + i + 1 < d.body.size then
-        (if listWidth ln.toList + 1 ≤ rc.w - 4 then ln ++ "…" else ellipsize ln (rc.w - 5))
-      else fit ln
-    scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) ln th.popup (rc.w - 4)
+    let idx := top + i
+    let ln := d.body.getD idx ""
+    let inList := span.any fun (s, k) => s ≤ idx && idx < s + k
+    let ln? : Option String :=
+      if inList then rowsOfList.bind fun rs => rs[idx - (span.map (·.1)).getD 0]?
+      -- a body line below the last row shown: that row says so
+      else if !gui && i + 1 == rowsFor && idx + 1 < d.body.size then
+        some (if listWidth ln.toList + 1 ≤ rc.w - 4 then ln ++ "…" else ellipsize ln (rc.w - 5))
+      else some (fit ln)
+    if let some ln := ln? then
+      scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) ln th.popup (rc.w - 4)
   if d.hintRows == 1 && rc.h ≥ 4 then
     scr := scr.putStr (rc.y + rc.h - 3) (rc.x + 2) (fit d.hint) th.popup (rc.w - 4)
   let ls := d.buttonLabels

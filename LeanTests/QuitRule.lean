@@ -42,6 +42,12 @@ def tabNamed (n : String) : EditorDoc :=
   ({ buf, doc := { path := s!"/p/{n}", finalNewline := nl, existed := true, dirty := true } } :
     EditorDoc).withLang
 
+/-- The unsaved tab of the file at `path`. -/
+def tabAt (path : String) : EditorDoc :=
+  let (buf, nl) := Document.parse "a\n"
+  ({ buf, doc := { path, finalNewline := nl, existed := true, dirty := true } } :
+    EditorDoc).withLang
+
 /-- The unsaved tab of the single-tab cases. -/
 def tab : EditorDoc := tabNamed "a.lean"
 
@@ -459,6 +465,155 @@ def labelEdgeChecks (check : Check) : IO Unit := do
   check "quit dialog 40×24: its buttons fit, all three drawn"
     (rs2.any fun r => (r.splitOn "[Save All] [Discard] [Cancel]").length == 2) s!"{rs2}"
 
+/-- The text of the cells `[x, x + w)` of row `r` of `scr` as drawn (a wide glyph once, its
+continuation cell skipped), its trailing blanks dropped: two rows that differ only in trailing
+blanks look the same. -/
+def cellText (scr : Ideil.Term.Screen) (r x w : Nat) : String :=
+  let cs := (List.range w).filterMap fun c =>
+    let cell := scr.get r (x + c)
+    if cell.cont then none else some cell.ch
+  (String.ofList cs).trimAsciiEnd.toString
+
+/-- The quit dialog of unsaved files at `paths` in a terminal of `cols × rows`, as the reducer opens
+it (`Command.quit`, `fitListHint`), drawn by the view's own function (`drawDialog`) on a blank
+screen: the text of each row of its list that the box shows (`""` for a row it leaves blank), and
+whether the dialog is `Dialog.tooSmall`. -/
+def drawnListRows (paths : Array String) (cols rows : Nat) : Array String × Bool := Id.run do
+  let st : State := { docs := paths.map tabAt, active := 0, cols, rows,
+                      tree := { root := "/", cwd := "/" } }
+  let q := (Command.quit.run st).1.fitListHint
+  let some d0 := q.dialog? | return (#[], false)
+  let d := d0.offered cols rows
+  let rc := d.rect cols rows
+  let scr := drawDialog (Ideil.Term.Screen.blank cols rows) q d0
+  let some (s, k) := d.listSpan | return (#[], d0.tooSmall cols rows)
+  let shown := d.bodyRows rc
+  let rs := ((List.range k).filter (s + · < shown)).map fun j =>
+    cellText scr (rc.y + 1 + s + j) (rc.x + 2) (rc.w - min rc.w 4)
+  return (rs.toArray, d0.tooSmall cols rows)
+
+/-- The families of distinct paths of `drawnApartProperty`: the generated families of
+`labelProperty` (`genName`); two long names that differ in one character in the middle, for each
+of a letter, a wide character, a code (`⟨U+200B⟩`), a combining mark and a space; names that
+differ only in a code inside long runs of codes, which no shortened row can show (the numbered
+rows); one file name in folders that differ in the middle; and names that differ only in
+trailing spaces, U+2800, a private-use character or a repeated combining mark. -/
+def apartFamilies : Array (Array String) := Id.run do
+  let rep (t : String) (k : Nat) := String.join (List.replicate k t)
+  let mut out : Array (Array String) := #[]
+  for seed in [0:24] do
+    out := out.push ((List.range (2 + seed % 5)).map (genName seed)).toArray
+  for x in ["X", "漢", "\u200B", "e\u0301", " "] do
+    out := out.push #[s!"/p/{rep "a" 20}{x}{rep "b" 30}.lean", s!"/p/{rep "a" 20}Y{rep "b" 30}.lean"]
+  out := out.push #[s!"/p/{rep "\u200B" 12}A{rep "\u200C" 12}.lean",
+    s!"/p/{rep "\u200B" 12}B{rep "\u200C" 12}.lean",
+    s!"/p/{rep "\u200B" 12}\u2060{rep "\u200C" 12}.lean"]
+  out := out.push #[s!"/w/{rep "d" 40}1{rep "e" 40}/a.lean", s!"/w/{rep "d" 40}2{rep "e" 40}/a.lean",
+    "/w/a.lean"]
+  out := out.push #["/p/a.lean", "/p/a.lean ", "/p/a.lean  ", "/p/ a.lean"]
+  out := out.push #["/p/a b.lean", "/p/a\u2800b.lean", "/p/a\uE000b.lean", "/p/a\uE001b.lean",
+    "/p/a\u1680b.lean"]
+  out := out.push #["/p/e\u0301.lean", "/p/e\u0301\u0301.lean", "/p/e.lean",
+    "/p/e\u0301\u0300.lean", "/p/e\u0300\u0301.lean"]
+  return out
+
+/-- What the terminal draws for the list of the quit dialog, for every family of distinct paths
+(`apartFamilies`), at every terminal width from 8 columns (the narrowest box `Dialog.draw` draws)
+to 80 (past the widest box a list needs), with rows for the whole list and with 9 rows (a list that
+scrolls): no two rows of the list are drawn alike, and when the dialog is not too small, every row
+of the list that the box shows is drawn. The first failure, if any. -/
+def drawnApartProperty : Option String := Id.run do
+  for paths in apartFamilies do
+    for cols in [8:81] do
+      for rows in [paths.size + 10, 9] do
+        let (rs, small) := drawnListRows paths cols rows
+        let drawnRows := rs.filter (!·.isEmpty)
+        for i in [0:drawnRows.size] do
+          for j in [i + 1:drawnRows.size] do
+            if drawnRows[i]! == drawnRows[j]! then
+              return some s!"{cols}×{rows} {paths}: two rows drawn as {drawnRows[i]!}"
+        if !small && drawnRows.size != rs.size then
+          return some s!"{cols}×{rows} {paths}: a row of the list left blank {rs}"
+  return none
+
+/-- What the GUI draws for the list of the quit dialog of unsaved files at `paths`, with its body
+text `tw` points wide (`PxDialog.bodyLines`, the default metrics): the text of each line drawn for
+a row of the list, or `none` when a row of the list took other than one line. -/
+def pxListRows (paths : Array String) (tw : Nat) : Option (Array String) := Id.run do
+  let st : State := { docs := paths.map tabAt, active := 0, cols := 100, rows := 40,
+                      tree := { root := "/", cwd := "/" } }
+  let some d := (Command.quit.run st).1.dialog? | return none
+  let some (s, k) := d.listSpan | return none
+  let m : UiMetrics := {}
+  let lines := PxDialog.bodyLines m d tw
+  let head : Dialog := { d with body := d.body.extract 0 s }
+  let tail : Dialog := { d with body := d.body.extract (s + k) d.body.size, listLead := none }
+  let pre := (PxDialog.bodyLines m head tw).size
+  let post := (PxDialog.bodyLines m tail tw).size
+  if lines.size != pre + k + post then return none
+  return some ((lines.extract pre (pre + k)).map fun v => String.join (v.toList.map (·.2)))
+
+/-- What the GUI draws for the list of the quit dialog, for every family of distinct paths
+(`apartFamilies`) and every body width from 60 points to 400 (its body is 396 points wide in the
+480-point box): each row of the list is one line, and no two are drawn alike. Among the families,
+a name with a space and the same name without it (`/w/p…p q.lean`, `/w/p…pq.lean`), which a wrap
+at 230 points draws as the same two lines. The first failure, if any. -/
+def pxApartProperty : Option String := Id.run do
+  let p := String.ofList (List.replicate 30 'p')
+  let fams := apartFamilies.push #[s!"/w/{p} q.lean", s!"/w/{p}q.lean"]
+  for paths in fams do
+    for tw in [60:401] do
+      match pxListRows paths tw with
+      | none => return some s!"{tw} pt {paths}: a row of the list took other than one line"
+      | some rs =>
+        for i in [0:rs.size] do
+          for j in [i + 1:rs.size] do
+            if rs[i]! == rs[j]! then
+              return some s!"{tw} pt {paths}: two rows drawn as {rs[i]!}"
+  return none
+
+/-- The rows of a list drawn where they cannot be told apart by a shortened name: the reviewer's
+two names that differ in the middle in a 40-column terminal, the numbered rows of names that
+differ only in a code inside runs of codes, a box too narrow for any row, and the property over
+generated families in the terminal and in the GUI. -/
+def drawnApartChecks (check : Check) : IO Unit := do
+  let rep (t : String) (k : Nat) := String.join (List.replicate k t)
+  let pair := #[s!"/p/{rep "a" 20}X{rep "b" 30}.lean", s!"/p/{rep "a" 20}Y{rep "b" 30}.lean"]
+  let (rs, small) := drawnListRows pair 40 24
+  check "quit dialog 40×24: two names that differ in the middle are drawn as two different rows \
+    that show the difference"
+    (!small && rs.size == 2 && rs[0]! != rs[1]! && (rs[0]!.splitOn "aX").length == 2 &&
+      (rs[1]!.splitOn "aY").length == 2 && rs.all (·.endsWith ".lean")) s!"{rs}"
+  let codes := #[s!"/p/{rep "\u200B" 12}A{rep "\u200C" 12}.lean",
+    s!"/p/{rep "\u200B" 12}B{rep "\u200C" 12}.lean"]
+  let (rc, smallC) := drawnListRows codes 40 24
+  check "quit dialog 40×24: two names that differ after a run of codes are drawn apart, the \
+    difference shown first" (!smallC && rc.size == 2 && rc[0]!.startsWith "  …A" &&
+      rc[1]!.startsWith "  …B") s!"{rc}"
+  let wide := #["  ⟨U+200B⟩⟨U+200C⟩⟨U+200C⟩.lean", "  ⟨U+2060⟩⟨U+200C⟩⟨U+200C⟩.lean"]
+  let nr := fitRows widthOf 14 wide
+  check "fitRows: rows that differ only in a code wider than the room are numbered"
+    (match nr with
+      | some #[a, b] => a != b && a.startsWith "  1. " && b.startsWith "  2. " &&
+          cols a ≤ 14 && cols b ≤ 14
+      | _ => false) s!"{nr}"
+  check "fitRows: no rows when the box cannot hold a number and …"
+    (fitRows widthOf 3 #["  aaaa", "  bbbb"] == none &&
+      fitRows widthOf 10 #["  a", "  b"] == some #["  a", "  b"]) ""
+  let labelsApart := apartFamilies.filter fun ps =>
+    let ls := labels ps
+    (List.range ps.size).any fun i => (List.range ps.size).any fun j =>
+      i < j && ps[i]! != ps[j]! && ls[i]! == ls[j]!
+  check "labels: distinct paths get distinct labels, also where codes leave no room for context"
+    labelsApart.isEmpty s!"{labelsApart.map labels}"
+  let prop := drawnApartProperty
+  check "quit dialog: no two rows of the list drawn alike at any width from 8 to 80 columns, \
+    every row shown unless the dialog says it is too small (generated families of names)"
+    prop.isNone (prop.getD "")
+  let pxProp := pxApartProperty
+  check "GUI quit dialog: each row of the list is one line, no two drawn alike at any body width \
+    from 60 to 400 points (generated families of names)" pxProp.isNone (pxProp.getD "")
+
 /-- The characters that show as nothing (or as another one) in a name, each with a word for a
 check's name: zero-width, joiners, the word joiner, the byte order mark, the soft hyphen, the bidi
 marks, variation selectors, a tag, the combining grapheme joiner, a musical format character. -/
@@ -553,10 +708,16 @@ def rewritten : Array Char := Id.run do
   return out
 
 /-- What the two display paths draw for the label text `t`: the pixel chrome
-(`Term.Screen.safeText`) and the cells of the terminal (`Term.Screen.safeChar` on each
-character). -/
+(`Term.Screen.safeText`) and the cells of the terminal (`Term.Screen.putStr` on a row as wide as
+`t`, which shows each character as `safeChar` does and drops a character of zero width; a wide
+glyph read once). -/
 def drawn (t : String) : String × String :=
-  (Ideil.Term.Screen.safeText t, t.map Ideil.Term.Screen.safeChar)
+  let w := Ideil.Term.listWidth t.toList
+  let scr := (Ideil.Term.Screen.blank (w + 1) 1).putStr 0 0 t
+  let cells := (List.range w).filterMap fun c =>
+    let cell := scr.get 0 c
+    if cell.cont then none else some cell.ch
+  (Ideil.Term.Screen.safeText t, String.ofList cells)
 
 /-- The visible form of a name is what the display draws, and two different names are drawn
 differently:
@@ -584,7 +745,7 @@ def visibleNameChecks (check : Check) : IO Unit := do
     let v := vn (Char.ofNat n).toString
     if drawn v != (v, v) then changedByDisplay := changedByDisplay.push n
   check "visible names: the display draws each character of the visible form of every code point \
-    as itself" changedByDisplay.isEmpty
+    as itself, none dropped" changedByDisplay.isEmpty
     s!"{changedByDisplay.toList.take 8 |>.map (Ideil.Core.Invisible.code ∘ Char.ofNat)}"
   let pairs := #[("an emoji pair with U+200D", "👨\u200D👩", "👨▯👩"),
     ("a Persian pair with U+200C", "\u0645\u200C\u062E", "\u0645▯\u062E"),
@@ -595,20 +756,44 @@ def visibleNameChecks (check : Check) : IO Unit := do
   check "visible names: a joiner or a selector inside a sequence is drawn differently from the \
     character ▯" same.isEmpty s!"{same.map fun (w, a, _) => (w, vn a)}"
   let shown := #[("an emoji family", "👨\u200D👩\u200D👧", "👨⟨U+200D⟩👩⟨U+200D⟩👧"),
-    ("a keycap", "#\uFE0F\u20E3", "#⟨U+FE0F⟩\u20E3"),
+    ("a keycap", "#\uFE0F\u20E3", "#⟨U+FE0F⟩⟨U+20E3⟩"),
     ("a Persian word with U+200C", "\u0645\u06CC\u200C\u062E", "\u0645\u06CC⟨U+200C⟩\u062E"),
     ("a right-to-left override", "\u202Eabc", "⟨U+202E⟩abc"),
     ("the placeholder itself", "a▯b", "a▯b"), ("a flag", "🇫🇷", "🇫🇷"),
-    ("a composed é", "caf\u00E9", "caf\u00E9"), ("a decomposed é", "cafe\u0301", "cafe\u0301")]
+    ("a composed é", "caf\u00E9", "caf\u00E9"),
+    ("a decomposed é", "cafe\u0301", "cafe⟨U+0301⟩"),
+    ("a repeated mark", "e\u0301\u0301", "e⟨U+0301⟩⟨U+0301⟩"),
+    ("a Devanagari vowel sign", "\u0915\u0941", "\u0915⟨U+0941⟩"),
+    ("a space at the end", "a.lean ", "a.lean⟨U+0020⟩"), ("a space at the start", " a", "⟨U+0020⟩a"),
+    ("two spaces", "a  b", "a⟨U+0020⟩⟨U+0020⟩b"), ("a space after a /", "p/ a", "p/⟨U+0020⟩a"),
+    ("a space before a /", "p /a", "p⟨U+0020⟩/a"), ("one space between letters", "a b", "a b"),
+    ("U+2800 braille blank", "a\u2800b", "a⟨U+2800⟩b"),
+    ("U+FFFC object replacement", "a\uFFFCb", "a⟨U+FFFC⟩b"),
+    ("a private-use character", "a\uE000b", "a⟨U+E000⟩b"),
+    ("a private-use character of plane 16", s!"a{Char.ofNat 0x10FFFD}b", "a⟨U+10FFFD⟩b"),
+    ("an unassigned code point", "a\u0378b", "a⟨U+0378⟩b"),
+    ("a noncharacter", "a\uFDD0b", "a⟨U+FDD0⟩b")]
   let wrong := shown.filter fun (_, t, want) => vn t != want
   check "visible names: every invisible, bidirectional or rewritten character is written as its \
     code, and every other character stays as it is" wrong.isEmpty
     s!"{wrong.map fun (w, t, _) => (w, vn t)}"
+  -- every code point that the cells drop, that draws on its base, that no font draws as itself,
+  -- or that the fonts draw as an empty glyph
+  let mut alike := #[]
+  for n in [0:0x110000] do
+    if n ≥ 0xD800 && n ≤ 0xDFFF then continue
+    let c := Char.ofNat n
+    if Ideil.Term.charWidth c == 0 || CharClass.isMark c || CharClass.isUnassignedOrPrivate c ||
+        Ideil.Core.Invisible.blankGlyph c then
+      if vn c.toString != s!"⟨{Ideil.Core.Invisible.code c}⟩" then alike := alike.push n
+  check "visible names: every code point of zero width, every combining mark, every unassigned, \
+    noncharacter or private-use code point and every blank glyph is written as its code"
+    alike.isEmpty s!"{alike.toList.take 8 |>.map (Ideil.Core.Invisible.code ∘ Char.ofNat)}"
   -- drawn one to one: every name of up to three characters of the alphabet
   let abc : Array Char := #['a', '1', '#', ' ', '\u0645', '\u062E', '\u200C', '\u200D',
     '\u200B', '\uFE0F', '\uFE0E', '\u20E3', '\u202E', Char.ofNat 0x1F468, '⟨', 'U', '+',
     '0', 'C', '⟩', '▯', '⇄', '␣', '\uFFFD', '␇', '\u0007', '\t', '\u00A0', '\u0085',
-    '\u200A']
+    '\u200A', '/', '\u0301', '\u2800', '\uE000', '\uE001']
   let mut names : Array String := #[""]
   let mut all : Array String := #[]
   for _ in [0:3] do
@@ -646,6 +831,7 @@ def run (check : Check) : IO Unit := do
   sizeChecks check
   labelChecks check
   labelEdgeChecks check
+  drawnApartChecks check
   invisibleLabelChecks check
   visibleNameChecks check
 
