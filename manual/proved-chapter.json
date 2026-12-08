@@ -1771,7 +1771,7 @@
      "statement":
      "IdeilProofs.Project.Serve.resolvePath_no_dotdot (t : String) (segs : List String) (dirSlash : Bool)\n  (h :\n    Ideil.Project.Serve.resolvePath t = Ideil.Project.Serve.Resolved.file segs ∨\n      Ideil.Project.Serve.resolvePath t = Ideil.Project.Serve.Resolved.dir segs dirSlash) :\n  ¬\"..\" ∈ segs",
      "name": "IdeilProofs.Project.Serve.resolvePath_no_dotdot",
-     "line": 50,
+     "line": 51,
      "kind": "theorem",
      "doc":
      "The path resolution of the server never gives a `..` segment. For each request target, a\nresolved file or directory has no `..` segment. This statement does not say that the file that the\nserver opens is in its root. That is a property of `respond` over its file system\n(`respond_reads_inside`), not a property of the path alone.",
@@ -1781,7 +1781,7 @@
      "statement":
      "IdeilProofs.Project.Serve.resolvePath_segments (t : String) (segs : List String) (dirSlash : Bool)\n  (h :\n    Ideil.Project.Serve.resolvePath t = Ideil.Project.Serve.Resolved.file segs ∨\n      Ideil.Project.Serve.resolvePath t = Ideil.Project.Serve.Resolved.dir segs dirSlash)\n  (x : String) : x ∈ segs → x ≠ \"..\" ∧ x ≠ \".\" ∧ x ≠ \"\" ∧ ¬'\\\\' ∈ String.toList x",
      "name": "IdeilProofs.Project.Serve.resolvePath_segments",
-     "line": 71,
+     "line": 72,
      "kind": "theorem",
      "doc":
      "No segment of a resolved file or directory is `..`, `.` or empty, and no segment holds a\nbackslash. Thus the segments that `respond` joins under the root are plain names.",
@@ -1791,7 +1791,7 @@
      "statement":
      "IdeilProofs.Project.Serve.resolvePath_nul (t p : String)\n  (hs :\n    String.startsWith (List.headD (String.splitOn (List.headD (String.splitOn t \"?\") \"\") \"#\") \"\")\n        \"/\" =\n      Bool.true)\n  (hd :\n    Ideil.Core.Url.percentDecode\n        (List.headD (String.splitOn (List.headD (String.splitOn t \"?\") \"\") \"#\") \"\") =\n      Option.some p)\n  (hn : String.contains p '\\x00' = Bool.true) :\n  Ideil.Project.Serve.resolvePath t = Ideil.Project.Serve.Resolved.forbidden",
      "name": "IdeilProofs.Project.Serve.resolvePath_nul",
-     "line": 101,
+     "line": 102,
      "kind": "theorem",
      "doc":
      "The server refuses (`.forbidden`) a target whose path is absolute and whose percent-decoded\nform holds a NUL. The position of the NUL has no effect.",
@@ -1801,14 +1801,15 @@
      ["Ideil.Project.Serve.inside",
       "Ideil.Project.Serve.respond",
       "IdeilProofs.Project.Serve.servedRoots",
-      "IdeilProofs.Project.Serve.traceFS"],
+      "IdeilProofs.Project.Serve.traceFS",
+      "Ideil.Project.Serve.Reply.file?"],
      "statement":
-     "IdeilProofs.Project.Serve.respond_reads_inside (real : System.FilePath → Option System.FilePath)\n  (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)\n  (site : Ideil.Project.Serve.Site) (req : Ideil.Project.Serve.Request)\n  (log : List System.FilePath) :\n  ∃ reads,\n    Prod.snd\n          (StateT.run\n            (Ideil.Project.Serve.respond (IdeilProofs.Project.Serve.traceFS real kind bytes) site\n              req)\n            log) =\n        reads ++ log ∧\n      ∀ (p : System.FilePath),\n        p ∈ reads →\n          ∃ r,\n            r ∈ IdeilProofs.Project.Serve.servedRoots site ∧\n              Ideil.Project.Serve.inside r p = Bool.true",
+     "IdeilProofs.Project.Serve.respond_reads_inside (real : System.FilePath → Option System.FilePath)\n  (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)\n  (site : Ideil.Project.Serve.Site) (req : Ideil.Project.Serve.Request)\n  (log : List System.FilePath) :\n  ∃ reads,\n    Prod.snd\n          (StateT.run\n            (Ideil.Project.Serve.respond (IdeilProofs.Project.Serve.traceFS real kind bytes) site\n              req)\n            log) =\n        reads ++ log ∧\n      (∀ (p : System.FilePath),\n          p ∈ reads →\n            ∃ r,\n              r ∈ IdeilProofs.Project.Serve.servedRoots site ∧\n                Ideil.Project.Serve.inside r p = Bool.true) ∧\n        ∀ (p : System.FilePath),\n          Ideil.Project.Serve.Reply.file?\n                (Prod.fst\n                  (StateT.run\n                    (Ideil.Project.Serve.respond (IdeilProofs.Project.Serve.traceFS real kind bytes)\n                      site req)\n                    log)) =\n              Option.some p →\n            ∃ r,\n              r ∈ IdeilProofs.Project.Serve.servedRoots site ∧\n                Ideil.Project.Serve.inside r p = Bool.true",
      "name": "IdeilProofs.Project.Serve.respond_reads_inside",
-     "line": 194,
+     "line": 232,
      "kind": "theorem",
      "doc":
-     "Take any file system and any request. The links of the file system can go to any location,\nthus `real` is any function. Then each file that `respond` reads is at a real path in one of the\nroots that the site serves (`servedRoots`). These are its root and the roots of the mounted sites.\nThe read occurs only after `locate` resolved the path and `inside` accepted it against the root\nthat `mountOf` selected. This statement does not say from which mount a path below\n`/<token>/<name>/` reads.",
+     "Take any file system and any request. The links of the file system can go to any location,\nthus `real` is any function. Then each file that `respond` reads (its size or its bytes) is at a\nreal path in one of the roots that the site serves (`servedRoots`), and so is the file whose bytes\nthe answer sends (`Reply.file?`). These are its root and the roots of the mounted sites. The read\noccurs only after `locate` resolved the path and `inside` accepted it against the root that\n`mountOf` selected. This statement does not say from which mount a path below\n`/<token>/<name>/` reads.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
      "about": ["Ideil.Project.Serve"]},
     {"subjects":
@@ -1818,7 +1819,7 @@
      "statement":
      "IdeilProofs.Project.Serve.respond_unadmitted (real : System.FilePath → Option System.FilePath)\n  (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)\n  (site : Ideil.Project.Serve.Site) (req : Ideil.Project.Serve.Request) (log : List System.FilePath)\n  (h : Ideil.Project.Serve.admitted site req = Bool.false) :\n  Prod.snd\n      (StateT.run\n        (Ideil.Project.Serve.respond (IdeilProofs.Project.Serve.traceFS real kind bytes) site req)\n        log) =\n    log",
      "name": "IdeilProofs.Project.Serve.respond_unadmitted",
-     "line": 210,
+     "line": 251,
      "kind": "theorem",
      "doc":
      "A request that the server does not admit reads nothing. Such a request has a `Host` other than\nthe host of the server, a foreign `Origin`, or `Sec-Fetch-Site: cross-site`.",
@@ -1828,7 +1829,7 @@
      "statement":
      "IdeilProofs.Project.Serve.stripToken_empty (target : String) :\n  Ideil.Project.Serve.stripToken \"\" target = Option.none",
      "name": "IdeilProofs.Project.Serve.stripToken_empty",
-     "line": 218,
+     "line": 259,
      "kind": "theorem",
      "doc":
      "A server without a token serves no target, because each path must start with the token.",
@@ -1838,7 +1839,7 @@
      "statement":
      "IdeilProofs.Project.Serve.encodeSegment_wellEncoded (s : String) :\n  IdeilProofs.Project.Serve.wellEncoded (String.toList (Ideil.Project.Serve.encodeSegment s)) =\n    Bool.true",
      "name": "IdeilProofs.Project.Serve.encodeSegment_wellEncoded",
-     "line": 299,
+     "line": 340,
      "kind": "theorem",
      "doc":
      "`encodeSegment` writes only unreserved characters and `%XX` escapes. Thus, for each name, a\nsegment of a redirect holds no `/`, `?`, `#`, space or control character.",
@@ -1847,7 +1848,7 @@
    "source": "proofs/IdeilProofs/Project/Serve.lean",
    "module": "IdeilProofs.Project.Serve",
    "body":
-   "These are properties of `Ideil.Project.Serve`, the in-process server of the manual and of the\nblueprint sites:\n\n* The path resolution of a request target gives only plain segments.\n* Take any file system that stands in for the disk. The server reads a file only at a real path\n  in the real path of a root that it serves. This is its root, or the root of a mounted site.\n* The server reads nothing for a request that it does not admit.\n* The path segments of a redirect are percent-encoded to unreserved characters and `%XX`.\n\nThe file system is a parameter of `respond` (`FS`). The theorems are true for each model of it,\nwith links at any location. They do not cover two items. The first is that `FS.disk.realPath` is\n`realpath(3)` (the C library). The second is a link that is put into the real path between the\ncheck and the read.\n\n## Main statements\n\n* `IdeilProofs.Project.Serve.resolvePath_no_dotdot`: a resolved file or directory has no `..`\n  segment.\n* `IdeilProofs.Project.Serve.resolvePath_segments`: no resolved segment is `..`, `.` or empty, and\n  no resolved segment holds a backslash.\n* `IdeilProofs.Project.Serve.resolvePath_nul`: the server refuses a target whose decoded path holds\n  a NUL.\n* `IdeilProofs.Project.Serve.respond_reads_inside`: each file that `respond` reads is at a real\n  path in a root that the site serves.\n* `IdeilProofs.Project.Serve.respond_unadmitted`: a request with a foreign `Host` or `Origin`, or a\n  request sent cross-site, reads nothing.\n* `IdeilProofs.Project.Serve.stripToken_empty`: without a token, the server serves no target.\n* `IdeilProofs.Project.Serve.encodeSegment_wellEncoded`: `encodeSegment` writes only unreserved\n  characters and `%XX` escapes."},
+   "These are properties of `Ideil.Project.Serve`, the in-process server of the manual and of the\nblueprint sites:\n\n* The path resolution of a request target gives only plain segments.\n* Take any file system that stands in for the disk. The server reads a file, and sends a file in\n  its answer, only at a real path in the real path of a root that it serves. This is its root, or\n  the root of a mounted site.\n* The server reads nothing for a request that it does not admit.\n* The path segments of a redirect are percent-encoded to unreserved characters and `%XX`.\n\nThe file system is a parameter of `respond` (`FS`). The theorems are true for each model of it,\nwith links at any location. They do not cover two items. The first is that `FS.disk.realPath` is\n`realpath(3)` (the C library). The second is a link that is put into the real path between the\ncheck and the read.\n\n## Main statements\n\n* `IdeilProofs.Project.Serve.resolvePath_no_dotdot`: a resolved file or directory has no `..`\n  segment.\n* `IdeilProofs.Project.Serve.resolvePath_segments`: no resolved segment is `..`, `.` or empty, and\n  no resolved segment holds a backslash.\n* `IdeilProofs.Project.Serve.resolvePath_nul`: the server refuses a target whose decoded path holds\n  a NUL.\n* `IdeilProofs.Project.Serve.respond_reads_inside`: each file that `respond` reads, and the file\n  whose bytes its answer sends, is at a real path in a root that the site serves.\n* `IdeilProofs.Project.Serve.respond_unadmitted`: a request with a foreign `Host` or `Origin`, or a\n  request sent cross-site, reads nothing.\n* `IdeilProofs.Project.Serve.stripToken_empty`: without a token, the server serves no target.\n* `IdeilProofs.Project.Serve.encodeSegment_wellEncoded`: `encodeSegment` writes only unreserved\n  characters and `%XX` escapes."},
   {"title": "Theme names in theme files",
    "theorems":
    [{"subjects": ["Ideil.Project.ThemeFile.cleanName", "Ideil.Project.ThemeFile.hostileChar"],

@@ -156,7 +156,7 @@ IdeilProofs.Project.Serve.encodeSegment_wellEncoded	Ideil.Project.Serve.encodeSe
 IdeilProofs.Project.Serve.resolvePath_no_dotdot	Ideil.Project.Serve.resolvePath
 IdeilProofs.Project.Serve.resolvePath_nul	Ideil.Core.Url.percentDecode Ideil.Project.Serve.resolvePath
 IdeilProofs.Project.Serve.resolvePath_segments	Ideil.Project.Serve.resolvePath
-IdeilProofs.Project.Serve.respond_reads_inside	Ideil.Project.Serve.inside Ideil.Project.Serve.respond IdeilProofs.Project.Serve.servedRoots IdeilProofs.Project.Serve.traceFS
+IdeilProofs.Project.Serve.respond_reads_inside	Ideil.Project.Serve.inside Ideil.Project.Serve.respond IdeilProofs.Project.Serve.servedRoots IdeilProofs.Project.Serve.traceFS Ideil.Project.Serve.Reply.file?
 IdeilProofs.Project.Serve.respond_unadmitted	Ideil.Project.Serve.admitted Ideil.Project.Serve.respond IdeilProofs.Project.Serve.traceFS
 IdeilProofs.Project.Serve.stripToken_empty	Ideil.Project.Serve.stripToken
 IdeilProofs.Project.ThemeFile.cleanName_length_le	Ideil.Project.ThemeFile.cleanName Ideil.Project.ThemeFile.maxName
