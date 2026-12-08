@@ -105,13 +105,13 @@ pin IdeilManual.Figures.Proofs.mark 3833752252
 pin IdeilManual.Figures.Proofs.note 1091484421
 pin IdeilManual.Figures.fontFamily 2014649689
 figure IdeilManual.Figures.Proofs.permitsFigure
-theorem IdeilManual.Figures.Proofs.permitsFigure_spec 1684332776
+theorem IdeilManual.Figures.Proofs.permitsFigure_spec 339428746
 pin Ideil.UI.Effect.runsFolderCode 2544346087
 pin Ideil.UI.Trust.permits 780206385
 pin Ideil.UI.instBEqTrust 1762783833
 pin Ideil.UI.instBEqTrust.beq 1065631538
 pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
-pin IdeilManual.Figures.Proofs.effects 4271442451
+pin IdeilManual.Figures.Proofs.effects 3179915434
 pin IdeilManual.Figures.Proofs.mark 3833752252
 pin IdeilManual.Figures.Proofs.permitTrusts 3701110073
 pin IdeilManual.Figures.Proofs.permitsDiagram 2563428487

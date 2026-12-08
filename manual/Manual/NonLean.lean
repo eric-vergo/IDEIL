@@ -3665,7 +3665,7 @@ file := "Test-suites-and-harness"
   `pty/pexpect/pyte/unittest` stack of Python.
 
   License: Apache-2.0. The file defines `RawLog`, `CrashTest`, `StderrLogTest`,
-  `NoSettingsRecoveryTest`.
+  `NoSettingsRecoveryTest`, `made_in`, `MadeInTest`.
 
 : `tests/pty/test_hot_exit.py` (code)
 

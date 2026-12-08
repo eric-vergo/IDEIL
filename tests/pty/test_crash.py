@@ -511,6 +511,7 @@ def made_in(root, before, name, pids):
     recovery folder's place `ideil-recover` are read, each two levels deep, so another run that
     works in `root` at the same time does not count."""
     def ours(n):
+        """True if the name `n` is one only the apps of `pids` give."""
         return n == name or any(re.search(r"(?:^|-)%d(?:[-.]|$)" % p, n) for p in pids)
     hits = []
     for n in sorted((set(os.listdir(root)) - before) | {"ideil-recover"}):
