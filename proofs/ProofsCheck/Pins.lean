@@ -186,6 +186,7 @@ def externs : Array (String × String) := #[
   ("IdeilGui.Native.rlMonoBase", "ideil_gui_mono_base_x100"),
   ("IdeilGui.Native.rlMouse", "ideil_gui_mouse"),
   ("IdeilGui.Native.rlOpenPoll", "ideil_gui_open_poll"),
+  ("IdeilGui.Native.rlPaceLink", "ideil_gui_pace_link"),
   ("IdeilGui.Native.rlPickPath", "ideil_gui_pick_path"),
   ("IdeilGui.Native.rlPoll", "ideil_gui_poll"),
   ("IdeilGui.Native.rlPollEvents", "ideil_gui_poll_events"),
