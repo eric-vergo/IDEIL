@@ -38,22 +38,27 @@ def run (check : Check) : IO Unit := do
     { doc := { path := s!"/w/{n}", dirty },
       buf := Buffer.ofString "theorem t : True := by\n  trivial" }
   let dirtyGui : State := { docs := #[mk "a.lean" true], cols := 120, rows := 30, isGui := true }
-  -- Cmd-Q goes through the app menu (a key equivalent): it comes back as the key, so
-  -- the second one confirms; Quit chosen twice with the mouse quits too; the TUI is unchanged
+  -- Cmd-Q goes through the app menu (a key equivalent): it comes back as the key. A quit request
+  -- never answers the quit question: a second Cmd-Q, Quit chosen again with the mouse and a second
+  -- Ctrl-Q in the TUI leave it open; its Discard (Tab, Enter) quits
   let qKey := Menu.eventOf (menuId .quit ||| Menu.keyFlag)
   check "menu key equivalent Cmd-Q is the key again"
     (qKey == some (.key (.ctrl 'q') gcmd)) s!"{repr qKey}"
   let (q2, c2) := evs dirtyGui [qKey.get!, qKey.get!]
-  check "GUI: Cmd-Q twice on a dirty tab quits" (c2.contains .quit)
+  check "GUI: Cmd-Q twice on a dirty tab leaves the quit question open"
+    (!c2.contains .quit && q2.mode == .confirmQuit && q2.dialog?.isSome)
     s!"{q2.message} {repr c2}"
+  let (_, cd) := evs q2 [.key .tab {}, .key .enter {}]
+  check "GUI: … and its Discard quits" (cd.contains .quit) s!"{repr cd}"
   let mq := Menu.eventOf (menuId .quit)
-  let (_, cm) := evs dirtyGui [mq.get!, mq.get!]
-  check "GUI: IDEiL > Quit chosen twice quits"
-    (mq == some (.app (.command .quit)) && cm.contains .quit) s!"{repr cm}"
+  let (m2, cm) := evs dirtyGui [mq.get!, mq.get!]
+  check "GUI: IDEiL > Quit chosen twice leaves the quit question open"
+    (mq == some (.app (.command .quit)) && !cm.contains .quit && m2.dialog?.isSome) s!"{repr cm}"
   let (t1, tc1) := evs { dirtyGui with isGui := false } [.key (.ctrl 'q'), .key (.ctrl 'q')]
   let (t0, _) := evs { dirtyGui with isGui := false } [.key (.ctrl 'q')]
-  check "TUI: Ctrl-Q prompts, Ctrl-Q again quits (unchanged)"
-    (t0.mode == .confirmQuit && tc1.contains .quit && t1.mode == .confirmQuit) t0.message
+  check "TUI: Ctrl-Q prompts, Ctrl-Q again leaves the question open"
+    (t0.mode == .confirmQuit && !tc1.contains .quit && t1.mode == .confirmQuit &&
+      t1.dialog?.isSome) t0.message
   -- the close prompt: Close Tab again from the menu (mouse) closes
   let two : State := { docs := #[mk "a.lean" true, mk "b.lean" false], cols := 120, rows := 30,
                        isGui := true }
@@ -207,11 +212,13 @@ def run (check : Check) : IO Unit := do
   -- a running command makes Quit ask, and the prompt says so
   let busy := clean.setTerm { clean.term with alive := true, busy := true }
   let (b1, bc1) := update busy (.key (.ctrl 'q') gcmd)
-  let (_, bc2) := update b1 (.key (.ctrl 'q') gcmd)
+  let (b2, bc2) := update b1 (.key (.ctrl 'q') gcmd)
+  let (_, bc3) := update b2 (.key .tab {})
+  let (_, bc4) := update (update b2 (.key .tab {})).1 (.key .enter {})
   check "quit asks while a terminal command runs"
     (b1.mode == .confirmQuit && bc1.isEmpty &&
       (b1.message.splitOn "running in the terminal").length == 2 &&
-     bc2.contains .quit) b1.message
+     !bc2.contains .quit && !bc3.contains .quit && bc4.contains .quit) b1.message
   let (nb, nbc) := update (clean.setTerm { clean.term with alive := true }) (.key (.ctrl 'q') gcmd)
   check "quit without a running command does not ask"
     (nbc.contains .quit && nb.mode == .normal) ""

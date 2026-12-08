@@ -25,7 +25,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import ROOT, App, copy_text, recovery_path  # noqa: E402
+from harness_py import ROOT, App, copy_text, instance_folders, read_copy, recovery_path  # noqa: E402
 
 MARK = "TYPEDMARK"
 
@@ -52,6 +52,8 @@ class UnsavedWorkTest(unittest.TestCase):
             a.close()
         if os.path.isdir(self.rdir):
             os.chmod(self.rdir, 0o700)
+            for d in instance_folders(self.rdir):
+                os.chmod(d, 0o700)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def start(self, paths=None, env=None, cols=160, rows=30, timeout=None, quiet_crash=False):
@@ -124,7 +126,7 @@ class UnsavedWorkTest(unittest.TestCase):
 
     def test_file_at_the_recovery_folders_name(self):
         """A regular file where the recovery folder should be: Ctrl-Q asks, and Ctrl-S from the
-        dialog saves the buffer, so a second Ctrl-Q quits with the text on disk."""
+        dialog saves the buffer and quits, with the text on disk."""
         os.makedirs(self.home)
         with open(self.rdir, "w") as f:
             f.write("not a folder\n")
@@ -133,21 +135,20 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_for(r"Recovery copies cannot be written")
         self.assert_quit_asks(a, r"Unsaved changes in a\.lean")
         a.send_keys("<C-s>")
-        a.wait_until(lambda x: MARK in open(self.path).read(), "the save", 10)
-        a.send_keys("<Esc><C-q>")
         a.wait_exit(10)
+        self.assertIn(MARK, open(self.path).read())
 
     def test_name_that_cannot_name_a_copy(self):
         """A file named with a trailing blank gets no copy: it is named once while typing, and
-        Ctrl-Q asks about it alone; a second Ctrl-Q discards, as the dialog says."""
+        Ctrl-Q asks about it alone; its Discard (Tab, then Enter) discards, as the dialog says."""
         path = os.path.join(self.proj, "notes.lean ")
         with open(path, "w") as f:
             f.write("def n := 1\n")
         a = self.start(paths=path)
         a.send_keys("-- " + MARK + " ")
-        a.wait_for(r"No recovery copy of notes\.lean : its path begins or ends with a blank")
+        a.wait_for(r"No recovery copy of notes\.lean⟨U\+0020⟩: its path begins or ends with a blank")
         self.assert_quit_asks(a, r"No recovery copy could be written for notes\.lean")
-        a.send_keys("<C-q>")
+        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertEqual(self.anywhere(MARK), [], "discarded, as the dialog said")
 
@@ -163,6 +164,123 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_for(r"No recovery copy of big\.lean: larger than a recovery copy can hold "
                    r"\(128 MiB\)", 60)
         self.assert_quit_asks(a, r"No recovery copy could be written for big\.lean")
+
+    # -- A quit removes no copy of what it did not save or name ---------------
+
+    def copy_kinds(self):
+        """The `(kind, text)` of each recovery copy in the recovery folder and its instance
+        folders, sorted."""
+        out = []
+        for d in [self.rdir] + instance_folders(self.rdir):
+            if not os.path.isdir(d):
+                continue
+            for n in os.listdir(d):
+                if n.endswith(".tmp") or n.endswith(".bad") or n.startswith("inst-"):
+                    continue
+                r = read_copy(os.path.join(d, n))
+                if r:
+                    out.append((r[0]["kind"], r[1]))
+        return sorted(out)
+
+    def ask_config(self):
+        """A settings file with `askToSaveOnQuit = on`, so that a quit with unsaved tabs asks."""
+        cfg = os.path.join(self.tmp, "config")
+        with open(cfg, "w") as f:
+            f.write("version = 1\naskToSaveOnQuit = on\n")
+        return {"IDEIL_CONFIG": cfg}
+
+    @staticmethod
+    def disk(path):
+        """The text of the file `path`."""
+        with open(path) as f:
+            return f.read()
+
+    def scratch_input(self, a):
+        """Types `#eval 6 * 7` into the Scratchpad's input of `a` and waits for the input's
+        copy."""
+        a.send_keys("<F1>Lean: Scratchpad<Enter>")
+        a.wait_for(r"λ>")
+        a.send_keys("#eval 6 * 7")
+        a.wait_for(r"#eval 6 \* 7")
+        a.wait_until(lambda x: ("scratch", "#eval 6 * 7") in self.copy_kinds(),
+                     "the input's copy", 10)
+
+    def assert_input_back(self, paths=None, env=None):
+        """The next start on `paths` restores the Scratchpad's input `#eval 6 * 7`."""
+        b = self.start(paths=paths, env=env)
+        b.send_keys("<F1>Lean: Scratchpad<Enter>")
+        b.wait_for(r"Restored the unsent input from")
+        b.wait_for(r"λ> #eval 6 \* 7")
+
+    def test_save_then_quit_keeps_the_scratchpad_input(self):
+        """With `askToSaveOnQuit = on`: Ctrl-S saves the file, then Ctrl-Q quits without a question
+        and keeps the copy of the Scratchpad's input, which the next start restores."""
+        env = self.ask_config()
+        a = self.start(env=env)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"a\.lean\*")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-s>")
+        a.wait_until(lambda x: MARK in self.disk(self.path), "the save", 10)
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assert_input_back(env=env)
+
+    def test_save_all_from_the_quit_dialog_keeps_the_scratchpad_input(self):
+        """With `askToSaveOnQuit = on`: Ctrl-Q asks about `a.lean` alone, and its Ctrl-S (Save All)
+        saves the file and quits. The file's copy goes; the copy of the Scratchpad's input, which
+        the dialog did not name, stays, and the next start restores the input."""
+        env = self.ask_config()
+        a = self.start(env=env)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"a\.lean\*")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"Unsaved changes in a\.lean\. ")
+        a.send_keys("<C-s>")
+        a.wait_exit(10)
+        self.assertIn(MARK, self.disk(self.path))
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assert_input_back(env=env)
+
+    def test_save_all_from_the_no_copy_dialog_keeps_the_scratchpad_input(self):
+        """A file whose name cannot name a copy and a Scratchpad input: Ctrl-Q asks about the file
+        alone (the no-recovery-copy dialog), and its Ctrl-S saves the file and quits. The input's
+        copy stays, and the next start restores the input."""
+        path = os.path.join(self.proj, "notes.lean ")
+        with open(path, "w") as f:
+            f.write("def n := 1\n")
+        a = self.start(paths=path)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"No recovery copy of notes\.lean⟨U\+0020⟩")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"No recovery copy could be written for notes\.lean")
+        a.send_keys("<C-s>")
+        a.wait_exit(10)
+        self.assertIn(MARK, self.disk(path))
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assert_input_back(paths=path)
+
+    def test_discard_from_the_quit_dialog_keeps_the_scratchpad_input(self):
+        """With `askToSaveOnQuit = on`: Ctrl-Q asks about `a.lean` alone, and its Discard (Tab,
+        then Enter) quits. The file's changes and copy go and the file on disk is as it was; the
+        copy of the Scratchpad's input, which the dialog did not name, stays, and the next start
+        restores the input."""
+        env = self.ask_config()
+        a = self.start(env=env)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"a\.lean\*")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"Unsaved changes in a\.lean\. ")
+        a.send_keys("<Tab><Enter>")
+        a.wait_exit(10)
+        self.assertEqual(self.disk(self.path), "def a := 1\n")
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assertEqual(self.anywhere(MARK), [], "the named changes were discarded")
+        self.assert_input_back(env=env)
 
     # -- The crash handler replaces the copy whole ---------------------------
 
@@ -182,7 +300,8 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
         self.assertEqual(copy_text(self.copy()), "-- first SECONDdef a := 1\n")
         self.assertNotEqual(os.stat(self.copy()).st_ino, before, "a new file renamed over it")
-        self.assertEqual([n for n in os.listdir(self.rdir) if n.endswith(".tmp")], [])
+        self.assertEqual([n for d in [self.rdir] + instance_folders(self.rdir)
+                          for n in os.listdir(d) if n.endswith(".tmp")], [])
         b = self.start()
         b.wait_for(r"-- first SECONDdef a := 1")
 

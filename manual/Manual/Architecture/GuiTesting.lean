@@ -239,8 +239,10 @@ Two checks keep this result:
   in the log of the app that each live frame of an in-process live resize is presented in the
   transaction of the window. It also checks that the layer goes after the drag. It also checks that
   a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
-  frames.
-* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock). A stream of wheel
+  frames. Each case needs one live frame or more, because a loaded machine presents fewer frames in
+  an animation of the same length.
+* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock, in the locked tail
+  of the acceptance). A stream of wheel
   notches goes into the scroll input of the window of a background instance. The check reads the
   frame trace ({file}`scripts/trace-stats.py`). The display link must pace the frames, and the
   pairs of frames must be on refresh: the second frame is presented in the refresh in which the wait
@@ -301,7 +303,10 @@ these items:
 * a repeat gives a word only for a key that repeats, and a modifier key gives a press;
 * a right Shift gives a press while the left Shift is held, and Command gives a press again after
   the focus went and came back;
-* committed text gives its code points, and gives none with Command;
+* committed text gives its code points, and gives none with Control or Command;
+* text that an input method commits during Control-J, Control-M or Control-I ends the composition
+  and goes in, also after empty marked text;
+* the own text of a Control chord from an input method gives only the key word and no refusal;
 * the grave dead key and E give `è`, and {name}`IdeilGui.Keys.undoDeadGrave` gives a plain `e`;
 * the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
 * the size in device pixels, the minimum size, the focus and a close request;
@@ -312,6 +317,29 @@ these items:
 * the ImageIO decoder gives the sizes and fingerprints of the bytes that `stb_image` gives for the
   test images (recorded);
 * the decoder refuses an image that has more than 2^26 pixels in its header;
+* marked text gives the message of the input method, with the selected part in code points, and
+  `unmarkText` commits it; a key while text is marked gives the word that withdraws its key word;
+* text that the input method commits for a key that comes back as a command (a dead key and then
+  Return) comes before the key word;
+* marked text over text before the caret deletes nothing: Escape keeps the text, and a commit
+  deletes it before the committed text;
+* a replacement range that starts on the second half of a surrogate pair replaces the full
+  character, and the copy of the text before the caret keeps a maximum of 512 UTF-16 units;
+* a replacement range over text that the view added after the last text from Lean deletes
+  nothing;
+* after text from Lean with a count that shows a dropped commit, a replacement range deletes
+  nothing, also for marked text, until a commit without a range that is not empty. This is also
+  true when the 64 code points before the caret are the dropped letter. Text from Lean with a count
+  that shows no dropped commit replaces the copy, also when it is different from the copy;
+* the app of the program never becomes the active or the frontmost app
+  ({file}`c/ideil_native_activewatch.m`). If it does, the program fails and names the focus
+  steal, because keys from another app then go to the hidden window. The watch starts before the
+  window opens. It cannot see a time in front that ended before the watch started.
+* the app never asks the window server to be in front. AppKit asks one time at launch and again
+  when a window comes in after a refused request. The background instance drops these requests
+  ({file}`c/ideil_gui_bg.m`), and the program prints their count. After the program stops, the
+  script reads the system log ({file}`tests/gui/front_requests.py`). A line of the window server
+  about a front request of the pid of the program fails the run, also a refused request.
 * the refreshes of the display link ({file}`c/ideil_gui_refresh.c`), without a link and with the
   rules of {name}`IdeilGui.Pace.Rules` ({file}`LeanTests/LinkPace.lean`). The program gives ticks
   and the waits of frames through a test object ({file}`c/ideil_gui_refreshtest.c`). These items
@@ -333,8 +361,40 @@ these items:
   Each of these checks fails when the C has the matching fault: no second check of the waits, a
   cap that is 20 times longer, or a constant in place of `pause` or `window`.
 
+The lines `mark`, `unmark`, `markover`, `commit`, `before`, `took` and `script` of the test program
+({file}`c/ideil_native_inject_ime.m`) call the text input of the view as an input method does. The
+`before` line gives the text from Lean with a count that shows that the editor used all the text
+messages; the `took` line gives the number of messages that the editor used since the last text. The
+`script` line makes the next key commit text and send `insertNewline:` back, because AppKit does not
+commit a dead key for posted events.
+
 The injection is refused when the window is not the hidden one. The stub suite has the checks of
-the key map that need no window ({file}`LeanTests/NativeKeys.lean`).
+the key map that need no window ({file}`LeanTests/NativeKeys.lean`), and the checks of the decoder
+of the messages, the frame and the rectangle of the candidate window
+({file}`LeanTests/InlineCompose.lean`).
+
+{file}`tests/gui/inline_ime_check.sh` does the calls of an input method on the window of a hidden
+app (the `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold`, `chosen`,
+`holdpick`, `keych` and `tap` lines of {env}`IDEIL_GUI_INJECT`). It checks that the marked text
+shows in the line and the document does not change, that a commit puts the text in one time,
+that Escape ends the composition, that an Escape which the input method takes does not close the
+find widget, and that the rectangle which
+the view gives to macOS is the rectangle of Lean, at the caret. It also checks that a click and
+Command-S commit the marked text first, that a replacement range (press-and-hold) replaces the `e`
+before the caret, that marked text over the text before the caret shows in its place and Escape
+keeps that text, and that a composition of 5000 code points shows 4096 and commits all of them.
+It checks a key that ends a chord with no command (Command-K, then `e`) in three orders of the
+calls. The editor does not use the `e`. In each order, the chosen `é` goes in and no text before
+the `e` is deleted. If the `é` comes after the text from Lean, over the `b` before the caret, the
+view takes no range. If the `é` comes before the text from Lean, over the range of the `e`, the
+view deletes nothing. After the text from Lean, a usual press-and-hold replaces its `e`, because
+Lean sends its text also when the text did not change.
+The program `ideil-native-test` checks the words of these messages, and that a loss of the focus
+commits the marked text. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
+shows the underlines. The golden `ime_composition_over`
+({file}`tests/gui/golden_compose_over.txt`) shows marked text in the place of the letter before the
+caret. A real input source and its candidate window need a person:
+{file}`docs/hand-tests/native-input.md`.
 
 {file}`tests/gui/uncover_check.sh` checks the Metal layer on a window that is on the screen. It
 builds {file}`tests/tools/uncover/uncover.m` against the archive of the Metal backend and runs it

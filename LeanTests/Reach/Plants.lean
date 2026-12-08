@@ -34,6 +34,10 @@ import Lean
 import Ideil.Rt.Permit
 import Ideil.Rt.TestHooks
 import Ideil.UI.EngineBridge.Guard
+import Ideil.Project.Recovery
+import Ideil.Project.Tree
+import Ideil.Project.Library
+import Ideil.Rt.CheckedWrite
 
 namespace Ideil.Project
 /-- A second binding of the C start under another name. -/
@@ -160,10 +164,76 @@ def plantOpenLine : IO Unit := do discard <| output { cmd := "lake" }
 /-- Named like a helper of a listed declaration. -/
 def Ideil.Rt.Proc.psSample.extra (root : System.FilePath) : IO Unit := do
   discard <| Ideil.Rt.IO.runUngated { cmd := "lake", cwd := root }
+
+namespace Ideil.UI
+/-- A folder under the recovery folder removed by its path, past `Recovery.ours?`. -/
+def plantRecoveryRemove (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then Ideil.Rt.IO.remove p
+/-- Control: the same folder removed through `Recovery.ours?`. -/
+def okRecoveryRemove (p : System.FilePath) : IO Unit := do
+  if let some o ← Ideil.Project.Recovery.ours? p then o.removeDir
+/-- A recovery folder moved to the Trash by its path, past `Recovery.ours?`. -/
+def plantRecoveryTrash (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then Ideil.Project.Tree.trash p
+/-- A copy deleted or moved to the Trash by the Library's helper, past `Recovery.ours?`. -/
+def plantRecoveryTrashOrRemove (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| Ideil.Project.Library.trashOrRemove none p
+/-- A copy written by the checked save, past `Recovery.ours?`. -/
+def plantRecoveryChecked (p : System.FilePath) (r : Ideil.Core.Recorded) :
+    IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| Ideil.Rt.IO.writeChecked p ByteArray.empty r
+/-- A copy opened to write by the toolchain's handle, past `Recovery.ours?`. -/
+def plantRecoveryHandle (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| IO.FS.Handle.mk p .write
+/-- A copy written through the toolchain's `withFile` in a mode to change it, past
+`Recovery.ours?`. -/
+def plantRecoveryWithFile (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    IO.FS.withFile p .write fun _ => pure ()
+/-- A copy written through a toolchain wrapper of the handle (`IO.FS.writeBinFile`), past
+`Recovery.ours?`. -/
+def plantRecoveryWriteBin (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    IO.FS.writeBinFile p ByteArray.empty
+/-- A copy's permissions changed by the toolchain (`IO.setAccessRights`), past `Recovery.ours?`. -/
+def plantRecoveryChmod (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    IO.setAccessRights p { user := { read := true, write := true } }
+/-- A copy opened to write by the runtime's binding (`Rt.IO.sysOpen`, kind 1), past
+`Recovery.ours?`. -/
+def plantRecoverySysOpen (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| Ideil.Rt.IO.sysOpen p.toString 1
+/-- A copy created by a runtime wrapper that no list names (`Rt.IO.createExclusive`), past
+`Recovery.ours?`. -/
+def plantRecoveryCreate (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then Ideil.Rt.IO.createExclusive p
+/-- Control: a copy opened by the runtime's binding to read only (`Rt.IO.sysOpen`, kind 0). -/
+def okRecoverySysOpenRead (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| Ideil.Rt.IO.sysOpen p.toString 0
+/-- Control: a copy read through the toolchain's `withFile`. -/
+def okRecoveryWithFileRead (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| IO.FS.withFile p .read fun h => h.getLine
+/-- Control: a copy opened by the toolchain's handle to read only. -/
+def okRecoveryHandleRead (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| IO.FS.Handle.mk p .read
+end Ideil.UI
 "#
 
 /-- The Lean plants that must be reported: the report's tag and the declaration. -/
 def expected : List (String × String) := [
+  ("recovery", "Ideil.UI.plantRecoveryRemove"), ("recovery", "Ideil.UI.plantRecoveryTrash"),
+  ("recovery", "Ideil.UI.plantRecoveryTrashOrRemove"),
+  ("recovery", "Ideil.UI.plantRecoveryChecked"), ("recovery", "Ideil.UI.plantRecoveryHandle"),
+  ("recovery", "Ideil.UI.plantRecoveryWithFile"), ("recovery", "Ideil.UI.plantRecoveryWriteBin"),
+  ("recovery", "Ideil.UI.plantRecoveryChmod"), ("recovery", "Ideil.UI.plantRecoverySysOpen"),
+  ("recovery", "Ideil.UI.plantRecoveryCreate"),
   ("start", "Ideil.Project.quietStart"), ("start", "Ideil.Project.plantGuillemets"),
   ("start", "Ideil.Project.rawStart"), ("load", "Ideil.Project.rawLoad"),
   ("extern", "Ideil.Project.rawStart"), ("extern", "Ideil.Project.rawLoad"),
@@ -189,12 +259,17 @@ def expected : List (String × String) := [
 /-- The controls that must not be reported. -/
 def controls : List String := [
   "Ideil.Project.okGated", "Ideil.Project.okAsked", "Ideil.Project.okRead",
-  "Ideil.Project.okFlat"]
+  "Ideil.Project.okFlat", "Ideil.UI.okRecoveryRemove", "Ideil.UI.okRecoveryHandleRead",
+  "Ideil.UI.okRecoveryWithFileRead", "Ideil.UI.okRecoverySysOpenRead"]
 
-/-- What the self-test adds to the lists: the two declarations named as flat. -/
+/-- What the self-test adds to the lists: the two declarations named as flat, and the controls' read
+opens. -/
 def allow : Array (String × Entry) := #[
   ("list", ⟨`ReachPlants, `Ideil.Project.plantFlat, .flat, "self-test: flat, but recursive"⟩),
-  ("list", ⟨`ReachPlants, `Ideil.Project.okFlat, .flat, "self-test: flat"⟩)]
+  ("list", ⟨`ReachPlants, `Ideil.Project.okFlat, .flat, "self-test: flat"⟩),
+  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoveryHandleRead, .test, "self-test: a read open"⟩),
+  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoveryWithFileRead, .test, "self-test: a read open"⟩),
+  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoverySysOpenRead, .test, "self-test: a read open"⟩)]
 
 /-- The C plants, appended to a copy of `c/ideil_pty.c`. -/
 def c : String := r#"

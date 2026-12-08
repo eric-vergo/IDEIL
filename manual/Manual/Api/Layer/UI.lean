@@ -17,6 +17,7 @@ import Manual.Api.Ideil.UI.ColorPicker
 import Manual.Api.Ideil.UI.Commands
 import Manual.Api.Ideil.UI.ComparatorText
 import Manual.Api.Ideil.UI.Completion
+import Manual.Api.Ideil.UI.Composition
 import Manual.Api.Ideil.UI.Config
 import Manual.Api.Ideil.UI.ContextMenu
 import Manual.Api.Ideil.UI.Debounce
@@ -100,6 +101,7 @@ import Manual.Api.Ideil.UI.PxTrust
 import Manual.Api.Ideil.UI.PxWeb
 import Manual.Api.Ideil.UI.PxWelcome
 import Manual.Api.Ideil.UI.QuickPick
+import Manual.Api.Ideil.UI.QuitRule
 import Manual.Api.Ideil.UI.Reduce
 import Manual.Api.Ideil.UI.RowScroll
 import Manual.Api.Ideil.UI.Run
@@ -265,6 +267,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ComparatorText"}[`Ideil.UI.ComparatorText`] — What IDEiL says about Comparator
   files outside the layout of the generator
 * {ref "api-Ideil.UI.Completion"}[`Ideil.UI.Completion`] — Completion popup
+* {ref "api-Ideil.UI.Composition"}[`Ideil.UI.Composition`] — The input method's composition in the
+  editor
 * {ref "api-Ideil.UI.Config"}[`Ideil.UI.Config`] — UI config
 * {ref "api-Ideil.UI.ContextMenu"}[`Ideil.UI.ContextMenu`] — Context menus
 * {ref "api-Ideil.UI.Debounce"}[`Ideil.UI.Debounce`] — Debounced saves
@@ -363,6 +367,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxWeb"}[`Ideil.UI.PxWeb`] — The toolbar of the web tab in pixels
 * {ref "api-Ideil.UI.PxWelcome"}[`Ideil.UI.PxWelcome`] — The Welcome tab in pixels
 * {ref "api-Ideil.UI.QuickPick"}[`Ideil.UI.QuickPick`] — QuickPick
+* {ref "api-Ideil.UI.QuitRule"}[`Ideil.UI.QuitRule`] — The quit rule: unsaved text is never lost
+  without a word
 * {ref "api-Ideil.UI.Reduce"}[`Ideil.UI.Reduce`] — Reducer building blocks
 * {ref "api-Ideil.UI.RowScroll"}[`Ideil.UI.RowScroll`] — Scroll positions by points over rows
 * {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — How a command runs
@@ -565,6 +571,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.Completion}
 
+{include 1 Manual.Api.Ideil.UI.Composition}
+
 {include 1 Manual.Api.Ideil.UI.Config}
 
 {include 1 Manual.Api.Ideil.UI.ContextMenu}
@@ -730,6 +738,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.PxWelcome}
 
 {include 1 Manual.Api.Ideil.UI.QuickPick}
+
+{include 1 Manual.Api.Ideil.UI.QuitRule}
 
 {include 1 Manual.Api.Ideil.UI.Reduce}
 

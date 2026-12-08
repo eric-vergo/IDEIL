@@ -1,0 +1,20 @@
+# Two unsaved files whose names (66 characters) differ only in their 31st character, in the window of the smallest
+# width (tests/gui/app-flows.sh flow `quit-names`, recovery copies off): the quit dialog lists both, each row of its
+# list one line fitted to the dialog's width, the two rows apart, each showing the character where the names differ.
+# Esc cancels; the script's quit answers the next quit dialog with Discard.
+resize 640 420 pt
+wait 500
+type x
+menu Go Previous Tab
+type x
+expect tabs ~ Xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.lean*
+expect tabs ~ Ybbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.lean*
+menu IDEiL Quit IDEiL
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect dialogrows ~ Unsaved changes in these 2 items: | 
+expect dialogrows ~ aaaaXbbbb
+expect dialogrows ~ aaaaYbbbb
+expect dialogrows !~ | bbbbbbbbbbbbbbbbbbbbbbbbb
+key Esc
+expect overlay = none
+quit

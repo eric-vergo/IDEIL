@@ -440,18 +440,14 @@ private def scrolledBlockChecks (check : Check) : IO Unit := do
 
 /-! ## Timing -/
 
-/-- The median of `xs`. -/
-private def median (xs : Array Nat) : Nat := (xs.qsort (· < ·))[xs.size / 2]!
-
-/-- Microseconds of `f` (forced through `k`), median of `n` runs. -/
-private def timeUs {α : Type} (n : Nat) (f : Unit → α) (k : α → Nat) : IO Nat := do
+/-- The time of `f` (forced through `k`), median of `n` runs. -/
+private def timeUs {α : Type} (n : Nat) (f : Unit → α) (k : α → Nat) :
+    IO LeanTests.Support.Span := do
   let mut xs := #[]
   for _ in [0:n] do
-    let t0 ← IO.monoNanosNow
-    let v := k (f ())
-    let t1 ← IO.monoNanosNow
-    xs := xs.push ((t1 - t0) / 1000 + v % 1)
-  return median xs
+    let (v, t) ← LeanTests.Support.timeOfPure fun _ => k (f ())
+    xs := xs.push (t + .ofNs (v % 1))
+  return .median xs
 
 private def timingRun : IO Unit := do
   -- a hover with ten formulas, and the same words without them
@@ -479,8 +475,10 @@ private def timingRun : IO Unit := do
   let iN ← timeUs 15 (fun _ =>
     let s := ({ s0 with texCache := {} }.setDiagnostics (msgs false)).prepareFrame; frameOf s)
     (·.chrome.size)
-  IO.println s!"tx6 timing: hover open (prepareFrame + frame) with 10 formulas {hF} µs, \
-    without {hN} µs; infoview update with 50 formulas {iF} µs, without {iN} µs (medians of 15)"
+  LeanTests.Support.say
+    note!"tx6 timing: hover open (prepareFrame + frame) with 10 formulas {hF.usText} µs, \
+    without {hN.usText} µs; infoview update with 50 formulas {iF.usText} µs, without \
+    {iN.usText} µs (medians of 15)"
 
 /-- The frame's cost while the infoview is only scrolled does not follow the content's length (a
 timing unit: run in the gate's timing stage under the timing lock). -/
@@ -490,20 +488,23 @@ def scrollTiming (check : Check) : IO Unit := do
   let some t := p.tiles.find? (·.name == "infoview") | check "scroll timing: tile" false ""; return
   let r := p.tileRect t
   -- the frame's cost does not follow the content's length while scrolled
-  let time (s : State) : IO Nat := do
-    let t0 ← IO.monoNanosNow
-    let mut s := s
-    let mut acc := 0
-    for _ in [0:10] do
-      s := PaneScroll.wheel s (r.x + 60) (r.y + 40)
-      acc := acc + (frameOf s).chrome.size
-    let t1 ← IO.monoNanosNow
-    return (t1 - t0) / 10000 + acc % 1
+  let time (s : State) : IO LeanTests.Support.Span := do
+    let (acc, t) ← LeanTests.Support.timeOf do
+      let mut s := s
+      let mut acc := 0
+      for _ in [0:10] do
+        s := PaneScroll.wheel s (r.x + 60) (r.y + 40)
+        acc := acc + (frameOf s).chrome.size
+      return acc
+    return t / 10 + .ofNs (acc % 1)
   let small ← time (evalScene 600)
   let big ← time s0
-  IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small} µs, 6000 numbers {big} µs"
-  check "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
-    (big ≤ 3 * small + 3000) s!"{small} {big}"
+  LeanTests.Support.say
+    note!"tx6: infoview frame while scrolled: 600 numbers {small.usText} µs, 6000 numbers \
+    {big.usText} µs"
+  LeanTests.Support.boundCheck check
+      "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
+    big (3 * small + .ofMs 3) note!"a tenth of the content {small.usText} µs"
   if (← IO.getEnv "IDEIL_PANE_MATH_TIMING").isSome then timingRun
 
 /-- Every check of the module (the timing checks: `scrollTiming`). -/

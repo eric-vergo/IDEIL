@@ -1,0 +1,17 @@
+# The system's quit request on a window with unsaved text and recovery copies off (tests/gui/app-flows.sh flow
+# `system-quit`): the request is the close button's, so the quit dialog opens and the app stays; a second request
+# while it is open answers nothing; its Discard (Tab, then Enter) then quits. A hidden test instance never comes
+# forward for it (the background policy, c/ideil_gui_bg.m).
+resize 140 40
+wait 500
+type -- asked about at the system's quit
+expect dirty = true
+expect 60000 overlay = dialog Quit [Save All, Discard, Cancel]
+wait 1000
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect dirty = true
+close
+wait 500
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+key Tab
+key Enter

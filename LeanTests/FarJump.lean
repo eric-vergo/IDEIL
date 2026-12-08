@@ -31,8 +31,8 @@ over the Lean files of that folder, for several look-back distances (`bench`).
 namespace FarJump
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (Check)
-open LargeFileKeys (bigState median twice)
+open LeanTests.Support (Check Span Stamp)
+open LargeFileKeys (bigState median)
 
 /-- The far jumps the checks measure. -/
 inductive Jump where
@@ -72,33 +72,32 @@ def Jump.apply (j : Jump) (s : State) : State :=
 
 /-- The frame of jump `j` from `s`: the state after it and its time (ns), the reducer's step,
 `prepareFrame`, the hit map and the composed screen. -/
-def jumpFrame (s : State) (j : Jump) : IO (State × Nat) := do
-  let t0 ← IO.monoNanosNow
+def jumpFrame (s : State) (j : Jump) : IO (State × Span) := do
+  let t0 ← Stamp.now
   let s ← IO.lazyPure fun _ => (j.apply s).prepareFrame
   let h := VM.Hit.Map.of s
   let scr ← IO.lazyPure fun _ => screenOf s h.l
-  let t1 ← IO.monoNanosNow
-  return ({ s with nowMs := s.nowMs + scr.cells.size % 1 }, t1 - t0)
+  let t1 ← Stamp.now
+  return ({ s with nowMs := s.nowMs + scr.cells.size % 1 }, t0.span t1)
 
-/-- The median time (ns) of jump `j` from `s` over `k` tries (each from `s`). -/
-def jumpTimes (s : State) (j : Jump) (k : Nat) : IO Nat := do
+/-- The median time of jump `j` from `s` over `k` tries (each from `s`). -/
+def jumpTimes (s : State) (j : Jump) (k : Nat) : IO Span := do
   let mut ts := #[]
   for _ in [0:k] do
     ts := ts.push (← jumpFrame s j).2
   return median ts
 
 /-- The catch-up the frame after a jump asks for, run here as the task runs it, and its answer
-applied by the reducer: the state after it, the next jobs (a rebase), and the task's time (ns). -/
-def catchUp (s : State) : IO (State × Array AppJob × Nat) := do
+applied by the reducer: the state after it, the next jobs (a rebase), and the task's time. -/
+def catchUp (s : State) : IO (State × Array AppJob × Span) := do
   let (s, jobs) := RunLexAhead.kick s
   let mut s := s
   let mut next := #[]
-  let mut t := 0
+  let mut t := Span.zero
   for j in jobs do
     if let .lexAhead p seed := j then
-      let t0 ← IO.monoNanosNow
-      let a ← IO.lazyPure fun _ => LexAhead.run seed
-      t := t + ((← IO.monoNanosNow) - t0)
+      let (a, dt) ← LeanTests.Support.timeOfPure fun _ => LexAhead.run seed
+      t := t + dt
       let (s', cs) := RunLexAhead.answer s p a
       s := s'
       next := next ++ cs.filterMap fun | .io j => some j | _ => none
@@ -121,15 +120,15 @@ def bench : IO Unit := do
   for n in [5000, 500000] do
     let s := bigState n
     for j in [Jump.cEnd, .goLine, .thumb] do
-      IO.println s!"{n} lines, {j.name}: {(← jumpTimes s j 5) / 1000} µs median of 5"
+      LeanTests.Support.say note!"{n} lines, {j.name}: {(← jumpTimes s j 5).usText} µs median of 5"
     let (s1, _) ← jumpFrame s .cEnd
     let (s2, _, t) ← catchUp s1
-    IO.println s!"{n} lines: the catch-up task {t / 1000000} ms"
+    LeanTests.Support.say note!"{n} lines: the catch-up task {t.msText} ms"
     -- keystrokes at the end before the catch-up's answer and after it
     let p : Pos := ⟨s1.buf.lines.size - 2, 0⟩
-    IO.println (LargeFileKeys.report s!"{n} lines, keys at the end before the catch-up"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n} lines, keys at the end before the catch-up"
       (← LargeFileKeys.keysOn (s1.setBuf (s1.buf.setCursor p)).prepareFrame 20))
-    IO.println (LargeFileKeys.report s!"{n} lines, keys at the end after the catch-up"
+    LeanTests.Support.say (LargeFileKeys.report s!"{n} lines, keys at the end after the catch-up"
       (← LargeFileKeys.keysOn (s2.setBuf (s2.buf.setCursor p)).prepareFrame 20))
   if let some dir ← IO.getEnv "IDEIL_FAR_JUMP_CORPUS" then guessStats dir
 
@@ -167,32 +166,32 @@ where
 /-- 1. Each far jump in the large file against the same jump in the small file, and the catch-up
 after C-End in the large file. -/
 def jumpChecks (check : Check) (small big : State) : IO Unit := do
-  let mut misses := #[]
-  let mut table := #[]
+  let mut table : Array LeanTests.Support.Note := #[]
   for j in [Jump.cEnd, .goLine, .thumb] do
-    let (ok, d) ← twice do
+    let m ← LeanTests.Support.measureTwice do
       let a ← jumpTimes small j 3
       let b ← jumpTimes big j 5
       let c ← jumpTimes small j 3
-      let sm := median #[a, c, min a c]
-      return (b ≤ 4 * sm, s!"{j.name}: 500,001 lines {b / 1000} µs, 5,001 lines {sm / 1000} µs")
-    table := table.push d
-    if !ok then misses := misses.push d
-  IO.println s!"far jumps: {"; ".intercalate table.toList}"
+      let sm := median #[a, c, Span.least #[a, c]]
+      return { bounds := #[(s!"far jump: the frame after {j.name} in 500,001 lines at most 4 × the \
+                 same jump in 5,001 lines", b, 4 * sm)]
+               detail := note!"{j.name}: 500,001 lines {b.usText} µs, 5,001 lines {sm.usText} µs" }
+    table := table.push m.detail
+    m.report check
+  LeanTests.Support.say note!"far jumps: {LeanTests.Support.Note.join "; " table}"
   -- the scroll bar's jump is the press path's own: the view lands nine tenths down
   let t := Jump.thumb.apply big
   check "far jump: the scroll bar's thumb pressed and dragged nine tenths down moves the view there"
     (t.scrollLine * 10 ≥ big.buf.lines.size * 8 && t.buf.cursor == big.buf.cursor &&
       t.drag.isNone) s!"line {t.scrollLine} of {big.buf.lines.size}"
-  check "far jump: the frame after C-End, Go to Line and a scroll-bar click in 500,001 lines at \
-    most 4 × the same jump in 5,001 lines" misses.isEmpty ("; ".intercalate misses.toList)
   -- the frame after C-End showed guessed lines and asks for the catch-up; its answer is adopted
   let (s1, _) ← jumpFrame big .cEnd
   let lexed := s1.cur.hl.lastLexed
   let (s2, next, t) ← catchUp s1
   let s3 := s2.prepareFrame
   let d := s3.cur
-  IO.println s!"far jump: the frame lexed {lexed} lines; the catch-up task {t / 1000000} ms"
+  LeanTests.Support.say
+    note!"far jump: the frame lexed {lexed} lines; the catch-up task {t.msText} ms"
   check "far jump: the frame lexes at most its budget and the guessed window"
     (s1.cur.hl.wants && lexed ≤ s1.cur.hl.far.budget + s1.cur.hl.far.lookback + 200 &&
       s1.cur.hl.valid < 1000) s!"lexed {lexed}, valid {s1.cur.hl.valid}"
@@ -259,25 +258,25 @@ def staleChecks (check : Check) : IO Unit := do
 
 /-- 3. The engine outline of a large file: merged in a task. -/
 def outlineChecks (check : Check) (small big : State) : IO Unit := do
-  let answer (s : State) : IO (State × Array Cmd × Nat) := do
+  let answer (s : State) : IO (State × Array Cmd × Span) := do
     let s := s.navRequest .symbols (auto := true)
     let eng := #[({ name := "t", kind := "declaration", depth := 0,
                     range := (⟨s.buf.lines.size - 2, 0⟩, ⟨s.buf.lines.size - 2, 10⟩),
                     selection := (⟨s.buf.lines.size - 2, 8⟩, ⟨s.buf.lines.size - 2, 9⟩) } :
                   UISymbol)]
-    let t0 ← IO.monoNanosNow
-    let (s, cs) ← IO.lazyPure fun _ => s.handleAnswer (.symbols s.navReqId eng)
-    let t := (← IO.monoNanosNow) - t0
+    let ((s, cs), t) ← LeanTests.Support.timeOfPure fun _ =>
+      s.handleAnswer (.symbols s.navReqId eng)
     return ({ s with nowMs := s.nowMs + cs.size % 1 }, cs, t)
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let (_, _, tS) ← answer small
     let (_, _, tB) ← answer big
     let (_, _, tS2) ← answer small
-    let tS := min tS tS2
-    return (tB ≤ 4 * tS + 1000000, s!"500,001 lines {tB / 1000} µs, 5,001 lines {tS / 1000} µs")
-  IO.println s!"engine outline answer: {d}"
-  check "large file: the reducer's step for the engine outline of 500,001 lines at most 4 × \
-    5,001 lines' (the merge in a task)" ok d
+    let tS := Span.least #[tS, tS2]
+    return { bounds := #[("large file: the reducer's step for the engine outline of 500,001 lines \
+               at most 4 × 5,001 lines' (the merge in a task)", tB, 4 * tS + .ofMs 1)]
+             detail := note!"500,001 lines {tB.usText} µs, 5,001 lines {tS.usText} µs" }
+  LeanTests.Support.say note!"engine outline answer: {m.detail}"
+  m.report check
   let (s, cs, _) ← answer big
   let job := cs.findSome? fun
     | .io (.outlineMerge p _ j eng syn? cur lines) => some (p, j, eng, syn?, cur, lines)
@@ -294,12 +293,12 @@ def outlineChecks (check : Check) (small big : State) : IO Unit := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let t0 ← IO.monoMsNow
+  let t0 ← Stamp.now
   let (small, big) := (bigState 5000, bigState 500000)
   jumpChecks check small big
   staleChecks check
   outlineChecks check small big
-  IO.println s!"far jump checks: {(← IO.monoMsNow) - t0} ms"
+  LeanTests.Support.say note!"far jump checks: {(← t0.elapsed).msText} ms"
 
 /-- `LargeFileKeys.timing`, then `run`: the large-file checks in one call of the GUI test binary;
 most bound a time against the small file's, so this is one timing unit (the timing stage of

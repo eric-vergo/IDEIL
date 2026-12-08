@@ -1,31 +1,59 @@
-# Find / Replace in Files in the real app (tests/gui/app-flows.sh search): the query prompt, Enter, the Search
-# panel's rows, a single press on a row jumps to that match, Replace in Files with its confirmation rewrites the
-# files (the open one in its buffer, the other on disk: app-flows.sh checks the disk). Copies of split/{a,b}.lean.
+# Find / Replace in Files in the real app (tests/gui/app-flows.sh search). The runner opens the folder SEARCH_PROJ
+# (copies of split/{a,b}.lean); the app's log stays outside it, so the search never reads or rewrites the log.
+# Go to File opens a.lean; the query prompt, Enter, the Search panel's rows; a single press on the b.lean row jumps
+# to that match, and the tab closes again, so b.lean is only on disk. Replace in Files, then Cancel on its
+# confirmation: no file changes. Replace in Files again, then Enter on Replace 2: the open a.lean changes in its
+# buffer, b.lean on disk; Save writes a.lean. The steps read the disk (filecount); app-flows.sh reads it again
+# after the app ends.
 resize 1280 800 pt
 wait 1500
-expect tab = a.lean
+menu Go Go to File…
+expect overlay ~ pick
+type a.lean
+key Enter
+expect 5000 tab = a.lean
 menu Edit Find in Files…
 expect overlay ~ pick
 type def
 key Enter
 expect 15000 panel ~ search
-expect 10000 screen ~ b.lean
-# a single press on the b.lean match row opens b.lean at that line
+expect 15000 search ~ def 2 case
 probe screen
-mouse press @text:b.lean#2
+# a single press on the b.lean match row opens b.lean at that line; the tab closes again
+mouse press @text:b.lean:1:1
 expect 5000 tab = b.lean
 expect line ~ def
-# Replace in Files: query, replacement, confirm
-mouse press @tab:a.lean
-mouse release @tab:a.lean
+key C-w
+expect 5000 tab = a.lean
+# Replace in Files: query, replacement, then Cancel on the confirmation (Right selects it, Enter runs it)
 key C-S-h
 expect overlay ~ pick
 key Enter
 expect overlay ~ pick
 type theorem_or_def
 key Enter
-expect 5000 overlay ~ Replace
+expect 5000 overlay = dialog Replace in Files [Replace 2, Cancel]
+key Right
 key Enter
-expect 15000 message ~ Replaced
-expect line ~ theorem_or_def
+expect overlay = none
+# `Replac` also refuses the `Replacing in files…` of a replace still on its way to the disk
+expect message !~ Replac
+expect line = def a := 1
+expect filecount $SEARCH_PROJ/b.lean theorem_or_def = 0
+expect filecount $SEARCH_PROJ/a.lean theorem_or_def = 0
+# Replace in Files again: the replacement input holds the last one; Enter on Replace 2 replaces
+key C-S-h
+expect overlay ~ pick
+key Enter
+expect overlay ~ theorem_or_def
+key Enter
+expect 5000 overlay = dialog Replace in Files [Replace 2, Cancel]
+key Enter
+expect 15000 message ~ Replaced 2 matches in 2 files
+expect line = theorem_or_def a := 1
+expect 5000 filecount $SEARCH_PROJ/b.lean theorem_or_def b := 2 = 1
+expect filecount $SEARCH_PROJ/a.lean theorem_or_def = 0
+# the open file is written by Save
+key s-s
+expect 5000 filecount $SEARCH_PROJ/a.lean theorem_or_def a := 1 = 1
 quit

@@ -219,24 +219,17 @@ def idleConns (port n : Nat) : IO (Array Ideil.Rt.IO.Child) :=
       stdout := .null, stderr := .null }
 
 /-- Ask `url` until the answer is `want` or `ms` milliseconds passed; the last answer. -/
-partial def statusUntil (url want : String) (ms : Nat) : IO String := do
-  let deadline := (← Ideil.Rt.IO.monoMs) + ms
-  let rec go : IO String := do
-    let c ← status url
-    if c == want || (← Ideil.Rt.IO.monoMs) ≥ deadline then return c
-    IO.sleep 100
-    go
-  go
+def statusUntil (url want : String) (ms : Nat) : IO String := do
+  let last ← IO.mkRef ""
+  LeanTests.Support.waitUntil (stepMs := 100) (limitMs := ms) do
+    last.set (← status url)
+    return (← last.get) == want
+  last.get
 
-/-- Wait until `srv` serves `n` connections, at most `ms` milliseconds; whether it did. -/
-partial def waitActive (srv : Server) (n ms : Nat) : IO Bool := do
-  let deadline := (← Ideil.Rt.IO.monoMs) + ms
-  let rec go : IO Bool := do
-    if (← srv.active.get) == n then return true
-    if (← Ideil.Rt.IO.monoMs) ≥ deadline then return false
-    IO.sleep 20
-    go
-  go
+/-- Wait until `srv` serves `n` connections, at most `ms` milliseconds: the check `name` through
+`check` holds when it did (`waitCheck`). -/
+def waitActive (check : Check) (name : String) (srv : Server) (n ms : Nat) : IO Unit :=
+  LeanTests.Support.waitCheck check name (do return (← srv.active.get) == n) ms (stepMs := 20)
 
 /-- Kill and reap the `nc` children. -/
 def stopAll (cs : Array Ideil.Rt.IO.Child) : IO Unit := do
@@ -261,10 +254,8 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
     -- a connection that sends nothing holds its slot only until the deadline
     let srv2 ← listen site (deadline := 300)
     let one ← idleConns srv2.port 1
-    let held ← waitActive srv2 1 3000
-    let freed ← waitActive srv2 0 3000
-    check "serve: a silent connection is dropped after the request deadline"
-      (held && freed) s!"{held} {freed}"
+    waitActive check "serve: a silent connection is served" srv2 1 3000
+    waitActive check "serve: a silent connection is dropped after the request deadline" srv2 0 3000
     stopAll one
     srv2.stop
   finally
@@ -273,9 +264,9 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
 /-! ## 5. The request head's end, `nosniff`, a trickling client -/
 
 /-- The answer of the server at `port` to the bytes `req` sent at once by `nc` (its first line),
-and how long it took (ms). -/
-def rawAnswer (port : Nat) (req : ByteArray) : IO (String × Nat) := do
-  let t0 ← Ideil.Rt.IO.monoMs
+and how long it took. -/
+def rawAnswer (port : Nat) (req : ByteArray) : IO (String × LeanTests.Support.Span) :=
+  LeanTests.Support.timeOf do
   let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString port], stdin := .piped,
       stderr := .null }
@@ -284,8 +275,7 @@ def rawAnswer (port : Nat) (req : ByteArray) : IO (String × Nat) := do
     i.close
   let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
   discard <| c.wait
-  let line := ((Ideil.Rt.IO.decodeLossy out).splitOn "\r\n").headD ""
-  return (line, (← Ideil.Rt.IO.monoMs) - t0)
+  return ((Ideil.Rt.IO.decodeLossy out).splitOn "\r\n").headD ""
 
 private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
   let site ← mkSite t
@@ -295,8 +285,10 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     let bad := s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1\r\nX: ".toUTF8.push 0xff ++
       "\r\n\r\n".toUTF8
     let (l1, ms1) ← rawAnswer srv.port bad
-    check "serve: a request head that is not UTF-8 gets 400 at once, not after the deadline"
-      (l1.startsWith "HTTP/1.1 400" && ms1 < 3000) s!"{l1} in {ms1} ms"
+    check "serve: a request head that is not UTF-8 gets 400" (l1.startsWith "HTTP/1.1 400") l1
+    LeanTests.Support.loadBoundTime check
+      "serve: a request head that is not UTF-8 gets 400 at once, not after the deadline \
+        (within 3 s)" ms1 (.ofMs 3000) (strict := true)
     let long := s!"GET /{tok}/ HTTP/1.1\r\nX: {String.ofList (List.replicate 70000 'a')}".toUTF8
     let (l2, _) ← rawAnswer srv.port long
     check "serve: a head longer than 64 KiB without its end gets 431"
@@ -337,21 +329,25 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     let c ← Ideil.Rt.IO.spawnUngated
       { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString srv2.port], stdin := .piped,
         stdout := .null, stderr := .null }
+    -- the client sends a byte every 100 ms for six seconds, so a deadline of each read never ends
+    -- it: the server drops it while it still sends (the state, not a measured time, decides)
     let stopTrickle ← IO.mkRef false
+    let sentAll ← IO.mkRef false
     let trickle ← IO.asTask (prio := .dedicated) do
-      for b in "GET /trickle HTTP/1.1\r\nX-Slow: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".toUTF8 do
-        if ← stopTrickle.get then break
-        if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => break
+      let head := "GET /trickle HTTP/1.1\r\nX-Slow: " ++ String.ofList (List.replicate 40 'a')
+      for b in head.toUTF8 do
+        if ← stopTrickle.get then return
+        if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => return
         IO.sleep 100
-    let held ← waitActive srv2 1 3000
-    let t0 ← Ideil.Rt.IO.monoMs
-    let freed ← waitActive srv2 0 3000
-    let dt := (← Ideil.Rt.IO.monoMs) - t0
+      sentAll.set true
+    waitActive check "serve: a trickling client is served" srv2 1 3000
+    waitActive check "serve: a trickling client is dropped" srv2 0 30000
+    let whileSending := !(← sentAll.get)
     stopTrickle.set true
     discard <| IO.wait trickle
     stopAll #[c]
     check "serve: a client trickling a byte every 100 ms is dropped at the 300 ms deadline of \
-      the whole head" (held && freed && dt < 1500) s!"{held} {freed} {dt} ms"
+      the whole head, while it still sends" whileSending s!"{whileSending}"
     srv2.stop
   finally
     rmLinks site

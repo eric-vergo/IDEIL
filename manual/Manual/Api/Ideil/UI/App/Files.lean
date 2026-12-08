@@ -60,9 +60,19 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.copyReports}
 
+{apiDecl Ideil.UI.removeFailures}
+
+{apiDecl Ideil.UI.copyNames}
+
+{apiDecl Ideil.UI.copyLabel}
+
+{apiDecl Ideil.UI.removeCopy}
+
 {apiDecl Ideil.UI.writeCopyLater}
 
 {apiDecl Ideil.UI.writeRecoveryLater}
+
+{apiDecl Ideil.UI.toldCopies}
 
 {apiDecl Ideil.UI.dropRecoveryOf}
 
@@ -124,6 +134,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.copyCurrent}
 
+{apiDecl Ideil.UI.quitEntries}
+
 {apiDecl Ideil.UI.uncopied}
 
 {apiDecl Ideil.UI.unsavedKey}
@@ -136,11 +148,21 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.noteCopyResults}
 
+{apiDecl Ideil.UI.writeWanted}
+
 {apiDecl Ideil.UI.syncRecovery}
 
 {apiDecl Ideil.UI.keepCopies}
 
-{apiDecl Ideil.UI.quitKeeping}
+{apiDecl Ideil.UI.wantedText}
+
+{apiDecl Ideil.UI.copyTrouble}
+
+{apiDecl Ideil.UI.composingWhy}
+
+{apiDecl Ideil.UI.composingEntries}
+
+{apiDecl Ideil.UI.quitChecked}
 
 {apiDecl Ideil.UI.scheduleRecovery}
 

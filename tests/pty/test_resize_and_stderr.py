@@ -3,7 +3,8 @@
 """Terminal tests that need more than the scenario step language: resize timing and the stderr log.
 
 Covers a shrink and a grow back inside one tick, and the per-process stderr log file: a fresh file
-in the private per-user folder, never in a shared folder and never an existing file.
+in the private per-user folder, never in a shared folder and never an existing file; the files a
+killed instance left are removed at a later start once they are a day old.
 
     python3 -m unittest discover -s tests/pty -p test_resize_and_stderr.py -v
 
@@ -15,6 +16,7 @@ repository.
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -130,6 +132,33 @@ class QA2Test(unittest.TestCase):
         a.wait_exit()
         with open(victim) as f:
             self.assertEqual(f.read(), "mine\n", "the existing file was written")
+
+    def test_stale_files_of_gone_processes_removed_at_start(self):
+        """At start the app removes the files of one process that a killed instance left in its TMPDIR
+        (`ideil-stderr-<pid>.log`, `ideil-gui-geometry-<pid>.txt`; Ideil.UI.Launch.cleanStale) when they
+        are a day old and their process is gone; it keeps a younger one, one of a live process and a
+        file of any other name."""
+        priv = os.path.join(self.tmp, "priv")
+        os.mkdir(priv, 0o700)
+        gone = subprocess.Popen(["/usr/bin/true"])
+        gone.wait()
+        old = time.time() - 2 * 86400
+        names = {"stale": "ideil-stderr-%d.log" % gone.pid, "stale-gui": "ideil-gui-geometry-%d.txt" % gone.pid,
+                 "young": "ideil-stderr-%d-1.log" % gone.pid, "live": "ideil-stderr-%d.log" % os.getpid(),
+                 "other": "notes-%d.log" % gone.pid}
+        for k, n in names.items():
+            path = os.path.join(priv, n)
+            open(path, "w").close()
+            if k != "young":
+                os.utime(path, (old, old))
+        a = self.open(TMPDIR=priv)
+        left = set(os.listdir(priv))
+        a.send_keys("<C-q>")
+        a.wait_exit()
+        self.assertNotIn(names["stale"], left, "a day-old log of a gone process was kept")
+        self.assertNotIn(names["stale-gui"], left, "a day-old file of a gone process was kept")
+        for k in ("young", "live", "other"):
+            self.assertIn(names[k], left, "the %s file was removed" % k)
 
 
 if __name__ == "__main__":

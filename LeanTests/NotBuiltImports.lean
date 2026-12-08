@@ -171,8 +171,9 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
     let (ef, inf) ← createSupervised (← LeanTests.Support.permit .engine) (root / "F.lean")
     let fromRecord := (inf.setup?.map (·.source)) == some "project"
     IO.FS.writeFile (tmp / "release-F.lean") ""
+    if let some t := inf.check? then waitUntil (IO.hasFinished t)
     let done ← match inf.check? with
-      | some t => waitUntil (IO.hasFinished t)
+      | some t => IO.hasFinished t
       | none => pure false
     let v ← inf.lateVerdict? (some (root / "F.lean"))
     ef.shutdown
@@ -195,7 +196,8 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
       step
       IO.sleep 20
     IO.FS.writeFile (tmp / "release-F.lean") ""
-    let shown ← waitUntil (do step; return (← msgs.get).contains s!"project: {outside}") 60000
+    waitUntil (do step; return (← msgs.get).contains s!"project: {outside}") 60000
+    let shown := (← msgs.get).contains s!"project: {outside}"
     hk.onQuit
     check "late, in the editor: the message line shows the named warning"
       shown s!"{← msgs.get}"

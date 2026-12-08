@@ -14,6 +14,7 @@ bytes, a copy that is read back satisfies `Backup.valid`:
 * A file copy names an absolute, normalized path without control characters.
 * An untitled copy names a single tab name.
 * The root is empty or such a path.
+* The writer is empty or a name of ASCII letters, digits and `-`.
 * The group is 0 or 1.
 * The text is at most `maxTextBytes` bytes.
 
@@ -34,6 +35,8 @@ private theorem size_of_fromUTF8 (b : ByteArray) (s : String) (h : String.fromUT
   · simp only [Option.some.injEq] at h; subst h; rfl
   · simp at h
 
+-- (one more check in `decode`, the copy's writer, doubles the cases the `split`s unfold)
+set_option maxHeartbeats 800000 in
 /-- For all bytes, a copy that `decode` accepts is `valid`. Thus the restore never gets a relative
 or unnormalized path, or a path with a control character. It also never gets a third editor group
 or a text that is too large. -/

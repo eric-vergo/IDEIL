@@ -411,6 +411,12 @@ precisely. This includes the places where two functions that look similar must s
   each one as its one-cell marker ({name}`Ideil.Core.Invisible.markerOf`).
   {name}`Ideil.Term.charWidth` gives them one cell, and this includes U+034F, U+115F and U+3164.
 
+  {name}`Ideil.Core.Invisible.visibleName` writes a name for the quit dialog and the message line.
+  Each character that two names can show alike becomes its code, for example `⟨U+200B⟩`. These
+  characters include the combining marks and the unassigned and private-use code points. Their
+  ranges are in {api}`Ideil.Core.CharClass`, which {file}`scripts/gen-casefold.py` generates from
+  the Unicode data with the case folding table.
+
   {name}`Ideil.Core.Invisible.Scan` keeps the counts for each line of a document, for the Problems
   row of a file that holds such characters. It reads again only the lines that changed. For a line
   changed in place, the count starts from the line that it replaced

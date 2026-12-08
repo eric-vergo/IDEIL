@@ -83,7 +83,9 @@ def observe (p : System.FilePath) : IO Found := do
 inductive WriteOutcome where
   /-- Written. The value is the identity of the file that now holds the text. -/
   | written (id : FileId)
-  /-- Nothing was written: a regular file the caller did not record is at the path (`found`). -/
+  /-- Nothing was written. Either a regular file that the caller did not record is at the path
+  (`found`), or, with `create := false`, nothing is at the path (`found = .absent`): the file was
+  removed before the write, also after the first look of the write. -/
   | conflict (found : Found)
   /-- Nothing was written, for the reason `why` (a phrase: "is a directory"). -/
   | refused (why : String)
@@ -97,12 +99,22 @@ private def standIn (step : String) (p : System.FilePath) : IO Unit := do
   if step == "install" then
     if let some t ← TestHooks.get .savePlant then writeFile p t
 
+/-- Why a symbolic link `p` names no file that can be read: `"is a symbolic link to nothing"`
+when what it names does not exist, else `"is a symbolic link that cannot be followed"` (a loop,
+a folder that cannot be searched). -/
+def linkRefusal (p : System.FilePath) : IO String := do
+  try
+    discard <| stat p
+    return "is a symbolic link that cannot be followed"
+  catch e =>
+    match e with
+    | .noFileOrDirectory .. => return "is a symbolic link to nothing"
+    | _ => return "is a symbolic link that cannot be followed"
+
 /-- Why `writeChecked` refuses a path whose look found `f`. -/
 def refusedText (p : System.FilePath) (f : Found) : IO String := do
   if ← isDir p then return "is a directory"
-  if ← isLink p then
-    return if (← observe p) matches .absent then "is a symbolic link to nothing" else
-      "is a symbolic link that cannot be followed"
+  if ← isLink p then return ← linkRefusal p
   return match f with
     | .other id => if id == default then "cannot be looked at" else "is not a regular file"
     | _ => "is not a regular file"
@@ -214,9 +226,16 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
     IO WriteOutcome := do
   -- a symbolic link keeps naming the file: its file is the one replaced
   let target : System.FilePath ←
-    if ← isLink p then pure (← sysRealPath p.toString) else pure p
+    if ← isLink p then
+      try pure (← sysRealPath p.toString) catch _ => return .conflict (← observe p)
+    else pure p
+  -- removed after the look: nothing to replace, and nothing is created
+  if (← observe target) matches .absent then return .conflict .absent
   unless ← sysWritable target.toString do return .refused "is read-only"
-  let st ← stat target
+  let st ← try stat target catch e =>
+    match e with
+    | .noFileOrDirectory .. => return .conflict .absent
+    | _ => throw e
   if st.fileId != id then return .conflict (← observe target)
   if st.nlink > 1 then return ← writeInPlace target b id
   let side ← try pure (some (← openBeside target)) catch e =>
@@ -256,16 +275,19 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
 
 /-- Writes `b` to the user file `p`, which the caller recorded as `r` (see the module doc). The
 function creates the file when nothing is there, and replaces it when the recorded file is there. If
-not, it writes nothing, and the outcome tells what it found. It throws when the system refuses a
-step. The file then keeps its old contents, except for a write in place, where a failed write can
-leave the file partly written. -/
-def writeChecked (p : System.FilePath) (b : ByteArray) (r : Recorded) : IO WriteOutcome := do
+not, it writes nothing, and the outcome tells what it found. With `create := false`, a path where
+nothing is is also a conflict (`.conflict .absent`): Replace in Files never creates a file that was
+deleted after its search. A recorded file that is removed after the look is `.conflict .absent` too,
+and nothing is created. It throws when the system refuses a step. The file then keeps its old
+contents, except for a write in place, where a failed write can leave the file partly written. -/
+def writeChecked (p : System.FilePath) (b : ByteArray) (r : Recorded) (create : Bool := true) :
+    IO WriteOutcome := do
   let found ← observe p
   standIn "found" p
   match SaveStep.decide r found with
   | .refuse => return .refused (← refusedText p found)
   | .conflict => return .conflict found
-  | .create => createNew p b
+  | .create => if create then createNew p b else return .conflict found
   | .replace id => replaceKnown p b id
 
 end Ideil.Rt.IO

@@ -169,7 +169,7 @@ check() {
 # assume-unchanged or skip-worktree, and a package's commit and edits, and not an ignored file that
 # is no source.
 selftest() {
-  local ok=1 d bin="$root/.lake/build/bin/ideil-gui"
+  local ok=1 d c bin="$root/.lake/build/bin/ideil-gui"
   [ -f "$bin" ] || { echo "fresh-binary: selftest SKIP (no ideil-gui built)"; return 0; }
   d="$(mktemp -d /tmp/fresh-binary-selftest.XXXXXX)"
   if lake_fresh ideil-gui; then
@@ -179,7 +179,9 @@ selftest() {
       || { echo "  FAIL: a byte-identical copy with an older time was refused"; ok=0; }
   else echo "  (the build is not fresh here: its own case and its copy's are not checked)"; fi
   cp -c "$bin" "$d/changed"
-  printf 'Z' | dd of="$d/changed" bs=1 seek=65536 conv=notrunc 2>/dev/null
+  # one byte of its code made different (Z, or Y where the program already holds a Z)
+  if [ "$(dd if="$d/changed" bs=1 skip=65536 count=1 2>/dev/null)" = Z ]; then c=Y; else c=Z; fi
+  printf '%s' "$c" | dd of="$d/changed" bs=1 seek=65536 conv=notrunc 2>/dev/null
   touch "$d/changed"
   GUI_DRIVE_STALE_OK=0 check "$d/changed" 2>/dev/null \
     && { echo "  FAIL: a copy with other content and a newer time was accepted"; ok=0; }

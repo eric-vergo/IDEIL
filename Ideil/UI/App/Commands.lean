@@ -71,6 +71,28 @@ def openElsewhere (st : State) (p : System.FilePath) : IO (Option String) := do
         if y.kind == Ideil.Rt.IO.Kind.file && (y.dev, y.ino) == id then return some d.tabName
   return none
 
+/-- The reason of a failed save for the message of Save All: the text of the error `e`, without
+the document's name `name` (`Document.displayName`) before it and the `; nothing was written`
+after it. -/
+def saveFailReason (name : String) (e : IO.Error) : String :=
+  let t := toString e
+  let t := if t.startsWith (name ++ " ") then (t.drop (name.length + 1)).copy else t
+  if t.endsWith "; nothing was written" then (t.dropEnd "; nothing was written".length).copy else t
+
+/-- `Cmd.quit`: ends the editor. Every quit but a signal's first passes the check of the shell
+(`quitChecked`): each unsaved item that the record of the quit dialog does not name gets a current
+copy, or a dialog that names it stops the quit; the copies of what the record names are removed,
+and a copy that cannot be removed is told about. A signal's quit never waits. The viewer window of
+the terminal, the site servers and a running Library download end with the editor. -/
+private def quitNow (sh : Shell) : IO Shell := do
+  let (sh, go) ← if sh.sigQuit then pure (sh, true) else quitChecked sh
+  if !go then return sh
+  Ideil.Project.Viewer.stop
+  Ideil.Project.Serve.stopAll
+  -- a running Library download: git and what it started end, its partial folder goes
+  Ideil.Project.Library.stopAll
+  return { sh with quit := true }
+
 /-- Runs one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
@@ -124,7 +146,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .saveAll =>
     -- every dirty, writable tab, with `.save`'s mtime policy (a file changed on disk is skipped)
     let st := sh.st
-    let mut failed : Array String := #[]
+    let mut failed : Array (String × String) := #[]
     let mut saved := 0
     -- the other editor group's tabs too (its group first, then the focused one)
     let mut other? := st.other?
@@ -134,7 +156,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         let d := odocs[i]!
         unless d.doc.dirty && !d.readOnly && d.kind matches .text do continue
         if d.untitled then
-          failed := failed.push s!"{d.tabName} (untitled: Save names it)"
+          failed := failed.push (d.tabName, "untitled: Save names it")
           continue
         try
           match ← d.doc.save d.buf with
@@ -142,15 +164,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
             odocs := odocs.set! i { d with doc, overwriteArmed := false }
             saved := saved + 1
             dropRecoveryOf doc.path
-          | .changedOnDisk _ => failed := failed.push s!"{d.tabName} (changed on disk)"
-        catch e => failed := failed.push s!"{d.tabName} ({e})"
+          | .changedOnDisk _ => failed := failed.push (d.tabName, "changed on disk")
+        catch e => failed := failed.push (d.tabName, saveFailReason d.doc.displayName e)
       other? := some { g with docs := odocs }
     let mut docs := st.docs
     for i in [0:docs.size] do
       let d := docs[i]!
       unless d.doc.dirty && !d.readOnly && d.kind matches .text do continue
       if d.untitled then  -- Save asks for its path
-        failed := failed.push s!"{d.tabName} (untitled: Save names it)"
+        failed := failed.push (d.tabName, "untitled: Save names it")
         continue
       try
         match ← d.doc.save d.buf with
@@ -158,11 +180,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
           docs := docs.set! i { d with doc, overwriteArmed := false }
           saved := saved + 1
           dropRecoveryOf doc.path
-        | .changedOnDisk _ => failed := failed.push s!"{d.tabName} (changed on disk)"
-      catch e => failed := failed.push s!"{d.tabName} ({e})"
+        | .changedOnDisk _ => failed := failed.push (d.tabName, "changed on disk")
+      catch e => failed := failed.push (d.tabName, saveFailReason d.doc.displayName e)
     let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"
-      else s!"Not saved: {", ".intercalate failed.toList}"
-    sh := { sh with st := { st with docs, message, other? } }
+      else s!"Not saved: {", ".intercalate (failed.toList.map fun (n, why) => s!"{n} ({why})")}"
+    sh := { sh with st := { st with docs, message, other? }, saveAllFailed := failed }
     sh ← clearRecovery sh
     if st.dirty && !sh.st.dirty then
       sh := { sh with crashText := none, crashTextStale := false }
@@ -226,17 +248,17 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docSwitched => sh ← docSwitched hooks sh
   | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .openUrl url => openUrl url  -- a Markdown preview's http(s)/mailto link
-  | .quit =>
-    -- a quit that keeps the unsaved buffers writes their copies first, and asks instead about
-    -- the tabs whose current text is in no copy (`quitKeeping`); a signal's quit never waits
-    let (sh', go) ← if sh.st.quitKeeps && !sh.sigQuit then quitKeeping sh else pure (sh, true)
-    sh := sh'
-    if go then  -- the terminal's viewer window and the site server go with the editor
-      Ideil.Project.Viewer.stop
-      Ideil.Project.Serve.stopAll
-      -- a running Library download: git and what it started end, its partial folder goes
-      Ideil.Project.Library.stopAll
-      sh := { sh with quit := true }
+  | .quitIfSaved =>
+    -- the Save All of a quit question: quit when it left no tab unsaved, else stay open and say
+    -- what was not saved (`Cmd.saveAll` ran just before)
+    let left := (sh.st.allDocs.filter fun d => d.doc.dirty && !d.readOnly).size
+    if left > 0 then
+      sh := { sh with st := sh.st.withMessage (State.notSavedQuitText sh.saveAllFailed left) }
+    -- every tab is saved: the quit checks again with nothing named, so what is left (the
+    -- Scratchpad's input) keeps a current copy, or a dialog asks about it alone
+    else sh ← quitNow { sh with st := { sh.st with quitKeeps := true, quitNamed := {},
+                                                   quitUncopiedAsked := false } }
+  | .quit => sh ← quitNow sh
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
   | .restartEngine => hooks.onRestart sh.st

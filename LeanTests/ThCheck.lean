@@ -36,7 +36,7 @@ GUI drawn in cells and the pixel GUI (1440 × 900):
 namespace ThCheck
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 open ThDesigner (base openD feed key ted cacheOf)
 
 /-! ## Helpers -/
@@ -437,8 +437,8 @@ def runAll (ck : Check) : IO Unit := do
 the GUI drawn in cells (140 × 40) and in the pixel GUI (1440 × 900), under the timing lock: no key
 more than 10 ms in cells (p95, the designer's budget for a step, as measured here), `a` (every
 failure of the theme fixed as one edit) 50 ms; the pixel GUI's figures and the report's build
-printed. A stretch over
-budget is measured once more, each row keeping its better run; not comparable above load 33. -/
+printed. The stretch is measured twice, each row keeping its better run (a run over budget because
+of other work is not held against it); not comparable above load 33. -/
 def runTiming (ck : Check) : IO Unit := do
   let cells := go (openIn .dark2026 "cells") [key (.char '9')]
   let px := go (openIn .dark2026 "px") [key (.char '9')]
@@ -455,10 +455,10 @@ def runTiming (ck : Check) : IO Unit := do
   let acts : List (String × List Event) :=
     [("↓", [key .down]), ("f", [key (.char 'f')]), ("a", [key (.char 'a')]),
       ("q", [key (.char 'q')]), ("Enter", [key .enter])]
-  let measure : IO (Float × Array (String × Float × Float)) :=
+  let measure : IO (Float × Array (String × Span × Span)) :=
     ThProv.withTimingLock (owner := "LeanTests/ThCheck.lean timing") do
       let load0 ← ThProv.loadAvg
-      let mut rows : Array (String × Float × Float) := #[]
+      let mut rows : Array (String × Span × Span) := #[]
       for (fe, s) in [("cells", cells), ("px", px)] do
         for (n, es) in acts do
           rows := rows.push (s!"{n} ({fe})", ThProv.stats (← ThProv.timeRuns 20 (step s es)))
@@ -471,20 +471,23 @@ def runTiming (ck : Check) : IO Unit := do
   -- `a` on the Check page fixes every failure of the theme as one edit: 50 ms
   -- (the budget holds in the GUI drawn in cells, as above; the pixel GUI's figures are printed:
   -- there a move to another scene composes it in points, the compositor's cost)
-  let keysOver (rows : Array (String × Float × Float)) : Bool :=
-    rows.any fun (n, _, p) =>
-      if n.startsWith "report" || (n.splitOn "(px)").length > 1 then false
-      else if n.startsWith "a " then p > 50 else p > 10
+  -- each key's p95 against its budget (the report and the pixel GUI's rows have none)
+  let bounds (rows : Array (String × Span × Span)) : Array (String × Span × Span) :=
+    (rows.filter fun (n, _, _) => !n.startsWith "report" && (n.splitOn "(px)").length == 1).map
+      fun (n, _, p) => (n, p, Span.ofMs (if n.startsWith "a " then 50 else 10))
   let first ← measure
-  let (load, rows) ← if !keysOver first.2 then pure first else do
-    let (l', r') ← measure
-    pure (max first.1 l', (first.2.zip r').map fun (a, b) => if b.2.2 < a.2.2 then b else a)
-  let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
-  IO.println s!"timing (median/p95 ms, load {load}): {line}"
+  let second ← measure
+  let load := max first.1 second.1
+  let rows := (first.2.zip second.2).map fun ((n, m1, p1), (_, m2, p2)) =>
+    (n, Span.least #[m1, m2], Span.least #[p1, p2])
+  let line := LeanTests.Support.Note.join ", " (rows.map fun (n, m, p) =>
+    note!"{n} {m.msFloatText}/{p.msFloatText}")
+  LeanTests.Support.say note!"timing (median/p95 ms, load {load}): {line}"
   if load > 33 then
     ck "Check page key timing (not comparable above load 33)" true ""
   else
-    ck "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
-      failure fixed as one edit, 50 ms)" (!keysOver rows) line
+    LeanTests.Support.boundCheckAll ck
+        "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
+      failure fixed as one edit, 50 ms)" (bounds rows) line
 
 end ThCheck

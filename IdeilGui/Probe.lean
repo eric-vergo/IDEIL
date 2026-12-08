@@ -16,6 +16,7 @@ import Ideil.UI.MathView
 import Ideil.Rt.TestHooks
 import Ideil.UI.Panel
 import Ideil.UI.Search
+import Ideil.UI.Composition
 
 /-!
 # Scripted GUI assertions: what `expect` and `probe` read
@@ -33,6 +34,9 @@ and the named targets.
   (`name • — IDEiL`), its path, its kind.
 * `cursor`, `line`, `lines`, `scroll`: `line:col` (1-based), the text of the cursor line, the line
   count, and the first line that the focused editor shows (1-based).
+* `composition`, `imerect`: the input method's composition as `text|start|len` (`|0|0` without
+  one), with `|k` after it when it takes the place of `k` code points before the caret, and where
+  its candidate window goes (`x y w h` in window points, `Composition.rect?`), or `none`.
 * `dirty`, `readonly`, `diags`: `true` or `false`, and the diagnostics count.
 * `marks`: the declaration marks of the gutter in the first 200 lines of the active document
   (`Chrome.declMark`), as `line:glyph` (1-based) joined by spaces. `none` without one.
@@ -42,6 +46,10 @@ and the named targets.
   ` | `, and those of the other group. Then the index of the focused group, and the tab count.
 * `focus`, `mode`, `overlay`: the focus (`editor`, `sidebar`, …), the mode, and the overlay (`none`,
   `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]` or `popup`).
+* `quit-discard`: the Tab presses from the selected button of an open quit question to its button
+  that quits without a save (`quitDiscardText`), or `none`.
+* `dialogrows`: the lines of the open dialog's body that the box shows, as the GUI draws them
+  (`dialogRowsText`), joined by ` | `, or `none`.
 * `message`, `clipboard`: the message (the text of the toast), and the internal clipboard.
 * `engine`, `workers`: the engine label of the status bar, and the engine workers kept for the open
   documents with their memory (`EngineWorkers.message`).
@@ -109,6 +117,7 @@ and the named targets.
   missing). A path that starts with `$NAME` takes that variable from the environment, with the
   rest added: `$IDEIL_TRUST.restricted`.
 * `log <text>`: `true` after a web event line that contains `text` was seen.
+* `logcount <text>`: how many of the web event lines seen (the last 400) contain `text`.
 * `webholes <id>`: how many holes the mask of web view `id` last got (`0`: none). A scripted shot
   shows the window through each.
 
@@ -196,6 +205,28 @@ private def b2s (b : Bool) : String := if b then "true" else "false"
 def tabList (ds : Array EditorDoc) : String :=
   " | ".intercalate (ds.toList.map fun d => d.tabName ++ (if d.doc.dirty then "*" else ""))
 
+/-- The `quit-discard` probe: how many Tab presses move the selection of the open quit question
+(`State.quitDialogOpen`) to its button that quits without a save (`DialogAction.discard`: Discard,
+or Quit), as a number; `none` when no quit question is open. The script's confirmation of a quit
+answers with those Tabs and Enter, the dialog's own keys (`Script.wrap`). -/
+def quitDiscardText (s : State) : String :=
+  match s.dialog? with
+  | some d =>
+    if s.mode != .confirmQuit then "none" else
+    match d.buttons.findIdx? (·.2 == .discard) with
+    | some i => toString ((i + d.buttons.size - d.sel % max 1 d.buttons.size) % d.buttons.size)
+    | none => "none"
+  | none => "none"
+
+/-- The `dialogrows` probe: the body lines of the open dialog that its box shows, as the GUI lays
+them out (`PxDialog.geo?`: a wrapped line is several lines, the cells of a table row are joined
+by a blank), joined by ` | `; `none` without a dialog or pixel geometry. -/
+def dialogRowsText (s : State) : String :=
+  match PxDialog.geo? s with
+  | some G => " | ".intercalate ((G.lines.extract G.top (G.top + G.shown)).toList.map fun v =>
+      " ".intercalate (v.toList.map (·.2)))
+  | none => "none"
+
 /-- The open overlay as the `overlay` probe answers it. -/
 def overlayText (s : State) : String :=
   match s.overlay with
@@ -252,6 +283,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["focus"] => (reprStr s.focus).replace "Ideil.UI.Focus." ""
   | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
   | ["overlay"] => overlayText s
+  | ["quit-discard"] => quitDiscardText s
+  | ["dialogrows"] => dialogRowsText s
   | ["message"] => s.message
   | ["engine"] => s.engineLabel
   | ["workers"] => EngineWorkers.message s
@@ -306,6 +339,12 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["math"] =>  -- the formulas laid out and rejected, and the ones drawn this frame
     let (r, f) := s.mathCounts
     s!"ready {r} failed {f} drawn {scr.formulas.size}"
+  | ["composition"] =>
+    let c := s.composition
+    s!"{c.text}|{c.start}|{c.len}" ++ if c.replaces == 0 then "" else s!"|{c.replaces}"
+  | ["imerect"] => match Composition.rect? s (layout s) scr with
+    | some (x, y, w, h) => s!"{x} {y} {w} {h}"
+    | none => "none"
   | ["cursorpt"] => match scr.cursorPt with
     | some (x, y) => s!"{x} {y}"
     | none => "none"
@@ -417,6 +456,10 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "log" :: words =>
     let t := " ".intercalate words
     return b2s ((← webLines.get).any (·.contains t))
+  | "logcount" :: words =>
+    -- how many of the web event lines seen contain the text
+    let t := " ".intercalate words
+    return toString ((← webLines.get).filter (·.contains t)).size
   | ["store"] =>
     -- the op store after the last frame that sent the chrome, and the formulas the frame left out
     let (n, b, d) ← IdeilGui.storeLast.get

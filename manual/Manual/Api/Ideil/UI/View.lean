@@ -42,6 +42,10 @@ tag := "api-Ideil.UI.View-defs"
 
 {apiDecl Ideil.UI.scratchSub}
 
+{apiDecl Ideil.UI.editorCaret?}
+
+{apiDecl Ideil.UI.State.editorTakesText}
+
 {apiDecl Ideil.UI.afterText?}
 
 {apiDecl Ideil.UI.afterTextCursor?}

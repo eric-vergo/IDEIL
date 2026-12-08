@@ -15,7 +15,8 @@
  *   focus <0|1>                      the window resigns or becomes key, as when another app comes in front
  *   close                            the close button pressed (performClose:)
  *   host <x> <y> <w> <h>             a subview over that rect that takes its own clicks (a web view's host)
- *   commit -1 0 <text>               the view's insertText: called with text and no replacement range
+ *   mark, unmark, markover, commit, before, took, moved, script, taken  an input method's calls
+ *                                    (c/ideil_native_inject_ime.m)
  * Any thread. Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -24,6 +25,7 @@
 #include <string.h>
 #include "ideil_native.h"
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
+int ideil_native_inject_ime(const char *line);  /* c/ideil_native_inject_ime.m */
 static NSEventModifierFlags flags(int m) {  /* the key words' bits -> AppKit's flags */
   return (m & 1 ? NSEventModifierFlagShift : 0) | (m & 2 ? NSEventModifierFlagControl : 0) |
     (m & 4 ? NSEventModifierFlagOption : 0) | (m & 8 ? NSEventModifierFlagCommand : 0); }
@@ -68,9 +70,7 @@ int ideil_native_inject_line(const char *line) {
   if (!strncmp(line, "close", 5)) { ideil_gui_on_main(^{ [w performClose:nil]; }); return 1; }
   if (sscanf(line, "focus %d", &on) == 1) {
     ideil_gui_on_main(^{ if (on) [w becomeKeyWindow]; else [w resignKeyWindow]; }); return 1; }
-  if (sscanf(line, "commit -1 0 %255s", text) == 1) {
-    NSString *t = @(text) ?: @""; ideil_gui_on_main(^{ [(id<NSTextInputClient>)w.contentView insertText:t
-      replacementRange:NSMakeRange(NSNotFound, 0)]; }); return 1; }
+  if (ideil_native_inject_ime(line)) return 1;
   if (sscanf(line, "host %lf %lf %lf %lf", &x, &y, &dx, &dy) == 4) {
     ideil_gui_on_main(^{ NSButton *h = [NSButton buttonWithTitle:@"" target:nil action:nil];
       h.frame = NSMakeRect(x, y, dx, dy); [w.contentView addSubview:h]; }); return 1; }

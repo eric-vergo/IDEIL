@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App.Commands
+import Ideil.UI.Composition
 
 /-!
 # Shell loop
@@ -37,7 +38,9 @@ def stampClicks (sh : Shell) (now : Nat) (m : Mouse) : Shell × Mouse :=
 def eventWhat : Event → String
   | .key .. => "a key" | .mouse _ => "a mouse event" | .resize .. => "a resize"
   | .focus _ => "a focus change" | .closeRequest => "the close button" | .tick _ => "a tick"
-  | .app _ => "a background job's answer"
+  | .app _ => "a background job's answer" | .compose _ => "an input method's composition"
+  | .replace _ => "an input method's replacement"
+  | .typedBreak => "a typed line break" | .typedTab => "a typed tab"
 
 /-- With `IDEIL_GUI_TRACE=1`, the loop notes what asked for each frame (`noteCause`), for the `why`
 field of the frame trace. Else nothing is collected. -/
@@ -56,7 +59,8 @@ def takeCauses : IO (Array String) := causes.modifyGet (·, #[])
 /-- A short word for an event's kind, for the frame trace's causes. -/
 def eventTag : Event → String
   | .key .. => "key" | .mouse _ => "mouse" | .resize .. => "resize" | .focus _ => "focus"
-  | .closeRequest => "close" | .tick _ => "tick" | .app _ => "job"
+  | .closeRequest => "close" | .tick _ => "tick" | .app _ => "job" | .compose _ => "compose"
+  | .replace _ => "replace" | .typedBreak => "break" | .typedTab => "tab"
 
 /-- The fields an engine update sets, joined by `+`, for the frame trace's causes. -/
 def EngineUpdate.tag (u : EngineUpdate) : String :=
@@ -118,6 +122,24 @@ def pointerFirst (evs : Array Event) : Array Event := Id.run do
       held := #[]
   return out ++ held
 
+/-- `sh` with the caret's moves counted for the native view (`Composition.count`). With `took`
+the state before an event that is a text message whose text the editor took
+(`Composition.tookText`): one more taken message (`Shell.imeTaken`), and a move when the caret moved
+between the last count and that state. Without it: a move when the caret moved between the last
+count and `sh.st`. A move adds one to `Shell.imeMoved` and makes the next frame send the view the
+text before the caret (`Shell.imeDue`); `Shell.imeCaret` becomes the caret of `sh.st`. The loop
+calls it after each event, and the GUI before it sends the text, so a move between events (a
+reload, an engine's edit) counts too. The work is constant. -/
+def noteCaret (sh : Shell) (took : Option State) : Shell :=
+  let now := UI.Composition.caretOf sh.st
+  let moved := match sh.imeCaret, took with
+    | some c, some s => UI.Composition.movedCaret c (UI.Composition.caretOf s)
+    | some c, none => UI.Composition.movedCaret c now
+    | none, _ => false
+  { sh with imeTaken := sh.imeTaken + (if took.isSome then 1 else 0),
+            imeMoved := sh.imeMoved + (if moved then 1 else 0),
+            imeDue := sh.imeDue || moved, imeCaret := some now }
+
 /-- Feeds the events of one tick through the reducer and runs their commands, in this order:
 
 1. a `.tick` with the shell clock;
@@ -125,7 +147,9 @@ def pointerFirst (evs : Array Event) : Array Event := Id.run do
 3. the step after the batch (`State.afterEvents`: the eases advanced to the tick).
 
 It stops at quit (`sh.quit`). If the commands of one event cause an exception, `reportFault` reports
-it, and the next event continues. -/
+it, and the next event continues. Each event of the native view's text messages whose text the
+editor took (`Composition.tookText`) adds one to `Shell.imeTaken`, and every other move of the
+caret adds one to `Shell.imeMoved` (`noteCaret`). -/
 def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
   let now ← IO.monoMsNow
   let mut sh := sh
@@ -148,8 +172,12 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     -- a smooth scroll moves the view on every tick while it eases (`RunSmooth`), and its last one
     if e matches .tick _ && (sh.st.smooth.active || st.smooth.active) then
       sh := { sh with needFrame := true }
+    let before := sh.st
     sh ← try runCmds hooks pf { sh with st } cmds
       catch err => reportFault { sh with st } (eventWhat e) err
+    -- the count of the native view's text messages that the editor took, and of the other moves
+    let took := UI.Composition.isTextMessage e && UI.Composition.tookText before sh.st e
+    sh := noteCaret sh (if took then some before else none)
     if sh.quit then break
     -- the window came back to the front: every tab is compared with the disk
     if e matches .focus true then
@@ -167,7 +195,8 @@ def crashHead (sh : Shell) : IO Backup := do
   let st := sh.st
   let c := st.buf.cur
   return { kind := .file, path := (Path.normPath (st.absPath st.doc.path)).toString,
-           root := ← copyRoot st, time := ← Ideil.Project.Recovery.nowSeconds,
+           root := ← copyRoot st, writer := (← Ideil.Project.Recovery.self).name,
+           time := ← Ideil.Project.Recovery.nowSeconds,
            mtime := st.doc.mtime, group := if st.isSplit then st.activeGroup else 0,
            index := st.active, line := c.line, col := c.col }
 
@@ -303,11 +332,9 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
   if sh.quit then
     -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
     discard <| closeTerminal sh
-    -- a quit that keeps the unsaved buffers (hot exit, a signal) writes their copies first (the
-    -- quit command did for hot exit: `quitKeeping`); one that discards them (the quit dialog's
-    -- Discard) removes the copies
+    -- a signal's quit writes the copies of the unsaved buffers now; every other quit passed the
+    -- check of `quitChecked`, which kept or removed each copy before the quit went on
     if sh.sigQuit then discard <| keepCopies sh
-    else if !sh.st.quitKeeps then discard <| clearRecovery sh (all := true)
     return none
   let sh ← try afterTick hooks pf sh pollMs
     catch err => reportFault sh "the engine poll" err

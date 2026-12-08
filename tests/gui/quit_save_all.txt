@@ -1,0 +1,30 @@
+# Quit with unsaved changes in two tabs, then Enter on the quit dialog's default button, Save All
+# (tests/gui/app-flows.sh flow `quit-save-all`, on copies of a.lean and b.lean, with recovery copies on and
+# `askToSaveOnQuit = on`, so that the quit asks):
+# both tabs are saved and IDEiL quits, as VS Code's Save All of its quit dialog does. The Scratchpad's input,
+# which the dialog does not name, keeps its recovery copy. The runner reads both files on disk after the app
+# exited, finds the input's copy and no other, and the next start restores the input
+# (tests/gui/quit_save_all_restore.txt).
+resize 140 40
+wait 500
+expect tabs = a.lean | b.lean
+mouse press @tab:a.lean
+mouse release @tab:a.lean
+expect tab = a.lean
+type -- saved by the quit dialog
+expect tabs = a.lean* | b.lean
+mouse press @tab:b.lean
+mouse release @tab:b.lean
+expect tab = b.lean
+type -- saved too
+expect tabs = a.lean* | b.lean*
+menu Lean Scratchpad
+expect focus = panel
+type #eval 6 * 7
+expect scratch = #eval 6 * 7
+# the recovery copies of both tabs and of the input are written (a second after the last change, at most three)
+idle 3500
+menu IDEiL Quit IDEiL
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect message ~ Unsaved changes in a.lean, b.lean
+key Enter

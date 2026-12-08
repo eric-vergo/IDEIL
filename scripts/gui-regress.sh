@@ -23,8 +23,9 @@
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
 # itself (scripts/gui-lock.sh; re-entrant when the caller holds it); --no-idle leaves it out (a caller
 # that runs it in its own locked tail). With the user's watch toggle on for gui-regress or golden
-# (scripts/watch.sh), those flows run one at a time on the display (scripts/watch.sh drive); a flow that
-# fails watched runs once more hidden (`retried hidden`).
+# (scripts/watch.sh), those flows run one at a time on the display (scripts/watch.sh drive). A flow that fails
+# runs once more alone and hidden (scripts/retry_rule.py): RETRIED (a counted pass) only when
+# scripts/timing-bound.txt marks it (idle_cpu), FLAKY (a failure, the first log kept) otherwise.
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens] [--serial] [--no-idle] [--flow NAME]
 #   out-dir: default /tmp/ideil-gui-regress.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
 #   --update-goldens: rewrite tests/gui/golden/*.png from this run (review them before committing)
@@ -121,17 +122,17 @@ for ch in off on; do
   res="$(GUI_DRIVE_ENV="IDEIL_CHROME=$ch" GUI_DRIVE_OUT="$out/dialog_shot_$ch" GUI_DRIVE_WORK="$w" \
     GUI_DRIVE_TIMEOUT="${GUI_REGRESS_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/dialog_shot.txt tests/fixtures/ok.lean)"
   code=$?; echo "$res"
-  if [ "$code" -ne 0 ]; then echo "FAIL dialog_shot ($ch): exit code $code"; fail=1; rm -rf "$w"; continue; fi
-  set -- $(sed -n "s/^probe target dialog"$'\t'"//p" "$w/gui.log" | head -1)
+  if [ "$code" -ne 0 ]; then echo "FAIL dialog_shot ($ch): exit code $code"; fail=1; rm -rf "$w" "$w.run"; continue; fi
+  set -- $(sed -n "s/^probe target dialog"$'\t'"//p" "$w.run/gui.log" | head -1)
   png="$out/dialog_shot_$ch/dialog_shot.png"
-  if [ $# != 4 ] || [ ! -s "$png" ]; then echo "FAIL dialog_shot ($ch): no dialog target or no shot"; fail=1; rm -rf "$w"; continue; fi
+  if [ $# != 4 ] || [ ! -s "$png" ]; then echo "FAIL dialog_shot ($ch): no dialog target or no shot"; fail=1; rm -rf "$w" "$w.run"; continue; fi
   id="$(python3 tests/gui/png_probe.py inkpt "$png" 1440 "$1" "$2" $(($1 + $3)) $(($2 + $4)))"
   is="$(python3 tests/gui/png_probe.py inkpt "$png" 1440 0 878 1440 900)"
   echo "dialog_shot ($ch): dialog box ink $id, status bar ink $is"
   if ! isnum "$id" "$is" || [ "$id" -lt 2000 ] || [ "$is" -lt 1000 ]; then
     echo "FAIL dialog_shot ($ch): the dialog or the status bar is missing from the shot"; fail=1
   fi
-  rm -rf "$w"
+  rm -rf "$w" "$w.run"
 done
 ;;
 dark2026_reference)  # Dark 2026's key roles
@@ -186,19 +187,16 @@ for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f"
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)
 wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-regress)"  # the user's watch toggle
 if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs" || fail=1; else "${par[@]}" "$jobs" || fail=1; fi
-if [ $fail = 1 ] && [ "$serial" = 0 ]; then  # a flow that failed in parallel: once more, alone
-  fail=0
-  for f in $all; do
-    [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] && continue
-    cp "$logs/$f.log" "$logs/$f.log.first"
-    if bash scripts/gui-regress.sh "$out" --flow "$f" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens} >"$logs/$f.log" 2>&1; then
-      w1=alone; [ -n "$wsel" ] && grep -q "^$f	" "$logs/watch-summary.tsv" 2>/dev/null && w1=hidden
-      how="failed in parallel"; [ "$w1" = hidden ] && how="failed while watched"
-      sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; echo "gui-regress: retried $w1: $f ($how, log $logs/$f.log.first; passed $w1)"
-    else fail=1; fi
-  done
+# a flow that failed (in parallel, or while watched) runs once more alone and hidden (scripts/retry_rule.py): RETRIED,
+# a counted pass, only when scripts/timing-bound.txt marks it; FLAKY, a failure with the first log kept, otherwise
+if [ $fail = 1 ] && [ "$serial" = 0 ]; then
+  IDEIL_WATCH=off python3 -I scripts/retry_rule.py rerun --runner gui-regress --jobs "$jobs" --logs "$logs" && fail=0
 fi
-if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else
-  for f in $all; do [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] || echo "gui-regress: FAIL ($f; log $logs/$f.log)"; done
+if [ $fail -eq 0 ]; then echo "gui-regress: PASS ($(awk -F'\t' '$2 == "RETRIED"' "$logs/summary.tsv" | wc -l | tr -d ' ') retried)"; else
+  for f in $all; do
+    st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
+    case "$st" in ok|RETRIED) ;; FLAKY) echo "gui-regress: FLAKY ($f: failed, then passed alone; first log $logs/$f.first.log)" ;;
+      *) echo "gui-regress: FAIL ($f; log $logs/$f.log)" ;; esac
+  done
   echo "gui-regress: FAIL"; fi
 exit $fail

@@ -33,7 +33,7 @@ proved here:
   `..`, and it holds no `/`.
 * `IdeilProofs.Project.Recovery.dirFrom_eq_some_iff`: the directory in the settings folder has
   priority.
-* `IdeilProofs.Project.Recovery.dir_some`: the possible locations of the recovery directory of the
+* `IdeilProofs.Project.Recovery.root_some`: the possible locations of the recovery directory of the
   app.
 -/
 
@@ -85,7 +85,7 @@ theorem fileName_one_component (canon : String) :
       · rename_i hn; subst hc; simp [nameChar] at hn
       · exact absurd hc (by decide)
 
-/-- This is the choice of `dir` when the override is not set. If there is a settings folder, the
+/-- This is the choice of `root` when the override is not set. If there is a settings folder, the
 choice is `recover/` in that folder. If not, it is the answer from the side of the temporary
 folder (`temp`). There is no other choice. -/
 theorem dirFrom_eq_some_iff (home temp : Option System.FilePath) (d : System.FilePath) :
@@ -93,8 +93,9 @@ theorem dirFrom_eq_some_iff (home temp : Option System.FilePath) (d : System.Fil
       (∃ h, home = some h ∧ d = h / "recover") ∨ (home = none ∧ temp = some d) := by
   rcases home with _ | h <;> simp [dirFrom, dirIn, eq_comm]
 
-/-- The app uses the recovery directory `Recovery.dir`. For all values that its calls return, it
-is one of the three directories below. Each call reads the world that the call before it left.
+/-- The app's recovery folder is `Recovery.root` (each instance keeps its copies in a folder of its
+own inside it, `Recovery.dir`). For all values that its calls return, it is one of the three
+directories below. Each call reads the world that the call before it left.
 The three directories are:
 
 * the override that the test mains set (`dirOverride`);
@@ -103,8 +104,8 @@ The three directories are:
   applies only when `fileExists` found nothing at that name, or `privateDir` accepted the item
   there.
 -/
-theorem dir_some (w w' : Void IO.RealWorld) (d : System.FilePath)
-    (h : Ideil.Project.Recovery.dir w = .ok (some d) w') :
+theorem root_some (w w' : Void IO.RealWorld) (d : System.FilePath)
+    (h : Ideil.Project.Recovery.root w = .ok (some d) w') :
     (∃ w₁, (dirOverride.get : IO (Option System.FilePath)) w = .ok (some d) w₁) ∨
       ∃ w₁, (dirOverride.get : IO (Option System.FilePath)) w = .ok none w₁ ∧
         ((∃ home w₂, Ideil.Project.ConfigDir.dir w₁ = .ok (some home) w₂ ∧
@@ -113,8 +114,8 @@ theorem dir_some (w w' : Void IO.RealWorld) (d : System.FilePath)
             userTempDir w₂ = .ok (some base) w₃ ∧ d = base / "ideil-recover" ∧
             Ideil.Rt.IO.fileExists d w₃ = .ok e w₄ ∧ privateDir d false w₄ = .ok pv w₅ ∧
             (e = false ∨ pv = true)) := by
-  change runIO Ideil.Project.Recovery.dir w = _ at h
-  simp only [Ideil.Project.Recovery.dir] at h
+  change runIO Ideil.Project.Recovery.root w = _ at h
+  simp only [Ideil.Project.Recovery.root] at h
   rw [runIO_bind] at h
   rcases hg : runIO (dirOverride.get : IO (Option System.FilePath)) w with ⟨o, w1⟩ | ⟨e, w1⟩
   · rw [hg] at h

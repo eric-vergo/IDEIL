@@ -138,7 +138,7 @@ drive() {
   printf '%s\n' "$res" >"$tmp/drive/$flow/drive.out"
   if [ "$code" -ne 0 ] || printf '%s\n' "$res" | grep -q '^shot missing'; then
     printf '%s\n' "$res" | tail -8
-    grep -E '^(expect|probe)' "$tmp/drive/$flow/gui.log" 2>/dev/null | tail -4 | cut -c1-300
+    grep -E '^(expect|probe)' "$tmp/drive/$flow.run/gui.log" 2>/dev/null | tail -4 | cut -c1-300
     echo "proved-shots: FAIL (flow $flow, exit $code)"; fail=1; return 1
   fi
 }
@@ -206,7 +206,7 @@ editor_rows() {
 # rebuilt <project>: the flow `rebuilt`, with A.lean rewritten and built by the toolchain's lake once
 # the flow has printed `probe SYNC1` (both tabs checked, B hidden).
 rebuilt() {
-  local p="$1" log="$tmp/drive/rebuilt/gui.log" pid i code
+  local p="$1" log="$tmp/drive/rebuilt.run/gui.log" pid i code
   wanted rebuilt || return 1
   ( cd "$p" && "$lake" build >"$tmp/rebuilt-first-build.log" 2>&1 ) || { echo "proved-shots: FAIL (imports: lake build)"; fail=1; return 1; }
   drive rebuilt "$p" "IDEIL_STATUS_BAR=off" &

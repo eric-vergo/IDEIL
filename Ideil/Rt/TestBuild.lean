@@ -58,6 +58,7 @@ def envName : Hook → String
   | .fault => "IDEIL_FAULT"
   | .faultHangMs => "IDEIL_FAULT_HANG_MS"
   | .workerRssFake => "IDEIL_WORKER_RSS_FAKE"
+  | .hostId => "IDEIL_TEST_HOST_ID"
   | .inputsPackagesFloorMs => "IDEIL_INPUTS_PACKAGES_FLOOR_MS"
   | .inputsCostFloor => "IDEIL_INPUTS_COST_FLOOR"
   | .savePlant => "IDEIL_SAVE_PLANT"

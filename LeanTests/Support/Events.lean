@@ -8,7 +8,8 @@ import Ideil.UI.App
 # Reducer-driving helpers for tests
 
 Helpers for driving the reducer from a test: `evs`, `cmd`, `hasJob`, `frame`, `keys`, `typed`,
-`typeStr` and `withRecipe`. Test files whose own copy differs keep it.
+`typeStr` and `withRecipe`; `shellDrive` drives the shared loop of the shell with its jobs. Test
+files whose own copy differs keep it.
 -/
 
 namespace LeanTests.Support
@@ -45,5 +46,18 @@ def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool := cs.any fun | .io j =
 
 /-- `prepareFrame` then `render` at the state's size. -/
 def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+
+/-- Applies `evs` through the shared loop of the shell (`App.applyEvents`, no hooks, the default
+platform). Then it applies the answers of its jobs (`App.drainJobs`) until no job is left and no
+answer came, or 10 s passed. The result is the shell, so a caller can read `Shell.quit`. -/
+def shellDrive (sh : Shell) (evs : Array Event) : IO Shell := do
+  let mut sh ← applyEvents {} {} sh evs
+  let t0 ← IO.monoMsNow
+  repeat
+    let (sh', es) ← drainJobs sh
+    sh ← applyEvents {} {} sh' es
+    if (sh.jobs.isEmpty && es.isEmpty) || (← IO.monoMsNow) > t0 + 10000 then break
+    IO.sleep 5
+  return sh
 
 end LeanTests.Support

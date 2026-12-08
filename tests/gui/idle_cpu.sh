@@ -10,8 +10,9 @@
 # run: an idle web tab costs no more than an idle editor. IDLE_CPU_WEB=off leaves it out;
 # IDLE_CPU_DOCS=<site> shows another site (e.g. the built manual) instead of the fixture.
 # Usage: bash tests/gui/idle_cpu.sh [settle-seconds]     (default 15)
-# Exit status: 0 on PASS or SKIP (not macOS), 1 when the CPU use is too high or the app exited,
-# 2 when the binary is missing.
+# Exit status: 0 on PASS or SKIP (not macOS), 1 when the CPU use is too high (the measured bound, which
+# scripts/timing-bound.txt lists), 3 when the app exited (a state, never retried as a bound), 2 when the
+# binary is missing.
 # Shell, not Lean: it measures another process from outside with ps and sleep.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
@@ -29,14 +30,14 @@ trap '[ -n "$pid" ] && { kill $pid 2>/dev/null; sleep 0.5; kill -9 $pid 2>/dev/n
 # cpu: print the app process's accumulated CPU time in hundredths of a second (from `ps -o time=`).
 cpu() { ps -o time= -p "$pid" | awk -F'[:.]' '{ n = NF; s = 0; for (i = 1; i < n; i++) s = s * 60 + $i; print s * 100 + $n }'; }
 # measure WHAT ENV...: start the app with the extra settings, settle, measure 10 s, stop it; prints
-# the result line, sets `used` (ms), and returns 1 when the app exited or used too much.
+# the result line, sets `used` (ms), and returns 1 when the app used too much, 3 when it exited.
 measure() {
   local what="$1"; shift
   env IDEIL_CONFIG=off IDEIL_SESSION=off IDEIL_RECENT=off IDEIL_RECOVERY=off IDEIL_GIT=off "$@" \
     "$bin" "$tmp/ok.lean" >/dev/null 2>&1 &
   pid=$!; disown "$pid"
   sleep "$settle"
-  kill -0 "$pid" 2>/dev/null || { echo "idle-cpu: FAIL (the app exited, $what)"; return 1; }
+  kill -0 "$pid" 2>/dev/null || { echo "idle-cpu: FAIL (the app exited, $what)"; return 3; }
   local c0 c1 pct; c0=$(cpu); sleep 10; c1=$(cpu)
   pct=$(( (c1 - c0) / 10 ))   # hundredths of a second over 10 s = percent
   kill "$pid" 2>/dev/null; sleep 0.5; kill -9 "$pid" 2>/dev/null; pid=""
@@ -45,10 +46,10 @@ measure() {
   [ "$pct" -lt "$max" ] || { echo "idle-cpu: FAIL ($what: want < $max %)"; return 1; }
 }
 used=0
-measure "editor" IDEIL_DOCS=off || exit 1
+measure "editor" IDEIL_DOCS=off || exit $?
 if [ "${IDLE_CPU_WEB:-on}" != off ]; then
   ed=$used; slack="${IDLE_CPU_WEB_SLACK:-40}"
-  measure "web tab in front" IDEIL_DOCS="${IDLE_CPU_DOCS:-$tmp/docs}" IDEIL_GUI_SCRIPT="$tmp/web.txt" || exit 1
+  measure "web tab in front" IDEIL_DOCS="${IDLE_CPU_DOCS:-$tmp/docs}" IDEIL_GUI_SCRIPT="$tmp/web.txt" || exit $?
   [ "$used" -le $(( ed + slack )) ] \
     || { echo "idle-cpu: FAIL (the web tab used $used ms, the editor $ed ms: more than $slack ms above)"; exit 1; }
 fi

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Hex
 import Ideil.Rt.IO
 
 /-!
@@ -32,5 +33,11 @@ def withDirAt {α : Type} (dir : System.FilePath) (f : System.FilePath → IO α
   IO.FS.createDirAll dir
   try f dir finally
     try IO.FS.removeDirAll dir catch _ => pure ()
+
+/-- 16 random lowercase hex digits (`IO.getRandomBytes`): a part of a scratch name that another run
+does not pick, with no clock behind it. -/
+def uniqueTag : IO String := do
+  let b ← IO.getRandomBytes 8
+  return Ideil.Core.Hex.hexLower (b.foldl (fun n x => n * 256 + x.toNat) 0) 16
 
 end LeanTests.Support

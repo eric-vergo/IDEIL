@@ -49,10 +49,10 @@ def quickMs : Nat := 2000
 /-- Runs `act`, and checks under `name` that it answered within `quickMs` and that `ok` holds of
 its answer. -/
 def quick {α : Type} (check : Check) (name : String) (act : IO α) (ok : α → Bool) : IO Unit := do
-  let t0 ← IO.monoMsNow
-  let a ← act
-  let ms := (← IO.monoMsNow) - t0
-  check s!"JSON cap: {name}: refused at once" (ok a && ms ≤ quickMs) s!"{ms} ms"
+  let (a, took) ← LeanTests.Support.timeOf act
+  check s!"JSON cap: {name}: refused" (ok a) ""
+  LeanTests.Support.loadBoundTime check s!"JSON cap: {name}: refused at once" took
+    (.ofMs quickMs)
 
 /-- The scan itself, and the readers of the module docstring. -/
 def run (check : Check) : IO Unit := withTempDir fun tmp => do

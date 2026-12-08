@@ -47,9 +47,14 @@ uint32_t ideil_native_mods(NSEventModifierFlags f) {
   ideil_native_resized();
 }
 - (NSPoint)at:(NSEvent *)e { return [self convertPoint:e.locationInWindow fromView:nil]; }  /* event point, top-left */
-/* A button edge: b 0 left, 1 right, 2 middle (AppKit's buttonNumber for other buttons). */
+/* A button edge: b 0 left, 1 right, 2 middle (AppKit's buttonNumber for other buttons). A press commits
+ * marked text first, so its text goes in at the caret before the click moves it; then it goes to the input
+ * method, as NSTextView gives it (press-and-hold's accent menu closes), and the click acts in any case;
+ * then no replacement range is taken until a plain commit (c/ideil_native_doc.m): the click can move the
+ * caret, and a range that the input method took before names text at the old caret. */
 - (void)edge:(NSEvent *)e button:(int)b down:(int)d {
   NSPoint p = [self at:e];
+  if (d) { ideil_native_mark_commit(); [self.inputContext handleEvent:e]; ideil_native_pressed(); }
   ideil_native_button(b, d, p.x, p.y, ideil_native_mods(e.modifierFlags), e.timestamp);
 }
 /* A motion or drag event: the pointer's new point to the queue. */

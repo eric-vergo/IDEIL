@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Backend
 import IdeilGui.Keys
+import IdeilGui.Compose
 import IdeilGui.Mouse
 import IdeilGui.Script
 import Ideil.Term.Ansi
@@ -151,11 +152,22 @@ theme (`c/ideil_gui_idle.m`). Main thread. -/
 of the global preferences, read only). Any thread. -/
 @[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
 /-- The key and character events after the last call, in arrival order, packed as `IdeilGui.Keys`
-decodes them, each with the modifiers of its event. Main thread. -/
+decodes them, each with the modifiers of its event, and the input method's messages among them
+(`IdeilGui.Compose`). Main thread. -/
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
+/-- Where the input method's candidate window goes: `x y w h` in window points from the top-left
+(`c/ideil_gui_ninput.m`, `Ideil.UI.Composition.rect?`), and the text before the editor's caret that
+the input method reads (`Ideil.UI.Composition.before`), and the number of the view's text messages
+whose text the editor took less the other moves of the caret (`Ideil.UI.Composition.count`, modulo
+2³²). Main thread. -/
+@[extern "ideil_gui_set_ime_rect"]
+opaque rlSetImeRect (x y w h : UInt32) (before : @& String) (taken : UInt32) : IO Unit
 /-- True if the close button of the window was pressed after the last call (the window does not
 close by itself). Main thread. -/
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
+/-- Makes the app a regular app in front, its window key (`c/ideil_gui_nwin.m`); nothing in a
+background instance. Main thread. -/
+@[extern "ideil_gui_activate"] opaque rlActivate : IO Unit
 /-- The render size in device pixels (`c/ideil_gui_win.c`). The caller divides it by the cell size
 to get the grid. Main thread. -/
 @[extern "ideil_gui_size"] opaque rlRenderSize : IO (UInt32 × UInt32)
@@ -624,6 +636,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   systemLight := return some (← rlSystemLight)
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose
+  bringForward := rlActivate
   size := do
     let (w, h) ← rlRenderSize
     let (cw, ch) ← cellSize.get
@@ -634,7 +647,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   shutdown := do
     rlClose
     removeProcessFiles
-  pollInput := return Keys.decodeEvents (← rlPoll)
+  pollInput := return Compose.decode (← rlPoll)
+  setImeRect x y w h t n := rlSetImeRect x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 t n.toUInt32
   pollMouse := do
     let (cw, ch) ← cellSize.get
     -- The C side's marker: the window moved under a still pointer, which is now outside it.

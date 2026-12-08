@@ -59,6 +59,10 @@ tag := "api-IdeilGui.Probe-defs"
 
 {apiDecl IdeilGui.Probe.tabList}
 
+{apiDecl IdeilGui.Probe.quitDiscardText}
+
+{apiDecl IdeilGui.Probe.dialogRowsText}
+
 {apiDecl IdeilGui.Probe.overlayText}
 
 {apiDecl IdeilGui.Probe.libraryText}

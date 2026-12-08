@@ -98,7 +98,8 @@ def quitWithDialog (check : Check) : IO Unit := do
     | none => break
   check "flow harness: a `quit` step with a dialog open ends the run (through the quit question)"
     (asked && frames < 60) s!"{frames} frames, asked {asked}"
-  -- the confirmation again while the app still runs: Ctrl-Q every `reconfirmFrames` frames
+  -- the confirmation again while the app still runs: every `reconfirmFrames` frames (here without
+  -- a probe: one Tab and Enter, the Discard of the quit dialog)
   let r2 ← Stub.new 120 30
   let b2 ← Script.wrap (Stub.backend r2) #[.quit] (confirmFrames := 2)
   let _ ← b2.pollInput
@@ -106,7 +107,7 @@ def quitWithDialog (check : Check) : IO Unit := do
   let mut seen : Array Nat := #[]
   for n in [1:400] do
     let evs ← b2.pollInput
-    if evs.contains (.key (.ctrl 'q') {}) then seen := seen.push n
+    if evs.contains (.key .enter {}) then seen := seen.push n
   check "flow harness: the quit's confirmation is pressed again every reconfirmFrames frames, \
       at most reconfirmTimes times"
     (seen.size == Script.reconfirmTimes && seen[1]? == seen[0]?.map (· + Script.reconfirmFrames))
