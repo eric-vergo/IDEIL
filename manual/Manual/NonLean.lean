@@ -1140,7 +1140,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it sets the environment of the calling shell before a program
   starts, and only a sourced file can do that.
 
-  License: Apache-2.0. The file defines `ideil_home_done`.
+  License: Apache-2.0. The file defines `ideil_home_done`, `ideil_home_reexec`.
 
 : `scripts/home_guard.py` (code)
 
@@ -1169,7 +1169,7 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `names_home`, `harness_path`, `scrub`, `isolate`,
   `toolchain_name`, `toolchain_dir`, `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`,
   `remove_own`, `processes`, `users_of`, `group_of`, `release`, `holder_alive`, `sweep`,
-  `selftest`, `missing_packages`, `engine_lib_why`, `main`.
+  `selftest`, `missing_packages`, `engine_lib_why`, `main`, `home_root`.
 
 : `scripts/identity.sh` (code)
 
@@ -2888,16 +2888,19 @@ file := "Test-suites-and-harness"
 
 : `tests/build/home_isolate_test.sh` (code)
 
-  A test run removes only the scratch home that it made. In a private folder, a foreign scratch
-  home stays after a run of `scripts/home-isolate.sh` and of `scripts/home_isolate.py`, and the
-  home that each run made is gone after the run. A nested run removes nothing. Each script that
-  sources `scripts/home-isolate.sh` and sets its own EXIT trap calls `ideil_home_done` in that
-  trap.
+  A test run removes only the scratch home that it made. In a private folder (`IDEIL_HOME_ROOT`),
+  foreign scratch homes stay after a run of `scripts/home-isolate.sh`, of `scripts/home_isolate.py`
+  and of the sweep, and the sweep removes a home whose holder is gone there. The home that each run
+  made is gone after the run: at a normal exit, through a script's own EXIT trap, after a re-run,
+  and for Python on SIGTERM. A nested run and a subshell remove nothing, and a relative root is
+  made absolute. Each script that sources `scripts/home-isolate.sh` calls `ideil_home_done` in its
+  own EXIT trap and re-runs itself only through `ideil_home_reexec`, and no script removes ideil-\*
+  folders by a name pattern.
 
   Why not Lean: Shell, not Lean: it tests how a sourced shell file and a Python module act on
   folders.
 
-  License: Apache-2.0. The file defines `fail`, `plant`.
+  License: Apache-2.0. The file defines `fail`, `plant`, `fresh`, `kept`, `made_gone`.
 
 : `tests/build/par_groups.sh` (code)
 

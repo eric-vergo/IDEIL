@@ -70,7 +70,9 @@ plant
 made="$(fresh python3 -I -c 'import sys; sys.path.insert(0, "scripts"); import home_isolate
 print(home_isolate.isolate())' 2>/dev/null)"
 kept "the Python run"; made_gone "the Python run" "$made"
-fresh python3 -I -c 'import sys, time; sys.path.insert(0, "scripts"); import home_isolate
+# (started by `env` itself, not through `fresh`: `$!` must be the Python process, not a subshell)
+env -u IDEIL_REAL_HOME -u _IDEIL_HOME_MADE IDEIL_HOME_ROOT="$priv" HOME="$rh" python3 -I -c 'import sys, time
+sys.path.insert(0, "scripts"); import home_isolate
 print(home_isolate.isolate(), flush=True); time.sleep(60)' >"$priv/py.out" 2>/dev/null &
 pypid=$!
 for _ in $(seq 1 100); do [ -s "$priv/py.out" ] && break; sleep 0.1; done

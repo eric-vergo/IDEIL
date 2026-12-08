@@ -134,8 +134,11 @@ class VerifyBuildTest(unittest.TestCase):
             pass
         pid, fd = pty.fork()
         if pid == 0:
-            os.environ["IDEIL_CONFIG"] = "off"
-            os.execv(self.bin, [self.bin, "--verify-build"])
+            try:  # the child: on a failed exec it ends at once, running no exit hook of the parent's
+                os.environ["IDEIL_CONFIG"] = "off"
+                os.execv(self.bin, [self.bin, "--verify-build"])
+            finally:
+                os._exit(127)
         out = bytearray()
         while True:
             try:
