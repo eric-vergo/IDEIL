@@ -268,9 +268,10 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.readSpan, .ownRules,
         "the site server: a span of a file at the real path that `respond` checked is inside a \
         served root, read in pieces of 64 KiB up to the bytes asked"⟩,
-      ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.sendFileSpan, .ownRules,
-        "the site server: the span of the answer's file (a real path that `respond` checked is \
-        inside a served root) sent in pieces of 64 KiB, one piece in memory at a time"⟩,
+      ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.openInside, .ownRules,
+        "the site server: the file of an answer at the real path that `respond` checked is inside \
+        a served root, opened once without following a final link, and the path of the open \
+        descriptor checked inside a served root; its size, page head and body come from it"⟩,
       ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.openBeside, .write,
         "a save's new text beside the file, created exclusively (mode 0600); nothing is read"⟩,
       ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.writeInPlace, .write,

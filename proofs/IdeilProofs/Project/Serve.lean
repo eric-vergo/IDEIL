@@ -20,7 +20,10 @@ blueprint sites:
 The file system is a parameter of `respond` (`FS`). The theorems are true for each model of it,
 with links at any location. They do not cover two items. The first is that `FS.disk.realPath` is
 `realpath(3)` (the C library). The second is a link that is put into the real path between the
-check and the read.
+check and the read. The server answers the second with a check that is outside these theorems: it
+opens the file of an answer one time, checks the path of the open file against the served roots,
+and reads only from that descriptor (`Ideil.Project.Serve.openInside`, `FS.answer`; tested in
+`LeanTests/ServeHardening.lean`).
 
 ## Main statements
 

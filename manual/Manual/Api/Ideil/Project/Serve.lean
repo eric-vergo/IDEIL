@@ -47,6 +47,8 @@ tag := "api-Ideil.Project.Serve-types"
 
 {apiDecl Ideil.Project.Serve.Located}
 
+{apiDecl Ideil.Project.Serve.OpenFile}
+
 {apiDecl Ideil.Project.Serve.Server}
 
 # Definitions
@@ -143,6 +145,18 @@ tag := "api-Ideil.Project.Serve-defs"
 {apiDecl Ideil.Project.Serve.Reply.toBytes}
 
 {apiDecl Ideil.Project.Serve.respondBytes}
+
+{apiDecl Ideil.Project.Serve.Site.roots}
+
+{apiDecl Ideil.Project.Serve.openInside}
+
+{apiDecl Ideil.Project.Serve.readAt}
+
+{apiDecl Ideil.Project.Serve.pageHeadLock}
+
+{apiDecl Ideil.Project.Serve.fileOf}
+
+{apiDecl Ideil.Project.Serve.FS.answer}
 
 {apiDecl Ideil.Project.Serve.maxConns}
 

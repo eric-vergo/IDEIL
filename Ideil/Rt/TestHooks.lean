@@ -236,7 +236,8 @@ initialize saveStandIn : IO.Ref (Option (String → System.FilePath → IO Unit)
 /-- The stand-in of a unit test for the exchange of two names in `Ideil.Rt.IO.writeChecked` (the
 system's `renamex_np` with `RENAME_SWAP`), called with the two paths instead of it. A test uses it
 to stand for a volume after whose exchange the first name holds nothing, or for an exchange that
-fails with a given error. Only the unit tests set it (it is not an environment variable). It is `none` in the apps. -/
+fails with a given error. Only the unit tests set it (it is not an environment variable). It is
+`none` in the apps. -/
 initialize swapCall : IO.Ref (Option (String → String → IO Unit)) ← IO.mkRef none
 
 /-- The stand-in of a unit test for a different program while the site server answers

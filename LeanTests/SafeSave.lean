@@ -195,8 +195,8 @@ def exchangeChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile q "first\n"
   let (d, _) ← Document.load q
   let r ← withSwap (fun a b => IO.FS.rename a b) (saveText d "second")
-  check "exchange that leaves nothing at the new text's name: the save is reported done, with the identity of the file at the \
-      path, and nothing is left beside it"
+  check "exchange that leaves nothing at the new text's name: the save is reported done, with \
+      the identity of the file at the path, and nothing is left beside it"
     (!isConflict r && (← textOf q) == "second\n" && (← recordsPath r q) &&
       (← leftovers tmp).isEmpty) s!"{← textOf q} {← leftovers tmp}"
   -- an exchange the volume does not support: the last look, then a plain rename

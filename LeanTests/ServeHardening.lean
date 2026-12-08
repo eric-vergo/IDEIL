@@ -566,7 +566,6 @@ private def stopChecks (check : Check) : IO Unit := withTempDir fun t => do
   check "serve stop: no descriptor is left open (counted before the servers and after their stop)"
     (fds1 ≤ fds0) s!"{fds0} → {fds1}"
 
-
 /-! ## 8. The file an answer opens -/
 
 /-- `k` with the stand-in `f` for a program that changes the site while the server answers. -/
