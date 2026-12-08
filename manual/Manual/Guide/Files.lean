@@ -442,7 +442,7 @@ status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar 
   see a `\r`.
 * A save writes the sequence of the tab for each line.
 
-**A save can change line ends that you did not edit.** If a file has mixed line ends, the first
+*A save can change line ends that you did not edit.* If a file has mixed line ends, the first
 save writes all of them with one sequence. For example, a file with two CRLF line ends and one LF
 line end gets CRLF for all three. A lone `\r` becomes the sequence of the file. Your version
 control shows these changes. If you open a file and close it without a save, IDEiL does not
