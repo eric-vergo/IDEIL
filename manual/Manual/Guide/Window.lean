@@ -447,8 +447,8 @@ label. To establish a label, run the audit of PILean yourself (see
 {ref "proved-pictures"}[Figures of Proved Statements]).
 
 The built blueprint site of the workspace can have a page for the figure (`Figures/<name>/`). Then
-the source line has " · p: figure page" after the fingerprint. The key `p` on the image tab then opens that page through
-{cmd}[Blueprint: Open]. Without such a page, the key says why not.
+the source line has " · p: figure page" after the fingerprint. The key `p` on the image tab then
+opens that page through {cmd}[Blueprint: Open]. Without such a page, the key says why not.
 
 An image tab opens at once and reads its file in the background. Until then, its bottom row says
 `a.png checking…` and IDEiL draws no picture. If the file is not a picture that IDEiL can show,

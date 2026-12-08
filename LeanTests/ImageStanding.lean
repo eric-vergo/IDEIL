@@ -227,11 +227,13 @@ def run (check : Check) : IO Unit := do
   -- 1. the present format: each label in PILean's words, as the build's claim
   let linkedRow := rowOf (present "linked" [("theorems", "[A.B.f_spec]")])
   ck "row: a linked figure of the present format says PILean's label as the build's claim"
-    (has linkedRow (lead ++ "Linked theorem, an unconditional equation of the figure: \"A.B.f_spec\""))
+    (has linkedRow
+      (lead ++ "Linked theorem, an unconditional equation of the figure: \"A.B.f_spec\""))
     linkedRow
   let partialRow := rowOf (present "partial" [("theorems", "[A.B.f_spec]")])
   ck "row: a partial figure says the partial label, not the linked one"
-    (has partialRow (lead ++ "Partial statement about the figure, linked by the author: \"A.B.f_spec\"")
+    (has partialRow
+      (lead ++ "Partial statement about the figure, linked by the author: \"A.B.f_spec\"")
       && !has partialRow "Linked theorem") partialRow
   let condRow := rowOf (present "conditional" [("theorems", "[A.B.f_spec]")])
   ck "row: a conditional figure says the label of a theorem under hypotheses"

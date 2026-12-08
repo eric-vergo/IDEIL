@@ -876,7 +876,8 @@ measures a text) with room for `budget` rows:
   Only the texts of the file after them can be cut (`wrap`, `capLines?`).
 * When the fixed pieces of the standing do not go into `maxStandingRows` rows, or into the rows
   that the budget leaves above one source line, or when a cut would take a part of them, the tab
-  shows `shortStanding` in front of the source line and no other word of the standing. When the pane is narrower than `shortStanding`,
+  shows `shortStanding` in front of the source line and no other word of the standing. When the
+  pane is narrower than `shortStanding`,
   that line is the start of `shortStanding` and nothing else.
 * The source line (`sourcePieces`) has at most `maxSourceRows` lines. -/
 def lines (s : ImageSource) (width : String → Nat) (w budget : Nat) : Lines := Id.run do

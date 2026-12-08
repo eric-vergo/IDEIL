@@ -595,8 +595,8 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
 /-- An image tab. The gutter is blank. The first row has the toolbar `[Fit] [1:1] [+] [−]` and the
 `fit`/`150%` indicator. The last row has `a.png 2×3 PNG 75 B`, or the last rows have the lines of a
 generated image (`State.imageLines`: the standing that its file records as a quiet note, then the
-source line). The rows between have the editor background. The GUI covers these rows with the texture (`images`), and the terminal shows a centered
-`[image 2×3 PNG]` box there. When IDEiL reads the file (`ImageInfo.checking`), the last row says
+source line). The rows between have the editor background. The GUI covers these rows with the
+texture (`images`), and the terminal shows a centered `[image 2×3 PNG]` box there. When IDEiL reads the file (`ImageInfo.checking`), the last row says
 `a.png checking…` and nothing else is drawn. -/
 def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Screen := Id.run do
   let th := s.theme
