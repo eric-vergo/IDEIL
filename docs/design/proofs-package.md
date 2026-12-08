@@ -770,8 +770,13 @@ scripts", below).
   reader's check reads those files from the working tree. `--log FILE`, given first, copies the run's
   whole output into a new file while the exit status stays the run's own (the copy runs outside the
   clean environment, beside the run, not after it); the self-test runs a failing and a passing run
-  through it and requires both statuses, and requires the order of the final verification's steps,
-  the reader's check inside it, and the final check run again after the clean-up.
+  through it and requires both statuses, and refuses a `--log` path that exists in any form (a
+  file, a symbolic link, dangling or not, a FIFO, a folder): the file is made with `O_EXCL` and
+  `O_NOFOLLOW`. The self-test runs `final_check` on a stand-in bundle whose chapter the verdict
+  gives, with a release checkout whose `proved-pages.py` fails, and requires the final check to
+  fail (a behavioural check of the reader's check block). The order of the final verification's
+  steps and the final check run again after the clean-up are checked as text: that check detects
+  the removal of a step, not its neutralisation.
 - **The comparison across signing.** A program in the bundle is stamped (the identity slot) and signed;
   its sealed file is linker-signed. `scripts/build-manifest.py normal` hashes the bytes before the code
   signature, the load commands included, with the fields that describe the signature zeroed
@@ -934,8 +939,10 @@ the verdict of its own sealed build; no byte of phase A is in it.
   says so in its fixed first sentence (`proved-pages.py`, `ORIGINS["release"]`): the app makes no
   claim of its own about these pages; the release's final verification compared them with the
   verdict's; the release was built from the source tree it names (`--tree`, the git tree id of the
-  release commit), whose commit the release notes name; a reader checks the pages with
-  `proved-pages.py same <app's html-multi> manual/proved-chapter.json --origin release --tree
+  release commit), whose commit the release notes name, with the trusted-base digest (also
+  `trusted_base_sha256` in the bundle's `Contents/Resources/BUILD-INPUTS.json`); a reader first
+  runs `release-build.sh --trusted-digest <commit>` and compares it with that digest, then checks
+  the pages with `proved-pages.py same <app's html-multi> manual/proved-chapter.json --origin release --tree
   <tree>` in a checkout of that commit, and checks that file with `proofs-check.sh` against a new
   sealed build; and the group pages are byte for byte the published chapter's for the same source
   tree, while the first page differs in its first paragraph. The release's final verification runs
@@ -1454,9 +1461,22 @@ installation with the committed pins.
   the checkout instead, as a release does.
 
 - **The reader's package folders prepared by `proofs-check.sh --fetch-packages`.** It would put code
-  that fetches from the network into a trusted script. Rejected for a separate script outside the
-  trusted base (`scripts/fetch-packages.sh`): the sealed build trusts nothing it did, since it copies
-  only the folders' objects and runs `git fsck --strict` at the pinned revision on them. A partial
+  that fetches from the network into the proofs check itself. Rejected for a separate script,
+  `scripts/fetch-packages.sh`, which the sealed build does not trust: it copies only the folders'
+  objects and runs `git fsck --strict` at the pinned revision on them. The script is still in the
+  trusted base, because the reader runs it before the check, in the reader's own account: a
+  changed copy could do anything there. So its digest is part of the trusted-base digest a reader
+  compares first, and the tool check holds it as the one script that fetches (`git fetch` and `git
+  config --get` from it alone, `GIT_FETCH_SCRIPTS` in `release-data.py`; any other script with them
+  is refused). Keeping it outside the trusted base was rejected: a reader would run an unreviewed
+  script before the reviewed ones. A loosening of the lint for every script was rejected for the
+  same reason. Its git runs with an empty environment but for its fixed settings, with every
+  setting that names a program for a fetch turned off (`credential.helper=`, `core.askPass=`,
+  `core.sshCommand=`, `core.alternateRefsCommand=`, no submodule recursion, no automatic
+  maintenance), and it refuses a linked `.lake` or `.lake/packages` and any manifest text outside
+  printable ASCII (it prints an escaped form, never the text). A manifest with no git package
+  passes with a line that says so; a package of a type other than git or path is refused, so a
+  misspelled type is not a silent pass. A partial
   clone that Lake made for the same URL and revision is completed (`git fetch --refetch
   --no-filter`, which fetches the revision's objects as a new clone does) rather than refused,
   because a reader who ran `lake build` first has exactly such folders; any other folder is refused
@@ -1645,7 +1665,7 @@ The guarantee rests on these, and on nothing else the check could read:
    system tool that phases B and C run, each named by its absolute path, and the toolchain's programs,
    the sealed checker and engine and the self-check by their place: the `#tool` lines of
    `scripts/trusted-base.txt` list them. `release-build.sh --selftest` runs a lint over the scripts
-   of phases B and C (`release-data.py tools`); the scripts it reads are trusted-base files, so what
+   of phases B and C and over `scripts/fetch-packages.sh` (`release-data.py tools`); the scripts it reads are trusted-base files, so what
    the lint accepted is fixed by the trusted-base digest, and a reviewer reads the scripts, not only
    the lint's result. It refuses a start of a program otherwise or of one not listed (no program
    from a variable but a command array assigned once from absolute literals in the same file, a
@@ -1722,14 +1742,23 @@ The guarantee rests on these, and on nothing else the check could read:
    files and, in its header, the untrusted inputs that trusted checks read and what each can weaken;
    `scripts/release-check.sh` prints the ones a branch changed; the release refuses to run when one of
    them in the invoking checkout differs from HEAD's blob, and prints their digest for comparison
-   with the reviewed commit's. con-leche runs in the release's proofs
+   with the reviewed commit's. A reader compares the same digest first (`--trusted-digest <commit>`,
+   which also requires the work tree's trusted files to be the commit's when the commit is checked
+   out) with the one the release notes give and the bundle's `BUILD-INPUTS.json` holds, before any
+   other script of the checkout runs. Equal digests tie the judging scripts to the reviewed list;
+   they say nothing of the scripts' correctness or of files outside the list. `--trusted-digest`
+   is itself a script of the checkout, so a reader who does not trust the checkout reads
+   `trusted_base` first or computes the digest by the plain algorithm (`docs/MAC-APP.md`, "Check
+   the proved chapter yourself"). The digest is computed from the commit's objects with no replace
+   objects and no grafts; every git call of the release path runs that way, because a replace ref
+   (`refs/replace/`) makes another commit, tree or blob stand for the commit's in every command
+   that does not turn replace objects off. con-leche runs in the release's proofs
    stage, so it stays in the release's trusted base. Untrusted and confined: phase A's sources
    (`IdeilArt/`, `manual/`, `generator/`, `scripts/release-check.sh`, `scripts/release_check.py`,
    `scripts/docs-build.sh`, `scripts/books-build.sh`, `scripts/generator-build.sh` and what they run):
    they produce data and the generator library, and cannot write the sealed directory, the toolchain
    or the bundle. Outside it too: the product's own source (the walked code, which the check judges
-   only by its theorems), and so everything the app does at run time; and `scripts/fetch-packages.sh`,
-   which prepares a reader's package folders (the sealed build checks the packages itself); the app draws no mark and no
+   only by its theorems), and so everything the app does at run time; the app draws no mark and no
    words about the chapter, and the release's claim rests on nothing it shows. Neither
    `scripts/crashpad-off.sh` nor `scripts/home-isolate.sh` runs in or around
    phases B and C: `scripts/bundle-app.sh` sources them only after its assembly, and re-executes

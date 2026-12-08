@@ -15,8 +15,9 @@
 # of the checkout and leaves the checkout's build folder as it was, so its program need not be the
 # content of that folder's build. A fresh verdict is kept (/tmp/ideil-fresh-binary/) under a key of
 # every source the build can read that `git diff` does not report (`key`): the binary's modification
-# time, the commit, the working tree's diff, the content of the untracked and of the ignored source
-# files (outside the .lake folders), the content of the files the index marks assume-unchanged or
+# time, the commit, the working tree's diff, the content of the untracked source files and of the
+# ignored ones at the checkout's top and in the folders that hold its tracked sources (outside the
+# .lake folders), the content of the files the index marks assume-unchanged or
 # skip-worktree, and for each package of .lake/packages its revision, diff, untracked sources and
 # marked files; a binary's normalised hash is kept for its path, size and time. So parallel flows ask
 # Lake and hash a binary once. The key reads git's view of each tree: a change to a file of a package

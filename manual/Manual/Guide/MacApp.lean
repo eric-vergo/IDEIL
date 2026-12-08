@@ -142,15 +142,23 @@ tag := "help-menu"
   what the release checks. Thus the app cannot tell you that the pages are the pages of the
   release. When the release was built, its final verification compared each page of the chapter
   in the bundle and in the disk image with the pages that the verdict gives. To check the pages
-  yourself, use the source of the release. The first page of the chapter names its source tree,
-  and the release notes name the commit. In a checkout of that commit, run
+  yourself, use the source of the release. The first page of the chapter names its source tree.
+  The release notes name the commit and the digest of the trusted base. The app also keeps this
+  digest as `trusted_base_sha256` in its file `Contents/Resources/BUILD-INPUTS.json`. In a
+  checkout of that commit, first run `bash scripts/release-build.sh --trusted-digest` with the
+  commit, before you run other scripts of the source. Make sure that it prints the same digest.
+  Equal digests show that the scripts that check the release are the files of the list that was
+  reviewed for the release. They do not show that these scripts are correct. This command is
+  also a script of the source. If you do not trust the source, read the script before you run it,
+  or calculate the digest with the program in {file}`docs/MAC-APP.md`. Then run
   `python3 -I -S scripts/proved-pages.py same` on the folder `Contents/Resources/docs/html-multi`
   of the app, with `manual/proved-chapter.json --origin release --tree` and the source tree. Then
   run `bash scripts/proofs-check.sh` to check that file against a new sealed build. This second
   check needs macOS with the Xcode command line tools and the Lean toolchain that
   {file}`lean-toolchain` names, installed with elan. It also needs full git clones of the
   packages in {file}`lake-manifest.json`. Run `bash scripts/fetch-packages.sh` to make them
-  before the check. The file {file}`docs/MAC-APP.md` in the source gives all the steps. The pages
+  before the check. The check needs free disk space: @DISKSTE@. The file
+  {file}`docs/MAC-APP.md` in the source gives all the steps. The pages
   of each group are also the same as the pages of the published chapter for the same source
   tree. The first page differs in its first paragraph. The first page of the chapter says who
   wrote it. In a bundle of a checkout or a test bundle, it says that the bundle is not a release.

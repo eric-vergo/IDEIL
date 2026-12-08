@@ -412,7 +412,12 @@ tag := "arch-testing-gates"
   * Before it runs another trusted script, the release script compares each file of
     {file}`scripts/trusted-base.txt` in the checkout with the file of the commit. It prints the
     digest of these files at the start and at the end. The operator compares this digest with the
-    digest of the commit that a person reviewed (`--trusted-digest`).
+    digest of the commit that a person reviewed (`--trusted-digest`). A reader of a release runs
+    `--trusted-digest` with the commit of the release first, before any other script of the
+    source, and compares it with the digest of the release notes. When the commit is checked out,
+    this command also compares each trusted file of the checkout with the file of the commit. Git
+    runs with no replace objects and no grafts in each step of the release and of the check of the
+    reader. Thus a replace ref cannot put other bytes in the place of a file of the commit.
   * The release script ({file}`scripts/release-build.sh`) runs the steps that the check does not
     read in a sandbox first ({file}`scripts/phase-a.sb`). These steps work in a copy of the commit.
     For a bundle of a checkout, they work in a copy of its tracked files and build folders.
@@ -441,12 +446,22 @@ tag := "arch-testing-gates"
   * As its last step, the release script compares each program of the bundle and of the disk image
     with its digest in the seal manifest. It also compares the signature of each program with a
     fixed policy.
+  * `--log FILE` as the first argument copies all the output of the run into `FILE`. The exit
+    status stays the status of the run. `FILE` must not exist: the script refuses a file, a
+    symbolic link, a FIFO and a folder, and it does not open them. `--final-check` does the final
+    verification again on a bundle or a disk image of a release. It needs the checkout of the
+    release with the commit checked out, each trusted file and {file}`manual/proved-chapter.json`
+    as the commit has them, the sealed directory of the release, its seal digest and the phase-A
+    manifest that the release keeps with its logs. The self-test runs the final check on a
+    stand-in bundle with a check of the reader that fails, and the final check must fail.
   * The gate and the release run the same proofs stage on the sealed directory. The proofs stage
     compares the generated chapter with the committed one. It runs the self-test and con-leche.
     Only the release gives the guarantee of the check. The gate runs its proofs stage near tests
     that have no sandbox, so a PASS of the gate is a check for the developer.
-  * The scripts of the trusted phases go through a lint (the `tools` command of
-    {file}`scripts/release-data.py`). Each program has its full path on the list of the trusted
+  * The scripts of the trusted phases and {file}`scripts/fetch-packages.sh` go through a lint (the
+    `tools` command of
+    {file}`scripts/release-data.py`). Only {file}`scripts/fetch-packages.sh` can fetch with git.
+    Each program has its full path on the list of the trusted
     base. In the forms that the lint reads, no script runs a string as code: no `trap` with a
     string, no shell or Python with `-c`, no `awk` program that starts a command, and no `source` of
     a computed path. Python always runs

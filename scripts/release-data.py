@@ -2005,10 +2005,23 @@ def tool_problems(base, scripts):
     for script, full in texts.items():
         base_name = os.path.basename(script)
         # a name of FIXED_VALUES given another value, in any quoting, in a shell or a Python script
+        # (outside the self-tests: a shell script's as `without_selftests` blanks them, a Python
+        # script's function `selftest`)
+        if script.endswith(".py"):
+            import ast
+            try:
+                skip = [(f.lineno, f.end_lineno) for f in ast.walk(ast.parse(full))
+                        if isinstance(f, ast.FunctionDef) and f.name == "selftest"]
+            except SyntaxError:
+                skip = []
+            scan_text = "\n".join("" if any(a <= k <= b for a, b in skip) else line
+                                  for k, line in enumerate(full.split("\n"), 1))
+        else:
+            scan_text = without_selftests(full, base_name)
         for name, want in FIXED_VALUES.items():
-            for m in re.finditer(re.escape(name) + r"""(?:=|["']\s*:\s*)["']?([^\s"';)]*)""", full):
+            for m in re.finditer(re.escape(name) + r"""(?:=|["']\s*:\s*)["']?([^\s"';)]*)""", scan_text):
                 if m.group(1) != want:
-                    out.append(f"{base_name}:{full.count(chr(10), 0, m.start()) + 1}: {name} is given "
+                    out.append(f"{base_name}:{scan_text.count(chr(10), 0, m.start()) + 1}: {name} is given "
                                f"{m.group(1)[:40]!r}; only {want} is taken")
         if script.endswith(".py"):
             out += python_problems(base_name, full, allowed, seen)

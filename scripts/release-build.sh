@@ -15,7 +15,8 @@
 #   bash scripts/release-build.sh --selftest
 #
 #   --log FILE   first, before every other argument (in any form of the command): the run's whole
-#              output also into FILE, which must not exist; the exit status stays the run's
+#              output also into FILE, which must not exist in any form (no file, link, FIFO or
+#              folder; made with O_EXCL, no link followed); the exit status stays the run's
 #   <folder>   must not exist or must be empty; it becomes the release checkout
 #   --name, --email   the author and committer of the one commit
 #   --date     its author and committer date, in a form git reads without the local time zone
@@ -44,7 +45,9 @@
 # First, before any other trusted script runs (this script's own code, `trusted_base`): every file of
 # scripts/trusted-base.txt in this checkout must be HEAD's (release mode), and the digest of the
 # trusted base is printed (again at the end, in SEAL and in BUILD-INPUTS.json; `--trusted-digest
-# COMMIT` prints a commit's without building, for the operator to compare with the reviewed one's).
+# COMMIT` prints a commit's without building, for the operator to compare with the reviewed one's,
+# and for a reader to compare with the one the release publishes; when COMMIT is checked out, every
+# trusted file of the work tree must also be the commit's, else each difference is named and it fails).
 # Phase A, untrusted, before any sealed build exists: each step that builds or runs repository code
 # the proofs check does not scan runs under /usr/bin/sandbox-exec with scripts/phase-a.sb (writes
 # only in phase A's own tree; the sealed root, the toolchain, phase C's folder and the trusted
@@ -106,8 +109,9 @@
 set -u
 # A clean environment for the whole run (as scripts/sealed-build.sh): only the listed variables
 # pass, PATH is the system's. With `--log FILE` first, the run's whole output (standard output and
-# standard error) also goes into FILE, a new file (an existing one is refused), and the exit status
-# is the run's own, not that of the copy.
+# standard error) also goes into FILE, a new file made exclusively (anything that exists at that
+# path, a symbolic link, a FIFO or a folder among them, is refused and not opened), and the exit
+# status is the run's own, not that of the copy.
 # clean_start ARGS...: this script again, in place of the calling shell, with the clean environment.
 clean_start() {
   exec /usr/bin/env -i IDEIL_RELEASE_CLEAN=1 PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
@@ -121,7 +125,12 @@ if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
   if [ "${1:-}" = --log ]; then
     [ $# -ge 2 ] && [ -n "$2" ] || { echo "release-build: --log needs a file" >&2; exit 2; }
     log="$2"; shift 2
-    (set -o noclobber; : >"$log") 2>/dev/null || { echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2; }
+    # a new file, made with O_EXCL and O_NOFOLLOW: nothing that exists is taken or opened (a file, a
+    # symbolic link, dangling or not, a FIFO, a folder) and no link is followed; tee then appends to it
+    /usr/bin/python3 -I -S - "$log" 2>/dev/null <<'PY' || { echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2; }
+import os, sys
+os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644))
+PY
     clean_start "$@" 2>&1 | /usr/bin/tee -a "$log"
     exit "${PIPESTATUS[0]}"
   fi
@@ -135,7 +144,9 @@ RD=("${PY[@]}" "$here/release-data.py"); PP=("${PY[@]}" "$here/proved-pages.py")
 # has it: its files, and each listed folder's files, from their blobs) and its digest, printed as
 # `<sha256> <files> <commit>`. The digest is the SHA-256 of `ideil-trusted-base/1`, then for each line of the
 # list, in its order, the line and, for each file it names (sorted by path), the path, its size and
-# its bytes, so a change of any trusted file, of the list or of its order changes it. With MODE
+# its bytes, so a change of any trusted file, of the list or of its order changes it. git runs with an
+# empty environment but for its fixed settings, no replace objects and no grafts, so no ref, file or
+# variable of the checkout or the caller puts other bytes in place of a blob. With MODE
 # `check`, each of these files in REPO's work tree (the invoking checkout) must also be byte-equal to
 # its blob, else each difference is printed and the status is 1. This is the entry script's own
 # code (inline Python, run before any other trusted script), so the comparison does not rest on a
@@ -146,8 +157,10 @@ import hashlib, os, subprocess, sys
 mode, repo, rev = sys.argv[1:4]
 def out(args, data=None):
     r = subprocess.run(["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null",
-                        "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_LAZY_FETCH=1", "GIT_LITERAL_PATHSPECS=1", "/usr/bin/git",
-                        "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args],
+                        "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_LAZY_FETCH=1", "GIT_LITERAL_PATHSPECS=1",
+                        "GIT_NO_REPLACE_OBJECTS=1", "GIT_GRAFT_FILE=/dev/null", "/usr/bin/git", "-C", repo,
+                        "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+                        "-c", "advice.graftFileDeprecated=false", *args],
                        input=data, capture_output=True)
     if r.returncode != 0:
         sys.exit(f"trusted base: git {' '.join(args[:2])}: {r.stderr.decode(errors='replace').strip()}")
@@ -200,10 +213,12 @@ fail() { echo "release-build: FAIL ($*)"; exit 1; }
 # step <text>: print the heading of a step.
 step() { echo "== release-build: $*"; }
 # clean_git <args...>: git in the release checkout with no setting of the machine: no global or system
-# configuration, no hooks, no signature, no conversion of line endings, and no automatic garbage
-# collection (which runs in the background and repacks the objects while the release copies them).
+# configuration, no replace objects or grafts, no hooks, no signature, no conversion of line endings,
+# and no automatic garbage collection (which runs in the background and repacks the objects while the
+# release copies them).
 clean_git() {
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 /usr/bin/git -C "$dest" \
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 \
+    GIT_GRAFT_FILE=/dev/null /usr/bin/git -C "$dest" -c advice.graftFileDeprecated=false \
     -c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.autocrlf=false -c core.fileMode=true \
     -c core.symlinks=true -c core.precomposeUnicode=false -c core.quotepath=off -c core.fsmonitor=false \
     -c gc.auto=0 -c maintenance.auto=false "$@"
@@ -263,8 +278,9 @@ pa_bundle_tree() {
   local src="$1" w="$2" d
   /usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$src" --dest "$w" --worktree . >/dev/null || return 1
   (cd "$w" && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
-    /usr/bin/git -c core.hooksPath=/dev/null init -q --template= && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" \
-    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 /usr/bin/git -c core.hooksPath=/dev/null add -A) || return 1
+    GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null init -q --template= \
+    && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null add -A) || return 1
   for d in .lake manual/.lake manual/_out generator/.lake; do
     [ -d "$src/$d" ] && [ ! -L "$src/$d" ] || continue
     /bin/mkdir -p "$(/usr/bin/dirname "$w/$d")" && /bin/cp -c -R "$src/$d" "$w/$d" || return 1
@@ -648,6 +664,14 @@ if "origin=release" not in rc or 'final_check "$mnt/IDEiL.app"' not in rc or 'fi
 PY
 )"
   [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # a scratch release checkout: two commits; its trusted base is proved-pages.py, and a copy of this
+  # script lies beside it (untracked), for the --log, --trusted-digest and --final-check cases
+  K="$T/rk"; /bin/mkdir -p "$K/scripts" "$K/manual"
+  /bin/cp "$here/proved-pages.py" "$K/scripts/" && printf 'scripts/proved-pages.py\n' >"$K/scripts/trusted-base.txt" \
+    && echo '{}' >"$K/manual/proved-chapter.json"
+  scratch_git init -q --template= && scratch_git add -A && scratch_git commit -q -m one && echo two >"$K/other" && scratch_git add -A && scratch_git commit -q -m two
+  local c1 c2; c1="$(scratch_git rev-parse HEAD~1)"; c2="$(scratch_git rev-parse HEAD)"
+  /bin/cp "$here/release-build.sh" "$K/scripts/release-build.sh"
   # --log FILE: the run's whole output also in the new FILE, with the run's own exit status (a
   # failing run fails through it), and an existing FILE refused and left as it was
   out="$(cd "$T" && /usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/failing.log" \
@@ -655,22 +679,35 @@ PY
   [ "$rc" = 1 ] && [ "$(/bin/cat "$T/failing.log")" = "$out" ] \
     && case "$out" in *"release-build: FAIL (this checkout does not hold the commit"*) ;; *) false ;; esac \
     || { echo "selftest: --log changed a failing run's status or output (status $rc): $out"; bad=1; }
-  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/passing.log" --trusted-digest HEAD 2>&1)"; rc=$?
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$K/scripts/release-build.sh" --log "$T/passing.log" --trusted-digest HEAD 2>&1)"; rc=$?
   [ "$rc" = 0 ] && [ "$(/bin/cat "$T/passing.log")" = "$out" ] \
     && case "$out" in "release-build: trusted base "*) ;; *) false ;; esac \
     || { echo "selftest: --log changed a passing run's status or output (status $rc): $out"; bad=1; }
   out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/failing.log" --trusted-digest HEAD 2>&1)"; rc=$?
   [ "$rc" = 2 ] && [ "$(/usr/bin/tail -n 1 "$T/failing.log")" != "$(/usr/bin/tail -n 1 "$T/passing.log")" ] \
     || { echo "selftest: --log wrote over an existing file (status $rc): $out"; bad=1; }
+  # and anything else that exists is refused without being followed or opened: a symbolic link to a
+  # file, a dangling one, a FIFO (held open for reading and writing on descriptor 9, so that no open
+  # or write of it can block the test; whatever was written to it is read back before an end mark)
+  # and a folder
+  local f before line got=
+  before="$(/usr/bin/shasum -a 256 "$T/passing.log")"
+  /bin/ln -s "$T/passing.log" "$T/link.log" && /bin/ln -s "$T/none.log" "$T/dangling.log" \
+    && /usr/bin/mkfifo "$T/fifo.log" && /bin/mkdir "$T/dir.log" || { echo "selftest: no stand-ins for --log"; bad=1; }
+  exec 9<>"$T/fifo.log"
+  for f in link dangling fifo dir; do
+    out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$here/release-build.sh" --log "$T/$f.log" --trusted-digest HEAD 2>&1)"; rc=$?
+    [ "$rc" = 2 ] || { echo "selftest: --log took an existing $f (status $rc): $out"; bad=1; }
+  done
+  echo "end of the FIFO" >&9
+  while IFS= read -r -t 2 -u 9 line && [ "$line" != "end of the FIFO" ]; do got="$got$line"; done
+  exec 9<&-
+  [ "$(/usr/bin/shasum -a 256 "$T/passing.log")" = "$before" ] && [ ! -e "$T/none.log" ] && [ -z "$got" ] \
+    && [ -z "$(/bin/ls -A "$T/dir.log")" ] || { echo "selftest: --log wrote through a link, into a FIFO or into a folder"; bad=1; }
   # --final-check runs only from the release's checkout of the commit (checkout_is): a checkout that
   # holds the commit with another commit checked out, a changed trusted script and a changed
   # manual/proved-chapter.json are refused
   # before anything is checked; the checkout of the commit as it is gives the commit's tree
-  K="$T/rk"; /bin/mkdir -p "$K/scripts" "$K/manual"
-  /bin/cp "$here/proved-pages.py" "$K/scripts/" && printf 'scripts/proved-pages.py\n' >"$K/scripts/trusted-base.txt" \
-    && echo '{}' >"$K/manual/proved-chapter.json"
-  scratch_git init -q --template= && scratch_git add -A && scratch_git commit -q -m one && echo two >"$K/other" && scratch_git add -A && scratch_git commit -q -m two
-  local c1; c1="$(scratch_git rev-parse HEAD~1)"
   out="$(checkout_is "$K" "$c1")" && { echo "selftest: --final-check ran with another commit checked out"; bad=1; }
   case "$out" in *"checked out, not the commit $c1"*) ;; *) echo "selftest: another HEAD was not named: $out"; bad=1 ;; esac
   scratch_git checkout -q --detach "$c1"
@@ -685,6 +722,50 @@ PY
   echo '{"x": 1}' >"$K/manual/proved-chapter.json"
   out="$(checkout_is "$K" "$c1")" && { echo "selftest: --final-check ran with a changed manual/proved-chapter.json"; bad=1; }
   case "$out" in *"manual/proved-chapter.json of this checkout is not the commit's"*) ;; *) echo "selftest: a changed chapter file was not named: $out"; bad=1 ;; esac
+  scratch_git checkout -q -- manual/proved-chapter.json
+  # a replace ref is ignored: the commit's blob of proved-pages.py replaced (git replace) by the
+  # planted file of the work tree; checkout_is refuses the planted file, and the digest of the
+  # trusted base (also through --trusted-digest) stays the commit's own
+  local d0 orig planted dg dn dc
+  d0="$(trusted_base digest "$K" "$c1")"; read -r dg dn dc <<<"$d0"
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$K/scripts/release-build.sh" --trusted-digest "$c1" 2>&1)" \
+    && [ "$out" = "release-build: trusted base $dg ($dn files, the commit $dc; this checkout's trusted files are the commit's)" ] \
+    || { echo "selftest: --trusted-digest of the checked-out commit is not its digest: $out"; bad=1; }
+  echo '# planted' >>"$K/scripts/proved-pages.py"
+  orig="$(scratch_git rev-parse "$c1:scripts/proved-pages.py")" && planted="$(scratch_git hash-object -w scripts/proved-pages.py)" \
+    && scratch_git replace "$orig" "$planted" \
+    && [ "$(scratch_git cat-file blob "$c1:scripts/proved-pages.py" | /usr/bin/tail -n 1)" = '# planted' ] \
+    || { echo "selftest: no replace ref (the case tests nothing)"; bad=1; }
+  out="$(checkout_is "$K" "$c1")" && { echo "selftest: a replace ref made a planted proved-pages.py pass for the commit's"; bad=1; }
+  case "$out" in *"scripts/proved-pages.py: this checkout's file differs from the commit's"*) ;; *) echo "selftest: the planted file behind a replace ref was not named: $out"; bad=1 ;; esac
+  [ "$(trusted_base digest "$K" "$c1")" = "$d0" ] || { echo "selftest: a replace ref changed the digest of the trusted base"; bad=1; }
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$K/scripts/release-build.sh" --trusted-digest "$c1" 2>&1)" \
+    && { echo "selftest: --trusted-digest took a planted trusted file of the checked-out commit"; bad=1; }
+  case "$out" in *"scripts/proved-pages.py: this checkout's file differs from the commit's"*"FAIL"*) ;; *) echo "selftest: --trusted-digest did not name the planted file: $out"; bad=1 ;; esac
+  out="$(/usr/bin/env -u IDEIL_RELEASE_CLEAN /bin/bash "$K/scripts/release-build.sh" --trusted-digest "$c2" 2>&1)" \
+    && case "$out" in *"files, the commit $c2)") ;; *) false ;; esac \
+    || { echo "selftest: --trusted-digest of a commit that is not checked out read the work tree: $out"; bad=1; }
+  scratch_git replace -d "$orig" >/dev/null && scratch_git checkout -q -- scripts/proved-pages.py
+  # final_check runs the reader's check and fails when it fails (a behavioural check of that block):
+  # a stand-in bundle whose chapter the verdict gives, with the comparisons before it stood in for
+  # (they have their own cases above) and a release checkout that holds the verdict's chapter file;
+  # with the checkout's own proved-pages.py the final check passes, with a stand-in that fails it fails
+  local A2="$T/fca" S2="$T/fcs" K2="$T/rk2" tr2=0123456789abcdef0123456789abcdef01234567
+  /bin/mkdir -p "$A2/Contents/Resources/docs/html-multi" "$S2/out" "$T/stub" "$K2/scripts" "$K2/manual"
+  /bin/cp "$root/manual/proved-chapter.json" "$S2/out/proved-chapter.json" && /bin/cp "$root/manual/proved-chapter.json" "$K2/manual/" \
+    && /bin/cp "$here/proved-pages.py" "$K2/scripts/" \
+    && "${PP[@]}" install "$A2/Contents/Resources/docs/html-multi" "$S2/out/proved-chapter.json" --origin release --tree "$tr2" >/dev/null \
+    && printf 'import sys\nsys.exit(0)\n' >"$T/stub/release-data.py" && /bin/cp "$T/stub/release-data.py" "$T/stub/build-manifest.py" \
+    || { echo "selftest: no stand-in bundle for the final check"; bad=1; }
+  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$S2"; C="$S2"; sign=-; origin=release; ck="$K2"
+    tree="$tr2"; ptree=(--tree "$tr2"); final_check "$A2") 2>&1)" \
+    && case "$out" in *"the reader check: "*) ;; *) false ;; esac \
+    || { echo "selftest: the final check of a stand-in bundle with the verdict's chapter failed: $out"; bad=1; }
+  printf 'import sys\nprint("planted failure")\nsys.exit(1)\n' >"$K2/scripts/proved-pages.py"
+  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$S2"; C="$S2"; sign=-; origin=release; ck="$K2"
+    tree="$tr2"; ptree=(--tree "$tr2"); final_check "$A2") 2>&1)" \
+    && { echo "selftest: the final check passed with a failing reader check: $out"; bad=1; }
+  case "$out" in *"the reader check: planted failure"*) ;; *) echo "selftest: the failing reader check was not run: $out"; bad=1 ;; esac
   /bin/rm -rf "$T/victim" "$T/root" && /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "release-build selftest: PASS"; return 0; fi
   echo "release-build selftest: FAIL"; return 1
@@ -698,11 +779,13 @@ scratch_git() {
     -c core.hooksPath=/dev/null "$@"
 }
 
-# repo_git <args...>: git in the checkout $repo (set by checkout_is) with no setting of the machine
-# (no global or system configuration, no hooks, no lazy fetch).
+# repo_git <args...>: git in the checkout $repo (set by checkout_is) with an empty environment but
+# for its fixed settings: no global or system configuration, no replace objects or grafts (a replace
+# ref would make another commit, tree or blob stand for the commit's), no hooks, no lazy fetch.
 repo_git() {
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 /usr/bin/git -C "$repo" \
-    -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+  /usr/bin/env -i PATH=/usr/bin:/bin GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 \
+    GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null /usr/bin/git -C "$repo" -c core.hooksPath=/dev/null \
+    -c core.fsmonitor=false -c advice.graftFileDeprecated=false "$@"
 }
 
 # blob_id FILE: the git object id (SHA-1) of FILE's bytes as a blob, computed from the bytes
@@ -784,10 +867,16 @@ while [ $# -gt 0 ]; do
     --selftest) source "$here/release-lib.sh"; selftest; exit $? ;;
     --final-check) shift; [ $# -ge 5 ] || usage; source "$here/release-lib.sh"; recheck_release "$@"; exit $? ;;
     --trusted-digest)
+      # COMMIT checked out: the files of this work tree must be the commit's too (they are what the
+      # reader's next steps run)
       [ $# = 2 ] || usage
-      tb="$(trusted_base digest "$root" "$2")" || exit 1
+      repo="$root"; tmode=digest; tnote=""
+      if [ "$(repo_git rev-parse --verify --end-of-options "$2^{commit}" 2>/dev/null)" = "$(repo_git rev-parse --verify HEAD 2>/dev/null)" ]; then
+        tmode=check; tnote="; this checkout's trusted files are the commit's"
+      fi
+      tb="$(trusted_base "$tmode" "$root" "$2")" || { echo "release-build: FAIL (the trusted base of $2${tnote:+ in this checkout})"; exit 1; }
       read -r trusted nfiles tcommit <<<"$tb"
-      echo "release-build: trusted base $trusted ($nfiles files, the commit $tcommit)"; exit 0 ;;
+      echo "release-build: trusted base $trusted ($nfiles files, the commit $tcommit$tnote)"; exit 0 ;;
     -*) usage ;;
     *) [ -z "$dest" ] || usage; dest="$1"; shift ;;
   esac
@@ -850,7 +939,7 @@ if [ "$mode" = release ]; then
   ck="$dest"; out="$dest/dist"; allow=(); books_src="$books"
 else
   [ -z "$dest" ] && [ -z "$name" ] || usage
-  ck="$root"; commit="$(cd "$root" && /usr/bin/git rev-parse HEAD)"
+  ck="$root"; commit="$(repo="$root"; repo_git rev-parse HEAD)"
   version="$("${RD[@]}" version "$root/Ideil/Core/Version.lean")" || fail "the version: $version"
   if [ "$flavour" = product ]; then out="${out:-$root/dist}"; else out="${out:-$root/dist/test}"; fi
   /bin/mkdir -p "$out" && out="$(cd "$out" && pwd -P)" || fail "no output folder $out"

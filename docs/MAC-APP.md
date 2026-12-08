@@ -134,8 +134,11 @@ The script pushes nothing, adds no remote, installs nothing and never opens the 
 `release.log` (a new file; an existing one is refused), and its exit status stays the release's own.
 Publish only when the command exits with status 0 and the last line of `release.log` starts with
 `release-build: DONE`. Publishing is then done by hand: push that one commit (the folder's `main`, a commit without a parent) to the public repository
-under a tag of its own; make a release of that tag whose notes name the commit and its source tree
-(the `tree` line the script prints, which the chapter's first page also names); and attach to it the
+under a tag of its own; make a release of that tag whose notes name the commit, its source tree
+(the `tree` line the script prints, which the chapter's first page also names) and the
+trusted-base digest (the `trusted` line, also `trusted_base_sha256` in the app's
+`Contents/Resources/BUILD-INPUTS.json`), which a reader compares before running any script of the
+source; and attach to it the
 image, its `.sha256` and `release.log` (the trusted-base digest, the commit, the tree, the seal, the
 binary's and the image's hashes, the final verification and its run again). The release keeps the
 phase-A manifest in its logs folder, so `bash scripts/release-build.sh --final-check <image or
@@ -160,9 +163,10 @@ verification printed by the release says that each of them, in the bundle and in
 page the verdict gives. The app opens them (Help ▸ Proved Properties) as ordinary pages of the manual
 and makes no claim of its own about them: its code is product source, outside the trusted base, so
 nothing the app shows tells the release's chapter. A reader checks it from the release's source: the
-chapter's first page names the source tree, the release notes name the commit, and in a checkout of
-that commit `python3 -I -S scripts/proved-pages.py same <app>/Contents/Resources/docs/html-multi
-manual/proved-chapter.json --origin release --tree <tree>` compares every file of the app's chapter
+chapter's first page names the source tree, the release notes name the commit and the trusted-base
+digest; in a checkout of that commit `bash scripts/release-build.sh --trusted-digest <commit>` must
+print that digest before any other script runs, then `python3 -I -S scripts/proved-pages.py same
+"<app>/Contents/Resources/docs/html-multi" manual/proved-chapter.json --origin release --tree <tree>` compares every file of the app's chapter
 with the pages that file gives, and `bash scripts/proofs-check.sh` checks that file against a new
 sealed build (the steps and what each needs: [Check the proved chapter
 yourself](#check-the-proved-chapter-yourself)). The pages of each group are byte for byte those of the chapter published for the same
@@ -184,9 +188,10 @@ signature must keep the same options and entitlements. `--no-books` leaves the b
 
 ## Check the proved chapter yourself
 
-A reader of a release checks its Proved Properties chapter from the public source, in two parts: the
-app's chapter against the committed verdict file `manual/proved-chapter.json`, and that file against a
-new sealed build of the same source.
+A reader of a release checks its Proved Properties chapter from the public source, in three parts:
+first, that the scripts that judge the release are the reviewed ones (the trusted-base digest); then
+the app's chapter against the committed verdict file `manual/proved-chapter.json`; then that file
+against a new sealed build of the same source.
 
 What you need:
 
@@ -197,8 +202,11 @@ What you need:
   default place). The sealed build compares every file of that toolchain with
   `scripts/toolchain-pins.txt` before it runs any of them, and stops with each file that differs,
   is missing or is extra named;
-- the app of the release (below, `<app>` is its path, for example `/Applications/IDEiL.app`), the
-  commit that the release notes name, and the source tree that the chapter's first page names.
+- free disk space: @DISK@;
+- the app of the release (below, `<app>` is its path, for example `/Applications/IDEiL.app`; keep the
+  quotes in the commands, the path can hold a blank), and from the release notes the commit, the
+  source tree that the chapter's first page also names, and the digest of the trusted base, which
+  the app also holds (`trusted_base_sha256` in `<app>/Contents/Resources/BUILD-INPUTS.json`).
 
 The commands, in order, in a new folder:
 
@@ -207,23 +215,51 @@ git clone https://github.com/eric-vergo/IDEIL.git ideil-check
 cd ideil-check
 git checkout --detach <commit>
 git rev-parse 'HEAD^{tree}'
+bash scripts/release-build.sh --trusted-digest <commit>
+plutil -extract trusted_base_sha256 raw -o - "<app>/Contents/Resources/BUILD-INPUTS.json"
 elan toolchain install "$(cat lean-toolchain)"
 bash scripts/fetch-packages.sh
-python3 -I -S scripts/proved-pages.py same <app>/Contents/Resources/docs/html-multi \
+python3 -I -S scripts/proved-pages.py same "<app>/Contents/Resources/docs/html-multi" \
   manual/proved-chapter.json --origin release --tree <tree>
 bash scripts/proofs-check.sh
 ```
 
 - `git rev-parse` prints the source tree: it must be the tree that the chapter's first page names.
+- `release-build.sh --trusted-digest` is the first script of the checkout to run. It prints
+  `release-build: trusted base <digest> (<n> files, the commit <commit>; this checkout's trusted
+  files are the commit's)`: the digest of every file that `scripts/trusted-base.txt` lists at the
+  commit, read from the commit's git objects (no replace ref, no graft), after it has compared each
+  of those files in your checkout with the commit's, byte for byte. It builds nothing and writes
+  nothing. The digest must be the one the release notes give, and the one that `plutil` prints from
+  the app. Take the digest you compare with from the release notes or the app, never from the
+  checkout you check.
+  - What equal digests give: the scripts and files that judge the release (the scripts you run
+    next, `fetch-packages.sh`, `proved-pages.py` and `proofs-check.sh` among them, the sealed build,
+    the checker's sources, the pins) are byte for byte the list that was reviewed for the release,
+    and the copies in your checkout are those files.
+  - What they do not give: that those scripts are correct (that is what their review is for), or
+    anything about a file outside the list.
+  - `--trusted-digest` is itself a script of the checkout (`release-build.sh` is on the list). A
+    copy that a hostile checkout changed can print any digest. If you do not trust the checkout
+    before this comparison, read `release-build.sh` up to its function `trusted_base` (the inline
+    Python that computes the digest) before you run it, or compute the digest without the
+    checkout's scripts: the SHA-256 of the bytes `ideil-trusted-base/1` and a newline, then, for
+    each line of `scripts/trusted-base.txt` (as the commit has it) that is not empty and does not
+    start with `#`, in order: the line and a newline, then for each file of the commit whose path
+    is the line, or starts with the line when the line ends with `/`, in the order of the bytes of
+    their paths: the path, a zero byte, the file's size in bytes as decimal digits, a zero byte and
+    the file's bytes. The program at the end of this section does that with git and Python alone.
 - `scripts/fetch-packages.sh` makes `.lake/packages/<name>` for each git package of `lake-manifest.json`:
   a new git repository with every object of the pinned revision and its history, fetched from the
   manifest's URL (a partial clone that `lake build` made is completed; any other folder there is
   refused and left as it is). It prints each package with its URL, revision and size, then checks the
-  folders as the sealed build does and ends `fetch-packages: PASS`. The script is a convenience for the
-  reader, outside the trusted base: the sealed build checks the packages again itself (`git fsck
-  --strict` at the pinned revision on a copy of their objects, and the digests of their lakefiles and
-  manifests in `scripts/dependency-pins.txt`). A partial clone does not pass that check, so the sealed
-  build cannot use the folders that `lake build` alone makes.
+  folders as the sealed build does and ends `fetch-packages: PASS`. It is on the trusted-base list,
+  so the digest above covers it. It refuses `.lake` or `.lake/packages` as a symbolic link, a
+  manifest entry with a character outside printable ASCII, and every git setting that starts a
+  program for a fetch (credential helpers, askpass). The sealed build checks the packages again
+  itself (`git fsck --strict` at the pinned revision on a copy of their objects, and the digests of
+  their lakefiles and manifests in `scripts/dependency-pins.txt`). A partial clone does not pass that
+  check, so the sealed build cannot use the folders that `lake build` alone makes.
 - `proved-pages.py same` passes with the line `proved-pages: every page of Proved-Properties/ is the
   verdict's, and no other file or folder is there`.
 - `scripts/proofs-check.sh` makes the sealed build in a new private folder under the account's
@@ -231,6 +267,31 @@ bash scripts/proofs-check.sh
   pass prints `proofs: the generated files equal the verdict's (manual/Manual/ProvedProperties.lean
   manual/proved.tsv manual/proved-subjects.tsv manual/proved-chapter.json)` and ends with the line
   `proofs: PASS (sealed <digest>)`.
+
+The trusted-base digest without the checkout's scripts: type this program in, or read it before
+you run it, in the checkout, with the commit as its argument. It reads the commit's git objects,
+not your working files, so `git status` must also show no change.
+
+```
+python3 -I -S - <commit> <<'EOF'
+import hashlib, os, subprocess, sys
+env = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+       "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": "/dev/null"}
+git = lambda *a: subprocess.run(["/usr/bin/git", *a], env=env, check=True,
+                                capture_output=True).stdout
+c = git("rev-parse", "--verify", sys.argv[1] + "^{commit}").decode().strip()
+lines = [l for l in git("cat-file", "blob", c + ":scripts/trusted-base.txt").decode().split("\n")
+         if l and not l.startswith("#")]
+paths = [r.split(b"\t", 1)[1].decode() for r in git("ls-tree", "-r", "-z", "--full-tree", c).split(b"\0") if r]
+h = hashlib.sha256(b"ideil-trusted-base/1\n")
+for l in lines:
+    h.update(l.encode() + b"\n")
+    for p in sorted((p for p in paths if p == l or (l.endswith("/") and p.startswith(l))), key=str.encode):
+        d = git("cat-file", "blob", c + ":" + p)
+        h.update(p.encode() + b"\0" + str(len(d)).encode() + b"\0" + d)
+print(h.hexdigest())
+EOF
+```
 
 ## What is inside
 
