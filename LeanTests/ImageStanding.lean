@@ -3,6 +3,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.ImageSource
+import PILean.Trust.Provenance
+import PILean.Trust.Figure
+import PILean.Trust.Manifest
 
 /-!
 # The standing of a figure as its file and its manifest record it
@@ -14,7 +17,9 @@ checker; a record of an older format (`pilean-record-2`, or no key `record`), wh
 `conditional` and `proved` read as the weaker label "not checked under the present rules", never as
 `linked`; malformed and hostile records, which give no record at all; the image tab's row, which
 says each label as the build's claim in PILean's words; and the manifest formats
-`pilean-manifest-8` (read), `-5` and `-4` (an older format), with their refusals.
+`pilean-manifest-8` (read), `-5` and `-4` (an older format), with their refusals. The reader is
+held to PILean's own (`PILean.Trust.Source.read?` at the pinned revision) on every combination of
+a set of values of the keys of a standing, and IDEiL's words to PILean's definitions of them.
 -/
 
 namespace LeanTests.ImageStanding
@@ -38,6 +43,36 @@ def rowOf (fs : List (String × String)) : String := ((recordOf fs).map ImageSou
 
 /-- True if `s` contains `t`. -/
 def has (s t : String) : Bool := (s.splitOn t).length > 1
+
+/-- The standing that PILean's reader gives the PNG `b`, in IDEiL's terms, or `none` when PILean
+refuses the record (`some none`: a record without a standing). -/
+def pileanStanding (b : ByteArray) : Option (Option Standing) :=
+  match PILean.Trust.Source.read? b with
+  | .error _ => none
+  | .ok src =>
+    let tr := src.trusted.getD #[]
+    match src.standing, src.theorems with
+    | none, _ => some none
+    | some "illustration", _ => some (some (.illustration src.refused))
+    | some "linked", some ts => some (some (.linked ts tr))
+    | some "partial", some ts => some (some (.partialStatement ts tr))
+    | some "conditional", some ts => some (some (.conditional ts tr))
+    | some "unchecked", some ts => some (some (.unchecked ts))
+    | some _, _ => some (some (.illustration true)) -- never given: makes the comparison fail
+
+/-- Every combination of a value (or none) for each key of a standing, beside the required keys. -/
+def combinations : List (List (String × String)) := Id.run do
+  let opt (k : String) (vs : List String) : List (List (String × String)) :=
+    [] :: vs.map fun v => [(k, v)]
+  let pools := [opt "record" ["pilean-record-5", "pilean-record-2", "pilean-record-9"],
+    opt "checker" [checker, "C0FFEE"],
+    opt "standing" ["linked", "partial", "conditional", "illustration", "proved", "unchecked",
+      "verified"],
+    opt "theorems" ["[A.f]", "A.f B.g", "[]", "[a,a]"],
+    opt "proves" ["A.f"],
+    opt "trusted" ["[Mathlib (package mathlib)]", "[x,x]"],
+    opt "refused" ["true", "yes"]]
+  return pools.foldl (fun acc pool => acc.flatMap fun fs => pool.map (fs ++ ·)) [[]]
 
 /-- The checks of the standings, the rows and the manifests. -/
 def run (check : Check) : IO Unit := do
@@ -119,7 +154,40 @@ def run (check : Check) : IO Unit := do
   for (what, fs) in hostile do
     ck s!"record: a malformed or hostile record gives no record and no label: {what}"
       (recordOf fs).isNone (rowOf fs)
-  -- 4. the manifests
+  -- 4. the reader is PILean's on every combination, and the words are PILean's
+  let mut disagree : Array String := #[]
+  let mut accepted := 0
+  for fs in combinations do
+    let b := pngWith (good ++ fs)
+    let ours := (ImageSource.read? b).map (·.standing)
+    if ours.isSome then accepted := accepted + 1
+    if ours != pileanStanding b then disagree := disagree.push (toString fs)
+  ck s!"reader: IDEiL's standing is PILean's on {combinations.length} records ({accepted} read)"
+    (disagree.isEmpty && accepted > 0) (", ".intercalate (disagree.toList.take 5))
+  ck "words: IDEiL's labels and lead are PILean's definitions"
+    (ImageSource.claimLead == PILean.Trust.claimLead &&
+      ImageSource.linkedLabel == PILean.Trust.linkedLabel &&
+      ImageSource.partialLabel == PILean.Trust.partialLabel &&
+      ImageSource.conditionalLabel == PILean.Trust.conditionalLabel &&
+      ImageSource.uncheckedLabel == PILean.Trust.uncheckedLabel &&
+      ImageSource.illustrationLabel == PILean.Trust.illustrationLabel &&
+      ImageSource.refusedIllustrationLabel == PILean.Trust.refusedIllustrationLabel &&
+      ImageSource.trustedLibrariesText #["A (package a)", "B (package b)"] ==
+        PILean.Trust.trustedLibrariesText #["A (package a)", "B (package b)"] &&
+      ImageSource.trustedLibrariesText #[] == PILean.Trust.trustedLibrariesText #[] &&
+      ImageSource.recordFormat == PILean.Trust.sourceRecordFormat &&
+      ImageSource.olderRecordFormats == PILean.Trust.olderSourceRecordFormats &&
+      ImageManifest.currentFormat == PILean.Trust.manifestFormat)
+  ck "standing: the present format's records as IDEiL keeps them"
+    ((recordOf (present "partial" [("theorems", "[A.f]"),
+        ("trusted", "[Mathlib (package mathlib)]")])).bind (·.standing) ==
+      some (.partialStatement #["A.f"] #["Mathlib (package mathlib)"]) &&
+      (recordOf (present "illustration" [("refused", "true")])).bind (·.standing) ==
+        some (.illustration true) &&
+      (recordOf (present "illustration")).map (·.checker) == some (some checker) &&
+      (recordOf (good ++ [("standing", "linked"), ("theorems", "A.f")])).map
+        (fun r => (r.standing, r.olderFormat)) == some (some (.unchecked #["A.f"]), true))
+  -- 5. the manifests
   let png := pngWith (present "linked" [("theorems", "[A.B.f_spec]")])
   let sha := Ideil.Rt.sha256Bytes png
   let some src := ImageSource.read? png | ck "manifest: the present record is read" false ""

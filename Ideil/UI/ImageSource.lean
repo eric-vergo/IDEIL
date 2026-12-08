@@ -24,10 +24,12 @@ The image tab shows these items:
 * the fingerprint;
 * if a `manifest.json` next to the file lists it with the same SHA-256 and source record
   (`manifestVerdict`, `Ideil.UI.ImageManifest`);
-* the standing of the figure as the file records it (`Standing`). This is "linked theorem: T
-  (recorded in the file; not re-checked by IDEiL)", "illustration (recorded in the file)", or a
-  value that IDEiL does not know, quoted as the text of the file. The record and the manifest are
-  the word of the build, and IDEiL checks no theorem;
+* the standing of the figure as the file records it (`Standing`), in the words of PILean after the
+  lead "Claimed by the build:": "Linked theorem, an unconditional equation of the figure: T", the
+  weaker "Partial statement about the figure, linked by the author: T" and "Theorem under
+  hypotheses, linked by the author: T", "Theorem linked by the author, not checked under the
+  present rules: T" for a record of an older format, or an illustration. The record and the
+  manifest are the word of the build, and IDEiL checks no theorem;
 * the key `p`, when the built blueprint site of the workspace has the page of the figure.
 
 All that IDEiL reads is untrusted. These limits apply, and all other input is no record:
@@ -36,7 +38,15 @@ All that IDEiL reads is untrusted. These limits apply, and all other input is no
 * each value is at most `maxField` bytes of UTF-8, with only the characters that XML can carry;
 * each key occurs at most one time, and the required keys are present;
 * `line` and `column` have at most nine digits;
-* a fingerprint is 64 lower-case hexadecimal digits.
+* a fingerprint, and a checker, is 64 lower-case hexadecimal digits;
+* the key `record` is `pilean-record-5` (the present format), `pilean-record-2` or absent (an older
+  format); a checker is only in a record of the present format;
+* the standing is well formed for its format (`standingOf?`): in the present format `linked`,
+  `partial` or `conditional` with theorems and, as an option, trusted libraries, or `illustration`
+  with the mark `refused` or not; in an older format `linked`, `conditional` and `proved` read as
+  `unchecked`, never as `linked`, and `partial`, trusted libraries and `refused` give no record;
+  `unchecked` itself, and any word that IDEiL does not know, give no record;
+* the record of a motion has the form that PILean writes (`motionTextOk`).
 
 IDEiL follows nothing in the record. The tab shows the text with control and invisible characters
 marked (`shown`). It jumps to the declaration by name in the open workspace.
@@ -79,19 +89,28 @@ def ManifestVerdict.text : ManifestVerdict → String
   | .invalid => "invalid manifest"
   | .notLooked => "manifest not read: the file is outside the folder"
 
-/-- The standing of a figure as its build recorded it in the file (the `standing` and `theorems`
-keys of PILean, `proves` in its earlier releases). It is linked to theorems about its object, an
-illustration, or a value that IDEiL does not know. It is the own claim of the file. IDEiL checks
-none of the theorems, and draws no mark from it. -/
+/-- The standing of a figure as its build recorded it in the file (the keys `standing`, `theorems`,
+`trusted` and `refused` of PILean, `proves` in its earlier releases). It is the own claim of the
+file, which the author of the build controls. IDEiL checks none of the theorems, and draws no mark
+from it. -/
 inductive Standing where
-  /-- Recorded as linked to the named theorems (full names) by a `figure_proves` link. The values
-  are `linked` and `proved` (the name of PILean for the same standing in its earlier releases). -/
-  | linked (theorems : Array String)
-  /-- Recorded as an illustration: no theorem is linked to it. -/
-  | illustration
-  /-- Each other value of `standing`, with the text of the theorems when the file has one. IDEiL
-  keeps it as the text of the file, and never reads it as a claim. -/
-  | other (value : String) (proves : Option String)
+  /-- Recorded in the present format as linked to the named theorems (full names), each an
+  unconditional equation of the figure by PILean's check, with the libraries that the author chose
+  to trust for them (each as `Root (package P)`). -/
+  | linked (theorems : Array String) (trusted : Array String := #[])
+  /-- Recorded in the present format as `partial`: theorems free of hypotheses with a part that
+  names the figure, which are not unconditional equations of it. -/
+  | partialStatement (theorems : Array String) (trusted : Array String := #[])
+  /-- Recorded in the present format as `conditional`: theorems that name the figure behind a
+  hypothesis or a form that PILean does not read. -/
+  | conditional (theorems : Array String) (trusted : Array String := #[])
+  /-- Recorded in an older format as `linked`, `conditional` or `proved`. That format does not say
+  which of the present standings its theorems have, so the record claims no check
+  (PILean's `unchecked`). -/
+  | unchecked (theorems : Array String)
+  /-- Recorded as an illustration: no theorem is linked to it, or (`refused`) theorems are linked
+  to it and PILean's check accepted none of them. -/
+  | illustration (refused : Bool := false)
 deriving Repr, BEq, Inhabited
 
 /-- The source record of an image. -/
@@ -116,6 +135,11 @@ structure ImageSource where
   fingerprint : Option String := none
   /-- The standing that the file records, if it records one. -/
   standing : Option Standing := none
+  /-- The checker that the build names as the one that gave the standing (PILean's `checkerId`): 64
+  lower-case hexadecimal digits. Only a record of the present format has one. -/
+  checker : Option String := none
+  /-- True if the record is of an older format (`pilean-record-2`, or without the key `record`). -/
+  olderFormat : Bool := false
   /-- What a manifest next to the file says (the shell fills it). -/
   verdict : ManifestVerdict := .noManifest
   /-- The page of this figure on the built blueprint site of the workspace (`Figures/<name>/`,
@@ -135,7 +159,14 @@ def maxField : Nat := 4096
 /-- The keys of the record. -/
 def keys : List String :=
   ["module", "decl", "file", "line", "column", "repo", "commit", "version", "fingerprint",
-    "standing", "theorems", "proves"]
+    "record", "checker", "standing", "theorems", "trusted", "refused", "motion", "proves"]
+
+/-- The value of the key `record` of the present format (PILean's `sourceRecordFormat`). -/
+def recordFormat : String := "pilean-record-5"
+
+/-- The values of the key `record` of the older formats that IDEiL reads. A record without the key
+is of an older format too. -/
+def olderRecordFormats : List String := ["pilean-record-2"]
 
 private def u8 (b : ByteArray) (i : Nat) : Nat := (b.get! i).toNat
 
@@ -165,9 +196,11 @@ def xmlChar (c : Char) : Bool :=
 def natField? (s : String) : Option Nat :=
   if s.isEmpty || s.length > 9 || !s.all Char.isDigit then none else s.toNat?
 
-/-- True if `v` is a value of `standing` that IDEiL reads as a link to theorems. These values are
-`linked`, and `proved`, the name of PILean for it in its earlier releases. -/
-def linkedValue (v : String) : Bool := v == "linked" || v == "proved"
+/-- A recorded standing word as PILean's readers take it (its `readStanding`): `proved`, and in a
+record of an older format (`older`) `linked` and `conditional`, read as `unchecked`; any other word is
+kept. -/
+def readStanding (w : String) (older : Bool) : String :=
+  if w == "proved" || (older && (w == "linked" || w == "conditional")) then "unchecked" else w
 
 /-- The theorems of a record from its fields `theorems` and `proves` (the name of PILean for the
 field in its earlier releases). Either one is permitted. Both at the same time give no record
@@ -240,32 +273,113 @@ def theoremNames? (v : String) (oldForm : Bool := false) : Option (Array String)
     if (names.extract 0 i).contains names[i]! then none
   return names
 
-/-- The standing of the fields `standing` and `theorems` (`proves`), as the readers of PILean take
-the values that IDEiL knows. It is one of these:
+/-- The standing of the fields `standing`, `theorems` (or `proves`), `trusted` and `refused`, as the
+readers of PILean take them (its `standingOk` after `readStanding`). `older` says that the record
+is of an older format; `oldForm` that its theorems can only be in the form names separated by single
+spaces. It is one of these:
 
-* neither field (`some none`);
-* `illustration` without theorems;
-* `linked` (or `proved`) with theorems that `theoremNames?` reads (`oldForm`: only the
-  space-separated form);
-* each other value of `standing`, kept as the text of the file (`Standing.other`), with or without
-  theorems.
+* no field (`some none`);
+* `illustration` without theorems or trusted libraries, with `refused` as `true` only in the
+  present format;
+* in the present format, `linked`, `partial` or `conditional` with theorems (`theoremNames?`) and,
+  as an option, trusted libraries in the same form, without `refused`;
+* in an older format, `linked`, `conditional` or `proved` with theorems and nothing else: the
+  standing `unchecked`.
 
-All other input gives no record (`none`): a known value that is not well formed, theorems without
-`standing`, or both `theorems` and `proves`. -/
-def standingOf? (standing theorems : Option String) (proves : Option String := none)
-    (oldForm : Bool := false) : Option (Option Standing) := do
-  let proves ← theoremsOf? theorems proves
-  match standing, proves with
-  | none, none => some none
-  | none, some _ => none
-  | some "illustration", none => some (some .illustration)
-  | some "illustration", some _ => none
-  | some v, p =>
-    if linkedValue v then
-      match p with
-      | some ps => (theoremNames? ps oldForm).map fun ns => some (.linked ns)
-      | none => none
-    else some (some (.other v p))
+All other input gives no record (`none`): `unchecked` as it is written, a word that IDEiL does not
+know, a standing that is not well formed, theorems without a standing, or both `theorems` and
+`proves`. -/
+def standingOf? (standing theorems : Option String) (proves trusted refused : Option String := none)
+    (older : Bool := false) (oldForm : Bool := false) : Option (Option Standing) := do
+  if standing == some "unchecked" then none
+  let names : Option (Array String) ← match theorems, proves with
+    | some t, none => (theoremNames? t oldForm).map some
+    | none, some p => (theoremNames? p true).map some
+    | none, none => some none
+    | some _, some _ => none
+  let libs : Option (Array String) ← match trusted with
+    | some t => (theoremNames? t oldForm).map some
+    | none => some none
+  let isRefused ← match refused with
+    | some "true" => some true
+    | some _ => none
+    | none => some false
+  match standing.map (readStanding · older), names with
+  | none, none => if libs.isNone && !isRefused then some none else none
+  | some "illustration", none =>
+    if libs.isNone && (!isRefused || !older) then some (some (.illustration isRefused)) else none
+  | some w, some ts =>
+    if isRefused then none
+    if older then
+      if w == "unchecked" && libs.isNone then some (some (.unchecked ts)) else none
+    else
+      let tr := libs.getD #[]
+      match w with
+      | "linked" => some (some (.linked ts tr))
+      | "partial" => some (some (.partialStatement ts tr))
+      | "conditional" => some (some (.conditional ts tr))
+      | _ => none
+  | _, _ => none
+
+/-- True if `t` is a number as the record of a motion writes it: one to nine decimal digits, with no
+leading zero. -/
+def motionNum? (t : String) : Option Nat :=
+  if t.isEmpty || t.length > 9 || !t.all Char.isDigit || (t.length > 1 && t.startsWith "0") then
+    none
+  else t.toNat?
+
+/-- True if `d` is a decimal number as a cycle writes it: one to 18 digits, with no leading zero. -/
+def cycleDigits (d : String) : Bool :=
+  !d.isEmpty && d.length ≤ 18 && d.all Char.isDigit && !(d.length > 1 && d.startsWith "0")
+
+/-- True if `t` is the length of a cycle as PILean writes it, exactly: `n` (`cycleDigits`), or
+`n/d` with `n` and `d` of that form, `d` at least 2, and no common factor of `n` and `d`. So each
+length has one text only. -/
+def cycleOk (t : String) : Bool :=
+  match t.splitOn "/" with
+  | [n] => cycleDigits n
+  | [n, d] => cycleDigits n && cycleDigits d && d.toNat! ≥ 2 && Nat.gcd n.toNat! d.toNat! == 1
+  | _ => false
+
+/-- True if `ks` are the stills of a motion of `keys` keys, as PILean writes them: at least one,
+fewer than `keys`, each less than `keys`, in strictly increasing order. -/
+def stillsOk (keys : Nat) (ks : Array Nat) : Bool :=
+  !ks.isEmpty && ks.size < keys && ks.all (· < keys) &&
+    (ks.toList.zip ks.toList.tail).all fun (a, b) => a < b
+
+/-- True if `t` is the record of a motion as PILean writes it in a source record (its
+`MotionSummary.text`): `keys=N;cycle=C;captions=N;checks=L;errorsLeft=E;narrow=yes` (or `no`), then
+`;stills=0,2` when some key is not a still, with at least one key, a known level (`fail`, `warn`,
+`ignore`), no error left at `fail`, and stills that `stillsOk` accepts. -/
+def motionTextOk (t : String) : Bool := Id.run do
+  let parts := t.splitOn ";"
+  if parts.length != 6 && parts.length != 7 then return false
+  let field (i : Nat) (k : String) : Option String :=
+    ((parts.getD i "").dropPrefix? s!"{k}=").map (·.toString)
+  let some keys := (field 0 "keys").bind motionNum? | return false
+  let some cycle := field 1 "cycle" | return false
+  let some _ := (field 2 "captions").bind motionNum? | return false
+  let some checks := field 3 "checks" | return false
+  let some errorsLeft := (field 4 "errorsLeft").bind motionNum? | return false
+  let some narrow := field 5 "narrow" | return false
+  if keys == 0 || !cycleOk cycle || !["fail", "warn", "ignore"].contains checks ||
+      (checks == "fail" && errorsLeft != 0) || !["yes", "no"].contains narrow then
+    return false
+  if parts.length == 7 then
+    let some st := field 6 "stills" | return false
+    let some ks := (st.splitOn ",").mapM motionNum? | return false
+    return stillsOk keys ks.toArray
+  return true
+
+/-- Whether a record with the value `r` of the key `record` is of an older format: `false` for
+`recordFormat`, `true` for one of `olderRecordFormats` or no key, `none` (no record) for any other
+value. -/
+def olderFormat? (r : Option String) : Option Bool :=
+  match r with
+  | none => some true
+  | some r =>
+    if r == recordFormat then some false
+    else if olderRecordFormats.contains r then some true else none
 
 /-- The record from its fields, if they are a valid record (see the module doc). -/
 def ofFields? (fields : Array (String × String)) : Option ImageSource := do
@@ -275,14 +389,23 @@ def ofFields? (fields : Array (String × String)) : Option ImageSource := do
     seen := seen.push k
     if v.utf8ByteSize > maxField || !v.all xmlChar then none
   let get (k : String) : Option String := (fields.find? (·.1 == k)).map (·.2)
+  let hex (f : String) : Bool :=
+    f.length == 64 && f.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
   let fp := get "fingerprint"
   if let some f := fp then
-    if f.length != 64 || !f.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) then none
-  let standing ← standingOf? (get "standing") (get "theorems") (get "proves")
+    if !hex f then none
+  let older ← olderFormat? (get "record")
+  let checker := get "checker"
+  if let some c := checker then
+    if !hex c || older then none
+  if let some m := get "motion" then
+    if !motionTextOk m then none
+  let standing ← standingOf? (get "standing") (get "theorems") (get "proves") (get "trusted")
+    (get "refused") older
   some { module := ← get "module", decl := ← get "decl", file := ← get "file",
          line := ← (get "line").bind natField?, column := ← (get "column").bind natField?,
          version := ← get "version", repo := get "repo", commit := get "commit",
-         fingerprint := fp, standing }
+         fingerprint := fp, standing, checker, olderFormat := older }
 
 /-! ### PNG and APNG -/
 
@@ -441,20 +564,55 @@ def shown (s : String) (n : Nat := 120) : String :=
 /-- The first 12 digits of the fingerprint. -/
 def shortFingerprint (s : ImageSource) : Option String := s.fingerprint.map (·.take 12 |>.toString)
 
-/-- The words for the standing that the file records, each said as the own record of the file:
+/-- PILean's lead in front of a standing's label (its `claimLead`): the label is what the build that
+made the file claims. -/
+def claimLead : String := "Claimed by the build:"
 
-* for a linked standing, the theorems (separated by `, `, as `pilean-verify` prints them), and
-  that IDEiL did not check them;
-* for a value that IDEiL does not know, that value quoted (`shown`) and said to be unknown.
+/-- PILean's label of the standing `linked` (its `linkedLabel`). -/
+def linkedLabel : String := "Linked theorem, an unconditional equation of the figure"
 
-Thus no words of the file read as a claim of IDEiL. -/
+/-- PILean's label of the standing `partial` (its `partialLabel`). -/
+def partialLabel : String := "Partial statement about the figure, linked by the author"
+
+/-- PILean's label of the standing `conditional` (its `conditionalLabel`). -/
+def conditionalLabel : String := "Theorem under hypotheses, linked by the author"
+
+/-- PILean's label of a theorem that a record of an older format links (its `uncheckedLabel`). -/
+def uncheckedLabel : String := "Theorem linked by the author, not checked under the present rules"
+
+/-- PILean's label of an illustration (its `illustrationLabel`). -/
+def illustrationLabel : String := "Illustration: no theorem is linked to it"
+
+/-- PILean's label of an illustration whose linked theorems its check refused (its
+`refusedIllustrationLabel`). -/
+def refusedIllustrationLabel : String := "Illustration: PILean accepted no linked theorem for it"
+
+/-- PILean's sentence on the libraries that the author chose to trust (its `trustedLibrariesText`):
+empty without one. -/
+def trustedLibrariesText (roots : Array String) : String :=
+  if roots.isEmpty then ""
+  else s!"The author chose to trust these libraries: {", ".intercalate roots.toList}."
+
+/-- The words for the standing that the file records, after PILean's lead `claimLead`: PILean's
+label, the number of theorems in parentheses when there are more than one, the theorems (separated
+by `, `), the sentence on the libraries that the author chose to trust, and that the file records it
+and IDEiL checks it not. Names and libraries are untrusted text, marked by `shown`. Thus no words of
+the file read as a claim of IDEiL, and a record of an older format reads as the weaker label. -/
 def _root_.Ideil.UI.Standing.text : Standing → String
-  | .linked ts =>
-    s!"linked {if ts.size == 1 then "theorem" else "theorems"}: \
-      {shown (", ".intercalate ts.toList) 80} (recorded in the file; not re-checked by IDEiL)"
-  | .illustration => "illustration (recorded in the file)"
-  | .other v _ => s!"standing \"{shown v 40}\" (recorded in the file; a standing IDEiL \
-      does not know)"
+  | .linked ts tr => withTheorems linkedLabel ts tr
+  | .partialStatement ts tr => withTheorems partialLabel ts tr
+  | .conditional ts tr => withTheorems conditionalLabel ts tr
+  | .unchecked ts => withTheorems uncheckedLabel ts #[]
+  | .illustration refused =>
+    s!"{claimLead} {if refused then refusedIllustrationLabel else illustrationLabel} \
+      (recorded in the file)"
+where
+  /-- The label `label` with the theorems `ts` and the libraries `tr`. -/
+  withTheorems (label : String) (ts tr : Array String) : String :=
+    let count := if ts.size ≤ 1 then "" else s!" ({ts.size} theorems)"
+    let libs := if tr.isEmpty then "" else s!" {shown (trustedLibrariesText tr) 120}"
+    s!"{claimLead} {label}{count}: {shown (", ".intercalate ts.toList) 80}{libs} \
+      (recorded in the file; not checked by IDEiL)"
 
 /-- The row that the image tab shows: `Generated by Mod.decl — Mod/File.lean:12 · fp 0123456789ab ·
 matches its manifest`. Then comes the standing that the file records (`Standing.text`). When the
