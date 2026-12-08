@@ -39,6 +39,7 @@ hostile
 recover-off
 recover-nohome
 saveconflict
+saveappears
 hotexit
 hotexit-quit
 system-quit

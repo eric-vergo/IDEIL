@@ -100,8 +100,8 @@ If you open a Lean project, the project can run its code. See
 and what it does not stop. These things run code:
 
 * Lake runs the {file}`lakefile.lean` of the project before it checks a file.
-* The file's own `#eval` and `initialize` run when Lean checks the file.
-* git reads the repository's own settings.
+* The own `#eval` and `initialize` of the file run when Lean checks the file.
+* git reads the own settings of the repository.
 * A blueprint site built inside the folder runs the scripts of its pages.
 
 Thus, when workspace trust is on, IDEiL asks before any of this happens.
@@ -177,12 +177,12 @@ selection). They are readable in every theme.
 
 In restricted mode, IDEiL does not serve or show a blueprint site that was built inside the
 folder. {menu}[Blueprint ▸ Open], Reveal in Blueprint and the other ways to the site lead to the
-trust dialog. The site opens when you trust the folder. IDEiL's own manual is not the manual
+trust dialog. The site opens when you trust the folder. The own manual of IDEiL is not the manual
 of the folder, and it opens in any mode. Deletes to the Trash, links that open in the browser, and
 the terminal panel still work.
 
-In a restricted folder, `lean` and `lake` typed in the terminal panel are the commands of IDEiL's
-own toolchain. A shell opened in a trusted folder finds them through elan, as an ordinary
+In a restricted folder, `lean` and `lake` typed in the terminal panel are the commands of the own
+toolchain of IDEiL. A shell opened in a trusted folder finds them through elan, as an ordinary
 terminal does. Thus they follow the {file}`lean-toolchain` of the project. A shell keeps the
 toolchain that it started with. Open a new shell ({menu}[Terminal ▸ New Shell]) after you trust
 the folder or after {menu}[Stop Trusting].
@@ -449,9 +449,21 @@ IDEiL writes the new text beside the file and flushes it to the disk. The new te
 name of the file in one step. Thus a failed write leaves the old file whole. The file keeps its
 permissions, and a symbolic link still points to it.
 
-Some disks can swap two names in one step (the Mac's own disks). On such a disk, IDEiL puts
-back a file that another program writes between its look and that step. The save then asks. On other
-volumes, a second look comes directly before the new file takes the name.
+The first save of a new file also writes the text beside the path and flushes it to the disk. Then
+the text takes the name of the path in one step, but only if the name is still free. Thus the path
+never shows an empty file or a part of the text. If a different program makes a file at the path
+during the save, IDEiL keeps that file and asks the question above.
+
+Before the new text takes the name of a file, IDEiL looks at the file a last time. Some disks can
+swap two names in one step (the disks of the Mac in their own format). On such a disk, IDEiL puts
+back a file that another program writes after that last look. The save then asks. After each swap,
+IDEiL examines what is at the two names, and the save reports what it finds there.
+
+On other disks (for example FAT32 and exFAT), the new text takes the name of the file with a plain
+rename after the last look. A different program that writes the file in the short time between that
+look and the rename loses its text. If a save stops (a crash or a power failure) before the rename,
+the new text stays beside the file in a hidden file `.<name>.<clock>-<n>.save`. IDEiL does not
+remove such a file. You can remove it.
 
 IDEiL takes a file that was replaced by another file with the same modification time, size and place
 on the disk for the same file. A tab that is restored from a recovery copy compares the modification
@@ -688,7 +700,7 @@ the last copy.
 
 This is at most about a second of text after you stop, and three seconds if you type without a
 pause. IDEiL writes each copy to the disk itself before it counts the copy as written. It writes a
-temporary file, flushes it with the drive's own cache, then renames it into place. Thus a power
+temporary file, flushes it with the own cache of the drive, then renames it into place. Thus a power
 cut never leaves a half-written copy.
 
 *Where the copies are kept.* IDEiL keeps the copies in your settings folder, in

@@ -110,7 +110,7 @@ private def kindChecks (check : Check) : IO Unit := do
   let ask (target : String) (method := "GET") (host := "127.0.0.1:7")
       (range? : Option String := none) (st := site) : String × List String :=
     let req : Request := { method, target, host? := some host, range? }
-    let (b, _) := (respond disk.fs st req).run #[] |>.run
+    let (b, _) := (respondBytes disk.fs st req).run #[] |>.run
     (ServeHardening.code b, policies (headOf b))
   let pagePolicy := contentPolicy (inlineScriptHashes page.toUTF8)
   let cases : List (String × (String × List String) × String) := [

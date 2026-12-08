@@ -67,7 +67,7 @@ def model (check : Check) : IO Unit := do
                        index := "LISTING" }
   let ask (target : String) : ByteArray × Array String :=
     let req : Request := { method := "GET", target, host? := some "127.0.0.1:7" }
-    (respond disk.fs site req).run #[] |>.run
+    (respondBytes disk.fs site req).run #[] |>.run
   let r (t : String) := ((ask t).1 |> code, (ask t).2)
   check "mounts: the root and index.html are the listing, nothing read"
     (r "/tok/" == ("200", #[]) && body (ask "/tok/").1 == "LISTING" &&

@@ -14,8 +14,8 @@ input decoder reads the keyboard and pastes; both get their bytes in reads of an
 
 * `vt-chunks`: feeding the emulator a byte stream whole or in reads of any size gives the same
   grid, cursor and title.
-* `vt-shape`: after any stream and any resize the grid has `rows` rows of `cols` cells and the
-  cursor is inside it.
+* `vt-shape`: after any stream and any resize the grid has `rows` rows of `cols` cells, the
+  cursor is inside it, and the scrollback holds no more rows than its bound.
 * `input-chunks`: the input decoder gives the same events for a stream decoded whole or fed in
   reads of any size (then a timeout).
 * `color-reply`: the strict parser of the terminal's colour answers takes only the standard forms
@@ -101,7 +101,10 @@ private def badShape (v : Vt.VtScreen) : Option String :=
       s!"cursor {v.cur.row},{v.cur.col} outside {v.cols}×{v.rows}",
     fun _ => expect (v.scrollTop ≤ v.scrollBottom && v.scrollBottom < v.rows) fun _ =>
       s!"scroll region {v.scrollTop}-{v.scrollBottom} of {v.rows}",
-    fun _ => expect (v.tabStops.size == v.cols) fun _ => s!"{v.tabStops.size} tab stops"]
+    fun _ => expect (v.tabStops.size == v.cols) fun _ => s!"{v.tabStops.size} tab stops",
+    fun _ => expect (v.scrollback.size ≤ v.scrollbackCap && v.maxScroll ≤ v.scrollbackCap &&
+        v.sbRows.size == v.scrollback.size) fun _ =>
+      s!"{v.scrollback.size} scrollback rows, more than the {v.scrollbackCap} kept"]
 
 /-- The grid's shape and the cursor after a stream, a resize and more of the stream. -/
 private def vtShape : Target := .pure "vt-shape"
@@ -114,7 +117,8 @@ private def vtShape : Target := .pure "vt-shape"
     let at_ ← Reader.byte
     let s ← Reader.rest
     let cut := at_ * s.size / 256
-    let v := (Vt.VtScreen.new cols rows).feed (s.extract 0 cut)
+    -- a scrollback of 0 to 3 rows, so that streams fill it and it wraps round
+    let v := (Vt.VtScreen.new cols rows ((cols + rows) % 4)).feed (s.extract 0 cut)
     match badShape v with
     | some m => return some s!"before the resize: {m}"
     | none =>
