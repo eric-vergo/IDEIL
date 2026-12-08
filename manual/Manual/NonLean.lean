@@ -1363,10 +1363,12 @@ file := "Build-bundle-and-gate-scripts"
   the own tests of the change with the units that pin recorded values. It runs the full stub suite
   in four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
   and no file of one process (a stderr log, a geometry file) at its end, and test mains that end on
-  a failed check or an error, which must leave none either. After the change's own tests, no folder
-  that `scripts/gui-drive.sh` made for them is left, and no new file of an ended process is in the
-  per-user temporary folder. It runs each fast static and documentation check of `qa.sh --quick`.
-  It runs the proofs if the branch changed them.
+  a failed check or an error, which must leave none either. It runs the change's own tests each
+  with a private TMPDIR. After them, no folder that `scripts/gui-drive.sh` made for them is left,
+  and those private folders hold no temporary folder and no file of one process; the shared
+  per-user temporary folder is not read, because another checkout's run can write there at the same
+  time. It runs each fast static and documentation check of `qa.sh --quick`. It runs the proofs if
+  the branch changed them.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -3189,9 +3191,9 @@ file := "Test-suites-and-harness"
   Python.
 
   License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`, `App`,
-  `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`, `user_temp_dir`,
-  `recovery_folder`, `instance_folders`, `copy_name`, `recovery_path`, `all_copies`, `read_copy`,
-  `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
+  `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`, `private_tmpdir`,
+  `user_temp_dir`, `recovery_folder`, `instance_folders`, `copy_name`, `recovery_path`,
+  `all_copies`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
