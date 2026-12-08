@@ -233,6 +233,14 @@ def unit_name_error(kind, ids, name, keys_of):
 RUNNER_ROOTS = ["scripts/qa.sh", "scripts/accept.sh", "scripts/gate.sh", "scripts/gui-smoke.sh", "scripts/gui-regress.sh",
                 "tests/gui/app-flows.sh"]
 SCRIPT_REF = re.compile(r"(?<![\w./-])((?:scripts|tests)/[\w./-]+\.(?:sh|py))")
+# the arguments after a script's path that run only its self-test, its classifier or its usage text, not the test
+NOT_A_RUN = re.compile(r"""['"]?\s+['"]?(?:--?selftest|--self-test|--classify|--help|-h)(?![\w-])""")
+
+
+def run_refs(text):
+    """The script paths that `text` (command text) runs: each `SCRIPT_REF` match, less those whose next
+    argument is a self-test, a classifier or a usage flag (`NOT_A_RUN`)."""
+    return [m.group(1) for m in SCRIPT_REF.finditer(text) if not NOT_A_RUN.match(text, m.end())]
 
 
 def shell_commands(text):
@@ -295,8 +303,8 @@ def command_text(path, text):
 
 def runner_closure(root=ROOT):
     """The set of runner files (relative paths) and their joined command text (`command_text`): RUNNER_ROOTS,
-    every tests/pty/test_*.py, and each script under scripts/ or tests/ that one of them names in a command,
-    transitively."""
+    every tests/pty/test_*.py, and each script under scripts/ or tests/ that one of them runs in a command
+    (`run_refs`: not a call of its self-test alone), transitively."""
     todo = [r for r in RUNNER_ROOTS if os.path.isfile(os.path.join(root, r))]
     pty = os.path.join(root, "tests", "pty")
     if os.path.isdir(pty):
@@ -308,8 +316,9 @@ def runner_closure(root=ROOT):
             continue
         seen.add(f)
         t = command_text(f, read(os.path.join(root, f)))
-        texts.append(t)
-        for ref in SCRIPT_REF.findall(t):
+        # a command that runs a script only for its self-test names no flow either: its rest of line goes
+        texts.append(re.sub(SCRIPT_REF.pattern + NOT_A_RUN.pattern + r"[^\n;&|]*", "", t))
+        for ref in run_refs(t):
             ref = os.path.normpath(ref)
             if ref not in seen and os.path.isfile(os.path.join(root, ref)):
                 todo.append(ref)
@@ -362,8 +371,8 @@ def selftest_runners():
                              # only a self-test or a usage text is run: the test itself is not
                              "bash tests/gui/selftest_only.sh --selftest && python3 tests/gui/selftest_py.py selftest\n"
                              "bash tests/gui/classify_only.sh --classify a b\n"
-                             # a step script's name as a bare word (a variable, a label) runs nothing
-                             "name=flow_word; gui-drive \"$name\"\n")
+                             # a step script's name given to a runner's self-test runs nothing
+                             "bash tests/gui/flows_selftest.sh --selftest flow_word\n")
         put("tests/pty/test_b.py", '"""Mentions tests/gui/in_docstring.sh."""\n# run tests/gui/in_pycomment.sh\n'
                                    'S = "tests/gui/by_name.sh"\nsubprocess.run(["bash", S])\n'
                                    'x = "tests/gui/unused_string.sh"\n')

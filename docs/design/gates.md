@@ -157,7 +157,9 @@ file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` that a r
 free text whose paths are checked. "A runner runs it" is exact: the closure of `qa.sh`, `accept.sh`,
 `gate.sh`, `gui-smoke.sh`, `gui-regress.sh`, `tests/gui/app-flows.sh` and every `tests/pty/test_*.py`
 (the pty runner's discovery), adding each `scripts/…` or `tests/…` script one of them names until
-none is new, names the script's path (a `.sh`) or its name (a `.txt` step script); otherwise the row's
+none is new, names the script's path (a `.sh`) or its name (a `.txt` step script) in a command that runs it
+(a comment, a message, or a call of only its self-test, classifier or usage text, `--selftest`, `selftest`,
+`--classify`, `--help`, runs nothing, and a flow named in such a call does not count); otherwise the row's
 real-QA cell marks it `manual: docs/hand-tests/<file>.md`, a hand test that exists and names the
 script. A test that exists and that nothing runs tests nothing; the rule's self-test plants a reached,
 an orphaned and a manual script. Mouse targets and behaviours are not enumerable from the code; their cited tests
