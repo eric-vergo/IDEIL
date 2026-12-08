@@ -18,9 +18,10 @@ Where the parts live:
   ("Build-time art"), `tests/art/hashes.txt`, `IdeilGui/FileIconStore.lean`, `Ideil/UI/FileIcons.lean`,
   `Ideil/UI/PxIcons.lean`, `Ideil/UI/PxWelcome.lean`.
 - The manual's figures: `manual/Manual/Figures/` (`Pic.lean`, `Data.lean`, `Arch.lean`, `Shots.lean`,
-  `Proofs.lean`, `Legend.lean`, `Style.lean`) and the chapter `manual/Manual/ProvedPictures.lean`.
+  `Proofs.lean`, `ProofPics.lean`, `Legend.lean`, `Style.lean`) and the chapter
+  `manual/Manual/ProvedPictures.lean`; the audit of their labels in `scripts/docs-build.sh` (`figure_audit`).
 
-PILean is pinned in `lakefile.lean` (`require pilean … @ "bfdf2147…"`) and, for the manual's Verso adapter, at the
+PILean is pinned in `lakefile.lean` (`require pilean … @ "3a9dc3c0…"`) and, for the manual's Verso adapter, at the
 same revision in `manual/lakefile.lean` (`pilean-verso-manual`); `docs/THIRD-PARTY.md`, "PILean (build time
 only)". What a PILean figure's theorem does and does not establish is set out in
 `docs/proved/FIGURES.md`; the words IDEiL uses about proofs are in `docs/proved/VOCABULARY.md`.
@@ -81,21 +82,30 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   anything else is no record. Nothing is followed: control and invisible characters are shown marked, and a
   press on the row (or `g`) jumps to the declaration by name inside the open workspace, the same lookup a
   blueprint page's `lean:decl/` link takes. The recorded file, repository and commit are shown, never opened.
-  The row also gives the standing the file records (`ImageSource.Standing`): "linked theorem: T (recorded in the
-  file; not re-checked by IDEiL)" or "illustration (recorded in the file)". It is the file's own claim, worded as
-  a record so that the tab never reads as IDEiL's check. The reader is tolerant of PILean's vocabulary: `linked`
-  and `proved` (its name for the same standing in earlier releases) are one standing, the theorems are read from
-  `theorems` or the earlier `proves` (both at once is no record, as PILean's readers have it): in a file, PILean's
-  list form `[A.b,C.«d e»]` with `%XX` for `%`, `,`, `[`, `]`, the backslash and control characters (a malformed or
-  needless escape, an empty or repeated name is no record), or the older names separated by single spaces; in a
-  manifest, a JSON array of names (`pilean-manifest-4` and `-3`) or the older string (`-2`, `-1`), held to the file's list
-  exactly; the row joins the names with `, `, and any other value is
-  kept as text and shown quoted, "standing "V" (recorded in the file; a standing IDEiL does not know)", never as
-  a claim (rejected: refusing an unknown value, which would hide the whole source row after a rename in PILean;
-  showing it bare, which could put a word such as "verified" on the tab). A known value that is not well formed
-  (linked without theorems, an illustration with theorems) makes the record no record at all, and the
-  manifest's standing must equal the file's (otherwise the verdict is "source differs from its manifest"), so a
-  manifest cannot hold a figure to another claim than the file makes. When the workspace's built blueprint site
+  The row also gives the standing the file records (`ImageSource.Standing`), as PILean's readers take it, in
+  PILean's words after its lead "Claimed by the build:" (`ImageSource.claimLead`, `linkedLabel`, `partialLabel`,
+  `conditionalLabel`, `uncheckedLabel`, `illustrationLabel`, `refusedIllustrationLabel`,
+  `trustedLibrariesText`, copied from `PILean/Trust/Figure.lean` and held to it by `LeanTests/ImageStanding.lean`),
+  ending "(recorded in the file; not checked by IDEiL)". It is the file's own claim, worded as the build's, so
+  that the tab never reads as IDEiL's check. A record of the present format (`record` is `pilean-record-5`) has
+  `linked`, `partial` or `conditional` with theorems and optionally the libraries the author chose to trust, or
+  `illustration` with or without the mark `refused`, and a checker. A record of an older format
+  (`pilean-record-2`, or no key `record`) reads `linked`, `conditional` and `proved` as `unchecked` ("Theorem
+  linked by the author, not checked under the present rules"), never as linked: its writer checked other things
+  than the present rules and knew no `partial`, so the stronger label would claim a check nobody made. Anything
+  else is no record, so no label: `unchecked` written by a file, a standing word IDEiL does not know, an unknown
+  record format, a checker in an older format, `partial`, trusted libraries or `refused` in an older format,
+  `refused` on a linked figure, malformed lists (rejected: keeping an unknown word as quoted text, as IDEiL did
+  for PILean's earlier records, because PILean's readers refuse such a record and a figure must never show a
+  label PILean would not). The theorems are read from `theorems` or the earlier `proves` (both at once is no
+  record): in a file, PILean's list form `[A.b,C.«d e»]` with `%XX` for `%`, `,`, `[`, `]`, the backslash and
+  control characters (a malformed or needless escape, an empty or repeated name is no record), or the older
+  names separated by single spaces; in a manifest, a JSON array of names (`pilean-manifest-8`, `-5`, `-4`, `-3`)
+  or the older string (`-2`, `-1`), held to the file's list exactly. `LeanTests/ImageStanding.lean` holds the
+  reader to PILean's own (`PILean.Trust.Source.read?` at the pin) on every combination of a set of values of the
+  keys of a standing. The manifest's standing and checker must equal the file's (otherwise the verdict is
+  "source differs from its manifest"), so a manifest cannot hold a figure to another claim than the file makes.
+  When the workspace's built blueprint site
   has the figure's page, `Figures/<slug>/index.html` (`figurePage?`, found by the declaration's name), the row
   ends " · p: figure page" and the key `p` opens that page through Blueprint: Open; the page is the site's own
   (standing, code, provenance), and IDEiL computes no verdict of its own on it.
@@ -120,9 +130,12 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   imports no `Lean.Json`) reads it as PILean's own `pilean-verify` does: nesting, string and integer bounds, no
   repeated key, nothing after the value, every entry checked and no path twice; a malformed one is "invalid
   manifest". "Matches" needs the entry's hash and its source record to equal the bytes' own ("source differs
-  from its manifest" otherwise). It reads every format PILean has written (`pilean-manifest-4` back to `-1`),
-  because a project's figures can come from an earlier PILean. In the current format it is as strict as
-  PILean's reader: a key the format does not have, a malformed record of a motion (its kind, key count, exact
+  from its manifest" otherwise). It reads every format PILean's reader reads (`pilean-manifest-8`, `-5`, `-4`
+  back to `-1`; PILean's reader refuses `-6` and `-7`, and so does IDEiL), because a project's figures can come
+  from an earlier PILean; in every format but `-8` the standings read as in an older record. The files of one
+  declaration must record the same standing and checker. In `-8`, `-5` and `-4` it is as strict as PILean's
+  reader: a key the format does not have, a checker, trusted libraries or `refused` that are not well formed
+  (or a checker in `-5` or `-4`), a malformed record of a motion (its kind, key count, exact
   cycle, check level, stills), files of one declaration that record different motions, or a motion whose files
   are not exactly its key stills make the manifest invalid. The motion is checked, not shown: the image tab's
   row and its verdict do not depend on it (rejected: ignoring the motion keys, which would let a manifest that
@@ -242,28 +255,56 @@ from the recorded rectangles, so when the layout moves a control the next shots 
 comes from the same list of marks as the callouts. The shots are taken with the status bar hidden, as the app
 starts.
 
-### Figures presented as proved: the strict rule
+### Figures presented as proved: PILean diagrams with the label `linked`
 
 The chapter *Proved Properties in Pictures* (`manual/Manual/ProvedPictures.lean`) shows a concrete instance of a
 theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
-function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a drawing function applied to named data
-(`splitFigure := splitPic splitStart splitSizes`), and comes with a theorem of the figure's own module,
+function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a PILean diagram
+(`PILean.Diagram.Diagram`: marks with exact rational coordinates in the colour roles of PILean's house style, with
+the manual's text face) made by a drawing function of `manual/Manual/Figures/ProofPics.lean` from named data
+(`splitFigure := splitDiagram splitStart splitSizes`), and comes with a theorem of the figure's own module,
 `<figure>_spec`, of the shape
 
 ```lean
-theorem splitFigure_spec : splitFigure = splitPic splitStart splitSizes ∧ P splitStart splitSizes
+theorem splitFigure_spec : splitFigure = splitDiagram splitStart splitSizes ∧ figure_pins% splitFigure ∧
+    splitStart = … ∧ splitSizes = [520, 720, 960] ∧ P splitStart splitSizes
 ```
 
-The first conjunct, proved by `rfl`, says which values the figure draws; the second applies the proofs package's
-theorem to those values. The chapter links the figure to the theorem (`proves :=`), and the link is accepted only
-under PILean's rule for it (`figure_proves`): the figure is a declared figure, the linked declaration is a theorem
-that depends on no `sorryAx` and on no axiom beyond `propext`, `Classical.choice` and `Quot.sound`, and the
-theorem's statement names the figure constant itself, once its `let`s and `have`s are replaced by their values
-(`docs/proved/FIGURES.md` gives the rule in full). The `<figure>_spec` equation is what names the figure, so a statement about the data
-alone would be refused. The drawing functions are `@[irreducible]`, so a change to what the figure draws that
-the equation no longer describes fails the build with a type mismatch rather than an unfolding that runs out of
-heartbeats. A change of data that leaves the second conjunct true (another container size, another wheel delta,
-another path) is still described correctly by the theorem and builds.
+The first conjunct, proved by `rfl`, says which values the figure draws; `figure_pins%` states the value, as the
+kernel checked it, of every definition outside Lean's and PILean's libraries that the figure uses (the drawing
+function, the data, and the functions of IDEiL it calls), proved by PILean's tactic `figure_pins`; the data are
+stated again as they read in the source; the last conjunct applies the proofs package's theorem. `figure_proves`
+links each figure and fails the build unless PILean's check gives the class `linked` (`docs/proved/FIGURES.md`,
+"The labels and the audit"). All seven are `linked`; the label on each page is the build's claim, and the
+manual's build runs PILean's audit on them (below).
+
+Why diagrams. PILean gives a figure a class only when a trusted library draws it from its value. The manual's own
+`Pic` type is drawn by an instance of the manual, which PILean does not trust, so under PILean's present rules a
+`Pic` figure can only be an illustration. A diagram is drawn by PILean's library (its `ToOutputs`, and the
+Verso adapter's `SiteOutputs` for the light and dark files). Rejected: `trusting` the manual's own modules (PILean
+refuses a clause that names the figure's own package, by design: it checks the author's code, it does not trust
+it); keeping the figures as `Pic` illustrations (the chapter would then link no theorem). The diagrams keep the
+look of the other figures by PILean's house colours in both themes and the manual's text face; PILean's contrast
+tests cover those colours.
+
+**The renderer's folder.** PILean trusts the site renderer's package only when its modules are inside that
+package's folder, which it finds from `lake-manifest.json` under the name the manifest writes,
+`«pilean-verso-manual»` with guillemets, while Lake clones the package into `pilean-verso-manual`.
+`scripts/docs-build.sh` (`verso_manual_alias`) adds the link `manual/.lake/packages/«pilean-verso-manual»` to that
+folder before it builds; the link resolves into the same package, so nothing more is trusted. Rejected: writing
+the manifest's name without guillemets (Lake refuses that manifest). When PILean resolves the name itself, the
+link is no longer needed.
+
+**The audit in the build.** After the site is written, `scripts/docs-build.sh` (`figure_audit`) builds
+`pilean-audit` in the pinned PILean (`.lake/packages/pilean`), copies the current `.olean` files of the build
+folders into a scratch folder (APFS clones; the audit refuses a folder that holds a file of an older Lean, and
+the root's build folder keeps leftovers), and runs the audit from an empty environment on them with the site's
+manifest of figures and its modules. The build fails unless the audit exits 0 (every standing the manifest and
+its files record is the one the audit establishes again: no page shows more than the audit gives) and every
+figure of `Manual.Figures.Proofs` is `linked` (a change cannot weaken one silently). It runs with `--self-check`:
+it is the build's own check with the workspace's PILean, not the reader's audit of "Establish a label yourself".
+Rejected: a gate step outside the manual build (the manifest exists only after the site is generated); running the
+audit on the raw build folders (it refuses them for the leftovers).
 
 The figures and the theorems they instantiate:
 
@@ -279,12 +320,16 @@ The figures and the theorems they instantiate:
 
 What this establishes, and what it does not:
 
-- The link says that the named theorem mentions the figure and is axiom-clean. The rule checks names and
-  axioms, not what the statement says: reading the statement is the reader's job, and the caption should not
-  claim more than it.
-- The theorem is about the Lean values (the layout, the buffer, the trust decision), never about pixels. The
-  drawing functions themselves are not proved; the SVG writer and the browser that shows it are trusted.
-- A theorem about some function the figure calls, defined elsewhere, is not accepted: it would not pin the figure.
+- The label `linked` says that the theorem has no hypothesis in front of its statement, states the figure as an
+  equation whose value is not built from the figure and is written out down to Lean's and PILean's libraries,
+  and has a proof from the standard axioms. It says nothing about the other conjuncts: reading `P data` is the
+  reader's job, and the caption should not claim more than it.
+- The label is the build's claim (PILean's `claimLimitText`); the audit establishes it again from the compiled
+  files with Lean's kernel, but does not draw the picture again, read the page, or check the statement a page
+  shows, and it relies on PILean's classification rules, which are PILean's code, not the kernel's.
+- The theorem is about the Lean values (the layout, the buffer, the trust decision) and the diagram's exact
+  marks, never about pixels: the conversion to floating point, the fitting, text, the rasteriser and the browser
+  are tested code of PILean and trusted.
 
 IDEiL's own pictures (the icon, the mark, the file icons, the disk-image art) carry no theorems. PILean figures
 in a blueprint site follow the same rule; IDEiL's web tab shows their *Source* and *Proved by* lines and opens

@@ -40,7 +40,10 @@
 #      stylesheet from the network, that every screenshot a page shows is in the site, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
 #      build log and only marks them on the page, so an unused variable would pass unseen), and
-#      that every figure's page shows its code as highlighted source, not signatures;
+#      that every figure's page shows its code as highlighted source, not signatures, and that
+#      PILean's audit agrees with the figures' labels (figure_audit: the pinned PILean's pilean-audit,
+#      started from an empty environment, on clean copies of the compiled files and the site's
+#      manifest of figures; every figure of Manual.Figures.Proofs must be `linked`);
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
@@ -162,6 +165,65 @@ checks_stamp() {
       IdeilGui/Main.lean IdeilGui/ProductMain.lean
     find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1
+}
+# figure_audit SITE: runs PILean's audit (pilean-audit of the PILean that the root pins, built in
+# .lake/packages/pilean) on the manual's figures: the standings that it establishes again from the
+# compiled files must be those of the site's manifest of figures and of every file that it lists
+# (exit status 0), and every figure of Manual.Figures.Proofs must be `linked`. The audit reads only
+# .olean files of this Lean, so the folders that it reads are APFS copies, made for the run, of the
+# current files of the build folders (an older Lean's leftover file would make it refuse); a module
+# in two folders is taken from the first. It runs with --self-check: the PILean is the one this
+# workspace pins, so the run is the build's own check, not the audit that PILean's "Establish a label
+# yourself" asks a reader to run. It is started from an empty environment (`env -i`), as the audit
+# refuses Lake's and Lean's variables.
+figure_audit() {
+  local site="$1" pl=.lake/packages/pilean man out ref i src dst mods out_file st=0
+  local -a args=()
+  man="$site/-verso-data/pilean-figures/manifest.json"
+  [ -s "$man" ] || { echo "   FAIL: no manifest of figures ($man)"; return 1; }
+  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  out="$(mktemp -d /tmp/ideil-figure-audit.XXXXXX)"; out="$(cd "$out" && pwd -P)"
+  ref="$(head -c 80 "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean/Init.olean" | xxd -p | tr -d '\n')"
+  i=0; : >"$out/seen"
+  for src in .lake/build/lib/lean proofs/.lake/build/lib/lean manual/.lake/build/lib/lean \
+      manual/.lake/packages/pilean-verso-manual/verso/manual/.lake/build/lib/lean \
+      manual/.lake/packages/{verso,subverso,MD4Lean,illuminate,leantex,plausible,Cli}/.lake/build/lib/lean; do
+    [ -d "$src" ] || continue
+    i=$((i+1)); dst="$out/f$i/lib/lean"; mkdir -p "$dst"; args+=(--lib "$dst")
+    (cd "$src" && find . -name '*.olean') | while read -r f; do
+      [ "$(head -c 80 "$src/$f" | xxd -p | tr -d '\n')" = "$ref" ] || continue
+      b="${f%.olean}"; grep -qxF "$b" "$out/seen" && continue; echo "$b" >>"$out/seen"
+      mkdir -p "$dst/$(dirname "$f")"
+      for p in "$b.olean" "$b.olean.server" "$b.olean.private" "$b.ir"; do
+        if [ -f "$src/$p" ]; then cp -c "$src/$p" "$dst/$p"; fi
+      done
+    done
+  done
+  mods="$(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$man")"
+  for m in $mods; do args+=(--module "$m"); done
+  out_file="$out/audit.txt"
+  env -i HOME="$HOME" PATH=/usr/bin:/bin "$pl/.lake/build/bin/pilean-audit" "${args[@]}" \
+    --manifest "$man" --self-check >"$out_file" 2>&1 || st=$?
+  grep '^summary:' "$out_file" | sed 's/^/   pilean-audit /'
+  if [ "$st" != 0 ]; then
+    echo "   FAIL: pilean-audit exit $st:"; grep -E '^(refused|not established|difference|not registered|not listed|refused link):' "$out_file" | cut -c1-400 | sed 's/^/     /'
+  else
+    # every figure of the module of the proved properties is established as linked
+    python3 -I - "$out_file" <<'PY' || st=1
+import re, sys
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+figs = [m.group(1) for l in lines if (m := re.match(r'figure: "(IdeilManual\.Figures\.Proofs\.[^"]+)"', l))]
+ok = {m.group(1) for l in lines if (m := re.match(r'ok: "([^"]+)" linked$', l))}
+weak = [f for f in figs if f not in ok]
+if len(figs) < 7 or weak:
+    print(f"   FAIL: figures of Manual.Figures.Proofs not established as linked: {weak} ({len(figs)} found)")
+    sys.exit(1)
+PY
+  fi
+  [ "$st" = 0 ] && rm -rf "$out"
+  [ "$st" = 0 ] || echo "   (the audit's output: $out_file)"
+  return "$st"
 }
 # verso_manual_alias: makes manual/.lake/packages/«pilean-verso-manual» a link to the folder
 # pilean-verso-manual. PILean's trust check of the site's renderer (`workspacePackages` in
@@ -304,6 +366,7 @@ sigpages="$(grep -rl 'Shown by its signature' "$site/Figures" --include=index.ht
 if [ -n "$sigpages" ]; then
   echo "   FAIL: figure pages that show signatures instead of highlighted source:"; echo "$sigpages" | sed 's/^/     /'; fail=1
 fi
+figure_audit "$site" || fail=1
 bad="$(example_messages "$site")"
 if [ -n "$bad" ]; then echo "   FAIL: Lean examples with a warning or an error:"; echo "$bad" | sed 's/^/     /'; fail=1; fi
 pages="$(find "$site" -name index.html | wc -l | tr -d ' ')"

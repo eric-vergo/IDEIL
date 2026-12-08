@@ -79,7 +79,8 @@ the source repository of IDEiL tells where each component comes from and what ID
 * [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean. In the app, its PNG codec
   and image operations write the pictures of a scripted run. In the generator, it lays out and
   draws the dependency graph while a site is generated. PILean also supplies the figure script and
-  figure files of this manual.
+  figure files of this manual. The app and this manual use PILean at the revision `3a9dc3c`; the
+  generator uses it at the revision `542cdfd7`.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.

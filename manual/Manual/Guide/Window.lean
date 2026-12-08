@@ -405,17 +405,32 @@ disk, the tab shows "checking…" and reads the file again. A file that no longe
 leaves the tab open with the reason. A click on the row, or `g`, goes to the declaration in the
 open workspace. IDEiL only shows the file, repository and commit that the image records.
 
-The row also gives the standing of the figure as the file records it. It shows one of these:
+The row also gives the standing of the figure as the file records it. The build of the figure
+wrote it, and the author of the figure controls that build. Thus the row starts it with "Claimed
+by the build:", which is the lead of PILean, and then gives the label of PILean:
 
-* "linked theorem: T (recorded in the file; not re-checked by IDEiL)" when the build of the figure
-  linked it to the theorem or theorems `T`. The file says `linked`, or `proved` as earlier PILean
-  releases wrote it.
-* "illustration (recorded in the file)" when no theorem is linked to the figure.
-* any other value, quoted, as a standing that IDEiL does not know.
+* "Linked theorem, an unconditional equation of the figure: T". PILean found that the theorem `T`
+  states the figure as an equation, figure = value, with no hypothesis.
+* "Partial statement about the figure, linked by the author: T". `T` has no hypothesis, and a part
+  of it names the figure. PILean did not examine what `T` says about the figure.
+* "Theorem under hypotheses, linked by the author: T". `T` names the figure, but behind a
+  hypothesis or a form that PILean does not read. The hypotheses can be false.
+* "Theorem linked by the author, not checked under the present rules: T". The file has a record
+  of an older format of PILean (the key `record` is not `pilean-record-5`). That format does not
+  tell which of the labels above `T` has. Thus IDEiL never shows such a record as linked.
+* "Illustration: no theorem is linked to it", or "Illustration: PILean accepted no linked theorem
+  for it".
 
-This is the claim of the file itself. The manifest must record the same standing. A manifest that
-records another standing makes the verdict "source differs from its manifest". IDEiL checks no
-theorem. A standing that is not well formed makes the record no record at all.
+With more than one theorem, the number of theorems follows the label. When the author chose to
+trust libraries for the theorems, the row names them: "The author chose to trust these libraries:
+L.". The row ends with "(recorded in the file; not checked by IDEiL)".
+
+This is the claim of the file itself. The manifest must record the same standing and checker. A
+manifest that records another standing makes the verdict "source differs from its manifest". IDEiL
+checks no theorem. A standing that is not well formed, a label that IDEiL does not know, and a
+record format that IDEiL does not know make the record no record at all, so the row shows no
+label. To establish a label, run the audit of PILean yourself (see
+{ref "proved-pictures"}[Proved Properties in Pictures]).
 
 The built blueprint site of the workspace can have a page for the figure (`Figures/<name>/`). Then
 the row ends with " · p: figure page". The key `p` on the image tab then opens that page through

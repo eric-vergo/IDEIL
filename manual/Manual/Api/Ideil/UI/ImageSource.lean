@@ -47,6 +47,10 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.keys}
 
+{apiDecl Ideil.UI.ImageSource.recordFormat}
+
+{apiDecl Ideil.UI.ImageSource.olderRecordFormats}
+
 {apiDecl Ideil.UI.ImageSource.bytesAt}
 
 {apiDecl Ideil.UI.ImageSource.crc32}
@@ -55,7 +59,7 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.natField?}
 
-{apiDecl Ideil.UI.ImageSource.linkedValue}
+{apiDecl Ideil.UI.ImageSource.readStanding}
 
 {apiDecl Ideil.UI.ImageSource.theoremsOf?}
 
@@ -68,6 +72,18 @@ tag := "api-Ideil.UI.ImageSource-defs"
 {apiDecl Ideil.UI.ImageSource.theoremNames?}
 
 {apiDecl Ideil.UI.ImageSource.standingOf?}
+
+{apiDecl Ideil.UI.ImageSource.motionNum?}
+
+{apiDecl Ideil.UI.ImageSource.cycleDigits}
+
+{apiDecl Ideil.UI.ImageSource.cycleOk}
+
+{apiDecl Ideil.UI.ImageSource.stillsOk}
+
+{apiDecl Ideil.UI.ImageSource.motionTextOk}
+
+{apiDecl Ideil.UI.ImageSource.olderFormat?}
 
 {apiDecl Ideil.UI.ImageSource.ofFields?}
 
@@ -90,6 +106,22 @@ tag := "api-Ideil.UI.ImageSource-defs"
 {apiDecl Ideil.UI.ImageSource.shown}
 
 {apiDecl Ideil.UI.ImageSource.shortFingerprint}
+
+{apiDecl Ideil.UI.ImageSource.claimLead}
+
+{apiDecl Ideil.UI.ImageSource.linkedLabel}
+
+{apiDecl Ideil.UI.ImageSource.partialLabel}
+
+{apiDecl Ideil.UI.ImageSource.conditionalLabel}
+
+{apiDecl Ideil.UI.ImageSource.uncheckedLabel}
+
+{apiDecl Ideil.UI.ImageSource.illustrationLabel}
+
+{apiDecl Ideil.UI.ImageSource.refusedIllustrationLabel}
+
+{apiDecl Ideil.UI.ImageSource.trustedLibrariesText}
 
 {apiDecl Ideil.UI.Standing.text}
 
