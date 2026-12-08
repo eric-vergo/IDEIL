@@ -163,6 +163,19 @@ checks_stamp() {
     find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1
 }
+# verso_manual_alias: makes manual/.lake/packages/«pilean-verso-manual» a link to the folder
+# pilean-verso-manual. PILean's trust check of the site's renderer (`workspacePackages` in
+# PILean.Trust.Attr) looks for a package's folder under the name that lake-manifest.json writes,
+# which has guillemets around a name with a hyphen, while Lake clones the package into the folder
+# without them; without the link the check refuses the renderer and the build of any figure with a
+# linked theorem fails. The link points into the same package folder, so it trusts nothing more.
+verso_manual_alias() {
+  local pkgs=manual/.lake/packages
+  [ -d "$pkgs/pilean-verso-manual" ] || return 0
+  [ -L "$pkgs/«pilean-verso-manual»" ] && [ "$(readlink "$pkgs/«pilean-verso-manual»")" = pilean-verso-manual ] && return 0
+  [ -e "$pkgs/«pilean-verso-manual»" ] && { echo "docs-build: $pkgs/«pilean-verso-manual» exists and is not the link" >&2; return 1; }
+  ln -s pilean-verso-manual "$pkgs/«pilean-verso-manual»"
+}
 # highlight: builds the highlighted JSON of every module of hl_modules (dropping the JSON of a
 # module whose source is gone); then, when what the checked roles read changed since the last
 # build, removes the Lake traces of the pages that use them, so Lake elaborates them again (Lake
@@ -225,6 +238,7 @@ if [ "$force" = 0 ] && [ -f "$site/index.html" ] && [ "$(cat "$stamp" 2>/dev/nul
   echo "docs-build: fresh ($fp)"
 else
   t0=$(date +%s)
+  verso_manual_alias || { echo "docs-build: FAIL (the link of the Verso adapter's package folder)"; exit 1; }
   highlight || { echo "docs-build: FAIL (highlighted sources)"; exit 1; }
   # the logo the manual shows, drawn by PILean into the root's build folder (IdeilArt)
   echo "== lake build ideil-art-logo (the manual's logo)"

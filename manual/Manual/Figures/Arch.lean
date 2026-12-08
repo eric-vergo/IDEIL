@@ -44,12 +44,13 @@ open Ideil.UI
 /-! ### The layers -/
 
 /-- Whether the glob `pat` (`*` matches any run of characters, dots included) matches `s`. -/
-partial def globMatch (pat s : List Char) : Bool :=
+def globMatch (pat s : List Char) : Bool :=
   match pat, s with
   | [], [] => true
-  | '*' :: p, s => globMatch p s || (match s with | [] => false | _ :: t => globMatch pat t)
+  | '*' :: p, s => globMatch p s || (match s with | [] => false | _ :: t => globMatch ('*' :: p) t)
   | c :: p, d :: t => c == d && globMatch p t
   | _, _ => false
+termination_by (pat.length, s.length)
 
 /-- The layer of module `m` by the table's rules: an exact name first, else the longest glob. -/
 def layerOf (t : LayerTable) (m : String) : Option String :=
@@ -60,7 +61,7 @@ def layerOf (t : LayerTable) (m : String) : Option String :=
     (hits.qsort (fun a b => a.1.length > b.1.length))[0]?.map (·.2)
 
 /-- The layers `l` may import: itself and every layer below it through the table, transitively. -/
-partial def reach (t : LayerTable) (l : String) (fuel : Nat := 32) : Array String :=
+def reach (t : LayerTable) (l : String) (fuel : Nat := 32) : Array String :=
   match fuel with
   | 0 => #[l]
   | fuel + 1 =>
