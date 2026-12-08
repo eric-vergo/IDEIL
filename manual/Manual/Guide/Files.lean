@@ -521,14 +521,15 @@ shortened names are the same, the dialog shows the part where the two paths are 
 
 Some characters show as nothing, or change the direction or the spacing of the text: a zero-width
 space, a joiner, a soft hyphen, a bidirectional mark, a variation selector, a space that is not a
-usual space, or a control character. The screen shows these characters as a different character, for
-example "▯". Thus the dialog shows each of these characters as its code. Example: "a⟨U+200B⟩b.lean"
-for a name with a zero-width space between "a" and "b". This is also true for a joiner or a
-variation selector in an emoji or in a word, for example "👨⟨U+200D⟩👩.lean". Thus, if two names are
-different in such a character, the dialog shows two different labels. If the dialog shortens a name,
-it does not cut a code. Letters that look the same in two scripts, and an accented letter that is one
-character or two characters, show as they are. Thus two such names can look the same. The message
-line and the list of recovery copies that IDEiL could not remove use the same form.
+usual space, or a control character. The screen shows these characters as a different character,
+for example "▯". Thus the dialog shows each of these characters as its code. Example:
+"a⟨U+200B⟩b.lean" for a name with a zero-width space between "a" and "b". This is also true for a
+joiner or a variation selector in an emoji or in a word, for example "👨⟨U+200D⟩👩.lean". Thus, if
+two names are different in such a character, the dialog shows two different labels. If the dialog
+shortens a name, it does not cut a code. Letters that look the same in two scripts, and an
+accented letter that is one character or two characters, show as they are. Thus two such names can
+look the same. The message line and the list of recovery copies that IDEiL could not remove use
+the same form.
 
 Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
 selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].
@@ -694,22 +695,22 @@ same applies to two new files of the same name and to two inputs of the Scratchp
 copy has the same text as the newer one, IDEiL opens it only once.
 
 *Two computers.* Your settings folder can be on a network volume, or synchronized between two
-computers. The name of each folder in `recover/` contains an id of the computer. IDEiL makes this id
-from a hash of the hardware id of the Mac. The name does not contain the name of the computer. If
-IDEiL cannot read the hardware id, it makes a random id one time. It keeps this id in
+computers. The name of each folder in `recover/` contains an id of the computer. IDEiL makes this
+id from a hash of the hardware id of the Mac. The name does not contain the name of the computer.
+If IDEiL cannot read the hardware id, it makes a random id one time. It keeps this id in
 `~/Library/Caches/ideil/host/id`, outside the settings folder, because the settings folder can be
 synchronized. The log then says "this computer's hardware id cannot be read" one time. If IDEiL
 starts more than one time at the same moment, all the starts use the id that is in this file. IDEiL
 does not replace or remove a correct id in this file. If IDEiL cannot read this file, it does not
-change it. If IDEiL cannot keep an id, that IDEiL uses a random id of its own, and the log says why.
-IDEiL cannot see if IDEiL on the other computer still runs. Thus a start restores the copies of the other
-computer, but it never removes them. The message line says "1 of them is another computer's copy,
-which stays in the recovery folder until IDEiL on that computer removes it". IDEiL on the other
-computer removes its copies when it restores them, or when you save or discard their text there.
-Until then, each start on this computer restores them again. A folder without a computer id (from
-an older IDEiL) counts as a folder of this computer. Thus, on a shared settings folder, each
-computer can restore and remove the copies in such a folder. Do not use an older IDEiL on the other
-computer at the same time.
+change it. If IDEiL cannot keep an id, that IDEiL uses a random id of its own, and the log says
+why. IDEiL cannot see if IDEiL on the other computer still runs. Thus a start restores the copies
+of the other computer, but it never removes them. The message line says "1 of them is another
+computer's copy, which stays in the recovery folder until IDEiL on that computer removes it". IDEiL
+on the other computer removes its copies when it restores them, or when you save or discard their
+text there. Until then, each start on this computer restores them again. A folder without a
+computer id (from an older IDEiL) counts as a folder of this computer. Thus, on a shared settings
+folder, each computer can restore and remove the copies in such a folder. Do not use an older IDEiL
+on the other computer at the same time.
 
 IDEiL opens the folder of its copies one time and writes each copy through that open folder. If
 another program replaces the folder with a link, IDEiL writes nothing through the link. The

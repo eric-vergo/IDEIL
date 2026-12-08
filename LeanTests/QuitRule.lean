@@ -9,9 +9,9 @@ import LeanTests.Support.Check
 /-!
 # The quit rule over every combination
 
-Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=LeanTests.QuitRuleChecks.run`). The rule: at every
-quit, each piece of unsaved text is in a saved file, in a current recovery copy that the quit keeps,
-or named by a quit dialog that the user answered (`Ideil.UI.QuitRule`).
+Run from `LeanTests/StubUnits.lean` (alone: `IDEIL_TEST_UNITS=LeanTests.QuitRuleChecks.run`).
+The rule: at every quit, each piece of unsaved text is in a saved file, in a current recovery copy
+that the quit keeps, or named by a quit dialog that the user answered (`Ideil.UI.QuitRule`).
 
 For every combination of: none, one or several unsaved tabs (up to six), the Scratchpad's input
 present or not, copies on or off, each item's copy current, stale or failed at the moment of the

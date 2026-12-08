@@ -333,8 +333,8 @@ def IdMiss.text : IdMiss → String
 /-- The step of `storedHostId` that runs while the lock of the id file's folder is held: what is at
 `f` read once more (`idState`), and the write that this read alone decides. An id there is left as
 it is; nothing there takes a new id exclusively; a damaged file is replaced by a new id (said once
-on standard error); anything else, an unreadable file too, is left. The files that killed writes left (`isIdLeftover`) are
-removed first. A write that fails leaves `f` as it was. -/
+on standard error); anything else, an unreadable file too, is left. The files that killed writes
+left (`isIdLeftover`) are removed first. A write that fails leaves `f` as it was. -/
 def idStepLocked (f dir : System.FilePath) : IO Unit := do
   let st ← idState f
   if st matches .good _ || st matches .other || st matches .unreadable then return

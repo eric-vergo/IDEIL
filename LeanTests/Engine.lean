@@ -735,8 +735,8 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   let idle ← eng.waitIdle 60000
   let line ← eng.codeActionsAt ⟨⟨0, 0⟩, ⟨0, 49⟩⟩
   check r "F-V: the whole line lists Try exact? here (runAt? the sorry, no edit)"
-    (idle && line.any fun c => c.title == tryExactTitle && c.runAt? == some ⟨0, 44⟩ && c.edits.isEmpty &&
-      c.unavailable?.isNone) s!"{repr line}"
+    (idle && line.any fun c => c.title == tryExactTitle && c.runAt? == some ⟨0, 44⟩ &&
+      c.edits.isEmpty && c.unavailable?.isNone) s!"{repr line}"
   check r "F-V: the line request runs no search (no Try this)"
     (idle && !line.any (·.title.startsWith "Try this")) ""
   let pt ← eng.codeActionsAt ⟨⟨0, 46⟩, ⟨0, 46⟩⟩
