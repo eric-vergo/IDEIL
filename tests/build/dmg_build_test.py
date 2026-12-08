@@ -328,19 +328,22 @@ def read_write_form():
 
 @case
 def failure_detaches():
-    """A step failing while the image is attached leaves nothing attached and no scratch."""
-    shim = os.path.join(WORK, "shim")
-    os.makedirs(shim)
-    with open(os.path.join(shim, "chflags"), "w", encoding="utf-8") as f:
-        f.write("#!/bin/sh\nexit 1\n")
-    os.chmod(os.path.join(shim, "chflags"), 0o755)
+    """A step failing while the image is attached leaves nothing attached and no scratch.
+
+    The failing step is the copy onto the attached volume: the stand-in carries a sparse file whose
+    length is far above the image's size while it takes no blocks, so the stage measures small, the
+    blank image is made to that measure, and the copy fills the volume (HFS+ keeps no sparse files).
+    The script's commands are its own absolute paths, so the fault comes in through its input."""
+    app = stand_in(os.path.join(WORK, "failapp"))
+    with open(os.path.join(app, "Contents", "Resources", "filler"), "wb") as f:
+        f.truncate(256 << 20)
     scratch = os.path.join(WORK, "failscratch")
     os.makedirs(scratch)
-    env = dict(os.environ, PATH=shim + ":" + os.environ["PATH"], IDEIL_DMG_SCRATCH=scratch)
+    env = dict(os.environ, IDEIL_DMG_SCRATCH=scratch)
     img = os.path.join(WORK, "fail", "IDEiL.dmg")
-    p = run("bash", BUILD, "build", os.path.join(WORK, "app", "IDEiL.app"), img, "--background", fresh_tiff(),
-            env=env)
-    check(p.returncode == 1 and "chflags hidden failed" in p.stderr, f"{p.returncode}: {p.stderr}")
+    p = run("bash", BUILD, "build", app, img, "--background", fresh_tiff(), env=env)
+    check(p.returncode == 1 and "could not copy the stage onto the image" in p.stderr,
+          f"{p.returncode}: {p.stderr}")
     check(attached_under(scratch) == [], f"left attached: {attached_under(scratch)}")
     check(os.listdir(scratch) == [], f"scratch left: {os.listdir(scratch)}")
     check(not os.path.exists(img), "an image was written")
