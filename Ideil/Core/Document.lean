@@ -20,9 +20,9 @@ The record carries these rules:
 * One end-of-line sequence per document, as VS Code has (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
   takes the sequence that most line ends of the file use (`detectCrlf`; a lone `\r` counts with
   CRLF, and a file without a line end is LF), and changes every line end (`\r\n`, `\n` and a lone
-  `\r`) to `\n` in the buffer (`toLf`). A save writes each line end as that sequence (`encode`). Thus a
-  file with mixed line ends is saved with one sequence, and a lone `\r` becomes a line end. The
-  user changes the sequence with Change End of Line Sequence. A load never writes the file.
+  `\r`) to `\n` in the buffer (`toLf`). A save writes each line end as that sequence (`encode`).
+  Thus a file with mixed line ends is saved with one sequence, and a lone `\r` becomes a line end.
+  The user changes the sequence with Change End of Line Sequence. A load never writes the file.
 * Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
   is not. `leanDiffers` is true when Lean reads the file as a different text than the text of the
   buffer: after a load of a file that has such a `\r` (`decode`), and after a save of a CRLF
@@ -183,8 +183,9 @@ def encode (b : Buffer) (finalNewline crlf : Bool) : String :=
   if finalNewline then s ++ eol else s
 
 /-- True if Lean reads `encode b finalNewline crlf` as a different text than
-`encode b finalNewline false`, the text with `\n` line ends that the engine gets. That is a CRLF text in which a line that has a line end after it ends
-in `\r`: Lean reads the `\r\r\n` there as `\r` and a line end. -/
+`encode b finalNewline false`, the text with `\n` line ends that the engine gets. That is a CRLF
+text in which a line that has a line end after it ends in `\r`: Lean reads the `\r\r\n` there as
+`\r` and a line end. -/
 def encodeDiffers (b : Buffer) (finalNewline crlf : Bool) : Bool :=
   crlf && b.lines.size.any fun i _ =>
     (finalNewline || i + 1 < b.lines.size) && b.lines[i].endsWith "\r"
