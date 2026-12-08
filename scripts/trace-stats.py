@@ -424,13 +424,17 @@ def selftest():
         k = t + (i + 1) * per if i < 5 else 0
         sw = t + i * per + (per + ms if i == 4 else 3 * ms)
         log5.append(f"ftc v=2 n={i + 1} b={sw - 2 * ms} w={sw - ms} s={sw} p={max(sw + ms, k + ms // 20)} in=0 ni=0 nw=0 q=0 qp=0 "
-                    f"r={per} k={k}")
+                    f"r={per} k={k} d={0 if i == 2 else 1}")
         log5.append(f"ft v=1 n={i + 2} k=main t0={sw - 3 * ms} tw=0 tl={sw - 2 * ms} te={sw + ms} win=1000x700 "
                     f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 "
                     f"wv=- wh=- wrem=-")
     log5.append(f"fi v=1 t={t + 9 * per + 1500 * ms} ms=200 woke=0")
-    r5 = stats(parse(log5))["link"]
-    want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["misses"], 2), (r5["on_refresh"], 60.0),
+    s5 = stats(parse(log5))
+    r5 = s5["link"]
+    # the drawable flag: the 3rd frame acquired none; the trace of v=2 above carries no flag
+    want += [(s5["drawable"], {"frames": 6, "acquired": 5, "not_acquired": 1, "unknown": 0}),
+             (stats(parse(log2))["drawable"], {"frames": 6, "acquired": 0, "not_acquired": 0, "unknown": 6})]
+    want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["off_tick"], 2), (r5["on_tick"], 60.0),
              (r5["ticks_after_last_frame"], 4), (r5["quiet_ms"], 1500.0),
              (r5["wait_after_refresh"], {"n": 5, "median": 0.05, "p95": 2.0, "max": 2.0})]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
