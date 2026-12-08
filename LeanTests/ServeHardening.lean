@@ -393,11 +393,10 @@ def peakRss (k : IO Unit) : IO (Nat × Nat) := do
   let done ← IO.mkRef false
   let sampler ← IO.asTask (prio := .dedicated) do
     -- bounded: at most 60 s of samples
-    for _ in [0:30000] do
-      if ← done.get then break
+    LeanTests.Support.waitUntil (stepMs := 2) (limitMs := 60000) do
       let r ← now
       peak.modify (max r)
-      IO.sleep 2
+      done.get
   try k finally done.set true
   discard <| IO.wait sampler
   return (before, ← peak.get)
@@ -469,29 +468,25 @@ private def rangeChecks (check : Check) : IO Unit := withTempDir fun t => do
 
 /-! ## 7. Stop -/
 
+/-- Wait until `cond` holds, at most `ms` milliseconds (`LeanTests.Support.waitUntil`); whether
+it holds then. -/
+def waitFor (cond : IO Bool) (ms : Nat) : IO Bool := do
+  LeanTests.Support.waitUntil cond ms (stepMs := 20)
+  cond
+
 /-- Wait until the stopped server `srv` has no task and no socket left, at most `ms` milliseconds;
 whether it got there. -/
-partial def waitStopped (srv : Server) (ms : Nat) : IO Bool := do
-  let deadline := (← Ideil.Rt.IO.monoMs) + ms
-  let rec go : IO Bool := do
-    if ← srv.stopped then return true
-    if (← Ideil.Rt.IO.monoMs) ≥ deadline then return false
-    IO.sleep 20
-    go
-  go
+def waitStopped (srv : Server) (ms : Nat) : IO Bool := waitFor srv.stopped ms
+
+/-- Wait until `srv` serves `n` connections, at most `ms` milliseconds; whether it does. -/
+def activeIs (srv : Server) (n ms : Nat) : IO Bool := waitFor (do return (← srv.active.get) == n) ms
 
 /-- The number of descriptors open in this process. -/
 def openFds : IO Nat := return (← System.FilePath.readDir "/dev/fd").size
 
 /-- Wait until the child `c` ends, at most `ms` milliseconds; whether it ended. -/
-partial def endsWithin (c : Ideil.Rt.IO.Child) (ms : Nat) : IO Bool := do
-  let deadline := (← Ideil.Rt.IO.monoMs) + ms
-  let rec go : IO Bool := do
-    if (← c.tryWait).isSome then return true
-    if (← Ideil.Rt.IO.monoMs) ≥ deadline then return false
-    IO.sleep 20
-    go
-  go
+def endsWithin (c : Ideil.Rt.IO.Child) (ms : Nat) : IO Bool :=
+  waitFor (do return (← c.tryWait).isSome) ms
 
 /-- Kill and reap the children `cs` (`stopAll`), and close the parent's ends of their pipes, the
 standard input too unless `stdinClosed`, so that the count of descriptors sees only the server's. -/
@@ -511,7 +506,7 @@ private def stopChecks (check : Check) : IO Unit := withTempDir fun t => do
   -- an idle connection: closed at the stop, not at the 10 s deadline
   let srv ← listen site
   let idle ← idleConns srv.port 1
-  let held ← waitActive srv 1 3000
+  let held ← activeIs srv 1 3000
   srv.stop
   let gone ← waitStopped srv 2000
   let mut peerSaw := false
@@ -526,7 +521,7 @@ private def stopChecks (check : Check) : IO Unit := withTempDir fun t => do
       stderr := .null }
   if let some i := c.stdin? then
     i.writeAll s!"GET /{srv.token}/ HTTP/1.1\r\nHost: 127.0.0.1:{srv.port}\r\n".toUTF8
-  let held ← waitActive srv 1 3000
+  let held ← activeIs srv 1 3000
   srv.stop
   if let some i := c.stdin? then
     (try i.writeAll "\r\n".toUTF8 catch _ => pure ())
@@ -543,8 +538,9 @@ private def stopChecks (check : Check) : IO Unit := withTempDir fun t => do
   let slow ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/curl", args := #["-s", "--max-time", "30", "--limit-rate", "16k", "-o",
         "/dev/null", srv.url ++ "big.bin"], stdout := .null, stderr := .null }
-  let held ← waitActive srv 1 3000
-  IO.sleep 300
+  let held ← activeIs srv 1 3000
+  -- the reader has its first pieces: the server is in the middle of the body
+  discard <| waitFor (pure false) 300
   srv.stop
   let gone ← waitStopped srv 2000
   release #[slow]
@@ -553,7 +549,7 @@ private def stopChecks (check : Check) : IO Unit := withTempDir fun t => do
   -- 32 connections, then the stop: all closed, and a request right after it is not answered
   let srv ← listen site
   let many ← idleConns srv.port 32
-  let held ← waitActive srv 32 5000
+  let held ← activeIs srv 32 5000
   srv.stop
   let after ← status srv.url
   let gone ← waitStopped srv 3000

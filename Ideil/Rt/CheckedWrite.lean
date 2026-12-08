@@ -178,6 +178,17 @@ private def createAtName (p : System.FilePath) (b : ByteArray) : IO WriteOutcome
     catch _ => pure ()
     throw e
 
+/-- The identity of the file that a rename put at `p`, whose text was written as `written`. A
+rename keeps the device, the size and the time of a file; on some volumes it gives the file another
+inode. The result is the identity found at `p` when its size and time are those of `written`, and
+`none` when anything else is there. -/
+private def landed (p : System.FilePath) (written : FileId) : IO (Option FileId) := do
+  match ← observe p with
+  | .file now =>
+    return if now.dev == written.dev && now.size == written.size && now.mtime == written.mtime then
+      some now else none
+  | _ => return none
+
 /-- Creates `p` with `b` (`SaveStep.create`). The function writes `b` to a new file next to `p`
 (mode 0644 less the umask) and flushes it to the disk. Then it renames that file to `p`, only if
 nothing took the name (`renameExclusive`). A name that something took after the examination is a
@@ -201,7 +212,7 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
     | .unsupportedOperation .. | .invalidArgument .. => return ← createAtName p b
     | _ => throw e
   flushDir p
-  return .written newId
+  return .written ((← landed p newId).getD newId)
 
 /-- Writes `b` into the file `target` itself. This is for a file with more than one name, or a file
 in a folder where no file can be created. The write goes through a descriptor whose file the
@@ -220,6 +231,17 @@ private def writeInPlace (target : System.FilePath) (b : ByteArray) (id : FileId
     f.flushToDisk
     return .written (← f.stat).fileId
   finally f.close
+
+/-- Exchanges the names `a` and `b` in one step (`sysRenameSwap`), or calls the stand-in of a unit
+test (`TestHooks.swapCall`). -/
+private def swapNames (a b : System.FilePath) : IO Unit := do
+  if let some k ← TestHooks.swapCall.get then k a.toString b.toString
+  else sysRenameSwap a.toString b.toString
+
+/-- True for the errors of a volume that cannot exchange names (`ENOTSUP`, `EINVAL`). -/
+private def cannotSwap : IO.Error → Bool
+  | .unsupportedOperation .. | .invalidArgument .. => true
+  | _ => false
 
 /-- Replaces the file `id` at `p` with `b` (`SaveStep.replace`, see the module doc). -/
 private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
@@ -252,26 +274,43 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
     catch e => f.close; drop; throw e
   f.close
   try standIn "swap" target catch e => drop; throw e
-  let swapped ← try sysRenameSwap tmp.toString target.toString; pure true catch _ => pure false
+  -- the last look before the names change: the only check of a volume without an exchange
+  let before ← observe target
+  if before != .file id then drop; return .conflict before
+  try standIn "exchange" target catch e => drop; throw e
+  let swapped ← try swapNames tmp target; pure true catch e =>
+    if cannotSwap e then pure false else do
+      drop
+      throw (IO.userError s!"{target} was not saved: exchanging it with its new text failed ({e})")
   if swapped then
-    -- what the swap moved aside: the file of the look, or one written since
+    -- what is at the new text's name now: the file of the look, one written since, or nothing
     let old ← observe tmp
     if old == .file id then
       drop
       flushDir target
       return .written newId
-    try sysRenameSwap tmp.toString target.toString
+    if old matches .absent then
+      -- the exchange took the new text to the path and kept nothing at the other name: it acted
+      -- as a rename, so the last look is the check of this save
+      if let some now ← landed target newId then
+        flushDir target
+        return .written now
+      throw (IO.userError s!"{target}: the save cannot tell where its new text went; the file \
+        is as found now")
+    if old == .file newId then
+      drop
+      throw (IO.userError s!"{target} was not saved: its name and the new text's were not \
+        exchanged")
+    try swapNames tmp target
     catch e =>
       throw (IO.userError s!"{target} changed while it was saved, and putting it back failed \
         ({e}): the text found there is kept as {tmp}")
     drop
     return .conflict old
-  -- a volume that cannot swap names: a second look, then the rename
-  let now ← observe target
-  if now != .file id then drop; return .conflict now
+  -- a volume that cannot exchange names: the last look above, then the rename
   try rename tmp target catch e => drop; throw e
   flushDir target
-  return .written newId
+  return .written ((← landed target newId).getD newId)
 
 /-- Writes `b` to the user file `p`, which the caller recorded as `r` (see the module doc). The
 function creates the file when nothing is there, and replaces it when the recorded file is there. If

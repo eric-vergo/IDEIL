@@ -223,12 +223,21 @@ It is called with the path and the name of the step:
 * `"found"`: the path was examined;
 * `"install"`: the text of a new file is written next to the path and flushed to the disk, and is
   about to take the free name of the path;
-* `"swap"`: the new text is written next to the path and is about to take its name;
+* `"swap"`: the new text is written next to the path and flushed; the last look at the path comes
+  next;
+* `"exchange"`: the last look found the file that the tab recorded, and the two names are about to
+  be exchanged;
 * `"inPlace"`: the file is open to be written in place.
 
 It can create, change or remove files to simulate a program that writes at that moment. Only the
 unit tests set it (it is not an environment variable). It is `none` in the apps. -/
 initialize saveStandIn : IO.Ref (Option (String → System.FilePath → IO Unit)) ← IO.mkRef none
+
+/-- The stand-in of a unit test for the exchange of two names in `Ideil.Rt.IO.writeChecked` (the
+system's `renamex_np` with `RENAME_SWAP`), called with the two paths instead of it. A test uses it
+to act as a volume whose exchange does something else: a plain rename, or a failure with a given
+error. Only the unit tests set it (it is not an environment variable). It is `none` in the apps. -/
+initialize swapCall : IO.Ref (Option (String → String → IO Unit)) ← IO.mkRef none
 
 /-- IDEiL obeys the `off` value of the trust hook (workspace trust switched off, and each folder
 runs all of its code). This is true in the test build only. The product reads no trust hook at all,
