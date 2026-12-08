@@ -212,7 +212,7 @@ The history always keeps the newest step. A file of 500,001 lines keeps 1000 ste
 The lines of a buffer are one array. An edit of an array that an earlier state still holds copies
 the array. Thus an edit costs time that is linear in the number of lines. In a file of 500,001
 lines of 70 characters, one copy takes about 3 ms, and a frame of a line break or of an undo makes
-a few copies. A timing test keeps this cost within its bound (`LeanTests/LargeFileEdits.lean`).
+a few copies. A timing test keeps this cost within its bound ({file}`LeanTests/LargeFileEdits.lean`).
 
 The theorems say these facts:
 
