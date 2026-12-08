@@ -2478,12 +2478,12 @@ file := "Test-suites-and-harness"
   Why not Lean: Python, not Lean: it controls a shell script, hdiutil, tiffutil and the Python
   layout tools, with no build, like `tests/build/dmg_layout_test.py`.
 
-  License: Apache-2.0. The file defines `case`, `check`, `summary`, `summary_counts`, `run`,
-  `attached_under`, `Mounted`, `stand_in`, `hidden`, `finder_flags`, `fresh_tiff`,
-  `refuses_test_build`, `builds`, `shipped_image`, `planted`, `moved_icon`, `wrong_icon_position`,
-  `missing_picture`, `missing_volume_icon`, `custom_icon_bit_cleared`, `extra_item`,
-  `read_write_form`, `failure_detaches`, `scratch_outside_tmp`, `main`, `attachments`,
-  `MountWatch`.
+  License: Apache-2.0. The file defines `case`, `check`, `summary`, `summary_counts`,
+  `main_counts`, `run`, `attached_under`, `Mounted`, `stand_in`, `hidden`, `finder_flags`,
+  `fresh_tiff`, `refuses_test_build`, `builds`, `shipped_image`, `planted`, `moved_icon`,
+  `wrong_icon_position`, `missing_picture`, `missing_volume_icon`, `custom_icon_bit_cleared`,
+  `extra_item`, `read_write_form`, `failure_detaches`, `scratch_outside_tmp`, `main`,
+  `attachments`, `MountWatch`.
 
 : `tests/engine/run.sh` (code)
 

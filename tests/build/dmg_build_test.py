@@ -396,18 +396,21 @@ def scratch_outside_tmp():
     check(p.returncode == 1 and "must lie under /tmp" in p.stderr, f"{p.returncode}: {p.stderr}")
 
 
-def main():
-    """Run every case; exit 1 when any fails. The scratch is removed when nothing is attached."""
+def main(argv=None, cases=None, work=None, attached=None):
+    """Run every case (or the ones `argv` names, default the command line; `cases` in place of CASES), in
+    the scratch `work` (default WORK) whose attached images `attached` lists (default `attached_under`);
+    exit 1 when any fails. The scratch is removed when nothing is attached."""
     if sys.platform != "darwin":
         print("dmg-build test: skipped (macOS only)")
         return 0
-    failed = 0
-    names = sys.argv[1:]
-    unknown = [n for n in names if n not in [f.__name__ for f in CASES]]
+    failed, every = 0, CASES if cases is None else cases
+    work, attached = work or WORK, attached or attached_under
+    names = sys.argv[1:] if argv is None else argv
+    unknown = [n for n in names if n not in [f.__name__ for f in every]]
     if unknown:
-        print(f"dmg-build test: unknown case {unknown}; cases: {[f.__name__ for f in CASES]}")
+        print(f"dmg-build test: unknown case {unknown}; cases: {[f.__name__ for f in every]}")
         return 2
-    cases = [f for f in CASES if not names or f.__name__ in names]
+    cases = [f for f in every if not names or f.__name__ in names]
     try:
         for fn in cases:
             try:
@@ -417,11 +420,11 @@ def main():
                 failed += 1
                 print(f"FAIL: {fn.__name__}: {type(e).__name__}: {e}")
     finally:
-        left = attached_under(WORK)
+        left = attached(work)
         if left:
-            print(f"FAIL: still attached under {WORK}: {left}")
+            print(f"FAIL: still attached under {work}: {left}")
         else:
-            shutil.rmtree(WORK, ignore_errors=True)
+            shutil.rmtree(work, ignore_errors=True)
     line, status = summary(len(cases), failed, left)
     print(line)
     return status
