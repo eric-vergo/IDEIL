@@ -111,6 +111,7 @@ LeanTests/GuiScriptHarness.lean	GuiScriptHarness.run	reaches a clock or a timer 
 LeanTests/GuiScriptHarness.lean	GuiScriptHarness.statusLang	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/GuiScriptHarness.lean	GuiScriptHarness.statusProblems	reaches a clock or a timer only through code it calls: IdeilGui.Probe.probe (IO.monoMsNow); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/HeaderDiags.lean	LeanTests.HeaderDiags.run	sets a time limit of 120000 ms on each wait for the engine; a timeout fails the check (docs/design/testing.md, "Time limits on a probe or a wait"); it reaches a clock or a timer only through code it calls: Ideil.Engine.Embedded.create (Std.Time.Timestamp.now, dbgSleep)
+LeanTests/HelpMenuDocsServer.lean	HelpMenuDocsServer.chapter	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
 LeanTests/HelpMenuDocsServer.lean	HelpMenuDocsServer.serve	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.start (IO.getTaskState, Ideil.Rt.IO.sysMonoNs); Ideil.Project.Serve.get? (IO.getTaskState)
 LeanTests/HostileFolder.lean	LeanTests.HostileFolder.link	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/HotExit.lean	LeanTests.HotExit.durableChecks	a time printed for a reader, compared with nothing
