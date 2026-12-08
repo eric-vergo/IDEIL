@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.Net
 import Std.Data.HashMap
 import Std.Data.HashSet
+import Std.Sync.Mutex
 import Ideil.Core.Hex
 import Ideil.Core.Url
 import Ideil.Core.Path
@@ -229,11 +230,14 @@ def resolvePath (target : String) : Resolved :=
     else if p.endsWith "/" then .dir segs false
     else .file segs
 
-/-- `Range: bytes=…` against a file of `size` bytes:
+/-- `Range: bytes=…` against a file of `size` bytes (RFC 9110, section 14):
 
-* `some (some (a, b))`: the inclusive byte span;
-* `some none`: the range cannot be satisfied;
-* `none`: no (usable) range, thus the full file. -/
+* `some (some (a, b))`: one satisfiable range, the inclusive byte span `a`–`b` inside the file;
+* `some none`: one valid range that the file cannot satisfy (its first byte is at or after the end,
+  or a suffix of length 0, or any range of an empty file): the answer is 416;
+* `none`: no range that the server uses, thus the full file (200). These are a unit other than
+  `bytes`, a header that is not valid (`5-3`, text, a third number), and more than one range. The
+  RFC lets a server ignore such a header. -/
 def parseRange (h : String) (size : Nat) : Option (Option (Nat × Nat)) :=
   if !h.startsWith "bytes=" then none else
   let spec := (h.drop 6).toString
@@ -241,7 +245,9 @@ def parseRange (h : String) (size : Nat) : Option (Option (Nat × Nat)) :=
   match spec.splitOn "-" with
   | [a, b] =>
     match a.trimAscii.toString.toNat?, b.trimAscii.toString.toNat? with
-    | some x, some y => some (if x ≤ y && x < size then some (x, min y (size - 1)) else none)
+    | some x, some y =>
+      -- a last byte before the first one is not a valid range: ignored
+      if x ≤ y then some (if x < size then some (x, min y (size - 1)) else none) else none
     | some x, none =>
       if b.trimAscii.isEmpty then some (if x < size then some (x, size - 1) else none) else none
     | none, some n =>
@@ -496,6 +502,33 @@ def head (code : Nat) (reason : String) (headers : List (String × String))
     s!"Content-Security-Policy: {policy}\r\n" ++ "X-Content-Type-Options: nosniff\r\n" ++
     "Connection: close\r\nServer: ideil\r\n\r\n"
 
+/-- The body of an answer: bytes in memory, or the span of `len` bytes from `off` of the file at the
+real path `path`. The server sends a file span from the file in bounded pieces
+(`sendFileSpan`). -/
+inductive Body where
+  /-- These bytes. -/
+  | bytes (b : ByteArray)
+  /-- `len` bytes of the file `path`, from the byte `off`. -/
+  | file (path : System.FilePath) (off len : Nat)
+deriving BEq, Inhabited
+
+/-- An answer: the response head (status line and headers) and the body. -/
+structure Reply where
+  /-- The status line and the headers, up to the blank line. -/
+  head : ByteArray
+  /-- The body. -/
+  body : Body := .bytes .empty
+deriving Inhabited
+
+/-- The file that the body of `r` comes from, if any. -/
+def Reply.file? (r : Reply) : Option System.FilePath :=
+  match r.body with
+  | .file p _ _ => some p
+  | .bytes _ => none
+
+/-- An answer whose bytes are all in `b` (the head and the body). -/
+def Reply.ofBytes (b : ByteArray) : Reply := { head := b }
+
 /-- A short plain-text answer `<code> <reason>` (no body for `HEAD`). -/
 def textResponse (code : Nat) (reason : String) (method : String) : ByteArray :=
   let body := s!"{code} {reason}\n"
@@ -514,20 +547,40 @@ def encodeSegment (s : String) : String :=
 
 /-- The file system that `respond` sees, as a record, so that a model can replace the disk (tests,
 proofs). `realPath` resolves each link (`none`: no such path). `stat` tells what a real path is
-(`none`: nothing there). `read` reads a file. The instance of the app is `FS.disk`. -/
+(`none`: nothing there). `size` gives the size of a file from its metadata, and `readRange` reads a
+span of it. The instance of the app is `FS.disk`. -/
 structure FS (m : Type → Type) where
   /-- The real path of `p` (`realpath(3)`), `none` when it does not exist. -/
   realPath : System.FilePath → m (Option System.FilePath)
   /-- What `p` is, `none` when it cannot be stat'ed. -/
   stat : System.FilePath → m (Option Kind)
-  /-- The bytes of the file `p`. -/
-  read : System.FilePath → m ByteArray
+  /-- The size in bytes of the file `p`, from its metadata (0 when it cannot be stat'ed). -/
+  size : System.FilePath → m Nat
+  /-- At most `len` bytes of the file `p` from the byte `off` (fewer at its end). -/
+  readRange : System.FilePath → (off len : Nat) → m ByteArray
+
+/-- The size of the file to send in one piece, and of each read of a span (64 KiB). -/
+def pieceBytes : Nat := 65536
+
+/-- Reads at most `len` bytes of the file `p` from the byte `off`, in pieces of `pieceBytes`. -/
+def readSpan (p : System.FilePath) (off len : Nat) : IO ByteArray := do
+  let f ← Fd.openUser p
+  try
+    discard <| f.seek off
+    let mut acc : ByteArray := .empty
+    while acc.size < len do
+      let b ← f.readSome (min pieceBytes (len - acc.size))
+      if b.isEmpty then break
+      acc := acc ++ b
+    return acc
+  finally f.close
 
 /-- The disk. -/
 def FS.disk : FS IO where
   realPath p := do try return some (← IO.FS.realPath p) catch _ => return none
   stat p := do try return some (← Ideil.Rt.IO.stat p).kind catch _ => return none
-  read := readBytes
+  size p := do try return (← Ideil.Rt.IO.stat p).size catch _ => return 0
+  readRange := readSpan
 
 /-- True if the real path `p` is inside the real root `root` (the root itself included). The check
 is textual, on paths whose links are already resolved (`Ideil.Core.Path.within`). Thus `/site2` is
@@ -557,28 +610,61 @@ def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) 
     | some .dir => return .dir
     | _ => return .missing
 
-/-- The answer with the bytes `data` of the file `name` (its content type). It obeys `Range` and
-`HEAD`. Its content policy is `policy`, else `policyFor name data`. -/
+/-- The most bytes of a page that the server reads to find the inline scripts of its head for the
+content policy (`inlineScriptHashes`): 16 MiB. A page whose head does not end in them gets a policy
+that names no script. The largest head of the measured sites is 3.6 MB (the search page of the
+manual). -/
+def pageHeadMax : Nat := 16 * 1024 * 1024
+
+/-- The range of `req` against a file of `size` bytes (`parseRange`). Only a `GET` has one (RFC 9110:
+range handling is defined for `GET` only), so a `HEAD` gets the headers of the full file. -/
+def rangeOf (req : Request) (size : Nat) : Option (Option (Nat × Nat)) :=
+  if req.method == "GET" then req.range?.bind (parseRange · size) else none
+
+/-- The head of the answer to `req` for a file `name` of `size` bytes with the content policy `pol`,
+and the span of the file that its body holds (`off`, `len`). The span is computed from the size
+alone: no byte of the file is needed. It is empty for `HEAD` and for 416. -/
+def fileHead (req : Request) (name : String) (size : Nat) (pol : String) :
+    ByteArray × Nat × Nat :=
+  let ct := contentType name
+  let bodyless := req.method == "HEAD"
+  match rangeOf req size with
+  | some none =>
+    ((head 416 "Range Not Satisfiable"
+      [("Content-Range", s!"bytes */{size}"), ("Content-Length", "0")]).toUTF8, 0, 0)
+  | some (some (a, b)) =>
+    ((head 206 "Partial Content"
+      [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
+       ("Content-Range", s!"bytes {a}-{b}/{size}"), ("Accept-Ranges", "bytes"),
+       ("Cache-Control", "no-cache")] pol).toUTF8, a, if bodyless then 0 else b + 1 - a)
+  | none =>
+    ((head 200 "OK"
+      [("Content-Type", ct), ("Content-Length", toString size),
+       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] pol).toUTF8, 0,
+      if bodyless then 0 else size)
+
+/-- The answer with the bytes `data` of the file `name` (its content type), held in memory. It obeys
+`Range` and `HEAD`. Its content policy is `policy`, else `policyFor name data`. -/
 def fileResponse (req : Request) (name : String) (data : ByteArray)
     (policy : Option String := none) : ByteArray :=
-  let ct := contentType name
-  let pol := policy.getD (policyFor name data)
-  let body := if req.method == "HEAD" then ByteArray.empty else data
-  match req.range?.bind (parseRange · data.size) with
-  | some none =>
-    (head 416 "Range Not Satisfiable"
-      [("Content-Range", s!"bytes */{data.size}"), ("Content-Length", "0")]).toUTF8
-  | some (some (a, b)) =>
-    let part := if req.method == "HEAD" then ByteArray.empty else data.extract a (b + 1)
-    (head 206 "Partial Content"
-      [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
-       ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
-       ("Cache-Control", "no-cache")] pol).toUTF8 ++ part
-  | none =>
-    (head 200 "OK"
-      [("Content-Type", ct), ("Content-Length", toString data.size),
-       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] pol).toUTF8 ++
-      body
+  let (h, off, len) := fileHead req name data.size (policy.getD (policyFor name data))
+  h ++ data.extract off (off + len)
+
+/-- The answer for the file at the real path `rp`, whose name is `name`. The function reads its size
+from the metadata, and for a page the first `pageHeadMax` bytes for the content policy (when
+`policy` does not give one). The body is the span of the file that `fileHead` selects; the server
+sends it from the file. Thus a `HEAD`, a 416 and a range read no other byte of the file. -/
+def fileAnswer {m : Type → Type} [Monad m] (fs : FS m) (req : Request) (name : String)
+    (rp : System.FilePath) (policy : Option String := none) : m Reply := do
+  let size ← fs.size rp
+  let pol ← match policy with
+    | some p => pure p
+    | none =>
+      if (contentType name).startsWith "text/html" then
+        pure (policyFor name (← fs.readRange rp 0 (min size pageHeadMax)))
+      else pure contentPolicy
+  let (h, off, len) := fileHead req name size pol
+  return { head := h, body := if len == 0 then .bytes .empty else .file rp off len }
 
 /-- A 301 to `loc`. -/
 def redirect (loc : String) : ByteArray :=
@@ -594,51 +680,66 @@ def mountOf (site : Site) (segs : List String) :
   | name :: rest => (site.mounts.lookup name).map fun r => (r, [name], rest)
   | [] => none
 
-/-- The response to `req` for `site`, read through `fs`. The server refuses it (403) unless it is
+/-- The response to `req` for `site`, read through `fs` (see `respond`). The function reads the
+metadata, and for a page the first bytes, of the file it answers with. The body of a file is the
+span that the server sends from it. The server refuses it (403) unless it is
 `admitted` and below the token. A file is read only at a real path `inside` the root of its site
 (`mountOf`). With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first
 segment that names no mount gives 404. Below a folder of `site.strict` (compared on real paths, so
 any letter case or link that reaches it counts), only its pages are served, with `chapterPolicy`
 (`chapterAnswer`). -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
-    m ByteArray := do
-  if !admitted site req then return textResponse 403 "Forbidden" req.method
+    m Reply := do
+  let text (code : Nat) (reason : String) := Reply.ofBytes (textResponse code reason req.method)
+  if !admitted site req then return text 403 "Forbidden"
   if req.method != "GET" && req.method != "HEAD" then
-    return textResponse 405 "Method Not Allowed" req.method
+    return text 405 "Method Not Allowed"
   let some target := stripToken site.token req.target
-    | return textResponse 403 "Forbidden" req.method
-  if target.isEmpty then return redirect s!"/{site.token}/"
+    | return text 403 "Forbidden"
+  if target.isEmpty then return .ofBytes (redirect s!"/{site.token}/")
   let file (root : System.FilePath) (segs : List String) : System.FilePath :=
     segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
-  let index := fileResponse req "index.html" site.index.toUTF8
+  let index := Reply.ofBytes (fileResponse req "index.html" site.index.toUTF8)
   -- a file below a release-written folder: only its pages, with the strict policy
-  let serveFile (rp : System.FilePath) (name : String) : m ByteArray := do
+  let serveFile (rp : System.FilePath) (name : String) : m Reply := do
     match chapterAnswer site.strict rp with
-    | some false => return textResponse 403 "Forbidden" req.method
-    | some true => return fileResponse req name (← fs.read rp) (some chapterPolicy)
-    | none => return fileResponse req name (← fs.read rp)
+    | some false => return text 403 "Forbidden"
+    | some true => fileAnswer fs req name rp (some chapterPolicy)
+    | none => fileAnswer fs req name rp
   match resolvePath target with
-  | .forbidden => return textResponse 403 "Forbidden" req.method
-  | .bad => return textResponse 400 "Bad Request" req.method
+  | .forbidden => return text 403 "Forbidden"
+  | .bad => return text 400 "Bad Request"
   | .dir segs _ =>
     if !site.mounts.isEmpty && segs.isEmpty then return index
     let some (root, _, rest) := mountOf site segs
-      | return textResponse 404 "Not Found" req.method
+      | return text 404 "Not Found"
     match ← locate fs root (file root (rest ++ ["index.html"])) with
     | .file rp => serveFile rp "index.html"
-    | .outside => return textResponse 403 "Forbidden" req.method
-    | _ => return textResponse 404 "Not Found" req.method
+    | .outside => return text 403 "Forbidden"
+    | _ => return text 404 "Not Found"
   | .file segs =>
     if !site.mounts.isEmpty && segs == ["index.html"] then return index
     let some (root, pre, rest) := mountOf site segs
-      | return textResponse 404 "Not Found" req.method
+      | return text 404 "Not Found"
     match ← locate fs root (file root rest) with
     | .dir =>
-      return redirect ("/" ++ site.token ++ "/" ++
-        "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/")
+      return .ofBytes (redirect ("/" ++ site.token ++ "/" ++
+        "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/"))
     | .file rp => serveFile rp (segs.getLast?.getD "")
-    | .outside => return textResponse 403 "Forbidden" req.method
-    | .missing => return textResponse 404 "Not Found" req.method
+    | .outside => return text 403 "Forbidden"
+    | .missing => return text 404 "Not Found"
+
+/-- All the bytes of the answer `r`, its file span read through `fs`. The tests and the fuzz targets
+compare whole answers with it; the server sends a file span in pieces instead (`sendReply`). -/
+def Reply.toBytes {m : Type → Type} [Monad m] (fs : FS m) (r : Reply) : m ByteArray := do
+  match r.body with
+  | .bytes b => return r.head ++ b
+  | .file p off len => return r.head ++ (← fs.readRange p off len)
+
+/-- `respond`, with the whole answer as bytes (`Reply.toBytes`). -/
+def respondBytes {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
+    m ByteArray := do
+  (← respond fs site req).toBytes fs
 
 /-- The most connections served at the same time. The next one gets 503 and is closed. -/
 def maxConns : Nat := 32
@@ -670,27 +771,56 @@ partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) :
 * 431 for a head longer than `maxHeadBytes` (its blank line included), with or without its end;
 * 400 when it is not UTF-8 or not a request;
 * else the answer of `respond`. -/
-def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
+def answerHead (site : Site) (raw : ByteArray) : IO Reply := do
   let some stop := findBytes raw "\r\n\r\n" 0
     | if raw.size > maxHeadBytes then
-        return textResponse 431 "Request Header Fields Too Large" "GET"
-      else return textResponse 400 "Bad Request" "GET"
+        return .ofBytes (textResponse 431 "Request Header Fields Too Large" "GET")
+      else return .ofBytes (textResponse 400 "Bad Request" "GET")
   if stop + 4 > maxHeadBytes then
-    return textResponse 431 "Request Header Fields Too Large" "GET"
+    return .ofBytes (textResponse 431 "Request Header Fields Too Large" "GET")
   let some headTxt := String.fromUTF8? (raw.extract 0 stop)
-    | return textResponse 400 "Bad Request" "GET"
+    | return .ofBytes (textResponse 400 "Bad Request" "GET")
   match parseRequest headTxt with
   | some req => respond FS.disk site req
-  | none => return textResponse 400 "Bad Request" "GET"
+  | none => return .ofBytes (textResponse 400 "Bad Request" "GET")
 
-/-- Serves one connection: reads the head (in `ms` milliseconds), answers (`answerHead`), and
-closes. A head that is not complete in time is closed without an answer. -/
-def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) : IO Unit := do
+/-- Sends `len` bytes of the file `p` from the byte `off` to the connection `c`, in pieces of
+`pieceBytes`. Thus a span of any size takes one piece of memory. Before each piece, the function
+stops when `stopped` is true. It also stops at the end of the file, when the file became shorter
+after its size was read (the peer then gets fewer bytes than the head said). -/
+def sendFileSpan (c : Fd) (p : System.FilePath) (off len : Nat) (stopped : IO Bool) :
+    IO Unit := do
+  let f ← Fd.openUser p
+  try
+    discard <| f.seek off
+    let mut left := len
+    while left > 0 do
+      if ← stopped then return
+      let b ← f.readSome (min pieceBytes left)
+      if b.isEmpty then return
+      c.writeAll b
+      left := left - b.size
+  finally f.close
+
+/-- Sends the answer `r` to the connection `c`: the head, then the body (a file span through
+`sendFileSpan`). -/
+def sendReply (c : Fd) (r : Reply) (stopped : IO Bool) : IO Unit := do
+  c.writeAll r.head
+  match r.body with
+  | .bytes b => unless b.isEmpty do c.writeAll b
+  | .file p off len => sendFileSpan c p off len stopped
+
+/-- Serves one connection: reads the head (in `ms` milliseconds) and answers it (`answerHead`). A
+head that is not complete in time gets no answer. When `stopped` is true after the head arrived,
+the connection gets no answer, and the body of a file stops between two pieces. The caller closes
+`c`. -/
+def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) (stopped : IO Bool := pure false) :
+    IO Unit := do
   try
     if let some raw ← readHead c ms then
-      c.writeAll (← answerHead site raw)
+      unless ← stopped do
+        sendReply c (← answerHead site raw) stopped
   catch _ => pure ()
-  c.close
 
 /-- A fresh path token: 16 random bytes as 32 lower-case hex digits. -/
 def newToken : IO String := do
@@ -711,8 +841,14 @@ structure Server where
   strict : List System.FilePath := []
   /-- The listening socket. The accept loop closes it after `stopRef` is set. -/
   listenFd : Fd
-  /-- `Server.stop` sets it. The accept loop checks it every 200 ms. -/
+  /-- `Server.stop` sets it. The accept loop checks it every 200 ms and before each accept, and each
+  connection checks it after its request head and between two pieces of a body. -/
   stopRef : IO.Ref Bool
+  /-- The connections that the server serves now (at most `maxConns`), by descriptor. The lock
+  makes three steps exclusive: the stop (the flag set and each connection shut down), the entry of
+  an accepted connection (refused after the stop), and the exit of a connection (removed, then
+  closed). Thus the stop never shuts down a descriptor that was closed and used again. -/
+  conns : Std.Mutex (Std.HashSet UInt64)
   /-- The connections that the server serves now (at most `maxConns`). -/
   active : IO.Ref Nat
   /-- The accept loop's task. -/
@@ -747,31 +883,54 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
   let (fd, port) ← Net.listen (port?.getD 0)
   let site : Site := { root := real, port, token, mounts := reals, index, strict := stricts }
   let stopRef ← IO.mkRef false
+  let conns ← Std.Mutex.new ({} : Std.HashSet UInt64)
   let active ← IO.mkRef 0
+  let stopped : IO Bool := stopRef.get
   let loop ← IO.asTask (prio := .dedicated) do
     try
       while !(← stopRef.get) do
         let ready ← Rt.poll #[(fd, .input)] 200
         if ready.any id then
           repeat
+            if ← stopRef.get then break
             -- any error but a connection gone (out of descriptors, of memory): wait, then again
             match ← (try Net.accept fd catch _ => do IO.sleep 100; pure none) with
             | some c =>
+              -- entered under the lock, unless the server stopped meanwhile
+              let entered ← conns.atomically do
+                if ← stopRef.get then c.close; return false
+                modify (·.insert c.fd)
+                return true
+              unless entered do break
               if ← takeSlot active then
                 discard <| IO.asTask (prio := .dedicated) do
-                  try serveConn site c deadline finally active.modify (· - 1)
+                  try serveConn site c deadline stopped
+                  finally
+                    conns.atomically do modify (·.erase c.fd); c.close
+                    active.modify (· - 1)
               else
                 try c.writeAll (textResponse 503 "Service Unavailable" "GET") catch _ => pure ()
-                c.close
+                conns.atomically do modify (·.erase c.fd); c.close
             | none => break
     finally
       stopRef.set true
       fd.close
-  return { root, port, token, mounts, strict, listenFd := fd, stopRef, active, loop }
+  return { root, port, token, mounts, strict, listenFd := fd, stopRef, conns, active, loop }
 
-/-- Stops the accept loop. The loop closes the socket in 200 ms, and connections in progress finish.
--/
-def Server.stop (s : Server) : IO Unit := s.stopRef.set true
+/-- Stops the server. After it returns, no connection is accepted, and no connection gets an answer
+that it did not start to get: each connection that is open is shut down (`Net.shutdown`), so a
+read or a write that waits on it returns at once, and its task closes it. The accept loop closes
+the listening socket within 200 ms (`Server.stopped`). -/
+def Server.stop (s : Server) : IO Unit :=
+  s.conns.atomically do
+    s.stopRef.set true
+    for c in (← get) do Net.shutdown ⟨c⟩
+
+/-- True when the stopped server `s` has no task left: its accept loop ended (the listening socket
+is closed) and no connection is open. -/
+def Server.stopped (s : Server) : IO Bool := do
+  return (← IO.hasFinished s.loop) && (← s.active.get) == 0 &&
+    (← s.conns.atomically get).isEmpty
 
 /-- The process's site servers by key (`start`). -/
 initialize servers : IO.Ref (Std.HashMap String Server) ← IO.mkRef {}

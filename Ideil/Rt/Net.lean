@@ -7,9 +7,9 @@ import Ideil.Rt.Pty
 /-!
 # `Ideil.Rt.Net`: loopback TCP listen and accept
 
-`c/ideil_net.c` wraps `socket`, `bind`, `listen` and `getsockname` (127.0.0.1 only) and `accept`. A
-connection is an `Rt.IO.Fd` that `c/ideil_sys.c` reads and writes, and `Rt.poll` gives its
-readiness. The HTTP server on top is `Ideil.Project.Serve`.
+`c/ideil_net.c` wraps `socket`, `bind`, `listen` and `getsockname` (127.0.0.1 only), `accept` and
+`shutdown`. A connection is an `Rt.IO.Fd` that `c/ideil_sys.c` reads and writes, and `Rt.poll`
+gives its readiness. The HTTP server on top is `Ideil.Project.Serve`.
 -/
 
 namespace Ideil.Rt.Net
@@ -21,6 +21,13 @@ bound port above them. -/
 @[extern "ideil_net_listen"] opaque netListen (port : UInt32) : IO UInt64
 /-- The C binding of `accept`: the connection's descriptor, `UInt64.max` when none is pending. -/
 @[extern "ideil_net_accept"] opaque netAccept (fd : UInt64) : IO UInt64
+
+/-- The C binding of `shutdown(2)` of both directions of a connection. -/
+@[extern "ideil_net_shutdown"] opaque netShutdown (fd : UInt64) : IO Unit
+
+/-- Ends both directions of the connection `c`: a read or a write that blocks on it in another
+thread returns at once. The descriptor stays open, and its owner closes it. -/
+def shutdown (c : Fd) : IO Unit := netShutdown c.fd
 
 /-- A socket listening on `127.0.0.1:port` (`0`: a free port) and the port it got. -/
 def listen (port : Nat := 0) : IO (Fd × Nat) := do

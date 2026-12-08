@@ -1,7 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
- * listening and accepting socket; reads and writes reuse c/ideil_sys.c, readiness Rt.poll
+ * listening and accepting socket, and the shutdown that ends a connection when the server stops; reads and
+ * writes reuse c/ideil_sys.c, readiness Rt.poll
  * (c/ideil_pty.c). Everything HTTP is Lean. C: the toolchain's TCP is libuv under Std.Internal, which
  * Ideil/ may not use (scripts/purity-check.sh). Any thread. */
 #include <lean/lean.h>
@@ -59,4 +60,11 @@ LEAN_EXPORT lean_obj_res ideil_net_accept(uint64_t fd, lean_obj_arg w) {
   setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
   setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   return lean_io_result_mk_ok(lean_box_uint64((uint64_t)c));
+}
+
+/* shutdown(2) of both directions of the connection `fd`: a read or a write that blocks on it in another thread
+ * returns at once, and the peer sees the end. The descriptor stays open: the thread that owns it closes it. */
+LEAN_EXPORT lean_obj_res ideil_net_shutdown(uint64_t fd, lean_obj_arg w) {
+  shutdown((int)fd, SHUT_RDWR);
+  return lean_io_result_mk_ok(lean_box(0));
 }
