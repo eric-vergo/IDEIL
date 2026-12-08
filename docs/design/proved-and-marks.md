@@ -320,21 +320,22 @@ are the `lean-toolchain`, the lakefiles and the manifest of the workspace's own 
 Lake has on local disk for it (`Project.settingsScan`, "The settings reach into the packages" below); a
 difference opens the shown document anew with its project looked up again and takes back what the project's
 other engines said. Each engine is asked on a task of its own and a round waits 1.5 s for the answers
-(`Config.inputsAnswerMs`): an own engine that stays silent (a stopped or hanging worker, which still
-"states" the finished check it stated before) has what it said taken back in its record, in front or not,
-and its tab says `?`, "its engine does not answer". The engine is kept as silent under its own key, so the
-engine of the tab shown next is asked at once; an answer that comes after the wait is read by nobody, and
-the engine is asked again when its question has returned. A file written while or after the import ran counts as changed.
-A header whose imports could not be loaded (a build was writing them when the file was checked) lists what
-it looked for instead (`Embedded.listLookedFor`): the `.olean` of each module the header names along the
-search path, and the files the header's messages name as missing, each as an absent file whose appearance
-is a change; so the first question after the build has written them restarts the check, without Restart
-Engine. Weighed and not taken: watching the build folders' directories (their times move for every module
-built, and a module in a subfolder needs its own); and restarting a failed header on every round (a build
-still running would make each round import again). Every restart
-of the shown document's engine forgets the kernel and re-check verdicts and the declaration statuses of the
-run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
-shown and its engine restarts.
+(`Config.inputsAnswerMs`): an engine of IDEiL's own that stays silent (a stopped or hanging worker,
+which still "states" the finished check it stated before) has what it said taken back in its record,
+in front or not, and its tab says `?`, "its engine does not answer". The engine is kept as silent
+under its own key, so the engine of the tab shown next is asked at once; an answer that comes after
+the wait is read by nobody, and the engine is asked again when its question has returned. A file
+written while or after the import ran counts as changed. A header whose imports could not be loaded
+(a build was writing them when the file was checked) lists what it looked for instead
+(`Embedded.listLookedFor`): the `.olean` of each module the header names along the search path, and
+the files the header's messages name as missing, each as an absent file whose appearance is a
+change; so the first question after the build has written them restarts the check, without Restart
+Engine. Weighed and not taken: watching the build folders' directories (their times move for every
+module built, and a module in a subfolder needs its own); and restarting a failed header on every
+round (a build still running would make each round import again). Every restart of the shown
+document's engine forgets the kernel and re-check verdicts and the declaration statuses of the run
+before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its
+tab is shown and its engine restarts.
 
 **A tick needs every input watched.** When IDEiL cannot enumerate or resolve every input of a finished
 check, the check is `uncovered why` (`EngineRun.uncovered`): the tab shows the neutral dot of a tab that is

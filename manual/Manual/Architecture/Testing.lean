@@ -48,7 +48,7 @@ tag := "arch-testing-layers"
 
 : Stub — `ideil-gui-test` ({file}`LeanTests/Gui.lean` and the modules that it runs)
 
-  The own loop of the GUI shell on a *stub backend* ({api}`IdeilGui.Stub`). The stub records what is
+  The GUI shell's own loop on a *stub backend* ({api}`IdeilGui.Stub`). The stub records what is
   drawn, and lets the test inject input. Each area has its own test module. The areas include the
   menus, mouse handling, dialogs, the pixel chrome and the web tabs. They also include math
   rendering, the find bar, sessions and themes.
@@ -65,7 +65,7 @@ tag := "arch-testing-layers"
 : Runtime, interpreter, kernel — `ideil-rt-test`, `ideil-interp-test`, {file}`tests/kernel/run.sh`
 
   * file and process calls against the real system
-  * the IR interpreter against the own evaluator of Lean, on a corpus of fifty programs
+  * the IR interpreter against Lean's own evaluator, on a corpus of fifty programs
   * the second checker, con-leche, and the rule that judges its answers
     ({ref "arch-kernel-tests"}[Kernel Checks]).
 
@@ -641,13 +641,13 @@ tag := "arch-testing-gates"
 
   A kind is *sealed* or *open*:
 
-  * Sealed: nothing is followed past it. Examples are the own program of IDEiL on its own files, and
-    the own action of the user. Other examples are a bounded reader such as
+  * Sealed: nothing is followed past it. Examples are IDEiL's own program on its own files, and
+    an action of the user. Other examples are a bounded reader such as
     {name}`Ideil.Rt.IO.readUser`, and the one walk {name}`Ideil.Project.Tree.walkWith`.
   * Open: a primitive, or a step toward a gate. Whatever refers to it is checked in turn.
 
-  A listing named as one level cannot be recursive. Each `@[extern]` must bind a symbol that the own
-  C of IDEiL defines.
+  A listing named as one level cannot be recursive. Each `@[extern]` must bind a symbol that IDEiL's
+  own C defines.
 
   For C and Objective-C, the gate compares the symbols that each object imports with the record
   {file}`scripts/c-symbols.txt`. An import that starts, looks up, opens or lists needs a reason. The
@@ -718,7 +718,7 @@ tag := "arch-testing-gates"
   parts:
 
   * the build, with warnings as errors
-  * the own tests of the change, with the stub units that pin recorded values across themes
+  * the change's own tests, with the stub units that pin recorded values across themes
   * the full stub suite, in four shards that run at the same time, as the `gui-<k>` stages of
     `qa.sh` run it. The step fails when a shard fails or when the shards did not claim each unit.
   * each fast static and documentation check that `qa.sh --quick` runs: these checks and their
@@ -819,12 +819,12 @@ A unit that throws is one failed check (`FAIL: unit <name> ended with an error`,
 matches no unit is a failed check. The stub main installs a hook table that reads no hook. Thus the
 frame loop keeps frames for the probes and the `@text:` targets, as the test build does.
 
-Single test modules have their own selectors for the own runs of a change. Examples are
+Single test modules have their own selectors for the runs of one change. Examples are
 `IDEIL_LONG_LINES_ZOOM_ONLY=1`, `IDEIL_WORKSPACE_TOOLCHAIN_ONLY=1`, `IDEIL_MATH_COST_ONLY=1` and
 `IDEIL_THEME_SLOTS_ONLY=1`. The long-line bench runs with `IDEIL_LONG_LINE_BENCH=1`
 (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
 
-Selectors are only for the own runs of a change. The stub check `TestEntryPoints` names each `run`
+Selectors are only for the runs of one change. The stub check `TestEntryPoints` names each `run`
 or timing entry point under {file}`LeanTests/` that no unit line of a main reaches. Thus a module
 that only a selector runs fails the gate.
 

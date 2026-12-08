@@ -9,7 +9,7 @@ import Ideil.UI.PxIcons
 # The toolbar of the web tab in pixels
 
 The toolbar row of a docked web tab. Its cells come from `RunWebTab.draw`: `◀ ▶ ⟳`, the URL, `Lean`,
-`Open in Browser` and `⧉ Detach`. On the own sites of IDEiL, the row is the slim row `◀ ▶ ⟳ … Lean`
+`Open in Browser` and `⧉ Detach`. On IDEiL's own sites, the row is the slim row `◀ ▶ ⟳ … Lean`
 (`State.webSlim`).
 
 This module draws the row as the Simple Browser of VS Code draws its bar:

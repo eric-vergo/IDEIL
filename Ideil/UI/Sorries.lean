@@ -21,7 +21,7 @@ files under the root. This module holds what both sides share, and what the redu
   comment state carries over lines.
 * `declBefore`: the name of the declaration around a hit (the nearest declaration keyword line at or
   above it), for the row text.
-* `mergeSorries`: the disk hits, with the own hits of each open buffer instead of the hits of its
+* `mergeSorries`: the disk hits, with each open buffer's own hits instead of the hits of its
   file. Unsaved text wins, and a tab that was saved shows its new count at once. It adds the sorry
   declarations of the `UIDeclStatuses` of the engine that no textual hit covers (an `(engine)` row).
   The result is the `AuditRow`s of the panel, sorted by path, line and column.
@@ -129,7 +129,7 @@ def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) :
     let abs := Path.absOf d.doc.path cwd
     if Path.isStrictlyUnder abs root then some (abs, d) else none
 
-/-- The disk hits, with the own hits of each open buffer instead of the hits of its file. It adds
+/-- The disk hits, with each open buffer's own hits instead of the hits of its file. It adds
 the sorry declarations of the engine with no textual hit (see the module doc). The result is sorted.
 -/
 def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Array EditorDoc) :

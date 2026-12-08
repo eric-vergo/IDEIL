@@ -234,7 +234,7 @@ def Step.label : Step → String
   | .sliderActive => "K3"
   | .shadow => "SH"
 
-/-- True if the step is on the own side of the background (darker in a dark theme). -/
+/-- True if the step is on the same side as the background (darker in a dark theme). -/
 def Step.below : Step → Bool
   | .shadow => true
   | _ => false
@@ -282,7 +282,7 @@ def Tier.design (c : Contrast) : Tier → Float
   | .syntax => Tier.minimum c .syntax
   | .bright => Tier.minimum c .bright
 
-/-- The factor by which this tier raises the own contrast of a seed (the bright ANSI colors are
+/-- The factor by which this tier raises a seed's own contrast (the bright ANSI colors are
 above the plain ones). -/
 def Tier.gain : Tier → Float
   | .bright => 1.25
@@ -316,7 +316,7 @@ deriving Repr, BEq, Inhabited, DecidableEq
 
 /-- How IDEiL calculates one color of a slot. -/
 inductive Rule where
-  /-- The default color (the color of the editor, or the own color of the terminal). -/
+  /-- The default color (the color of the editor, or the terminal's own color). -/
   | none
   /-- A fixed color. -/
   | fixed (c : Rgb)

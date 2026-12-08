@@ -111,11 +111,11 @@ inductive ThemeSlot where
   | tokAttribute
   /-- `sorry`. -/
   | tokSorry
-  /-- Operators and punctuation (the own colors of the editor, unless the theme sets it). -/
+  /-- Operators and punctuation (the editor's own colors, unless the theme sets it). -/
   | tokSymbol
-  /-- Identifiers (the own colors of the editor, unless the theme sets it). -/
+  /-- Identifiers (the editor's own colors, unless the theme sets it). -/
   | tokIdent
-  /-- Plain text that the lexer does not classify (the own colors of the editor, unless set). -/
+  /-- Plain text that the lexer does not classify (the editor's own colors, unless set). -/
   | tokText
   -- Semantic
   /-- Functions and constants, from the semantic overlay and the infoview's goals. -/
@@ -952,9 +952,9 @@ inductive Paints where
   | mark
   /-- The background is a surface. The foreground is not used. -/
   | fill
-  /-- Text on the own surface of the slot (both colors used). -/
+  /-- Text on the slot's own surface (both colors used). -/
   | textFill
-  /-- A mark on the own surface of the slot (both colors used). -/
+  /-- A mark on the slot's own surface (both colors used). -/
   | markFill
 deriving Repr, BEq, Inhabited, DecidableEq
 

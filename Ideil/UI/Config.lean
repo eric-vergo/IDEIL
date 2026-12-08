@@ -94,7 +94,7 @@ structure UIConfig where
   sidebarWidth : Nat := 28
   /-- The width of the infoview in cells. -/
   infoWidth : Nat := 40
-  /-- `none`: the own rule of the panel (`auto` in the file). -/
+  /-- `none`: the panel's own rule (`auto` in the file). -/
   panelRows : Option Nat := none
   /-- True if the sidebar is shown. `none` means the default of each shell (the GUI shows the
   sidebar, and the terminal hides it). -/
@@ -145,7 +145,7 @@ structure UIConfig where
   the file. -/
   statusBarVisible : Option Bool := none
   /-- The file icons of the explorer, tabs, breadcrumbs and pickers (`fileIcons`). The values are
-  `drawn`, the own icons of IDEiL (the default, `none`), or `glyph`, the Codicon glyphs in the
+  `drawn`, IDEiL's own icons (the default, `none`), or `glyph`, the Codicon glyphs in the
   colors of Seti. The `workbench.iconTheme` of VS Code selects a theme in the same way. It is
   written back as it was read. -/
   fileIcons : Option String := none

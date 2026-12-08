@@ -73,7 +73,7 @@ def guiFont (env : String) (isFile : Bool) : String × String :=
   if env.isEmpty || isFile then (env, "") else
     ("", s!"IDEIL_GUI_FONT: no font file at {env}; using Menlo")
 
-/-- The pid in the name of one of the own files of IDEiL for each process in `$TMPDIR`. These are
+/-- The pid in the name of one of IDEiL's own files for each process in `$TMPDIR`. These are
 `ideil-gui-targets-<pid>.txt`, `ideil-gui-geometry-<pid>.txt`, `ideil-gui-stderr-<pid>.log` and
 `ideil-stderr-<pid>.log`. A log can also be `…-<pid>-<k>.log`, the new name taken when the first
 name was in use. It is `none` for each other name, so IDEiL never touches other files. -/

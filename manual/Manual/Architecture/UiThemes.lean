@@ -132,7 +132,7 @@ The presets are specs:
 * three themes built from the tables of VS Code: Dark 2026 (the default of the GUI), Dark Modern and
   Light 2026
 * a terminal variant of Dark 2026 that keeps the editor colors of the terminal
-* the own themes of IDEiL, IDEiL Dark and IDEiL Light, derived from a recipe
+* IDEiL's own themes, IDEiL Dark and IDEiL Light, derived from a recipe
   ({ref "arch-ui-themes-recipes"}[Rules and Recipes]).
 
 The preset that a shell starts with depends on what the shell can show
@@ -216,7 +216,7 @@ The edits that the designer offers are functions on recipes:
   it did, or why it did not.
 * {name}`Ideil.UI.ThemeRecipe.fixJointOn` (Fix all). It fixes all the measured pairs of one ink
   together, with the nearest lightness that meets all its surfaces, on any side of each.
-* {name}`Ideil.UI.ThemeRecipe.fixJointIn`, the same for the own colors of the declared pairs.
+* {name}`Ideil.UI.ThemeRecipe.fixJointIn`, the same for the declared pairs' own colors.
 * {name}`Ideil.UI.ThemeRecipe.pair`. It solves the overrides of the other mode again from the
   overrides of this mode.
 * {name}`Ideil.UI.ThemeRecipe.pairUp`. It generates the other mode, and the recipe becomes a pair
@@ -270,7 +270,7 @@ These commands save the theme:
   ({name Ideil.UI.State.designerRecipe?}`State.designerRecipe?`). If not, it uses the recipe that
   the designer opens with and saves ({name}`Ideil.Project.ThemeFile.saveRecipeFor`, through
   {name}`Ideil.Project.ThemeFile.save`).
-* That recipe is the own recipe of the file when its slot lines are the theme. If not, it is a fit,
+* That recipe is the file's own recipe when its slot lines are the theme. If not, it is a fit,
   calculated off the main thread.
 
 At start-up, IDEiL reads the theme file one time, through the bounded reader
@@ -340,7 +340,7 @@ The slot map of the generator is emitted with the tables ({name}`Ideil.UI.ThemeV
 each slot, the map has these items:
 
 * the foreground and background keys
-* the own font flags of the slot
+* the slot's own font flags
 * the key of the surface that the slot is drawn on
 * for a token slot, generic scope stacks to use as fallbacks.
 
@@ -353,7 +353,7 @@ the texts of the files that it includes ({name}`Ideil.Project.ThemeImport.ofText
 untrusted file harmless:
 
 * a size cap, and no read past the cap
-* `include` only to `.json` files below the own folder of the theme
+* `include` only to `.json` files below the theme's own folder
 * no `..` and no absolute path
 * no link followed
 * at most four files deep
@@ -463,7 +463,7 @@ of the reducer, and does nothing unless the designer is the active tab. It does 
 1. It builds the visible sample scene one time for each scene and size
    ({ref "arch-ui-themes-scenes"}[Sample Scenes]).
 2. It gives the scene the edited theme.
-3. It draws the scene with the own `render` of the app.
+3. It draws the scene with the app's own `render`.
 4. It decodes the frame with the value probe ({ref "arch-ui-themes-provenance"}[Paint Provenance]).
 5. It stores the frame and the map in the cache of the designer
    ({name}`Ideil.UI.ThemePreview.Cache`).
@@ -512,14 +512,14 @@ IDEiL keeps the failing pairs with the digest of their inputs
 {name}`Ideil.UI.ThemeRecipe.memoTasks` tasks. The result is the same as when it solves them one by
 one.
 
-In the GUI with pixel chrome, the preview is the scene composed by the own pipeline of the app. In
+In the GUI with pixel chrome, the preview is the scene composed by the app's own pipeline. In
 this case, `kick` does these steps:
 
 1. It lays the scene out at the size of the preview in points, with the cell metrics and UI metrics
    of the window ({name}`Ideil.UI.ThemePreview.previewSize`).
 2. It draws the scene with `render` and {name Ideil.UI.PxFrame.screen}`PxFrame.screen`.
 3. It decodes the scene in scene points.
-4. It keeps the scene resolved with the own palette of the scene
+4. It keeps the scene resolved with the scene's own palette
    ({name Ideil.UI.ThemePreview.Cache.shown}`Cache.shown`).
 
 {name}`Ideil.UI.Draw.frame` is the window as one pure function. The GUI shell uses it as `screenOf`,
@@ -583,7 +583,7 @@ recipe in one of these ways:
 
 * When the theme in use is the theme of the file, it reads the recipe of the theme file
   ({name}`Ideil.Project.ThemeFile.designerRecipe`). One derive reconciles it with the slot lines.
-* If not, it takes the own recipe of a preset that has a native recipe, or it fits the theme
+* If not, it takes the recipe of a preset that has a native recipe, or it fits the theme
   ({name}`Ideil.UI.ThemeSpec.designRecipe`, about 150 ms).
 
 IDEiL keeps the answer, {name Ideil.UI.AppMsg.themeRecipe}`AppMsg.themeRecipe`, only while the theme
@@ -738,9 +738,9 @@ A pair is not judged when the theme does not decide it
 * ink drawn in the color of its own surface
 * a color that the drawing code calculates
 * a fixed color outside the theme
-* the own colors of the terminal.
+* the terminal's own colors.
 
-IDEiL knows the own colors of the terminal only when the terminal answered its start-up query.
+IDEiL knows the terminal's own colors only when the terminal answered its start-up query.
 {name Ideil.UI.ThemeCheck.termColours?}`ThemeCheck.termColours?` holds the answer. `Pair.ratio` and
 {name Ideil.UI.ThemeCheck.colours?}`ThemeCheck.colours?` take it as `term?`.
 
@@ -821,7 +821,7 @@ A builder starts from the defaults of the `State` record, never from the state o
 these steps:
 
 1. It adds its documents, explorer, diagnostics, goals, panels and overlays, by plain fields and by
-   the own commands of the reducer ({name}`Ideil.UI.Scene.Build.run`).
+   the reducer's own commands ({name}`Ideil.UI.Scene.Build.run`).
 2. It lays the state out at the size.
 3. It settles the state as the shell does before a frame ({name}`Ideil.UI.Scene.Build.settle`). The
    clock, the pointer, the hover delay, the fading scrollbars and the tooltip are frozen.
@@ -867,7 +867,7 @@ narrower window, the panes go past the right edge, and the explorer does not clo
 tag := "arch-ui-themes-provenance"
 %%%
 
-IDEiL reads what paints each element of a scene from the own drawing code of the app, never from a
+IDEiL reads what paints each element of a scene from the app's own drawing code, never from a
 second copy of its rules. The scene is drawn three times, and the frames are compared element by
 element (cells and pixel-chrome ops, never pixels). There are two probes:
 
@@ -956,7 +956,7 @@ exists. The default behavior of VS Code is the reference for when it shows
 ({file}`docs/design/theme-designer.md`). These elements exist:
 
 * the outline of the current line. In the GUI, it shows while nothing is selected. Where the theme
-  gives the line a background, it is in the own color of the line, as in the presets of VS Code.
+  gives the line a background, it is in the line's own color, as in the presets of VS Code.
 * the active indent guide
 * the outline of the bracket pair
 * the other occurrences of the selected text
@@ -1142,7 +1142,7 @@ tag := "arch-ui-themes-modules"
 : {api}`Ideil.UI.ThemeRules`, {api}`Ideil.UI.ThemeRecipe`
 
   * the rule table, seeds, ladder and tiers, and the declared contrast pairs
-  * recipes, derive, Fit, the edits, the `#@` lines and the own presets of IDEiL.
+  * recipes, derive, Fit, the edits, the `#@` lines and IDEiL's own presets.
 
 : {api}`Ideil.UI.ThemeEditor`, {api}`Ideil.UI.ColorPicker`, {api}`Ideil.UI.RunTheme`
 

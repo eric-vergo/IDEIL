@@ -558,7 +558,7 @@ def titleButtonAt (st : InfoviewState) (c : Nat) : Option Toggle :=
 * `keyword` and `sort`: the keyword token;
 * `literal`: the number token;
 * `mvar`: `infoStale`;
-* `other`: the own style of the row.
+* `other`: the row's own style.
 
 Bold stays when the row is bold (targets). -/
 def spanStyle (th : Theme) (base : Style) (kind : String) : Style :=

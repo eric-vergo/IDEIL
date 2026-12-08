@@ -55,7 +55,7 @@ selected theme. Each theme also has its own command in the {menu}[View] menu:
   * the current light theme of VS Code
 * * IDEiL Dark
   * {cmd}[Preferences: IDEiL Dark Theme]
-  * the own dark theme of IDEiL, made from a few seed colors by written rules (see below)
+  * IDEiL's own dark theme, made from a few seed colors by written rules (see below)
 * * IDEiL Light
   * {cmd}[Preferences: IDEiL Light Theme]
   * the same seeds and rules in the light mode
@@ -131,7 +131,7 @@ shows the imported theme. The toolbar of the designer says what the import found
   entries that gave IDEiL a color. *ignored* are the other entries. These are color keys that IDEiL
   has no role for, values that are not colors, and rules that match none of the syntax of Lean.
 * *slots set* are the color roles that the file colored. *at default* are the roles that it leaves
-  unset. They keep the default color (in the terminal, the own colors of the terminal) and not a
+  unset. They keep the default color (in the terminal, the terminal's own colors) and not a
   color that IDEiL invents.
 * *contrast problems* are the pairs that the Check page lists for the imported theme, measured on
   its scenes. The count reads `contrast problems …` until they are measured.
@@ -151,8 +151,8 @@ IDEiL reads these items:
   them (the most specific scope wins). If a theme has no rule for one of the scopes of Lean, IDEiL
   uses a related general rule. Examples are `keyword.control` for keywords and `support.function`
   for functions.
-* `include`, the base theme that a file extends. IDEiL reads it if it is a `.json` file in the own
-  folder of the theme or below it, at most four files deep.
+* `include`, the base theme that a file extends. IDEiL reads it if it is a `.json` file in the
+  theme's own folder or below it, at most four files deep.
 * `banner.background`, `banner.foreground` and `banner.iconForeground`, the colors of the banner
   that says that a folder is in restricted mode. A theme that sets none of them shows the banner in
   the colors of the active selection of the list, as VS Code does. Every built-in theme sets none of
@@ -373,7 +373,7 @@ on the right.
   * outlines drawn in the color of their own fill
   * fixed colors that are not part of the theme
   * colors that the app blends
-  * in a terminal, the pairs drawn in the own colors of the terminal ("12 pairs use your terminal's
+  * in a terminal, the pairs drawn in the terminal's own colors ("12 pairs use your terminal's
     own colours"), which IDEiL cannot measure.
 
   IDEiL Dark and IDEiL Light have no problem on this page. There is no color-blindness view, and
@@ -398,7 +398,7 @@ on the right.
   shows the full color again. The line under the preview says "as a 256-colour terminal shows it".
 
   The Check page then lists the problems at that depth. It measures them on the colors that such a
-  terminal draws (the own ANSI colors of the theme for the first sixteen). It also names the values
+  terminal draws (the theme's own ANSI colors for the first sixteen). It also names the values
   that a 16-color terminal draws in another color (the borders, which become gray: "16-colour
   fallback").
 
@@ -496,9 +496,9 @@ on the right.
   at. The places that an edit of the selection changes are outlined. If you resize the window, IDEiL
   lays out the preview again as you drag.
 
-: The own colors of the terminal
+: The terminal's own colors
 
-  In the terminal, some themes draw with the own colors of the terminal, which only the terminal
+  In the terminal, some themes draw with the terminal's own colors, which only the terminal
   knows. These are Dark (16 colours), and the default foreground and background of the terminal
   under any theme. When `ideil` starts, it asks the terminal for these colors, once. They are the
   default foreground and background and the 16 palette colors. IDEiL does not wait for the answer.

@@ -42,7 +42,7 @@ A {name}`Ideil.UI.Shell` is the state of the loop around the pure state. It hold
 * the last press, to count double clicks
 * the pending writes of recovery copies
 * the running shell of the terminal panel
-* the own records of the GUI: the title shown, the shape of the pointer, the font size.
+* the GUI's own records: the title shown, the shape of the pointer, the font size.
 
 One iteration is {name}`Ideil.UI.tickOnce`:
 
@@ -361,7 +361,7 @@ The hooks only record what is wanted, and look at what the tasks left.
   `onDocChanged` only marks the text as edited. It keeps no buffer. Thus an edit never shares the
   lines of the tab with the bridge, and the next edit does not copy them. `poll` sends the text of
   the tab after 200 ms without an edit. Thus typing sends one update for each pause, not one for
-  each key. The engine guards of a tab that opens read the own lines of the tab, not the file
+  each key. The engine guards of a tab that opens read the tab's own lines, not the file
   again.
 
 : Following the active tab
@@ -369,7 +369,7 @@ The hooks only record what is wanted, and look at what the tasks left.
   A tab switch resets the state of the bridge for each document, and starts a switch operation.
   Until the operation runs, the bridge holds back each answer, because the engine still describes
   the previous tab. With the supervised engine, the document that you left keeps its engine and
-  its state in the pool. The switch operation makes the own engine of the new tab the active
+  its state in the pool. The switch operation makes the new tab's own engine the active
   engine when it has one. Nothing is elaborated again, and its state comes back. If it has none,
   the operation creates it.
 
@@ -410,8 +410,8 @@ nothing.
 
 The bridge also decides which engine a tab gets ({name}`Ideil.UI.EngineBridge.kindFor`). The
 embedded engine runs in the process of the editor itself. There, IDEiL cannot stop a runaway
-`#eval`, never frees an imported environment, and can import only `.olean`s of the own toolchain of
-the editor. Thus a file that can hit one of these limits goes to a different engine. A workspace set
+`#eval`, never frees an imported environment, and can import only `.olean`s of the editor's own
+toolchain. Thus a file that can hit one of these limits goes to a different engine. A workspace set
 to a different Lean gets the external server.
 
 The supervised engine runs the same code in a worker that a restart replaces, so only the toolchain

@@ -10,7 +10,7 @@ import Ideil.UI.ThemeEditor.Keys
 "Preferences: Color Theme Editor" (`openThemeEditor`) opens a read-only tab of kind
 `DocKind.themeEditor`, labeled `Color Theme`. This is the theme designer, "preview first". Its
 buffer holds one line for each `ThemeSlot` (`ThemeSlot.all`, the slot keys), so the cursor line and
-`Ln N` are the selected slot. The own state of the designer is `EditorDoc.themeEd`
+`Ln N` are the selected slot. The designer's own state is `EditorDoc.themeEd`
 (`ThemeEditorState`).
 
 The regions (`ThemeEditor/Layout.lean`), drawn in cells for each front end:
@@ -19,7 +19,7 @@ The regions (`ThemeEditor/Layout.lean`), drawn in cells for each front end:
   with their `●` and `✗` counts;
 * the list column (`ThemeEditor/List.lean`): the rows of the page, and the card of the selection
   under its row (`ThemeEditor/Card.lean`);
-* the preview (`ThemeEditor/Preview.lean`): a built-in scene drawn by the own code of the app
+* the preview (`ThemeEditor/Preview.lean`): a built-in scene drawn by the app's own code
   (`Ideil/UI/Scene.lean`). It is copied from the cache that `ThemePreview.kick` fills at the end of
   each reducer step. The reach of the selection is underlined, and the probe line is under it.
 * the tray (`ThemeEditor/Tray.lean`): seeds and the ladder, and the hint row.
@@ -82,7 +82,7 @@ def sampleGoals : UIGoals := { goals := #[{
                    { start := 8, stop := 9, kind := "local" }]] }] }
 
 /-- Draws the theme designer into the area of the editor. It does not use `drawRow`
-(`View.drawEditorRow`), because the preview is the own frame of the scene from the cache. -/
+(`View.drawEditorRow`), because the preview is the scene's own frame from the cache. -/
 def draw (scr : Screen) (s : State) (l : Layout)
     (_drawRow : Screen → State → Layout → Nat → Screen) : Screen := Id.run do
   let th := s.theme

@@ -35,7 +35,7 @@ tag := "env-lean"
 These variables set how Lean runs. The options `--engine` and `--checker` on the command line have
 priority over the variables.
 
-The own Lean toolchain of IDEiL has its library, its `lean` for a file that no project governs,
+IDEiL's own Lean toolchain has its library, its `lean` for a file that no project governs,
 and its checker programs. The toolchain is the folder that `LEAN_SYSROOT` names when that variable
 is set. Otherwise it is the elan folder for the Lean version that IDEiL was built with
 (`ELAN_HOME`, default `~/.elan`).
@@ -64,7 +64,7 @@ own runtime.
     declarations of a file after a save ({ref "decl-status"}[Declaration Marks]).
 * * {env}`IDEIL_TOOLCHAIN`
   * Test build only: a toolchain directory whose `bin` holds the checkers. The shipped app runs the
-    checkers of the own toolchain of IDEiL. The test build does the same by default.
+    checkers of IDEiL's own toolchain. The test build does the same by default.
 * * {env}`IDEIL_DEBOUNCE_MS`
   * The number of milliseconds that IDEiL waits after the last keystroke before Lean checks the
     text again (default 200).
@@ -138,7 +138,7 @@ most machines.
     new worker loads the new imports.
 * * {env}`IDEIL_WORKER_KERNEL_TIMEOUT_MS`
   * The time that the worker gets to export a file and to let con-leche check it. This time is
-    added to the own limit of the re-check (default 600000 ms).
+    added to the re-check's own limit (default 600000 ms).
 * * {env}`IDEIL_SCRATCH_RSS_MB`
   * IDEiL stops a scratchpad command that makes the worker grow by more than this. It does this
     when it replaces the worker (default 8192 MB). `off` or `0` means no limit.
@@ -207,8 +207,8 @@ write it.
     holds the workspace trust records (the file `trust`) and the blueprint cache. `off` keeps none.
     If you move the folder, the trust records move with it. IDEiL trusts what the `trust` file of
     the given folder lists. Thus set this variable only to a folder of your own. The web views then
-    keep no website data. The own variable of each file below still has priority. A `HOME` that is
-    unset, empty or not an absolute path also means no settings folder
+    keep no website data. Each file below has its own variable, and that variable still has
+    priority. A `HOME` that is unset, empty or not an absolute path also means no settings folder
     ({ref "no-settings-folder"}[Without a Settings Folder]).
 * * {env}`IDEIL_CONFIG`
   * The settings file (default `~/.config/ideil/config`). A path also moves the other settings
@@ -237,7 +237,7 @@ write it.
 * * {env}`IDEIL_BLUEPRINT_GENERATOR`
   * Test build only: the verso-blueprint `vbp` that generates a site from code. It must know
     `code-site`. `off` means none. The shipped app uses the generator that it includes. If that
-    generator is not there, it uses the own VersoBlueprint build of the project. The test build
+    generator is not there, it uses the project's own VersoBlueprint build. The test build
     does the same by default.
 * * {env}`IDEIL_SITE_CON_LECHE`, {env}`IDEIL_SITE_CON_RON`
   * Test build only: a program that the kernel replay of the generated site runs instead of the
@@ -268,7 +268,7 @@ write it.
     site for each book (`reference/index.html`). By default, it is the folder of the app. `off`
     means that IDEiL does not serve the books.
 * * {env}`IDEIL_SOURCE`
-  * The folder of the own source of IDEiL that the source links of the manual open, read-only. By
+  * The folder of IDEiL's own source that the source links of the manual open, read-only. By
     default, it is the folder in the app. If that is not there, it is the checkout that a binary
     was built in. `off` stops the links ({ref "own-source"}[Reading IDEiL's Own Source]).
 * * {env}`IDEIL_GIT`
@@ -320,7 +320,7 @@ tag := "env-terminal"
   * `1` draws on the normal screen instead of the alternate screen.
 * * {env}`IDEIL_TERM_COLORS`
   * `off` means that IDEiL does not ask the terminal for its colors at start-up. The theme designer
-    then reports the contrast against the own colors of the terminal as not measurable.
+    then reports the contrast against the terminal's own colors as not measurable.
 :::
 
 # Blueprints
@@ -452,8 +452,8 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
     front. {file}`scripts/watch.sh` sets it after it brings another app to the front.
 * * {env}`IDEIL_GUI_INJECT`
   * App: a file of input lines that the app replays as its own events (the real-input tests use
-    it). `wheel <x> <y> l|p <ms> <dx>,<dy> …` lines give scroll events to the own scroll input of
-    the windowing library. `l` is for notches and `p` is for trackpad points. `ms` is the time
+    it). `wheel <x> <y> l|p <ms> <dx>,<dy> …` lines give scroll events to the windowing
+    library's own scroll input. `l` is for notches and `p` is for trackpad points. `ms` is the time
     between the events, and 0 is for one frame.
 * * {env}`IDEIL_GUI_STDERR`
   * App: `log` writes the standard error to `ideil-gui-stderr-<pid>.log` in `$TMPDIR`. If `TMPDIR`
@@ -512,7 +512,7 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * `1` means that IDEiL checks the colored goal text of the infoview against the plain text of
     Lean and logs the differences.
 * * {env}`IDEIL_FAULT`
-  * Test build only: a fault to inject. It applies in the test build of the editor, and in the own
+  * Test build only: a fault to inject. It applies in the test build of the editor, and in the
     test build of the engine program (`ideil-engine-hooks`). `worker-hang-hello` makes the engine
     worker hang before it starts. `worker-exit-on-goals` makes it exit on the first goal request.
     `blueprint-throws` makes the blueprint command fail as an unforeseen error does. The shipped

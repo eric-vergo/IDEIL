@@ -64,7 +64,7 @@ def kick (s : State) : State × Array AppJob :=
   math cache comes from the answer when the kind of the preview is the same.
 * When the tab moved on and still shows guessed lines, the answer gives the next task
   (`LexAhead.rebase`) as job number `job`.
-* Otherwise, the answer is removed. The next frame asks again from the own caches of the tab, if
+* Otherwise, the answer is removed. The next frame asks again from the tab's own caches, if
   necessary. -/
 def answerDoc (now job : Nat) (a : LexAhead.Answer) (d : EditorDoc) : EditorDoc × Option AppJob :=
   let d := { d with lexAhead? := none }

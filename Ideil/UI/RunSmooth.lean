@@ -19,7 +19,7 @@ wheel of the classifier. IDEiL never eases the precise deltas of a trackpad.
 * Over the focused editor, IDEiL calculates the target of the notch from the target of an ease in
   progress (the future position of VS Code). The view eases from where it is drawn (`EditorRun`).
 * Over the other surfaces, IDEiL posts the distance of the notch frame by frame, as wheel events of
-  whole points (`Mouse.easedPt`). They go through the own wheel arm of the surface (`WheelRun`).
+  whole points (`Mouse.easedPt`). They go through the surface's own wheel arm (`WheelRun`).
   Thus each surface keeps its clamp and its rows. A notch during an ease adds to what is left of it.
 
 **In the editor, a key or a command that scrolls**. Examples are Page Up, Page Down, a caret moved

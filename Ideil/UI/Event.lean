@@ -13,7 +13,7 @@ of these:
 
 * the input that the decoder of the terminal or the GUI backend makes (keys, mouse, focus, as
   `Ideil.Term.InputEvent` has them);
-* the own events of the shells: a resize, the close button of the window, the clock tick, and the
+* the shells' own events: a resize, the close button of the window, the clock tick, and the
   answer of an asynchronous job (`AppMsg`);
 * in the GUI, the text that an input method composes (`Composition`), the replacement of the
   text before the caret by the text that it commits, and a line break or tab typed outside a key

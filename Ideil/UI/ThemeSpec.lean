@@ -33,12 +33,12 @@ that VS Code shows for that role. Alpha colors are blended in advance onto the b
 (`ThemeVsCode.blend`).
 
 `dark2026Term` is the variant for the terminal (the truecolor default). It puts the token, semantic
-and editor-overlay colors of Dark 2026 on the structure of `darkPlus`. That structure has the own
-editor colors of the terminal, reverse-video bars, and the 16 ANSI colors for diagnostics.
+and editor-overlay colors of Dark 2026 on the structure of `darkPlus`. That structure has the
+terminal's own editor colors, reverse-video bars, and the 16 ANSI colors for diagnostics.
 
 For the older presets, the slots outside the original 74 (`ThemeVsCode.Row.new`) come from Dark+ and
 Light+ of VS Code (`darkPlusVsRows`, `lightPlusVsRows`). The exceptions are `editor.cursor` and
-`terminal.ansi*`, which keep the own constants of the GUI (`legacyGui`). Thus Dark+, Light+ and the
+`terminal.ansi*`, which keep the GUI's own constants (`legacyGui`). Thus Dark+, Light+ and the
 16-color theme keep their colors.
 
 The text format (`toLines`, `ofLines`, `docs/THEMES.md`):
@@ -218,7 +218,7 @@ def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String
     s!"{ThemeVsCode.colorCell r.fg r.fgOut} | {ThemeVsCode.colorCell r.bg r.bgOut} | " ++
     s!"{if r.flags.isEmpty then "—" else r.flags} | {src r.fgSrc r.bgSrc} |\n")
 
-/-- The own constants of the GUI, which the older presets keep for the slots outside the original 74
+/-- The GUI's own constants, which the older presets keep for the slots outside the original 74
 that the back end reads. These are the yellow cursor and the palette similar to xterm (the table of
 `IdeilGui.Native`). -/
 def legacyGui : ThemeSlot → Option Style
@@ -290,7 +290,7 @@ def ofTheme (t : Theme) (name : String) (extras : ThemeSlot → Style := darkExt
   { name, radiusPx := t.radiusPx,
     styles := ThemeSlot.all.map fun sl => (sl, (themeSlot? t sl).getD (extras sl)) }
 
-/-- The Dark+ of the terminal (`Theme.dark`: the own editor colors of the terminal, the 16 ANSI
+/-- The Dark+ of the terminal (`Theme.dark`: the terminal's own editor colors, the 16 ANSI
 colors for diagnostics, reverse-video bars). -/
 def darkPlus : ThemeSpec := ofTheme Theme.dark "Dark+"
 

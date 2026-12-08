@@ -171,7 +171,7 @@ parts:
    view here. A window resize draws live frames ({ref "arch-gui-resize"}[Live Resize]). The poll
    comes first, so that the step reads and draws the input that woke the idle wait. After an idle
    wait that timed out, the queue was empty, and the step skips the poll.
-2. The own events of the shell: the window size of a restored session, one time.
+2. The events that the shell makes itself: the window size of a restored session, one time.
 3. {name}`IdeilGui.readInput`. It reads the geometry first. This is the window and cell sizes into
    the state, and the grid that the composed layout fits, which can be a resize. Then it reads the
    mouse events, with their points changed into cells through the hit map of the frame
@@ -378,8 +378,8 @@ The same path serves the other resizes of AppKit. These are the zoom animation, 
 exit from full screen. Window > Zoom, the double click on the title row and the green button start
 the zoom animation.
 
-A menu item selected through Accessibility, as the own items of the menu bar can be, is done where
-the run loop next runs. This is mostly in the idle wait
+Accessibility can select an item of IDEiL's menu bar. AppKit then does the action of that item
+when its run loop next runs. The run loop runs mostly in the idle wait
 ({name IdeilGui.Backend.idle}`Backend.idle`). Thus the idle wait serves live frames as the poll
 does, with the state last drawn. `IDEIL_GUI_LIVE=off` turns the live frames off.
 
@@ -390,7 +390,7 @@ flicker: text that jumps, stretches and sharpens, and pane edges that move.
 
 Instead, {file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface (the readback
 {cfun}`ideil_r_readback_surface` of the drawing interface, {file}`c/ideil_r.h`). It makes the
-surface the contents of a layer over the own contents of the view and under the web views. It
+surface the contents of a layer over the view's own contents and under the web views. It
 does this in the transaction that holds the new size of the window. Thus the frame and the size get
 to the screen together. The layer is fixed to the top left. Thus a mismatch can only crop, never
 scale.
@@ -450,7 +450,7 @@ mode to show a site ({ref "arch-sites-viewer"}[The Viewer for the Terminal Edito
 Before any Lean code, the start-up code of the app ({file}`c/ideil_gui_cocoa.m`) does two things:
 
 * It gets the documents with which macOS opens it.
-* It puts the `bin` of the own toolchain of IDEiL on `PATH`, when that toolchain is installed. Thus
+* It puts the `bin` of IDEiL's own toolchain on `PATH`, when that toolchain is installed. Thus
   the bundled kernel checkers and the tools find their Lean. It runs nothing to find it. In
   particular, it never runs elan in the opened folder.
 
@@ -465,7 +465,7 @@ With `IDEIL_GUI_TRACE=1`, the launch logs its phases, from `main` to the first f
 * the icon and the logo of the Welcome page
 * the Codicons font, the Credits, and the fonts of KaTeX for the formulas
 * the built manual for *Help: Documentation*
-* the own Lean source of the app with a manifest ({ref "own-source"}[Reading IDEiL's Own Source]).
+* the app's own Lean source with a manifest ({ref "own-source"}[Reading IDEiL's Own Source]).
 
 The script stamps the identity of the bundle into the Credits and the pages of the manual. It checks
 that each resource is in place, and that a product bundle holds no test hook
@@ -635,7 +635,7 @@ Code is the reference for what the editor shows. The design note is
   also when the queue is almost full. The view refuses a commit that does not fit. For each
   refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the trace also writes an
   `fcr` line.
-  The view does not refuse the own text of a key (text without a range in its key event, with
+  The view does not refuse the key's own text (text without a range in its key event, with
   no marked text in that key event), because the key word acts for it. A background instance does
   not beep.
 
@@ -672,8 +672,8 @@ Code is the reference for what the editor shows. The design note is
     the text;
   * a loss of the focus (Command-Tab), and a close of the window.
 
-  Then the view tells the input method to discard its marked text. Only the own text of a key has
-  the Control bit or the Command bit. Text is the own text of a key only when no text was marked at
+  Then the view tells the input method to discard its marked text. Only the key's own text has
+  the Control bit or the Command bit. Text is the key's own text only when no text was marked at
   the start of the key event or after it. The view does not send that text, because the key word
   gives the chord. Thus, the text stays when a key with Control or Command ends a composition, for
   example Control-J in Kotoeri. The text also stays when the input method sends empty marked text

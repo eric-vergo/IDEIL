@@ -6,7 +6,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Drawn file icons: the set and the mapping
 
-The own file-type icons of IDEiL, which PILean draws at build time. `IdeilArt.FileIcons` draws
+IDEiL's own file-type icons, which PILean draws at build time. `IdeilArt.FileIcons` draws
 each one. `ideil-art icons` writes them into the bundle as bitmaps, which the GUI stores in its
 mask store. This module is the part that the UI needs:
 
@@ -72,7 +72,7 @@ inductive FileIcon where
   | pdf
   /-- Archives (zip, tar, compressed files). -/
   | archive
-  /-- The own files of Git (`.gitignore`, `.gitattributes`, `.gitmodules`). -/
+  /-- Git's own files (`.gitignore`, `.gitattributes`, `.gitmodules`). -/
   | git
   /-- License and notice files. -/
   | license

@@ -80,8 +80,8 @@ process never stops the editor.
 : The toolchain
 
   {name}`Ideil.Project.toolchainBin?` resolves the {file}`lean-toolchain` of the project to the
-  toolchain directory of elan. Thus `lake` and the external engine run the own toolchain of the
-  project by full path, and do not depend on the default of elan.
+  toolchain directory of elan. Thus `lake` and the external engine run the project's own
+  toolchain by full path, and do not depend on the default of elan.
 
   The {file}`lean-toolchain` of the project goes through the same resolver as the default of elan
   ({name}`Ideil.Project.ElanToolchain.resolveName`). Thus the short forms of elan (`v4.34.1`) and
@@ -346,7 +346,7 @@ open Ideil.Project in
 ```
 
 {api}`Ideil.Project.Search` is the file-system side of search and replace in the full project. It
-walks the workspace and runs the own search of the find bar over each text file. When the pattern is
+walks the workspace and runs the find bar's own search over each text file. When the pattern is
 a regular expression, this is the search of {ref "arch-regex"}[Regular Expressions], compiled one
 time for all files. The search skips a file over the size limit and a file with a NUL byte in its
 first 8 KiB. It also skips a file that is not valid UTF-8. It stops at a cap of hits, or early when
@@ -417,8 +417,8 @@ The picker is the `#` mode of quick open ({api}`Ideil.UI.RunSymbols`). Each new 
 request ({api}`Ideil.UI.WorkspaceSymbols`). The engine bridge answers it off the main thread
 ({api}`Ideil.UI.EngineBridge.Symbols`):
 
-* On the lean-beam and plain `lean --server` routes, from the own `workspace/symbol` of the
-  external engine.
+* On the lean-beam and plain `lean --server` routes, from the external engine's own
+  `workspace/symbol`.
 * If not, from the index, with the outlines of the open documents instead of the declarations of
   their files.
 
@@ -523,7 +523,7 @@ the folder:
 * the engine
 * blueprint builds
 * serving a site built in the folder. The scripts of its pages can run in the web view of IDEiL.
-  The own manual of IDEiL is not part of the folder, and IDEiL serves it in each mode.
+  IDEiL's own manual is not part of the folder, and IDEiL serves it in each mode.
 
 The tree, the editor, highlighting, search, Markdown, images, the text outline and the terminal
 stay.
@@ -577,8 +577,8 @@ The worker and the server of the engine ask for a new permit before each start
 and builds of Lake, git ({api}`Ideil.Project.Git`), the site generator and the extraction take
 their permit as an argument. A start site whose trust check was removed has no permit to give, and
 does not compile. Code that runs none of the code of a folder uses the ungated primitives
-({name}`Ideil.Rt.IO.spawnUngated`, {name}`Ideil.Rt.IO.runUngated`). Examples are the own tools of
-IDEiL by full path and the shell of the user.
+({name}`Ideil.Rt.IO.spawnUngated`, {name}`Ideil.Rt.IO.runUngated`). Examples are IDEiL's own tools
+by full path and the shell of the user.
 
 The reach gate checks on the built program that nothing else goes around a permit
 (`lake exe ideil-reach check`, {ref "arch-testing"}[Testing]). Each declaration that can get to one
@@ -588,7 +588,7 @@ of these operations takes a permit, or is named with its reason:
 * a load of native code
 * an import, an elaboration or an evaluation.
 
-The same is true for each use of the own permit of the engine program
+The same is true for each use of the engine program's own permit
 ({name}`Ideil.Rt.Permit.ofInvocation`). This permit is for a worker started by a supervisor that
 held the permit, or for a file named on the command line of `ideil-engine`. It is also true for each
 import of a start or load function in the C layer. Its `selftest` plants what the check must report,
@@ -647,7 +647,7 @@ A project of the recent list, which has no record, asks on its next open. There 
 The shell of the terminal panel ({name}`Ideil.UI.spawnTermPty`) reads the trust of its working
 folder when it starts ({name}`Ideil.UI.termTrusted`: the folder and its Lake workspace):
 
-* Trusted: its `PATH` is the `PATH` of the app without the own toolchain directory of IDEiL
+* Trusted: its `PATH` is the `PATH` of the app without IDEiL's own toolchain directory
   ({name}`Ideil.UI.trustedPath`). Thus the shims of elan come first.
 * Restricted: its `PATH` is the `PATH` of the app without change. The shell starts in the home
   folder of the user, with a line above its prompt that tells why and gives the `cd`
@@ -685,7 +685,7 @@ prompt:
 * It stops the served site.
 * It shows the banner.
 
-A file of the own sources of a toolchain is not a subject
+A file of a toolchain's own sources is not a subject
 ({name}`Ideil.Project.Trust.subjectsOf` gives none for it). Such a file is in the `src/` folder of
 an installed toolchain, by its real path ({name}`Ideil.Project.Trust.toolchainSource`). Thus Go to
 Definition into the sources of Lean asks no question, and Back returns immediately.
@@ -829,14 +829,14 @@ Thus IDEiL does not keep these copies for ever.
 For the temporary folder, {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a
 directory of this user that nobody else can write. If not, it takes the folder that `confstr`
 names, and never the shared `/tmp`. {file}`c/ideil_errlog.c` finds the folder of the stderr logs in
-the same way. {name}`Ideil.Project.Recovery.privateDir` checks that the folder is the own directory
-of this user and not a link, before IDEiL reads or writes a copy there. The open message names the
-path of the copy.
+the same way. {name}`Ideil.Project.Recovery.privateDir` checks that the folder is a directory
+that this user owns and not a link, before IDEiL reads or writes a copy there. The open message
+names the path of the copy.
 
 The test executables set {name}`Ideil.Project.Recovery.dirOverride` to a scratch folder. The
 terminal harness ({file}`tests/pty/harness_py.py`) and {file}`scripts/gui-drive.sh` give a launch
-without a settings folder the own `TMPDIR` of the run. Thus no test sees the copies of a different
-run.
+without a settings folder a `TMPDIR` that belongs to the run only. Thus no test sees the copies of a
+different run.
 
 The formats themselves (`key = value` lines) are the data types of the user interface (`UIConfig`,
 `Session`, `ThemeSpec`). They use {ref "arch-core-helpers"}[the settings format of the core].

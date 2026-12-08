@@ -90,7 +90,7 @@ def resolveProgram (name : String) : IO (Option System.FilePath) := do
 /-- Starts `prog args` on a new pty of `cols × rows`. `prog` must be absolute (`resolveProgram`).
 `env` is the whole environment of the child. An empty `cwd` means inherit. An `execve` that fails
 shows as exit status 127. There is no gate (no workspace trust is asked), because the shell of the
-terminal panel is the own program of the user. -/
+terminal panel is the user's own program. -/
 def spawnUngated (prog : System.FilePath) (args : Array String) (env : Array (String × String))
     (cwd : System.FilePath) (cols rows : Nat) : IO Pty := do
   let r ← sysPtySpawn prog.toString (#[prog.toString] ++ args) (env.map fun (k, v) => s!"{k}={v}")
@@ -138,7 +138,7 @@ def readAvailable (p : Pty) (max : Nat := 65536) : IO (Option ByteArray) := do
   | .error _ => return none
 
 /-- True if a program other than the shell holds the terminal. That is, the foreground process group
-is not the own group of the shell. (The shell leads its session and group.) -/
+is not the shell's own group. (The shell leads its session and group.) -/
 def busy (p : Pty) : IO Bool := do
   let g ← sysPtyFg p.master.fd
   return g != 0 && g.toNat != p.child.pid.toNat

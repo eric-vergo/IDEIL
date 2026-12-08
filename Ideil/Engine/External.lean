@@ -13,7 +13,7 @@ import Ideil.Engine.External.Limits
 /-!
 # External engine
 
-The LSP client of IDEiL for the own language server of Lean. This is a `lean --server` child process
+The LSP client of IDEiL for Lean's own language server. This is a `lean --server` child process
 of the toolchain of the project, over stdio, as the Lean extension of VS Code speaks to it. The same
 client serves the two routes that `Ideil.Project.createExternal` selects:
 
@@ -24,10 +24,10 @@ client serves the two routes that `Ideil.Project.createExternal` selects:
 The two routes are different only in the arguments of the server and in the extra requests that Beam
 answers.
 
-* The client sends `initialize` (no widgets) and `initialized` on spawn. It answers the own requests
-  of the server (`client/registerCapability`, `workspace/*/refresh`) with `null`. It answers the
-  requests that come before `initialized` directly after it sends `initialized`, because an older
-  server reads nothing else first.
+* The client sends `initialize` (no widgets) and `initialized` on spawn. It answers the server's own
+  requests (`client/registerCapability`, `workspace/*/refresh`) with `null`. It answers the requests
+  that come before `initialized` directly after it sends `initialized`, because an older server
+  reads nothing else first.
 * Many open documents (`didOpen`, full-text `didChange`, `didClose`): the server keeps a file worker
   for each open document. Thus, `openDoc` of a document that is already open only makes it the
   current document again, and `closeDoc` closes it.
@@ -86,7 +86,7 @@ file is shown. A request made with `recover := true` that gets to its deadline a
 document again (`resend`). This is for a worker that stopped without a report. This occurs at most
 one time in each `recoverEveryMs`.
 
-The navigation requests of both routes (`Ideil.Engine.External.Nav`) and the own requests of Beam
+The navigation requests of both routes (`Ideil.Engine.External.Nav`) and Beam's own requests
 (`Ideil.Engine.Beam`) are functions over `State`. They build their parameters with `docPosParams`
 and send them with `callDoc`. Their `extend` adds them to the `Engine` record that `engineOf`
 returns. A method that the server answers with `methodNotFound` switches its feature off
@@ -97,7 +97,7 @@ returns. A method that the server answers with `methodNotFound` switches its fea
 The positions of the server are UTF-16, and refer to the version that they were calculated for.
 Thus, each document keeps the texts of its last eight versions (`DocInfo.texts`). The engine
 converts each late message against the text of its own version. The versions on the wire come from
-the own counter of the engine (`State.nextVersion`, which increases over all documents), not from
+the engine's own counter (`State.nextVersion`, which increases over all documents), not from
 the editor. Thus, a document sent again for recovery never has the same version as the next version
 of the editor.
 
@@ -135,7 +135,7 @@ structure Config where
   /-- The name in the status label and the exit report (`lean --server`, `lean --server + beam`). -/
   label : String := "lean --server"
   /-- The toolchain of the project, as the status bar tags it (`v4.8.0`), for the messages about
-  what its server does not answer. It is empty for the own toolchain of IDEiL. -/
+  what its server does not answer. It is empty for IDEiL's own toolchain. -/
   toolchain : String := ""
   /-- The engine asks this before each server start (the first start and each restart), after the
   old server was killed. It gives the proof that workspace trust permits an engine for the folder
@@ -498,8 +498,8 @@ def callDoc (st : State) (method : String) (params : DocInfo → Json) (timeoutM
     (recover : Bool := false) : IO Reply :=
   return (← callDocWith st method params timeoutMs recover).1
 
-/-- Document `d` after a progress notice of version `version?` (`none` means the own version of the
-document), whose first processed line is `first?`. The document is busy when a line is in progress.
+/-- Document `d` after a progress notice of version `version?` (`none` means the document's own
+version), whose first processed line is `first?`. The document is busy when a line is in progress.
 It does not change for a notice of a different version than the one that `d` holds. -/
 def progressOf (version? : Option Nat) (first? : Option Nat) (d : DocInfo) : DocInfo :=
   if version?.getD d.version != d.version then d

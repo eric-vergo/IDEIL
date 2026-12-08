@@ -23,7 +23,7 @@ information, and IDEiL never counts or fixes them:
 * ink drawn in the color of its own surface (an outline in the color of its fill);
 * a color that the drawing code calculates (a blend, a tint, a translucent fill);
 * a fixed color that is not part of the theme;
-* the own colors of the terminal, which IDEiL does not know unless the terminal reports them.
+* the terminal's own colors, which IDEiL does not know unless the terminal reports them.
 
 **The list** (`failuresOf`): the judged pairs below their target, distinct, worst first. Then come
 the declared pairs (the `surfaces` of the slot table) below their target, of the slots that no scene
@@ -58,7 +58,7 @@ open ThemePreview (paintSlot?)
 inductive Kind
   /-- Judged against its target. Fix acts on it. -/
   | judged
-  /-- A side is the own color of the program in the terminal (its output, a background swatch that
+  /-- A side is the program's own color in the terminal (its output, a background swatch that
   it writes). -/
   | program
   /-- The ink is drawn in the color of its own surface (an outline in the color of its fill). -/
@@ -67,13 +67,13 @@ inductive Kind
   | computed
   /-- A side is a fixed color that is not part of the theme. -/
   | constant
-  /-- A side is the own color of the terminal, which IDEiL does not know unless the terminal reports
+  /-- A side is the terminal's own color, which IDEiL does not know unless the terminal reports
   it. -/
   | terminal
 deriving BEq, Repr, Inhabited
 
 /-- True if paint `p` is an ANSI palette color. In the GUI, this is the `terminal.ansi*` slot
-through which it is drawn. In the terminal, it is the own entry of the terminal. -/
+through which it is drawn. In the terminal, it is the terminal's own entry. -/
 def isAnsi (p : Paint.Paint) : Bool :=
   match p.drawn with
   | .ansi _ | .termAnsi _ => true
@@ -227,13 +227,13 @@ for each kind. The `computed` pairs are listed one by one, and the others are co
 structure Notes where
   /-- The pairs with a computed side, distinct. -/
   computed : Array Paint.Pair := #[]
-  /-- How many distinct pairs are the own colors of the program. -/
+  /-- How many distinct pairs are the program's own colors. -/
   program : Nat := 0
   /-- How many distinct pairs draw ink in the color of their surface. -/
   ownColour : Nat := 0
   /-- How many distinct pairs have a fixed color that is not part of the theme. -/
   constant : Nat := 0
-  /-- How many distinct pairs use the own colors of the terminal (measured when the terminal
+  /-- How many distinct pairs use the terminal's own colors (measured when the terminal
   reported them). -/
   terminal : Nat := 0
 deriving Inhabited
@@ -396,7 +396,7 @@ def Failure.place (f : Failure) : String :=
 structure DepthPair where
   /-- The pair, attributed by position. -/
   pair : Paint.Pair
-  /-- Its ink and surface colors at that depth (`none`: the own colors of the terminal). -/
+  /-- Its ink and surface colors at that depth (`none`: the terminal's own colors). -/
   colours? : Option (Rgb × Rgb)
   /-- The source of the color of a side changed at that depth (labeled "16-colour fallback"). -/
   fallback : Bool
@@ -443,7 +443,7 @@ structure Report where
   fallbacks : Array (Paint.Pair × Option Float) := #[]
   /-- True if IDEiL still measures its pairs at a reduced depth. -/
   measuring : Bool := false
-  /-- True if the own colors of the terminal were known (the terminal reported them). -/
+  /-- True if the terminal's own colors were known (the terminal reported them). -/
   termKnown : Bool := false
   /-- The Fix previews and Fix all verdicts calculated so far, by what they depend on (`previewKey`,
   `jointKey`). They are carried into the next report, so that an edit solves again only what it

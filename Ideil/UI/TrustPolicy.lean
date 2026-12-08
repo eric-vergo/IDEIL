@@ -25,20 +25,20 @@ classified by the most that a run of it can start. Five effects run code that th
 
 * `git` (its configuration);
 * `lake` (its lakefile, at `lake build`);
-* `engine` (the lakefile at `lake setup-file`, then the own `#eval`, `initialize` and native
-  libraries of the file);
+* `engine` (the lakefile at `lake setup-file`, then the file's own `#eval`, `initialize` and
+  native libraries);
 * `blueprint` (`lake exe vbp`);
 * `site` (a site built inside the folder, served or shown). The scripts of its pages run in the web
-  view of IDEiL. No site from an untrusted folder is served or shown at all. The own manual of IDEiL
+  view of IDEiL. No site from an untrusted folder is served or shown at all. IDEiL's own manual
   does not belong to the folder, and is served in any mode.
 
 The other effects run no code of the folder:
 
-* `inProcess`: work in the own process of IDEiL;
+* `inProcess`: work in IDEiL's own process;
 * `tool`: a system program that IDEiL chooses on an action of the user, and that gets none of the
   code of the folder. These are the browser, the Trash, the viewer of the terminal, and the git of
-  the Library in the own folder of IDEiL.
-* `terminal`: the own shell of the user.
+  the Library in IDEiL's own folder.
+* `terminal`: the user's own shell.
 
 The classification has no catch-all case, so a new command does not compile until it is classified.
 
@@ -69,7 +69,7 @@ inductive Effect where
   | inProcess
   /-- A system program that IDEiL chooses on an action of the user, which gets none of the code of
   the folder. These are the browser for a link, the Trash, the viewer window of the terminal, and
-  the git of the Library. The Library downloads into the own folder of IDEiL. -/
+  the git of the Library. The Library downloads into IDEiL's own folder. -/
   | tool
   /-- The terminal panel's shell, the user's own. -/
   | terminal
@@ -173,8 +173,8 @@ def Trust.permits : Trust → Effect → Bool
 /-- True if command `c` can run in a folder of trust `t` (the workspace-trust decision). -/
 def allowed (t : Trust) (c : Cmd) : Bool := t.permits c.effect
 
-/-- True if `git status` also examines submodules (a `git` run in each, with the own configuration
-of the submodule). This is true only in a folder that the user trusted. Otherwise, IDEiL compares
+/-- True if `git status` also examines submodules (a `git` run in each, with the submodule's own
+configuration). This is true only in a folder that the user trusted. Otherwise, IDEiL compares
 only the commit at which a submodule is. -/
 def Trust.fullSubmodules : Trust → Bool
   | .trusted => true

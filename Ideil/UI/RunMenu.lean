@@ -87,8 +87,8 @@ def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :
 
 /-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there. Nothing
 opens where there is nothing to offer (the status bar, the message line, borders). In the text,
-`textRow` is the row drawn under the pointer (`State.textRowOf`, by default the own row of the
-cell). -/
+`textRow` is the row drawn under the pointer (`State.textRowOf`, by default the cell's own
+row). -/
 def openContextMenu (s : State) (col row : Nat) (textRow : Option Nat := none) : State :=
   let l := layout s
   match l.hit col row with

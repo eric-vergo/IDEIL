@@ -75,7 +75,7 @@ The rule of the verdict:
 
   A decline: a use of `sorryAx`, or an axiom that con-leche does not take. IDEiL shows a decline for
   `sorryAx` as "skipped: the file uses sorry" ({name}`Ideil.Kernel.Verify.sorryLabel`). The reason
-  is that the own reason of the checker reads as a limit of the checker.
+  is that the checker's own reason reads as a limit of the checker.
 
 : Exit 3
 

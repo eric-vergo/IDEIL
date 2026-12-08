@@ -92,7 +92,8 @@ meta def declSource? (n : Lean.Name) : DocElabM (Option (String × Nat)) := do
   return some (modulePath mod, r.selectionRange.pos.line)
 
 /-- The parts of `n` that its docstring block shows and that have no docstring. These parts can be
-`n` itself, the own fields of a structure and the constructors of an inductive type. -/
+`n` itself, the fields that a structure declares (not the inherited fields) and the constructors
+of an inductive type. -/
 meta def undocumentedParts (n : Lean.Name) : DocElabM (Array Lean.Name) := do
   let env ← Lean.getEnv
   let has (m : Lean.Name) : DocElabM Bool := return (← Lean.findDocString? env m).isSome

@@ -91,8 +91,8 @@ inductive Hook where
   /-- The program of the viewer window of the terminal editor, instead of the one next to it or the
   installed app. -/
   | guiBin
-  /-- The blueprint site generator, instead of the one in the app or the own generator of the
-  project (`off`: none). -/
+  /-- The blueprint site generator, instead of the one in the app or the project's own generator
+  (`off`: none). -/
   | blueprintGenerator
   /-- The program that the kernel replay of a generated site runs as `con-leche`, instead of the one
   in the Lean installation of the project. It is a stand-in checker for the replay flows. -/
@@ -106,7 +106,7 @@ inductive Hook where
   folder, or `off` (trust switched off). -/
   | trust
   /-- A toolchain folder whose `bin/` holds the kernel checkers that IDEiL runs, instead of the
-  folder of the own toolchain of IDEiL. (The editor shows the answer of a checker as a verified
+  folder of IDEiL's own toolchain. (The editor shows the answer of a checker as a verified
   check.) -/
   | toolchain
   /-- `1`: no native file dialog. The path prompt is used instead (a scripted run cannot answer a
@@ -125,7 +125,7 @@ inductive Hook where
   it. The suites keep it on, so their frames keep the bar. -/
   | statusBar
   /-- `1`: the children that this process starts keep a crash handler that they inherit. (This is
-  the own handler of a test. It answers a crash that the test causes on purpose, with no report and
+  a test's own handler. It answers a crash that the test causes on purpose, with no report and
   no dialog.) If not set, the handler is reset as under the crash reporter of a terminal
   (`Ideil.Rt.IO.spawn`). -/
   | keepCrashPorts

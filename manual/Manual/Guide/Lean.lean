@@ -626,8 +626,8 @@ IDEiL has three ways to run Lean, the *engines*:
 
   When the server of the project does not answer one of these (an old Lean version), IDEiL tells
   you one time on the message line. It then keeps that feature off for the project. The
-  declaration marks, the re-check, the Comparator audit and the hovers in the goals need the own
-  engines of IDEiL (a project on Lean 4.36.0).
+  declaration marks, the re-check, the Comparator audit and the hovers in the goals need IDEiL's
+  own engines (a project on Lean 4.36.0).
 
 What each engine supplies:
 
@@ -705,7 +705,7 @@ The engine that checks a project depends on the Lean version that the project us
 
 : Lean 4.36.0, IDEiL's own version
 
-  The own engines of IDEiL (supervised by default): all of this guide applies.
+  IDEiL's own engines (supervised by default): all of this guide applies.
 
   IDEiL finds the engines and builds by their full paths in the toolchain folder of elan. IDEiL
   never runs a `lean`, `lake` or `elan` that it finds on `PATH` for a project. Lake never runs
@@ -774,8 +774,8 @@ What works where:
 
 If the server of a project does not answer a feature, IDEiL sets the feature to off for that
 project. It shows one message that names the Lean version and the request, never an error. If you
-ask again (a key, a menu entry), the same message comes immediately. A feature that needs the own
-engine of IDEiL or lean-beam tells you this and names the version of the project. For example:
+ask again (a key, a menu entry), the same message comes immediately. A feature that needs IDEiL's
+own engine or lean-beam tells you this and names the version of the project. For example:
 `The scratchpad needs lean-beam (a project on Lean 4.36 or newer) or a project on Lean 4.36.0;
 this project uses Lean v4.34.1`.
 
@@ -813,7 +813,7 @@ The warning tells you this and how to install the toolchain: "toolchain v4.20.0 
 (install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks
 this file with its own Lean 4.36.0 outside the project, so imports from the project are not found
 and nothing of the project is built". An empty, malformed or unreadable {file}`lean-toolchain` gets
-the same warning, with its reason first. In the own {file}`lean-toolchain` of a project, the short
+the same warning, with its reason first. In a project's own {file}`lean-toolchain`, the short
 forms of elan (`v4.34.1`) work as in a terminal. Its channels (`stable`: the newest installed
 release) also work.
 

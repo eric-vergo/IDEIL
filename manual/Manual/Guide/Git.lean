@@ -22,7 +22,7 @@ IDEiL runs your `git` in the background, but never while you type. It does not t
 lock of git. Thus a `git` command of your own in the terminal is never blocked. Without git, or
 outside a repository, these features are not active.
 
-The own settings of a repository (its `.git/config`) cannot make these background checks run a
+A repository's own settings (its `.git/config`) cannot make these background checks run a
 program. For this, IDEiL does these things:
 
 * It does not use git's file system monitor, the diff converters, or the filters that the

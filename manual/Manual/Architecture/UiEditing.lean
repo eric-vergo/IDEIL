@@ -196,7 +196,7 @@ automatic request.
 
   The source file of the definition and the full name from the hover become a page of the hosted
   Mathlib documentation. A file of a Lake package or of the toolchain maps to the page of its
-  module, with the name as the anchor. The own files of a project have no hosted page.
+  module, with the name as the anchor. The project's own files have no hosted page.
 
 ```lean (name := uiDocsEx)
 open Ideil.UI in
@@ -233,7 +233,7 @@ press on a row always means the row that is drawn there. The state of the pane
 ({name}`Ideil.UI.Infoview.InfoviewState`) holds the goals, the pinned position, what is collapsed,
 the scroll and the selection.
 
-The goals are the own mirror of the user interface for the goal type of the engine. The text of
+The goals are the user interface's own mirror of the engine's goal type. The text of
 each hypothesis and target has tags for spans. Thus you can hover over a span (the engine answers
 a goal hover for it), or follow it to its definition. You can pin the pane to a position, and then
 the goals stop following the caret. The pane shows itself the first time that a document has

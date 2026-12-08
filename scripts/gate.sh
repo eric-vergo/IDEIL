@@ -410,11 +410,13 @@ step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
 step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'
 # the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
-# its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check;
+# its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check,
+# the theorem counts in README.md against the inventory (counts --check);
 # then the clock rule on the built test modules (LeanTests/Reach/Clocks.lean): its plants, then the check
 # shellcheck disable=SC2086
 step reach bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest &&
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check &&
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach counts --check &&
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks-selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks' _ "$(echo $REACH_TARGETS)"
 step product-names bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
   bash scripts/product-check.sh static --selftest &&

@@ -581,7 +581,7 @@ def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab 
   return t
 
 /-- The keys when the panel has the focus. Left and Right switch tabs. In the list tabs, Up, Down,
-PgUp, PgDn, Home and End select, and Enter jumps. `none` means the own keys of the build panel
+PgUp, PgDn, Home and End select, and Enter jumps. `none` means the build panel's own keys
 (`paneKey`). -/
 def panelKey (s : State) (k : Key) : Option (State × Array Cmd) :=
   if s.focus != .panel then none else

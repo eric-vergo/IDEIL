@@ -22,10 +22,10 @@ These starts and loads go only through the functions of this module (`Permit.spa
 Each of these functions takes a `Permit`. This is a value whose constructor is private to this
 module. Safe Lean code gets a permit only from `Permit.ask` or from `Permit.ofInvocation`.
 `Permit.ask` asks the one trust decision of the process (`Permit.installTrustDecision`, which
-`Ideil.Project.Trust` calls one time). `Permit.ofInvocation` is for the own invocation of the engine
-program. A start site that calls one of these functions, and whose trust check was removed, has no
-`Permit` to give, and does not compile. Unsafe code can make a permit from nothing. The reach gate
-lists each such route that it knows (below).
+`Ideil.Project.Trust` calls one time). `Permit.ofInvocation` is for the engine program's own
+invocation. A start site that calls one of these functions, and whose trust check was removed, has
+no `Permit` to give, and does not compile. Unsafe code can make a permit from nothing. The reach
+gate lists each such route that it knows (below).
 
 ## Main definitions
 
@@ -40,15 +40,15 @@ lists each such route that it knows (below).
 ## Implementation notes
 
 The primitives without a gate stay for the starts that run none of the code of a folder. These are
-the own tools of IDEiL by full path, and the shell of the user. These primitives are
+IDEiL's own tools by full path, and the shell of the user. These primitives are
 `Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.Pty.spawnUngated`.
 
 ## What holds the rule, and what does not
 
 The type holds this much: a call of `Permit.spawn`, `run`, `loadDynlib` or `loadPlugin` must have a
 `Permit`. Only `ask` and `ofInvocation` make one. The type does not prevent a declaration that calls
-a different function instead. That function can be the primitive without a gate, the own process
-start of Lean, or `Lean.loadDynlib`.
+a different function instead. That function can be the primitive without a gate, Lean's own process
+start, or `Lean.loadDynlib`.
 
 The reach gate (`lake exe ideil-reach check`, `LeanTests/Reach.lean`) checks this on the built
 program, after elaboration. It examines each declaration of IDEiL, and of the packages linked with
@@ -80,9 +80,9 @@ longer than its start (a Lake lookup) asks `Permit.stillHeld` when it runs. That
 the authority that made the permit, never to a different one:
 
 * a permit of the trust decision asks the decision again about the path that it was given for;
-* a permit of the own invocation of the process is valid while the process runs, because the trust
+* a permit of the process's own invocation is valid while the process runs, because the trust
   store never permitted it. (The supervisor of the worker ends the worker when trust is taken back,
-  and a command line is the own order of the user.)
+  and a command line is the user's own order.)
 -/
 
 namespace Ideil.Rt
@@ -107,7 +107,7 @@ structure Permit (e : Permit.For) where
   /-- The folder or file the decision was about, as the decision names it. -/
   subject : String
   /-- The path that the trust decision was asked about (`Permit.ask`). It is `none` for a permit of
-  the own invocation of the process (`Permit.ofInvocation`), which no trust decision made. -/
+  the process's own invocation (`Permit.ofInvocation`), which no trust decision made. -/
   private asked? : Option System.FilePath
 
 namespace Permit
@@ -157,7 +157,7 @@ else the refusal to show.
 
 * A permit of the trust decision (`Permit.ask`) asks the decision again about the same path and
   effect. Thus, it ends when trust is taken back.
-* A permit of the own invocation of the process (`Permit.ofInvocation`) is valid while the process
+* A permit of the process's own invocation (`Permit.ofInvocation`) is valid while the process
   runs.
 
 A decision that throws counts as a refusal, with the text of the error. -/

@@ -110,14 +110,27 @@ build. The suites run under a scratch home folder and do not read or write your 
 `proofs/` is a Lake package of theorems about IDEiL's own code, listed in the manual's chapter
 *Proved Properties*.
 
-- There are 191 theorems. Each is a statement about named functions of IDEiL's source: the text
-  buffer's edits, undo, the wheel's bookkeeping, the parsing of a `lean-toolchain` file, the
-  buttons the Library offers, and more. 181 are about functions a shipped program runs; the gate
-  checks this against the built programs (`lake exe ideil-reach check`). One is about a fold
-  written in `proofs/` (`wheelRun_total`, named in `LeanTests/Reach/Allow.lean`), and nine are
-  lemmas about Lean's own string, list and array operations. A definition that no shipped program
-  runs and that a statement mentions must be named there as a specification, so a theorem about a
-  copy of a product function cannot pass unnoticed.
+<!-- Theorem counts: written by `lake exe ideil-reach counts --update`; the gate checks them -->
+- There are 248 theorems: the public theorems of `proofs/` that the manual's chapter lists,
+  one row each in `manual/proved-subjects.tsv`, which `bash scripts/proofs-check.sh --update`
+  writes (the lemmas the proofs share and private lemmas are checked the same way and are not
+  counted). "Proved" here means only this: `bash scripts/proofs-check.sh`, described below,
+  passes on the commit in question; the gate runs that check every time. Each statement is about
+  named functions of IDEiL's source: the text buffer's edits, undo, the wheel's bookkeeping, the
+  parsing of a `lean-toolchain` file, the buttons the Library offers, and more.
+  - 218 are about functions a shipped program runs: the statement mentions a definition
+    that the code of the terminal program, the app or the engine refers to, and every other IDEiL
+    definition it mentions is one written only to state the property (named, with its reason, in
+    `specificationDefs` of `LeanTests/Reach/Allow.lean`). The gate checks this against the built
+    programs (`lake exe ideil-reach check`). It is a fact about references in the built
+    programs, not about which branches run.
+  - 21 are about an IDEiL definition that no shipped program runs, for example a fold
+    written in `proofs/`, or a stated invariant of the GUI's drawing (`balanced`, `Valid`) that no
+    program computes. `theoremsNotRun` in the same file names each of them with the reason it is
+    kept.
+  - 9 mention no IDEiL definition: they are lemmas about Lean's own operations on strings,
+    lists and characters that IDEiL's code uses.
+<!-- End of the theorem counts. -->
 - `scripts/proofs-check.sh` fails unless every declaration rests only on Lean's three standard
   axioms (`propext`, `Classical.choice`, `Quot.sound`): no `sorry`, no axiom of the package's own,
   no `native_decide`. The export is checked by con-leche first.

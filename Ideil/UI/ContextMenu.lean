@@ -253,7 +253,7 @@ def forManage (isGui : Bool) : Array MenuItem :=
     { title := "Color Theme Editor", action := .command .openThemeEditor }]
 
 /-- The menu of a web tab: the tab rows, Open in Browser and Move to New Window. The slim row of
-the own sites of IDEiL has neither of the last two. It has none of the file rows (Save, Revert,
+IDEiL's own sites has neither of the last two. It has none of the file rows (Save, Revert,
 Diff with HEAD, Compare With…), because a page has no file. -/
 def forWebTab (i : Nat) (active : Bool) (isGui : Bool := false) : Array MenuItem :=
   #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "",

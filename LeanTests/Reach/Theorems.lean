@@ -104,12 +104,35 @@ def reachedLines (sysroot : System.FilePath) (m : Name) : IO (Array String) := d
       if run.contains sub.toName then out := out.insert sub
   return out.toArray.qsort (· < ·)
 
-/-- What the comparison found: the table's lines and the problems. -/
+/-- How many theorems of each kind there are. -/
+structure Counts where
+  /-- Every theorem of the chapter. -/
+  all : Nat
+  /-- About definitions a shipped program runs. -/
+  product : Nat
+  /-- About an IDEiL definition that no shipped program runs. -/
+  notRun : Nat
+  /-- About no IDEiL definition: lemmas about Lean's own operations or types. -/
+  lean : Nat
+  deriving BEq, Repr
+
+/-- The counts as the inventory and the list of theorems not run give them: a theorem whose row
+names no IDEiL definition is about Lean's own operations or types, one named in `allowed` is not
+run, and every other is about what runs. When `compare` finds no problem, it counts the same from
+the shipped programs (`check` compares the two). -/
+def classify (rows : Array Row) (allowed : Array (String × String)) : Counts :=
+  let lean := (rows.filter (·.subjects.isEmpty)).size
+  let notRun := (rows.filter fun r => !r.subjects.isEmpty && allowed.any (·.1 == r.thm)).size
+  { all := rows.size, product := rows.size - lean - notRun, notRun := notRun, lean := lean }
+
+/-- What the comparison found: the table's lines, the problems and the counts. -/
 structure Outcome where
   /-- One line per theorem not run, and the counts. -/
   table : Array String := #[]
   /-- What fails the check. -/
   problems : Array String := #[]
+  /-- The counts the comparison found. -/
+  counts : Counts := { all := 0, product := 0, notRun := 0, lean := 0 }
 
 /-- Compares `rows` with the definitions the shipped programs run (`run`), the definitions
 written only to state properties (`specs`: definition, reason) and the theorems allowed not to be
@@ -127,6 +150,10 @@ def compare (rows : Array Row) (run : Std.HashSet String)
     if r.subjects.isEmpty then
       none_ := none_ + 1
       o := { o with table := o.table.push s!"about no IDEiL definition: {r.thm}" }
+      if allowed.any (·.1 == r.thm) then
+        let p := s!"theorems: {r.thm} is listed in LeanTests/Reach/Allow.lean (theoremsNotRun), \
+          but it is about no IDEiL definition (stale)"
+        o := { o with problems := o.problems.push p }
       continue
     let notRun := r.subjects.filter (!run.contains ·)
     for d in notRun do if specs.any (·.1 == d) then specUsed := specUsed.insert d
@@ -160,6 +187,53 @@ def compare (rows : Array Row) (run : Std.HashSet String)
   let line := s!"theorems: {rows.size} in all; {product} about definitions a shipped program \
     runs, {rows.size - product - none_} not, {none_} about no IDEiL definition (lemmas about \
     Lean's own operations or types)"
-  return { o with table := o.table.push line }
+  let counts : Counts :=
+    { all := rows.size, product := product, notRun := rows.size - product - none_, lean := none_ }
+  return { o with table := o.table.push line, counts := counts }
+
+/-! ## The counts in the README -/
+
+/-- The file that states the counts, in the block between `countsBegin` and `countsEnd`. -/
+def countsFile : System.FilePath := "README.md"
+
+/-- The line that opens the block of counts. -/
+def countsBegin : String :=
+  "<!-- Theorem counts: written by `lake exe ideil-reach counts --update`; the gate checks them -->"
+
+/-- The line that closes the block of counts. -/
+def countsEnd : String := "<!-- End of the theorem counts. -->"
+
+/-- The block of counts (Markdown list items), each count with what it means. -/
+def countsBlock (c : Counts) : String :=
+  s!"- There are {c.all} theorems: the public theorems of `proofs/` that the manual's chapter lists,
+  one row each in `manual/proved-subjects.tsv`, which `bash scripts/proofs-check.sh --update`
+  writes (the lemmas the proofs share and private lemmas are checked the same way and are not
+  counted). \"Proved\" here means only this: `bash scripts/proofs-check.sh`, described below,
+  passes on the commit in question; the gate runs that check every time. Each statement is about
+  named functions of IDEiL's source: the text buffer's edits, undo, the wheel's bookkeeping, the
+  parsing of a `lean-toolchain` file, the buttons the Library offers, and more.
+  - {c.product} are about functions a shipped program runs: the statement mentions a definition
+    that the code of the terminal program, the app or the engine refers to, and every other IDEiL
+    definition it mentions is one written only to state the property (named, with its reason, in
+    `specificationDefs` of `LeanTests/Reach/Allow.lean`). The gate checks this against the built
+    programs (`lake exe ideil-reach check`). It is a fact about references in the built
+    programs, not about which branches run.
+  - {c.notRun} are about an IDEiL definition that no shipped program runs, for example a fold
+    written in `proofs/`, or a stated invariant of the GUI's drawing (`balanced`, `Valid`) that no
+    program computes. `theoremsNotRun` in the same file names each of them with the reason it is
+    kept.
+  - {c.lean} mention no IDEiL definition: they are lemmas about Lean's own operations on strings,
+    lists and characters that IDEiL's code uses.
+"
+
+/-- `text` with the block of counts replaced by `block`, or `none` when the two marker lines are
+not there exactly once each, in order. -/
+def withBlock (text block : String) : Option String :=
+  match text.splitOn (countsBegin ++ "\n") with
+  | [pre, rest] =>
+    match rest.splitOn countsEnd with
+    | [_, post] => some (pre ++ countsBegin ++ "\n" ++ block ++ countsEnd ++ post)
+    | _ => none
+  | _ => none
 
 end LeanTests.Reach.Theorems
