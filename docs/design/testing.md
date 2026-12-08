@@ -68,7 +68,8 @@ needs the real home is passed explicitly: `ELAN_HOME` (and the toolchain's `bin`
 tools. Nested scripts keep the scratch home they got. A home records its holder (`.ideil-home-holder`:
 the pid of the shell or Python process that made it and that pid's start time; `.ideil-home-group`: its
 process group when it leads one) and is removed when that process exits (an EXIT trap set when the shell
-has none; `atexit` in Python, only in the process that made it), unless a process it started still runs
+has none, `ideil_home_done`, which a script with its own EXIT trap calls there; `atexit` in Python, only in the
+process that made it, with SIGTERM turned into a normal exit when nothing else handles it), unless a process it started still runs
 (a descendant of the holder) or a running process's environment names the home (`ps -E`, which shows the
 environment of processes that are not the system's own): a removal under a running child would take its
 settings, trust file and caches away. Such a home is left to the sweep. No run removes another's home:
@@ -76,7 +77,11 @@ settings, trust file and caches away. Such a home is left to the sweep. No run r
 the pid not running or running with another start time, and that no running process may still use (its
 environment names the home, or it is a member of the recorded group), and keeps every home whose holder
 cannot be told (no record, an empty or unreadable one, one without a start time), which an older
-checkout's run may still use. An age rule was rejected: a long run's home is old and still in use. The script finds its own folder
+checkout's run may still use. A script that re-runs itself under the GUI lock (`exec … "$0"`) goes through
+`ideil_home_reexec`, which releases the home first and starts the new run under the real home, so the new
+run makes and removes its own. `IDEIL_HOME_ROOT` (made absolute) names the folder homes are made in and swept
+from, so `tests/build/home_isolate_test.sh` plants foreign homes in a private folder; it also refuses any
+removal of `ideil-*` folders by a name pattern. An age rule was rejected: a long run's home is old and still in use. The script finds its own folder
 before it changes anything (`BASH_SOURCE` in bash, `%x` in zsh) and refuses with status 1 where it
 cannot.
 `open -n` does not pass the shell's environment to the app it starts, so launches through it add the

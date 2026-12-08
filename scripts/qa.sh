@@ -5,7 +5,7 @@
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 #   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
-#   scripts/qa.sh --no-pty / --no-docs   leave those stages out (scripts/accept.sh runs them itself)
+#   scripts/qa.sh --no-pty / --no-docs / --no-pace   leave those stages out (scripts/accept.sh runs them itself)
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
 #   scripts/qa.sh --tools-selftest   the pre-flight below on stand-in PATHs (no build, nothing else runs)
 # Before any stage runs, the tools the stages need are checked once (the README's "What you need" names each):
@@ -95,13 +95,14 @@ cd "$HERE" || exit 2
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh" || { echo "qa: FAIL (the pinned toolchain is missing; scripts/env.sh)"; exit 1; }
 
-QUICK=0; SERIAL=0; PTY=1; DOCS=1
+QUICK=0; SERIAL=0; PTY=1; DOCS=1; PACE=1
 for a in "$@"; do
   case "$a" in
     --quick) QUICK=1 ;;
     --serial) SERIAL=1 ;;
     --no-pty) PTY=0 ;;
     --no-docs) DOCS=0 ;;
+    --no-pace) PACE=0 ;;
     -h|--help) sed -n '4,32p' "$0"; exit 0 ;;
     *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
   esac
@@ -217,7 +218,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && python3 -I tests/gui/front_requests.py selftest && bash scripts/qa.sh --tools-selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && python3 -I tests/gui/front_requests.py selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
@@ -272,6 +273,11 @@ if [ $FAILED -eq 0 ]; then
   tstage dmg-build 300 python3 -I tests/build/dmg_build_test.py
   # mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
   tstage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
+  # the display link's pace in the running app (tests/gui/pace_check.sh: a hidden instance under the timing
+  # lock): the pacing mode is checked at any load; its timing is `ok(not comparable: ...)` above the load limit.
+  # scripts/accept.sh runs it itself, in its quiet locked tail (--no-pace here)
+  if [ $PACE = 0 ]; then RESULTS+=("pace=skip"); echo "== pace: skipped (--no-pace)"
+  else tstage pace 600 bash tests/gui/pace_check.sh; fi
   # docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
   tstage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite (sharded; --serial: one unittest process)
@@ -309,7 +315,7 @@ if [ ${#T[@]} -gt 0 ]; then
   # the long stages first; the heavy ones (several processes or builds each) at most IDEIL_TEST_HEAVY at once; gui-timing
   # once every other stage has started and few still run (scripts/par.py)
   python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,docs,auto-blueprint,engine-unit,provenance,doc-check,feature-coverage \
-    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing,unit-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
+    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing,unit-timing,pace --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   # every untimed unit of the stub suite ran in a shard (the shards claimed them all), and the unit times for the
   # next run's order
   gui_logs=(); for k in $(seq 1 "$GUI_SHARDS"); do gui_logs+=("$LOG_DIR/gui-$k.log"); done

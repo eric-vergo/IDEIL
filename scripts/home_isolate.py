@@ -5,7 +5,8 @@
     sys.path.insert(0, "<checkout>/scripts"); import home_isolate; home_isolate.isolate()
 
 Test modules that start IDEiL or a test executable call `isolate()` before they start anything:
-HOME and CFFIXED_USER_HOME become a fresh /tmp/ideil-home.<random> (unless the caller already
+HOME and CFFIXED_USER_HOME become a fresh /tmp/ideil-home.<random> (IDEIL_HOME_ROOT in place of /tmp when
+set: a test of this module names a private folder; unless the caller already
 runs under one: IDEIL_REAL_HOME set and HOME different from it), ELAN_HOME, PYTHONUSERBASE and
 PLAYWRIGHT_BROWSERS_PATH keep naming the real ones, and IDEIL_REAL_HOME keeps the real home for
 tools that read it. Children inherit the environment, so even a product bug cannot write the real
@@ -24,7 +25,7 @@ removed when that process exits.
     python3 -I scripts/home_isolate.py sweep [--root DIR] [--dry-run]
     python3 -I scripts/home_isolate.py selftest
 
-`sweep` removes the scratch homes (`ideil-home.*`, this user's) under DIR (default /tmp) whose holder is gone:
+`sweep` removes the scratch homes (`ideil-home.*`, this user's) under DIR (default IDEIL_HOME_ROOT, else /tmp) whose holder is gone:
 its pid is not running, or runs with another start time (the pid was reused), and that no running process may
 still use (`users_of`: one whose environment names it as HOME, or a member of the process group the holder led
 and recorded in `.ideil-home-group`: a child the holder started may outlive it). A home whose holder cannot be told (no
@@ -51,6 +52,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import site
 import subprocess
 import sys
@@ -122,7 +124,7 @@ def isolate():
     pw = os.path.join(real, "Library", "Caches", "ms-playwright")
     if sys.platform == "darwin" and not env.get("PLAYWRIGHT_BROWSERS_PATH") and os.path.isdir(pw):
         env["PLAYWRIGHT_BROWSERS_PATH"] = pw
-    scratch = tempfile.mkdtemp(prefix="ideil-home.", dir="/tmp")
+    scratch = tempfile.mkdtemp(prefix="ideil-home.", dir=home_root())
     pid = os.getpid()
     with open(os.path.join(scratch, HOLDER), "w", encoding="utf-8") as f:
         f.write("%d %s\n" % (pid, start_time(pid)))
@@ -130,6 +132,9 @@ def isolate():
         with open(os.path.join(scratch, GROUP), "w", encoding="utf-8") as f:
             f.write("%d\n" % pid)
     atexit.register(remove_own, scratch, pid)
+    # `atexit` runs on a normal exit only: SIGTERM, when nothing else handles it, becomes one
+    if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     env["HOME"] = scratch
     env["CFFIXED_USER_HOME"] = scratch
     scrub(env, real, scratch)
@@ -319,9 +324,15 @@ def holder_alive(path):
     return bool(now) and now == started.strip()
 
 
-def sweep(root="/tmp", dry_run=False, out=sys.stdout):
-    """Remove this user's `ideil-home.*` folders under `root` whose holder is gone; keep the others (a live holder,
-    or no record). Returns (removed, kept_unknown)."""
+def home_root():
+    """The folder scratch homes are made in and swept from: IDEIL_HOME_ROOT when set (made absolute), else /tmp."""
+    return os.path.abspath(os.environ.get("IDEIL_HOME_ROOT") or "/tmp")
+
+
+def sweep(root=None, dry_run=False, out=sys.stdout):
+    """Remove this user's `ideil-home.*` folders under `root` (default `home_root()`) whose holder is gone; keep the
+    others (a live holder, or no record). Returns (removed, kept_unknown)."""
+    root = root or home_root()
     removed, unknown = [], []
     uid = os.getuid()
     try:
@@ -571,7 +582,7 @@ def main(argv):
     if argv[:1] == ["alive"] and len(argv) == 2:
         return 0 if holder_alive(argv[1]) else 1
     if argv[:1] == ["sweep"]:
-        root, dry, rest = "/tmp", False, argv[1:]
+        root, dry, rest = home_root(), False, argv[1:]
         while rest:
             if rest[0] == "--root" and len(rest) > 1:
                 root, rest = rest[1], rest[2:]

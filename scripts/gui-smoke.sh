@@ -92,7 +92,7 @@ gui_smoke_cleanup() {
   for d in $fakebp_dirs; do fakebp_stop "$d"; done
   fakebp_stop_pids $(for d in $own_pids; do kill -0 "$d" 2>/dev/null && echo "$d"; done)
 }
-trap gui_smoke_cleanup EXIT
+trap 'gui_smoke_cleanup; ideil_home_done' EXIT
 
 # flow <name>: run one flow in this process; prints its lines (shot paths, results), exits 1 on a failed check.
 flow() {
@@ -596,7 +596,7 @@ if [ -n "$one" ]; then flow "$one"; exit $?; fi
 all="$FLOWS"; for f in $APP; do all="$all app_$f"; done
 if [ "$list" = 1 ]; then echo "$all" | tr ' ' '\n'; exit 0; fi
 if [ "$fg" = 1 ] && [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
-  exec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
+  ideil_home_reexec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
 fi
 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
 stamp="$(bash scripts/tree-stamp.sh key)"  # a pass is stamped for this tree state (mac-smoke reuses it)

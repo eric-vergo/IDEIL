@@ -57,7 +57,7 @@ bin="${1:-.lake/build/bin/ideil-gui}"
 tmp="$(mktemp -d /tmp/ideil-live-present.XXXXXX)"; pid=""
 # stop: end the instance this script started (by its pid).
 stop() { [ -n "$pid" ] && { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; }; pid=""; }
-trap 'stop; rm -rf "$tmp"' EXIT
+trap 'stop; rm -rf "$tmp"; ideil_home_done' EXIT
 cp Ideil/UI/Layout/Cells.lean "$tmp/Demo.lean"
 res=0
 # run <name> <IDEIL_GUI_LIVE value> [<inject line>]: one hidden instance, a corner drag 60 x 40 points

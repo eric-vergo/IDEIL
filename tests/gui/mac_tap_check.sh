@@ -21,7 +21,7 @@ cc -Werror -dynamiclib -o "$tmp/aeguard.dylib" c/ideil_aeguard.c -framework Core
 DYLD_INSERT_LIBRARIES="$tmp/aeguard.dylib" IDEIL_AEGUARD_LOG="$tmp/ae.log" IDEIL_GUI_INJECT="$inj" IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off \
   IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_RECOVERY=off IDEIL_ENGINE=off \
   .lake/build/bin/ideil-gui "$proj/$fa" "$proj/$fb" >"$tmp/out" 2>&1 &
-pid=$!; trap 'kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
+pid=$!; trap 'kill $pid 2>/dev/null; rm -rf "$tmp"; ideil_home_done' EXIT
 export IDEIL_PID=$pid IDEIL_GUI_INJECT="$inj"
 # D <verb> [args...]: run scripts/mac-drive.sh against the pinned test instance.
 D() { bash scripts/mac-drive.sh "$@"; }
