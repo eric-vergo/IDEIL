@@ -257,14 +257,15 @@ def selftest():
     runner rule on an in-memory tree (a runner that runs one script, which runs a second beside it; a
     third that nothing runs, and a step script nothing names, must be refused); 1 if it answers
     wrongly, else 0."""
-    tree = {"scripts/qa.sh": "bash tests/gui/run_a.sh\n", "tests/gui/run_a.sh": 'bash "$here/run_b.sh" flow_a\n',
-            "tests/gui/run_b.sh": "", "tests/gui/planted.sh": "", "scripts/accept.sh": "", "scripts/gate.sh": ""}
+    g = os.path.join("tests", "gui")  # the stand-in files' folder (they exist only in memory)
+    tree = {"scripts/qa.sh": f"bash {g}/run_a.sh\n", f"{g}/run_a.sh": 'bash "$here/run_b.sh" flow_a\n',
+            f"{g}/run_b.sh": "", f"{g}/planted.sh": "", "scripts/accept.sh": "", "scripts/gate.sh": ""}
     runs = reached(RUNNER_ROOTS, tree.get, lambda p: p in tree)
     text = "".join(tree[p] for p in runs)
-    plant = [unrun_error("tests/gui/run_a.sh", "run_a", runs, text), unrun_error("tests/gui/run_b.sh", "run_b", runs, text),
-             unrun_error("tests/gui/flow_a.txt", "flow_a", runs, text) is None,
-             unrun_error("tests/gui/planted.sh", "planted", runs, text) is not None,
-             unrun_error("tests/gui/flow_z.txt", "flow_z", runs, text) is not None]
+    plant = [unrun_error(f"{g}/run_a.sh", "run_a", runs, text), unrun_error(f"{g}/run_b.sh", "run_b", runs, text),
+             unrun_error(f"{g}/flow_a.txt", "flow_a", runs, text) is None,
+             unrun_error(f"{g}/planted.sh", "planted", runs, text) is not None,
+             unrun_error(f"{g}/flow_z.txt", "flow_z", runs, text) is not None]
     if plant != [None, None, True, True, True]:
         print(f"selftest: FAIL (runner rule: {plant!r})")
         return 1
