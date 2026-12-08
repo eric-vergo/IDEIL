@@ -27,7 +27,7 @@ cd "$root" || exit 2
 lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"
 "$lake" build --wfail ideil-features >/dev/null 2>&1 \
   || { "$lake" build --wfail ideil-features 2>&1 | tail -20; echo "docs-reference: FAIL (build)"; exit 1; }
-dump="$(mktemp /tmp/ideil-docs-ref.XXXXXX)"
+dump="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-ref.XXXXXX)"
 trap 'rm -f "$dump"' EXIT
 ./.lake/build/bin/ideil-features >"$dump" || { echo "docs-reference: FAIL (dump)"; exit 1; }
 python3 -I - "$dump" "$@" <<'PY'

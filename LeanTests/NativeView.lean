@@ -21,7 +21,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    press when it goes down, also the right one while the left is held, and again after the focus
    went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model
    states;
-2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
+2. text: committed text gives its code points with bit 30, none with Command, Return no text, none
+   in AppKit's function-key range U+F700..U+F7FF, while the same block of every other plane is
+   text (🟢 and 🟰 among them); the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
@@ -59,6 +61,13 @@ def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
     unless ← inject l do throw (IO.userError s!"inject refused: {l}")
   NativeView.poll
   return (← NativeView.keyWords, ← NativeView.mouseWords)
+
+/-- Commits the code points `cps` as an input method does (the view's `insertText:` without a
+replacement range), 32 to a call, and returns the key words that the view packed. -/
+def commitWords (cps : List Nat) : IO (Array UInt32) := do
+  let lines := (List.range ((cps.length + 31) / 32)).map fun i =>
+    "commit -1 0 " ++ String.ofList (((cps.drop (32 * i)).take 32).map Char.ofNat)
+  return (← drive lines).1
 
 /-- The words `a` are exactly `b`. -/
 def same (a b : Array UInt32) : Bool := a == b
@@ -122,6 +131,23 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "text: no text with Command, the key word alone" (same w #[65 ||| keyMods 8]) s!"{w}"
   let (w, _) ← drive ["key 36 0 0 \r"]
   ck "text: Return is a key word, not text" (same w #[257]) s!"{w}"
+  -- the Character Viewer inserts its symbol without a key event (a posted key event with such
+  -- characters gets the layout's letter from AppKit, so the view's insertText: is called directly)
+  let (w, _) ← drive ["commit -1 0 🟢🟰"]
+  ck "text: 🟢 and 🟰 (U+1F7E2, U+1F7F0) inserted give their code points"
+    (same w #[0x4001F7E2, 0x4001F7F0]) s!"{w}"
+  -- AppKit's function-key code points are U+F700..U+F7FF only: the same low bits in another plane
+  -- (U+1F7E2 🟢, U+1F7F0 🟰, the private use planes) are text
+  for p in [0:17] do
+    let block := (List.range 256).map (p * 0x10000 + 0xF700 + ·)
+    let w ← commitWords block
+    let want := if p == 0 then #[] else block.toArray.map (·.toUInt32 ||| 0x40000000)
+    ck s!"text: the block U+{Nat.toDigits 16 (p * 0x10000 + 0xF700) |> String.ofList |>.toUpper} \
+      {if p == 0 then "is AppKit's function keys: no text" else "is text"}" (same w want)
+      s!"{w.size} words, first {w.toList.take 4}"
+  let w ← commitWords [0xF6FF, 0xF800]
+  ck "text: the code points beside AppKit's function keys are text"
+    (same w #[0x4000F6FF, 0x4000F800]) s!"{w}"
   -- the dead key composes in AppKit's text input from the layout: on a US or ABC layout the E
   -- after Option-` brings `è`; on another layout the composed text is posted as it would come
   let us := ["com.apple.keylayout.US", "com.apple.keylayout.ABC"].contains (← NativeView.layout)

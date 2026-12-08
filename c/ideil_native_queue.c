@@ -4,8 +4,8 @@
  * IdeilGui.Mouse decode. Key words: the key number from Lean's key map (IdeilGui.NativeKeys.encode, GLFW's
  * numbering; bit 15: the key repeats) and the modifier bits 24-27; text: each code point with bit 30, none
  * with Command, without control characters (below 32, 127-159) and AppKit's function-key code points
- * (U+F7xx). Mouse words: 3 per event, in the order edges, drags, wheels, moved; the pointer follows motion
- * events only.
+ * (U+F700-U+F7FF only: the same block of another plane, 🟢 U+1F7E2 among them, is text). Mouse words: 3 per
+ * event, in the order edges, drags, wheels, moved; the pointer follows motion events only.
  * Each event stamps its arrival (NSEvent.timestamp on the trace clock). Main thread. C: plain memory. */
 #ifdef __APPLE__
 #include <stdio.h>
@@ -41,11 +41,11 @@ void ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {
   uint16_t e = mac < 128 ? g_map[mac] : 0;
   if ((e & 0x7fff) && (!repeat || (e & 0x8000))) kpush((e & 0x7fffu) | keymods(m));
 }
-/* Committed text: each code point, but none with Command, controls, or AppKit's function-key range. */
+/* Committed text: each code point, but none with Command, controls, or AppKit's function keys U+F700-U+F7FF. */
 void ideil_native_text(const uint32_t *cp, size_t n, uint32_t m, double ts) {
   ideil_native_note(ts, 0, m);
   for (size_t i = 0; i < n && !(m & 8); i++)
-    if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] & 0xff00) != 0xf700) kpush(cp[i] | 1u << 30 | keymods(m));
+    if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] < 0xf700 || cp[i] > 0xf7ff)) kpush(cp[i] | 1u << 30 | keymods(m));
 }
 static uint32_t mousemods(uint32_t m) { return (m & 1 ? 32u : 0) | (m & 10 ? 64u : 0) | (m & 4 ? 128u : 0); }  /* the mouse words' bits 5-7 */
 /* A press or release of button b (0 left, 1 right, 2 middle; others ignored) at its event's point. */

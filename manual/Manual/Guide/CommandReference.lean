@@ -1033,6 +1033,11 @@ tag := "commands-mac-app"
   * —
   * —
   * {ref "help-menu"}[The Help Menu]
+* * {cmd}[Help: Proved Properties]
+  * {menu}[Help ▸ Proved Properties]
+  * —
+  * —
+  * {ref "help-menu"}[The Help Menu]
 * * {cmd}[Help: About IDEiL]
   * —
   * —
@@ -1236,6 +1241,7 @@ menu of the terminal has the same menus and entries, without the app-only entrie
 : Help
 
   * {menu}[Documentation]: {cmd}[Help: Documentation]
+  * {menu}[Proved Properties]: {cmd}[Help: Proved Properties]
   * {menu}[Library]: {cmd}[Help: Library]
   * {menu}[Key Reference]: {cmd}[Help: Key Reference]
   * {menu}[Verify This Build]: {cmd}[Help: Verify This Build]

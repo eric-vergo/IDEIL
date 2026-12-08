@@ -317,8 +317,8 @@ geometry of the frame and the caches' view, after the caches got what the chrome
 and pictures that the frame draws are noted as uses. -/
 def sendFrame : IO Unit := do
   let g ← frameGeom.get
-  Caches.ensure ((← lowerStore.get).needs g (← Caches.state.get).view)
-  let v := (← Caches.state.get).view
+  Caches.ensure ((← lowerStore.get).needs g (← Caches.view))
+  let v ← Caches.view
   let (b, u) ← lowerStore.modifyGet fun s =>
     let (b, s) := s.frame g v
     let (u, s) := s.drawn

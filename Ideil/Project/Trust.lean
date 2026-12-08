@@ -223,7 +223,7 @@ def decide (e : Ideil.Rt.Permit.For) (path : System.FilePath) : IO (Except Strin
 
 /-- The one installation of the process's trust decision, as the program starts
 (`Ideil.Rt.Permit.installTrustDecision` refuses a second one). -/
-initialize Ideil.Rt.Permit.installTrustDecision decide
+builtin_initialize Ideil.Rt.Permit.installTrustDecision decide
 
 /-- The nearest directory at or above `root` with a `.git` (a directory, or a file for a worktree or
 submodule). The result is `none` when there is none. -/

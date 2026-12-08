@@ -2008,6 +2008,7 @@ ideil_native_inject.o	U	_objc_msgSend$buttonWithTitle:target:action:
 ideil_native_inject.o	U	_objc_msgSend$contentView
 ideil_native_inject.o	U	_objc_msgSend$eventWithCGEvent:
 ideil_native_inject.o	U	_objc_msgSend$frame
+ideil_native_inject.o	U	_objc_msgSend$insertText:replacementRange:
 ideil_native_inject.o	U	_objc_msgSend$keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:
 ideil_native_inject.o	U	_objc_msgSend$mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:
 ideil_native_inject.o	U	_objc_msgSend$performClose:
@@ -2026,11 +2027,14 @@ ideil_native_inject.o	U	_strncmp
 ideil_native_inject.o	D	___block_descriptor_40_e8_32r_e5_v8?0l
 ideil_native_inject.o	D	___block_descriptor_44_e8_32r_e5_v8?0l
 ideil_native_inject.o	D	___block_descriptor_48_e8_32r40r_e5_v8?0l
+ideil_native_inject.o	D	___block_descriptor_48_e8_32s40r_e5_v8?0l
 ideil_native_inject.o	D	___block_descriptor_72_e8_32r_e5_v8?0l
 ideil_native_inject.o	D	___copy_helper_block_e8_32r
 ideil_native_inject.o	D	___copy_helper_block_e8_32r40r
+ideil_native_inject.o	D	___copy_helper_block_e8_32s40r
 ideil_native_inject.o	D	___destroy_helper_block_e8_32r
 ideil_native_inject.o	D	___destroy_helper_block_e8_32r40r
+ideil_native_inject.o	D	___destroy_helper_block_e8_32s40r
 ideil_native_inject.o	D	_ideil_native_inject
 ideil_native_inject.o	D	_ideil_native_inject_line
 ideil_native_keys.o	U	_NSApp

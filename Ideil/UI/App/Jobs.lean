@@ -225,7 +225,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         try
           -- with bundled books: the manual and each book under one token, a listing at its root
           let (mounts, index) ← Ideil.Project.Docs.sites dir
+          -- the release-written chapter: only its pages, with the strict policy (Serve.Site.strict)
           let srv ← Ideil.Project.Serve.start dir Ideil.Project.Serve.docsKey mounts index
+            (strict := [Ideil.Project.Docs.provedDir dir])
           let books := (mounts.map (·.1)).filter (· != Ideil.Project.Docs.manualMount)
           pure (Event.app (.docsServed (some srv.url) "" books))
         catch e => pure (Event.app (.docsServed none s!"Could not serve the documentation: {e}"))

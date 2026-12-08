@@ -246,7 +246,10 @@ def atlasEmptied (check : Check) : IO Unit := do
   check "atlas emptied: one call empties the atlas and drops the chrome's glyph that it held"
     (once.atlas.resets == 1 && !once.view.glyphs.contains held.tableKey &&
       !(chromeNeeds g 0 once.view ops).isEmpty) ""
-  let s := (n.supply get giveBig).run s0 |>.2
+  let read : StateM CacheState.State (Nat × CacheState.View) := do
+    let s ← get
+    return (s.atlas.resets, s.view)
+  let s := (n.supply read giveBig).run s0 |>.2
   let (under, over) := lowerChrome g 0 s.view ops
   let quads := (under ++ over).filter fun | .quad .. => true | _ => false
   check "atlas emptied: the chrome's glyphs are given again, and the chrome is lowered with both"

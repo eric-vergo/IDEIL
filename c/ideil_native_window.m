@@ -5,8 +5,8 @@
  * (windowShouldClose: notes it for Lean); the key window's changes are the
  * focus (a lost focus also forgets the modifier keys held); a live resize is noted between its start and
  * end, and each size the view takes calls the resized hook. A hidden window (the test programs') is opened
- * only in a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m): that file keeps the app an
- * accessory that never activates, parks every window transparent, click-through and off every screen, and
+ * only in a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m): that file keeps the app
+ * from ever activating, parks every window transparent, click-through and off every screen, and
  * gives the app a private pasteboard; here the window is only marked hidden, which is what lets test
  * input reach it (c/ideil_native_inject.m). The event poll takes every event in the queue and dispatches
  * it. Closing forgets the window's state and the view's queued input. Main thread.
@@ -39,7 +39,7 @@ int ideil_native_window_open(int w, int h, const char *title, int hidden) {
   if (g_win) return 1;
   if (hidden && !ideil_gui_background()) return 0;
   [NSApplication sharedApplication];
-  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];  /* Accessory in a background instance */
+  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];  /* Prohibited in a background instance */
   if (!NSRunningApplication.currentApplication.finishedLaunching) [NSApp finishLaunching];
   g_hidden = hidden;
   g_win = [[IdeilWindow alloc] initWithContentRect:NSMakeRect(200, 200, w, h) styleMask:NSWindowStyleMaskTitled |

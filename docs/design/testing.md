@@ -91,7 +91,9 @@ stay empty (`scripts/home-leak-check.sh`).
 the Objective-C runtime:
 
 - the activation methods of `NSApplication` and `NSRunningApplication` by no-ops;
-- the activation policy by Accessory, always (no Dock tile, no menu bar);
+- the activation policy by Prohibited, always (no Dock tile, no menu bar; an Accessory app started from a
+  terminal of the frontmost application is made frontmost for a moment, and the user's keys and the input
+  methods then reach it; a watched instance stays Accessory);
 - the ordering of a window: before it is ordered in it is made transparent (`alphaValue` 0),
   click-through (`ignoresMouseEvents`) and moved to x, y < -20000, again on every update, with
   AppKit's constraint of a frame to a screen switched off;
@@ -136,6 +138,16 @@ at the press, for at most ten seconds, with no key ever, and it releases the but
 pointer back on every exit path. Presses that must take AppKit's own event path into IDEiL's GL view
 are injected inside the process (`IDEIL_GUI_INJECT=<file>`, `c/ideil_gui_inject.m`, verb `itap`):
 they are posted into the app's own queue, never to the system.
+
+**The stale-binary guard.** The drivers refuse a binary that is not the content of a fresh build of
+the checkout (`scripts/fresh-binary.sh`: Lake's trace for a build's binary; the normalised hash of a
+fresh GUI build for a copy; the bundle's source and output manifests for a bundle's program). A fresh
+verdict is cached under a key of every source the build can read that `git diff` does not report: the
+commit and the diff, the content of untracked Lean, C and Objective-C sources and of ignored ones at
+the checkout's top and in the folders that hold its tracked sources, outside the `.lake` folders, the
+content of files the index marks assume-unchanged or skip-worktree, and per package of
+`.lake/packages` its revision, diff, untracked sources and marked files. Its self-test
+changes each of these in a scratch repository and requires a new key.
 
 **No Apple Events from test instances.** The checks that start a real visible instance
 (`tests/gui/mac_tap_check.sh`, `tests/gui/mac_lights_check.sh`, `tests/gui/first_click_check.sh`)
@@ -420,3 +432,7 @@ engine output line) failed that suite after its retry, with every other check pa
 - The `NOT COMPARABLE` verdict means a timing bound was not judged on a loaded machine; it is not a
   pass.
 - Fixtures on another toolchain must not use a bare `lake`; this is documented, not checked.
+- The stale-binary guard's cache key reads git's view of each tree: an edit in a package folder that
+  is not a git checkout, or in a source outside the folders that hold the checkout's tracked sources,
+  does not change it. A verdict cached before such an edit is reused; Lake's trace, which the guard
+  asks for a new key, still sees the edit.

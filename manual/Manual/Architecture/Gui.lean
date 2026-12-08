@@ -532,7 +532,9 @@ The design note is {file}`docs/design/native-view.md`.
   map of GLFW for macOS, recorded from GLFW. The window gets the map one time, when it opens
   ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. Text comes through
   `NSTextInputClient`: the view takes the committed text, so a dead key and an Option sequence give
-  the composed character. The view keeps the marked text of an input method, but does not draw it. A
+  the composed character. The view does not send the code points U+F700 to U+F7FF, because AppKit
+  uses these code points for the function keys. The same block in each other plane is text (for
+  example 🟢, U+1F7E2). The view keeps the marked text of an input method, but does not draw it. A
   modifier key gives a press when that key goes down, also the right key while the left key is held.
 
 : The arrival stamps

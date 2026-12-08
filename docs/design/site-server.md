@@ -121,9 +121,9 @@ pixel overlays lie. So no close path (Cmd-W, `×`, Close Others, a group closing
 its own case. Ids are never reused within a run; the pseudo path is `web:<id>`; sessions keep text
 tabs only.
 
-Each native view is a child view of the window's content view, above the native view and its Metal layer, inside a
-host view (`IdeilWebHost`, `c/ideil_gui_webview3.m`). The host swallows the key, scroll and mouse
-events the page leaves, so they do not travel up the responder chain into the editor; its
+Each native view is a child view of the window's content view (the GUI's own view), above that
+view's Metal layer, inside a host view (`IdeilWebHost`, `c/ideil_gui_webview3.m`). The host
+swallows the key, scroll and mouse events the page leaves, so they do not travel up the responder chain into the editor; its
 `performKeyEquivalent:` runs before the web view's: Cmd-C, V, X, A, Z, Shift-Z and F go to the page,
 Cmd-Q, H, M and `,` to the menu bar, and every other Cmd, Ctrl or function key is queued as a `key`
 event in IDEiL's own packing and decoded by the GUI loop as if typed in the editor. A detached tab
@@ -311,6 +311,25 @@ so `CodeSite.generate` first builds each challenge module with the project's own
 trusted folder); when none builds, the generator is told why and each band says "Not compared" with
 the reason; when some build, every challenge is compared and the generator reports an unbuilt one as not
 compared on its own band (`docs/design/blueprint.md`, "Several challenges and a challenge that does not build").
+
+**The release-written chapter.** The manual's `Proved-Properties/` is written by a release from
+the verdict of its sealed build (`docs/design/proofs-package.md`, "The manual's proved pages and the
+verdict"). Help: Documentation names that folder to the server (`Serve.Site.strict`, by its real
+path): below it only `index.html` and `<folder>/index.html` are served, each with `chapterPolicy`
+(`default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
+frame-ancestors 'none'`), and every other file there is refused (403), whatever put it there. The
+comparison is on real paths, so another letter case (the volume is case-insensitive) or a link that
+reaches the folder gets the same answer. Help: Proved Properties opens the chapter's first page
+directly on the manual's server, so a reader reaches it without passing through a page of the manual's
+build. It is an ordinary page of the documentation: the web tab draws no mark and no words of its own
+about it, in any build. The app's code is product source, outside the trusted base of the proofs check
+and the release, so anything it drew about the chapter would be no evidence; what a release guarantees
+about the chapter rests on the pages it wrote and the final verification it printed
+(`docs/design/proofs-package.md`). Rejected: a check of the pages' content in the server (a page can be
+made to look like anything; the release already compares every file of the folder); an app-drawn mark
+on the release's pages, on its own origin, from pages whose digest the release stamped into the program
+(the code that decides and draws the mark is outside the trusted base, so a hostile commit could draw
+it on anything and still get a release that ends DONE).
 
 ## Alternatives considered
 

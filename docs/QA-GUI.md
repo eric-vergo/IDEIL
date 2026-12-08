@@ -110,7 +110,7 @@ table: "Reading accept.sh" below).
   runner's idle-CPU row then fail with that reason.
 - **Scripted runs need no lock.** `gui-drive.sh`, `reference-shots.sh`, `golden.sh` and `docs-shots.sh` start
   the app with `IDEIL_GUI_BACKGROUND=1` (`c/ideil_gui_bg.m`): it never becomes the active or frontmost
-  application (NSApplication's activation methods do nothing, the policy is Accessory: no Dock tile, no
+  application (NSApplication's activation methods do nothing, the policy is Prohibited: no Dock tile, no
   menu bar), every window is transparent, click-through and parked at x, y < -20000 before it is
   ordered in, the general pasteboard is a private one, App Nap is held off. The scripted steps, shots
   (the offscreen frame), probes, web tabs (WKWebView snapshots) and the in-process servers work as in a
@@ -200,7 +200,7 @@ One row per check: `result` PASS, FAIL or SKIPPED (a check the run cannot make, 
 summary: never a silent pass), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
 `dumps` the new crash dumps that appeared while it ran (the `crashdump` row: the run's total, which fails
 the run); the summary is the check's own result line (`QA PASS …`, `Ran N tests …`, `engine tests: N
-passed …`, `gui-smoke: PASS …`, …) and the next line its log. A FAIL row: open that log (each suite names
+passed …`, `gui-smoke: PASS …`, `native view: N passed, 0 failed`, …) and the next line its log. A FAIL row: open that log (each suite names
 the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` only
 when every check passed; otherwise `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped
 (…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test

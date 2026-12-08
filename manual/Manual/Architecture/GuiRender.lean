@@ -311,8 +311,34 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   of its layers and of the view of the caches, also when the store takes some parts from its
   cache. The theorem is true for each store that the backend can make
   (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
-  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each operation of the caches keeps the
-  view or makes a larger generation (`IdeilProofs.Gui.Caches`).
+  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). These two theorems hold for each view
+  that the store gets. They do not prove that the GUI gives the store the current view. They
+  also do not prove that the view names only live textures. The GUI suites and the goldens test
+  these properties. Each change of the caches is an operation, a value of
+  {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The fields of an
+  operation are plain data: an operation cannot hold a state or a function. The function
+  {name}`IdeilGui.CacheState.run` or {name}`IdeilGui.CacheState.runGet` does the
+  operation. One theorem for each of these functions says that each operation keeps the view or
+  makes a larger generation (`IdeilProofs.Gui.Caches.run_view`,
+  `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
+  state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
+  `runGet op`. A read gives the state only to the projections of its view, its atlas and its
+  masks. In a frame, {name}`IdeilGui.Native.sendFrame` writes the caches one time between its read
+  of the view and the hand-off of the bytes. That write is `run (.touchAll u)`, and
+  `IdeilProofs.Gui.Caches.run_touchAll_view` proves that it keeps the view. The proofs check
+  examines each declaration of the two builds of the GUI. It fails when a declaration breaks a
+  rule. The rules are about the reference, its exact private name and its initializer. They are
+  also about the three forms of use, with the standard instances of `IO`. Other rules control the
+  names that other modules can use, the declarations that can keep a state and the casts of a
+  state. Near the state, the check refuses compiled code of a declaration's own and `unsafe` code.
+  The module of the state and the module of the reference must hold exactly the declarations of
+  two lists in the check. Thus the C functions of the caches are in their own module,
+  {api}`IdeilGui.CacheNative`. The last rules control the fields of the operations and the exact
+  statements of the two theorems. Code with compiled code of its own cannot use a type of the
+  content of the caches. Each `extern` binds a C function that a file under {file}`c/` defines.
+  The process that gives the verdict runs no code of the modules that it examines. The check does
+  not read C code, except for the name of the reference. The check also does not compare the
+  compiled code with a new compilation.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
