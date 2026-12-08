@@ -170,9 +170,12 @@ def textsOf (cs : List Char) : Nat → List String
 def leanOf (b : Buffer) (finalNewline : Bool) : String :=
   (EngineBridge.textOf b finalNewline).crlfToLf
 
+set_option compiler.extract_closed false in
 /-- 4a. Every short file text: one implementation, VS Code's buffer, and the mark exactly when
-Lean reads another text. The value is the first texts that fail each check. -/
-def decodeFaults : Array String := Id.run do
+Lean reads another text. The value is the first texts that fail each check. It is a function, and
+the compiler keeps its body in it, so the work runs in the check and not when the test program
+starts. -/
+def decodeFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
   for n in List.range 10 do
     for raw in textsOf ['a', '\r', '\n'] n do
@@ -195,8 +198,10 @@ def decodeFaults : Array String := Id.run do
         if bad.size < 5 then bad := bad.push s!"{repr raw}: {why}"
   return bad
 
-/-- 4b. Every small buffer, final newline and sequence: the mark after a save is exact. -/
-def encodeFaults : Array String := Id.run do
+set_option compiler.extract_closed false in
+/-- 4b. Every small buffer, final newline and sequence: the mark after a save is exact (a
+function, as `decodeFaults` is). -/
+def encodeFaults (_ : Unit) : Array String := Id.run do
   let lines := ["", "a", "\r", "a\r", "\ra", "\r\r"]
   let mut bad := #[]
   for n in [1, 2, 3] do
@@ -273,23 +278,29 @@ def plain (raw : String) : State :=
   State.ofDoc ({ buf := x.buf, doc := x.doc "/tmp/ideil-line-endings/sample.lean" "sample.lean" } :
     EditorDoc).withLang 80 24
 
+set_option compiler.extract_closed false in
 /-- 4c. Every sequence of at most four operations on a tab of an LF file, a CRLF file and a file
-with a lone `\r`, and of at most three on a tab of each other file text (`walkFrom`). -/
-def walkFaults : Array String :=
+with a lone `\r`, and of at most three on a tab of each other file text (`walkFrom`; a function,
+as `decodeFaults` is). -/
+def walkFaults (_ : Unit) : Array String :=
   let deep := ["a\nb\n", "a\r\nb\r\n", "a\rb\n"].foldl (init := #[]) fun bad raw =>
     walkFrom raw 4 (plain raw) raw [] bad
   ["a\r\nb\n", "a\r\r\n", "a\n\r", "a\r", "a", ""].foldl (init := deep) fun bad raw =>
     walkFrom raw 3 (plain raw) raw [] bad
 
+set_option compiler.extract_closed false in
 /-- 4. What Lean reads. -/
 def leanReading (check : Check) : IO Unit := do
+  let bad := decodeFaults ()
   check "lean reading: each file text of at most nine characters over a, CR and LF: one \
       implementation, VS Code's buffer, and the mark exactly when Lean reads another text"
-    decodeFaults.isEmpty s!"{decodeFaults}"
+    bad.isEmpty s!"{bad}"
+  let bad := encodeFaults ()
   check "lean reading: each small buffer saved with each sequence: the mark is exact"
-    encodeFaults.isEmpty s!"{encodeFaults}"
+    bad.isEmpty s!"{bad}"
+  let bad := walkFaults ()
   check "lean reading: after each of at most four operations, a tab that is not dirty holds the \
-      text Lean reads from its file" walkFaults.isEmpty s!"{walkFaults}"
+      text Lean reads from its file" bad.isEmpty s!"{bad}"
   -- files on disk
   LeanTests.Support.withRtTempDir fun dir => do
     let p := dir / "cr.lean"
