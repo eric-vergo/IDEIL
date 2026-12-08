@@ -24,10 +24,26 @@ sequence whose numbers miss a bound is measured up to twice more:
 * typing: a character typed and deleted again (Backspace);
 * line breaks: Enter, then Backspace at the start of the new line, which joins the two lines again;
 * undo: Enter, then Undo (Ctrl-Z);
-* scrolling: Page Down, then Page Up.
+* scrolling: Page Down, then Page Up;
+* a paste and its undo: 10,000 lines pasted in the middle of the file, then Undo.
 
 Each pair leaves the text as it was, so every frame edits a file of the same size. The states: the
-text after each sequence is the text before it. The search in a file of 500,001 lines is
+text after each sequence is the text before it.
+
+`bulk` (in the same timing unit) measures the operations whose work is the whole text, where a
+frame bound does not apply:
+
+* Replace All of a word that every line has, and its Undo (`State.replaceAllMatches`);
+* the file text of the buffer with CRLF line ends, as a save, a recovery copy and the crash
+  handler make it (`Document.encode`), and that text made a buffer again, as a load does
+  (`Document.decode`, with its `toLf`).
+
+Why these bounds. The time of each such operation is proportional to the text, so the large file
+(100 × the lines of the small one) may take 100 × the time of the small file. The bound is 4 ×
+that: the factor 4 is the allowance that the timing units give the machine (`LargeFileKeys`), and
+a step that is quadratic in the line count takes 100 × the linear time, 25 × the bound. A frame
+of an edit is bounded differently (4 × the small file's frame plus 4 copies of the line array),
+because its work outside the one array copy must not grow with the file at all. The search in a file of 500,001 lines is
 `LeanTests/FindLarge.lean`'s; far jumps are `LeanTests/FarJump.lean`'s.
 -/
 
@@ -55,7 +71,9 @@ def sequences : List Sequence :=
   [{ name := "typing", keys := [.char 'x', .backspace] },
    { name := "line breaks", keys := [.enter, .backspace] },
    { name := "undo", keys := [.enter, .ctrl 'z'] },
-   { name := "scrolling", keys := [.pageDown, .pageUp] }]
+   { name := "scrolling", keys := [.pageDown, .pageUp] },
+   { name := "a paste of 10,000 lines and its undo",
+     keys := [.paste (String.intercalate "\n" (wideLines 9998).toList), .ctrl 'z'] }]
 
 /-- `reps` runs of the keys of `q` on `s`, 60 ms apart on the state's clock: each frame's phases,
 and whether the text after the runs is the text before them. -/
@@ -95,6 +113,77 @@ def measure (q : Sequence) (small big : State) : IO LeanTests.Support.Measured :
            detail := note!"{report "500,001 lines" b}; {report "5,001 lines" sm}; one copy of \
              the line array {r.usText} µs" }
 
+/-- `s` with the find bar open on the word `dog`, which every line of `wideLines` has, and the
+replacement `cat`. -/
+def withFind (s : State) : State :=
+  let s := s.findOpen true
+  match s.find? with
+  | some f => s.setFind { f with query := "dog", replacement := "cat" }
+  | none => s
+
+/-- The median times of Replace All on `s` (`withFind`) and of the Undo of it, over `reps` runs,
+and whether each replace changed every line of the comments and each undo gave back the text. -/
+def replaceRuns (s : State) (reps : Nat) :
+    IO (LeanTests.Support.Span × LeanTests.Support.Span × Bool) := do
+  let s := withFind s
+  let mut (ts, us, ok) := (#[], #[], true)
+  for _ in [0:reps] do
+    let (r, t) ← LeanTests.Support.timeOfPure fun _ =>
+      let r := s.replaceAllMatches.1
+      if r.buf.lines.size == s.buf.lines.size then r else s
+    let (u, tu) ← LeanTests.Support.timeOfPure fun _ =>
+      let u := (LeanTests.Support.cmd r .undo).1
+      if u.buf.lines.size == s.buf.lines.size then u else r
+    ok := ok && r.buf.getLine 7 != s.buf.getLine 7 && ((r.buf.getLine 7).splitOn "cat").length == 2 &&
+      sameLines u.buf.lines s.buf.lines
+    (ts, us) := (ts.push t, us.push tu)
+  return (median ts, median us, ok)
+
+/-- The median times of `Document.encode` of the buffer of `s` with CRLF line ends and of
+`Document.decode` of that text, over `reps` runs, and whether the decoded lines are the buffer's
+and the text has one `\r` for each line end. -/
+def textRuns (s : State) (reps : Nat) :
+    IO (LeanTests.Support.Span × LeanTests.Support.Span × Bool) := do
+  let b := s.buf
+  let mut (es, ds, ok) := (#[], #[], true)
+  for _ in [0:reps] do
+    let (text, te) ← LeanTests.Support.timeOfPure fun _ =>
+      let t := Document.encode b true true
+      if t.utf8ByteSize == 0 then "" else t
+    let (x, td) ← LeanTests.Support.timeOfPure fun _ =>
+      let x := Document.decode text
+      if x.buf.lines.size == 0 then x else x
+    ok := ok && sameLines x.buf.lines b.lines && x.crlf && !x.leanDiffers &&
+      (Document.eolCounts text) == { crlf := b.lines.size }
+    (es, ds) := (es.push te, ds.push td)
+  return (median es, median ds, ok)
+
+/-- The operations whose work is the whole text, in the large file `big` against the small file
+`small` (interleaved): each at most 4 × 100 × its time in the small file, which has a hundredth of
+the lines (see the module doc). -/
+def bulk (small big : State) : IO LeanTests.Support.Measured := do
+  let (r1, u1, ok1) ← replaceRuns small 5
+  let (e1, d1, ok2) ← textRuns small 5
+  let (rb, ub, ok3) ← replaceRuns big 3
+  let (eb, db, ok4) ← textRuns big 3
+  let (r2, u2, ok5) ← replaceRuns small 5
+  let (e2, d2, ok6) ← textRuns small 5
+  let sm (a b : LeanTests.Support.Span) := median #[a, b]
+  let row (what : String) (big small : LeanTests.Support.Span) :=
+    (s!"large file edits: {what} in 500,001 lines at most 4 × 100 × its time in 5,001 lines",
+      big, 400 * small)
+  return { bounds := #[row "Replace All of a word of every line" rb (sm r1 r2),
+             row "the Undo of that Replace All" ub (sm u1 u2),
+             row "the file text with CRLF line ends (encode)" eb (sm e1 e2),
+             row "the buffer of that text (decode)" db (sm d1 d2)]
+           states := #[("large file edits: Replace All changes every line, its Undo gives the \
+               text back, and the CRLF text is the buffer's lines",
+             ok1 && ok2 && ok3 && ok4 && ok5 && ok6)]
+           detail := note!"500,001 lines: Replace All {rb.msText} ms, its Undo {ub.msText} ms, \
+             encode {eb.msText} ms, decode {db.msText} ms; 5,001 lines: Replace All \
+             {(sm r1 r2).usText} µs, its Undo {(sm u1 u2).usText} µs, encode {(sm e1 e2).usText} \
+             µs, decode {(sm d1 d2).usText} µs" }
+
 /-- The timing unit (see the module doc). -/
 def timing (check : Check) : IO Unit := do
   let (small, big) := (bigState 5001 (wideLines 5001), bigState 500001 (wideLines 500001))
@@ -103,5 +192,8 @@ def timing (check : Check) : IO Unit := do
     let r ← LeanTests.Support.measureTries 3 (measure q sp bp)
     say note!"large file edits, {q.name}: {r.detail}"
     r.report check
+  let r ← LeanTests.Support.measureTries 3 (bulk sp bp)
+  say note!"large file edits, the whole text: {r.detail}"
+  r.report check
 
 end LargeFileEdits
