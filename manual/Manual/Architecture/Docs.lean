@@ -218,26 +218,27 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
 
 : The trust of the renderer
 
-  PILean trusts the code of the renderer of a site only when the package of that code is in its
-  own folder. PILean looks for that folder under the name that `lake-manifest.json` writes. Lake
-  writes the name `«pilean-verso-manual»` with guillemets, but it clones the package into a folder
-  without them. Thus {file}`scripts/docs-build.sh` adds the link `«pilean-verso-manual»` to the
-  folder `pilean-verso-manual` in `manual/.lake/packages`. The link goes into the same package, so
-  PILean trusts no other code. Without the link, the build of a figure with a linked theorem fails.
+  PILean trusts the code of the renderer of a site only when the package of that code is in its own
+  folder. PILean looks for that folder under the name that {file}`manual/lake-manifest.json` writes.
+  Lake writes the name `«pilean-verso-manual»` with guillemets, but it clones the package into a
+  folder without them. Thus {file}`scripts/docs-build.sh` adds the link `«pilean-verso-manual»` to
+  the folder `pilean-verso-manual` in `manual/.lake/packages`. The link goes into the same package,
+  so PILean trusts no other code. Without the link, the build of a figure with a linked theorem
+  fails.
 
 : The audit
 
-  After the site is written, {file}`scripts/docs-build.sh` runs the audit of PILean
-  (`pilean-audit`) on the figures. It builds the program in the PILean that the root pins. It makes
-  copies of the compiled files of the current Lean for the run, because the audit refuses a folder
-  that holds a file of an older Lean. It gives the audit the manifest of the figures of the site
-  and the modules that the manifest names. The audit classifies each figure again from the compiled
-  files and checks each theorem again with the Lean kernel. The build fails unless the audit ends
-  with the exit code 0 (each standing of the manifest and of its files is the one that the audit
-  gives) and each figure of `Manual.Figures.Proofs` has the label `linked`. Thus a change cannot make
-  a page show a stronger label than the audit gives, or make a figure of a proved property weaker
-  without a failure. The run uses `--self-check`, because the PILean is the copy of this workspace:
-  it is the check of the build, not the audit that a reader runs from a PILean of their own.
+  After the site is written, {file}`scripts/docs-build.sh` runs the audit of PILean (`pilean-audit`)
+  on the figures. It builds the program in the PILean that the root pins. It makes copies of the
+  compiled files of the current Lean for the run, because the audit refuses a folder that holds a
+  file of an older Lean. It gives the audit the manifest of the figures of the site and the modules
+  that the manifest names. The audit classifies each figure again from the compiled files and checks
+  each theorem again with the Lean kernel. The build fails unless the audit ends with the exit code
+  0 (each standing of the manifest and of its files is the one that the audit gives) and each figure
+  of `Manual.Figures.Proofs` has the label `linked`. Thus a change cannot make a page show a
+  stronger label than the audit gives, or make a figure of a proved property weaker without a
+  failure. The run uses `--self-check`, because the PILean is the copy of this workspace: it is the
+  check of the build, not the audit that a reader runs from a PILean of their own.
 
 : Drawn from the code
 

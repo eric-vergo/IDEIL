@@ -182,8 +182,8 @@ def bufferMarks (b : Buffer) (title : String) (w : Nat) (y0 : Rat) : List Mark :
   let c := b.cur
   let x := (c.col : Rat) * charWidth
   [note title (-(1 / 2), y0 - (n : Rat) / 2) .left .faint,
-   mark .guide (.rect (-(1 / 4), y0 - (n : Rat) - 1 / 4) ((w : Rat) * charWidth + 1 / 4, y0 + 1 / 4))
-     .faint] ++
+   mark .guide
+     (.rect (-(1 / 4), y0 - (n : Rat) - 1 / 4) ((w : Rat) * charWidth + 1 / 4, y0 + 1 / 4)) .faint] ++
   chars ++
   [mark (.vertex 0) (.segment (x, y0 - (c.line : Rat) - 1) (x, y0 - (c.line : Rat))) (.accent 2)]
 
@@ -246,7 +246,8 @@ def coversDiagram (record : String) (paths : Array String) : Diagram :=
         let x : Rat := depth * 3 / 4
         [mark (.vertex i) (.rect (x, y - 1) (x + 5, y)) (if ok then .tint 0 else .faint),
          mark (.entry i 0) (.text p (x + 1 / 4, y - 1 / 2) .right),
-         mark (.entry i 1) (.text (if ok then "covered" else "not covered") (17 / 2, y - 1 / 2) .right)
+         mark (.entry i 1)
+           (.text (if ok then "covered" else "not covered") (17 / 2, y - 1 / 2) .right)
            (if ok then .accent 0 else .faint)]
     title := "The paths that a trust record covers"
     description := s!"Paths and whether the trust record {record} covers them: " ++

@@ -175,7 +175,8 @@ checks_stamp() {
 # in two folders is taken from the first. It runs with --self-check: the PILean is the one this
 # workspace pins, so the run is the build's own check, not the audit that PILean's "Establish a label
 # yourself" asks a reader to run. It is started from an empty environment (`env -i`), as the audit
-# refuses Lake's and Lean's variables.
+# refuses Lake's and Lean's variables, on a copy of the site's figures folder, as it refuses a
+# manifest in a home folder other than its own (this script runs under a scratch home).
 figure_audit() {
   local site="$1" pl=.lake/packages/pilean man out ref i src dst mods out_file st=0
   local -a args=()
@@ -202,9 +203,12 @@ figure_audit() {
   done
   mods="$(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$man")"
   for m in $mods; do args+=(--module "$m"); done
+  # the figures folder copied beside them: the audit reads a manifest only outside every home folder
+  # but the one it runs under, and this script runs under a scratch home
+  cp -c -R "$(dirname "$man")" "$out/figures"
   out_file="$out/audit.txt"
   env -i HOME="$HOME" PATH=/usr/bin:/bin "$pl/.lake/build/bin/pilean-audit" "${args[@]}" \
-    --manifest "$man" --self-check >"$out_file" 2>&1 || st=$?
+    --manifest "$out/figures/manifest.json" --self-check >"$out_file" 2>&1 || st=$?
   grep '^summary:' "$out_file" | sed 's/^/   pilean-audit /'
   if [ "$st" != 0 ]; then
     echo "   FAIL: pilean-audit exit $st:"; grep -E '^(refused|not established|difference|not registered|not listed|refused link):' "$out_file" | cut -c1-400 | sed 's/^/     /'

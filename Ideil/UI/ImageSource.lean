@@ -197,8 +197,8 @@ def natField? (s : String) : Option Nat :=
   if s.isEmpty || s.length > 9 || !s.all Char.isDigit then none else s.toNat?
 
 /-- A recorded standing word as PILean's readers take it (its `readStanding`): `proved`, and in a
-record of an older format (`older`) `linked` and `conditional`, read as `unchecked`; any other word is
-kept. -/
+record of an older format (`older`) `linked` and `conditional`, read as `unchecked`; any other word
+is kept. -/
 def readStanding (w : String) (older : Bool) : String :=
   if w == "proved" || (older && (w == "linked" || w == "conditional")) then "unchecked" else w
 
