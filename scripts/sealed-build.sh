@@ -115,11 +115,13 @@ report() {
     echo "commit ${commit_sha:-}"; echo "exported ${export_kind:-} ${export_label:-}"; echo "toolchain ${tc:-}"
   } >"$result_file"
 }
-# cleangit <args...>: git with no global or system configuration, no hooks, local transports only.
+# cleangit <args...>: git with no global or system configuration, no replace objects or grafts, no
+# hooks, local transports only (the script's environment is already clean: see its start).
 cleangit() {
   /usr/bin/env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
-    GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1 \
-    /usr/bin/git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c advice.detachedHead=false "$@"
+    GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 \
+    GIT_GRAFT_FILE=/dev/null /usr/bin/git -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+    -c advice.detachedHead=false -c advice.graftFileDeprecated=false "$@"
 }
 # sha <file>: its SHA-256.
 sha() { /usr/bin/shasum -a 256 "$1" | /usr/bin/cut -d' ' -f1; }
@@ -220,7 +222,7 @@ PY
 sealed_env() {
   /usr/bin/env -i HOME="$S/home" TMPDIR="$S/tmp/" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 \
-    GIT_NO_LAZY_FETCH=1 LAKE_NO_CACHE=true LAKE_ARTIFACT_CACHE=false \
+    GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null LAKE_NO_CACHE=true LAKE_ARTIFACT_CACHE=false \
     LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" "$@"
 }
 # shown LOG N: the last N lines of LOG, each prefixed with `   | ` (a log holds text the built code

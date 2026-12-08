@@ -16,10 +16,14 @@
 # Shell, not Lean: it runs git and the export on the checkout and must work without a build.
 set -u
 root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"
+# git with no global or system configuration and no replace objects or grafts (no replace ref or
+# graft file of the checkout puts another commit, tree or blob in place of HEAD's)
+G=(/usr/bin/env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
+   /usr/bin/git -c core.hooksPath=/dev/null -c advice.graftFileDeprecated=false)
 
 [ $# -eq 1 ] && [ "${1#-}" = "$1" ] || { echo "usage: release-tree.sh <folder>" >&2; exit 2; }
-ignored="$(/usr/bin/git -C "$root" ls-tree -r --name-only HEAD \
-  | /usr/bin/git -C "$root" check-ignore --no-index --stdin)"
+ignored="$("${G[@]}" -C "$root" ls-tree -r --name-only HEAD \
+  | "${G[@]}" -C "$root" check-ignore --no-index --stdin)"
 if [ -n "$ignored" ]; then
   printf 'release-tree: HEAD tracks ignored paths:\n%s\n' "$ignored" >&2; exit 1
 fi
@@ -35,4 +39,4 @@ dest="$(cd "$dest" && pwd -P)"
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "release-tree: the export failed" >&2; exit 1; }
 files="$(/usr/bin/find "$dest" -type f | /usr/bin/wc -l | /usr/bin/tr -d ' ')"
 size="$(/usr/bin/du -sk "$dest" | /usr/bin/awk '{printf "%.1f MB", $1 / 1024}')"
-echo "release-tree: $(/usr/bin/git -C "$root" rev-parse --short HEAD) exported to $dest: $files files, $size"
+echo "release-tree: $("${G[@]}" -C "$root" rev-parse --short HEAD) exported to $dest: $files files, $size"
