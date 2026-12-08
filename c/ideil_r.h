@@ -50,7 +50,7 @@ void ideil_r_init(void); void ideil_r_shutdown(void);  /* after the window opene
 void ideil_r_frame_begin(void); void ideil_r_target(IdeilRTex *t, float scale);
 void ideil_r_clear(uint32_t rgba);                   /* the whole target set to `rgba` */
 void ideil_r_flush(void);                            /* the queued draws sent to the GPU */
-void ideil_r_present(void);                          /* the window's frame shown (the swap) */
+int ideil_r_present(void);  /* the window's frame presented (the swap); 1 when it acquired a drawable */
 /* The window's size in points and in pixels; its pixels per point (1 when unknown). */
 void ideil_r_window_points(int *w, int *h); void ideil_r_window_pixels(int *w, int *h);
 float ideil_r_dpi(void);

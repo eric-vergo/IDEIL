@@ -282,7 +282,7 @@ P="$L/par"; mkdir -p "$P"; J="$P/jobs.tsv"; : >"$J"; free=()
 job() { want "$1" || return 0; reused "$1" && return 0; printf '%s\tcd %q && %s\n' "$1" "$root" "$2" >>"$J"; free+=("$1"); }
 ser=""; [ "$serial" = 1 ] && ser=" --serial"
 if [ "$built" = 1 ]; then
-  job qa "bash scripts/qa.sh --no-pty --no-docs$ser"
+  job qa "bash scripts/qa.sh --no-pty --no-docs --no-pace$ser"
   if [ "$serial" = 1 ]; then job pty "python3 -m unittest discover -s tests/pty -v"
   else job pty "python3 tests/pty/run_par.py --log-dir $(printf %q "$L/pty")"; fi
   job engine "bash tests/engine/run.sh$ser"

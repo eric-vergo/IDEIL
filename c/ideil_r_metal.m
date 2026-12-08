@@ -21,6 +21,7 @@
 static id<MTLDevice> g_dev; static id<MTLCommandQueue> g_q; static CAMetalLayer *g_layer;
 static __weak NSView *g_view; static int g_hidpi = 1; static id<MTLTexture> g_win;
 void ideil_m_bury(id o);  /* c/ideil_r_metal_enc.m: kept until the next flush is committed */
+unsigned ideil_gui_trace_tag(void); void ideil_gui_trace_presented(unsigned n, double t);  /* c/ideil_gui_trace.c */
 static void start(void) {  /* the device and its queue, once */
   if (!g_dev) { g_dev = MTLCreateSystemDefaultDevice(); g_q = [g_dev newCommandQueue]; }
 }
@@ -66,18 +67,22 @@ void *ideil_m_window_texture(int *w, int *h) {
   *w = pw; *h = ph; return (__bridge void *)g_win;
 }
 void ideil_r_frame_begin(void) { ideil_r_target(NULL, 1); }  /* the window, a new frame */
-/* The window's flushed frame to the screen: copied into the layer's next drawable, which is presented. */
-void ideil_r_present(void) {
+/* The window's flushed frame to the screen: copied into the layer's next drawable, which is presented;
+ * 1 when a drawable was acquired and its present queued, 0 when none was (no window, not visible, no drawable).
+ * When tracing, the drawable's presented handler (a Metal thread) hands the trace when it reached the screen. */
+int ideil_r_present(void) {
   NSWindow *w = g_view.window;
-  if (!g_layer || !g_win || !w || !(w.occlusionState & NSWindowOcclusionStateVisible)) return;
+  if (!g_layer || !g_win || !w || !(w.occlusionState & NSWindowOcclusionStateVisible)) return 0;
   CGSize s = CGSizeMake(g_win.width, g_win.height);
   if (!CGSizeEqualToSize(g_layer.drawableSize, s)) g_layer.drawableSize = s;
   id<CAMetalDrawable> d = [g_layer nextDrawable];
-  if (!d || d.texture.width != g_win.width || d.texture.height != g_win.height) return;
+  if (!d || d.texture.width != g_win.width || d.texture.height != g_win.height) return 0;
   id<MTLCommandBuffer> cb = [g_q commandBuffer]; id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
   [b copyFromTexture:g_win sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
     sourceSize:MTLSizeMake(g_win.width, g_win.height, 1) toTexture:d.texture destinationSlice:0
     destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
-  [b endEncoding]; [cb presentDrawable:d]; [cb commit];
+  unsigned tag = ideil_gui_trace_tag();
+  if (tag) [d addPresentedHandler:^(id<MTLDrawable> x) { ideil_gui_trace_presented(tag, x.presentedTime); }];
+  [b endEncoding]; [cb presentDrawable:d]; [cb commit]; return 1;
 }
 #endif

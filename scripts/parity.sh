@@ -306,7 +306,7 @@ EOF
   # keys <label>: the feel runner's typing scenario, here under this script's lock
   keys() {
     TIMEOUT=60 drive "$out/m10" "type-$1" "$scratch/type.txt" "$root/tests/fixtures/big5k.lean"
-    grep -E '^(ft|ftc|ftk|fwh|fi|ft-clock|ft-pace) ' "$out/m10/type-$1.log" > "$out/m10/type-$1.trace"
+    grep -E '^(ft|ftc|ftk|ftp|fwh|fi|ft-clock|ft-pace) ' "$out/m10/type-$1.log" > "$out/m10/type-$1.trace"
     python3 -I "$root/scripts/trace-stats.py" --json "$out/m10/type-$1.trace" > "$out/m10/type-$1.json"
   }
   : > "$out/m10/goals.txt"

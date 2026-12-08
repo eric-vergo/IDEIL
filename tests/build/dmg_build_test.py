@@ -29,6 +29,8 @@ Usage: python3 -I tests/build/dmg_build_test.py [CASE ...]   (default: every cas
 cases after `builds` need its image)
 """
 
+import contextlib
+import io
 import os
 import shutil
 import stat
@@ -64,6 +66,43 @@ def check(cond, what):
     """Fail the current case with `what` unless `cond`."""
     if not cond:
         raise AssertionError(what)
+
+
+def summary(total, failed, left):
+    """The last line and the exit status of a run of `total` cases of which `failed` failed, with the
+    images `left` still attached under the scratch at the end."""
+    line = f"dmg-build test: {total - failed} passed, {failed} failed"
+    if left:
+        line += f", an image left attached ({len(left)})"
+    return line, 1 if failed or left else 0
+
+
+@case
+def summary_counts():
+    """The summary counts cases: an image left attached fails the run but is no case, so the count
+    of passed cases never goes below zero and the failed cases are not counted twice."""
+    check(summary(3, 0, []) == ("dmg-build test: 3 passed, 0 failed", 0), summary(3, 0, []))
+    line, st = summary(3, 3, ["/tmp/x"])
+    check(st == 1 and line.startswith("dmg-build test: 0 passed, 3 failed"), line)
+    line, st = summary(3, 0, ["/tmp/x"])
+    check(st == 1 and line.startswith("dmg-build test: 3 passed, 0 failed") and "left attached" in line, line)
+
+
+@case
+def main_counts():
+    """The run's own wiring of the summary: two failing cases and an image left attached give `0 passed,
+    2 failed` and the image named, exit 1 (an attached image counted as a case would give -1 passed)."""
+    def failing():
+        """A stand-in case that fails."""
+        raise AssertionError("planted")
+    out, scratch = io.StringIO(), tempfile.mkdtemp(prefix="ideil-dmg-main.", dir="/tmp")
+    try:
+        with contextlib.redirect_stdout(out):
+            st = main(argv=[], cases=[failing, failing], work=scratch, attached=lambda w: ["/planted"])
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    last = out.getvalue().strip().splitlines()[-1]
+    check(st == 1 and last.startswith("dmg-build test: 0 passed, 2 failed") and "left attached" in last, last)
 
 
 def run(*args, env=None, cwd=ROOT):
@@ -357,18 +396,21 @@ def scratch_outside_tmp():
     check(p.returncode == 1 and "must lie under /tmp" in p.stderr, f"{p.returncode}: {p.stderr}")
 
 
-def main():
-    """Run every case; exit 1 when any fails. The scratch is removed when nothing is attached."""
+def main(argv=None, cases=None, work=None, attached=None):
+    """Run every case (or the ones `argv` names, default the command line; `cases` in place of CASES), in
+    the scratch `work` (default WORK) whose attached images `attached` lists (default `attached_under`);
+    exit 1 when any fails. The scratch is removed when nothing is attached."""
     if sys.platform != "darwin":
         print("dmg-build test: skipped (macOS only)")
         return 0
-    failed = 0
-    names = sys.argv[1:]
-    unknown = [n for n in names if n not in [f.__name__ for f in CASES]]
+    failed, every = 0, CASES if cases is None else cases
+    work, attached = work or WORK, attached or attached_under
+    names = sys.argv[1:] if argv is None else argv
+    unknown = [n for n in names if n not in [f.__name__ for f in every]]
     if unknown:
-        print(f"dmg-build test: unknown case {unknown}; cases: {[f.__name__ for f in CASES]}")
+        print(f"dmg-build test: unknown case {unknown}; cases: {[f.__name__ for f in every]}")
         return 2
-    cases = [f for f in CASES if not names or f.__name__ in names]
+    cases = [f for f in every if not names or f.__name__ in names]
     try:
         for fn in cases:
             try:
@@ -378,14 +420,14 @@ def main():
                 failed += 1
                 print(f"FAIL: {fn.__name__}: {type(e).__name__}: {e}")
     finally:
-        left = attached_under(WORK)
+        left = attached(work)
         if left:
-            failed += 1
-            print(f"FAIL: still attached under {WORK}: {left}")
+            print(f"FAIL: still attached under {work}: {left}")
         else:
-            shutil.rmtree(WORK, ignore_errors=True)
-    print(f"dmg-build test: {len(cases) - failed} passed, {failed} failed")
-    return 1 if failed else 0
+            shutil.rmtree(work, ignore_errors=True)
+    line, status = summary(len(cases), failed, left)
+    print(line)
+    return status
 
 
 if __name__ == "__main__":

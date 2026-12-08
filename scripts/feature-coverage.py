@@ -233,6 +233,14 @@ def unit_name_error(kind, ids, name, keys_of):
 RUNNER_ROOTS = ["scripts/qa.sh", "scripts/accept.sh", "scripts/gate.sh", "scripts/gui-smoke.sh", "scripts/gui-regress.sh",
                 "tests/gui/app-flows.sh"]
 SCRIPT_REF = re.compile(r"(?<![\w./-])((?:scripts|tests)/[\w./-]+\.(?:sh|py))")
+# the arguments after a script's path that run only its self-test, its classifier or its usage text, not the test
+NOT_A_RUN = re.compile(r"""['"]?\s+['"]?(?:--?selftest|--self-test|--classify|--help|-h)(?![\w-])""")
+
+
+def run_refs(text):
+    """The script paths that `text` (command text) runs: each `SCRIPT_REF` match, less those whose next
+    argument is a self-test, a classifier or a usage flag (`NOT_A_RUN`)."""
+    return [m.group(1) for m in SCRIPT_REF.finditer(text) if not NOT_A_RUN.match(text, m.end())]
 
 
 def shell_commands(text):
@@ -295,8 +303,8 @@ def command_text(path, text):
 
 def runner_closure(root=ROOT):
     """The set of runner files (relative paths) and their joined command text (`command_text`): RUNNER_ROOTS,
-    every tests/pty/test_*.py, and each script under scripts/ or tests/ that one of them names in a command,
-    transitively."""
+    every tests/pty/test_*.py, and each script under scripts/ or tests/ that one of them runs in a command
+    (`run_refs`: not a call of its self-test alone), transitively."""
     todo = [r for r in RUNNER_ROOTS if os.path.isfile(os.path.join(root, r))]
     pty = os.path.join(root, "tests", "pty")
     if os.path.isdir(pty):
@@ -308,8 +316,9 @@ def runner_closure(root=ROOT):
             continue
         seen.add(f)
         t = command_text(f, read(os.path.join(root, f)))
-        texts.append(t)
-        for ref in SCRIPT_REF.findall(t):
+        # a command that runs a script only for its self-test names no flow either: its rest of line goes
+        texts.append(re.sub(SCRIPT_REF.pattern + NOT_A_RUN.pattern + r"[^\n;&|]*", "", t))
+        for ref in run_refs(t):
             ref = os.path.normpath(ref)
             if ref not in seen and os.path.isfile(os.path.join(root, ref)):
                 todo.append(ref)
@@ -351,17 +360,24 @@ def selftest_runners():
         put("tests/gui/orphan.sh", "true\n")
         put("tests/gui/flow_reached.txt", "expect x = y\n")
         put("tests/gui/flow_orphan.txt", "expect x = y\n")
+        put("tests/gui/flow_word.txt", "expect x = y\n")
+        put("tests/gui/selftest_py.py", "pass\n")
         put("tests/pty/test_a.py", "run('tests/gui/from_pty.sh')\n")
         put("tests/gui/from_pty.sh", "true\n")
         put("docs/hand-tests/display.md", "Run tests/gui/orphan.sh by hand and look.\n")
         # mentions that run nothing: a comment and a message in a runner, a comment and a docstring in a pty test
         put("scripts/qa.sh", "bash scripts/inner.sh\n# bash tests/gui/in_comment.sh\nx=1  # tests/gui/in_comment2.sh\n"
-                             "echo 'see tests/gui/in_echo.sh'\nbash -c 'bash tests/gui/quoted.sh'\n")
+                             "echo 'see tests/gui/in_echo.sh'\nbash -c 'bash tests/gui/quoted.sh'\n"
+                             # only a self-test or a usage text is run: the test itself is not
+                             "bash tests/gui/selftest_only.sh --selftest && python3 tests/gui/selftest_py.py selftest\n"
+                             "bash tests/gui/classify_only.sh --classify a b\n"
+                             # a step script's name given to a runner's self-test runs nothing
+                             "bash tests/gui/flows_selftest.sh --selftest flow_word\n")
         put("tests/pty/test_b.py", '"""Mentions tests/gui/in_docstring.sh."""\n# run tests/gui/in_pycomment.sh\n'
                                    'S = "tests/gui/by_name.sh"\nsubprocess.run(["bash", S])\n'
                                    'x = "tests/gui/unused_string.sh"\n')
         for n in ("in_comment", "in_comment2", "in_echo", "quoted", "in_docstring", "in_pycomment", "by_name",
-                  "unused_string"):
+                  "unused_string", "selftest_only", "classify_only"):
             put("tests/gui/%s.sh" % n, "true\n")
         c = runner_closure(d)
         cases = [("reached", "tests/gui/reached.sh", "", True), ("flow_reached", "tests/gui/flow_reached.txt", "", True),
@@ -374,7 +390,10 @@ def selftest_runners():
                  ("in_echo", "tests/gui/in_echo.sh", "", False), ("quoted", "tests/gui/quoted.sh", "", True),
                  ("in_docstring", "tests/gui/in_docstring.sh", "", False),
                  ("in_pycomment", "tests/gui/in_pycomment.sh", "", False), ("by_name", "tests/gui/by_name.sh", "", True),
-                 ("unused_string", "tests/gui/unused_string.sh", "", False)]
+                 ("unused_string", "tests/gui/unused_string.sh", "", False),
+                 ("selftest_only", "tests/gui/selftest_only.sh", "", False),
+                 ("classify_only", "tests/gui/classify_only.sh", "", False),
+                 ("flow_word", "tests/gui/flow_word.txt", "", False)]
         for ref, path, qa, ok in cases:
             got = run_error(d, c, ref, path, qa) is None
             if got != ok:

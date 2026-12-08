@@ -245,7 +245,7 @@ tag docs/measurements/metal-parity.md ^M[123469]$
 # The parity metrics of docs/measurements/vscode-parity.md, measured on the app drawn with Metal, and those not measured.
 tag docs/measurements/port-parity.md ^M\d{1,2}$
 # The planted tree of feature-coverage.py's run-by-a-runner self-test (made in a scratch folder).
-dangling scripts/feature-coverage.py ^(scripts/inner\.sh|tests/gui/(reached|orphan|from_pty|in_comment2?|in_echo|quoted|in_docstring|in_pycomment|by_name|unused_string)\.sh|tests/gui/flow_(reached|orphan)\.txt|tests/pty/test_[ab]\.py|docs/hand-tests/(display|none)\.md)$
+dangling scripts/feature-coverage.py ^(scripts/inner\.sh|tests/gui/(reached|orphan|from_pty|in_comment2?|in_echo|quoted|in_docstring|in_pycomment|by_name|unused_string|selftest_only|classify_only|flows_selftest)\.sh|tests/gui/flow_(reached|orphan|word)\.txt|tests/gui/selftest_py\.py|tests/pty/test_[ab]\.py|docs/hand-tests/(display|none)\.md)$
 # An abbreviation of the Lean 4 input table (generated from vendor/vscode-lean4-abbreviations.json).
 tag Ideil/Lang/AbbrevTable.lean ^r1s$
 # A Base64 test vector: the encoding of "é".

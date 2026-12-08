@@ -25,9 +25,9 @@ Objective-C as the product `ideil-gui-product`, with the test hooks the scripts 
 | M1 document column 0 moves during the shrink | — | 0 pt / 0 pt | 0 pt |
 | M2 points per notch, in a burst, per precise step | 50, 50, 12.5 | 50, 50, 12.5 | 50, 50, 12.5 |
 | M2 frames/s under a 120 Hz notch stream | 118.7–119.2 (120 Hz display) | 60.3 / 60.4 (60 Hz) | 60.4 (60 Hz) |
-| M3 keystroke to swap, median / p95 | frame work 2.80 / 5.04 ms; key to swap 7.99 / 9.19 ms (60 Hz) | 4.64 / 5.49 ms (raylib), 3.2 / 3.74 ms (Metal) | 2.79 / 3.23 ms |
-| M3 input to swap, woken from idle, median / p95 | 7.2 / 25.9 ms (load 14–18); 10.88 / 12.72 ms (quiet, 60 Hz) | 4.77 / 5.95 ms (raylib), 3.41 / 4.22 ms (Metal) | 3.2 / 10.71 ms |
-| M4 launch, exec to the first frame, median of 3 | 337–386 ms | 292.0 ms (raylib), 269.8 ms (Metal) | 253.6 ms |
+| M3 keystroke to swap, median / p95 (Metal: to the present call's return, no drawable; not comparable with the OpenGL columns, see below) | frame work 2.80 / 5.04 ms; key to swap 7.99 / 9.19 ms (60 Hz) | 4.64 / 5.49 ms (raylib), 3.2 / 3.74 ms (Metal) | 2.79 / 3.23 ms |
+| M3 input to swap, woken from idle, median / p95 (Metal: likewise, not comparable) | 7.2 / 25.9 ms (load 14–18); 10.88 / 12.72 ms (quiet, 60 Hz) | 4.77 / 5.95 ms (raylib), 3.41 / 4.22 ms (Metal) | 3.2 / 10.71 ms |
+| M4 launch, exec to the first frame, median of 3 (Metal: to the first present call; not comparable) | 337–386 ms | 292.0 ms (raylib), 269.8 ms (Metal) | 253.6 ms |
 | M6 Go to File to the text drawn | — | 70.9 ms (raylib), 68.6 ms (Metal) | 90.6 ms |
 | M6 key work p95, 500,001 lines | 5.89 ms | 5.27 ms (raylib), 5.05 ms (Metal) | 5.55 ms |
 | M6 far jumps, slowest frame (C-End, Go to Line, thumb) | — | 2.48, 2.7, 3.28 ms (raylib); 2.54, 2.61, 3.41 ms (Metal) | 2.41, 2.51, 3.2 ms |
@@ -44,8 +44,13 @@ Objective-C as the product `ideil-gui-product`, with the test hooks the scripts 
   (`docs/design/live-resize.md`, "Measurements").
 - **M2.** The display reported 60 Hz during these runs; the notch stream is drawn at the display's
   rate. The distances are the same.
-- **M3, M4.** Keys and launch are faster than every figure before them (the launch by about 30 ms
-  against the raylib executable on one tree, by 80 to 130 ms against the figures before the port).
+- **M3, M4: not comparable until measured on a visible window.** Every figure here is from a hidden
+  instance. On Metal a hidden window acquires no drawable (`docs/measurements/display-link.md`, "What is
+  measured"), so its "swap" stamp is the return of a present call that copied nothing and showed nothing;
+  the raylib builds swapped a real OpenGL surface. The Metal key, input and launch figures therefore leave
+  out the drawable's acquisition, its copy and its way to the screen, and they say nothing about which
+  build shows a key sooner. The measurement that may be set beside the OpenGL figures is the one on a
+  visible window, with the screen's answer per frame (`docs/hand-tests/frame-pacing.md`, check 7).
 - **M6.** Key work and far jumps are within noise of the earlier figures. Go to File (90.6 ms) is
   slower than in the one-tree run; it is one measurement of a picker's open, well inside its bound of
   1,000 ms. The declarations row at the start misses its 8 ms bound on every build alike (a row of the
