@@ -82,10 +82,6 @@ ENGINE_WORKERS = ("ideil-engine-rt", "ideil-engine")
 # HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
 # starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
 SCRATCH_HOME = home_isolate.isolate()
-# Every process the tests start, the app through `App` or another way, inherits a private TMPDIR
-# (`private_tmpdir`), never the per-user temporary folder of the caller: what a killed process leaves
-# there goes with the run. A test that needs the shared folder unsets TMPDIR itself and cleans up.
-os.environ["TMPDIR"] = private_tmpdir()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
 # overflows the status bar and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
@@ -619,6 +615,12 @@ def private_tmpdir():
     if root and t and os.path.realpath(t).startswith(os.path.realpath(root) + os.sep):
         return t
     return run_tmpdir()
+
+
+# Every process the tests start, the app through `App` or another way, inherits a private TMPDIR
+# (`private_tmpdir`), never the per-user temporary folder of the caller: what a killed process leaves
+# there goes with the run. A test that needs the shared folder unsets TMPDIR itself and cleans up.
+os.environ["TMPDIR"] = private_tmpdir()
 
 
 def user_temp_dir(e):
