@@ -185,22 +185,46 @@ and records how it ended. The records are `Files.copyOutcomes` by the path of th
   then the outcome of each write (`noteCopyResults`). Thus a folder that becomes unwritable, or a
   full disk, sets it to off with one message.
 
-Some quits keep the unsaved buffers ({name Ideil.UI.State.quitKeeps}`State.quitKeeps`). These are
-the quit key with copies kept, the close button, a quit request from the system, and a quit signal.
-Such a quit runs `Files.quitKeeping`:
+Each quit dialog records the text that it names when it opens
+({name Ideil.UI.State.quitNamed}`State.quitNamed`, a {name}`Ideil.UI.QuitRule.Named`): the unsaved
+tabs, and the input of the Scratchpad when no copy keeps it
+({name Ideil.UI.State.scratchUnkept}`State.scratchUnkept`,
+{name Ideil.UI.State.quitNamedNow}`State.quitNamedNow`). A quit without a dialog records nothing.
+Every quit but a signal's runs `Files.quitChecked`, which applies the quit rule of
+{api}`Ideil.UI.QuitRule`:
 
-1. It writes each copy that is not yet current, and waits for the chain.
-2. It asks `Files.uncopied` which unsaved tabs have no copy of their current text: a tab that can
-   have none, or whose last write failed. After them, it names the input of the Scratchpad when its
-   copy is not current ({name Ideil.UI.State.scratchInputName}`State.scratchInputName`,
-   {name Ideil.UI.State.scratchUnkept}`State.scratchUnkept`,
-   {name Ideil.UI.State.quitNames}`State.quitNames`). `quitAsks` then asks, also with no unsaved
-   tab.
-3. If there are none, the process ends. If not, the `uncopiedQuit` of the state shows the quit
-   dialog for those tabs ({name Ideil.UI.State.quitUncopiedAsked}`State.quitUncopiedAsked`).
+1. It writes the copy of each item it keeps ({name Ideil.UI.QuitRule.keeps}`QuitRule.keeps`: the
+   unsaved items that the record does not name), when its text changed, and waits for the chain.
+   Each write reads its copy back.
+2. It reads each kept copy again and compares it with the text that it must hold and with this
+   instance as its writer (`copyTrouble`). A copy that another program changed, removed or replaced
+   by a link is written again. Only a copy that still fails is not current, with the true reason.
+3. It asks {name Ideil.UI.QuitRule.mustName}`QuitRule.mustName` which items the record does not
+   name and have no current copy. If there are some, the `uncopiedQuit` of the state shows the
+   dialog that lists those items, and adds them to the record. When the only such item is the
+   input, the dialog offers {menu}[Quit] and {menu}[Cancel]
+   ({name Ideil.UI.State.inputOnlyDialog}`State.inputOnlyDialog`).
+4. It removes the copies of what the record names
+   ({name Ideil.UI.QuitRule.removes}`QuitRule.removes`), and each copy of the shell that no kept
+   item has (`clearRecovery`).
+5. A copy that it cannot remove goes into the marker beside the recovery folder
+   ({name Ideil.Project.Recovery.markDiscarded}`Recovery.markDiscarded`), and `removeFailedQuit`
+   of the state tells the user one time. The next start does not restore such a copy
+   ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`).
 
-Thus the close button and a quit from the system wait on a dialog only then. A quit through the
-{menu}[Discard] of the dialog removes the copies of the tabs that it names, and keeps the others.
+Thus the close button and a quit from the system wait on a dialog only when an unsaved item has no
+current copy. A quit through the {menu}[Discard] of the dialog removes the copies of what the
+dialog named, and keeps the others.
+
+A quit dialog names each item by a label
+({name Ideil.UI.QuitRule.labels}`QuitRule.labels`), in the visible form of its name
+({name}`Ideil.Core.Invisible.visibleName`). The dialog marks the lines of its list
+({name Ideil.UI.Dialog.listSpan}`Dialog.listSpan`). It draws them as the rows of
+{name Ideil.UI.QuitRule.fitRows}`QuitRule.fitRows` at the width of its box: in cells in the terminal
+({name Ideil.UI.Dialog.fitList}`Dialog.fitList`), in points in the GUI
+({name Ideil.UI.PxDialog.bodyLines}`PxDialog.bodyLines`). Two items do not show as the same row.
+When the box cannot hold such rows, the terminal dialog is too small
+({name Ideil.UI.Dialog.tooSmall}`Dialog.tooSmall`) and shows no row of the list.
 At the start, `initialState` reads the copies of the workspace root
 ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`). It sets aside as `.bad` a copy that does
 not decode. The pure {name Ideil.UI.State.applyBackups}`State.applyBackups` puts the copies in their

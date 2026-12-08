@@ -32,8 +32,9 @@ open LargeFileKeys (median Phases keyFrame)
 
 /-- `rounds` undo steps of four typed characters each on `s`, each step opened by a cursor move
 (Left, a frame of its own), 60 ms apart: the frames of the steps' first keys and of the other
-keys, in µs. -/
-def stepFrames (s : State) (rounds : Nat) : IO (Array Nat × Array Nat) := do
+keys. -/
+def stepFrames (s : State) (rounds : Nat) :
+    IO (Array LeanTests.Support.Span × Array LeanTests.Support.Span) := do
   let mut s := s
   let mut now := s.nowMs + 1000
   let mut first := #[]
@@ -46,7 +47,7 @@ def stepFrames (s : State) (rounds : Nat) : IO (Array Nat × Array Nat) := do
       let (s', ph) ← keyFrame s now
       s := s'
       now := now + 60
-      if i == 0 then first := first.push (ph.total / 1000) else rest := rest.push (ph.total / 1000)
+      if i == 0 then first := first.push ph.total else rest := rest.push ph.total
   return (first, rest)
 
 /-- An undo and a redo of a one-line step on a document of `n` lines, through the history only:
@@ -70,15 +71,19 @@ declarations file (line 250,000) and on the long line (its middle). -/
 def bench : IO Unit := do
   let big := LargeFileKeys.at' (LargeFileChrome.declState 500000) ⟨250000, 5⟩
   let (f, r) ← stepFrames big 12
-  IO.println s!"undo step, 500,001 lines: first key median {median f} µs (max \
-    {LargeFileKeys.maxOf f}), other keys median {median r} µs (max {LargeFileKeys.maxOf r})"
+  LeanTests.Support.say
+    note!"undo step, 500,001 lines: first key median {(median f).usText} µs (max \
+    {(LargeFileKeys.maxOf f).usText}), other keys median {(median r).usText} µs (max \
+    {(LargeFileKeys.maxOf r).usText})"
   let n := 2000000
   let long := LongLine.longState n ⟨0, n / 2⟩
   let (f, r) ← stepFrames long 12
   let (ud, rd, ok) ← undoRedoUs 500001
   IO.println s!"undo of a one-line step on 500,001 lines {ud} µs, redo {rd} µs (redone: {ok})"
-  IO.println s!"undo step, a 2,000,000-character line: first key median {median f} µs (max \
-    {LargeFileKeys.maxOf f}), other keys median {median r} µs (max {LargeFileKeys.maxOf r})"
+  LeanTests.Support.say
+    note!"undo step, a 2,000,000-character line: first key median {(median f).usText} µs \
+    (max {(LargeFileKeys.maxOf f).usText}), other keys median {(median r).usText} µs (max \
+    {(LargeFileKeys.maxOf r).usText})"
 
 /-- With `IDEIL_UNDO_BENCH=1`, prints `bench` and answers true (the test binary then stops). -/
 def benchAsked : IO Bool := do

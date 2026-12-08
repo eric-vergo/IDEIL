@@ -36,7 +36,7 @@ shells drive it, with the two background jobs run in place and their answers fed
 namespace ThDesigner
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 
 /-! ## Driving the designer -/
 
@@ -434,7 +434,7 @@ def runTiming (ck : Check) : IO Unit := do
       let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
       (reachOf p s0.themeSpec (cacheOf s0).frame (reachChannels (ted s0).recipe? sel)).size
     | none => 0
-  let measure : IO (Float × (Float × Float) × (Float × Float)) := ThProv.withTimingLock (owner :=
+  let measure : IO (Float × (Span × Span) × (Span × Span)) := ThProv.withTimingLock (owner :=
       "(LeanTests/ThDesigner.lean timing)") do
     let _ ← ThProv.timeRuns 5 nudge
     let a ← ThProv.timeRuns 40 nudge
@@ -444,13 +444,15 @@ def runTiming (ck : Check) : IO Unit := do
   let first ← measure
   let (load, a, b) ← if first.1 > 33 then measure else pure first
   let pairs := ((cacheOf s0).pairs.map (·.size)).getD 0
-  let line := s!"seed nudge (edit, visible scene, re-score of {pairs} pairs) {a.1} ms median, \
-    {a.2} ms p95; reach {b.1} ms median, {b.2} ms p95 (load {load})"
+  let line := note!"seed nudge (edit, visible scene, re-score of {pairs} pairs) \
+    {a.1.msFloatText} ms median, {a.2.msFloatText} ms p95; reach {b.1.msFloatText} ms median, \
+    {b.2.msFloatText} ms p95 (load {load})"
   if load > 33 then
-    IO.println s!"timing: not comparable (load {load}): {line}"
+    LeanTests.Support.say note!"timing: not comparable (load {load}): {line}"
     ck "designer timing (not comparable above load 33)" true ""
   else
-    IO.println s!"timing: {line}"
-    ck "seed nudge p95 ≤ 4 ms; reach p95 ≤ 4 ms" (a.2 ≤ 4 && b.2 ≤ 4) line
+    LeanTests.Support.say note!"timing: {line}"
+    LeanTests.Support.boundCheck ck "seed nudge p95 ≤ 4 ms" a.2 (.ofMs 4) line
+    LeanTests.Support.boundCheck ck "reach p95 ≤ 4 ms" b.2 (.ofMs 4) line
 
 end ThDesigner

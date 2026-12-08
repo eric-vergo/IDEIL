@@ -16,7 +16,8 @@ example `lake build ideil-gui ideil-test ideil-gui-test`.
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
-  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`) make the static library `libideil_c`.
+  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`, `c/ideil_recdir.c`) make the static
+  library `libideil_c`.
   Lake links it into each executable of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`), the test build.
 * `ideil-engine`: the elaboration engine. The editor also starts it as a supervised worker
@@ -207,6 +208,8 @@ c_objects leanInc
   | ideil_save_o "ideil_save.c"
   -- a process's resident memory and CPU time, read in this process (`Ideil.Rt.Proc.sample`)
   | ideil_procinfo_o "ideil_procinfo.c"
+  -- the recovery folder held open: copies made relative to it, a process's start time
+  | ideil_recdir_o "ideil_recdir.c"
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
@@ -242,8 +245,9 @@ extern_lib libideil_c pkg := do
   let o11 ← ideil_rmtree_o.fetch
   let o12 ← ideil_procinfo_o.fetch
   let o13 ← ideil_save_o.fetch
+  let o14 ← ideil_recdir_o.fetch
   buildStaticLib (pkg.staticLibDir / name)
-    #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13]
+    #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14]
 
 /-! ## Lean libraries and executables -/
 
@@ -566,6 +570,8 @@ def macSdkPath : IO String := do
 c_objects leanInc
   -- the view's events packed into the key and mouse words, with their arrival stamps
   | ideil_native_queue_o "ideil_native_queue.c"
+  -- committed text and the input method's erase message, held while a key is with it
+  | ideil_native_text_o "ideil_native_text.c"
   -- the uptime clock of AppKit's events and the display link turned into the frame trace's clock
   | ideil_native_clock_o "ideil_native_clock.c"
   -- the test program's stand-ins for the GUI's drawing parts
@@ -574,22 +580,37 @@ c_objects leanInc
 c_objects objcLean
   | ideil_native_window_o "ideil_native_window.m"  -- the window, its delegate, the event poll
   | ideil_native_view_o "ideil_native_view.m"  -- the view: its layer, size, mouse and wheel
-  | ideil_native_keys_o "ideil_native_keys.m"  -- keys and committed text (NSTextInputClient)
+  | ideil_native_keys_o "ideil_native_keys.m"  -- keys and modifier keys
+  -- committed and marked text, the candidate window's place (NSTextInputClient)
+  | ideil_native_mark_o "ideil_native_mark.m"
+  -- committed text: converted, its erase, its breaks, or refused with a beep
+  | ideil_native_commit_o "ideil_native_commit.m"
+  -- the text before the caret, the count rule and the rectangle the input method asks for
+  | ideil_native_doc_o "ideil_native_doc.m"
+  -- the input method's questions, answered from that text and the marked text
+  | ideil_native_answers_o "ideil_native_answers.m"
   | ideil_native_lean_o "ideil_native_lean.m"  -- the calls from Lean
   | ideil_native_image_o "ideil_native_image.m"  -- images decoded by ImageIO
   -- a test hook: real NSEvents posted to the native window
   | ideil_native_inject_o "ideil_native_inject.m"
+  -- a test hook: an input method's calls on the native view
+  | ideil_native_inject_ime_o "ideil_native_inject_ime.m"
+  -- a test hook: the document the input method sees and the refused commits, read back
+  | ideil_native_inject_doc_o "ideil_native_inject_doc.m"
+  -- a test hook: the test program's watch for its app coming in front
+  | ideil_native_activewatch_o "ideil_native_activewatch.m"
   -- the GUI's window, keys, poll and close on the native view
   | ideil_gui_nwin_o "ideil_gui_nwin.m"
   -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
   | ideil_gui_ninput_o "ideil_gui_ninput.m"
 
-/-- The native view's window, view, keys, queue, clock and image decoder in one static archive,
-linked into both GUI builds. -/
+/-- The native view's window, view, keys, text input, queue, clock and image decoder in one
+static archive, linked into both GUI builds. -/
 target ideil_native_a pkg : System.FilePath := do
   let os := #[← ideil_native_queue_o.fetch, ← ideil_native_clock_o.fetch,
     ← ideil_native_window_o.fetch, ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch,
-    ← ideil_native_image_o.fetch]
+    ← ideil_native_mark_o.fetch, ← ideil_native_text_o.fetch, ← ideil_native_doc_o.fetch,
+    ← ideil_native_answers_o.fetch, ← ideil_native_image_o.fetch, ← ideil_native_commit_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_native.a") os
 
 /-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
@@ -677,9 +698,12 @@ lean_exe «ideil-native-test» where
   root := `LeanTests.NativeView
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_native_queue_o, ideil_native_clock_o, ideil_native_window_o, ideil_native_view_o,
-    ideil_native_keys_o, ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o,
-    ideil_native_alone_o, ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o,
-    ideil_gui_refresh_o, ideil_gui_refreshtest_o]
+    ideil_native_keys_o, ideil_native_mark_o, ideil_native_commit_o, ideil_native_text_o,
+    ideil_native_doc_o, ideil_native_answers_o, ideil_native_lean_o, ideil_native_image_o,
+    ideil_native_inject_o, ideil_native_inject_ime_o, ideil_native_inject_doc_o,
+    ideil_native_activewatch_o, ideil_native_alone_o,
+    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o, ideil_gui_refresh_o,
+    ideil_gui_refreshtest_o]
   moreLinkArgs := run_io nativeLinkArgs
 
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that

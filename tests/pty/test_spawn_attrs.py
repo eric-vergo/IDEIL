@@ -19,6 +19,7 @@ under test, as `scripts/crashpad_off.py` does for the suites.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import ROOT  # noqa: E402
+from harness_py import ROOT, private_tmpdir  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import crashpad_off  # noqa: E402
@@ -72,8 +73,9 @@ class CrashPortsTest(unittest.TestCase):
         the deep-recursion fixture writes no dump into the reporter's folder; the engine aborting on
         the same fixture in its own process (embedded: no worker, so no reset), a direct child of
         this process, does (the control). The control is not an app (an aborting Python is, and
-        macOS shows a dialog for it) and the stand-in answers its crash, so it leaves no report."""
-        folder = tempfile.mkdtemp(prefix="ideil-crash-")
+        macOS shows a dialog for it) and the stand-in answers its crash, so it leaves no report.
+        The reporter's folder is made in the suite's private TMPDIR and removed at the end."""
+        folder = tempfile.mkdtemp(prefix="ideil-crash-", dir=private_tmpdir())
         c = CrashCatcher(folder)
         try:
             subprocess.run([ENGINE, "--engine", "embedded", "--diags", DEEP],
@@ -90,6 +92,7 @@ class CrashPortsTest(unittest.TestCase):
                              "dumps from IDEiL's children: %s" % os.listdir(folder))
         finally:
             c.close()
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 if __name__ == "__main__":

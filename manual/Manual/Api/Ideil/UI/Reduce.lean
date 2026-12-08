@@ -37,7 +37,31 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.scratchUnkept}
 
+{apiDecl Ideil.UI.State.scratchUnkeptWhy}
+
+{apiDecl Ideil.UI.State.quitKey}
+
+{apiDecl Ideil.UI.State.unsavedLabels}
+
+{apiDecl Ideil.UI.State.labelIn}
+
+{apiDecl Ideil.UI.State.quitItems}
+
 {apiDecl Ideil.UI.State.quitNames}
+
+{apiDecl Ideil.UI.State.quitNamedNow}
+
+{apiDecl Ideil.UI.State.namesInLine}
+
+{apiDecl Ideil.UI.State.listLines}
+
+{apiDecl Ideil.UI.Dialog.withListLead}
+
+{apiDecl Ideil.UI.State.quitKeysText}
+
+{apiDecl Ideil.UI.State.inputOnlyDialog}
+
+{apiDecl Ideil.UI.State.inputOnlyPrompt}
 
 {apiDecl Ideil.UI.State.quitPromptFor}
 

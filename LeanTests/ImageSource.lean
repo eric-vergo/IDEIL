@@ -8,6 +8,7 @@ import Ideil.UI.Update
 import Ideil.UI.App.Files
 import Ideil.UI.ImageManifest
 import Ideil.UI.Panel
+import LeanTests.Support.TempDir
 
 /-!
 # The source line of generated images
@@ -236,7 +237,7 @@ def run (check : Check) : IO Unit := do
   ck "manifest: nested past the reader's depth is invalid"
     (verdict (only [entry] ++ String.ofList (List.replicate 20 '[')) rel sha == .invalid)
   -- through the shell, on copies
-  let tmp : System.FilePath := s!"/tmp/ideil-image-source-{← IO.monoNanosNow}"
+  let tmp : System.FilePath := s!"/tmp/ideil-image-source-{← LeanTests.Support.uniqueTag}"
   let site := tmp / "site"
   IO.FS.createDirAll (site / "Example" / "Figures")
   IO.FS.writeFile (site / "manifest.json") manifest
@@ -505,7 +506,7 @@ def run (check : Check) : IO Unit := do
     (figurePageSlug "A.«b c»").length == "A._b_c_-".length + 12
   ck "figure page: its address is PILean's (the name, or the name made plain and its hash)" slugOk
     (figurePageSlug "A.«b c»")
-  let tmp : System.FilePath := s!"/tmp/ideil-image-standing-{← IO.monoNanosNow}"
+  let tmp : System.FilePath := s!"/tmp/ideil-image-standing-{← LeanTests.Support.uniqueTag}"
   let site := tmp / "site"
   IO.FS.createDirAll (site / "Example" / "Figures")
   IO.FS.writeFile (site / "manifest.json") manifest

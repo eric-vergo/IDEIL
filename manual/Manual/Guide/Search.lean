@@ -241,13 +241,48 @@ commands are {cmd}[Search: Toggle Match Case], {cmd}[Search: Toggle Whole Word] 
 tag := "replace-in-files"
 %%%
 
-{kbd}[Cmd-Shift-H] ({cmd}[Search: Replace in Files…]) asks for the query, if there is no search
-yet. It then asks for the replacement. Then it asks for confirmation in a dialog:
-`Replace 12 matches in 3 files?`. IDEiL changes open files in their tabs, as one undo step each.
-They stay unsaved until you save them. IDEiL rewrites the other files on disk directly, and keeps
-their line endings.
+{kbd}[Cmd-Shift-H] ({cmd}[Search: Replace in Files…]) first asks for the query. The box holds the
+one-line selection or the last query, selected, so you can keep it or type over it. The command then
+asks for the replacement. Then it asks for confirmation in a dialog:
+`Replace "needle" → "pin": 12 matches in 3 files?`. {kbd}[Enter] runs the selected button, which is
+*Replace* first. *Cancel* (or {kbd}[Esc]) closes the dialog and changes no file. The replacement can
+use `$1`, `$&` and `$$` when `.*` is on.
+
+IDEiL changes open files in their tabs, as one undo step each. They stay unsaved until you save
+them. IDEiL rewrites the other files on disk directly, and keeps their line endings. IDEiL does not
+change a file that is open in a read-only tab. The dialog counts the matches of such a file, and a
+second line names the file: `Not replaced (open read-only): 1 match in Notes.lean`. The button
+counts only the matches that IDEiL replaces.
+
+The message then counts the matches and the files that IDEiL changed:
+`Replaced 12 matches in 3 files`. Then the message names each file where IDEiL did not replace all
+the matches, with the reason. An example is `; not replaced: Notes.lean (read-only)`. When IDEiL
+replaced only some matches of a file, the message gives the count first:
+`Old.lean (1 of 2 matches: lines changed since the search)`. Then the search runs again.
+
+The reasons are these:
+
+* `read-only`: IDEiL cannot write the file.
+* `open read-only`: the file is open in a read-only tab.
+* `changed since the search`: no matched line is as the search found it.
+* `lines changed since the search`: some matched lines changed. IDEiL replaced the other matches.
+* `changed on disk`: a different program wrote the file during the replace.
+* `no longer there`: a program deleted the file after the search. IDEiL does not make it again.
+* `a link to nothing`: the file is now a symbolic link to a path that does not exist.
+* `outside the workspace`, `not readable` and `not written`.
+
+A file that is open in the two editor groups is one file. The dialog and the message count it and
+its matches one time. IDEiL replaces the text in the two tabs.
+
+The message names at most three files, and files that IDEiL partly replaced come first. Then it
+gives the number of the other files and of their matches, for example `, and 2 more (3 matches)`.
+Thus the matches replaced and the matches that the message names add up to the count of the dialog.
+Each name is the path in the folder. IDEiL cuts a name of more than 48 characters in the middle
+with `…`. A control character in a name shows as its picture, for example `␛` for ESC. The prompt
+and the dialog show the query and the replacement in the same way, cut past 60 characters.
 
 IDEiL writes a file only if its real path (every symbolic link resolved) is inside the folder. It
 checks this again directly before the write. Thus a link that changed after the search cannot send
-the replacement outside the folder. The search then runs again. The replacement can use `$1`, `$&`
-and `$$` when `.*` is on.
+the replacement outside the folder. IDEiL writes each file as a save does ({ref "saving"}[Saving]).
+IDEiL sees a change only between its read of the file and its write. Thus a program that still
+writes the file can lose its output ({ref "saving"}[Saving] tells how).

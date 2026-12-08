@@ -31,12 +31,14 @@ MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 
 # The fake viewer reports its jump and its close when the test says so (the files `go` and
 # `close` in its directory), not after fixed sleeps: on a loaded machine a message shown for
-# 0.5 s can come and go between two reads of the screen.
+# 0.5 s can come and go between two reads of the screen. It writes the address first and its
+# arguments last, each file whole under its final name (a rename), so a test that has seen
+# viewer-args.txt can read both.
 FAKE_VIEWER = """#!/bin/sh
 d="%s"
 read url
-echo "$@" > "$d/viewer-args.txt"
-echo "$url" > "$d/viewer-url.txt"
+echo "$url" > "$d/viewer-url.tmp" && mv "$d/viewer-url.tmp" "$d/viewer-url.txt"
+echo "$@" > "$d/viewer-args.tmp" && mv "$d/viewer-args.tmp" "$d/viewer-args.txt"
 while [ ! -e "$d/go" ]; do sleep 0.05; done
 printf 'jump\\t1\\tlean:decl/Test.thm_a\\t%%s\\t\\n' "$url"
 while [ ! -e "$d/lean" ]; do sleep 0.05; done

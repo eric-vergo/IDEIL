@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Build-time generator for Ideil/Core/CaseFold.lean: Unicode simple case folding.
+"""Build-time generator for Ideil/Core/CaseFold.lean (Unicode simple case folding) and
+Ideil/Core/CharClass.lean (the code points of two general categories classes).
 
     python3 -I scripts/gen-casefold.py > Ideil/Core/CaseFold.lean
+    python3 -I scripts/gen-casefold.py --classes > Ideil/Core/CharClass.lean
     python3 -I scripts/gen-casefold.py --check
 
 Simple case folding is the C and S statuses of CaseFolding.txt: one character to one character.
@@ -16,7 +18,9 @@ for example U+1E9E and U+1F88). No locale-dependent (Turkic) folding: U+0130 and
 they are. The folding is stored as runs `(first, last, stride, delta)`; the inverse (every source
 of a folded character) as two parallel sorted arrays; the characters the fold changes although they
 are lowercase (Unicode's `Lowercase` property, which smart case does not count as capitals) as
-ranges. `--check` exits 1 when the committed file
+ranges. The classes file holds, as ranges, the combining marks (general categories Mn and Me) and
+the code points that no font is expected to draw as themselves (Cn, unassigned and noncharacters,
+and Co, private use). `--check` exits 1 when a committed file
 differs from what this script would write; the generator's own self-check runs on every call. A
 developer tool, never shipped in the app. Python because it reads the interpreter's Unicode data
 and writes text, and the standard library does that without a build step.
@@ -30,6 +34,8 @@ UNICODE_VERSION = "15.0.0"
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Ideil", "Core",
                    "CaseFold.lean")
+CLASSES_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Ideil", "Core",
+                           "CharClass.lean")
 
 
 def simple_fold(c):
@@ -288,6 +294,141 @@ end Ideil.Core.CaseFold
     return "\n".join(out)
 
 
+def class_ranges(cats):
+    """The ranges `(first, last)` of consecutive code points whose general category is in `cats`
+    (surrogates excluded: no Lean character is one)."""
+    out = []
+    for v in range(0x110000):
+        if 0xD800 <= v <= 0xDFFF or unicodedata.category(chr(v)) not in cats:
+            continue
+        if out and out[-1][1] == v - 1:
+            out[-1] = (out[-1][0], v)
+        else:
+            out.append((v, v))
+    return out
+
+
+def classes_self_check(marks, unassigned):
+    """Exit with a message unless the classes have the known members right."""
+    def has(rs, v):
+        """Whether the code point `v` is in one of the ranges `rs`."""
+        return any(a <= v <= b for a, b in rs)
+    for v in (0x300, 0x301, 0x36F, 0x20DD, 0x941, 0x11D45, 0xE0100, 0x1AB0):
+        if not has(marks, v):
+            raise SystemExit("gen-casefold: U+%04X must be a combining mark" % v)
+    for v in (0x41, 0xE9, 0x2800, 0x903):
+        if has(marks, v):
+            raise SystemExit("gen-casefold: U+%04X must not be a combining mark" % v)
+    for v in (0x378, 0xE000, 0xF8FF, 0xFDD0, 0xFFFE, 0xFFFF, 0xF0000, 0x10FFFF, 0x1FFFE):
+        if not has(unassigned, v):
+            raise SystemExit("gen-casefold: U+%04X must be unassigned or private use" % v)
+    for v in (0x41, 0xE9, 0x2800, 0xFFFD, 0x1F600):
+        if has(unassigned, v):
+            raise SystemExit("gen-casefold: U+%04X is assigned" % v)
+
+
+CLASSES_TEMPLATE = """\
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
+/-!
+# Two classes of Unicode code points (generated; do not edit)
+
+`python3 -I scripts/gen-casefold.py --classes` generates this file from Unicode %s (the data of
+the Python interpreter that ran it). `python3 -I scripts/gen-casefold.py --check` makes sure that
+this file is current.
+
+* `isMark`: a combining mark, general category Mn (nonspacing) or Me (enclosing): %d code points
+  in %d ranges. A mark is drawn on the character before it, so two marks in a row, or a mark that
+  a display drops, can make two names look the same.
+* `isUnassignedOrPrivate`: general category Cn (unassigned code points and the noncharacters) or
+  Co (private use): %d code points in %d ranges. No font is expected to draw such a
+  code point as itself: a display shows a placeholder, a `?` or nothing.
+
+Each function does a binary search of its ranges, with no allocation, and ASCII takes a fast path.
+-/
+
+namespace Ideil.Core.CharClass
+
+/-- The first code point of each range of combining marks, in increasing order. -/
+private def markFirst : Array Nat := #[
+%s]
+
+/-- The last code point of each range of combining marks. -/
+private def markLast : Array Nat := #[
+%s]
+
+/-- The first code point of each range of unassigned or private-use code points, in order. -/
+private def openFirst : Array Nat := #[
+%s]
+
+/-- The last code point of each range of unassigned or private-use code points. -/
+private def openLast : Array Nat := #[
+%s]
+
+/-- The index of the last range of `firsts` whose first code point is at most `v` (`lo` if there
+is none). The function does a binary search over `[lo, hi)`, and `fuel` limits the steps. -/
+private def findRange (firsts : Array Nat) (v : Nat) (lo hi : Nat) : Nat → Nat
+  | 0 => lo
+  | fuel + 1 =>
+    if lo + 1 ≥ hi then lo
+    else
+      let mid := (lo + hi) / 2
+      if firsts[mid]! ≤ v then findRange firsts v mid hi fuel else findRange firsts v lo mid fuel
+
+/-- True if `v` is in one of the ranges `firsts[i]`–`lasts[i]`. -/
+private def inRanges (firsts lasts : Array Nat) (v : Nat) : Bool :=
+  let i := findRange firsts v 0 firsts.size 16
+  firsts[i]! ≤ v && v ≤ lasts[i]!
+
+/-- True if `c` is a combining mark: general category Mn or Me of Unicode %s. -/
+def isMark (c : Char) : Bool :=
+  c.val.toNat ≥ 0x300 && inRanges markFirst markLast c.val.toNat
+
+/-- True if `c` is unassigned in Unicode %s, a noncharacter (general category Cn) or a
+private-use code point (Co). -/
+def isUnassignedOrPrivate (c : Char) : Bool :=
+  c.val.toNat ≥ 0x378 && inRanges openFirst openLast c.val.toNat
+
+end Ideil.Core.CharClass
+"""
+
+
+def generate_classes():
+    """The full text of the Lean source file of the classes."""
+    marks = class_ranges({"Mn", "Me"})
+    unassigned = class_ranges({"Cn", "Co"})
+    classes_self_check(marks, unassigned)
+    if marks[0][0] < 0x300 or unassigned[0][0] < 0x378:
+        raise SystemExit("gen-casefold: a class starts below its fast path in CharClass.lean")
+    if max(len(marks), len(unassigned)) >= 1 << 15:
+        raise SystemExit("gen-casefold: a class outgrew the search fuel in CharClass.lean")
+    v = unicodedata.unidata_version
+    size = lambda rs: sum(b - a + 1 for a, b in rs)
+    return CLASSES_TEMPLATE % (v, size(marks), len(marks), size(unassigned), len(unassigned),
+                               hexes([a for a, _ in marks]), hexes([b for _, b in marks]),
+                               hexes([a for a, _ in unassigned]),
+                               hexes([b for _, b in unassigned]), v, v)
+
+
+def check_file(path, want, how):
+    """0 when the file at `path` holds `want`, else 1 with a message naming `how` to regenerate."""
+    name = os.path.relpath(path, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    try:
+        with open(path, encoding="utf-8") as f:
+            have = f.read()
+    except OSError as e:
+        print("casefold-sync: cannot read %s: %s" % (name, e), file=sys.stderr)
+        return 1
+    if have != want:
+        print("casefold-sync: %s is stale; regenerate with\n  %s" % (name, how), file=sys.stderr)
+        return 1
+    print("casefold-sync: %s up to date (Unicode %s)" % (name, unicodedata.unidata_version))
+    return 0
+
+
 def main(argv):
     """Command-line entry: write the Lean file to stdout, or with `--check` compare it with the
     committed one; returns the exit status (0 ok, 1 stale, 2 usage or an interpreter whose Unicode
@@ -300,23 +441,16 @@ def main(argv):
               file=sys.stderr)
         return 2
     if len(argv) == 2 and argv[1] == "--check":
-        want = generate()
-        try:
-            with open(OUT, encoding="utf-8") as f:
-                have = f.read()
-        except OSError as e:
-            print("casefold-sync: cannot read %s: %s" % (OUT, e), file=sys.stderr)
-            return 1
-        if have != want:
-            print("casefold-sync: Ideil/Core/CaseFold.lean is stale; regenerate with\n"
-                  "  python3 -I scripts/gen-casefold.py > Ideil/Core/CaseFold.lean",
-                  file=sys.stderr)
-            return 1
-        print("casefold-sync: Ideil/Core/CaseFold.lean up to date (Unicode %s)"
-              % unicodedata.unidata_version)
-        return 0
+        a = check_file(OUT, generate(),
+                       "python3 -I scripts/gen-casefold.py > Ideil/Core/CaseFold.lean")
+        b = check_file(CLASSES_OUT, generate_classes(),
+                       "python3 -I scripts/gen-casefold.py --classes > Ideil/Core/CharClass.lean")
+        return max(a, b)
     if len(argv) == 1:
         sys.stdout.write(generate())
+        return 0
+    if len(argv) == 2 and argv[1] == "--classes":
+        sys.stdout.write(generate_classes())
         return 0
     print(__doc__, file=sys.stderr)
     return 2

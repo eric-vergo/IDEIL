@@ -51,6 +51,8 @@ tag := "api-Ideil.Rt.CheckedWrite-defs"
 
 {apiDecl Ideil.Rt.IO.observe}
 
+{apiDecl Ideil.Rt.IO.linkRefusal}
+
 {apiDecl Ideil.Rt.IO.refusedText}
 
 {apiDecl Ideil.Rt.IO.writeChecked}

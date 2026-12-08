@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 import Lake.Build.Trace
+import LeanTests.Initializers
 
 /-!
 # Docstring coverage check
@@ -307,13 +308,6 @@ def unbuiltLine (l : Loaded) (f : String) : String :=
     s!"{f}: doc: stale .olean (the file changed after its last build; build a target that \
       imports it: `lake build`, `lake build ideil-gui-test`, …)"
   else s!"{f}: doc: not built, cannot be checked (lake build)"
-
-/-- `enableInitializersExecution`, which importing with the extensions loaded needs (the
-instance attribute's state is one of them); unsafe because an initializer can run anything. -/
-unsafe def enableInitsUnsafe : IO Unit := enableInitializersExecution
-
-@[implemented_by enableInitsUnsafe, inherit_doc enableInitsUnsafe]
-opaque enableInits : IO Unit
 
 /-- One entry as a line of `--tsv` output (tab-separated; `-` for no naming problem). -/
 def Entry.row (f : String) (e : Entry) : String :=

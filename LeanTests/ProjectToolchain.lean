@@ -39,9 +39,12 @@ open Ideil.Project LeanTests.Support
 /-- Whether `s` contains `t`. -/
 def has (s t : String) : Bool := (s.splitOn t).length > 1
 
-/-- Run `cmd args` (a system tool: `mkfifo`, `ln`), ignoring its output. -/
-def sh (cmd : String) (args : Array String) : IO Unit :=
-  discard <| Ideil.Rt.IO.runUngated { cmd, args } (some 10000)
+/-- Run `cmd args` (a system tool: `mkfifo`, `ln`), ignoring its output; it throws when the command
+did not answer within 10 s, so the unit fails instead of checking an unfinished fixture. -/
+def sh (cmd : String) (args : Array String) : IO Unit := do
+  let some _ ← Ideil.Rt.IO.runUngated { cmd, args } (some 10000)
+    | throw (IO.userError s!"{cmd} {args}: the command did not answer within 10 s")
+  pure ()
 
 /-- `act`'s result and how long it took, in milliseconds. -/
 def timed {α : Type} (act : IO α) : IO (α × Nat) := do
@@ -234,10 +237,13 @@ def realPath (check : Check) : IO Unit := do
 /-! ## The server: where, with what, and Lake -/
 
 /-- The value `var` has in the environment a child gets with the overrides `env` (`/usr/bin/env`
-run with them); `none` when it is unset there. -/
-def childSees (env : Array (String × Option String)) (var : String) : IO (Option String) := do
+run with them): `some none` when it is unset there, `none` when `env` did not answer within its
+10 s limit, which no check reads as "unset". -/
+def childSees (env : Array (String × Option String)) (var : String) :
+    IO (Option (Option String)) := do
   let some o ← Ideil.Rt.IO.runUngated { cmd := "/usr/bin/env", env } (some 10000) | return none
-  return (o.stdout.splitOn "\n").findSome? fun l => (l.dropPrefix? s!"{var}=").map (·.toString)
+  return some <|
+    (o.stdout.splitOn "\n").findSome? fun l => (l.dropPrefix? s!"{var}=").map (·.toString)
 
 /-- Working directories, environments, `lakeFor`, IDEiL's `lean`, the warning. -/
 def server (check : Check) : IO Unit := do
@@ -258,9 +264,9 @@ def server (check : Check) : IO Unit := do
     (toolchainEnvFor "/e/toolchains/x/bin/lean" == toolchainEnv "/e/toolchains/x") ""
   let se := serverEnv "/e/toolchains/x/bin/lean" #[("LEAN_PATH", some "/p/lib")]
   check "server env: a child sees Lake's search path and the toolchain's root"
-    ((← childSees se "LEAN_PATH") == some "/p/lib" &&
-     (← childSees se "LEAN_SYSROOT") == some "/e/toolchains/x" &&
-     (← childSees se "LEAN_WORKER_PATH") == none && (← childSees se "LAKE") == none) ""
+    ((← childSees se "LEAN_PATH") == some (some "/p/lib") &&
+     (← childSees se "LEAN_SYSROOT") == some (some "/e/toolchains/x") &&
+     (← childSees se "LEAN_WORKER_PATH") == some none && (← childSees se "LAKE") == some none) ""
   -- Lake refuses every workspace whose toolchain cannot be used
   let bad : List (String × Workspace) :=
     [("not installed", ws (some "leanprover/lean4:v4.99.0")), ("empty", ws (some "")),

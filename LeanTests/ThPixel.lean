@@ -31,7 +31,7 @@ pixel chrome
 namespace ThPixel
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 open ThDesigner (runJobs ted cacheOf)
 
 /-! ## Driving the designer in the GUI -/
@@ -355,7 +355,8 @@ def runTiming (ck : Check) : IO Unit := do
   let frame (i : Nat) : Nat :=
     let s := at_ i
     (PxFrame.screen s (render s s.cols s.rows)).chrome.size
-  let measure : IO (Float × Array (Float × Float)) := ThProv.withTimingLock (owner :=
+  let measure : IO (Float × Array (LeanTests.Support.Span × LeanTests.Support.Span)) :=
+    ThProv.withTimingLock (owner :=
       "(LeanTests/ThPixel.lean timing)") do
     let _ ← ThProv.timeRuns 5 nudge
     let a ← ThProv.timeRuns 40 nudge
@@ -372,8 +373,10 @@ def runTiming (ck : Check) : IO Unit := do
     return (load, #[ThProv.stats a, ThProv.stats b, ThProv.stats c, ThProv.stats d] ++ ps)
   let (load, r) ← measure
   let pairs := ((cacheOf s0).pairs.map (·.size)).getD 0
-  let f (i : Nat) : String := let (a, b) := r.getD i (0, 0); s!"{a} / {b} ms"
-  IO.println s!"timing (GUI, 1440 × 900, median / p95): seed nudge (re-score of {pairs} \
+  let f (i : Nat) : LeanTests.Support.Note :=
+    let (a, b) := r.getD i (.zero, .zero); note!"{a.msFloatText} / {b.msFloatText} ms"
+  LeanTests.Support.say
+    note!"timing (GUI, 1440 × 900, median / p95): seed nudge (re-score of {pairs} \
     pairs) {f 0}; reach {f 1}; designer pixel ops per pointer move {f 2}; whole frame with the \
     designer {f 3}; of the pixel ops: header {f 4}, list {f 5}, tray {f 6}, hint {f 7}, preview \
     layer {f 8} (load {load})"

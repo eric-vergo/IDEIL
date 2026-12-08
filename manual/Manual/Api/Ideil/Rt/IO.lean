@@ -23,7 +23,7 @@ shortTitle := "Rt.IO"
 {ref "arch-rt"}[The Runtime Layer]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.OwnSource"}[Links into IDEiL's own source]:
-`resolve_within`; {ref "proved-IdeilProofs.Project.Recovery"}[Recovery copy places]: `dir_some`;
+`resolve_within`; {ref "proved-IdeilProofs.Project.Recovery"}[Recovery copy places]: `root_some`;
 {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]: `walkEntry_descend`,
 `walkEntry_follow`, `walkEntry_list`
 
@@ -250,6 +250,8 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.runUngated}
 
 {apiDecl Ideil.Rt.IO.pgrepCmd}
+
+{apiDecl Ideil.Rt.IO.descendants?}
 
 {apiDecl Ideil.Rt.IO.descendants}
 

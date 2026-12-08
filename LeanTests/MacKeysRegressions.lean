@@ -93,8 +93,8 @@ def run (check : Check) : IO Unit := do
        log1.contains "deco clear" && !log1.any (·.startsWith edgeCol))
          s!"{sb.x} {sb.w} {sb.h} / {log0.filter (·.startsWith "deco")} / \
            {log1.filter (·.startsWith "deco")}"
-    -- the quit prompt names the dirty files (two, then a count) and Ctrl-S saves all;
-    -- the GUI on macOS names Cmd keys
+    -- the quit prompt names the dirty files (all of them when two, else how many: the dialog lists
+    -- each) and Ctrl-S saves all; the GUI on macOS names Cmd keys
     let mk (n : String) : EditorDoc :=
       { doc := { path := tmp / n, dirty := true }, buf := Buffer.ofString "x" }
     let qs : State := { docs := #[mk "a.lean", mk "b.lean", mk "c.lean", mk "d.lean"], cols := 120,
@@ -102,16 +102,18 @@ def run (check : Check) : IO Unit := do
     let (q1, _) := update qs (.key (.ctrl 'q') { ctrl := true })
     check "quit prompt names the files"
       (q1.mode == .confirmQuit && q1.message ==
-        "Unsaved changes in a.lean, b.lean (+2). Ctrl-Q again discards, Ctrl-S saves all, Esc \
-          cancels") q1.message
+        "Unsaved changes in 4 items, listed in the dialog. Ctrl-S saves all, Tab and Enter \
+          discard, Esc cancels" &&
+        (q1.dialog?.map (·.body)) == some #["Unsaved changes in these 4 items:", "  a.lean",
+          "  b.lean", "  c.lean", "  d.lean"]) s!"{q1.message} {(q1.dialog?.map (·.body))}"
     let (q2, c2) := update q1 (.key (.ctrl 's') { ctrl := true })
-    check "Ctrl-S in the quit prompt saves all" (q2.mode == .normal && c2 == #[.saveAll])
-      s!"{repr c2}"
+    check "Ctrl-S in the quit prompt saves all, then quits when each save succeeded"
+      (q2.mode == .normal && c2 == #[.saveAll, .quitIfSaved]) s!"{repr c2}"
     let gq := (update { qs with isGui := true } (.key (.ctrl 'q') { ctrl := true })).1
     let gw := (update { qs with isGui := true } (.key (.ctrl 'w') { ctrl := true })).1
     let want (k : String) := if System.Platform.isOSX then s!"Cmd-{k}" else s!"Ctrl-{k}"
     check "GUI prompts name Cmd keys on macOS"
-      ((gq.message.splitOn s!"{want "Q"} again discards, {want "S"} saves all").length == 2 &&
+      ((gq.message.splitOn s!"{want "S"} saves all, Tab and Enter discard").length == 2 &&
        (gw.message.splitOn s!"{want "W"} again closes").length == 2 &&
        (State.changedOnDiskMessage { qs with isGui := true }).startsWith
          s!"File changed on disk since it was opened. {want "S"} again")

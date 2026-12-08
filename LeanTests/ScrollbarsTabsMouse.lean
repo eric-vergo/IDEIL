@@ -61,9 +61,9 @@ private def dialogButtonCell (s : State) (i : Nat) : Nat × Nat :=
 def scrollText : String :=
     "\n".intercalate ((List.range 200).map fun i => s!"def x{i + 1} : Nat := {i + 1}") ++ "\n"
 
-/-- The tree root's listing in the GUI script's work directory (gui-drive's `gui.log` included). -/
+/-- The tree root's listing in the GUI script's work directory (gui-drive keeps its log outside). -/
 def workEntries : Array (String × Bool) :=
-  #[("gui.log", false), ("ok.lean", false), ("scroll.lean", false), ("type_error.lean", false),
+  #[("ok.lean", false), ("scroll.lean", false), ("type_error.lean", false),
     ("very_long_tab_name_number_1.lean", false), ("very_long_tab_name_number_2.lean", false),
     ("very_long_tab_name_number_3.lean", false)]
 
@@ -486,7 +486,7 @@ private def part3 (check : Check) : IO Unit := do
         { kind := .press, button := .left, col := lT.breadcrumbs.x + 2, row := lT.breadcrumbs.y }]
   check "breadcrumbs: the file segment opens the file menu with the siblings"
       (menuTitles gC ==
-        some ["Reveal in Sidebar", "Copy Path", "gui.log", "ok.lean", "type_error.lean",
+        some ["Reveal in Sidebar", "Copy Path", "ok.lean", "type_error.lean",
           "very_long_tab_name_number_1.lean", "very_long_tab_name_number_2.lean",
           "very_long_tab_name_number_3.lean"]) s!"{menuTitles gC}"
   let (gC2, cC2) := evs gC (click (menuCell gC "ok.lean").1 (menuCell gC "ok.lean").2)
@@ -772,7 +772,7 @@ private def part6 (check : Check) : IO Unit := do
   -- the breadcrumbs' file segment
   let crumbX := lx.breadcrumbs.x + 2
   let (x7, _) := evs x6 (click crumbX lx.breadcrumbs.y)
-  check "script: the crumb menu lists the siblings" ((menuTitles x7).map (·.length) == some 8)
+  check "script: the crumb menu lists the siblings" ((menuTitles x7).map (·.length) == some 7)
       s!"{menuTitles x7}"
   let okCell := menuCell x7 "ok.lean"
   let (x8, _) := evs x7 (click okCell.1 okCell.2)

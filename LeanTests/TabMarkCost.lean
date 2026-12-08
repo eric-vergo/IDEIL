@@ -45,9 +45,9 @@ def passed (s : State) : Nat :=
 /-- How often one measurement derives the window's marks. -/
 def reps : Nat := 200
 
-/-- The median time (ns) of deriving every mark of `s` `reps` times, over 31 measurements, and
-whether every tab showed the double tick each time. -/
-def cost (s : State) : IO (Nat × Bool) := do
+/-- The median time of deriving every mark of `s` `reps` times, over 31 measurements, and whether
+every tab showed the double tick each time. -/
+def cost (s : State) : IO (LeanTests.Support.Span × Bool) := do
   let ok ← IO.mkRef true
   let t ← LargeFileKeys.medianTime 31 do
     let mut n := 0
@@ -59,16 +59,18 @@ def cost (s : State) : IO (Nat × Bool) := do
 def timing (check : Check) : IO Unit := do
   let small := window 20 10
   let big := window 20 100000
-  let (ok, detail) ← LargeFileKeys.twice do
+  let m ← LeanTests.Support.measureTwice do
     let (a, okA) ← cost small
     let (b, okB) ← cost big
     -- (20 µs for the timer and the scheduler over one measurement of `reps` drawings)
-    return (okA && okB && b ≤ 4 * a + 20000,
-      s!"{a / reps} ns per drawing of 20 marks with 10-line tabs, {b / reps} ns with \
-        100,000-line tabs{if okA && okB then "" else "; a tab did not show the double tick"}")
-  IO.println s!"timing tab marks: {detail}"
-  check "tab marks: deriving the marks of a 20-tab window reads no tab's text: with tabs of \
-      100,000 lines at most 4 × the time with tabs of 10 lines"
-    ok detail
+    return { bounds := #[("tab marks: deriving the marks of a 20-tab window reads no tab's text: \
+               with tabs of 100,000 lines at most 4 × the time with tabs of 10 lines", b,
+               4 * a + .ofUs 20)]
+             states := #[("tab marks: every tab of the 20-tab windows shows the double tick",
+               okA && okB)]
+             detail := note!"{(a / reps).nsText} ns per drawing of 20 marks with 10-line tabs, \
+               {(b / reps).nsText} ns with 100,000-line tabs" }
+  LeanTests.Support.say note!"timing tab marks: {m.detail}"
+  m.report check
 
 end TabMarkCost

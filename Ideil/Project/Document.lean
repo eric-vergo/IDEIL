@@ -78,7 +78,8 @@ def isFilePath (p : System.FilePath) : Bool :=
 is what `d` recorded at the load or the last save (`Document.recorded`). An answer of Overwrite
 gives the file that the conflict found (`Recorded.ofFound`). These rules apply:
 
-* when nothing is at the path, the file is created;
+* when nothing is at the path, the file is created (with `create := false`, it is
+  `changedOnDisk .absent` instead, and nothing is written);
 * when the recorded file is there, it is replaced;
 * any other file there is `changedOnDisk`, and nothing is written.
 
@@ -89,13 +90,14 @@ It throws, and writes nothing, in these cases:
 * a document that failed to load;
 * a path that holds no regular file (a folder, a dangling link), or a file that `writeChecked`
   refuses to write. -/
-def save (d : Document) (b : Buffer) (recorded : Recorded := d.recorded) : IO SaveResult := do
+def save (d : Document) (b : Buffer) (recorded : Recorded := d.recorded) (create : Bool := true) :
+    IO SaveResult := do
   unless isFilePath d.path do
     throw (IO.userError s!"{d.displayName} is not a file; nothing was written")
   if let some e := d.loadError then
     throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
   let bytes := (fromLf d.crlf (serialize b d.finalNewline)).toUTF8
-  match ← Ideil.Rt.IO.writeChecked d.path bytes recorded with
+  match ← Ideil.Rt.IO.writeChecked d.path bytes recorded create with
   | .written id => return .saved ({ d with existed := true, dirty := false }.withFile id)
   | .conflict found => return .changedOnDisk found
   | .refused why => throw (IO.userError s!"{d.displayName} {why}; nothing was written")

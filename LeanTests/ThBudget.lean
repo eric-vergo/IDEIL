@@ -19,7 +19,7 @@ pointer move adds 0.5 ms; measured at 1440 × 900 and 2560 × 1440 points.
 namespace ThBudget
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 open ThDesigner (ted cacheOf)
 open ThPixel (openAt feedG)
 
@@ -158,19 +158,20 @@ def breakdown (_ck : Check) : IO Unit := do
       n + (ThemeRecipe.seedRgb e1.r e1.m sd t sfs).r.toNat
     let st1 ← ThProv.timeRuns 20 sfOnly
     let st2 ← ThProv.timeRuns 20 seedOnly
-    IO.println s!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
-      surfacesOf all {ThProv.stats st1}; seed solves {ThProv.stats st2}"
+    LeanTests.Support.say
+      note!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
+      surfacesOf all {ThProv.statsText st1}; seed solves {ThProv.statsText st2}"
     IO.println s!"breakdown {w} × {h} (median / p95 ms, load {load}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, scene {fr.cols} × {fr.rows}, \
       {fr.chrome.size} ops):"
-    for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
+    for (n, (a, b)) in r do LeanTests.Support.say note!"  {n}: {a.msFloatText} / {b.msFloatText}"
 
 end ThBudget
 
 namespace ThBudget
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 open ThDesigner (ted cacheOf feed)
 
 /-- The cost of each part of the Check page's `↓` and `f` in pixels at 1440 × 900, printed
@@ -217,43 +218,42 @@ def checkBreakdown (_ck : Check) : IO Unit := do
   IO.println s!"check breakdown 1440 × 900 (median / p95 ms, load {load}; ↓ to scene \
     {(ted afterUpd).scene.key}, reach changed \
     {((cacheOf afterUpd).reach.map (·.1.sel)) != ((cacheOf px).reach.map (·.1.sel))}):"
-  for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
+  for (n, (a, b)) in r do LeanTests.Support.say note!"  {n}: {a.msFloatText} / {b.msFloatText}"
 
 end ThBudget
 
 namespace ThBudget
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 open ThDesigner (ted cacheOf feed)
 open ThPixel (openAt feedG)
 
-/-- One measured row: its name, its budget (p95, ms) and the samples. -/
+/-- One measured row: its name, its budget (p95) and the samples. -/
 structure Row where
   /-- What is measured. -/
   name : String
-  /-- The budget of its p95, in ms. -/
-  budget : Float
-  /-- The samples, in ms. -/
-  samples : Array Float
+  /-- The budget of its p95. -/
+  budget : LeanTests.Support.Span
+  /-- The samples. -/
+  samples : Array LeanTests.Support.Span
 
 /-- The differences `f i - g i` in ms of `n` pairs, each pair timed back to back (`f` first on even
 `i`, `g` first on odd `i`, so neither always runs on a warmer cache): a cost that `f` adds to `g`,
 measured so that the machine's load drifting between two separate series does not enter it. A
 negative difference counts as 0. -/
-def pairedDiffs (n : Nat) (f g : Nat → Nat) : IO (Array Float) := do
-  let mut out : Array Float := #[]
+def pairedDiffs (n : Nat) (f g : Nat → Nat) : IO (Array LeanTests.Support.Span) := do
+  let mut out : Array LeanTests.Support.Span := #[]
   let mut sink := 0
   for i in [0:n] do
-    let time (h : Nat → Nat) : IO (Float × Nat) := do
-      let t0 ← IO.monoNanosNow
-      let v := h i
-      let t1 ← IO.monoNanosNow
-      return ((t1 - t0).toFloat / 1e6, v)
+    let time (h : Nat → Nat) : IO (LeanTests.Support.Span × Nat) := do
+      let (v, t) ← LeanTests.Support.timeOfPure fun _ => h i
+      return (t, v)
     let ((a, va), (b, vb)) ← if i % 2 == 0 then do let a ← time f; let b ← time g; pure (a, b)
       else do let b ← time g; let a ← time f; pure (a, b)
     sink := sink + va + vb
-    out := out.push (if a > b then a - b else 0)
+    -- (a span less a longer one is no time: a negative difference counts as 0)
+    out := out.push (a - b)
   if sink == 0xFFFFFFFFFFFF then IO.println ""
   return out
 
@@ -373,50 +373,56 @@ def timing (ck : Check) : IO Unit := do
     let (load', r) ← ThProv.withTimingLock (owner := "LeanTests/ThBudget.lean timing") do
       let _ ← ThProv.timeRuns 5 (nudge s0)
       let mut out : Array Row := #[]
-      out := out.push ⟨"seed nudge, one preview", 4, ← ThProv.timeRuns 40 (nudge s0)⟩
-      out := out.push ⟨"seed nudge, Pair view", 4, ← ThProv.timeRuns 30 (nudge two)⟩
-      out := out.push ⟨"light background, one preview", 4, ← ThProv.timeRuns 30 (bgEdit lightOne)⟩
-      out := out.push ⟨"light background, Pair view", 4, ← ThProv.timeRuns 30 (bgEdit lightTwo)⟩
-      out := out.push ⟨"probes on a value-key change (the step: the map job decodes)", 4,
+      out := out.push ⟨"seed nudge, one preview", .ofMs 4, ← ThProv.timeRuns 40 (nudge s0)⟩
+      out := out.push ⟨"seed nudge, Pair view", .ofMs 4, ← ThProv.timeRuns 30 (nudge two)⟩
+      out := out.push ⟨"light background, one preview", .ofMs 4,
+        ← ThProv.timeRuns 30 (bgEdit lightOne)⟩
+      out := out.push ⟨"light background, Pair view", .ofMs 4,
+        ← ThProv.timeRuns 30 (bgEdit lightTwo)⟩
+      out := out.push ⟨"probes on a value-key change (the step: the map job decodes)", .ofMs 4,
         ← ThProv.timeRuns 30 probes⟩
-      out := out.push ⟨"reach", 4, ← ThProv.timeRuns 40 reach⟩
-      out := out.push ⟨"live resize, one preview", 4, ← ThProv.timeRuns 30 (live s0)⟩
-      out := out.push ⟨"live resize, Pair view", 4, ← ThProv.timeRuns 30 (live two)⟩
+      out := out.push ⟨"reach", .ofMs 4, ← ThProv.timeRuns 40 reach⟩
+      out := out.push ⟨"live resize, one preview", .ofMs 4, ← ThProv.timeRuns 30 (live s0)⟩
+      out := out.push ⟨"live resize, Pair view", .ofMs 4, ← ThProv.timeRuns 30 (live two)⟩
       -- the pointer move: the frame with the preview less the one without, each pair taken back
       -- to back at the same pointer (so a burst of load meets both), the median of 160 pairs
-      out := out.push ⟨"embed added to a pointer move (median)", 0.5,
+      out := out.push ⟨"embed added to a pointer move (median)", .ofUs 500,
         #[(ThProv.stats (← pairedDiffs 160 frame bare)).1]⟩
-      out := out.push ⟨"Check ↓ to a scene shown before", 4,
+      out := out.push ⟨"Check ↓ to a scene shown before", .ofMs 4,
         ← ThProv.timeRuns 20 (step at0 [.key .down])⟩
-      out := out.push ⟨"Check f in a scene shown before", 4,
+      out := out.push ⟨"Check f in a scene shown before", .ofMs 4,
         ← ThProv.timeRuns 20 (step at0 [.key (.char 'f')])⟩
-      out := out.push ⟨"Check ↓ to a scene not shown yet", 10,
+      out := out.push ⟨"Check ↓ to a scene not shown yet", .ofMs 10,
         ← ThProv.timeRuns 20 (step (fresh.selectCheck 0) [.key .down])⟩
-      out := out.push ⟨"m (the other mode made): the key", 4,
+      out := out.push ⟨"m (the other mode made): the key", .ofMs 4,
         ← ThProv.timeRuns 20 (step k0 (key 'm'))⟩
-      out := out.push ⟨"m: the recipe job's answer", 4, ← ThProv.timeRuns 20 mWork⟩
-      out := out.push ⟨"m: the map job's answer", 4, ← ThProv.timeRuns 20 mMap⟩
-      out := out.push ⟨"z after m", 4, ← ThProv.timeRuns 20 (step afterM (key 'z'))⟩
-      out := out.push ⟨"z after m: the map job's answer", 4, ← ThProv.timeRuns 20 zMap⟩
-      out := out.push ⟨"o: the key", 4, ← ThProv.timeRuns 20 (step afterM (key 'o'))⟩
-      out := out.push ⟨"o: the recipe job's answer", 4, ← ThProv.timeRuns 20 oWork⟩
-      out := out.push ⟨"C: the key", 4, ← ThProv.timeRuns 20 (step k0 (key 'C'))⟩
-      out := out.push ⟨"C: the recipe job's answer", 4, ← ThProv.timeRuns 20 cWork⟩
-      out := out.push ⟨"M: the key", 4, ← ThProv.timeRuns 20 (step k0 (key 'M'))⟩
-      out := out.push ⟨"M: the recipe job's answer", 4, ← ThProv.timeRuns 20 fWork⟩
-      out := out.push ⟨"s to a scene not shown yet", 4, ← ThProv.timeRuns 20 (step k0 (key 's'))⟩
-      out := out.push ⟨"s: the map job's answer", 4, ← ThProv.timeRuns 20 sMap⟩
+      out := out.push ⟨"m: the recipe job's answer", .ofMs 4, ← ThProv.timeRuns 20 mWork⟩
+      out := out.push ⟨"m: the map job's answer", .ofMs 4, ← ThProv.timeRuns 20 mMap⟩
+      out := out.push ⟨"z after m", .ofMs 4, ← ThProv.timeRuns 20 (step afterM (key 'z'))⟩
+      out := out.push ⟨"z after m: the map job's answer", .ofMs 4, ← ThProv.timeRuns 20 zMap⟩
+      out := out.push ⟨"o: the key", .ofMs 4, ← ThProv.timeRuns 20 (step afterM (key 'o'))⟩
+      out := out.push ⟨"o: the recipe job's answer", .ofMs 4, ← ThProv.timeRuns 20 oWork⟩
+      out := out.push ⟨"C: the key", .ofMs 4, ← ThProv.timeRuns 20 (step k0 (key 'C'))⟩
+      out := out.push ⟨"C: the recipe job's answer", .ofMs 4, ← ThProv.timeRuns 20 cWork⟩
+      out := out.push ⟨"M: the key", .ofMs 4, ← ThProv.timeRuns 20 (step k0 (key 'M'))⟩
+      out := out.push ⟨"M: the recipe job's answer", .ofMs 4, ← ThProv.timeRuns 20 fWork⟩
+      out := out.push ⟨"s to a scene not shown yet", .ofMs 4,
+        ← ThProv.timeRuns 20 (step k0 (key 's'))⟩
+      out := out.push ⟨"s: the map job's answer", .ofMs 4, ← ThProv.timeRuns 20 sMap⟩
       return (← ThProv.loadAvg, out)
     load := max load load'
     rows := rows ++ r.map fun x => (w, h, x)
-  let mut over : Array String := #[]
+  -- each row's p95 against its budget
+  let mut bounds := #[]
   for (w, h, x) in rows do
     let (m, p) := ThProv.stats x.samples
-    IO.println s!"timing {w} × {h}: {x.name} {m} / {p} ms (budget {x.budget})"
-    if p > x.budget then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
+    LeanTests.Support.say
+      note!"timing {w} × {h}: {x.name} {m.msFloatText} / {p.msFloatText} ms (budget \
+      {x.budget.msFloatText})"
+    bounds := bounds.push (s!"{x.name} at {w} × {h}", p, x.budget)
   IO.println s!"timing: load {load}{if load > 8 then " (above 8: measure \
     on a quiet machine)" else ""}"
-  ck "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" over.isEmpty
-    s!"load {load}: {over}"
+  LeanTests.Support.boundCheckAll ck
+      "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" bounds s!"load {load}"
 
 end ThBudget

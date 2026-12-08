@@ -186,16 +186,15 @@ private def randomStrings (alpha : Array Char) (maxLen n : Nat) (seed : UInt64) 
     out := out.push s
   return out
 
-/-- Wall time of `f ()` in nanoseconds, the least of `k` runs. -/
-private def leastNs (k : Nat) (f : Unit → Bool) : IO (Nat × Bool) := do
-  let mut best := 0
+/-- Wall time of `f ()`, the least of `k` runs. -/
+private def leastNs (k : Nat) (f : Unit → Bool) : IO (LeanTests.Support.Span × Bool) := do
+  let mut times := #[]
   let mut r := false
-  for i in [0:k] do
-    let t0 ← IO.monoNanosNow
-    r := f ()
-    let t1 ← IO.monoNanosNow
-    if i == 0 || t1 - t0 < best then best := t1 - t0
-  return (best, r)
+  for _ in [0:k] do
+    let (r', t) ← LeanTests.Support.timeOfPure f
+    r := r'
+    times := times.push t
+  return (.least times, r)
 
 /-- The pathological pattern, decided fast: against HARDENING's name (refused by its last
 letter), against names that end in `b` (so every position is followed: one too short to match,
@@ -206,12 +205,17 @@ def globTiming (check : Check) : IO Unit := do
   let as (n : Nat) := String.ofList (List.replicate n 'a')
   for (name, want) in [(as 40, false), (as 19 ++ "b", false), (as 40 ++ "b", true)] do
     let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList name.toList
+    LeanTests.Support.boundCheck check
+        s!"glob: `*a` × 20 + `*b` against {name.length} letters ending \
+      `{name.takeEnd 1}` is decided in under 1 ms" ns (.ofMs 1) (strict := true)
     check s!"glob: `*a` × 20 + `*b` against {name.length} letters ending `{name.takeEnd 1}` \
-      is decided ({want}) in under 1 ms" (r == want && ns < 1000000) s!"{ns} ns, matched {r}"
+      is decided {want}" (r == want) s!"matched {r}"
   let rules := Ignore.parse (pat ++ "\n")
   let (ns, r) ← leastNs 5 fun _ => Ignore.ignored rules ("src/" ++ as 19 ++ "b") false
-  check "glob: the same pattern in a `.gitignore`, one path, under 1 ms"
-    (!r && ns < 1000000) s!"{ns} ns, ignored {r}"
+  LeanTests.Support.boundCheck check
+      "glob: the same pattern in a `.gitignore`, one path, under 1 ms" ns (.ofMs 1)
+    (strict := true)
+  check "glob: the same pattern in a `.gitignore` does not ignore the path" (!r) s!"ignored {r}"
 
 /-- The behaviour checks (parts 1 to 3; the glob's time, `globTiming`, is a unit of its own):
 they need only the long-standing entry points. -/
@@ -335,13 +339,14 @@ def pathspecsAndEnv (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-! ## 6. The user's own git commands and the repository's filter drivers -/
 
-/-- Whether `git` can be started. -/
-private def gitInstalled : IO Bool := do
+/-- Whether `git` can be started (`git --version` exits 0); `none` when it did not answer within
+its 5 s limit, which the caller fails rather than reads as "not installed". -/
+private def gitInstalled : IO (Option Bool) := do
   try
-    let o ← Ideil.Rt.IO.runUngated { cmd := "git", args := #["--version"] }
-      (timeoutMs? := some 5000)
-    return o.any (·.exitCode == 0)
-  catch _ => return false
+    let some o ← Ideil.Rt.IO.runUngated { cmd := "git", args := #["--version"] }
+      (timeoutMs? := some 5000) | return none
+    return some (o.exitCode == 0)
+  catch _ => return some false
 
 /-- The refusal's wording for one driver and for two. -/
 def filtersRefusalWording (check : Check) : IO Unit := do
@@ -358,8 +363,14 @@ def filtersRefusalWording (check : Check) : IO Unit := do
 driver: refused with `filtersRefusal` before git runs, so the driver's program leaves no marker and
 the file stays unstaged; in a repository with no driver the same command runs. Needs `git`. -/
 def userGitFilters (check : Check) : IO Unit := withTempDir fun tmp => do
-  if !(← gitInstalled) then
+  match ← gitInstalled with
+  | some true => pure ()
+  | some false =>
     IO.println "user git commands and filter drivers: git is not installed, skipped"
+    return
+  | none =>
+    check "user git commands and filter drivers: `git --version` answers" false
+      "the probe did not answer within 5 s"
     return
   let marker := tmp / "marker"
   let script := tmp / "fake-clean.sh"

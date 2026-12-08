@@ -298,9 +298,13 @@ rules:
 
 {name}`Ideil.Core.Path.within` is the one textual test for a path in a folder.
 {name}`Ideil.Project.ConfigDir.canonicalPath` gives the canonical form of a path that can be missing
-at that time. {name}`Ideil.Project.Search.replaceOnDisk` checks the real path of each file against
-the real path of the workspace before it reads the file. It checks again immediately before it
-writes.
+at that time. {name}`Ideil.Project.Search.replaceOnDiskReport` checks the real path of each file
+against the real path of the workspace before it reads the file. It checks again immediately before
+it writes. It writes through {name}`Ideil.Core.Document.save` (the checked write), which it tells
+not to create a file. Thus a file deleted after the search stays deleted, with the reason
+`no longer there`. It gives back each file in which it did not replace all the matches
+({name}`Ideil.UI.NotReplaced`: the count and the reason). The message of the replace names these
+files ({name}`Ideil.UI.State.notChangedText`).
 
 Each permanent delete is {name}`Ideil.Rt.IO.removeAll` ({file}`c/ideil_rmtree.c`). It works relative
 to open directory descriptors, at most 100 levels deep, and refuses a deeper folder by name. It
@@ -771,7 +775,22 @@ Their owners fix the file names on disk (a hash of the real path of the workspac
 session file). The names must not change, because they name the files of existing users.
 
 *Recovery copies* of unsaved buffers are also in the settings folder, in `recover/`, never next to
-the file of the user. {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit
+the file of the user. Each IDEiL instance writes its copies into a folder of its own,
+`recover/inst-<host>-<pid>-<start>-<random>` ({name}`Ideil.Project.Recovery.Instance`,
+{name}`Ideil.Project.Recovery.dir`), so two instances never write one file. The host part is the
+id of the computer ({name}`Ideil.Project.Recovery.hostId`: a hash of the hardware UUID of the Mac,
+or, when that cannot be read, a random id kept outside the settings folder,
+{name}`Ideil.Project.Recovery.idFile`). A start reads the copies of the instances of this computer
+that no longer run, never those of a live one, and the copies of another computer, which it never
+removes ({name}`Ideil.Project.Recovery.restorableFolders`,
+{name}`Ideil.Project.Recovery.foreignCopy`). Each removal, rename or write of a file under
+`recover/` by its path takes a checked value ({name}`Ideil.Project.Recovery.Ours`, made only by
+{name}`Ideil.Project.Recovery.ours?`), which another computer's copy never gets. The
+instance's folder is opened one time ({name}`Ideil.Project.Recovery.hold`), and each copy is
+written, read back and removed relative to its descriptor, never through a link; a folder that was
+moved or replaced takes no copy ({name}`Ideil.Project.Recovery.heldCurrent`), and a folder that was
+removed is made and held again. {name}`Ideil.Project.Recovery.path?` names the copy
+of a file by the 64-bit
 FNV-1a hash of its canonical path and its file name. This is a fixed function. Thus a later IDEiL
 finds the copies of an earlier one, and the next open of the file finds its copy. Two copies have
 the name of the workspace root and of the tab, never of the text. These are the copy of a tab that

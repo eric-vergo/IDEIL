@@ -20,8 +20,9 @@ Run from `LeanTests/Gui.lean`'s `main`. The display-rate pace itself is the back
 2. the step's event poll (`Backend.gatherInput`) comes before the step reads any input, so input
    the poll delivers is drawn in that step's frame, not the next one;
 3. an idle wait that an event ended does not by itself draw a frame: an event that changes
-   nothing (a web page's scroll, a wake-up) draws nothing; after a wait that timed out the next
-   step skips the poll (the queue was empty);
+   nothing (a web page's scroll, a wake-up) draws nothing; a job that has not answered draws
+   nothing, and the step after its answer takes it; after a wait that timed out the next step
+   skips the poll (the queue was empty);
 4. a window resize inside the poll draws a live frame of the state last drawn, and the same step's
    frame is drawn at the new size.
 -/
@@ -84,6 +85,11 @@ def run (check : Check) : IO Unit := do
     | check "pace shell" false ""; return
   discard <| Stub.take r
   log.set #[]
+  -- The first step starts jobs (the Explorer's listing of the folder, the project's TeX macros)
+  -- that answer on their own threads, and the step that takes an answer draws a frame for it
+  -- (part 3). The steps below begin when every one has answered: an answer that comes late
+  -- under load is then not taken for a frame of the idle wake.
+  for t in sh.jobs do discard <| IO.wait t
   -- the key reaches the backend's queue only inside the poll, as the native view's events do
   let typed := paced b log false idles (r.keys.modify (·.push (.char 'q')))
   let some sh ← IdeilGui.step typed {} sh | check "pace step" false ""; return
@@ -106,6 +112,22 @@ def run (check : Check) : IO Unit := do
   check "pace: an idle wait that an event ended draws no frame by itself"
     ((← idles.get) == 2 && !after.contains "end" && !after.any (·.startsWith "begin"))
     s!"{after}"
+  -- a job that answers while the loop idles: its wake draws nothing before the answer has come,
+  -- and the step after the answer takes it (the answer is what asks for a frame then)
+  let gate ← IO.Promise.new (α := Unit)
+  let job : Task (Except IO.Error Event) :=
+    gate.result?.map fun _ => .ok (.app (.texMacrosRead "/w" 0 (some #[])))
+  let some sh ← IdeilGui.step still {} { sh with jobs := sh.jobs.push job }
+    | check "pace held job" false ""; return
+  let held ← Stub.take r
+  let waiting := sh.jobs.size
+  gate.resolve ()
+  discard <| IO.wait job
+  let some sh ← IdeilGui.step still {} sh | check "pace job answer" false ""; return
+  discard <| Stub.take r
+  check "pace: a job not answered yet draws nothing in an idle wake; the next step takes its answer"
+    (!held.any (·.startsWith "begin") && waiting == 1 && sh.jobs.isEmpty)
+    s!"{held}, {waiting} waiting, {sh.jobs.size} after"
   -- an idle wait that timed out saw an empty queue: the next step makes no trip to poll
   let quietB := paced b log false idles (pure ())
   let some sh ← IdeilGui.step quietB {} sh | check "pace quiet" false ""; return

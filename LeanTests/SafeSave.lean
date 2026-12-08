@@ -174,9 +174,19 @@ def replaceChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let dangling := tmp / "dangling.lean"
   discard <| sh "ln" #["-s", (tmp / "nowhere").toString, dangling.toString]
   let (d, _) ← Document.load dangling
-  let threw ← try discard (saveText d "x"); pure false catch _ => pure true
+  let msg ← try discard (saveText d "x"); pure "" catch e => pure (toString e)
   check "save: a dangling link is refused, nothing made where it points"
-    (threw && !(← (tmp / "nowhere").pathExists)) ""
+    (!msg.isEmpty && !(← (tmp / "nowhere").pathExists)) msg
+  -- (the load already refuses it; the writer's own reason, for a link made after the load)
+  let why ← Ideil.Rt.IO.refusedText dangling (← Ideil.Rt.IO.observe dangling)
+  check "save: the writer refuses a dangling link as a symbolic link to nothing"
+    (why == "is a symbolic link to nothing") why
+  -- a link that names itself (a loop) cannot be followed
+  let loop := tmp / "loop.lean"
+  discard <| sh "ln" #["-s", loop.toString, loop.toString]
+  let why ← Ideil.Rt.IO.refusedText loop (← Ideil.Rt.IO.observe loop)
+  check "save: a link that loops is refused as one that cannot be followed"
+    (why == "is a symbolic link that cannot be followed") why
 
 /-- 4: the answer to the question. -/
 def answerChecks (check : Check) : IO Unit := withTempDir fun tmp => do

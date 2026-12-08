@@ -1,0 +1,9 @@
+# The system's quit request on a window with unsaved text and recovery copies on (tests/gui/app-flows.sh flow
+# `system-quit`): the request is the close button's, so the app hot-exits at once with the copy kept, asking
+# nothing; the last expect, which never holds, does not run (the runner wants gui-drive's exit 4 naming it and then
+# reads the copy on disk).
+resize 140 40
+wait 500
+type -- kept through the system's quit
+expect dirty = true
+expect 60000 tab = still-running-after-the-quit-request

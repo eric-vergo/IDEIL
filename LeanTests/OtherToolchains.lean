@@ -306,19 +306,20 @@ def misbehaving (check : Check) : IO Unit := do
         leanCmd := fake, toolchain := "v4.8.0" }
     let eng := External.Nav.extend st (External.engineOf st)
     eng.openDoc a "def a := 1\n"
-    let attempt (act : IO Unit) : IO (String × Nat) := do
-      let t0 ← IO.monoMsNow
-      let r ← try act; pure "answered"
+    let attempt (act : IO Unit) : IO (String × LeanTests.Support.Span) :=
+      LeanTests.Support.timeOf do
+        try act; pure "answered"
         catch e => pure ((External.Limits.unavailableText? e).getD s!"other: {e}")
-      return (r, (← IO.monoMsNow) - t0)
     let hover := discard <| eng.hoverAt ⟨0, 4⟩
     let hovers : IO Nat := do
       return ((← LeanTests.EngineClient.logLines log).filter (· == "textDocument/hover")).length
     -- the first crash: a strike, the worker started again
     let (h1, _) ← attempt hover
     let (s, sms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
-    check "misbehaving server: while the worker is reported stopped, a request answers nothing \
-      at once" (s == "answered" && sms < 200) s!"{s} {sms} ms"
+    check "misbehaving server: while the worker is reported stopped, a request answers nothing"
+      (s == "answered") s
+    LeanTests.Support.loadBoundTime check "misbehaving server: while the worker is reported \
+      stopped, a request answers nothing at once (within 200 ms)" sms (.ofMs 200) (strict := true)
     let idle1 ← eng.waitIdle 10000
     let st1 ← eng.status
     check "misbehaving server: a crash with a request pending: no switch-off yet, the document \
@@ -333,29 +334,43 @@ def misbehaving (check : Check) : IO Unit := do
     let notes ← (List.range 3).mapM fun _ => do return (← eng.status).note?
     check "misbehaving server: the second crash during the same request switches its feature off \
       for the document, with one note"
-      (h2 == want && h3 == want && h3ms < 200 && notes.filterMap id == [want] &&
-       (← hovers) == 2) s!"{h2} / {h3} ({h3ms} ms) {notes}"
+      (h2 == want && h3 == want && notes.filterMap id == [want] &&
+       (← hovers) == 2) s!"{h2} / {h3} {notes}"
+    LeanTests.Support.loadBoundTime check "misbehaving server: a feature switched off for the \
+      document answers at once (within 200 ms)" h3ms (.ofMs 200) (strict := true)
     let st2 ← eng.status
     check "misbehaving server: the crash it caused is not counted against the text: sent again, \
       checked, not stopped" (idle2 && !st2.stopped && !st2.busy && (← st.recoveries.get) == 2)
       s!"{idle2} {repr st2}"
     -- an edit: the cause may be gone, the feature is asked again
     eng.update 1 "def a := 2\n"
-    discard <| eng.waitIdle 5000
+    let idle3 ← eng.waitIdle 5000
     let (h4, _) ← attempt hover
     check "misbehaving server: an edit switches the feature back on"
-      (h4 == "answered" && (← hovers) == 3) s!"{h4} {← hovers}"
-    discard <| eng.waitIdle 10000
+      (idle3 && h4 == "answered" && (← hovers) == 3) s!"{idle3} {h4} {← hovers}"
+    let idle4 ← eng.waitIdle 10000
     let (r, rms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
-    check "misbehaving server: a request never answered ends at its deadline"
-      (r == "answered" && rms ≥ 1400 && rms < 3000) s!"{r} {rms} ms"
+    check "misbehaving server: a request never answered ends" (idle4 && r == "answered")
+      s!"{idle4} {r}"
+    LeanTests.Support.floorCheck check
+      "misbehaving server: a request never answered ends no earlier than its deadline (1.5 s, \
+        less 100 ms)" rms (.ofMs 1400)
+    LeanTests.Support.loadBoundTime check
+      "misbehaving server: a request never answered ends at its deadline (within 3 s)" rms
+      (.ofMs 3000) (strict := true)
     let (d, dms) ← attempt (discard <| eng.definitionAt ⟨0, 4⟩)
     let exited ← LeanTests.EngineClient.waitFor 3000 do
       return (← eng.status).lastError.any (has · "exited")
     let (d2, d2ms) ← attempt (discard <| eng.definitionAt ⟨0, 4⟩)
     check "misbehaving server: a server that exits on a request: no hang, the exit reported"
-      (d == "answered" && dms < 2000 && exited && d2 == "answered" && d2ms < 200)
-      s!"{d} {dms} ms, {(← eng.status).lastError}, then {d2} {d2ms} ms"
+      (d == "answered" && exited && d2 == "answered")
+      s!"{d}, {(← eng.status).lastError}, then {d2}"
+    LeanTests.Support.loadBoundTime check
+      "misbehaving server: the request to a server that exits ends within 2 s" dms (.ofMs 2000)
+      (strict := true)
+    LeanTests.Support.loadBoundTime check
+      "misbehaving server: the next request after the exit answers at once (within 200 ms)" d2ms
+      (.ofMs 200) (strict := true)
     eng.restart
     let (h5, _) ← attempt hover
     check "misbehaving server: a restart asks the server again"
@@ -420,36 +435,37 @@ def crashProbe (args : List String) : IO UInt32 := do
   -- the status hands out one note per read: every read here is kept
   let st0 ← eng.status
   check "crash probe: the file is checked" idle s!"{st0.lastError}"
-  let ask : IO (String × Nat) := do
-    let t0 ← IO.monoMsNow
-    let r ← try
-        let cas ← eng.codeActionsAt ⟨⟨pos.line, 0⟩, pos⟩
-        pure s!"answered {cas.size}"
-      catch e => pure ((External.Limits.unavailableText? e).getD s!"error {e}")
-    return (r, (← IO.monoMsNow) - t0)
+  let ask : IO (String × LeanTests.Support.Span) := LeanTests.Support.timeOf do
+    try
+      let cas ← eng.codeActionsAt ⟨⟨pos.line, 0⟩, pos⟩
+      pure s!"answered {cas.size}"
+    catch e => pure ((External.Limits.unavailableText? e).getD s!"error {e}")
+  let bound (name : String) (t limit : LeanTests.Support.Span) : IO Unit :=
+    LeanTests.Support.loadBoundTime (fun n ok d => check n ok d) name t limit (strict := true)
   let (r1, ms1) ← ask
   -- the notes the request left (a crashed worker, the feature switched off)
   let notes := st0.note?.toList ++
     (← (List.range 4).filterMapM fun _ => do return (← eng.status).note?)
   let crashed := r1.startsWith "Code actions is off until the engine restarts"
   let stopped := notes.any (has · "stopped with a fatal error")
-  IO.println s!"code actions: {r1} ({ms1} ms); notes {notes}"
-  check s!"crash probe: the request ends within its deadline ({ms1} ms)"
-    (ms1 < goalMs + 2000 && !r1.startsWith "error") r1
+  LeanTests.Support.say note!"code actions: {r1} ({ms1.msText} ms); notes {notes}"
+  check "crash probe: the request ends without an error" (!r1.startsWith "error") r1
+  bound "crash probe: the request ends within its deadline" ms1 (.ofMs (goalMs + 2000))
   if stopped then
-    check s!"crash probe: the worker stopped: said once, the request answers at once ({ms1} ms)"
-      (ms1 < 1000 && (notes.filter (has · "stopped")).length == 1) s!"{notes}"
+    check "crash probe: the worker stopped: said once"
+      ((notes.filter (has · "stopped")).length == 1) s!"{notes}"
+    bound "crash probe: the worker stopped: the request answers at once (within 1 s)" ms1
+      (.ofMs 1000)
   let st1 ← eng.status
   check "crash probe: no engine error" st1.lastError.isNone s!"{st1.lastError}"
   if crashed then
     let (r2, ms2) ← ask
-    check s!"crash probe: switched off, the next request answers at once ({ms2} ms)"
-      (r2 == r1 && ms2 < 500) r2
-  let t0 ← IO.monoMsNow
-  let h ← try eng.hoverAt ⟨pos.line, 0⟩ catch _ => pure none
+    check "crash probe: switched off, the next request gives the same answer" (r2 == r1) r2
+    bound "crash probe: switched off, the next request answers at once (within 500 ms)" ms2
+      (.ofMs 500)
+  let (h, th) ← LeanTests.Support.timeOf (try eng.hoverAt ⟨pos.line, 0⟩ catch _ => pure none)
   let _ := h
-  check s!"crash probe: a hover afterwards answers ({(← IO.monoMsNow) - t0} ms)"
-    ((← IO.monoMsNow) - t0 < goalMs + 2000)
+  bound "crash probe: a hover afterwards answers within the deadline" th (.ofMs (goalMs + 2000))
   eng.shutdown
   IO.println s!"toolchain-crash: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
