@@ -133,10 +133,11 @@ the picture or this page." `pilean-audit` classifies each figure again from the 
 its own code, checks every declaration a standing rests on again with Lean's kernel, and compares the result
 with the manifest and the files' records. The manual's build (`scripts/docs-build.sh`, `figure_audit`) runs it
 with the PILean IDEiL pins, as `--self-check` (the build's own check, not a reader's), and fails unless it exits
-0 and every figure of `Manual.Figures.Proofs` is `linked`. An independent run from a separately built PILean
-`3a9dc3c` on the compiled manual ended with `summary: figures=7 ok=7 established=7 not-established=0
-differences=0 not-registered=0 not-listed=0 refused-links=0 not-classified=0 refusals=0 subset=yes self-check=no
-exit=0` (`--module Manual.Figures.Proofs`, no manifest).
+0 and every figure of `Manual.Figures.Proofs` is `linked`. An independent run from a separately built PILean `3a9dc3c`, started from an empty environment, on clean
+copies of the compiled manual with the site's manifest of figures (`--manifest`, `--module` for the three
+modules that hold figures) ended with `summary: figures=25 ok=25 established=7 not-established=0 differences=0
+not-registered=0 not-listed=0 refused-links=0 not-classified=0 refusals=0 subset=yes self-check=no exit=0`: the
+seven figures of the proved properties `linked`, the other eighteen illustrations.
 
 **What the audit leaves out** (`pilean:docs/TRUST.md`, "What the audit does not establish"): the pictures (it
 draws no figure again; a file with a changed picture and its own record passes), the pages (it does not read
