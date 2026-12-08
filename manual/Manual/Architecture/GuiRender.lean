@@ -308,7 +308,10 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
 * `IdeilProofs.Gui.Lower.snap_mono`: snapping is monotone. Thus an edge does not pass the
   edge after it.
 * `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame pop each clip
-  that they push.
+  that they push. At no point do they have more than eight clips pushed, which is the number of
+  clips that the C side keeps ({name}`IdeilGui.clipKept`). A clip that the chrome nests deeper
+  than eight replaces the top clip with its intersection with the top. Its unclip puts the top
+  back.
 * `IdeilProofs.Gui.Lower.frame_bytes`: the bytes that the store sends are the bytes of the parts
   of its layers and of the view of the caches, also when the store takes some parts from its
   cache. The theorem is true for each store that the backend can make
@@ -342,7 +345,8 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   not read C code, except for the name of the reference. The check also does not compare the
   compiled code with a new compilation.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
-  bytes of a list of primitives that pops each clip that it pushes.
+  bytes of a list of primitives that pops each clip that it pushes, with at most eight clips
+  pushed at a time.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
   the encoder wrote.
 

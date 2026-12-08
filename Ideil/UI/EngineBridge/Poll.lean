@@ -945,7 +945,8 @@ def hiddenTabs (paths : Array String) (refused : Std.HashSet String) : Array (Na
 /-- The kept engine of each document key: by the member's own key and by each document that its
 engine holds (`DocMember.docs`), the first member in the pool's order. This is the member that
 `Array.find?` on the members gives for that key, from one pass over the members. -/
-def memberIndex (pool : Engine.Pool DocMember) : Std.HashMap String (Engine.Pool.Member DocMember) :=
+def memberIndex (pool : Engine.Pool DocMember) :
+    Std.HashMap String (Engine.Pool.Member DocMember) :=
   pool.members.foldl (init := {}) fun idx m =>
     (#[m.key] ++ m.state.docs).foldl (init := idx) fun idx k =>
       if idx.contains k then idx else idx.insert k m
