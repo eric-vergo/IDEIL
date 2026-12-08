@@ -1,0 +1,180 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The record of the statements of the manual's linked figures: for each figure with a linked theorem,
+# `figure F`, then `theorem T H` (H: the hash of the statement of T) and `pin C H` for each definition C
+# whose value the statement states (H: the hash of that value). Lean's structural hash of a term, 32 bits;
+# it does not change with the names of bound variables. manual/tests/FigureStatements.lean prints the
+# lines; scripts/docs-build.sh compares them with this file and stops on a difference, and
+# `bash scripts/docs-build.sh --figure-statements` writes the file again. A difference means that a
+# figure's drawing function, its data or a function of IDEiL that it uses changed: read the change, then
+# write the record and commit it with the change. The record finds a change; it is not a proof.
+figure IdeilManual.Figures.Proofs.backspaceFigure
+theorem IdeilManual.Figures.Proofs.backspaceFigure_spec 1590775211
+pin Ideil.Core.Buffer.backspace 1430058997
+pin Ideil.Core.Buffer.clamp 2377594402
+pin Ideil.Core.Buffer.cur 3164077960
+pin Ideil.Core.Buffer.deleteRange 59375393
+pin Ideil.Core.Buffer.getLine 1379590723
+pin Ideil.Core.Buffer.insertChar 2465863936
+pin Ideil.Core.Buffer.insertInline 462023130
+pin Ideil.Core.Buffer.lineCount 3429546735
+pin Ideil.Core.Buffer.lineLen 3741741871
+pin Ideil.Core.Buffer.ordered 1639644107
+pin Ideil.Core.Buffer.setCursor 770546205
+pin Ideil.Core.Text.ColHint.at 600307784
+pin Ideil.Core.Text.ColHint.none 549616758
+pin Ideil.Core.Text.Hint 2416298707
+pin Ideil.Core.Text.Hint.none 1853965115
+pin Ideil.Core.Text.dropCol 1046873258
+pin Ideil.Core.Text.posOfCol 2974353267
+pin Ideil.Core.Text.posOfColWith 4198010314
+pin Ideil.Core.Text.splitAtCol 1066267165
+pin Ideil.Core.Text.takeCol 1020542135
+pin Ideil.Core.instBEqPos 2360727328
+pin Ideil.Core.instBEqPos.beq 2462258761
+pin Ideil.Core.instBEqPos.beq.match_1 3722087526
+pin Ideil.Core.instLEPos 3750549732
+pin Ideil.Core.instOrdPos 2364977144
+pin Ideil.Core.instOrdPos._sparseCasesOn_1 320955469
+pin Ideil.Core.instOrdPos.match_1 1411565206
+pin Ideil.Edit.Indent.backspace 448295068
+pin Ideil.Edit.Indent.unit 3825659865
+pin IdeilManual.Figures.Proofs.backspaceFigure 1653143734
+pin IdeilManual.Figures.Proofs.buf 397385895
+pin IdeilManual.Figures.Proofs.bufferMarks 758205793
+pin IdeilManual.Figures.Proofs.charWidth 728846998
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.editRow 4180374795
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.note 1091484421
+pin IdeilManual.Figures.fontFamily 2014649689
+figure IdeilManual.Figures.Proofs.cellsFigure
+theorem IdeilManual.Figures.Proofs.cellsFigure_spec 2783514780
+pin Ideil.UI.Layout.place 2768575543
+pin IdeilManual.Figures.Proofs.cellBox 1013566362
+pin IdeilManual.Figures.Proofs.cellMarks 2672973033
+pin IdeilManual.Figures.Proofs.cells 1921585478
+pin IdeilManual.Figures.Proofs.cellsDiagram 2720872781
+pin IdeilManual.Figures.Proofs.cellsFigure 3277594782
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.note 1091484421
+pin IdeilManual.Figures.fontFamily 2014649689
+figure IdeilManual.Figures.Proofs.coversFigure
+theorem IdeilManual.Figures.Proofs.coversFigure_spec 2984668795
+pin Ideil.UI.TrustStore.coversOne 3925982274
+pin IdeilManual.Figures.Proofs.coverPaths 792000957
+pin IdeilManual.Figures.Proofs.coversDiagram 1597025740
+pin IdeilManual.Figures.Proofs.coversFigure 1408460495
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.note 1091484421
+pin IdeilManual.Figures.fontFamily 2014649689
+figure IdeilManual.Figures.Proofs.deleteRangeFigure
+theorem IdeilManual.Figures.Proofs.deleteRangeFigure_spec 1812920705
+pin Ideil.Core.Buffer.clamp 2377594402
+pin Ideil.Core.Buffer.cur 3164077960
+pin Ideil.Core.Buffer.deleteRange 59375393
+pin Ideil.Core.Buffer.getLine 1379590723
+pin Ideil.Core.Buffer.insertInline 462023130
+pin Ideil.Core.Buffer.lineCount 3429546735
+pin Ideil.Core.Buffer.lineLen 3741741871
+pin Ideil.Core.Buffer.ordered 1639644107
+pin Ideil.Core.Buffer.setCursor 770546205
+pin Ideil.Core.Text.ColHint.at 600307784
+pin Ideil.Core.Text.ColHint.none 549616758
+pin Ideil.Core.Text.Hint 2416298707
+pin Ideil.Core.Text.Hint.none 1853965115
+pin Ideil.Core.Text.posOfCol 2974353267
+pin Ideil.Core.Text.posOfColWith 4198010314
+pin Ideil.Core.Text.splitAtCol 1066267165
+pin Ideil.Core.instBEqPos 2360727328
+pin Ideil.Core.instBEqPos.beq 2462258761
+pin Ideil.Core.instBEqPos.beq.match_1 3722087526
+pin Ideil.Core.instLEPos 3750549732
+pin Ideil.Core.instOrdPos 2364977144
+pin Ideil.Core.instOrdPos._sparseCasesOn_1 320955469
+pin Ideil.Core.instOrdPos.match_1 1411565206
+pin IdeilManual.Figures.Proofs.buf 397385895
+pin IdeilManual.Figures.Proofs.bufferMarks 758205793
+pin IdeilManual.Figures.Proofs.charWidth 728846998
+pin IdeilManual.Figures.Proofs.deleteRangeFigure 1810652260
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.editRow 4180374795
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.note 1091484421
+pin IdeilManual.Figures.fontFamily 2014649689
+figure IdeilManual.Figures.Proofs.permitsFigure
+theorem IdeilManual.Figures.Proofs.permitsFigure_spec 1684332776
+pin Ideil.UI.Effect.runsFolderCode 2544346087
+pin Ideil.UI.Trust.permits 780206385
+pin Ideil.UI.instBEqTrust 1762783833
+pin Ideil.UI.instBEqTrust.beq 1065631538
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.effects 4271442451
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.permitTrusts 3701110073
+pin IdeilManual.Figures.Proofs.permitsDiagram 2563428487
+pin IdeilManual.Figures.Proofs.permitsFigure 2365386115
+pin IdeilManual.Figures.Proofs.tick 20105867
+pin IdeilManual.Figures.fontFamily 2014649689
+figure IdeilManual.Figures.Proofs.splitFigure
+theorem IdeilManual.Figures.Proofs.splitFigure_spec 1369796832
+pin Ideil.UI.SplitView.Item.maximum 1871859762
+pin Ideil.UI.SplitView.Item.minimum 548114187
+pin Ideil.UI.SplitView.clampDelta 1052306243
+pin Ideil.UI.SplitView.clampSize 714616080
+pin Ideil.UI.SplitView.contentSize 3906136741
+pin Ideil.UI.SplitView.distributeEmptySpace 1557028285
+pin Ideil.UI.SplitView.indexesOf 663456740
+pin Ideil.UI.SplitView.instBEqPriority 706353764
+pin Ideil.UI.SplitView.instBEqPriority.beq 15135968
+pin Ideil.UI.SplitView.instInhabitedItem 417376181
+pin Ideil.UI.SplitView.instInhabitedItem.default 2563897151
+pin Ideil.UI.SplitView.itemAt 824439918
+pin Ideil.UI.SplitView.layout 2566277745
+pin Ideil.UI.SplitView.maxOpt 2835462610
+pin Ideil.UI.SplitView.minOpt 2747309635
+pin Ideil.UI.SplitView.minOpt.match_1 2367135301
+pin Ideil.UI.SplitView.priorityOrder 822461864
+pin Ideil.UI.SplitView.pushToEnd 4163626033
+pin Ideil.UI.SplitView.pushToStart 3833165426
+pin Ideil.UI.SplitView.resizeCore 1107153180
+pin Ideil.UI.SplitView.setSize 2782424742
+pin Ideil.UI.SplitView.share 2055871927
+pin Ideil.UI.SplitView.sizes 3846868014
+pin Ideil.UI.SplitView.sumOpt 1653721781
+pin IdeilManual.Figures.Proofs.dashedRect 1308259309
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.note 1091484421
+pin IdeilManual.Figures.Proofs.splitDiagram 4174571113
+pin IdeilManual.Figures.Proofs.splitFigure 386976446
+pin IdeilManual.Figures.Proofs.splitLegend 3547583136
+pin IdeilManual.Figures.Proofs.splitNames 2289571944
+pin IdeilManual.Figures.Proofs.splitSizes 33528868
+pin IdeilManual.Figures.Proofs.splitStart 162958592
+pin IdeilManual.Figures.Proofs.splitViews 3493645930
+pin IdeilManual.Figures.Proofs.starts 1723820096
+pin IdeilManual.Figures.Proofs.starts._f 287002405
+pin IdeilManual.Figures.fontFamily 2014649689
+figure IdeilManual.Figures.Proofs.wheelFigure
+theorem IdeilManual.Figures.Proofs.wheelFigure_spec 3715965771
+pin Ideil.Term.instBEqMouseKind 2781500548
+pin Ideil.Term.instBEqMouseKind.beq 4204458776
+pin Ideil.UI.Wheel.distanceU 1872839630
+pin Ideil.UI.Wheel.fastFactor 4112022521
+pin Ideil.UI.Wheel.notchU 531949301
+pin Ideil.UI.Wheel.preciseU 778815180
+pin Ideil.UI.Wheel.trackpadPct 1481194879
+pin Ideil.UI.Wheel.unitsPerPt 4155674234
+pin Ideil.UI.WheelState.distance 3359505310
+pin IdeilManual.Figures.Proofs.decimal 3034945446
+pin IdeilManual.Figures.Proofs.diagramStyle 3902235971
+pin IdeilManual.Figures.Proofs.mark 3833752252
+pin IdeilManual.Figures.Proofs.note 1091484421
+pin IdeilManual.Figures.Proofs.wheelDiagram 2984778243
+pin IdeilManual.Figures.Proofs.wheelEvents 1278539035
+pin IdeilManual.Figures.Proofs.wheelFigure 977649042
+pin IdeilManual.Figures.Proofs.wheelPoints 647325927
+pin IdeilManual.Figures.fontFamily 2014649689

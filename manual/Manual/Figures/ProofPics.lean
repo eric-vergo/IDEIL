@@ -33,7 +33,7 @@ open PILean PILean.Diagram
 open Ideil.UI Ideil.Core
 
 /-- The style of every diagram of this module: PILean's light house style with the manual's text
-face. It has the light colours, so the site adapter also draws its dark twin. -/
+face. It has the light colors, so the site adapter also draws its dark twin. -/
 def diagramStyle : Style := { fontFamily := IdeilManual.Figures.fontFamily }
 
 /-- A mark of the part `part` with the shape `shape` in the ink `ink`. -/
@@ -207,7 +207,7 @@ def editRow (bs : Array (String × Buffer)) (edits : Array String) : Diagram :=
 
 /-! ### Trust -/
 
-/-- The marks of a check mark in a cell centred at `p`. -/
+/-- The marks of a check mark in a cell centered at `p`. -/
 def tick (k : Nat) (p : QPoint) : Mark :=
   mark (.entry 1 k) (.polyline [(p.1 - 1 / 4, p.2), (p.1 - 1 / 12, p.2 - 1 / 5),
     (p.1 + 1 / 4, p.2 + 1 / 4)]) (.accent 0)

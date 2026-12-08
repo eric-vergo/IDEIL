@@ -295,6 +295,37 @@ print(h.hexdigest())
 EOF
 ```
 
+## Check the labels of the manual's figures yourself
+
+The chapter Figures of Proved Statements of the manual shows seven pictures with the label "Linked
+theorem, an unconditional equation of the figure". The build that made the manual claims that label.
+It is outside the proofs check above: you establish it with PILean's audit, a program of the image
+library PILean (`https://github.com/eric-vergo/PILean`) that you get and build yourself. The whole
+procedure, what the audit establishes and what it leaves out are in `docs/proved/FIGURES.md` ("Run
+the audit yourself") and on each figure's page ("Establish a label yourself"). In short, with the
+checkout of the commit from the section above and a PILean checkout at a revision you choose:
+
+```
+(cd <pilean> && lake build pilean-audit)
+bash scripts/figure-audit.sh prepare <out> --pilean <pilean>
+```
+
+`<out>` is a new folder outside your private folders. `figure-audit.sh` is not one of the trusted
+scripts of the digest above: read it first. It builds the module of the figures (`lake build
+Manual.Figures.Proofs` in `manual/`, which fetches the manual's nine pinned packages, about 50 MiB,
+and runs the project's code as you), copies the compiled files into `<out>`, and prints one command
+line. Start that command yourself, in a new terminal: it runs your `pilean-audit` from an empty
+environment on the copies and writes `<out>/audit.txt`. Its last line for the seven figures is
+
+```
+summary: figures=7 ok=7 established=7 not-established=0 differences=0 not-registered=0 not-listed=0 refused-links=0 not-classified=0 refusals=0 subset=no self-check=no exit=0
+```
+
+with a line `ok: "IdeilManual.Figures.Proofs.<name>" linked` for each figure, followed by the
+statement that the audit established: compare it with the statement on the figure's page. Any other
+last line, `self-check=yes`, or an exit code other than 0 establishes nothing. The audit checks each
+theorem and its proof with the Lean kernel; it does not check the pictures or the pages.
+
 ## What is inside
 
 | Path | What it is |

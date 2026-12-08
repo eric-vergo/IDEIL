@@ -212,7 +212,8 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
 
   Each figure also gets its own page below the figures page: its picture, standing, code and
   provenance. Each figure that the chapters link to a theorem (`proves :=`) has the matching
-  `figure_proves` command after that theorem ({file}`manual/Manual/Figures/Proofs.lean`). The page
+  `figure_proves` command after that theorem ({file}`manual/Manual/Figures/Proofs.lean`):
+  `:::drawn` is an error for a theorem that `figure_proves` did not link to the figure. The page
   shows the label that `site_figures%` gives the figure, the checked text of PILean and the section
   "Establish a label yourself".
 
@@ -229,16 +230,33 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
 : The audit
 
   After the site is written, {file}`scripts/docs-build.sh` runs the audit of PILean (`pilean-audit`)
-  on the figures. It builds the program in the PILean that the root pins. It makes copies of the
-  compiled files of the current Lean for the run, because the audit refuses a folder that holds a
-  file of an older Lean. It gives the audit the manifest of the figures of the site and the modules
+  on the figures. It builds the program in the PILean that the root pins.
+  {file}`scripts/figure-audit.sh` makes copies of the compiled files of the current Lean for the
+  run, because the audit refuses a folder that holds a file of an older Lean, and a module that is
+  in two folders. The build gives the audit the manifest of the figures of the site and the modules
   that the manifest names. The audit classifies each figure again from the compiled files and checks
   each theorem again with the Lean kernel. The build fails unless the audit ends with the exit code
-  0 (each standing of the manifest and of its files is the one that the audit gives) and each figure
-  of `Manual.Figures.Proofs` has the label `linked`. Thus a change cannot make a page show a
-  stronger label than the audit gives, or make a figure of a proved property weaker without a
-  failure. The run uses `--self-check`, because the PILean is the copy of this workspace: it is the
-  check of the build, not the audit that a reader runs from a PILean of their own.
+  0 (each standing of the manifest and of its files is the one that the audit gives). Then the
+  build reads the pages of the site. It fails unless each figure that a page shows with a theorem
+  has the same label in the audit, and each figure of the chapter
+  {ref "proved-pictures"}[Figures of Proved Statements] has the label `linked`, and that chapter
+  gives the correct number of its figures. Thus a change cannot make a page show a different label
+  than the audit gives, or put a figure with a weaker label into that chapter, without a failure.
+  The run uses `--self-check`, because the PILean is the copy of this workspace: it is the check of
+  the build, not the audit that a reader runs from a PILean of their own. For that audit,
+  `scripts/figure-audit.sh prepare` builds the module of the figures in a new clone, makes the
+  copies and prints the command that the reader then starts.
+
+: The record of the statements
+
+  `figure_pins%` writes the pins of a theorem again each time its module is elaborated. Thus a
+  change to a drawing function or to a function of IDEiL that leaves the theorem provable does
+  not stop the build of the module. {file}`manual/tests/FigureStatements.lean` prints a hash of the
+  statement of each linked theorem and of each of its pins, and {file}`scripts/docs-build.sh`
+  compares these lines with the tracked file {file}`manual/figure-statements.txt`. The build fails
+  on a difference until `bash scripts/docs-build.sh --figure-statements` writes the file again.
+  Thus such a change is a difference in a tracked file, which a person examines. The record finds
+  a change. It is not a proof.
 
 : Drawn from the code
 

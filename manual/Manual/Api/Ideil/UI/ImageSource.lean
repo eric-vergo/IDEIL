@@ -34,6 +34,10 @@ tag := "api-Ideil.UI.ImageSource-types"
 
 {apiDecl Ideil.UI.ImageSource}
 
+{apiDecl Ideil.UI.ImageSource.Piece}
+
+{apiDecl Ideil.UI.ImageSource.Lines}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ImageSource-defs"
@@ -64,6 +68,12 @@ tag := "api-Ideil.UI.ImageSource-defs"
 {apiDecl Ideil.UI.ImageSource.theoremsOf?}
 
 {apiDecl Ideil.UI.ImageSource.listSpecial}
+
+{apiDecl Ideil.UI.ImageSource.nameShape}
+
+{apiDecl Ideil.UI.ImageSource.packageLead}
+
+{apiDecl Ideil.UI.ImageSource.libraryShape}
 
 {apiDecl Ideil.UI.ImageSource.decodeListName?}
 
@@ -121,8 +131,40 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.refusedIllustrationLabel}
 
-{apiDecl Ideil.UI.ImageSource.trustedLibrariesText}
+{apiDecl Ideil.UI.ImageSource.trustedLead}
+
+{apiDecl Ideil.UI.ImageSource.fieldChar}
+
+{apiDecl Ideil.UI.ImageSource.quoted}
+
+{apiDecl Ideil.UI.ImageSource.maxListed}
+
+{apiDecl Ideil.UI.ImageSource.quotedList}
+
+{apiDecl Ideil.UI.ImageSource.listPieces}
+
+{apiDecl Ideil.UI.ImageSource.recordedLead}
+
+{apiDecl Ideil.UI.ImageSource.shortStanding}
+
+{apiDecl Ideil.UI.Standing.pieces}
 
 {apiDecl Ideil.UI.Standing.text}
 
+{apiDecl Ideil.UI.ImageSource.sourcePieces}
+
 {apiDecl Ideil.UI.ImageSource.row}
+
+{apiDecl Ideil.UI.ImageSource.cutTo}
+
+{apiDecl Ideil.UI.ImageSource.wrap}
+
+{apiDecl Ideil.UI.ImageSource.capLines?}
+
+{apiDecl Ideil.UI.ImageSource.maxSourceRows}
+
+{apiDecl Ideil.UI.ImageSource.maxStandingRows}
+
+{apiDecl Ideil.UI.ImageSource.Lines.size}
+
+{apiDecl Ideil.UI.ImageSource.lines}

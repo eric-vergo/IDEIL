@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.RunImage-defs"
 
 {apiDecl Ideil.UI.RunImage.imageRect}
 
+{apiDecl Ideil.UI.RunImage.infoBudget}
+
 {apiDecl Ideil.UI.RunImage.buttons}
 
 {apiDecl Ideil.UI.RunImage.indicatorCol}
@@ -47,6 +49,12 @@ tag := "api-Ideil.UI.RunImage-defs"
 {apiDecl Ideil.UI.RunImage.buttonAt}
 
 {apiDecl Ideil.UI.RunImage.scaleAfter}
+
+{apiDecl Ideil.UI.State.imageLines}
+
+{apiDecl Ideil.UI.State.imageInfoRows}
+
+{apiDecl Ideil.UI.State.imageRect}
 
 {apiDecl Ideil.UI.State.imageDoc}
 

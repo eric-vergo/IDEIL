@@ -16,7 +16,7 @@ and the legend under it. A missing screenshot fails the build, as `:::shot` does
 
 `:::drawn IdeilManual.Figures.Arch.layerGraph` … `:::` puts a `Pic` or a PILean diagram
 (`PILean.Diagram.Diagram`) on the page the same way, with `(proves := T)` for a figure of a proved
-property.
+property: a theorem that `figure_proves` links to the figure, else the directive is an error.
 
 `{shotLegend IdeilManual.Figures.Shots.windowTour}` writes the numbered list of a `Shot`'s marks,
 in their order, so that the numbers under the picture are those of its callouts: both come from
@@ -110,11 +110,17 @@ def drawnAlt (n : Name) : DocElabM String := do
 
 /-- `:::drawn Decl (proves := T)` … `:::`: a `Pic` or a PILean diagram of the manual as PILean's
 figure block, with its own text alternative (`drawnAlt`) and the label `fig-<name>`; the body is
-the caption. -/
+the caption. With `proves := T`, it is an error unless `figure_proves` links `T` to the figure
+(PILean's `figureTheorems`), so a figure with a weaker link is not shown with this option. -/
 @[directive]
 def drawn : DirectiveExpanderOf DrawnArgs
   | {pic, proves}, contents => do
     let n ← realizeGlobalConstNoOverloadWithInfo pic
+    if let some t := proves then
+      let thm ← realizeGlobalConstNoOverloadWithInfo t
+      unless (PILean.Trust.figureTheorems (← getEnv) n).contains thm do
+        throwErrorAt t "{thm} is not linked to {n} with `figure_proves`: `proves :=` is only \
+          for a theorem that PILean's check accepts as an unconditional equation of the figure"
     let alt ← drawnAlt n
     let last := match n with | .str _ s => s | _ => n.toString
     let cfg : PILeanVerso.FigureConfig := {

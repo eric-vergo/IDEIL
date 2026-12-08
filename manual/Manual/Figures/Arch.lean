@@ -13,7 +13,7 @@ Each diagram of the Architecture part is drawn from the structure it shows, read
 is elaborated, and each comes with a check that fails the manual's build when the drawing and the
 code disagree:
 
-* `layerGraph` — the layers of `scripts/layers.txt` and the imports they allow, each edge labelled
+* `layerGraph` — the layers of `scripts/layers.txt` and the imports they allow, each edge labeled
   with the number of module imports between its two layers, from the real import graph
   (`module_imports%`). Checks: every module of IDEiL has a layer, and every import goes to its
   own layer, a layer below it or an accepted exception (`layerProblems`).
@@ -121,7 +121,7 @@ def pureLayers : Array String := reach table "UI"
 /-- The layers above the services: the shell, the GUI, the roots. -/
 def topLayers : Array String := #["Shell", "Gui", "App"]
 
-/-- The layer graph: a node per layer, an edge for each import the table allows directly, labelled
+/-- The layer graph: a node per layer, an edge for each import the table allows directly, labeled
 with the module imports between the two layers. -/
 def layerGraphModel : Graph :=
   let ls := table.layers.map (·.1)
@@ -141,7 +141,7 @@ def legendItem (x y : Float) (fill line : Rgba) (text : String) (pal : Palette) 
   .group #[box x (y - 9) 14 12 (some fill) (some line) 3,
     label text (x + 20) (y + 1) pal.muted sizes.small]
 
-/-- The layers of IDEiL's code and the imports the layer table allows directly, each edge labelled
+/-- The layers of IDEiL's code and the imports the layer table allows directly, each edge labeled
 with the number of module imports between its two layers. -/
 @[figure]
 def layerGraph : Pic :=

@@ -25,14 +25,30 @@ diagram: marks with exact coordinates, which PILean draws in the light theme and
 Each picture is linked to a theorem of the module of the figures. That theorem first says which
 values the picture draws: the figure is a drawing function applied to named data, an equation
 proved by `rfl`. Then `figure_pins%` gives the value of each definition that the figure uses, down
-to the libraries of Lean and PILean. Thus a change to the data or to a function of IDEiL that
-changes the figure stops the build. The theorem then applies the theorem of the proofs package to
-exactly those values. The caption names the group that has that theorem itself, with its hypotheses
-and its limits.
+to the libraries of Lean and PILean. The theorem then states the value of each datum again, and
+applies the theorem of the proofs package to exactly those values. The caption names the group that
+has that theorem itself, with its hypotheses and its limits.
+
+Lean writes the pins again from the present definitions each time the manual is built. Thus a
+change to a drawing function, or to a function of IDEiL, does not stop the build if the theorem
+still has a proof: the pins follow the change, and the page of the figure shows the new statement.
+Only these changes stop the build:
+
+* a change to a datum, when the theorem states its value again and the two are different;
+* a change that makes the last part of the theorem false;
+* a change that makes PILean give the link a label other than "Linked theorem".
+
+For each other change, the build compares the statement of each theorem and each pin with a
+record in the repository (`manual/figure-statements.txt`). The build stops when they are
+different, until a person writes the record again. Thus a change to a figure is a visible change
+to that record, and a person examines it. This comparison finds a change. It is not a proof, and
+it does not tell you that the new picture is correct.
 
 PILean examines each link and gives the figure its label. The page of each figure shows the label
-after the words "Claimed by the build:". All seven pictures have the label "Linked theorem, an
-unconditional equation of the figure". This label tells you that PILean found these facts:
+after the words "Claimed by the build:". All seven pictures of this chapter have the label "Linked
+theorem, an unconditional equation of the figure". The build of the manual counts the pictures of
+this chapter, and stops when a picture here has a different label or when the number in this
+paragraph is wrong. This label tells you that PILean found these facts:
 
 * The theorem has a proof from the standard axioms, and no hypothesis in front of its statement.
 * The statement gives the figure as an equation, figure = value, and the value is not built from
@@ -47,8 +63,11 @@ the audit of PILean (`pilean-audit`) on the compiled files of the manual and sto
 does not give each of these pictures the same label. That check uses the PILean that IDEiL pins, so
 it is the check of the build, not your check. To establish a label yourself, get PILean, build
 `pilean-audit`, and run it on the compiled files of the manual, as the section "Establish a label
-yourself" of each figure page tells. The audit checks the theorem and its proof with the Lean
-kernel. It does not check the picture, the page, or the statement that the page shows.
+yourself" of each figure page tells. The script `scripts/figure-audit.sh` of the repository
+builds the compiled files in a new clone, copies them into folders that the audit accepts, and
+prints the command that you then start yourself (see `docs/proved/FIGURES.md`, "Run the audit
+yourself"). The audit checks the theorem and its proof with the Lean kernel. It does not check the
+picture, the page, or the statement that the page shows.
 
 The link goes to a statement for you to read. It is not a certificate that the picture is correct.
 The pictures are drawn when the manual is generated (see {ref "arch-docs-figures"}[Figures]).
@@ -59,8 +78,10 @@ tag := "proved-pictures-buffer"
 %%%
 
 :::drawn backspaceFigure (proves := backspaceFigure_spec)
-A character typed and then removed with Backspace: the lines and the cursor are as before
-(`insertChar_backspace`, {ref "proved-IdeilProofs.Core.Buffer"}[the text buffer]).
+A character typed and then removed with the Backspace key of the editor
+({name}`Ideil.Edit.Indent.backspace`): the lines and the cursor are as before
+(`insertChar_backspace`,
+{ref "proved-IdeilProofs.Edit.Indent"}[Enter and Backspace in the editor]).
 :::
 
 :::drawn deleteRangeFigure (proves := deleteRangeFigure_spec)
@@ -80,9 +101,11 @@ their limits and fill the container (`layout_contentSize`, `layout_inLimits`,
 :::
 
 :::drawn cellsFigure (proves := cellsFigure_spec)
-The cells of a split editor, by {name}`Ideil.UI.Layout.place`. The two text areas share no cell, and
-no cell of the active text area is on the border (`place_split_text_disjoint`,
-{ref "proved-IdeilProofs.UI.Layout.Cells"}[the split of the editor in cells]).
+The cells of a split editor, by {name}`Ideil.UI.Layout.place`. No cell of the left text area is
+in the right text area or on the border (`place_split_text_disjoint`,
+{ref "proved-IdeilProofs.UI.Layout.Cells"}[the split of the editor in cells]). No cell of the right
+text area is on the border: the theorem of the figure has a proof of this for the sizes of the
+figure only.
 :::
 
 # The Mouse Wheel
@@ -93,7 +116,9 @@ tag := "proved-pictures-wheel"
 :::drawn wheelFigure (proves := wheelFigure_spec)
 Wheel events and the points that each event scrolls, by {name}`Ideil.UI.WheelState.distance`:
 each notch without Option is 50 points (`distance_notch`,
-{ref "proved-IdeilProofs.UI.Wheel"}[the distance of the wheel]).
+{ref "proved-IdeilProofs.UI.Wheel"}[the distance of the wheel]). The rows of the trackpad and of
+Option are examples. The theorem of the figure gives their points (20, 60, 150 and 250) and no
+general statement about them.
 :::
 
 # Workspace Trust
@@ -104,7 +129,9 @@ tag := "proved-pictures-trust"
 :::drawn permitsFigure (proves := permitsFigure_spec)
 What each trust permits, by {name}`Ideil.UI.Trust.permits`: unchecked permits exactly what trusted
 permits
-(`permits_unchecked`, {ref "proved-IdeilProofs.UI.TrustPolicy"}[workspace trust]).
+(`permits_unchecked`, {ref "proved-IdeilProofs.UI.TrustPolicy"}[workspace trust]). For the effects
+of the figure, trusted permits each effect that restricted permits, and one or more effects that
+restricted does not permit: the theorem of the figure has a proof of this for these effects only.
 :::
 
 :::drawn coversFigure (proves := coversFigure_spec)
