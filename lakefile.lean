@@ -702,7 +702,8 @@ lean_exe «ideil-native-test» where
     ideil_native_doc_o, ideil_native_answers_o, ideil_native_lean_o, ideil_native_image_o,
     ideil_native_inject_o, ideil_native_inject_ime_o, ideil_native_inject_doc_o,
     ideil_native_activewatch_o, ideil_native_alone_o,
-    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o, ideil_gui_refresh_o, ideil_gui_refreshtest_o]
+    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o, ideil_gui_refresh_o,
+    ideil_gui_refreshtest_o]
   moreLinkArgs := run_io nativeLinkArgs
 
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that

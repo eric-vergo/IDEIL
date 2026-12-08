@@ -241,7 +241,8 @@ Two checks keep this result:
   a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
   frames. Each case needs one live frame or more, because a loaded machine presents fewer frames in
   an animation of the same length.
-* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock). A stream of wheel
+* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock, in the locked tail
+  of the acceptance). A stream of wheel
   notches goes into the scroll input of the window of a background instance. The check reads the
   frame trace ({file}`scripts/trace-stats.py`). The display link must pace the frames, and the
   pairs of frames must be on refresh: the second frame is presented in the refresh in which the wait

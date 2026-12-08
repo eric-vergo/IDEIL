@@ -24,7 +24,8 @@
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
 #      two launches of the test bundle, product-launch (the product with every hook set: none honoured,
 #      quit by pid), mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
-#      are reused from 2), idle-cpu, flicker (tests/gui/flicker_check.sh: real drags of the product's
+#      are reused from 2), idle-cpu, pace (tests/gui/pace_check.sh: the display link's pace of a hidden
+#      instance, under the timing lock), flicker (tests/gui/flicker_check.sh: real drags of the product's
 #      window edge recorded and measured; SKIPPED with the reason without a display or the Screen
 #      Recording permission): the checks that activate an app or need its visible window;
 #   4. the crash-dump check of the whole run, and the home guard (scripts/home_guard.py): the real
@@ -46,7 +47,7 @@
 #             packages)
 #   --no-engine  leave out tests/engine/run.sh
 #   --only    run just these checks (names as in the table); the checks that run on the bundles (product-static,
-#             provenance, verify-build, product-launch, menu-check, mac-locked, idle-cpu, flicker) need docs-bundle
+#             provenance, verify-build, product-launch, menu-check, mac-locked, idle-cpu, pace, flicker) need docs-bundle
 #             in the same selection, or the run stops up front with status 2
 #   --selftest  the rows of skipped checks and the last line, on made-up rows, and the stop when the pinned
 #             toolchain is missing (runs no check)
@@ -84,7 +85,7 @@ row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_
 # want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
 want() {
   [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
-  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|flicker|parity|product-static|product-launch|provenance|verify-build) [ "$mac" = 1 ] ;; *) return 0 ;; esac
+  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|pace|flicker|parity|product-static|product-launch|provenance|verify-build) [ "$mac" = 1 ] ;; *) return 0 ;; esac
 }
 # skip <why> <check...>: a SKIPPED row, with the reason, for each check this run wants but cannot run.
 skip() {
@@ -94,7 +95,7 @@ skip() {
 }
 # The checks that need a bundle of this tree (docs-bundle's), and the locked tail's.
 BUNDLE_CHECKS=(product-static provenance verify-build)
-TAIL_CHECKS=(bundle-test product-launch menu-check mac-locked idle-cpu flicker)
+TAIL_CHECKS=(bundle-test product-launch menu-check mac-locked idle-cpu pace flicker)
 # only_needs_bundles: with --only, name the wanted checks that run on the bundles docs-bundle builds (the product and
 # test bundles in dist/) when docs-bundle is not in the selection; prints them space-separated, nothing when none.
 # The bundle test builds its own test bundle and is not one of them.
@@ -164,9 +165,9 @@ accept_selftest() {
   expect_verdict "flaky" 1 "ACCEPT FAIL (1 of 3 checks not passed: 0 failed, 0 skipped, 1 flaky (gui-smoke); 1 retried (idle-cpu))"
   row build PASS 1 "" - 0 0; row docs-bundle FAIL 1 "" - 0 0
   skip "docs-bundle failed: no bundle of this tree" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"
-  [ "${#NAMES[@]}" = 11 ] && [ "${NOTE[2]}" = "(docs-bundle failed: no bundle of this tree)" ] \
-    || { echo "accept selftest: docs-bundle failed: ${#NAMES[@]} rows (${NAMES[*]}), want 11"; bad=1; }
-  expect_verdict "docs-bundle failed" 1 "ACCEPT FAIL (10 of 11 checks not passed: 1 failed (docs-bundle), 9 skipped (product-static provenance verify-build bundle-test product-launch menu-check mac-locked idle-cpu flicker))"
+  [ "${#NAMES[@]}" = 12 ] && [ "${NOTE[2]}" = "(docs-bundle failed: no bundle of this tree)" ] \
+    || { echo "accept selftest: docs-bundle failed: ${#NAMES[@]} rows (${NAMES[*]}), want 12"; bad=1; }
+  expect_verdict "docs-bundle failed" 1 "ACCEPT FAIL (11 of 12 checks not passed: 1 failed (docs-bundle), 10 skipped (product-static provenance verify-build bundle-test product-launch menu-check mac-locked idle-cpu pace flicker))"
   # the flicker check without a display or the Screen Recording permission: its reason in a SKIPPED row
   row build PASS 1 "" - 0 0; skip "no Screen Recording permission for this terminal" flicker
   expect_verdict "flicker unable" 1 "ACCEPT FAIL (1 of 2 checks not passed: 0 failed, 1 skipped (flicker))"
@@ -245,7 +246,7 @@ summary() {
     docs-bundle) pat='^(docs-build:|bundle-app:)' ;; gui-smoke) pat='^gui-smoke: (PASS|FAIL|FLAKY)' ;;
     gui-regress) pat='^gui-regress: (PASS|FAIL|FLAKY)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
-    idle-cpu) pat='^idle-cpu: ' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
+    idle-cpu) pat='^idle-cpu: ' ;; pace) pat='^pace-check: (PASS|FAIL|SKIP)' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
     native-view) pat='^native view: [0-9]+ passed' ;;
     trust-marker|trust-fsmonitor) pat='^app-flows: (PASS|FAIL)' ;;
     codesite) pat='^app-flows: (PASS|FAIL|codesite .* SKIP)' ;;
@@ -438,6 +439,7 @@ if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
   handover
   tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
   tjob idle-cpu "bash tests/gui/idle_cpu.sh"
+  tjob pace "bash tests/gui/pace_check.sh"  # the display link's pace (hidden; SKIP above half the cores' load)
   # the resize flicker on the product: real drags recorded on the display (it needs the display and
   # the Screen Recording permission; without them a SKIPPED row says which)
   if want flicker && ! reused flicker; then
