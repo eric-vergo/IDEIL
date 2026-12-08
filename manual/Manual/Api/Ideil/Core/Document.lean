@@ -46,6 +46,8 @@ tag := "api-Ideil.Core.Document-defs"
 
 {apiDecl Ideil.Core.Document.serialize}
 
+{apiDecl Ideil.Core.Document.eolCountsFrom}
+
 {apiDecl Ideil.Core.Document.eolCounts}
 
 {apiDecl Ideil.Core.Document.detectCrlf}
