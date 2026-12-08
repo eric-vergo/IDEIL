@@ -10,5 +10,5 @@
 # review the lakefiles' diff, then replace the lines. One `<SHA-256>  <path>` a line.
 24f216a9925eb9a2c2b927e307b9dc9d432d8af987d556d5433d1cb228e57931  .lake/packages/leantex/lakefile.lean
 2b76a0d1c268e399347fd07e35e88f2f0e0849ba8d99caf2975978f0c54b4ead  .lake/packages/leantex/lake-manifest.json
-f02a3b2f416cfe15d46841adc5252fcf20dfeda3a39bcd36437b1a65d8796deb  .lake/packages/pilean/lakefile.lean
+5048bbe41fbd4bea5f8c786ba29f6f9e98d749eb24d482de27e6ec2ab1022e94  .lake/packages/pilean/lakefile.lean
 2c42cba4fb3f62721ddeab145b1f9f0c50fa27e6bfa7889730122f8945ad3b14  .lake/packages/pilean/lake-manifest.json
