@@ -516,8 +516,8 @@ def selftest():
                  ("tag", "Ideil/Q.lean", "-- the " + "w" "1d2qa pass\ndef q := 1\n"),
                  ("tag", "tests/gui/" + "r" "5arev_flow.txt", "1\n"),
                  ("work-id", "docs/q.md", "the " + rot("J1p12") + " review\n"),
-                 ("work-id", "docs/q.md", "in " + rot("j1p12eri") + "/flow\n"),
-                 ("work-id", "docs/q.md", "the worker " + rot("j2n6") + " found it\n")]
+                 ("work-id", "docs/q.md", "in " + rot("j" "1p12eri") + "/flow\n"),
+                 ("work-id", "docs/q.md", "the worker " + rot("j" "2n6") + " found it\n")]
         for rule, rel, text in cases:
             root = os.path.join(d, "case-" + str(cases.index((rule, rel, text))))
             clean(root)
