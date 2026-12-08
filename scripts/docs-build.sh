@@ -56,7 +56,8 @@
 # --figure-statements builds the figures' modules, writes manual/figure-statements.txt from them and
 # exits: run it after reading what a change did to the figures, and commit the record with the change.
 # --selftest runs the generator-log and example-message checks on planted inputs, the check of the
-# figures that pages show on planted pages, and the ratchet's self-test, and exits
+# figures that pages show on planted pages, the self-test of scripts/figure-audit.sh and the
+# ratchet's self-test, and exits
 # (scripts/qa.sh stage docs-selftest).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
 # skips it). The first build fetches and builds verso (~1 GB under manual/.lake, a few minutes).
@@ -134,7 +135,8 @@ sys.exit(1 if bad else 0)
 PY
 }
 # selftest: both checks on planted inputs, the check of the figures that pages show on planted pages
-# and audit lines, then the ratchet's self-test (scripts/docs-ratchet.py);
+# and audit lines, then the self-tests of scripts/figure-audit.sh and of the ratchet
+# (scripts/docs-ratchet.py);
 # exit 0 when each catches what it should and passes the rest.
 selftest() {
   local d ok=0; d="$(mktemp -d)"
@@ -172,6 +174,8 @@ selftest() {
   ! shown_figures "$d/p5" "$d/audit.txt" >/dev/null && echo "  ok   a figure shown as linked that the audit gives another label fails" || { echo "  FAIL a label the audit does not give"; ok=1; }
   ! shown_figures "$d/p6" "$d/audit.txt" >/dev/null && echo "  ok   a figure of another page shown as linked that the audit gives another label fails" || { echo "  FAIL another page's label"; ok=1; }
   rm -rf "$d"
+  # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
+  bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   python3 -I scripts/docs-ratchet.py --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   [ "$ok" = 0 ] && echo "docs-build selftest: PASS" || echo "docs-build selftest: FAIL"
   return "$ok"
