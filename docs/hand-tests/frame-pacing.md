@@ -23,9 +23,11 @@ set beside the GL build's.
 5. To see which pace runs and how frames land, start either one with `IDEIL_GUI_TRACE=1` in front and
    `2>/tmp/ideil-hand/trace.log` at the end; `python3 -I scripts/trace-stats.py /tmp/ideil-hand/trace.log`
    then prints the figures (`link`: the source, the ticks, the share of frames scheduled on tick;
-   `drawable`: how many frames acquired a drawable, that is, could be shown at all).
+   `drawable`: how many frames acquired a drawable and queued its present; `presented`: how many the
+   screen reports it showed, and when).
 
-The product build reads and writes your usual IDEiL settings, as the installed app does. Each check
+In checks 1 to 6 the product build reads and writes your usual IDEiL settings, as the installed app
+does; check 7 runs on a scratch home and writes none of them. Each check
 says what to do, what to look for, and what "pass" means. Answer by number.
 
 ## The checks
@@ -57,27 +59,39 @@ says what to do, what to look for, and what "pass" means. Answer by number.
    seconds, and bring it back; then cover it fully with another window and uncover it. Pass: the window
    comes back with its current content at once, scrolling works as before, and the app's CPU in
    Activity Monitor stays low while it is minimised or covered.
-7. **Measured on a visible window: typing latency with drawables.** This is the measurement that the
-   hidden runs cannot make; until it is made, the typing latencies of `docs/measurements/display-link.md`
-   are not comparable with the GL build's. Use the same build and machine for every run, close other
-   heavy work first, and note the one-minute load average (`uptime`) before and after each run.
-   1. Start a traced copy on a fresh scratch copy (set-up steps 1 and 2 first):
-      `IDEIL_GUI_TRACE=1 .lake/build/bin/ideil-gui-product /tmp/ideil-hand /tmp/ideil-hand/big5k.lean 2>/tmp/ideil-hand/visible.log`.
-   2. Leave the window in front, fully visible, on the display you measure (note which display and its
+7. **Measured on a visible window: typing latency with the screen's answer.** This is the measurement
+   that the hidden runs cannot make; until it is made, the typing latencies of
+   `docs/measurements/display-link.md` are not comparable with the GL build's. The trace keeps three
+   fields apart for each frame: *scheduled* (when its wait ended and its present call returned),
+   *acquired* (the present took a drawable and queued it) and *presented* (the screen's own answer: the
+   frame reached the screen, and when). This check runs the test build on a scratch home of its own,
+   not the product with your settings: you see no trust prompt (the scratch home's trust file trusts
+   `/tmp`), and nothing is written to your real IDEiL settings, recent files or recovery copies; the
+   scratch home is removed when the command ends. Use the same build and machine for every run, close
+   other heavy work first, and note the one-minute load average (`uptime`) before and after each run.
+   1. Build the test build and make the scratch copy (set-up step 2): `lake build ideil-gui`.
+   2. Start a traced run on that copy, from the checkout, in one command:
+      `bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_GUI_TRACE=1 IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_SESSION=off .lake/build/bin/ideil-gui /tmp/ideil-hand /tmp/ideil-hand/big5k.lean 2>/tmp/ideil-hand/visible.log'`.
+      The window opens in front with `big5k.lean`; no dialog asks about trust.
+   3. Leave the window in front, fully visible, on the display you measure (note which display and its
       refresh rate). Wait until the status bar shows the engine is idle.
-   3. Click at the end of the last line and press Return. Type `theorem t : 1 = 1 := rfl` at a steady,
+   4. Click at the end of the last line and press Return. Type `theorem t : 1 = 1 := rfl` at a steady,
       moderate pace, then wait one second, then type the same line again. Do not scroll or move the
       window while typing.
-   4. Quit with Command-Q (do not save), then run
+   5. Quit with Command-Q and do not save, then run
       `python3 -I scripts/trace-stats.py /tmp/ideil-hand/visible.log > /tmp/ideil-hand/visible.json`.
-   5. Read in `visible.json`: `drawable` (`acquired` must be nearly every frame and `not_acquired` near
-      0; if most frames acquired none, the window was not visible and the run does not count),
-      `latency.input_to_swap_woken` and `latency.input_to_swap_lower` (median and p95, in ms, from the
-      key's arrival to the return of the present call that showed it), `link.source` (`link`), and
-      `main_pacing.rate`.
-   6. Repeat steps 1 to 5 three times, and once more with `IDEIL_GUI_PACE=timer` in front of the
-      command in step 1.
-   Pass: every run has `drawable.acquired` on nearly every frame. Report the medians and p95s of the
-   three link runs, the timer run, the display and its rate and the loads. Only these figures, not the
-   hidden runs', may be set beside the GL build's typing figures. The final QA run makes the same
-   measurement with the same steps.
+   6. Read in `visible.json`:
+      - `drawable`: `acquired` and `frames` (the frames that took a drawable);
+      - `presented`: `shown`, `frames` and `call_to_screen` (median and p95, in ms: from the return of the
+        present call to the screen's answer);
+      - `latency.input_to_swap_woken` and `latency.input_to_swap_lower` (median and p95, in ms: from the
+        key's arrival to the return of the present call; add `presented.call_to_screen` for the key to
+        the screen);
+      - `link.source` (`link`) and `main_pacing.rate`.
+   7. Repeat steps 2 to 6 three times, and once more with `IDEIL_GUI_PACE=timer` added after
+      `IDEIL_GUI_TRACE=1` in step 2.
+   Pass: in every run, `drawable.acquired` is at least `drawable.frames` less 2, and `presented.shown`
+   is at least 95 % of `presented.frames`. A run below either number was not on a visible window and
+   does not count. Report the medians and p95s of the three link runs and the timer run, the display
+   and its rate, and the loads. Only these figures, not the hidden runs', may be set beside the GL
+   build's typing figures.

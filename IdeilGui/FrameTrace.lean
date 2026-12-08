@@ -23,10 +23,13 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
 
 * `ftc` for each frame: the end of the work, the present and the start of the poll. It also has
   the end of the frame call, and the arrival of the first input of the frame at the native view.
-  Its `d` is `1` when the present got a drawable and `0` when it did not. A window that is not
-  visible (a hidden test window) gets no drawable, and the screen shows none of its frames. All
-  these times are times on the CPU: the time of the present is the time when the present call
-  returned, not the time when the screen showed the frame.
+  Its `d` is `1` when the present got a drawable and queued its present, and `0` when it did not.
+  A window that is not visible (a hidden test window) gets no drawable. All these times are times
+  on the CPU: the time of the present is the time when the present call returned, not the time
+  when the screen showed the frame.
+* `ftp` for each answer of the screen: the frame's number `n` (that of its `ftc` line) and the time
+  `t` at which the frame came on the screen (`0`: it did not). The presented handler of the drawable
+  gives this answer on a thread of Metal; the line comes at a later poll of the main thread.
 * `fwh` for each scroll event of the native view (`c/ideil_native_queue.c`), with the phase of the
   scroll event (`ph`) at the end;
 * `ftk` for each tick of the display link (`c/ideil_gui_link.m`): the time of the refresh and its

@@ -247,14 +247,15 @@ Two checks keep this result:
   ({file}`scripts/trace-stats.py`). The trace measures scheduling: when the wait of a frame stopped
   and when its present call returned, against the ticks of the display link. A hidden window gets no
   drawable, thus the screen shows none of these frames. Each frame of the trace records if it got a
-  drawable, and the check shows that count separately.
+  drawable, and if and when it came on the screen. The check shows the two counts separately.
 
   First, at all loads, the check examines the mode. A failure here fails the check, and the check
   never skips it:
 
   * the display link must pace the run, and the link must tick;
   * the same run with `IDEIL_GUI_PACE=timer` must be paced by the timer, with no tick;
-  * each frame of the two runs must record if it got a drawable.
+  * each frame of the two runs must record if it got a drawable;
+  * on a hidden run (not a watched run), no frame can get a drawable or come on the screen.
 
   Then the pairs of frames must be on tick: the present call of the second frame returns in the
   tick interval in which the wait of the first frame stopped, and its own wait stops at the next

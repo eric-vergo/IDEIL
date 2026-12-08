@@ -16,15 +16,23 @@ build in `docs/design/frame-pacing.md` and `docs/measurements/smooth-scrolling.m
   with `FEEL_REFRESH=120` for the timer at 120 Hz; `tests/gui/pace_check.sh`; `tests/gui/idle_cpu.sh`
   under the GUI lock (a visible window, which its view's link paces).
 
-**What is measured: scheduling, not display.** Every stamp is taken on the CPU. The "present" or
-"swap" stamp is when the backend's present call returned; the tick is the display link's time for the
-refresh, projected from its phase. These figures say when the app scheduled and submitted each frame
-relative to the refresh, not when the window server showed it. The hidden instances above are off
-every screen, so their window takes no drawable and nothing of them is shown at all: each frame's
-`ftc` line says whether it acquired a drawable (`d`), and `trace-stats.py` counts that apart
-(`drawable`); in the hidden runs it is 0 of every frame. When frames reach the screen is measured
-only on a visible window (the flicker check's recordings, `docs/measurements/live-resize-flicker.md`,
-and the procedure in `docs/hand-tests/frame-pacing.md`, "Measured on a visible window").
+**What is measured: three fields, kept apart.** Every stamp is taken on the CPU, on the trace clock.
+
+- **Scheduled** (`ftc`: `k`, `s`): when a frame's wait ended on the display link's tick (the tick's time,
+  projected from the link's phase) and when the backend's present call returned. This says when the app
+  scheduled and submitted each frame relative to the refresh, not when the window server showed it. All
+  the pacing and latency figures below are of this field.
+- **Acquired** (`ftc` `d`, `trace-stats.py` `drawable`): whether the present took a drawable from the
+  layer and queued its present (1) or took none (0). Acquired is not shown: a queued present may still not
+  reach the screen.
+- **Presented** (`ftp` lines, `trace-stats.py` `presented`): the screen's own answer, from the drawable's
+  presented handler: whether and when (`t`, on the trace clock; 0: not shown) the frame reached the screen,
+  and the time from the present call's return to it (`call_to_screen`).
+
+The hidden instances above are off every screen: their window acquires no drawable and nothing of them is
+presented, so in the hidden runs both counts are 0 of every frame (`pace_check.sh` requires that). When
+frames reach the screen is measured only on a visible window (the flicker check's recordings,
+`docs/measurements/live-resize-flicker.md`, and check 7 of `docs/hand-tests/frame-pacing.md`).
 
 **Scheduled on tick** (`trace-stats.py`, `link.on_tick`): of the pairs of frames in a burst, the share
 where the second frame's present call returned within the tick interval that the first frame's wait
@@ -50,7 +58,7 @@ on tick boundaries; the timer has no ticks and only the second.
 | Idle CPU inside an idle step | 0.4 % | 0.7 % | — | 1.9 to 3 % |
 | Idle CPU, no script / a plain wait (a frame every refresh) | 0.6 % / 8.2 % | 0.6 % / 9.6 % | — | — |
 | Idle CPU, a visible window (`idle_cpu.sh`), editor / web tab, two runs | 0.3 to 0.5 % / 0.3 to 0.5 % | — | — | 1.3 to 2.7 % |
-| Launch, exec to the first present call, median | 254.4 ms | — | — | 337 to 386 ms |
+| Launch, exec to the first present call, median | 254.4 ms | — | — | not comparable (GL: 337 to 386 ms to a real swap) |
 | The 500,001-line file, key work p95 | 5.1 ms | — | — | 5.89 ms |
 
 The display-link column is the final build (`parity.sh --gate`, load 5.5 to 6.2, and two runs of
@@ -92,6 +100,6 @@ between displays are checks by hand (`docs/hand-tests/frame-pacing.md`).
 - The keystroke and input latencies of the hidden runs leave out the drawable's acquisition and its
   copy, which a visible window pays, while the GL figures swapped a real surface: the two are not
   comparable until the Metal build is measured on a visible window (`docs/hand-tests/frame-pacing.md`,
-  "Measured on a visible window").
+  check 7).
 - The GL figures are from other days, a 120 Hz display and other loads; compare the columns of this
   run with each other first.
