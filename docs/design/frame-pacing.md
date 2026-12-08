@@ -330,6 +330,13 @@ still runs, so a question that comes after the first press is answered too.
 
 - **The present's wait as the only pace** (`nextDrawable` blocking until a drawable is free): a
   hidden or occluded window takes no drawable, so it cannot be the only pace.
+- **The screen's answer in the trace**: the drawable's presented handler runs on a Metal thread. It
+  writes the frame's number and `presentedTime` into a ring of 64 atomic slots (c/ideil_gui_trace.c),
+  which the main thread's poll drains into `ftp` lines; the handler is added only when the trace is on.
+  Rejected: printing from the handler (its lines would interleave with the main thread's `ftc` lines
+  and run outside the trace's single writer), a lock (the main thread would wait on a Metal thread), and
+  posting a block to the main queue (the loop does not run the main queue between its steps). The
+  `d` flag on `ftc` stays apart: a queued present is not a shown frame.
 - **The timer as the pace**: it is not locked to the display, so a frame can land a refresh late; it
   stays as the fall-back behind the switch.
 - **The link on the main run loop**: the main thread runs no run loop between the Lean thread's jobs,
@@ -374,9 +381,14 @@ The full tables are in `docs/measurements/smooth-scrolling.md`, `docs/measuremen
 and, for the display link against the timer, `docs/measurements/display-link.md`.
 
 - **The display link** (2 December 2026, Apple M2 Ultra, one 60 Hz display, hidden instances, load 5
-  to 8): typing 60.0 frames a second with every key frame on refresh; a notch stream 59.9 to 60.3
-  frames a second with 100 % of the frame pairs on refresh in three runs (98.2 % at load 13 to 24);
-  keystroke to swap 2.93 ms median, 3.42 ms p95 (the timer in the same build: 3.34 and 4.03 ms); idle
+  to 8). These are scheduling figures: when a frame's wait ended and its present call returned,
+  against the link's ticks; a hidden window acquires no drawable, so none of these frames was shown
+  (each frame's `ftc` `d` flag and `ftp` answer, `trace-stats.py`'s `drawable` and `presented`). Typing 60.0 frames a second with every
+  key frame scheduled on tick; a notch stream 59.9 to 60.3 frames a second with 100 % of the frame
+  pairs scheduled on tick in three runs (98.2 % at load 13 to 24); keystroke to the present call's
+  return 2.93 ms median, 3.42 ms p95 (the timer in the same build: 3.34 and 4.03 ms; not comparable
+  with the GL build's keystroke to a real swap until measured on a visible window,
+  `docs/hand-tests/frame-pacing.md` check 7); idle
   CPU inside an idle step 0.4 % (timer 0.7 %), 0.5 % for a visible idle window; after the last frame
   3 ticks, then none. The link at 120 Hz was not measured: no 120 Hz display was connected.
 
@@ -434,13 +446,18 @@ Nothing in this note is proved; the pace and the scheduling are properties of th
 - `tests/gui/idle_cpu.sh`: the GUI's own CPU over 10 s of idle, with an editor and with a web tab in
   front.
 - `tests/gui/pace_check.sh`: a hidden instance scrolled by a stream of wheel notches through the
-  window's own scroll input: the display link paces it, the frame pairs are on refresh (the second
-  presented in the refresh the first frame's wait ended on, its own wait ended on the next): at least
-  98.9 % at a one-minute load of at most a quarter of the core count, at most two pairs off refresh up
-  to half the core count, not comparable above it; those waits end within a quarter of a refresh after it (95th percentile), at most 3 ticks
-  come after the last frame and none in the next second; the same run with
-  `IDEIL_GUI_PACE=timer` is paced by the timer with no tick. `scripts/trace-stats.py` computes the
-  figures (`link`, with its self-test).
+  window's own scroll input. First, whatever the load: the display link paces it and ticks, the same
+  run with `IDEIL_GUI_PACE=timer` is paced by the timer with no tick, and every frame's trace says
+  whether it acquired a drawable, and on a hidden run none acquired one and none reached the screen (a
+  failure there fails the check; it is never a skip). Then, when the
+  run is comparable: the frame pairs are scheduled on tick (the second frame's present call returned
+  in the tick interval the first frame's wait ended on, its own wait ended on the next tick): at least
+  98.9 % at a one-minute load of at most a quarter of the core count, at most two pairs off tick up
+  to half the core count, not comparable above it or with fewer than 100 pairs; those waits end within a quarter of a refresh after it (95th percentile), at most 3 ticks
+  come after the last frame and none in the next second. It runs in `scripts/qa.sh` (stage `pace`) and
+  in the locked tail of `scripts/accept.sh` (which passes `--no-pace` to its `qa.sh`); its classifier's
+  self-test runs in the stage `gate-selftest` and in `scripts/gate.sh`. `scripts/trace-stats.py`
+  computes the figures (`link`, `drawable`, `presented`, with its self-test).
 - `tests/gui/native_view.sh` (`LeanTests/NativeView.lean`, `clock`): 200,000 uptime times turned
   into the trace clock each lie within 1 µs of the trace-clock reads around them.
 - `tests/gui/native_view.sh` (`LeanTests/LinkPace.lean`): the refreshes of `c/ideil_gui_refresh.c`

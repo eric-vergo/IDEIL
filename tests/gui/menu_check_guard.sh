@@ -11,7 +11,7 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
-t="$(mktemp -d /tmp/ideil-menuguard.XXXXXX)"; trap 'rm -rf "$t"' EXIT
+t="$(mktemp -d /tmp/ideil-menuguard.XXXXXX)"; trap 'rm -rf "$t"; ideil_home_done' EXIT
 mkdir -p "$t/bin" "$t/tree/scripts"
 printf '#!/bin/sh\necho "$@" >>"%s/opened"\nexit 1\n' "$t" >"$t/bin/open"; chmod +x "$t/bin/open"
 cp "$root/scripts/mac-menu-check.sh" "$t/tree/scripts/"

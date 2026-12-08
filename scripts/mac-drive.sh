@@ -415,7 +415,7 @@ edgedrag() {
   local step="${IDEIL_DRIVE_STEP_MS:-8}" out rc jpid
   out="$(mktemp /tmp/ideil-edgedrag.XXXXXX)"
   ED_X=$px; ED_Y=$py; ED_OUT=$out
-  trap '[ "$ED_RUNNING" = 1 ] && ev release "$ED_X" "$ED_Y" >&2; rm -f "$ED_OUT"' EXIT
+  trap '[ "$ED_RUNNING" = 1 ] && ev release "$ED_X" "$ED_Y" >&2; rm -f "$ED_OUT"; ideil_home_done' EXIT
   trap 'exit 130' INT; trap 'exit 143' TERM
   ED_RUNNING=1
   ev edgedrag "$px" "$py" "$speed" "$step" "${pts[@]}" >"$out" 2>&1 &

@@ -281,7 +281,7 @@ launch_mode() {
     echo "product-check: launch control FAIL"; exit 1
   fi
   if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then  # the product activates: under the GUI lock
-    exec /bin/bash scripts/gui-lock.sh run --why "product-check launch ($root)" bash "$0" launch "$app"
+    ideil_home_reexec /bin/bash scripts/gui-lock.sh run --why "product-check launch ($root)" bash "$0" launch "$app"
   fi
   if launch_probe "$app" 0; then echo "product-check: launch PASS (every hook ignored; quit by pid)"; exit 0; fi
   echo "product-check: launch FAIL"; exit 1

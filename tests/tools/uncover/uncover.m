@@ -20,6 +20,8 @@
 #include <sys/wait.h>
 #include "../../../c/ideil_r.h"
 void *ideil_r_metal_layer(void); void ideil_r_metal_view(void *view, int hidpi);
+unsigned ideil_gui_trace_tag(void) { return 0; }  /* the frame trace's hooks of the backend: no trace here */
+void ideil_gui_trace_presented(unsigned n, double t) { (void)n; (void)t; }
 extern char **environ;
 @interface UncoverView : NSView @end
 @implementation UncoverView

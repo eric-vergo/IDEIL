@@ -79,7 +79,7 @@ cleanup() {
   [ "$attached" = 1 ] && { hdiutil detach -quiet "$vol" 2>/dev/null || hdiutil detach -quiet -force "$vol"; }
   [ "${PROVED_SHOTS_KEEP:-0}" = 1 ] && echo "proved-shots: work folder kept: $tmp" || rm -rf "$tmp"
 }
-trap cleanup EXIT
+trap 'cleanup; ideil_home_done' EXIT
 trap 'exit 1' INT TERM HUP
 
 hdiutil create -quiet -type SPARSE -fs APFS -volname Home -size "${PROVED_SHOTS_IMAGE_SIZE:-48g}" "$tmp/home" \

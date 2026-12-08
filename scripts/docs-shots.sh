@@ -78,7 +78,7 @@ watched=0; total=$(( ${#names[@]} * 2 )); k=0  # the user's watch toggle
 if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then
   if bash scripts/watch.sh claim docs-shots $$; then watched=1; echo "watch: watched docs-shots on this display ($(basename "$root"))"; fi
 fi
-trap 'hdiutil detach -quiet "$home" 2>/dev/null || hdiutil detach -quiet -force "$home"; rm -rf "$tmp"; [ "$watched" = 1 ] && bash scripts/watch.sh release $$' EXIT
+trap 'hdiutil detach -quiet "$home" 2>/dev/null || hdiutil detach -quiet -force "$home"; rm -rf "$tmp"; [ "$watched" = 1 ] && bash scripts/watch.sh release $$; ideil_home_done' EXIT
 fail=0; made=0
 for n in "${names[@]}"; do
   script="tests/gui/docs_$n.txt"

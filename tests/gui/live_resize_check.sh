@@ -42,7 +42,7 @@ IDEIL_GUI_INJECT="$inj" IDEIL_GUI_STDERR=1 IDEIL_GUI_LIVE_LOG=1 IDEIL_GUI_LIVE_M
   IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
   IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_TRASH="$tmp/trash" IDEIL_RECOVERY=off IDEIL_ENGINE=off \
   "$bin" "$tmp/Demo.lean" "$tmp/Loop.lean" >"$tmp/out" 2>&1 &
-pid=$!; trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$tmp"' EXIT
+pid=$!; trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$tmp"; ideil_home_done' EXIT
 export IDEIL_PID=$pid
 for _ in $(seq 1 40); do bash scripts/mac-drive.sh targets >/dev/null 2>&1 && break; sleep 0.5; done
 sleep 1
