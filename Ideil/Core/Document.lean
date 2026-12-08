@@ -82,8 +82,10 @@ def parse (text : String) : Buffer × Bool :=
   else
     (Buffer.ofString text, false)
 
-/-- Inverse of `parse`. -/
-def serialize (b : Buffer) (finalNewline : Bool) : String :=
+/-- Inverse of `parse`: the lines of `b` with `\n` between them, and a `\n` at the end with
+`finalNewline`. It is private, as `fromLf` is: `encode` is the one function that makes the text of
+a file from a buffer. -/
+private def serialize (b : Buffer) (finalNewline : Bool) : String :=
   let s := b.toString
   if finalNewline then s ++ "\n" else s
 
@@ -188,7 +190,7 @@ def encode (b : Buffer) (finalNewline crlf : Bool) : String :=
   fromLf crlf (serialize b finalNewline)
 
 /-- True if Lean reads `encode b finalNewline crlf` as a different text than
-`serialize b finalNewline`. That is a CRLF text in which a line that has a line end after it ends
+`encode b finalNewline false`, the text with `\n` line ends that the engine gets. That is a CRLF text in which a line that has a line end after it ends
 in `\r`: Lean reads the `\r\r\n` there as `\r` and a line end. -/
 def encodeDiffers (b : Buffer) (finalNewline crlf : Bool) : Bool :=
   crlf && b.lines.size.any fun i _ =>

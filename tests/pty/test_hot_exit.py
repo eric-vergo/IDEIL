@@ -278,6 +278,24 @@ class HotExitTest(unittest.TestCase):
         kids = [c for _, c in b.descendants() if c in ("ideil-engine", "lean", "lake", "git")]
         self.assertEqual(kids, [], "nothing of the folder's ran")
 
+    def test_crlf_tab_keeps_crlf_through_its_copy(self):
+        """A CRLF file with an unsaved edit: its recovery copy holds the text as a save writes it,
+        CRLF for every line; the app killed and started again restores a CRLF tab, and its save
+        writes CRLF for every line."""
+        with open(self.path, "wb") as f:
+            f.write(b"def a := 1\r\ndef b := 2\r\n")
+        a = self.start(env={"IDEIL_CHROME": "on"})
+        a.send_keys("-- kept ")
+        a.wait_until(lambda x: "-- kept " in (copy_text(self.copy()) or ""), "the copy written", 10)
+        self.assertEqual(copy_text(self.copy()), "-- kept def a := 1\r\ndef b := 2\r\n")
+        self.kill(a)
+        b = self.start(env={"IDEIL_CHROME": "on"})
+        b.wait_for(r"Restored 1 unsaved buffer")
+        b.wait_for(r"CRLF  \{\} ")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        App.assert_file(self.path, b"-- kept def a := 1\r\ndef b := 2\r\n")
+
 
 if __name__ == "__main__":
     unittest.main()

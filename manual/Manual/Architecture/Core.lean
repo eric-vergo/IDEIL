@@ -288,6 +288,20 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   the file had at load or at the last save is `savedCrlf`. A document whose sequence is not
   `savedCrlf` has a change to save. Load never writes the file.
 
+: The text that Lean reads
+
+  Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
+  is not. The engine gets the text of the buffer with `\n` line ends, and reads it the same way.
+  When the file has no lone `\r`, {name}`Ideil.Core.Document.toLf` gives `String.crlfToLf` of the
+  file text, so the engine gets the text that Lean reads from the file. When the file has a lone
+  `\r`, the buffer has a line end there, and Lean reads a different text. Load then sets
+  `leanDiffers` ({name}`Ideil.Core.Document.Decoded.leanDiffers`), and the document has a change
+  to save ({name}`Ideil.Core.Document.unsaved`) until a save writes the line ends of the buffer.
+  A save also sets `leanDiffers` when it writes a CRLF file in which a line ends in `\r`
+  ({name}`Ideil.Core.Document.encodeDiffers`). Thus a document that has no change to save holds
+  the text that Lean reads from its file. The check marks rely on this
+  ({ref "arch-engine"}[The Engine]).
+
 : Changed on disk
 
   `mtime` and `node` are what was at the path at load or at the last save
@@ -310,24 +324,30 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   that is not UTF-8, a directory, or a file with no permission. IDEiL refuses to save such a buffer.
   Thus IDEiL never replaces a file that it did not read with an empty file.
 
-The pure halves of these rules are separate functions ({name}`Ideil.Core.Document.parse`,
-{name}`Ideil.Core.Document.serialize`, {name}`Ideil.Core.Document.toLf`, `fromLf`,
-{name}`Ideil.Core.Document.detectCrlf`, and {name}`Ideil.Core.Document.decode` and
-{name}`Ideil.Core.Document.encode`, which join them). Thus you can do tests on them and use them
-without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and a save
+The pure halves of these rules are separate functions. {name}`Ideil.Core.Document.decode` makes
+the buffer of a file text: it counts the line ends one time
+({name}`Ideil.Core.Document.eolCounts`), and gives the sequence
+({name}`Ideil.Core.Document.EolCounts.majorityCrlf`, which {name}`Ideil.Core.Document.detectCrlf`
+also uses), the text with `\n` line ends ({name}`Ideil.Core.Document.toLfWith`, which
+{name}`Ideil.Core.Document.toLf` also uses) and the lines ({name}`Ideil.Core.Document.parse`).
+{name}`Ideil.Core.Document.encode` makes the file text of a buffer. Each write of the text of a
+document uses it: a save, a recovery copy and the text for the crash handler. The functions that
+it joins are private to the module, so no other module can make a file text without it. A paste
+and a restored recovery copy change their line ends with {name}`Ideil.Core.Document.toLf`. Thus
+you can do tests on the functions that the product uses, without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and a save
 writes CRLF for each line:
 
 ```lean (name := coreDocEx)
 open Ideil.Core in
 #eval
   let raw := "a\r\nb\nc\r\n"
-  let (b, nl, crlf) := Document.decode raw
-  let back := Document.encode b nl crlf
-  (b.lines, nl, crlf, back == "a\r\nb\r\nc\r\n")
+  let x := Document.decode raw
+  let back := Document.encode x.buf x.finalNewline x.crlf
+  (x.buf.lines, x.finalNewline, x.crlf, x.leanDiffers, back == "a\r\nb\r\nc\r\n")
 ```
 
 ```leanOutput coreDocEx
-(#["a", "b", "c"], true, true, true)
+(#["a", "b", "c"], true, true, false, true)
 ```
 
 `load` and `save` make their file system calls through {api}`Ideil.Rt.IO`
