@@ -87,7 +87,7 @@ structure RefEntry where
   /-- True if the row is in another file that changed after its build. Then it is possible that the
   position moved. -/
   stale : Bool := false
-  /-- True if the row is in a file outside the own sources of the workspace (a package). Such a file
+  /-- True if the row is in a file outside the workspace's own sources (a package). Such a file
   is opened read-only. -/
   readOnly : Bool := false
 deriving Repr, BEq, Inhabited

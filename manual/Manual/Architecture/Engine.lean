@@ -745,8 +745,8 @@ A kept tab always shows the results of its own text. The pool keeps this with th
 * The bridge asks each engine about its inputs on its own task. A round waits
   {name Ideil.UI.EngineBridge.Config.inputsAnswerMs}`Config.inputsAnswerMs` (1.5 s) for the
   answers.
-  * An own engine can fail to answer, because its worker is stopped or hangs. Then the bridge
-    takes back in its record what the engine said, in front or kept
+  * An engine of IDEiL's own can fail to answer, because its worker is stopped or hangs. Then the
+    bridge takes back in its record what the engine said, in front or kept
     ({name Ideil.UI.EngineBridge.noAnswerWhy}`noAnswerWhy`).
   * The bridge does not ask that engine again while that question is open
     ({name Ideil.UI.EngineBridge.Shared.inputsSilent}`Shared.inputsSilent`, by the key of the
@@ -865,8 +865,8 @@ never get an answer. Thus a goal request that gets to its deadline sends its doc
 new version with the same text. The server then starts a new worker for it.
 
 The engine reports a server that exits through `status.lastError`. Its pending requests fail
-immediately, and `restart` starts a new server. The versions on the wire are the own counter of the
-engine. Thus such a re-send never collides with the next version of the editor.
+immediately, and `restart` starts a new server. The versions on the wire come from the engine's own
+counter. Thus such a re-send never collides with the next version of the editor.
 
 # Navigation over the Language Server
 %%%

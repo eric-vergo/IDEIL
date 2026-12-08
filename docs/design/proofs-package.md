@@ -894,8 +894,8 @@ the verdict of its own sealed build; no byte of phase A is in it.
   the slug is taken (the honest chapter has `go₂_ascii` and `go₁_ascii`, whose slugs are one), in
   the order of the chapter, which is the order of the Verso chapter. So a link of the rest of the
   manual into a group page reaches the block it names on the release's page; `proved-pages.py
-  anchors` checks every anchor (276: 235 theorems and 41 groups) against the manual Verso built,
-  in `scripts/docs-build.sh`. Every value is HTML-escaped; control, format and private-use characters (bidi
+  anchors` checks every anchor (one for each theorem and one for each group) against the manual
+  Verso built, in `scripts/docs-build.sh`. Every value is HTML-escaped; control, format and private-use characters (bidi
   controls among them) are shown as `⟨U+XXXX⟩`; a docstring's Markdown is rendered by a small subset
   written in the script (paragraphs, headings, lists, code blocks, code spans, emphasis, strong text)
   and every other character is text, so no markup of a docstring reaches the page. Each page holds no

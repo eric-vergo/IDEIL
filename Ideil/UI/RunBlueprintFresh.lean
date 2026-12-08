@@ -99,7 +99,7 @@ def keepReloadJs : String :=
   "location.reload();return 1})()"
 
 /-- After a reload, goes back to the kept scroll position. It does this again after the fonts and
-the own layout scripts of the page settled. -/
+the page's own layout scripts settled. -/
 def restoreJs : String :=
   "(function(){var k;try{k=sessionStorage.getItem('ideil-keep');\
     sessionStorage.removeItem('ideil-keep')}catch(e){}" ++

@@ -131,8 +131,8 @@ these:
 * `argv` (`argv[0]` is found on `PATH`);
 * `envp` (empty: inherit);
 * `cwd` (`""`: inherit);
-* the descriptors that the child gets as 0, 1 and 2. The value `i` for stream `i` means the own
-  descriptor of this process, inherited as itself. No other descriptor goes to the child;
+* the descriptors that the child gets as 0, 1 and 2. The value `i` for stream `i` means this
+  process's own descriptor `i`, inherited as itself. No other descriptor goes to the child;
 * its class `qos` (`SpawnQos.code`);
 * its process group `pg`. `0` means the group of this process, and `1` means a new group with the
   child as leader. Other values mean the existing group `pg`.

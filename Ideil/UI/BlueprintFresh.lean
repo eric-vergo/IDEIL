@@ -229,8 +229,8 @@ known:
   compiled) or schema 7 (one headline for one challenge);
 * a site of a later generator that IDEiL did not read.
 
-IDEiL does not detect a generator that writes a false record: the record is the own word of the
-generator. -/
+IDEiL does not detect a generator that writes a false record: the record is the generator's own
+word. -/
 inductive SiteMarks where
   /-- The Project Stats page has the schema of the generator that IDEiL supplies (9). In this
   schema, these are true:

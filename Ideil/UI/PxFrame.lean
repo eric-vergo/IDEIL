@@ -276,7 +276,7 @@ def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
   | some i => (scr.chrome.extract 0 i, scr.chrome.extract (i + 1) scr.chrome.size)
   | none => (#[], scr.chrome)
 
-/-- A canvas block of an embedded frame (`ChromeOp.tile`: the own cells of the embed). It moves to
+/-- A canvas block of an embedded frame (`ChromeOp.tile`: the embed's own cells). It moves to
 the host cell rectangle `r`, where its cells are written (`blitCells`), and is cut to it. Other ops
 stay as they are. -/
 def rebase (r : Rect) : ChromeOp → ChromeOp

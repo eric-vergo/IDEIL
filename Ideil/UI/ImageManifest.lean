@@ -24,7 +24,7 @@ PILean, its section "The manifest"). It is one JSON object `{"format":"pilean-ma
 * for a file of a motion, its record: `kind`, `keys`, `cycle`, `captions`, `checks`, `errorsLeft`,
   `narrow` and, as an option, `stills` (`motionOf`).
 
-`parse` reads that text as untrusted input, as the own `pilean-verify` of PILean does. It is a
+`parse` reads that text as untrusted input, as PILean's own `pilean-verify` does. It is a
 small JSON reader with these limits:
 
 * nesting at most `maxDepth`;

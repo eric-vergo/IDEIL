@@ -32,7 +32,7 @@ A source file comes from one of these places:
   `Qq`, `LeanSearchClient`. The module path after it is what counts.
 * the toolchain: `<sysroot>/src/lean/{Init,Std,Lean}/…` and `<sysroot>/src/lean/lake/Lake/…`
   (`Ideil.Engine.SrcPath` resolves them there).
-* the own files of the project (under `root`, not in `.lake`) and all other places. These have
+* the project's own files (under `root`, not in `.lake`) and all other places. These have
   no hosted page (`none`), and the reducer says `No hosted docs for <name> (project-local)`.
 
 When IDEiL did not find the source of the module on disk, the engine still names the module
@@ -77,7 +77,7 @@ seen from workspace root `root`. It is one of these:
 * a Lake package under a `.lake/packages/<pkg>/` (any form of the root: the function finds the
   marker anywhere in the path);
 * a toolchain source under `src/lean/` (`src/lean/lake/` for Lake);
-* else `none` (the own files of the project, unknown places).
+* else `none` (the project's own files, unknown places).
 
 A relative `path` is relative to `root`. -/
 def moduleOfPath (root path : String) : Option String :=

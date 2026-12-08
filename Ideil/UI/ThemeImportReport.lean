@@ -20,11 +20,11 @@ The counts:
   is ignored when the mapping does not use its key, or when its value is not a color. It is also
   ignored when the scopes of no slot match its rule.
 * Slots set: the slots that got a color from the file.
-* Slots left at default: the other slots, which keep the default color (the own colors of the
-  terminal in the terminal).
+* Slots left at default: the other slots, which keep the default color (the terminal's own colors in
+  the terminal).
 * Contrast problems: the theme designer shows the pairs that its Check page lists, measured on the
   scenes of the imported theme. This is the count that the page pills and the Check page show, and
-  `…` when they are measured. The report itself keeps the own count of the import of the declared
+  `…` when they are measured. The report itself keeps the import's own count of the declared
   pairs below their target (`ThemeRules.failures`).
 -/
 
@@ -46,7 +46,7 @@ structure ThemeImportReport where
   slotsSet : Nat := 0
   /-- The slots left at the default color. -/
   slotsDefault : Nat := 0
-  /-- The declared pairs below their target (the own count of the import). The designer shows the
+  /-- The declared pairs below their target (the import's own count). The designer shows the
   measured count instead (`summary`). -/
   contrast : Nat := 0
 deriving Repr, BEq, Inhabited

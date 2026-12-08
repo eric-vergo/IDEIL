@@ -9,8 +9,8 @@ import Ideil.UI.ThemeSlot
 /-!
 # Theme
 
-Each style with which `View` and `BuildPanel` draw. `Theme.dark` is the default. It keeps the own
-colors of the terminal for the editor text (`editor := {}`), and the 16 ANSI colors for diagnostics.
+Each style with which `View` and `BuildPanel` draw. `Theme.dark` is the default. It keeps the
+terminal's own colors for the editor text (`editor := {}`), and the 16 ANSI colors for diagnostics.
 The pty tests read these back as color names (`fg == "red"`). Syntax token colors are truecolor
 (Dark+ of VS Code). `Ansi` quantizes them for smaller terminals.
 
@@ -240,7 +240,7 @@ structure Theme where
   slots : Array Style := #[]
 
 namespace Theme
-/-- The terminal default: the own editor colors of the terminal, the Dark+ tokens and the ANSI
+/-- The terminal default: the terminal's own editor colors, the Dark+ tokens and the ANSI
 diagnostics. -/
 def dark : Theme := {}
 /-- `dark` for a 16-color terminal: token colors picked by hand instead of Dark+ quantized. -/

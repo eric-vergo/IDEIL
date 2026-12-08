@@ -208,15 +208,15 @@ is elaborated and nothing is written into the project.
   is one of the project's (the challenge's proofs are `sorry` by design; the `.ilean` files list no
   theorem proved by `sorry`, so a name clash cannot always be seen). Source modules of the packages'
   top-level folders without an `.ilean` are reported as *not built* (`Ilean.unbuilt`), never as failed.
-- **What a declaration is**: a constant of an own module whose name, with a private prefix removed,
-  is not an internal detail (`Name.isInternalDetail`), that has a source range of its own, and that is
-  not a companion Lean generates for an inductive type (constructor, recursor, `casesOn`,
-  `noConfusion`, structure projection) or a matcher. Private declarations count, under their private
-  name, with the name as written in `display`.
+- **What a declaration is**: a constant of one of the project's own modules whose name, with a
+  private prefix removed, is not an internal detail (`Name.isInternalDetail`), that has a source
+  range of its own, and that is not a companion Lean generates for an inductive type (constructor,
+  recursor, `casesOn`, `noConfusion`, structure projection) or a matcher. Private declarations
+  count, under their private name, with the name as written in `display`.
 - **Edges**: statement edges from the type, proof edges from the value (a use in both is a statement
-  edge), self edges dropped. An auxiliary constant of an own module (`_proof_`, `match_`, equation
-  lemmas, companions) is walked through, memoised, to the declarations and external constants it
-  mentions; a companion stands for its type.
+  edge), self edges dropped. An auxiliary constant of one of the project's own modules (`_proof_`,
+  `match_`, equation lemmas, companions) is walked through, memoised, to the declarations and
+  external constants it mentions; a companion stands for its type.
 - **Status**: `axiom` and `opaque` by kind; `unverified` when a theorem's or definition's value is not
   in the imported data or its axioms cannot be collected; `sorry-here` when `sorryAx` occurs in the
   declaration or its own auxiliaries; `depends-on-sorry` when only its axioms (`Lean.collectAxioms`)

@@ -32,7 +32,7 @@ small on purpose. It has these parts:
 
 The list below has each such file, with one entry for each file or for each tree of data. Each
 entry tells what the file is for, why it is not Lean, and its license. For code, it also gives the
-functions that the file defines at top level. The own files of IDEiL start with the Apache 2.0
+functions that the file defines at top level. IDEiL's own files start with the Apache 2.0
 header and a comment that tells what they are for. Each function in them has a comment. Each C and
 Objective-C file has fewer than a hundred lines.
 
@@ -1470,8 +1470,8 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/gate.sh` (code)
 
   The one gate that a change runs before it lands. It does the build with warnings as errors, and
-  the own tests of the change with the units that pin recorded values. It runs the full stub suite
-  in four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
+  the change's own tests with the units that pin recorded values. It runs the full stub suite in
+  four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
   and no file of one process (a stderr log, a geometry file) at its end, and test mains that end on
   a failed check or an error, which must leave none either. It runs the change's own tests each
   with a private TMPDIR. After them, no folder that `scripts/gui-drive.sh` made for them is left,
@@ -2233,8 +2233,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   the window reach the screen together. This is the fix for the resize flicker: without it, 82 % of
   frames had the flicker (`docs/measurements/live-resize-flicker.md`).
 
-  Why not Lean: Objective-C (ARC): CALayer, IOSurface and NSWindow have no C interface. The own
-  surface of the GL view, swapped from C, reaches the screen before the size of the window.
+  Why not Lean: Objective-C (ARC): CALayer, IOSurface and NSWindow have no C interface. The GL
+  view's own surface, swapped from C, reaches the screen before the size of the window.
 
   License: Apache-2.0. The file defines `drop_one`, `make_one`, `ideil_gui_livelayer_present`,
   `ideil_gui_livelayer_swapped`.
@@ -3615,8 +3615,8 @@ file := "Test-suites-and-harness"
   License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`,
   `engine_lib_stale`, `App`, `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`,
   `private_tmpdir`, `user_temp_dir`, `recovery_folder`, `instance_folders`, `copy_name`,
-  `recovery_path`, `all_copies`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`,
-  `Scenario`.
+  `recovery_path`, `instance_copies`, `wait_recovery_copy`, `all_copies`, `read_copy`, `copy_text`,
+  `make_copy`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -3670,7 +3670,7 @@ file := "Test-suites-and-harness"
   `pty/pexpect/pyte/unittest` stack of Python.
 
   License: Apache-2.0. The file defines `RawLog`, `CrashTest`, `StderrLogTest`,
-  `NoSettingsRecoveryTest`.
+  `NoSettingsRecoveryTest`, `made_in`, `MadeInTest`.
 
 : `tests/pty/test_hot_exit.py` (code)
 
@@ -4375,7 +4375,7 @@ file := "Test-data"
 
 : `tests/scenarios/**` (fixture)
 
-  The terminal scenarios: step files in the own language of the harness, which
+  The terminal scenarios: step files in the harness's own language, which
   `tests/pty/test_scenarios.py` runs.
 
   Why not Lean: Test scripts in a small step language that the harness reads.

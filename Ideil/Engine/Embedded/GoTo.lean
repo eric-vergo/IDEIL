@@ -13,7 +13,7 @@ import Ideil.Engine.SrcPath
 `definitionAt` is a copy of `Lean.Server.locationLinksOfInfo` (term, field, option, doc-elab, delab
 and error-name info, `import` commands, and the elaborator fallback). But it makes "module + ranges"
 targets, and resolves the module to a source file with `Ideil.Engine.SrcPath`. It never uses
-`documentUriFromModule?`, which searches `IO.appDir/../src/lean` (the own `bin` of IDEiL) and drops
+`documentUriFromModule?`, which searches `IO.appDir/../src/lean` (IDEiL's own `bin`) and drops
 each toolchain target silently. The function still returns a module whose source it cannot find,
 with `path := ""`.
 

@@ -63,7 +63,7 @@ again.
   the open for after **Trust**. Blueprint: Open and its variants, Reveal, Ready to Prove and the
   viewer of the terminal all go through `openSite`.
 * The shell also refuses `AppJob.serveSite`. Its answer, the refusal, leads to the same prompt.
-* The own manual of IDEiL is served in any mode (`RunHelp`).
+* IDEiL's own manual is served in any mode (`RunHelp`).
 
 **Reveal in Blueprint** (`reveal`): the declaration at the cursor → `AppJob.findNode` → the page and
 anchor of the node in the blueprint tab. The declaration is the innermost outline declaration with
@@ -93,7 +93,7 @@ inductive Jump where
   | decl (name : String)
   /-- `lean:source/<path>:<line>:<col>`: a module-relative source position. -/
   | source (path : String) (line col : Nat)
-  /-- `ideil:source/<path>:<line>:<col>`: a file of the own source of IDEiL (the API reference of
+  /-- `ideil:source/<path>:<line>:<col>`: a file of IDEiL's own source (the API reference of
   the manual), opened read-only (`Project.OwnSource`). -/
   | ownSource (path : String) (line col : Nat)
   /-- `lean:scratch/<code>`: puts `code` into the input of the Scratchpad (it does not run). -/
@@ -265,7 +265,7 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
     | none => s.say s!"The manual has no page for: {topic}"
   | none => s.say s!"Not a Lean link: {s.siteShown url}"
 
-/-- `AppMsg.ownSourceFound`: opens the file of the own source of IDEiL read-only at its line, or
+/-- `AppMsg.ownSourceFound`: opens the file of IDEiL's own source read-only at its line, or
 tells why there is none. IDEiL keeps `root`, so that the status bar can tell what the tab shows. -/
 def ownSourceFoundMsg (s : State) (rel root : String) (loc? : Option (System.FilePath × Nat)) :
     State × Array Cmd :=
@@ -524,7 +524,7 @@ def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   (`webLinkRefusal?`). Otherwise, the message tells why.
 * A jump from the window of a detached page brings the main window to the front. The exception is a
   fill of the Scratchpad, which moves no focus.
-* The `Lean` of the strip sends the own URL of the page (the declarations of the page). -/
+* The `Lean` of the strip sends the page's own URL (the declarations of the page). -/
 def webJumpFrom (s : State) (id : Nat) (arg : String) : State × Array Cmd :=
   let w? := s.webTab? id
   let refusal? := if !WebGate.pageLink arg then none else

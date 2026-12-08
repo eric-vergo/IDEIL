@@ -82,7 +82,7 @@ made_gone "a Python run ended by SIGTERM" "$(cat "$priv/py.out")"
 plant; mkdir -p "$gone"; printf '1 Thu Jan  1 00:00:00 1970\n' >"$gone/.ideil-home-holder"
 IDEIL_HOME_ROOT="$priv" python3 -I scripts/home_isolate.py sweep >/dev/null 2>&1
 kept "the sweep"; [ -e "$gone" ] && fail "the sweep of IDEIL_HOME_ROOT kept a home whose holder is gone"
-# every own EXIT trap and every re-exec of a script that sources home-isolate.sh
+# each such script's own EXIT trap and every re-exec of a script that sources home-isolate.sh
 for f in $(git grep -l -E '^[[:space:]]*(source|\.)[[:space:]][^#]*home-isolate\.sh' -- '*.sh' \
     ':!scripts/home-isolate.sh' ':!tests/build/home_isolate_test.sh'); do
   grep -E '^[^#]*\btrap [^#]*EXIT' "$f" | grep -vq 'ideil_home_done' &&

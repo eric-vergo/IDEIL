@@ -48,7 +48,7 @@ request (`docs/design/product-build.md`).
 The re-check starts after Ctrl-S, and one time after the open when the file has no errors
 (`Config.checker`). The next idle `poll` with nothing pending starts one background task. The task
 exports the constants of the file and runs con-leche on them (`Ideil.Kernel.Verify`). The result
-becomes `checkLabel`. The own kernel of Lean checks each declaration while the file is elaborated,
+becomes `checkLabel`. Lean's own kernel checks each declaration while the file is elaborated,
 as in the language server. IDEiL shows no mark of its own for that check.
 
 ## Lake projects

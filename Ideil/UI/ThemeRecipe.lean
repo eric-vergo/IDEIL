@@ -194,7 +194,7 @@ deriving Repr, BEq, Inhabited
 
 namespace ThemeRecipe
 
-/-- The own recipe of IDEiL: the default seeds and controls, with nothing overridden. -/
+/-- IDEiL's own recipe: the default seeds and controls, with nothing overridden. -/
 def ideil : ThemeRecipe := {}
 
 /-- The name of the theme in mode `m`. -/
@@ -512,7 +512,7 @@ def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) (memo : Memo := {}) :
   | none =>
     (rule sl).style (fgCh e bgs memo fuelSlots sl) (bgs.getD sl.index .default)
 
-/-- The spec of the recipe in mode `m` (by default the own mode of the recipe). Each slot gets its
+/-- The spec of the recipe in mode `m` (by default the recipe's own mode). Each slot gets its
 style by its override, its link or its rule. -/
 def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let e := env r m
@@ -709,7 +709,7 @@ def surfaceIn (sp : ThemeSpec) (bg : ThemeSlot) (onFg : Bool := false) : Option 
 for each pair, its surface slot, `true` if the surface is the foreground of that slot, and its
 target.
 
-* The result is the lightness nearest to the own lightness of the foreground that meets all targets
+* The result is the lightness nearest to the foreground's own lightness that meets all targets
   together, on any side of each surface.
 * The candidates are the lightnesses that `solveL` finds for each surface on each side (the edges of
   the lightnesses that meet it). Thus the nearest common lightness is among them.
@@ -773,7 +773,7 @@ moves in lightness only (with the hue and chroma of `f`).
 
 * It moves to the lightness nearest the surface that meets `target`. This is on the side of the
   surface on which it is, and otherwise on the other side.
-* The new value becomes an override of that channel. This is also so when the own value of the slot
+* The new value becomes an override of that channel. This is also so when the slot's own value
   was the default color, and `f` is the color to which it fell back.
 
 A pinned slot, a pair that already meets the target, and a pair that no lightness can fix are left
@@ -796,14 +796,14 @@ def fixOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f 
 background), drawn as `f`, moves against each surface color with its target (`surfaces`), in
 lightness only.
 
-* The result is the lightness nearest to the own lightness of `f` that meets all targets together,
-  on any side of each surface. The candidates are the edges that `solveL` finds for each surface and
-  side.
+* The result is the lightness nearest to the lightness of `f` itself that meets all targets
+  together, on any side of each surface. The candidates are the edges that `solveL` finds for each
+  surface and side.
 * `flipped` means that the new color is on the other side of the worst surface.
 
 A pinned slot, surfaces that all meet their targets already, and surfaces that no one lightness
 meets together are left as they are. For those, `unreachable` gives what white and black reach on
-the worst surface. `fixJointIn` is this function on the own colors of the slots, for declared pairs.
+the worst surface. `fixJointIn` is this function on the slots' own colors, for declared pairs.
 -/
 def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f : Rgb)
     (surfaces : Array (Rgb × Float)) : FixResult :=
@@ -1199,14 +1199,14 @@ end ThemeRules
 
 namespace ThemeSpec
 
-/-- IDEiL Dark: the own recipe of IDEiL in the dark mode. -/
+/-- IDEiL Dark: IDEiL's own recipe in the dark mode. -/
 def ideilDark : ThemeSpec := ThemeRecipe.ideil.derive .dark
 
 /-- IDEiL Light: the same recipe in the light mode. -/
 def ideilLight : ThemeSpec := ThemeRecipe.ideil.derive .light
 
-/-- The built-in presets, Dark 2026 first: the exact presets of VS Code, then the own presets of
-IDEiL. -/
+/-- The built-in presets, Dark 2026 first: the exact presets of VS Code, then IDEiL's own presets.
+-/
 def presets : Array ThemeSpec :=
   #[dark2026, darkModern, darkPlusGui, dark16, light, light2026, ideilDark, ideilLight]
 
@@ -1217,11 +1217,11 @@ def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × ThemeMode) :=
   else if sp == ideilLight then some ({ ThemeRecipe.ideil with mode := .light }, .light)
   else none
 
-/-- The recipe that the theme designer edits for `sp`, named as `sp`. This is the own recipe of a
-preset that has one (`recipe?`). Otherwise, it is `sp` fitted to seeds in its mode
-(`ThemeRecipe.fit`, exact: the recipe derives `sp`). A `fit` costs about 150 ms, so the designer
-runs this in a job. With `contrast?`, the recipe has that contrast control. It is fitted with that
-control kept, unless the own recipe of the preset has it. -/
+/-- The recipe that the theme designer edits for `sp`, named as `sp`. This is a preset's own recipe
+that has one (`recipe?`). Otherwise, it is `sp` fitted to seeds in its mode (`ThemeRecipe.fit`,
+exact: the recipe derives `sp`). A `fit` costs about 150 ms, so the designer runs this in a job.
+With `contrast?`, the recipe has that contrast control. It is fitted with that control kept, unless
+the preset's own recipe has it. -/
 def designRecipe (sp : ThemeSpec) (contrast? : Option Contrast := none) : ThemeRecipe :=
   let fitted (c? : Option Contrast) : ThemeRecipe :=
     let m := ThemeRecipe.modeOfSpec sp
@@ -1305,7 +1305,7 @@ def customName : String := "Custom (theme.conf)"
 
 /-- The name by which choice `c` for mode `m` is remembered:
 
-* the name of a preset (`named`, and the own pair of IDEiL by the theme of the mode);
+* the name of a preset (`named`, and IDEiL's own pair by the theme of the mode);
 * `customName` for the spec `custom?` of the theme file;
 * `none` for any other theme (an edited theme, a pair of the designer that is not saved), which is
   then not remembered.

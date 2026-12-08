@@ -19,8 +19,8 @@ user confirms it.
 
 namespace Ideil.UI.ComparatorText
 
-/-- The command that moves the single-challenge layout into `Comparator/Main/`. It is the own
-command of the fork (`vbp comparator-migrate`). `--dry-run` prints the changes and makes none. -/
+/-- The command that moves the single-challenge layout into `Comparator/Main/`. It is the fork's own
+command (`vbp comparator-migrate`). `--dry-run` prints the changes and makes none. -/
 def migrateCommand : String := "lake exe vbp comparator-migrate --name Main --dry-run"
 
 /-- The palette command that shows the changes of the migration, and makes them when the user

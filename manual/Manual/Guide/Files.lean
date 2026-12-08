@@ -100,8 +100,8 @@ If you open a Lean project, the project can run its code. See
 and what it does not stop. These things run code:
 
 * Lake runs the {file}`lakefile.lean` of the project before it checks a file.
-* The own `#eval` and `initialize` of the file run when Lean checks the file.
-* git reads the own settings of the repository.
+* The file's own `#eval` and `initialize` run when Lean checks the file.
+* git reads the repository's own settings.
 * A blueprint site built inside the folder runs the scripts of its pages.
 
 Thus, when workspace trust is on, IDEiL asks before any of this happens.
@@ -177,12 +177,12 @@ selection). They are readable in every theme.
 
 In restricted mode, IDEiL does not serve or show a blueprint site that was built inside the
 folder. {menu}[Blueprint ▸ Open], Reveal in Blueprint and the other ways to the site lead to the
-trust dialog. The site opens when you trust the folder. The own manual of IDEiL is not the manual
+trust dialog. The site opens when you trust the folder. IDEiL's own manual is not the manual
 of the folder, and it opens in any mode. Deletes to the Trash, links that open in the browser, and
 the terminal panel still work.
 
-In a restricted folder, `lean` and `lake` typed in the terminal panel are the commands of the own
-toolchain of IDEiL. A shell opened in a trusted folder finds them through elan, as an ordinary
+In a restricted folder, `lean` and `lake` typed in the terminal panel are the commands of IDEiL's
+own toolchain. A shell opened in a trusted folder finds them through elan, as an ordinary
 terminal does. Thus they follow the {file}`lean-toolchain` of the project. A shell keeps the
 toolchain that it started with. Open a new shell ({menu}[Terminal ▸ New Shell]) after you trust
 the folder or after {menu}[Stop Trusting].
@@ -700,7 +700,7 @@ the last copy.
 
 This is at most about a second of text after you stop, and three seconds if you type without a
 pause. IDEiL writes each copy to the disk itself before it counts the copy as written. It writes a
-temporary file, flushes it with the own cache of the drive, then renames it into place. Thus a power
+temporary file, flushes it with the drive's own cache, then renames it into place. Thus a power
 cut never leaves a half-written copy.
 
 *Where the copies are kept.* IDEiL keeps the copies in your settings folder, in

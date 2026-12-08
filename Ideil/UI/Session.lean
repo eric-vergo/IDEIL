@@ -71,11 +71,11 @@ namespace State
 
 /-- The pane sizes that the session saves, in points (the fields of `Session`):
 
-* With pixel chrome, these are the own points of the panes. When a size is not known yet, IDEiL uses
+* With pixel chrome, these are the panes' own points. When a size is not known yet, IDEiL uses
   its cells at the cell of the window.
 * In the terminal, these are its cells at the cell of the default editor font (`Session.cellW`).
-* The height of the panel is saved only when the user chose one. Otherwise, the own rule of the
-  panel applies.
+* The height of the panel is saved only when the user chose one. Otherwise, the panel's own rule
+  applies.
 * The split is saved as the proportions of the groups when they are known, or otherwise as the width
   of its right group. Neither is saved when the split is at half. -/
 def sessionPanes (s : State) : Session → Session := fun sess =>

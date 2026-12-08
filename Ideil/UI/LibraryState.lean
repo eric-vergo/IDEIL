@@ -37,7 +37,7 @@ Only `get` offers **Get** (`Library.actions`), for any value of the other fields
 **What is downloaded** (`LibraryInstalled`). It records these:
 
 * the folder, the commit and the ref that IDEiL fetched;
-* the own toolchain of the item (its `lean-toolchain`);
+* the item's own toolchain (its `lean-toolchain`);
 * the size on disk;
 * the workspace trust of the folder when last read.
 
@@ -104,7 +104,7 @@ branch. -/
   ref : String := ""
   /-- The commit at which **Get** must arrive (empty: not checked). -/
   commit : String := ""
-  /-- The own toolchain of the item, as recorded in the catalog. -/
+  /-- The item's own toolchain, as recorded in the catalog. -/
   toolchain : String := ""
   /-- The tag that **Update** fetches, with `{lean}` for the Lean version of IDEiL (`v{lean}`).
   Empty means that the item is not updated. -/

@@ -536,7 +536,7 @@ These tests cover the views:
 
 * The layout is tested at many sizes, also at the collapse thresholds and the fixed 80 × 24
   geometry.
-* The point layout is tested through the own frames of the stub shell. The tests drag a window from
+* The point layout is tested through the stub shell's own frames. The tests drag a window from
   1500 to 600 points and drag sashes by pointer events. They also check the derived cells at three
   cell sizes.
 * The views are tested when they render states. The tests compare rows of text, styles and

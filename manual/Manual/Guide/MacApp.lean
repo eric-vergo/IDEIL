@@ -39,7 +39,7 @@ elan is missing, the app says so in a dialog and quits.
 
 When the app starts, it puts these folders first on its `PATH`:
 
-* the `bin` of the own toolchain of IDEiL
+* the `bin` of IDEiL's own toolchain
 * `~/.elan/bin`
 * the `bin` of Homebrew.
 
@@ -67,7 +67,7 @@ ways to open them:
 A document that you send to the running app opens in its window. A folder becomes the workspace. A
 file opens in a tab, with its project if no folder is open yet.
 
-To pass options or environment variables, start the executable of the app directly, or use the own
+To pass options or environment variables, start the executable of the app directly, or use the
 flags of `open`:
 
 ```

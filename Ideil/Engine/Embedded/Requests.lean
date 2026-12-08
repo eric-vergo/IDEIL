@@ -14,7 +14,7 @@ and the core in `Ideil.Engine.Embedded` share one definition without an import c
 modules are `Goals`, `GoTo`, `Completion`, `Tokens`, `Status`, `CodeActions` and `GoalHover`. This
 module also answers hovers.
 
-Requests run the own handlers of the toolchain (`FileWorker.handleHover`, …) in the process.
+Requests run the toolchain's own handlers (`FileWorker.handleHover`, …) in the process.
 `mkRequestContext` builds a `RequestContext` on a new `EditableDocument`. `runRequest` runs a
 handler with a timeout and records its cancellation token in `State.inflight`. Thus, `startRun` (on
 each `update`) can cancel requests that a newer version replaced, with `cancelByEdit`. Answers that

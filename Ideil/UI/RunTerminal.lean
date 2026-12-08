@@ -47,7 +47,7 @@ def termCaptures (s : State) : Bool :=
 
 /-- True if the IDE keeps the key when the terminal has the focus. The IDE keeps these keys:
 
-* each Cmd chord (the own keys of the macOS app, and a key that the menu bar took,
+* each Cmd chord (the macOS app's own keys, and a key that the menu bar took,
   `IdeilGui.Menu.eventOf`);
 * the keys of the pane moves, quit, the terminal toggle and zoom;
 * the command palette (F1). The terminal of VS Code also leaves it to the app.

@@ -77,7 +77,7 @@ structure WsAnswer where
   id : Nat
   /-- The declarations found, best first. -/
   rows : Array WsRow := #[]
-  /-- The own source modules of the workspace that are not built (their declarations are missing).
+  /-- The workspace's own source modules that are not built (their declarations are missing).
   The value is 0 when the language server answered. -/
   unbuilt : Nat := 0
   /-- Built modules and declarations indexed (0 when the language server answered). -/

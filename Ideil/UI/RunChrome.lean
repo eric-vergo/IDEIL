@@ -22,7 +22,7 @@ import Ideil.UI.Panel
   never goes over an unanswered request or a pending completion. The answer is cached in
   `EditorDoc.symbols` (`RunNav`).
 * `mouse`: left presses on the breadcrumbs, the OUTLINE section of the sidebar and the status items.
-  It is a hook in `State.updateCore`, before the own handlers of the panes, and `run` is
+  It is a hook in `State.updateCore`, before the panes' own handlers, and `run` is
   `Command.run`. Also the `⌖ ‖` and `[ Restart File ]` of the infoview, and the ` ⤢ ×` of the panel.
 -/
 

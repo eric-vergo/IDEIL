@@ -2201,8 +2201,8 @@ structure KeyRow where
   fgKey : String := ""
   /-- The key of the background (the forms of `Row.fgKey`). -/
   bgKey : String := ""
-  /-- The own font flags of the mapping, separated by spaces (the `fontStyle` of a token rule
-  comes on top). -/
+  /-- The mapping's own font flags, separated by spaces (the `fontStyle` of a token rule comes
+  on top). -/
   flags : String := ""
   /-- The key of the surface on which the slot is drawn. Alpha colors are blended onto its value.
   -/

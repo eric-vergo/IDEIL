@@ -160,7 +160,7 @@ def mergeSorted (a b : Array SearchHit) : Array SearchHit :=
       | none, none => acc
   go 0 0 (Array.mkEmpty (a.size + b.size)) (a.size + b.size)
 
-/-- The disk hits, with the own matches of each open buffer instead of the disk hits of its file.
+/-- The disk hits, with each open buffer's own matches instead of the disk hits of its file.
 `openDocs` has the absolute path and the lines of the buffer. The result is sorted, with at most
 `cap` hits, and the flag set when the cap cut it. -/
 def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String))
@@ -179,7 +179,7 @@ def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array S
 /-- A batch of a running search: the disk hits `hs` of the files up to `upTo`, with `done` of
 `total` files searched. The order of the walk is the order of `hitLt`.
 
-* The hits of the open documents (`openPaths`) are removed. The own hits of the buffers up to `upTo`
+* The hits of the open documents (`openPaths`) are removed. The buffers' own hits up to `upTo`
   (`pendingOpen`) take their place.
 * The list stays sorted, and at most `cap` long (with the flag set when the cap cut it). -/
 def addBatch (st : SearchState) (hs : Array SearchHit) (upTo : System.FilePath) (done total : Nat)

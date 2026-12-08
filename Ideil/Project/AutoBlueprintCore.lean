@@ -48,8 +48,8 @@ Thus the file imports only `Lean` and uses no IDEiL module.
 
 ## Implementation notes
 
-**Which constants are declarations.** A constant of an own module is a declaration (a node) when
-all of these are true:
+**Which constants are declarations.** A constant of one of the project's own modules is a
+declaration (a node) when all of these are true:
 
 * its name, with a private prefix removed, is not an internal detail (`Name.isInternalDetail`:
   `_proof_1`, `match_1`, `eq_1`, …);
@@ -65,9 +65,9 @@ extractor sorts each mentioned constant like this:
 
 * a node gives an edge;
 * a constant of a different package is an external use;
-* any other constant of an own module is walked through, one time, to the nodes and external
-  constants that it mentions. Examples are a `match_` or `_proof_` auxiliary, a companion of an
-  inductive type, and an equation lemma.
+* any other constant of one of the project's own modules is walked through, one time, to the nodes
+  and external constants that it mentions. Examples are a `match_` or `_proof_` auxiliary, a
+  companion of an inductive type, and an equation lemma.
 
 Thus a proof that goes through an auxiliary keeps its edges. A companion of an inductive type
 stands for the type itself.
@@ -201,12 +201,12 @@ structure Node where
   deriving ToJson, FromJson, Inhabited, Repr
 
 /-- The view of a module from the first research experiment, for comparison. It is each constant
-that is not an internal detail, and its uses of such constants of any own module. -/
+that is not an internal detail, and its uses of such constants of the project's own modules. -/
 structure Compat where
   /-- Constants of the module that are not internal details. -/
   declarations : Array Name
-  /-- Their uses of such constants of any own module, as (user, used). The type and the value are
-  together, and each used constant occurs one time. -/
+  /-- Their uses of such constants of the project's own modules, as (user, used). The type and the
+  value are together, and each used constant occurs one time. -/
   edges : Array (Name × Name)
   deriving ToJson, FromJson, Inhabited, Repr
 
@@ -272,7 +272,8 @@ def kindOf (env : Environment) (n : Name) : ConstantInfo → Option String
 def lspRange (r : DeclarationRange) : Lsp.Range :=
   ⟨⟨r.pos.line - 1, r.charUtf16⟩, ⟨r.endPos.line - 1, r.endCharUtf16⟩⟩
 
-/-- True if constant `n` of an own module is a declaration (see the module docstring). -/
+/-- True if constant `n` of one of the project's own modules is a declaration (see the module
+docstring). -/
 def isNodeName (n : Name) (ci : ConstantInfo) : CoreM Bool := do
   let env ← getEnv
   if (userName n).isInternalDetail then return false
@@ -298,13 +299,13 @@ def Walk.merge (a b : Walk) : Walk :=
   { nodes := b.nodes.foldl (·.insert ·) a.nodes, ext := b.ext.foldl (·.insert ·) a.ext,
     hasSorry := a.hasSorry || b.hasSorry }
 
-/-- What a walk reads: the environment, the declarations and the own modules. -/
+/-- What a walk reads: the environment, the declarations and the project's own modules. -/
 structure WalkCtx where
   /-- The imported environment. -/
   env : Environment
   /-- The declarations. -/
   nodes : NameSet
-  /-- The indices of the own modules. -/
+  /-- The indices of the project's own modules. -/
   own : Std.HashSet Nat
 
 /-- The walks of helpers done before, and the helpers that the walk is in now (a cycle stops
@@ -495,7 +496,7 @@ def extractFrom (env : Environment) (modules own : Array Name) (compat : Bool) :
     match env.getModuleIdx? m with
     | some i => s.insert i.toNat
     | none => s
-  -- the declarations of every own module first: an edge may point into any of them
+  -- the declarations of each of the project's own modules first: an edge may point into any of them
   let mut perModule : Array (Name × Array Name) := #[]
   let mut nodes : NameSet := {}
   for m in own do

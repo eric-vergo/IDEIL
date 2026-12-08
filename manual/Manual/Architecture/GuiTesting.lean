@@ -140,7 +140,7 @@ expression. It also opens the find bar of the page, or presses the buttons of a 
 on the text or count of an element. Each verb is a JavaScript expression that pure Lean builds
 ({name}`IdeilGui.WebTest.action`, {name}`IdeilGui.WebTest.query`), and the view of the tab evaluates
 it. A click made in this way counts as the click of the user. Thus a test can follow the `lean:`
-links that the own script of a page cannot follow ({ref "arch-gui-web-links"}[Links in the Pages]).
+links that the page's own script cannot follow ({ref "arch-gui-web-links"}[Links in the Pages]).
 
 # Many Runs on One Machine
 %%%
@@ -160,7 +160,7 @@ are runs that activate an app, post real input, or use the visible frontmost win
 the menu-bar check, the first-click and live-resize checks, and real input through
 {file}`scripts/mac-drive.sh`. Thus those runs never compete for the screen.
 
-IDEiL injects pointer presses that must go through the own event path of AppKit *in* the process
+IDEiL injects pointer presses that must go through AppKit's own event path *in* the process
 ({env}`IDEIL_GUI_INJECT`). It never posts them to the system. Thus a test cannot click into a
 different application. On a display without Retina density, the scripted launchers set the 2×
 offscreen frame ({ref "arch-gui-render-2x"}[The 2× Offscreen Frame]). Thus the golden images
@@ -220,9 +220,9 @@ these values for each kind of drag:
 
 The drag follows a motion profile: constant, ramps, steps, stop-and-go, sine, or a seeded random
 walk. It can also be one of the animated resizes of AppKit, selected in the menu bar: Window > Zoom,
-View > Enter / Exit Full Screen. The script counts separately the frames of the own snapshot
-animation of full screen. Each recording also records the configuration of the display. The script
-does not compare recordings from different displays.
+View > Enter / Exit Full Screen. The script counts separately the frames of the snapshot animation
+that AppKit itself makes for full screen. Each recording also records the configuration of the
+display. The script does not compare recordings from different displays.
 
 {file}`docs/measurements/live-resize-flicker.md` has the figures, with the swapped control and the
 measured design alternatives.
@@ -284,7 +284,7 @@ the infoview after a cursor move, memory, idle CPU, typing next to a busy machin
 It puts them next to the numbers that the VS Code harness of {file}`tests/parity/vscode/` took on
 the same Mac and files.
 
-Each figure comes from the own frame trace of the app:
+Each figure comes from the app's own frame trace:
 
 * The input of a scripted step enters at the start of the first frame drawn after its marker line.
 * An `expect` is satisfied by the frame drawn before its `expect ok` line.
@@ -318,7 +318,7 @@ these items:
 * committed text gives its code points, and gives none with Control or Command;
 * text that an input method commits during Control-J, Control-M or Control-I ends the composition
   and goes in, also after empty marked text;
-* the own text of a Control chord from an input method gives only the key word and no refusal;
+* the key's own text of a Control chord from an input method gives only the key word and no refusal;
 * the grave dead key and E give `è`, and {name}`IdeilGui.Keys.undoDeadGrave` gives a plain `e`;
 * the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
 * the size in device pixels, the minimum size, the focus and a close request;

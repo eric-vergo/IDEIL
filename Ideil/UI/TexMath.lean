@@ -124,7 +124,7 @@ inductive Entry where
   | error (msg : String)
 deriving Inhabited
 
-/-- The own TeX macros of a project as the reducer holds them (`State.texMacros`, filled by
+/-- A project's own TeX macros as the reducer holds them (`State.texMacros`, filled by
 `AppJob.readTexMacros`). These are the definitions with which each formula is laid out, the root for
 which they are read, and the progress of the job. -/
 structure ProjectMacros where
@@ -158,11 +158,11 @@ A formula comes from any file that the user opens, and from the docstrings of de
 hovers and the infoview. Thus the cost to look at one is bounded:
 
 * IDEiL does not lay out a source longer than `maxSourceChars`.
-* Macros expand to at most `maxTokens` tokens. This is the own limit of LeAnTeX: the `maxExpand` of
+* Macros expand to at most `maxTokens` tokens. This is LeAnTeX's own limit: the `maxExpand` of
   KaTeX counts expansions, not what they make.
 * Arguments nested in each other are read as at most `argumentTokens` tokens.
 * Groups, arguments and environments nest at most `maxNesting` deep (also own limits of LeAnTeX).
-* Each size that a formula writes is cut to `maxSizeEm` (the own `maxSize` setting of KaTeX).
+* Each size that a formula writes is cut to `maxSizeEm` (KaTeX's own `maxSize` setting).
 * A formula larger than `maxExtentEm`, or with more than `maxItems` items, shows its source as
   rejected (`tooLarge`).
 * A mask is cut to what is on the screen (`fitShown`), and is never filled past `maskMaxPx`.
@@ -271,8 +271,8 @@ def overLimits? (dl : LeAnTeX.DisplayList) : Option String :=
 
 * with the default settings of KaTeX: errors raised, `strict` warnings, not trusted, and each size
   that it writes cut to `maxSizeEm`;
-* with the user macros `macros` (name and body, the `macros` setting of KaTeX: the own macros of the
-  project, `Ideil.Project.TexMacros`);
+* with the user macros `macros` (name and body, the `macros` setting of KaTeX: the project's own
+  macros, `Ideil.Project.TexMacros`);
 * with a character that the faces of KaTeX do not have at its advance in `adv` (the font that draws
   it).
 

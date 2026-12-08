@@ -8,7 +8,7 @@ import Ideil.Rt.Sysroot
 /-!
 # Module → source file
 
-Go-to-definition uses the `.lean` file of a module. The own `documentUriFromModule?` of Lean
+Go-to-definition uses the `.lean` file of a module. Lean's own `documentUriFromModule?`
 searches `LEAN_SRC_PATH` and `IO.appDir/../src/lean`. For IDEiL, that is its own `bin` directory, so
 each toolchain target is lost. Thus, `resolve?` searches roots that IDEiL selects:
 

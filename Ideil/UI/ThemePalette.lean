@@ -113,15 +113,15 @@ def readableOn (t : Theme) (fill : Color) : Color :=
   if c Ideil.Core.Color.Rgb.white f ≥ c Ideil.Core.Color.Rgb.black f then .rgb 255 255 255
   else .rgb 0 0 0
 
-/-- The text color of a control whose text slot `sl` is on color `fill`. This is the own foreground
-of the slot when the theme sets one. Otherwise (where the drawing code falls back to a fixed white),
+/-- The text color of a control whose text slot `sl` is on color `fill`. This is the slot's own
+foreground when the theme sets one. Otherwise (where the drawing code falls back to a fixed white),
 it is white or black, whichever is readable on the fill (`readableOn`).
 
 Each control drawn on a themed fill with a fixed fallback for its text takes its text color from
 here. These are the primary buttons, the lit segment of the Mode switch, badges, and the selected
 row of a list of choices. Thus a theme that leaves the colors of the control unset never gets white
 text on a light fill. Examples are an imported light theme and a theme of middle gray. The choice
-never depends on the own value of the slot, so paint provenance still names the slot wherever the
+never depends on the slot's own value, so paint provenance still names the slot wherever the
 theme sets it. -/
 def controlText (t : Theme) (sl : ThemeSlot) (fill : Color) : Color :=
   match (t.get sl).fg with

@@ -16,7 +16,7 @@ keeps the data, and the shell (`IdeilGui.WebSync`) tells the native side what ch
 * `State.webTabs` holds each live web tab, docked (a tab in an editor group) or `detached` (its own
   window). `setWebTab` refreshes the `DocKind.web` copy of the doc. IDEiL never uses an id again.
 * The page rectangle is the editor area of the tab less its first row. That row is the toolbar
-  `◀ ▶ ⟳ │ url … │ Lean │ Open in Browser │ ⧉ Detach` (`toolbar`). On the own sites of IDEiL, it is
+  `◀ ▶ ⟳ │ url … │ Lean │ Open in Browser │ ⧉ Detach` (`toolbar`). On IDEiL's own sites, it is
   the slim row `◀ ▶ ⟳ … Lean` (`State.webSlim`: no address, no breadcrumbs). Then Open in Browser
   and Detach are in the View menu, the palette and the menu of the tab.
 * `draws` lists the rectangles of the active web tab of each visible group (`Screen.webs`). It lists
@@ -91,7 +91,7 @@ deriving Repr, BEq, Inhabited
 
 * The three history buttons are on the left.
 * `Lean`, `Open in Browser` and `⧉ Detach` are right-aligned.
-* With `slim` (the own sites of IDEiL, `State.webSlim`), only `Lean` is there. Open in Browser and
+* With `slim` (IDEiL's own sites, `State.webSlim`), only `Lean` is there. Open in Browser and
   Detach are in the View menu, the palette and the menu of the tab. -/
 def toolbar (w : Nat) (slim : Bool := false) : Array (Nat × String × Action) := Id.run do
   let mut out : Array (Nat × String × Action) :=
@@ -171,7 +171,7 @@ def webTab? (s : State) (id : Nat) : Option WebTab := s.webTabs.find? (·.id == 
 def webLocation (s : State) (w : WebTab) : String := RunWebTab.locationOf w s.site.url?
 
 /-- Address `url` as a status message shows it, as the toolbar does (`WebLocation.shown`). A page of
-one of the own sites of IDEiL shows by its path in the site. These sites are `sites`, the served
+one of IDEiL's own sites shows by its path in the site. These sites are `sites`, the served
 blueprint and the sites of the web tabs. Any other address shows whole. -/
 def siteShown (s : State) (url : String) (sites : List String := []) : String :=
   WebLocation.shown url (sites ++ s.site.url?.toList ++ s.webTabs.toList.map (·.site))

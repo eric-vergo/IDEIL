@@ -212,7 +212,7 @@ Click a tab to show it. In a list tab, {kbd}[Up] and {kbd}[Down] move the select
 {kbd}[Enter], or a click on a row, goes to the place that the row names.
 
 The buttons at the right of the header of the panel maximize the panel and close it. When the panel
-is maximized, it takes the space of the editor. The own buttons of a tab are there too, such as
+is maximized, it takes the space of the editor. The tab's own buttons are there too, such as
 the {menu}[+] of the Terminal and the {menu}[⟳] of the Build tab.
 
 In a narrow window, the tabs that overlap those buttons move into an overflow menu, as in VS Code. A

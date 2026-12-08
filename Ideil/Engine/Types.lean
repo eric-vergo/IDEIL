@@ -18,9 +18,9 @@ scratchpad. There are three implementations:
 * `Ideil.Engine.Supervised`: runs the embedded engine in a child process (`ideil-engine --serve`,
   `Ideil.Engine.Worker`), and replaces that process when it must import again. It answers each field
   that the embedded engine answers.
-* `Ideil.Engine.External`: drives the own language server of Lean (`lean --server`, with the plugin
+* `Ideil.Engine.External`: drives Lean's own language server (`lean --server`, with the plugin
   of lean-beam on 4.36 and newer) over LSP. It answers each field for which the server has a request
-  (`Ideil.Engine.External.Nav`, `Ideil.Engine.Beam`). The features that only the own engine of IDEiL
+  (`Ideil.Engine.External.Nav`, `Ideil.Engine.Beam`). The features that only IDEiL's own engine
   has tell this (`Ideil.Engine.External.Limits`).
 
 Each field after the first eight has a default that answers "unsupported" (`none`, `#[]`). Thus, an
@@ -36,7 +36,7 @@ engine does what it can, and the editor shows less without a failure.
   They are plain data with JSON instances. Thus, the supervised engine sends them over its pipe
   without change.
 * The fixed answers of the scratchpad (`scratchNotReadyMsg`, `scratchTimeoutMsg`, …). Also
-  `guardEmbeddedScratch`, which refuses commands that run code in the own process of the editor.
+  `guardEmbeddedScratch`, which refuses commands that run code in the editor's own process.
 
 ## Thread contract
 
@@ -175,7 +175,7 @@ structure EngineStatus where
 
 /-- The state that tells if the build products that the current check of an engine was calculated
 against are still the files on disk (`Engine.inputs`). These are the `.olean` files of each module
-that the header of the document imported, outside the own library of the toolchain. They are
+that the header of the document imported, outside the toolchain's own library. They are
 compared by path, modification time and size, as they were when the header was imported. -/
 inductive InputsState where
   /-- The engine does not track its inputs (the external engine), or has no finished header. -/
@@ -623,8 +623,8 @@ structure GoalTermHover where
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- A code action on the current document (`Engine.codeActionsAt`). These are the providers of Lean
-(`Try this`, `#guard_msgs`, …) normalized to the edits of this document. Also the own
-unused-variable fix of IDEiL. -/
+(`Try this`, `#guard_msgs`, …) normalized to the edits of this document. Also IDEiL's own
+unused-variable fix. -/
 structure CodeAction where
   /-- The title the menu shows. -/
   title : String
@@ -635,7 +635,7 @@ structure CodeAction where
   /-- This document only, in codepoints, with no overlaps, sorted in decreasing order by start. -/
   edits : Array TextEdit := #[]
   /-- The reason why the action cannot be applied (`overlapping edits`, `edits another file`, or the
-  own `disabled` reason of the provider). `edits` is then `#[]`. -/
+  provider's own `disabled` reason). `edits` is then `#[]`. -/
   unavailable? : Option String := none
   /-- An IDEiL action with no edit of its own (`Try exact? here`). When you select it, it asks for
   the code actions at this position, where the engine runs the search. -/
@@ -703,8 +703,8 @@ structure Engine where
   documents. The result is `none` for the engines that answer for this file only (`referencesAt`).
   The editor then reads the uses in the other files from their `.ilean`. -/
   projectReferencesAt : Pos → IO (Option (Array Location)) := fun _ => pure none
-  /-- External. The declarations of the whole workspace that match a query, from the own index of
-  the language server (`workspace/symbol`), best first. The result is `none` for the engines without
+  /-- External. The declarations of the whole workspace that match a query, from the language
+  server's own index (`workspace/symbol`), best first. The result is `none` for the engines without
   such an index. The editor then reads the `.ilean` files of the built modules
   (`Ideil.Project.WorkspaceSymbols`). -/
   workspaceSymbols : (query : String) → IO (Option (Array WorkspaceSymbol)) := fun _ => pure none
@@ -718,7 +718,7 @@ structure Engine where
   /-- Embedded and supervised. The status of each declaration of the current version. It never waits
   for the elaboration (commands that are not finished are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none
-  /-- Embedded and supervised. The own constants of the file for the Comparator audit, after the
+  /-- Embedded and supervised. The file's own constants for the Comparator audit, after the
   current version is fully elaborated. It waits up to the goal timeout, and the result is `none` if
   the elaboration does not finish. -/
   auditDecls : IO (Option (Array AuditDecl)) := pure none
@@ -835,9 +835,9 @@ def scratchError (msg : String) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, severity := .error, message := msg }
 
 /-- The scratchpad of the embedded engine in the app. A command that runs code is refused before it
-runs (`embeddedEvalRefusedMsg`), and the other commands go to `eval`. A runaway `#eval` in the own
-process of the app cannot be stopped (there is no thread kill, and Ctrl-R does not stop its growth).
-It makes the app grow by about 5 GB/s. -/
+runs (`embeddedEvalRefusedMsg`), and the other commands go to `eval`. A runaway `#eval` in the app's
+own process cannot be stopped (there is no thread kill, and Ctrl-R does not stop its growth). It
+makes the app grow by about 5 GB/s. -/
 def guardEmbeddedScratch (eval : String → IO (Array Diagnostic)) (text : String) :
     IO (Array Diagnostic) :=
   if scratchRunsCode text then return #[scratchError embeddedEvalRefusedMsg] else eval text
