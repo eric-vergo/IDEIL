@@ -676,3 +676,6 @@ behaviour	A build outside IDEiL takes the double tick away by where the rebuilt 
 behaviour	A worker given lines of Lake's artifact cache it cannot use	engine-workers
 behaviour	One end-of-line sequence per file	line-endings
 mouse	6 Status bar | End of line	line-endings
+behaviour	Line breaks, undo and Page Down in a file of 500,001 lines	arch-core-undo
+behaviour	The engine bridge reads the rows of the hidden tabs	arch-ui-shell-bridge
+behaviour	Chrome that nests clips deeper than the eight	arch-gui-render-lower

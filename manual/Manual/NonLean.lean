@@ -3927,6 +3927,18 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `FATest`.
 
+: `tests/pty/test_line_endings.py` (code)
+
+  Terminal tests of the end-of-line sequence. A CRLF, a mixed and a lone-CR file are edited, saved
+  and compared byte for byte. The status item and the command change the sequence. Opening and
+  quitting leaves the file as it was.
+
+  Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
+  from outside the process under test. In this repository, Lean has no replacement for the
+  `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `LineEndingsTest`.
+
 : `tests/pty/test_interface_behaviours.py` (code)
 
   Terminal tests of four interface behaviors, one of them with the supervised worker.
