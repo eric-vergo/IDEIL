@@ -344,9 +344,9 @@ def selftest():
         # the flow runner refuses a flow's name where its output folder belongs (the flow would
         # not run, and the run would still pass)
         here = os.path.dirname(os.path.abspath(__file__))
-        t1b = os.path.join(os.path.dirname(here), "tests", "gui", "app-flows.sh")
+        runner = os.path.join(os.path.dirname(here), "tests", "gui", "app-flows.sh")
         for first in ("replay", "codesite", "results"):
-            r = subprocess.run(["bash", t1b, first, "no-such-flow"], capture_output=True, text=True)
+            r = subprocess.run(["bash", runner, first, "no-such-flow"], capture_output=True, text=True)
             if r.returncode != 2 or "output folder" not in r.stderr:
                 bad.append("app-flows.sh %s as the output folder: exit %d, %r"
                            % (first, r.returncode, r.stderr[-200:]))

@@ -189,7 +189,9 @@ records; the measure reports; the pass bar (no affected frame) is applied by `fl
   `flicker: SKIPPED (<why>)`. It refuses the user's product bundle and an installed app as its binary.
 - `tests/gui/live_present_check.sh`, on hidden instances (no lock): every live frame of an in-process
   live resize logs `p=layer`, the window takes the drag's size, the layer is dropped after the drag, the
-  control logs `p=swap`, and a zoom performed from the main run loop draws layered live frames.
+  control logs `p=swap`, and a zoom performed from the main run loop draws layered live frames. Each
+  case needs one live frame at least: an animation of a fixed length presents fewer frames on a loaded
+  machine, so their number is no check.
 - `tests/gui/live_resize_check.sh`, in-process drags under the GUI lock: the eight zones (a press 1 to 2
   points inside each edge and corner, dragged 40 points out and back, the opposite edges fixed, inside
   AppKit's live resize, not taken as a title-row drag), the minimum size from the top-left, a title-row

@@ -354,13 +354,15 @@ private def lock (check : Check) : IO Unit := withTempDir fun tmp => do
   let dead : Ideil.Project.CodeSite.Owner :=
     { pid := gonePid, started := "Thu Jan  1 00:00:00 2026", program := "ideil-engine" }
   IO.FS.writeFile ownerFile (toJson dead).compress
-  let t0 ← IO.monoMsNow
   let told ← IO.mkRef false
-  let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
-    (onBusy := fun _ => do told.set true; pure true)
-  let took := (← IO.monoMsNow) - t0
-  check "codesite generation lock: one left by a process that ended is taken at once"
-    (r2.ok && !(← told.get) && took < 2000 && !(← dead.alive) && (← me.alive)) s!"{took} ms"
+  let (r2, took) ← LeanTests.Support.timeOf <|
+    Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
+      (onBusy := fun _ => do told.set true; pure true)
+  check "codesite generation lock: one left by a process that ended is taken without waiting"
+    (r2.ok && !(← told.get) && !(← dead.alive) && (← me.alive)) ""
+  LeanTests.Support.loadBoundTime check
+    "codesite generation lock: one left by a process that ended is taken at once (within 2 s)"
+    took (.ofMs 2000) (strict := true)
   -- held by a running generation (another open of the lock file, as another process has)
   let h ← IO.FS.Handle.mk (folder / Ideil.Project.CodeSite.lockName) .append
   let held ← h.tryLock
@@ -368,17 +370,19 @@ private def lock (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile ownerFile (toJson other).compress
   let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
   let seen ← IO.mkRef (none : Option Ideil.Project.CodeSite.Owner)
-  let t1 ← IO.monoMsNow
-  let r4 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
-    (onBusy := fun o => do seen.set o; pure false)
-  let quick := (← IO.monoMsNow) - t1
+  let (r4, quick) ← LeanTests.Support.timeOf <|
+    Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
+      (onBusy := fun o => do seen.set o; pure false)
   h.unlock
   let r5 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
   check "codesite generation lock: held by a running generation, waits and gives up, or answers"
     (held && !r3.ok && (r3.message.splitOn "still running").length == 2 && !r4.ok &&
       r4.busy? == some s!"process {me.pid} (other-window)" && (← seen.get) == some other &&
-      quick < 2000 && r5.ok && (← ran.get) == 3)
-    s!"{repr r3} {repr r4} {quick} {← ran.get}"
+      r5.ok && (← ran.get) == 3)
+    s!"{repr r3} {repr r4} {← ran.get}"
+  LeanTests.Support.loadBoundTime check
+    "codesite generation lock: held by a running generation, the answer that names it at once \
+      (within 2 s)" quick (.ofMs 2000) (strict := true)
   let inside ← IO.mkRef 0
   let most ← IO.mkRef 0
   let slow : IO Ideil.Project.CodeSite.Result := do

@@ -74,9 +74,9 @@ structure SearchState where
   root : System.FilePath := ""
   /-- Where the Find / Replace in Files prompts are. -/
   phase : SearchPhase := .idle
-  /-- A disk replace in flight: its job id, and the matches and files already replaced in buffers.
-  -/
-  pendingReplace : Option (Nat × Nat × Nat) := none
+  /-- A disk replace in flight: its job id, the matches and files already replaced in buffers, and
+  the files open read-only that the replace does not change. -/
+  pendingReplace : Option (Nat × Nat × Nat × Array NotReplaced) := none
   /-- The `Aa` of the Search tab: match case (`none` is smart case). -/
   matchCase : Option Bool := none
   /-- True if the `ab` of the Search tab (whole word) is on. -/

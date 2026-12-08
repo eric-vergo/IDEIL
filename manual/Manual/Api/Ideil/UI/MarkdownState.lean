@@ -38,3 +38,5 @@ tag := "api-Ideil.UI.MarkdownState-defs"
 {apiDecl Ideil.UI.DocKind.markdownSrc?}
 
 {apiDecl Ideil.UI.DocKind.isMarkdown}
+
+{apiDecl Ideil.UI.DocKind.hasTextCaret}

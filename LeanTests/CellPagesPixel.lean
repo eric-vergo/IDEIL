@@ -398,20 +398,22 @@ def infoTiming (check : Check) : IO Unit := do
                        { s0.prefs with infoview := true, chrome :=
                                          { s0.prefs.chrome with infoButtons := true } } }
   let s := s.modifyDoc fun d => { d with info := { d.info with goals := gs } }
-  let t0 ← IO.monoNanosNow
-  let mut n := 0
-  for _ in [0:20] do
-    let scr := render s s.cols s.rows
-    let f := PxFrame.screen s scr
-    n := n + f.chrome.size
-  let t1 ← IO.monoNanosNow
-  let mut k := 0
-  for _ in [0:20] do k := k + (PxInfoBody.ops s).size
-  let t2 ← IO.monoNanosNow
-  IO.println
-      s!"infoview, 200 hypotheses: composed frame {(t1 - t0) / 20000} µs ({n / 20} chrome ops), \
-            the body's pixel ops {(t2 - t1) / 20000} µs ({k / 20} ops)"
-  check "infoview: 200 hypotheses redraw under 40 ms" ((t1 - t0) / 20 < 40_000_000) ""
+  let (n, frames) ← LeanTests.Support.timeOf do
+    let mut n := 0
+    for _ in [0:20] do
+      let scr := render s s.cols s.rows
+      let f := PxFrame.screen s scr
+      n := n + f.chrome.size
+    return n
+  let (k, bodies) ← LeanTests.Support.timeOf do
+    let mut k := 0
+    for _ in [0:20] do k := k + (PxInfoBody.ops s).size
+    return k
+  LeanTests.Support.say
+      note!"infoview, 200 hypotheses: composed frame {(frames / 20).usText} µs ({n / 20} chrome \
+            ops), the body's pixel ops {(bodies / 20).usText} µs ({k / 20} ops)"
+  LeanTests.Support.boundCheck check "infoview: 200 hypotheses redraw under 40 ms" (frames / 20)
+    (.ofMs 40) "a frame" (strict := true)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

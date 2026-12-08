@@ -195,8 +195,10 @@ details, by module:
 - **Dialogs** (`PxDialog`): 480 points wide, centred a third down, radius 8, a 32-point icon (warning when a
   button discards, else info), the title bold 13, buttons 26 high, at least 80 wide, 8 apart, the selected one
   primary with the focus border. The body is wrapped by measured width between words (a word longer than a line
-  between characters), table rows keep measured columns, and the box grows up to the window less a margin, then
-  scrolls with a slider.
+  between characters), table rows keep measured columns, the rows of a list of items (the quit dialogs) are one
+  line each, fitted together so that no two are drawn alike (`QuitRule.fitRows`, in
+  `docs/design/recovery-and-hot-exit.md`), and the box grows up to the window less a margin, then scrolls with a
+  slider.
 - **Toasts** (`PxDialog`): the reducer has one message line; it becomes a notification toast 450 wide, 7 in
   from the right, above the status area, radius 8, the severity icon and the text wrapped to 3 lines, with a
   close button. A replaced message that was shown for at least 2 s is kept as an older toast

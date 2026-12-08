@@ -13,6 +13,7 @@
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the main thread, wait for it */
 void ideil_gui_wake(void);                /* c/ideil_gui_idle.m: end a running idle wait (any thread) */
 void *ideil_gui_nswindow(void);           /* the editor window: c/ideil_gui_nwin.m */
+void ideil_native_mark_commit(void);      /* c/ideil_native_mark.m: marked text committed as typed */
 /* The editor's window as an NSWindow; main thread only. */
 #define IDEIL_NSWINDOW() ((__bridge NSWindow *)ideil_gui_nswindow())
 /* Whether `v` is the editor window's content view (the native view of c/ideil_native.h), known by its

@@ -99,6 +99,14 @@ namespace IdeilGui
 
 open Ideil.Core Ideil.Term Ideil.UI
 
+/-- True if a quit dialog is open in `after` (`State.quitDialogOpen`) that was not open in `before`:
+none was open, or another one (other lines or buttons). A scroll of the same dialog is no new
+one. -/
+def quitDialogOpened (before after : State) : Bool :=
+  after.quitDialogOpen && (!before.quitDialogOpen ||
+    (before.dialog?.map fun d => (d.body, d.buttons.map (·.1))) !=
+      (after.dialog?.map fun d => (d.body, d.buttons.map (·.1))))
+
 /-- The default font size in points: the Menlo 12 of VS Code (line height 18). Zoom changes it in
 steps of 1 point. -/
 def defaultFontPx : Nat := editorFontPt
@@ -714,6 +722,20 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let same := sameShown plan0 && sh.prev.any (sameScreen · scr)
   -- a mask not filled yet (a large one fills in the background) asks for another frame
   let later ← if same then pure false else frame b sh.prev scr
+  -- the input method's candidate window at the caret (or at the composition)
+  -- and the text before the caret, which the input method reads
+  let (before, imeBefore) := Composition.beforeMemo sh.st h.l sh.imeBefore
+  -- a move of the caret since the last event (a reload, an engine's edit) counts before the push
+  sh := { noteCaret sh none with imeBefore }
+  -- (when they change, and after typed text, a replacement, a composition or a move:
+  -- `Shell.imeDue`; without a place, the last place and no text), with the count of the view's
+  -- text messages that the editor took, less the other caret moves
+  let push := Composition.push? (Composition.rect? sh.st h.l scr) before
+    (Composition.beforeShown sh.st h.l) sh.shownIme sh.imeDue
+  if let some (v@(x, y, w, hh, t), moved) := push then
+    sh := { sh with imeMoved := sh.imeMoved + (if moved then 1 else 0), shownIme := some v }
+    b.setImeRect x y w hh t (Composition.count sh.imeTaken sh.imeMoved)
+  sh := { sh with imeDue := false }
   unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)
   -- what a script's `expect` / `probe` steps read (the test build only: `Probe.wanted`)
   if ← Probe.wanted then Probe.record sh.st scr
@@ -846,11 +868,21 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
     | none => pure sh
   let (sh, evs) ← readInput b sh
   FrameTrace.noteStep t0 evs
+  -- typed text (also text the editor drops), a replacement or a composition: this step's frame
+  -- gives the view Lean's text before the caret, which replaces the view's copy
+  let sh := if evs.any Composition.refreshes then { sh with imeDue := true } else sh
   -- the time of the last input, for the idle waits
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }
   let (sh, evs) ← zoomEvents pf sh evs
   let evs ← appearanceEvents b sh evs
-  tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh
+  let r ← tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh
+  -- a quit dialog that opens in this step (after a close request, the system's quit at a log-out,
+  -- or a later write or save that the quit waited for): the window comes forward, as any macOS
+  -- app with unsaved documents does (a background instance never activates:
+  -- `Backend.bringForward` does nothing there)
+  if let some sh' := r then
+    if quitDialogOpened sh.st sh'.st then b.bringForward
+  return r
 
 /-- With `IDEIL_GUI_TRACE=1`, a start phase on stderr as `gui-launch <monotonic ms> <phase>`. Thus
 the time to the menu bar splits into its parts. -/

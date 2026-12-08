@@ -114,7 +114,7 @@ def blueprintTable : List (BlueprintOp × Effect) :=
 `blueprint`) with its effect. -/
 def cmdTable : List (Cmd × Effect) :=
   [(.save, .inProcess), (.saveAs "/w/a.lean" .absent, .inProcess),
-   (.saveAll, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
+   (.saveAll, .inProcess), (.quitIfSaved, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
    (.docChanged, .inProcess), (.restartEngine, .engine), (.build, .lake),
    (.setClipboard "x", .inProcess), (.requestPaste, .inProcess), (.setTitle "t", .inProcess),
    (.openFile "/w/a.lean", .inProcess), (.docSwitched, .inProcess), (.checkDisk, .inProcess),
@@ -355,9 +355,19 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     check "onBlueprint, restricted: the Build panel says why, no vbp"
       (lines.any (·.contains "blueprint builds are off")) s!"{lines}"
     hk.onRestart s
+    -- the bridge starts an engine only from a poll, through an op: the poll after the restart is
+    -- its decision for the tab, and once it has returned with no op in flight and the tab's record
+    -- saying restricted, nothing of the restart can start later, whatever the load. This negative
+    -- check holds only while every engine start is synchronous with that decision: a start that
+    -- code began later, outside an op (a task that starts an engine some time after the refusal),
+    -- is not seen. The product's guard is the permit (a start of a folder's code takes a `Permit`
+    -- from `Permit.ask`); it keeps no record of starts and no refusal per folder
     discard <| hk.poll s
-    IO.sleep 300
-    discard <| hk.poll s
+    let after ← br.loc.get
+    check "onRestart, restricted: the poll after the restart refuses: no engine, no op in flight"
+      (after.said.engine.map (·.1) == some .restricted && after.noEngine &&
+        !(← br.sh.opBusy.get) && (← br.sh.engine.get).isNone)
+      s!"record {repr (after.said.engine.map (·.1))} noEngine {after.noEngine}"
     hk.onQuit
   let ms ← RepoHardening.markers marks
   check "bridge, restricted: no marker, no `.lake`, no manifest"

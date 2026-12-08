@@ -1859,7 +1859,10 @@ This is something that it owes the marks, which is pending, in flight or queued:
 * a re-check or declaration-status request runs, or is wanted of an engine that is not stopped. A
   stopped engine is asked nothing until its restart. The bridge also does not wait for an engine
   that gave no answer about its inputs when that question is out;
-* one of their answers waits to be taken;
+* one of their answers waits to be taken, or an answer of a round of questions about the inputs
+  that changes what the marks say (`Shared.inputsAnswers`: no answer, or an input that changed, or
+  a confirmation for an engine that gave no answer before, `Shared.inputsSilent`; the next poll
+  reads it and only then takes the statement back or lets it stand again);
 * the answer of Lake for the file itself is still to come.
 
 The periodic question about the inputs continues at rest, and it is not part of this.
@@ -1872,6 +1875,17 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
   let sh := br.sh
   let epoch ← sh.opEpoch.get
   if ← sh.opBusy.get then return some "an op is in flight"
+  -- an answer about the inputs not read yet that changes what the marks say: one that takes back
+  -- what an engine said (no answer, or an input that changed), or one that confirms the inputs of
+  -- an engine that gave no answer before (`inputsSilent`: the next poll takes it out of that set
+  -- and its marks can come back). The marks are not settled before the next poll reads it. Any
+  -- other confirming answer changes nothing (the periodic questions go on at rest; a confirmation
+  -- still owed is "the inputs are not confirmed" below)
+  let silentKeys ← sh.inputsSilent.get
+  let unsettles (a : InputsAnswer) : Bool := match a.answer with
+    | none | some (.changed _) => true
+    | some _ => silentKeys.contains a.key
+  if (← sh.inputsAnswers.get).any unsettles then return some "an answer about the inputs waits"
   if loc.switchWanted || epoch < loc.switchEpoch then return some "a tab switch is under way"
   if loc.inputsSweep then return some "the engines are to be asked about their inputs"
   if ← sh.trustDue.get then return some "trust is to be asked again for the tabs"

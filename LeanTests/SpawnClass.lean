@@ -68,12 +68,13 @@ def niceLevel : IO Nat := do
 /-- Poll `priorities pid` every 50 ms for up to `ms` until `ok` holds for them; the last
 reading. -/
 def waitFor (pid : Nat) (ok : Array Nat → Bool) (ms : Nat := 3000) : IO (Array Nat) := do
-  let deadline := (← IO.monoMsNow) + ms
-  let mut p ← priorities pid
-  while !(ok p && !p.isEmpty) && (← IO.monoMsNow) < deadline do
-    IO.sleep 50
-    p ← priorities pid
-  return p
+  let last ← IO.mkRef (← priorities pid)
+  LeanTests.Support.waitUntil (stepMs := 50) (limitMs := ms) do
+    let p ← last.get
+    if ok p && !p.isEmpty then return true
+    last.set (← priorities pid)
+    return false
+  last.get
 
 /-- The pid in an engine status label (`… (pid N)`). -/
 def pidOf (label : String) : Option Nat :=
@@ -138,23 +139,25 @@ def workerChecks (check : Check) : IO Unit := do
     (gate := LeanTests.Support.permit .engine)
   try
     eng.openDoc "/tmp/ideil-spawn-class.lean" "def two := 2\n"
-    let _ ← eng.waitIdle 60000
+    -- (a wait that ended at its limit fails the checks after it)
+    let idle ← eng.waitIdle 60000
     let some pid := pidOf (← eng.status).label
       | check "SpawnClass: the worker's pid in the label" false (← eng.status).label
     eng.setParked true
     let p ← waitFor pid isParked
-    check "SpawnClass: a parked worker runs at utility's priority" (isParked p) s!"{p}"
+    check "SpawnClass: a parked worker runs at utility's priority" (idle && isParked p) s!"{p}"
     eng.setParked false
     let p ← waitFor pid (·.any (· ≥ 33))
-    check "SpawnClass: an active worker runs above the default class" (p.any (· ≥ 33)) s!"{p}"
+    check "SpawnClass: an active worker runs above the default class" (idle && p.any (· ≥ 33))
+      s!"{p}"
     eng.setParked true
     eng.restart
-    let _ ← eng.waitIdle 60000
+    let idle2 ← eng.waitIdle 60000
     let some pid2 := pidOf (← eng.status).label
       | check "SpawnClass: the new worker's pid" false (← eng.status).label
     let p ← waitFor pid2 isParked
     check "SpawnClass: a worker started while parked is parked"
-      (pid2 != pid && isParked p) s!"{pid} → {pid2}: {p}"
+      (idle2 && pid2 != pid && isParked p) s!"{pid} → {pid2}: {p}"
   finally
     eng.shutdown
 

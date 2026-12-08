@@ -11,6 +11,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Fixtures
 import Ideil.UI.Panel
+import LeanTests.Support.TempDir
 
 /-!
 # Regression checks: same file across spellings, blueprint warnings
@@ -47,7 +48,7 @@ private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
 /-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
-  let tmpRoot : System.FilePath := s!"/tmp/ideil-samefile-{← IO.monoNanosNow}"
+  let tmpRoot : System.FilePath := s!"/tmp/ideil-samefile-{← LeanTests.Support.uniqueTag}"
   try
     IO.FS.createDirAll tmpRoot
     let real ← IO.FS.realPath tmpRoot

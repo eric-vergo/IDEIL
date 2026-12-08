@@ -33,6 +33,10 @@ tag := "api-Ideil.UI.RunDialog-defs"
 
 {apiDecl Ideil.UI.State.dialogRun}
 
+{apiDecl Ideil.UI.State.listHint}
+
+{apiDecl Ideil.UI.State.fitListHint}
+
 {apiDecl Ideil.UI.State.dialogKey}
 
 {apiDecl Ideil.UI.State.dialogMouse}

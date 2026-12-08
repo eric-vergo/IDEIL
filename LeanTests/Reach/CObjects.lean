@@ -52,7 +52,9 @@ def recordFile : System.FilePath := "scripts" / "c-symbols.txt"
 
 /-- The sources of `c/` no build of the tree compiles, with the reason. -/
 def notBuilt : Array (String × String) := #[
-  ("ideil_aeguard.c", "a test-only library the GUI harness compiles itself; never linked")]
+  ("ideil_aeguard.c", "a test-only library the GUI harness compiles itself; never linked"),
+  ("ideil_selfquit.c", "a test-only library the `system-quit` GUI flow compiles itself; never \
+    linked")]
 
 /-- The imports that start a process. -/
 def startSymbols : Array String := #[

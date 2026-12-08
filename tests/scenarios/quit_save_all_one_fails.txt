@@ -1,0 +1,31 @@
+# Quit with unsaved changes in two tabs, one of them a file that turned read-only, then Enter on the quit
+# dialog's default button, Save All: the other file is written, IDEiL stays open because one save failed,
+# the dialog is gone and the message names the file not saved with its reason. The tab keeps its changes;
+# a second quit asks about it alone, and its own Ctrl-Q discards them.
+env IDEIL_ENGINE=off
+write $TMP/a.lean def a := 1\n
+write $TMP/b.lean def b := 2\n
+open $TMP/a.lean $TMP/b.lean
+type x
+key C-PgDn
+type y
+expect_row 0 ^ a\.lean\*  b\.lean\*$
+run chmod 444 b.lean
+key C-q
+expect Unsaved changes in a\.lean, b\.lean\.
+expect \[Save All\] \[Discard\] \[Cancel\]
+key Enter
+expect Not saved, IDEiL stays open: b\.lean \(is read-only\)
+assert_file $TMP/a.lean xdef a := 1\n
+assert_file $TMP/b.lean def b := 2\n
+expect_row 0 ^ a\.lean  b\.lean\*$
+expect_not \[Save All\]
+assert_alive
+run chmod 644 b.lean
+key C-q
+expect Unsaved changes in b\.lean\.
+key Tab
+key Enter
+wait_exit 0
+assert_file $TMP/a.lean xdef a := 1\n
+assert_file $TMP/b.lean def b := 2\n

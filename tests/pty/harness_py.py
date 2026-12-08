@@ -49,11 +49,16 @@ def timing_max_load():
         return float(os.cpu_count() or 1)
 
 
+# The words a time bound's failure starts with (`load_bound`): tests/pty/run_par.py counts a retried pass of
+# a test that scripts/timing-bound.txt lists as RETRIED only when every failure of its first run says so.
+TIME_BOUND = "time bound exceeded: "
+
+
 def load_bound(test, ok, msg):
     """A check that bounds a wall time: it passes when `ok`; when it fails while the 1-minute load
     average is above `timing_max_load()`, it prints `NOT COMPARABLE: <test> (load <l> > <max>;
     <msg>)` on stderr and skips the test instead of failing it, as the Lean suites report a timing
-    check measured on a busy machine; at or below that load it fails with `msg`."""
+    check measured on a busy machine; at or below that load it fails with `TIME_BOUND` and `msg`."""
     if ok:
         return
     load, limit = os.getloadavg()[0], timing_max_load()
@@ -61,7 +66,7 @@ def load_bound(test, ok, msg):
         sys.stderr.write("NOT COMPARABLE: %s (load %.1f > %.0f; %s)\n"
                          % (test.id(), load, limit, msg))
         test.skipTest("not comparable at load %.1f: %s" % (load, msg))
-    test.fail(msg)
+    test.fail(TIME_BOUND + msg)
 
 
 def quiet_crashes():
@@ -270,11 +275,12 @@ class App:
         # real default. docs/design/keys-and-menus.md.
         if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
             e["IDEIL_COMMAND_BAR"] = "on" if e.get("IDEIL_CHROME") == "on" else "off"
-        # With no settings folder IDEiL keeps crash-recovery copies in the per-user temporary
-        # folder ($TMPDIR): a launch without one gets this run's scratch folder unless the test
-        # names or removes TMPDIR itself, so no test sees another run's copies (`run_tmpdir`).
-        if no_settings_folder(e) and "TMPDIR" not in (env or {}):
-            e["TMPDIR"] = run_tmpdir()
+        # Every launch gets a private TMPDIR (`private_tmpdir`) unless the test names or removes
+        # TMPDIR itself, whatever its settings folder: a killed app's stderr log, and with no
+        # settings folder its crash-recovery copies, go there and are removed with it, and no test
+        # sees another run's files.
+        if "TMPDIR" not in (env or {}):
+            e["TMPDIR"] = private_tmpdir()
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
@@ -431,12 +437,20 @@ class App:
         return self.proc.pid
 
     def descendants(self):
-        """[(pid, comm)] of every process below the app, found with pgrep -P."""
+        """[(pid, comm)] of every process below the app, found with pgrep -P. A pgrep that does not
+        answer within 10 s, or fails (an exit status other than 0, found, and 1, none found), raises
+        RuntimeError: a check that no process is left never reads a failed probe as an empty list."""
         out, todo = [], [self.proc.pid]
         while todo:
             p = todo.pop()
-            kids = subprocess.run(["pgrep", "-P", str(p)], capture_output=True,
-                                  text=True).stdout.split()
+            try:
+                r = subprocess.run(["pgrep", "-P", str(p)], capture_output=True, text=True,
+                                   timeout=10)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError("pgrep -P %d did not answer within 10 s" % p)
+            if r.returncode not in (0, 1):
+                raise RuntimeError("pgrep -P %d failed (%d): %s" % (p, r.returncode, r.stderr))
+            kids = r.stdout.split()
             for k in map(int, kids):
                 try:
                     with open("/proc/%d/comm" % k) as f:
@@ -620,6 +634,23 @@ def run_tmpdir():
     return _RUN_TMPDIR[0]
 
 
+def private_tmpdir():
+    """The private TMPDIR of every process this suite starts: the folder of the running test file
+    when tests/pty/run_par.py runs it (its TMPDIR, inside the run's folder `IDEIL_PTY_TMP_ROOT`,
+    which the runner removes at its end), else `run_tmpdir()` (removed with the scratch home)."""
+    root = os.environ.get("IDEIL_PTY_TMP_ROOT")
+    t = os.environ.get("TMPDIR")
+    if root and t and os.path.realpath(t).startswith(os.path.realpath(root) + os.sep):
+        return t
+    return run_tmpdir()
+
+
+# Every process the tests start, the app through `App` or another way, inherits a private TMPDIR
+# (`private_tmpdir`), never the per-user temporary folder of the caller: what a killed process leaves
+# there goes with the run. A test that needs the shared folder unsets TMPDIR itself and cleans up.
+os.environ["TMPDIR"] = private_tmpdir()
+
+
 def user_temp_dir(e):
     """The per-user temporary folder of an app started with the environment `e`, as the app
     finds it (`ideil_user_temp_dir` in c/ideil_errlog.c): the real path of $TMPDIR when that is a
@@ -644,34 +675,86 @@ def user_temp_dir(e):
     return None
 
 
-def recovery_path(path, env=None):
-    """Where the app keeps the crash-recovery copy of the file `path` (Ideil.Project.Recovery):
-    `<folder>/<16 hex digits of the FNV-1a hash of the real path>-<the file's name, ASCII letters,
-    digits, `.`, `_`, `-` kept, the rest `_`, at most 64>`. The folder is `<settings folder>/recover`
-    (`settings_folder`), else `<per-user temporary folder>/ideil-recover` (`user_temp_dir`, with the
-    TMPDIR `App` gives such a launch). Read from `env` over this process's environment (a value of
-    None counts as unset)."""
+def recovery_folder(env=None):
+    """The recovery folder of an app started with `env` over this process's environment (a value
+    of None counts as unset): `<settings folder>/recover` (`settings_folder`), else `<per-user
+    temporary folder>/ideil-recover` (`user_temp_dir`, with the TMPDIR `App` gives a launch);
+    None when there is none. Each instance keeps its copies in a folder of its own inside it
+    (`instance_folders`); copies of no instance lie in it directly."""
     e = dict(os.environ)
     e.update(env or {})
     for k in [k for k, v in e.items() if v is None]:
         del e[k]
     d = settings_folder(e)
     if d is not None:
-        d = os.path.join(d, "recover")
-    else:
-        if "TMPDIR" not in (env or {}):
-            e["TMPDIR"] = run_tmpdir()
-        t = user_temp_dir(e)
-        if t is None:
-            return None
-        d = os.path.join(t, "ideil-recover")
+        return os.path.join(d, "recover")
+    if "TMPDIR" not in (env or {}):
+        e["TMPDIR"] = private_tmpdir()
+    t = user_temp_dir(e)
+    return None if t is None else os.path.join(t, "ideil-recover")
+
+
+def instance_folders(rdir):
+    """The instance folders in the recovery folder `rdir` (`inst-[<host>-]<pid>-<start>-<random>`,
+    Ideil.Project.Recovery.Instance.name), real folders only, sorted by name."""
+    try:
+        names = sorted(os.listdir(rdir))
+    except OSError:
+        return []
+    return [os.path.join(rdir, n) for n in names
+            if re.fullmatch(r"inst-(?:[0-9a-f]{16}-)?(?:0|[1-9][0-9]*)-(?:0|[1-9][0-9]*)-[0-9a-f]{8}", n)
+            and os.path.isdir(os.path.join(rdir, n)) and not os.path.islink(os.path.join(rdir, n))]
+
+
+def copy_name(path):
+    """The name of the crash-recovery copy of the file `path` (Ideil.Project.Recovery.fileName):
+    16 hex digits of the FNV-1a hash of its real path, `-`, and the file's name with ASCII letters,
+    digits, `.`, `_` and `-` kept and the rest `_`, at most 64 of them."""
     canon = os.path.realpath(os.path.abspath(path))
     h = 0xcbf29ce484222325
     for b in canon.encode("utf-8"):
         h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
     keep = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
     name = "".join(c if c in keep else "_" for c in os.path.basename(canon)[:64])
-    return os.path.join(d, "%016x-%s" % (h, name))
+    return "%016x-%s" % (h, name)
+
+
+def recovery_path(path, env=None):
+    """Where the app keeps the crash-recovery copy of the file `path`: the newest copy of that
+    name (`copy_name`) in an instance folder of the recovery folder (`recovery_folder`,
+    `instance_folders`) when there is one, else its place directly in the recovery folder (where a
+    test plants a copy of no instance). None without a recovery folder."""
+    d = recovery_folder(env)
+    if d is None:
+        return None
+    name = copy_name(path)
+    found = [os.path.join(f, name) for f in instance_folders(d)
+             if os.path.isfile(os.path.join(f, name))]
+    if found:
+        return max(found, key=lambda c: os.stat(c).st_mtime_ns)
+    return os.path.join(d, name)
+
+
+def all_copies(env=None):
+    """Every copy in the recovery folder of `env` and in its instance folders (no temporary file,
+    no copy set aside), each as (its path, its header, its text) (`read_copy`), sorted by path;
+    an unreadable one has None for its header and text."""
+    d = recovery_folder(env)
+    if d is None:
+        return []
+    out = []
+    for f in [d] + instance_folders(d):
+        try:
+            names = sorted(os.listdir(f))
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.join(f, n)
+            if n.startswith(".") or n.endswith(".tmp") or n.endswith(".bad") or not os.path.isfile(p):
+                continue
+            r = read_copy(p)
+            out.append((p, r[0] if r else None, r[1] if r else None))
+    return out
 
 
 COPY_MAGIC = "IDEiL recovery copy 1"

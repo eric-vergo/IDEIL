@@ -16,8 +16,10 @@
 # (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
 # .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
 # The parent prints every lane's lines in lane order and the summed `engine tests: N passed, M failed`.
-# A failed lane is run once more alone (the watchdog and the stuck-worker timings are load-sensitive)
-# and named on a `retried alone` line; it counts as passed only when that run passes.
+# A failed lane is run once more alone (scripts/retry_rule.py): when that run passes, the lane is RETRIED (a
+# counted pass, an `engine: RETRIED: <lane> …` line) only when every check that failed the first time is
+# timing-bound (scripts/timing-bound.txt: the watchdog's), and FLAKY (an `engine: FLAKY: <lane> …` line and one
+# failed check, the first log kept) otherwise; a retry that fails again fails.
 # Exit status: 0 when every check passed, 1 when the build failed or any check failed.
 # Shell, not Lean: it is the suite runner around the built `ideil-engine` binary and diff.
 set -u
@@ -74,22 +76,31 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # the 
   lanes+=(lookup)  # a command-line run's Lake lookup runs to its end; no verdict without the project's options
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
   python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
-  lanes+=(post)  # the checks on other lanes' outputs, after them
-  ENGINE_LANE=post bash "$here/run.sh" >"$out/par/post.log" 2>&1
-  P=0; F=0; again=()
+  # a failed lane runs once more alone (scripts/retry_rule.py): RETRIED, a counted pass, only when every check
+  # that failed the first time (its `FAIL <name>` lines) is timing-bound (scripts/timing-bound.txt); FLAKY, a
+  # failure with the first log kept as <lane>.first.log, otherwise
+  python3 -I "$root/scripts/retry_rule.py" rerun --runner engine --jobs "$jobs" --logs "$out/par" --checks '^FAIL (.*)' \
+    >"$out/par/retry.out" 2>&1
+  # the checks on other lanes' outputs, after them, under the same rule
+  mkdir -p "$out/par/post"; printf 'post\tENGINE_LANE=post bash %q\n' "$here/run.sh" >"$out/par/post/jobs.tsv"
+  python3 -I "$root/scripts/par.py" -j 1 --logs "$out/par/post" --title engine "$out/par/post/jobs.tsv" >"$out/par/post/par.out" 2>&1
+  python3 -I "$root/scripts/retry_rule.py" rerun --runner engine --jobs "$out/par/post/jobs.tsv" --logs "$out/par/post" \
+    --checks '^FAIL (.*)' >>"$out/par/retry.out" 2>&1
+  cp "$out/par/post/post.log" "$out/par/post.log" 2>/dev/null
+  lanes+=(post)
+  P=0; F=0
   for l in "${lanes[@]}"; do
     log="$out/par/${l/:/_}.log"
-    if ! tail -1 "$log" | grep -q '^engine tests: [0-9]* passed, 0 failed$'; then  # once more, alone
-      cp "$log" "$log.first"; ENGINE_LANE="$l" bash "$here/run.sh" >"$log" 2>&1
-      tail -1 "$log" | grep -q ', 0 failed$' && again+=("$l (first run: $(tail -1 "$log.first"); log $log.first)")
-    fi
+    st="$(awk -F'\t' -v f="${l/:/_}" '$1 == f { print $2 }' "$out/par/summary.tsv" "$out/par/post/summary.tsv" 2>/dev/null | head -1)"
     sed '$d' "$log"
     p=$(tail -1 "$log" | sed -n 's/^engine tests: \([0-9]*\) passed, \([0-9]*\) failed$/\1/p')
     f=$(tail -1 "$log" | sed -n 's/^engine tests: \([0-9]*\) passed, \([0-9]*\) failed$/\2/p')
     [ -n "$p" ] || { echo "FAIL lane $l: no result line (log $log)"; f=1; p=0; }
+    # a lane that passed only on its retry and is not timing-bound counts as one failed check
+    [ "$st" = FLAKY ] && { echo "FAIL lane $l: FLAKY (failed, then passed alone; first log ${log%.log}.first.log)"; f=$((f + 1)); }
     P=$((P + p)); F=$((F + f)); [ "${f:-1}" = 0 ] || echo "  (lane $l: log $log)"
   done
-  for a in ${again[@]+"${again[@]}"}; do echo "engine: retried alone: $a"; done
+  grep -E '^engine: (RETRIED|FLAKY|FAIL): ' "$out/par/retry.out"
   echo "engine tests: $P passed, $F failed"
   [ $F -eq 0 ]; exit $?
 fi

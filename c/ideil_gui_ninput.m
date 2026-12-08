@@ -6,9 +6,10 @@
  * scale); the queue's arrival stamps go to the frame trace; after the window moved or resized under a still
  * pointer, the pointer's place now is a motion word (not under a step script). The clipboard is the general
  * pasteboard (a background instance's is private, c/ideil_gui_bg.m), the pointer shape an NSCursor, set
- * again when the pointer moves. The wheel injection's delivery (c/ideil_gui_wheelinj.c) goes into the
- * queue as the view's scrollWheel: does. Main thread via MAIN (c/ideil_gui_main.c). Objective-C (ARC):
- * NSPasteboard, NSCursor and NSWindow are AppKit API. */
+ * again when the pointer moves. The candidate window of an input method goes where Lean says. The wheel
+ * injection's delivery (c/ideil_gui_wheelinj.c) goes into the queue as the view's scrollWheel: does. Main
+ * thread via MAIN (c/ideil_gui_main.c). Objective-C (ARC): NSPasteboard, NSCursor and NSWindow are AppKit
+ * API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_gui.h"
@@ -57,6 +58,13 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
     g_cursor = c[kind < 5 ? kind : 0]; [g_cursor set];);
   return lean_io_result_mk_ok(lean_box(0));
 }
+/* Where the input method's candidate window goes: x y w h in window points from the top-left, the text
+ * before the caret, and the count of the view's text messages whose text the editor took (Lean's
+ * Ideil.UI.Composition.rect?, before and tookText; c/ideil_native_doc.m). */
+LEAN_EXPORT lean_obj_res ideil_gui_set_ime_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+    b_lean_obj_arg before, uint32_t taken, lean_obj_arg o) {
+  MAIN(ideil_native_set_caret(x, y, w, h, lean_string_cstr(before), taken););
+  return lean_io_result_mk_ok(lean_box(0)); }
 /* The wheel injection (test build, main thread): the pointer to content point (x, y); one scroll event's
  * offsets (lines, or 0.1 x points), as the view's scrollWheel: hands them to the queue. */
 void ideil_gui_wheel_at(double x, double y) { ideil_native_motion(x, y, 0, NSProcessInfo.processInfo.systemUptime); }

@@ -61,7 +61,7 @@ Which definitions a theorem may be about is constrained in four ways:
 - **What the product calls.** A theorem states a property of the definition the app's code path calls. Where
   the app called one function and the tests another, the product is changed so that both call the same pure
   function (for example, `Recovery.dir` makes its choice through `Recovery.dirFrom`, which the unit tests check,
-  and `dir_some` in `proofs/IdeilProofs/Project/Recovery.lean` states the property of `dir` itself).
+  and `root_some` in `proofs/IdeilProofs/Project/Recovery.lean` states the property of `root` itself).
 - **No compiled replacement.** No theorem's statement may reach, through the definitions of any module the
   toolchain does not ship (IDEiL's and those of the packages it requires), a constant that compiled code
   replaces (`replacedBy?` in `proofs/ProofsCheck.lean`): an `implemented_by` on a constant of any kind, an
@@ -106,7 +106,7 @@ Which definitions a theorem may be about is constrained in four ways:
     the toolchain runtime's (named `lean_`, `l_`, `lp_` or `initialize_`, or exported by `libleanshared`,
     whose symbols the script lists with `nm`) (`externFault?`). So no binding can name `lean_st_ref_put`,
     `memcpy` or another function of the runtime or the system, and all C code that Lean code outside the
-    toolchain calls is under `c/`: 131 bindings today, each to a function of `c/`;
+    toolchain calls is under `c/`: 128 bindings today, each to a function of `c/`;
   - a constant `p._unsafe_rec`, which the compiler compiles in place of `p` whenever it exists, only in the
     elaborator's form (`Lean.Elab.addAndCompilePartialRec`): a definition of safety `partial`, never `unsafe`,
     of the module and type of `p`, whose value names no unsafe constant (the kernel's rule for a `partial`
@@ -151,7 +151,7 @@ Which definitions a theorem may be about is constrained in four ways:
 - **Code in `IO`** is stated in one of two ways. Short `IO` definitions without loops are stated directly, for
   whatever their system calls return: the action is run from a world (`IdeilProofs.Support.runIO`, with lemmas
   for bind, `pure`, `tryCatch` and map) and the statement says what must have happened for a given result
-  (`Tree.walkEntry_descend` in `proofs/IdeilProofs/Project/Tree.lean`, `Recovery.dir_some`). Code whose effects
+  (`Tree.walkEntry_descend` in `proofs/IdeilProofs/Project/Tree.lean`, `Recovery.root_some`). Code whose effects
   are passed in as a record of functions is stated over a model of them: `respond_reads_inside` in
   `proofs/IdeilProofs/Project/Serve.lean` runs the site server's `respond` over `traceFS`, a file system whose
   link resolution, kinds and contents are arbitrary functions and whose reads are logged, and proves that every

@@ -23,6 +23,10 @@ wait <ms>
 idle <ms>             wait without asking for frames (the loop idles as without a script)
 key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=, s-- (Cmd)
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
+compose <start> <len> [<text>]   the input method's composition is now the rest of the line, with
+                      code points start..start+len selected (no text: the composition ends)
+compose-over <k> <start> <len> [<text>]   as `compose`, in the place of the k code points
+                      before the caret (press-and-hold, a reconversion)
 mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 mouse <kind> @<name> [button] [count]   at a named chrome target's centre (points)
 mouse <kind> @!<name>  at the target, without the hover a press otherwise gets first
@@ -36,7 +40,8 @@ resize <cols> <rows>  resize the window to that many cells, and keep that grid (
                       sized again when a pane opens or closes) until a `resize … pt`
 resize <w> <h> pt     resize the window to w × h points
 shot <png>            save this frame as a PNG
-quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
+quit                  press the close button (a dirty buffer asks; the wrapper answers Discard)
+close                 press the close button once, and answer nothing (a quit question stays)
 expect [ms] <key…> <op> <pattern>   wait until probe <key> (IdeilGui.Probe) satisfies
                       <op> (`~` contains, `!~` does not, `=` equals, `!=`) <pattern> (the rest of
                       the line), at most ms (default 10000); else the app exits with an error
@@ -85,8 +90,10 @@ inductive Step
   | resizePt (w h : Nat)
   /-- `shot <png>`: a PNG of the next frame without injected events. -/
   | shot (path : String)
-  /-- `quit`: the close button. -/
+  /-- `quit`: the close button, then the wrapper's confirmation (`wrap`). -/
   | quit
+  /-- `close`: the close button once, with no confirmation after it. -/
+  | close
   /-- Waits at most `ms` until probe `key` satisfies `op pat` (`holds`). Else the run fails. -/
   | expect (ms : Nat) (key op pat : String)
   /-- Print probe `key`'s value on stderr. -/
@@ -247,6 +254,18 @@ def parseLine (line : String) : Except String (Option Step) := do
     match keyEvent k with
     | some e => return some (.input #[e])
     | none => throw s!"unknown key '{k}'"
+  | "compose" :: a :: l :: _ =>
+    let skip := 8 + a.length + 1 + l.length + 1
+    let text := (line.trimAsciiStart.toString.toList.drop skip).reverse.dropWhile (· == '\r')
+      |>.reverse
+    return some
+      (.input #[.compose { text := String.ofList text, start := ← nat a, len := ← nat l }])
+  | "compose-over" :: k :: a :: l :: _ =>
+    let skip := 13 + k.length + 1 + a.length + 1 + l.length + 1
+    let text := (line.trimAsciiStart.toString.toList.drop skip).reverse.dropWhile (· == '\r')
+      |>.reverse
+    return some (.input #[.compose { text := String.ofList text, start := ← nat a, len := ← nat l,
+                                      replaces := ← nat k }])
   | "type" :: _ =>
     let text :=
       (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse
@@ -281,6 +300,7 @@ def parseLine (line : String) : Except String (Option Step) := do
   | ["resize", w, h, "pt"] => return some (.resizePt (← nat w) (← nat h))
   | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
   | ["quit"] => return some .quit
+  | ["close"] => return some .close
   -- expect / probe / web
   | "expect" :: rest =>
     let (ms, rest) := match rest with
@@ -369,11 +389,11 @@ def reconfirmTimes : Nat := 10
 `quitMs > 0` presses the close button after `quitMs`.
 
 The script or the timer can press a close when the app still runs. Then the wrapper confirms it
-with Ctrl-Q `confirmFrames` frames later (the dirty-buffer question), as a user does. It confirms
-again every `reconfirmFrames` frames when the app runs, at most `reconfirmTimes` times (for a
-question that came after the first). The quit key ends each dialog (`State.keyEvent`). A dialog
-without an answer for it closes unanswered, and the app quits. Thus a `quit` step with a dialog open
-ends the run. -/
+`confirmFrames` frames later, as a user does: on a quit question it moves to the button that quits
+without a save and presses Enter (`Probe.quitDiscardText`; a quit question takes no quit key),
+else it presses the quit key. It confirms again every `reconfirmFrames` frames when the app runs,
+at most `reconfirmTimes` times (for a question that came after the first). The quit key closes any
+other dialog unanswered, and the app quits. Thus a `quit` step with a dialog open ends the run. -/
 def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
     (shotEnv : Option (String × Nat) := none)
     (quitMs : Nat := 0) (confirmFrames : Nat := 5) : IO Backend := do
@@ -386,6 +406,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let pending ← IO.mkRef (none : Option String)
   let envShotDone ← IO.mkRef false
   let quitReq ← IO.mkRef false
+  -- a `close` step's press, read once by `shouldClose` (no confirmation follows it)
+  let closeOnce ← IO.mkRef false
   let closedAt ← IO.mkRef (none : Option Nat)
   let ptr ← IO.mkRef (none : Option (Nat × Nat))
   let lastGeo ← IO.mkRef ""
@@ -406,10 +428,20 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
       let mut evs : Array Event := #[]
       -- the confirmation, again every `reconfirmFrames` frames while the app still runs (a
       -- question that came after the first one), at most `reconfirmTimes` times
+      -- (a quit question takes no quit key: the confirmation moves to its button that quits
+      -- without a save and presses Enter, `Probe.quitDiscardText`; without a probe, one Tab, the
+      -- Discard of `[Save All] [Discard] [Cancel]`; another dialog closes on the quit key)
       if let some c ← closedAt.get then
         if n ≥ c + confirmFrames && (n - c - confirmFrames) % reconfirmFrames == 0 &&
             n - c - confirmFrames < reconfirmFrames * reconfirmTimes then
-          evs := evs.push (.key (.ctrl 'q') {})
+          let v ← d.probe "quit-discard"
+          let tabs := match v.toNat? with
+            | some k => some k
+            | none => if v == "none" then none else some 1
+          match tabs with
+          | some k =>
+            evs := evs ++ (Array.replicate k (Event.key .tab {})).push (.key .enter {})
+          | none => evs := evs.push (.key (.ctrl 'q') {})
       let now ← d.now
       let mut injected := false
       repeat
@@ -431,6 +463,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           if injected then break
           takeShot p; pc.set (i + 1); break
         | .quit => quitReq.set true; pc.set (i + 1); break
+        | .close => closeOnce.set true; pc.set (i + 1); break
         -- the state of the last frame, i.e. after the events of the steps before
         | .expect ms key op pat =>
           if injected then break
@@ -506,6 +539,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           lastGeo.set l
           try IO.FS.writeFile path (l ++ "\n") catch _ => pure ()
     shouldClose := do
+      if ← closeOnce.modifyGet fun c => (c, false) then return true
       if (← closedAt.get).isNone then
         if (← quitReq.get) || (quitMs > 0 && (← d.now) ≥ t0 + quitMs) then
           closedAt.set (some ((← frames.get) - 1))

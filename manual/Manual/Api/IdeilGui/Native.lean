@@ -58,7 +58,11 @@ tag := "api-IdeilGui.Native-defs"
 
 {apiDecl IdeilGui.Native.rlPoll}
 
+{apiDecl IdeilGui.Native.rlSetImeRect}
+
 {apiDecl IdeilGui.Native.rlShouldClose}
+
+{apiDecl IdeilGui.Native.rlActivate}
 
 {apiDecl IdeilGui.Native.rlRenderSize}
 

@@ -39,12 +39,15 @@ open Ideil.Project
 
 /-! ## 1. Options -/
 
-/-- The diagnostics of `file` from a supervised engine created as the editor creates it. -/
+/-- The diagnostics of `file` from a supervised engine created as the editor creates it, once the
+engine is idle; it throws when the engine was not idle within 120 s, so no check reads the
+diagnostics of a check that did not end. -/
 def diagsOf (file : System.FilePath) : IO (Array Ideil.Engine.Diagnostic) := do
   let (eng, _) ← createSupervised (← LeanTests.Support.permit .engine) file (interp := false)
   try
     eng.openDoc file (← IO.FS.readFile file)
-    discard <| eng.waitIdle 120000
+    unless ← eng.waitIdle 120000 do
+      throw (IO.userError s!"{file}: the engine was not idle within 120 s")
     eng.diagnostics
   finally eng.shutdown
 

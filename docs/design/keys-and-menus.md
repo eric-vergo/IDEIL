@@ -161,12 +161,21 @@ the Lean thread each frame (`Backend.pollMenu`). `Menu.eventOf` turns an id into
 - **Chosen with the mouse**: `AppMsg.command c` → `State.menuCommand`, which sets the mode to normal,
   closes any palette, quick pick, prompt, popup and pending chord, runs the command, and does the same
   clean-up a key event does.
-- **Fired from its key equivalent** (bit 16, `Menu.keyFlag`, set when the current event is a key-down):
+- **Fired from its key equivalent** (bit 16, `Menu.keyFlag`, set when AppKit fires the item inside the bar's
+  key-equivalent dispatch, `performKeyEquivalent:` of the bar, a subclass of `NSMenu`):
   the key itself, as the native view would have delivered it. The command menus' delegate claims no key equivalent
   (`menuHasKeyEquivalent:` answers NO), but AppKit still fires an item on its equivalent before the view
   sees the key; turning it back into the key means the editor sees exactly what it would without the menu,
   so Cmd-V in the find bar pastes into the query, a pending Cmd-K chord sees its second key, the quit and
   close prompts see the repeated key, and the terminal panel passes the key on.
+
+An item chosen with the mouse, VoiceOver or the Help menu's search is its command even while AppKit's current
+event is still a key press (a key held, no release yet): the flag comes from the dispatch, never from the current
+event. `tests/gui/menu_pick_after_key.txt` (app flow `menupick`) presses Command-K without a release and then
+chooses View ▸ Toggle Sidebar as VoiceOver does: the sidebar closes. Alternative not taken: the current event's
+type (a key-down), which an old key press keeps after its dispatch, so such a choice became the key (after
+Command-K the chord ended as not bound) or was ignored while a panel was key; and matching the current event's
+characters and modifiers to the item's key equivalent, which depends on the layout and on Shift's characters.
 
 The IDEiL and Window menus keep their native key equivalents (Cmd-H, Cmd-Option-H, Cmd-M). With a panel
 window (About) or a detached web window key, items fired from keys are ignored except that Cmd-W closes that
@@ -278,7 +287,8 @@ Tested:
   `LeanTests/WebToolbarKeyRegressions.lean`, `LeanTests/MacKeysRegressions.lean`,
   `LeanTests/KeyChordRegressions.lean`, `LeanTests/KeySequenceRegressions.lean`, `LeanTests/Unit.lean`;
 - the macOS menu bar (entries, key specs, `encode`, the polled ids, key equivalents fired as keys):
-  `LeanTests/MacMenuBar.lean`, `scripts/mac-menu-check.sh` (real menu clicks on the app);
+  `LeanTests/MacMenuBar.lean`, `scripts/mac-menu-check.sh` (real menu clicks on the app), the app flow
+  `menupick` (a choice while a key press is current is the command);
 - the menu tree, coverage, the `≡` menu and the panel menu: `LeanTests/MenusMouse.lean`,
   `LeanTests/MenuTerminalRegressions.lean`, `LeanTests/PlaceholderMenuRegressions.lean`,
   `tests/gui/menus_mouse.txt`, `tests/scenarios/94_tui_menus.txt`, `tests/scenarios/149_panel_header_menu.txt`;

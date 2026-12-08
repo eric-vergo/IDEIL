@@ -8,6 +8,8 @@ import Ideil.UI.EngineBridge.Requests
 import IdeilGui.Loop
 import IdeilGui.NativeView
 import IdeilGui.Native
+import IdeilGui.Compose
+import Ideil.UI.Composition
 import IdeilGui.Stub
 
 open Verso.Genre Manual
@@ -519,8 +521,10 @@ The design note is {file}`docs/design/native-view.md`.
   of the view (a `CAMetalLayer`) before the window opens. The event code does not change for it.
   When the window loses the focus, the view forgets the modifier keys that are held. A close resets
   the state of the window and the queue of events. The close button does not close the window: the
-  view records the request, and Lean decides. Web views and the title bar are subviews: AppKit sends
-  a click in a subview to that subview.
+  view records the request, and Lean decides. A quit request of the system (the Quit Apple event
+  of the Dock or a log-out, and `applicationShouldTerminate:`) is the same request: the delegate of
+  the window, which is also the delegate of the app, records it and cancels the quit of AppKit.
+  Web views and the title bar are subviews: AppKit sends a click in a subview to that subview.
 
 : The events
 
@@ -531,11 +535,15 @@ The design note is {file}`docs/design/native-view.md`.
   {name}`IdeilGui.NativeKeys.table`. The key numbers are the numbers of GLFW, and the rows are the
   map of GLFW for macOS, recorded from GLFW. The window gets the map one time, when it opens
   ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. Text comes through
-  `NSTextInputClient`: the view takes the committed text, so a dead key and an Option sequence give
-  the composed character. The view does not send the code points U+F700 to U+F7FF, because AppKit
-  uses these code points for the function keys. The same block in each other plane is text (for
-  example 🟢, U+1F7E2). The view keeps the marked text of an input method, but does not draw it. A
-  modifier key gives a press when that key goes down, also the right key while the left key is held.
+  `NSTextInputClient` ({file}`c/ideil_native_mark.m`): the view takes the committed text, so a dead
+  key and an Option sequence give the composed character. The view does not send the code points
+  U+F700 to U+F7FF, because AppKit uses these code points for the function keys. The same block in
+  each other plane is text (for example 🟢, U+1F7E2). The marked text of an input method goes to
+  Lean as messages ({ref "arch-gui-marked-text"}[Marked Text]). A modifier key gives a press when
+  that key goes down, also the right key while the left key is held. Committed text gets the
+  modifiers of the key event that the view handles. Outside a key event, the text gets no modifier,
+  and its stamp is the time of its arrival. The view does not read the current event of AppKit. That
+  event can be old: for example, Spotlight can get the release of Command.
 
 : The arrival stamps
 
@@ -555,6 +563,234 @@ The design note is {file}`docs/design/native-view.md`.
   mouse, the clipboard and the pointer to the bindings of {api}`IdeilGui.Native`, and the Metal
   archive is the drawing backend. The pace is the display link of the view
   ({file}`c/ideil_gui_link.m`), or a kqueue timer with the refresh rate from `NSScreen`.
+
+# Marked Text
+%%%
+tag := "arch-gui-marked-text"
+%%%
+
+An input method (for Japanese, for Chinese, or a dead key) composes text before it commits the
+text. macOS calls this text the marked text. The view does not keep a document and does not draw.
+Thus, Lean decides what the editor shows and where the candidate window of the input method goes. VS
+Code is the reference for what the editor shows. The design note is
+{file}`docs/design/native-view.md` ("Marked text").
+
+: The messages
+
+  Each change of the marked text goes into the queue of the key words as one message, between the
+  key words and the character words, in the order of arrival. The first word has bit 31 and the
+  number of code points. Its bits 16 to 28 give the number of code points before the caret that the
+  composition replaces (refer to "Replacement ranges"). Then the code points of the text come, then
+  the first code point of the selected part and the number of its code points. The empty text ends
+  the composition: a commit and a cancel send it. The end is always the same 3 words
+  (`0x80000000`, 0, 0), also for empty marked text over a replacement range. Lean gets a maximum
+  of 4096 code points of a composition, thus a message always fits in the queue. The commit adds
+  all of the text. No key word
+  and no character word has bit 31. Thus, the key words and the character words do not change, and
+  their theorems stay true: `IdeilProofs.Gui.Compose.decode_plain` shows that words without bit 31
+  give the same events through {name}`IdeilGui.Compose.decode` as through
+  {name}`IdeilGui.Keys.decodeEvents`.
+
+: The keys during a composition
+
+  A key gives its key word before the input method gets the key. If text was marked and the input
+  method takes the key (no command comes back), the view adds the word with bits 31 and 30. If no
+  text was marked, the view adds this word only for a key with characters and with no modifier
+  other than Shift. AppKit must not give back a command or text without a replacement range for the
+  key. For example, the press-and-hold menu of macOS takes Return, the digits and the arrow keys.
+  Thus, Return does not start a new line before the menu replaces the letter. Then Lean removes the
+  key word before the word ({name}`IdeilGui.Compose.withdraw`), so the key does not go to the key
+  map. Alt with the grave accent key keeps its key word, because it is the terminal toggle,
+  and on a US layout also the grave dead key. Escape that comes back as `cancelOperation:` while
+  text is marked ends the composition. `unmarkText` commits the marked text, as `NSTextView` does.
+  While the input method has a key, the view holds the words that the input method sends. Then it
+  puts the word with bits 31 and 30 immediately after the key word, and the held words after that
+  word. When a command comes back for the key, the view puts the held words before the key word.
+  For example, for a dead key and then Return, the accent goes into the line first, and then the
+  line breaks. The hold measures each message against the free words of the queue when the key
+  arrived. When the key word is in the queue, the hold keeps one word for the word with bits 31
+  and 30. Thus, all held words go into the queue, in the order of arrival. The hold refuses a
+  message that does not fit when it arrives.
+
+: A commit is one message
+
+  The view changes committed text into code points before it sends a word. Then it sends the word
+  with bits 31 and 29 (refer to "Replacement ranges") and the code points as one message
+  ({file}`c/ideil_native_commit.m`, {file}`c/ideil_native_text.c`): Lean gets all of the message
+  or none of it. Empty text over a
+  range sends only the word with bits 31 and 29, because `NSTextView` deletes the range then. The
+  view refuses text that has no UTF-32 form (a lone surrogate) or nothing for Lean (refer to "Line
+  breaks and tabs in committed text"). It then does not send the word with bits 31 and 29 either,
+  because that word without its text deletes characters of the user. Each message keeps 3 free
+  words in the queue for the end of a composition. Thus, the end of a composition always goes in,
+  also when the queue is almost full. The view refuses a commit that does not fit. For each
+  refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the trace also writes an
+  `fcr` line.
+  The view does not refuse the own text of a key (text without a range in its key event, with
+  no marked text in that key event), because the key word acts for it. A background instance does
+  not beep.
+
+: Line breaks and tabs in committed text
+
+  Dictation or an input method can commit text outside a key event. For example, the
+  dictation of "hello new line world" commits `hello`, a line feed and `world`. Outside a key
+  event, the view sends each line break as the character word of U+000A. It sends each tab as the
+  character word of U+0009. These words have no modifier, and they stay in the order of the text.
+  {name}`IdeilGui.Keys.decodeEvents` changes them into {name}`Ideil.Term.Event.typedBreak` and
+  {name}`Ideil.Term.Event.typedTab`, not into the Return key or the Tab key. As in VS Code, the
+  reducer uses them as typed text ({name}`Ideil.UI.State.typedBreak`):
+
+  * The reducer cancels a pending chord.
+  * In the editor, the completion popup closes and does not insert its suggestion. Then the editor
+    makes the edit of its Return key or Tab key without a popup. Thus, the line breaks with the
+    indentation rule.
+  * The terminal gets Return or Tab, as from the keyboard.
+  * The quick pick, the rename input, the find widget and the name input of the Explorer ignore a
+    typed line break.
+
+  CR, LF and CR LF are each one line break. U+2028 and U+2029 are text, as in VS Code. The view
+  does not send other control characters. They do not cause a refusal when the commit has other
+  text. In a key event, the view does not send a line break or a tab, because the key word acts. A
+  paste is a key with Command, so it does not commit text. A typed line break or tab is one text
+  message of the view (refer to "Replacement ranges").
+
+: The end of a composition with its text
+
+  As in VS Code, these actions commit the marked text before they have an effect:
+
+  * a click: the text goes in at the old caret, and then the click moves the caret;
+  * a key with Command (a key of a menu, or a command of the key map): for example, Command-S saves
+    the text;
+  * a loss of the focus (Command-Tab), and a close of the window.
+
+  Then the view tells the input method to discard its marked text. Only the own text of a key has
+  the Control bit or the Command bit. Text is the own text of a key only when no text was marked at
+  the start of the key event or after it. The view does not send that text, because the key word
+  gives the chord. Thus, the text stays when a key with Control or Command ends a composition, for
+  example Control-J in Kotoeri. The text also stays when the input method sends empty marked text
+  before it.
+
+: Replacement ranges
+
+  An input method can replace text before the caret. For example, the press-and-hold menu of macOS
+  replaces an `e` with `é`. The view does not keep a document. Thus, with the rectangle of the
+  candidate window, Lean sends the text of the caret line before the caret, a maximum of 64 code
+  points ({name}`Ideil.UI.Composition.before`). The view uses this text to answer the questions of
+  the input method. A replacement range that starts in this text and goes to the caret covers code
+  points before the caret. When it starts on the second half of a surrogate pair, the view moves it
+  to the first half. For committed text, the view sends the word with bits 31 and 29 and the number
+  `k`: the text after it replaces the `k` code points before the caret. For marked text, the view
+  does not delete the text: the composition replaces it on the screen, and the document keeps it
+  until the commit. A commit sends the word with bits 31 and 29 before the text. If the composition
+  ends without a commit (Escape, or empty marked text at the end of a reconversion), the text stays.
+  Empty marked text over a replacement range ends the composition and does not delete the range.
+  The view adds the committed text to the end of its copy of the text before the caret, because
+  the input method can ask before Lean reads the text. The view does not move the start of the copy
+  for its own text, and the copy has a maximum of 512 UTF-16 units. The editor does not use all
+  committed text: a key that ends a pending chord without a command is not used, as in VS Code.
+  Thus, the view deletes only text that Lean sent: while the copy has text that the view added
+  after the last text from Lean, a replacement range deletes nothing. After each step with typed
+  text, a replacement or a composition, Lean sends its text again, also when the text did not change
+  ({name}`Ideil.UI.Composition.refreshes`). After a move of the caret, Lean also sends its text. If
+  a frame has no rectangle for the candidate window ({name}`Ideil.UI.Composition.rect?`), Lean sends
+  the last rectangle and empty text ({name}`Ideil.UI.Composition.push?`). Lean counts this as a
+  move of the caret. Thus, the view gets the count immediately, and a replacement range deletes
+  nothing. The text from Lean
+  replaces the copy, and the view then has no added text. With the text, Lean sends a count: the
+  number of text messages of the view that the editor used ({name}`Ideil.UI.Shell.imeTaken`). A text
+  message is one committed code point, one typed line break or tab, or one word with bits 31 and
+  29. The editor used the text of a message when the caret moved by that text on its line
+  ({name}`Ideil.UI.Composition.tookText`). The editor used a typed line break when the caret went
+  to the next line and the buffer got one more line. After a line break, the copy of the view is the
+  text after the break, as added text. The view does not know the indentation of the new line, so a
+  replacement range deletes nothing until the next text from Lean. That text is the text of the new
+  line, and then a correction of dictation replaces the words after the break.
+  The view counts the text messages that it sends. Lean reads all the messages of a step before it
+  sends its text. Thus, the view sent a dropped commit when its count minus the count from Lean
+  becomes larger than at the last text from Lean. The count does not use the text, so a dropped
+  letter after 64 of the same letter is a dropped commit too. After a dropped commit, the input
+  method can ask for a range over text that is in the document, for example the `b` before a
+  dropped `e`. Thus, the view does not use a replacement range for committed or marked text until
+  the next commit without a range that is not empty. A press-and-hold starts with such a commit,
+  the held letter. A range from one caret can point to different text at a different caret. Thus,
+  Lean counts a move of the caret that no used text message caused as a text message that the
+  editor did not use ({name}`Ideil.UI.Composition.count`). A click in the view stops the
+  ranges immediately, because the click can move the caret before Lean sends its text. When the
+  view refuses a range, the chosen letter goes in beside the base letter
+  and the view deletes nothing. For example, if text typed over a selection and the held key come in
+  one poll, the line shows `axeé` and not `axé`. The view sends the events of AppKit to
+  its window in the poll at the start of a step. The input method can also call the view in the idle
+  wait, after the frame that sent the text. Thus, the input method uses the text from Lean for its
+  questions on a later event, when a frame with a rectangle came before the event.
+
+: The decoder
+
+  {name}`IdeilGui.Compose.decode` gives the events of the key words and the character words, with
+  one {name}`Ideil.Term.Event.replace` for each word with bits 31 and 29, then the last composition
+  of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps the composition in
+  {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement
+  ({name}`Ideil.UI.State.replaceBefore`), a pending chord is cancelled first, because the
+  replacement is text input. Where the editor takes the text
+  ({name}`Ideil.UI.State.editorTakesText`), the editor removes the selection, then deletes exactly
+  the `k` code points before the caret on the line of the caret (a maximum of the column of the
+  caret) with one delete. A Backspace key does not always delete one code point: in the indent, it
+  goes back to a stop of 2 columns, and with a selection, it deletes the selection. The delete and
+  the text after it are one undo step ({name}`Ideil.Core.Undo.replacing`). The inputs of the pixel
+  chrome and the terminal get `k` Backspace keys, because they do not have code-point positions in
+  a buffer. The theorems `IdeilProofs.Gui.Compose.decode_marked`,
+  `IdeilProofs.Gui.Compose.decode_taken` and `IdeilProofs.Gui.Compose.decode_replace` are about this
+  function: a composition gives its event, with the selected part cut to the text and the number of
+  code points that it replaces; a replacement between two runs of key and character words (each
+  run of a length) gives the events of the first run, its {name}`Ideil.Term.Event.replace`, then
+  the events of the second run; and a
+  key word that the input method took gives nothing, but the key word of Alt with the grave accent
+  key stays. The theorem `IdeilProofs.Gui.Keys.decode_charWord` shows that a character word of
+  U+000A without Ctrl or Cmd gives {name}`Ideil.Term.Event.typedBreak`, and a character word of
+  U+0009 without Ctrl or Cmd gives {name}`Ideil.Term.Event.typedTab`.
+
+: The frame
+
+  {name}`Ideil.UI.Composition.apply` writes the text into the row of the caret of the editor, and
+  moves the rest of the row to the right, up to the right edge of the text area. A thin underline is
+  under the text, and a thick underline is under the selected part. The caret is at the end of the
+  selected part. A composition that replaces code points before the caret starts at the cell of the
+  first of them, and these cells do not show. The number of cells comes from the display map of the
+  line ({name}`Ideil.UI.Composition.cutCells`), thus a tab and a formula that the preview shows
+  count as the editor draws them. The document does not change. The text shows only when
+  {name}`Ideil.UI.Composition.beforeShown` is true
+  ({ref "arch-gui-render-native"}[The Drawing Interface]).
+
+: One condition for the text of the editor
+
+  {name}`Ideil.UI.State.editorTakesText` is true when the editor has the focus, no overlay is open,
+  the key reference does not show, the find widget does not have the focus, and the tab shows text
+  with a caret ({name}`Ideil.UI.DocKind.hasTextCaret`). This condition sets the exact delete of a
+  replacement. {name}`Ideil.UI.Composition.beforeShown` adds two checks to it: no input of the pixel
+  chrome has the caret, and the editor shows its caret. It sets the text before the caret that the
+  input method reads, the composition in the line, and the candidate window at the composition.
+  Thus, the text that the input method reads is the text that a replacement deletes. A pending
+  chord does not change the condition, because the replacement cancels the chord.
+
+: The candidate window
+
+  {name}`Ideil.UI.Composition.rect?` gives a rectangle in window points: the selected part, or all
+  of the text when no part is selected, or the cell of the caret when no text is marked. In an input
+  of the pixel chrome, it is the caret of the input. In the terminal panel, it is the cursor of the
+  terminal. The loop sends it and the text before the caret to the view when one of them changes,
+  and after typed text, a replacement or a composition
+  ({name}`IdeilGui.Backend.setImeRect`). The view gives the rectangle to macOS
+  (`firstRectForCharacterRange:actualRange:`). Lean sends the rectangle, and the view does not ask
+  for it. macOS asks on the main thread, and the GUI never calls from the main thread into the
+  thread of Lean. macOS asks immediately after a change of the marked text, before Lean draws the
+  change.
+  Thus, the first answer is one frame old. When the next rectangle comes, the view tells macOS to
+  ask again, and the candidate window moves.
+
+: Where the composition shows
+
+  The editor shows the marked text. The quick pick, the find widget, the inline name input and the
+  terminal panel put the candidate window at their caret, but they do not show the marked text. The
+  text shows in them when the input method commits it.
 
 # Modules
 %%%
@@ -578,6 +814,11 @@ tag := "arch-gui-modules"
 : {api}`IdeilGui.NativeKeys`, {api}`IdeilGui.NativeView`
 
   The key map of the native view, and its calls.
+
+: {api}`IdeilGui.Compose`
+
+  The messages of the input method among the key words, and their decoder
+  ({ref "arch-gui-marked-text"}[Marked Text]).
 
 : {api}`IdeilGui.Loop`
 

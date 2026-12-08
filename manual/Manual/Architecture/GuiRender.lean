@@ -7,6 +7,8 @@ import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 import IdeilGui.Keys
+import IdeilGui.Compose
+import Ideil.UI.Composition
 import IdeilGui.Mouse
 import IdeilGui.Render
 import IdeilGui.Palette
@@ -440,6 +442,14 @@ Ideil.Term.Key.ctrl 's' ctrl=true cmd=false
 macOS composes characters with Option, and a dead key leaves an accent pending. Option and the
 grave-accent key (the toggle of the terminal panel) can thus change the next letter into `à`.
 {name}`IdeilGui.Keys.undoDeadGrave` undoes what the dead key left.
+
+The ring also holds the messages of an input method, each with bit 31, which no key word and no
+character word has ({ref "arch-gui-marked-text"}[Marked Text]). {name}`IdeilGui.Compose.decode`
+takes them out before {name}`IdeilGui.Keys.decodeEvents` reads the words. The text that an input
+method composes is drawn with the cells: {name}`Ideil.UI.Composition.apply` writes it into the row
+of the caret before {name Ideil.UI.PxFrame.screen}`PxFrame.screen` places the tiles. Its two
+underlines are decorations ({name}`Ideil.Term.Deco.hline`, the thick one under the selected part),
+which the frame draws as chrome.
 
 # The Mouse and the Pointer
 %%%

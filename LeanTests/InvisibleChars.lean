@@ -277,8 +277,9 @@ def scanTiming : IO Unit := do
     (List.range 10).foldl (fun _ k => Invisible.Scan.ofLines (big.set! k "")) {}
   let (n1, same, _) ← LeanTests.Support.timedPure fun _ =>
     (List.range 100).foldl (fun n _ => n + (sc.update lines).snap.size) 0
-  IO.println s!"Invisible scan, 50k lines (CPU): ten first scans {first} ms (the unit suite's \
-    document: {unitDoc} ms); 100 frames unchanged {same} ms ({n1} lines)"
+  LeanTests.Support.say
+    note!"Invisible scan, 50k lines (CPU): ten first scans {first.msText} ms (the unit \
+    suite's document: {unitDoc.msText} ms); 100 frames unchanged {same.msText} ms ({n1} lines)"
 
 /-- Part 4. -/
 def afterFix (check : Check) : IO Unit := do

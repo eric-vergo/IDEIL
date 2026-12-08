@@ -492,6 +492,7 @@ behaviour	A deprecated import's warning stays	arch-engine-embedded
 behaviour	After a Lake build a hidden tab	engine-workers
 behaviour	The Library's buttons show the pointing hand	library
 behaviour	A quit asks about unsaved tabs	quitting
+behaviour	The quit dialog's Save All saves every unsaved tab	quitting
 behaviour	Restoring a copy of a file that no longer reads as text	recovery
 behaviour	Explorer delete with unsaved changes	explorer-files
 behaviour	Go to File, Find in Files and Replace in Files never	explorer-files
@@ -531,6 +532,8 @@ behaviour	A pressed `mailto:` link	web-tabs
 behaviour	A flood of page events	web-tabs
 behaviour	Git paths are literal	git
 behaviour	The quit names the Scratchpad's input	quitting
+behaviour	A quit dialog acts on what it named when it opened	quitting
+behaviour	A recovery copy that a quit or a save cannot remove	quitting
 behaviour	The quit key with a dialog open	quitting
 behaviour	An engine answer with new goals	infoview-goals
 behaviour	Dialogs are drawn with the VS Code chrome off	notifications
@@ -657,6 +660,16 @@ behaviour	Several Comparator challenges and the layout check	blueprint-generated
 behaviour	The site's Comparator pages	blueprint-stats-headline
 command	blueprintMigrateComparator	blueprint-stats-headline
 behaviour	A generated site holds its verdicts to the sources	blueprint-stats-headline
+behaviour	Inline input method (GUI)	arch-gui-marked-text
+behaviour	Replace in Files accounts for every match of its confirmation	replace-in-files
+behaviour	A quit dialog names every unsaved item	quitting
+behaviour	No quit request answers a quit question	quitting
+behaviour	Before a quit keeps a copy it reads the copy again	quitting
+behaviour	Several instances on one settings folder	recovery
+behaviour	The instance's recovery folder is opened once	recovery
+behaviour	A settings folder that two computers share	recovery
+behaviour	Recovery folders read strictly and kept current	recovery
+behaviour	Text an input method composes is never lost at a quit	quitting
 behaviour	A tick only when IDEiL watches every input of the check	marks-editor
 behaviour	A build outside IDEiL takes the double tick away by where the rebuilt import lives	marks-editor
 behaviour	A worker given lines of Lake's artifact cache it cannot use	engine-workers

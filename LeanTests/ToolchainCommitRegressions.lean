@@ -83,7 +83,7 @@ private def keyMessageTests (check : Check) : IO Unit := do
   check "Restart Engine, eval warning and quit prompt follow the key map"
     (has (Ideil.UI.EngineBridge.evalWarnMessage true) (KeyMap.keyName true .restartEngine) &&
      has (Ideil.UI.EngineBridge.evalWarnMessage false) "Ctrl-R" &&
-     has gui.quitPromptFor (KeyMap.keyName true .quit)) gui.quitPromptFor
+     has gui.quitPromptFor "Tab and Enter") gui.quitPromptFor
   check "the split hint and the Find in Files hint follow the key map"
     (has gui.splitHint (KeyMap.keyName true .quickOpen) &&
      KeyMap.keyNames false .findInFiles == "Alt-Shift-F or Ctrl-K Ctrl-F") (gui.splitHint)

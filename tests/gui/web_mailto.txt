@@ -2,7 +2,9 @@
 # tests/fixtures/web/web-mailto.html served by IDEiL's documentation server, IDEIL_OPEN_URL a script that logs its
 # argument). WebKit reports a mailto: link, with or without a target, as the page's own navigation: the tab shows
 # its page again and the address is opened outside after the press, as a link to another site is. A page script's
-# mailto: navigation without a press opens nothing. The runner then checks the opener's log.
+# mailto: navigation without a press opens nothing. The flow waits until the opener has written each address to its
+# log (APP_FLOWS_OPENED: the opener runs beside the app, so its write can come after the message); the runner then
+# checks the log.
 resize 140 40
 wait 1500
 menu Help Documentation
@@ -15,10 +17,12 @@ expect message !~ Opening mailto
 # the user's click on a plain link
 web 1 click #mail
 expect 5000 message ~ Opening mailto:pressed@example.invalid
+expect 10000 filecount $APP_FLOWS_OPENED mailto:pressed@example.invalid = 1
 expect 15000 page 1 title = Web mailto ready
 # and on a link with a target
 wait 400
 web 1 click #mailblank
 expect 5000 message ~ Opening mailto:blank@example.invalid
+expect 10000 filecount $APP_FLOWS_OPENED mailto:blank@example.invalid = 1
 expect 15000 page 1 title = Web mailto ready
 quit

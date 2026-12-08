@@ -30,6 +30,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.startGuard, .own,
         "/bin/sleep, the stopped leader of a build's group"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.descendants, .own, "/usr/bin/pgrep over IDEiL's own children"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.descendants?, .own,
+        "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.stopTree, .own, "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.Proc, `Ideil.Rt.Proc.psSample, .own, "/bin/ps of a child's memory"⟩,
       ⟨`Ideil.Rt.Sysroot, `Ideil.Rt.askPrefix, .own,
@@ -269,6 +271,9 @@ def classes : Array Class := #[
         nothing is read"⟩,
       ⟨`Ideil.Project.CodeSite, `Ideil.Project.CodeSite.withGenerationLock, .write,
         "an append open of IDEiL's own lock file"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.withIdLock, .noEffect,
+        "a read open of IDEiL's own lock file beside the computer's id, only to hold its flock: \
+        made exclusively first, used only when it is a plain file, nothing read"⟩,
       ⟨`IdeilGui.Native, `IdeilGui.Native.backend, .test,
         "a window shot the same process just wrote (test hook)"⟩,
       ⟨`IdeilGui.Shot, `IdeilGui.Shot.overlay, .test,
@@ -321,6 +326,9 @@ def classes : Array Class := #[
         "the Explorer's listing of one expanded folder"⟩,
       ⟨`Ideil.UI.Launch, `Ideil.UI.Launch.cleanStale, .flat,
         "stale per-process files in $TMPDIR, removed by name"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.idStepLocked, .flat,
+        "the names in the folder of the computer's id, to remove what killed writes of the id \
+        left (`isIdLeftover`), under the id's lock"⟩,
       ⟨`Ideil.Project.BlueprintAnchors, `Ideil.Project.BlueprintAnchors.resolveSource, .flat,
         "a source file in the root's folders, then in each .lake/packages folder"⟩,
       ⟨`Ideil.Project.BlueprintCache, `Ideil.Project.BlueprintCache.findGenerator, .flat,
@@ -338,7 +346,16 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.scan, .flat,
         "the recovery copies in IDEiL's own recovery folder"⟩,
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.loadFor, .flat,
-        "the recovery copies' names in IDEiL's own recovery folder, filtered by root"⟩,
+        "the recovery copies' names in IDEiL's own recovery folder and in the folders of its \
+        instances that ended, filtered by root"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.copyFolders, .flat,
+        "the instances' folders in IDEiL's own recovery folder, real folders by their exact name \
+        pattern, links not followed"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.oddFolders, .flat,
+        "the folders of IDEiL's own recovery folder whose names are no instance's, one level, for \
+        the names of the copies they hold; links not followed"⟩,
+      ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.releaseOwn, .flat,
+        "this instance's own folder in the recovery folder, to remove it when it keeps no copy"⟩,
       ⟨`Ideil.Project.Ilean, `Ideil.Project.Ilean.packages, .flat,
         "the folders of .lake/packages (a package folder may be a link)"⟩,
       ⟨`Ideil.Project.Workspace, `Ideil.Project.texFilesIn, .flat,
@@ -441,6 +458,16 @@ def externAllow : Array (Name × String × String) := #[]
 /-- The `@[export]` declarations: declaration, symbol, why C may call it. -/
 def exportAllow : Array (Name × String × String) := #[]
 
+/-- The declarations outside `Ideil.Project.Recovery` that refer to a recovery function and change a
+path by themselves (`RecoveryRule`): module, declaration, why the path that they change is not the
+recovery code's to change. -/
+def recoveryAllow : Array (Name × Name × String) := #[
+  (`Ideil.UI.App.Jobs, `Ideil.UI.runJob,
+    "the shell's job dispatcher: its changes are the Explorer's (rename, move to the Trash, \
+    delete for good) of the files that the user selects, any file, those under the settings \
+    folder's `recover/` too when the user opens that folder as a project: the user's own action \
+    on files; its recovery functions only read copies (`readRecovery`)")]
+
 /-- The axioms in modules linked into the product: declaration and why it is there. -/
 def axiomAllow : Array (Name × String) := #[]
 
@@ -469,6 +496,10 @@ def cSites : Array CEntry := #[
   ⟨"ideil_rmtree.o", "_fdopendir",
     "`removeAll`: the entries to unlink, relative to open folder descriptors, at most 100 levels"⟩,
   ⟨"ideil_rmtree.o", "_readdir", "`removeAll`: the entries to unlink"⟩,
+  ⟨"ideil_recdir.o", "_openat",
+    "the recovery folder and this instance's folder in it, opened as directories and never \
+    through a link (`ideil_dir_hold`); a copy created exclusively (`ideil_at_open_excl`) and a \
+    copy read back (`ideil_at_read`) relative to the held folder, never through a link"⟩,
   ⟨"ideil_errlog.o", "_open",
     "a write open of IDEiL's own error log (new file, mode 0600, no link) and its folder for a \
     flush"⟩,
@@ -485,6 +516,15 @@ def cSites : Array CEntry := #[
   ⟨"ideil_gui_bg.o", "_NSSelectorFromString",
     "the test build's never-active instance: two fixed AppKit selectors it replaces (a test \
     object, not linked into the product)"⟩,
+  ⟨"ideil_native_inject_ime.o", "_class_getInstanceMethod",
+    "the native view's test input: NSResponder's interpretKeyEvents:, inherited by the view, which \
+    a scripted key replaces (a test object, linked into ideil-native-test only)"⟩,
+  ⟨"ideil_native_inject_ime.o", "_class_addMethod",
+    "the native view's test input: a scripted interpretKeyEvents: added to the view's class, over \
+    NSResponder's, inherited by the view (a test object, linked into ideil-native-test only)"⟩,
+  ⟨"ideil_native_activewatch.o", "_OBJC_CLASS_$_NSWorkspace",
+    "the native test program's activation watch: it reads which app is frontmost and observes \
+    activations, and starts nothing (a test object, linked into ideil-native-test only)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getInstanceMethod",
     "the test build's never-active instance (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getClassMethod",
@@ -555,6 +595,12 @@ def specificationDefs : Array (String × String) := #[
   ("IdeilProofs.Gui.Mouse.header",
     "a mouse event's header word as the C layer packs it, as a formula: the decoder, which runs, \
     is proved to read it back"),
+  ("IdeilGui.Compose.eraseWord",
+    "the input method's erase message as the native view's text input packs it (bits 31 and 29 \
+    and a count), as a formula: the decoder, which runs, is proved to read it back"),
+  ("IdeilProofs.Gui.Compose.markMsg",
+    "an input method's composition message as the native view's text input packs it, as a \
+    formula: the decoder, which runs, is proved to read it back"),
   ("IdeilProofs.Project.Serve.wellEncoded",
     "what a percent-encoded path segment is: encodeSegment's theorem says its output is one"),
   ("IdeilProofs.Project.Serve.servedRoots",

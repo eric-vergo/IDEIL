@@ -249,16 +249,19 @@ def run (check : Check) : IO Unit := do
   -- the quit finds the app's descendants (grandchildren too) and kills them
   let sh ← Ideil.Rt.IO.spawnUngated
     { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
-  IO.sleep 300
+  -- (the shell starts its child when it runs: a wait for that state, which fails as a check)
+  LeanTests.Support.waitUntil (return (← Ideil.Rt.IO.descendants sh.pid.toNat).size == 1) 10000
   let ds ← Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat
   let grand ← Ideil.Rt.IO.descendants sh.pid.toNat
   check "descendants: the child and its child are found"
     (ds.contains sh.pid.toNat && grand.size == 1 && grand.all ds.contains) s!"{ds} {grand}"
   Ideil.Rt.IO.killAll (grand ++ #[sh.pid.toNat])
-  IO.sleep 200
-  let after ← Ideil.Rt.IO.descendants sh.pid.toNat
+  -- (a list that did not answer in time is `none`, which the check does not take as empty)
+  LeanTests.Support.waitUntil
+    (return (← Ideil.Rt.IO.descendants? sh.pid.toNat) == some #[]) 10000
+  let after ← Ideil.Rt.IO.descendants? sh.pid.toNat
   discard <| sh.wait
-  check "killAll: no child left" after.isEmpty s!"{after}"
+  check "killAll: no child left" (after == some #[]) s!"{after}"
   -- the GUI key reference has the rounded outline, no `+--+` frame
   let gh := { g with mode := .help }
   let hr := (helpRect? gh).getD {}
