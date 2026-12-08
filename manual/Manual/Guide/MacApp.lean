@@ -148,15 +148,15 @@ tag := "help-menu"
   of the app, with `manual/proved-chapter.json --origin release --tree` and the source tree. Then
   run `bash scripts/proofs-check.sh` to check that file against a new sealed build. This second
   check needs macOS with the Xcode command line tools and the Lean toolchain that
-  {file}`lean-toolchain` names, installed with elan. It also needs full git clones of the packages in
-  {file}`lake-manifest.json`. Run `bash scripts/fetch-packages.sh` to make them before the check. The
-  file {file}`docs/MAC-APP.md` in the source gives all the steps. The pages of
-  each group are also the same as the pages of the published chapter for the same source tree. The
-  first page differs in its first paragraph. The first page of the chapter says who wrote it.
-  In a bundle of a checkout or a test bundle, it says that the bundle is not a release. A page can
-  show a check mark in its own content. That mark is part of the page, not a statement of the
-  app. The other pages of the manual are documentation, not checked claims. Another page can
-  show a link with the same name that goes to a different page. Thus use this command to open
+  {file}`lean-toolchain` names, installed with elan. It also needs full git clones of the
+  packages in {file}`lake-manifest.json`. Run `bash scripts/fetch-packages.sh` to make them
+  before the check. The file {file}`docs/MAC-APP.md` in the source gives all the steps. The pages
+  of each group are also the same as the pages of the published chapter for the same source
+  tree. The first page differs in its first paragraph. The first page of the chapter says who
+  wrote it. In a bundle of a checkout or a test bundle, it says that the bundle is not a release.
+  A page can show a check mark in its own content. That mark is part of the page, not a statement
+  of the app. The other pages of the manual are documentation, not checked claims. Another page
+  can show a link with the same name that goes to a different page. Thus use this command to open
   the chapter.
 
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
