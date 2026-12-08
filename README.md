@@ -118,13 +118,13 @@ build. The suites run under a scratch home folder and do not read or write your 
   passes on the commit in question; the gate runs that check every time. Each statement is about
   named functions of IDEiL's source: the text buffer's edits, undo, the wheel's bookkeeping, the
   parsing of a `lean-toolchain` file, the buttons the Library offers, and more.
-  - 218 are about functions a shipped program runs: the statement mentions a definition
+  - 217 are about functions a shipped program runs: the statement mentions a definition
     that the code of the terminal program, the app or the engine refers to, and every other IDEiL
     definition it mentions is one written only to state the property (named, with its reason, in
     `specificationDefs` of `LeanTests/Reach/Allow.lean`). The gate checks this against the built
     programs (`lake exe ideil-reach check`). It is a fact about references in the built
     programs, not about which branches run.
-  - 21 are about an IDEiL definition that no shipped program runs, for example a fold
+  - 22 are about an IDEiL definition that no shipped program runs, for example a fold
     written in `proofs/`, or a stated invariant of the GUI's drawing (`balanced`, `Valid`) that no
     program computes. `theoremsNotRun` in the same file names each of them with the reason it is
     kept.
