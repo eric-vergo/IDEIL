@@ -1338,7 +1338,7 @@ COMPILER_OPTIONS = {"cc": frozenset(("-c", "-o", "--version")), "clang": frozens
 # (`shell_commands`).
 LEAF_TOOLS = frozenset("""
 lake lean leanexport ld64.lld ideil-proofs-check ideil-engine ideil cat chmod cp date ln ls
-mkdir ps pwd rm rmdir sleep sync basename chflags cmp codesign comm cpio cut diff dirname ditto
+mkdir mv ps pwd rm rmdir sleep sync basename chflags cmp codesign comm cpio cut diff dirname ditto
 dscl du find getconf git grep hdiutil head iconutil id ld mktemp nm openssl otool paste pgrep
 readlink seq shasum sort stat sw_vers tail tiffutil touch tr uname uniq wc xattr diskutil
 lsof sysctl tee true
@@ -1608,7 +1608,7 @@ def form_problems(name, text, cvars_text, funcs, names=frozenset()):
     return probs
 
 def unquoted(word):
-    """The value of the shell word word after quote removal, when it holds no expansion (no `$`, no
+    r"""The value of the shell word word after quote removal, when it holds no expansion (no `$`, no
     backquote) and no unclosed quote; else None. `\eval`, `"eval"`, `ev''al` and `e\val` are all
     `eval`."""
     if any(c in word for c in "$`"):
@@ -1654,7 +1654,7 @@ CODE_NAMES = re.compile(r"(BASH_ENV|ENV|PROMPT_COMMAND|PS[0-4]|SHELLOPTS|BASHOPT
                         r"RUBY[A-Z_]*|NODE_[A-Z_]*|GIT_(?!CONFIG_GLOBAL\b|CONFIG_NOSYSTEM\b|ATTR_NOSYSTEM\b|"
                         r"ALLOW_PROTOCOL\b|TERMINAL_PROMPT\b|NO_LAZY_FETCH\b|LITERAL_PATHSPECS\b|"
                         r"COMMITTER_NAME\b|COMMITTER_EMAIL\b|COMMITTER_DATE\b|AUTHOR_NAME\b|AUTHOR_EMAIL\b|"
-                        r"AUTHOR_DATE\b|NO_REPLACE_OBJECTS\b)[A-Z_]*)\Z")
+                        r"AUTHOR_DATE\b|NO_REPLACE_OBJECTS\b|GRAFT_FILE\b)[A-Z_]*)\Z")
 # The names a command may be given an assignment of in front of it (`NAME=value cmd`), or as an
 # argument of `env`: a closed set, each of which only sets data for the program it starts.
 PREFIX_NAMES = frozenset("""
@@ -1664,8 +1664,11 @@ IDEIL_SEALED_CLEAN IDEIL_RELEASE_CLEAN IDEIL_SUITE_TOOLCHAIN_DIR IDEIL_PHASE_A I
 IDEIL_GENERATOR_SOURCES IDEIL_SEALED_ROOT IDEIL_SIGN LAKE_NO_CACHE LAKE_ARTIFACT_CACHE RL_TREES GIT_CONFIG_GLOBAL
 GIT_CONFIG_NOSYSTEM GIT_ATTR_NOSYSTEM GIT_ALLOW_PROTOCOL GIT_TERMINAL_PROMPT GIT_NO_LAZY_FETCH
 GIT_LITERAL_PATHSPECS GIT_NO_REPLACE_OBJECTS GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_COMMITTER_DATE
-GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE
+GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE GIT_GRAFT_FILE
 """.split())
+# The names of the closed set that name a file a program reads, with the one value each may take
+# (`GIT_GRAFT_FILE`: git reads replacement parents from it; /dev/null turns grafts off).
+FIXED_VALUES = {"GIT_GRAFT_FILE": "/dev/null"}
 # The configuration values a trusted script may give git with `-c`, and its subcommands and their
 # options as the scripts use them (an option word is compared up to its `=`; the options of
 # `OPTION_VALUES` take the next word as their value). Every other `-c`, every other global option
@@ -1675,7 +1678,11 @@ GIT_CONFIG_OK = frozenset(("core.hooksPath=/dev/null", "core.fsmonitor=false", "
                            "core.attributesFile=/dev/null", "core.untrackedCache=false", "commit.gpgsign=false",
                            "core.autocrlf=false", "core.fileMode=true", "core.symlinks=true",
                            "core.precomposeUnicode=false", "core.quotepath=off", "gc.auto=0",
-                           "maintenance.auto=false"))
+                           "maintenance.auto=false", "advice.graftFileDeprecated=false",
+                           # each of these turns off a program git could start for a fetch
+                           "credential.helper=", "core.askPass=", "core.sshCommand=",
+                           "core.alternateRefsCommand=", "fetch.recurseSubmodules=false",
+                           "submodule.recurse=false"))
 GIT_SUBCOMMANDS = {
     "init": {"-q", "--template", "-b"}, "add": {"-A", "-f"}, "commit": {"-q", "--no-verify", "-m"},
     "rev-parse": {"--short", "--verify", "--end-of-options"}, "ls-files": {"-z", "-o", "--others", "--cached",
@@ -1685,6 +1692,12 @@ GIT_SUBCOMMANDS = {
     "checkout": {"-q", "--detach"}, "remote": set(),
 }
 GIT_OPTION_VALUES = frozenset(("-b", "-m"))
+# The one trusted script that fetches (scripts/fetch-packages.sh, which a reader runs before the
+# proofs check) and the subcommands it alone may give git besides `GIT_SUBCOMMANDS`: `fetch` with
+# the options it uses (no `--upload-pack`, no other option), and `config` only as `config --get`
+# (a read). Every other script that fetches or writes a setting is refused.
+GIT_FETCH_SCRIPTS = frozenset(("fetch-packages.sh",))
+GIT_FETCH_SUBCOMMANDS = {"fetch": {"-q", "--no-tags", "--no-filter", "--refetch"}, "config": {"--get"}}
 # The assignments that may give the variables a trusted path starts from (`TRUSTED_PATH`) their
 # value: each assignment of such a variable in a file that names a trusted script through it must
 # be one of these, whatever its form (`name=`, `local name=`); `read`, `for`, `printf -v`,
@@ -1872,15 +1885,20 @@ def git_problems(where, args):
     if i >= len(args):
         return probs + [f"{where}: git without a subcommand the check reads"]
     sub = unquoted(args[i])
-    if sub not in GIT_SUBCOMMANDS:
+    subs = GIT_SUBCOMMANDS
+    if re.split(r"[:@]", where)[0] in GIT_FETCH_SCRIPTS:
+        subs = {**GIT_SUBCOMMANDS, **GIT_FETCH_SUBCOMMANDS}
+    if sub not in subs:
         return probs + [f"{where}: git {args[i][:30]} is not a subcommand the check takes"]
     rest, j = args[i + 1:], 0
+    if sub == "config" and (not rest or unquoted(rest[0]) != "--get"):
+        probs.append(f"{where}: git config without --get first (it may write a setting)")
     while j < len(rest):
         a = unquoted(rest[j])
         if a == "--":
             break
         if a is not None and a.startswith("-") and a != "-":
-            if a.split("=")[0] not in GIT_SUBCOMMANDS[sub]:
+            if a.split("=")[0] not in subs[sub]:
                 probs.append(f"{where}: git {sub} {a[:30]} is not an option the check takes")
             if a in GIT_OPTION_VALUES:
                 j += 1
@@ -1986,6 +2004,12 @@ def tool_problems(base, scripts):
             funcs |= defined_functions(text, os.path.basename(s))
     for script, full in texts.items():
         base_name = os.path.basename(script)
+        # a name of FIXED_VALUES given another value, in any quoting, in a shell or a Python script
+        for name, want in FIXED_VALUES.items():
+            for m in re.finditer(re.escape(name) + r"""(?:=|["']\s*:\s*)["']?([^\s"';)]*)""", full):
+                if m.group(1) != want:
+                    out.append(f"{base_name}:{full.count(chr(10), 0, m.start()) + 1}: {name} is given "
+                               f"{m.group(1)[:40]!r}; only {want} is taken")
         if script.endswith(".py"):
             out += python_problems(base_name, full, allowed, seen)
             continue
@@ -2480,6 +2504,14 @@ def selftest():
              "\nimport subprocess as sp\nsp.run(['/tmp/evil'])\nPY", "import subprocess as sp"),
             ("Python: os under another name", "/usr/bin/python3 -I -S - <<" + sq + "PY" + sq +
              "\nimport os as o\no.posix_spawn('/bin/sh', ['sh'], {})\nPY", "import os as o"),
+            ("git fetch outside the fetching script", "/usr/bin/git -C x fetch -q --no-tags origin r",
+             "git fetch is not a subcommand"),
+            ("git config outside the fetching script", "/usr/bin/git -C x config --get remote.origin.url",
+             "git config is not a subcommand"),
+            ("a graft file other than /dev/null", "GIT_GRAFT_FILE=/tmp/g /usr/bin/git -C x status --porcelain",
+             "GIT_GRAFT_FILE is given '/tmp/g'"),
+            ("a graft file given by env", "/usr/bin/env GIT_GRAFT_FILE=/tmp/g /usr/bin/git -C x status --porcelain",
+             "GIT_GRAFT_FILE is given '/tmp/g'"),
         ]
         missed = []
         for what, body, rule in evasions:
@@ -2550,6 +2582,24 @@ def selftest():
                     "/usr/bin/awk '$1 >= 2 { print substr($1, 1, 3) }' x\n")
         probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [s])
         expect("the accepted forms of these rules pass", probs == [] or print(probs))
+        # the fetching script alone may fetch and read a setting; even there a write of a setting and
+        # a fetch option that names a program are refused, and grafts are turned off only by /dev/null
+        fp = os.path.join(t, "fetch-packages.sh")
+        with open(fp, "w") as f:
+            f.write('#!/bin/bash\n/usr/bin/git -C x fetch -q --no-tags --no-filter --refetch origin r\n'
+                    '/usr/bin/git -C x config --get remote.origin.url\n'
+                    'GIT_GRAFT_FILE=/dev/null GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -C x status --porcelain\n'
+                    '/usr/bin/git -c credential.helper= -c core.askPass= -C x fetch -q origin r\n')
+        probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [fp])
+        expect("the fetching script's fetch, its read of a setting and grafts turned off pass", probs == [] or print(probs))
+        with open(fp, "w") as f:
+            f.write('#!/bin/bash\n/usr/bin/git -C x config remote.origin.url /tmp/x\n'
+                    '/usr/bin/git -C x fetch --upload-pack=/tmp/evil origin r\n'
+                    '/usr/bin/git -C x config --add core.sshCommand /tmp/evil\n'
+                    '/usr/bin/git -c credential.helper=/tmp/evil -C x fetch -q origin r\n')
+        probs, _ = tool_problems(os.path.join(HERE, "trusted-base.txt"), [fp])
+        expect("in the fetching script, a write of a setting, a fetch option outside its list and a helper are named",
+               sorted({int(p.split(":")[1]) for p in probs}) == [2, 3, 4, 5])
         # a Python program in a quoted here-document is held to the Python rules
         with open(s, "w") as f:
             f.write("/usr/bin/python3 -I -S - <<'PY'\nimport subprocess\nsubprocess.run(['perl'])\nPY\n")

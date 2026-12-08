@@ -4,18 +4,22 @@
 # trusted base"): the check's own sources and build, the sealed build that makes the checked and
 # the shipped binaries the same bytes, and every script, profile and pin file that the release's
 # phases B and C run or read (the sealed build, the proofs stage, the assembly, the signature, the
-# final verification, the disk image), which the check cannot judge because they are the check. A
-# change of one is read in review as a change of the check; `bash scripts/release-check.sh
-# --tracked` prints the ones this branch changed. The release refuses to run when a script of this
-# list differs from the release commit's.
+# final verification, the disk image), which the check cannot judge because they are the check;
+# and scripts/fetch-packages.sh, which a reader runs before the proofs check to fetch the pinned
+# packages. A change of one is read in review as a change of the check; `bash
+# scripts/release-check.sh --tracked` prints the ones this branch changed. The release refuses to
+# run when a script of this list differs from the release commit's. A reader compares the digest of
+# this list (`bash scripts/release-build.sh --trusted-digest <commit>`, or the plain algorithm in
+# docs/MAC-APP.md) with the one the release publishes before running any other script of the
+# checkout.
 # Outside the repository the trusted base is the building account, its home and the operating
 # system, with the condition that no other process of that account writes the sealed directory,
 # the toolchain or the release's output while a release runs; the Lean toolchain as pinned by
 # digest in scripts/toolchain-pins.txt (the first pin trusts the installation it was taken from),
 # con-leche, the SDK (xcrun's), and the system tools that phases B and C run, each named by its
 # absolute path: the `#tool` lines below. `bash scripts/release-build.sh --selftest` fails when a
-# script of phases B and C (scripts/release-data.py `tools`) runs a program without an absolute path
-# or one that is not listed here.
+# script of phases B and C or scripts/fetch-packages.sh (scripts/release-data.py `tools`) runs a
+# program without an absolute path or one that is not listed here.
 # The untrusted inputs that trusted checks read, and what a hostile edit of each can weaken:
 # - Ideil/Rt/TestBuild.lean (the hook variables' names) and manual/Manual/Guide/Environment.lean
 #   (the documented names), read by `product-check.sh static`: a name left out of the first, or added
@@ -67,8 +71,10 @@ lake-manifest.json
 lean-toolchain
 tests/fixtures/proofs/
 c/
-# The programs of phases B and C outside the repository's files above. The system tools, each by its
-# absolute path; the pinned toolchain's programs (`<toolchain>/bin/…`, each file at its pinned digest);
+scripts/fetch-packages.sh
+# The programs of phases B and C and of scripts/fetch-packages.sh outside the repository's files
+# above. The system tools, each by its absolute path; the pinned toolchain's programs
+# (`<toolchain>/bin/…`, each file at its pinned digest);
 # the sealed build's own checker and engine (`<sealed>/…`, the bytes the seal records, run in the
 # sealed directory for the verdict and the second check); the product's self-check (`<self-check>/ideil`,
 # the sealed terminal editor in a scratch copy of the bundle, run in phase A's sandbox).
@@ -88,6 +94,7 @@ c/
 #tool /bin/ln
 #tool /bin/ls
 #tool /bin/mkdir
+#tool /bin/mv
 #tool /bin/ps
 #tool /bin/pwd
 #tool /bin/rm

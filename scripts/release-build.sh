@@ -382,6 +382,10 @@ selftest() {
   # every phase-C script names each system tool by its absolute path, and each is on the list
   out="$("${RD[@]}" tools "$here/trusted-base.txt" "${phase_c_scripts[@]/#/$here/}")" \
     || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # and the reader's script that fetches the packages, alone (its functions are not taken for
+  # commands of the other scripts); it is the one script whose git may fetch
+  out="$("${RD[@]}" tools "$here/trusted-base.txt" "$here/fetch-packages.sh")" \
+    || { printf 'selftest: %s\n' "$out"; bad=1; }
   # the normalised digest: a re-signature alone keeps it, a changed byte of code does not
   printf 'int main(void) { return 0; }\n' >"$T/prog.c"
   /usr/bin/cc -o "$T/prog" "$T/prog.c" || { echo "selftest: no C compiler"; return 1; }
