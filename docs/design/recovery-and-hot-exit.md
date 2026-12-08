@@ -298,7 +298,7 @@ Unsaved changes in these 6 items:
   the Scratchpad's input
   a.lean
   untitled-1.lean
-  …
+The list scrolls: Page Down.
 ```
 
 The no-recovery-copy dialog lists each item with why (`  a.lean: its recovery copy was removed, and
@@ -306,9 +306,9 @@ writing it again failed (…)`), the dialog of copies that could not be removed 
 the list does not fit, a line of its own above the buttons says `The list scrolls: Page Down.` in
 the terminal and `The list scrolls: use the wheel.` in the GUI (`Dialog.hint`, `State.fitListHint`,
 after each event, so a resize keeps it true); no scroll moves that line, and the box makes room for
-it at every size it can show. The terminal's box ends its last list row with `…` and the GUI draws a
-slider. When the terminal leaves no row for the list at all, or a box too narrow for its buttons
-row, the box says `Too small to list the items: enlarge the window` and offers `[Cancel]` alone
+it at every size it can show. The GUI also draws a slider. When the terminal leaves no row for the
+list at all, a box too narrow for its buttons row, or a box too narrow to draw the rows of the list
+apart (below), the box says `Too small to list the items: enlarge the window` and offers `[Cancel]` alone
 (`Dialog.tooSmall`, `Dialog.offered`): Enter and Esc cancel, and no other key answers, so nothing is
 discarded or saved from a list or a button nobody could read. The message
 line names at most two items (`Unsaved changes in the Scratchpad's input, a.lean.`), else their
@@ -326,27 +326,73 @@ the extra column and at least its last glyph. A terminal dialog line wider than 
 the same way: a name is never cut at its end without a mark. When two of these labels are equal
 although their paths differ (a difference inside the part `…` stands for, or two long untitled names
 with the same start and end), each shows instead `…` and the part from a few glyphs before the place
-where the names first differ, shortened in the middle (`QuitRule.separate`, `fromDiff`), again for
-each group still equal; distinct paths then get distinct labels (checked over generated families of
-names, not proved).
+where the names first differ, shortened in the middle (`QuitRule.separate`, `fromDiff`), or from the
+glyph where they differ when wide glyphs before it (codes) leave no room for that context
+(`fromDiffAll`), again for each group still equal.
 
-**A character that shows as nothing, or that the display would replace, is written as its code**
-(`Invisible.visibleName`): a default-ignorable code point, a bidirectional or invisible character, a
-space other than U+0020 or a control shows as `⟨U+200B⟩`, and `⟨` itself as `⟨U+27E8⟩`, so every `⟨`
-of a label starts a code and the name can be read back from it. These are all the characters that a
-display path rewrites (`Term.Screen.safeChar` for the cells, `Term.Screen.safeText` for the pixel
-chrome: a control picture, U+FFFD, `⇄`, `▯`, `␣` or a blank), so the display draws each character of
-a label as itself, and what it draws is one to one: two names that differ in such a character show
-different labels (checked over every code point for the rewritten set, and over every name of up to
-three characters of a test alphabet on both paths, not proved). A literal `▯` in a name needs no
-code: no character of a label is drawn as `▯` in its place. A shortened label never cuts inside a
+**The rows a dialog draws for its list are made at the width it draws them** (`Dialog.fitList`,
+`QuitRule.fitRows`): the labels are made once, at 60 columns, for the dialog and the message line,
+and a box narrower than a row would otherwise shorten each row on its own and could draw two rows
+alike (`aaaa…bbbb.lean` for two names that differ in the middle, at 40 columns). The rows of the list
+are fitted together: a row that fits stays; a wider one is shortened in the middle; rows that are
+then equal although their lines differ show the part from their first difference, as the labels do;
+when rows are still equal (the box too narrow to show the difference), every row starts, after its
+indent, with its place in the list (`1. `, `2. `), which keeps them apart; and when not even the
+number and `…` fit, the dialog counts as too small (`Dialog.tooSmall`: its hint says so, Cancel
+alone answers it) and draws no row of the list. The terminal draws the last row of a list that
+scrolls without the `…` that other dialogs add, since the hint says that the list scrolls. The GUI
+fits the rows of the list the same way in the font's points (`PxDialog.bodyLines`, hundredths of a
+point, which add up over a concatenation) and does not wrap them: a wrap could draw a name broken
+at a space and the same name without the space, broken inside the word, as the same two lines. The
+alternatives: labels made at the drawn width (rejected: the labels are part of the reducer's state
+and the record of what the dialog named, while the width changes with every resize and differs
+between the terminal and the GUI); wrapping the whole name over several rows in the terminal
+(rejected: two names can share a whole wrapped row, and the list then takes rows the box may not
+have). The cost: a box narrow enough for the numbers shows rows that the user cannot match to a
+file by their text alone. The work is one pass over the list's rows when one of them does not
+fit, and none when every row fits.
+
+**A character that two names can show alike is written as its code** (`Invisible.visibleName`): a
+default-ignorable code point, a bidirectional or invisible character, a space other than U+0020, a
+control, a combining mark (general category Mn or Me), an unassigned code point, a noncharacter, a
+private-use code point (Cn, Co), a character that the fonts draw as an empty glyph (U+2800 and
+U+FFF9–U+FFFC: every assigned code point of Unicode 15.0 was drawn through CoreText in the system
+font and in Menlo, with the font CoreText picks for one they lack; these are the empty glyphs that
+no other class holds), and a U+0020 at the start or the end of a name, beside a `/` or in a run of
+two or more spaces, is written as its code (`⟨U+200B⟩` for U+200B), and `⟨` itself as `⟨U+27E8⟩`, so every `⟨` of a label
+starts a code and the name can be read back from it. The display paths rewrite the first ones
+(`Term.Screen.safeChar` for the cells, `Term.Screen.safeText` for the pixel chrome: a control
+picture, U+FFFD, `⇄`, `▯`, `␣` or a blank); the cells drop a mark of zero width
+(`Term.Screen.putStr`), and a mark that the GUI draws on its base hides a second one of the same
+kind; a font draws an unassigned or private-use code point as a shared placeholder, a `?` or
+nothing. The classes of marks and of unassigned code points are generated from the Unicode data
+with the case folding (`Ideil/Core/CharClass.lean`, `scripts/gen-casefold.py --classes`). A literal
+`▯` in a name needs no code: no character of a label is drawn as `▯` in its place. The
+alternatives for marks: a code only for a mark after the first on its base (rejected: the terminal's
+cells draw no mark of zero width at all, so `e` and `e` with U+0301 drew the same row), or a
+normalization of names before they are compared (rejected: two files whose names differ only in
+their normalization are two files, and the dialog must tell them apart).
+
+What is guaranteed, as stated here and in `docs/FEATURES.md`: **two different unsaved items are
+never drawn as the same row of a quit dialog's list, at any size the dialog lists them at, in the
+terminal and in the GUI, and every character listed above is written as its code.** Checked by the
+quit rule's tests over every code point (each one of the classes is written as its code, and every
+character of a visible form is drawn as itself by both display paths, none dropped), over every name
+of up to three characters of a test alphabet (drawn one to one on both paths), and over generated
+families of names at every terminal width from 8 to 80 columns and every GUI body width from 60 to
+400 points, by what the view draws; not proved. What is not guaranteed: letters of different
+scripts that look alike (`a` and `а`) show as they are, so two such names can look the same; an
+assigned character that no installed font has can draw as a placeholder; and a terminal may reorder
+right-to-left letters by its own bidirectional rules (the bidirectional controls themselves are
+codes). A composed letter and its decomposed form show differently: `é` (U+00E9) as `é`, `e` with
+U+0301 as `e⟨U+0301⟩`. A shortened label never cuts inside a
 code (`QuitRule.glyphs` takes a code as one glyph). The alternatives: a presentation selector or a
 joiner inside an emoji, keycap or script sequence kept as it is (rejected: the display paths draw one
 code point at a time and show such a joiner as `▯`, so an emoji pair joined by U+200D and the same
 pair with a literal `▯` drew the same label), or each name with the codes beside it in a second form
-(rejected: twice the room in a list whose width is fixed). The cost: an emoji sequence or a word with
-U+200C shows codes in the middle of an ordinary name. Letters that look alike in two scripts, and the
-composed and decomposed forms of a letter, show as they are, so two such names can look the same.
+(rejected: twice the room in a list whose width is fixed). The cost: an emoji sequence, a word with
+U+200C, a name in a script that writes vowels as marks or a decomposed accented letter shows codes in
+the middle of an ordinary name.
 
 **No quit request answers a quit question.** While a quit dialog is open (`State.quitDialogOpen`),
 the quit key (Ctrl-Q, Cmd-Q), the menu's Quit, the window's close button and a quit request of the
@@ -706,14 +752,17 @@ Tested:
   long name shortened in the middle; two paths that differ inside the shortened middle and two long
   untitled names get distinct labels; a wide name shortened by display columns, its end kept; a
   combining mark kept with its base; distinct names always get distinct labels over generated families
-  of names), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
+  of names; the rows of the list drawn apart at every width in the terminal and the GUI, numbered
+  where no shortened name can show the difference), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
   and Discard), `tests/pty/test_quit_names_unsaved.py` (each case ends with a start on the same
   settings folder: Discard after the input's copy failed while the dialog was open, copies off, a
   copy that cannot be removed after Discard, after Save All and after the no-recovery-copy dialog,
   nothing writable, six unsaved items each listed, and Ctrl-Q twice in one write that loses
   nothing; two folders that differ inside the shortened middle listed apart, a wide name and a
   combined name shortened by their columns, a 30-column terminal too narrow for the buttons that
-  offers Cancel alone), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
+  offers Cancel alone, two names that differ in the middle drawn apart in a 40-column terminal, and
+  names that drew alike listed apart), `tests/gui/app-flows.sh` flow `quit-names` (the GUI's rows of
+  the list, one line each and apart, at the smallest window), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
   `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
   `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
   `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,

@@ -28,10 +28,11 @@ that rule. The shell gives it what each item's copy holds after the writes of th
   `Named.ofItems`: the record of exactly the items a dialog lists.
 * `labels`: the name each unsaved tab is listed by, the shortest end of its path that tells it apart
   from the other tabs (as VS Code's tab labels do), shortened in the middle with `…` when it is
-  long (`shortenMiddle`, which never cuts inside a code), with each character that is invisible, or
-  that the display would draw as another character, written as `⟨U+200B⟩`
-  (`Ideil.Core.Invisible.visibleName`), so two names that differ in such a character give different
-  labels.
+  long (`shortenMiddle`, which never cuts inside a code), with each character that two names can
+  show alike written as `⟨U+200B⟩` (`Ideil.Core.Invisible.visibleName`), so two names that differ
+  in such a character give different labels.
+* `fitRows`: the rows a box draws for a list of labels, fitted together at the width it draws them,
+  never two alike (`Dialog.fitList` in the terminal, `PxDialog.bodyLines` in the GUI).
 
 The record is taken when the dialog opens, never when a button is pressed: a copy write that fails
 while the dialog is open does not make the dialog name something it did not show.
@@ -39,7 +40,7 @@ while the dialog is open does not make the dialog name something it did not show
 ## Main definitions
 
 * `Item`, `Copy`, `Entry`, `Named`: the items, what their copies hold, the record.
-* `mustName`, `removes`, `keeps`, `Named.union`, `Named.ofItems`, `listed`, `labels`.
+* `mustName`, `removes`, `keeps`, `Named.union`, `Named.ofItems`, `listed`, `labels`, `fitRows`.
 -/
 
 namespace Ideil.UI.QuitRule
@@ -240,9 +241,9 @@ still be equal for two different names (wide glyphs before the difference, such 
 `⟨U+XXXX⟩`, leave no room for the glyph where they differ). -/
 def fromDiffAll (n : Array Nat) (names : Array String) (d : Nat) (wf : String → Nat := widthOf) :
     Array String :=
-  let with_ (c : Nat) := names.mapIdx fun i t => fromDiff (n.getD i 0) (glyphs t) d wf c
-  let rs := with_ diffContext
-  if rowsApart names rs then rs else with_ 0
+  let rowsWith (c : Nat) := names.mapIdx fun i t => fromDiff (n.getD i 0) (glyphs t) d wf c
+  let rs := rowsWith diffContext
+  if rowsApart names rs then rs else rowsWith 0
 
 /-- The first glyph index at which the glyph lists `gss` do not all agree (past the end of a list,
 its glyph counts as `""`); the longest length when they all agree. -/
@@ -282,11 +283,11 @@ as `proj/a.lean` and `sub/a.lean`, as VS Code's tab labels tell two tabs of one 
 shortened in the middle to `labelMax` display columns (`shortenMiddle`). When two of these are
 equal although the paths differ (a difference inside the part `…` stands for, or two names with no
 `/` and the same start and end), each of them shows instead the part where the paths first differ
-(`separate`, `fromDiff`). Two equal paths keep their whole path. Each path is first written in its
-visible form (`Ideil.Core.Invisible.visibleName`: a character that is invisible, or that the
-display would draw as another character, as `⟨U+200B⟩`), so two names that differ in such a
-character show a difference. Letters that look alike and the composed and decomposed forms of a
-letter show as they are. -/
+(`separate`, `fromDiff`, `fromDiffAll`). Two equal paths keep their whole path. Each path is first
+written in its visible form (`Ideil.Core.Invisible.visibleName`: a character that two names can show
+alike, as `⟨U+200B⟩`), so two names that differ in such a character show a difference. Letters of
+different scripts that look alike show as they are. A dialog narrower than a label fits its rows
+again (`fitRows`). -/
 def labels (ps : Array String) : Array String :=
   let ps := ps.map Ideil.Core.Invisible.visibleName
   let ends := ps.mapIdx fun i p =>

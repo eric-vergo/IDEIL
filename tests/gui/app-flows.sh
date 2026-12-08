@@ -1354,6 +1354,14 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
           echo "app-flows: FAIL ($f ask: exit $r3, $(tail -3 "$w/ask.out" | tr '\n' ' '), log $w/ask/proj.run/gui.log)"; fail=1
         else summary="$summary $f:clean-quits,dirty-kept,asks"; rm -rf "$w"; fi
       fi ;;
+    quit-names)  # two unsaved files whose names differ only in their middle, in the window of the smallest width:
+      # the quit dialog draws each row of its list as one line, the two rows apart, each showing where the names
+      # differ (tests/gui/quit_names_apart.txt)
+      w="$(mktemp -d /tmp/ideil-app-quit-names.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home"
+      n1="$(printf 'a%.0s' $(seq 30))X$(printf 'b%.0s' $(seq 30)).lean"; n2="${n1/X/Y}"
+      printf 'def a := 1\n' > "$w/$n1"; printf 'def b := 2\n' > "$w/$n2"
+      run quit_names_apart "$w/proj" "IDEIL_ENGINE=off IDEIL_RECOVERY=off IDEIL_HOME=$w/home" \
+        "$w/$n1" "$w/$n2" && rm -rf "$w" ;;
     quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved and IDEiL quits,
       # the Scratchpad input's recovery copy the only one left, and the next start restores the input
       # (tests/gui/quit_save_all.txt, tests/gui/quit_save_all_restore.txt); then with recovery copies on and their folder not

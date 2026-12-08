@@ -48,6 +48,8 @@ and the named targets.
   `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]` or `popup`).
 * `quit-discard`: the Tab presses from the selected button of an open quit question to its button
   that quits without a save (`quitDiscardText`), or `none`.
+* `dialogrows`: the lines of the open dialog's body that the box shows, as the GUI draws them
+  (`dialogRowsText`), joined by ` | `, or `none`.
 * `message`, `clipboard`: the message (the text of the toast), and the internal clipboard.
 * `engine`, `workers`: the engine label of the status bar, and the engine workers kept for the open
   documents with their memory (`EngineWorkers.message`).
@@ -216,6 +218,15 @@ def quitDiscardText (s : State) : String :=
     | none => "none"
   | none => "none"
 
+/-- The `dialogrows` probe: the body lines of the open dialog that its box shows, as the GUI lays
+them out (`PxDialog.geo?`: a wrapped line is several lines, the cells of a table row are joined
+by a blank), joined by ` | `; `none` without a dialog or pixel geometry. -/
+def dialogRowsText (s : State) : String :=
+  match PxDialog.geo? s with
+  | some G => " | ".intercalate ((G.lines.extract G.top (G.top + G.shown)).toList.map fun v =>
+      " ".intercalate (v.toList.map (·.2)))
+  | none => "none"
+
 /-- The open overlay as the `overlay` probe answers it. -/
 def overlayText (s : State) : String :=
   match s.overlay with
@@ -273,6 +284,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
   | ["overlay"] => overlayText s
   | ["quit-discard"] => quitDiscardText s
+  | ["dialogrows"] => dialogRowsText s
   | ["message"] => s.message
   | ["engine"] => s.engineLabel
   | ["workers"] => EngineWorkers.message s

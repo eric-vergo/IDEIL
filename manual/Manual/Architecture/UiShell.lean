@@ -215,6 +215,16 @@ Every quit but a signal's runs `Files.quitChecked`, which applies the quit rule 
 Thus the close button and a quit from the system wait on a dialog only when an unsaved item has no
 current copy. A quit through the {menu}[Discard] of the dialog removes the copies of what the
 dialog named, and keeps the others.
+
+A quit dialog names each item by a label
+({name Ideil.UI.QuitRule.labels}`QuitRule.labels`), in the visible form of its name
+({name}`Ideil.Core.Invisible.visibleName`). The dialog marks the lines of its list
+({name Ideil.UI.Dialog.listSpan}`Dialog.listSpan`). It draws them as the rows of
+{name Ideil.UI.QuitRule.fitRows}`QuitRule.fitRows` at the width of its box: in cells in the terminal
+({name Ideil.UI.Dialog.fitList}`Dialog.fitList`), in points in the GUI
+({name Ideil.UI.PxDialog.bodyLines}`PxDialog.bodyLines`). Two items do not show as the same row.
+When the box cannot hold such rows, the terminal dialog is too small
+({name Ideil.UI.Dialog.tooSmall}`Dialog.tooSmall`) and shows no row of the list.
 At the start, `initialState` reads the copies of the workspace root
 ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`). It sets aside as `.bad` a copy that does
 not decode. The pure {name Ideil.UI.State.applyBackups}`State.applyBackups` puts the copies in their

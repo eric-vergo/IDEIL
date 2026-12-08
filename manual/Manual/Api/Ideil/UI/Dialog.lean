@@ -46,6 +46,10 @@ tag := "api-Ideil.UI.Dialog-defs"
 
 {apiDecl Ideil.UI.Dialog.rect}
 
+{apiDecl Ideil.UI.Dialog.listSpan}
+
+{apiDecl Ideil.UI.Dialog.fitList}
+
 {apiDecl Ideil.UI.Dialog.bodyRows}
 
 {apiDecl Ideil.UI.Dialog.cellScrollMax}

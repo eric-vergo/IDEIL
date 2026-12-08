@@ -251,6 +251,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.pgrepCmd}
 
+{apiDecl Ideil.Rt.IO.descendants?}
+
 {apiDecl Ideil.Rt.IO.descendants}
 
 {apiDecl Ideil.Rt.IO.killAll}

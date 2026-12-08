@@ -504,12 +504,13 @@ def apartFamilies : Array (Array String) := Id.run do
   for seed in [0:24] do
     out := out.push ((List.range (2 + seed % 5)).map (genName seed)).toArray
   for x in ["X", "漢", "\u200B", "e\u0301", " "] do
-    out := out.push #[s!"/p/{rep "a" 20}{x}{rep "b" 30}.lean", s!"/p/{rep "a" 20}Y{rep "b" 30}.lean"]
+    out := out.push
+      #[s!"/p/{rep "a" 20}{x}{rep "b" 30}.lean", s!"/p/{rep "a" 20}Y{rep "b" 30}.lean"]
   out := out.push #[s!"/p/{rep "\u200B" 12}A{rep "\u200C" 12}.lean",
     s!"/p/{rep "\u200B" 12}B{rep "\u200C" 12}.lean",
     s!"/p/{rep "\u200B" 12}\u2060{rep "\u200C" 12}.lean"]
-  out := out.push #[s!"/w/{rep "d" 40}1{rep "e" 40}/a.lean", s!"/w/{rep "d" 40}2{rep "e" 40}/a.lean",
-    "/w/a.lean"]
+  out := out.push #[s!"/w/{rep "d" 40}1{rep "e" 40}/a.lean",
+    s!"/w/{rep "d" 40}2{rep "e" 40}/a.lean", "/w/a.lean"]
   out := out.push #["/p/a.lean", "/p/a.lean ", "/p/a.lean  ", "/p/ a.lean"]
   out := out.push #["/p/a b.lean", "/p/a\u2800b.lean", "/p/a\uE000b.lean", "/p/a\uE001b.lean",
     "/p/a\u1680b.lean"]
@@ -572,8 +573,8 @@ def pxApartProperty : Option String := Id.run do
               return some s!"{tw} pt {paths}: two rows drawn as {rs[i]!}"
   return none
 
-/-- The rows of a list drawn where they cannot be told apart by a shortened name: the reviewer's
-two names that differ in the middle in a 40-column terminal, the numbered rows of names that
+/-- The rows of a list drawn where they cannot be told apart by a shortened name: two names that
+differ in the middle in a 40-column terminal, the numbered rows of names that
 differ only in a code inside runs of codes, a box too narrow for any row, and the property over
 generated families in the terminal and in the GUI. -/
 def drawnApartChecks (check : Check) : IO Unit := do
@@ -764,7 +765,8 @@ def visibleNameChecks (check : Check) : IO Unit := do
     ("a decomposed é", "cafe\u0301", "cafe⟨U+0301⟩"),
     ("a repeated mark", "e\u0301\u0301", "e⟨U+0301⟩⟨U+0301⟩"),
     ("a Devanagari vowel sign", "\u0915\u0941", "\u0915⟨U+0941⟩"),
-    ("a space at the end", "a.lean ", "a.lean⟨U+0020⟩"), ("a space at the start", " a", "⟨U+0020⟩a"),
+    ("a space at the end", "a.lean ", "a.lean⟨U+0020⟩"),
+    ("a space at the start", " a", "⟨U+0020⟩a"),
     ("two spaces", "a  b", "a⟨U+0020⟩⟨U+0020⟩b"), ("a space after a /", "p/ a", "p/⟨U+0020⟩a"),
     ("a space before a /", "p /a", "p⟨U+0020⟩/a"), ("one space between letters", "a b", "a b"),
     ("U+2800 braille blank", "a\u2800b", "a⟨U+2800⟩b"),
@@ -772,7 +774,8 @@ def visibleNameChecks (check : Check) : IO Unit := do
     ("a private-use character", "a\uE000b", "a⟨U+E000⟩b"),
     ("a private-use character of plane 16", s!"a{Char.ofNat 0x10FFFD}b", "a⟨U+10FFFD⟩b"),
     ("an unassigned code point", "a\u0378b", "a⟨U+0378⟩b"),
-    ("a noncharacter", "a\uFDD0b", "a⟨U+FDD0⟩b")]
+    ("a noncharacter", s!"a{Char.ofNat 0xFDD0}b",
+      s!"a⟨{Ideil.Core.Invisible.code (Char.ofNat 0xFDD0)}⟩b")]
   let wrong := shown.filter fun (_, t, want) => vn t != want
   check "visible names: every invisible, bidirectional or rewritten character is written as its \
     code, and every other character stays as it is" wrong.isEmpty

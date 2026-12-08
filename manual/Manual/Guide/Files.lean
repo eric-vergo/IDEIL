@@ -515,21 +515,31 @@ The dialog gives each tab the name of its file. If two unsaved tabs have the sam
 dialog adds the folders that make the names different, as VS Code does in its tabs. Example:
 "proj/a.lean" and "sub/a.lean". The message line uses the same names. The dialog shortens a name
 that is wider than 60 columns in the middle with "…". A wide character, for example a Chinese
-character, takes two columns. An accent that is a separate character stays with its letter. If two
-shortened names are the same, the dialog shows the part where the two paths are different, after
-"…". Example: "…dddd1eeee/a.lean" and "…dddd2eeee/a.lean".
+character, takes two columns. If two shortened names are the same, the dialog shows the part where
+the two paths are different, after "…". Example: "…dddd1eeee/a.lean" and "…dddd2eeee/a.lean".
 
-Some characters show as nothing, or change the direction or the spacing of the text: a zero-width
-space, a joiner, a soft hyphen, a bidirectional mark, a variation selector, a space that is not a
-usual space, or a control character. The screen shows these characters as a different character,
-for example "▯". Thus the dialog shows each of these characters as its code. Example:
-"a⟨U+200B⟩b.lean" for a name with a zero-width space between "a" and "b". This is also true for a
-joiner or a variation selector in an emoji or in a word, for example "👨⟨U+200D⟩👩.lean". Thus, if
-two names are different in such a character, the dialog shows two different labels. If the dialog
-shortens a name, it does not cut a code. Letters that look the same in two scripts, and an
-accented letter that is one character or two characters, show as they are. Thus two such names can
-look the same. The message line and the list of recovery copies that IDEiL could not remove use
-the same form.
+If the dialog is narrower than a name, the dialog shortens the name again to the width of the
+dialog, in the same way. The dialog never shows two items on two lines that are the same. If the
+dialog is too narrow to show where two names are different, each line starts with its number in
+the list ("1. ", "2. "). If the terminal is too narrow for these numbers, the dialog shows no line
+of the list, and says "Too small to list the items: enlarge the window". In the GUI, each item has
+one line.
+
+Some characters show as nothing, as a blank, or as a different character, or change the direction
+or the spacing of the text: a zero-width space, a joiner, a soft hyphen, a bidirectional mark, a
+variation selector, a space that is not a usual space, a control character, a braille blank
+(U+2800), a character that has no glyph (a private-use or unassigned character), or an accent that
+is a separate character. The terminal does not show an accent that is a separate character, and two
+of the same accent on one letter look like one accent. Thus the dialog shows each of these
+characters as its code. Example: "a⟨U+200B⟩b.lean" for a name with a zero-width space between "a"
+and "b", and "e⟨U+0301⟩.lean" for an "e" with a separate accent. This is also true for a joiner or a
+variation selector in an emoji or in a word, for example "👨⟨U+200D⟩👩.lean". A usual space at the
+start or at the end of a name, next to a "/", or next to another space also shows as its code,
+"⟨U+0020⟩". Thus, if two names are different in such a character, the dialog shows two different
+labels. If the dialog shortens a name, it does not cut a code. Letters that look the same in two
+scripts (the Latin "a" and the Cyrillic "а") show as they are. Thus two such names can look the
+same. The message line and the list of recovery copies that IDEiL could not remove use the same
+form.
 
 Only the buttons of a quit dialog answer it. {kbd}[Enter] runs the selected button, and {kbd}[Tab]
 selects the next button. {kbd}[Esc] cancels, and {kbd}[Cmd-S] does the same as {menu}[Save All].

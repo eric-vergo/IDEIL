@@ -78,8 +78,18 @@ tag := "api-Ideil.UI.QuitRule-defs"
 
 {apiDecl Ideil.UI.QuitRule.fromDiff}
 
+{apiDecl Ideil.UI.QuitRule.rowsApart}
+
+{apiDecl Ideil.UI.QuitRule.fromDiffAll}
+
 {apiDecl Ideil.UI.QuitRule.firstDiff}
 
 {apiDecl Ideil.UI.QuitRule.separate}
 
 {apiDecl Ideil.UI.QuitRule.labels}
+
+{apiDecl Ideil.UI.QuitRule.splitIndent}
+
+{apiDecl Ideil.UI.QuitRule.separateRows}
+
+{apiDecl Ideil.UI.QuitRule.fitRows}

@@ -42,6 +42,7 @@ hotexit
 hotexit-quit
 system-quit
 quit-save-all
+quit-names
 bidi
 books
 library

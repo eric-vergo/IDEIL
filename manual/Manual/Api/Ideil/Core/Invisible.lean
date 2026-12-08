@@ -66,6 +66,8 @@ tag := "api-Ideil.Core.Invisible-defs"
 
 {apiDecl Ideil.Core.Invisible.defaultIgnorable}
 
+{apiDecl Ideil.Core.Invisible.blankGlyph}
+
 {apiDecl Ideil.Core.Invisible.unseen}
 
 {apiDecl Ideil.Core.Invisible.visibleName}

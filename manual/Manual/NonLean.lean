@@ -2308,15 +2308,17 @@ file := "Generators"
 
 : `scripts/gen-casefold.py` (code)
 
-  Generator, at build time, for `Ideil/Core/CaseFold.lean`: Unicode simple case folding from the
-  Unicode data of the interpreter.
+  Generator, at build time, for `Ideil/Core/CaseFold.lean` (Unicode simple case folding) and
+  `Ideil/Core/CharClass.lean` (the combining marks and the unassigned, noncharacter and private-use
+  code points), from the Unicode data of the interpreter.
 
   Why not Lean: Python because it reads the Unicode data of the interpreter and writes text, and
   the standard library does that without a build step. The Lean toolchain supplies no Unicode case
-  data.
+  or category data.
 
   License: Apache-2.0. The file defines `simple_fold`, `mappings`, `lower_ranges`, `runs`,
-  `self_check`, `numbers`, `hexes`, `generate`, `main`.
+  `self_check`, `numbers`, `hexes`, `generate`, `class_ranges`, `classes_self_check`,
+  `generate_classes`, `check_file`, `main`.
 
 : `scripts/gen-codicons.py` (code)
 
