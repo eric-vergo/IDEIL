@@ -87,23 +87,23 @@ structure EolCounts where
   cr : Nat := 0
 deriving Repr, BEq, Inhabited
 
+/-- The line ends of the UTF-8 bytes `b` by kind, from byte `i` on, with the counts so far
+(`lf`, `crlf`, `cr`). -/
+@[specialize] def eolCountsFrom (b : ByteArray) (i lf crlf cr : Nat) : EolCounts :=
+  if h : i < b.size then
+    let x := b[i]
+    if x == 10 then eolCountsFrom b (i + 1) (lf + 1) crlf cr
+    else if x == 13 then
+      if h' : i + 1 < b.size then
+        if b[i + 1] == 10 then eolCountsFrom b (i + 2) lf (crlf + 1) cr
+        else eolCountsFrom b (i + 1) lf crlf (cr + 1)
+      else eolCountsFrom b (i + 1) lf crlf (cr + 1)
+    else eolCountsFrom b (i + 1) lf crlf cr
+  else { lf, crlf, cr }
+termination_by b.size - i
+
 /-- The line ends of `text` by kind. The function reads each byte of the text one time. -/
-def eolCounts (text : String) : EolCounts := Id.run do
-  let n := text.utf8ByteSize
-  let byte (i : Nat) : UInt8 :=
-    if h : (⟨i⟩ : String.Pos.Raw) < text.rawEndPos then text.getUTF8Byte ⟨i⟩ h else 0
-  let mut c : EolCounts := {}
-  let mut i := 0
-  while i < n do
-    let b := byte i
-    if b == 10 then c := { c with lf := c.lf + 1 }
-    else if b == 13 then
-      if i + 1 < n && byte (i + 1) == 10 then
-        c := { c with crlf := c.crlf + 1 }
-        i := i + 1
-      else c := { c with cr := c.cr + 1 }
-    i := i + 1
-  return c
+def eolCounts (text : String) : EolCounts := eolCountsFrom text.toUTF8 0 0 0 0
 
 /-- True if the end-of-line sequence of `text` is `\r\n`. This is the rule of VS Code: CRLF when
 `\r\n` and lone `\r` together are more than half of the line ends, LF otherwise, and LF when the
@@ -115,7 +115,8 @@ def detectCrlf (text : String) : Bool :=
 /-- File text as the buffer sees it: each `\r\n` and each lone `\r` becomes `\n`. A text without
 `\r` is given back as it is. -/
 def toLf (text : String) : String :=
-  if text.contains '\r' then (text.replace "\r\n" "\n").replace "\r" "\n" else text
+  let c := eolCounts text
+  if c.crlf + c.cr == 0 then text else (text.replace "\r\n" "\n").replace "\r" "\n"
 
 /-- Buffer text as the file has it (`\n` → `\r\n` when `crlf`). This is the inverse of `toLf` on a
 text that has no `\r`. -/
@@ -125,8 +126,10 @@ def fromLf (crlf : Bool) (text : String) : String :=
 /-- File text as a buffer, its final newline (`parse`) and its end-of-line sequence (`crlf`,
 `detectCrlf`). -/
 def decode (text : String) : Buffer × Bool × Bool :=
-  let (b, nl) := parse (toLf text)
-  (b, nl, detectCrlf text)
+  let c := eolCounts text
+  let lf := if c.crlf + c.cr == 0 then text else (text.replace "\r\n" "\n").replace "\r" "\n"
+  let (b, nl) := parse lf
+  (b, nl, 2 * (c.crlf + c.cr) > c.lf + c.crlf + c.cr)
 
 /-- The file text of buffer `b` with its final newline and end-of-line sequence (`serialize`, then
 `fromLf`). `decode` of it gives back `b`'s lines when they hold no `\r`. -/
