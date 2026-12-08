@@ -5,7 +5,7 @@
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 #   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
-#   scripts/qa.sh --no-pty / --no-docs   leave those stages out (scripts/accept.sh runs them itself)
+#   scripts/qa.sh --no-pty / --no-docs / --no-pace   leave those stages out (scripts/accept.sh runs them itself)
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
 #   scripts/qa.sh --tools-selftest   the pre-flight below on stand-in PATHs (no build, nothing else runs)
 # Before any stage runs, the tools the stages need are checked once (the README's "What you need" names each):
@@ -95,13 +95,14 @@ cd "$HERE" || exit 2
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh" || { echo "qa: FAIL (the pinned toolchain is missing; scripts/env.sh)"; exit 1; }
 
-QUICK=0; SERIAL=0; PTY=1; DOCS=1
+QUICK=0; SERIAL=0; PTY=1; DOCS=1; PACE=1
 for a in "$@"; do
   case "$a" in
     --quick) QUICK=1 ;;
     --serial) SERIAL=1 ;;
     --no-pty) PTY=0 ;;
     --no-docs) DOCS=0 ;;
+    --no-pace) PACE=0 ;;
     -h|--help) sed -n '4,32p' "$0"; exit 0 ;;
     *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
   esac
@@ -273,8 +274,10 @@ if [ $FAILED -eq 0 ]; then
   # mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
   tstage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
   # the display link's pace in the running app (tests/gui/pace_check.sh: a hidden instance under the timing
-  # lock): the pacing mode is checked at any load; its timing is `ok(not comparable: ...)` above the load limit
-  tstage pace 600 bash tests/gui/pace_check.sh
+  # lock): the pacing mode is checked at any load; its timing is `ok(not comparable: ...)` above the load limit.
+  # scripts/accept.sh runs it itself, in its quiet locked tail (--no-pace here)
+  if [ $PACE = 0 ]; then RESULTS+=("pace=skip"); echo "== pace: skipped (--no-pace)"
+  else tstage pace 600 bash tests/gui/pace_check.sh; fi
   # docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
   tstage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite (sharded; --serial: one unittest process)
