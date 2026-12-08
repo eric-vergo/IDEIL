@@ -181,9 +181,9 @@ def bufferMarks (b : Buffer) (title : String) (w : Nat) (y0 : Rat) : List Mark :
       else some (note c.toString (((j : Rat) + 1 / 2) * charWidth, y0 - (i : Rat) - 1 / 2))
   let c := b.cur
   let x := (c.col : Rat) * charWidth
+  let right : Rat := (w : Rat) * charWidth + 1 / 4
   [note title (-(1 / 2), y0 - (n : Rat) / 2) .left .faint,
-   mark .guide
-     (.rect (-(1 / 4), y0 - (n : Rat) - 1 / 4) ((w : Rat) * charWidth + 1 / 4, y0 + 1 / 4)) .faint] ++
+   mark .guide (.rect (-(1 / 4), y0 - (n : Rat) - 1 / 4) (right, y0 + 1 / 4)) .faint] ++
   chars ++
   [mark (.vertex 0) (.segment (x, y0 - (c.line : Rat) - 1) (x, y0 - (c.line : Rat))) (.accent 2)]
 

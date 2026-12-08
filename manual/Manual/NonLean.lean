@@ -853,8 +853,8 @@ file := "Build-bundle-and-gate-scripts"
   must run without a built IDEiL.
 
   License: Apache-2.0. The file defines `generator_problems`, `example_messages`, `selftest`,
-  `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `highlight`,
-  `role_checks`.
+  `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `figure_audit`,
+  `verso_manual_alias`, `highlight`, `role_checks`.
 
 : `scripts/docs-ratchet.py` (code)
 
