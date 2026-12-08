@@ -240,24 +240,36 @@ Two checks keep this result:
   transaction of the window. It also checks that the layer goes after the drag. It also checks that
   a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
   frames.
-* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock). A stream of wheel
-  notches goes into the scroll input of the window of a background instance. The check reads the
-  frame trace ({file}`scripts/trace-stats.py`). The display link must pace the frames, and the
-  pairs of frames must be on refresh: the second frame is presented in the refresh in which the wait
-  of the first frame stopped, and its own wait stops at the next tick. The limit for the pairs
-  that are not on refresh comes from the 1-minute load average and the number of cores:
+* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock; the `pace` stage of
+  {file}`scripts/qa.sh`). A stream of wheel notches goes into the scroll input of the window of a
+  background instance. The check reads the frame trace ({file}`scripts/trace-stats.py`). The trace
+  measures scheduling: when the wait of a frame stopped and when its present call returned, against
+  the ticks of the display link. A hidden window gets no drawable, thus the screen shows none of
+  these frames. Each frame of the trace records if it got a drawable, and the check shows that count
+  separately.
 
-  * load at most a quarter of the cores: at least 98.9 % of the pairs are on refresh;
-  * load more than a quarter and at most half of the cores: at most 2 pairs are not on refresh.
+  First, at all loads, the check examines the mode. A failure here fails the check, and the check
+  never skips it:
+
+  * the display link must pace the run, and the link must tick;
+  * the same run with `IDEIL_GUI_PACE=timer` must be paced by the timer, with no tick;
+  * each frame of the two runs must record if it got a drawable.
+
+  Then the pairs of frames must be on tick: the present call of the second frame returns in the
+  tick interval in which the wait of the first frame stopped, and its own wait stops at the next
+  tick. The limit for the pairs that are not on tick comes from the 1-minute load average and the
+  number of cores:
+
+  * load at most a quarter of the cores: at least 98.9 % of the pairs are on tick;
+  * load more than a quarter and at most half of the cores: at most 2 pairs are not on tick.
     The allowance covers frames that start late under a moderate load. A defect that hits every
-    frame still fails the limit on the wait after the refresh (see below);
+    frame still fails the limit on the wait after the tick (see below);
   * fewer than 100 pairs of frames (a good run has 118 to 121): the result is not comparable;
   * load more than half of the cores, or more than `IDEIL_TIMING_MAX_LOAD`: the result is not
-    comparable, and the check is skipped.
+    comparable, and the check skips the timing.
 
-  These waits must stop near their refresh: for 95 % of them, at most a quarter of a refresh after
-  it. After the last frame, at most 3 ticks can come, and no tick in the next second. The same run
-  with `IDEIL_GUI_PACE=timer` must be paced by the timer, with no tick.
+  These waits must stop near their tick: for 95 % of them, at most a quarter of a refresh after it.
+  After the last frame, at most 3 ticks can come, and no tick in the next second.
 
 # Measuring Against VS Code
 %%%

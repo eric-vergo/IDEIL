@@ -16,31 +16,41 @@ build in `docs/design/frame-pacing.md` and `docs/measurements/smooth-scrolling.m
   with `FEEL_REFRESH=120` for the timer at 120 Hz; `tests/gui/pace_check.sh`; `tests/gui/idle_cpu.sh`
   under the GUI lock (a visible window, which its view's link paces).
 
-**On refresh** (`trace-stats.py`, `link.on_refresh`): of the pairs of frames in a burst, the share
-where the second frame was presented in the refresh that the first frame's wait ended on and its own
-wait ended on the next refresh, that is, two frames shown on consecutive refreshes. **One refresh
-apart** (`main_pacing.one_refresh`) is the share of present stamps less than 1.5 periods apart, the
-figure the 98.9 % was given in. With the link a present late in its refresh after one early in the
-last is a long interval but still a frame on the next refresh, so the first share is the one that
-says whether presents fall on refresh boundaries; the timer has no ticks and only the second.
+**What is measured: scheduling, not display.** Every stamp is taken on the CPU. The "present" or
+"swap" stamp is when the backend's present call returned; the tick is the display link's time for the
+refresh, projected from its phase. These figures say when the app scheduled and submitted each frame
+relative to the refresh, not when the window server showed it. The hidden instances above are off
+every screen, so their window takes no drawable and nothing of them is shown at all: each frame's
+`ftc` line says whether it acquired a drawable (`d`), and `trace-stats.py` counts that apart
+(`drawable`); in the hidden runs it is 0 of every frame. When frames reach the screen is measured
+only on a visible window (the flicker check's recordings, `docs/measurements/live-resize-flicker.md`,
+and the procedure in `docs/hand-tests/frame-pacing.md`, "Measured on a visible window").
+
+**Scheduled on tick** (`trace-stats.py`, `link.on_tick`): of the pairs of frames in a burst, the share
+where the second frame's present call returned within the tick interval that the first frame's wait
+ended on, and its own wait ended on the next tick. **One refresh apart** (`main_pacing.one_refresh`)
+is the share of present-call stamps less than 1.5 periods apart, the figure the 98.9 % was given in.
+With the link a present call late in its tick interval after one early in the last is a long interval
+but still on the next tick, so the first share is the one that says whether the frames are scheduled
+on tick boundaries; the timer has no ticks and only the second.
 
 ## Figures
 
 | Figure | Display link, 60 Hz | Timer, 60 Hz | Timer, 120 Hz (fixed) | GL build, timer, 120 Hz |
 |---|---|---|---|---|
 | Typing pace (`type`): frames/s | 60.0 | 59.9 | 120.1 | 117.6 |
-| Typing pace: key frames on refresh | 100 % (42 pairs) | — | — | — |
-| Typing pace: presents one refresh apart | 99.6 % | 99.6 % | 99.8 % | 98.9 % (load 3 to 11) |
+| Typing pace: key frames scheduled on tick | 100 % (42 pairs) | — | — | — |
+| Typing pace: present calls one refresh apart | 99.6 % | 99.6 % | 99.8 % | 98.9 % (load 3 to 11) |
 | Notch stream (`wheel-stream`), three runs: frames/s while moving | 59.9 to 60.3 | 60.4 | 120.1 | 118.7 to 119.2 (panes) |
-| Notch stream: frames on refresh | 100 %, 100 %, 100 % (120 to 121 pairs) | — | — | — |
-| Notch stream: presents one refresh apart | 100 %, 100 %, 100 % | 100 % | 99.6 % | — |
-| Keystroke to swap, median / p95 | 2.93 / 3.42 ms | 3.34 / 4.03 ms | — | 7.99 / 9.19 ms (60 Hz) |
-| Input to swap, woken from idle, median / p95 | 3.31 / 4.81 ms | 3.63 / 3.98 ms | — | 10.88 / 12.72 ms (60 Hz) |
+| Notch stream: frames scheduled on tick | 100 %, 100 %, 100 % (120 to 121 pairs) | — | — | — |
+| Notch stream: present calls one refresh apart | 100 %, 100 %, 100 % | 100 % | 99.6 % | — |
+| Keystroke to present call returned, median / p95 | 2.93 / 3.42 ms | 3.34 / 4.03 ms | — | not comparable (GL: 7.99 / 9.19 ms to a real swap, 60 Hz) |
+| Input to present call returned, woken from idle, median / p95 | 3.31 / 4.81 ms | 3.63 / 3.98 ms | — | not comparable (GL: 10.88 / 12.72 ms to a real swap, 60 Hz) |
 | Live resize, live frames/s, caret c5 / c200 | 125.7 / 125.7, 100 % one refresh apart | 125.7 / 125.8, 100 % | — | — |
 | Idle CPU inside an idle step | 0.4 % | 0.7 % | — | 1.9 to 3 % |
 | Idle CPU, no script / a plain wait (a frame every refresh) | 0.6 % / 8.2 % | 0.6 % / 9.6 % | — | — |
 | Idle CPU, a visible window (`idle_cpu.sh`), editor / web tab, two runs | 0.3 to 0.5 % / 0.3 to 0.5 % | — | — | 1.3 to 2.7 % |
-| Launch, exec to the first swap, median | 254.4 ms | — | — | 337 to 386 ms |
+| Launch, exec to the first present call, median | 254.4 ms | — | — | 337 to 386 ms |
 | The 500,001-line file, key work p95 | 5.1 ms | — | — | 5.89 ms |
 
 The display-link column is the final build (`parity.sh --gate`, load 5.5 to 6.2, and two runs of
@@ -50,14 +60,14 @@ from idle 3.78 / 4.02 ms, idle 0.8 %, live resize 125.7 / s, notch stream 60.4 /
 changes none of them beyond the spread of these runs.
 
 **Under load.** With 16 busy processes beside it (one-minute load 13 to 24 on 24 cores, above the
-point where `pace_check.sh` calls a run not comparable), the notch stream had 98.2 % of its frames on
-refresh with the link (96.4 % of presents one refresh apart) and 97.5 % one refresh apart with the timer.
+point where `pace_check.sh` calls a run not comparable), the notch stream had 98.2 % of its frames scheduled
+on tick with the link (96.4 % of present calls one refresh apart) and 97.5 % one refresh apart with the timer.
 
-**`pace_check.sh` by load band** (24 cores: at least 98.9 % on refresh up to load 6, at most two pairs
-off refresh up to 12, not comparable above): ten runs in a row at load 3.65 to 10.26 (eight in the
-quiet band, two in the busy band) all passed with 100.0 % of 120 or 121 pairs on refresh and none off
-refresh; three more with six busy loops beside them passed twice at load 9.67 to 10.36 (100.0 %, none
-off refresh) and were not comparable once (load 12.84). The busy band's allowance of two pairs
+**`pace_check.sh` by load band** (24 cores: at least 98.9 % scheduled on tick up to load 6, at most two
+pairs off tick up to 12, not comparable above): ten runs in a row at load 3.65 to 10.26 (eight in the
+quiet band, two in the busy band) all passed with 100.0 % of 120 or 121 pairs scheduled on tick and none off
+tick; three more with six busy loops beside them passed twice at load 9.67 to 10.36 (100.0 %, none
+off tick) and were not comparable once (load 12.84). The busy band's allowance of two pairs
 covers late frame starts under moderate load; a defect that hits every frame still fails the bound on
 the wait after the refresh. A run with fewer than 100 frame pairs (healthy runs have 118 to 121) is
 not comparable.
@@ -76,7 +86,12 @@ between displays are checks by hand (`docs/hand-tests/frame-pacing.md`).
 
 - Hidden instances are paced by the main display's link; a visible window's link (its own display) is
   covered by the idle, live-resize and flicker checks under the GUI lock and by hand, not by a rate.
-- The present stamps are the CPU side of the present; when the window server shows the frame is
-  measured only by the flicker check's recordings (`docs/measurements/live-resize-flicker.md`).
+- The present stamps are when the present call returned on the CPU, and on the hidden instances no
+  drawable was acquired, so no frame was shown; when the window server shows a frame is measured only
+  by the flicker check's recordings (`docs/measurements/live-resize-flicker.md`).
+- The keystroke and input latencies of the hidden runs leave out the drawable's acquisition and its
+  copy, which a visible window pays, while the GL figures swapped a real surface: the two are not
+  comparable until the Metal build is measured on a visible window (`docs/hand-tests/frame-pacing.md`,
+  "Measured on a visible window").
 - The GL figures are from other days, a 120 Hz display and other loads; compare the columns of this
   run with each other first.

@@ -7,7 +7,9 @@ setting and per behaviour that is not a registry entry, against the test layers.
 `IdeilGui.Menu.flatWithMenu` + the terminal-only rows of `MenuTree`, `KeyMap.table` +
 `KeyMap.chords`, `UIConfig.toLines`; the `IDEIL_*` variables are grepped from `Ideil/`,
 `IdeilGui/`, `c/`, `Main.lean`, `EngineMain.lean`) and fails when a registered feature has no row,
-a row names a feature that does not exist, or a row names a test that does not exist. How the
+a row names a feature that does not exist, a row names a test that does not exist, or a row of the
+gui script column names a test that no runner runs (`scripts/qa.sh`, `scripts/accept.sh`,
+`scripts/gate.sh`, or a script they run). How the
 matrix is enumerated and checked: `docs/design/gates.md`.
 
 ## Layers and how to cite a test
@@ -17,7 +19,7 @@ matrix is enumerated and checked: `docs/design/gates.md`.
 | unit | `lake exe ideil-test` (`LeanTests/Unit.lean`), `ideil-engine-test` (`LeanTests/Engine.lean`), `tests/engine/run.sh` | `` `Unit: <check name prefix>` ``, `` `Engine: <prefix>` ``, `` `engine: <text in run.sh>` `` |
 | stub | `lake exe ideil-gui-test` (`LeanTests/Gui.lean` and the files it runs; the stub backend and the reducer) | `` `<File>: <check name prefix>` `` (file under `LeanTests/`, without `.lean`) |
 | pty | `python3 -m unittest discover -s tests/pty` (scenarios in `tests/scenarios/`, Python tests) | `` `<scenario name>` `` or `` `test_x.py::Class.test_name` `` |
-| gui script | `scripts/gui-smoke.sh`, `scripts/gui-regress.sh` (the scripted real app window, `tests/gui/`) | `` `<script name>` `` (`tests/gui/<name>.txt` / `.sh`, or `scripts/<name>.sh`) |
+| gui script | `scripts/gui-smoke.sh`, `scripts/gui-regress.sh` (the scripted real app window, `tests/gui/`), and the `tests/gui/` checks that `scripts/qa.sh` or `scripts/accept.sh` run | `` `<script name>` `` (`tests/gui/<name>.txt` / `.sh`, or `scripts/<name>.sh`) |
 | real QA | checks with real input or on a built bundle (`scripts/mac-*.sh`, `scripts/bundle-app.sh --test`, the checks under `tests/build/`) | free text; `` `scripts/…` ``, `` `tests/…` `` and `` `docs/…` `` paths are checked |
 
 A check name prefix is the start of the string literal the check is named by (up to any
@@ -758,7 +760,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_GUI_LIVE` | env | none | `LiveResize: live frame: ends with live frame 1100 700, no end`; `LiveResize: live frame at 1200 × 760 = the loop own frame after the resize (same Screen)` | n.a. (GUI only) | `window_resize_mouse`; `live_present_check` | `tests/gui/live_resize_check.sh` |
 | `IDEIL_GUI_LIVE_LOG` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | none |
 | `IDEIL_GUI_REFRESH` | env | none | `FramePace: pace: nothing changed, input recent`; `FramePace: pace: the key the poll delivered is in this step's frame`; `FramePace: pace: an idle wait that an event ended draws no frame by itself`; `FramePace: pace: a resize inside the poll draws a live frame` | n.a. (GUI only) | none | none |
-| `IDEIL_GUI_PACE` | env | none | none | n.a. (GUI only) | `pace_check` | `timer`: the timer paces the frames instead of the display link |
+| `IDEIL_GUI_PACE` | env | none | none | n.a. (GUI only) | `pace_check` | `timer`: the timer paces the frames instead of the display link (`pace_check` asserts which one paced each run before any timing verdict; it runs in `scripts/qa.sh`, stage `pace`) |
 | `IDEIL_GUI_LIVE_MARK` | env | n.a. (test hook: the size probe in captures, `tests/gui/resize_probe.py`) | n.a. | n.a. | n.a. | `tests/gui/live_resize_check.sh` |
 | `IDEIL_GUI_INJECT` | env | n.a. (test hook: in-process taps for `tests/gui/mac_tap_check.sh`) | n.a. | n.a. | n.a. | `docs/QA-GUI.md` "Safety" (`tests/gui/mac_tap_check.sh`) |
 | `IDEIL_QUICKOPEN_IGNORED` | env | none | `TabStripRegressions: quick open's scan: the sources, no _out (gitignored, and a default) nor *.log` | none | none | none |

@@ -153,8 +153,11 @@ a cell is malformed, or a cited test does not exist. "A test exists" means, per 
 a string literal starting with the cited prefix in the cited `LeanTests/<File>.lean`, and the file
 belongs to that layer's executable (a prefix, because many check names are interpolated); or a cited
 `engine:` text in `tests/engine/run.sh`; pty, the scenario file or `def test_x` in the cited Python
-file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh`; real QA, free text whose
-paths are checked. Mouse targets and behaviours are not enumerable from the code; their cited tests
+file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` that a runner runs (the
+`.sh` file is reached from `scripts/qa.sh`, `scripts/accept.sh` or `scripts/gate.sh` through the
+scripts each names, the `.txt` step script is named in one of the reached files: a test that only a
+person starts is cited under real QA); real QA, free text whose paths are checked. The checker's
+self-test, which plants a script that no runner reaches, runs before the check. Mouse targets and behaviours are not enumerable from the code; their cited tests
 are still validated. Menu rows are covered by a registry-wide wiring check (every menu id runs its
 command by mouse and by key equivalent) and single keys and chords by round-trip checks; whether the
 command's behaviour is tested is the command row's business. `--suggest` prints heuristic rows for
