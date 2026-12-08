@@ -291,7 +291,8 @@ def leanReading (check : Check) : IO Unit := do
       check "lean reading: its save writes the line end; the saved and the loaded document have \
           no change to save"
         (!d'.dirty && !d'.leanDiffers && !d2.dirty && !d2.leanDiffers &&
-          (← IO.FS.readFile p) == "theorem t : 1 = 1 := by\n  rfl\n" && sameLines b.lines b2.lines)
+          (← IO.FS.readFile p) == "theorem t : 1 = 1 := by\n  rfl\n" &&
+          sameLines b.lines b2.lines)
         s!"{d'.dirty} {d2.dirty}"
     | .changedOnDisk _ => check "lean reading: the save of a file with a lone CR" false "conflict"
     let q := dir / "crline.lean"
@@ -311,7 +312,8 @@ def leanReading (check : Check) : IO Unit := do
     IO.FS.writeFile (root / "r.lean") "-- one\r-- two one\n"
     IO.FS.writeFile (root / "k.lean") "-- one\r\n-- two\n-- three\r\n"
     let (hits, _) ← Ideil.Project.Search.searchFiles root { text := "one" }
-    let (files, n, skipped) ← Ideil.Project.Search.replaceOnDiskReport root hits "1" { text := "one" }
+    let (files, n, skipped) ←
+      Ideil.Project.Search.replaceOnDiskReport root hits "1" { text := "one" }
     check "lean reading: Replace in Files leaves a file with a lone CR as it is, with the reason, \
         and writes a file with mixed line ends with its one sequence"
       (hits.size == 3 && files == 1 && n == 1 &&
@@ -334,10 +336,12 @@ def leanReading (check : Check) : IO Unit := do
   let (e3, _) := cmd (cmd g (.setEol true)).1 (.setEol false)
   check "lean reading: Undo back to the loaded lines, and the sequence chosen again, leave it dirty"
     (sameLines e2.buf.lines g.buf.lines && e2.doc.dirty && e3.doc.dirty) ""
-  let b : Backup := { kind := .file, path := g.doc.path.toString, text := "-- note\ntheorem t : 1 = 2 := \
-    by decide\n" }
+  let b : Backup :=
+    { kind := .file, path := g.doc.path.toString,
+      text := "-- note\ntheorem t : 1 = 2 := by decide\n" }
   let fresh := (gui "a\n").restoreFresh
-    { backup := b, copy := "", disk := some "-- note\rtheorem t : 1 = 2 := by decide\n", diskMtime := some (1, 0) }
+    { backup := b, copy := "", disk := some "-- note\rtheorem t : 1 = 2 := by decide\n",
+      diskMtime := some (1, 0) }
   check "lean reading: the tab of a start that restores a copy over a file with a lone CR has a \
       change to save, though the copy has the lines of the tab"
     (fresh.doc.dirty && fresh.doc.leanDiffers && fresh.buf.lines.size == 2) s!"{fresh.buf.lines}"
@@ -364,8 +368,8 @@ def recoveryAndGit (check : Check) : IO Unit := do
   check "recovery: a read-only tab keeps its sequence and its lines"
     (!r5.doc.crlf && !r5.doc.dirty && sameLines r5.buf.lines g.buf.lines) r5.message
   check "git: the lines of a HEAD text are counted as git and Lean count them"
-    (Document.leanLines "a\rb\r\nc\n" == #["a\rb", "c"] && Document.leanLines "a\nb" == #["a", "b"] &&
-      Document.leanLines "" == #[""]) ""
+    (Document.leanLines "a\rb\r\nc\n" == #["a\rb", "c"] &&
+      Document.leanLines "a\nb" == #["a", "b"] && Document.leanLines "" == #[""]) ""
 
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do

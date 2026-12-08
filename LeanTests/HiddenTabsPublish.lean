@@ -130,7 +130,8 @@ def indexCost (n : Nat) : IO (Span × Bool) := do
     let k ← IO.lazyPure fun _ => (EngineBridge.memberIndex pool).size
     -- (every key, and every document but the three that only the first members hold twice)
     if k != 2 * n then sizes.set false
-  return (t, (← sizes.get) && indexAgrees pool 0 (min n 300) && indexAgrees pool (n - min n 300) n)
+  return (t, (← sizes.get) && indexAgrees pool 0 (min n 300) &&
+    indexAgrees pool (n - min n 300) n)
 
 /-- The timing unit: `hiddenTabs` over 40,000 paths against 5,000, `memberIndex` over 16,000
 members against 2,000, and a publish of 300 tabs (see the module doc). -/

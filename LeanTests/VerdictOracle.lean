@@ -59,7 +59,8 @@ tabs are asked only when a build ends); the marks are then held to the oracle in
 full (current inputs, a live engine for hidden tabs too, and for the stronger mark the file on
 disk holding the tab's text as Lean reads both: `String.crlfToLf` of the file is `String.crlfToLf`
 of the text the engine was handed. The files that another program writes have `\n`, `\r\n`,
-`\r\r\n` and lone `\r` line ends, `withLineEnds`). A positive mark also needs an engine that the bridge keeps
+`\r\r\n` and lone `\r` line ends, `withLineEnds`). A positive mark also needs an engine that the
+bridge keeps
 for the tab's file as it is named now and that was handed exactly the tab's text: for the shown
 tab at once, for every tab at rest. The oracle examines the tabs of the focused editor group
 (`s.docs`) only: that a tab shown in the other group shows no positive mark is held by a stub

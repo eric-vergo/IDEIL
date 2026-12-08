@@ -43,8 +43,10 @@ Why these bounds. The time of each such operation is proportional to the text, s
 that: the factor 4 is the allowance that the timing units give the machine (`LargeFileKeys`), and
 a step that is quadratic in the line count takes 100 × the linear time, 25 × the bound. A frame
 of an edit is bounded differently (4 × the small file's frame plus 4 copies of the line array),
-because its work outside the one array copy must not grow with the file at all. The search in a file of 500,001 lines is
-`LeanTests/FindLarge.lean`'s; far jumps are `LeanTests/FarJump.lean`'s.
+because its work outside the one array copy must not grow with the file at all.
+
+The search in a file of 500,001 lines is `LeanTests/FindLarge.lean`'s; far jumps are
+`LeanTests/FarJump.lean`'s.
 -/
 
 namespace LargeFileEdits
@@ -134,8 +136,8 @@ def replaceRuns (s : State) (reps : Nat) :
     let (u, tu) ← LeanTests.Support.timeOfPure fun _ =>
       let u := (LeanTests.Support.cmd r .undo).1
       if u.buf.lines.size == s.buf.lines.size then u else r
-    ok := ok && r.buf.getLine 7 != s.buf.getLine 7 && ((r.buf.getLine 7).splitOn "cat").length == 2 &&
-      sameLines u.buf.lines s.buf.lines
+    ok := ok && r.buf.getLine 7 != s.buf.getLine 7 &&
+      ((r.buf.getLine 7).splitOn "cat").length == 2 && sameLines u.buf.lines s.buf.lines
     (ts, us) := (ts.push t, us.push tu)
   return (median ts, median us, ok)
 
