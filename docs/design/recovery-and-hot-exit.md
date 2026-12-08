@@ -549,18 +549,47 @@ file the conflict found (`Recorded.ofFound`, `EditorDoc.conflictFound`), so it r
 file and a file changed once more is asked about again. A tool that rewrites the file with identical
 content still triggers the question; that is the safe direction.
 
-**The write.** A create opens with `O_CREAT | O_EXCL` (`c/ideil_save.c`): a file another program made
-between the look and the create fails it, and the save is a conflict with what is there. A replace
-writes the text to a fresh file beside the file (a symbolic link is followed to its file; the
-permission bits, the ACL and the extended attributes are copied, not the times or the ownership),
-flushes it, and swaps the two names in one step (`renamex_np(RENAME_SWAP)`); the file the swap moved
-aside is compared with the identity of the look, and when it is another one (a program wrote in
-between) the names are swapped back, the new text removed and the save is a conflict. A volume that
-cannot swap gets a second look immediately before a plain rename. A file with more than one name, or
-in a folder where IDEiL may not create a file, is written in place through a descriptor checked
-against the identity first (then a failure in the middle of the write can leave it partly
-written); a file IDEiL may not write (`access(W_OK)`) is refused. The identity of the new file, read
-from its own descriptor, is what the tab records next.
+**The write.** Both a create and a replace write the text to a fresh file beside the path,
+`.<name>.<clock>-<n>.save` (the monotonic clock in nanoseconds and a counter of the process, so the
+name is new for each write; it starts with a dot, so a listing that hides such names hides it), and
+flush it to the disk.
+
+- *A create* (mode 0644 less the umask) then renames the fresh file to the path only while the name
+  is free (`renamex_np(RENAME_EXCL)`, `Rt.IO.renameExclusive`). The path never shows an empty or a
+  partly written file, even after a crash or a power cut in the middle of the save, and a file
+  another program made between the look and the rename fails the rename: the fresh file is removed
+  and the save is a conflict with what is there (the same question as a file found at the look). The
+  alternative rejected is an exclusive create at the path (`O_CREAT | O_EXCL`, then the write): it
+  refuses a file made before it too, but the path shows an empty or partly written file while the
+  text is written, and keeps it so after a crash. A volume that cannot rename exclusively (`ENOTSUP`,
+  `EINVAL`) gets that create.
+- *A replace* (a symbolic link is followed to its file; the permission bits, the ACL and the
+  extended attributes are copied, not the times or the ownership) takes a last look at the path, then
+  exchanges the two names in one step (`renamex_np(RENAME_SWAP)`). After an exchange that reports
+  success, the save examines the fresh file's name: (a) it holds the file of the look: done; (b) it
+  holds another file (a program wrote between the last look and the exchange): the names are
+  exchanged back, the new text removed, and the save is a conflict; (c) nothing is there and the
+  path holds the new text: the save is done, with the last look
+  as its check; (d) it still holds the new text: nothing was exchanged, and the save fails. A volume
+  that reports the exchange as not supported (`ENOTSUP`, `EINVAL`) gets the last look and a plain
+  rename; any other error of the exchange fails the save, and the file is as it was. The alternative
+  rejected is to choose by the kind of volume (`statfs`, its file system name): a list needs upkeep
+  and misses a volume it does not name, while the examination after the exchange needs no list. On a volume with a real exchange, no write by another program before the
+  exchange is lost; on a volume without one (cases (c) and the plain rename), a write in the short
+  time between the last look and the rename is replaced by the new text.
+- The identity that the tab records next is the new file's, read from its own descriptor, or after a
+  rename the one found at the path when its device, size and time are the new file's (some volumes
+  give a renamed file another inode).
+- A save that is cut off (a crash, a kill, a power cut) between the write of the fresh file and its
+  rename leaves the fresh file beside the path, under its dot name. Nothing removes it: IDEiL cannot
+  tell, without a record of its own, whether such a name is a leftover of its own or a file of the
+  user, and it never deletes a file it did not write in this run. The user removes it.
+
+A file with more than one name, or in a folder where IDEiL may not create a file, is written in
+place through a descriptor checked against the identity first (then a failure in the middle of the
+write can leave it partly written); a file IDEiL may not write (`access(W_OK)`) is refused. The
+recovery copies are written in IDEiL's own recovery folder under other names (`.tmp`, `.bad`), never
+beside the user's files, so they cannot meet a fresh file of a save.
 
 **The disk check** (`RunDisk.decide`, every two seconds and on focus) compares the same record with
 `observe`: a file found where the tab recorded none (a tab opened on a missing path) is a change like

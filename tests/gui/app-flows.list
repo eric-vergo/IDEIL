@@ -40,6 +40,7 @@ recover-off
 recover-nohome
 saveconflict
 lineendings
+saveappears
 hotexit
 hotexit-quit
 system-quit

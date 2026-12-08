@@ -262,8 +262,16 @@ def classes : Array Class := #[
         "the folder opened to flush its entries to the disk; nothing is read"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.createExclusive, .write,
         "an empty file created exclusively (the Explorer's New File); nothing is read"⟩,
-      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.createNew, .write,
-        "a save's exclusive create of the user's file; nothing is read"⟩,
+      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.createAtName, .write,
+        "a save's exclusive create of the user's file, on a volume without an exclusive rename; \
+        nothing is read"⟩,
+      ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.readSpan, .ownRules,
+        "the site server: a span of a file at the real path that `respond` checked is inside a \
+        served root, read in pieces of 64 KiB up to the bytes asked"⟩,
+      ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.openInside, .ownRules,
+        "the site server: the file of an answer at the real path that `respond` checked is inside \
+        a served root, opened once without following a final link, and the path of the open \
+        descriptor checked inside a served root; its size, page head and body come from it"⟩,
       ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.openBeside, .write,
         "a save's new text beside the file, created exclusively (mode 0600); nothing is read"⟩,
       ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.writeInPlace, .write,
@@ -625,6 +633,10 @@ def specificationDefs : Array (String × String) := #[
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Project.Serve.respond_reads_inside",
+    "Reply.file? names, for the statement, the file whose span an answer's body sends; the server \
+    reads the same body field by its own match in sendReply. respond and fileAnswer, which the \
+    theorem is about, are what the server runs"),
   ("IdeilProofs.UI.Wheel.wheelRun_total",
     "a run of wheel events through the reducer's steps (WheelState.accept, then take), folded by \
     wheelRun, a fold written in proofs/: the reducer's loop is not stated. The steps themselves \

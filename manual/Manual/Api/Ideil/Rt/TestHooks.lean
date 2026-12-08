@@ -13,6 +13,8 @@ import Ideil.Rt.TestHooks
 open Verso.Genre Manual
 open IdeilManual
 
+set_option maxRecDepth 32768
+
 #doc (Manual) "Ideil.Rt.TestHooks" =>
 %%%
 tag := "api-Ideil.Rt.TestHooks"
@@ -54,6 +56,10 @@ tag := "api-Ideil.Rt.TestHooks-defs"
 {apiDecl Ideil.Rt.TestHooks.durableStandIn}
 
 {apiDecl Ideil.Rt.TestHooks.saveStandIn}
+
+{apiDecl Ideil.Rt.TestHooks.swapCall}
+
+{apiDecl Ideil.Rt.TestHooks.serveStandIn}
 
 {apiDecl Ideil.Rt.TestHooks.trustOffAllowed}
 

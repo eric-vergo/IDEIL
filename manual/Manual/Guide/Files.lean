@@ -476,9 +476,21 @@ IDEiL writes the new text beside the file and flushes it to the disk. The new te
 name of the file in one step. Thus a failed write leaves the old file whole. The file keeps its
 permissions, and a symbolic link still points to it.
 
-Some disks can swap two names in one step (the own disks of the Mac). On such a disk, IDEiL puts
-back a file that another program writes between its look and that step. The save then asks. On other
-volumes, a second look comes directly before the new file takes the name.
+The first save of a new file also writes the text beside the path and flushes it to the disk. Then
+the text takes the name of the path in one step, but only if the name is still free. Thus the path
+never shows an empty file or a part of the text. If a different program makes a file at the path
+during the save, IDEiL keeps that file and asks the question above.
+
+Before the new text takes the name of a file, IDEiL looks at the file a last time. Some disks can
+swap two names in one step (the disks of the Mac in their own format). On such a disk, IDEiL puts
+back a file that another program writes after that last look. The save then asks. After each swap,
+IDEiL examines what is at the two names, and the save reports what it finds there.
+
+On other disks (for example FAT32 and exFAT), the new text takes the name of the file with a plain
+rename after the last look. A different program that writes the file in the short time between that
+look and the rename loses its text. If a save stops (a crash or a power failure) before the rename,
+the new text stays beside the file in a hidden file `.<name>.<clock>-<n>.save`. IDEiL does not
+remove such a file. You can remove it.
 
 IDEiL takes a file that was replaced by another file with the same modification time, size and place
 on the disk for the same file. A tab that is restored from a recovery copy compares the modification

@@ -58,10 +58,48 @@ it), so a tab's URL stays valid as long as its server runs; no session file stor
 file's real path (links resolved) must lie inside the root's real path, else 403, and the file read is
 the real path checked: a symbolic link in the site cannot reach a file or a directory outside it. A
 directory serves its `index.html`, after a 301 to its `/`-terminated URL so the page's relative links
-resolve. `GET` and `HEAD`; `Range` gives 206 (unsatisfiable: 416).
+resolve. `GET` and `HEAD`.
+
+**The answer of a file.** An answer is a head and a body (`Reply`, `Body`); the body of a file is a
+span of it, sent from the file in pieces of 64 KiB (`sendFileSpan`), never its bytes in memory. The
+size comes from the file's metadata (`FS.size`), and the head and the span are computed from the size
+alone (`fileHead`): a `HEAD`, a 416 and a range read no other byte, the memory of an answer is one
+piece, and a file of any size is served. The file is opened once for the answer (`openInside`,
+`FS.answer`): without following a link at the end of its path, and with the path of the open file
+itself (`fcntl(F_GETPATH)`, `Net.fdPath`) checked to be inside a served root; the size (`fstat`),
+a page's head and the body all come from that descriptor. A link put into the path between the
+check of `respond` and the open is refused (404), and no byte outside the site is read. Opening by
+path for each read, the form rejected, reads whatever the path names at that moment. A page also
+reads at most 16 MiB of its start (`pageHeadMax`) to hash the inline scripts of its head for its
+policy, one page head at a time in the process (`pageHeadLock`, `FS.pageHead`), so the memory of page
+heads is at most one head however many requests ask for pages; a cache of the policy per file was
+the alternative, but it bounds nothing for many different pages; the largest head measured is
+the manual's search page at 3.6 MB, and a page whose head does not end there gets a policy that names
+no script (fail closed). The alternative rejected is to read the whole file (with the bounded
+reader's 256 MiB cap) and cut the range from it: measured, a one-byte range on a 200 MiB file takes
+the process from 4.7 MB to 214 MB, and a larger file is not served at all.
+
+**Ranges** follow RFC 9110, section 14: one range (`a-b`, `a-`, `-n`) is 206 with `Content-Range`;
+one the file cannot satisfy (its first byte at or past the end, a suffix of 0, any range of an empty
+file) is 416 with `Content-Range: bytes */<size>`; a header that is not valid (`5-3`, text, three
+numbers), several ranges and another unit are ignored, so the whole file (200), which the RFC permits.
+Several ranges are not answered as `multipart/byteranges`: no page of the served sites asks for them,
+and a single 200 is what the RFC allows. `HEAD` ignores `Range`, since the RFC defines ranges for
+`GET` only.
+
+**The stop.** `Server.stop` sets the flag and shuts down (`shutdown(SHUT_RDWR)`, `Net.shutdown`)
+every open connection, under one lock (`Server.conns`) that also guards the entry of an accepted
+connection (refused after the stop) and the exit of one (removed, then closed). A read or a write
+blocked on a connection returns at once, so a stalled or slow client neither keeps the server alive
+nor holds up the stop; a request whose head arrives after the stop gets no answer, and a body stops
+before its next piece. The lock, rather than closing the descriptors from the stopping thread, means
+the stop never acts on a descriptor number that a connection closed and the process reused. The
+alternative rejected is a flag that only the accept loop reads every 200 ms: measured, a connection
+held open before such a stop is still answered up to the 10 s head deadline, and one made right
+after it is accepted and answered.
 
 **How much at once.** One accept loop (a dedicated task polling the listening socket every 200 ms,
-so `stop` ends it) and one dedicated task per connection, at most `maxConns` (32): the next
+and reading the stop flag before each accept, so `stop` ends it) and one dedicated task per connection, at most `maxConns` (32): the next
 connection gets 503 and is closed at once. A connection must deliver its request head, at most
 64 KiB counting its blank line, within 10 s in all, however slowly it trickles in; one byte more is
 431 whether its end arrived or not. The end of a head is found in its bytes, so a head that is not

@@ -428,3 +428,13 @@ LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.stateOn	reaches a clock o
 LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.storeDisk	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/WorkspaceTrust.lean	LeanTests.WorkspaceTrust.suites	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.createTempDir (Ideil.Rt.IO.sysMonoNs)
 LeanTests/LineEndings.lean	LineEndings.files	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Core.Document.save (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Rt.IO.mtime? (Ideil.Rt.IO.Stat.mtimeSec): the file's modification time, compared before and after a load
+LeanTests/SafeSave.lean	LeanTests.SafeSave.exchangeChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.volumeChecks	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.recordsPath	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.observe (Ideil.Rt.IO.Stat.mtimeSec)
+LeanTests/SafeSave.lean	LeanTests.SafeSave.hdiutil	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep), its 60 s limit on a run of hdiutil
+LeanTests/ServeHardening.lean	ServeHardening.openChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/ServeHardening.lean	ServeHardening.pageHeadChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/ServeHardening.lean	ServeHardening.rangeChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/ServeHardening.lean	ServeHardening.stopChecks	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.listen (Ideil.Rt.IO.sysMonoNs, Ideil.Rt.sysPoll)
+LeanTests/ServeHardening.lean	ServeHardening.peakRss	reaches a clock or a timer only through code it calls: Ideil.Rt.Proc.sample (Ideil.Rt.Proc.sampleRaw, dbgSleep), the resident size of the process, not a time
+LeanTests/ServeHardening.lean	ServeHardening.waitStopped	reaches a clock or a timer only through code it calls: Ideil.Project.Serve.Server.stopped (IO.getTaskState), whether the accept loop's task ended
