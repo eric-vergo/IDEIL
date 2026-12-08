@@ -46,7 +46,7 @@ made="$(env -u IDEIL_REAL_HOME IDEIL_HOME_ROOT="$priv" HOME="$rh" \
 case "$made" in "$priv"/ideil-home.*) [ -e "$made" ] && fail "the Python run left its own home $made" ;;
   *) fail "the Python run made no home under the root (got '$made')" ;; esac
 # every own EXIT trap of a script that sources home-isolate.sh removes the home
-for f in $(git grep -l -E '^[^#]*(source|\.) [^#]*home-isolate\.sh' -- '*.sh' ':!scripts/home-isolate.sh' ':!tests/build/home_isolate_test.sh'); do
+for f in $(git grep -l -E '^[[:space:]]*(source|\.)[[:space:]][^#]*home-isolate\.sh' -- '*.sh' ':!scripts/home-isolate.sh' ':!tests/build/home_isolate_test.sh'); do
   grep -E '^[^#]*\btrap [^#]*EXIT' "$f" | grep -vq 'ideil_home_done' &&
     fail "$f sets an EXIT trap that does not call ideil_home_done"
 done
