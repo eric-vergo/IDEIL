@@ -37,6 +37,8 @@ tag := "api-IdeilGui.Loop-types"
 tag := "api-IdeilGui.Loop-defs"
 %%%
 
+{apiDecl IdeilGui.quitDialogOpened}
+
 {apiDecl IdeilGui.defaultFontPx}
 
 {apiDecl IdeilGui.minFontPx}

@@ -5,7 +5,9 @@
 # as a user gesture (evaluateJavaScript): the native side reports its lean: link as `jump` and its link to another
 # site as `open`, and IDEiL acts on neither (no press). `web 1 click` stands for the user's press: the jump lands,
 # and of five pressed links to another site at most three open the browser. Last, a real press: the runner taps
-# the page (an in-process mouse event, AppKit's own path: the page's view reports the press). Then a flood of
+# the page (an in-process mouse event, AppKit's own path: the page's view reports the press, one time; an old press
+# that AppKit calls hitTest: for outside a click reports nothing more, also after a hole over the page closed, the
+# page's host was placed under it, hidden and shown, or taken out of its window and put back, `web 1 hit`). Then a flood of
 # the web queue in one call, followed by a press and a jump: the jump still lands.
 resize 140 40
 wait 1500
@@ -35,6 +37,9 @@ web 1 click #ext
 wait 400
 web 1 click #ext
 expect 5000 message ~ too many links
+# the opener runs beside the app: wait until it has written a pressed link to its log (APP_FLOWS_OPENED), which the
+# runner reads after the app exits
+expect 10000 filecount $APP_FLOWS_OPENED example.invalid/pressed != 0
 # a real press in the page: the runner taps it (an in-process mouse event, AppKit's own path) once the Reload
 # button's place is in the log (the slim row of IDEiL's own sites has no address); the page's view reports the press (`focus`). A hidden instance's window is never key, so
 # WebKit does not follow a link on that press; the page's script clicking the link right after it stands in for
@@ -43,6 +48,33 @@ probe target web:reload
 expect 20000 log focus = true
 web 1 eval (document.getElementById('tapped').click(), 'clicked')
 expect 15000 message ~ G.tapped was not found
+# the page's view reported that press one time, though AppKit may call its hitTest: again while the press is
+# the current event. An old press that AppKit calls hitTest: for outside a click (cursor updates, layout): outside
+# the page it reports nothing, at the page's middle one time (the call at its point stands for its dispatch; a call
+# one point beside it before that leaves the press fresh)
+expect logcount focus = 1
+web 1 hit out
+expect 10000 log old press out = true
+expect logcount focus = 1
+web 1 hit in
+expect 10000 log old press in = true
+expect logcount focus = 2
+# an old press that the page's host was asked about in a hole of an overlay, then the hole gone, and an old
+# press outside the host, then the host placed under it: neither reports the press when AppKit asks again
+web 1 hit hole
+expect 10000 log old press hole = true
+expect logcount focus = 2
+web 1 hit under
+expect 10000 log old press under = true
+expect logcount focus = 2
+# an old press at the page's middle while the host is hidden and shown again, or taken out of its window and put
+# back: neither reports the press when AppKit asks at its point after that
+web 1 hit shown
+expect 10000 log old press shown = true
+expect logcount focus = 2
+web 1 hit window
+expect 10000 log old press window = true
+expect logcount focus = 2
 # a flood of the page's own navigations (about a hundred, one native call, no frame between them) cannot push
 # out the press and the jump queued after it: the queue keeps its last places for them (SECURITY S-6)
 web 1 flood 100 lean:decl/G.flooded

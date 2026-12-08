@@ -173,7 +173,13 @@ The step `masks <n> <w> <h>` stores masks of that size. The step `web <id> flood
 the test build only (`ideil_gui_webview_flood` in {file}`c/ideil_gui_testhooks.c`, with a stand-in
 in {file}`c/ideil_gui_nohooks.c`). In one native call, it queues `n` lines that a page can cause in
 bulk. Then it queues a press in the page and a jump to `link`, with which the flow of the web gate
-ends. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten times.
+ends. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten times. When the
+app exits with code 0 before all `expect` steps run, {file}`scripts/gui-drive.sh` fails the run
+with exit code 4. It also names each `expect` step that did not run. All flow runners use it. The
+runner writes the log of the app (`gui.log`) into the folder `<work>.run` next to the work folder,
+and counts the `expect` steps that ran there. The work folder is the workspace of the app. Thus the
+Explorer, Go to File and the search do not show the files of the runner, and a replace cannot change
+them. A flow can end when the app exits, if its last step is `quit` and each `expect` step ran.
 
 ```
 resize 140 40
@@ -266,6 +272,11 @@ IDEiL reads the registry from the code, and nobody keeps it by hand. `ideil-feat
 * A feature has no row.
 * A row names a feature that is gone.
 * A row cites a test that does not exist.
+* A row cites a GUI script that no runner runs. The runners are {file}`scripts/qa.sh`,
+  {file}`scripts/accept.sh`, {file}`scripts/gate.sh`, {file}`scripts/gui-smoke.sh`,
+  {file}`scripts/gui-regress.sh`, {file}`tests/gui/app-flows.sh`, the modules of the pty suite, and
+  each script that they name. A script that a person runs by hand gets the mark
+  `manual: docs/hand-tests/<file>.md` in the column of real QA.
 
 Thus a new command without a test cannot land without notice. Also, a renamed test cannot leave its
 rows without a test.
@@ -558,6 +569,12 @@ tag := "arch-testing-gates"
   {file}`scripts/home-isolate.sh` sources {file}`scripts/env.sh`, so each suite does.
   {file}`scripts/home_isolate.py` is its Python twin.
 
+  The scratch home of a run records the process that made it, and the run removes the home when it
+  exits. `python3 -I scripts/home_isolate.py sweep` removes only the homes whose process is gone. It
+  never removes a home of a run that continues. You can source {file}`scripts/home-isolate.sh` from
+  bash or zsh. {file}`scripts/gate.sh` does not use the log folder of a gate that continues, and it
+  moves an old log folder aside.
+
   A fixture names its own toolchain in its {file}`lean-toolchain`. Its tests run that toolchain by
   full path. If it is not installed, they skip and name it.
 
@@ -586,7 +603,7 @@ tag := "arch-testing-gates"
   ({file}`scripts/release-tree.sh` exports that tree). It fails in these cases:
 
   * a machine path
-  * a work identifier or a workflow word
+  * a work identifier or a workflow word, also in the prose of the manual and in docstrings
   * a path that a text names and that the tree does not hold
   * a file over 1 MiB
   * a missing {file}`README.md`, {file}`LICENSE` or {file}`SECURITY.md`
@@ -702,6 +719,8 @@ tag := "arch-testing-gates"
 
   * the build, with warnings as errors
   * the own tests of the change, with the stub units that pin recorded values across themes
+  * the full stub suite, in four shards that run at the same time, as the `gui-<k>` stages of
+    `qa.sh` run it. The step fails when a shard fails or when the shards did not claim each unit.
   * each fast static and documentation check that `qa.sh --quick` runs: these checks and their
     self-tests, the syncs, `doc-check`, `feature-coverage` and the API pages
   * the proofs, when the branch changed {file}`proofs/` or a module that they import
@@ -709,7 +728,9 @@ tag := "arch-testing-gates"
 
   Its summary names the `qa.sh --quick` stages that it did not run. The full suites run in the full
   gate, {file}`scripts/qa.sh`. The second stage checks the summary on stand-in steps. It also checks
-  that the gate names each stage of `qa.sh` as run or as left out.
+  that the gate names each stage of `qa.sh` as run or as left out, and runs the stub suite's step on
+  a stand-in test program: with a failed shard, and with a unit that no shard claimed, the step
+  fails.
 
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
 
@@ -728,8 +749,10 @@ tag := "arch-testing-gates"
 
   A check that the run cannot make (a missing fixture, a tool that is not there) is a `SKIPPED` row
   with its reason. It is never a silent pass, and the last line counts it as not passed:
-  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`. The last line is
-  `ACCEPT PASS` only when each check passed.
+  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`. A check that failed and
+  then passed alone is a `RETRIED` row when it is in {file}`scripts/timing-bound.txt`, and a
+  `FLAKY` row otherwise. A `FLAKY` row is not a pass. The last line is `ACCEPT PASS` only when each
+  check passed.
 
   `bash scripts/accept.sh --selftest` checks those rows and the last line on made-up rows. It also
   checks the hand-over between the bundle checks, and runs no check (the `accept-selftest` stage of
@@ -753,8 +776,14 @@ tag := "arch-testing-gate-run"
 * It starts fewer stages while the load average is above the number of cores. Thus a gate next to
   other gates does not keep its own stages from the CPU until their time limits.
 * Each stage has a limit of at least one and a half times the longest run seen next to other gates.
-* A failed test binary runs one more time alone, again through `par.py`. It is reported
-  `ok(retried)`, with the checks that failed the first time.
+* A failed test binary runs one more time alone, again through `par.py`
+  ({file}`scripts/retry_rule.py`). If that run passes, and each check that failed the first time is
+  in {file}`scripts/timing-bound.txt`, the stage is `RETRIED`. This is a pass, and the summary
+  counts it. Each line of the list names a check that asserts only a time, CPU or memory bound,
+  and gives the quantity that it bounds. If another check failed the first time, the stage is
+  `FLAKY`. If the first run crashed, stopped on a signal or a time limit, or ended with a status
+  other than 1, the stage is also `FLAKY`, whatever checks it named. This is a
+  failure, and the log of the first run stays as `<stage>.first.log`. All runners use the same rule.
 * It runs each job in its own process group, and ends the group when the job ends. Thus no child of
   a finished or timed-out stage continues to run. The stage `par-selftest`
   ({file}`tests/build/par_groups.sh`) checks this.
@@ -809,10 +838,87 @@ wait for a core, and a measured time measures the wait. In this case, the unit r
 If it fails again above that load, it is reported *not comparable*, not failed. The stage passes and
 names it. At or below that load, a failure fails the gate.
 
-A latency bound checked outside the timing stages goes through `loadBoundCheck`
-({file}`LeanTests/Support/Units.lean`). This function reports a failure above that load in the same
-way. The functional half of such a property is a separate check, with a wait that does not measure
-the machine.
+A timing unit gets a measured time only as a `Span` ({file}`LeanTests/Support/Timing.lean`). A
+span is the carrier of an opaque constant of that module: it has no constructor, no field and no
+recursor, so no instance that a test writes or derives can see its value. A test can add, scale and
+sum spans, take their median, and show them as text. In safe code that names no private constant
+of the support module, a comparison of a span does not compile. Only `boundCheck` compares a span
+with its limit. A failed bound has the name
+`time bound exceeded: <name>`. A state of the same run (a count, a cursor, a text) is an ordinary
+check, without that prefix. `measureTwice` measures one
+time more when a bound fails. A state passes only when it passed in the two tries. The retry rule
+lets a failed timing stage pass on its retry only when each failed check of the stage is a bound.
+
+The type system refuses a comparison of a span and a derived instance of one:
+{file}`LeanTests/OpaqueTimes.lean` holds such forms, and the build must refuse each one. The type
+system does not see code that names a private constant of the support module, or code that the
+compiler takes from a different source (`unsafe`, `implemented_by`, `extern`, `csimp`). The clock
+rule on the built environment sees them, and it is the check that decides
+(`lake exe ideil-reach clocks`, {file}`LeanTests/Reach/Clocks.lean`, in the reach stage of the
+gate). It reads each constant that a test module declares, as the compiler sees it. Thus a macro, an
+`elab`, code that a command elaborates from a string, and a name for a clock are the same
+reference as the plain name. The rule refuses these constants:
+
+* a constant that refers to a private constant of the support module;
+* an unsafe constant, a constant with `implemented_by`, `extern` or `csimp` data, and a constant
+  that refers to `unsafeCast`, `ptrAddrUnsafe`, `lcProof`, the unsafe runs of `IO` or the
+  evaluators of Lean, outside the modules of {file}`scripts/native-allow.txt` (these modules name no
+  measured time, and their native code does not take a type as a parameter);
+* an instance of a class for `Span`, `Stamp`, `SpanText` or `Note`;
+* a constant that refers to a clock source, or to a timer source (a sleep, a timer, or a function
+  that tells if a task ended, such as `IO.hasFinished` and `IO.waitAny`), when
+  {file}`scripts/clock-allow.txt` does not name its declaration with the reason.
+
+The clock sources come from the environment, not from a list of names. A clock source is each
+constant of the toolchain or of IDEiL from which a clock is reachable through values, whatever its
+name and whatever its type. The clocks are a short list: the functions that the toolchain and IDEiL
+bind to clocks in C, and the fields that hold a file time. A call graph of the native code found
+these functions. The timer sources are the same for the sleeps, the timers and the functions that
+tell if a task ended. Two functions are not sources, and each has its reason in the rule
+(`exclusions`). Thus a wait of IDEiL that gives back a `Bool` or an `Option` is a source too. A row
+of {file}`scripts/clock-allow.txt` is for a whole declaration. The self-test
+(`ideil-reach clocks-selftest`) compiles planted modules in a scratch folder, and each plant must
+fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
+first line, and it also refuses a clock read in each function that a timing unit reaches.
+
+The rule does not see these things:
+
+* a check callback of the test that a bound calls;
+* a count that the test keeps itself, also a counter that a task increments while the work runs;
+* a wait of the support module that a test uses as a timer;
+* a second clock or sleep in a declaration that has a row (the reading of a row must check this);
+* the output or the log that a test reads back;
+* a time that a different process gives, and the time of a process that a test measures from
+  outside;
+* a polymorphic function outside {file}`LeanTests/` that unsafe code implements;
+* a clock reading that native code keeps in memory and that a different function gives back, when
+  the rule does not list that function, and a wait that native code makes through Objective-C
+  messages.
+
+A wait for a state uses `waitUntil`, which reads the clock in the support module and returns
+nothing, or `waitCheck`, which makes a wait that ends at its limit a failed ordinary check. A check
+that something did not occur comes after an event that shows the decision, not after a pause.
+
+Each Lean test main keeps its scratch files in one folder in `$TMPDIR` and removes it when it ends,
+also after a failed check or an error (`withScratch` in {file}`LeanTests/Support/Check.lean`). The
+gate runs each shard of the stub suite with a `TMPDIR` of its own and fails when a shard leaves a
+temporary folder or a file of one process (`ideil-stderr-<pid>.log` and the like) there. The
+terminal harness ({file}`tests/pty/harness_py.py`, `private_tmpdir`) gives each process that a test
+starts a `TMPDIR` of its own, whatever its settings folder: the folder of the test file when the
+runner ({file}`tests/pty/run_par.py`) runs it, which the runner removes when the run ends, else
+the `tmp/` folder of the scratch home. {file}`scripts/gui-drive.sh` gives each GUI run the `tmp/`
+folder of its scratch home. Thus a killed instance leaves no file in the shared temporary folder.
+The one exception is a test that unsets `TMPDIR` on purpose (the stderr logs without a `TMPDIR`
+in {file}`tests/pty/test_crash.py`); that test removes what it makes there. The gate gives each of
+its `--test` commands a private `TMPDIR` and checks only those folders and the folders it recorded
+for the GUI runs. It does not read the shared folder, because another checkout's run can write
+there at the same time.
+
+The load guard reads the 1-minute load average before and after each attempt of a timing unit, and
+uses the larger value (`sampledAround`). A latency bound checked outside the timing stages goes
+through `loadBoundTime` ({file}`LeanTests/Support/Timing.lean`). This function reports a failure
+above that load in the same way. The functional half of such a property is a separate check, with a
+wait that does not measure the machine.
 
 The scheduling checks of the engine suite (`ideil-engine-test --spawn-class`, the pool bridge)
 measure the class at which a child runs. They fail, with the reason, at a raised nice level. A shell

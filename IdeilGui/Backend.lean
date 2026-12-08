@@ -87,6 +87,9 @@ structure Backend where
   shouldClose : IO Bool
   /-- Current size in cells, `(cols, rows)`. -/
   size : IO (Nat × Nat)
+  /-- Brings the app and its window to the front (a quit that must ask after a close request of the
+  system). It does nothing in a background instance (`IDEIL_GUI_BACKGROUND=1`). -/
+  bringForward : IO Unit := pure ()
   /-- Closes the window and frees what the backend holds. This is the last call. -/
   shutdown : IO Unit
   /-- Keys after the last call, with modifiers. This is what the loop reads. -/
@@ -256,6 +259,15 @@ structure Backend where
   setTiles : Array Nat → IO Unit := fun _ => pure ()
   /-- The text cursor at a window point this frame (instead of `drawCursor`'s cell). -/
   drawCursorPt : (x y : Nat) → IO Unit := fun _ _ => pure ()
+  /-- Where the candidate window of the input method goes: `x y w h` in window points
+  (`Ideil.UI.Composition.rect?`), and the text before the editor's caret that the input method
+  reads (`Ideil.UI.Composition.before`), with the number of the view's text messages whose text
+  the editor took less the other moves of the caret (`Ideil.UI.Composition.count`). The loop calls
+  it when the place or the text changes, and after a step with typed text, a replacement, a
+  composition or a move of the caret (`Shell.imeDue`); in a frame without a place for the candidate
+  window, with the last place and the empty text (`Ideil.UI.Composition.push?`). -/
+  setImeRect : (x y w h : Nat) → (before : String) → (taken : Nat) → IO Unit :=
+    fun _ _ _ _ _ _ => pure ()
   /-- The grid that the point layout derives for the window, and the points that the window has
   other than those `cols × rows` cells. A scripted `resize` in cells sizes the window from the
   extras. It sizes the window again when the layout derives a different grid (a pane opened), so

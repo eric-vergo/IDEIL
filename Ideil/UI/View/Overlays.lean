@@ -37,6 +37,7 @@ def helpRect? (s : State) : Option Rect :=
 /-- The shared dialog (`Overlay.prompt`), centered (`Dialog.rect`). In the GUI, the frame cells are
 blank and `decorations` draws the rounded outline. -/
 def drawDialog (scr : Screen) (s : State) (d : Dialog) : Screen :=
+  let d := if s.isGui then d else d.offered s.cols s.rows
   d.draw scr (d.rect s.cols s.rows) s.theme s.isGui
 
 /-! ### Hover box and completion popup (`Ideil/UI/Hover.lean`, `Ideil/UI/Completion.lean`)

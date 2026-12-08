@@ -1,0 +1,14 @@
+# The golden state of the input method's composition (tests/gui/golden.sh): the reference project with
+# Basic.lean just opened (the caret at the start of the file), and the composition かなカナ with カナ selected (the
+# script step `compose`, the event the native view's message gives): the text at the caret, the line moved
+# right, a thin underline under the text and a thick one under the selected part.
+resize 1440 900 pt
+wait 2500
+expect 10000 targets ~ tree:Basic.lean
+compose 2 2 かなカナ
+expect composition = かなカナ|2|2
+wait 300
+probe cursorpt
+probe targetrects
+shot ime_composition.png
+quit

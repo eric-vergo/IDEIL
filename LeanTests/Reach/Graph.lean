@@ -39,6 +39,19 @@ open Lean
 
 namespace LeanTests.Reach
 
+/-- The module of a source file (`Ideil/Rt/IO.lean` is `Ideil.Rt.IO`). -/
+def moduleOfFile (f : String) : Name :=
+  (((f.dropEnd ".lean".length).toString.splitOn "/").foldl Name.str .anonymous)
+
+/-- The `.lean` files below `dir` (relative paths), sorted. -/
+partial def leanFilesIn (dir : System.FilePath) : IO (Array String) := do
+  let mut out := #[]
+  for e in ← dir.readDir do
+    if ← e.path.isDir then
+      unless e.fileName.startsWith "." do out := out ++ (← leanFilesIn e.path)
+    else if e.fileName.endsWith ".lean" then out := out.push e.path.toString
+  return out.qsort (· < ·)
+
 /-- An imported environment and which of its modules are not the toolchain's. -/
 structure World where
   /-- The environment of the imported modules. -/

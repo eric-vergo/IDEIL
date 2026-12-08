@@ -84,7 +84,7 @@ dangling scripts/docs-ratchet.py ^docs/x\.md
 dangling scripts/gen-registry.py ^LeanTests/Self
 dangling scripts/gui-flow-check.py ^(tests/gui/run|scripts/runner)\.sh
 dangling scripts/purity-doc.py not-in-the-ledger
-dangling scripts/release_check.py ^(docs/(a|f|p|q|big|missing)\.(md|bin)|scripts/[bq]\.sh|tests/x/(one\.txt)?|Ideil/[FQ]\.lean|LeanTests/Q\.lean|Ideil/Missing\.lean)$
+dangling scripts/release_check.py ^(docs/(a|f|g|p|q|big|missing)\.(md|bin)|scripts/[bq]\.sh|scripts/g\.py|tests/x/(one\.txt)?|Ideil/[FGQ]\.lean|IdeilGui/Q\.lean|proofs/IdeilProofs/Q\.lean|manual/Manual/[FQ]\.lean|LeanTests/Q\.lean|Ideil/Missing\.lean)$
 dangling scripts/toolchain-suites-check.py ^tests/
 dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad)
 # Files of other repositories named with their repository (`pilean:`, the generator's fork).
@@ -123,6 +123,8 @@ tag docs/measurements/frame-primitives.md ^M[236]$
 tag docs/measurements/texture-caches.md ^M[23468]$
 # The record of the lowering from Lean's caches names the parity metrics it re-measured (M2, M3, M4, M6) and the one it could not run (M8).
 tag docs/measurements/lowering-caches.md ^M[23468]$
+# The input-method record names the parity metrics it re-measured (M1, M3, M6).
+tag docs/measurements/inline-ime.md ^M[136]$
 tag docs/measurements/elaboration-parity.md ^M11$
 tag docs/design/vscode-parity.md ^M\d{1,2}$
 tag docs/design/lean-features.md ^M7$
@@ -130,11 +132,13 @@ tag docs/design/scrolling.md ^M2$
 tag docs/design/split-view-layout.md ^M1$
 # The live-resize note names the parity metric of its live frames' rate (M1).
 tag docs/design/live-resize.md ^M1$
-tag docs/PURITY.md ^([Mm]\d{1,2}|tp60)$
+tag docs/PURITY.md ^([Mm]\d{1,2}|tp60|m8m9)$
+# The manual's Non-Lean chapter is generated from the ledger of docs/PURITY.md and names the same metrics.
+tag manual/Manual/NonLean.lean ^M\d{1,2}$
 tag scripts/parity.sh ^([Mm]\d{1,2}|c5)$
 tag scripts/accept.sh ^M\d$
 tag scripts/trace-stats.py ^M\d$
-tag tests/parity/* ^([Mm]\d{1,2}|c5|tp60)$
+tag tests/parity/* ^([Mm]\d{1,2}|c5|tp60|m8m9)$
 # The theme designer's neutral ladder and scroll-bar steps (S0..S6, K1..K3), shown in its tray.
 tag Ideil/UI/ThemeRules.lean ^[SK]\d$
 tag Ideil/UI/ThemeRecipe.lean ^S0$
@@ -229,6 +233,8 @@ tag Ideil/Project/ComparatorLayout.lean ^[LFJCSK][1-7]$
 tag Ideil/UI/ComparatorText.lean ^[LFJCSK][1-7]$
 tag LeanTests/AutoBlueprint.lean ^[LFJCSK][1-7]$
 tag LeanTests/BlueprintFreshness.lean ^[LFJCSK][1-7]$
+tag manual/Manual/Guide/Blueprint.lean ^L1$
+tag manual/Manual/Architecture/Sites.lean ^L1$
 tag tests/gui/app-flows.sh ^C3$
 tag docs/design/site-kernel-replay.md ^C3$
 # A colour value (hex RGB) in the Metal colour measurement's table.
@@ -237,6 +243,14 @@ tag docs/measurements/metal-colour.md ^b24b43$
 tag docs/measurements/metal-parity.md ^M[123469]$
 # The parity metrics of docs/measurements/vscode-parity.md, measured on the app drawn with Metal, and those not measured.
 tag docs/measurements/port-parity.md ^M\d{1,2}$
+# The planted tree of feature-coverage.py's run-by-a-runner self-test (made in a scratch folder).
+dangling scripts/feature-coverage.py ^(scripts/inner\.sh|tests/gui/(reached|orphan|from_pty|in_comment2?|in_echo|quoted|in_docstring|in_pycomment|by_name|unused_string)\.sh|tests/gui/flow_(reached|orphan)\.txt|tests/pty/test_[ab]\.py|docs/hand-tests/(display|none)\.md)$
+# An abbreviation of the Lean 4 input table (generated from vendor/vscode-lean4-abbreviations.json).
+tag Ideil/Lang/AbbrevTable.lean ^r1s$
+# A Base64 test vector: the encoding of "é".
+tag LeanTests/Unit.lean ^w6k$
+# The sweep's configurations: dark or light, at 1x scale.
+tag tests/gui/consistency_sweep.sh ^[dl]1x$
 # The toolchain's pins: a digest for each file of the pinned Lean toolchain, which the sealed build
 # checks before it runs any of them (one line a file, so the file is larger than the rule's limit).
 size scripts/toolchain-pins.txt ^scripts/toolchain-pins\.txt$

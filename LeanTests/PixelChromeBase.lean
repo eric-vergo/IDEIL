@@ -224,27 +224,30 @@ def timing (check : Check) : IO Unit := do
     let scr := render s s.cols s.rows
     let scr := PxFrame.screen s scr  -- the composed frame
     (scr, (IdeilGui.plan prev scr).size)
-  let t0 ← IO.monoMsNow
-  let s1 := s0.prepareFrame
-  let (scr1, n1) := frameOf s1 none
-  let t1 ← IO.monoMsNow
+  let ((s1, scr1, n1), first) ← LeanTests.Support.timeOfPure fun _ =>
+    let s1 := s0.prepareFrame
+    let (scr1, n1) := frameOf s1 none
+    (s1, scr1, n1)
   let (s2, _) := update s1 (.key (.char 'x'))
   -- the keystroke frame in CPU time, so a loaded machine does not fail it
   let ((s2, n2), kms, kwall) ← LeanTests.Support.timedPure fun _ =>
     let s2 := s2.prepareFrame
     (s2, (frameOf s2 (some scr1)).2)
   -- the status bar's own share: its ops 100 times on the same state
-  let t4 ← IO.monoNanosNow
-  let mut k := 0
-  for i in [0:100] do
-    k := k + (PxChrome.ops { s2 with message := toString i }).size
-  let t5 ← IO.monoNanosNow
-  IO.println s!"pixel chrome ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
-  IO.println
-      s!"GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} \
-            ops), keystroke frame {kms} ms CPU ({kwall} ms wall; {n2} ops, chrome \
-            {scr1.chrome.size})"
-  check "timing: 50k keystroke frame with the pixel status bar < 100 ms"
-      (kms < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{kms} ms CPU"
+  let (k, ops) ← LeanTests.Support.timeOf do
+    let mut k := 0
+    for i in [0:100] do
+      k := k + (PxChrome.ops { s2 with message := toString i }).size
+    return k
+  LeanTests.Support.say note!"pixel chrome ops: {(ops / 100).usText} µs per frame ({k / 100} ops)"
+  LeanTests.Support.say
+      note!"GUI frame (composed, all chrome in pixels), 50k lines: first frame {first.msText} ms \
+            ({n1} ops), keystroke frame {kms.msText} ms CPU ({kwall.msText} ms wall; {n2} ops, \
+            chrome {scr1.chrome.size})"
+  LeanTests.Support.boundCheck check
+      "timing: 50k keystroke frame with the pixel status bar < 100 ms" kms (.ofMs 100)
+    note!"CPU time; {kwall.msText} ms wall" (strict := true)
+  check "timing: the 50k keystroke frame draws its ops and the pixel chrome"
+    (n2 > 0 && scr1.chrome.size > 5) s!"{n2} ops, chrome {scr1.chrome.size}"
 
 end PixelChromeBase

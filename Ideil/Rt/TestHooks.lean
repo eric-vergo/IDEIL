@@ -147,6 +147,10 @@ inductive Hook where
   | faultHangMs
   /-- A file whose number the supervised engine's watchdog reads as its worker's memory in MB. -/
   | workerRssFake
+  /-- 16 lowercase hex digits: the host id of this process's recovery copies
+  (`Ideil.Project.Recovery.hostId`) instead of the one made from the machine's hardware UUID, so a
+  suite can stage a second computer on one settings folder. -/
+  | hostId
   /-- The least time in milliseconds between two periodic rounds of questions about the inputs of
   the part `packages` (`EngineBridge.askInputs`). It stands in for the long interval of a project
   with many packages, for the terminal tests of the two parts with a small project. -/
@@ -166,7 +170,7 @@ def Hook.all : Array Hook :=
     .siteConLeche, .siteConRon, .siteKernelChecker, .trust, .toolchain, .guiNoDialogs,
     .webTestUrl, .webExternal, .docsBase,
     .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog, .fault,
-    .faultHangMs, .workerRssFake, .inputsPackagesFloorMs, .inputsCostFloor]
+    .faultHangMs, .workerRssFake, .hostId, .inputsPackagesFloorMs, .inputsCostFloor]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

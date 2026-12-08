@@ -110,8 +110,8 @@ table: "Reading accept.sh" below).
   runner's idle-CPU row then fail with that reason.
 - **Scripted runs need no lock.** `gui-drive.sh`, `reference-shots.sh`, `golden.sh` and `docs-shots.sh` start
   the app with `IDEIL_GUI_BACKGROUND=1` (`c/ideil_gui_bg.m`): it never becomes the active or frontmost
-  application (NSApplication's activation methods do nothing, the policy is Prohibited: no Dock tile, no
-  menu bar), every window is transparent, click-through and parked at x, y < -20000 before it is
+  application (NSApplication's activation methods do nothing, AppKit's own front requests are dropped
+  before they reach the window server, the policy is Prohibited: no Dock tile, no menu bar), every window is transparent, click-through and parked at x, y < -20000 before it is
   ordered in, the general pasteboard is a private one, App Nap is held off. The scripted steps, shots
   (the offscreen frame), probes, web tabs (WKWebView snapshots) and the in-process servers work as in a
   visible window: every golden 0 px, the same expects and probes. So scripted runs from any number of
@@ -123,8 +123,14 @@ table: "Reading accept.sh" below).
   min(8, cores / 3)) through `scripts/par.py`, which ends each job's process group with the job; every
   job also takes one of the **machine-wide test slots** (`IDEIL_TEST_SLOTS`, default cores / 2; an
   `flock` on `/tmp/ideil-test-slots/slot-<k>`, shared by every runner of every worktree). A flow, test,
-  lane or check that fails while others run is run once more alone and named on a `retried alone` line
-  (it passes only when that run passes; in `qa.sh`'s summary `ok(retried)`); every job has its own temp
+  lane or check that fails while others run is run once more alone (`scripts/retry_rule.py`, one rule for
+  every runner). When that run passes, the result is **RETRIED**, a counted pass, only if the check is
+  marked timing-bound in `scripts/timing-bound.txt` (it asserts only a time, CPU or memory bound; each
+  row says the quantity) and its first run ended with the runner's "checks failed" status (never after a
+  crash, a signal or a timeout); any other check is **FLAKY**, which is not a pass: the stage and the run end non-green,
+  the first run's log is kept as `<name>.first.log` and named. A retry that fails again is FAIL. The
+  lines: `<runner>: RETRIED: <check> (timing-bound: …; first log …)`, `<runner>: FLAKY: <check> (…)`;
+  `qa.sh`'s summary `<stage>=RETRIED(…)` or `<stage>=FLAKY(…)` and `QA PASS (…; retried: …)`; every job has its own temp
   dirs, config, work dir and shot names, one log (`<out>/logs/<flow>.log`,
   `.lake/engine-test-out/par/<lane>.log`, `<log-dir>/shard-<k>.log`). `--serial` (and
   `gui-smoke.sh --foreground`, `qa.sh --serial`, `tests/engine/run.sh --serial`,
@@ -159,7 +165,7 @@ never turn it on or off, they honour it.
 
 ```
 bash scripts/watch.sh on                  # watch gui-smoke (the default)
-bash scripts/watch.sh on --suite app-flows      # or gui-regress, golden, docs-shots, t1b
+bash scripts/watch.sh on --suite app-flows      # or gui-regress, golden, docs-shots
 bash scripts/watch.sh off
 bash scripts/watch.sh status              # on/off, suite, since, the watch slot, the last 5 watched runs
 ```
@@ -179,7 +185,8 @@ bash scripts/watch.sh status              # on/off, suite, since, the watch slot
   is held or another runner waits for it, that flow runs hidden instead (`watch: <flow> runs hidden
   (…)`).
 - **Results**: as a hidden run (same flows, checks, logs, summary); a flow that fails watched runs once
-  more hidden (`retried hidden`); `accept.sh`'s row starts with `(watched)`.
+  more hidden under the same retry rule (RETRIED only when it is timing-bound, else FLAKY);
+  `accept.sh`'s row starts with `(watched)`.
 - **Cost**: a watched gui-smoke is serial, so it takes many times as long as a hidden one, and
   `accept.sh`'s phase 2 waits for it; a watched golden run costs about what a hidden one does.
 
@@ -197,13 +204,15 @@ ACCEPT FAIL (1 of 15 checks not passed: 0 failed (), 1 skipped (bundle-test))
 ```
 
 One row per check: `result` PASS, FAIL or SKIPPED (a check the run cannot make, with its reason in the
-summary: never a silent pass), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
+summary: never a silent pass), RETRIED (a timing-bound check that failed beside the others and passed
+alone: a pass, counted on the last line), FLAKY (any other check that passed only alone: not a pass,
+its first log named), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
 `dumps` the new crash dumps that appeared while it ran (the `crashdump` row: the run's total, which fails
 the run); the summary is the check's own result line (`QA PASS …`, `Ran N tests …`, `engine tests: N
 passed …`, `gui-smoke: PASS …`, `native view: N passed, 0 failed`, …) and the next line its log. A FAIL row: open that log (each suite names
-the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` only
+the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` (with `; k retried (…)`) only
 when every check passed; otherwise `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped
-(…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test
+(…), Y flaky (…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test
 hand-over on made-up rows, without running a check.
 
 ## Isolation: a scratch HOME for every run
@@ -217,7 +226,17 @@ The design is in `docs/design/testing.md`.
    `scripts/home-isolate.sh` after `crashpad-off.sh` (Python suites: `scripts/home_isolate.py`):
    `HOME` and `CFFIXED_USER_HOME` are a fresh `/tmp/ideil-home.<random>`, with `ELAN_HOME`, `PATH`,
    `PYTHONUSERBASE` and the Playwright browsers still the real ones and `IDEIL_REAL_HOME` the real
-   home. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line
+   home. The home records its holder (`.ideil-home-holder`: the shell's pid and its start time; and
+   `.ideil-home-group`, its process group when it leads one) and is removed when that shell exits, unless
+   a process it started still runs or a running process's environment names the home (an EXIT trap, set
+   when the shell has none; a script that sets its own replaces it). No run removes another run's home:
+   `python3 -I scripts/home_isolate.py sweep`, which `qa.sh` and `accept.sh` run first, removes only homes
+   whose holder is gone (the pid not running, or running with another start time) and that no running
+   process may still use (its environment names the home, or it is in the holder's recorded group), and
+   keeps every home whose holder cannot be told (no record, an empty or unreadable one); `--root DIR` points it at a
+   private folder (its self-test does; never test it on the shared `/tmp` while other runs are live).
+   It can be sourced from bash or zsh; in a shell where it cannot find its own folder it prints an error
+   and returns 1 before it changes anything. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line
    too; a one-off launch by hand: `source scripts/home-isolate.sh` in that shell first, with the
    isolation variables on the command line of that launch. Never run a bare `lean`, `lake` or `elan`
    under a scratch HOME (so nothing is downloaded): use the toolchain's own `lake` by its full path.
@@ -428,9 +447,8 @@ named targets instead (below): the chrome is not on the cell grid.
 ## Scripted: `IDEIL_GUI_SCRIPT` and `scripts/gui-drive.sh`
 
 ```
-bash scripts/gui-drive.sh tests/gui/qa_smoke.txt tests/fixtures/ok.lean
-shot: /tmp/ideil-gui-drive.<checkout>/qa_smoke_palette.png
-shot: /tmp/ideil-gui-drive.<checkout>/qa_smoke.png
+bash scripts/gui-drive.sh tests/gui/dialog_shot.txt tests/fixtures/ok.lean
+shot: /tmp/ideil-gui-drive.<checkout>/dialog_shot.png
 gui-drive: exit 0
 ```
 
@@ -439,11 +457,26 @@ than the checkout's (`scripts/fresh-binary.sh`: Lake's trace for a build's binar
 content of a fresh build, compared by normalised hash, so an identical copy passes whatever its time;
 `GUI_DRIVE_STALE_OK=1` runs an older one on purpose), runs it as a background instance
 (`IDEIL_GUI_BACKGROUND=1`, no lock needed; `GUI_FOREGROUND=1` for a visible window), copies the files
-into a temp dir (the app edits them; that dir also holds `gui.log`, the app's stderr, so the file tree
-shows `gui.log` then the files), runs the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`,
+into a temp dir (the app edits them; it is the app's workspace, so nothing of the runner is in it: the
+app's stderr `gui.log` and the timeout marker go to the sibling folder `<work>.run`, `GUI_DRIVE_RUN`
+names another; a caller reads `<work>.run/gui.log`), runs the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`,
 `IDEIL_RECENT=off`, `IDEIL_GUI_NO_DIALOGS=1` (no native file panels) and `IDEIL_SESSION=off`, prints every
 PNG the script's `shot` steps wrote and exits with the app's code (124 after `GUI_DRIVE_TIMEOUT`, default
-120 s). Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`; the
+120 s). A run passes only when every `expect` step of its script ran: the app logs `expect ok` for each
+that held, so when it exits 0 with fewer (a step closed it before the rest), `gui-drive.sh` prints
+`gui-drive: FAIL (the app exited 0 after <n> of <m> expects; …)`, one `  not run: <step>` line for each
+expect that did not run, and exits 4. Every runner of scripted flows (`tests/gui/app-flows.sh`,
+`scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow. A flow may end
+with the app's exit: when its last step ends the app (the `quit`, or a key that quits) and every expect
+ran, the run passes (the flow `quit-save-all`, `tests/gui/quit_save_all.txt`, whose last step is the Enter
+that saves all and quits, and whose runner then reads the files on disk). The flow
+`search` (`tests/gui/search_in_files.txt`) reads the disk after Cancel and after Replace (`expect
+filecount`), and `tests/gui/app-flows.sh` reads it again after the app ends. A flow whose check depends
+on another process's write (an opener started by the app) waits for that write with `expect filecount`,
+never for the app's message (the flows `gate` and `mailto`, whose opener writes a second late on
+purpose).
+`bash scripts/gui-drive.sh --selftest` runs `tests/gui/quit_before_expects.txt`, whose app closes before
+its last two expects, and passes only when that run fails so. Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`; the
 app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
 `GUI_DRIVE_NOFILE=1` launches with no file argument (no `scratch.lean`); `GUI_DRIVE_WORK=<dir>` copies
 the files into (and keeps) that directory instead of a fresh temp one, so two runs can share it (session
@@ -468,6 +501,12 @@ key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter,
                              and s- is Cmd, so C-- is Go Back and C-2 tab 2 on macOS, s-- zooms out,
                              s-2 focuses the second group
 type <text>                  the rest of the line as character events (\alpha stays literal)
+compose <start> <len> [<text>]
+                             the input method's composition is the rest of the line, code points
+                             start..start+len selected (no text: the composition ends)
+compose-over <k> <start> <len> [<text>]
+                             as compose, in the place of the k code points before the caret (the
+                             letter that press-and-hold marks, the text that a reconversion marks)
 mouse press|release|click|drag|wheel|hwheel @<target> [by <dx> <dy>] [left|right|middle] [count]
                              at a named target (below), optionally an offset in points from its
                              centre; press with count n is n presses with releases between (double /
@@ -488,7 +527,9 @@ resize <w> <h> pt            the window in points
 shot <png>                   PNG of the window content, taken at the end of a frame
 masks <n> <w> <h>            store n formula masks of w × h pixels (the mask store's tests)
 quit                         press the close button; a dirty buffer asks and the driver confirms with
-                             Ctrl-Q, again every 30 frames while the question stays, at most 10 times
+                             the question's Discard (Tab, Enter: the `quit-discard` probe), again every
+                             30 frames while the question stays, at most 10 times
+close                        press the close button once and answer nothing (a quit question stays)
 ```
 
 The cell forms `mouse <kind> <col> <row>` and `move <col> <row>` parse, but no flow may use them:
@@ -502,8 +543,8 @@ PNG shows the effect of every step before it. A parse error makes the app exit 1
 quits after that many milliseconds; `IDEIL_GUI_SHOT_CANVAS=1` makes every shot the canvas texture alone
 (cells only: no pane lines, tab boxes or cursor).
 
-`scripts/gui-smoke.sh [out-dir]` runs `tests/gui/qa_smoke.txt` on `ok.lean` this way and prints the shot
-paths, then the per-feature flows (`--list` names them). The command bar's `≡` opens the whole menu
+`scripts/gui-smoke.sh [out-dir]` runs `tests/gui/qa_smoke.txt` on `ok.lean` this way (with a copy of
+`nav.lean` in its work folder for the second tab) and prints the shot paths, then the per-feature flows (`--list` names them). The command bar's `≡` opens the whole menu
 tree as a two-level menu, so a mouse-only flow can reach any menu command without the `menu` step too;
 a right press on the status bar opens the panel menu (Problems … Scratchpad, Key Reference)
 (`tests/gui/menus_mouse.txt`).
@@ -553,6 +594,10 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
 - **Modifier chords need the modifiers on the key event.** The native view reads each key event's own
   modifier flags; `mac-drive.sh key` posts Quartz events that hold the modifiers for 60 ms around the
   key, so the key event carries them.
+- **The native suite depends on the keyboard layout.** Posted key events carry no characters, so
+  AppKit fills them from the machine's current input source. `bash tests/gui/native_view.sh` checks
+  with that layout (the check that no key of the map is withdrawn gives `§` for key code 10 on
+  some layouts), so a failure on another machine can be the layout.
 - **Focus.** Real input goes to the frontmost app. Run `activate` before input, and do not touch the
   machine while it runs. Other IDEiL windows (and `bundle-app.sh --test`, which opens two app
   instances) can take focus: `IDEIL_PID` names the one under test. Background instances never take
@@ -627,7 +672,14 @@ web <id> <verb> [arg]               act in web tab <id>'s page: click <css>, cli
                                     detached window's strip buttons / close button); click and
                                     clicktext send IDEiL a press in the page first (the user's
                                     hand: a `lean:` link or a link to another site acts only after
-                                    one, Ideil.UI.WebGate), eval sends none (a page script)
+                                    one, Ideil.UI.WebGate), eval sends none (a page script);
+                                    hit out|in|hole|under: an old press made current without its
+                                    dispatch, then hitTest: calls on the page's host view, as
+                                    AppKit makes them outside a click (hole: the first call in a
+                                    hole of an overlay, then the hole gone; under: the host moved
+                                    under a press outside it); a `focus` line comes only for a
+                                    press at the point of the first call that asks about it, one
+                                    time, never for a press current when the host was placed
 web <id> flood <n> <link>           test build only: queue in one native call `n` lines a page can
                                     cause in bulk, then a press in the page and a jump to <link>
                                     (`ideil_gui_webview_flood`, `Driver.flood`): the web gate's
@@ -643,7 +695,7 @@ the formulas laid out and rejected, and the ones drawn in the frame), `masks` (`
 refused R within caps`: the formula mask store), `store` (`ops N pool B dropped D cut C`: the frame's
 pixel-chrome store, ops dropped for want of room, formulas left out), `themeslot` (the theme designer's
 selection, as its probe line names it), `target <name>`, `filecount <path|$VAR> <text>`, `log <text>` (a
-web event line seen), `webholes <id>` (the holes web view `id`'s mask was last given), `page <id> url|title|scrolly|win|findcount`, `page <id> text <css>`, `count <css>`,
+web event line seen), `logcount <text>` (how many of them), `webholes <id>` (the holes web view `id`'s mask was last given), `page <id> url|title|scrolly|win|findcount`, `page <id> text <css>`, `count <css>`,
 `attr <name> <css>`, `js <expr>`. `expect` reads the frame after the steps before it (it waits for a
 frame without injected events), so most `wait` guesses can go: write `menu Blueprint Open` then `expect
 20000 page 1 title = …`.
@@ -674,8 +726,8 @@ is a path with a slash: the runner refuses a flow's name in that place, exit 2):
 - `figures`, `figurepage` (`web_figures`, `web_figurepage`: PILean's example blueprint, from the checkout
   `APP_FLOWS_PILEAN`, default `/tmp/ideil-pilean-example`, at the revision the root manifest pins for
   `pilean` with its example's site generator built; `tests/gui/pilean-example.sh <dir> <PILean clone>
-  [<packages>]` makes it offline; the flows fail and print that command when the checkout is missing, at
-  another revision or not built by it);
+  [<packages>]` makes it offline; when the checkout is missing the flows are skipped with a SKIP line that
+  prints that command; they fail and print it when the checkout is at another revision or not built by it);
 - `books`, `library` (`library_local`, with `IDEIL_TRASH=off`: Remove's button is Delete), `codesite`
   (`web_codesite`, a generated site, its Comparator challenge left out);
 - `docs` (not in the default list: the built manual and books in web tabs under the policy;

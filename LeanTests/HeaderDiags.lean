@@ -32,31 +32,33 @@ def run (check : Check) : IO Unit := do
   let path : System.FilePath := "/tmp/ideil-header-diags.lean"
   let withImport (n : Nat) := s!"import Lean.Data.RBMap\n\ndef x : Nat := {n}\n"
   eng.openDoc path (withImport 1)
-  let _ ← eng.waitIdle 120000
+  -- (each wait's outcome is in the check after it: a wait that ended at its limit fails it)
+  let idle1 ← eng.waitIdle 120000
   let d0 ← eng.diagnostics
   check "header diagnostics: the deprecated import's warning after the first check"
-    ((headerWarnings d0).size == 1) s!"{repr d0}"
+    (idle1 && (headerWarnings d0).size == 1) s!"{repr d0}"
   eng.update 1 (withImport 2)
-  let _ ← eng.waitIdle 120000
+  let idle2 ← eng.waitIdle 120000
   let d1 ← eng.diagnostics
   check "header diagnostics: it stays after an edit below the header"
-    ((headerWarnings d1).size == 1 && d1.size == d0.size) s!"{repr d1}"
+    (idle2 && (headerWarnings d1).size == 1 && d1.size == d0.size) s!"{repr d1}"
   eng.update 2 (withImport 3)
-  let _ ← eng.waitIdle 120000
+  let idle3 ← eng.waitIdle 120000
   let d2 ← eng.diagnostics
-  check "header diagnostics: and after a second edit, once" ((headerWarnings d2).size == 1)
-    s!"{repr d2}"
+  check "header diagnostics: and after a second edit, once"
+    (idle3 && (headerWarnings d2).size == 1) s!"{repr d2}"
   eng.update 3 "\ndef x : Nat := 3\n"
-  let _ ← eng.waitIdle 120000
+  let idle4 ← eng.waitIdle 120000
   let d3 ← eng.diagnostics
-  check "header diagnostics: gone with the import" ((headerWarnings d3).isEmpty) s!"{repr d3}"
+  check "header diagnostics: gone with the import" (idle4 && (headerWarnings d3).isEmpty)
+    s!"{repr d3}"
   eng.update 4 (withImport 4)
-  let _ ← eng.waitIdle 120000
+  let idle5 ← eng.waitIdle 120000
   eng.update 5 (withImport 5)
-  let _ ← eng.waitIdle 120000
+  let idle6 ← eng.waitIdle 120000
   let d5 ← eng.diagnostics
   check "header diagnostics: back with the import, and kept across the next edit"
-    ((headerWarnings d5).size == 1) s!"{repr d5}"
+    (idle5 && idle6 && (headerWarnings d5).size == 1) s!"{repr d5}"
   eng.shutdown
 
 end LeanTests.HeaderDiags

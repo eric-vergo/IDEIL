@@ -24,7 +24,8 @@
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
 #      two launches of the test bundle, product-launch (the product with every hook set: none honoured,
 #      quit by pid), mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
-#      are reused from 2), idle-cpu, flicker (tests/gui/flicker_check.sh: real drags of the product's
+#      are reused from 2), idle-cpu, pace (tests/gui/pace_check.sh: the display link's pace of a hidden
+#      instance, under the timing lock), flicker (tests/gui/flicker_check.sh: real drags of the product's
 #      window edge recorded and measured; SKIPPED with the reason without a display or the Screen
 #      Recording permission): the checks that activate an app or need its visible window;
 #   4. the crash-dump check of the whole run, and the home guard (scripts/home_guard.py): the real
@@ -36,7 +37,8 @@
 # wanted check ran and passed.
 # The user's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
 # its row then starts with `(watched)` (or `(watch slot busy: hidden)`), and a retry of a failed check here
-# runs hidden (IDEIL_WATCH=off).
+# runs hidden (IDEIL_WATCH=off). A check that failed runs once more alone (scripts/retry_rule.py): its row is
+# RETRIED, a counted pass, only when scripts/timing-bound.txt marks it, and FLAKY, not a pass, otherwise.
 # A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,
 # binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
 # Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...] | --selftest
@@ -45,7 +47,7 @@
 #             packages)
 #   --no-engine  leave out tests/engine/run.sh
 #   --only    run just these checks (names as in the table); the checks that run on the bundles (product-static,
-#             provenance, verify-build, product-launch, menu-check, mac-locked, idle-cpu, flicker) need docs-bundle
+#             provenance, verify-build, product-launch, menu-check, mac-locked, idle-cpu, pace, flicker) need docs-bundle
 #             in the same selection, or the run stops up front with status 2
 #   --selftest  the rows of skipped checks and the last line, on made-up rows, and the stop when the pinned
 #             toolchain is missing (runs no check)
@@ -83,7 +85,7 @@ row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_
 # want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
 want() {
   [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
-  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|flicker|parity|product-static|product-launch|provenance|verify-build) [ "$mac" = 1 ] ;; *) return 0 ;; esac
+  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|pace|flicker|parity|product-static|product-launch|provenance|verify-build) [ "$mac" = 1 ] ;; *) return 0 ;; esac
 }
 # skip <why> <check...>: a SKIPPED row, with the reason, for each check this run wants but cannot run.
 skip() {
@@ -93,7 +95,7 @@ skip() {
 }
 # The checks that need a bundle of this tree (docs-bundle's), and the locked tail's.
 BUNDLE_CHECKS=(product-static provenance verify-build)
-TAIL_CHECKS=(bundle-test product-launch menu-check mac-locked idle-cpu flicker)
+TAIL_CHECKS=(bundle-test product-launch menu-check mac-locked idle-cpu pace flicker)
 # only_needs_bundles: with --only, name the wanted checks that run on the bundles docs-bundle builds (the product and
 # test bundles in dist/) when docs-bundle is not in the selection; prints them space-separated, nothing when none.
 # The bundle test builds its own test bundle and is not one of them.
@@ -117,14 +119,18 @@ check_only_bundles() {
   echo "accept: add it to the selection (--only docs-bundle,$sel); a bundle left in dist/ by an earlier run is not reused, as nothing shows it matches this tree" >&2
   return 2
 }
-# verdict: the last line; a SKIPPED row counts as not passed. Exit status 0 only for ACCEPT PASS.
+# verdict: the last line; a SKIPPED or FLAKY row counts as not passed, a RETRIED row (a timing-bound check that
+# passed alone, scripts/retry_rule.py) as passed and counted. Exit status 0 only for ACCEPT PASS.
 verdict() {
-  local f=() k=() i
+  local f=() k=() y=() r=() i
   for i in "${!NAMES[@]}"; do
-    case "${RES[$i]}" in FAIL) f+=("${NAMES[$i]}") ;; SKIPPED) k+=("${NAMES[$i]}") ;; esac
+    case "${RES[$i]}" in FAIL) f+=("${NAMES[$i]}") ;; SKIPPED) k+=("${NAMES[$i]}") ;; FLAKY) y+=("${NAMES[$i]}") ;;
+      RETRIED) r+=("${NAMES[$i]}") ;; esac
   done
-  if [ ${#f[@]} -eq 0 ] && [ ${#k[@]} -eq 0 ]; then echo "ACCEPT PASS (${#NAMES[@]} checks)"; return 0; fi
-  echo "ACCEPT FAIL ($(( ${#f[@]} + ${#k[@]} )) of ${#NAMES[@]} checks not passed: ${#f[@]} failed${f[*]:+ (${f[*]})}, ${#k[@]} skipped${k[*]:+ (${k[*]})})"
+  local rn=""; [ ${#r[@]} -gt 0 ] && rn="; ${#r[@]} retried (${r[*]})"
+  if [ ${#f[@]} -eq 0 ] && [ ${#k[@]} -eq 0 ] && [ ${#y[@]} -eq 0 ]; then echo "ACCEPT PASS (${#NAMES[@]} checks$rn)"; return 0; fi
+  local yn=""; [ ${#y[@]} -gt 0 ] && yn=", ${#y[@]} flaky (${y[*]})"
+  echo "ACCEPT FAIL ($(( ${#f[@]} + ${#k[@]} + ${#y[@]} )) of ${#NAMES[@]} checks not passed: ${#f[@]} failed${f[*]:+ (${f[*]})}, ${#k[@]} skipped${k[*]:+ (${k[*]})}$yn$rn)"
   return 1
 }
 # handover: set `bl`, `bt` and `given`, the shell text that hands mac-smoke this run's gui-smoke and bundle
@@ -152,11 +158,16 @@ accept_selftest() {
   }
   row build PASS 1 "" - 0 0; row qa PASS 1 "" - 0 0
   expect_verdict "all passed" 0 "ACCEPT PASS (2 checks)"
+  # a timing-bound check that passed alone is a counted pass; any other check that passed only alone is FLAKY
+  row build PASS 1 "" - 0 0; row idle-cpu RETRIED 1 "" - 0 0
+  expect_verdict "retried" 0 "ACCEPT PASS (2 checks; 1 retried (idle-cpu))"
+  row build PASS 1 "" - 0 0; row gui-smoke FLAKY 1 "" - 0 0; row idle-cpu RETRIED 1 "" - 0 0
+  expect_verdict "flaky" 1 "ACCEPT FAIL (1 of 3 checks not passed: 0 failed, 0 skipped, 1 flaky (gui-smoke); 1 retried (idle-cpu))"
   row build PASS 1 "" - 0 0; row docs-bundle FAIL 1 "" - 0 0
   skip "docs-bundle failed: no bundle of this tree" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"
-  [ "${#NAMES[@]}" = 11 ] && [ "${NOTE[2]}" = "(docs-bundle failed: no bundle of this tree)" ] \
-    || { echo "accept selftest: docs-bundle failed: ${#NAMES[@]} rows (${NAMES[*]}), want 11"; bad=1; }
-  expect_verdict "docs-bundle failed" 1 "ACCEPT FAIL (10 of 11 checks not passed: 1 failed (docs-bundle), 9 skipped (product-static provenance verify-build bundle-test product-launch menu-check mac-locked idle-cpu flicker))"
+  [ "${#NAMES[@]}" = 12 ] && [ "${NOTE[2]}" = "(docs-bundle failed: no bundle of this tree)" ] \
+    || { echo "accept selftest: docs-bundle failed: ${#NAMES[@]} rows (${NAMES[*]}), want 12"; bad=1; }
+  expect_verdict "docs-bundle failed" 1 "ACCEPT FAIL (11 of 12 checks not passed: 1 failed (docs-bundle), 10 skipped (product-static provenance verify-build bundle-test product-launch menu-check mac-locked idle-cpu pace flicker))"
   # the flicker check without a display or the Screen Recording permission: its reason in a SKIPPED row
   row build PASS 1 "" - 0 0; skip "no Screen Recording permission for this terminal" flicker
   expect_verdict "flicker unable" 1 "ACCEPT FAIL (1 of 2 checks not passed: 0 failed, 1 skipped (flicker))"
@@ -212,6 +223,8 @@ jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_co
 [ "$serial" = 1 ] && jobs=1
 export IDEIL_TEST_JOBS="$jobs"
 stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln -sfn "$stamp" "$root/.lake/accept/latest"
+# the scratch homes of earlier runs whose holder is gone (never a live run's, never one without an holder record)
+python3 -I scripts/home_isolate.py sweep >"$L/home-sweep.log" 2>&1
 now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
 START=$(now)
 bash scripts/crashdump-check.sh snapshot "$L/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$root"
@@ -229,11 +242,11 @@ reused() {
 summary() {
   local pat
   case "$1" in
-    qa) pat='^QA (PASS|FAIL)' ;; pty) pat='^(Ran [0-9]+ tests|OK|FAILED|pty: retried)' ;; engine) pat='^engine(:| tests:)' ;;
-    docs-bundle) pat='^(docs-build:|bundle-app:)' ;; gui-smoke) pat='^gui-smoke: (PASS|FAIL)' ;;
-    gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
+    qa) pat='^QA (PASS|FAIL)' ;; pty) pat='^(Ran [0-9]+ tests|OK|FAILED|pty: (RETRIED|FLAKY))' ;; engine) pat='^engine(:| tests:)' ;;
+    docs-bundle) pat='^(docs-build:|bundle-app:)' ;; gui-smoke) pat='^gui-smoke: (PASS|FAIL|FLAKY)' ;;
+    gui-regress) pat='^gui-regress: (PASS|FAIL|FLAKY)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
-    idle-cpu) pat='^idle-cpu: ' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
+    idle-cpu) pat='^idle-cpu: ' ;; pace) pat='^pace-check: (PASS|FAIL|SKIP)' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
     native-view) pat='^native view: [0-9]+ passed' ;;
     trust-marker|trust-fsmonitor) pat='^app-flows: (PASS|FAIL)' ;;
     codesite) pat='^app-flows: (PASS|FAIL|codesite .* SKIP)' ;;
@@ -300,18 +313,11 @@ if [ "$built" = 1 ]; then
     pj=(python3 -I scripts/par.py --logs "$P" --title accept --first pty,engine,gui-smoke,mac-free,qa --no-slot qa,pty,engine,gui-smoke,gui-regress)
     [ "$serial" = 1 ] && pj+=(--serial)
     IDEIL_QA_LOG_DIR="$L/qa" "${pj[@]}" "$J" >"$P/par.out" 2>&1
-    # a check that failed while the others ran: once more, alone (timing checks are load-sensitive); it
-    # passes only when that run passes, and its row says so
+    # a check that failed while the others ran: once more, alone and hidden (scripts/retry_rule.py); its row is
+    # RETRIED (a counted pass) only when scripts/timing-bound.txt marks it, FLAKY (not a pass) otherwise
     if [ "$serial" = 0 ]; then
-      for c in "${free[@]}"; do
-        [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$P/summary.tsv")" = ok ] && continue
-        echo "accept: $c failed while the others ran; once more, alone (first log $P/$c.log)"
-        mv "$P/$c.log" "$P/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$J")"; t=$(now)
-        if IDEIL_WATCH=off IDEIL_QA_LOG_DIR="$L/qa" bash -c "$cmd" >"$P/$c.log" 2>&1; then
-          RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
-          awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$P/summary.tsv" >"$P/summary.tmp" && mv "$P/summary.tmp" "$P/summary.tsv"
-        fi
-      done
+      IDEIL_WATCH=off IDEIL_QA_LOG_DIR="$L/qa" python3 -I scripts/retry_rule.py rerun --runner accept --jobs "$J" --logs "$P" >"$P/retry.out" 2>&1
+      cat "$P/retry.out"
     fi
   fi
 else
@@ -324,10 +330,13 @@ add_rows() {
     local st secs log ta tb
     st="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$d/summary.tsv")"; secs="$(awk -F'\t' -v f="$c" '$1 == f { print $3 }' "$d/summary.tsv")"
     log="$d/$c.log"; tb="$(stat -f %m "$log" 2>/dev/null || echo 0)"; ta="$(python3 -c "print($tb - ${secs:-0})")"
-    local again=""; case " ${RETRIED:-} " in *" $c "*) again="retried (failed once under load: $d/$c.first.log); " ;; esac
-    if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$(watchnote "$log")$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
+    if [ "$st" = ok ] || [ "$st" = RETRIED ]; then
+      local again=""; [ "$st" = RETRIED ] && again="timing-bound, passed alone (first log $d/$c.first.log); "
+      row "$c" "$([ "$st" = RETRIED ] && echo RETRIED || echo PASS)" "${secs%.*}" "$(watchnote "$log")$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
       if [ "$c" = bundle-test ]; then bash scripts/tree-stamp.sh write "accept-$c" "$log"  # its key has the bundle
       else IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write "accept-$c" "$log"; fi
+    elif [ "$st" = FLAKY ]; then
+      row "$c" FLAKY "${secs%.*}" "failed, then passed alone (first log $d/$c.first.log); $(summary "$c" "$log")" "$log" "$ta" "$tb"
     else row "$c" "FAIL" "${secs%.*}" "$(watchnote "$log")$(summary "$c" "$log")" "$log" "$ta" "$tb"; fi
   done
 }
@@ -337,7 +346,7 @@ add_rows() {
 # after the lock-free checks so their load is not in the figures; it takes the machine-wide timing lock itself
 if [ "$built" = 1 ] && want parity && ! reused parity; then
   ta=$(now)
-  if PARITY_OWNER=accept bash scripts/parity.sh --gate --only feel,launch,big --out "$L/parity" >"$L/parity.log" 2>&1; then pr=PASS; else pr=FAIL; fi
+  if PARITY_HOLDER=accept bash scripts/parity.sh --gate --only feel,launch,big --out "$L/parity" >"$L/parity.log" 2>&1; then pr=PASS; else pr=FAIL; fi
   row parity "$pr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary parity "$L/parity.log")" "$L/parity.log" "$ta" "$(now)"
   [ "$pr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-parity "$L/parity.log"
 fi
@@ -430,6 +439,7 @@ if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
   handover
   tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
   tjob idle-cpu "bash tests/gui/idle_cpu.sh"
+  tjob pace "bash tests/gui/pace_check.sh"  # the display link's pace (hidden; SKIP above half the cores' load)
   # the resize flicker on the product: real drags recorded on the display (it needs the display and
   # the Screen Recording permission; without them a SKIPPED row says which)
   if want flicker && ! reused flicker; then
@@ -443,16 +453,12 @@ if [ ${#tail[@]} -gt 0 ]; then
   echo "accept: locked tail under the GUI lock: ${tail[*]} ($(bash scripts/gui-lock.sh status | sed 's/^gui-lock: //'))"
   # the wait is measured by gui-lock.sh around taking the lock (--waited), for the tail and each retry
   bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" --waited "$TL/waited.tail" python3 -I scripts/par.py --serial --no-slot '*' --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
-  # a locked check that failed: once more, under the lock again (load-sensitive AX timings), reported
-  for c in "${tail[@]}"; do
-    [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TL/summary.tsv")" = ok ] && continue
-    echo "accept: $c failed in the locked tail; once more (first log $TL/$c.first.log)"
-    mv "$TL/$c.log" "$TL/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TJ")"; t=$(now)
-    if bash scripts/gui-lock.sh run --why "accept.sh: $c once more ($root)" --waited "$TL/waited.$c" bash -c "$cmd" >"$TL/$c.log" 2>&1; then
-      RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
-      awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$TL/summary.tsv" >"$TL/summary.tmp" && mv "$TL/summary.tmp" "$TL/summary.tsv"
-    fi
-  done
+  # a locked check that failed: once more, under the lock again (scripts/retry_rule.py): RETRIED only when
+  # scripts/timing-bound.txt marks it (idle-cpu, flicker), FLAKY otherwise
+  python3 -I scripts/retry_rule.py rerun --runner accept --jobs "$TJ" --logs "$TL" \
+    --prefix "bash scripts/gui-lock.sh run --why $(printf %q "accept.sh: a check once more ($root)") --waited $(printf %q "$TL/waited.retry")" \
+    >"$TL/retry.out" 2>&1
+  cat "$TL/retry.out"
   sum="$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$TL/summary.tsv" 2>/dev/null)"
   lockheld="$(python3 -c "print(round($sum))")"
   lockwait="$(cat "$TL"/waited.* 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')"

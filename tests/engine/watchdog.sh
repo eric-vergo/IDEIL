@@ -6,7 +6,7 @@
 #      here is ideil-engine-hooks, $hbin, its worker the shipped ideil-engine): no respawn below baseline + growth, one respawn on
 #      growth (note `worker restarted at N MB (baseline M MB)`), none again inside the gap.
 #   2. a runaway `#eval` deleted by an update: the worker is replaced
-#      (`worker restarted (previous elaboration did not stop)`) and its CPU goes idle.
+#      (`worker restarted (previous elaboration did not stop)`); then, a check of its own, its CPU goes idle.
 # Sourced by tests/engine/run.sh (needs $bin, $hbin, $fx, $out, pass/fail counters) or run alone.
 # Exit status: sourced, it adds to the caller's pass/fail counters; alone, 0 when every check
 # passed.
@@ -91,9 +91,12 @@ idle=$(grep " pid=$lastpid " "$out/wd.loop.out" | awk '/busy=true/{n=0; next} {a
 c0=$(echo "$idle" | head -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
 c1=$(echo "$idle" | tail -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
 n=$(echo "$idle" | grep -c . )
-if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$c0" ] && [ -n "$c1" ] && [ "$n" -ge 8 ] &&
-   [ $((c1 - c0)) -lt 500 ]; then wd_ok
-else wd_fail "watchdog stuck rule: $pids pids, $notes notes, $n idle lines, cpu ${c0:-?}→${c1:-?} ms" "$out/wd.loop.out"; fi
+# two checks: the replacement (a state: two workers, one note) and the idle CPU (a CPU budget over a
+# wall-clock window, the only one scripts/timing-bound.txt lists)
+if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ]; then wd_ok
+else wd_fail "watchdog stuck rule: $pids pids, $notes notes (want 2, 1)" "$out/wd.loop.out"; fi
+if [ -n "$c0" ] && [ -n "$c1" ] && [ "$n" -ge 8 ] && [ $((c1 - c0)) -lt 500 ]; then wd_ok
+else wd_fail "watchdog idle CPU: $n idle lines (want 8), cpu ${c0:-?}→${c1:-?} ms (want under 500 ms more)" "$out/wd.loop.out"; fi
 
 if [ -n "${standalone:-}" ]; then
   echo "watchdog tests: $pass passed, $fail failed"; [ $fail -eq 0 ]

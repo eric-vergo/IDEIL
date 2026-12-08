@@ -1,0 +1,8 @@
+# The system's quit request on a window with nothing unsaved (tests/gui/app-flows.sh flow `system-quit`): once the
+# flow is idle the runner makes the trigger file, and the test-only library c/ideil_selfquit.c sends the app its
+# own Quit Application Apple event (what the Dock's Quit and a log-out send). The app quits by itself, at once: the
+# last expect, which never holds, does not run (the runner wants gui-drive's exit 4 naming it).
+resize 140 40
+wait 500
+expect dirty = false
+expect 60000 tab = still-running-after-the-quit-request

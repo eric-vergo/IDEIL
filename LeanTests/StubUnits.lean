@@ -57,6 +57,7 @@ import LeanTests.HotExit
 import LeanTests.IdleFrames
 import LeanTests.ImageSource
 import LeanTests.ImageViewer
+import LeanTests.InlineCompose
 import LeanTests.InteractionLeftovers
 import LeanTests.InvisibleChars
 import LeanTests.JobStart
@@ -89,6 +90,7 @@ import LeanTests.MessageCaret
 import LeanTests.MessageCut
 import LeanTests.NativeKeys
 import LeanTests.NoSettingsFolder
+import LeanTests.OpaqueTimes
 import LeanTests.OutlineHelpScratch
 import LeanTests.OutlineSash
 import LeanTests.OwnSourceLinks
@@ -113,8 +115,10 @@ import LeanTests.PxEmbed
 import LeanTests.QuickOpenChromeRegressions
 import LeanTests.QuickPickMouse
 import LeanTests.QuitFromDialog
+import LeanTests.QuitRule
 import LeanTests.ReadyToProve
 import LeanTests.RegexEngine
+import LeanTests.ReplaceInFilesDialog
 import LeanTests.RepoHardening
 import LeanTests.ResidentBuilds
 import LeanTests.ResizeMonotonic
@@ -134,6 +138,7 @@ import LeanTests.SessionPoints
 import LeanTests.SessionRestore
 import LeanTests.SettingsFiles
 import LeanTests.SharedHelpers
+import LeanTests.SharedSettingsFolder
 import LeanTests.SiteGenerator
 import LeanTests.SmartCase
 import LeanTests.SmoothScroll
@@ -176,11 +181,13 @@ import LeanTests.ThTermColors
 import LeanTests.ThemeDesignerMouse
 import LeanTests.ThemeDesignerRegressions
 import LeanTests.ThemeSampleMarks
+import LeanTests.TimingGuard
 import LeanTests.ToolchainCommitRegressions
 import LeanTests.TreeWalks
 import LeanTests.TrustFixes
 import LeanTests.TrustPrompt
 import LeanTests.TrustRecords
+import LeanTests.TypedBreaks
 import LeanTests.UndoSteps
 import LeanTests.UnsavedWork
 import LeanTests.UserFileOpen
@@ -231,6 +238,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
   MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
   NativeKeys.run ck  -- the native view's key map (LeanTests/NativeKeys.lean)
+  InlineCompose.run ck  -- the input method's composition (LeanTests/InlineCompose.lean)
+  TypedBreaks.run ck  -- a line break or tab typed outside a key event (LeanTests/TypedBreaks.lean)
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
   MenuTerminalRegressions.run ck  -- LeanTests/MenuTerminalRegressions.lean
   BoundsCommandBar.run ck  -- boundaries, command bar, UI config (LeanTests/BoundsCommandBar.lean)
@@ -338,6 +347,10 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.SafeSave.run ck  -- a save never writes over a file it has not seen
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
   LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
+  LeanTests.QuitRuleChecks.run ck  -- every quit route names unsaved text before it is lost
+  LeanTests.SharedSettingsFolder.run ck  -- recovery copies in a settings folder two computers share
+  LeanTests.TimingGuard.run ck  -- the timing stage's load guard reads the load before and after
+  LeanTests.OpaqueTimes.run ck  -- a measured time cannot be compared outside the bound helper
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   LeanTests.TrustPrompt.run ck  -- the trust prompt and the restricted-mode banner
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
@@ -447,6 +460,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
   LeanTests.SmartCase.run ck  -- smart case and the capitals outside ASCII
+  LeanTests.ReplaceInFilesDialog.run ck  -- Replace in Files: Replace and Cancel, the disk
   LeanTests.SymbolTiming.run ck  -- when Go to Symbol in Workspace asks and shows
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   LeanTests.MessageCaret.run ck  -- the message and the caret drawn once

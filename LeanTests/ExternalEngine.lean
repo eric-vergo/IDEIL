@@ -227,16 +227,19 @@ def wire (check : Check) : IO Unit := do
   finally
     discard <| (IO.FS.removeDirAll dir).toBaseIO
 
-/-- The `lean --server` processes among `pid`'s descendants (`ps` of each). -/
-private def leanChildren (pid : Nat) : IO (Array String) := do
+/-- The `lean --server` processes among `pid`'s descendants (`ps` of each); `none` when the list
+of descendants (`Rt.IO.descendants?`) or one `ps` did not answer within its 2 s limit, which no
+check reads as "no server". -/
+private def leanChildren (pid : Nat) (limitMs : Nat := 2000) : IO (Option (Array String)) := do
   let mut out := #[]
-  for p in ← Ideil.Rt.IO.descendants pid do
-    if let some o ← Ideil.Rt.IO.runUngated
+  let some ds ← Ideil.Rt.IO.descendants? pid (limitMs := limitMs) | return none
+  for p in ds do
+    let some o ← Ideil.Rt.IO.runUngated
       { cmd := "ps", args := #["-o", "command=", "-p", toString p] }
-        (some 2000) then
-      let c := o.stdout.trimAscii.toString
-      if (c.splitOn "lean --server").length > 1 then out := out.push c
-  return out
+        (some limitMs) | return none
+    let c := o.stdout.trimAscii.toString
+    if (c.splitOn "lean --server").length > 1 then out := out.push c
+  return some out
 
 /-- A restricted folder gets no external engine (the server runs the project's code: Beam's
 `runAt` runs any Lean, IO included): `createEngine` refuses before anything runs, and no `lean`
@@ -254,15 +257,34 @@ def trust (check : Check) : IO Unit := do
     IO.FS.writeFile empty ""
     Ideil.Project.Trust.override.set (some (.store (some empty)))
     let file := proj / "Beam436" / "Basic.lean"
+    -- every start of this process is recorded (the test build's record of starts) while the engine
+    -- is asked for; the refusal is the decision, so the record read after it holds every start
+    -- that the decision made. This holds only while every engine start is synchronous with the
+    -- decision: a start that code began later (a task that starts a server some time after the
+    -- refusal) would not be in the record yet. The product's own guard is the permit: a start of
+    -- a folder's code takes a `Permit`, which only `Permit.ask` gives, after the installed trust
+    -- decision allowed that path; there is no record of starts and no refusal kept per folder
+    let starts := tmp / "starts"
+    IO.FS.writeFile starts ""
+    let hooks ← Ideil.Rt.TestHooks.table.get
+    let read (h : Ideil.Rt.TestHooks.Hook) : IO (Option String) :=
+      if h == .spawnLog then pure (some starts.toString) else
+        match hooks with
+        | some t => t.read h
+        | none => pure none
+    Ideil.Rt.TestHooks.table.set (some { read, names := (hooks.map (·.names)).getD #[] })
     let thrown ← try
         discard <| Ideil.UI.EngineBridge.createEngine {} .external file
         pure ""
       catch e => pure (toString e)
-    IO.sleep 300
+      finally Ideil.Rt.TestHooks.table.set hooks
+    -- (a start of this folder runs in it: the record's second column)
+    let mine := ((← IO.FS.readFile starts).splitOn "\n").filter fun l =>
+      ((l.splitOn "\t").getD 1 "").startsWith proj.toString
     let kids ← leanChildren (← IO.Process.getPID).toNat
     check "external trust: a restricted folder gets no server, and nothing is started"
-      (thrown.contains "Restricted mode" && kids.isEmpty &&
-       !(← (proj / ".lake").pathExists)) s!"{thrown} {kids}"
+      (thrown.contains "Restricted mode" && mine.isEmpty && kids == some #[] &&
+       !(← (proj / ".lake").pathExists)) s!"{thrown} {mine} {kids}"
   finally
     Ideil.Project.Trust.override.set old
     discard <| (IO.FS.removeDirAll tmp).toBaseIO

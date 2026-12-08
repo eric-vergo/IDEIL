@@ -56,12 +56,10 @@ private def rep (s : String) (n : Nat) : String := String.join (List.replicate n
 when it is measured, not once as a constant of the program. -/
 @[noinline] private def keep {α : Type} (a : α) : IO α := pure a
 
-/-- The milliseconds `f` takes (its result's size kept so the work is done). -/
-private def ms (f : Unit → Nat) : IO (Nat × Nat) := do
-  let t0 ← IO.monoNanosNow
-  let n := f ()
-  let t1 ← IO.monoNanosNow
-  return ((t1 - t0) / 1000000, n)
+/-- The time `f` takes (its result's size kept so the work is done). -/
+private def ms (f : Unit → Nat) : IO (LeanTests.Support.Span × Nat) := do
+  let (n, t) ← LeanTests.Support.timeOfPure f
+  return (t, n)
 
 /-- The formulas of the review: a surd over a space of 100,000 em, delimiters around a rule of
 100,000 em, and formulas past the limits (wider, higher, more items than allowed). -/
@@ -273,27 +271,28 @@ private def rssKiB : IO Nat := do
   let out ← IO.Process.output { cmd := "ps", args := #["-o", "rss=", "-p", toString pid] }
   return out.stdout.trimAscii.toString.toNat?.getD 0
 
-/-- The milliseconds of the stub shell's frames of `st` (the first, then the median of a few
-keystroke frames: a key typed, the frame drawn and its masks filled), and the growth of the
-resident set over them in MiB. -/
-private def shellCost (st : State) (w h : Nat) : IO (Nat × Nat × Nat) := do
+/-- The times of the stub shell's frames of `st` (the first, then the median of a few keystroke
+frames: a key typed, the frame drawn and its masks filled), and the growth of the resident set over
+them in MiB. A frame that ends the shell counts as 1,000 s. -/
+private def shellCost (st : State) (w h : Nat) :
+    IO (LeanTests.Support.Span × LeanTests.Support.Span × Nat) := do
+  let never := LeanTests.Support.Span.ofMs 1000000
   let (r, b) ← PixelChrome.pxShell w h
   let m0 ← rssKiB
-  let t0 ← IO.monoMsNow
-  let some sh ← step b {} { st } | return (999999, 999999, 0)
-  let first := (← IO.monoMsNow) - t0
+  let (sh?, first) ← LeanTests.Support.timeOf (step b {} { st })
+  let some sh := sh? | return (never, never, 0)
   let mut sh := sh
-  let mut times : Array Nat := #[]
+  let mut times : Array LeanTests.Support.Span := #[]
   for _ in [0:5] do
     r.keys.set #[.char 'x']
-    let t1 ← IO.monoMsNow
-    let some sh' ← step b {} sh | return (first, 999999, 0)
-    times := times.push ((← IO.monoMsNow) - t1)
+    let (sh?, t) ← LeanTests.Support.timeOf (step b {} sh)
+    let some sh' := sh? | return (first, never, 0)
+    times := times.push t
     sh := sh'
   let _ ← Stub.take r
   waitMaskTasks
   let m1 ← rssKiB
-  return (first, (times.qsort (· < ·))[times.size / 2]!, (m1 - min m1 m0) / 1024)
+  return (first, .median times, (m1 - min m1 m0) / 1024)
 
 private def placeChecks (check : Check) : IO Unit := do
   -- the editor
@@ -382,42 +381,53 @@ def costTiming (check : Check) : IO Unit := do
   let rs ← keep cResults
   let leaf ← keep 300
   let (tStore, nBad) ← ms fun _ => (storeBad rs).size
-  check s!"store: the review's nine eviction scenarios return within 10 s ({tStore} ms)"
-    (nBad == 0 && tStore < 10000) ""
+  LeanTests.Support.boundCheck check
+      "store: the review's nine eviction scenarios return within 10 s" tStore (.ofMs 10000)
+    (strict := true)
+  check "store: the review's nine eviction scenarios end as they should" (nBad == 0) s!"{nBad}"
   let bombTex := bombTexOf leaf
   let (tBomb, n) ← ms fun _ => (errOf bombTex).length
-  check s!"masks: macros expanding to 270,000 tokens are rejected within 1 s ({tBomb} ms)"
-    (n > 0 && tBomb < 1000) ""
-  let t1 ← IO.monoMsNow
-  let sb := PaneMath.hoverScene (bombDoc leaf)
-  let n0 := (PxHover.hoverOps sb).size
-  let t2 ← IO.monoMsNow
-  IO.println s!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
-    {t2 - t1} ms to its first frame ({n0} ops)"
+  LeanTests.Support.boundCheck check
+      "masks: macros expanding to 270,000 tokens are rejected within 1 s" tBomb (.ofMs 1000)
+    (strict := true)
+  check "masks: macros expanding to 270,000 tokens are rejected with a message" (n > 0) ""
+  let (n0, tHover) ← LeanTests.Support.timeOfPure fun _ =>
+    (PxHover.hoverOps (PaneMath.hoverScene (bombDoc leaf))).size
+  LeanTests.Support.say
+    note!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
+    {tHover.msText} ms to its first frame ({n0} ops)"
   let hoverTex := ((bombDoc leaf).drop 10).dropEnd 6 |>.toString
   let (tb, _) ← ms fun _ => match TexMath.layout hoverTex false with | .ok _ => 1 | .error _ => 0
   let (tp, _) ← ms fun _ =>
     match (LeAnTeX.parse hoverTex).result with | .ok t => t.size | .error _ => 0
   let (t6, _) ← ms fun _ =>
     match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
-  IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb} ms, parsed \
-    in {tp} ms; a formula of 6,000 glyphs laid out in {t6} ms"
-  check s!"hover: a docstring whose formula expands to 270,000 glyphs reaches its first frame \
-      within 250 ms ({t2 - t1} ms)"
-    (n0 > 0 && t2 - t1 < 250) ""
+  LeanTests.Support.say
+    note!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb.msText} ms, \
+    parsed in {tp.msText} ms; a formula of 6,000 glyphs laid out in {t6.msText} ms"
+  LeanTests.Support.boundCheck check
+      "hover: a docstring whose formula expands to 270,000 glyphs reaches its first frame \
+    within 250 ms" tHover (.ofMs 250) (strict := true)
+  check "hover: a docstring whose formula expands to 270,000 glyphs draws its first frame"
+    (n0 > 0) ""
   -- `Laid.extent` makes no ops: 2,000 calls cost less than a fifth of making the ops 2,000 times
   let .ok l := TexMath.layout (← keep "\\begin{pmatrix}a\\\\b\\\\c\\\\d\\end{pmatrix}") false
     | check "per frame: matrix" false ""; return
   let lo := l.ensure 900 200
-  let t3 ← IO.monoNanosNow
-  let mut acc := 0
-  for _ in [0:2000] do acc := acc + lo.extent 1452
-  let t4 ← IO.monoNanosNow
-  for _ in [0:2000] do acc := acc + (lo.at 1452 100).ops.size
-  let t5 ← IO.monoNanosNow
-  check s!"per frame: Laid.extent makes no ops (2,000 calls {(t4 - t3) / 1000} µs, making the ops \
-      {(t5 - t4) / 1000} µs)"
-    ((t4 - t3) * 5 < (t5 - t4) && acc > 0) ""
+  let (a1, tExt) ← LeanTests.Support.timeOf do
+    let mut acc := 0
+    for _ in [0:2000] do acc := acc + lo.extent 1452
+    return acc
+  let (a2, tOps) ← LeanTests.Support.timeOf do
+    let mut acc := 0
+    for _ in [0:2000] do acc := acc + (lo.at 1452 100).ops.size
+    return acc
+  let acc := a1 + a2
+  LeanTests.Support.boundCheck check
+      "per frame: Laid.extent makes no ops (2,000 calls under a fifth of making the ops)"
+    (tExt * 5) tOps
+    note!"2,000 calls {tExt.usText} µs, making the ops {tOps.usText} µs" (strict := true)
+  check "per frame: the 2,000 extents and ops were made" (acc > 0) ""
   -- a keystroke frame through the stub shell in each place a formula is drawn
   let ed := MathEdges.gui leanDoc "/w/W.lean" 1440 900 (fontPt := 14)
   let (sp, _) := (LeanTests.TexBackend.lean mdDoc "/w/W.md").openPreview false
@@ -426,11 +436,15 @@ def costTiming (check : Check) : IO Unit := do
   for (name, st) in [("editor", ed), ("preview", PixelHitPath.settle sp), ("hover", sh),
       ("infoview", si)] do
     let (first, key, mem) ← shellCost st 1440 900
-    IO.println s!"math cost: {name} with the review's formulas: first frame {first} ms, \
-      keystroke frame {key} ms, resident set +{mem} MiB"
-    check s!"{name}: through the stub shell a keystroke frame under 25 ms and under 200 MiB more \
-        memory ({key} ms, +{mem} MiB)"
-      (key < 25 && mem < 200) s!"{first} {key} {mem}"
+    LeanTests.Support.say
+      note!"math cost: {name} with the review's formulas: first frame {first.msText} ms, \
+      keystroke frame {key.msText} ms, resident set +{mem} MiB"
+    LeanTests.Support.boundCheck check
+        s!"{name}: through the stub shell a keystroke frame under 25 ms" key (.ofMs 25)
+      note!"first frame {first.msText} ms" (strict := true)
+    LeanTests.Support.countBound check
+        s!"{name}: through the stub shell a keystroke frame under 200 MiB more memory" mem
+      199 "MiB"
 
 /-! ## 4. Per-frame work -/
 
@@ -570,21 +584,28 @@ def linearTiming (check : Check) : IO Unit := do
     | .ok l => l.missing.size | .error _ => 0
   let (t8, n8) ← ms fun _ => match TexMath.layout (cjk 6000) false with
     | .ok l => l.missing.size | .error _ => 0
-  check s!"linear: 6,000 distinct characters without an advance take about four times 1,500's \
-      ({t8} ms against {t2} ms)" (n8 == 6000 && t8 ≤ 8 * t2 + 40) s!"{n8}"
+  LeanTests.Support.boundCheck check
+      "linear: 6,000 distinct characters without an advance take about four times 1,500's"
+    t8 (8 * t2 + .ofMs 40) note!"{t8.msText} ms against {t2.msText} ms"
+  check "linear: 6,000 distinct characters without an advance are each noted as missing"
+    (n8 == 6000) s!"{n8}"
   let evalLine (n : Nat) : String := "[" ++ ", ".intercalate ((List.range n).map toString) ++ "]"
   let (w1, _) ← ms fun _ => (wrapLine 80 (evalLine 20000)).size
   let (w4, _) ← ms fun _ => (wrapLine 80 (evalLine 80000)).size
-  check s!"linear: wrapping a line of 80,000 numbers takes about four times 20,000's \
-      ({w4} ms against {w1} ms)" (w4 ≤ 8 * w1 + 40) ""
+  LeanTests.Support.boundCheck check
+      "linear: wrapping a line of 80,000 numbers takes about four times 20,000's" w4
+    (8 * w1 + .ofMs 40) note!"{w4.msText} ms against {w1.msText} ms"
   -- the TeX approximation of nested root indices
   let roots (n : Nat) : String := rep "\\sqrt[" n ++ "x" ++ rep "]{y}" n
   let (a1, _) ← ms fun _ => (Ideil.Lang.TexUnicode.approx (roots 10000)).length
   let (a4, _) ← ms fun _ => (Ideil.Lang.TexUnicode.approx (roots 40000)).length
   let (c4, _) ← ms fun _ => (Ideil.Lang.TexUnicode.approx (rep "\\sqrt" 40000 ++ "x")).length
-  check s!"linear: the TeX approximation of 40,000 nested root indices takes about four times \
-      10,000's ({a4} ms against {a1} ms), of 40,000 nested `\\sqrt` {c4} ms"
-    (a4 ≤ 8 * a1 + 40 && c4 < 2000) ""
+  LeanTests.Support.boundCheck check
+      "linear: the TeX approximation of 40,000 nested root indices takes about four times \
+    10,000's" a4 (8 * a1 + .ofMs 40) note!"{a4.msText} ms against {a1.msText} ms"
+  LeanTests.Support.boundCheck check
+      "linear: the TeX approximation of 40,000 nested `\\sqrt` takes under 2 s" c4 (.ofMs 2000)
+    (strict := true)
 
 /-! ## 5. The layout cache follows a zoom -/
 

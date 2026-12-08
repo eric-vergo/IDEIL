@@ -141,12 +141,17 @@ def pidIn (label : String) : Option Nat :=
   | _ :: rest :: _ => (rest.takeWhile Char.isDigit).toString.toNat?
   | _ => none
 
-/-- Whether process `pid` is alive. -/
+/-- Whether process `pid` is alive (`ps -p`: exit status 0 with the pid, 1 with nothing). Any
+other answer of `ps` throws, so a probe that failed is never read as "gone" by a check that a
+process ended. -/
 def alive (pid : Nat) : IO Bool := do
   let some o ← Ideil.Rt.IO.runUngated
     { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
-    | return false
-  return !o.stdout.trimAscii.isEmpty
+    | throw <| IO.userError s!"ps -p {pid} did not answer"
+  let shown := o.stdout.trimAscii.toString
+  if o.exitCode == 0 && shown == toString pid then return true
+  if o.exitCode == 1 && shown.isEmpty then return false
+  throw <| IO.userError s!"ps -p {pid}: exit status {o.exitCode}, {shown} {o.stderr}"
 
 /-- What the bridge's polls reported, accumulated: the label, the diagnostics, the messages and
 the worker list. -/
@@ -178,16 +183,14 @@ def pollOnce (hk : Hooks) (s : State) (seen : IO.Ref Seen) : IO Unit := do
       return v
 
 /-- Polls `hk` with state `s` every 20 ms, folding the updates for `s`'s document into `seen`,
-until `done` holds or `ms` passed; whether it held. -/
+until `done` holds or `ms` passed; then whether `done` holds of `seen` (a read of the state the
+polls left, made after the wait). -/
 def pollUntil (hk : Hooks) (s : State) (seen : IO.Ref Seen) (done : Seen → Bool)
     (ms : Nat := 60000) : IO Bool := do
-  let stop := (← IO.monoMsNow) + ms
-  repeat
+  LeanTests.Support.waitUntil (stepMs := 20) (limitMs := ms) do
     pollOnce hk s seen
-    if done (← seen.get) then return true
-    if (← IO.monoMsNow) ≥ stop then return false
-    IO.sleep 20
-  return false
+    return done (← seen.get)
+  return done (← seen.get)
 
 /-- Polls `hk` with state `s` every 20 ms, folding the updates into `seen` (the bridge parks a
 worker only in its polls), until the priorities of process `pid` satisfy `ok` or `ms` passed; the

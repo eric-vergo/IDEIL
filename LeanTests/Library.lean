@@ -413,25 +413,24 @@ def fixture (dir : System.FilePath) (lean : String) : IO (String × String) := d
 
 /-- Start the git call of item `id` (an alias running `sleep 30.<n>`, `n` this run's own number) in
 `tmp`; with `started`, wait until its child runs (at most 60 s); cancel it. The call's result, the
-milliseconds from the cancel to its return, and the processes left that carry the child's command
-line 500 ms after (killed then, by pid: they are this run's own). -/
+time from the cancel to its return, and the processes left that carry the child's command line
+when they did not end within 10 s of it (killed then, by pid: they are this run's own). -/
 def cancelRun (tmp : System.FilePath) (id : String) (started : Bool) :
-    IO (Except IO.Error Ideil.Project.Library.Ran × Nat × Array String) := do
-  let marker := s!"sleep 30.{(← IO.monoNanosNow) % 1000000007}"
+    IO (Except IO.Error Ideil.Project.Library.Ran × LeanTests.Support.Span × Array String) := do
+  let marker := s!"sleep 30.{← IO.rand 0 1000000006}"
   let children : IO (Array String) := do
     let o ← IO.Process.output { cmd := "pgrep", args := #["-f", marker] }
     return ((o.stdout.splitOn "\n").filter (!·.isEmpty)).toArray
   let t ← IO.asTask do
     Ideil.Project.Library.runGit tmp #["-c", s!"alias.lb3wait=!{marker}", "lb3wait"] id
   if started then
-    let deadline := (← IO.monoMsNow) + 60000
-    while (← children).isEmpty && (← IO.monoMsNow) < deadline do IO.sleep 20
-  let t0 ← IO.monoMsNow
-  Ideil.Project.Library.cancel id
-  let r ← IO.wait t
-  let dt := (← IO.monoMsNow) - t0
+    LeanTests.Support.waitUntil (return !(← children).isEmpty) 60000 (stepMs := 20)
+  let (r, dt) ← LeanTests.Support.timeOf do
+    Ideil.Project.Library.cancel id
+    IO.wait t
   Ideil.Project.Library.cancelled.set #[]
-  IO.sleep 500
+  -- (a killed child is gone once the system has reaped it: a wait for that state, 10 s at most)
+  LeanTests.Support.waitUntil (return (← children).isEmpty) 10000 (stepMs := 20)
   let left ← children
   for p in left do discard <| IO.Process.output { cmd := "kill", args := #["-9", p] }
   return (r, dt, left)
@@ -522,13 +521,19 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   -- (its child may start during the cancel); the call returns (an orphan holding git's pipes kept
   -- it 30 s); its latency is `cancelTiming`'s
   let (r, dt, left) ← cancelRun tmp "slow" true
-  check "shell runGit: Cancel ends git and its child (the call returns, no child left)"
-    ((match r with | .ok .cancelled => true | _ => false) && dt < 10000 && left.isEmpty)
-    s!"{dt} ms; left {left}"
+  LeanTests.Support.checkNote check
+    "shell runGit: Cancel ends git and its child (the call returns, no child left)"
+    ((match r with | .ok .cancelled => true | _ => false) && left.isEmpty)
+    note!"{dt.msText} ms; left {left}"
+  LeanTests.Support.boundCheck check "shell runGit: Cancel returns within 10 s" dt (.ofMs 10000)
+    (strict := true)
   let (r2, dt2, left2) ← cancelRun tmp "early" false
-  check "shell runGit: Cancel while git is starting ends it and leaves no child"
-    ((match r2 with | .ok .cancelled => true | _ => false) && dt2 < 10000 && left2.isEmpty)
-    s!"{dt2} ms; left {left2}"
+  LeanTests.Support.checkNote check
+    "shell runGit: Cancel while git is starting ends it and leaves no child"
+    ((match r2 with | .ok .cancelled => true | _ => false) && left2.isEmpty)
+    note!"{dt2.msText} ms; left {left2}"
+  LeanTests.Support.boundCheck check "shell runGit: Cancel while git is starting returns within \
+    10 s" dt2 (.ofMs 10000) (strict := true)
   -- the job with downloads off answers at once, nothing fetched
   let mut sh : Shell := { st := {} }
   sh ← runJob {} sh (.libraryFetch item "start" false)
@@ -744,9 +749,11 @@ failure above the core-count load is reported not comparable): git and its runni
 within a second of the cancel. -/
 def cancelTiming (check : Check) : IO Unit := withTempDir fun tmp => do
   let (r, dt, left) ← cancelRun tmp "timed" true
-  check "shell runGit: Cancel ends git and its child within a second"
-    ((match r with | .ok .cancelled => true | _ => false) && dt < 1000 && left.isEmpty)
-    s!"{dt} ms; left {left}"
+  LeanTests.Support.boundCheck check
+      "shell runGit: Cancel ends git and its child within a second" dt (.ofMs 1000)
+    (strict := true)
+  check "shell runGit: Cancel ends the run as cancelled, with no process of it left"
+    ((match r with | .ok .cancelled => true | _ => false) && left.isEmpty) s!"left {left}"
 
 /-- Run `act` with the test hook `.libraryCatalogue` reading `f` (the other hooks as before). -/
 def withCatalogue {α : Type} (f : System.FilePath) (act : IO α) : IO α := do

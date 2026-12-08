@@ -122,14 +122,11 @@ def logLines (p : System.FilePath) : IO (List String) := do
   if !(← p.pathExists) then return []
   return ((← IO.FS.readFile p).splitOn "\n").filter (!·.isEmpty)
 
-/-- Polls `cond` every 20 ms for at most `ms`; whether it held. -/
+/-- Polls `cond` every 20 ms for at most `ms`; then `cond` once more (a read of the state, made
+after the wait). -/
 def waitFor (ms : Nat) (cond : IO Bool) : IO Bool := do
-  let deadline := (← IO.monoMsNow) + ms
-  repeat
-    if ← cond then return true
-    if (← IO.monoMsNow) ≥ deadline then return false
-    IO.sleep 20
-  return false
+  LeanTests.Support.waitUntil cond ms (stepMs := 20)
+  cond
 
 /-- The pid in a status label `… (pid N)…`. -/
 def pidOf (label : String) : Option Nat :=

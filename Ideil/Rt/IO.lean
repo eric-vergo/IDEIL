@@ -679,7 +679,7 @@ partial def createTempDir (mode : UInt32 := 0o755) : IO System.FilePath := do
 
 /-- What a child's standard stream is connected to. -/
 inductive Stdio where
-  /-- `/dev/null`. -/
+  /-- `/dev/null`: opened to read for standard input, to write for standard output and error. -/
   | null
   /-- The parent's own stream. -/
   | inherit
@@ -787,13 +787,19 @@ def spawnUngated (a : SpawnArgs) : IO Child := do
   let opened ← IO.mkRef (#[] : Array Fd)  -- every descriptor opened here: closed on any failure
   let guard ← IO.mkRef (none : Option UInt64)
   try
+    -- `/dev/null` opened to read for standard input and to write for the output streams, so a
+    -- child that writes to a `.null` stream goes on (opened read-only, each such write would fail)
     let devnull ← Fd.openRead "/dev/null"
     opened.modify (·.push devnull)
+    let devnullW ← Fd.openWrite "/dev/null" (append := true)
+    opened.modify (·.push devnullW)
     let mut childFds : Array UInt32 := #[]
     let mut parent : Array (Option Fd) := #[]
     for (i, s) in [(0, a.stdin), (1, a.stdout), (2, a.stderr)] do
       match s with
-      | .null => childFds := childFds.push devnull.fd.toUInt32; parent := parent.push none
+      | .null =>
+        childFds := childFds.push (if i == 0 then devnull else devnullW).fd.toUInt32
+        parent := parent.push none
       | .inherit => childFds := childFds.push (UInt32.ofNat i); parent := parent.push none
       | .piped =>
         let (r, w) ← pipe
@@ -1018,7 +1024,28 @@ can name. On other systems, `pgrep` by name. -/
 def pgrepCmd : String := if System.Platform.isOSX then "/usr/bin/pgrep" else "pgrep"
 
 /-- The descendants of process `pid` (`pgrep -P`, children before their own children, at most
-`depth` levels). The result is empty when `pgrep` is not there or fails. -/
+`depth` levels), or `none` when one `pgrep` did not answer: it could not start, it did not end
+within `limitMs`, or it failed (an exit status other than 0, children found, and 1, none found). A
+caller that reads "no descendants" as a fact (a check that nothing was started or that nothing is
+left) compares with `some #[]`, so a probe that did not answer is never read as an empty list. -/
+partial def descendants? (pid : Nat) (depth : Nat := 6) (limitMs : Nat := 2000) :
+    IO (Option (Array Nat)) := do
+  if depth == 0 then return some #[]
+  let o? ← try runUngated { cmd := pgrepCmd, args := #["-P", toString pid] } (some limitMs)
+    catch _ => pure none
+  let some o := o? | return none
+  unless o.exitCode == 0 || o.exitCode == 1 do return none
+  let kids := ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
+  let mut out := kids
+  for k in kids do
+    let some ks ← descendants? k (depth - 1) limitMs | return none
+    out := out ++ ks
+  return some out
+
+/-- The descendants of process `pid` (`pgrep -P`, children before their own children, at most
+`depth` levels). The result is empty when `pgrep` is not there or fails, and it holds only what
+was found before a `pgrep` that did not answer within 2 s. For a cleanup that ends what it finds;
+a check that reads an empty result as a fact uses `descendants?`. -/
 partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   if depth == 0 then return #[]
   let o? ← try runUngated { cmd := pgrepCmd, args := #["-P", toString pid] } (some 2000)

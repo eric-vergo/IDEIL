@@ -287,7 +287,7 @@ def run (check : Check) : IO Unit := do
     check "script: .. lists the work directory" (((pick? w5).bind (·.pathDir?)) == some "/w")
         s!"{(pick? w4).map labels}"
     let (w6, _) :=
-        update w5 (.app (.dirLoaded "/w" #[("gui.log", false), ("proj", true), ("start", true)]))
+        update w5 (.app (.dirLoaded "/w" #[("proj", true), ("start", true)]))
     check "script: proj/ under its cell"
         (((pick? w6).map labels) == some #["[Open this folder]", "..", "proj/", "start/"]) ""
     let (w7, _) := evs w6 (click sc.promptProj.1 sc.promptProj.2)

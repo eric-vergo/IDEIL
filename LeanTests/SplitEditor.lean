@@ -11,6 +11,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Flow
 import Ideil.UI.Panel
+import LeanTests.Support.TempDir
 
 /-!
 # Split editor tests
@@ -160,7 +161,7 @@ def run (check : Check) : IO Unit := do
   check "problems sees the inactive group" (pd.problems.any (·.message == "boom")) ""
   -- Save All over both groups (real files)
   -- a directory of this run only (two test processes at once shared the fixed one)
-  let dir : System.FilePath := s!"/tmp/ideil-saveall-{← IO.monoNanosNow}"
+  let dir : System.FilePath := s!"/tmp/ideil-saveall-{← LeanTests.Support.uniqueTag}"
   try
     IO.FS.createDirAll dir
     IO.FS.writeFile (dir / "p.lean") "old\n"
@@ -176,6 +177,30 @@ def run (check : Check) : IO Unit := do
     let qT ← IO.FS.readFile (dir / "q.lean")
     check "Save All writes both groups' tabs"
       (pT == "new p\n" && qT == "new q\n" && !sh.st.anyDirty) s!"{pT} {qT} {sh.st.message}"
+    -- the quit question's Save All: one save fails (a read-only file), so the editor stays open
+    -- and names that file; with every save done, it quits
+    let ep2 : EditorDoc := { doc := { sh.st.docs[0]!.doc with dirty := true },
+                             buf := Buffer.ofString "newer p" }
+    let oq := ((sh.st.other?.map (·.docs)).getD #[])[0]!
+    let eq2 : EditorDoc :=
+      { oq with doc := { oq.doc with dirty := true }, buf := Buffer.ofString "newer q" }
+    let ss2 : State :=
+      { docs := #[ep2], other? := some { docs := #[eq2] }, cols := 120, rows := 30 }
+    let ro : IO.AccessRight := { read := true }
+    IO.setAccessRights (dir / "q.lean") { user := ro, group := ro, other := ro }
+    let sh2 ← runCmds {} (platformOf (Stub.backend rec_)) { st := ss2 } #[.saveAll, .quitIfSaved]
+    let pT2 ← IO.FS.readFile (dir / "p.lean")
+    let qT2 ← IO.FS.readFile (dir / "q.lean")
+    check "quit Save All: one save fails: the other file is written, the editor stays open"
+      (pT2 == "newer p\n" && qT2 == "new q\n" && !sh2.quit &&
+        sh2.st.message == "Not saved, IDEiL stays open: q.lean (is read-only)")
+      s!"{pT2.quote} {qT2.quote} {sh2.quit} {sh2.st.message}"
+    let rw : IO.AccessRight := { read := true, write := true }
+    IO.setAccessRights (dir / "q.lean") { user := rw, group := ro, other := ro }
+    let sh3 ← runCmds {} (platformOf (Stub.backend rec_)) sh2 #[.saveAll, .quitIfSaved]
+    check "quit Save All: every save done: the editor quits"
+      (sh3.quit && (← IO.FS.readFile (dir / "q.lean")) == "newer q\n")
+      s!"{sh3.quit} {sh3.st.message}"
   finally
     try IO.FS.removeDirAll dir catch _ => pure ()
   -- 8. config

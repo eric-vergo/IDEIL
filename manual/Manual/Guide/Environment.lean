@@ -376,7 +376,7 @@ These are the test hooks:
   {env}`IDEIL_WEB_EXTERNAL`, {env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS`,
   {env}`IDEIL_STATUS_BAR`, {env}`IDEIL_KEEP_CRASH_PORTS`, {env}`IDEIL_TRUST_HOLE`,
   {env}`IDEIL_SPAWN_LOG`, {env}`IDEIL_FAULT`, {env}`IDEIL_FAULT_HANG_MS`,
-  {env}`IDEIL_WORKER_RSS_FAKE`, {env}`IDEIL_INPUTS_PACKAGES_FLOOR_MS` and
+  {env}`IDEIL_WORKER_RSS_FAKE`, {env}`IDEIL_TEST_HOST_ID`, {env}`IDEIL_INPUTS_PACKAGES_FLOOR_MS` and
   {env}`IDEIL_INPUTS_COST_FLOOR`.
 
 {env}`IDEIL_GUI_SCRIPT` names a file of steps, one for each line:
@@ -464,7 +464,8 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * App: `1` logs the phases of the launch and the frame trace. For every drawn frame, it logs the
     timestamps, the layout as drawn and the wheel events. The timestamps are the start of the step,
     its event poll, the end of its work and the present. They also include the arrival of its first
-    input and the pace. {file}`scripts/trace-stats.py` reads the trace.
+    input and the pace. It also logs each commit of text that the native view refuses.
+    {file}`scripts/trace-stats.py` reads the trace.
 * * {env}`IDEIL_GUI_LIVE_LOG`
   * App: `1` logs the frames that IDEiL draws during a live resize. It logs the time of each part
     and the line of the frame trace for each frame. It also logs what the title row did with each
@@ -520,6 +521,9 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * Test build only: how long `worker-hang-hello` hangs (default 60000 ms).
 * * {env}`IDEIL_WORKER_RSS_FAKE`
   * Test build only: a file whose number the watchdog reads as the memory of the worker in MB.
+* * {env}`IDEIL_TEST_HOST_ID`
+  * Test build only: 16 lowercase hex digits that IDEiL uses as the computer's id in the names of
+    its recovery folders. A suite uses it to put a second computer on one settings folder.
 * * {env}`IDEIL_INPUTS_PACKAGES_FLOOR_MS`
   * Test build only: IDEiL waits at least this number of milliseconds between two periodic
     questions about the build products under `.lake/packages` (default 0). A test with a small
