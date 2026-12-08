@@ -282,10 +282,10 @@ PY
         >"$w/docs/framer/index.html"
       if /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json --origin test >/dev/null \
           && run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
-        first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w/gui.log" | head -1)"
+        first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w.run/gui.log" | head -1)"
         case "$first" in
-          */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" ;;
-          *) echo "app-flows: FAIL (proved: the tab's first page is '$first', not Proved-Properties/; $w/gui.log)"; fail=1 ;;
+          */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" "$w.run" ;;
+          *) echo "app-flows: FAIL (proved: the tab's first page is '$first', not Proved-Properties/; $w.run/gui.log)"; fail=1 ;;
         esac
       fi
       w="$(mktemp -d /tmp/ideil-app-proved-forged.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
@@ -293,7 +293,7 @@ PY
       printf '<!DOCTYPE html><html><body><div style="color:#06c">&#10004; Written by this build from its proof check</div><h1>Proved Properties</h1><p>theorem IdeilProofs.Everything.safe : True (forged, not from any verdict)</p></body></html>\n' \
         >"$w/docs/Proved-Properties/index.html"
       run proved_chapter_forged "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean \
-        && { summary="$summary proved:forged"; rm -rf "$w"; } ;;
+        && { summary="$summary proved:forged"; rm -rf "$w" "$w.run"; } ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # APP_FLOWS_DOCS, default manual/_out/html-multi, and built books with the Reference, APP_FLOWS_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
@@ -1701,7 +1701,7 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
       else
         w="$(mktemp -d /tmp/ideil-app-bundle-proved.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
-        run proved_chapter_bundle "$w" "IDEIL_ENGINE=off IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w"
+        run proved_chapter_bundle "$w" "IDEIL_ENGINE=off IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w" "$w.run"
         unset GUI_DRIVE_BIN
       fi ;;
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
