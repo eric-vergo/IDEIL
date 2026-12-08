@@ -109,7 +109,9 @@ run() {
     prepare "$root/.lake/packages" "$name" "$rev" "$url" || bad=1
   done <<<"$list"
   [ "$bad" = 0 ] || { echo "fetch-packages: FAIL"; return 1; }
-  tmp="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/ideil-fetch-packages.XXXXXX")" || return 1
+  # the folder by its physical path: the sealed build's copy (cpio) writes through no symbolic link,
+  # and the account's temporary folder is under /var, a link to /private/var
+  tmp="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/ideil-fetch-packages.XXXXXX")" && tmp="$(cd "$tmp" && pwd -P)" || return 1
   /bin/bash "$here/sealed-build.sh" packages "$root/lake-manifest.json" "$tmp/packages" "$root/.lake/packages" \
     | /usr/bin/sed 's/^/   /'
   rc="${PIPESTATUS[0]}"
@@ -129,7 +131,7 @@ checkout() {
 # selftest: the cases of the header on scratch repositories over the file transport.
 selftest() {
   local T bad=0 rev out up
-  T="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/ideil-fetch-packages-selftest.XXXXXX")" || return 1
+  T="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/ideil-fetch-packages-selftest.XXXXXX")" && T="$(cd "$T" && pwd -P)" || return 1
   protocols="file"
   # a package with three commits, served over the file transport (which takes a filter when told)
   /bin/mkdir -p "$T/src/d" && fpgit init -q --template= "$T/src" || return 1
@@ -139,8 +141,10 @@ selftest() {
   done
   rev="$(fpgit -C "$T/src" rev-parse HEAD)"
   up="/usr/bin/git -c uploadpack.allowFilter=true upload-pack"
-  # no folder: fetched, and the sealed build's check passes
-  checkout "$T/a" "$rev" "file://$T/src"; out="$(run "$T/a")" || { echo "selftest: a missing package was not fetched: $out"; bad=1; }
+  # no folder: fetched, and the sealed build's check passes (with a temporary folder named through a
+  # symbolic link, as the account's own is)
+  /bin/mkdir -p "$T/tmpdir" && /bin/ln -s "$T/tmpdir" "$T/tmplink"
+  checkout "$T/a" "$rev" "file://$T/src"; out="$(TMPDIR="$T/tmplink/" run "$T/a")" || { echo "selftest: a missing package was not fetched: $out"; bad=1; }
   case "$out" in *"pkg: fetched file://$T/src at $rev"*) ;; *) echo "selftest: the fetch was not printed: $out"; bad=1 ;; esac
   [ -z "$(/bin/ls -A "$T/a/.lake/packages" | /usr/bin/grep -v '^pkg$')" ] || { echo "selftest: the fetch left a folder beside the package"; bad=1; }
   # a second run leaves the folder as it is
