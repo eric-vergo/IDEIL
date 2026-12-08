@@ -66,6 +66,24 @@ def check(cond, what):
         raise AssertionError(what)
 
 
+def summary(total, failed, left):
+    """The last line and the exit status of a run of `total` cases of which `failed` failed, with the
+    images `left` still attached under the scratch at the end."""
+    failed += 1 if left else 0
+    return f"dmg-build test: {total - failed} passed, {failed} failed", 1 if failed else 0
+
+
+@case
+def summary_counts():
+    """The summary counts cases: an image left attached fails the run but is no case, so the count
+    of passed cases never goes below zero and the failed cases are not counted twice."""
+    check(summary(3, 0, []) == ("dmg-build test: 3 passed, 0 failed", 0), summary(3, 0, []))
+    line, st = summary(3, 3, ["/tmp/x"])
+    check(st == 1 and line.startswith("dmg-build test: 0 passed, 3 failed"), line)
+    line, st = summary(3, 0, ["/tmp/x"])
+    check(st == 1 and line.startswith("dmg-build test: 3 passed, 0 failed") and "left attached" in line, line)
+
+
 def run(*args, env=None, cwd=ROOT):
     """Run a command; the CompletedProcess with its output as text."""
     return subprocess.run(list(args), capture_output=True, text=True, env=env, cwd=cwd)
@@ -380,12 +398,12 @@ def main():
     finally:
         left = attached_under(WORK)
         if left:
-            failed += 1
             print(f"FAIL: still attached under {WORK}: {left}")
         else:
             shutil.rmtree(WORK, ignore_errors=True)
-    print(f"dmg-build test: {len(cases) - failed} passed, {failed} failed")
-    return 1 if failed else 0
+    line, status = summary(len(cases), failed, left)
+    print(line)
+    return status
 
 
 if __name__ == "__main__":
