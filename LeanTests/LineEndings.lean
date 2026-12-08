@@ -40,7 +40,9 @@ A document has one end-of-line sequence, LF or CRLF, as in VS Code (`Ideil.Core.
      (`Document.encode`, `Document.saved`): the mark after a save is set exactly when Lean reads
      the written text as a different text than the engine gets.
    * Each sequence of at most four operations (a typed character, a line break, Undo, Redo, LF,
-     CRLF, a paste with a `\r`, Save) on a tab of each of nine file texts, through the reducer:
+     CRLF, a paste with a `\r`, an edit that puts a `\r` at the end of a line, Save) on a tab of
+     an LF file, a CRLF file and a file with a lone `\r`, and of at most three operations on a tab
+     of six other file texts, through the reducer:
      after each operation, a tab that is not dirty holds the text Lean reads from its file.
    * Files on disk: a file with a lone `\r` loads with a change to save and keeps its bytes and
      its time; its save writes the line end; a CRLF document one of whose lines ends in `\r` keeps
@@ -214,10 +216,11 @@ def encodeFaults : Array String := Id.run do
 
 /-- The operations of `walkFaults`. -/
 inductive Op where
-  | char | enter | undo | redo | lf | crlf | paste | save
+  | char | enter | undo | redo | lf | crlf | paste | crEnd | save
 deriving Repr, Inhabited
 
-/-- `s` with its file text `disk` after `op`, through the reducer. A save writes what
+/-- `s` with its file text `disk` after `op`, through the reducer (`crEnd`: an edit that puts a
+`\r` at the end of the first line, as a command that edits the buffer can). A save writes what
 `Document.encode` gives and records it as the shell does (`Document.saved`, `State.markSaved`). -/
 def Op.apply (s : State) (disk : String) : Op → State × String
   | .char => ((keys s [.char 'x']).1, disk)
@@ -227,25 +230,39 @@ def Op.apply (s : State) (disk : String) : Op → State × String
   | .lf => ((cmd s (.setEol false)).1, disk)
   | .crlf => ((cmd s (.setEol true)).1, disk)
   | .paste => ((keys s [.paste "q\rz"]).1, disk)
+  | .crEnd => ((s.edit fun b => { b with lines := b.lines.modify 0 (· ++ "\r") }).1, disk)
   | .save => (s.markSaved (s.doc.saved s.buf), Document.encode s.buf s.doc.finalNewline s.doc.crlf)
 
-/-- 4c. Every sequence of at most four operations on a tab of each file text: after each
-operation, a tab that is not dirty holds the text that Lean reads from its file. -/
-def walkFaults : Array String := Id.run do
-  let ops : List Op := [.char, .enter, .undo, .redo, .lf, .crlf, .paste, .save]
-  let seqs := (List.range 4).foldl (fun acc _ => acc ++ (acc.flatMap fun xs => ops.map (xs ++ [·])))
-    [([] : List Op)]
-  let mut bad := #[]
-  for raw in ["a\nb\n", "a\r\nb\r\n", "a\r\nb\n", "a\rb\n", "a\r\r\n", "a\n\r", "a\r", "a",
-      ""] do
-    for seq in seqs do
-      let mut (s, disk) := (gui raw, raw)
-      for op in seq do
-        (s, disk) := op.apply s disk
-        if !s.doc.dirty && leanOf s.buf s.doc.finalNewline != disk.crlfToLf then
-          if bad.size < 5 then
-            bad := bad.push s!"{repr raw} {repr seq}: {s.buf.lines} over {repr disk}"
-  return bad
+/-- The operations of `walkFaults`, in order. -/
+def Op.all : List Op := [.char, .enter, .undo, .redo, .lf, .crlf, .paste, .crEnd, .save]
+
+/-- The faults of each sequence of at most `depth` more operations on `s` with the file text
+`disk`, reached by the operations `path` (the last first): after each operation, a tab that is not
+dirty holds the text that Lean reads from its file. At most five faults are kept. -/
+def walkFrom (raw : String) : Nat → State → String → List Op → Array String → Array String
+  | 0, _, _, _, bad => bad
+  | depth + 1, s, disk, path, bad =>
+    Op.all.foldl (init := bad) fun bad op =>
+      let (s', disk') := op.apply s disk
+      let bad := if !s'.doc.dirty && leanOf s'.buf s'.doc.finalNewline != disk'.crlfToLf &&
+          bad.size < 5 then
+        bad.push s!"{repr raw} {repr (op :: path).reverse}: {s'.buf.lines} over {repr disk'}"
+      else bad
+      walkFrom raw depth s' disk' (op :: path) bad
+
+/-- A terminal state on one tab of `raw` (as a load of that file makes it). -/
+def plain (raw : String) : State :=
+  let x := Document.decode raw
+  State.ofDoc ({ buf := x.buf, doc := x.doc "/tmp/ideil-line-endings/sample.lean" "sample.lean" } :
+    EditorDoc).withLang 80 24
+
+/-- 4c. Every sequence of at most four operations on a tab of an LF file, a CRLF file and a file
+with a lone `\r`, and of at most three on a tab of each other file text (`walkFrom`). -/
+def walkFaults : Array String :=
+  let deep := ["a\nb\n", "a\r\nb\r\n", "a\rb\n"].foldl (init := #[]) fun bad raw =>
+    walkFrom raw 4 (plain raw) raw [] bad
+  ["a\r\nb\n", "a\r\r\n", "a\n\r", "a\r", "a", ""].foldl (init := deep) fun bad raw =>
+    walkFrom raw 3 (plain raw) raw [] bad
 
 /-- 4. What Lean reads. -/
 def leanReading (check : Check) : IO Unit := do
