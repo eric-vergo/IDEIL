@@ -76,7 +76,7 @@ dmg-layout menu-check-guard feature-coverage api generator"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
 # the stages left to a full `qa.sh --quick` run (whole suites, slow or machine-wide checks)
-LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance
+LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance pace
 dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current), and the
 # umbrella modules that no executable imports
@@ -233,7 +233,7 @@ step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/ga
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh && bash tests/gui/flicker_check.sh --selftest &&
-  bash tests/build/home_isolate_test.sh'
+  bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
 # the generated files against their generators (the qa.sh stages *-sync, each named in STATIC_STAGES)
 step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&
   python3 -I scripts/gen-casefold.py --check &&

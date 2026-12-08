@@ -2843,13 +2843,17 @@ file := "Test-suites-and-harness"
 : `tests/gui/pace_check.sh` (code)
 
   The pace of the display link through the app's own scroll input: a hidden instance scrolls under
-  a stream of wheel notches; the frames are on refresh, and the link stops when nothing moves. The
-  same run with `IDEIL_GUI_PACE=timer` is paced by the timer.
+  a stream of wheel notches. First, at any load, the mode: the display link paces the run and
+  ticks, the same run with `IDEIL_GUI_PACE=timer` is paced by the timer, and each frame records
+  whether it acquired a drawable; a failure there is never a skip. Then, when the run is
+  comparable, the frames are scheduled on tick, and the link stops when nothing moves. It measures
+  scheduling, not what the screen shows: a hidden window acquires no drawable. It runs in the
+  `pace` stage of `scripts/qa.sh`; its self-test runs the classifier on made-up runs.
 
   Why not Lean: Shell, not Lean: it runs the built app as a black box through the feel runner and
   reads its trace.
 
-  License: Apache-2.0. The file defines `load`.
+  License: Apache-2.0. The file defines `classify`, `selftest`, `load`.
 
 : `tests/gui/native_view.sh` (code)
 

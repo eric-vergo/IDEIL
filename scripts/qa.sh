@@ -211,7 +211,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
@@ -264,6 +264,9 @@ if [ $FAILED -eq 0 ]; then
   tstage dmg-build 300 python3 -I tests/build/dmg_build_test.py
   # mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
   tstage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
+  # the display link's pace in the running app (tests/gui/pace_check.sh: a hidden instance under the timing
+  # lock): the pacing mode is checked at any load; its timing is `ok(not comparable: ...)` above the load limit
+  tstage pace 600 bash tests/gui/pace_check.sh
   # docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
   tstage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite (sharded; --serial: one unittest process)
@@ -301,7 +304,7 @@ if [ ${#T[@]} -gt 0 ]; then
   # the long stages first; the heavy ones (several processes or builds each) at most IDEIL_TEST_HEAVY at once; gui-timing
   # once every other stage has started and few still run (scripts/par.py)
   python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,docs,auto-blueprint,engine-unit,provenance,doc-check,feature-coverage \
-    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing,unit-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
+    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing,unit-timing,pace --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   # every untimed unit of the stub suite ran in a shard (the shards claimed them all), and the unit times for the
   # next run's order
   gui_logs=(); for k in $(seq 1 "$GUI_SHARDS"); do gui_logs+=("$LOG_DIR/gui-$k.log"); done

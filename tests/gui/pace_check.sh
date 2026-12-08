@@ -63,15 +63,6 @@ def report(checks):
 
 
 (dl, dl_ok), (dt, dt_ok) = drawn(j), drawn(t)
-why = None
-if load > max_load:
-    why = "load %g / %g above %g" % (l0, l1, max_load)
-elif (k["pairs"] or 0) < minpairs:
-    why = "%s frame pairs, at least %d needed" % (k["pairs"], minpairs)
-if why:
-    print("pace-check: SKIP (not comparable: %s)" % why)
-    print("NOT COMPARABLE: pace-check timing (%s)" % why, file=sys.stderr)
-    sys.exit(0)
 mode = [("the display link paced the run and ticked", k["source"] == "link" and bool(k["ticks"]),
          "%s, %s ticks" % (k["source"], k["ticks"])),
         ("IDEIL_GUI_PACE=timer: the timer paced the run, no tick", tk["source"] == "timer" and not tk["ticks"],
@@ -82,6 +73,15 @@ if report(mode):
     sys.exit(1)
 print("pace-check: drawables: link run %s, timer run %s (a hidden window takes none: the stamps are when "
       "frames were scheduled and their present calls returned, not when they were shown)" % (dl, dt))
+why = None
+if load > max_load:
+    why = "load %g / %g above %g" % (l0, l1, max_load)
+elif (k["pairs"] or 0) < minpairs:
+    why = "%s frame pairs, at least %d needed" % (k["pairs"], minpairs)
+if why:
+    print("pace-check: SKIP (not comparable: %s)" % why)
+    print("NOT COMPARABLE: pace-check timing (%s)" % why, file=sys.stderr)
+    sys.exit(0)
 got = "%s %% of %s pairs, %s off tick" % (k["on_tick"], k["pairs"], k["off_tick"])
 if load <= ncpu / 4:
     share = ("frames scheduled on tick while scrolling (%%) >= %g (load %g <= %g)" % (least, load, ncpu / 4),
