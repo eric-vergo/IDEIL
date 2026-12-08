@@ -248,14 +248,14 @@ def m2(rows, d):
     row(rows, "M2", "burst: points per notch, 4 x 5 notches in one frame", tps, VSCODE["m2_notch"], None, None, "pt")
     rows[-1]["pass"] = None if tps is None else abs(tps - 50) <= 1
     tps = get(prec, "wheel", "travel_per_step")
-    row(rows, "M2", "precise: points per GLFW step (0.1 a point; 12.5 = 1.25 a point)", tps, VSCODE["m2_precise"],
+    row(rows, "M2", "precise: points per scroll step (0.1 a point; 12.5 = 1.25 a point)", tps, VSCODE["m2_precise"],
         None, None, "pt", "trackpad factor 1.25")
     rows[-1]["pass"] = None if tps is None else abs(tps - 12.5) <= 0.1
     kept = None
     if all(x is not None for x in (notch, burst, prec)):
         kept = all(get(j, "wheel", "posted") == get(j, "wheel", "delivered") and get(j, "wheel", "posted")
                    for j in (notch, burst, prec))
-    row(rows, "M2", "posted: every GLFW scroll event reaches the reducer", kept, True, True, "==")
+    row(rows, "M2", "posted: every scroll event of the window reaches the reducer", kept, True, True, "==")
     mono = None if stream is None or notch is None else bool(get(stream, "wheel", "monotone")) and \
         bool(get(notch, "wheel", "monotone"))
     row(rows, "M2", "monotone: offsets monotone per gesture", mono, None, True, "==")
@@ -279,7 +279,7 @@ M3_KEYS = (("type", ""),)  # the keystroke scenario's runs: (feel scenario, the 
 
 def m3(rows, d):
     """M3: keystroke to swap (40 keys 60 ms apart, as VS Code's figure and the plan define it), once per setting of
-    M3_KEYS; then input to swap through the GLFW path (40 taps woken from idle)."""
+    M3_KEYS; then input to swap through the window's input path (40 taps woken from idle)."""
     for sc, setting in M3_KEYS:
         k = get(load(os.path.join(d, "feel", sc + ".json")), "latency", "scripted_step_to_swap")
         n = get(k, "n")

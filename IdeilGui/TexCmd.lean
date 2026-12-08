@@ -75,7 +75,7 @@ def blob (c : Cmds) (b : ByteArray) : Cmds := Id.run do
 /-- The texture `id` made new, `w × h` texels of format `fmt`, filled from `px` (rows from the
 top), in place of the texture that `id` had. When `px` is empty, every texel is zero. When `px` has
 fewer bytes than the texels need, or the native side cannot make the texture, `id` has no texture,
-and `IdeilGui.Caches.rlTexRun` gives `id` back among the ids that it could not make. -/
+and `IdeilGui.CacheNative.rlTexRun` gives `id` back among the ids that it could not make. -/
 def new (c : Cmds) (id w h fmt : UInt32) (px : ByteArray) : Cmds :=
   ((((c.word 1).word id).word w).word h |>.word fmt).blob px
 

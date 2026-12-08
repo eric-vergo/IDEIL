@@ -10,7 +10,8 @@
 #      the product's ideil-product and ideil-gui-product);
 #   2. lock-free, all at once (scripts/par.py): qa.sh (all stages but pty and docs), the pty suite
 #      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the assembly of both
-#      bundles, gui-smoke and gui-regress (background GUI instances: never active, off-screen), mac-smoke's
+#      bundles, gui-smoke and gui-regress (background GUI instances: never active, off-screen), native-view
+#      (the native view's own suite, tests/gui/native_view.sh, a hidden window), mac-smoke's
 #      lock-free part (environment, TUI, mathlib-check);
 #   2b. the parity gate (scripts/parity.sh, after the lock-free checks: their load is not in its figures);
 #      th-provenance: the theme designer's paint provenance on every preset (LeanTests/ThProv.lean, its
@@ -233,6 +234,7 @@ summary() {
     gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
+    native-view) pat='^native view: [0-9]+ passed' ;;
     trust-marker|trust-fsmonitor) pat='^app-flows: (PASS|FAIL)' ;;
     codesite) pat='^app-flows: (PASS|FAIL|codesite .* SKIP)' ;;
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;
@@ -254,7 +256,7 @@ watchnote() {
 
 # ------------------------------------------------------------------ 1. build
 ta=$(now)
-if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail >"$L/build.log" 2>&1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-engine-hooks ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product >>"$L/build.log" 2>&1; then
+if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail >"$L/build.log" 2>&1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-engine-hooks ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-native-test >>"$L/build.log" 2>&1; then
   row build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary build "$L/build.log")" "$L/build.log" "$ta" "$(now)"; built=1
 else
   row build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(grep -m3 -E 'error' "$L/build.log" | tr '\n' ' ' | cut -c1-150)" "$L/build.log" "$ta" "$(now)"; built=0
@@ -276,6 +278,7 @@ if [ "$built" = 1 ]; then
   else job docs-bundle "bash scripts/docs-build.sh"; fi
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
+  job native-view "bash tests/gui/native_view.sh"
   job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
   # workspace trust on its fixtures (tests/gui/app-flows.sh, hidden instances): the marker project restricted
   # (nothing of it runs: no marker, no .lake, no git call, no lake, git or worker process) and trusted (both markers
@@ -312,7 +315,7 @@ if [ "$built" = 1 ]; then
     fi
   fi
 else
-  skip "the build failed" qa pty engine docs-bundle gui-smoke gui-regress mac-free trust-marker trust-fsmonitor codesite
+  skip "the build failed" qa pty engine docs-bundle gui-smoke gui-regress mac-free trust-marker trust-fsmonitor codesite native-view
 fi
 # add_rows <dir> <checks...>: the table rows of finished par.py jobs (stamping each pass).
 add_rows() {
@@ -374,7 +377,7 @@ fi
 # BUILD-OUTPUTS.json valid and matching the signed bundle and the build's own binaries, no /Users/ path of this
 # build in a shipped binary, the bundled manual's Source links at the build commit (main for a dirty tree) while
 # manual/_out links main; then the checks' own tests (tests/build/provenance.sh: the manifests' self-test, the
-# raylib pin on fake prefixes, the identity and the links in a scratch clone)
+# GUI's system libraries, the identity and the links in a scratch clone)
 if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want provenance && ! reused provenance; then
   ta=$(now)
   if { bash scripts/bundle-app.sh --provenance-only && bash scripts/bundle-app.sh --provenance-only --out dist/test \

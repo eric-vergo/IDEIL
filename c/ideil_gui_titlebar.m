@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The unified title bar (unless IDEIL_TITLEBAR=native): a full-size content view under a transparent,
- * title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the traffic lights sit centred
+ * title-less title bar, so the native view draws IDEiL's 32 point title row and the traffic lights sit centred
  * over its left end. A local monitor takes presses in the top 32 points first: in AppKit's resize margin
  * (where the frame view's own hit test returns the frame view), on an IDEiL control (the rectangles Lean
  * sends) or a traffic light the press goes on as usual (a resize, a press); elsewhere it drags the window
@@ -34,7 +34,7 @@ static int nodrag(NSPoint p, NSEvent *ev) {  /* 1: p (top-left origin points) is
 }
 static void logged(NSPoint p, const char *what) {  /* IDEIL_GUI_LIVE_LOG=1: the title row's decision */
   const char *e = getenv("IDEIL_GUI_LIVE_LOG"); if (e && e[0] == '1') fprintf(stderr, "title press %.0f %.0f %s\n", p.x, p.y, what); }
-/* After InitWindow (main thread): 1 when the title bar was unified. */
+/* After the window opened (main thread): 1 when the title bar was unified. */
 int ideil_gui_title_unify(void) {
   const char *e = getenv("IDEIL_TITLEBAR");
   if (e && strcmp(e, "native") == 0) return 0;
@@ -75,7 +75,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_title_inset(lean_obj_arg w) {
   return lean_io_result_mk_ok(lean_box_uint32(r));
 }
 /* Whether the window is the key window (VS Code's inactive title bar colours when it is not; a
- * scripted run's look is decided in Lean: IdeilGui.Raylib.windowFocused). */
+ * scripted run's look is decided in Lean: IdeilGui.Native.windowFocused). */
 LEAN_EXPORT lean_obj_res ideil_gui_window_focused(lean_obj_arg w) {
   __block int r = 1;
   ideil_gui_on_main(^{ NSWindow *x = IDEIL_NSWINDOW(); if (x) r = x.isKeyWindow; });

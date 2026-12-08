@@ -50,7 +50,7 @@ for f in sys.argv[1:]:
   sh="$(printf '%s\n' "$body" | shasum -a 256 | cut -d' ' -f1)"
   cat >"$r/BUILD-INPUTS.json" <<J
 {
-  "compiler": {}, "flavour": "test", "raylib": {"pinned": true}, "schema": "ideil-build-inputs/1",
+  "compiler": {}, "flavour": "test", "schema": "ideil-build-inputs/1",
   "sdk": {}, "settings": {}, "toolchain": {"name": "leanprover/lean4:v4.36.0"}, "vendored": {},
   "source": {"commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false, "manifest_sha256": "$sh"}
 }

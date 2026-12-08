@@ -9,7 +9,7 @@ import IdeilGui.Probe
 import IdeilGui.Stub
 import IdeilGui.WebTest
 import IdeilGui.NativeView
-import IdeilGui.Raylib
+import IdeilGui.Native
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -108,7 +108,7 @@ a message. `@text:` and `@chrome:` targets name the first cell or chrome label t
 While steps remain, the wrapper asks the loop for a frame on each tick. Thus the frames follow each
 other at the rate of the display. An `idle <ms>` step waits without a request. Thus the loop idles
 exactly as it does without a script, and idle CPU is measured in such a step or after the last one.
-The driver of the real window ({name}`IdeilGui.Raylib.driver`) saves the screenshots and does the
+The driver of the real window ({name}`IdeilGui.Native.driver`) saves the screenshots and does the
 resizes. It also writes the geometry and targets files that a test with real input reads.
 
 # Probes and Page Actions
@@ -172,9 +172,9 @@ tag := "arch-gui-testing-flicker"
 %%%
 
 The window server decides what a user sees during a drag of the edge of the window. It composes the
-GL surface of the app into the frame of the window. Neither the frame trace of the app nor a capture
-of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` drags the edge for
-real and records the screen.
+Metal layer of the app into the frame of the window. Neither the frame trace of the app nor a
+capture of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` drags the edge
+for real and records the screen.
 
 The drag is `mac-drive.sh edgedrag`. This is the one action that posts through the input stream of
 the system. The reason is that AppKit starts a resize only for a press that comes through the window
@@ -224,8 +224,6 @@ View > Enter / Exit Full Screen. The script counts separately the frames of the 
 animation of full screen. Each recording also records the configuration of the display. The script
 does not compare recordings from different displays.
 
-`tests/tools/layerdump` is a test-only probe, loaded into a test run with `DYLD_INSERT_LIBRARIES`.
-It writes the view and layer tree of the window with the properties that decide how it resizes.
 {file}`docs/measurements/live-resize-flicker.md` has the figures, with the swapped control and the
 measured design alternatives.
 
@@ -263,7 +261,7 @@ Thus latencies are exact to a frame, while the script keeps the loop drawing. Me
 sampled from outside over the process tree of the app, in an `idle` step.
 {file}`tests/parity/ideil/parity.py` writes one JSON and one table for each run, and gates the rows
 that are set to fail. The acceptance runs its quick set (no test project) under the machine-wide
-timing lock. The wheel stream and the taps go through the own input of GLFW in the process
+timing lock. The wheel stream and the taps go through the input of the native view in the process
 ({env}`IDEIL_GUI_INJECT`). The wheel goes at a fixed rate on a grid of absolute times.
 
 # The Native View's Suite
@@ -280,7 +278,8 @@ the test program, {file}`c/ideil_native_inject.m`). AppKit sends them to the vie
 events of the window server. The program then reads the words that the view packed. It checks
 these items:
 
-* a press of each key of the map gives the GLFW code of that key, and the modifiers give their bits;
+* a press of each key of the map gives the key number of that key, and the modifiers give their
+  bits;
 * a repeat gives a word only for a key that repeats, and a modifier key gives a press;
 * a right Shift gives a press while the left Shift is held, and Command gives a press again after
   the focus went and came back;
@@ -290,24 +289,26 @@ these items:
 * the size in device pixels, the minimum size, the focus and a close request;
 * a subview takes its own clicks;
 * the time of each event is between its post and the poll that read it;
-* the ImageIO decoder gives the bytes of raylib's decoder for the test images;
-* both decoders refuse an image that has more than 2^26 pixels in its header.
-
-# The Suites on the Metal Executable
-%%%
-tag := "arch-gui-testing-metal"
-%%%
-
-The GUI suites run on `ideil-gui` by default. With `IDEIL_GUI_EXE=metal`, the drivers
-({file}`scripts/gui-drive.sh`, {file}`scripts/gui-regress.sh`, {file}`scripts/gui-smoke.sh`,
-{file}`tests/gui/golden.sh`, {file}`tests/gui/app-flows.sh`,
-{file}`tests/gui/idle_cpu.sh`) build and run
-`ideil-gui-metal` ({file}`scripts/env.sh` sets `IDEIL_GUI_TARGET`). The gate passes the variable
-to its commands with `--exe metal`. {file}`scripts/parity.sh` and {file}`tests/gui/flicker_check.sh`
-take the binary as an argument. The goldens use the usual tolerance on both executables.
+* the ImageIO decoder gives the sizes and fingerprints of the bytes that `stb_image` gives for the
+  test images (recorded);
+* the decoder refuses an image that has more than 2^26 pixels in its header.
 
 The injection is refused when the window is not the hidden one. The stub suite has the checks of
 the key map that need no window ({file}`LeanTests/NativeKeys.lean`).
+
+{file}`tests/gui/uncover_check.sh` checks the Metal layer on a window that is on the screen. It
+builds {file}`tests/tools/uncover/uncover.m` against the archive of the Metal backend and runs it
+under the GUI lock. The program shows a small window, but the app does not become active. It
+checks these items:
+
+* the layer of the backend has no colour space (the layer is untagged);
+* a frame that the program draws while the window is visible is in a capture of the window;
+* the program orders the window out and draws a new frame, which the backend does not present.
+  When the program orders the window in again, the capture shows the new frame, not the frame from
+  before.
+
+The captures need the Screen Recording permission of the app that runs the terminal. Without it,
+the check gives `SKIP`. The check is a step of {file}`scripts/mac-smoke.sh`.
 
 # Modules
 %%%

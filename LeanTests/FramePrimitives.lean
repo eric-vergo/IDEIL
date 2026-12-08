@@ -10,7 +10,7 @@ import LeanTests.PixelChrome
 # The frame's primitives
 
 The GUI's stored layers lowered to the primitives that the C side draws (`IdeilGui.Lower`,
-`IdeilGui.Prim`). The frames are drawn as the raylib backend draws them: `IdeilGui.frame` on a
+`IdeilGui.Prim`). The frames are drawn as the native backend draws them: `IdeilGui.frame` on a
 stub backend whose chrome, tiles and cursor go into a `Lower.Store` (`Lower.withStore`), then
 `Store.frame` at a 2x geometry. The checks:
 
@@ -76,7 +76,7 @@ def shell : IO (Backend × IO.Ref Store) := do
   let r ← IO.mkRef ({} : Store)
   return (withStore r sb, r)
 
-/-- The bytes of the next frame of `scr` after `prev`, drawn as the raylib backend draws it. -/
+/-- The bytes of the next frame of `scr` after `prev`, drawn as the native backend draws it. -/
 def frameOf (b : Backend) (r : IO.Ref Store) (prev : Option Screen) (scr : Screen) (g : Geom) :
     IO ByteArray := do
   r.modify (·.begin)
@@ -246,7 +246,10 @@ def atlasEmptied (check : Check) : IO Unit := do
   check "atlas emptied: one call empties the atlas and drops the chrome's glyph that it held"
     (once.atlas.resets == 1 && !once.view.glyphs.contains held.tableKey &&
       !(chromeNeeds g 0 once.view ops).isEmpty) ""
-  let s := (n.supply get giveBig).run s0 |>.2
+  let read : StateM CacheState.State (Nat × CacheState.View) := do
+    let s ← get
+    return (s.atlas.resets, s.view)
+  let s := (n.supply read giveBig).run s0 |>.2
   let (under, over) := lowerChrome g 0 s.view ops
   let quads := (under ++ over).filter fun | .quad .. => true | _ => false
   check "atlas emptied: the chrome's glyphs are given again, and the chrome is lowered with both"

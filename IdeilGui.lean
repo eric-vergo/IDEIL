@@ -8,7 +8,7 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Mouse
 import IdeilGui.Loop
-import IdeilGui.Raylib
+import IdeilGui.Native
 
 /-!
 # The GUI shell
@@ -20,7 +20,7 @@ of the library build each `IdeilGui.*` module. This root imports the main ones.
   views).
 * `IdeilGui.Render`: a `Screen`, or the change from the last one, as backend calls.
 * `IdeilGui.Loop`: the frame loop over the shared editor loop of `Ideil.UI.App`.
-* `IdeilGui.Raylib`: the macOS backend, bindings to the C and Objective-C layer under `c/`.
+* `IdeilGui.Native`: the macOS backend, bindings to the C and Objective-C layer under `c/`.
 * `IdeilGui.Stub`: the recording backend on which the tests run the GUI.
 * `IdeilGui.Keys`, `IdeilGui.Mouse`: the native input words decoded into editor events.
 

@@ -29,14 +29,8 @@ the source repository of IDEiL tells where each component comes from and what ID
   to.
 * [`mimalloc-MIT.txt`](licenses/mimalloc-MIT.txt): mimalloc (the Lean runtime's allocator).
 * [`libuv-MIT.txt`](licenses/libuv-MIT.txt): libuv (the Lean runtime's event loop).
-* [`raylib-zlib.txt`](licenses/raylib-zlib.txt): raylib 6.2.
-* [`GLFW-zlib.txt`](licenses/GLFW-zlib.txt): GLFW (in raylib).
-* [`stb-MIT-or-public-domain.txt`](licenses/stb-MIT-or-public-domain.txt): stb_image,
-  stb_image_write, stb_image_resize, stb_rect_pack, stb_truetype (in raylib).
-* [`QOI-MIT.txt`](licenses/QOI-MIT.txt): QOI image format (in raylib).
-* [`sdefl-sinfl-MIT-or-public-domain.txt`](licenses/sdefl-sinfl-MIT-or-public-domain.txt): sdefl /
-  sinfl (in raylib).
-* [`rprand-zlib.txt`](licenses/rprand-zlib.txt): rprand (in raylib).
+* [`GLFW-zlib.txt`](licenses/GLFW-zlib.txt): GLFW. The app keeps its key table (the macOS key
+  codes and the key numbers) as data.
 * [`Codicons-CC-BY-4.0.txt`](licenses/Codicons-CC-BY-4.0.txt): Codicons icon font.
 * [`Codicons-code-MIT.txt`](licenses/Codicons-code-MIT.txt): Codicons code and CSS.
 * [`KaTeX-MIT.txt`](licenses/KaTeX-MIT.txt): the code of KaTeX 0.19.1 (math in the app). The code
@@ -82,9 +76,10 @@ the source repository of IDEiL tells where each component comes from and what ID
   License is this license, with a request to rename modified fonts.
 * [`MD4Lean-MIT.txt`](licenses/MD4Lean-MIT.txt), [`md4c-MIT.txt`](licenses/md4c-MIT.txt): MD4Lean
   and md4c, in the generator.
-* [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean, in the generator, which lays
-  out and draws the dependency graph while a site is generated. PILean also supplies the figure
-  script and figure files of this manual.
+* [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean. In the app, its PNG codec
+  and image operations write the pictures of a scripted run. In the generator, it lays out and
+  draws the dependency graph while a site is generated. PILean also supplies the figure script and
+  figure files of this manual.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.

@@ -17,12 +17,7 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `GNU-GPL-3.0.txt` | the GNU GPL v3, which the LGPL v3 (GMP) refers to | — | <https://www.gnu.org/licenses/gpl-3.0.txt>, 2026-11-12 |
 | `mimalloc-MIT.txt` | mimalloc (the Lean runtime's allocator) | `IDEiL`, `ideil-engine` | <https://github.com/microsoft/mimalloc> `LICENSE` (master), 2026-11-12 |
 | `libuv-MIT.txt` | libuv (the Lean runtime's event loop) | `IDEiL`, `ideil-engine` | <https://github.com/libuv/libuv> `LICENSE` (v1.x), 2026-11-12 |
-| `raylib-zlib.txt` | raylib 6.2 | `IDEiL` | Homebrew's raylib 6.2 `LICENSE` |
-| `GLFW-zlib.txt` | GLFW (in raylib) | `IDEiL` | raylib 6.2 `src/external/glfw/LICENSE.md` |
-| `stb-MIT-or-public-domain.txt` | stb_image, stb_image_write, stb_image_resize, stb_rect_pack, stb_truetype (in raylib) | `IDEiL` | raylib 6.2 `src/external/stb_image.h`, its licence block |
-| `QOI-MIT.txt` | QOI image format (in raylib) | `IDEiL` | raylib 6.2 `src/external/qoi.h` notice; <https://github.com/phoboslab/qoi> `LICENSE` |
-| `sdefl-sinfl-MIT-or-public-domain.txt` | sdefl / sinfl (in raylib) | `IDEiL` | raylib 6.2 `src/external/sdefl.h`, its licence section |
-| `rprand-zlib.txt` | rprand (in raylib) | `IDEiL` | raylib 6.2 `src/external/rprand.h`, its licence notice |
+| `GLFW-zlib.txt` | GLFW (its key table, kept as data in `IdeilGui.NativeKeys`) | `IDEiL` | raylib 6.2 `src/external/glfw/LICENSE.md` |
 | `Codicons-CC-BY-4.0.txt` | Codicons icon font | `Contents/Resources/codicon.ttf` | `vendor/codicons/LICENSE` (checked identical) |
 | `Codicons-code-MIT.txt` | Codicons code and CSS | (the icon names in IDEiL's table) | `vendor/codicons/LICENSE-CODE` (checked identical) |
 | `KaTeX-MIT.txt` | KaTeX 0.19.1's code, whose layout the app's math is ported from (LeAnTeX); KaTeX 0.16.22's code in the manual is under the same MIT licence | `IDEiL` (the ported layout), `Contents/Resources/katex/`, the manual | `vendor/katex/LICENSE` (checked identical) |
@@ -48,7 +43,7 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `LPPL-1.3c.txt` | the LaTeX Project Public License 1.3c, which the GUST Font License is (with a request to rename modified fonts; <http://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt>) | — | LeAnTeX's `fonts/LPPL-1.3c.txt`, copied from TeX Live (checked identical at the generator's pin) |
 | `MD4Lean-MIT.txt` | MD4Lean (in the generator) | `libideil_vbp.dylib` | MD4Lean's `LICENSE` at the generator's pin |
 | `md4c-MIT.txt` | md4c (in MD4Lean) | `libideil_vbp.dylib` | MD4Lean's `md4c/LICENSE.md` |
-| `PILean-Apache-2.0.txt` | PILean (in the generator: the layout and the drawing of the dependency graph) | `libideil_vbp.dylib` | PILean's `LICENSE` at the generator's pin |
+| `PILean-Apache-2.0.txt` | PILean (in the app: the PNG codec and image operations that write the shots; in the generator: the layout and the drawing of the dependency graph) | `IDEiL`, `libideil_vbp.dylib` | PILean's `LICENSE` at the pins of `lake-manifest.json` and the generator |
 | `reveal.js-MIT.txt` | reveal.js 5.1.0 (in verso-slides) | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/LICENSE` |
 | `highlight.js-BSD-3-Clause.txt` | highlight.js theme styles (in verso-slides) | `libideil_vbp.dylib` | verso-slides `vendor/highlight.js/LICENSE` |
 | `Source-Sans-Pro-OFL-1.1.txt` | Source Sans Pro (Adobe; a reveal.js theme font in verso-slides): SIL Open Font License 1.1 | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE` |

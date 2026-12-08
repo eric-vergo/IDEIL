@@ -1,10 +1,11 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The native view's event queue: each event of the view packed into the words the GLFW hooks pack, so
- * IdeilGui.Keys and IdeilGui.Mouse decode both alike. Key words: the GLFW code from Lean's key map
- * (IdeilGui.NativeKeys.encode; bit 15: the key repeats) and the modifier bits 24-27; text: each code point
- * with bit 30, filtered as GLFW's char callback does. Mouse words: 3 per event, in c/ideil_gui_input.c's
- * order (edges, drags, wheels, moved); the pointer follows motion events only, as GLFW's cursor does.
+ * The native view's event queue: each event of the view packed into the words IdeilGui.Keys and
+ * IdeilGui.Mouse decode. Key words: the key number from Lean's key map (IdeilGui.NativeKeys.encode, GLFW's
+ * numbering; bit 15: the key repeats) and the modifier bits 24-27; text: each code point with bit 30, none
+ * with Command, without control characters (below 32, 127-159) and AppKit's function-key code points
+ * (U+F700-U+F7FF only: the same block of another plane, 🟢 U+1F7E2 among them, is text). Mouse words: 3 per
+ * event, in the order edges, drags, wheels, moved; the pointer follows motion events only.
  * Each event stamps its arrival (NSEvent.timestamp on the trace clock). Main thread. C: plain memory. */
 #ifdef __APPLE__
 #include <stdio.h>
@@ -23,7 +24,7 @@ void ideil_native_set_map(const uint8_t *b, size_t n) {
   for (size_t i = 0; i < 128; i++) g_map[i] = 2 * i + 1 < n ? (uint16_t)(b[2 * i] | b[2 * i + 1] << 8) : 0;
 }
 /* An event arrived (`wheel`: a scroll event): the first since the last drain is stamped; `mods` is the
- * modifier state from now on (the drags', wheels' and motion's bits, as GLFW's IsKeyDown at the drain). */
+ * modifier state from now on (the drags', wheels' and motion's bits at the drain). */
 void ideil_native_note(double ts, int wheel, uint32_t mods) {
   g_m = mods;
   uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), up = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
@@ -35,17 +36,17 @@ static uint32_t keymods(uint32_t m) {
   return (m & 10 ? 1u << 24 : 0) | (m & 1 ? 1u << 25 : 0) | (m & 4 ? 1u << 26 : 0) | (m & 8 ? 1u << 27 : 0);
 }
 static void kpush(uint32_t v) { if (g_kt - g_kh < KN) g_k[g_kt++ % KN] = v; }  /* one word into the ring */
-/* A key press (a modifier's too) or repeat: its GLFW code from the map; a repeat only for a key marked so. */
+/* A key press (a modifier's too) or repeat: its key number from the map; a repeat only for a key marked so. */
 void ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {
   ideil_native_note(ts, 0, m);
   uint16_t e = mac < 128 ? g_map[mac] : 0;
   if ((e & 0x7fff) && (!repeat || (e & 0x8000))) kpush((e & 0x7fffu) | keymods(m));
 }
-/* Committed text: each code point, but none with Command, controls, or AppKit's function-key range. */
+/* Committed text: each code point, but none with Command, controls, or AppKit's function keys U+F700-U+F7FF. */
 void ideil_native_text(const uint32_t *cp, size_t n, uint32_t m, double ts) {
   ideil_native_note(ts, 0, m);
   for (size_t i = 0; i < n && !(m & 8); i++)
-    if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] & 0xff00) != 0xf700) kpush(cp[i] | 1u << 30 | keymods(m));
+    if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] < 0xf700 || cp[i] > 0xf7ff)) kpush(cp[i] | 1u << 30 | keymods(m));
 }
 static uint32_t mousemods(uint32_t m) { return (m & 1 ? 32u : 0) | (m & 10 ? 64u : 0) | (m & 4 ? 128u : 0); }  /* the mouse words' bits 5-7 */
 /* A press or release of button b (0 left, 1 right, 2 middle; others ignored) at its event's point. */
@@ -56,7 +57,7 @@ void ideil_native_button(int b, int down, double x, double y, uint32_t m, double
   g_down = down ? g_down | 1u << b : g_down & ~(1u << b);
 }
 void ideil_native_motion(double x, double y, uint32_t m, double ts) { ideil_native_note(ts, 0, m); g_px = x; g_py = y; }  /* the pointer moved here */
-/* A scroll event's offsets as GLFW gives them (lines, or 0.1 x points for precise deltas); a full queue adds
+/* A scroll event's offsets (lines, or 0.1 x points for precise deltas); a full queue adds
  * to its last entry. `phase` goes only to the trace's `fwh` line (IDEIL_GUI_TRACE=1). */
 void ideil_native_scroll(double dx, double dy, uint32_t m, int phase, double ts) {
   ideil_native_note(ts, 1, m);

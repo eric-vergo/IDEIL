@@ -70,6 +70,10 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.contentPolicy}
 
+{apiDecl Ideil.Project.Serve.chapterPolicy}
+
+{apiDecl Ideil.Project.Serve.chapterAnswer}
+
 {apiDecl Ideil.Project.Serve.lowerByte}
 
 {apiDecl Ideil.Project.Serve.bytesAt}

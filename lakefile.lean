@@ -22,14 +22,14 @@ example `lake build ideil-gui ideil-test ideil-gui-test`.
 * `ideil-engine`: the elaboration engine. The editor also starts it as a supervised worker
   (`--serve`).
 * `IdeilGui` (library) and `ideil-gui`: the macOS GUI shell, the test build. The library is Lean
-  only, and builds on all platforms. The executable links the C and Objective-C objects of the GUI,
-  raylib and the Cocoa frameworks, and is not a default target.
+  only, and builds on all platforms. The executable links the C and Objective-C objects of the GUI
+  and the macOS frameworks (AppKit, Metal, WebKit), and is not a default target.
 * `ideil-product`, `ideil-gui-product`: the same two programs as the product, which
   `scripts/bundle-app.sh` includes. They obey none of the test hooks (`Ideil.Rt.TestHooks`). The
   GUI links none of the C test objects (`ideil_gui_hooks_a`), but links `c/ideil_gui_nohooks.c`.
 * `ideil-test`, `ideil-gui-test`, `ideil-engine-test`, `ideil-kernel-test`, `ideil-rt-test`,
   `ideil-interp-test`: the test executables (`ideil-gui-test` runs the GUI over the stub backend,
-  with no raylib). `ideil-features` and `ideil-doc-check` are report tools that the QA scripts run.
+  with no window). `ideil-features` and `ideil-doc-check` are report tools that the QA scripts run.
 * `LeanTests`: a library that only exists so that Lake builds the test modules that the test
   executables import (each module under `LeanTests/`).
 
@@ -65,9 +65,9 @@ and the symbols of the test objects. See `docs/design/product-build.md`.
 
 `ideil-gui` starts at a C trampoline instead of the `main` of Lean (`-e _ideil_gui_entry`). Cocoa
 must have the main thread of the process, and the runtime of Lean runs the Lean `main` on a
-different thread. raylib is linked statically, together with the GLFW that it bundles. This is
-because the key and mouse hooks call the public API of GLFW, which the dynamic library of Homebrew
-does not export. The macOS SDK comes from `macSdkPath`.
+different thread. The window, its input and its drawing are AppKit and Metal (the native view and
+the Metal backend, `docs/design/native-view.md`), with no library outside the macOS SDK. The macOS
+SDK comes from `macSdkPath`.
 
 ## References
 
@@ -101,81 +101,12 @@ require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "7af03d4b
 
 /-- PILean, the image library in pure Lean (the role of Pillow). `ideil-art` draws the pictures of
 IDEiL with it at build time: the app icon, the Welcome mark, the disk-image background and the file
-icons. No IDEiL executable links it. It is a git dependency, set to one revision of its repository.
+icons. The GUI writes its shots as PNG files with its PNG codec (`IdeilGui.Shot`). It is a git
+dependency, set to one revision of its repository.
 Lake clones it into `.lake/packages/pilean` one time, and after that it builds with no network. -/
 require pilean from git "https://github.com/eric-vergo/PILean.git" @ "bfdf2147beb43873fb5e458cb93686e3435e1af0"
 
 /-! ## C and Objective-C objects -/
-
-/-- The raylib installation the GUI compiles and links against: `$RAYLIB_PREFIX`, else Homebrew's
-`/opt/homebrew/opt/raylib`. -/
-def raylibPrefix : IO String := do
-  if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
-  return "/opt/homebrew/opt/raylib"
-
-/-- The raylib that the GUI is built with, set to one version. It is the version that
-`include/raylib.h` defines as `RAYLIB_VERSION`. It also has the sha256 of each file of the prefix
-that the GUI compiles or links against. This prefix is the Homebrew bottle of raylib 6.2 for macOS
-26 on arm64. A different raylib fails the GUI build (`raylibCheck`). A move to a different raylib is
-a change of these lines. `scripts/build-manifest.py inputs` records the same values in the
-`BUILD-INPUTS.json` of the bundle. -/
-def raylibPin : String × Array (String × String) :=
-  ("6.2", #[
-    ("lib/libraylib.a", "e76a28f34f2da001e10edee380506237dd879ee47d673887ff580b8c449330f3"),
-    ("include/raylib.h", "7cb38915fa10786af6284abb68d56f1508bf3da2e74d93b9874950981c1fbab9"),
-    ("include/raymath.h", "553b0709a3256c33fe3508035b8e9dac77546bea6a2afdca1ec3dc0fd68f4a79"),
-    ("include/rcamera.h", "d5b02c7d2a523f88c7f4248047be5292a085c9e47a71b460c43575e218f96293"),
-    ("include/rlgl.h", "424d6d7ac018d94cc137b2b489b004aa6ac20045955ebef1c9d2ccfd3ee9bc8e")])
-
-/-- Fails unless the raylib at `pfx` is the one set in `raylibPin`. It checks the version, then the
-sha256 of each file (one `shasum` run). The first line of the error names each difference (what was
-found, what the pin expects). The lines after it name the place of the pin. They also give the exact
-step that moves the pin to the raylib found, after a review of that raylib. -/
-def raylibCheck (pfx : String) : IO Unit := do
-  let (version, files) := raylibPin
-  let header : System.FilePath := pfx ++ "/include/raylib.h"
-  unless ← header.pathExists do
-    throw <| IO.userError s!"raylib: {header} not found (RAYLIB_PREFIX names the raylib prefix)"
-  let found := ((← IO.FS.lines header).findSome? fun l =>
-    if l.startsWith "#define RAYLIB_VERSION " then (l.splitOn "\"")[1]? else none).getD "?"
-  let mut problems : Array String := #[]
-  unless found == version do
-    problems := problems.push s!"version {found}, the pin is {version}"
-  let paths : Array String := files.map fun (f, _) => pfx ++ "/" ++ f
-  let missing ← paths.filterM fun (f : String) => return !(← System.FilePath.pathExists f)
-  for f in missing do problems := problems.push s!"{f} missing"
-  if missing.isEmpty then
-    let out ← IO.Process.output { cmd := "shasum", args := #["-a", "256"] ++ paths }
-    let sums := out.stdout.splitOn "\n" |>.filterMap fun l => (l.splitOn " ").head?
-    for ((f, want), got) in files.zip sums.toArray do
-      unless got == want do problems := problems.push s!"{f}: sha256 {got}, the pin is {want}"
-  unless problems.isEmpty do
-    let quoted := " ".intercalate (paths.map fun f => s!"'{f}'").toList
-    throw <| IO.userError <| s!"raylib at {pfx} is not the pinned build " ++
-      s!"(lakefile.lean `raylibPin`): " ++ ", ".intercalate problems.toList ++
-      s!"\nTo build with this raylib after reviewing it, update the pin in lakefile.lean: in " ++
-      s!"`raylibPin` set the version to \"{found}\" (RAYLIB_VERSION in {header}) and each " ++
-      s!"file's sha256 to what\n  shasum -a 256 {quoted}\nprints, then check the pin with " ++
-      s!"`lake build raylib_pin` (scripts/build-manifest.py reads the same lines)."
-
-/-- The raylib prefix Lake's configuration was elaborated with. The GUI's link arguments
-(`guiLinkArgs`, through `run_io`) hold it, and Lake keeps the elaborated configuration whatever
-`RAYLIB_PREFIX` says later, until `lake build -R` elaborates it again. -/
-def configuredRaylibPrefix : String := run_io raylibPrefix
-
-/-- `none` when the raylib prefix that a build runs with (`now`, read when it runs) is the one that
-the configuration of Lake holds (`configured`). Else the result is the refusal: the two prefixes
-and the reset. Without this check, a build after a change of `RAYLIB_PREFIX` checked the headers of
-one raylib and linked a different one. -/
-def raylibPrefixDrift (now configured : String) : Option String :=
-  if now == configured then none else
-    some <| s!"raylib: RAYLIB_PREFIX names {now}, but Lake's configuration was elaborated with " ++
-      s!"{configured}, and the GUI's link arguments still name that raylib (Lake keeps its " ++
-      s!"configuration). Run `lake build -R` (with RAYLIB_PREFIX as wanted) to elaborate it again."
-
-/-- Fails with `raylibPrefixDrift`'s refusal unless raylib prefix `now` is the configured one. -/
-def raylibPrefixCheck (now : String) : IO Unit := do
-  if let some m := raylibPrefixDrift now configuredRaylibPrefix then throw <| IO.userError m
 
 /-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as the
 compiler does for quotes: against the directory of the file that includes it, then against that
@@ -223,14 +154,6 @@ suffix already selects Objective-C. -/
 namespace CFlags
 /-- Lean's C headers (`lean/lean.h`), for files that take or return Lean objects. -/
 def leanInc : FetchM (Array String) := return #["-I", (← getLeanIncludeDir).toString]
-/-- raylib's headers, from the pinned raylib only (`raylibCheck`). -/
-def raylib : FetchM (Array String) := do
-  let pfx ← raylibPrefix
-  raylibCheck pfx
-  raylibPrefixCheck pfx
-  return #["-I", pfx ++ "/include"]
-/-- Lean's and raylib's headers. -/
-def leanRaylib : FetchM (Array String) := return (← leanInc) ++ (← raylib)
 /-- Lean's headers, deprecation warnings off: macOS 26 deprecates
 `posix_spawn_file_actions_addchdir_np`, which is the portable spelling. -/
 def leanDepr : FetchM (Array String) := return #["-Wno-deprecated-declarations"] ++ (← leanInc)
@@ -445,28 +368,21 @@ lean_exe «ideil-interp-test» where
 
 The `Screen` cells and pixel chrome of the editor, drawn through a backend interface. `IdeilGui` is
 Lean only. It and the stub-backend test `ideil-gui-test` build on all platforms. `ideil-gui` links
-raylib and the Cocoa frameworks, and is not a default target. The C files are wrapped in
-`#ifdef __APPLE__`, so their objects are empty on other platforms. -/
+the macOS frameworks (AppKit, Metal, WebKit), and is not a default target. The C files are wrapped
+in `#ifdef __APPLE__`, so their objects are empty on other platforms. -/
 lean_lib IdeilGui where
   roots := #[`IdeilGui]
   globs := #[.andSubmodules `IdeilGui]
   leanOptions := #[⟨`linter.missingDocs, true⟩]
 
--- The GUI's C objects with raylib's headers.
-c_objects leanRaylib
-  -- the window on raylib and GLFW: its opening, the keys' drain, the event poll, the refresh rate
-  | ideil_gui_o "ideil_gui.c"
-  | ideil_gui_input_o "ideil_gui_input.c"  -- mouse, clipboard, window title on raylib
-  -- the frame on either window: the cell canvas, the composition, the DPI scale, the unload
+-- The GUI's C objects with Lean's headers.
+c_objects leanInc
+  -- the frame: the cell canvas, the composition, the DPI scale, the unload
   | ideil_gui_frame_o "ideil_gui_frame.c"
-  -- the mouse words both input paths pack (GLFW's hooks and the native view's queue)
+  -- the mouse words of IdeilGui.Mouse, which the native view's queue packs
   | ideil_gui_words_o "ideil_gui_words.c"
-  -- cell size, grid size, canvas PNG; owns the globals declared in `c/ideil_gui.h`
+  -- cell size, grid size, the shots' pixels; owns the globals declared in `c/ideil_gui.h`
   | ideil_gui_win_o "ideil_gui_win.c"
-  -- GLFW char / key hooks: every typed character, F12 kept from raylib's screenshot key
-  | ideil_gui_keys_o "ideil_gui_keys.c"
-  -- GLFW mouse button / scroll hooks: every edge in order, the wheel summed per frame
-  | ideil_gui_mbtn_o "ideil_gui_mbtn.c"
   | ideil_gui_image_o "ideil_gui_image.c"  -- pictures decoded for Lean's picture store
   -- the textures that Lean's caches name, and the executor of their commands
   | ideil_gui_imgmem_o "ideil_gui_imgmem.c"
@@ -481,7 +397,7 @@ c_objects leanRaylib
   | ideil_gui_raster_o "ideil_gui_raster.c"
   -- the editor font's em, line box and design numbers
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
-  -- the frame's end (raylib's EndDrawing in its steps) and the frame trace's timestamps
+  -- the frame's end (the flush, the present, the pace) and the frame trace's timestamps
   | ideil_gui_trace_o "ideil_gui_trace.c"
   -- the web tabs' event queue (a page's own navigations take at most 48 of its 64 places)
   | ideil_gui_webq_o "ideil_gui_webq.c"
@@ -491,33 +407,10 @@ c_objects leanRaylib
   | ideil_gui_pace_o "ideil_gui_pace.c"
   -- the system's light or dark appearance, for a theme that follows it (read only)
   | ideil_gui_appear_o "ideil_gui_appear.c"
-  -- the pointer now and the window's frame changes, through GLFW (both raylib builds)
-  | ideil_gui_pointer_o "ideil_gui_pointer.c"
   -- a test hook: whether a step script drives the run (the test build only)
   | ideil_gui_testhooks_o "ideil_gui_testhooks.c"
   -- the product's inert stand-ins for the test objects of `ideil_gui_hooks_a`
   | ideil_gui_nohooks_o "ideil_gui_nohooks.c"
-
--- The drawing interface `c/ideil_r.h` over raylib and rlgl: the only objects that draw.
-c_objects raylib
-  -- the frame, the targets, quads, rectangles, lines, the clip stack
-  | ideil_r_raylib_o "ideil_r_raylib.c"
-  -- textures, targets, readbacks, and the images in memory
-  | ideil_r_raylib_tex_o "ideil_r_raylib_tex.c"
-  -- anti-aliased rounded boxes (a shader), and the batch
-  | ideil_r_raylib_sdf_o "ideil_r_raylib_sdf.c"
-  -- the window's framebuffer read back into an IOSurface (the live layer)
-  | ideil_r_raylib_surf_o "ideil_r_raylib_surf.c"
-  -- the PNG files (shots, page snapshots over them) and the images' pixels freed: both backends
-  | ideil_r_raylib_png_o "ideil_r_raylib_png.c"
-
-/-- The drawing backend in one static archive, linked into both GUI builds: `c/ideil_r.h` over
-raylib and rlgl. Every other C and Objective-C file of the GUI draws through that header only (the
-reach gate's `drawSymbols`), so this archive is what a second backend replaces. -/
-target ideil_r_raylib_a pkg : System.FilePath := do
-  let os := #[← ideil_r_raylib_o.fetch, ← ideil_r_raylib_tex_o.fetch,
-    ← ideil_r_raylib_sdf_o.fetch, ← ideil_r_raylib_surf_o.fetch, ← ideil_r_raylib_png_o.fetch]
-  buildStaticLib (pkg.buildDir / "c" / "libideil_r_raylib.a") os
 
 -- The drawing interface `c/ideil_r.h` over Metal (`docs/design/native-view.md`, "The Metal
 -- backend"):
@@ -525,7 +418,7 @@ target ideil_r_raylib_a pkg : System.FilePath := do
 c_objects leanInc
   -- the clip stack, the passes, the frame's vertex array
   | ideil_r_metal_rec_o "ideil_r_metal_rec.c"
-  -- the primitives as vertices: the raylib backend's quads, lines and rounded boxes
+  -- the primitives as vertices: quads, lines and rounded boxes
   | ideil_r_metal_prim_o "ideil_r_metal_prim.c"
   -- the shaders' source, compiled when the backend starts (no Metal compiler at build time)
   | ideil_r_metal_msl_o "ideil_r_metal_msl.c"
@@ -540,30 +433,20 @@ c_objects objcLean
   -- textures, targets, mipmaps, the image decoder (ImageIO)
   | ideil_r_metal_tex_o "ideil_r_metal_tex.m"
 
-/-- The Metal backend in one static archive, linked into `ideil-gui-metal`: `c/ideil_r.h` over
-Metal, with the raylib backend's PNG files (`c/ideil_r_raylib_png.c`, raylib's image functions on
-the CPU), so a shot is the same file whichever backend draws. -/
+/-- The drawing backend in one static archive, linked into both GUI builds: `c/ideil_r.h` over
+Metal. Every other C and Objective-C file of the GUI draws through that header only (the reach
+gate's `drawSymbols`). -/
 target ideil_r_metal_a pkg : System.FilePath := do
   let os := #[← ideil_r_metal_rec_o.fetch, ← ideil_r_metal_prim_o.fetch,
     ← ideil_r_metal_msl_o.fetch,
     ← ideil_r_metal_o.fetch, ← ideil_r_metal_enc_o.fetch, ← ideil_r_metal_read_o.fetch,
-    ← ideil_r_metal_tex_o.fetch, ← ideil_r_raylib_png_o.fetch]
+    ← ideil_r_metal_tex_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_r_metal.a") os
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
-c_objects raylib
+c_objects leanInc
   | ideil_gui_main_o "ideil_gui_main.c"
-
-/-- The raylib pin, checked alone (`lake build raylib_pin`), as the objects of the GUI check it. It
-checks the raylib that `RAYLIB_PREFIX` names when it runs. Then it checks that this is the one that
-the configuration of Lake holds (`raylibPrefixDrift`). `tests/build/provenance.sh` checks both on
-the installed raylib and on fake prefixes. -/
-target raylib_pin : Unit := do
-  let pfx ← raylibPrefix
-  raylibCheck pfx
-  raylibPrefixCheck pfx
-  return Job.nil
 
 -- Objective-C with ARC.
 c_objects objc
@@ -621,7 +504,7 @@ c_objects objcDeprToolchain
 * the live resize, and the cell run queue;
 * the end of the frame with the frame trace, and the pace of the frame;
 * the appearance of the system, and the replay of the frame's primitives;
-* the frame on either window, and the mouse words of either input path.
+* the frame, and the mouse words of the native view's input.
 
 `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaboration after 32 entries. The
 literals of the executables hold 32, so more objects go in here. -/
@@ -668,89 +551,12 @@ def macSdkPath : IO String := do
       unless ← unreadable e.path.toString do best := e.path.toString
   return best
 
-/-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
-which keeps the main thread for Cocoa. raylib is linked statically (`libraylib.a`, with the GLFW
-that it bundles). Thus `c/ideil_gui_keys.c` can call the public API of GLFW, which the dylib of
-Homebrew does not export. -/
-def guiLinkArgs : IO (Array String) := do
-  let rl ← raylibPrefix
-  -- Lean's bundled clang / lld has no macOS SDK search path for frameworks: ask xcrun (via
-  -- `macSdkPath`).
-  let sdk ← macSdkPath
-  return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks",
-    "-L" ++ sdk ++ "/usr/lib",
-    "-framework", "Cocoa", "-framework", "IOKit",
-    "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
-    "-framework", "IOSurface",
-    "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices",
-    "-framework", "Foundation",
-    "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit",
-    "-lobjc", "-Wl,-e,_ideil_gui_entry",
-    -- The GUI is the bundle's executable, and Lean's linker otherwise stamps minos 99.0, which
-    -- LaunchServices refuses (-10825). 26.0 is what Homebrew's static libraylib.a is built for
-    -- (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
-    "-mmacosx-version-min=26.0"]
-
-/-- The macOS GUI, the test build (the executable of `IDEiL.app` in `bundle-app.sh --flavour test`).
-It obeys the test hooks, and links the C test objects. It is not a default target, because it
-must have raylib and macOS. -/
-lean_exe «ideil-gui» where
-  root := `IdeilGui.Main
-  supportInterpreter := true
-  -- the same options as the `IdeilGui` library, which also builds this root module (its globs):
-  -- Lake keys a module's build on the options of the target that asked for it, so differing
-  -- options would make each target rebuild the module the other left behind
-  leanOptions := #[⟨`linter.missingDocs, true⟩]
-  -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o,
-    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_menu_o,
-    ideil_gui_mbtn_o, ideil_gui_pointer_o,
-    ideil_gui_cocoa_o, ideil_gui_idle_o,
-    ideil_gui_image_o, ideil_gui_open_o,
-    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
-    ideil_gui_webfind_o,
-    ideil_gui_webeval_o,
-    ideil_gui_webview4_o,
-    ideil_gui_icons_o,
-    ideil_gui_scale_o,
-    ideil_gui_raster_o, ideil_gui_monotext_o, ideil_gui_ct_o,
-    ideil_gui_titlebar_o,
-    ideil_gui_extra_a, ideil_gui_hooks_a, ideil_r_raylib_a]
-  moreLinkArgs := run_io guiLinkArgs
-
-/-- The macOS GUI, the product (the executable of `IDEiL.app` in `bundle-app.sh`). It has no test
-hooks, and has `c/ideil_gui_nohooks.c` instead of the C test objects. -/
-lean_exe «ideil-gui-product» where
-  root := `IdeilGui.ProductMain
-  supportInterpreter := true
-  leanOptions := #[⟨`linter.missingDocs, true⟩]
-  -- `ideil-gui`'s objects, with `ideil_gui_nohooks_o` for `ideil_gui_hooks_a`
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o,
-    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_menu_o,
-    ideil_gui_mbtn_o, ideil_gui_pointer_o,
-    ideil_gui_cocoa_o, ideil_gui_idle_o,
-    ideil_gui_image_o, ideil_gui_open_o,
-    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
-    ideil_gui_webfind_o,
-    ideil_gui_webeval_o,
-    ideil_gui_webview4_o,
-    ideil_gui_icons_o,
-    ideil_gui_scale_o,
-    ideil_gui_raster_o, ideil_gui_monotext_o, ideil_gui_ct_o,
-    ideil_gui_titlebar_o,
-    ideil_gui_extra_a, ideil_gui_nohooks_o, ideil_r_raylib_a]
-  moreLinkArgs := run_io guiLinkArgs
-
-/-- The GUI's renderer, key map, loop and features over the stub backend (no raylib). -/
-lean_exe «ideil-gui-test» where
-  root := `LeanTests.Gui
-
--- The native view: AppKit's window, view and input in place of GLFW's (`IdeilGui.NativeView`,
--- `docs/design/native-view.md`). `ideil-native-test` and `ideil-gui-metal` link these objects.
+-- The native view: AppKit's window, view and input (`IdeilGui.NativeView`,
+-- `docs/design/native-view.md`). Both GUI builds and `ideil-native-test` link these objects.
 c_objects leanInc
   -- the view's events packed into the key and mouse words, with their arrival stamps
   | ideil_native_queue_o "ideil_native_queue.c"
-  -- the test program's stand-ins for the GUI's drawing parts, and raylib's decoder to compare
+  -- the test program's stand-ins for the GUI's drawing parts
   | ideil_native_alone_o "ideil_native_alone.c"
 
 c_objects objcLean
@@ -761,49 +567,49 @@ c_objects objcLean
   | ideil_native_image_o "ideil_native_image.m"  -- images decoded by ImageIO
   -- a test hook: real NSEvents posted to the native window
   | ideil_native_inject_o "ideil_native_inject.m"
-  -- the GUI's window, keys, poll and close on the native view (`ideil-gui-metal`)
+  -- the GUI's window, keys, poll and close on the native view
   | ideil_gui_nwin_o "ideil_gui_nwin.m"
   -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
   | ideil_gui_ninput_o "ideil_gui_ninput.m"
 
 /-- The native view's window, view, keys, queue and image decoder in one static archive, linked
-into `ideil-gui-metal`. -/
+into both GUI builds. -/
 target ideil_native_a pkg : System.FilePath := do
   let os := #[← ideil_native_queue_o.fetch, ← ideil_native_window_o.fetch,
     ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_image_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_native.a") os
 
-/-- The link arguments of `ideil-native-test`: the GUI's (raylib for its decoder only), ImageIO,
-and Carbon (the keyboard layout's name). -/
-def nativeLinkArgs : IO (Array String) :=
-  return (← guiLinkArgs) ++ #["-framework", "ImageIO", "-framework", "Carbon"]
+/-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
+which keeps the main thread for Cocoa. Every library is a framework of the macOS SDK: AppKit,
+Metal, Core Animation, IOSurface, ImageIO, CoreText and WebKit. -/
+def guiLinkArgs : IO (Array String) := do
+  -- Lean's bundled clang / lld has no macOS SDK search path for frameworks: ask xcrun (via
+  -- `macSdkPath`).
+  let sdk ← macSdkPath
+  return #["-F" ++ sdk ++ "/System/Library/Frameworks",
+    "-L" ++ sdk ++ "/usr/lib",
+    "-framework", "Cocoa", "-framework", "Metal", "-framework", "QuartzCore",
+    "-framework", "IOSurface", "-framework", "ImageIO",
+    "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices",
+    "-framework", "Foundation",
+    "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit",
+    "-lobjc", "-Wl,-e,_ideil_gui_entry",
+    -- The GUI is the bundle's executable, and Lean's linker otherwise stamps minos 99.0, which
+    -- LaunchServices refuses (-10825). 26.0 is LSMinimumSystemVersion in mac/Info.plist (the
+    -- toolchain's libuv.a is built for 15.0).
+    "-mmacosx-version-min=26.0"]
 
-/-- The native view driven through AppKit: a hidden window, real posted events, the packed words
-checked against the key map of Lean; ImageIO's decoder checked against raylib's. It links the GUI's
-main-thread loop (`c/ideil_gui_main.c`) and idle wait, and none of its drawing. It is not a default
-target, because it must have macOS. -/
-lean_exe «ideil-native-test» where
-  root := `LeanTests.NativeView
-  moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
-    ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
-    ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_alone_o,
-    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o, ideil_r_raylib_a]
-  moreLinkArgs := run_io nativeLinkArgs
-
-/-- The link arguments of `ideil-gui-metal`: the GUI's (raylib for its PNG files only), Metal,
-ImageIO and Carbon. -/
-def metalLinkArgs : IO (Array String) :=
-  return (← nativeLinkArgs) ++ #["-framework", "Metal"]
-
-/-- The macOS GUI on the native view and Metal, the test build (`IdeilGui/MetalMain.lean`): the
-Lean code and the test hooks of `ideil-gui`, and the window, input and drawing of
-`c/ideil_gui_nwin.m`, `c/ideil_gui_ninput.m`, the native view (`ideil_native_a`) and the Metal
-backend (`ideil_r_metal_a`) in place of raylib's and GLFW's. The suites run it with
-`IDEIL_GUI_EXE=metal`. It is not a default target, because it must have macOS. -/
-lean_exe «ideil-gui-metal» where
-  root := `IdeilGui.MetalMain
+/-- The macOS GUI, the test build (the executable of `IDEiL.app` in `bundle-app.sh --flavour test`).
+It obeys the test hooks, and links the C test objects. It is not a default target, because it
+must have macOS. -/
+lean_exe «ideil-gui» where
+  root := `IdeilGui.Main
   supportInterpreter := true
+  -- the same options as the `IdeilGui` library, which also builds this root module (its globs):
+  -- Lake keys a module's build on the options of the target that asked for it, so differing
+  -- options would make each target rebuild the module the other left behind
   leanOptions := #[⟨`linter.missingDocs, true⟩]
+  -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_nwin_o, ideil_gui_ninput_o,
     ideil_gui_win_o, ideil_gui_menu_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
@@ -817,7 +623,50 @@ lean_exe «ideil-gui-metal» where
     ideil_gui_raster_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
     ideil_gui_extra_a, ideil_gui_hooks_a, ideil_native_a, ideil_r_metal_a]
-  moreLinkArgs := run_io metalLinkArgs
+  moreLinkArgs := run_io guiLinkArgs
+
+/-- The macOS GUI, the product (the executable of `IDEiL.app` in `bundle-app.sh`). It has no test
+hooks, and has `c/ideil_gui_nohooks.c` instead of the C test objects. -/
+lean_exe «ideil-gui-product» where
+  root := `IdeilGui.ProductMain
+  supportInterpreter := true
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
+  -- `ideil-gui`'s objects, with `ideil_gui_nohooks_o` for `ideil_gui_hooks_a`
+  moreLinkObjs := #[ideil_gui_main_o, ideil_gui_nwin_o, ideil_gui_ninput_o,
+    ideil_gui_win_o, ideil_gui_menu_o,
+    ideil_gui_cocoa_o, ideil_gui_idle_o,
+    ideil_gui_image_o, ideil_gui_open_o,
+    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
+    ideil_gui_webfind_o,
+    ideil_gui_webeval_o,
+    ideil_gui_webview4_o,
+    ideil_gui_icons_o,
+    ideil_gui_scale_o,
+    ideil_gui_raster_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_titlebar_o,
+    ideil_gui_extra_a, ideil_gui_nohooks_o, ideil_native_a, ideil_r_metal_a]
+  moreLinkArgs := run_io guiLinkArgs
+
+/-- The GUI's renderer, key map, loop and features over the stub backend (no window). -/
+lean_exe «ideil-gui-test» where
+  root := `LeanTests.Gui
+
+/-- The link arguments of `ideil-native-test`: the GUI's, and Carbon (the keyboard layout's
+name). -/
+def nativeLinkArgs : IO (Array String) :=
+  return (← guiLinkArgs) ++ #["-framework", "Carbon"]
+
+/-- The native view driven through AppKit: a hidden window, real posted events, the packed words
+checked against the key map of Lean; ImageIO's decoder checked against recorded fingerprints. It
+links the GUI's main-thread loop (`c/ideil_gui_main.c`) and idle wait, and none of its drawing. It
+is not a default target, because it must have macOS. -/
+lean_exe «ideil-native-test» where
+  root := `LeanTests.NativeView
+  moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
+    ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
+    ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_alone_o,
+    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
+  moreLinkArgs := run_io nativeLinkArgs
 
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that
 `scripts/feature-coverage.sh` checks `docs/FEATURES.md` against. Not a default target. -/
@@ -866,7 +715,7 @@ def artFile (pkg : Package) (file cmd : String) : FetchM (Job System.FilePath) :
     IO.FS.createDirAll (pkg.buildDir / "art")
     proc { cmd := bin.toString, args := #[cmd, out.toString] }
 
-/-- The Welcome page's mark (`.lake/build/art/logo.png`, `IdeilGui.Raylib.logoPath`), also the
+/-- The Welcome page's mark (`.lake/build/art/logo.png`, `IdeilGui.Native.logoPath`), also the
 manual's logo. -/
 @[default_target]
 target «ideil-art-logo» pkg : System.FilePath := artFile pkg "logo.png" "logo"

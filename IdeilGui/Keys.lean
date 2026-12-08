@@ -8,10 +8,11 @@ import Ideil.UI.Event
 /-!
 # Native key events as editor events
 
-`c/ideil_gui.c` (`ideil_gui_poll`, fed by the GLFW hooks of `c/ideil_gui_keys.c`) packs each key
+The native view's queue (`c/ideil_native_queue.c`, drained by `ideil_gui_poll`) packs each key
 and character event of the window into a `UInt32`:
 - bit 30 set: a character event, with the code point in bits 0..20;
-- else a key event (a press or a repeat), with the raylib `KeyboardKey` in bits 0..15.
+- else a key event (a press or a repeat), with the key number in bits 0..15 (GLFW's numbering,
+  `IdeilGui.NativeKeys`).
 
 The modifier bits:
 - bit 24: Ctrl or Cmd was held;
@@ -43,8 +44,8 @@ def altBit : UInt32 := 0x4000000
 /-- Bit 27: Cmd held. -/
 def cmdBit : UInt32 := 0x8000000
 
-/-- raylib `KeyboardKey` → `Key` for the keys that do not print. `ctrl` means that Ctrl or Cmd is
-held. -/
+/-- Key number (GLFW's numbering) → `Key` for the keys that do not print. `ctrl` means that Ctrl or
+Cmd is held. -/
 def ofKeyCode (code : Nat) (ctrl : Bool) (alt : Bool := false) : Option Key :=
   match code with
   | 256 => some .esc

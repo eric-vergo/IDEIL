@@ -61,6 +61,7 @@ import LeanTests.InteractionLeftovers
 import LeanTests.InvisibleChars
 import LeanTests.JobStart
 import LeanTests.JsonNesting
+import LeanTests.KeptShots
 import LeanTests.KeyChordRegressions
 import LeanTests.KeySequenceRegressions
 import LeanTests.LargeFileChrome
@@ -389,6 +390,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.MathEdges.run ck  -- the math preview at its edges (formulas where they meet the window)
   LeanTests.MathCost.run ck  -- what looking at a formula may cost
   LeanTests.TextureCaches.run ck  -- the glyph atlas's packer and the texture stores' LRU
+  LeanTests.KeptShots.run ck  -- the kept pixels of a shot read as an image (IdeilGui.Shot)
   LeanTests.MathCost.linearTiming ck  -- a timing unit: work linear in its input
   LeanTests.MathCost.costTiming ck  -- a timing unit: what looking at a formula costs in wall time
   DocsButton.run ck  -- the activity bar's Documentation item

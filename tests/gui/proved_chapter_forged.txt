@@ -1,0 +1,17 @@
+# Help ▸ Proved Properties on a hand-forged chapter (tests/gui/app-flows.sh flow proved, its second part): the
+# stand-in manual's Proved-Properties/index.html is a page written by hand that claims a theorem and draws a
+# look-alike check mark in its own content. IDEiL opens it as it opens every page of the documentation: the
+# toolbar has only its own buttons and draws no words of its own about the page. What the page says is the page's
+# alone; how a reader tells a release's chapter is in the chapter's own first page.
+resize 140 40
+wait 1500
+menu Help Proved Properties
+expect 20000 kind = web 1
+expect 20000 page 1 url ~ /Proved-Properties/
+expect 10000 page 1 js document.body.textContent.includes('forged, not from any verdict') = true
+wait 1500
+expect targets ~ web:reload
+expect targets !~ web:chapter
+expect chrome !~ proof check
+shot proved_chapter_forged.png
+quit

@@ -43,7 +43,7 @@ open Ideil.Core
 namespace EngineBridge
 
 /-- `IDEIL_GUI_TRACE=1`: the workspace symbol searches log `wsy` lines on stderr. -/
-initialize wsTraceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+builtin_initialize wsTraceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 
 /-- `p` as the row shows it: below `root`, relative to it, else with the home directory as `~`. This
 is as VS Code labels a file in the workspace relative, and shows the full path in other cases. -/

@@ -199,7 +199,7 @@ while read -r name d rev url; do fill "$name" "$d" "$rev" "$url" || fail=1; done
 [ "$fail" = 0 ] || exit 1
 slim_slides || exit 1
 echo "== lake build ideil-vbp-lib (generator/, offline)"
-log="$(mktemp /tmp/ideil-generator-build.XXXXXX)"
+log="$(mktemp "${TMPDIR:-/tmp}"/ideil-generator-build.XXXXXX)"
 if ! (cd "$gen" && GIT_ALLOW_PROTOCOL=file "$lake" build --no-cache ideil-vbp-lib >"$log" 2>&1); then
   grep -E 'error|cloning|fetching|failed' "$log" | head -20
   echo "generator-build: FAIL (the build; log $log; scripts/bundle-app.sh --no-generator builds the app without the generator)" >&2

@@ -8,15 +8,14 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 The native view (`c/ideil_native_keys.m`) gets a key event from AppKit with the macOS virtual key
 code (`NSEvent.keyCode`, the `kVK_` constants of the Carbon headers). The key words that
-`IdeilGui.Keys.decodeEvents` reads carry a GLFW key code (the raylib `KeyboardKey` numbering) in
-bits 0..15. This module holds the map from the first code to the second, and which keys repeat while
+`IdeilGui.Keys.decodeEvents` reads carry a key number of GLFW's numbering (`GLFW_KEY_*`) in bits
+0..15. This module holds the map from the first code to the second, and which keys repeat while
 they are held. The view gets the map one time at start (`encode`) and does only a lookup. Thus the
 key policy stays in Lean.
 
-The rows are the table of the GLFW that raylib bundles (`glfwGetKeyScancode` for each GLFW key,
-recorded in `tests/fixtures/keys/glfw-cocoa-keycodes.txt`). Thus the native view packs the same key
-word for a key as the GLFW hooks of `c/ideil_gui_keys.c`, and the theorems about the key words
-(`decode_keyWord`, `decode_charWord`) stay true for both.
+The rows are GLFW's table for macOS (`glfwGetKeyScancode` for each GLFW key, recorded from the GLFW
+that raylib 6.2 bundles in `tests/fixtures/keys/glfw-cocoa-keycodes.txt`; `docs/THIRD-PARTY.md`).
+The theorems about the key words (`decode_keyWord`, `decode_charWord`) are about these words.
 
 The module is pure, so the stub tests cover it (`LeanTests/NativeKeys.lean`).
 
@@ -55,8 +54,8 @@ def table : List (Nat × Nat) := [
   (124, 262), (125, 264), (126, 265)]
 
 /-- True for the GLFW key codes that give a key word for each auto-repeat of a held key: Backspace,
-Delete, the four arrows, Page Up, Page Down, Enter and Tab (the `repeats` of
-`c/ideil_gui_keys.c`). A held letter repeats as text, not as a key word. -/
+Delete, the four arrows, Page Up, Page Down, Enter and Tab. A held letter repeats as text, not as
+a key word. -/
 def repeats (code : Nat) : Bool :=
   code == 259 || code == 261 || (262 ≤ code && code ≤ 265) || code == 266 || code == 267 ||
     code == 257 || code == 258

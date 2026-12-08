@@ -1,15 +1,14 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The textures and targets of c/ideil_r.h on Metal, and its image decoder. RGBA8 texels are RGBA8Unorm;
- * grey and alpha texels are RG8Unorm read through the swizzle (r, r, r, g), so they sample as (g, g, g, a),
- * as raylib's GRAY_ALPHA textures do. A target is RGBA8Unorm, its rows from the top (no flip: a quad from
+ * grey and alpha texels are RG8Unorm read through the swizzle (r, r, r, g), so they sample as (g, g, g, a).
+ * A target is RGBA8Unorm, its rows from the top (no flip: a quad from
  * it and its readback both count rows from the top). Storage is shared with the CPU, so an update and a
  * readback are copies; an update first waits for the last committed command buffer, which may still read
- * the old texels (GL orders this itself). A new texture is point-sampled and repeats its edges, as
- * raylib's. Trilinear sampling makes the mipmaps once: the texture is made again with its levels, level 0
+ * the old texels. A new texture is point-sampled and repeats its edges. Trilinear sampling makes the mipmaps once: the texture is made again with its levels, level 0
  * copied, the rest generated on the GPU. A freed texture is kept until the next flush is committed, after
- * which its command buffers hold it. Images decode through ImageIO (c/ideil_native_image.m). Main thread,
- * except the decoder (any thread). Objective-C (ARC): Metal has no C interface. */
+ * which its command buffers hold it. Images decode through ImageIO (c/ideil_native_image.m) and their
+ * pixels are freed here. Main thread, except the decoder and the free (any thread). Objective-C (ARC): Metal has no C interface. */
 #ifdef __APPLE__
 #import <Metal/Metal.h>
 #include <stdlib.h>
@@ -46,7 +45,7 @@ IdeilRTex *ideil_r_texture_new(int w, int h, int format, const void *px) {  /* `
   free(z); return t;
 }
 IdeilRTex *ideil_r_target_new(int w, int h) { return handle(make(w, h, IDEIL_R_RGBA8, 1, 1), w, h, IDEIL_R_RGBA8, 1); }
-IdeilRTex *ideil_m_white(void) {  /* a 1 x 1 white texture, the shapes' (raylib's default texture) */
+IdeilRTex *ideil_m_white(void) {  /* a 1 x 1 white texture, the shapes' */
   static IdeilRTex *w; static const uint32_t one = 0xffffffffu;
   if (!w) w = ideil_r_texture_new(1, 1, IDEIL_R_RGBA8, &one);
   return w;
@@ -78,4 +77,5 @@ int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out) 
   if (n <= 0 || !ideil_native_decode(bytes, (size_t)n, &px, &w, &h)) return 0;
   *out = (IdeilRImage){px, w, h}; return 1;
 }
+void ideil_r_image_free(IdeilRImage *im) { free(im->px); im->px = NULL; }  /* the pixels freed (any thread) */
 #endif

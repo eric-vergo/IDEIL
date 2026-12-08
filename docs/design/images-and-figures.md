@@ -158,7 +158,7 @@ picture is committed; the container formats are still made by the system's tools
 
 A build from source gets the pictures through two default Lake targets, `ideil-art-logo` and `ideil-art-icons`,
 which draw `.lake/build/art/logo.png` and `.lake/build/art/file-icons.bin` and draw them again when `ideil-art`
-changes; the GUI finds them next to the app or in the build folder (`IdeilGui.Raylib.logoPath`,
+changes; the GUI finds them next to the app or in the build folder (`IdeilGui.Native.logoPath`,
 `fileIconsPath`; `IDEIL_LOGO` names another logo, `off` none), and `scripts/docs-build.sh` builds the logo
 target before the manual, which reads it for its header and landing banner. `scripts/bundle-app.sh` and
 `scripts/dmg-build.sh` call `ideil-art` for the iconset and the disk-image art.
@@ -244,8 +244,9 @@ starts.
 
 ### Figures presented as proved: the strict rule
 
-The chapter *Proved Properties in Pictures* (`manual/Manual/ProvedPictures.lean`) shows a concrete instance of a
-theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
+The chapter *Figures of Proved Statements* (`manual/Manual/ProvedPictures.lean`, folder
+`Figures-of-Proved-Statements/`, a name that cannot be taken for the release-written `Proved-Properties/`) shows
+a concrete instance of a theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
 function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a drawing function applied to named data
 (`splitFigure := splitPic splitStart splitSizes`), and comes with a theorem of the figure's own module,
 `<figure>_spec`, of the shape

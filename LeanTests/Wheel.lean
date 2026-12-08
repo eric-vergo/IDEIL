@@ -83,7 +83,7 @@ def pure (check : Check) : IO Unit := do
   let (r10, _, a10) := feed (List.replicate 10 100) lineU
   check "wheel: ten notches travel 500 pt (never dropped)"
     (r10 * lineU + a10 == pt 500 && r10 == 27) s!"{r10} {a10}"
-  -- a hundred 0.1-step precise events: 10 steps of GLFW = 100 points, not 300 lines
+  -- a hundred 0.1-step precise events: 10 scroll steps = 100 points, not 300 lines
   let (rp, sp, ap) := feed (List.replicate 100 10) lineU
   check "wheel: a hundred 0.1-step precise events travel 10 steps (125 pt), not 300 lines"
     (rp * lineU + ap == pt 125 && rp == 7 && (through
@@ -93,7 +93,7 @@ def pure (check : Check) : IO Unit := do
     (sp.head? == some 1 && sp.all (· ≥ 0)) s!"{sp.take 20}"
   -- a trackpad stream (points × 10 hundredths) and its momentum tail (30 pt × 0.93^k)
   let swipe := [5, 15, 30, 60, 95, 140, 180, 220, 200, 160, 120, 80, 45, 20, 10]
-  -- (zero deltas never arrive: GLFW and the C side skip them)
+  -- (zero deltas never arrive: the native view skips them)
   let tail := ((List.range 60).map fun k => (300 * (93 ^ k) / (100 ^ k) + 5) / 10 * 10).filter
     (· > 0)
   let total := (swipe ++ tail).foldl (· + ·) 0

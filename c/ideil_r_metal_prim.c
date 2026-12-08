@@ -1,9 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The primitives of c/ideil_r.h on Metal as vertices, recorded by c/ideil_r_metal_rec.c: the vertices the
- * raylib backend (c/ideil_r_raylib*.c) makes for the same call. DrawTexturePro's texture coordinates and
- * mirroring (a negative source width or height mirrors over [x, x + |w|]; a target's rows are stored from
- * the top here, so no flip), DrawRectangleRec's white quad, DrawLineEx's quadrilateral, the rounded box's
+ * The primitives of c/ideil_r.h on Metal as vertices, recorded by c/ideil_r_metal_rec.c: a quad's texture
+ * coordinates and mirroring (a negative source width or height mirrors over [x, x + |w|]; a target's rows
+ * are stored from the top, so no flip), a rectangle's white quad, a line's quadrilateral, the rounded box's
  * offset from its centre and its shape packed in z. No snapping, no layout, no caching: what the caller
  * sends is drawn. Colours become the vertex's RGBA bytes. Main thread. C: plain arithmetic. */
 #ifdef __APPLE__
@@ -14,7 +13,7 @@ static void quad4(IdeilRTex *t, const IdeilMVert *a, const IdeilMVert *b, const 
   IdeilMVert v[6] = {*a, *b, *c, *a, *c, *d}; ideil_m_emit(t, v, 6);
 }
 #define V(px, py, tu, tv) ((IdeilMVert){px, py, tu, tv, 0, 0, 1, c})
-/* DrawTexturePro without origin or rotation: a negative width or height mirrors over [x, x + |w|]. */
+/* A textured quad: a negative width or height mirrors over [x, x + |w|]. */
 void ideil_r_quad(IdeilRTex *t, IdeilRRect s, IdeilRRect d, uint32_t rgba) {
   if (!t) return;
   uint32_t c = __builtin_bswap32(rgba); float W = (float)t->w, H = (float)t->h, sw = s.w, sy = s.y, sh = s.h;
@@ -31,7 +30,7 @@ void ideil_r_rect(IdeilRRect r, uint32_t rgba) {  /* the white texture times the
   IdeilMVert a = V(r.x, r.y, 0, 0), b = V(r.x, r.y + r.h, 0, 1), e = V(r.x + r.w, r.y + r.h, 1, 1), f = V(r.x + r.w, r.y, 1, 0);
   quad4(NULL, &a, &b, &e, &f);
 }
-/* DrawLineEx: the segment widened by thick / 2 on each side (nothing for a zero length or width). */
+/* A line: the segment widened by thick / 2 on each side (nothing for a zero length or width). */
 void ideil_r_line(float x0, float y0, float x1, float y1, float thick, uint32_t rgba) {
   float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy); uint32_t c = __builtin_bswap32(rgba);
   if (!(len > 0 && thick > 0)) return;
@@ -40,7 +39,8 @@ void ideil_r_line(float x0, float y0, float x1, float y1, float thick, uint32_t 
   quad4(NULL, &a, &b, &e, &f);
 }
 static int qd(float v, int hi) { int n = (int)(v * 4 + 0.5f); return n < 0 ? 0 : n > hi ? hi : n; }  /* quarter pixels, clamped to [0, hi] */
-/* The rounded box of c/ideil_r_raylib_sdf.c, the same four vertices (the shape packed in z). */
+/* A rounded box: four vertices around it, the offset from its centre in device pixels as the texture
+ * coordinate, the half size, and the radius and thickness in quarter pixels plus 2 as the shape (z). */
 void ideil_r_sdf(IdeilRRect r, float rad, float thick, uint32_t rgba, float kp) {
   uint32_t c = __builtin_bswap32(rgba); float m = (r.w < r.h ? r.w : r.h) / 2;
   if (rad > m) rad = m;

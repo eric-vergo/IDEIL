@@ -39,7 +39,7 @@ def run (check : Check) : IO Unit := do
       (Script.parseLine "idle") matches .error _ && (Script.parseLine "idle x") matches .error _)
     ""
   let r ← Stub.new 80 24
-  -- the loop's own wish is "no frame", as raylib's when nothing changed
+  -- the loop's own wish is "no frame", as the native backend's when nothing changed
   let inner := { Stub.backend r with frameWanted := pure false }
   let clk ← IO.mkRef 0
   let steps := #[Script.Step.wait 100, .idle 1000, .input #[.key (.char 'x') {}], .wait 50,

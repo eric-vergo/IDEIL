@@ -99,13 +99,23 @@ def termTargets (text : FileMap) (tree : InfoTree) (ti : TermInfo) : MetaM (Arra
       out := out ++ (← declTargets n)
   return out
 
-/-- `import M` (header command info) → module `M`, range 0:0. -/
+/-- `import M` (header command info) → module `M`, range 0:0. The node is read by its kind and by
+the module name's place as `Lean.Parser.Module.import` defines it: the optional `public` and
+`meta`, the atom `import`, the optional `all`, then the name (with Lean 4.36's optional trailing
+dot after it). So the name is the part two places after the atom `import`, whatever the node's
+length. No syntax quotation is used, so the source scan before the build reads this file with the
+toolchain's parser alone. -/
 def importTarget (ci : CommandInfo) : Array RawTarget :=
   if !(ci matches ⟨`import, _⟩) then #[] else
-  match ci.stx with
-  | `(Parser.Module.import| $[public]? $[meta]? import $[all]? $mod) =>
-    #[{ module? := some mod.getId, range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, selection := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩ }]
-  | _ => #[]
+  let stx := ci.stx
+  let atom? := stx.getArgs.findIdx? fun a => a.isAtom && a.getAtomVal.trimAscii.toString == "import"
+  match atom? with
+  | some i =>
+    if stx.isOfKind ``Parser.Module.import && stx[i + 2].isIdent then
+      #[{ module? := some stx[i + 2].getId, range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩,
+          selection := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩ }]
+    else #[]
+  | none => #[]
 
 /-- `Lean.Server.locationLinksDefault`: the elaborator of the hovered syntax. -/
 def fallbackTargets (info : Info) : MetaM (Array RawTarget) := do

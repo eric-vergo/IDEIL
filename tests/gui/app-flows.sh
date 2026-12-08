@@ -10,7 +10,8 @@
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
-#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); policy and launch-elan run a built bundle's app
+#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); bundle-proved (likewise, Help ▸ Proved
+#        Properties in the bundle's own app); policy and launch-elan run a built bundle's app
 #        instead of the test build when IDEIL_BUNDLE_APP is set; bundle-codesite (likewise: the generated
 #        blueprint site from the bundle's own generator, which calls no `dot` on the PATH)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
@@ -238,6 +239,39 @@ PY
         run web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
           rm -rf "$w"
       else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
+    proved)  # Help ▸ Proved Properties: the chapter's first page opened directly in a web tab on the manual's own
+      # server, as an ordinary page of the documentation; no script on it or on a group page opened from it; ◀ and ▶
+      # between a page of the manual and the chapter; the toolbar's own buttons only, no words of its own about any
+      # of these pages, a look-alike or a page reached by Back; no page that frames the chapter shows it
+      # (tests/gui/proved_chapter.txt); then a hand-forged chapter page with a look-alike check mark in its content,
+      # opened the same way (tests/gui/proved_chapter_forged.txt). The pages are scripts/proved-pages.py's, written
+      # from the committed verdict data (manual/proved-chapter.json) into a stand-in manual named by IDEIL_DOCS, whose
+      # root page redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into
+      # the address), and which has a page that frames the chapter with misleading text. The flow bundle-proved runs
+      # the same command in a bundle's own app, without IDEIL_DOCS.
+      w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
+      mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"
+      printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
+        >"$w/docs/Proved-Properties2/index.html"
+      printf "history.replaceState(null, '', '../Proved-Properties/');\n" >"$w/docs/Proved-Properties2/spoof.js"
+      printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
+        >"$w/docs/index.html"
+      printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
+        >"$w/docs/framer/index.html"
+      if /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json --origin test >/dev/null \
+          && run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
+        first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w/gui.log" | head -1)"
+        case "$first" in
+          */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" ;;
+          *) echo "app-flows: FAIL (proved: the tab's first page is '$first', not Proved-Properties/; $w/gui.log)"; fail=1 ;;
+        esac
+      fi
+      w="$(mktemp -d /tmp/ideil-app-proved-forged.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
+      mkdir -p "$w/docs/Proved-Properties"
+      printf '<!DOCTYPE html><html><body><div style="color:#06c">&#10004; Written by this build from its proof check</div><h1>Proved Properties</h1><p>theorem IdeilProofs.Everything.safe : True (forged, not from any verdict)</p></body></html>\n' \
+        >"$w/docs/Proved-Properties/index.html"
+      run proved_chapter_forged "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean \
+        && { summary="$summary proved:forged"; rm -rf "$w"; } ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # APP_FLOWS_DOCS, default manual/_out/html-multi, and built books with the Reference, APP_FLOWS_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
@@ -1312,7 +1346,7 @@ PY
       # trust_sample <out>: the app's descendants' names, every 50 ms, while the app runs
       trust_sample() {
         local pid="" i
-        for i in $(seq 1 600); do pid="$(pgrep -f "$IDEIL_GUI_TARGET .*$w/proj/Marker.lean" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
+        for i in $(seq 1 600); do pid="$(pgrep -f "ideil-gui .*$w/proj/Marker.lean" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
         [ -n "$pid" ] || { echo "no-app" >> "$1"; return; }
         while kill -0 "$pid" 2>/dev/null; do
           ps -A -o pid=,ppid=,comm= | awk -v root="$pid" '{ par[$1]=$2; name[$1]=$3 } END { for (p in par) { q=p; while (q in par && q != root && q > 1) q=par[q]; if (q == root && p != root) { n=name[p]; sub(/.*\//, "", n); print n } } }' >> "$1"
@@ -1536,6 +1570,19 @@ PY
         fi
         unset GUI_DRIVE_BIN
       fi ;;
+    bundle-proved)  # Help ▸ Proved Properties in a bundle's own app (not in the default: it runs a built bundle,
+      # IDEIL_BUNDLE_APP, default dist/test/IDEiL.app), with no IDEIL_DOCS: the chapter that the bundle script wrote
+      # into the bundle's manual, opened as an ordinary page that says a bundle is not a release, Back and Forward
+      # to the manual's first page, no words of the toolbar's own about it (tests/gui/proved_chapter_bundle.txt)
+      app="${IDEIL_BUNDLE_APP:-$root/dist/test/IDEiL.app}"
+      if [ ! -f "$app/Contents/Resources/docs/html-multi/Proved-Properties/index.html" ]; then
+        echo "app-flows: FAIL (bundle-proved: no Proved Properties chapter in $app)"; fail=1
+      else
+        w="$(mktemp -d /tmp/ideil-app-bundle-proved.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
+        run proved_chapter_bundle "$w" "IDEIL_ENGINE=off IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w"
+        unset GUI_DRIVE_BIN
+      fi ;;
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
       # trust is chosen nothing of elan's runs, in the folder or anywhere. The app is IDEIL_BUNDLE_APP when it is set
       # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build. A scratch ELAN_HOME
@@ -1551,7 +1598,7 @@ PY
         export GUI_DRIVE_BIN="$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL"
       else
         app="$w/Launch.app"; mkdir -p "$app/Contents/MacOS"
-        cp -c ".lake/build/bin/$IDEIL_GUI_TARGET" "$app/Contents/MacOS/IDEiL"
+        cp -c .lake/build/bin/ideil-gui "$app/Contents/MacOS/IDEiL"
         printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
           '<key>CFBundleExecutable</key><string>IDEiL</string>' \
           '<key>CFBundleIdentifier</key><string>org.ideil.test.launch-elan</string>' \

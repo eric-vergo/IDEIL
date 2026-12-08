@@ -1,8 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's drawing interface: the only way a C or Objective-C file of the GUI draws. Two backends, each
- * its own archive: raylib and rlgl (c/ideil_r_raylib*.c, ideil-gui) and Metal (c/ideil_r_metal*,
- * ideil-gui-metal); no other file may import a drawing function (the reach gate's `drawSymbols`).
+ * The GUI's drawing interface: the only way a C or Objective-C file of the GUI draws. Its backend is Metal
+ * (c/ideil_r_metal*, its own archive); no other file may import a Metal symbol (the reach gate's
+ * `isDrawSymbol`).
  * Windowing, input and timing are not here. Invariants:
  * - Threads: the main thread only, except the images in memory at the end (any thread).
  * - Coordinates: x right, y down, from the top-left of the current target, in its units: the window's
@@ -23,7 +23,7 @@
  *   below, or to none. Eight are kept: a push on eight clips but is not kept. Clip rectangles are cut
  *   to whole units toward zero, each field alone. `ideil_r_clip_reset` drops them all. A clear ignores
  *   the clips.
- * C: raylib is a C API taking structs by value; the Objective-C files include this header too (it
+ * C: the callers are C files; the Objective-C files include this header too (it
  * names no backend's type). */
 /* Order, the rules every caller keeps (IdeilGui.Prim states them for a frame's primitives):
  * - The clip stack is one for all targets, and a change of target neither saves nor clears it: it is
@@ -63,8 +63,8 @@ void ideil_r_rect(IdeilRRect r, uint32_t rgba);  /* the rectangle filled */
 void ideil_r_line(float x0, float y0, float x1, float y1, float thick, uint32_t rgba);
 /* An anti-aliased rounded box `r`, corner radius `rad` (at most half the shorter side): filled when
  * `thick` is 0, outlined `thick` inside when positive, a soft shadow of blur -`thick` outside it when
- * negative; `kp` device pixels per unit. `ideil_r_sdf_end` closes a run of ops holding boxes (raylib:
- * the shader that draws them, which also draws the other primitives, stays bound until then). */
+ * negative; `kp` device pixels per unit. `ideil_r_sdf_end` closes a run of ops holding boxes (a
+ * backend may keep the state that draws them until then; Metal keeps none). */
 void ideil_r_sdf(IdeilRRect r, float rad, float thick, uint32_t rgba, float kp); void ideil_r_sdf_end(void);
 void ideil_r_clip_push(IdeilRRect r); void ideil_r_clip_pop(void); void ideil_r_clip_reset(void);
 
@@ -87,13 +87,9 @@ int ideil_r_readback_surface(void *surface, int w, int h);
 
 /* Images in memory (any thread): `bytes` (`n`, a PNG, JPEG, GIF or BMP; `ext` ".png" or NULL, a hint)
  * decoded, unless more than IDEIL_R_MAX_PIXELS pixels (an untrusted project's header alone could ask for
- * gigabytes); `im` written as a PNG at `path` (`rgb`: without its alpha); the PNG `over` drawn scaled
- * into the PNG `base` at the pixel rect (x, y, w, h), from the same rect of `over` when `same`, else
- * all of it, saved in place; an image's pixels freed. 1 = done. */
+ * gigabytes), 1 = done; an image's pixels freed. PNG files are written in Lean (IdeilGui.Shot). */
 #define IDEIL_R_MAX_PIXELS (1 << 26)
 int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out);
-int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb);
-int ideil_r_png_overlay(const char *base, const char *over, int same, int x, int y, int w, int h);
 void ideil_r_image_free(IdeilRImage *im);
 #endif
 #endif

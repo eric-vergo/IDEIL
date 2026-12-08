@@ -46,8 +46,8 @@ script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 shift
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
-bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/$IDEIL_GUI_TARGET}"  # IDEIL_GUI_EXE (scripts/env.sh) chooses the GUI
-[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$IDEIL_GUI_TARGET" ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
 # a binary that was not just built is checked against the checkout's sources (GUI_DRIVE_STALE_OK=1 runs a
 # stale one on purpose)
 bash "$root/scripts/fresh-binary.sh" "${GUI_DRIVE_GUARD_BIN:-$bin}" || { echo "gui-drive: FAIL (stale binary)"; exit 1; }

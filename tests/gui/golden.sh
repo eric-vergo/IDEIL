@@ -36,7 +36,7 @@ for a in "$@"; do [ "$a" = --update-goldens ] && update=1; done
 [ "$out" = --update-goldens ] && out="/tmp/ideil-golden-out.$(basename "$root")"
 mkdir -p "$out"; rm -f "$out"/*.png
 gold="$root/tests/gui/golden"
-[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$IDEIL_GUI_TARGET" ideil-art-logo ideil-art-icons >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 [ "${IDEIL_GUI_WATCH:-0}" = 1 ] && bg=watch  # a watched run (scripts/watch.sh): shown, one run at a time, paced
 # base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)
@@ -48,7 +48,7 @@ run() {
   (cd "$base" && env IDEIL_GUI_BACKGROUND=$bg IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$base/ui.conf" IDEIL_THEME=off IDEIL_GIT=off \
     IDEIL_TRASH=off IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
     IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" IDEIL_GUI_SHOT_DIR="$out" \
-    IDEIL_GUI_SCALE=2 ${GOLDEN_ENV:-} "$root/.lake/build/bin/$IDEIL_GUI_TARGET" "$@" >"$log" 2>&1) &
+    IDEIL_GUI_SCALE=2 ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
   local pid=$!
   ( sleep "${GOLDEN_TIMEOUT:-120}"; kill "$pid" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
   local dog=$!

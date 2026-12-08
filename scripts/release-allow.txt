@@ -21,6 +21,9 @@ role Ideil/UI/* [Oo]wner
 role Ideil/Project/CodeSite.lean [Oo]wner
 role Ideil/Project/Library.lean [Oo]wner
 role Ideil/Project/ThemeImport.lean owner probe
+# The names of macOS's own services that the release's sandbox refuses (their names, not a role).
+role scripts/release-build.sh com\.apple\.[a-z.]*agent
+role docs/design/proofs-package.md com\.apple\.cfprefsd\.agent
 role Ideil/Core/LineDiff.lean owner of the log
 role Ideil/Term/Vt.lean [Tt]he owner writes
 role manual/Manual/Architecture/UiThemes.lean owner
@@ -30,6 +33,7 @@ role manual/Manual/Architecture/Docs.lean of its owner
 role manual/Manual/Api/Ideil/UI/Paint/Types.lean owner
 role manual/Manual/Meta/Excerpt.lean owner\?
 role manual/Manual/ProvedProperties.lean created for the owner only
+role manual/proved-chapter.json created for the owner only
 role proofs/IdeilProofs/Project/Recovery.lean created for the owner only
 # Icon names of the Codicons font.
 role Ideil/UI/Codicon.lean agent
@@ -98,7 +102,6 @@ dangling manual/tests/RoleChecks.lean ^c/(a|ideil_no_such_file)\.c$
 dangling scripts/docs-ratchet.py ^c/a\.c$
 dangling scripts/docs-shots.sh ^manual/static/shots/x-dark\.png$
 dangling scripts/product-check.sh ^(Ideil/Planted\.lean|c/planted\.c)$
-dangling scripts/proofs-check.sh ^proofs/DIR$
 dangling scripts/style-check.py ^(Ideil/Core/A|Ideil/CoreX|Ideil/UI/VM/RunX|manual/Page)\.lean$
 dangling tests/build/verify-build.sh ^Ideil/A\.lean$
 dangling scripts/brand-check.sh ^mac/IDE[iI]L\.icns$
@@ -125,6 +128,8 @@ tag docs/design/vscode-parity.md ^M\d{1,2}$
 tag docs/design/lean-features.md ^M7$
 tag docs/design/scrolling.md ^M2$
 tag docs/design/split-view-layout.md ^M1$
+# The live-resize note names the parity metric of its live frames' rate (M1).
+tag docs/design/live-resize.md ^M1$
 tag docs/PURITY.md ^([Mm]\d{1,2}|tp60)$
 tag scripts/parity.sh ^([Mm]\d{1,2}|c5)$
 tag scripts/accept.sh ^M\d$
@@ -226,9 +231,14 @@ tag LeanTests/AutoBlueprint.lean ^[LFJCSK][1-7]$
 tag LeanTests/BlueprintFreshness.lean ^[LFJCSK][1-7]$
 tag tests/gui/app-flows.sh ^C3$
 tag docs/design/site-kernel-replay.md ^C3$
-# The GIF header's magic bytes, read by the raylib decoder's pixel cap.
-tag c/ideil_r_raylib_tex.c ^GIF8$
 # A colour value (hex RGB) in the Metal colour measurement's table.
 tag docs/measurements/metal-colour.md ^b24b43$
 # The parity metrics of docs/measurements/vscode-parity.md, measured on both GUI executables.
 tag docs/measurements/metal-parity.md ^M[123469]$
+# The parity metrics of docs/measurements/vscode-parity.md, measured on the app drawn with Metal, and those not measured.
+tag docs/measurements/port-parity.md ^M\d{1,2}$
+# The toolchain's pins: a digest for each file of the pinned Lean toolchain, which the sealed build
+# checks before it runs any of them (one line a file, so the file is larger than the rule's limit).
+size scripts/toolchain-pins.txt ^scripts/toolchain-pins\.txt$
+# The build-input rule's self-test plants paths that the rule refuses or accepts; they name no file.
+dangling scripts/tree-export.py ^(proofs/\.lake/|Ideil/|IdeilGui/Build/|proofs/lakefile\.toml$|proofs/lean-toolchain$|c/|scripts/plistlib\.py$|tests/fixtures/proofs/ProofsPlanted/Clean\.lean$|proofs/lakefile\.lean$)

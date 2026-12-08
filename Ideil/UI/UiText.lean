@@ -49,7 +49,7 @@ structure UiMetrics where
   faces : Array UiFace := #[]
   /-- True if the Codicons font is available. Otherwise, the chrome draws its text stand-ins. -/
   icons : Bool := false
-  /-- The PNG of the logo mark (`IdeilGui.Raylib.logoPath`). When it is empty, there is none, and
+  /-- The PNG of the logo mark (`IdeilGui.Native.logoPath`). When it is empty, there is none, and
   the Welcome page shows its title alone. -/
   logo : String := ""
   /-- True if the shell stored the drawn file icons (`IdeilGui.FileIconStore`).

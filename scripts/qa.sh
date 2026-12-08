@@ -187,10 +187,11 @@ if [ $FAILED -eq 0 ]; then
   tstage toolchain-suites 60 bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
   # the reach gate (LeanTests/Reach.lean), on the environment and the C objects the build produced: nothing starts
   # a process, loads or elaborates code, opens a file or lists a folder around a permit, the bounded readers and
-  # the one tree walk, except the declarations its lists name. Every program of both builds first (built by the
-  # prebuild below when the stages run at once; the default targets by the build stage); then its
-  # plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
-  tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks &&
+  # the one tree walk, except the declarations its lists name. Every program of both builds and the native view's
+  # test program first (built by the prebuild below when the stages run at once; the default targets by the build
+  # stage); then its plants (each must be reported), the trust checks removed one at a time (each must fail to
+  # compile), the check
+  tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks ideil-native-test &&
     "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check'
   # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
   # new raw read fails until it is documented or made a hook) and on the three product programs just built
@@ -210,9 +211,9 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
-  # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
+  # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
   tstage provenance 300 bash tests/build/provenance.sh
   # the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
@@ -248,7 +249,7 @@ if [ $FAILED -eq 0 ]; then
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  tstage doc-check 600 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach +Ideil.UI.Layout +IdeilGui +LeanTests.Support && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check --selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check'
+  tstage doc-check 600 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-native-test ideil-reach +Ideil.UI.Layout +IdeilGui +LeanTests.Support && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check --selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage casefold-sync 30 python3 -I scripts/gen-casefold.py --check  # Ideil/Core/CaseFold.lean against the Unicode data
   tstage codicon-sync 30 bash -c 'python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css | cmp - Ideil/UI/Codicon.lean'  # Ideil/UI/Codicon.lean against vendor/codicons
@@ -285,8 +286,8 @@ fi
 # executable the options of the IdeilGui library, which also builds its root module); were they to differ, the
 # api stage's `lake build IdeilGui` would rewrite IdeilGui/Main.olean while doc-check reads it.
 if [ ${#T[@]} -gt 0 ]; then
-  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach"
-  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-native-test ideil-reach"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-native-test ideil-reach >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")

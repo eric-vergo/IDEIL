@@ -18,9 +18,8 @@
 //   wheel <x> <y> <n> [shift]    -> n line notches (positive: down)
 //   key <keycode> [ctrl] [shift] [alt] [cmd]
 //                                -> modifier keys pressed (and held for 60 ms), the key, released:
-//                                   raylib reads Ctrl/Shift/Alt as key state at frame time, so a
-//                                   System Events `keystroke ... using {control down}` (all in a
-//                                   few microseconds) reaches the app without its modifier
+//                                   the key event the app gets carries the modifiers held when it
+//                                   was posted
 //   type <text>                  -> the text as Unicode key events (no System Events)
 //   edgedrag <x0> <y0> <profile> <step ms> <x1> <y1> [<x2> <y2> ...]
 //                                -> a left press at (x0, y0) (the topmost window there is the pid's:

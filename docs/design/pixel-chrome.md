@@ -12,7 +12,7 @@ tiles and placed in VS Code's cards is `split-view-layout.md`; the chrome as a w
 
 Where it lives: `Ideil/Term/Screen.lean` (`ChromeOp`, `Screen.chrome`, `Screen.tiles`, `translate`),
 `IdeilGui/Backend.lean` (the backend interface), `IdeilGui/Render.lean` (sending the ops),
-`IdeilGui/Lower.lean` (the raylib backend's store of the ops and their lowering to primitives),
+`IdeilGui/Lower.lean` (the native backend's store of the ops and their lowering to primitives),
 `IdeilGui/Prim.lean` (the primitives and their bytes),
 `IdeilGui/Stub.lean` (the stub backend's log), `Ideil/UI/UiText.lean` (`UiMetrics`),
 `Ideil/UI/Layout/Px.lean` (`PxGeom`, `PxTile`, `PxLayout`), `Ideil/UI/PxChrome.lean` (the status bar
@@ -25,12 +25,9 @@ of the atlas), `c/ideil_gui_raster.c` (CoreText's masks and metrics for Lean's a
 `c/ideil_gui_imgmem.c` (the texture table and the executor of Lean's texture commands),
 `c/ideil_gui_monotext.c` (the editor font's em and metrics), `c/ideil_gui_runq.c` (the queue of the
 cell runs' primitives), `c/ideil_gui_scale.c` (the 2× offscreen frame),
-`c/ideil_gui.h` (`ideil_gui_dpi`), and the drawing interface `c/ideil_r.h` with its raylib backend
-`c/ideil_r_raylib.c` (frame, targets, quads, rectangles, lines, clips), `c/ideil_r_raylib_tex.c`
-(textures, readbacks, the decoder), `c/ideil_r_raylib_sdf.c` (rounded shapes, shadows, the render
-batch), `c/ideil_r_raylib_surf.c` (the live layer's readback) and `c/ideil_r_raylib_png.c` (the PNG
-files, both backends), and its Metal backend `c/ideil_r_metal*` (`docs/design/native-view.md`); the
-reach gate's rule
+`c/ideil_gui.h` (`ideil_gui_dpi`), `IdeilGui/Shot.lean` (the shots' PNG files), and the drawing
+interface `c/ideil_r.h` with its Metal backend `c/ideil_r_metal*` (`docs/design/native-view.md`: the
+record, the primitives' vertices, the shaders, the textures and readbacks); the reach gate's rule
 (`LeanTests/Reach/CObjects.lean`, `isDrawSymbol`).
 
 ## The problem
@@ -65,7 +62,7 @@ carry an alpha (255 opaque). The constructors (`Ideil/Term/Screen.lean`):
 | `rule`, `glyph`, `tile`, `shift`, `bitmap` | the sub-point ops (below) |
 
 `IdeilGui.Render.plan` sends the chrome like the decorations: a clear and every op, only when the array
-differs from the previous frame's or on a full repaint. The raylib backend keeps the ops in a Lean store
+differs from the previous frame's or on a full repaint. The native backend keeps the ops in a Lean store
 (`IdeilGui.Lower.Store`: room for 4,096 ops at the start, up to 262,144 ops and 16 MiB of text, an op past
 them counted as dropped), lowers them to the drawing interface's primitives when they change, and the C
 side draws the primitives every frame with an 8-deep intersected clip stack (the frame as primitives,
@@ -82,15 +79,14 @@ tests read what a frame draws.
 ### The native drawing interface
 
 Every C and Objective-C file of the GUI draws through one header, `c/ideil_r.h`, and through nothing
-else. It has two implementations, each a static archive: raylib and rlgl (`c/ideil_r_raylib*.c`,
-`ideil_r_raylib_a`, linked into `ideil-gui` and the product) and Metal (`c/ideil_r_metal*`,
-`ideil_r_metal_a`, linked into `ideil-gui-metal`; `docs/design/native-view.md`, "The Metal backend").
-The reach gate refuses an import of a drawing function (raylib's drawing, texture, image and shader
-functions, rlgl's, the system's GL and CGL) by any other object, with a plant that must be reported and
-the same plant read as the backend's object as its control. The window, the input and the timing are
-not part of it: on raylib `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_keys.c` and
-`c/ideil_gui_mbtn.c` call raylib and GLFW for them; on the native view `c/ideil_gui_nwin.m` and
-`c/ideil_gui_ninput.m` call AppKit; the Objective-C files find the window through `ideil_gui_nswindow`.
+else. Its implementation is the Metal backend, a static archive (`c/ideil_r_metal*`, `ideil_r_metal_a`,
+linked into both GUI builds; `docs/design/native-view.md`, "The Metal backend"). The reach gate refuses
+an import of a Metal symbol by any other object (the backend's `ideil_m_*` functions, which give out
+its device, queue and window texture, count as Metal symbols), and an import of raylib, GLFW or OpenGL by any object
+at all, with plants that must be reported and the Metal plant read as the backend's object as its
+control. The window, the input and the timing are not part of it: `c/ideil_gui_nwin.m` and
+`c/ideil_gui_ninput.m` call AppKit for them; the Objective-C files find the window through
+`ideil_gui_nswindow`.
 
 The primitives: a textured quad (`ideil_r_quad`: a source rectangle of a texture into a destination,
 tinted), a filled rectangle, a line (a segment widened into a quadrilateral, which the chrome's `line` op
@@ -98,7 +94,8 @@ needs because its lines may be diagonal), an anti-aliased rounded box (`ideil_r_
 inside or shadow outside), a stack of clip rectangles, targets (the window, a texture drawn into, at a
 scale: the 2× frame), textures (new, update, sampling, free), readbacks (a target or the window into an
 image, the window into an IOSurface for the live layer), the frame's begin, flush and present, the
-window's size, and images in memory (decode, PNG, the overlay of two shots). Its invariants are written
+window's size, and the decoder of images in memory. The PNG files of the shots are written in Lean
+(`IdeilGui.Shot`, PILean's encoder) from the readbacks' pixels. Its invariants are written
 in the header: the main thread; coordinates in the current target's units from its top-left; colours as
 `0xRRGGBBAA` with straight alpha, blended on all four channels on the encoded values, so a target's alpha
 falls below one under a translucent draw and the window is opaque; the rasterisation (no anti-aliasing
@@ -109,22 +106,19 @@ clip below, eight kept, a push past eight clipping without being kept.
 
 The header holds no policy: the op decoding, the snapping to device pixels and the clip balance are
 Lean's (`IdeilGui.Lower`), the glyph atlas and the caches the C callers'. A square outline is lowered as
-the four rectangles of raylib's `DrawRectangleLinesEx` (`Lower.outline`), with the same arithmetic in
-32-bit floats, so its pixels are raylib's. The header also states the rules of order a second backend
-cannot learn from the calls alone: one clip stack for every target, empty at each change of target and
+four rectangles (`Lower.outline`: the top and bottom full width, the sides between them), in 32-bit
+floats. The header also states the rules of order a backend cannot learn from the calls alone: one clip stack for every target, empty at each change of target and
 at the frame's start; targets do not nest; a run of boxes holds no change of target, readback or
-present; the present does not flush; a texture or target that fails to be made is NULL. Both backends
-draw the same bytes for the same calls in every golden (`docs/measurements/metal-goldens.md`): the
-Metal backend's vertices, scissor and shader are the raylib backend's, written again, with no policy of
-their own. The
-cell decorations' rounded boxes, which only the cells-only window (`IDEIL_PX_CHROME=off`) draws, are the
-interface's anti-aliased boxes, as the pixel chrome draws the same decorations; raylib's own rounded
-shapes are hard-edged triangle fans, which no primitive reproduces.
+present; the present does not flush; a texture or target that fails to be made is NULL. The Metal
+backend draws the bytes the goldens hold, the same bytes an OpenGL backend (raylib and rlgl) draws for
+the same calls (measured: `docs/measurements/metal-goldens.md`); its vertices, scissor and shader hold no policy
+of their own. The cell decorations' rounded boxes, which only the cells-only window
+(`IDEIL_PX_CHROME=off`) draws, are the interface's anti-aliased boxes, as the pixel chrome draws the
+same decorations.
 
-The interface is the seam a port of the GUI cuts at: a second backend implements the header (a Metal
-executor of the same primitives), the reach rule names its objects, and no other file changes. A
-backend's texture coordinates are top-left for every texture; the raylib backend flips a target's rows
-itself, as raylib stores them from the bottom.
+The interface is the seam a port of the GUI cuts at: another backend implements the header, the reach
+rule names its objects, and no other file changes. A backend's texture coordinates are top-left for
+every texture.
 
 ### Measurement in the reducer
 
@@ -181,7 +175,8 @@ entries in four 1024 × 1024 pages, all dropped and refilled when full). The edi
 from the same atlas as font 1 (`c/ideil_gui_monotext.c`): a glyph wider than its cells is rasterised at
 the size that fits, a narrower one centred, the line box centred in the cell. CoreText is the only text
 renderer: a code point no font of the cascade has is drawn as `?`, and the reach gate refuses an object
-that imports raylib's font or text functions (`LeanTests/Reach/CObjects.lean`, `fontSymbols`).
+that imports another library's text functions, such as raylib's (`LeanTests/Reach/CObjects.lean`,
+`isForeignSymbol`).
 
 The grid is fixed by the line height (`round(1.5 em)`, 18 at 12 points) and the cell width,
 `IdeilGui.cellAdvance` of the editor font's design numbers from CoreText (units per em, the `hhea`
@@ -233,9 +228,15 @@ glyphs it held before and its bytes kept until the next change of the caches. Th
 thread for anything, so there is no hand-over between the threads, no timeout and no missing-glyph
 fallback. UI-text measurement (`UiMetrics`) and the glyph-face advances are computed in Lean from the same
 table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw agree by construction.
-Every change of the view bumps its generation (`View.bump`; proved for every operation of the caches'
-state, whose constructor is private), and the chrome and image-tab memos are keyed by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
-order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
+Every change of the view bumps its generation (`View.bump`): every change of the caches is an operation
+(`CacheState.Op`, `OpGet`) carried out by `run` or `runGet`, proved to keep the view or make a larger
+generation), and the chrome and image-tab memos are keyed by it. What is proved: each change keeps the view
+or makes a larger generation (`IdeilProofs.Gui.Caches.run_view`, `runGet_view`), and the bytes a store sends
+are the bytes of its parts for the view it is given, which a view of a larger generation keeps valid
+(`IdeilProofs.Gui.Lower.frame_bytes`, `valid_of_gen_lt`). What is tested, not proved: that the frame is
+lowered with the current view (`Native.sendFrame` reads it from `Caches.view` just before), so that cached
+bytes name no freed or reused texture id; the GUI suites and the goldens draw with it. A use (`State.touch`)
+changes only the eviction order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
 (`Store.drawn`, memoised by the ops' and images' generations).
 
 Alternatives rejected: keeping the C glyph table filled ahead by Lean (two tables to keep in step, and the
@@ -251,7 +252,7 @@ used texture is the first key, not a scan of 2,048 entries.
 
 Five constructors take **signed coordinates in hundredths of a point**:
 
-| Op | Drawn by the raylib backend |
+| Op | Drawn by the native backend |
 |---|---|
 | `rule x y w h color` | each edge on the nearest device pixel; a rule of non-zero size at least one device pixel thick, as browsers draw borders |
 | `glyph x y ch face size color mirror` | the atlas's glyph, its baseline origin on the nearest device pixel; `mirror` reflects it in the vertical through the origin (TeX's `\reflectbox`) |
@@ -302,32 +303,33 @@ are read as CSS colours; an item without one, or with one a browser does not kno
 ### Anti-aliased rounded shapes and shadows
 
 VS Code's corners are a browser's exact arcs with one device pixel of coverage anti-aliasing, and its
-shadows are CSS blurs. IDEiL draws every rounded op with one fragment shader (`c/ideil_r_raylib_sdf.c`, `ideil_r_sdf`)
+shadows are CSS blurs. IDEiL draws every rounded op with one fragment shader (`c/ideil_r_metal_msl.c`,
+`ideil_r_sdf`)
 that evaluates the rounded box's signed distance `d` per device pixel: coverage `clamp(0.5 − d)` for a
 fill, the band `−thick < d < 0` for an outline (inside the rectangle, as CSS borders are), and for a
 shadow `½ erfc(d / σ√2)` with σ = blur / 2 (CSS's blur radius is 2σ), outside the box only. A shape's box
 travels in its four vertices (the offset from its centre as the texture coordinate; the half size, the
 radius and the thickness packed into the normal), so each shape is one quad. The same shader draws every
-other op exactly as raylib's default shader does, so it stays bound through a run of primitives and the batch is
-not flushed between a shape and the text beside it (`ideil_r_sdf_end` closes the run). Square rectangles
-and lines are the interface's rectangles and lines (raylib's own, crisp at whole points), and a square
-outline is four of its rectangles. The overlays use VS Code's shadow parameters (the quick pick and dialogs a 20-point blur,
-the find widget and notifications 12, the context menu 8 with a 2-point spread). The render batch is 16
-vertex buffers used in turn (`live-resize.md`).
+other primitive (a texture times a colour), so one pipeline draws a run of primitives and nothing is
+flushed between a shape and the text beside it (`ideil_r_sdf_end` closes the run). Square rectangles
+and lines are the interface's rectangles and lines (crisp at whole points), and a square outline is four
+of its rectangles. The overlays use VS Code's shadow parameters (the quick pick and dialogs a 20-point blur,
+the find widget and notifications 12, the context menu 8 with a 2-point spread). A frame's primitives
+go to the GPU as one vertex buffer per flush (`native-view.md`).
 
 ### 1× rendering and the 2× offscreen frame
 
 `ideil_gui_dpi()` (`c/ideil_gui.h`) is the one source of the backing scale, used wherever C needs it
-(window set-up, the cell size, the UI text, the reported DPI). `IDEIL_GUI_SCALE=1` makes it 1 and drops
-`FLAG_WINDOW_HIGHDPI`, so GLFW gives a point-sized framebuffer and every part of the shell agrees on one
-scale; at 1× card borders and separators are one pixel and the CoreText text is rasterised at 1×.
+(window set-up, the cell size, the UI text, the reported DPI). `IDEIL_GUI_SCALE=1` makes it 1 and gives
+the window a backing store of one pixel a point (`c/ideil_gui_nwin.m`), so every part of the shell agrees
+on one scale; at 1× card borders and separators are one pixel and the CoreText text is rasterised at 1×.
 
 `IDEIL_GUI_SCALE=2` pins the scale to 2 on any display. On a 1× backing the canvas is made at twice the
-window's points and the frame is composed into a 2× target of the drawing interface at scale 2 (in the
-raylib backend `rlScalef(2, 2, 1)`, the transform a Retina viewport applies), a pending shot is read from
+window's points and the frame is composed into a 2× target of the drawing interface at scale 2 (the
+pass's units are half pixels, the transform a Retina viewport applies), a pending shot is read from
 that target, and the target is drawn onto the window at half size (`c/ideil_gui_scale.c`). The
 interface's clip rectangles are set in the target's pixels and the shape shader undoes the scale for its
-boxes (`c/ideil_r_raylib.c`, `c/ideil_r_raylib_sdf.c`). On a 2× backing the
+boxes (`c/ideil_r_metal_rec.c`, `c/ideil_r_metal_prim.c`). On a 2× backing the
 variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/reference-shots.sh`,
 `tests/gui/golden.sh`) set `IDEIL_GUI_SCALE=2` before their extra environment, so a scripted run gives a
 Retina display's image on any display and the goldens compare on either; `golden.sh` fails on a shot that
@@ -337,7 +339,7 @@ at the pixel rectangle the scale gives.
 
 ### The frame as primitives
 
-The raylib backend keeps a frame's stored layers in Lean (`Lower.withStore` over the native backend):
+The native backend keeps a frame's stored layers in Lean (`Lower.withStore` over it):
 the chrome ops as `Lower.PxOp`, the cell decorations as `Lower.DecoOp`, the tiles, the tile shift of the
 test hook, the cursor and the glyph faces that have a font file. `Lower.Store.frame` turns them into one
 `ByteArray` per frame, for the geometry that `ideil_gui_begin` reports (the window's width in points, the
@@ -413,11 +415,11 @@ contrast ratios are computed once per frame, not per pill or row.
 - **1/64 point units, signed twins of the whole-point ops, sub-point fields in `Screen.tiles`** (see the
   sub-point primitive).
 - **Anti-aliased fractional rule edges**: a half-point fraction bar would be a grey two-pixel band.
-- **raylib calls spread over the C files**: a port would have touched every file that draws, and no
-  gate could tell a drawing file from a windowing one. One header with one backend leaves the port one
+- **A graphics library's calls spread over the C files**: a port would touch every file that draws, and
+  no gate could tell a drawing file from a windowing one. One header with one backend leaves a port one
   archive to replace, and the reach rule keeps it so.
-- **Raylib's shapes in the interface** (outlines, rounded fans, polygons): each would be a primitive a
-  second backend must copy pixel for pixel. The interface has the primitives the frame needs; a square
+- **A library's shapes in the interface** (outlines, rounded fans, polygons): each would be a primitive
+  a backend must copy pixel for pixel. The interface has the primitives the frame needs; a square
   outline is four rectangles in its caller, and the one shape no primitive draws, the cells-only
   window's hard-edged rounded box, is the anti-aliased box that the pixel chrome draws.
 - **The caches in C** (the atlas, the glyph table, the mask store and the picture cache): the policy a
@@ -431,8 +433,8 @@ contrast ratios are computed once per frame, not per pill or row.
   touched by two threads; the ask runs the answer on the waiting Lean thread instead.
 - **Masks uploaded on their first draw**: each mask's pixels would stay in memory until it is drawn; the
   commands make the texture at the put, and the store counts the same bytes.
-- **Images in memory outside the interface**: the PNG shots and the decoding of pictures are raylib's
-  image functions today, so they sit in the backend with the textures, where the port replaces them.
+- **PNG files in the interface**: the decoder of pictures sits in the backend with the textures (ImageIO);
+  the shots' PNG files are written in Lean by PILean's encoder, so no backend has to write them.
 - **The op store and its replay in C** (one FFI call per op, the replay's decoding, snapping and clip
   reset in C): the policy a second backend would have to copy. The lowering in Lean is pure, tested on
   the stub backend and proved about; the C side is a bridge a Metal executor replaces without policy.
@@ -489,12 +491,25 @@ primitives), `frame_bytes` and `frame_balanced` (the bytes `Store.frame` sends, 
 the bytes of the store's parts, for a store that is `Valid`), and the theorems that the empty store and
 every change of the store keep it `Valid` (`valid_empty`, `frame_valid`, `push_valid` and the others,
 `valid_of_gen_lt` for a view of a later generation). That every change of the caches' view makes a larger
-generation is proved (`proofs/IdeilProofs/Gui/Caches.lean`): the constructor of `CacheState.State` is
-private, so its operations are the only changes of the caches, and each of them (`glyphs_view`,
-`clearAtlas_view`, `freeDropped_view`, `picturePut_view`, `maskPut_view`, `metricsPut_view`, `setMono_view`,
-`setIcons_view`; `touch_view` and the other uses leave the view as it is) gives back the same view or one of
-a larger generation; `valid_of_change` carries a valid store across such a change. A new operation of the
-state needs its own theorem; `LeanTests/TextureCaches.lean` also checks the generation on scripted runs.
+generation is proved (`proofs/IdeilProofs/Gui/Caches.lean`): every change of the caches is a value of the
+closed types `CacheState.Op` and `CacheState.OpGet`, whose fields are plain data, carried out by
+`CacheState.run` and `CacheState.runGet`; `run_view` and `runGet_view` state for every operation and every
+state that the view after it is the same view or one of a larger generation, proved by cases from one lemma
+per operation of `CacheState.State` (`glyphs_view`, `clearAtlas_view`, `freeDropped_view`, `picturePut_view`,
+`maskPut_view`, `metricsPut_view`, `setMono_view`, `setIcons_view`; `touch_view`, `touchAll_view` and the
+other uses leave the view as it is); `valid_of_run` and `valid_of_runGet` carry a valid store across such a
+change. The reference that holds the caches (`Caches.state`) is private and starts as `IO.mkRef {}`; each
+use of it is `state.modify (run op)`, `state.modifyGet (runGet op)` or a read bound to a name that only the
+projections `State.view`, `State.atlas` and `State.masks` take; other modules read the view through
+`Caches.view`. The proofs check decides these rules exactly on the elaborated declarations of the shipped
+GUI (`ProofsCheck.guarded`, `guardFaults`): the three forms, the exact initializer, no name of the state's
+module that can make or hold a state outside it but the type, the interpreters and the projections, the
+operations' fields read from their constructors' types, and the exact statements of the two theorems. Its
+self-test plants each rule's failure (`tests/fixtures/proofs/ProofsPlanted/`), and the design and its limits
+(C code, IR given to the compiler directly, the compiled code) are in `docs/design/proofs-package.md`
+("The gate", limit 7). The interpreters are `@[inline]`, so a write compiles to the operation's call with
+no value of `Op` made. `LeanTests/TextureCaches.lean` checks the generation on scripted runs and
+that the interpreters give what the operations give.
 Nothing about the pixels drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at
@@ -506,7 +521,7 @@ Nothing about the pixels drawn is proved.
   the terminal's cell diff unchanged by chrome, the 32-bit limits.
 - `LeanTests/PixelChrome.lean`, `LeanTests/PixelHitPath.lean`: composed frames and the hit path, pinned
   by digest.
-- `LeanTests/FramePrimitives.lean`: frames drawn on the stub backend with the raylib backend's store,
+- `LeanTests/FramePrimitives.lean`: frames drawn on the stub backend with the native backend's store,
   lowered at 2× and 1×: ties and negatives of `snap`, a rule, a glyph and a canvas block of the sub-point
   sample on their device pixels, stray clips balanced, real frames decoded and balanced, the bytes
   against the parts, a frame with unchanged ops not lowered again.
@@ -528,7 +543,7 @@ Nothing about the pixels drawn is proved.
 - At 1× text is rasterised at one pixel a point, so 1× shots are not comparable with the 2× goldens;
   scripted runs use the 2× offscreen frame for that reason.
 - The theme designer's rows are one cell high, not VS Code's 22 points.
-- The drawing interface's quads, rectangles and lines are raylib's rasterisation: a second backend
-  is compared with the goldens, not proved equal to it.
+- The drawing interface's quads, rectangles and lines are the GPU's rasterisation by pixel centres: the
+  backend is compared with the goldens, not proved equal to them.
 - A texture freed while a queued draw still uses it is the caller's error (the atlas flushes before it
   drops its pages); the interface does not check it.

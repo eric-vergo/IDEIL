@@ -91,7 +91,7 @@ PATTERNS = {
     "branch": [r"pynhqr/vqrvy-", r"vqrvy-erfrnepu-fpbcr"],
     "work-id": [r"\o(E\q|SK|JC\q*|DN\q+|EI|ERY)-[0-9N-M][0-9N-Mn-m]*",
                 r"(?<![+\j])(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
-                r"\oIVF-\q+"],
+                r"\oIVF-\q+", r"\o[jJ]\q{1,2}[n-m](?:\q{1,2}(?:eri)?|eri)\o"],
     "round": [r"\o[Ee]bhaq[ -]\q", r"\oebhaq-[n-m]+ cnpxntr", r"\oEBHAQ\q"],
     "diary": [r"\oavtug[ -](ybt|ercbeg)", r"AVTUG-(YBT|ERCBEG)", r"\oUNAQBSS\o", r"\oNTRAG-EHYRF\o", r"\oCYNA-\q"],
     "role": [r"\obirefrre", r"\objare('f)?\o", r"\oBJARE-YVFG", r"\ofragvary\o(?! (inyhr|yvar|ebj|olgr))",
@@ -409,7 +409,10 @@ def selftest():
                  ("workflow", "docs/q.md", rot("Qrpvfvba") + " 68 says so\n"),
                  ("diary", "docs/q.md", "the " + rot("CYNA") + "-3 checklist\n"),
                  ("tag", "Ideil/Q.lean", "def q := '\"'\ndef r := \"the " + "T" "1b flow\"\n"),
-                 ("tag", "LeanTests/Q.lean", "def p := \"/tmp/ideil-" + "f" "3-import.lean\"\n")]
+                 ("tag", "LeanTests/Q.lean", "def p := \"/tmp/ideil-" + "f" "3-import.lean\"\n"),
+                 ("work-id", "docs/q.md", "the " + rot("J1p12") + " review\n"),
+                 ("work-id", "docs/q.md", "in " + rot("j1p12eri") + "/flow\n"),
+                 ("work-id", "docs/q.md", "the worker " + rot("j2n6") + " found it\n")]
         for rule, rel, text in cases:
             root = os.path.join(d, "case-" + str(cases.index((rule, rel, text))))
             clean(root)

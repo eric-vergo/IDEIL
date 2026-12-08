@@ -126,18 +126,11 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
   The half size, the radius and the thickness are the normal. Thus the shader uses no setting for
   each shape.
 
-  The shader draws each other primitive of the frame exactly as the default shader of raylib does.
-  It stays bound through a run of primitives. The batch is not flushed between a shape and the text
-  next to it. A texture change only starts a new draw in the same upload.
-
-  Each flush with `glBufferSubData` made the driver wait for the GPU. With a flush for each shape,
-  the live-resize frames of the theme designer composed in 9.4 ms at 1500 by 894 points. At 2540 by
-  1374, they composed in 11 ms. With one batch, they compose in 2.9 and 4.5 ms.
-
-  The batch of raylib itself has one vertex buffer. IDEiL replaces it by one of 16 buffers, used in
-  turn ({env}`IDEIL_GUI_BATCH`), with the normals attached. rlgl attaches them only to its own
-  batch. The shader and the batch are in the backend of the drawing interface
-  ({file}`c/ideil_r_raylib_sdf.c`).
+  The shader also draws each other primitive of the frame: a texture times a color. Thus one
+  pipeline draws a run of primitives, and no flush occurs between a shape and the text next to it.
+  A texture change only starts a new draw in the same command buffer. The flush copies all
+  vertices of the frame into one vertex buffer. The shader is in the backend of the drawing
+  interface ({file}`c/ideil_r_metal_msl.c`).
 
   UI text comes from the same CoreText atlas. Lean lowers it glyph by glyph to quads on whole
   device pixels, with exactly the advances that it measured for the layout
@@ -199,18 +192,15 @@ The appearance of the window follows the theme. Thus a light theme gets a light 
 tag := "arch-gui-render-native"
 %%%
 
-The C and Objective-C files of the GUI draw through one header, {file}`c/ideil_r.h`. Only a
-backend calls the drawing functions. There are two backends, each linked as one archive:
+The C and Objective-C files of the GUI draw through one header, {file}`c/ideil_r.h`. Only the
+backend calls the drawing functions. The backend is Metal, linked as one archive:
+{file}`c/ideil_r_metal.m`, {file}`c/ideil_r_metal_enc.m`, {file}`c/ideil_r_metal_read.m`,
+{file}`c/ideil_r_metal_tex.m`, {file}`c/ideil_r_metal_rec.c`, {file}`c/ideil_r_metal_prim.c` and
+{file}`c/ideil_r_metal_msl.c`, in both builds of the GUI.
 
-* raylib and rlgl: {file}`c/ideil_r_raylib.c`, {file}`c/ideil_r_raylib_tex.c`,
-  {file}`c/ideil_r_raylib_sdf.c` and {file}`c/ideil_r_raylib_surf.c`, in `ideil-gui` and the
-  product.
-* Metal: {file}`c/ideil_r_metal.m`, {file}`c/ideil_r_metal_enc.m`, {file}`c/ideil_r_metal_read.m`,
-  {file}`c/ideil_r_metal_tex.m`, {file}`c/ideil_r_metal_rec.c`, {file}`c/ideil_r_metal_prim.c` and
-  {file}`c/ideil_r_metal_msl.c`, in `ideil-gui-metal`.
-
-Both backends write PNG files with {file}`c/ideil_r_raylib_png.c`. The interface has these
-primitives:
+The PNG files of the shots are not in the interface. The C side reads the pixels back and keeps
+them ({file}`c/ideil_gui_win.c`), and {api}`IdeilGui.Shot` writes them with the PNG encoder of
+PILean. The interface has these primitives:
 
 * a quad: a rectangle of a texture drawn into a rectangle, with a tint
 * a filled rectangle, and a line of a given width
@@ -220,7 +210,7 @@ primitives:
 * textures: make, update, set the sampling, free
 * readbacks: a target or the window into an image in memory, and the window into an IOSurface
 * the start, the flush and the present of a frame, and the size of the window
-* images in memory: decode a picture, write a PNG, put one shot over another.
+* images in memory: decode a picture, free its pixels.
 
 The header states the rules that each backend must keep:
 
@@ -244,34 +234,35 @@ The header states the rules that each backend must keep:
 
 The interface holds no policy. Lean lowers the operations and snaps them to device pixels
 ({api}`IdeilGui.Lower`). Lean also keeps the glyph atlas and the caches. Lean draws a square
-outline as the four rectangles that the `DrawRectangleLinesEx` of raylib draws, with the same
-arithmetic in 32-bit floats. The window in cells only
+outline as four rectangles, in 32-bit floats. The window in cells only
 (`IDEIL_PX_CHROME=off`) draws its rounded decorations as the boxes of the interface, as the pixel
 chrome does.
 
-The reach gate ({ref "arch-testing-gates"}[Gates]) refuses an import of a drawing function by an
-object outside the backend. A plant in the object that draws the frame's primitives must be
-refused. The same
-plant in the object of the backend must not be refused.
+The reach gate ({ref "arch-testing-gates"}[Gates]) refuses an import of a Metal symbol by an object
+outside the backend, and an import of raylib, GLFW or OpenGL by any object. The functions of the
+backend that give its Metal objects ({cfun}`ideil_m_device` and the other `ideil_m_` functions)
+are Metal symbols for this rule. A Metal plant in the object that draws the frame's primitives must
+be refused. The same plant in the object of the backend must not be refused. A plant that gets the
+device with {cfun}`ideil_m_device` and sends it a message must be refused in an object outside the
+backend. A plant of raylib, GLFW and OpenGL must be refused in both objects.
 
-The Metal backend records each call as vertices in one array: the same vertices that the raylib
-backend makes for the call. It groups them in draws (one texture, one sampler, one scissor) and in
-passes (one target). The flush copies the array into one vertex buffer and encodes all passes in one
-command buffer. One fragment shader draws all primitives. It is the GLSL of the raylib backend,
+The Metal backend records each call as vertices in one array. It groups them in draws (one texture,
+one sampler, one scissor) and in passes (one target). The flush copies the array into one vertex
+buffer and encodes all passes in one command buffer. One fragment shader draws all primitives. It is
 written in the Metal Shading Language, and IDEiL compiles it when the backend starts. The window's
 frame goes into a texture, and the present copies that texture into the drawable of the layer. The
-layer is tagged sRGB, thus macOS matches the theme's colors to the display. For each golden image,
-the two backends give the same bytes, except the time that the check card of
-the status bar shows (the comparison masks it). The design note
-{file}`docs/design/native-view.md` and the records {file}`docs/measurements/metal-goldens.md` and
-{file}`docs/measurements/metal-colour.md` have the details.
+layer has no color space, thus macOS shows the theme's values as they are, without a color match.
+The golden images are the bytes of this backend, except the time that the check card of the status
+bar shows (the comparison masks it). The design note {file}`docs/design/native-view.md` and the
+records {file}`docs/measurements/metal-goldens.md` and {file}`docs/measurements/metal-colour.md`
+have the details.
 
 # The Frame as Primitives
 %%%
 tag := "arch-gui-render-lower"
 %%%
 
-The raylib backend keeps the stored layers of a frame in Lean ({name}`IdeilGui.Lower.withStore`):
+The native backend keeps the stored layers of a frame in Lean ({name}`IdeilGui.Lower.withStore`):
 the operations of the pixel chrome, the decorations, the tiles and the cursor. At the end of the
 frame, {name}`IdeilGui.Lower.Store.frame` lowers them to primitives ({api}`IdeilGui.Prim`) and
 gives their bytes. Each primitive is one call of the drawing interface: a rectangle, a texture
@@ -294,7 +285,7 @@ top-left of a block of the canvas. {name}`IdeilGui.Lower.snap` gives the nearest
 pixel with exact integer arithmetic, and a tie goes to the larger pixel at every position. Thus a
 move by whole pixels moves each edge by the same number of pixels. The device pixels for each
 point are the ratio of the canvas width to the window width. The start of the frame
-({name}`IdeilGui.Raylib.rlBegin`) gives this geometry. The other coordinates are 32-bit floats,
+({name}`IdeilGui.Native.rlBegin`) gives this geometry. The other coordinates are 32-bit floats,
 calculated in the same order as the C side calculated them before. Thus the golden images are the
 same to the pixel.
 
@@ -318,8 +309,34 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   of its layers and of the view of the caches, also when the store takes some parts from its
   cache. The theorem is true for each store that the backend can make
   (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
-  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each operation of the caches keeps the
-  view or makes a larger generation (`IdeilProofs.Gui.Caches`).
+  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). These two theorems hold for each view
+  that the store gets. They do not prove that the GUI gives the store the current view. They
+  also do not prove that the view names only live textures. The GUI suites and the goldens test
+  these properties. Each change of the caches is an operation, a value of
+  {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The fields of an
+  operation are plain data: an operation cannot hold a state or a function. The function
+  {name}`IdeilGui.CacheState.run` or {name}`IdeilGui.CacheState.runGet` does the
+  operation. One theorem for each of these functions says that each operation keeps the view or
+  makes a larger generation (`IdeilProofs.Gui.Caches.run_view`,
+  `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
+  state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
+  `runGet op`. A read gives the state only to the projections of its view, its atlas and its
+  masks. In a frame, {name}`IdeilGui.Native.sendFrame` writes the caches one time between its read
+  of the view and the hand-off of the bytes. That write is `run (.touchAll u)`, and
+  `IdeilProofs.Gui.Caches.run_touchAll_view` proves that it keeps the view. The proofs check
+  examines each declaration of the two builds of the GUI. It fails when a declaration breaks a
+  rule. The rules are about the reference, its exact private name and its initializer. They are
+  also about the three forms of use, with the standard instances of `IO`. Other rules control the
+  names that other modules can use, the declarations that can keep a state and the casts of a
+  state. Near the state, the check refuses compiled code of a declaration's own and `unsafe` code.
+  The module of the state and the module of the reference must hold exactly the declarations of
+  two lists in the check. Thus the C functions of the caches are in their own module,
+  {api}`IdeilGui.CacheNative`. The last rules control the fields of the operations and the exact
+  statements of the two theorems. Code with compiled code of its own cannot use a type of the
+  content of the caches. Each `extern` binds a C function that a file under {file}`c/` defines.
+  The process that gives the verdict runs no code of the modules that it examines. The check does
+  not read C code, except for the name of the reference. The check also does not compare the
+  compiled code with a new compilation.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
@@ -386,17 +403,16 @@ real launch never does.
 tag := "arch-gui-render-keys"
 %%%
 
-An editor must get each character and each edge. The character queue of raylib holds sixteen code
-points for each frame. A paste typed by a tool, or a fast typist during a slow frame, sends more.
-The raylib library keeps one state for each mouse button in each frame. A press and its release in
-one frame, a trackpad tap, are two edges.
+An editor must get each character and each edge. A paste typed by a tool, or a fast typist during a
+slow frame, sends many characters in one frame. A press and its release in one frame, a trackpad
+tap, are two edges.
 
-Thus the native side hooks the callbacks of GLFW directly (in `ideil-gui-metal`, the native view
-packs the same words from the events of AppKit). It keeps each key press and character in
-one ring buffer, in the order in which they came. Thus IDEiL never changes the order of a key and
-the characters around it. The Lean side reads the ring one time each frame as words
-({name}`IdeilGui.Keys.decodeEvents`). A character event holds its code point. A key event holds the
-key code of raylib, and bits for Ctrl, Shift, Alt and Cmd.
+Thus the native view ({file}`c/ideil_native_queue.c`) keeps each key press and character in one ring
+buffer, in the order in which they came, and each mouse edge in a queue. Thus IDEiL never changes
+the order of a key and the characters around it. The Lean side reads the ring one time each frame as
+words ({name}`IdeilGui.Keys.decodeEvents`). A character event holds its code point. A key event
+holds the key number (the numbering of GLFW, {api}`IdeilGui.NativeKeys`), and bits for Ctrl, Shift,
+Alt and Cmd.
 
 Cmd also sets the Ctrl bit, so that the bindings written for Ctrl match Cmd. The Cmd bit lets the
 key map tell them apart where the macOS app is different
@@ -470,7 +486,7 @@ tag := "arch-gui-render-tests"
 
 The plan, the lowering to primitives, the key and mouse decoders and the palette are pure, and the
 stub suite fixes them. It fixes the decoders word for word. `FramePrimitives` draws frames as the
-raylib backend draws them, on the stub backend with a store, and checks the snapping, the clips,
+native backend draws them, on the stub backend with a store, and checks the snapping, the clips,
 the bytes and the cache. It also draws glyphs, UI text, a Codicon, a mask and a run of cells from
 a view with known glyphs, and checks where each quad goes. The log of the stub backend shows each
 call that a frame makes.

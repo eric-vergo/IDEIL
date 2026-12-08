@@ -40,7 +40,8 @@ No pixel differs from rounding of the rounded boxes' edges, from colour conversi
 filtering:
 
 - the rounded boxes (`ideil_r_sdf`) are drawn by the same signed distance and coverage, written in
-  the Metal Shading Language from the GLSL of `c/ideil_r_raylib_sdf.c` and compiled with safe maths
+  the Metal Shading Language from the GLSL of the raylib backend (`ideil_r_raylib_sdf.c` of that
+  build) and compiled with safe maths
   (`MTLMathModeSafe`), from the same four vertices and the same packed shape;
 - blending is the same: src × a + dst × (1 − a) on all four channels, on the encoded values
   (`RGBA8Unorm` targets, not `_sRGB`), so no sRGB rounding enters;

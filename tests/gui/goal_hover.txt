@@ -1,4 +1,4 @@
-# Coloured goal spans and hover inside goals in the real raylib app. Run with
+# Coloured goal spans and hover inside goals in the real app window. Run with
 # tests/fixtures/goalhover.lean and IDEIL_INFOVIEW_AUTO=off. At 100x30 cells (one tab) the
 # infoview is columns 60-99 (60 is its border); the command bar takes row 0, so row 1 is the
 # infoview title, 2 `▾ Tactic state (1 goal)`, 3 `▾ goal 1`, 4 `n m : Nat` (`Nat` at column 72),

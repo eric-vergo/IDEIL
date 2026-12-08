@@ -125,7 +125,8 @@ def menus : Array (String × Array MenuDef) := #[
   ("Terminal", #[c "New Shell" .newTerminal, c "Kill Shell" .killTerminal,
     c "Toggle Terminal" .toggleTerminal]),
   -- the macOS bar puts Help after its own Window menu (`IdeilGui.Menu.menus`)
-  ("Help", #[c "Documentation" .helpDocs, c "Library" .libraryOpen, c "Key Reference" .helpKeys,
+  ("Help", #[c "Documentation" .helpDocs, c "Proved Properties" .helpProved,
+    c "Library" .libraryOpen, c "Key Reference" .helpKeys,
     sep,
     c "Verify This Build" .helpVerifyBuild, c "About IDEiL" .helpAbout])]
 

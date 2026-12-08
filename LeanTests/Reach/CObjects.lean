@@ -33,8 +33,8 @@ the record is what catches the rest, as a new line someone has to read.
   (characters put together, a string read from a file) is never seen, and a literal one only
   when it is among `stringTokens`.
 * Instruction bytes kept as data and called through a pointer.
-* Code that is not built from `c/`: the toolchain's runtime, raylib and the system frameworks
-  the programs link.
+* Code that is not built from `c/`: the toolchain's runtime and the system frameworks the programs
+  link.
 
 ## Main definitions
 
@@ -94,28 +94,19 @@ def listSymbols : Array String := #[
   "opendir", "fdopendir", "readdir", "readdir_r", "scandir", "nftw", "ftw", "fts_open",
   "fts_read", "getdirentries", "getattrlistbulk", "glob", "lean_io_read_dir"]
 
-/-- raylib's font and text functions. No object may import one: the app's text has one renderer,
-CoreText (`c/ideil_gui_ct.m`, rasterized for Lean's atlas by `c/ideil_gui_raster.c`), so the UI,
-the cells and the icons measure and draw with the same glyphs. -/
-def fontSymbols : Array String := #[
+/-- Names of raylib (its text, drawing, texture, image, shader and colour functions) that
+`isForeignSymbol`'s prefixes do not name. No object may import one: the app links neither raylib nor
+the GLFW and OpenGL it builds on (`docs/design/native-view.md`). -/
+def raylibSymbols : Array String := #[
   "LoadFont", "LoadFontEx", "LoadFontFromImage", "LoadFontFromMemory", "LoadFontData",
   "GenImageFontAtlas", "UnloadFont", "UnloadFontData", "GetFontDefault", "IsFontValid",
-  "ExportFontAsCode", "DrawFPS", "DrawText", "DrawTextEx", "DrawTextPro", "DrawTextCodepoint",
-  "DrawTextCodepoints", "SetTextLineSpacing", "MeasureText", "MeasureTextEx",
-  "MeasureTextCodepoints", "GetGlyphIndex", "GetGlyphInfo", "GetGlyphAtlasRec", "ImageText",
-  "ImageTextEx", "ImageDrawText", "ImageDrawTextEx", "ImageDrawTextPro"]
-
-/-- The objects of the drawing backends (`c/ideil_r_raylib*.c`, `c/ideil_r_metal*`): the only ones
-that may import a drawing function (`isDrawSymbol`). The raylib backend's PNG files
-(`c/ideil_r_raylib_png.c`) are linked by both. -/
-def drawObjects : Array String :=
-  #["ideil_r_raylib.o", "ideil_r_raylib_tex.o", "ideil_r_raylib_sdf.o", "ideil_r_raylib_surf.o",
-    "ideil_r_raylib_png.o", "ideil_r_metal.o", "ideil_r_metal_enc.o", "ideil_r_metal_read.o",
-    "ideil_r_metal_tex.o", "ideil_r_metal_rec.o", "ideil_r_metal_prim.o", "ideil_r_metal_msl.o"]
-
-/-- raylib's drawing, texture, image and shader functions that `isDrawSymbol`'s prefixes do not
-name. -/
-def drawSymbols : Array String := #[
+  "ExportFontAsCode", "SetTextLineSpacing", "MeasureText", "MeasureTextEx",
+  "MeasureTextCodepoints", "GetGlyphIndex", "GetGlyphInfo", "GetGlyphAtlasRec",
+  "InitWindow", "CloseWindow", "WindowShouldClose", "PollInputEvents", "GetWindowHandle",
+  "SetConfigFlags", "SetTraceLogLevel", "SetExitKey", "IsKeyDown", "GetMonitorRefreshRate",
+  "GetCurrentMonitor", "GetRenderWidth", "GetRenderHeight", "GetScreenWidth", "GetScreenHeight",
+  "GetWindowScaleDPI", "SetWindowMinSize", "SetWindowSize", "SetWindowTitle", "SetMouseCursor",
+  "GetClipboardText", "SetClipboardText",
   "ClearBackground", "SwapScreenBuffer", "LoadShader", "LoadShaderFromMemory", "IsShaderValid",
   "GetShaderLocation", "GetShaderLocationAttrib", "SetShaderValue", "SetShaderValueV",
   "SetShaderValueMatrix", "SetShaderValueTexture", "UnloadShader", "LoadTexture",
@@ -133,16 +124,32 @@ def drawSymbols : Array String := #[
   "ColorToHSV", "ColorFromHSV", "ColorIsEqual", "GetPixelColor", "SetPixelColor",
   "GetPixelDataSize", "SetShapesTexture", "GetShapesTexture", "GetShapesTextureRectangle"]
 
-/-- Whether `sym` (as `nm` prints it) is a drawing function: raylib's (a name in `drawSymbols`, or
-one beginning `Draw`, `Image`, `Begin` or `End`: the shapes, textures, images in memory and drawing
-modes), rlgl's (`rl` and a capital) or the system's GL and CGL (`gl` and a capital, `CGL`; GLFW's
-`glfw` names are windowing). Only `drawObjects` may import one: every other file of the GUI draws
-through the interface `c/ideil_r.h`, so the backend is the one place a port replaces. -/
-def isDrawSymbol (sym : String) : Bool :=
+/-- Whether `sym` (as `nm` prints it) is a symbol of raylib (a name in `raylibSymbols`, or one
+beginning `Draw`, `Image`, `Begin` or `End` and a capital: its shapes, textures, images in memory
+and drawing modes), of rlgl (`rl` and a capital), of GLFW (`glfw` or `_glfw` and a capital) or of
+OpenGL and CGL (`gl` and a capital, `CGL`). No object may import one. -/
+def isForeignSymbol (sym : String) : Bool :=
   let s := if sym.startsWith "_" then (sym.drop 1).toString else sym
   let capAfter (p : String) := s.startsWith p && (s.drop p.length).toString.front.isUpper
-  drawSymbols.contains s || #["Draw", "Image", "Begin", "End"].any capAfter ||
-    capAfter "rl" || capAfter "gl" || s.startsWith "CGL"
+  raylibSymbols.contains s || #["Draw", "Image", "Begin", "End"].any capAfter ||
+    capAfter "rl" || capAfter "glfw" || capAfter "_glfw" || capAfter "gl" || s.startsWith "CGL"
+
+/-- The objects of the drawing backend (`c/ideil_r_metal*`): the only ones that may import a Metal
+symbol (`isDrawSymbol`). -/
+def drawObjects : Array String :=
+  #["ideil_r_metal.o", "ideil_r_metal_enc.o", "ideil_r_metal_read.o", "ideil_r_metal_tex.o",
+    "ideil_r_metal_rec.o", "ideil_r_metal_prim.o", "ideil_r_metal_msl.o"]
+
+/-- Whether `sym` (as `nm` prints it) is a Metal symbol: a function (`MTL` and a capital), an
+Objective-C class of Metal or its layer (`OBJC_CLASS_$_MTL…`, `OBJC_CLASS_$_CAMetalLayer`), or a
+function of the backend that gives out its Metal objects (`ideil_m_…`: the device, the queue, the
+window's texture), through which a file could message Metal without naming a Metal symbol. Only
+`drawObjects` may import one: every other file of the GUI draws through the interface
+`c/ideil_r.h`, so the backend is the one place a port replaces. -/
+def isDrawSymbol (sym : String) : Bool :=
+  let s := (if sym.startsWith "_" then (sym.drop 1).toString else sym).replace "OBJC_CLASS_$_" ""
+  (s.startsWith "MTL" && (s.drop 3).toString.front.isUpper) || s == "CAMetalLayer" ||
+    s.startsWith "ideil_m_"
 
 /-- The class of an imported symbol that needs a reason (`start`, `lookup`, `read`, `list`), by
 its name without the leading underscore; a message's class by its selector. -/
@@ -296,8 +303,8 @@ def recordHeader : String :=
 
 /-- The problems of the built objects against the record's `lines` and the lists: a symbol the
 record lacks, a recorded symbol that is gone, a sensitive import or flagged string without a
-reason, a reason that names nothing any more, a supervisor call, an import of raylib's font and
-text functions (`fontSymbols`), a drawing function imported outside the backend (`isDrawSymbol`). -/
+reason, a reason that names nothing any more, a supervisor call, an import of raylib, GLFW or
+OpenGL (`isForeignSymbol`), a Metal symbol imported outside the backend (`isDrawSymbol`). -/
 def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CEntry) :
     Array String := Id.run do
   let mut out := o.unread
@@ -319,12 +326,13 @@ def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CE
         no longer has (remove the line)"
   for x in o.objs do
     for sym in x.imports do
-      if fontSymbols.contains (if sym.startsWith "_" then (sym.drop 1).toString else sym) then
-        out := out.push s!"c: {x.name} imports {sym}, one of raylib's font and text functions: the \
-          app's text comes from CoreText alone (c/ideil_gui_ct.m)"
+      if isForeignSymbol sym then
+        out := out.push s!"c: {x.name} imports {sym}, a symbol of raylib, GLFW or OpenGL: the \
+          app draws with Metal and takes its window and input from AppKit (c/ideil_r.h, \
+          c/ideil_native.h)"
       if isDrawSymbol sym && !drawObjects.contains x.name then
-        out := out.push s!"c: {x.name} imports {sym}, a drawing function: only the backend \
-          (c/ideil_r_raylib*.c) draws; this file draws through c/ideil_r.h"
+        out := out.push s!"c: {x.name} imports {sym}, a Metal symbol: only the backend \
+          (c/ideil_r_metal*) draws; this file draws through c/ideil_r.h"
       if let some cls := sensitive sym then
         unless sites.any fun e => e.object == x.name && e.what == sym do
           out := out.push s!"c: {x.name} imports {sym} ({cls}) and LeanTests/Reach/Allow.lean \

@@ -9,10 +9,11 @@ import IdeilProofs.Support
 # The packed mouse words
 
 These are properties of `IdeilGui.Mouse.decode`. This function changes the words that the C layer
-packs for each mouse event (`c/ideil_gui_input.c`, `c/ideil_gui_mbtn.c`) into editor events. The
-packer is in C. Thus `header` models it here, with the same expression over the same bits as the C
-code (`kind | button << 3 | mods_of(mods) | amount << 8`). The modifiers are as `mods_of` sets
-them, and each field is in its range. The results are these:
+packs for each mouse event (the native view's queue, `c/ideil_native_queue.c`, and
+`c/ideil_gui_words.c`) into editor events. The packer is in C. Thus `header` models it here, with
+the same expression over the same bits as the C code (`kind | button << 3 | mousemods(m) |
+amount << 8`). The modifiers are as `mousemods` sets them, and each field is in its range. The
+results are these:
 
 * The decoder gives back each field that the C side packed. These are the kind, the button (none
   for a motion), the modifiers, the wheel size, and the cell that holds the pointer.
@@ -38,8 +39,8 @@ namespace IdeilProofs.Gui.Mouse
 open IdeilGui.Mouse Ideil.Term
 open IdeilProofs.Support
 
-/-- The modifier bits as the C side packs them (`mods_of`, and the same bits from the keyboard state
-in `ideil_gui_mouse`). Bit 5 is Shift, bit 6 is Ctrl or Cmd, and bit 7 is Alt (Option). -/
+/-- The modifier bits as the C side packs them (`mousemods`, from the modifiers of the event). Bit
+5 is Shift, bit 6 is Ctrl or Cmd, and bit 7 is Alt (Option). -/
 def modBits (shift ctrl alt : Bool) : UInt32 :=
   (if shift then 32 else 0) ||| (if ctrl then 64 else 0) ||| (if alt then 128 else 0)
 

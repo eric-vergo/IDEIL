@@ -269,8 +269,11 @@ def classes : Array Class := #[
         nothing is read"⟩,
       ⟨`Ideil.Project.CodeSite, `Ideil.Project.CodeSite.withGenerationLock, .write,
         "an append open of IDEiL's own lock file"⟩,
-      ⟨`IdeilGui.Raylib, `IdeilGui.Raylib.backend, .test,
+      ⟨`IdeilGui.Native, `IdeilGui.Native.backend, .test,
         "a window shot the same process just wrote (test hook)"⟩,
+      ⟨`IdeilGui.Shot, `IdeilGui.Shot.overlay, .test,
+        "a window shot and a web page's snapshot the same process just wrote, drawn one into the \
+        other (test hook)"⟩,
       ⟨`IdeilGui.Probe, `IdeilGui.Probe.probe, .test,
         "the test build's probe of a file it names (test hook)"⟩,
       ⟨`IdeilGui.Script, `IdeilGui.Script.fromEnv, .test,
@@ -475,8 +478,6 @@ def cSites : Array CEntry := #[
     "an image tab's picture: opened without blocking, a regular file, at most 64 MiB"⟩,
   ⟨"ideil_gui_ct.o", "_CTFontManagerCreateFontDescriptorsFromURL",
     "the editor and icon font files IDEiL chose (the system's, the bundle's)"⟩,
-  ⟨"ideil_r_raylib_png.o", "_LoadImage",
-    "two window shots the test build wrote, overlaid (ideil_gui_shot_overlay, a test hook)"⟩,
   ⟨"ideil_gui_inject.o", "_fopen",
     "the test build's injection file (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_wheelinj.o", "_fopen",
@@ -594,53 +595,61 @@ def theoremsNotRun : Array (String × String) := #[
   ("IdeilProofs.Gui.Lower.valid_empty",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.frame_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.valid_of_gen_lt",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Caches.valid_of_change",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the operations of the caches' state \
-    it is used with are what the raylib backend runs"),
+    it is used with are what the GUI's backend runs"),
+  ("IdeilProofs.Gui.Caches.valid_of_run",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; run, the interpreter of the caches' \
+    operations that it is about, is what the GUI's backend runs"),
+  ("IdeilProofs.Gui.Caches.valid_of_runGet",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; runGet, the interpreter of the \
+    caches' operations that it is about, is what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.push_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.chromeClear_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.deco_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.decoClear_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.setImages_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.valid_of_layers",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.drawn_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
-    what the raylib backend runs"),
+    what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.frame_bytes",
-    "Store.frame is what the raylib backend sends each frame; Store.parts and Parts.prims state \
+    "Store.frame is what the GUI's backend sends each frame; Store.parts and Parts.prims state \
     the frame it must equal (the parts lowered from the current layers), and Valid is the stated \
     invariant of the caches it holds"),
   ("IdeilProofs.Gui.Lower.frame_balanced",
-    "Store.frame is what the raylib backend sends; balanced is the stated property and Valid the \
+    "Store.frame is what the GUI's backend sends; balanced is the stated property and Valid the \
     stated invariant of its caches, which no program needs to compute"),
   ("IdeilProofs.Gui.Prim.balanced_append",
     "a lemma about the stated property balanced (the depth of the clip stack), which no program \

@@ -4,7 +4,7 @@
  * Outside a .app: nothing. Inside: the elan check, IDEiL's own toolchain on PATH (nothing is run), and with no
  * argument NSApp runs until launching finished (a document Apple Event comes first): then chdir to the first
  * folder (or the last file's folder) and every document as an argument of the Lean `main`; none: no argument
- * (the Welcome tab). GLFW later finds NSApp launched and keeps it. Objective-C (ARC): the open-document event
+ * (the Welcome tab). The native window later finds NSApp launched and keeps it. Objective-C (ARC): the open-document event
  * and the alert are Cocoa API, and LaunchServices delivers the document to the process it started. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>

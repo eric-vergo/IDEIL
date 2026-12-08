@@ -10,7 +10,7 @@ IDEiL's are set beside, and some of them are the targets IDEiL's gate checks.
 Where it lives: `scripts/parity.sh`, `tests/parity/ideil/parity.py`, `tests/parity/ideil/feel.sh` (the
 feel scenarios), `tests/parity/ideil/launch_stamp.py`, `tests/parity/ideil/test_burners.sh`,
 `scripts/trace-stats.py` (the frame-trace reader), `scripts/elab-parity.sh` (elaboration against
-`lean`), `c/ideil_gui_wheelinj.c` (scroll events through GLFW's input path), and
+`lean`), `c/ideil_gui_wheelinj.c` (scroll events through the window's input path), and
 `tests/parity/vscode/` (`pins.txt`, `fetch.sh`, `isolate.sh`, `run.sh`, `drive.mjs`, `metrics.mjs`,
 `hotexit.mjs`, `vscode_guard.py`, `test_drive.mjs`).
 
@@ -32,8 +32,8 @@ feel scenarios), `tests/parity/ideil/launch_stamp.py`, `tests/parity/ideil/test_
 | Metric | What is measured | IDEiL target (gate side) |
 |---|---|---|
 | M1 | the window's width from 1500 to 600 points: live frames a second and the share one refresh apart; where document column 0 is drawn while the side bar keeps its width; the editor groups' width when the side bar first changes | rate at least three quarters of the display's rate; at least 70 % one refresh apart; column 0 moves 0 points; the side bar changes only once the groups are at 220 points |
-| M2 | scrolling: points per notch (40 notches 30 ms apart), per notch in a burst (4 × 5 notches in one frame), per GLFW step of precise deltas; every posted event delivered; offsets monotone; a recorded trackpad trace at 60 Hz against 120 Hz; frames a second while a 120 Hz notch stream scrolls; wheel event to swap | 50 ± 1 points; 50 ± 1; 12.5 ± 0.1 (1.25 points a trackpad point); all; monotone; within 5 %; at least 110 a second at 120 Hz (11/12 of the display's rate); latency reported |
-| M3 | keystroke to swap (40 scripted keys 60 ms apart), and input to swap through GLFW's path for input that woke the idle loop (40 taps) | p95 at most 12 ms; medians at most VS Code's |
+| M2 | scrolling: points per notch (40 notches 30 ms apart), per notch in a burst (4 × 5 notches in one frame), per scroll step of precise deltas; every posted event delivered; offsets monotone; a recorded trackpad trace at 60 Hz against 120 Hz; frames a second while a 120 Hz notch stream scrolls; wheel event to swap | 50 ± 1 points; 50 ± 1; 12.5 ± 0.1 (1.25 points a trackpad point); all; monotone; within 5 %; at least 110 a second at 120 Hz (11/12 of the display's rate); latency reported |
+| M3 | keystroke to swap (40 scripted keys 60 ms apart), and input to swap through the window's input path for input that woke the idle loop (40 taps) | p95 at most 12 ms; medians at most VS Code's |
 | M4 | launch: the process's exec to the first frame's swap, three launches | at most VS Code's 800 ms |
 | M5 | file open (a 295-line file importing Mathlib): Go to File's Enter to the text drawn; to the end of elaboration (no progress line left), on a first and a later open | text at most VS Code's; elaboration within 10 % of VS Code's |
 | M6 | a 500,001-line file: Go to File's Enter to its text; the work of 30 keys at its end; a file of 500,001 declarations: key work at its start, middle and end; far jumps | open within 1 s; key work at most 8 ms at p95 |
@@ -49,7 +49,7 @@ The target on each row is in `parity.py`'s `row` calls; VS Code's numbers are it
 ### IDEiL's runner
 
 **One runner on the existing scenarios.** The scenarios that exercise the frame loop (live resize, the
-wheel through GLFW's own input, taps through the app's event queue, the idle loop) are defined once in
+wheel through the window's own input, taps through the app's event queue, the idle loop) are defined once in
 the feel runner (`tests/parity/ideil/feel.sh`), which `scripts/parity.sh` calls; only what it has no
 scenario for (launch, the 500,001-line file, the Lean project, the burners, elaboration) is driven by
 `parity.sh` itself, through `scripts/gui-drive.sh` like every other suite, so workspace trust, the
@@ -81,8 +81,8 @@ measured during a `wait` would measure drawing at the display's rate. `idle <ms>
 and asks for no frame (`IdeilGui.Script.wrap`), so the loop idles as it does without a script; M9's
 harness row checks that the scripted idle and a script-less idle agree within 0.2 points of a core.
 
-**A wheel stream at the display's rate.** `c/ideil_gui_wheelinj.c` posts scroll events at GLFW's input
-function (`_glfwInputScroll`, the call GLFW's scroll handler ends in) on a grid of absolute times
+**A wheel stream at the display's rate.** `c/ideil_gui_wheelinj.c` posts scroll events into the native
+view's queue (as the view's `scrollWheel:` hands them over) on a grid of absolute times
 (fractional milliseconds; 8.333 is 120 Hz), so the wait for the main thread is not added to the next
 gap. `wheel-stream` posts 240 notches at 120 Hz, as the VS Code harness posts wheel events at 120 Hz.
 
@@ -234,7 +234,7 @@ tested.
 ## Known limits
 
 - **Both sides are measured at the application level.** IDEiL's input enters its own event queue or
-  GLFW's input function; VS Code's enters through CDP. The OS input path (the device, the window server,
+  the native view's input queue; VS Code's enters through CDP. The OS input path (the device, the window server,
   `NSEvent`) and the display after presentation are in neither figure.
 - **CDP wheel events are notches** in VS Code; precise deltas reach it only through
   `Input.synthesizeScrollGesture`, which carries no momentum phase. A real trackpad trace with momentum

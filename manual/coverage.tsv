@@ -162,6 +162,7 @@ command	searchToggleRegex	find-in-files
 command	toggleMathPreview	math-settings
 command	toggleSmoothScrolling	smooth-scrolling
 command	helpDocs	help-menu
+command	helpProved	help-menu
 command	helpAbout	help-menu
 
 # Menu entries without a command (the macOS application and Window menus)
@@ -173,6 +174,7 @@ menu	Window > Minimize	mac-menus
 menu	Window > Zoom	mac-menus
 menu	Window > Bring All to Front	mac-menus
 menu	Help > About IDEiL	help-menu
+menu	Help > Proved Properties	help-menu
 menu	File > Quit	tui-menus
 menu	View > Redraw Screen	tui-screen
 
@@ -302,8 +304,8 @@ mouse	17 Polish | Image status items (`Whole Image` / percent, dimensions, file 
 
 # Behaviour rows (what is not a registry entry), by the start of their first cell
 behaviour	Blueprint: Open shows the served site	blueprint-open
-behaviour	Native view (AppKit window	arch-gui-native-view
-behaviour	Metal executable (`ideil-gui-metal`	arch-gui-native-view
+behaviour	Native view (the GUI's AppKit window	arch-gui-native-view
+behaviour	Metal drawing (the GUI on the native view	arch-gui-native-view
 behaviour	Web tab toolbar	web-tabs
 behaviour	Web view shown only	web-tabs
 behaviour	Web tabs in a split	web-tabs

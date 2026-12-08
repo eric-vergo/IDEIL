@@ -7,7 +7,9 @@ text that stretches or blurs and then sharpens, and pane edges that jitter. IDEi
 frame as the contents of a layer set inside that same transaction, so the frame and the window's size
 reach the screen together (the design: [`docs/design/live-resize.md`](../design/live-resize.md)).
 This record gives the figures of that presentation, recorded on the display, and of the control,
-`IDEIL_GUI_LIVE=swap`, which swaps the GL surface at once, outside the transaction.
+`IDEIL_GUI_LIVE=swap`, which presents the frame at once, outside the transaction. The sections up to
+"The Metal backend" were measured with the GUI drawn on an OpenGL surface (raylib), whose live frame
+filled the same layer by an OpenGL blit; that section measures the native view and Metal.
 
 ## Set-up
 
@@ -111,13 +113,17 @@ While a drag runs the app holds up to three surfaces of the window's backing siz
 for a 1500 × 1000 point window at 2×, 59 MB for a window filling this display); all go 50 ms after the
 drag's first ordinary frame, so the layer holds no image at rest.
 
-### The Metal executable
+### The Metal backend
 
-`bash tests/gui/flicker_check.sh .lake/build/bin/ideil-gui-metal`, the same set on the native view and
-the Metal backend (the live frame copied into the live layer's IOSurface from the Metal window
+`bash tests/gui/flicker_check.sh <the GUI on the native view and Metal>`, the same set on the native
+view and the Metal backend (the live frame copied into the live layer's IOSurface from the Metal window
 texture), 2 December 2026, the built-in display reported at 2560 × 1440 points, 2×: 25 drags, 2,191
 frames, 0 affected; the control (`IDEIL_GUI_LIVE=swap`, live frames presented through the drawable)
 2 of 2 drags affected (38 of 40 and 185 of 187 frames). PASS.
+
+The same check on the GUI with raylib and GLFW gone (`ideil-gui`, the native view and Metal as its only
+window and backend), 2 December 2026, the same display: 25 drags, 2,189 frames, 0 affected; the control
+2 of 2 drags affected. PASS.
 
 ## Design alternatives measured
 

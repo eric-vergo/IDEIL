@@ -1,7 +1,7 @@
 # IDEiL
 
 IDEiL is an editor for [Lean 4](https://lean-lang.org), written in Lean 4. It comes as a Mac app
-(`IDEiL.app`, drawn with raylib) and as a terminal editor (`ideil`), both built from one code base.
+(`IDEiL.app`, drawn with Metal) and as a terminal editor (`ideil`), both built from one code base.
 It has goals and messages beside the source, go to definition, completion, a build panel, git
 marks, a terminal, a Markdown and formula preview, a theme designer, and a reader for a project's
 blueprint site.
@@ -35,9 +35,9 @@ The app runs on macOS 26 or later on Apple silicon only. IDEiL is built with one
   `git`, `codesign` and the other tools bundling uses) and Python 3 (`python3`).
 - [elan](https://github.com/leanprover/elan) with Lean 4.36.0 (`scripts/bootstrap.sh` installs
   both).
-- For the app: raylib 6.2 from Homebrew (`brew install raylib`). The build checks the files it
-  links against the hashes in `lakefile.lean` (`raylibPin`) and stops on another raylib;
-  `RAYLIB_PREFIX` names a raylib somewhere else.
+- For the app, nothing more: the macOS SDK of the command line tools (`xcode-select --install`)
+  has the AppKit, Metal and WebKit frameworks it links, and it links no library outside the SDK.
+  The shaders are compiled when the app starts, so no Metal compiler is needed.
 - For `scripts/qa.sh`: GNU `timeout` (`brew install coreutils`), and the Python modules `pexpect`
   and `pyte` for the terminal suite (`python3 -m pip install pexpect pyte`; `qa.sh --no-pty`
   leaves that suite out). `qa.sh` names every missing tool before it runs anything. The first
@@ -198,7 +198,7 @@ revisions.
 | Path | What |
 |---|---|
 | `Ideil/` | the editor: core data structures, the Lean lexer, the terminal layer, editing, the UI reducer and views, the runtime, the second checker, the engines, projects |
-| `IdeilGui/`, `c/` | the app's shell on raylib, and a thin C and Objective-C layer ([`docs/PURITY.md`](docs/PURITY.md) lists every non-Lean file and why it exists) |
+| `IdeilGui/`, `c/` | the app's shell on AppKit and Metal, and a thin C and Objective-C layer ([`docs/PURITY.md`](docs/PURITY.md) lists every non-Lean file and why it exists) |
 | `IdeilArt/` | the icon and pictures, drawn in Lean |
 | `LeanTests/`, `tests/` | the suites |
 | `proofs/` | theorems about the code |

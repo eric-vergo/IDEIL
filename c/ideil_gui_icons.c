@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Icons from the bundled Codicons font (vendor/codicons, CC BY 4.0; Lean finds the file:
- * `IdeilGui.Raylib.codiconPath`): the file named to CoreText as font id 2 (c/ideil_gui_ct.m). Lean rasterises
+ * `IdeilGui.Native.codiconPath`): the file named to CoreText as font id 2 (c/ideil_gui_ct.m). Lean rasterises
  * and draws the icons as glyphs of its atlas (IdeilGui.LowerText.iconPrims). Main thread only. C: CoreText
  * is called through c/ideil_gui_ct.m. */
 #ifdef __APPLE__

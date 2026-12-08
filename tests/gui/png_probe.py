@@ -18,7 +18,7 @@
         `nearpt` with the colour of the pixel at the point (sx, sy) (a page's own colour next to
         a box that must show the page)
 
-Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes (no
+Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs the GUI's shots are (IdeilGui.Shot; no
 third-party modules: zlib and the five PNG row filters). Test tooling, never shipped. Python because
 it is PNG decoding and pixel counting in the standard library, with no build needed.
 """

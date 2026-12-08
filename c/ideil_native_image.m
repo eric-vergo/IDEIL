@@ -1,7 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Images decoded by ImageIO (PNG, JPEG, GIF, BMP; the first frame), to RGBA8 with straight alpha: the
- * decoder of the native backend, made to give the bytes raylib's decoder (stb_image) gives. So the samples
+ * decoder of the native backend, made to give the bytes stb_image's decoder gives (the fingerprints of
+ * LeanTests/NativeView.lean). So the samples
  * are read as the file holds them: no colour matching (a profile or a gAMA chunk changes nothing, as in
  * stb_image), 16-bit samples cut to their high byte (stb_image's conversion), grey widened to (g, g, g),
  * no alpha read as 255. Only an image whose samples are not 8 or 16-bit integers in RGB or grey (an

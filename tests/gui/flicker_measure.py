@@ -551,7 +551,7 @@ def measure(rec, sheet=False):
 def weigh_tail(rec, frames, rows, last, summary, page_x0=None, k=1):
     """The weight-shift symptom: every frame from the last size change on that has the final size is
     compared with the recording's last frame, the ordinary frame of that size (the live layer dropped,
-    the GL surface presenting): the frame a live resize left on screen must look exactly like it (no
+    the window's layer presenting): the frame a live resize left on screen must look exactly like it (no
     bolder or brighter text, no shifted colour). One that differs over WEIGHT_SHARE of its pixels,
     spread over WEIGHT_TILES of the detailed tiles, is affected (`weight`); a frame after the measured
     range gets a row of its own. Adds `weight` to the summary (with the worst frame's figures and the

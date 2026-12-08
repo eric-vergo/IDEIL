@@ -3,16 +3,16 @@
 How the GUI decides when to draw a frame, how frames that follow each other are spaced at the display's
 refresh rate, where the window system's events are polled, what an idle window does, how background
 work wakes the loop, how IDEiL's threads and child processes are scheduled, how a frame is traced,
-and how the GUI's single Lean loop reaches raylib on the process's main thread. The GUI shares its
+and how the GUI's single Lean loop reaches AppKit and Metal on the process's main thread. The GUI shares its
 loop with the terminal UI; the events that loop feeds the reducer are described at the end.
 
 Where it lives: `IdeilGui/Loop.lean` (`step`, `readInput`, `present`, `tickPlan`, `sameShown`,
 `liveResize`), `Ideil/UI/App/Loop.lean` and `Ideil/UI/App/Shell.lean` (the shared loop: `applyEvents`,
-`afterTick`, `tickOnce`, `runWith`, `Shell`), `c/ideil_gui_pace.c` (the pace), `c/ideil_gui.c` (the event
-poll and the refresh rate on raylib; `c/ideil_gui_nwin.m` on the native view),
+`afterTick`, `tickOnce`, `runWith`, `Shell`), `c/ideil_gui_pace.c` (the pace), `c/ideil_gui_nwin.m` (the
+event poll and the refresh rate),
 `c/ideil_gui_trace.c` (the frame's end, taken apart, and its stamps), `c/ideil_gui_idle.m` (the idle
 wait), `c/ideil_gui_main.c` (the process entry and the main-thread job queue), `c/ideil_gui_runq.c`
-(the queue of cell runs), `c/ideil_gui.c` (the canvas), `IdeilGui/FrameTrace.lean` (the trace format),
+(the queue of cell runs), `c/ideil_gui_frame.c` (the canvas), `IdeilGui/FrameTrace.lean` (the trace format),
 `scripts/trace-stats.py` (its reader), `Ideil/Rt/Qos.lean` and `c/ideil_qos.c` (scheduling classes),
 `c/ideil_spawn.c` (spawn attributes), `Ideil/UI/Event.lean` and `Ideil/UI/AppMsg.lean` (events).
 
@@ -28,8 +28,8 @@ wait), `c/ideil_gui_main.c` (the process entry and the main-thread job queue), `
 5. Under load the thread that draws and the engine worker of the file the user looks at must keep
    running ahead of builds and parked workers.
 6. The parity gates (`vscode-parity.md`) need, for every frame, when its input arrived, when its work
-   ended and when it was swapped, next to the layout it drew.
-7. Cocoa, and so GLFW and raylib, run only on the process's main thread, while the Lean runtime runs
+   ended and when it was presented, next to the layout it drew.
+7. Cocoa, and so the window and its drawing, run only on the process's main thread, while the Lean runtime runs
    a program's `main` on a thread of its own.
 
 ## The design
@@ -37,21 +37,20 @@ wait), `c/ideil_gui_main.c` (the process entry and the main-thread job queue), `
 ### One step, one frame
 
 `IdeilGui.step` is one loop iteration. It polls the window system's events first
-(`Backend.gatherInput`: raylib's `PollInputEvents`, or the native view's `ideil_native_pump` in
-`ideil-gui-metal`, through `ideil_gui_poll_events`), then
+(`Backend.gatherInput`: the native view's `ideil_native_pump`, through `ideil_gui_poll_events`), then
 `readInput` gathers the frame's events (keys, mouse, menu choices, documents, web events, the close
 button) and turns pixel positions into cells through the frame's hit map; the shared loop updates the
 state, runs the commands and polls the engine hooks every `pollMs` (100 ms, the terminal's tick);
 `present` draws the frame, holds it, or waits in `Backend.idle` when nothing changed. The frame's end
-(`ideil_gui_end_frame`) is the batch flush, the swap and the pace's wait, and nothing more.
+(`ideil_gui_end_frame`) is the flush, the present and the pace's wait, and nothing more.
 
 **Why the poll is at the step's start.** A poll at the frame's end would leave an event that wakes the idle
 wait only peeked by the wait: a whole frame would be drawn without it and the event read and drawn one
 frame later, and an event for a native view would be dispatched by AppKit only at that poll. With one poll at
 the start of every step, the input that woke the wait is read in that step and drawn in that frame,
 and an event for a web view is dispatched by the first thing the step does. Two polls per step were
-rejected because raylib's per-poll state (the pointer's previous position, from which its mouse delta
-comes) would advance twice between two reads. A step polls after a drawn frame, a held frame, or an
+rejected: the queue's motion state (the pointer's place at the last drain, from which "moved" comes)
+is read once per step, and two polls would be two places to reason about. A step polls after a drawn frame, a held frame, or an
 idle wait that an event ended; after an idle wait that timed out it skips the poll (`IdeilGui.pollDue`),
 because the wait saw an empty queue and a later event ends the next wait at once. An idle editor thus
 makes no extra trip to the main thread.
@@ -64,7 +63,7 @@ goes through `readInput` and asks for its frame.
 **Live resize.** AppKit's live-resize loop runs inside the poll. While it runs, the loop's thread draws
 live frames from inside it (`liveResize`, installed with `Backend.setLiveHook`) of the state last drawn
 (`liveShown`, set around `gatherInput`), and the same step then reads the new size and draws its own
-frame at it. The trace therefore follows the order of the swaps. See `live-resize.md`.
+frame at it. The trace therefore follows the order of the presents. See `live-resize.md`.
 
 ### The decision: draw, wait or hold
 
@@ -84,7 +83,7 @@ whether work only a drawn frame finishes is pending, and the times of the last i
 **A background frame that would show what is shown is not drawn** (`IdeilGui.sameShown`,
 `IdeilGui.sameScreen`). For a frame that background work alone asked for, the composed screen is
 compared with the one drawn last: its cells, chrome and pixel ops, images, tiles, cursor, web views and
-formula count. If they are equal, nothing is swapped. With the status bar hidden (the default) an
+formula count. If they are equal, nothing is presented. With the status bar hidden (the default) an
 engine update of the worker's memory is not on screen, so it draws nothing. A per-field rule ("a memory
 update needs no frame while the status bar is hidden") was rejected because every new place that shows
 engine data would have to keep it in step; the comparison costs one pass over the cells, and only in
@@ -110,9 +109,8 @@ to Lean ends it (`ideil_gui_wake`).
 ### The pace
 
 Frames that follow each other are spaced by one refresh interval of the display the window is on
-(`c/ideil_gui_pace.c`, `ideil_gui_pace_wait`, after the swap). The rate is the window's display's
-(`ideil_gui_display_hz`: raylib's `GetMonitorRefreshRate(GetCurrentMonitor())`, or `NSScreen`'s
-`maximumFramesPerSecond` on the native view), asked on the first frame and again on the first
+(`c/ideil_gui_pace.c`, `ideil_gui_pace_wait`, after the present). The rate is the window's display's
+(`ideil_gui_display_hz`: `NSScreen`'s `maximumFramesPerSecond`), asked on the first frame and again on the first
 frame half a second after the last query, so a window moved to another display takes its rate within
 half a second of drawing. An unknown rate (0, or outside 24 to 480 Hz) falls back to 60;
 `IDEIL_GUI_REFRESH=<hz>` fixes it (the tests' 60 Hz display). A variable-rate display reports its top
@@ -130,12 +128,10 @@ frame back. A frame that overran its slot waits for the next one; after a pause 
 after input is drawn at once. The wait is not phase-locked to the display, so an occasional frame can
 land a refresh late; the parity gates measure the share of frames one refresh apart.
 
-Alternatives: the swap's own vsync alone (the swap interval is 1 and `FLAG_VSYNC_HINT` is set, and on
-screen the swap may still align frames, in which case the pace's wait is next to nothing; but in a
-hidden instance the swap returned in 0.4 to 0.6 ms, and an occluded window's swap interval is replaced
-by a fixed sleep, so it cannot be the only pace); a display link (`CADisplayLink` is Objective-C, which
-IDEiL keeps out of this path; `CVDisplayLink` is deprecated in favour of it and calls back on its own
-thread, which would have to hand each tick to the Lean thread). No frame-rate cap on battery: IDEiL
+Alternatives: the present's own wait for a drawable alone (a hidden or occluded window takes no
+drawable, so it cannot be the only pace); a display link (`CADisplayLink` on the native view; measured
+against this pace before it replaces it, `native-view.md`; `CVDisplayLink` is deprecated in favour of
+it and calls back on its own thread, which would have to hand each tick to the Lean thread). No frame-rate cap on battery: IDEiL
 follows VS Code, which has no setting for one.
 
 ### The frame trace
@@ -147,31 +143,28 @@ live frames of a resize inside it are not counted as the frame's work), the idle
 the backend and its return, the layout as drawn (cell, text x, side bar and infoview widths, editor card,
 scroll positions, caret), the wheel events, and `why`: what asked for the frame (the pacing flags and the
 causes the loop noted with `Ideil.UI.noteCause`, such as `key`, `mouse`, `resize`, `job`,
-`engine:<fields>`). `ftc` holds the work's end, the swap, the poll's start and the one before it (`qp`),
-the frame call's end and the pace's interval (`r`); `fwh` one GLFW scroll event; `ft-clock` the C and
+`engine:<fields>`). `ftc` holds the work's end, the present, the poll's start and the one before it
+(`qp`), the frame call's end and the pace's interval (`r`); `fwh` one scroll event of the native view;
+`ft-clock` the C and
 Lean clocks once at start-up.
 
-**The frame's end taken apart.** raylib's `EndDrawing` flushes the batch, swaps, waits and polls in one
-call, so a stamp after it cannot tell the swap's time from the wait's. IDEiL calls the same steps itself
-through the drawing interface's flush and present (`ideil_r_flush`, `ideil_r_present` of `c/ideil_r.h`:
-raylib's `rlDrawRenderBatchActive` and `SwapScreenBuffer`), then the pace, the poll at the next step's
-start, and stamps between them (`c/ideil_gui_trace.c`). Estimating the swap
-from stamps around `EndDrawing`, a second swap, or a hook on GLFW's swap were rejected: the first would
-rest a gate on an estimate of what it gates, a second swap shows a stale buffer, and GLFW is linked
-statically from raylib's library, so it cannot be interposed.
+**The frame's end taken apart.** The frame's end calls the drawing interface's flush and present
+(`ideil_r_flush`, `ideil_r_present` of `c/ideil_r.h`), then the pace, with the poll at the next step's
+start, and stamps between them (`c/ideil_gui_trace.c`), so the present's time and the wait's are told
+apart. A single call that flushed, presented, waited and polled would leave the gates an estimate of
+what they gate.
 
 **One clock.** The C stamps read `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)`, the clock Lean's
 `IO.monoNanosNow` reads on macOS through libc++'s `steady_clock`, so C and Lean stamps subtract
 directly with no new foreign call. Each run prints `ft-clock` (C while the window opens, Lean right
 after), so a wrong clock would show as a difference of a sleep's length.
 
-**The input's arrival.** GLFW's callbacks run only inside the poll, so the callback time is when IDEiL
-polled the event, not when it arrived. The trace keeps the bounds the loop allows: an event drained
-in frame N arrived after frame N−1's step began (before that, the idle wait would have woken on it; when
-it did, the wake is the arrival, exact) and before the poll that took it. The gates read the upper
-bound. The event's own timestamp (`NSEvent.timestamp`) would be exact but needs Objective-C. Scripted
-input (`IDEIL_GUI_SCRIPT`) enters at the step's start without GLFW; for it the trace gives the step
-start to the swap. `scripts/trace-stats.py` turns a trace into the parity figures: frame rates, the
+**The input's arrival.** The native view stamps each event with the event's own time
+(`NSEvent.timestamp`, on the trace's clock), so the `in` of an `ftc` line is the frame's first input's
+arrival, exact (`native-view.md`). The trace also keeps the bounds the loop allows: an event drained in
+frame N arrived after frame N−1's step began (before that, the idle wait would have woken on it; when it
+did, the wake is the arrival) and before the poll that took it. Scripted input (`IDEIL_GUI_SCRIPT`)
+enters at the step's start without the window; for it the trace gives the step start to the present. `scripts/trace-stats.py` turns a trace into the parity figures: frame rates, the
 share one refresh apart, input to swap, `wake_to_poll` (an idle wake to the poll that dispatches the
 event), `woken_without_input`, scroll distances and the layout's stability during a resize.
 
@@ -224,10 +217,11 @@ terminal whose host installs a crash reporter does), the child's crash, resource
 ports reset, so a child that aborts is reported by the system's own crash reporting. A process launched
 by launchd (Finder, the Dock) has no such handler, and its children keep the system's defaults.
 
-### raylib on the main thread
+### AppKit and Metal on the main thread
 
 The Lean runtime runs a program's `main` on a new large-stack thread, with no option to stay on the
-caller's thread, while Cocoa (and so GLFW and raylib) must run on the process's main thread. `ideil-gui`
+caller's thread, while Cocoa (and so the window, its input and its drawing) must run on the process's
+main thread. `ideil-gui`
 is therefore linked with its own entry point (`-Wl,-e,_ideil_gui_entry`, `lakefile.lean`): after the
 loader's initializers, `ideil_gui_entry` (`c/ideil_gui_main.c`) starts the normal C `main` (Lean's,
 unchanged) on a second thread and serves that thread's jobs on the main thread with one mutex, one
@@ -243,10 +237,10 @@ each: a run from the Lean thread is copied into a queue (`c/ideil_gui_runq.c`), 
 draws the queue before each job it runs for that thread, so the runs are drawn in the order sent and
 before any later call; a full queue is drawn at once.
 
-**The canvas.** raylib's back buffer is not kept between frames, while the renderer sends only the
-cells that changed (`IdeilGui.Render` on `Ideil.Term.Screen.diff`, the terminal's diff). So the cells
-are drawn into an off-screen render texture the size of the window (`c/ideil_gui.c`), which is composed
-onto the window each frame; when the window's pixel size changes the texture is recreated and every
+**The canvas.** The renderer sends only the cells that changed (`IdeilGui.Render` on
+`Ideil.Term.Screen.diff`, the terminal's diff), while each frame is composed anew. So the cells are drawn
+into an off-screen target the size of the window (`c/ideil_gui_frame.c`), which is composed onto the
+window each frame; when the window's pixel size changes the texture is recreated and every
 cell is repainted.
 
 ### Events and the shared loop
@@ -279,9 +273,9 @@ still runs, so a question that comes after the first press is answered too.
 
 ## Alternatives considered
 
-- **The swap's vsync as the only pace**, and **a display link** (see The pace).
+- **The present's wait as the only pace**, and **a display link** (see The pace).
 - **A poll at the frame's end with an extra poll after an idle wake**, or **a poll at both ends**: two
-  places to reason about, and raylib's per-poll pointer delta would be lost.
+  places to reason about, and the queue's motion state would be read twice a step.
 - **A per-field rule for background frames** instead of the screen comparison.
 - **A shorter idle wait** for engine answers: costs idle CPU; the wake from the answer's task does not.
 - **A longer idle wait when nothing is pending**: background answers are polled, so they would be
@@ -312,7 +306,8 @@ rates and latencies move with its load.
   for taps; 0.03 ms median, 0.13 ms p95 for a stream of precise scroll deltas (n 85). This does not
   depend on load.
 - **Input to swap**, exact (the input woke the idle loop), taps posted into the app's own event queue so
-  they take GLFW's input path: 7.2 ms median, 25.9 ms p95 (n 16) at load 14 to 18; 6.0 ms median,
+  they take the window's input path (measured on raylib's window and its OpenGL surface): 7.2 ms
+  median, 25.9 ms p95 (n 16) at load 14 to 18; 6.0 ms median,
   12.0 ms p95 (n 16) at load 44 to 60 with the loop thread at user-interactive. Of 12 taps, one woken frame
   was drawn without its input (a wake whose event was not an input).
 - **Idle CPU** of the GUI process on `ok.lean`, 10 s: 1.3 to 2.7 % of a core at load 30 to 57; 0.60 %
@@ -354,10 +349,9 @@ Nothing in this note is proved; the pace and the scheduling are properties of th
 ## Known limits
 
 - The pace is a timed wait, not locked to the display's refresh; an occasional frame lands a refresh
-  late. Whether the swap itself blocks on a visible window is the window server's behaviour and is not
-  relied on.
-- Input arrival is known only within the bounds the poll allows, except when the input woke the idle
-  wait; the OS input path before GLFW's callback is in no figure.
+  late. Whether the present itself blocks on a visible window is the window server's behaviour and is
+  not relied on.
+- The OS input path before the event's own timestamp is in no figure.
 - Background work is polled: what it shows can wait up to the 200 ms idle wait (engine answers that
   change the goals excepted).
 - A parked worker's reader thread stays at the default class's priority.

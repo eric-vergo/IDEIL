@@ -9,9 +9,9 @@ import IdeilProofs.Support
 # The packed key words
 
 These are properties of `IdeilGui.Keys.decodeEvents`. This function changes the words that the C
-layer packs for each key and character event (`c/ideil_gui_keys.c`, `c/ideil_gui.c`) into editor
-events. The packer is in C. Thus `keyWord` and `charWord` model it here, with the same expressions
-over the same bits as the C code:
+layer packs for each key and character event (the native view's queue, `c/ideil_native_queue.c`)
+into editor events. The packer is in C. Thus `keyWord` and `charWord` model it here, with the same
+expressions over the same bits as the C code:
 
 * the code of a key in bits 0 to 15, or the code point of a character in bits 0 to 20 with bit 30;
 * the modifiers in bits 24 (Ctrl or Cmd), 25 (Shift), 26 (Alt) and 27 (Cmd).
@@ -36,20 +36,21 @@ namespace IdeilProofs.Gui.Keys
 open IdeilGui.Keys Ideil.Term Ideil.UI
 open IdeilProofs.Support
 
-/-- The modifier bits as the C side packs them (`on_key`, and `ideil_gui_poll` for the characters of
-a frame). Bit 24 is for Ctrl or Cmd (the Super of GLFW), bit 25 for Shift, bit 26 for Alt and bit 27
-for Cmd. -/
+/-- The modifier bits as the C side packs them (`keymods`, for a key and for a character, from the
+modifiers of its event). Bit 24 is for Ctrl or Cmd (`super` is Cmd), bit 25 for Shift, bit 26 for
+Alt and bit 27 for Cmd. -/
 def modWord (shift ctrl alt super : Bool) : UInt32 :=
   (if ctrl || super then (1 : UInt32) <<< 24 else 0) |||
     (if shift then (1 : UInt32) <<< 25 else 0) ||| (if alt then (1 : UInt32) <<< 26 else 0) |||
     (if super then (1 : UInt32) <<< 27 else 0)
 
-/-- A key event as `on_key` packs it: the GLFW key code and the modifier bits. -/
+/-- A key event as `ideil_native_key` packs it: the key number (GLFW's numbering) and the modifier
+bits. -/
 def keyWord (code : Nat) (shift ctrl alt super : Bool) : UInt32 :=
   code.toUInt32 ||| modWord shift ctrl alt super
 
-/-- A character event as `on_char` and `ideil_gui_drain_keys` pack it: the code point with bit 30,
-then the modifier bits held when the frame drains it. -/
+/-- A character event as `ideil_native_text` packs it: the code point with bit 30, then the modifier
+bits of its event. -/
 def charWord (cp : Nat) (shift ctrl alt super : Bool) : UInt32 :=
   (cp.toUInt32 ||| (1 : UInt32) <<< 30) ||| modWord shift ctrl alt super
 
@@ -149,7 +150,7 @@ theorem decode_charWord (cp : Nat) (hc : cp < 2 ^ 21) (shift ctrl alt super : Bo
   cases ctrl <;> cases super <;> simp only [Bool.or_false, Bool.or_true] at fc <;> simp [fc] <;>
     by_cases hcp : 32 ≤ cp ∧ ¬cp = 127 <;> simp [hcp]
 
--- The statements are not vacuous: Cmd-Up (raylib's key 265) and an Option-typed `≈` decode as
+-- The statements are not vacuous: Cmd-Up (key 265) and an Option-typed `≈` decode as
 -- expected (evaluated).
 #guard decodeEvents #[keyWord 265 false false false true] ==
   #[Event.key .up { ctrl := true, cmd := true }]

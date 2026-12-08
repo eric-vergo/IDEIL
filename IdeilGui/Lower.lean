@@ -10,7 +10,7 @@ import Ideil.UI.Draw.Frame
 /-!
 # The frame lowered to primitives
 
-The raylib backend keeps the stored layers of a frame here (`Store`): the chrome ops, the cell
+The native backend keeps the stored layers of a frame here (`Store`): the chrome ops, the cell
 decorations, the canvas tiles, the pictures of the image tabs and the cursor. At the end of each
 frame, `Store.frame` lowers them to the primitives of `IdeilGui.Prim` and gives their bytes
 (`IdeilGui.encode`). A glyph, UI text, a Codicon, a mask and a picture become quads of their
@@ -164,7 +164,7 @@ def PxOp.poolBytes : PxOp → Nat
   | .text _ _ s .. | .image s .. | .mask s .. => (cstr s).size
   | _ => 0
 
-/-- One stored cell decoration, as `IdeilGui.Raylib.packDeco` packs a `Deco`: kind 0 a horizontal
+/-- One stored cell decoration, as `IdeilGui.Native.packDeco` packs a `Deco`: kind 0 a horizontal
 line (`a` row, `b` col, `c` length, `d` edge), 1 a vertical line (`a` col, `b` row, `c` length, `d`
 edge), 2 a box, 3 a filled box (`a b c d`: x y w h in cells, `e` the corner radius in points). The
 edges are 0 top, 1 bottom, 2 left, 3 right. In `flags`, bit 0 is thick and bit 1 the top corners
@@ -530,22 +530,23 @@ def chromeNeeds (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) : Need
     | .image p .. => if v.pictures.contains p then n else { n with pictures := n.pictures.push p }
     | _ => n
 
-/-- The needs `n` given to the caches by `give`, which changes the state that `get` reads: once,
-and again with the needs of the same chrome read from the new view while a call emptied the glyph
-atlas (`Atlas.Cache.resets` grew), at most four calls in all. An emptied atlas drops every glyph
-that the view held, also glyphs of the chrome that were not among the needs; the chrome lowered
-after it would lack them, and its bytes would be kept (`Store.needs`) until the next change. -/
-def Needs.supply {m : Type → Type} [Monad m] (get : m CacheState.State) (give : Needs → m Unit)
+/-- The needs `n` given to the caches by `give`, which changes what `get` reads (the atlas's count
+of resets and the view): once, and again with the needs of the same chrome read from the new view
+while a call emptied the glyph atlas (`Atlas.Cache.resets` grew), at most four calls in all. An
+emptied atlas drops every glyph that the view held, also glyphs of the chrome that were not among
+the needs; the chrome lowered after it would lack them, and its bytes would be kept
+(`Store.needs`) until the next change. -/
+def Needs.supply {m : Type → Type} [Monad m] (get : m (Nat × View)) (give : Needs → m Unit)
     (n : Needs) : m Unit := do
   let mut n := n
   for _ in [0:4] do
     if n.isEmpty then return
-    let resets := (← get).atlas.resets
+    let resets := (← get).1
     give n
-    let s ← get
-    if s.atlas.resets == resets then return
+    let (resets', v) ← get
+    if resets' == resets then return
     let (g, faces, ops) := n.chrome
-    n := chromeNeeds g faces s.view ops
+    n := chromeNeeds g faces v ops
 
 /-- The masks (`false`) and pictures (`true`) that the stored ops `ops` and the image tabs `imgs`
 draw, by key, in their order of draw: the chrome under the tiles, the image tabs, then the chrome
@@ -726,7 +727,7 @@ def frame (s : Store) (g : Geom) (v : View) : ByteArray × Store :=
 end Store
 
 /-- `b` with its pixel chrome, its tiles and its cursor kept in the store `r` (`Store.push` and the
-other changes of `Store`): what the raylib backend lowers at the end of each frame. A glyph face
+other changes of `Store`): what the native backend lowers at the end of each frame. A glyph face
 also goes to `b` (its font is native) and is noted in the store. -/
 def withStore (r : IO.Ref Store) (b : Backend) : Backend :=
   let st (f : Store → Store) : IO Unit := r.modify f

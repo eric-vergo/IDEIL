@@ -24,8 +24,9 @@ shortTitle := "IdeilGui.CacheState"
 
 *Proved properties:* {ref "proved-IdeilProofs.Gui.Caches"}[The generation of the caches' view]:
 `clearAtlas_view`, `freeDropped_view`, `glyphs_view`, `maskHas_view`, `maskNoBytes_view`,
-`maskPut_view`, `metricsPut_view`, `pictureHas_view`, `picturePut_view`, `setIcons_view`,
-`setMono_view`, `touch_view`, `valid_of_change`;
+`maskPut_view`, `metricsPut_view`, `pictureHas_view`, `picturePut_view`, `runGet_view`,
+`run_touchAll_view`, `run_view`, `setIcons_view`, `setMono_view`, `touchAll_view`, `touch_view`,
+`valid_of_change`, `valid_of_run`, `valid_of_runGet`;
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
 `valid_of_gen_lt`, `valid_of_layers`
 
@@ -43,6 +44,10 @@ tag := "api-IdeilGui.CacheState-types"
 {apiDecl IdeilGui.CacheState.View}
 
 {apiDecl IdeilGui.CacheState.State}
+
+{apiDecl IdeilGui.CacheState.Op}
+
+{apiDecl IdeilGui.CacheState.OpGet}
 
 # Definitions
 %%%
@@ -94,3 +99,9 @@ tag := "api-IdeilGui.CacheState-defs"
 {apiDecl IdeilGui.CacheState.State.pictureHas}
 
 {apiDecl IdeilGui.CacheState.State.touch}
+
+{apiDecl IdeilGui.CacheState.State.touchAll}
+
+{apiDecl IdeilGui.CacheState.run}
+
+{apiDecl IdeilGui.CacheState.runGet}

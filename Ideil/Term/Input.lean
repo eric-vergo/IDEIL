@@ -141,8 +141,8 @@ inductive MouseKind
   | wheelUp
   /-- One wheel step down. -/
   | wheelDown
-  /-- The horizontal wheel, to the left. In the GUI, this is the x-offset of GLFW. In the terminal,
-  it is SGR button 66. -/
+  /-- The horizontal wheel, to the left. In the GUI, this is the x-offset of the scroll event. In
+  the terminal, it is SGR button 66. -/
   | wheelLeft
   /-- The horizontal wheel, right (terminal: SGR button 67). -/
   | wheelRight

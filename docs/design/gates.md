@@ -104,7 +104,7 @@ only non-code: a `.c .h .m .sh .py .js .mjs` file needs its own row, so code can
 glob. For a `code` file:
 
 - the header above, then a comment saying what the file is for, how it is run or called, its contract
-  where it matters (threads: AppKit, WebKit and raylib are main-thread-only; ownership; units: points,
+  where it matters (threads: AppKit, WebKit and Metal's drawing are main-thread-only; ownership; units: points,
   device pixels or cells) and why it is not Lean;
 - every function has a comment of at least three words: above it, at the end of its first line, or,
   for a run of one-line definitions, above the run naming it; Python functions a docstring or a
@@ -256,7 +256,15 @@ errors and the executables named; the change's own tests (stub units by name, al
 that pin recorded values across themes; shell commands such as a scenario or a hidden GUI flow; the
 engine suite's lookup lane); every fast static and documentation stage of `qa.sh --quick` (the
 checks and their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages,
-`docs-coverage`); the proofs when the branch changed `proofs/` or a module they import; with
+`docs-coverage`); the proofs every time (about five minutes: what decides their result, the walked
+modules, the lakefiles, manifests and pins, `.gitattributes`, the toolchain, the trusted base and the
+generated files, is most of the tree, so a list of paths that trigger them was dropped as one more thing
+that could miss a change), always in a sealed build (`scripts/sealed-build.sh`: a new private directory with the branch's tracked files,
+the packages at their pins and a clean environment, so the checkout's `.lake`, where the tests and the
+manual build, is never what the check reads). The gate's proofs stage is a development check: it runs
+in the developer's account beside the unsandboxed tests, which could write its sealed directory, so
+only the release (`scripts/release-build.sh`, which runs repository code only in its sandbox before
+the sealed build) carries the claim of `docs/design/proofs-package.md`, "The trusted base"; with
 `--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
 place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
 the `qa.sh --quick` stages it did not run, and ends `GATE PASS` or `GATE FAIL`. Its
@@ -265,8 +273,10 @@ self-test (stage `gate-selftest`) checks the summary on stand-in steps and that 
 
 ### The check of the published tree
 
-`scripts/release-tree.sh <folder>` writes the files of the commit `HEAD` into an empty folder with
-`git archive` (never from the working folder, so no untracked file). Every tracked file is published:
+`scripts/release-tree.sh <folder>` writes the files of the commit `HEAD` into an empty folder, each
+from its blob (`scripts/tree-export.py`: never from the working folder, so no untracked file, and no
+attribute, filter or end-of-line conversion of the checkout applies; an attribute that would change a
+file fails the export). Every tracked file is published:
 the maintainers' working notes and tool state stay on disk under paths `.gitignore` ignores, and the
 export refuses a commit that tracks such a path; `release-check.sh --tracked` reports such a path
 in the gate. `scripts/release-check.sh <tree>` runs

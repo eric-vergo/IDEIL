@@ -2,7 +2,7 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The Metal backend's start, end and flush. The start compiles the shaders (c/ideil_r_metal_msl.c) into
  * the pipelines: a target's (RGBA8) and the window's (BGRA8), each blending src * a + dst * (1 - a) on all
- * four channels (raylib's BLEND_ALPHA), and an opaque copy (BGRA8, no blending); and the six samplers
+ * four channels (c/ideil_r.h's blending), and an opaque copy (BGRA8, no blending); and the six samplers
  * (point, bilinear, trilinear, each repeating or clamped at the edges). The flush (`ideil_r_flush`) copies
  * the frame's recorded vertices into one vertex buffer and encodes each recorded pass (c/ideil_r_metal_rec.c)
  * into one command buffer, which it commits; a readback waits for it (`ideil_m_wait`). Objects freed while
