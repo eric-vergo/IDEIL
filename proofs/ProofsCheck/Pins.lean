@@ -96,7 +96,7 @@ def metaSites : Array (String × String × Nat) := #[
   ("IdeilGui/FrameTrace.lean", "initialize", 2),
   ("IdeilGui/FrameTrace.lean", "builtin_initialize", 2),
   ("IdeilGui/Native.lean", "initialize", 15),
-  ("IdeilGui/Native.lean", "extern", 54),
+  ("IdeilGui/Native.lean", "extern", 55),
   ("IdeilGui/Caches.lean", "initialize", 1),
   ("IdeilGui/CacheNative.lean", "extern", 7)]
 
