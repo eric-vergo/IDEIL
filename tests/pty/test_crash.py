@@ -504,6 +504,67 @@ class StderrLogTest(unittest.TestCase):
         self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-user")))
 
 
+def made_in(root, before, name, pids):
+    """What the apps of `pids` made in the shared folder `root`, judged by names only they can
+    give: the copy's name `name` (a hash of the file's real path), and a name with one of the pids
+    as a part (`inst-…-<pid>-…`, `ideil-stderr-<pid>.log`). The entries new since `before` and the
+    recovery folder's place `ideil-recover` are read, each two levels deep, so another run that
+    works in `root` at the same time does not count."""
+    def ours(n):
+        return n == name or any(re.search(r"(?:^|-)%d(?:[-.]|$)" % p, n) for p in pids)
+    hits = []
+    for n in sorted((set(os.listdir(root)) - before) | {"ideil-recover"}):
+        p = os.path.join(root, n)
+        if not os.path.lexists(p):
+            continue
+        if ours(n):
+            hits.append(p)
+        elif os.path.isdir(p) and not os.path.islink(p):
+            for d, ds, fs in os.walk(p, onerror=lambda e: None):
+                hits += [os.path.join(d, x) for x in ds + fs if ours(x)]
+                if d.count(os.sep) - p.count(os.sep) >= 1:
+                    ds[:] = []
+    return hits
+
+
+class MadeInTest(unittest.TestCase):
+    """`made_in` on a private folder that stands in for /tmp."""
+
+    def setUp(self):
+        """The stand-in folder, with one entry from before."""
+        self.root = tempfile.mkdtemp(prefix="ideil-madein-")
+        os.makedirs(os.path.join(self.root, "older"))
+        self.before = set(os.listdir(self.root))
+
+    def tearDown(self):
+        """Remove the stand-in folder."""
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_another_run_does_not_count(self):
+        """Entries of another run made at the same time (its scratch folder, its log) are not
+        this app's."""
+        os.makedirs(os.path.join(self.root, "ideil-recover-nohome-x", "proj"))
+        open(os.path.join(self.root, "ideil-stderr-999.log"), "w").close()
+        os.makedirs(os.path.join(self.root, "ideil-recover", "inst-999-1-0123abcd"))
+        self.assertEqual(made_in(self.root, self.before, "0123456789abcdef-n.lean", [4242]), [])
+
+    def test_product_in_shared_folder_counts(self):
+        """The copy and instance folder of this app in the recovery folder, and its log, count,
+        also when the recovery folder was there before."""
+        rdir = os.path.join(self.root, "ideil-recover")
+        os.makedirs(rdir)
+        self.before = set(os.listdir(self.root))
+        inst = os.path.join(rdir, "inst-4242-17-deadbeef")
+        os.makedirs(inst)
+        open(os.path.join(inst, "0123456789abcdef-n.lean"), "w").close()
+        open(os.path.join(self.root, "ideil-stderr-4242.log"), "w").close()
+        made = made_in(self.root, self.before, "0123456789abcdef-n.lean", [4242])
+        self.assertEqual([p[len(self.root):] for p in made],
+                         ["/ideil-recover/inst-4242-17-deadbeef",
+                          "/ideil-recover/inst-4242-17-deadbeef/0123456789abcdef-n.lean",
+                          "/ideil-stderr-4242.log"])
+
+
 class NoSettingsRecoveryTest(unittest.TestCase):
     """Recovery copies with no settings folder: in the per-user temporary folder."""
 
@@ -555,8 +616,8 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         name = os.path.basename(copy)
         found = [os.path.join(d, f) for d, _, fs in os.walk(SCRATCH_HOME) for f in fs if f == name]
         self.assertEqual(found, [], "nothing in the home directory")
-        new = set(os.listdir("/tmp")) - self.tmp_before
-        self.assertEqual([n for n in new if "recover" in n or n == name], [], "nothing in /tmp")
+        made = made_in("/tmp", self.tmp_before, name, [a.pid for a in self.apps])
+        self.assertEqual(made, [], "nothing in /tmp")
 
     def check_case(self, env):
         """Edit, wait for the copy, SIGKILL; the copy is in `<TMPDIR>/ideil-recover/` (0700 /
