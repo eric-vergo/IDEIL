@@ -194,41 +194,42 @@ def run (check : Check) : IO Unit := do
   let rel := "A/B/A.B.f.png"
   let fp := String.ofList (List.replicate 64 'f')
   let src := { src with fingerprint := some fp }
-  let entry (_format extra : String) : String :=
+  let entry (extra : String) : String :=
     s!"\{\"path\":\"{rel}\",\"format\":\"png\",\"bytes\":{png.size},\"sha256\":\"{sha}\"," ++
     s!"\"fingerprint\":\"{fp}\",\"module\":\"A.B\",\"decl\":\"A.B.f\",\"file\":\"A/B.lean\"," ++
     s!"\"line\":12,\"column\":0,\"version\":\"0.1.0\"{extra}}"
   let doc (format : String) (es : List String) : ByteArray :=
     s!"\{\"format\":\"{format}\",\"files\":[{",".intercalate es}]}".toUTF8
-  let linked8 := s!",\"checker\":\"{checker}\",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"
+  let linked8 :=
+    s!",\"checker\":\"{checker}\",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"
   ck "manifest: pilean-manifest-8 with the record's standing and checker matches the file"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry "png" linked8]) rel sha src ==
+    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry linked8]) rel sha src ==
       .verified)
   ck "manifest: pilean-manifest-8 with another standing differs from the file"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry "png"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry
       (linked8.replace "\"linked\"" "\"partial\"")]) rel sha src == .differs)
   ck "manifest: pilean-manifest-8 without the checker differs from the file"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry "png"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry
       s!",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"]) rel sha src == .differs)
   let older5 := ",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"
   ck "manifest: linked in pilean-manifest-5 reads as the weaker label and differs from linked"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-5" [entry "png" older5]) rel sha src ==
+    (ImageSource.manifestVerdict (doc "pilean-manifest-5" [entry older5]) rel sha src ==
       .differs)
   let refusedM : List (String × ByteArray) := [
     ("a checker that is not 64 hexadecimal digits", doc "pilean-manifest-8"
-      [entry "png" ",\"checker\":\"x\",\"standing\":\"illustration\""]),
+      [entry ",\"checker\":\"x\",\"standing\":\"illustration\""]),
     ("trusted libraries that are not an array", doc "pilean-manifest-8"
-      [entry "png" ",\"standing\":\"linked\",\"theorems\":[\"A\"],\"trusted\":\"Mathlib\""]),
+      [entry ",\"standing\":\"linked\",\"theorems\":[\"A\"],\"trusted\":\"Mathlib\""]),
     ("refused false", doc "pilean-manifest-8"
-      [entry "png" ",\"standing\":\"illustration\",\"refused\":false"]),
+      [entry ",\"standing\":\"illustration\",\"refused\":false"]),
     ("the standing unchecked", doc "pilean-manifest-8"
-      [entry "png" ",\"standing\":\"unchecked\",\"theorems\":[\"A\"]"]),
+      [entry ",\"standing\":\"unchecked\",\"theorems\":[\"A\"]"]),
     ("a checker in pilean-manifest-5", doc "pilean-manifest-5"
-      [entry "png" s!",\"checker\":\"{checker}\",\"standing\":\"illustration\""]),
+      [entry s!",\"checker\":\"{checker}\",\"standing\":\"illustration\""]),
     ("partial in pilean-manifest-5", doc "pilean-manifest-5"
-      [entry "png" ",\"standing\":\"partial\",\"theorems\":[\"A\"]"]),
+      [entry ",\"standing\":\"partial\",\"theorems\":[\"A\"]"]),
     ("files of one declaration with two standings", doc "pilean-manifest-8"
-      [entry "png" linked8, (entry "png" ",\"standing\":\"illustration\"").replace
+      [entry linked8, (entry ",\"standing\":\"illustration\"").replace
         s!"\"path\":\"{rel}\"" "\"path\":\"A/B/A.B.f.svg\""])]
   for (what, m) in refusedM do
     ck s!"manifest: refused as a whole: {what}"
