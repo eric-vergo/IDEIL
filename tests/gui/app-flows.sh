@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict saveappears lineendings hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict saveappears lineendings lonecr hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -1338,6 +1338,23 @@ PY
         if [ "$(od -An -c "$w/after-first" 2>/dev/null | tr -s ' ')" != "$(printf 'xdef a := 1\r\ndef b := 2\r\n' | od -An -c | tr -s ' ')" ] \
             || [ "$(od -An -c "$w/proj/crlf.lean" | tr -s ' ')" != "$(printf 'xdef a := 1\ndef b := 2\n' | od -An -c | tr -s ' ')" ]; then
           echo "app-flows: FAIL ($f: after the first save '$(od -An -c "$w/after-first" 2>/dev/null)', at the end '$(od -An -c "$w/proj/crlf.lean")')"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
+      else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
+    lonecr)  # a file Lean reads differently than the editor shows it (tests/gui/lone_carriage_return.txt): a file
+      # with a carriage return that no line feed follows opens modified with its notice and is as it was until
+      # File > Save, which writes the line end
+      w="$(mktemp -d /tmp/ideil-app-lonecr.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+      printf 'theorem t : 1 = 1 := by\r  rfl\n' > "$w/src/cr.lean"
+      log="$w/proj.run/gui.log"; mkdir -p "$w/proj.run"; : > "$log"
+      # seen <text>: wait (bounded) until the flow's log has the line
+      seen() { for _ in $(seq 1 400); do grep -qF "$1" "$log" 2>/dev/null && return 0; sleep 0.05; done; return 1; }
+      ( seen "expect ok: message ~ The tab has unsaved changes" && cat "$w/proj/cr.lean" > "$w/before-save" ) &
+      side=$!
+      if run lone_carriage_return "$w/proj" "IDEIL_ENGINE=off" "$w/src/cr.lean"; then
+        wait "$side"
+        if [ "$(od -An -c "$w/before-save" 2>/dev/null | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\r  rfl\n' | od -An -c | tr -s ' ')" ] \
+            || [ "$(od -An -c "$w/proj/cr.lean" | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\n  rfl\n' | od -An -c | tr -s ' ')" ]; then
+          echo "app-flows: FAIL ($f: before the save '$(od -An -c "$w/before-save" 2>/dev/null)', at the end '$(od -An -c "$w/proj/cr.lean")')"; fail=1
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
