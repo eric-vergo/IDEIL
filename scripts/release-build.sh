@@ -750,20 +750,20 @@ PY
   # a stand-in bundle whose chapter the verdict gives, with the comparisons before it stood in for
   # (they have their own cases above) and a release checkout that holds the verdict's chapter file;
   # with the checkout's own proved-pages.py the final check passes, with a stand-in that fails it fails
-  local A2="$T/fca" S2="$T/fcs" K2="$T/rk2" tr2=0123456789abcdef0123456789abcdef01234567
-  /bin/mkdir -p "$A2/Contents/Resources/docs/html-multi" "$S2/out" "$T/stub" "$K2/scripts" "$K2/manual"
-  /bin/cp "$root/manual/proved-chapter.json" "$S2/out/proved-chapter.json" && /bin/cp "$root/manual/proved-chapter.json" "$K2/manual/" \
-    && /bin/cp "$here/proved-pages.py" "$K2/scripts/" \
-    && "${PP[@]}" install "$A2/Contents/Resources/docs/html-multi" "$S2/out/proved-chapter.json" --origin release --tree "$tr2" >/dev/null \
+  local fapp="$T/fca" fsealed="$T/fcs" fck="$T/rk2" ftree=0123456789abcdef0123456789abcdef01234567
+  /bin/mkdir -p "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out" "$T/stub" "$fck/scripts" "$fck/manual"
+  /bin/cp "$root/manual/proved-chapter.json" "$fsealed/out/proved-chapter.json" && /bin/cp "$root/manual/proved-chapter.json" "$fck/manual/" \
+    && /bin/cp "$here/proved-pages.py" "$fck/scripts/" \
+    && "${PP[@]}" install "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out/proved-chapter.json" --origin release --tree "$ftree" >/dev/null \
     && printf 'import sys\nsys.exit(0)\n' >"$T/stub/release-data.py" && /bin/cp "$T/stub/release-data.py" "$T/stub/build-manifest.py" \
     || { echo "selftest: no stand-in bundle for the final check"; bad=1; }
-  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$S2"; C="$S2"; sign=-; origin=release; ck="$K2"
-    tree="$tr2"; ptree=(--tree "$tr2"); final_check "$A2") 2>&1)" \
+  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$fsealed"; C="$fsealed"; sign=-; origin=release; ck="$fck"
+    tree="$ftree"; ptree=(--tree "$ftree"); final_check "$fapp") 2>&1)" \
     && case "$out" in *"the reader check: "*) ;; *) false ;; esac \
     || { echo "selftest: the final check of a stand-in bundle with the verdict's chapter failed: $out"; bad=1; }
-  printf 'import sys\nprint("planted failure")\nsys.exit(1)\n' >"$K2/scripts/proved-pages.py"
-  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$S2"; C="$S2"; sign=-; origin=release; ck="$K2"
-    tree="$tr2"; ptree=(--tree "$tr2"); final_check "$A2") 2>&1)" \
+  printf 'import sys\nprint("planted failure")\nsys.exit(1)\n' >"$fck/scripts/proved-pages.py"
+  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$fsealed"; C="$fsealed"; sign=-; origin=release; ck="$fck"
+    tree="$ftree"; ptree=(--tree "$ftree"); final_check "$fapp") 2>&1)" \
     && { echo "selftest: the final check passed with a failing reader check: $out"; bad=1; }
   case "$out" in *"the reader check: planted failure"*) ;; *) echo "selftest: the failing reader check was not run: $out"; bad=1 ;; esac
   /bin/rm -rf "$T/victim" "$T/root" && /bin/rm -rf "$T"
