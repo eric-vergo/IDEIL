@@ -118,7 +118,7 @@ structure Result where
 def analyse (w : World) (cs : Array Class) : Result := Id.run do
   let users := w.users
   let own := w.owners
-  let mut r : Result := { attrs := attrsOf w, recovery := RecoveryRule.lines w }
+  let mut r : Result := { attrs := attrsOf w, recovery := RecoveryRule.lines w users }
   for c in cs do
     let (fs, missing) := findings w users own c
     r := { r with findings := r.findings ++ fs, missing := r.missing ++ missing.map ((c.name, ·)) }

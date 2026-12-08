@@ -188,6 +188,20 @@ def plantRecoveryChecked (p : System.FilePath) (r : Ideil.Core.Recorded) :
 def plantRecoveryHandle (p : System.FilePath) : IO Unit := do
   if (← Ideil.Project.Recovery.dir) != some p then
     discard <| IO.FS.Handle.mk p .write
+/-- A copy written through the toolchain's `withFile` in a mode to change it, past
+`Recovery.ours?`. -/
+def plantRecoveryWithFile (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    IO.FS.withFile p .write fun _ => pure ()
+/-- A copy written through a toolchain wrapper of the handle (`IO.FS.writeBinFile`), past
+`Recovery.ours?`. -/
+def plantRecoveryWriteBin (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    IO.FS.writeBinFile p ByteArray.empty
+/-- Control: a copy read through the toolchain's `withFile`. -/
+def okRecoveryWithFileRead (p : System.FilePath) : IO Unit := do
+  if (← Ideil.Project.Recovery.dir) != some p then
+    discard <| IO.FS.withFile p .read fun h => h.getLine
 /-- Control: a copy opened by the toolchain's handle to read only. -/
 def okRecoveryHandleRead (p : System.FilePath) : IO Unit := do
   if (← Ideil.Project.Recovery.dir) != some p then
@@ -200,6 +214,7 @@ def expected : List (String × String) := [
   ("recovery", "Ideil.UI.plantRecoveryRemove"), ("recovery", "Ideil.UI.plantRecoveryTrash"),
   ("recovery", "Ideil.UI.plantRecoveryTrashOrRemove"),
   ("recovery", "Ideil.UI.plantRecoveryChecked"), ("recovery", "Ideil.UI.plantRecoveryHandle"),
+  ("recovery", "Ideil.UI.plantRecoveryWithFile"), ("recovery", "Ideil.UI.plantRecoveryWriteBin"),
   ("start", "Ideil.Project.quietStart"), ("start", "Ideil.Project.plantGuillemets"),
   ("start", "Ideil.Project.rawStart"), ("load", "Ideil.Project.rawLoad"),
   ("extern", "Ideil.Project.rawStart"), ("extern", "Ideil.Project.rawLoad"),
@@ -225,14 +240,16 @@ def expected : List (String × String) := [
 /-- The controls that must not be reported. -/
 def controls : List String := [
   "Ideil.Project.okGated", "Ideil.Project.okAsked", "Ideil.Project.okRead",
-  "Ideil.Project.okFlat", "Ideil.UI.okRecoveryRemove", "Ideil.UI.okRecoveryHandleRead"]
+  "Ideil.Project.okFlat", "Ideil.UI.okRecoveryRemove", "Ideil.UI.okRecoveryHandleRead",
+  "Ideil.UI.okRecoveryWithFileRead"]
 
-/-- What the self-test adds to the lists: the two declarations named as flat, and the control's read
-open. -/
+/-- What the self-test adds to the lists: the two declarations named as flat, and the controls' read
+opens. -/
 def allow : Array (String × Entry) := #[
   ("list", ⟨`ReachPlants, `Ideil.Project.plantFlat, .flat, "self-test: flat, but recursive"⟩),
   ("list", ⟨`ReachPlants, `Ideil.Project.okFlat, .flat, "self-test: flat"⟩),
-  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoveryHandleRead, .test, "self-test: a read open"⟩)]
+  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoveryHandleRead, .test, "self-test: a read open"⟩),
+  ("read", ⟨`ReachPlants, `Ideil.UI.okRecoveryWithFileRead, .test, "self-test: a read open"⟩)]
 
 /-- The C plants, appended to a copy of `c/ideil_pty.c`. -/
 def c : String := r#"

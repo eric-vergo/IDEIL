@@ -104,10 +104,16 @@ start reads the file again and returns what is there. The system gives a file lo
 process ends in any way, a `SIGKILL` too, so a lock never blocks a later start, and the holder
 removes the temporary files that killed writes left (`.id.<hex>.tmp`). On a file system without
 file locks, a start writes only into an empty name and gives up on a damaged file. A folder or a link
-at that name is never touched (no id can be kept then). The log
-says once that the hardware id cannot be read and where the id is kept. When no id can be kept there (no home folder, a
-cache folder that cannot be written), the process takes a random id of its own, which other processes
-treat as another computer's (its copies are offered and never removed). So this computer's folders
+at that name is never touched (no id can be kept then), and neither is a plain file that cannot be read
+(its mode, an error of the read): it is not known to be damaged. A start that finds the lock held by
+another process waits 5 ms and tries again, at most 32 times (`Recovery.idRounds`, about 0.2 s), then
+keeps no id: the id is needed before the first frame (the instance's folder name and the copies the start
+offers), so a lock held by a stopped process must not hold the window back. The log says once that the
+hardware id cannot be read and where the id is kept. When no id can be kept there, the process takes a
+random id of its own, which other processes treat as another computer's (its copies are offered and
+never removed), and the log names the cause (`Recovery.IdMiss`): no home folder, a cache folder that
+cannot be written, a file that cannot be read, something other than a plain file at the name, a damaged
+file on a file system without file locks, or the lock held longer than the bound. So this computer's folders
 always carry an id. A folder of an older IDEiL, whose name has no computer's id, counts as this
 computer's: on a settings folder that two computers share, each of them takes such a folder for its
 own and restores and removes its copies when its process id names no process there, so an older
