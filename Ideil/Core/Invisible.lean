@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.CharClass
 import Ideil.Core.Hex
 import Ideil.Core.LineDiff
 
@@ -43,13 +44,12 @@ of VS Code do.
     Explorer, the title, dialogs and search results. In such a font, a hair space or a thin space is
     one point wide, and a name can read as a different name.
 * `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages; `code`: `U+202E` alone.
-* `visibleName`: a name with each character that shows as nothing or as another one (`unseen`: the
-  default-ignorable code points of Unicode, `defaultIgnorable`; the flagged ones; the other spaces;
-  the controls) written as `⟨U+200B⟩`. These are all the characters that a display path draws as
-  another character. The quit dialog and the message line name unsaved tabs and recovery copies in
-  this form (`Ideil.UI.QuitRule.labels`). Thus two names that differ in such a character show
-  different labels. Letters that look alike and the composed and decomposed forms of a letter show
-  as they are.
+* `visibleName`: a name with each character that shows as nothing, as a blank or as another one,
+  or that two names can show alike (`unseen`, and a space that is not between two other
+  characters), written as `⟨U+200B⟩`. The quit dialog and the message line name unsaved tabs and
+  recovery copies in this form (`Ideil.UI.QuitRule.labels`). Thus two names that differ in such a
+  character show different labels. Letters of different scripts that look alike (`a` and `а`)
+  show as they are.
 * `Scan`: the counts for each line of a document, and the summary that the Problems row uses
   (`Scan.found`). The scan brings the counts up to date and reads only the lines that changed. It
   keeps the common prefix and suffix of the old and the new line arrays.
@@ -203,16 +203,38 @@ def defaultIgnorable (c : Char) : Bool :=
     (0xFE00 ≤ n && n ≤ 0xFE0F) || n == 0xFEFF || n == 0xFFA0 || (0xFFF0 ≤ n && n ≤ 0xFFF8) ||
     (0x1BCA0 ≤ n && n ≤ 0x1BCA3) || (0x1D173 ≤ n && n ≤ 0x1D17A) || (0xE0000 ≤ n && n ≤ 0xE0FFF)
 
-/-- True if a name can show `c` as nothing, or as what another character shows: a default-ignorable
-code point (`defaultIgnorable`), a character of `kind?` (also the line and paragraph separators),
-a space other than U+0020 (`isOtherSpace`), a C0 or C1 control or DEL. -/
+/-- True if `c` is an assigned character that the fonts of macOS draw as an empty glyph, and that
+no other class of `unseen` holds: U+2800 BRAILLE PATTERN BLANK, the interlinear annotation
+characters U+FFF9–U+FFFB and U+FFFC OBJECT REPLACEMENT CHARACTER. (Every assigned code point of
+Unicode 15.0 was drawn through CoreText in the system font and in Menlo, with the font CoreText
+picks for a character they lack; these are the ones with an empty glyph that are not spaces,
+controls, default-ignorable code points or combining marks.) -/
+def blankGlyph (c : Char) : Bool :=
+  let n := c.toNat
+  n == 0x2800 || (0xFFF9 ≤ n && n ≤ 0xFFFC)
+
+/-- True if a name can show `c` as nothing, as a blank, as what another character shows, or on the
+character before it, so that two names that differ in `c` can look the same:
+
+* a default-ignorable code point (`defaultIgnorable`), a character of `kind?` (also the line and
+  paragraph separators), a space other than U+0020 (`isOtherSpace`), a C0 or C1 control or DEL;
+* a combining mark (`CharClass.isMark`, general category Mn or Me): the terminal's cells drop a
+  mark of zero width (`Ideil.Term.Screen.putStr`), and a mark drawn on its base hides a second
+  mark of the same kind;
+* an unassigned code point, a noncharacter or a private-use code point
+  (`CharClass.isUnassignedOrPrivate`): a font shows a shared placeholder, a `?` or nothing;
+* a character that the fonts draw as an empty glyph (`blankGlyph`, U+2800 among them). -/
 def unseen (c : Char) : Bool :=
   let n := c.toNat
-  defaultIgnorable c || (kind? c).isSome || isOtherSpace c || n < 0x20 || n == 0x7F ||
-    (0x80 ≤ n && n < 0xA0)
+  n < 0x20 || n == 0x7F || (n ≥ 0x80 &&
+    (n < 0xA0 || defaultIgnorable c || (kind? c).isSome || isOtherSpace c || CharClass.isMark c ||
+      CharClass.isUnassignedOrPrivate c || blankGlyph c))
 
-/-- `t` with each character that `unseen` holds, and each `⟨`, written as `⟨U+XXXX⟩` (`code`). A
-name without such characters is unchanged.
+/-- `t` with each character that `unseen` holds, each `⟨`, and each U+0020 that is not between two
+characters other than U+0020 and `/`, written as `⟨U+XXXX⟩` (`code`). A space is written as its code
+at the start or the end of `t`, next to a `/` (the start or the end of a component of a path) and
+in a run of two or more spaces: a row shows such spaces as a gap of a width that is hard to count,
+or as nothing. A name without such characters is unchanged.
 
 `unseen` holds every character that a display path rewrites: `Ideil.Term.Screen.safeChar` (the
 cells of the terminal) and `Ideil.Term.Screen.safeText` (the pixel chrome of the GUI) show a
@@ -224,12 +246,21 @@ sequence or a word: the display draws one code point at a time and shows such a 
 so its code is written.
 
 The form is one to one: each `⟨` in it starts a code, so the name can be read back from it. Thus
-two names that differ in a character that is invisible, or that the display would replace, show
-different labels. Letters that look alike (`a` and `а`) and the composed and the decomposed forms
-of a letter (`é`) are shown as they are, so two such names can look the same. -/
+two names that differ in a character that is invisible, that the display would replace or drop, or
+that draws on the character before it, show different labels. Every combining mark is written as
+its code, so `é` (U+00E9) shows as `é` and `e` with U+0301 as `e⟨U+0301⟩`. Letters of different
+scripts that look alike (`a` and `а`) are shown as they are, so two such names can look the same.
+-/
 def visibleName (t : String) : String :=
-  if !t.any fun c => unseen c || c == '⟨' then t else
-  String.join (t.toList.map fun c => if unseen c || c == '⟨' then s!"⟨{code c}⟩" else c.toString)
+  if !t.any fun c => unseen c || c == '⟨' || c == ' ' then t else
+  let cs := t.toList.toArray
+  -- a space with a space, a `/` or nothing beside it
+  let loose (i : Nat) : Bool :=
+    cs[i]? == some ' ' && (i == 0 || i + 1 == cs.size || cs[i - 1]? == some ' ' ||
+      cs[i - 1]? == some '/' || cs[i + 1]? == some ' ' || cs[i + 1]? == some '/')
+  let esc (i : Nat) (c : Char) : Bool := unseen c || c == '⟨' || (c == ' ' && loose i)
+  if !(cs.mapIdx esc).any id then t else
+  String.join (cs.mapIdx fun i c => if esc i c then s!"⟨{code c}⟩" else c.toString).toList
 
 /-- The UTF-8 byte at `i` of `s` (0 past the end). -/
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
