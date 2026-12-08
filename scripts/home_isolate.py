@@ -54,7 +54,7 @@ def isolate():
     pw = os.path.join(real, "Library", "Caches", "ms-playwright")
     if sys.platform == "darwin" and not env.get("PLAYWRIGHT_BROWSERS_PATH") and os.path.isdir(pw):
         env["PLAYWRIGHT_BROWSERS_PATH"] = pw
-    scratch = tempfile.mkdtemp(prefix="ideil-home.", dir="/tmp")
+    scratch = tempfile.mkdtemp(prefix="ideil-home.", dir=os.environ.get("IDEIL_HOME_ROOT") or "/tmp")
     env["HOME"] = scratch
     env["CFFIXED_USER_HOME"] = scratch
     env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh

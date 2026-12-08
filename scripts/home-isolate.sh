@@ -6,7 +6,8 @@
 #   source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"   # from tests/<x>/
 # It points HOME (and CFFIXED_USER_HOME, which AppKit and Foundation read instead of HOME:
 # NSHomeDirectory, the Caches and Application Support folders, WebKit's data store) at a fresh
-# per-run scratch directory /tmp/ideil-home.<random>, so that even a product bug cannot write the
+# per-run scratch directory /tmp/ideil-home.<random> (IDEIL_HOME_ROOT in place of /tmp when set: a test of
+# this file names a private folder), so that even a product bug cannot write the
 # real ~/.config/ideil, ~/Library/Caches/ideil or the like (docs/design/testing.md).
 # What still needs the real home is passed explicitly: ELAN_HOME (and on PATH the bin of the
 # toolchain the checkout names, then elan's: scripts/env.sh, sourced below), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
@@ -35,9 +36,9 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
     export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/ms-playwright"
   fi
   # scratch homes of earlier runs: removed after a day (only this exact name pattern, own ones)
-  find /tmp/ -maxdepth 1 -name 'ideil-home.*' -type d -mtime +0 -user "$(id -u)" \
+  find "${IDEIL_HOME_ROOT:-/tmp}/" -maxdepth 1 -name 'ideil-home.*' -type d -mtime +0 -user "$(id -u)" \
     -exec rm -rf {} + 2>/dev/null || true
-  _hi_h="$(mktemp -d /tmp/ideil-home.XXXXXX)"
+  _hi_h="$(mktemp -d "${IDEIL_HOME_ROOT:-/tmp}/ideil-home.XXXXXX")"
   export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
   unset _hi_h
 fi
