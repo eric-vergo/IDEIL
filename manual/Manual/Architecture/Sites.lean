@@ -240,8 +240,8 @@ For a page, the server also reads the start of the page, at most
 {name}`Ideil.Project.Serve.pageHeadMax` (16 MiB), to find the inline scripts of its head for the
 content policy. The process reads one page head at a time
 ({name}`Ideil.Project.Serve.pageHeadLock`). Thus page heads use the memory of one head at one time
-(16 MiB, and the copy that its hashing makes), for any number of requests. If the head of a page does not end in the part that the server
-reads, the policy permits no inline script of the page.
+(16 MiB, and the copy that its hashing makes), for any number of requests. If the head of a page
+does not end in the part that the server reads, the policy permits no inline script of the page.
 
 *One open file for each answer* ({name}`Ideil.Project.Serve.openInside`,
 {name}`Ideil.Project.Serve.FS.answer`). The server opens the file of an answer one time. It does
