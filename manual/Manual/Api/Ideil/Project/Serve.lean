@@ -152,6 +152,8 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.readAt}
 
+{apiDecl Ideil.Project.Serve.pageHeadLockRef}
+
 {apiDecl Ideil.Project.Serve.pageHeadLock}
 
 {apiDecl Ideil.Project.Serve.fileOf}
