@@ -89,7 +89,7 @@ def formatWithMotions (check : Check) (entry rel sha : String) (src : ImageSourc
       file s!"{stem}.svg" "svg" fields]
   let good := entry :: motion record
   ck "manifest with motions: the format PILean writes is read (verified)"
-    ((doc good).startsWith "{\"format\":\"pilean-manifest-4\"" &&
+    ((doc good).startsWith "{\"format\":\"pilean-manifest-8\"" &&
       ((ImageManifest.parse (doc good).toUTF8).toOption.map (·.size)) == some 6 &&
       verdict good == .verified) (doc good)
   ck "manifest with motions: the record of the motion is read with its entries"
@@ -196,21 +196,23 @@ def run (check : Check) : IO Unit := do
     ((two.splitOn "pilean-manifest-2").length == 2 && verdict two rel sha == .verified) two
   ck "manifest: a format PILean never wrote is not a manifest"
     (verdict ((only [entry]).replace "pilean-manifest-1" "pilean-manifest-9") rel sha == .notListed)
-  -- the format after it: the theorems a JSON array of names, held to the record's list exactly
+  -- the format after it: the theorems a JSON array of names, held to the record's list exactly (an
+  -- older format, whose `linked` reads as `unchecked`)
   let three (fields : String) : String :=
     (only [entry.replace "\"version\":" (fields ++ ",\"version\":")]).replace
       "pilean-manifest-1" "pilean-manifest-3"
   let names := #["A.b", "C.«d e»", "X.«a, b \"q\"»"]
-  let linkedSrc : ImageSource := { pngSrc with standing := some (.linked names) }
+  let linkedSrc : ImageSource := { pngSrc with standing := some (.unchecked names) }
   let arr := "\"standing\":\"linked\",\"theorems\":[\"A.b\",\"C.«d e»\",\"X.«a, b \\\"q\\\"»\"]"
   let v3 (m : String) := ImageSource.manifestVerdict m.toUTF8 rel sha linkedSrc
-  ck "manifest: the current format's array of theorems (a space, a comma, quotes) agrees with the \
-      record's list"
+  ck "manifest: an array of theorems (a space, a comma, quotes) agrees with the record's list"
     (v3 (three arr) == .verified &&
       ImageSource.manifestVerdict (three arr).toUTF8 rel sha
-        { pngSrc with standing := some (.linked (names.extract 0 2)) } == .differs) (three arr)
-  ck "manifest: the current format refuses a string of theorems or the key proves; the earlier \
-      one refuses an array"
+        { pngSrc with standing := some (.unchecked (names.extract 0 2)) } == .differs &&
+      ImageSource.manifestVerdict (three arr).toUTF8 rel sha
+        { pngSrc with standing := some (.linked names) } == .differs) (three arr)
+  ck "manifest: the array formats refuse a string of theorems or the key proves; the earlier one \
+      refuses an array"
     (v3 (three "\"standing\":\"linked\",\"theorems\":\"A.b\"") == .invalid &&
       v3 (three "\"standing\":\"linked\",\"proves\":\"A.b\"") == .invalid &&
       v3 ((three arr).replace "pilean-manifest-3" "pilean-manifest-2") == .invalid &&
@@ -342,8 +344,10 @@ def run (check : Check) : IO Unit := do
   ck "hostile: a minimal SVG record is read"
     ((ImageSource.read? (svgWith s!"{ns} {attrs}")).map (·.decl) == some "A.B.f")
   ck "hostile: entities in an SVG value are decoded"
-    ((ImageSource.read? (svgWith s!"{ns} {attrs.replace "A.B.f" "A&amp;&#66;"}")).map (·.decl)
+    ((ImageSource.read? (svgWith s!"{ns} {attrs.replace "A/B.lean" "A&amp;&#66;"}")).map (·.file)
       == some "A&B")
+  ck "hostile: a declaration that is not a name is refused"
+    ((ImageSource.read? (svgWith s!"{ns} {attrs.replace "A.B.f" "A&amp;&#66;"}")).isNone)
   ck "hostile: an SVG without the namespace is refused"
     ((ImageSource.read? (svgWith attrs)).isNone)
   ck "hostile: an unknown entity is refused"
@@ -379,21 +383,21 @@ def run (check : Check) : IO Unit := do
   ck "shown: long text is cut" (long.length ≤ 120)
   -- 5. the tab
   let some src := ImageSource.read? png | check "tab: the fixture has a record" false ""
-  -- the verdict says only what was compared, and the row ends with it
+  -- the verdict says only what was compared, and the row starts with it
   let verifiedRow := ImageSource.row { src with verdict := .verified }
   ck "verdict: a verified source's words are `matches its manifest`"
     (ManifestVerdict.text .verified == "matches its manifest") (ManifestVerdict.text .verified)
-  ck "row: a verified source's row ends with `matches its manifest` and does not say verified"
-    (verifiedRow.endsWith "matches its manifest" && (verifiedRow.splitOn "verified").length == 1)
-    verifiedRow
+  ck "row: a verified source's row starts with `matches its manifest` and does not say verified"
+    (verifiedRow.startsWith "matches its manifest · " &&
+      (verifiedRow.splitOn "verified").length == 1) verifiedRow
   let info : ImageInfo := { w := 10, h := 10, format := "PNG", source := some src }
   let st0 : State := { cols := 100, rows := 32 }
   let (st, _) := st0.openImageDoc (fig / "Example.divisorGraph.png") (some info) png.size
   let scr := render st 100 32
   let rows := (List.range scr.rows).map scr.rowText
   ck "tab: the bottom row names the declaration and the file"
-    (rows.any fun r =>
-      (r.splitOn "Generated by Example.divisorGraph — Example/Figures.lean:").length > 1)
+    ((" ".intercalate (rows.map (·.trimAscii.toString)) |>.splitOn
+      "Generated by \"Example.divisorGraph\" — \"Example/Figures.lean\":").length > 1)
     (toString rows)
   let (_, cmds) := updateKey st (.char 'g')
   ck "tab: g asks for the declaration" (cmds.any fun
@@ -407,19 +411,20 @@ def run (check : Check) : IO Unit := do
   let (plain, _) := st0.openImageDoc (fig / "x.png") (some { info with source := none }) 10
   ck "tab: an image without a record keeps its info row and g does nothing"
     ((plain.imageSourceKey (.char 'g') {}).isNone)
-  -- 6. the standing the file records, as the file's own claim; read tolerantly: `linked` and
-  -- PILean's earlier `proved` are one standing, any other value is the file's text
+  -- 6. the standing the file records, as the file's own claim. These records have no key `record`:
+  -- they are of an older format, so `linked` and PILean's earlier `proved` read as `unchecked`
+  -- (`LeanTests.ImageStanding` checks the present format)
   let rec_ (extra : List (String × String)) := ImageSource.read? (pngWith (good ++ extra))
   let proved := rec_ [("standing", "proved"), ("proves", "A.B.f_spec A.B.g_spec")]
   let linked := rec_ [("standing", "linked"), ("theorems", "A.B.f_spec")]
   let linkedProves := rec_ [("standing", "linked"), ("proves", "A.B.f_spec")]
   let illus := rec_ [("standing", "illustration")]
   let odd := rec_ [("standing", "verified ✓"), ("proves", "A.B.f_spec")]
-  ck "standing: linked (as linked or proved) with its theorems, an illustration, none"
-    ((proved.bind (·.standing)) == some (.linked #["A.B.f_spec", "A.B.g_spec"]) &&
-      (linked.bind (·.standing)) == some (.linked #["A.B.f_spec"]) &&
-      (linkedProves.bind (·.standing)) == some (.linked #["A.B.f_spec"]) &&
-      (illus.bind (·.standing)) == some .illustration &&
+  ck "standing: an older linked or proved reads as unchecked, an illustration, none"
+    ((proved.bind (·.standing)) == some (.unchecked #["A.B.f_spec", "A.B.g_spec"]) &&
+      (linked.bind (·.standing)) == some (.unchecked #["A.B.f_spec"]) &&
+      (linkedProves.bind (·.standing)) == some (.unchecked #["A.B.f_spec"]) &&
+      (illus.bind (·.standing)) == some (.illustration false) &&
       ((rec_ []).map (·.standing)) == some none) s!"{repr proved} {repr linked}"
   -- PILean's list form of the theorems: `[`, names separated by `,`, `]`, `%XX` for `%`, `,`,
   -- `[`, `]`, the backslash and control characters; a name may hold a space or a quote
@@ -427,7 +432,7 @@ def run (check : Check) : IO Unit := do
     ("theorems", "[A.b,C.«d e»,X.«a%2C b \"q\"»,Y.«p%25%5B%5D»]")]
   ck "standing: the list form, with a space, a comma, quotes and escapes in names"
     ((listed.bind (·.standing)) ==
-      some (.linked #["A.b", "C.«d e»", "X.«a, b \"q\"»", "Y.«p%[]»"])) s!"{repr listed}"
+      some (.unchecked #["A.b", "C.«d e»", "X.«a, b \"q\"»", "Y.«p%[]»"])) s!"{repr listed}"
   ck "standing: the list form reads back what it writes"
     (ImageSource.theoremNames? (ImageSource.encodeList #["A.b", "X.«a, b \"q\"»", "Y.«p%[]»"]) ==
       some #["A.b", "X.«a, b \"q\"»", "Y.«p%[]»"]) ""
@@ -439,10 +444,8 @@ def run (check : Check) : IO Unit := do
   for (what, v) in badList do
     ck s!"standing: a list that is not well formed, no record at all: {what}"
       (rec_ [("standing", "linked"), ("theorems", v)]).isNone
-  ck "standing: a value IDEiL does not know is kept as the file's text"
-    ((odd.bind (·.standing)) == some (.other "verified ✓" (some "A.B.f_spec")) &&
-      ((rec_ [("standing", "checked")]).bind (·.standing)) == some (.other "checked" none))
-    s!"{repr odd}"
+  ck "standing: a value IDEiL does not know gives no record, so no label"
+    (odd.isNone && (rec_ [("standing", "checked")]).isNone) s!"{repr odd}"
   let bad : List (String × List (String × String)) := [
     ("proved without theorems", [("standing", "proved")]),
     ("linked without theorems", [("standing", "linked")]),
@@ -457,25 +460,22 @@ def run (check : Check) : IO Unit := do
     ck s!"standing: not well formed, no record at all: {what}" (rec_ extra).isNone
   let some pr := proved | check "standing: the proved record" false ""
   let some lr := linked | check "standing: the linked record" false ""
-  let some orr := odd | check "standing: the unknown record" false ""
-  let prow := ImageSource.row pr
-  let lrow := ImageSource.row lr
-  let orow := ImageSource.row orr
-  let irow := ImageSource.row illus.get!
-  ck "row: a linked theorem is the file's record, not IDEiL's check (proved and linked alike)"
-    ((prow.splitOn ("linked theorems: A.B.f_spec, A.B.g_spec (recorded in the file; " ++
-        "not re-checked by IDEiL)")).length == 2 &&
-      lrow.endsWith "linked theorem: A.B.f_spec (recorded in the file; not re-checked by IDEiL)" &&
-      irow.endsWith "illustration (recorded in the file)") s!"{prow} / {lrow} / {irow}"
-  -- no row says proved, checked or verified of its own: an unknown value is quoted and said unknown
+  let prow := (pr.standing.map (·.text)).getD ""
+  let lrow := (lr.standing.map (·.text)).getD ""
+  let irow := ((illus.bind (·.standing)).map (·.text)).getD ""
+  let lead := "Recorded in the file; not checked by IDEiL. Claimed by the build: "
+  ck "row: an older linked theorem is the file's claim under PILean's weaker label"
+    (prow == lead ++ "Theorem linked by the author, not checked under the present rules " ++
+        "(2 theorems): \"A.B.f_spec\", \"A.B.g_spec\"" &&
+      lrow == lead ++ "Theorem linked by the author, not checked under the present rules: " ++
+        "\"A.B.f_spec\"" &&
+      irow == lead ++ "Illustration: no theorem is linked to it") s!"{prow} / {lrow} / {irow}"
+  -- no row says proved, checked or verified of its own
   let positive (r : String) : Bool :=
-    let t := (r.replace "not re-checked by IDEiL" "").replace "\"verified ✓\"" ""
+    let t := (r.replace "not checked by IDEiL" "").replace "not checked under the present rules" ""
     ["proved", "checked", "verified", "✓"].any fun w => (t.splitOn w).length > 1
-  ck "row: no standing is shown as a claim of IDEiL's (an unknown value quoted, said unknown)"
-    ((orow.splitOn ("standing \"verified ✓\" (recorded in the file; " ++
-        "a standing IDEiL does not know)")).length == 2 &&
-      !positive prow && !positive lrow && !positive irow && !positive orow)
-    s!"{prow} / {orow}"
+  ck "row: no standing is shown as a claim of IDEiL's"
+    (!positive prow && !positive lrow && !positive irow) s!"{prow} / {lrow}"
   -- the manifest's standing must be the file's
   let withStanding := entry.replace "\"version\":"
     "\"standing\":\"proved\",\"proves\":\"X\",\"version\":"
@@ -497,9 +497,9 @@ def run (check : Check) : IO Unit := do
   ck "manifest: a linked standing with its theorems is read (it differs: the file records none)"
     (verdict (only [entry.replace "\"version\":"
       "\"standing\":\"linked\",\"theorems\":\"X\",\"version\":"]) rel sha == .differs)
-  ck "manifest: a standing value IDEiL does not know keeps the manifest valid (it differs here)"
+  ck "manifest: a standing value IDEiL does not know makes the manifest invalid"
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"other\",\"version\":"]) rel sha
-      == .differs)
+      == .invalid)
   -- the page of the figure on the workspace's built blueprint site, and `p`
   let slugOk := figurePageSlug "Example.divisorGraph" == "Example.divisorGraph" &&
     (figurePageSlug "A.«b c»").startsWith "A._b_c_-" &&

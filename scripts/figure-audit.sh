@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Prepares the compiled files of the manual's figures for PILean's audit (`pilean-audit`; the
+# document TRUST.md of PILean, "Establish a label yourself"), for the manual's build and for a reader who
+# establishes the labels of the figures of proved statements from a new clone.
+#
+#   bash scripts/figure-audit.sh folders OUT
+#       copies the compiled files that the audit reads into OUT (a new folder) and prints the
+#       copies' folders, one a line (each is a `--lib` of the audit); scripts/docs-build.sh uses it
+#   bash scripts/figure-audit.sh prepare OUT [--site] [--pilean DIR]
+#       the reader's preparation: builds the figures' module (`lake build Manual.Figures.Proofs` in
+#       manual/, with the toolchain's own Lake, under a scratch home), copies the compiled files into
+#       OUT as `folders` does, and prints the command that starts the audit. With --site it builds the
+#       whole manual first (scripts/docs-build.sh) and the command also names the site's manifest of
+#       figures, so the audit compares every figure of the site. --pilean DIR is the reader's own
+#       PILean checkout, whose built program the printed command names (else a placeholder).
+#   bash scripts/figure-audit.sh --selftest
+#       the copy rules on planted folders (no build, no audit)
+#
+# The script never starts the audit. PILean's rule is that a reader starts the program that the
+# reader built, from a clean shell, and not through a script of the project: `prepare` prints the
+# command line for that. It builds the project, which runs the project's code as the caller (PILean:
+# do that in a sandbox that cannot read private files), and it copies files.
+#
+# What the audit cannot take from the build folders as they are, and what the copies do about it:
+# - a package that Lake builds in a folder of its checkout (the Verso adapter, `verso/manual` of
+#   PILean's repository): `--project` does not find its build folder, so each folder is given with
+#   `--lib`;
+# - a plain file in .lake/packages (a .DS_Store) makes `--project` refuse: the copies hold compiled
+#   files only;
+# - a compiled file of another Lean (left by a build before a toolchain change) makes the audit
+#   refuse: only files whose header is that of this toolchain's Init.olean are copied, and the
+#   number left out is printed;
+# - one module in two build folders (the programs' roots are all named `Main`) makes the audit
+#   refuse: the first copy stays when the files are the same bytes; when they differ, neither is
+#   copied and the module is printed as left out, so an audit that needs it stops with a refusal;
+# - the project's own copy of PILean is not copied: the audit uses the PILean that it was built from.
+# None of this makes the audit accept more: a file that is not copied can only make it refuse.
+# The copies are APFS clones (`cp -c`), never hard links, which the audit refuses.
+#
+# Exit status: 0 when the copies were made (and, for `prepare`, the build passed), 1 when a step
+# failed, 2 on a usage error.
+# Shell, not Lean: it runs Lake and copies files of the build folders before any program of this
+# checkout is trusted, and a reader must be able to read it in one sitting.
+set -eu
+root="$(cd "$(dirname "$0")/.." && pwd)"
+
+# the build folders that hold what the manual's figures import, relative to the checkout: IDEiL's
+# own library, the proofs package, the manual, the Verso adapter (a package built in a folder of
+# its checkout) and the manual's other packages; PILean's own (.lake/packages/pilean) is left out
+SOURCES=".lake/build/lib/lean proofs/.lake/build/lib/lean manual/.lake/build/lib/lean
+manual/.lake/packages/pilean-verso-manual/verso/manual/.lake/build/lib/lean
+manual/.lake/packages/verso/.lake/build/lib/lean manual/.lake/packages/subverso/.lake/build/lib/lean
+manual/.lake/packages/MD4Lean/.lake/build/lib/lean manual/.lake/packages/illuminate/.lake/build/lib/lean
+manual/.lake/packages/leantex/.lake/build/lib/lean manual/.lake/packages/plausible/.lake/build/lib/lean
+manual/.lake/packages/Cli/.lake/build/lib/lean"
+
+# header FILE: the first 80 bytes of FILE in hexadecimal (a compiled file starts with its Lean's
+# version and build)
+header() { head -c 80 "$1" | xxd -p | tr -d '\n'; }
+
+# copy_folders BASE OUT REF: copies the compiled files of each folder of SOURCES under BASE into
+# OUT/f<i>/lib/lean by the rules of the header (REF is the header a file must have), prints each
+# folder that received a file, and writes OUT/left-out.txt (modules in two folders with different
+# files) and OUT/other-lean.txt (the number of files of another Lean)
+copy_folders() {
+  local base="$1" out="$2" ref="$3" i=0 src dst f b prev p mark other=0
+  mkdir -p "$out/seen"; : >"$out/left-out.txt"
+  for src in $SOURCES; do
+    [ -d "$base/$src" ] || continue
+    i=$((i+1)); dst="$out/f$i/lib/lean"; mkdir -p "$dst"
+    while IFS= read -r f; do
+      if [ "$(header "$base/$src/$f")" != "$ref" ]; then other=$((other+1)); continue; fi
+      b="${f%.olean}"; mark="$out/seen/$b.where"
+      if [ -f "$mark" ]; then
+        # the module is in an earlier folder: the same bytes stay once; different files both go
+        prev="$(cat "$mark")"
+        if [ "$prev" != "-" ] && ! cmp -s "$base/$src/$f" "$prev/$f"; then
+          for p in "$b.olean" "$b.olean.server" "$b.olean.private" "$b.ir"; do rm -f "$prev/$p"; done
+          printf '%s\n' "$b" >>"$out/left-out.txt"; printf '%s\n' "-" >"$mark"
+        fi
+        continue
+      fi
+      mkdir -p "$(dirname "$mark")" "$dst/$(dirname "$f")"; printf '%s\n' "$dst" >"$mark"
+      for p in "$b.olean" "$b.olean.server" "$b.olean.private" "$b.ir"; do
+        if [ -f "$base/$src/$p" ]; then cp -c "$base/$src/$p" "$dst/$p" 2>/dev/null || cp "$base/$src/$p" "$dst/$p"; fi
+      done
+    done < <(cd "$base/$src" && find . -name '*.olean' | LC_ALL=C sort)
+    if [ -n "$(find "$dst" -name '*.olean' -print -quit)" ]; then printf '%s\n' "$dst"; fi
+  done
+  rm -rf "$out/seen"
+  printf '%s\n' "$other" >"$out/other-lean.txt"
+}
+
+# new_out OUT: makes the new folder OUT and prints its real path; an existing one is refused
+new_out() {
+  [ -n "$1" ] || { echo "figure-audit: name the folder for the copies" >&2; return 2; }
+  [ ! -e "$1" ] || { echo "figure-audit: $1 exists: name a new folder" >&2; return 2; }
+  mkdir -p "$1" && (cd "$1" && pwd -P)
+}
+
+# toolchain_header: the header of this checkout's toolchain's Init.olean, printed
+toolchain_header() {
+  # shellcheck disable=SC1091
+  source "$root/scripts/env.sh"
+  header "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean/Init.olean"
+}
+
+# selftest: the copy rules on planted build folders in a scratch folder
+selftest() {
+  local d ok=0 ref got
+  d="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-figure-audit-selftest.XXXXXX)"
+  mkdir -p "$d/base/.lake/build/lib/lean/A" "$d/base/manual/.lake/build/lib/lean" "$d/base/proofs/.lake/build/lib/lean" "$d/out"
+  ref="$(printf 'this-lean%071d' 0 | xxd -p | tr -d '\n')"
+  printf 'this-lean%071d one' 0 >"$d/base/.lake/build/lib/lean/A/B.olean"
+  printf 'this-lean%071d main of the root' 0 >"$d/base/.lake/build/lib/lean/Main.olean"
+  printf 'this-lean%071d main of the manual' 0 >"$d/base/manual/.lake/build/lib/lean/Main.olean"
+  printf 'that-lean%071d old' 0 >"$d/base/manual/.lake/build/lib/lean/Old.olean"
+  printf 'this-lean%071d same' 0 >"$d/base/proofs/.lake/build/lib/lean/Same.olean"
+  printf 'this-lean%071d same' 0 >"$d/base/manual/.lake/build/lib/lean/Same.olean"
+  printf 'plain' >"$d/base/manual/.lake/build/lib/lean/.DS_Store"
+  got="$(copy_folders "$d/base" "$d/out" "$ref")"
+  # check NAME TEST: prints ok or FAIL for the case NAME by the shell test TEST
+  check() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; ok=1; fi; }
+  check "a compiled file of this Lean is copied" '[ -f "$d/out/f1/lib/lean/A/B.olean" ]'
+  check "a module in two folders with different files is in neither copy, and is named" \
+    '[ -z "$(find "$d/out" -name Main.olean)" ] && [ "$(cat "$d/out/left-out.txt")" = "./Main" ]'
+  check "a module in two folders with the same bytes is copied once" \
+    '[ "$(find "$d/out" -name Same.olean | wc -l | tr -d " ")" = 1 ]'
+  check "a compiled file of another Lean is not copied, and is counted" \
+    '[ -z "$(find "$d/out" -name Old.olean)" ] && [ "$(cat "$d/out/other-lean.txt")" = 1 ]'
+  check "a plain file is not copied" '[ -z "$(find "$d/out" -name .DS_Store)" ]'
+  check "each folder that received a file is printed" '[ "$(printf "%s\n" "$got" | wc -l | tr -d " ")" = 2 ]'
+  check "no copy is a second name of a build file" \
+    '[ "$(stat -f %l "$d/base/.lake/build/lib/lean/A/B.olean")" = 1 ]'
+  rm -rf "$d"
+  [ "$ok" = 0 ] && echo "figure-audit selftest: PASS" || echo "figure-audit selftest: FAIL"
+  return "$ok"
+}
+
+mode="${1:-}"
+case "$mode" in
+  --selftest) selftest; exit $? ;;
+  folders)
+    [ $# = 2 ] || { echo "usage: figure-audit.sh folders OUT" >&2; exit 2; }
+    cd "$root"
+    out="$(new_out "$2")" || exit 2
+    copy_folders "$root" "$out" "$(toolchain_header)"
+    ;;
+  prepare)
+    shift; outarg=""; site=0; pilean=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --site) site=1 ;;
+        --pilean) pilean="${2:-}"; shift ;;
+        -*) echo "usage: figure-audit.sh prepare OUT [--site] [--pilean DIR]" >&2; exit 2 ;;
+        *) [ -z "$outarg" ] || { echo "usage: figure-audit.sh prepare OUT [--site] [--pilean DIR]" >&2; exit 2; }; outarg="$1" ;;
+      esac
+      shift
+    done
+    cd "$root"
+    out="$(new_out "$outarg")" || exit 2
+    ref="$(toolchain_header)"
+    # the build runs under a scratch home, with the toolchain's own Lake (never elan's proxy there)
+    # shellcheck disable=SC1091
+    source scripts/home-isolate.sh >/dev/null
+    if [ "$site" = 1 ]; then
+      echo "== the whole manual (scripts/docs-build.sh; its own audit is the build's check, not yours)" >&2
+      bash scripts/docs-build.sh >&2 || { echo "figure-audit: the manual's build failed" >&2; exit 1; }
+    else
+      echo "== lake build Manual.Figures.Proofs (manual/)" >&2
+      (cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build Manual.Figures.Proofs) >"$out/build.log" 2>&1 ||
+        { grep -v '^✔' "$out/build.log" | tail -30 >&2; echo "figure-audit: the build failed ($out/build.log)" >&2; exit 1; }
+    fi
+    libs="$(copy_folders "$root" "$out" "$ref")"
+    args=""
+    for l in $libs; do args="$args --lib $l"; done
+    if [ "$site" = 1 ]; then
+      man=manual/_out/html-multi/-verso-data/pilean-figures/manifest.json
+      [ -s "$man" ] || { echo "figure-audit: no manifest of figures ($man)" >&2; exit 1; }
+      cp -c -R "$(dirname "$man")" "$out/figures" 2>/dev/null || cp -R "$(dirname "$man")" "$out/figures"
+      for m in $(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$out/figures/manifest.json"); do
+        case "$m" in *[!A-Za-z0-9_.]*) echo "figure-audit: a module name of the manifest is not a plain name" >&2; exit 1 ;; esac
+        args="$args --module $m"
+      done
+      args="$args --manifest $out/figures/manifest.json"
+    else
+      args="$args --module Manual.Figures.Proofs"
+    fi
+    echo "left out, in two folders with different files: $(tr '\n' ' ' <"$out/left-out.txt")" >&2
+    echo "left out, compiled by another Lean: $(cat "$out/other-lean.txt") files" >&2
+    echo "Start the audit yourself, from a clean shell, with the pilean-audit that you built:" >&2
+    echo "env -i HOME=\"\$HOME\" PATH=/usr/bin:/bin ${pilean:-YOUR-PILEAN}/.lake/build/bin/pilean-audit$args > $out/audit.txt; echo \"exit \$?\"; tail -1 $out/audit.txt"
+    ;;
+  *) echo "usage: figure-audit.sh folders OUT | prepare OUT [--site] [--pilean DIR] | --selftest" >&2; exit 2 ;;
+esac

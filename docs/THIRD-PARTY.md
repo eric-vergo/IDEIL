@@ -392,7 +392,7 @@ here.
   code is in `Contents/Frameworks/libideil_vbp.dylib` (section on the generator below), with its licence
   text `PILean-Apache-2.0.txt`.
 - Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json` (and in
-  the manifests of `manual/` and `proofs/`) at `bfdf214`; the generator's own workspace pins it separately, at
+  the manifests of `manual/` and `proofs/`) at `3a9dc3c`; the generator's own workspace pins it separately, at
   `542cdfd7`, in `generator/lake-manifest.json`.
 - Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
 

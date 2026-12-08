@@ -16,7 +16,8 @@ import Ideil.UI.Image
   opens a tab from a header that was already read (for the tests).
 * The editor area (gutter and text, `area`) has a toolbar on its first row (`buttons`:
   `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator). The status line `a.png 2×3 PNG 75 B` is on
-  its last row, and the image is between them (`imageRect`). The GUI draws the texture there
+  its last row, or the lines of a generated image are on its last rows (`State.imageLines`), and
+  the image is between them (`State.imageRect`). The GUI draws the texture there
   (`View.images`). The terminal draws a centered `[image 2×3 PNG]` box (`View.drawImage`).
 * Zoom: `zoomIn`, `zoomOut` and `zoomReset` (Cmd-=, Cmd-− and Cmd-0 in the GUI). On an image tab,
   `IdeilGui.Loop.zoomEvents` leaves these keys to the reducer. Also `imageFit`, `imageActual`, the
@@ -37,9 +38,16 @@ namespace RunImage
 /-- The editor area of an image tab: gutter and text. -/
 def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, l.text.h⟩
 
-/-- Where the image goes: the text columns between the toolbar row and the status row. -/
-def imageRect (l : Layout) : Rect :=
-  if l.text.h < 3 || l.text.w == 0 then {} else ⟨l.text.x, l.text.y + 1, l.text.w, l.text.h - 2⟩
+/-- Where the image goes: the text columns between the toolbar row and the `info` rows at the
+bottom of the area (the status row, or the lines of a generated image: `State.imageInfoRows`). -/
+def imageRect (l : Layout) (info : Nat := 1) : Rect :=
+  if l.text.h < 2 + info || l.text.w == 0 then {}
+  else ⟨l.text.x, l.text.y + 1, l.text.w, l.text.h - 1 - info⟩
+
+/-- The most rows at the bottom of an image tab `h` rows high for the lines of a generated image
+(`ImageSource.lines`): at most `8`, and at least three rows stay for the picture when there is
+room. There is one row from two rows up, and none below. -/
+def infoBudget (h : Nat) : Nat := if h < 2 then 0 else max 1 (min 8 (h - 4))
 
 /-- A zoom action of the toolbar, the keys and the wheel. -/
 inductive Action
@@ -78,6 +86,33 @@ def scaleAfter (a : Action) (pct : Nat) : Nat :=
 end RunImage
 
 namespace State
+
+/-- The lines under the picture of the active image tab when its file carries a source record
+(`ImageSource.lines`), for the layout `l`. The GUI measures them in points of its text font in the
+pane without its margins. The terminal measures them in cells. The value is empty for another
+tab, without a record, and when IDEiL reads the file or cannot read it. -/
+def imageLines (s : State) (l : Layout) : ImageSource.Lines :=
+  match s.cur.kind with
+  | .image info =>
+    match info.checking, info.unreadable, info.source with
+    | none, none, some src =>
+      let budget := RunImage.infoBudget (RunImage.area l).h
+      match l.px with
+      | some p =>
+        let (x0, _) := p.cellPt p.tiles l.text.x l.text.y
+        let x1 := p.colX (l.text.x + l.text.w)
+        src.lines (s.uiMetrics.widthPt 12 400) (x1 - min x1 x0 - min (x1 - min x1 x0) 12) budget
+      | none => src.lines String.length l.text.w budget
+    | _, _, _ => {}
+  | _ => {}
+
+/-- The number of rows at the bottom of the area of the active image tab that are not the picture:
+the lines of `imageLines`, and at least the one status row. -/
+def imageInfoRows (s : State) (l : Layout) : Nat := max 1 (s.imageLines l).size
+
+/-- Where the picture of the active image tab goes (`RunImage.imageRect` above its
+`imageInfoRows`). -/
+def imageRect (s : State) (l : Layout) : Rect := RunImage.imageRect l (s.imageInfoRows l)
 
 /-- A read-only image tab for `path` (`displayName` is what the status bar shows). -/
 def imageDoc (path : System.FilePath) (info : ImageInfo) (displayName : String := path.toString) :

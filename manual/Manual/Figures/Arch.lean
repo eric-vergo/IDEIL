@@ -13,7 +13,7 @@ Each diagram of the Architecture part is drawn from the structure it shows, read
 is elaborated, and each comes with a check that fails the manual's build when the drawing and the
 code disagree:
 
-* `layerGraph` — the layers of `scripts/layers.txt` and the imports they allow, each edge labelled
+* `layerGraph` — the layers of `scripts/layers.txt` and the imports they allow, each edge labeled
   with the number of module imports between its two layers, from the real import graph
   (`module_imports%`). Checks: every module of IDEiL has a layer, and every import goes to its
   own layer, a layer below it or an accepted exception (`layerProblems`).
@@ -44,12 +44,13 @@ open Ideil.UI
 /-! ### The layers -/
 
 /-- Whether the glob `pat` (`*` matches any run of characters, dots included) matches `s`. -/
-partial def globMatch (pat s : List Char) : Bool :=
+def globMatch (pat s : List Char) : Bool :=
   match pat, s with
   | [], [] => true
-  | '*' :: p, s => globMatch p s || (match s with | [] => false | _ :: t => globMatch pat t)
+  | '*' :: p, s => globMatch p s || (match s with | [] => false | _ :: t => globMatch ('*' :: p) t)
   | c :: p, d :: t => c == d && globMatch p t
   | _, _ => false
+termination_by (pat.length, s.length)
 
 /-- The layer of module `m` by the table's rules: an exact name first, else the longest glob. -/
 def layerOf (t : LayerTable) (m : String) : Option String :=
@@ -60,7 +61,7 @@ def layerOf (t : LayerTable) (m : String) : Option String :=
     (hits.qsort (fun a b => a.1.length > b.1.length))[0]?.map (·.2)
 
 /-- The layers `l` may import: itself and every layer below it through the table, transitively. -/
-partial def reach (t : LayerTable) (l : String) (fuel : Nat := 32) : Array String :=
+def reach (t : LayerTable) (l : String) (fuel : Nat := 32) : Array String :=
   match fuel with
   | 0 => #[l]
   | fuel + 1 =>
@@ -120,7 +121,7 @@ def pureLayers : Array String := reach table "UI"
 /-- The layers above the services: the shell, the GUI, the roots. -/
 def topLayers : Array String := #["Shell", "Gui", "App"]
 
-/-- The layer graph: a node per layer, an edge for each import the table allows directly, labelled
+/-- The layer graph: a node per layer, an edge for each import the table allows directly, labeled
 with the module imports between the two layers. -/
 def layerGraphModel : Graph :=
   let ls := table.layers.map (·.1)
@@ -140,7 +141,7 @@ def legendItem (x y : Float) (fill line : Rgba) (text : String) (pal : Palette) 
   .group #[box x (y - 9) 14 12 (some fill) (some line) 3,
     label text (x + 20) (y + 1) pal.muted sizes.small]
 
-/-- The layers of IDEiL's code and the imports the layer table allows directly, each edge labelled
+/-- The layers of IDEiL's code and the imports the layer table allows directly, each edge labeled
 with the number of module imports between its two layers. -/
 @[figure]
 def layerGraph : Pic :=
