@@ -27,6 +27,8 @@ lean_object *ideil_native_drain_keys(lean_object *a);
 lean_object *ideil_native_drain_mouse(lean_object *a, double k);
 lean_object *ideil_native_drain_stamps(lean_object *a);
 void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw); int ideil_native_moved(void);
+/* c/ideil_native_clock.c: an uptime clock time on the trace clock (any thread). */
+uint64_t ideil_native_trace_ns(double s);
 /* c/ideil_native_window.m: the window (one at a time), its state, the event poll. */
 int ideil_native_window_open(int w, int h, const char *title, int hidden);
 void *ideil_native_window(void);

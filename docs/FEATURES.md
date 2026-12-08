@@ -758,6 +758,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_GUI_LIVE` | env | none | `LiveResize: live frame: ends with live frame 1100 700, no end`; `LiveResize: live frame at 1200 × 760 = the loop own frame after the resize (same Screen)` | n.a. (GUI only) | `window_resize_mouse`; `live_present_check` | `tests/gui/live_resize_check.sh` |
 | `IDEIL_GUI_LIVE_LOG` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | none |
 | `IDEIL_GUI_REFRESH` | env | none | `FramePace: pace: nothing changed, input recent`; `FramePace: pace: the key the poll delivered is in this step's frame`; `FramePace: pace: an idle wait that an event ended draws no frame by itself`; `FramePace: pace: a resize inside the poll draws a live frame` | n.a. (GUI only) | none | none |
+| `IDEIL_GUI_PACE` | env | none | none | n.a. (GUI only) | `pace_check` | `timer`: the timer paces the frames instead of the display link |
 | `IDEIL_GUI_LIVE_MARK` | env | n.a. (test hook: the size probe in captures, `tests/gui/resize_probe.py`) | n.a. | n.a. | n.a. | `tests/gui/live_resize_check.sh` |
 | `IDEIL_GUI_INJECT` | env | n.a. (test hook: in-process taps for `tests/gui/mac_tap_check.sh`) | n.a. | n.a. | n.a. | `docs/QA-GUI.md` "Safety" (`tests/gui/mac_tap_check.sh`) |
 | `IDEIL_QUICKOPEN_IGNORED` | env | none | `TabStripRegressions: quick open's scan: the sources, no _out (gitignored, and a default) nor *.log` | none | none | none |

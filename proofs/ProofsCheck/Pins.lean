@@ -96,7 +96,7 @@ def metaSites : Array (String × String × Nat) := #[
   ("IdeilGui/FrameTrace.lean", "initialize", 2),
   ("IdeilGui/FrameTrace.lean", "builtin_initialize", 2),
   ("IdeilGui/Native.lean", "initialize", 15),
-  ("IdeilGui/Native.lean", "extern", 54),
+  ("IdeilGui/Native.lean", "extern", 55),
   ("IdeilGui/Caches.lean", "initialize", 1),
   ("IdeilGui/CacheNative.lean", "extern", 7)]
 
@@ -186,6 +186,7 @@ def externs : Array (String × String) := #[
   ("IdeilGui.Native.rlMonoBase", "ideil_gui_mono_base_x100"),
   ("IdeilGui.Native.rlMouse", "ideil_gui_mouse"),
   ("IdeilGui.Native.rlOpenPoll", "ideil_gui_open_poll"),
+  ("IdeilGui.Native.rlPaceLink", "ideil_gui_pace_link"),
   ("IdeilGui.Native.rlPickPath", "ideil_gui_pick_path"),
   ("IdeilGui.Native.rlPoll", "ideil_gui_poll"),
   ("IdeilGui.Native.rlPollEvents", "ideil_gui_poll_events"),
@@ -360,6 +361,8 @@ def digests : Array (String × String) := #[
   ("IdeilGui.Native.rlMouse", "f1410cac65ddfd04bdc542c784a1a307609ae2d907acf51ef41e19ce7bda9b55"),
   ("IdeilGui.Native.rlOpenPoll",
     "ebf8a8ba19b24cb0b2bcd93a6ee09f11abcfe91a1df2cbd2c5696e2bee96c5fc"),
+  ("IdeilGui.Native.rlPaceLink",
+    "6e7edb6020bccf6168a31d24fa7a9ba5fa731847466e1a7e487ae33f58e2a31a"),
   ("IdeilGui.Native.rlPickPath",
     "d17871dea1c199cc83917b261fbc7f5cc39b2b7bcaa3d5df131bff849d5925ca"),
   ("IdeilGui.Native.rlPoll", "f1410cac65ddfd04bdc542c784a1a307609ae2d907acf51ef41e19ce7bda9b55"),

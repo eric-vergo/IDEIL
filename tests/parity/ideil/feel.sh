@@ -108,7 +108,7 @@ drive() {
     GUI_DRIVE_ENV="$env_base ${FEEL_ENV:-} ${RUN_ENV:-} IDEIL_GUI_INJECT=$work/inject.txt" bash scripts/gui-drive.sh "$script" "$file" \
     >"$work/drive.out" 2>&1)
   wait
-  grep -E '^(ft|ftc|fwh|ft-clock) ' "$work/gui.log" > "$out/$name.trace"
+  grep -E '^(ft|ftc|ftk|fwh|fi|ft-clock|ft-pace) ' "$work/gui.log" > "$out/$name.trace"
   python3 -I "$root/scripts/trace-stats.py" --json "$out/$name.trace" > "$out/$name.json"
   echo "feel-baseline: $name: $(tail -1 "$work/drive.out"), $(grep -c '^ft ' "$out/$name.trace") frames"
 }

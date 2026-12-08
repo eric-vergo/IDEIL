@@ -72,3 +72,5 @@ tag := "api-IdeilGui.FrameTrace-defs"
 {apiDecl IdeilGui.FrameTrace.liveStamp}
 
 {apiDecl IdeilGui.FrameTrace.clockLine}
+
+{apiDecl IdeilGui.FrameTrace.paceLine}

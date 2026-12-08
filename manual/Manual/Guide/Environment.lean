@@ -434,6 +434,10 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * App: IDEiL paces frames that follow each other (scrolling, a drag, a fade) at this number of
     frames per second (24 to 480). Without this variable, it uses the refresh rate of the display
     that the window is on. Tests use `60` for a 60 Hz display.
+* * {env}`IDEIL_GUI_PACE`
+  * App: `timer` paces frames with a timer at the refresh rate, not with the display link of the
+    window. Without this variable, the display link paces them, and the timer paces them only when
+    there is no display link. Tests use `timer` to compare the two.
 * * {env}`IDEIL_GUI_BACKGROUND`
   * App: `1` runs a test instance in the background. It never becomes the active app, and its
     window is never on screen. The test scripts set it, so several scripted runs can go at once.
