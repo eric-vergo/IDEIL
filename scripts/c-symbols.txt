@@ -2284,9 +2284,11 @@ ideil_net.o	U	_lean_alloc_small_object_core
 ideil_net.o	U	_lean_decode_io_error
 ideil_net.o	U	_listen
 ideil_net.o	U	_setsockopt
+ideil_net.o	U	_shutdown
 ideil_net.o	U	_socket
 ideil_net.o	D	_ideil_net_accept
 ideil_net.o	D	_ideil_net_listen
+ideil_net.o	D	_ideil_net_shutdown
 ideil_procinfo.o	U	_lean_alloc_small_object_core
 ideil_procinfo.o	U	_mach_timebase_info
 ideil_procinfo.o	U	_proc_pidinfo

@@ -260,8 +260,15 @@ def classes : Array Class := #[
         "the folder opened to flush its entries to the disk; nothing is read"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.createExclusive, .write,
         "an empty file created exclusively (the Explorer's New File); nothing is read"⟩,
-      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.createNew, .write,
-        "a save's exclusive create of the user's file; nothing is read"⟩,
+      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.createAtName, .write,
+        "a save's exclusive create of the user's file, on a volume without an exclusive rename; \
+        nothing is read"⟩,
+      ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.readSpan, .ownRules,
+        "the site server: a span of a file at the real path that `respond` checked is inside a \
+        served root, read in pieces of 64 KiB up to the bytes asked"⟩,
+      ⟨`Ideil.Project.Serve, `Ideil.Project.Serve.sendFileSpan, .ownRules,
+        "the site server: the span of the answer's file (a real path that `respond` checked is \
+        inside a served root) sent in pieces of 64 KiB, one piece in memory at a time"⟩,
       ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.openBeside, .write,
         "a save's new text beside the file, created exclusively (mode 0600); nothing is read"⟩,
       ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.writeInPlace, .write,

@@ -52,14 +52,17 @@ file := "Terminal-and-system-shims-C"
 : `c/ideil_net.c` (code)
 
   Loopback TCP for the static site server in the process (Ideil.Project.Serve over Ideil.Rt.Net).
-  The file has the socket that listens and accepts. Reads and writes use `c/ideil_sys.c`, and
-  readiness uses Rt.poll (`c/ideil_pty.c`).
+  The file has the socket that listens and accepts, and the shutdown that ends each connection when
+  the server stops. Reads and writes use `c/ideil_sys.c`, and readiness uses Rt.poll
+  (`c/ideil_pty.c`).
 
   Why not Lean: C: the TCP of the toolchain is libuv under `Std.Internal.UV.TCP`.
   `scripts/purity-check.sh` does not permit `Std.Internal.*` in `Ideil/`, because it is an internal
-  API that is not stable. Thus listen and accept are two C wrappers, and all of HTTP is in Lean.
+  API that is not stable. Thus listen, accept and shutdown are three C wrappers, and all of HTTP is
+  in Lean.
 
-  License: Apache-2.0. The file defines `fail`, `ideil_net_listen`, `ideil_net_accept`.
+  License: Apache-2.0. The file defines `fail`, `ideil_net_listen`, `ideil_net_accept`,
+  `ideil_net_shutdown`.
 
 : `c/ideil_signal.c` (code)
 
