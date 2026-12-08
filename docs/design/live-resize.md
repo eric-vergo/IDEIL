@@ -115,6 +115,10 @@ present in `c/ideil_gui_trace.c`; logged as `live layer dropped`). At rest the l
 
 ### A live frame inside one refresh
 
+A live frame does not wait for the pace: AppKit's live-resize loop, which calls the live hook after each
+size change, sets the rate of live frames. The display link and the timer of `frame-pacing.md` pace only
+the loop's own frames, the frame after the resize among them.
+
 Three parts of the frame's cost are designed for this:
 
 - **One vertex buffer a flush** (`c/ideil_r_metal_enc.m`): every primitive of the frame, rounded

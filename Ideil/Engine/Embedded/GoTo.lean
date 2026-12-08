@@ -166,7 +166,8 @@ def definitionTargets (pos : Pos) : RequestM (RequestTask (Array RawTarget)) := 
 
 /-- Raw targets → `Location`s (with duplicates removed). The targets in this file get `d.path`.
 Other targets get the source of the module, through `SrcPath.resolve? st.srcRoots` (`""` when not
-found). `definitionAt` and `hoverGoalTerm` share this function. -/
+found, with the module's `.olean` as the search path finds it: `Location.buildProduct?`).
+`definitionAt` and `hoverGoalTerm` share this function. -/
 def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Array Location) := do
   let mut out : Array Location := #[]
   for t in ts do
@@ -176,8 +177,12 @@ def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Arra
         if m == d.dmeta.mod then pure d.path
         else pure ((← Ideil.Engine.SrcPath.resolve? st.srcRoots m).getD "")
     let module? := if path == d.path then none else t.module?
+    let buildProduct? ← match module? with
+      | some m => if path.toString.isEmpty then
+          (try some <$> Lean.findOLean m catch _ => pure none) else pure none
+      | none => pure none
     let loc : Location := { path, range := t.range, selection := t.selection, module?,
-                            isFallback := t.isFallback }
+                            isFallback := t.isFallback, buildProduct? }
     unless out.contains loc do out := out.push loc
   return out
 

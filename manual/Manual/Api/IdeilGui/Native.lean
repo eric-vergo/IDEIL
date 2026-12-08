@@ -50,6 +50,8 @@ tag := "api-IdeilGui.Native-defs"
 
 {apiDecl IdeilGui.Native.rlWake}
 
+{apiDecl IdeilGui.Native.rlPaceLink}
+
 {apiDecl IdeilGui.Native.rlSetAppearance}
 
 {apiDecl IdeilGui.Native.rlSystemLight}

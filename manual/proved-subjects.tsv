@@ -111,10 +111,6 @@ IdeilProofs.Gui.Caches.touch_view	IdeilGui.CacheState.State.touch
 IdeilProofs.Gui.Caches.valid_of_change	IdeilProofs.Gui.Lower.Valid
 IdeilProofs.Gui.Caches.valid_of_run	IdeilGui.CacheState.run IdeilProofs.Gui.Lower.Valid
 IdeilProofs.Gui.Caches.valid_of_runGet	IdeilGui.CacheState.runGet IdeilProofs.Gui.Lower.Valid
-IdeilProofs.Gui.Compose.decode_marked	IdeilGui.Compose.decode IdeilProofs.Gui.Compose.markMsg
-IdeilProofs.Gui.Compose.decode_plain	IdeilGui.Compose.decode IdeilGui.Compose.msgBit IdeilGui.Keys.decodeEvents
-IdeilProofs.Gui.Compose.decode_replace	IdeilGui.Compose.decode IdeilGui.Compose.eraseWord IdeilGui.Compose.msgBit IdeilGui.Keys.decodeEvents
-IdeilProofs.Gui.Compose.decode_taken	IdeilGui.Compose.decode IdeilGui.Compose.takenWord IdeilProofs.Gui.Keys.keyWord
 IdeilProofs.Gui.Keys.decode_charWord	IdeilGui.Keys.decodeEvents IdeilProofs.Gui.Keys.charWord
 IdeilProofs.Gui.Keys.decode_keyWord	IdeilGui.Keys.decodeEvents IdeilGui.Keys.ofKeyCode IdeilProofs.Gui.Keys.keyWord
 IdeilProofs.Gui.Lower.chromeClear_valid	IdeilGui.Lower.Store.chromeClear IdeilProofs.Gui.Lower.Valid
@@ -154,8 +150,8 @@ IdeilProofs.Project.Ignore.globStep_length	Ideil.Project.Ignore.globStep
 IdeilProofs.Project.OwnSource.relOk_join	Ideil.Project.OwnSource.relOk
 IdeilProofs.Project.OwnSource.resolve_within	Ideil.Core.Path.withSlash Ideil.Project.ConfigDir.canonical Ideil.Project.OwnSource.relOk Ideil.Project.OwnSource.resolve Ideil.Rt.IO.fileExists
 IdeilProofs.Project.Recovery.dirFrom_eq_some_iff	Ideil.Project.Recovery.dirFrom
+IdeilProofs.Project.Recovery.dir_some	Ideil.Project.ConfigDir.dir Ideil.Project.Recovery.dir Ideil.Project.Recovery.dirOverride Ideil.Project.Recovery.privateDir Ideil.Project.Recovery.userTempDir Ideil.Rt.IO.fileExists
 IdeilProofs.Project.Recovery.fileName_one_component	Ideil.Project.Recovery.fileName
-IdeilProofs.Project.Recovery.root_some	Ideil.Project.ConfigDir.dir Ideil.Project.Recovery.dirOverride Ideil.Project.Recovery.privateDir Ideil.Project.Recovery.root Ideil.Project.Recovery.userTempDir Ideil.Rt.IO.fileExists
 IdeilProofs.Project.Serve.encodeSegment_wellEncoded	Ideil.Project.Serve.encodeSegment IdeilProofs.Project.Serve.wellEncoded
 IdeilProofs.Project.Serve.resolvePath_no_dotdot	Ideil.Project.Serve.resolvePath
 IdeilProofs.Project.Serve.resolvePath_nul	Ideil.Core.Url.percentDecode Ideil.Project.Serve.resolvePath
@@ -177,8 +173,7 @@ IdeilProofs.Term.Screen.safeChar_blank	Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.safeChar_safe	Ideil.Core.Invisible.isFlagged Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.translate_zero	Ideil.Term.ChromeOp.outside Ideil.Term.ChromeOp.translate
 IdeilProofs.UI.BackupText.decode_valid	Ideil.UI.Backup.decode Ideil.UI.Backup.valid
-IdeilProofs.UI.Composition.push?_none_due	Ideil.UI.Composition.push?
-IdeilProofs.UI.Composition.push?_unchanged	Ideil.UI.Composition.push?
+IdeilProofs.UI.Chrome.declMark_proved	Ideil.UI.Chrome.declMark Ideil.UI.Chrome.declShown Ideil.UI.DocVerdict.confirmsStatuses Ideil.UI.EditorDoc.declCurrent Ideil.UI.EditorDoc.judgedAccepted Ideil.UI.State.cur Ideil.UI.State.follows Ideil.UI.State.verdictOf
 IdeilProofs.UI.Layout.Cells.place_split_columns	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_gutter	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_text_disjoint	Ideil.UI.Layout.place Ideil.UI.Rect.contains
@@ -202,6 +197,10 @@ IdeilProofs.UI.RunBlueprintFresh.jsStr_reads_back	Ideil.UI.RunBlueprintFresh.jsS
 IdeilProofs.UI.SmoothScroll.pos_done	Ideil.UI.SmoothScroll.Ease.over Ideil.UI.SmoothScroll.Ease.pos
 IdeilProofs.UI.SmoothScroll.pos_start	Ideil.UI.SmoothScroll.Ease.pos
 IdeilProofs.UI.State.Layout.scrollByPt_normal	Ideil.Core.Buffer.lineCount Ideil.UI.State.buf Ideil.UI.State.pixelScroll Ideil.UI.State.rowHund Ideil.UI.State.scrollByPt Ideil.UI.State.scrollLine Ideil.UI.State.scrollPos Ideil.UI.State.scrollSub
+IdeilProofs.UI.State.TabCheck.engine_of_finishedAt	Ideil.UI.DocVerdict.finishedAt
+IdeilProofs.UI.State.TabCheck.follows_of_ready	Ideil.UI.State.follows Ideil.UI.State.verdictOf
+IdeilProofs.UI.State.TabCheck.notFollowed_engine	Ideil.UI.DocVerdict.notFollowed
+IdeilProofs.UI.State.TabCheck.tabCheck?_passed	Ideil.UI.EditorDoc.recheckAccepted Ideil.UI.State.diagCounts Ideil.UI.State.follows Ideil.UI.State.tabCheck? Ideil.UI.State.verdictOf
 IdeilProofs.UI.ThemeRecipe.fixJointOn_fixed	Ideil.Core.Color.contrast Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.setInk Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch Ideil.Core.Color.Rgb.toOkLch
 IdeilProofs.UI.ThemeRecipe.fixJointOn_keeps_pins	Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.isPinned Ideil.UI.ThemeRecipe.override?
 IdeilProofs.UI.ThemeRecipe.fixJointOn_pinned	Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.isPinned
@@ -225,6 +224,8 @@ IdeilProofs.UI.TrustPolicy.mode_product_ne_off	Ideil.UI.TrustMode.of
 IdeilProofs.UI.TrustPolicy.permits_unchecked	Ideil.UI.Trust.permits
 IdeilProofs.UI.TrustPolicy.remembers_iff	Ideil.UI.TrustStore.dropSlashes Ideil.UI.TrustStore.remembers
 IdeilProofs.UI.TrustPolicy.runsFolderCode_iff	Ideil.UI.Effect.runsFolderCode
+IdeilProofs.UI.View.StatusBar.checkForm_asIs_partlyJudged	Ideil.UI.checkForm Ideil.UI.EditorDoc.judgedAccepted Ideil.UI.State.cur Ideil.UI.State.follows Ideil.UI.State.verdictOf
+IdeilProofs.UI.View.StatusBar.checkForm_asIs_tick	Ideil.UI.checkForm Ideil.UI.hasTick Ideil.UI.EditorDoc.recheckAccepted Ideil.UI.State.cur Ideil.UI.State.diagnostics Ideil.UI.State.follows Ideil.UI.State.verdictOf
 IdeilProofs.UI.WebPolicy.admit_allow_recent	Ideil.UI.WebGate.admit Ideil.UI.WebGate.pressWindowMs
 IdeilProofs.UI.WebPolicy.admit_opens_bounded	Ideil.UI.WebGate.admit IdeilProofs.UI.WebPolicy.Bounded
 IdeilProofs.UI.WebPolicy.admit_uses_press	Ideil.UI.WebGate.admit

@@ -253,6 +253,8 @@ one sampler, one scissor) and in passes (one target). The flush copies the array
 buffer and encodes all passes in one command buffer. One fragment shader draws all primitives. It is
 written in the Metal Shading Language, and IDEiL compiles it when the backend starts. The window's
 frame goes into a texture, and the present copies that texture into the drawable of the layer. The
+present does not wait. The pace waits after it, for the next tick of the display link
+({ref "arch-gui-loop"}[The Frame Loop] has the pace). The
 layer has no color space, thus macOS shows the theme's values as they are, without a color match.
 The golden images are the bytes of this backend, except the time that the check card of the status
 bar shows (the comparison masks it). The design note {file}`docs/design/native-view.md` and the

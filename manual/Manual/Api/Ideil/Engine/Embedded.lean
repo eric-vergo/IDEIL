@@ -36,6 +36,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.mkProcessor}
 
+{apiDecl Ideil.Engine.Embedded.importArtsOf}
+
 {apiDecl Ideil.Engine.Embedded.rangeLine}
 
 {apiDecl Ideil.Engine.Embedded.reportTree}
@@ -72,15 +74,33 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.nowNs}
 
-{apiDecl Ideil.Engine.Embedded.fileStamp}
+{apiDecl Ideil.Engine.Embedded.inToolchainLib}
 
-{apiDecl Ideil.Engine.Embedded.toolchainRoots}
+{apiDecl Ideil.Engine.Embedded.inPackagesOfAny}
+
+{apiDecl Ideil.Engine.Embedded.inPackagesOf}
+
+{apiDecl Ideil.Engine.Embedded.importParts}
 
 {apiDecl Ideil.Engine.Embedded.missingObjects}
 
+{apiDecl Ideil.Engine.Embedded.packagesTest}
+
 {apiDecl Ideil.Engine.Embedded.listLookedFor}
 
+{apiDecl Ideil.Engine.Embedded.headerNotReadWhy}
+
+{apiDecl Ideil.Engine.Embedded.notFoundWhy}
+
+{apiDecl Ideil.Engine.Embedded.noTraceWhy}
+
+{apiDecl Ideil.Engine.Embedded.libChangedWhy}
+
 {apiDecl Ideil.Engine.Embedded.listInputs}
+
+{apiDecl Ideil.Engine.Embedded.changedIn}
+
+{apiDecl Ideil.Engine.Embedded.InputsBase.check}
 
 {apiDecl Ideil.Engine.Embedded.inputs}
 

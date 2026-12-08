@@ -99,8 +99,8 @@ inductive Req where
   | codeActionsAt (range : Range)
   /-- `Engine.evalScratch`. The answer is `Resp.scratch`. -/
   | evalScratch (text : String)
-  /-- `Engine.inputs`. The answer is `Resp.inputs`. -/
-  | inputs
+  /-- `Engine.inputs` of the part `scope`. The answer is `Resp.inputs`. -/
+  | inputs (scope : InputsScope)
   /-- Not an `Engine` field: the auto-blueprint extraction (`Ideil.Project.AutoBlueprintCore`), sent
   to a worker started for it only. The worker imports `modules` (which runs their initializers) and
   reads their declarations, with `own` as the modules of the project (for edges and ownership). It

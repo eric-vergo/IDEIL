@@ -33,12 +33,21 @@ exit (`release`, from the sourcing shell's EXIT trap or this module's) likewise 
 process the holder started still runs, or one that names the home. `selftest` runs the sweep
 on a private root (never on the shared temporary folder), the removal at exit from bash and zsh, and the refusal
 in a shell where home-isolate.sh cannot find its folder.
-Exit status: a library; the commands: 0 on success, 1 otherwise, 2 on a bad argument.
+
+`engine_lib_why()` says whether the checkout's engine library is older than its sources, the check
+the terminal harness and the engine suite make before they start workers on it.
+
+    python3 -I scripts/home_isolate.py engine-lib
+
+prints why when it is not current.
+Exit status: a library; the commands: 0 on success (for `engine-lib`: the library is current), 1
+otherwise, 2 on a bad argument.
 Python, not Lean: the pty and QA suites are Python and must set their own process environment
 before they spawn anything.
 """
 
 import atexit
+import json
 import os
 import re
 import shutil
@@ -505,8 +514,60 @@ def selftest():
     return 0 if not bad else 1
 
 
+def missing_packages(root):
+    """The packages of `root`'s lake-manifest.json that are not on disk: each git package's folder
+    under the manifest's packagesDir (`.lake/packages/<name>`, the name without its `«»`), each path
+    package's `dir`. Lake clones a missing git package before it builds anything."""
+    try:
+        with open(os.path.join(root, "lake-manifest.json"), encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return []
+    pdir = m.get("packagesDir") or ".lake/packages"
+    out = []
+    for p in m.get("packages", []):
+        name = str(p.get("name", "")).strip("«»")
+        d = p.get("dir") if p.get("type") == "path" else os.path.join(pdir, name)
+        if d and not os.path.isdir(os.path.join(root, d)):
+            out.append(name)
+    return out
+
+
+def engine_lib_why(root=CHECKOUT, lake=None):
+    """None when the engine library of the checkout `root` (.lake/build/lib/libideil_engine.dylib)
+    needs no rebuild, else why. No test executable depends on the library (a bare `lake build` builds
+    it), so a hand run in a checkout whose `.lake` was copied from another, or after a change of the
+    engine, could start workers on a library built from other sources. Lake's own trace decides
+    (`lake build --no-build ideil-engine-lib`, by content: a file only touched is not a change; exit
+    3 is "needs a rebuild"), run with `lake` (default: the toolchain's own by its path, never elan's
+    proxy). Lake is not run when a package of the manifest is not on disk (it would clone it), and
+    runs with GIT_ALLOW_PROTOCOL=file, so git fetches nothing from the network."""
+    if lake is None:
+        tc = toolchain_dir()
+        if tc is None:
+            return "the toolchain of lean-toolchain is not installed"
+        lake = os.path.join(tc, "bin", "lake")
+    missing = missing_packages(root)
+    if missing:
+        return (f"the engine library was not checked: the checkout has no folder for the package "
+                f"{missing[0]} of lake-manifest.json, and Lake would clone it")
+    env = dict(os.environ, GIT_ALLOW_PROTOCOL="file")
+    r = subprocess.run([lake, "build", "--no-build", "ideil-engine-lib"], cwd=root, env=env,
+                       capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    if r.returncode == 3:
+        return ("the engine library (.lake/build/lib/libideil_engine.dylib) is older than its "
+                "sources: run `lake build ideil-engine-lib` (or a bare `lake build`) first")
+    lines = [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
+    return (f"the engine library was not checked: `lake build --no-build ideil-engine-lib` failed "
+            f"with exit code {r.returncode}, not the exit code 3 of a needed rebuild "
+            f"({lines[-1] if lines else 'no output'})")
+
+
+
 def main(argv):
-    """The commands `alive`, `sweep` and `selftest`; returns the exit status."""
+    """The commands `alive`, `release`, `sweep`, `selftest` and `engine-lib`; returns the exit status."""
     if argv[:1] == ["alive"] and len(argv) == 2:
         return 0 if holder_alive(argv[1]) else 1
     if argv[:1] == ["sweep"]:
@@ -526,6 +587,11 @@ def main(argv):
         return 0
     if argv == ["selftest"]:
         return selftest()
+    if argv == ["engine-lib"]:
+        why = engine_lib_why()
+        if why:
+            print(why)
+        return 1 if why else 0
     print(__doc__, file=sys.stderr)
     return 2
 

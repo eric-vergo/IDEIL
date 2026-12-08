@@ -25,8 +25,7 @@ void ideil_native_set_map(const uint8_t *b, size_t n) {
  * modifier state from now on (the drags', wheels' and motion's bits at the drain). */
 void ideil_native_note(double ts, int wheel, uint32_t mods) {
   g_m = mods;
-  uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), up = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-  if (!g_n) g_first = ts > 0 ? (uint64_t)(ts * 1e9) + (now - up) : now;  /* uptime -> the trace clock */
+  if (!g_n) g_first = ideil_native_trace_ns(ts);  /* uptime -> the trace clock (c/ideil_native_clock.c) */
   g_n++; if (wheel) g_nwh++;
 }
 /* The key words' modifier bits: 24 Control or Command, 25 Shift, 26 Option, 27 Command. */

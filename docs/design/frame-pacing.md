@@ -8,7 +8,9 @@ loop with the terminal UI; the events that loop feeds the reducer are described 
 
 Where it lives: `IdeilGui/Loop.lean` (`step`, `readInput`, `present`, `tickPlan`, `sameShown`,
 `liveResize`), `Ideil/UI/App/Loop.lean` and `Ideil/UI/App/Shell.lean` (the shared loop: `applyEvents`,
-`afterTick`, `tickOnce`, `runWith`, `Shell`), `c/ideil_gui_pace.c` (the pace), `c/ideil_gui_nwin.m` (the
+`afterTick`, `tickOnce`, `runWith`, `Shell`), `c/ideil_gui_pace.c` (the pace), `c/ideil_gui_link.m` (the display link), `c/ideil_gui_refresh.c` (its
+refreshes and the wait for one), `IdeilGui/Pace.lean` (the link's rules),
+`c/ideil_native_clock.c` (the uptime clock on the trace clock), `c/ideil_gui_nwin.m` (the
 event poll and the refresh rate),
 `c/ideil_gui_trace.c` (the frame's end, taken apart, and its stamps), `c/ideil_gui_idle.m` (the idle
 wait), `c/ideil_gui_main.c` (the process entry and the main-thread job queue), `c/ideil_gui_runq.c`
@@ -108,31 +110,78 @@ to Lean ends it (`ideil_gui_wake`).
 
 ### The pace
 
-Frames that follow each other are spaced by one refresh interval of the display the window is on
-(`c/ideil_gui_pace.c`, `ideil_gui_pace_wait`, after the present). The rate is the window's display's
-(`ideil_gui_display_hz`: `NSScreen`'s `maximumFramesPerSecond`), asked on the first frame and again on the first
-frame half a second after the last query, so a window moved to another display takes its rate within
-half a second of drawing. An unknown rate (0, or outside 24 to 480 Hz) falls back to 60;
-`IDEIL_GUI_REFRESH=<hz>` fixes it (the tests' 60 Hz display). A variable-rate display reports its top
-rate, so a moving view draws at that rate and a still view draws nothing.
+Frames that follow each other are one refresh of the window's display apart, and each present waits
+for the refresh after it. The loop's decision stays in Lean (`tickPlan`: draw, wait or hold); the pace
+only supplies the clock (`c/ideil_gui_pace.c`, `ideil_gui_pace_wait`, after the present).
 
-**The wait** is a one-shot kqueue timer with `NOTE_CRITICAL`, which the kernel does not coalesce, with
-`mach_wait_until` as the fallback when the kqueue cannot be made. A plain `mach_wait_until` in a process
-that is not frontmost woke about 1.3 ms late on average (frame intervals 9.2 to 9.7 ms against 8.33);
-spinning the last stretch would cost a core while anything moves.
+**The display link.** The clock is a display link (`c/ideil_gui_link.m`): the `CADisplayLink` of the
+window's view (`NSView`'s `displayLinkWithTarget:selector:`), so it follows the window from one display
+to another and ticks at that display's rate, the top rate of a variable-rate (ProMotion) display
+(`preferredFrameRateRange` at the fastest display's `maximumFramesPerSecond`, or at
+`IDEIL_GUI_REFRESH=<hz>`). A window on no screen (a background instance, parked off every screen) takes
+the main display's link. The link runs on a thread of its own with a run loop: the main thread serves
+the Lean thread's jobs and runs no run loop between them, so a link added there would tick only inside
+the poll and the idle wait. Each tick (its time on the trace clock, through `c/ideil_native_clock.c`,
+and its period) goes to `c/ideil_gui_refresh.c`: the phase of the refreshes, a count, and a user
+event on the pace's kqueue. After a present, the wait ends at the first refresh after it, so a frame is presented
+at most once a refresh and the next frame's work starts at a refresh. When a tick came in the last
+four refreshes (`Pace.Rules.window`), the wait is a critical kqueue timer at that refresh's time (the last
+tick's time plus
+whole periods): one wake of the main thread, where waiting for the tick itself needs the link's thread
+to run first, one more wake that load can delay. Without a recent tick (the link starting again after an idle stretch) the wait is for
+the next tick. A wait that neither ends within one and a half periods (`Pace.Rules.capPermille`)
+returns (a link that stopped: an occluded window, a display that went away), and the trace records
+it (`k=0`).
 
-**The grid.** Consecutive frames end on a grid one interval apart (the next slot is the last slot plus
-one interval), not one interval after the last frame's end, so a late wake does not push every later
-frame back. A frame that overran its slot waits for the next one; after a pause longer than one interval
-(the loop idled) the grid starts again at that frame, which therefore does not wait: the first frame
-after input is drawn at once. The wait is not phase-locked to the display, so an occasional frame can
-land a refresh late; the parity gates measure the share of frames one refresh apart.
+**The link stops when nothing moves.** A tick that no frame waited for in the last two refreshes
+(`Pace.Rules.pause`) pauses the link from its own thread; the next wait, after the next drawn frame,
+starts it again (`ideil_gui_link_want` clears the stop flag, `ideil_gui_link_resume` sends a block to the
+link's run loop, which runs after the tick that paused it). The stop and the start are two threads on two
+atomic values, the count of the last wait and the stop flag: the tick sets the stop flag first and then
+reads the count again, and the wait sets the count first and then reads the flag (sequentially
+consistent atomics of stdatomic.h). So when a frame's wait comes between the tick's first look and its stop, one of
+the two sees the other: the tick lets the link go on, or the wait starts it again. A link that is paused
+while a frame waits cannot happen. An idle window therefore gets no ticks, and
+idle CPU is that of the idle wait alone. The first frame after an idle wait is drawn at once (the
+loop's decision); its present then waits for a refresh like every other.
 
-Alternatives: the present's own wait for a drawable alone (a hidden or occluded window takes no
-drawable, so it cannot be the only pace); a display link (`CADisplayLink` on the native view; measured
-against this pace before it replaces it, `native-view.md`; `CVDisplayLink` is deprecated in favour of
-it and calls back on its own thread, which would have to hand each tick to the Lean thread). No frame-rate cap on battery: IDEiL
-follows VS Code, which has no setting for one.
+**The numbers are Lean's.** `IdeilGui.Pace.Rules` holds the pause count (2 refreshes), the window of
+the phase (4 refreshes) and the cap of a wait for a tick (1500 thousandths of a refresh), with the reason
+for each default; `rlPaceLink` gives them to `c/ideil_gui_refresh.c` before the link starts, and the C only
+applies them. What stays in C is how the display's rate is read for the timer: the accepted range (24 to
+480 Hz), the 60 Hz fallback and the half second after which the rate is asked again, which describe the
+system's answer, not the pace.
+
+**The link and its thread last as long as the process.** The thread runs its run loop for ever, and
+the link is never invalidated: the process ends with its window, and the system takes both with it. From
+the window's close (`ideil_gui_close` calls `ideil_gui_pace_closing`) the next tick pauses the link and
+prints no `ftk` line, and no wait starts it again, so no trace line comes from the link during the exit.
+
+**What the tests show.** `ideil-native-test` (`LeanTests/LinkPace.lean`) drives `c/ideil_gui_refresh.c`
+without a link through a test object (`c/ideil_gui_refreshtest.c`): the pause count from the rules (two
+values), the interleaving above, made in one thread by a hook that runs a frame's wait inside the tick
+between its first look and its stop flag (`ideil_gui_pace_between`; the product's is empty), the phase
+of a recent tick with two windows, the cap with two values (the wait ends at the cap and not later than
+half a refresh after it, a wall-time bound that is not comparable under load), and the close. Each of these
+fails with the matching mutation of the C: no second look, a cap twenty times longer, the window or the
+pause written as a constant. `tests/gui/pace_check.sh` measures the link in the running app.
+
+**One switch.** `IdeilGui.Native` starts the link once, after the window opened (`rlPaceLink`); with
+`IDEIL_GUI_PACE=timer`, or where no link can be made (no display), the pace is a timer on the same
+kqueue, and `ft-pace` in the trace says which. Both share the frame's end, the trace and the loop;
+only the event the wait ends on differs.
+
+**The timer.** Consecutive frames end on a grid one interval apart (the next slot is the last slot plus
+one interval), so a late wake does not push every later frame back; after a pause longer than one
+interval the grid starts again at that frame, which does not wait. The rate is the window's display's
+(`ideil_gui_display_hz`: `NSScreen`'s `maximumFramesPerSecond`), asked on the first frame and again on
+the first frame half a second after the last query; an unknown rate (0, or outside 24 to 480 Hz) is 60,
+and `IDEIL_GUI_REFRESH=<hz>` fixes it. The timer is a one-shot kqueue timer with `NOTE_CRITICAL`, which
+the kernel does not coalesce (a plain `mach_wait_until` in a process that is not frontmost woke about
+1.3 ms late on average), with `mach_wait_until` as the fallback when the kqueue cannot be made. The
+timer is not phase-locked to the display.
+
+No frame-rate cap on battery: IDEiL follows VS Code, which has no setting for one.
 
 ### The frame trace
 
@@ -144,9 +193,10 @@ the backend and its return, the layout as drawn (cell, text x, side bar and info
 scroll positions, caret), the wheel events, and `why`: what asked for the frame (the pacing flags and the
 causes the loop noted with `Ideil.UI.noteCause`, such as `key`, `mouse`, `resize`, `job`,
 `engine:<fields>`). `ftc` holds the work's end, the present, the poll's start and the one before it
-(`qp`), the frame call's end and the pace's interval (`r`); `fwh` one scroll event of the native view;
-`ft-clock` the C and
-Lean clocks once at start-up.
+(`qp`), the frame call's end, the pace's interval (`r`) and the refresh of the display link that the
+pace's wait ended at (`k`, 0 for the timer or a wait that timed out); `ftk` one tick of the link; `fwh` one
+scroll event of the native view; `ft-clock` the C and Lean clocks once at start-up; `ft-pace` the
+pace's source.
 
 **The frame's end taken apart.** The frame's end calls the drawing interface's flush and present
 (`ideil_r_flush`, `ideil_r_present` of `c/ideil_r.h`), then the pace, with the poll at the next step's
@@ -158,6 +208,11 @@ what they gate.
 `IO.monoNanosNow` reads on macOS through libc++'s `steady_clock`, so C and Lean stamps subtract
 directly with no new foreign call. Each run prints `ft-clock` (C while the window opens, Lean right
 after), so a wrong clock would show as a difference of a sleep's length.
+AppKit's event times and the display link's ticks are on the uptime clock (`CLOCK_UPTIME_RAW`), which
+stops while the machine sleeps; `c/ideil_native_clock.c` adds the difference, read between two reads
+of the uptime clock (the try with the shortest gap of four), so a thread stopped between two reads
+does not move a stamp. Read once each, one after the other, the two clocks put a stamp up to several
+µs early whenever the thread stopped between them.
 
 **The input's arrival.** The native view stamps each event with the event's own time
 (`NSEvent.timestamp`, on the trace's clock), so the `in` of an `ftc` line is the frame's first input's
@@ -273,7 +328,30 @@ still runs, so a question that comes after the first press is answered too.
 
 ## Alternatives considered
 
-- **The present's wait as the only pace**, and **a display link** (see The pace).
+- **The present's wait as the only pace** (`nextDrawable` blocking until a drawable is free): a
+  hidden or occluded window takes no drawable, so it cannot be the only pace.
+- **The timer as the pace**: it is not locked to the display, so a frame can land a refresh late; it
+  stays as the fall-back behind the switch.
+- **The link on the main run loop**: the main thread runs no run loop between the Lean thread's jobs,
+  so the link would tick only inside the poll and the idle wait.
+- **`CVDisplayLink`**: deprecated in favour of `CADisplayLink`, and it does not follow the view's
+  display by itself.
+- **Pausing the link from Lean on every idle tick**: one more call per transition, and a link that a
+  missed call left running would cost CPU while idle; a link that stops itself when no frame waits
+  cannot be left running.
+- **The pace's numbers in C** beside the mechanism: the executor holds no policy, and a number in
+  Lean is documented and tested with the rest of the GUI's rules.
+- **A stop decided and set without a second look** (the tick reads the count, and sets the stop flag
+  after it returns): a frame's wait between the two sees a running link and does not start it, so the
+  link stops while that frame waits. A "wanted" flag that the wait sets and the
+  tick honours needs the same second look; a lock around both would put a mutex on the main thread's
+  path every frame.
+- **Stopping the link thread at the window's close**: the process ends with the window, and an
+  invalidate from the main thread while the tick runs on the link's thread needs its own handshake.
+- **Waiting for the tick event alone**: the tick reaches the main thread only after the link's thread
+  ran; the timer at the link's phase wakes the main thread directly at the refresh.
+- **Waiting only until the next tick when the frame overran**: a frame then presents twice in one
+  refresh; the wait for the tick after the present gives one present a refresh.
 - **A poll at the frame's end with an extra poll after an idle wake**, or **a poll at both ends**: two
   places to reason about, and the queue's motion state would be read twice a step.
 - **A per-field rule for background frames** instead of the screen comparison.
@@ -292,7 +370,17 @@ still runs, so a question that comes after the first press is answered too.
 
 Where a figure below names no machine or no date, it was not recorded.
 
-The full tables are in `docs/measurements/smooth-scrolling.md` and `docs/measurements/vscode-parity.md`.
+The full tables are in `docs/measurements/smooth-scrolling.md`, `docs/measurements/vscode-parity.md`
+and, for the display link against the timer, `docs/measurements/display-link.md`.
+
+- **The display link** (2 December 2026, Apple M2 Ultra, one 60 Hz display, hidden instances, load 5
+  to 8): typing 60.0 frames a second with every key frame on refresh; a notch stream 59.9 to 60.3
+  frames a second with 100 % of the frame pairs on refresh in three runs (98.2 % at load 13 to 24);
+  keystroke to swap 2.93 ms median, 3.42 ms p95 (the timer in the same build: 3.34 and 4.03 ms); idle
+  CPU inside an idle step 0.4 % (timer 0.7 %), 0.5 % for a visible idle window; after the last frame
+  3 ticks, then none. The link at 120 Hz was not measured: no 120 Hz display was connected.
+
+The figures below are of the timer pace (on the GL build where named).
 All IDEiL figures are from hidden background instances (never frontmost, off screen, so the window
 server's compositor is not in them) on a 120 Hz display, through the frame trace and
 `scripts/trace-stats.py`, November 2026; the machine was shared with other builds and suites, and the
@@ -345,14 +433,30 @@ Nothing in this note is proved; the pace and the scheduling are properties of th
   quit question.
 - `tests/gui/idle_cpu.sh`: the GUI's own CPU over 10 s of idle, with an editor and with a web tab in
   front.
+- `tests/gui/pace_check.sh`: a hidden instance scrolled by a stream of wheel notches through the
+  window's own scroll input: the display link paces it, the frame pairs are on refresh (the second
+  presented in the refresh the first frame's wait ended on, its own wait ended on the next): at least
+  98.9 % at a one-minute load of at most a quarter of the core count, at most two pairs off refresh up
+  to half the core count, not comparable above it; those waits end within a quarter of a refresh after it (95th percentile), at most 3 ticks
+  come after the last frame and none in the next second; the same run with
+  `IDEIL_GUI_PACE=timer` is paced by the timer with no tick. `scripts/trace-stats.py` computes the
+  figures (`link`, with its self-test).
+- `tests/gui/native_view.sh` (`LeanTests/NativeView.lean`, `clock`): 200,000 uptime times turned
+  into the trace clock each lie within 1 µs of the trace-clock reads around them.
+- `tests/gui/native_view.sh` (`LeanTests/LinkPace.lean`): the refreshes of `c/ideil_gui_refresh.c`
+  without a link: the pause count, a frame's wait between a tick's decision to stop and its stop flag,
+  the phase, the cap of a wait, the close (see "What the tests show").
 - `scripts/parity.sh` with `tests/parity/ideil/parity.py` (`vscode-parity.md`): the rate, the share one
   refresh apart, input to swap and idle CPU, gated or reported per row.
 
 ## Known limits
 
-- The pace is a timed wait, not locked to the display's refresh; an occasional frame lands a refresh
-  late. Whether the present itself blocks on a visible window is the window server's behaviour and is
-  not relied on.
+- With the display link a frame whose work runs past the refresh shows a refresh late; the link
+  does not drop the next frame's work to catch up. With the timer (`IDEIL_GUI_PACE=timer`, or no
+  link) the pace is a timed wait not locked to the display. Whether the present itself blocks on a
+  visible window is the window server's behaviour and is not relied on.
+- A background instance (a window on no screen) is paced by the main display's link, not by the
+  display a visible window would be on.
 - The OS input path before the event's own timestamp is in no figure.
 - Background work is polled: what it shows can wait up to the 200 ms idle wait (engine answers that
   change the goals excepted).

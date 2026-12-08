@@ -208,6 +208,13 @@ structure Sim where
   holdInputs : Bool := false
   /-- How many questions about its inputs it was asked. -/
   asked : Nat := 0
+  /-- It cannot list every input of its check (why): its answer about its inputs is `incomplete`
+  while what it lists is as it was. -/
+  uncovered : Option String := none
+  /-- It lists nothing that its check imported although it states the check finished: its answer
+  about its inputs is `untracked`, as one of IDEiL's own engines never answers for a finished
+  check. -/
+  listsNothing : Bool := false
   /-- The tabs (`EditorDoc.uid`) the oracle saw without a positive mark at rest while it gave no
   answer (`silent`, `holdInputs`): none may come back on them before it answers again. -/
   seenOff : Array Nat := #[]
@@ -349,12 +356,16 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
       | _, _ => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer
-  inputs := do
+  inputs := fun _ => do
     let answer : IO InputsState := do
       let now ← w.inputs.get
       let s ← sim.get
       if s.incarnation != me || !s.alive || s.finished.isNone then return .untracked
-      return if s.loaded == now then .unchanged 1 else .changed "Dep"
+      if s.loaded != now then return .changed "Dep"
+      if s.listsNothing then return .untracked
+      return match s.uncovered with
+        | some why => .incomplete why
+        | none => .unchanged 1
     let s ← sim.modifyGet fun s => (s, if s.incarnation != me then s else
       { s with asked := s.asked + 1 })
     if s.incarnation != me then return ← answer
@@ -535,6 +546,13 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
   -- the setup is the file's own: a check made without the project's settings is no verdict
   if lvl == .settled && sim.noSetup then
     return fail "its engine ran without the project's settings (Lake gave no answer for the file)"
+  -- and every input of the check is watched: a check whose inputs its engine could not all list
+  -- is not current by any answer about them
+  if lvl == .settled then
+    if let some why := sim.uncovered then
+      return fail s!"its engine could not list every input of its check ({why})"
+    if sim.listsNothing then
+      return fail "its engine listed nothing its check imported, for a check it states finished"
   if strong then
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
@@ -2410,6 +2428,62 @@ def owedRun : IO (Bool × Option TabCheck × Array String) :=
       return sh.st.tabCheck? 1 matches some (.passed _)
     return (owed, sh'.st.tabCheck? 1, ← run.bad.get)
 
+/-- The reason of a check that runs again: the import of the shown tab (`A.lean`) is rebuilt while
+its worker is held busy, so the check that the change starts runs for a while; a later message (a
+reload of another tab) then takes the message line. What the hover of the tab and of the engine
+item say during that check (`State.describeCheck`, `PxTargets.engineTip`), after the message, and
+the reason the state holds once the worker is let go and the tab shows the double tick again. -/
+def recheckWhyRun : IO (String × Option String × String × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let sims ← registry.get
+    let some (_, simA) := sims[0]? | throw (IO.userError "the scene has two stand-ins")
+    run.w.inputs.modify (· + 1)
+    -- the bridge finds the change; the worker is held busy before the check it starts can end
+    let (sh, _) ← run.till sh "an import rebuilt" fun _ =>
+      return !(← run.br.loc.get).recheckWhy.isEmpty
+    simA.modify ({ · with holdFinish := true })
+    let (sh, _) ← run.till sh "the check again" fun sh =>
+      return !sh.st.recheckWhy.isEmpty && (sh.st.tabCheck? sh.st.active matches some (.checking _))
+    -- a later message takes the message line; the check still runs
+    let mut sh := { sh with st := sh.st.withMessage "Reloaded from disk: B.lean" }
+    for _ in [0:20] do
+      IO.sleep 1
+      sh ← run.step sh
+    let i := sh.st.active
+    let tip := match sh.st.tabCheck? i with
+      | some c => sh.st.describeCheck i c
+      | none => ""
+    let engine := PxTargets.engineTip sh.st
+    let message := sh.st.message
+    simA.modify ({ · with holdFinish := false })
+    sh ← run.settle sh "the check let go"
+    sh ← run.tillPassed sh "the check let go" sh.st.active
+    return (tip, engine, message ++ "|" ++ sh.st.recheckWhy, ← run.bad.get)
+
+/-- The reason of a check that runs again, when the folder stops being trusted meanwhile: the
+import of the shown tab is rebuilt while its worker is held busy, then trust is taken back, so the
+restart ends in restricted mode with no engine. Returns the hover of the engine item and the
+reason the state holds after the restart, and what the oracle found. -/
+def recheckWhyRestrictedRun : IO (Option String × String × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let sims ← registry.get
+    let some (_, simA) := sims[0]? | throw (IO.userError "the scene has two stand-ins")
+    run.w.inputs.modify (· + 1)
+    let (sh, _) ← run.till sh "an import rebuilt" fun _ =>
+      return !(← run.br.loc.get).recheckWhy.isEmpty
+    simA.modify ({ · with holdFinish := true })
+    let (sh, _) ← run.till sh "the check again" fun sh =>
+      return !sh.st.recheckWhy.isEmpty && (sh.st.tabCheck? sh.st.active matches some (.checking _))
+    let mut sh ← run.stopTrusting sh
+    for _ in [0:stepCap] do
+      if sh.st.engineRun matches .restricted then break
+      IO.sleep 1
+      sh ← run.step sh
+    for _ in [0:20] do
+      IO.sleep 1
+      sh ← run.step sh
+    return (PxTargets.engineTip sh.st, sh.st.recheckWhy, ← run.bad.get)
+
 /-- The checks of the runs above. -/
 def ground (check : Check) : IO Unit := do
   let (a, a2, bad) ← aliasedRun
@@ -2486,6 +2560,20 @@ def ground (check : Check) : IO Unit := do
       before the first was carried out keeps what the bridge kept of it (the re-check stays owed), \
       is re-checked when shown, and holds the double tick"
     (owed && (b matches some (.passed _)) && bad.isEmpty) s!"{owed} {repr b} {bad.toList.take 2}"
+  let (tip, engine, after, bad) ← recheckWhyRun
+  let why := EngineBridge.rebuiltWhy "Dep"
+  check "verdict oracle: while the check that a rebuilt import started runs, the hover of the tab \
+      and of the engine item say why, also after a later message took the message line; once the \
+      engine states the check finished the reason is gone"
+    (tip == State.checkingAgainText why none &&
+      engine.any (·.startsWith (State.checkingAgainText why none)) &&
+      after == "Reloaded from disk: B.lean|" && bad.isEmpty)
+    s!"{tip} / {engine} / {after} {bad.toList.take 2}"
+  let (engine, kept, bad) ← recheckWhyRestrictedRun
+  check "verdict oracle: after a restart into restricted mode the hover of the engine item does \
+      not say that the engine checks again, and the state holds no reason"
+    (!(engine.any (·.contains "Checking again")) && kept.isEmpty && bad.isEmpty)
+    s!"{engine} / {kept} {bad.toList.take 2}"
 
 /-! ## The loop's look at the disk -/
 
@@ -2612,6 +2700,61 @@ def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
       sh ← run.step sh
     return (sh.st.tabCheck? i, ← run.bad.get)
 
+/-- The words of the stand-in that cannot list every input of its check (`Sim.uncovered`). -/
+def uncoveredWhy : String := "no build product of Dep on the search path"
+
+/-- A stand-in that finishes its check, then answers about its inputs as `gap` makes it (`A.lean`
+is shown with the double tick first (1)); the bridge comes to rest after two more rounds of
+questions (2); then `clear` makes it answer in full again (3). The tab's state at each of the three
+moments, and the oracle's violations (it holds every state at rest to no positive mark while the
+stand-in answers so). -/
+def gapRun (what : String) (gap clear : Sim → Sim) :
+    IO (Array (Option TabCheck) × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
+    let m1 := sh.st.tabCheck? 0
+    simA.modify gap
+    let r0 ← run.br.sh.inputsRounds.get
+    let (sh, _, _) ← run.watch sh what 0 fun sh => do
+      return (← run.br.sh.inputsRounds.get) ≥ r0 + 2 && (← run.calm sh)
+    let sh ← run.settle sh what
+    let m2 := sh.st.tabCheck? 0
+    simA.modify clear
+    let sh ← run.tillTick sh "it lists every input again"
+    return (#[m1, m2, sh.st.tabCheck? 0], ← run.bad.get)
+
+/-- A stand-in that finds every input it lists as it was, but cannot list every one (its answer
+`incomplete`): `gapRun`. -/
+def uncoveredRun : IO (Array (Option TabCheck) × Array String) :=
+  gapRun "an engine that cannot list every input" ({ · with uncovered := some uncoveredWhy })
+    ({ · with uncovered := none })
+
+/-- A stand-in of one of IDEiL's own engines that lists nothing its finished check imported (its
+answer `untracked`): `gapRun`. -/
+def listsNothingRun : IO (Array (Option TabCheck) × Array String) :=
+  gapRun "an engine that lists nothing its check imported" ({ · with listsNothing := true })
+    ({ · with listsNothing := false })
+
+/-- The checks of `uncoveredRun` and `listsNothingRun`: a check whose inputs the engine cannot all
+list, or of which it lists none, has no positive mark, on the tab or beside its declaration, until
+the engine lists every one again. -/
+def uncovered (check : Check) : IO Unit := do
+  let (ms, bad) ← uncoveredRun
+  check "verdict oracle: the shown tab of an engine that cannot list every input of its check \
+      leaves the double tick and keeps no positive mark at rest"
+    ((ms[0]?.join matches some (TabCheck.passed _)) && !positive (ms[1]?.join) && bad.isEmpty)
+    s!"{repr ms} {bad.toList.take 2}"
+  check "verdict oracle: the double tick comes back once the engine lists every input again"
+    (ms[2]?.join matches some (TabCheck.passed _)) s!"{repr ms}"
+  let (ns, nbad) ← listsNothingRun
+  check "verdict oracle: the shown tab of an engine that lists nothing its finished check imported \
+      leaves the double tick and keeps no positive mark at rest"
+    ((ns[0]?.join matches some (TabCheck.passed _)) && !positive (ns[1]?.join) && nbad.isEmpty)
+    s!"{repr ns} {nbad.toList.take 2}"
+  check "verdict oracle: the double tick comes back once the engine that listed nothing lists its \
+      inputs again"
+    (ns[2]?.join matches some (TabCheck.passed _)) s!"{repr ns}"
+
 /-- The checks of `silentTextRun`: a statement is of the lines the engine was handed, so a tab
 whose lines are others has no positive mark, whatever its version tag says. -/
 def silentText (check : Check) : IO Unit := do
@@ -2681,6 +2824,7 @@ def run (check : Check) : IO Unit := do
   forcedRestart check
   heldVisit check
   noSettings check
+  uncovered check
   noEngineItem check
   hiddenOp check
   reloadedSame check

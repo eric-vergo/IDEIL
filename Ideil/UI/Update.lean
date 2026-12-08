@@ -521,7 +521,8 @@ def typedBreak (s : State) (tab : Bool) : State × Array Cmd :=
   (`replaceBefore`).
 * `.typedBreak` and `.typedTab` are a line break and a tab typed outside a key event
   (`typedBreak`).
-* `.focus` does nothing. -/
+* `.focus true` (the terminal came back to the front) asks for every input of the followed tab's
+  check to be looked at again (`State.wantInputs`); `.focus false` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
   -- CSI Z
@@ -735,11 +736,12 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.workspaceMsg m with  -- dialog answers, the path prompt's listings
     | some r => r
     | none => s.appMsg m  -- directory listings, workspace scan
-  | .focus _ => (s, #[])
+  | .focus gained => (if gained then s.wantInputs else s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
 (`IDEiL - name*`: active tab, dirty mark) changed. A wheel event reaches the wheel's classifier
-first (`WheelState.accept`). -/
+first (`WheelState.accept`). A save among the commands asks for every input of the followed tab's
+check to be looked at again (`State.wantInputs`). -/
 def update (s : State) (e : Event) : State × Array Cmd :=
   -- the wheel classifier sees each OS event once, before any surface takes it
   let s := match e with | .mouse m => { s with wheel := s.wheel.accept m } | _ => s
@@ -748,6 +750,9 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)
+  -- a save asks for every input of the followed tab's check to be looked at again
+  let s' := if cmds.any (fun | .save | .saveAs .. | .saveAll => true | _ => false) then
+    s'.wantInputs else s'
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)
   -- re-scan on save / F5
   let (s', cmds) := let (s'', c) := s'.sorriesKick e cmds; (s'', cmds ++ c)

@@ -16,6 +16,7 @@
 #include "ideil_r_metal.h"
 int ideil_gui_background(void);  /* c/ideil_gui_bg.m (the product: c/ideil_gui_nohooks.c) */
 void ideil_gui_trace_clock(void);  /* c/ideil_gui_trace.c */
+void ideil_gui_pace_closing(void);  /* c/ideil_gui_refresh.c: the display link stops, and draws no trace */
 static NSWindow *win(void) { return (__bridge NSWindow *)ideil_native_window(); }
 void *ideil_gui_nswindow(void) { return ideil_native_window(); }  /* the editor window (an NSWindow) */
 /* Window of cols x rows cells of cw x ch points; the editor font `font` at fs points x the DPI scale. */
@@ -44,8 +45,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the close 
 LEAN_EXPORT lean_obj_res ideil_gui_activate(lean_obj_arg w) {  /* the app in front (never in a background instance) */
   MAIN(ideil_gui_cocoa_activate();); return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
-  MAIN(ideil_gui_unload(); ideil_native_close(););
+LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* the link stopped, every texture unloaded, the window closed */
+  MAIN(ideil_gui_pace_closing(); ideil_gui_unload(); ideil_native_close(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* The window's display's top refresh rate in Hz (0 when unknown). */

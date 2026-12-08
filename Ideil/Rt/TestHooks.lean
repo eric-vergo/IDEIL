@@ -151,6 +151,15 @@ inductive Hook where
   (`Ideil.Project.Recovery.hostId`) instead of the one made from the machine's hardware UUID, so a
   suite can stage a second computer on one settings folder. -/
   | hostId
+  /-- The least time in milliseconds between two periodic rounds of questions about the inputs of
+  the part `packages` (`EngineBridge.askInputs`). It stands in for the long interval of a project
+  with many packages, for the terminal tests of the two parts with a small project. -/
+  | inputsPackagesFloorMs
+  /-- `<file name>=<ms>`: each periodic round of questions about the inputs of a followed document
+  with this file name counts as at least `ms` milliseconds long (`EngineBridge.startInputs`). It
+  stands in for a document whose rounds are slow (a large project), for the terminal test of a
+  switch from such a document to a small one. -/
+  | inputsCostFloor
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -161,7 +170,7 @@ def Hook.all : Array Hook :=
     .siteConLeche, .siteConRon, .siteKernelChecker, .trust, .toolchain, .guiNoDialogs,
     .webTestUrl, .webExternal, .docsBase,
     .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog, .fault,
-    .faultHangMs, .workerRssFake, .hostId]
+    .faultHangMs, .workerRssFake, .hostId, .inputsPackagesFloorMs, .inputsCostFloor]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

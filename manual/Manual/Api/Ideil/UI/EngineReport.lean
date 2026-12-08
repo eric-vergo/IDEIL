@@ -22,6 +22,10 @@ shortTitle := "UI.EngineReport"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Chrome"}[The double tick beside a declaration]:
+`declMark_proved`; {ref "proved-IdeilProofs.UI.State.TabCheck"}[The double tick of a tab]:
+`engine_of_finishedAt`, `notFollowed_engine`
+
 {apiModule Ideil.UI.EngineReport}
 
 # Types

@@ -409,10 +409,14 @@ c_objects leanInc
   | ideil_gui_wheelinj_o "ideil_gui_wheelinj.c"
   -- the frame's pace at the display's refresh rate
   | ideil_gui_pace_o "ideil_gui_pace.c"
+  -- the display link's refreshes: its ticks, whether it goes on, the wait for a refresh
+  | ideil_gui_refresh_o "ideil_gui_refresh.c"
   -- the system's light or dark appearance, for a theme that follows it (read only)
   | ideil_gui_appear_o "ideil_gui_appear.c"
   -- a test hook: whether a step script drives the run (the test build only)
   | ideil_gui_testhooks_o "ideil_gui_testhooks.c"
+  -- a test hook: the display link's refreshes driven without a link (`ideil-native-test`)
+  | ideil_gui_refreshtest_o "ideil_gui_refreshtest.c"
   -- the product's inert stand-ins for the test objects of `ideil_gui_hooks_a`
   | ideil_gui_nohooks_o "ideil_gui_nohooks.c"
 
@@ -474,6 +478,8 @@ c_objects objcLean
   | ideil_gui_livelayer_o "ideil_gui_livelayer.m"
   -- the idle wait for a Cocoa event, without taking it from the queue
   | ideil_gui_idle_o "ideil_gui_idle.m"
+  -- the display link: the refresh clock of the frame's pace, on a thread of its own
+  | ideil_gui_link_o "ideil_gui_link.m"
   -- a WKWebView per web tab: show, hide, the event queue, snapshots
   | ideil_gui_webview_o "ideil_gui_webview.m"
   -- web tabs in their own windows (detach, dock), the viewer mode
@@ -501,12 +507,13 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Twelve objects of the GUI in one static archive, linked into every GUI build. They are these:
+/-- Fourteen objects of the GUI in one static archive, linked into every GUI build. They are these:
 
 * the in-memory masks of the paths of the formulas;
 * the web navigation delegate, and the event queue of the web tabs;
 * the live resize, and the cell run queue;
-* the end of the frame with the frame trace, and the pace of the frame;
+* the end of the frame with the frame trace, and the pace of the frame with its display link and
+  its refreshes;
 * the appearance of the system, and the replay of the frame's primitives;
 * the frame, and the mouse words of the native view's input.
 
@@ -516,7 +523,8 @@ target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_livelayer_o.fetch, ← ideil_gui_runq_o.fetch,
     ← ideil_gui_trace_o.fetch,
-    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch,
+    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_link_o.fetch,
+    ← ideil_gui_refresh_o.fetch,
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch, ← ideil_gui_frame_o.fetch,
     ← ideil_gui_words_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
@@ -527,11 +535,13 @@ target ideil_gui_extra_a pkg : System.FilePath := do
 * in-process input (`tap` lines, `blur`, the resize hooks, the wheel lines of
   `IDEIL_GUI_INJECT`);
 * the background and watched instances (`IDEIL_GUI_BACKGROUND`);
-* the page queries of the scripted GUI, and if a step script runs. -/
+* the page queries of the scripted GUI, and if a step script runs;
+* the armed wait inside a tick of the display link. -/
 target ideil_gui_hooks_a pkg : System.FilePath := do
   let os := #[← ideil_gui_inject_o.fetch, ← ideil_gui_inject2_o.fetch,
     ← ideil_gui_inject3_o.fetch, ← ideil_gui_wheelinj_o.fetch, ← ideil_gui_bg_o.fetch,
-    ← ideil_gui_watch_o.fetch, ← ideil_gui_webtest_o.fetch, ← ideil_gui_testhooks_o.fetch]
+    ← ideil_gui_watch_o.fetch, ← ideil_gui_webtest_o.fetch, ← ideil_gui_testhooks_o.fetch,
+    ← ideil_gui_refreshtest_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_hooks.a") os
 
 /-- The macOS SDK that the GUI links against. It is `xcrun --show-sdk-path`, which obeys `SDKROOT`.
@@ -562,6 +572,8 @@ c_objects leanInc
   | ideil_native_queue_o "ideil_native_queue.c"
   -- committed text and the input method's erase message, held while a key is with it
   | ideil_native_text_o "ideil_native_text.c"
+  -- the uptime clock of AppKit's events and the display link turned into the frame trace's clock
+  | ideil_native_clock_o "ideil_native_clock.c"
   -- the test program's stand-ins for the GUI's drawing parts
   | ideil_native_alone_o "ideil_native_alone.c"
 
@@ -592,13 +604,13 @@ c_objects objcLean
   -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
   | ideil_gui_ninput_o "ideil_gui_ninput.m"
 
-/-- The native view's window, view, keys, text input, queue and image decoder in one static
-archive, linked into both GUI builds. -/
+/-- The native view's window, view, keys, text input, queue, clock and image decoder in one
+static archive, linked into both GUI builds. -/
 target ideil_native_a pkg : System.FilePath := do
-  let os := #[← ideil_native_queue_o.fetch, ← ideil_native_window_o.fetch,
-    ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_mark_o.fetch,
-    ← ideil_native_text_o.fetch, ← ideil_native_doc_o.fetch, ← ideil_native_answers_o.fetch,
-    ← ideil_native_image_o.fetch, ← ideil_native_commit_o.fetch]
+  let os := #[← ideil_native_queue_o.fetch, ← ideil_native_clock_o.fetch,
+    ← ideil_native_window_o.fetch, ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch,
+    ← ideil_native_mark_o.fetch, ← ideil_native_text_o.fetch, ← ideil_native_doc_o.fetch,
+    ← ideil_native_answers_o.fetch, ← ideil_native_image_o.fetch, ← ideil_native_commit_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_native.a") os
 
 /-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
@@ -685,12 +697,12 @@ is not a default target, because it must have macOS. -/
 lean_exe «ideil-native-test» where
   root := `LeanTests.NativeView
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
-    ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
-    ideil_native_mark_o, ideil_native_commit_o, ideil_native_text_o, ideil_native_doc_o,
-    ideil_native_answers_o, ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o,
-    ideil_native_inject_ime_o, ideil_native_inject_doc_o, ideil_native_activewatch_o,
-    ideil_native_alone_o,
-    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
+    ideil_native_queue_o, ideil_native_clock_o, ideil_native_window_o, ideil_native_view_o,
+    ideil_native_keys_o, ideil_native_mark_o, ideil_native_commit_o, ideil_native_text_o,
+    ideil_native_doc_o, ideil_native_answers_o, ideil_native_lean_o, ideil_native_image_o,
+    ideil_native_inject_o, ideil_native_inject_ime_o, ideil_native_inject_doc_o,
+    ideil_native_activewatch_o, ideil_native_alone_o,
+    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o, ideil_gui_refresh_o, ideil_gui_refreshtest_o]
   moreLinkArgs := run_io nativeLinkArgs
 
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that

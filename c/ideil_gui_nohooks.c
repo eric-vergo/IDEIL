@@ -2,9 +2,10 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The product's stand-ins for the GUI's C test objects (lakefile.lean's ideil_gui_hooks_a: in-process input,
  * background and watched instances, the scripted GUI's page queries and queue flood, the size probe, whether a
- * step script runs), so that IDEiL.app links none of them: each does nothing, and reads no environment variable. The
- * shared code calls them as in the test build (c/ideil_gui_nwin.m, c/ideil_gui_ninput.m, c/ideil_gui_menu.m,
- * c/ideil_gui_frame.c, IdeilGui.Native). C: they replace C and Objective-C entry points. */
+ * step script runs, the display link's armed wait), so that IDEiL.app links none of them: each does nothing,
+ * and reads no environment variable. The shared code calls them as in the test build (c/ideil_gui_nwin.m,
+ * c/ideil_gui_ninput.m, c/ideil_gui_menu.m, c/ideil_gui_frame.c, c/ideil_gui_refresh.c, IdeilGui.Native).
+ * C: they replace C and Objective-C entry points. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 /* No injected input: no follower thread (c/ideil_gui_inject.m) */
@@ -15,6 +16,8 @@ void ideil_gui_wheel_inject_start(void) {}
 int ideil_gui_background(void) { return 0; }
 /* No size probe (c/ideil_gui_inject3.m). */
 void ideil_gui_live_mark(void) {}
+/* No wait inside a tick (c/ideil_gui_refreshtest.c): the refreshes run as they come. */
+void ideil_gui_pace_between(void) {}
 /* No step script (c/ideil_gui_testhooks.c). */
 int ideil_gui_scripted(void) { return 0; }
 /* No page queries (c/ideil_gui_webtest.m): the product runs no script that asks them. */

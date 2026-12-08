@@ -48,6 +48,15 @@ change what a tick rests on in ways the editor is not told about, with the real 
   from an `elab` command, beside a theorem from `macro_rules` (`∅` at the line of the command,
   the counts of the status bar). A file whose declarations are all judged (a recursive
   definition, whose compiled copy is not exported) keeps the double tick.
+* **Lake's artifact cache.** A module that the project's build takes from the cache has no
+  `.olean` in the build folder: the tab is checked from the files that Lake names in the cache
+  and gets the double tick; the module built anew elsewhere and taken from the cache again leaves
+  the files that were read as they were, and the tab leaves the double tick and shows the error.
+  A second file of such a project, shown after the first was checked, starts from its own answer
+  of Lake: no error flash, no restart, and the double tick.
+* **A project module named under a toolchain library's name.** A module of the project under
+  `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
+  imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
 
 Each test starts the real `ideil` under the pty harness. Python because the tests drive the app from
 outside as a black box through a pseudo-terminal (harness_py.py) and run the toolchain's `lake`
@@ -681,6 +690,228 @@ class VerdictGroundTest(unittest.TestCase):
     def test_import_missing_then_built_embedded(self):
         """The embedded engine, in the editor's own process."""
         self.import_missing_then_built("embedded")
+
+    def project_module_under_a_toolchain_root(self, engine, root):
+        """A project whose own module is named under `root`, the first name of a toolchain library
+        or of a package Mathlib depends on (`Lean`, `LeanSearchClient`): `Main.lean` imports it
+        and proves `localProbeN = 1`. `Main.lean` in front with the double tick; the module
+        changed and rebuilt outside the editor, so that Lake rejects the proof: within the bound of
+        an import rebuilt outside (its 2 s question, plus the check) the tab leaves the double tick
+        by itself and shows the error, and no reading of the tab row on the way has the double
+        tick once the bound has passed."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "probe"\ndefaultTargets = ["Probe"]\n[[lean_lib]]\n'
+                   'name = "Probe"\nroots = ["%s.LocalProbe", "Main"]\n' % root)
+        self.write(os.path.join(root, "LocalProbe.lean"), "def localProbeN : Nat := 1\n")
+        main = self.write("Main.lean",
+                          "import %s.LocalProbe\ntheorem probeChecked : localProbeN = 1 := rfl\n" % root)
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([main, other], env={"IDEIL_ENGINE": engine})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        self.write(os.path.join(root, "LocalProbe.lean"), "def localProbeN : Nat := 2\n")
+        self.assertNotEqual(self.build(), 0, "Lake rejects the proof once the module is rebuilt")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, ["Main.lean"])[0] or ""
+            if re.match(r"⊗\d", mark):
+                break
+            if time.time() - t0 > 8.0:
+                self.assertNotEqual(mark, "✓✓", "the double tick stays after Lake rejected the proof "
+                                    "its module was rebuilt for: " + app.row(0).rstrip())
+            time.sleep(0.05)
+        self.assertRegex(marks(app, ["Main.lean"])[0] or "", r"⊗\d",
+                         "the rebuilt module's error never showed: " + app.row(0).rstrip())
+        sys.stderr.write("a rebuilt module under %s was noticed in %.2f s\n" % (root, time.time() - t0))
+
+    def test_project_module_under_a_toolchain_root_rebuilt_supervised(self):
+        """The supervised engine; the module under `Lean`."""
+        self.project_module_under_a_toolchain_root("supervised", "Lean")
+
+    def test_project_module_under_a_toolchain_root_rebuilt_embedded(self):
+        """The embedded engine; the module under `LeanSearchClient`."""
+        self.project_module_under_a_toolchain_root("embedded", "LeanSearchClient")
+
+    def module_private_part_rebuilt(self, engine):
+        """A `module` file `A.lean` whose public definition `f` keeps its body out of the exported
+        `.olean` (no `@[expose]`); `Main.lean`, a plain file, imports it and proves `f = 1` by
+        `rfl`, which reads the body from `A.olean.private`. `Main.lean` in front with the double
+        tick; `f` changed and `A` rebuilt outside the editor, then every build product of `A`
+        whose bytes did not change given back its old time, as a build that leaves an identical
+        output file alone does: only the private part and the compiled code differ, and the
+        exported `.olean` keeps its time and size. Within the bound of an import rebuilt outside
+        the tab leaves the double tick by itself and shows the error."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "modp"\ndefaultTargets = ["Modp"]\n[[lean_lib]]\n'
+                   'name = "Modp"\nroots = ["A", "Main"]\n')
+        self.write("A.lean", "module\n\npublic def f : Nat := 1\n")
+        main = self.write("Main.lean", "import A\n\ntheorem fb : f = 1 := rfl\n")
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        lib = os.path.join(self.proj, ".lake", "build", "lib", "lean")
+        parts = sorted(n for n in os.listdir(lib) if n.startswith("A.") and not n.endswith(".hash")
+                       and not n.endswith(".trace") and not n.startswith("A.ilean"))
+        self.assertIn("A.olean.private", parts, "Lake wrote no private part for a `module` file")
+        before = {}
+        for n in parts:
+            with open(os.path.join(lib, n), "rb") as f:
+                before[n] = (f.read(), os.stat(os.path.join(lib, n)).st_mtime_ns)
+        app = self.start([main, other], env={"IDEIL_ENGINE": engine})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        self.write("A.lean", "module\n\npublic def f : Nat := 2\n")
+        self.assertEqual(self.build("A"), 0)
+        kept = []
+        for n, (data, mtime) in before.items():
+            path = os.path.join(lib, n)
+            with open(path, "rb") as f:
+                if f.read() == data:
+                    os.utime(path, ns=(mtime, mtime))
+                    kept.append(n)
+        self.assertIn("A.olean", kept, "the exported part changed with a private body: the case "
+                      "this test sets up does not arise")
+        self.assertNotIn("A.olean.private", kept, "the private part did not change")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, ["Main.lean"])[0] or ""
+            if re.match(r"⊗\d", mark):
+                break
+            if time.time() - t0 > 8.0:
+                self.assertNotEqual(mark, "✓✓", "the double tick stays on a private part rebuilt "
+                                    "outside the editor: " + app.row(0).rstrip())
+            time.sleep(0.05)
+        self.assertRegex(marks(app, ["Main.lean"])[0] or "", r"⊗\d",
+                         "the rebuilt private part's error never showed: " + app.row(0).rstrip())
+        sys.stderr.write("a rebuilt private part (%s kept) was noticed in %.2f s\n"
+                         % (", ".join(kept), time.time() - t0))
+
+    def test_module_private_part_rebuilt_supervised(self):
+        """The supervised engine."""
+        self.module_private_part_rebuilt("supervised")
+
+    def test_module_private_part_rebuilt_embedded(self):
+        """The embedded engine."""
+        self.module_private_part_rebuilt("embedded")
+
+    def artifact_cache(self, engine):
+        """A project with Lake's artifact cache on (`enableArtifactCache`, the cache in a scratch
+        folder named by `LAKE_CACHE_DIR`): `A.lean`, a `module` file, built in a first checkout
+        (`seed`) fills the cache, and the project's own build takes `A` from it, so its build folder
+        holds no `.olean` of `A` and `lake setup-file` names the files in the cache. `Main.lean`
+        imports `A` and proves `f = 1`: it is checked from the cache's files and gets the double
+        tick. Then `f` is changed and built in the seed, and the project's build takes the new `A`
+        from the cache: the files the check read stay as they were, Lake's record of the build of
+        `A` changes, and the tab leaves the double tick by itself and shows the error."""
+        cache = os.path.join(self.tmp, "cache")
+        seed = os.path.join(self.tmp, "seed")
+        env = dict(os.environ, LAKE_CACHE_DIR=cache, GIT_ALLOW_PROTOCOL="file")
+        lakefile = ('name = "modp"\ndefaultTargets = ["Modp"]\nenableArtifactCache = true\n'
+                    '[[lean_lib]]\nname = "Modp"\nroots = ["A", "Main"]\n')
+        for root in (seed, self.proj):
+            self.write("lean-toolchain", TOOLCHAIN, root=root)
+            self.write("lakefile.toml", lakefile, root=root)
+            self.write("A.lean", "module\n\npublic def f : Nat := 1\n", root=root)
+            self.write("Main.lean", "import A\n\ntheorem fb : f = 1 := rfl\n", root=root)
+
+        def build(root, *targets):
+            """The toolchain's `lake build` of `targets` in `root`, with the scratch cache."""
+            r = subprocess.run([self.lake, "build"] + list(targets), cwd=root, env=env,
+                               capture_output=True, text=True, timeout=600)
+            return r.returncode
+
+        self.assertEqual(build(seed), 0)
+        self.assertEqual(build(self.proj), 0)
+        lib = os.path.join(self.proj, ".lake", "build", "lib", "lean")
+        self.assertFalse(os.path.exists(os.path.join(lib, "A.olean")),
+                         "the project's build did not take A from the cache: the case does not arise")
+        main = os.path.join(self.proj, "Main.lean")
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.start([main, other], env={"IDEIL_ENGINE": engine, "LAKE_CACHE_DIR": cache,
+                                      "GIT_ALLOW_PROTOCOL": "file"})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        for root in (seed, self.proj):
+            self.write("A.lean", "module\n\npublic def f : Nat := 2\n", root=root)
+        # (only `A`: `Main` no longer builds)
+        self.assertEqual(build(seed, "A"), 0)
+        self.assertEqual(build(self.proj, "A"), 0)
+        self.assertFalse(os.path.exists(os.path.join(lib, "A.olean")),
+                         "the project's build did not take the new A from the cache")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, ["Main.lean"])[0] or ""
+            if re.match(r"⊗\d", mark):
+                break
+            if time.time() - t0 > 8.0:
+                self.assertNotEqual(mark, "✓✓", "the double tick stays on a module rebuilt into "
+                                    "Lake's artifact cache: " + app.row(0).rstrip())
+            time.sleep(0.05)
+        self.assertRegex(marks(app, ["Main.lean"])[0] or "", r"⊗\d",
+                         "the rebuilt module's error never showed: " + app.row(0).rstrip())
+        sys.stderr.write("a module rebuilt into the artifact cache was noticed in %.2f s\n"
+                         % (time.time() - t0))
+
+    def artifact_cache_second_file(self, engine):
+        """A project with Lake's artifact cache on, whose build takes `A` from the cache (as in
+        `artifact_cache`), and two files that import `A`, `Main.lean` and `Main2.lean`. Once
+        `Main.lean` holds the double tick, `Main2.lean` is shown: its engine starts from its own
+        answer of Lake (the project's record names no files of the cache, so it gives no quick
+        start), so no reading of the screen in 40 s shows an error count on it, an error of the
+        import or a restart message, and it gets the double tick."""
+        cache = os.path.join(self.tmp, "cache")
+        seed = os.path.join(self.tmp, "seed")
+        env = dict(os.environ, LAKE_CACHE_DIR=cache, GIT_ALLOW_PROTOCOL="file")
+        lakefile = ('name = "modp"\ndefaultTargets = ["Modp"]\nenableArtifactCache = true\n'
+                    '[[lean_lib]]\nname = "Modp"\nroots = ["A", "Main", "Main2"]\n')
+        for root in (seed, self.proj):
+            self.write("lean-toolchain", TOOLCHAIN, root=root)
+            self.write("lakefile.toml", lakefile, root=root)
+            self.write("A.lean", "module\n\npublic def f : Nat := 1\n", root=root)
+            for n in ("Main", "Main2"):
+                self.write(n + ".lean", "import A\n\ntheorem %s_fb : f = 1 := rfl\n" % n,
+                           root=root)
+        for root in (seed, self.proj):
+            r = subprocess.run([self.lake, "build"], cwd=root, env=env, capture_output=True,
+                               text=True, timeout=600)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.proj, ".lake", "build", "lib", "lean",
+                                                     "A.olean")),
+                         "the project's build did not take A from the cache: the case does not arise")
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.start([os.path.join(self.proj, "Main.lean"),
+                          os.path.join(self.proj, "Main2.lean"), other],
+                         env={"IDEIL_ENGINE": engine, "LAKE_CACHE_DIR": cache,
+                              "GIT_ALLOW_PROTOCOL": "file"})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        t0, ticked = time.time(), None
+        while time.time() - t0 < 40:
+            m = marks(app, ["Main2.lean"])[0] or ""
+            screen = app.text()
+            self.assertFalse(re.match(r"⊗\d", m), "an error count on the second file: "
+                             + app.row(0).rstrip())
+            for bad in ("engine restarted", "unknown module", "object file"):
+                self.assertNotIn(bad, screen, "the second file's engine: " + bad)
+            if m == "✓✓" and ticked is None:
+                ticked = time.time() - t0
+            time.sleep(0.02)
+        self.assertIsNotNone(ticked, "the second file never got the double tick: "
+                             + app.row(0).rstrip())
+        sys.stderr.write("the second file of a cached project got its tick in %.2f s\n" % ticked)
+
+    def test_artifact_cache_second_file_supervised(self):
+        """The supervised engine."""
+        self.artifact_cache_second_file("supervised")
+
+    def test_artifact_cache_second_file_embedded(self):
+        """The embedded engine."""
+        self.artifact_cache_second_file("embedded")
+
+    def test_artifact_cache_supervised(self):
+        """The supervised engine."""
+        self.artifact_cache("supervised")
+
+    def test_artifact_cache_embedded(self):
+        """The embedded engine."""
+        self.artifact_cache("embedded")
 
     def test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab(self):
         """`First.lean` is edited and saved, and its worker is stopped (not killed) while its re-check

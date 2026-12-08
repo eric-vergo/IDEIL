@@ -238,19 +238,47 @@ without the event poll, which is the first call of the next step. It flushes and
 the frame through the drawing interface ({file}`c/ideil_r.h`: {cfun}`ideil_r_flush`,
 {cfun}`ideil_r_present`), and then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
 
-Frames that follow each other end on a grid with one refresh interval between them. The interval is
-the refresh rate of the display on which the window is, from `NSScreen`. It is 120 Hz on a 120 Hz or
-ProMotion display, and 60 on a 60 Hz display. IDEiL asks again on the first frame half a second
-after the last query. Thus a window moved to a different display takes the rate of that display.
-`IDEIL_GUI_REFRESH=<hz>` fixes it for tests.
+Frames that follow each other are one refresh of the display apart. The loop decides if a frame
+is necessary ({name}`IdeilGui.tickPlan`). The pace only gives the clock.
 
-The wait is a one-shot kqueue timer marked critical, which the kernel does not coalesce. A plain
-sleep woke more than a millisecond late in an app that is not frontmost. This is sufficient to miss
-a refresh at 120 Hz. A frame that took longer than its slot waits for the next slot.
+The clock is a display link ({file}`c/ideil_gui_link.m`): the `CADisplayLink` of the view of the
+window. It follows the window to a different display, and it ticks at the rate of that display. On
+a ProMotion display, the rate is the top rate. A window that is on no screen (a background
+instance) uses the link of the main display. The link runs on a thread of its own, because the main
+thread runs no run loop between the jobs of the Lean thread. Each tick gives the time of a refresh
+to {file}`c/ideil_gui_refresh.c`, and goes into the kqueue of the pace. After the present, the wait
+stops at the first refresh after it. Thus each frame is presented one time in a refresh at most.
+When a tick came in the last four refreshes, the wait is a critical kqueue timer at the time of the
+next refresh, from the time of that tick. This wakes the main thread directly. Else the wait stops
+at the next tick. If neither comes in one and a half refresh intervals, the wait stops. A tick for
+which no frame waited in the last two refreshes stops the link. The next wait starts it again. Thus
+an idle window gets no ticks.
 
-After a pause, the grid starts again at the next frame, which thus never waits. Thus a moving view
-(a scroll, a drag, a fade) draws at the rate of the display, and a still view draws nothing. The
-split of the call also lets the frame trace stamp the end of the work of the frame and the present.
+The tick and the wait are on two threads. The tick sets its stop flag before it reads the count of
+the waits again. The wait sets that count before it reads the stop flag. Thus, when a wait comes
+while a tick stops the link, one of the two sees the other. The tick lets the link continue, or the
+wait starts it again.
+
+The numbers of these rules are Lean data ({api}`IdeilGui.Pace`, {name}`IdeilGui.Pace.Rules`): the
+two refreshes (`pause`), the four refreshes (`window`) and the one and a half refreshes
+(`capPermille`, 1500 thousandths). {name IdeilGui.Native.rlPaceLink}`rlPaceLink` gives them to the C
+before the link starts. The C only applies them.
+
+The link and its thread stay until the process stops, because the process stops with its window.
+When the window closes, the next tick stops the link and writes no trace line. No wait starts the
+link again.
+
+One switch selects the clock. {api}`IdeilGui.Native` starts the link one time, after the window
+opens ({name IdeilGui.Native.rlPaceLink}`rlPaceLink`). With `IDEIL_GUI_PACE=timer`, or when there
+is no display link, the pace is a timer on the same kqueue. The timer puts the ends of frames on a
+grid with one refresh interval between them. The interval comes from the refresh rate of the display
+on which the window is (`NSScreen`). After a pause, the grid starts again at the next frame, which
+thus does not wait. The timer is a one-shot kqueue timer marked critical, which the kernel does not
+coalesce. `IDEIL_GUI_REFRESH=<hz>` sets a fixed rate for the timer and for the link.
+
+Thus a moving view (a scroll, a drag, a fade) draws at the rate of the display, and a still view
+draws nothing. The split of the call also lets the frame trace stamp the end of the work of the
+frame and the present.
 
 With `IDEIL_GUI_TRACE=1`, each drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`).
 The line holds these items:
@@ -272,8 +300,14 @@ out. Thus a trace counts the wakes of the loop while it draws nothing.
 
 The C side writes an `ftc` line. It holds the end of the work, the present, the poll of the step and
 the poll before it. It also holds the arrival of the first input of the frame at the native view
-(the time of the event itself), and the pace. It also writes an `fwh` line for each scroll event. C
-and Lean read the same monotonic clock.
+(the time of the event itself), the pace, and the refresh of the display link at which the wait
+stopped (`k`). It also writes an `fwh` line for each scroll event, and an `ftk` line for each tick
+of the display link. The Lean side writes an `ft-pace` line one time: it tells if the link or the
+timer paces the frames. C and Lean read the same monotonic clock. The times of AppKit's events and
+of the ticks are on the uptime clock, which stops while the computer sleeps.
+{file}`c/ideil_native_clock.c` adds the difference between the two clocks. It reads the difference
+between two reads of the uptime clock, and keeps the try with the shortest gap of four. Thus a
+thread that stops between two reads does not move a stamp.
 
 {file}`scripts/trace-stats.py` changes such a log into the figures that the Feel gates read. These
 are frame rates, input to swap, scroll distances and the movement of the layout during a resize.
@@ -527,7 +561,8 @@ The design note is {file}`docs/design/native-view.md`.
 
   {file}`c/ideil_gui_nwin.m` and {file}`c/ideil_gui_ninput.m` give the window, the keys, the
   mouse, the clipboard and the pointer to the bindings of {api}`IdeilGui.Native`, and the Metal
-  archive is the drawing backend. The pace is a kqueue timer, with the refresh rate from `NSScreen`.
+  archive is the drawing backend. The pace is the display link of the view
+  ({file}`c/ideil_gui_link.m`), or a kqueue timer with the refresh rate from `NSScreen`.
 
 # Marked Text
 %%%

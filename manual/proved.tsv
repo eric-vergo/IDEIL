@@ -109,7 +109,7 @@ Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	vali
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	valid_insertNewline
 Ideil.Project.BlueprintAnchors	IdeilProofs.Project.BlueprintAnchors	Source links of blueprint pages	sourceRelOk_join
 Ideil.Project.ConfigDir	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
-Ideil.Project.ConfigDir	IdeilProofs.Project.Recovery	Recovery copy places	root_some
+Ideil.Project.ConfigDir	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Project.Git	IdeilProofs.Project.Git	Git calls	guardedArgs_bad_filter
@@ -122,8 +122,8 @@ Ideil.Project.Ignore	IdeilProofs.Project.Ignore	Glob matching of `.gitignore` na
 Ideil.Project.OwnSource	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	relOk_join
 Ideil.Project.OwnSource	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
 Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dirFrom_eq_some_iff
+Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	fileName_one_component
-Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	root_some
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	encodeSegment_wellEncoded
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath_no_dotdot
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath_nul
@@ -141,7 +141,7 @@ Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	w
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	parseToolchain_no_dot
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	toolchainDir_one_component
 Ideil.Rt.IO	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
-Ideil.Rt.IO	IdeilProofs.Project.Recovery	Recovery copy places	root_some
+Ideil.Rt.IO	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
@@ -150,10 +150,12 @@ Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeCh
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_safe
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	translate_zero
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid
-Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives for the input method	push?_none_due
-Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives for the input method	push?_unchanged
+Ideil.UI.Chrome	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
 Ideil.UI.Diff	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.Draw.Frame	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_empty
+Ideil.UI.EngineReport	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
+Ideil.UI.EngineReport	IdeilProofs.UI.State.TabCheck	The double tick of a tab	engine_of_finishedAt
+Ideil.UI.EngineReport	IdeilProofs.UI.State.TabCheck	The double tick of a tab	notFollowed_engine
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_columns
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_gutter
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_text_disjoint
@@ -178,9 +180,23 @@ Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string es
 Ideil.UI.RunDisk	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_done
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_start
+Ideil.UI.State.Access	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The scroll position of the editor	scrollByPt_normal
+Ideil.UI.State.Access	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
+Ideil.UI.State.Access	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
 Ideil.UI.State.Doc	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
+Ideil.UI.State.Doc	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
+Ideil.UI.State.Doc	IdeilProofs.UI.State.TabCheck	The double tick of a tab	tabCheck?_passed
+Ideil.UI.State.Doc	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
+Ideil.UI.State.Doc	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
+Ideil.UI.State.Groups	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
+Ideil.UI.State.Groups	IdeilProofs.UI.State.TabCheck	The double tick of a tab	follows_of_ready
+Ideil.UI.State.Groups	IdeilProofs.UI.State.TabCheck	The double tick of a tab	tabCheck?_passed
+Ideil.UI.State.Groups	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
+Ideil.UI.State.Groups	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
 Ideil.UI.State.Layout	IdeilProofs.UI.State.Layout	The scroll position of the editor	scrollByPt_normal
+Ideil.UI.State.TabCheck	IdeilProofs.UI.State.TabCheck	The double tick of a tab	tabCheck?_passed
+Ideil.UI.Theme	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_fixed
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_keeps_pins
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_pinned
@@ -204,6 +220,8 @@ Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	mode_product_ne_
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	permits_unchecked
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	remembers_iff
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	runsFolderCode_iff
+Ideil.UI.View.StatusBar	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
+Ideil.UI.View.StatusBar	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The gate of the web tabs	admit_allow_recent
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The gate of the web tabs	admit_opens_bounded
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The gate of the web tabs	admit_uses_press
@@ -242,12 +260,6 @@ IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	va
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	valid_of_runGet
 IdeilGui.CacheState	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_gen_lt
 IdeilGui.CacheState	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_layers
-IdeilGui.Compose	IdeilProofs.Gui.Compose	The input method's messages	decode_marked
-IdeilGui.Compose	IdeilProofs.Gui.Compose	The input method's messages	decode_plain
-IdeilGui.Compose	IdeilProofs.Gui.Compose	The input method's messages	decode_replace
-IdeilGui.Compose	IdeilProofs.Gui.Compose	The input method's messages	decode_taken
-IdeilGui.Keys	IdeilProofs.Gui.Compose	The input method's messages	decode_plain
-IdeilGui.Keys	IdeilProofs.Gui.Compose	The input method's messages	decode_replace
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_charWord
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_keyWord
 IdeilGui.Lower	IdeilProofs.Gui.Caches	The generation of the caches' view	valid_of_change

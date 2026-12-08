@@ -25,11 +25,17 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
   the end of the frame call, and the arrival of the first input of the frame at the native view.
 * `fwh` for each scroll event of the native view (`c/ideil_native_queue.c`), with the phase of the
   scroll event (`ph`) at the end;
+* `ftk` for each tick of the display link (`c/ideil_gui_link.m`): the time of the refresh and its
+  period. The `k` of an `ftc` line is the refresh at which the wait of the pace after the frame
+  ended (`0`: the timer paces, or the wait timed out);
 * `ft-clock` one time;
 * `fcr` for each commit that the native view refuses (`c/ideil_native_text.c`), with the time
   `t`, the UTF-16 units `u` of the text, the code points `k` it would erase, and the reason `why`
   (`convert`, `filter` or `room`). The view also beeps for it. `scripts/trace-stats.py` does not
   read it.
+
+The Lean side also adds `ft-pace` one time: `src=link` when the display link paces the frames,
+`src=timer` when the timer of `c/ideil_gui_pace.c` does.
 
 `scripts/trace-stats.py` changes a trace into the figures of the parity metrics: frame rates,
 input to swap, scroll distances, and the layout stability of the resize.
@@ -294,5 +300,10 @@ def liveStamp : IO Nat := if liveOn then IO.monoNanosNow else pure 0
 line when it opened the window. The two are usually a few milliseconds apart at most. -/
 def clockLine : IO Unit := do
   if mainOn then IO.eprintln s!"ft-clock v=1 src=lean t={← IO.monoNanosNow}"
+
+/-- The pace line, one time after the window opened: `ft-pace v=1 src=link` when the display link
+paces the frames, `src=timer` when the timer does. -/
+def paceLine (link : Bool) : IO Unit := do
+  if mainOn then IO.eprintln s!"ft-pace v=1 src={if link then "link" else "timer"}"
 
 end IdeilGui.FrameTrace

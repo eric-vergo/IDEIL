@@ -7,6 +7,7 @@ import IdeilGui.Compose
 import IdeilGui.Mouse
 import IdeilGui.NativeView
 import LeanTests.Support.Check
+import LeanTests.LinkPace
 
 /-!
 # The native view, driven through AppKit (`ideil-native-test`)
@@ -65,8 +66,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close
    request, and a subview over the view that takes its own clicks, as a web view's host does;
-5. the arrival stamps: each event's time lies between its post and the poll that drained it; the
-   time from arrival to the poll is printed (`docs/measurements/native-view.md`);
+5. the arrival stamps: the uptime clock of AppKit's event times turns into the trace clock within
+   1 µs; each event's time lies between its post and the poll that drained it; the time from
+   arrival to the poll is printed (`docs/measurements/native-view.md`);
 6. images: ImageIO's decoder gives, for each test image of the repository, the size and the
    fingerprint of the RGBA bytes that stb_image (the decoder IDEiL's images were checked against)
    gives for it; the JPEGs give their known mid-grey; it refuses an image whose header names more
@@ -78,6 +80,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    before it started (at the process start, before Lean's `main`). The program also prints the
    count of AppKit's own front requests that the background instance dropped (`frontAsks`), and
    `tests/gui/native_view.sh` fails the run when the system log shows a front request of its pid.
+8. the display link's refreshes, driven without a link (`LeanTests/LinkPace.lean`): the pause,
+   a frame's wait between a tick's decision to stop and its stop flag, the phase, the cap of a wait,
+   the close.
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -872,6 +877,20 @@ def stamps (ck : String → Bool → String → IO Unit) (n : Nat) : IO (Array N
     s!"{bad.toList.take 3}"
   return lat
 
+/-- The clock of the arrival stamps: `n` times of the uptime clock turned into the trace clock,
+each read between two reads of the trace clock, lie between them within 1 µs. A conversion that
+reads the two clocks once each, one after the other, is off by the time its thread stops between
+the reads, which is sometimes several µs. -/
+def clock (ck : String → Bool → String → IO Unit) (n : Nat) : IO Unit := do
+  let mut bad : Array String := #[]
+  for _ in [0:n] do
+    let t0 ← IO.monoNanosNow
+    let a := (← NativeView.uptimeOnTrace).toNat
+    let t1 ← IO.monoNanosNow
+    if a + 1000 < t0 || a > t1 + 1000 then bad := bad.push s!"{t0} {a} {t1}"
+  ck s!"clock: {n} uptime times on the trace clock between the reads around them"
+    bad.isEmpty s!"{bad.size}: {bad.toList.take 3}"
+
 /-- The 64-bit FNV-1a hash of `b`: the fingerprint of a decoded image's bytes. -/
 def fnv (b : ByteArray) : UInt64 :=
   b.foldl (fun h x => (h ^^^ x.toUInt64) * 0x100000001b3) 0xcbf29ce484222325
@@ -954,6 +973,7 @@ def main : IO UInt32 := do
   commits ck
   mouse ck st.scalePct
   window ck
+  clock ck 200000
   let lat ← stamps ck 200
   let sorted := lat.qsort (· < ·)
   let pct (q : Nat) : Nat := sorted[(sorted.size - 1) * q / 100]!
@@ -962,7 +982,8 @@ def main : IO UInt32 := do
   images ck
   ck "focus: the test program stayed behind for the whole run" ((← activations) == 0) ""
   IO.println s!"front requests of AppKit's own dropped before the window server: {← frontAsks}"
+  LinkPaceTest.run ck
   IdeilGui.NativeView.close
   let res ← r.get
-  IO.println s!"native view: {res.passed} passed, {res.failed} failed"
+  IO.println s!"native view: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

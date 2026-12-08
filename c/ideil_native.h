@@ -31,20 +31,20 @@ void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw); int i
 /* c/ideil_native_text.c: committed text with its erase message, the hold while a key is with the input method,
  * a refused commit counted and traced. */
 int ideil_native_put(const uint32_t *w, size_t n);
-void ideil_native_hold(int k);
-void ideil_native_refuse(size_t u, unsigned k, const char *why);
+void ideil_native_hold(int k); void ideil_native_refuse(size_t u, unsigned k, const char *why);
 void ideil_native_release(uint32_t first, int late);
 size_t ideil_native_kept(const uint32_t *cps, size_t n, uint32_t mods);
 size_t ideil_native_breaks(const uint32_t *cps, size_t n, uint32_t mods);
 int ideil_native_text(const uint32_t *cps, size_t n, unsigned k, uint32_t mods, int brk, double ts);
+/* c/ideil_native_clock.c: an uptime clock time on the trace clock (any thread). */
+uint64_t ideil_native_trace_ns(double s);
 /* c/ideil_native_window.m: the window (one at a time), its state, the event poll. */
 int ideil_native_window_open(int w, int h, const char *title, int hidden);
 void *ideil_native_window(void);
 int ideil_native_hidden(void);
 void ideil_native_pump(void);
 void ideil_native_state(uint32_t out[8]);
-void ideil_native_close(void);
-void ideil_native_resize(int w, int h, int keep_min);
+void ideil_native_close(void); void ideil_native_resize(int w, int h, int keep_min);
 /* c/ideil_native_view.m: the hooks a drawing backend and the GUI set (NULL: none), the view's size, a host view. */
 void ideil_native_set_layer_maker(void *(*make)(void));
 void ideil_native_set_resized(void (*fn)(void));

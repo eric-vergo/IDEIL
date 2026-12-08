@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.DocsUrl-defs"
 
 {apiDecl Ideil.UI.DocsUrl.moduleOfName?}
 
+{apiDecl Ideil.UI.DocsUrl.moduleOfBuildProduct?}
+
 {apiDecl Ideil.UI.DocsUrl.urlOf}
 
 {apiDecl Ideil.UI.DocsUrl.docsUrl?}

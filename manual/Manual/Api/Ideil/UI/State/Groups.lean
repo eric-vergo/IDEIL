@@ -21,6 +21,12 @@ shortTitle := "UI.State.Groups"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Chrome"}[The double tick beside a declaration]:
+`declMark_proved`; {ref "proved-IdeilProofs.UI.State.TabCheck"}[The double tick of a tab]:
+`follows_of_ready`, `tabCheck?_passed`;
+{ref "proved-IdeilProofs.UI.View.StatusBar"}[The tick of the status bar's check item]:
+`checkForm_asIs_partlyJudged`, `checkForm_asIs_tick`
+
 {apiModule Ideil.UI.State.Groups}
 
 # Definitions

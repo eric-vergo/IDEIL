@@ -125,7 +125,7 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
                    symbols := if r.kind == .symbols then some (r.id, #[]) else none,
                    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }]
   if loc.noEngineShown then return nav
-  br.loc.set { loc with noEngineShown := true }
+  br.loc.set { loc with noEngineShown := true, recheckWhy := "", recheckWhySent := some "" }
   -- an untitled tab gets its engine once saved
   let why := if loc.restricted then "restricted"
     else if loc.noToolchain.isSome then "no toolchain"
@@ -141,6 +141,7 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
              engineRefusals := some #[],
              checkLabel := some "check: -", diagnostics := some #[],
              engineRun := some (if loc.restricted then .restricted else .none),
+             recheckWhy := some "",
              checkRun := some .none,
              goalsText := some #[note],
              goals := some ({ note? := some note }, s.buf.cur) }] ++ nav
@@ -387,17 +388,26 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
 
 /-! ### The inputs of a check
 
-A document shows as checked only when two conditions are true:
+A document shows as checked only when these conditions are true:
 
 * its engine confirms that the build products that its check imported are the ones on disk
   (`Engine.inputs`);
-* the settings of the project are the ones that the engine was created for (`settingsToken`).
+* the settings of the project are the ones that the engine was created for (`settingsToken`);
+* IDEiL watches every input of the check: the engine listed every build product that the check
+  imported, and the scan of the settings was complete. Else the finished check is
+  `EngineRun.uncovered` with the reason (`Local.inputsGap?`, `Guard.settingsGapOf`).
 
-The bridge asks the active engine one time in each op epoch before it reports `EngineRun.ready`,
-then every `Config.inputsPollMs`. It asks each engine immediately when a build ends. The kept
-engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its
-engine is asked when its tab is shown. Each round also compares the settings of the project of each
-engine.
+The bridge asks the active engine about every input one time in each op epoch before it reports
+`EngineRun.ready`. After that it asks about two parts of the inputs on two intervals
+(`Engine.InputsScope`): the part `own` (the workspace's own build products and those of its
+dependencies outside `.lake/packages`) and the part `packages` (the build products under
+`.lake/packages`), each every `inputsIntervalMs` of the measured time of its own rounds, so that it
+takes at most one part in `Config.inputsCoreShare` of one core up to `Config.inputsCeilingMs`. The
+part `own` of most workspaces stays at `Config.inputsPollMs`. It asks about every input at once
+when a build ends, when the window comes back to the front, after a save and when the settings of
+a project change (`askInputs`). The kept engines of the other tabs are asked only when a build ends.
+Such a tab shows no positive mark, and its engine is asked when its tab is shown. Each round also
+compares the settings of the project of each engine.
 
 An answer of `changed` restarts the engine of the active document. It takes back what the engine of
 a hidden document said (`Guard.qualify`), with a restart for when its tab is shown. Changed settings
@@ -445,6 +455,14 @@ def noEngineWhy : String := "no engine was kept for the file its path leads to"
 list what it imported. -/
 def builtWhy : String := "the project was built since this file was checked"
 
+/-- Why a finished check of one of IDEiL's own engines is not confirmed as current when the engine
+lists nothing that the check imported (`Engine.InputsState.untracked`). -/
+def noListWhy : String := "its engine listed no imports"
+
+/-- The tag of the engine item for a finished check of which IDEiL cannot watch every input
+(`EngineRun.uncovered`, `why`). -/
+def uncoveredTag (why : String) : String := s!" [not confirmed: {why}]"
+
 /-- Why the check of a hidden document is not confirmed now after `i`, the answer of its engine
 about its inputs. `afterBuild` means that the round followed a build. `tracks` means that the engine
 lists its imports. The result also tells if its engine restarts when the tab is shown. The value
@@ -453,7 +471,7 @@ def unconfirmedWhy (i : Engine.InputsState) (afterBuild tracks : Bool) :
     Option (String × Bool) :=
   match i with
   | .changed what => some (s!"{what} was rebuilt since this file was checked", true)
-  | .unchanged _ => none
+  | .unchanged _ | .incomplete _ => none
   | .untracked =>
     if afterBuild then some (builtWhy, true)
     else if tracks then some ("its engine has not reported a finished check", false)
@@ -468,10 +486,22 @@ structure InputsAsk where
   front : Bool
   /-- The op epoch at the question (`0` when not in front). -/
   epoch : Nat
+  /-- The part of the inputs asked about (`Engine.InputsScope`). -/
+  scope : Engine.InputsScope := .all
   /-- The engine. -/
   engine : Engine.Engine
   /-- Its record, when it has one. -/
   guard? : Option (IO.Ref Guard)
+
+/-- The least time (ms) that a periodic round of questions about the inputs of the followed
+document `doc` counts as: the test hook `inputsCostFloor` (`<file name>=<ms>`) for a document of
+that file name, else `0` (always `0` in the product, which reads no hook). -/
+def costFloor (doc : String) : IO Nat := do
+  let some v ← Ideil.Rt.TestHooks.get .inputsCostFloor | return 0
+  match v.splitOn "=" with
+  | [name, ms] =>
+    return if (System.FilePath.mk doc).fileName == some name then ms.toNat?.getD 0 else 0
+  | _ => return 0
 
 /-- Asks engines about their inputs on one background task (single-flight). These are the engines of
 `asks`: the engine in front with the op epoch, and kept engines. The answers are left in
@@ -481,9 +511,18 @@ ends, gave none.
 On the same task, the settings of each project in `tokens` are read again (`settingsToken`). Each
 entry has the pool key (`""` for the engine in front) and a path of its project. It also has the
 number from the creation of the engine. The keys whose number is different now are left in
-`Shared.settingsChanged`, with the number compared. -/
+`Shared.settingsChanged`, with the number compared.
+
+`cost?` is where the time the engine in front took to answer goes (`Shared.ownCosts` or
+`Shared.pkgCosts`, through `PartCosts.push`), with the followed document and op epoch it is measured
+for, for a periodic round of one part; `none` for every other round. The reading of the settings is
+not part of it. An engine in front that answers after the round stopped waiting
+(`Config.inputsAnswerMs`) adds its whole time when its answer comes: its question ran to the end,
+and the next round is asked once it has returned, so the interval stretches by what the round
+really took. An engine that threw, or never returns, adds nothing. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
-    (tokens : Array (String × System.FilePath × UInt64) := #[]) : IO Unit := do
+    (tokens : Array (String × System.FilePath × UInt64) := #[]) (counts : Bool := true)
+    (cost? : Option (IO.Ref PartCosts × String × Nat) := none) : IO Unit := do
   br.sh.inputsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -504,21 +543,40 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
       -- (each question with a cell its task fills when the engine has answered, before the task
       -- takes the engine off the list of silent ones: the round reads the cell, so an engine
       -- that the round puts on that list is always taken off it by its own task afterwards)
+      -- (the time the engine in front took to answer, for the interval of the periodic rounds:
+      -- taken once, by the round when the answer came in time, else by the question's own task
+      -- when it returns; `measured` before `over` on one side, `over` before `measured` on the
+      -- other, so at least one of the two sees the other's write, and `taken` lets one of them
+      -- add it)
+      let measured ← IO.mkRef (none : Option Nat)
+      let over ← IO.mkRef false
+      let taken ← IO.mkRef false
+      let takeCost : IO Unit := do
+        if let some (cost, doc, epoch) := cost? then
+          if let some ms ← measured.get then
+            if !(← taken.modifyGet fun t => (t, true)) then
+              let floor ← costFloor doc
+              cost.modify (PartCosts.push br.cfg.inputsCostWindow · doc (max ms floor) epoch)
       let mut waiting : Array (InputsAsk × IO.Ref (Option (Option Engine.InputsState))) := #[]
       for a in asks do
         let k := a.key
         let e := a.engine
         let cell ← IO.mkRef (none : Option (Option Engine.InputsState))
         let _ ← IO.asTask (prio := .dedicated) do
+          let s0 ← IO.monoMsNow
           -- (an engine that throws gave no answer)
-          let i ← try some <$> e.inputs catch _ => pure none
+          let i ← try some <$> e.inputs a.scope catch _ => pure none
+          if a.front && i.isSome then measured.set (some ((← IO.monoMsNow) - s0))
           cell.set (some i)
+          -- (an answer after the round stopped waiting: its time is added here)
+          if a.front && (← over.get) then takeCost
           br.sh.inputsSilent.modify (·.filter (· != k))
         waiting := waiting.push (a, cell)
       let deadline := (← IO.monoMsNow) + br.cfg.inputsAnswerMs
       while !(← waiting.allM fun (_, c) => return (← c.get).isSome) &&
           (← IO.monoMsNow) < deadline do
         IO.sleep 5
+      over.set true
       for (a, cell) in waiting do
         let answer (i : Option Engine.InputsState) : InputsAnswer :=
           { key := a.key, front := a.front, epoch := a.epoch, afterBuild, guard? := a.guard?,
@@ -533,7 +591,10 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
           -- there, so it is taken off here; a task that answers after this takes it off itself)
           if (← cell.get).isSome then br.sh.inputsSilent.modify (·.filter (· != a.key))
           br.sh.inputsAnswers.modify (·.push (answer none))
-      br.sh.inputsRounds.modify (· + 1)
+      -- (a round that did not ask the engine in front, the settings alone, measures nothing; an
+      -- engine in front that has not answered yet adds its time when it does)
+      takeCost
+      if counts then br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
 
@@ -588,16 +649,20 @@ def dropSilentCheck (br : Bridge) (loc : Local) : IO Unit := do
   takes back what the engine said.
 * The engine of a hidden tab: when its check is not confirmed now (`unconfirmedWhy`), what it said
   is taken back in its record. A restart is marked for when its tab is shown.
-* Changed settings: what the engine said is taken back. The followed document is to be opened again
-  (`Local.reopen?`). The engine of a different tab is not used again (`DocMember.stale`, and an
-  engine shared by the documents of a project is closed). -/
+* Changed settings: the engine in front is asked about every input in the next round
+  (`Local.inputsAllNow`), and what the engine said is taken back. The followed document is to be
+  opened again (`Local.reopen?`). The engine of a different tab is not used again
+  (`DocMember.stale`, and an engine shared by the documents of a project is closed). -/
 def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
     IO (Local × Array EngineUpdate) := do
   let mut loc := loc
   let mut ups : Array EngineUpdate := #[]
   let activeKey ← shownKey br loc
-  -- the projects' settings
-  for (key, token) in ← br.sh.settingsChanged.swap #[] do
+  -- the projects' settings: a changed manifest or lakefile can come with other packages (a
+  -- `lake update`), so the engine in front is asked about every input at once
+  let changedSettings ← br.sh.settingsChanged.swap #[]
+  if !changedSettings.isEmpty then loc := { loc with inputsAllNow := true }
+  for (key, token) in changedSettings do
     if key.isEmpty then
       -- (still the engine that was asked about: not one created since)
       let g? ← br.sh.guard.get
@@ -643,15 +708,21 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
       | .changed what =>
         if let some g := a.guard? then Guard.qualify g (rebuiltWhy what)
         if loc.restartAt.isNone then
-          loc := { loc with restartAt := some now, inputsEpoch? := none }
+          loc := { loc with restartAt := some now, inputsEpoch? := none,
+                            recheckWhy := rebuiltWhy what }
           ups := ups.push { path := some loc.path, message := some (inputsChangedMessage what) }
       | .untracked =>
         -- an engine that lists no imports: its documents are checked again after a build
         if a.afterBuild && loc.kind == .external && loc.restartAt.isNone then
           if let some g := a.guard? then Guard.qualify g builtWhy
           loc := { loc with restartAt := some now, inputsEpoch? := none }
-        else loc := { loc with inputsEpoch? := some a.epoch }
-      | .unchanged _ => loc := { loc with inputsEpoch? := some a.epoch }
+        -- (one of IDEiL's own engines that lists nothing for a check it states finished: what
+        -- the check rests on is not watched)
+        else
+          let gap? := if loc.kind == .external then none else some noListWhy
+          loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := gap? }
+      | .unchanged _ => loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := none }
+      | .incomplete why => loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := some why }
     else
       if activeKey == some a.key then continue
       let some m := (← br.sh.pool.get).find? a.key | continue
@@ -665,22 +736,57 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
 /-- Starts the next round of questions about the inputs of the engines when one is due and none is
 in flight. It asks these engines:
 
-* the active engine (`active?`, given only when it states its check finished): immediately when its
-  epoch is not confirmed, else every `Config.inputsPollMs`;
+* the active engine (`active?`, given only when it states its check finished), about **every
+  input** (`Engine.InputsScope.all`) at once when its epoch is not confirmed (the first question
+  of an op epoch, which makes the engine's list), after a build, and when a round of every input is
+  asked for (`Local.inputsAllNow`: the window came back to the front, a file was saved, the
+  settings of a project changed);
+* else the active engine about **one part** when its interval is over: the part `own` every
+  `inputsIntervalMs` of its own measured time (`leastCost` of `Shared.ownCosts`, of the rounds
+  measured for the followed document only: a document that just became the followed one starts at
+  `Config.inputsPollMs`), which is
+  `Config.inputsPollMs` while a round of it takes at most a share of `Config.inputsCoreShare`, and
+  at most `Config.inputsCeilingMs`; the part `packages` in the same way from its own measured time
+  (`Shared.pkgCosts`), and not before the test hook's floor (`inputsPackagesFloorMs`, the test
+  build only). The part `own` goes first when both are
+  due; the part `packages` follows in the next round. Only these periodic rounds of one part are
+  measured (`startInputs`, `cost?`);
 * after a build (`Local.inputsSweep`): each kept engine of a different tab that claims a finished
-  check (`Guard.claims`).
+  check (`Guard.claims`), about every input.
 
 A kept engine is asked at no other time. Its tab shows no positive mark (`State.verdictOf`), and the
-engine is asked before anything is said of it after its tab becomes the followed tab. Each periodic
-round also compares the settings of the project of each kept engine, and of the followed document
-(`startInputs`). -/
+engine is asked before anything is said of it after its tab becomes the followed tab. Every
+`Config.inputsPollMs`, and in each periodic round, a round also compares the settings of the
+project of each kept engine and of the followed document (`startInputs`), with no question to an
+engine when none is due. A round of every input that is asked for while no engine in front states
+a finished check is dropped: that engine is asked about every input when it states one, because its
+op epoch is then not confirmed. -/
 def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.Engine) :
     IO Local := do
   if ← br.sh.inputsBusy.get then return loc
+  let loc := if active?.isNone && !loc.inputsSweep then { loc with inputsAllNow := false } else loc
   let epoch ← br.sh.opEpoch.get
   let unconfirmed := active?.isSome && loc.inputsEpoch? != some epoch
-  if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + br.cfg.inputsPollMs then
-    return loc
+  let cfg := br.cfg
+  -- (each part from the shortest of its last rounds, so one slow round stretches nothing)
+  let iv (costs : Array Nat) : Nat := inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare
+    cfg.inputsCeilingMs (leastCost cfg.inputsCostWindow costs)
+  -- (only the rounds measured for the document followed now, in this op epoch, count)
+  let doc := loc.path.toString
+  let ownIv := iv ((← br.sh.ownCosts.get).of doc epoch)
+  let pkgIv := max (← Ideil.Rt.TestHooks.nat .inputsPackagesFloorMs 0)
+    (iv ((← br.sh.pkgCosts.get).of doc epoch))
+  -- (the settings are compared every `inputsPollMs`, whatever the intervals of the inputs)
+  let settingsDue := now ≥ loc.lastSettingsMs + cfg.inputsPollMs
+  -- every input at once: the first question of an epoch, after a build, or asked for
+  let sweep := loc.inputsSweep
+  let whole := unconfirmed || sweep || loc.inputsAllNow
+  let ownDue := now ≥ loc.lastOwnMs + ownIv
+  let pkgDue := now ≥ loc.lastPkgMs + pkgIv
+  if !whole && !ownDue && !pkgDue && !settingsDue then return loc
+  let scope : Engine.InputsScope :=
+    if whole then .all else if ownDue then .own else .packages
+  let periodic := whole || ownDue || pkgDue
   let activeKey ← shownKey br loc
   -- (an engine whose last question is still out is not asked another; the engine in front is
   -- kept under its own key, so one that left the front silent holds up nothing of the next)
@@ -689,38 +795,47 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   let guard? ← br.sh.guard.get
   let front? : Option InputsAsk := match active? with
     | some e =>
-      if silent.contains fk then none
-      else some { key := fk, front := true, epoch, engine := e, guard? }
+      if silent.contains fk || !periodic then none
+      else some { key := fk, front := true, epoch, scope, engine := e, guard? }
     | none => none
   let others := (← br.sh.pool.get).members.filter fun m =>
     some m.key != activeKey && !silent.contains m.key
   let hidden ← others.filterM fun m => Guard.claims m.state.guard
-  -- an unconfirmed epoch asks the active engine alone, so its answer is not kept waiting
-  let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + br.cfg.inputsPollMs
   -- the kept engines of the other tabs are asked only when a build ends: such a tab shows no
   -- positive mark, and its engine is asked before anything is said of it once it is shown
-  let picked : Array (Engine.Pool.Member DocMember) := if loc.inputsSweep then hidden else #[]
+  let picked : Array (Engine.Pool.Member DocMember) := if sweep then hidden else #[]
   -- the settings of every project an engine was created for
   let mut tokens : Array (String × System.FilePath × UInt64) := #[]
-  if periodic then
+  if periodic || settingsDue then
     for m in others do
       if m.state.stale || m.state.shown.isEmpty then continue
       tokens := tokens.push (m.key, m.state.shown, ← Guard.tokenOf m.state.guard)
     if !loc.noEngine && !loc.switchWanted && epoch ≥ loc.switchEpoch && loc.reopen?.isNone &&
         !(← br.sh.opBusy.get) then
       if let some g ← br.sh.guard.get then tokens := tokens.push ("", loc.path, ← Guard.tokenOf g)
+  let lastSettingsMs := if periodic || settingsDue then now else loc.lastSettingsMs
+  -- (a round of every input looks at both parts)
+  let lastOwnMs := if periodic && scope != .packages then now else loc.lastOwnMs
+  let lastPkgMs := if periodic && scope != .own then now else loc.lastPkgMs
+  let loc := { loc with inputsSweep := false, lastSettingsMs, lastOwnMs, lastPkgMs,
+                        inputsAllNow := if whole && front?.isSome then false else loc.inputsAllNow }
+  -- (a round of the settings alone, with a question to the engine in front not due, is no round
+  -- of questions about the inputs: a reader that waits for the engines to be asked does not count
+  -- it)
+  let counts := periodic || active?.isNone
   if front?.isNone && picked.isEmpty && tokens.isEmpty then
     -- a round with no engine to ask is answered in full at once
-    br.sh.inputsRounds.modify (· + 1)
-    return { loc with inputsSweep := false, lastInputsMs := if periodic then now else
-      loc.lastInputsMs }
-  let (afterBuild, lastInputsMs) :=
-    (loc.inputsSweep, if periodic then now else loc.lastInputsMs)
+    if counts then br.sh.inputsRounds.modify (· + 1)
+    return loc
   let asks := front?.toArray ++ picked.map fun m =>
     ({ key := m.key, front := false, epoch := 0, engine := m.engine,
        guard? := some m.state.guard } : InputsAsk)
-  startInputs br asks afterBuild tokens
-  return { loc with inputsSweep := false, lastInputsMs }
+  -- only a periodic round of one part is measured, for the interval of that part
+  let cost? := if whole then none
+    else if scope == .own then some (br.sh.ownCosts, doc, epoch)
+    else some (br.sh.pkgCosts, doc, epoch)
+  startInputs br asks sweep tokens counts cost?
+  return loc
 
 /-- A build of a workspace ended. Nothing counts as confirmed until the engines were asked again
 (`askInputs`, each engine immediately). -/
@@ -795,7 +910,7 @@ def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array S
     { v with engine := v.engine.map fun (_, n) => (EngineRun.unconfirmed why, n) }
   let halted := st.lastError.isSome || st.stopped
   let (v', back?) := match v.engine with
-    | some (.ready, n) | some (.noProject _, n) =>
+    | some (.ready, n) | some (.noProject _, n) | some (.uncovered _, n) =>
       -- the tab's text is the text the statement is of: the same lines, whatever its version
       -- tag says (a text changed since is changed since its last check)
       if !sameLines sd.lines lines then ({ v with engine := some (EngineRun.unread, n) }, none)
@@ -956,6 +1071,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
   let cfg := br.cfg
   let mut loc ← br.loc.get
+  -- a round of every input is asked for (the window came back to the front, a save)
+  if s.inputsWanted != loc.wantedSeen then
+    loc := { loc with wantedSeen := s.inputsWanted, inputsAllNow := true }
   if loc.noEngine then
     -- what the tasks of the document followed before still answer is of a tab that is no longer
     -- followed: nothing of it is shown here, and its re-check stays owed to it (`onDocSwitched`),
@@ -1032,6 +1150,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                                declStatus := some forgotStatuses }
       out := { out with message := some s!"Checking again: {why}",
                         declStatus := some forgotStatuses }
+      -- (the reason stays where the check state is described while that check runs)
+      loc := { loc with recheckWhy := why }
   -- too many imports in this process; move this tab to the external engine
   if loc.kind == .embedded && !loc.switchWanted then
     let maxI ← maxImports
@@ -1095,7 +1215,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         detach br
       -- (nothing its engine said stands from here on: no confirmation of this visit either)
       loc := { loc with restartAt := none, relookup := false, pending := false, noEngine := true,
-                        noEngineShown := false, restricted := true, said := {} }
+                        noEngineShown := false, restricted := true, said := {},
+                        recheckWhy := "" }
     else if now ≥ t && !(← br.sh.opBusy.get) && !switching then
       -- unsent edits ride along with the restart
       let edited := loc.pending
@@ -1113,8 +1234,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out := { out with declStatus := some forgotStatuses }
       -- Restart Engine asks Lake again, whatever was cached for the file: the answers kept for
       -- its workspace are forgotten first. (Not for the external engine: its server asks Lake
-      -- itself when it starts again.)
-      let asked := loc.relookup && loc.kind != .external
+      -- itself when it starts again.) So does every restart of an engine whose imports Lake names
+      -- in its artifact cache: a new build names other files there, which only Lake knows
+      let cached := (← br.sh.project.get).any (·.setup?.any (!·.importArts.isEmpty))
+      let asked := (loc.relookup || cached) && loc.kind != .external
       if asked then
         if let some ws ← (try Project.engineWorkspace? loc.path (toolchain := false)
             catch _ => pure none) then
@@ -1370,28 +1493,45 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- finished check is said as that and never as `ready` (read here, before the report, so no
   -- poll states `ready` first; while a switch runs the record is the previous document's)
   let projectWhy? := if switching then none else project?.bind (·.warning?)
+  -- not every input of the check is watched: an import the engine could not list or find, or
+  -- settings of the project its scan did not read in full. A change there could go unseen, so
+  -- the finished check is said as that and never as `ready`
+  let settingsGap? ← match guard? with
+    | some g => Guard.settingsGapOf g
+    | none => pure none
+  let coverWhy? := if switching then none else loc.inputsGap? <|> settingsGap?
   let finished := ready && !stalled && !loc.staleUntilIdle
   -- the engine finished and only Lake's own answer is missing: what it found is shown as found
   -- without the project's settings (no dash, no tick anywhere) until the answer arrives
   let awaitingOnly := awaiting && stated && !busy && !stopped && confirmed && err.isNone &&
     !stalled && !loc.staleUntilIdle
   let projectTag := if finished && projectWhy?.isSome then noProjectTag
-    else if awaitingOnly then awaitingLakeTag else ""
+    else if awaitingOnly then awaitingLakeTag
+    else if finished then (coverWhy?.map uncoveredTag).getD "" else ""
   let label :=
     s!"{loc.kind.name} {mark}{progressTag}{staleTag}{projectTag}{loc.toolchainTag}{detail}"
   -- the same facts as data, read on every poll: the followed tab's row and its engine's record
   -- say this (below), and the status bar's colours read it when the label changes
   let item : EngineRun := if err.isSome || stopped then .stopped
     else if finished then
-      match projectWhy? with
-      | some why => .noProject why
-      | none => .ready
+      match projectWhy?, coverWhy? with
+      | some why, _ => .noProject why
+      | none, some why => .uncovered why
+      | none, none => .ready
     else if awaitingOnly then .noProject awaitingLakeWhy
     else if let some why := takenBack? then .unconfirmed why
     else if eng?.isNone && !busy then .none else .busy
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label, engineRun := some item }
+  -- why the engine checks the file again, while it does: only while the engine run is busy (not
+  -- once it states a finished check, stops, fails, has no engine, is taken back or waits for
+  -- Lake's answer; the message line may say something else meanwhile)
+  let recheckWhy := if item matches .busy then loc.recheckWhy else ""
+  loc := { loc with recheckWhy }
+  if loc.recheckWhySent != some recheckWhy then
+    loc := { loc with recheckWhySent := some recheckWhy }
+    out := { out with recheckWhy := some recheckWhy }
   -- the next round of questions about the inputs (the active engine only once it finished)
   loc ← askInputs br loc now
     (if stated && !busy && !stopped && !switching then eng? else none)
@@ -1637,7 +1777,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- is another is still being checked. (An equal copy takes the handed lines' place, so the
   -- next poll compares one pointer.)
   let claimsText := match item with
-    | .ready | .noProject _ => true
+    | .ready | .noProject _ | .uncovered _ => true
     | _ => false
   let sameText := !claimsText || sameLines loc.sentLines s.buf.lines
   if claimsText && sameText && !samePtr loc.sentLines s.buf.lines then
@@ -1671,7 +1811,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if settled then
     if let (some g, some serial, some st) := (guard?, serial?, st?) then
       let claims := match item with
-        | .ready | .noProject _ | .stopped => true
+        | .ready | .noProject _ | .uncovered _ | .stopped => true
         | _ => false
       if claims || st.busy || !stated then
         let key := (← docKey br loc.path).toString

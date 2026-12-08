@@ -24,14 +24,14 @@ def metaFiles : Array (String × String) := #[
   ("Ideil/Project/AutoBlueprintCore.lean",
     "b4e114b0ccdb0bcaf600f6a26955c468653eb46c1afb3d307442a81232593998"),
   ("Ideil/Engine/Embedded.lean",
-    "9ba9bb2a8c4b62d220b6fad9693f7eb07c93a8098bdee33503434c74b6ffb0c1"),
+    "f3307b9d4ba894fcf7c4adfadf8f1818416392b350c27c04fbf8da65c80b2030"),
   ("Ideil/Kernel/CheckerPins.lean",
     "3995c62e9524795bef56080698e8d1809965575679c3fded9fb4def0c70d204a"),
   ("Ideil/Kernel/BuildHash.lean",
     "67fd6aa0ad5ae9c5ab1cd4e21c9e86a1f83f589319c21eb8165539e6e19512c1"),
   ("Ideil/Engine/RuntimePins.lean",
     "19a458da8ec392c1e3a04b752233485012a478709b425e396340c29b3efceedf"),
-  ("EngineMain.lean", "11a18e4cd9e69f30167216f767ee919a877e9ce3e58ef602657a62b44ffdedce")]
+  ("EngineMain.lean", "cec07c2a37b73d0ea5028a853cab649eea9365012fc769450ebeda02000c9376")]
 
 /-- How often each word of `ProofsCheck.countedWords` occurs in the code of each walked source
 file that is not pinned whole, as (path, word, count); a word not listed for a file must not
@@ -64,7 +64,7 @@ def metaSites : Array (String × String × Nat) := #[
   ("Ideil/Project/Ilean.lean", "initialize", 1),
   ("Ideil/Rt/Qos.lean", "extern", 5),
   ("Ideil/Rt/Proc.lean", "extern", 1),
-  ("Ideil/Engine/Embedded/Plugins.lean", "builtin_initialize", 3),
+  ("Ideil/Engine/Embedded/Plugins.lean", "builtin_initialize", 4),
   ("Ideil/Engine/SharedRuntime.lean", "builtin_initialize", 4),
   ("Ideil/Project/BlueprintCache.lean", "initialize", 3),
   ("Ideil/Project/Session.lean", "initialize", 3),
@@ -194,6 +194,7 @@ def externs : Array (String × String) := #[
   ("IdeilGui.Native.rlMonoBase", "ideil_gui_mono_base_x100"),
   ("IdeilGui.Native.rlMouse", "ideil_gui_mouse"),
   ("IdeilGui.Native.rlOpenPoll", "ideil_gui_open_poll"),
+  ("IdeilGui.Native.rlPaceLink", "ideil_gui_pace_link"),
   ("IdeilGui.Native.rlPickPath", "ideil_gui_pick_path"),
   ("IdeilGui.Native.rlPoll", "ideil_gui_poll"),
   ("IdeilGui.Native.rlPollEvents", "ideil_gui_poll_events"),
@@ -385,6 +386,8 @@ def digests : Array (String × String) := #[
   ("IdeilGui.Native.rlMouse", "f1410cac65ddfd04bdc542c784a1a307609ae2d907acf51ef41e19ce7bda9b55"),
   ("IdeilGui.Native.rlOpenPoll",
     "ebf8a8ba19b24cb0b2bcd93a6ee09f11abcfe91a1df2cbd2c5696e2bee96c5fc"),
+  ("IdeilGui.Native.rlPaceLink",
+    "6e7edb6020bccf6168a31d24fa7a9ba5fa731847466e1a7e487ae33f58e2a31a"),
   ("IdeilGui.Native.rlPickPath",
     "d17871dea1c199cc83917b261fbc7f5cc39b2b7bcaa3d5df131bff849d5925ca"),
   ("IdeilGui.Native.rlPoll", "f1410cac65ddfd04bdc542c784a1a307609ae2d907acf51ef41e19ce7bda9b55"),

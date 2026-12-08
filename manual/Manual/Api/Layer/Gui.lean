@@ -22,6 +22,7 @@ import Manual.Api.IdeilGui.Mouse
 import Manual.Api.IdeilGui.Native
 import Manual.Api.IdeilGui.NativeKeys
 import Manual.Api.IdeilGui.NativeView
+import Manual.Api.IdeilGui.Pace
 import Manual.Api.IdeilGui.Palette
 import Manual.Api.IdeilGui.Prim
 import Manual.Api.IdeilGui.Probe
@@ -66,6 +67,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.Native"}[`IdeilGui.Native`] — The native backend
 * {ref "api-IdeilGui.NativeKeys"}[`IdeilGui.NativeKeys`] — The key codes of the native view
 * {ref "api-IdeilGui.NativeView"}[`IdeilGui.NativeView`] — The native view
+* {ref "api-IdeilGui.Pace"}[`IdeilGui.Pace`] — The rules of the display link's pace
 * {ref "api-IdeilGui.Palette"}[`IdeilGui.Palette`] — The GUI's palette from the theme
 * {ref "api-IdeilGui.Prim"}[`IdeilGui.Prim`] — The drawing primitives of a frame
 * {ref "api-IdeilGui.Probe"}[`IdeilGui.Probe`] — Scripted GUI assertions: what `expect` and `probe`
@@ -113,6 +115,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.NativeKeys}
 
 {include 1 Manual.Api.IdeilGui.NativeView}
+
+{include 1 Manual.Api.IdeilGui.Pace}
 
 {include 1 Manual.Api.IdeilGui.Palette}
 

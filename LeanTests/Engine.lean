@@ -21,6 +21,8 @@ import LeanTests.KeptEngines
 import LeanTests.HeaderDiags
 import LeanTests.EmbeddedRefusal
 import LeanTests.LakeReuseProbe
+import LeanTests.InputsCostProbe
+import LeanTests.WorkerPreamble
 import LeanTests.LakeServerSetup
 import LeanTests.SharedRuntime
 import LeanTests.ExternalEngine
@@ -1171,6 +1173,8 @@ def selected? (args : List String) : IO (Option UInt32) := do
     return some (← LeanTests.LakeReuseProbe.runLate none files)
   if let "--lake-reuse-probe" :: files := args then
     return some (← LeanTests.LakeReuseProbe.run files)
+  if let "--inputs-cost" :: rest := args then
+    return some (← LeanTests.InputsCostProbe.run rest)
   if let "--external-suite" :: rest := args then
     return some (← LeanTests.ExternalProbe.run rest)
   if let "--external-pool" :: rest := args then
@@ -1279,6 +1283,13 @@ def selected? (args : List String) : IO (Option UInt32) := do
     LeanTests.LakeReuse.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"lake-reuse: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--worker-preamble"] then
+    -- the worker's start with lines of Lake's artifact cache it cannot use
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.WorkerPreamble.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"worker-preamble: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   if args == ["--kept-engines"] then
     -- a kept tab's text, key, kind and trust alone

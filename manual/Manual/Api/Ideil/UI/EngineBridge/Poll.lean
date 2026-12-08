@@ -98,7 +98,13 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.builtWhy}
 
+{apiDecl Ideil.UI.EngineBridge.noListWhy}
+
+{apiDecl Ideil.UI.EngineBridge.uncoveredTag}
+
 {apiDecl Ideil.UI.EngineBridge.unconfirmedWhy}
+
+{apiDecl Ideil.UI.EngineBridge.costFloor}
 
 {apiDecl Ideil.UI.EngineBridge.startInputs}
 
