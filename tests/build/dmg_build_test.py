@@ -29,6 +29,8 @@ Usage: python3 -I tests/build/dmg_build_test.py [CASE ...]   (default: every cas
 cases after `builds` need its image)
 """
 
+import contextlib
+import io
 import os
 import shutil
 import stat
@@ -84,6 +86,23 @@ def summary_counts():
     check(st == 1 and line.startswith("dmg-build test: 0 passed, 3 failed"), line)
     line, st = summary(3, 0, ["/tmp/x"])
     check(st == 1 and line.startswith("dmg-build test: 3 passed, 0 failed") and "left attached" in line, line)
+
+
+@case
+def main_counts():
+    """The run's own wiring of the summary: two failing cases and an image left attached give `0 passed,
+    2 failed` and the image named, exit 1 (an attached image counted as a case would give -1 passed)."""
+    def failing():
+        """A stand-in case that fails."""
+        raise AssertionError("planted")
+    out, scratch = io.StringIO(), tempfile.mkdtemp(prefix="ideil-dmg-main.", dir="/tmp")
+    try:
+        with contextlib.redirect_stdout(out):
+            st = main(argv=[], cases=[failing, failing], work=scratch, attached=lambda w: ["/planted"])
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    last = out.getvalue().strip().splitlines()[-1]
+    check(st == 1 and last.startswith("dmg-build test: 0 passed, 2 failed") and "left attached" in last, last)
 
 
 def run(*args, env=None, cwd=ROOT):
