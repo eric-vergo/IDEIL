@@ -216,7 +216,24 @@ def encodeFaults : Array String := Id.run do
 
 /-- The operations of `walkFaults`. -/
 inductive Op where
-  | char | enter | undo | redo | lf | crlf | paste | crEnd | save
+  /-- The character `x` typed. -/
+  | char
+  /-- A line break typed. -/
+  | enter
+  /-- Undo. -/
+  | undo
+  /-- Redo. -/
+  | redo
+  /-- The sequence LF chosen. -/
+  | lf
+  /-- The sequence CRLF chosen. -/
+  | crlf
+  /-- A paste of a text with a `\r`. -/
+  | paste
+  /-- An edit that puts a `\r` at the end of the first line. -/
+  | crEnd
+  /-- Save. -/
+  | save
 deriving Repr, Inhabited
 
 /-- `s` with its file text `disk` after `op`, through the reducer (`crEnd`: an edit that puts a

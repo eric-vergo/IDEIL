@@ -332,10 +332,10 @@ also uses), the text with `\n` line ends ({name}`Ideil.Core.Document.toLfWith`, 
 {name}`Ideil.Core.Document.toLf` also uses) and the lines ({name}`Ideil.Core.Document.parse`).
 {name}`Ideil.Core.Document.encode` makes the file text of a buffer. Each write of the text of a
 document uses it: a save, a recovery copy and the text for the crash handler. The engine gets
-the same text with LF line ends. A paste
-and a restored recovery copy change their line ends with {name}`Ideil.Core.Document.toLf`. Thus
-you can do tests on the functions that the product uses, without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and a save
-writes CRLF for each line:
+the same text with LF line ends. A paste and a restored recovery copy change their line ends
+with {name}`Ideil.Core.Document.toLf`. Thus you can do tests on the functions that the product
+uses, without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and
+a save writes CRLF for each line:
 
 ```lean (name := coreDocEx)
 open Ideil.Core in
@@ -343,7 +343,8 @@ open Ideil.Core in
   let raw := "a\r\nb\nc\r\n"
   let x := Document.decode raw
   let back := Document.encode x.buf x.finalNewline x.crlf
-  (x.buf.lines, x.finalNewline, x.crlf, x.leanDiffers, back == "a\r\nb\r\nc\r\n")
+  (x.buf.lines, x.finalNewline, x.crlf, x.leanDiffers,
+    back == "a\r\nb\r\nc\r\n")
 ```
 
 ```leanOutput coreDocEx
