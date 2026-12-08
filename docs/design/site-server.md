@@ -64,8 +64,16 @@ resolve. `GET` and `HEAD`.
 span of it, sent from the file in pieces of 64 KiB (`sendFileSpan`), never its bytes in memory. The
 size comes from the file's metadata (`FS.size`), and the head and the span are computed from the size
 alone (`fileHead`): a `HEAD`, a 416 and a range read no other byte, the memory of an answer is one
-piece, and a file of any size is served. A page also reads at most 16 MiB of its start
-(`pageHeadMax`) to hash the inline scripts of its head for its policy; the largest head measured is
+piece, and a file of any size is served. The file is opened once for the answer (`openInside`,
+`FS.answer`): without following a link at the end of its path, and with the path of the open file
+itself (`fcntl(F_GETPATH)`, `Net.fdPath`) checked to be inside a served root; the size (`fstat`),
+a page's head and the body all come from that descriptor. A link put into the path between the
+check of `respond` and the open is refused (404), and no byte outside the site is read. Opening by
+path for each read, the form rejected, reads whatever the path names at that moment. A page also
+reads at most 16 MiB of its start (`pageHeadMax`) to hash the inline scripts of its head for its
+policy, one page head at a time in the process (`pageHeadLock`, `FS.pageHead`), so the memory of page
+heads is at most one head however many requests ask for pages; a cache of the policy per file was
+the alternative, but it bounds nothing for many different pages; the largest head measured is
 the manual's search page at 3.6 MB, and a page whose head does not end there gets a policy that names
 no script (fail closed). The alternative rejected is to read the whole file (with the bounded
 reader's 256 MiB cap) and cut the range from it: measured, a one-byte range on a 200 MiB file takes

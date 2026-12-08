@@ -238,8 +238,18 @@ from its metadata and calculates the head and the span from the size alone
 A `HEAD`, a 416 and a range read no other byte of the file, and no file is too large to serve.
 For a page, the server also reads the start of the page, at most
 {name}`Ideil.Project.Serve.pageHeadMax` (16 MiB), to find the inline scripts of its head for the
-content policy. If the head of a page does not end in this part, the policy permits no inline
-script of the page.
+content policy. The process reads one page head at a time
+({name}`Ideil.Project.Serve.pageHeadLock`). Thus page heads use at most 16 MiB of memory at one
+time, for any number of requests. If the head of a page does not end in the part that the server
+reads, the policy permits no inline script of the page.
+
+*One open file for each answer* ({name}`Ideil.Project.Serve.openInside`,
+{name}`Ideil.Project.Serve.FS.answer`). The server opens the file of an answer one time. It does
+not follow a link at the end of the path. Then it gets the path of the open file from the system
+({name}`Ideil.Rt.Net.fdPath`) and makes sure that this path is in a served root. The size, the head
+of a page and the body come from this one open file. Thus a link that a different program puts into
+the path after the check of {name}`Ideil.Project.Serve.respond` cannot make the server read a file
+outside the site. The answer is then 404.
 
 *How much at one time.* The server has these limits:
 

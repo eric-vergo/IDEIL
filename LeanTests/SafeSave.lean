@@ -23,8 +23,9 @@ decision it follows (`Ideil.Core.SaveStep.decide`), on real files in a temporary
    holds; no temporary file is left. A new file's path is free until its text is complete and
    flushed beside it.
 3. **The exchange of the names**, as volumes do it: a real exchange with a file written after the
-   last look (moved back), an exchange that acts as a plain rename (the save is done), one that
-   is not supported (the last look, then a rename), one that fails otherwise (the save fails);
+   last look (moved back), an exchange after which the new text's name holds nothing (the save is
+   done), one that is not supported (the last look, then a rename), one that fails otherwise (the
+   save fails);
    and saves on FAT32 and exFAT disk images attached in the test's own folder.
 4. **Replacing a file**: its permission bits kept, a symbolic link kept as a link with its file
    replaced, a file with two names written in place (both names see the text), a read-only file,
@@ -175,8 +176,8 @@ private def recordsPath (r : Document.SaveResult) (p : System.FilePath) : IO Boo
   | _, _ => return false
 
 /-- 3a: the exchange of the names, as different volumes do it: a real exchange with a program
-that writes after the last look, an exchange that acts as a plain rename, one that is not
-supported, and one that fails for another reason. -/
+that writes after the last look, an exchange after which the new text's name holds nothing, one
+that is not supported, and one that fails for another reason. -/
 def exchangeChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   -- after the last look, before the exchange: the exchange moves that program's file aside, and
   -- the save puts it back
@@ -189,12 +190,12 @@ def exchangeChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   check "exchange: a file written after the last look is moved back to its name (conflict)"
     (isConflict r && (← textOf p) == "theirs, after the last look\n" &&
       (← leftovers tmp).isEmpty) s!"{← textOf p} {← leftovers tmp}"
-  -- an exchange that reports success and acts as a plain rename: the save happened
+  -- an exchange that reports success and leaves nothing at the new text's name: the save happened
   let q := tmp / "renamed.lean"
   IO.FS.writeFile q "first\n"
   let (d, _) ← Document.load q
   let r ← withSwap (fun a b => IO.FS.rename a b) (saveText d "second")
-  check "exchange as a rename: the save is reported done, with the identity of the file at the \
+  check "exchange that leaves nothing at the new text's name: the save is reported done, with the identity of the file at the \
       path, and nothing is left beside it"
     (!isConflict r && (← textOf q) == "second\n" && (← recordsPath r q) &&
       (← leftovers tmp).isEmpty) s!"{← textOf q} {← leftovers tmp}"
@@ -259,13 +260,13 @@ def volumeChecks (check : Check) : IO Unit := do
         IO.FS.writeFile p "first\n"
         let (d, _) ← Document.load p
         let r ← saveText d "second"
-        check s!"{fs} volume: a save of a file is done, with the identity of the file at the path"
+        check s!"volume {fs}: a save of a file is done, with the identity of the file at the path"
           (!isConflict r && (← textOf p) == "second\n" && (← recordsPath r p) &&
             (← leftovers m).isEmpty) s!"{← textOf p} {← leftovers m}"
         let q := m / "new.lean"
         let (d, _) ← Document.load q
         let r ← saveText d "fresh"
-        check s!"{fs} volume: a first save is done, with the identity of the file at the path"
+        check s!"volume {fs}: a first save is done, with the identity of the file at the path"
           (!isConflict r && (← textOf q) == "fresh\n" && (← recordsPath r q) &&
             (← leftovers m).isEmpty) s!"{← textOf q} {← leftovers m}"
         let w := m / "race.lean"
@@ -274,7 +275,7 @@ def volumeChecks (check : Check) : IO Unit := do
         let r ← withStandIn (fun step _ => do
             if step == "swap" then IO.FS.writeFile w "theirs, before the last look\n")
           (saveText d "mine")
-        check s!"{fs} volume: a file written before the last look is kept (conflict)"
+        check s!"volume {fs}: a file written before the last look is kept (conflict)"
           (isConflict r && (← textOf w) == "theirs, before the last look\n" &&
             (← leftovers m).isEmpty) s!"{← textOf w} {← leftovers m}"
 

@@ -22,14 +22,16 @@ recorded. Then:
 * **replace**: the function writes the new text to a new file next to the file. (It follows a
   symbolic link to the file that it names, and the link continues to name that file.) The new file
   gets the permission bits of the file. It also gets its ACL and extended attributes where the
-  system copies them. The function flushes the new file to the disk, and swaps the two names in one
-  step (`renamex_np` with `RENAME_SWAP`).
-  * Then it compares the file that the swap moved aside with the identity found at the examination.
-    If it is a different file, the function swaps the names back and the save reports a conflict. (A
-    program wrote between the examination and the swap.) Thus, the text of that program stays at the
-    path.
-  * On a volume that cannot swap, the function examines the path a second time directly before a
-    plain rename.
+  system copies them. The function flushes the new file to the disk, examines the path a last time,
+  and swaps the two names in one step (`renamex_np` with `RENAME_SWAP`).
+  * Then it examines the new file's name. The file of the examination there: done. A different
+    file there (a program wrote after the last look): the function swaps the names back and the
+    save reports a conflict, so the text of that program stays at the path. Nothing there, and the
+    new text at the path: done, with the last look as the check. The new text still there: the save
+    fails.
+  * On a volume that reports the swap as not supported, the last look comes directly before a plain
+    rename. Any other error of the swap fails the save, and the file stays as it was. On such a
+    volume, a write by a different program between the last look and the rename is replaced.
   * Some files are written in place. These are a file with more than one name (a hard link), and a
     file in a folder where IDEiL cannot create a file. The write goes through a descriptor whose
     file the function first checks against the identity. The function refuses a file that IDEiL does
@@ -121,9 +123,11 @@ def refusedText (p : System.FilePath) (f : Found) : IO String := do
 
 private builtin_initialize sideSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- A new name next to `target` for its new text, `.<name>.<n>.save`, created exclusively with the
-permission bits `mode`, less the umask (`sysOpenExcl`). If the name is taken, the function uses a
-new `n`. The result is the name and the open descriptor. -/
+/-- A new name next to `target` for its new text, `.<name>.<clock>-<n>.save` (the monotonic clock in
+nanoseconds and a counter of the process), created exclusively with the permission bits `mode`,
+less the umask (`sysOpenExcl`). If the name is taken, the function uses a new `n`. The result is
+the name and the open descriptor. A save that stops before its rename leaves this file; nothing
+removes it. -/
 private def openBeside (target : System.FilePath) (mode : UInt32 := 0o600) :
     IO (System.FilePath × Fd) := do
   let dir := (target.parent.filter (!·.toString.isEmpty)).getD "."
@@ -290,8 +294,8 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
       flushDir target
       return .written newId
     if old matches .absent then
-      -- the exchange took the new text to the path and kept nothing at the other name: it acted
-      -- as a rename, so the last look is the check of this save
+      -- the new text is at the path and nothing is at the other name: the last look is the check
+      -- of this save
       if let some now ← landed target newId then
         flushDir target
         return .written now
