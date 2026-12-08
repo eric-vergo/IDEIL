@@ -251,6 +251,9 @@ use `$1`, `$&` and `$$` when `.*` is on.
 IDEiL changes open files in their tabs, as one undo step each. They stay unsaved until you save
 them. IDEiL rewrites the other files on disk directly, and keeps their end-of-line sequence. A
 file with mixed line ends gets one sequence for each line ({ref "line-endings"}[Line Endings]).
+IDEiL does not rewrite a file that has a CR with no LF after it, because a save changes those
+line ends also. The message names the file with the reason
+`a carriage return without a line feed`.
 IDEiL does not change a file that is open in a read-only tab. The dialog counts the matches of
 such a file, and a second line names the file:
 `Not replaced (open read-only): 1 match in Notes.lean`. The button counts only the matches that
@@ -271,6 +274,8 @@ The reasons are these:
 * `changed on disk`: a different program wrote the file during the replace.
 * `no longer there`: a program deleted the file after the search. IDEiL does not make it again.
 * `a link to nothing`: the file is now a symbolic link to a path that does not exist.
+* `a carriage return without a line feed`: a save of the file changes line ends that no match
+  is in. Open the file and save it first ({ref "line-endings"}[Line Endings]).
 * `outside the workspace`, `not readable` and `not written`.
 
 A file that is open in the two editor groups is one file. The dialog and the message count it and

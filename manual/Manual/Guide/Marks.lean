@@ -515,6 +515,12 @@ These are the things that the marks above leave out. They do not change:
   every two seconds), a tab still shows the mark from before. A file can change so that IDEiL can no
   longer read it (not UTF-8, too large). Its tab then keeps its text as unsaved changes, and the
   message line gives the reason.
+* *Saved* means that Lean reads from the file on disk the text that the engine checked. Lean reads
+  `\n` and `\r\n` as a line end, and the editor does the same, so a file with LF, CRLF or mixed
+  line ends is the text of its tab. Lean does not read a CR with no LF after it as a line end,
+  and the editor shows a line end there. A file with such a CR opens with unsaved changes, and
+  its tab cannot show `✓✓` before a save. The message line gives the reason
+  ({ref "line-endings"}[Line Endings]).
 * The scan of the settings of a project has these limits:
   - It examines at most 64 package folders.
   - It reads the text of a file only when the file is not larger than 1 MiB.

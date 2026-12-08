@@ -19,7 +19,10 @@ valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at
 
 `replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
 end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
-ends is written with the sequence that most of its line ends use, as an editor tab saves it). The
+ends is written with the sequence that most of its line ends use, as an editor tab saves it). It
+does not write a file that Lean reads as a different text than its buffer
+(`Document.leanDiffers`, a `\r` that no `\n` follows): a save of it changes lines without a hit,
+so the file is left to its tab, and reported with the reason. The
 shell runs both on a job thread (`App.runCmd`). The module also finds where a declaration is defined
 (`findDecl`), and lists the `sorry`s of the workspace (`sorryHits`).
 

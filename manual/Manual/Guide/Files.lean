@@ -437,7 +437,8 @@ status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar 
 * When IDEiL opens a file, it counts the line ends of the file. If more than half of the line ends
   are CRLF, the sequence is CRLF. If not, the sequence is LF. A file with no line end, and a new
   file, use LF.
-* A lone `\r` (a CR with no LF after it) is a line end, as in VS Code. It counts with CRLF.
+* A lone `\r` (a CR with no LF after it) is a line end in the editor, as in VS Code. It counts
+  with CRLF. Lean does not read a lone `\r` as a line end: see *A file with a lone CR* below.
 * The editor shows each line end as one line break. The cursor columns and the search do not
   see a `\r`.
 * A save writes the sequence of the tab for each line.
@@ -452,7 +453,44 @@ To change the sequence of a tab, click `LF` or `CRLF` in the status bar, or use
 {cmd}[Change End of Line Sequence] in the Command Palette. Select `LF` or `CRLF` in the list. The
 tab then has a change to save. The lines do not change. The next save writes the new sequence for
 each line. If you select the sequence of the file again, the tab has no change to save (if you did
-not edit it). You cannot undo this change with {kbd}[Cmd-Z]: select the other sequence again.
+not edit it).
+
+The change of the sequence is not an undo step. {kbd}[Cmd-Z] does not undo it, and
+{kbd}[Shift-Cmd-Z] does not do it again. The change also does not change the undo history of the
+lines. To go back, select the other sequence again.
+
+*A file with a lone CR.* Lean reads `\r\n` as a line end, as the editor does. Lean does not read
+a lone `\r` as a line end. In white space, Lean gives the error
+`isolated carriage returns are not allowed`. In a comment, the comment continues after the `\r`.
+Thus the text that the editor shows for such a file is not the text that Lean reads from the
+disk: a proof can be correct in the editor and wrong in the file, or the other way around. For
+this reason, IDEiL opens such a file as a tab with unsaved changes, although you did not edit it.
+The message line gives the reason, each time you go to the tab:
+
+`NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as
+one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a
+save rewrites these line ends`
+
+* The marks of the tab are the marks of the text that the editor shows. The tab cannot show the
+  double tick `✓✓` before a save ({ref "marks"}[What the Marks Mean]).
+* IDEiL does not change the file before you save. If you close the tab, IDEiL asks about the
+  unsaved changes. *Discard* leaves the file as it was.
+* A save writes each line end with the sequence of the tab. After the save, Lean reads from the
+  file the text that the editor shows, and the tab has no unsaved changes. An Undo back to the
+  first text does not remove the unsaved changes: only a save does.
+* Replace in Files does not change such a file on disk. It lists the file with the reason
+  `a carriage return without a line feed`. Open the file and save it first.
+* The same rule applies to a CR before a CRLF (`\r\r\n`), a CR at the end of the file and a CR
+  after an LF.
+* Go to Definition, the references, the workspace symbols, the messages of a build and the
+  changed lines of git give positions in the file on disk. Lean and git count the lines of that
+  file. In a tab with unsaved changes, and thus in this tab before its save, a position after a
+  changed line can be on a different line.
+
+A line of the buffer itself can end in a CR character (a command can put one there). If the
+sequence of the tab is CRLF, Lean reads the saved file differently from the text that the editor
+has. IDEiL then saves the file, keeps the unsaved changes of the tab, and gives the reason in the
+message line. Remove the character, or change the sequence to LF, and save again.
 
 A save never writes over a file that IDEiL did not see. It writes only where the path of the tab
 holds nothing, or holds the very file that the tab read or last saved. The very file has the same

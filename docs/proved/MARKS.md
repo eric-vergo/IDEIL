@@ -509,7 +509,9 @@ tick on a tab, and the double tick in the gutter of the shown tab, each imply th
 exactly the text the tab holds, against the inputs that are current and with the settings its project gives
 the file, and found it clean; the double tick, on the tab or beside a declaration, implies also that the
 independent check accepted exactly that text and those inputs, that the buffer is saved, and (once the loop
-had its two seconds to look) that the file on disk holds exactly that text; and every positive mark implies
+had its two seconds to look) that Lean reads exactly that text from the file on disk (the file as Lean reads
+it, `String.crlfToLf`, is the text the engine was handed as Lean reads it: "What Lean reads from the file",
+below); and every positive mark implies
 that the bridge keeps an engine for the tab's file as it is named now, which was handed exactly the tab's
 text, **that the tab is the shown one** (a positive mark on any other tab is a failure, on every step),
 and that its engine is answering: at rest no tab whose stand-in gives no answer has a positive mark or a
@@ -696,6 +698,61 @@ front, the active tab changes, on Refresh and before a diff or an audit.
 
 Tests: the `disk` and `gone` operations and `planted` of `LeanTests/VerdictOracle.lean`; the file tests of
 `tests/pty/test_verdict_currency.py` (table above).
+
+### What Lean reads from the file
+
+"Saved" in the rule of the double tick is a statement about the file: **a tab that has no unsaved changes
+holds the text that Lean reads from its file.** Lean reads a file, and a text an editor hands it, with
+`String.crlfToLf`: `\r\n` is a line end, and a carriage return that no line feed follows is not (in white
+space it is the error "isolated carriage returns are not allowed"; in a comment the comment goes on after
+it). The editor shows one end-of-line sequence for each file, as VS Code does, and a lone carriage return
+as a line end (`Ideil/Core/Document.lean`); the engine is handed the buffer's lines with `\n` between them
+(`EngineBridge.textOf`). The two readings are held together where a tab becomes one without unsaved changes:
+
+- **A load** (`Document.decode`, used by every open, reload, session start and recovery restore through
+  `Decoded.doc`). When the file has no lone carriage return, the buffer's text is `String.crlfToLf` of the
+  file's text, by the code path itself (`Document.toLfWith` returns that value, or the text unchanged when it
+  holds no carriage return). When it has one, the document carries `leanDiffers` and opens **with unsaved
+  changes** (`Document.unsaved`): the tab says why, the marks are those of an unsaved text (never `✓✓`), and
+  an Undo back to the loaded lines, or the file's sequence chosen again, does not make it saved.
+- **A save** (`Document.save`, `Document.saved`). The bytes written are `Document.encode` of the buffer, the
+  one function that makes a file's text. For an LF document they are the text the engine was handed. For a
+  CRLF document Lean reads them as that text unless a line of the buffer itself ends in a carriage return
+  (`\r\r\n` on disk, which Lean reads as a carriage return and a line end): `Document.encodeDiffers` finds
+  that case, and the document then keeps `leanDiffers` and its unsaved changes after the save, with the
+  reason in the message line.
+
+The file is not written by being opened: its bytes and its modification time stay until a save.
+
+| The file's bytes | The tab after a load | Its mark |
+|---|---|---|
+| `\n` line ends; `\r\n` line ends; both mixed; no final newline | no unsaved changes; the buffer is the text Lean reads | as any saved file: `✓✓` exactly when the checks of that text pass |
+| a carriage return that no line feed follows, inside the text (`a\rb`) | unsaved changes from the load; notice "NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a save rewrites these line ends" (on the open, on a reload, and each time the tab is shown) | the marks of an unsaved text (`–` or its problems): never `✓✓` |
+| a carriage return at the end of the file; before a CRLF (`\r\r\n`); after a line feed (`\n\r`) | the same | the same |
+| a byte order mark, a NUL | kept as they are in the buffer and in the text the engine gets; no unsaved changes | the engine's verdict of the same characters Lean reads from the file |
+| bytes that are not UTF-8 | no tab (a file that stops being UTF-8 under an open tab: "The file behind a tab", above) | none |
+
+Positions that Lean, Lake and git compute from the file on disk (a definition in another file, the references
+and workspace symbols of the `.ilean` files, the lines of a build's messages, the hunks of `git diff`) count
+lines as Lean reads them. A tab without unsaved changes has exactly those lines; a tab that a load made
+modified has the saved file's positions until its save, as every modified tab has. Revert Hunk takes the
+lines of the HEAD text as git counts them (`Document.leanLines`).
+
+Tests: `tests/pty/test_verdict_ground.py` `test_lone_carriage_return_that_lake_rejects` (Lake rejects the
+file on disk, the editor's text is a correct proof: modified, the notice, no `✓✓`, the bytes and the time
+kept; after the save Lake accepts it and the tab takes `✓✓`), `test_lone_carriage_return_that_lake_accepts`
+(the reverse: Lake accepts the file, the editor's text has a false theorem: modified, the notice, the error
+of the shown text), `test_tab_and_lake_agree_for_each_kind_of_line_end` (each row of the table with the real
+engine and the toolchain's `lake build`: a tab without unsaved changes shows `✓✓` exactly when Lake accepts
+the bytes on disk); `LeanTests/LineEndings.lean` "lean reading" (every file text of at most nine characters
+over `a`, `\r` and `\n`, every small buffer saved with each sequence, and every sequence of at most four
+operations through the reducer: a document without unsaved changes holds the text Lean reads from its
+file, and `leanDiffers` is set exactly when it would not); the oracle's settled check compares
+`String.crlfToLf` of the file with that of the engine's text, over files rewritten with each kind of line
+end (`withLineEnds`), and `diskUnits` holds a reload of a file with a lone carriage return to "modified,
+told why, no double tick"; plants `lone-cr-clean`, `lone-cr-clean-again` and `cr-line-saved-clean` of
+`scripts/verdict-plants.py`; `tests/gui/lone_carriage_return.txt` (the hidden GUI: the notice, the modified
+tab, the save).
 
 ## Before trust: what no mark can rest on
 
