@@ -664,6 +664,14 @@ tag := "arch-testing-gates"
   the property. If not, the theorem must be named with the reason in
   {file}`LeanTests/Reach/Allow.lean`.
 
+  The README of the repository gives the number of theorems of each kind. `counts --check`
+  calculates these numbers from {file}`manual/proved-subjects.tsv` and the list of theorems that
+  no shipped program runs, and compares them with the README. A theorem whose row names no IDEiL
+  definition is about the operations of Lean itself. A theorem on that list is not run. All the
+  other theorems are about what runs. The gate step runs `counts --check` after `check`, and `check`
+  makes sure that the shipped programs give the same numbers. `counts --update` writes the numbers
+  into the README.
+
   `selftest` compiles plants (Lean, C, Objective-C), and each must be reported. `plants` removes a
   trust check from each start site in turn, and the compiler must refuse the module.
   {file}`LeanTests/Reach/Rules.lean` and {file}`LeanTests/Reach/CObjects.lean` state what the gate
