@@ -8,8 +8,8 @@ import Ideil.Kernel.BuildHash
 /-!
 # The runtime libraries that IDEiL was built against, pinned
 
-The shared-runtime worker (`Ideil.Engine.SharedRuntime`) runs the engine of IDEiL on the Lean
-toolchain's own shared runtime. It loads this runtime from the installed toolchain at run time. It
+The shared-runtime worker (`Ideil.Engine.SharedRuntime`) runs the engine of IDEiL on the own shared
+runtime of the Lean toolchain. It loads this runtime from the installed toolchain at run time. It
 can do this only when those libraries are the libraries that the engine library of IDEiL was linked
 against. A library of a different build of the same version can have a different data layout or
 different symbols. The worker then fails in ways that no message explains. Thus, the build records

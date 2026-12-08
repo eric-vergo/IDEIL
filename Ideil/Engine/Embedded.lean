@@ -206,14 +206,14 @@ String := Std.Format.pretty (repr (t))` (or `toString (t)` when `t` has no `Repr
 the command state *before* the `#eval`, so `open`s and namespaces apply. `Ideil.Rt.Interp` runs the
 IR of that declaration with a fuel limit.
 
-* When Lean's own output on that line is the same text, the message of Lean is replaced by
+* When the own output of Lean on that line is the same text, the message of Lean is replaced by
   `interp: <value>`.
 * If not, an `interp: <value>` info diagnostic is added on the `#eval` keyword.
 * All that the interpreter does not support (IO, unknown externs, out of fuel), and all that does
   not elaborate, is skipped silently.
 
 It is off unless the editor turned it on (`interpDisplay`, set by `Ideil.UI.EngineBridge`). Thus,
-the output of `ideil-engine --diags` stays Lean's own output. `IDEIL_INTERP=off` also turns it
+the output of `ideil-engine --diags` stays the own output of Lean. `IDEIL_INTERP=off` also turns it
 off in the editor. -/
 
 /-- The switch for the `#eval` display, global to the process. The editor sets it. -/
