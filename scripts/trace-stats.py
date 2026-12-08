@@ -443,12 +443,21 @@ def selftest():
         log5.append(f"ft v=1 n={i + 2} k=main t0={sw - 3 * ms} tw=0 tl={sw - 2 * ms} te={sw + ms} win=1000x700 "
                     f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 "
                     f"wv=- wh=- wrem=-")
+        # the screen's answer for this frame, which comes later from another thread: frames 1, 2, 4 and 6
+        # reached the screen 8 ms after their present call returned; the 3rd acquired no drawable (no line), the
+        # 5th's drawable was not shown (t=0)
+        if i != 2:
+            log5.append(f"ftp v=1 n={i + 1} t={0 if i == 4 else sw + 8 * ms}")
     log5.append(f"fi v=1 t={t + 9 * per + 1500 * ms} ms=200 woke=0")
     s5 = stats(parse(log5))
     r5 = s5["link"]
     # the drawable flag: the 3rd frame acquired none; the trace of v=2 above carries no flag
     want += [(s5["drawable"], {"frames": 6, "acquired": 5, "not_acquired": 1, "unknown": 0}),
              (stats(parse(log2))["drawable"], {"frames": 6, "acquired": 0, "not_acquired": 0, "unknown": 6})]
+    # the screen's answer, apart from the drawable: 4 frames shown, 8 ms after their present call returned
+    want += [(s5["presented"], {"frames": 6, "shown": 4, "not_shown": 2,
+                                "call_to_screen": {"n": 4, "median": 8.0, "p95": 8.0, "max": 8.0}}),
+             (stats(parse(log2))["presented"]["shown"], 0)]
     want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["off_tick"], 2), (r5["on_tick"], 60.0),
              (r5["ticks_after_last_frame"], 4), (r5["quiet_ms"], 1500.0),
              (r5["wait_after_refresh"], {"n": 5, "median": 0.05, "p95": 2.0, "max": 2.0})]

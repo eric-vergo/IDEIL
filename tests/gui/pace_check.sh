@@ -107,13 +107,15 @@ EOF
 selftest() {
   local d bad=0
   d="$(mktemp -d /tmp/ideil-pace-selftest.XXXXXX)" || return 1
-  # stats <file> <source> <ticks> <pairs> <on_tick> <off_tick> <drawable-unknown>
+  # stats <file> <source> <ticks> <pairs> <on_tick> <off_tick> <drawable-unknown> [<acquired> [<shown>]]
   stats() {
     python3 -I - "$@" <<'EOF'
 import json, sys
 f, src, ticks, pairs, on, off, unknown = sys.argv[1:8]
+acq, shown = (int(x) for x in (sys.argv[8:] + ["0", "0"])[:2])
 json.dump({"refresh_hz": 60.0, "main_pacing": {"rate": 60.0, "one_refresh": 100.0},
-           "drawable": {"frames": 240, "acquired": 0, "not_acquired": 240 - int(unknown), "unknown": int(unknown)},
+           "drawable": {"frames": 240, "acquired": acq, "not_acquired": 240 - int(unknown) - acq, "unknown": int(unknown)},
+           "presented": {"frames": 240, "shown": shown, "not_shown": 240 - shown, "call_to_screen": {"n": shown}},
            "link": {"source": src, "ticks": int(ticks), "pairs": int(pairs), "on_tick": float(on) if on != "-" else None,
                     "off_tick": int(off) if off != "-" else None, "ticks_after_last_frame": 3 if int(ticks) else 0,
                     "quiet_ms": 2000.0 if int(ticks) else None,
@@ -127,6 +129,8 @@ EOF
   stats "$d/few.json" link 400 10 100 0 0
   stats "$d/no-flag.json" link 400 120 100 0 240
   stats "$d/late.json" link 400 120 80 24 0
+  stats "$d/acquired.json" link 400 120 100 0 0 5
+  stats "$d/shown.json" link 400 120 100 0 0 0 3
   # case <name> <want-exit> <want-line> <classify args...>
   case_() {
     local name="$1" want="$2" line="$3" out st; shift 3
@@ -146,6 +150,10 @@ EOF
   case_ loaded-says-not-comparable 0 'NOT COMPARABLE: pace-check' "$d/link.json" "$d/timer.json" 20 20 24
   case_ few-pairs 0 'SKIP (not comparable: 10 frame pairs' "$d/few.json" "$d/timer.json" 1 1 24
   case_ off-tick 1 'pace-check: FAIL at' "$d/late.json" "$d/timer.json" 1 1 24
+  # a hidden window acquires no drawable and shows no frame: a run that says otherwise measured something else
+  case_ hidden-acquired 1 'FAIL (the pacing mode)' "$d/acquired.json" "$d/timer.json" 1 1 24
+  case_ hidden-shown 1 'FAIL (the pacing mode)' "$d/shown.json" "$d/timer.json" 1 1 24
+  PACE_HIDDEN=0 case_ watched-acquired 0 'pace-check: PASS' "$d/acquired.json" "$d/timer.json" 1 1 24
   rm -rf "$d"
   if [ "$bad" = 0 ]; then echo "pace-check selftest: PASS"; return 0; fi
   echo "pace-check selftest: FAIL"; return 1
