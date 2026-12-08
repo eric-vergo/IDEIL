@@ -2086,6 +2086,7 @@ ideil_native_alone.o	U	_lean_alloc_small_object_core
 ideil_native_alone.o	D	_ideil_gui_in_poll
 ideil_native_alone.o	D	_ideil_gui_link_resume
 ideil_native_alone.o	D	_ideil_gui_runq_drain
+ideil_native_alone.o	D	_ideil_linktest_resumes
 ideil_native_answers.o	U	_NSIntersectionRange
 ideil_native_answers.o	U	_NSPointInRect
 ideil_native_answers.o	U	_NSZeroRect
@@ -2113,6 +2114,10 @@ ideil_native_answers.o	U	_objc_msgSend$window
 ideil_native_answers.o	U	_objc_release
 ideil_native_answers.o	U	_objc_retain
 ideil_native_answers.o	D	_ideil_native_cps
+ideil_native_clock.o	U	_clock_gettime_nsec_np
+ideil_native_clock.o	U	_lean_alloc_small_object_core
+ideil_native_clock.o	D	_ideil_native_trace_ns
+ideil_native_clock.o	D	_ideil_native_uptime_on_trace
 ideil_native_commit.o	U	_NSBeep
 ideil_native_commit.o	U	_ideil_gui_background
 ideil_native_commit.o	U	_ideil_native_breaks
@@ -2162,11 +2167,6 @@ ideil_native_doc.o	D	_ideil_native_pressed
 ideil_native_doc.o	D	_ideil_native_replaced
 ideil_native_doc.o	D	_ideil_native_set_caret
 ideil_native_doc.o	D	_ideil_native_uncut
-ideil_native_alone.o	D	_ideil_linktest_resumes
-ideil_native_clock.o	U	_clock_gettime_nsec_np
-ideil_native_clock.o	U	_lean_alloc_small_object_core
-ideil_native_clock.o	D	_ideil_native_trace_ns
-ideil_native_clock.o	D	_ideil_native_uptime_on_trace
 ideil_native_image.o	U	_CFDataCreateWithBytesNoCopy
 ideil_native_image.o	U	_CFDataGetBytePtr
 ideil_native_image.o	U	_CFDataGetLength
