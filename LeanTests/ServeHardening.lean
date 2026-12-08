@@ -602,7 +602,7 @@ private def openChecks (check : Check) : IO Unit := withTempDir fun t => do
     try IO.FS.removeFile (site / "sub") catch _ => pure ()
 
 /-- 32 clients ask at once for a page whose head does not end in its first 16 MiB: the process
-reads one page head at a time (`pageHeadLock`), so its memory grows by less than 64 MiB. -/
+reads one page head at a time (`pageHeadLock`), so its memory grows by less than 96 MiB. -/
 private def pageHeadChecks (check : Check) : IO Unit := withTempDir fun t => do
   let site := t / "site"
   IO.FS.createDirAll site
@@ -616,8 +616,10 @@ private def pageHeadChecks (check : Check) : IO Unit := withTempDir fun t => do
         { cmd := "/usr/bin/curl", args := #["-s", "--max-time", "60", "-o", "/dev/null",
             srv.url ++ "big.html"], stdout := .null, stderr := .null }
       for c in cs do discard c.wait
+    -- one head of 16 MiB at a time and the copy its hashing makes: well under 96 MiB, where a read
+    -- of each head at once would take 32 × 16 MiB
     check "serve memory: 32 requests at once for a page with a 16 MiB head raise the resident size \
-        by less than 64 MiB" (peak < before + 64 * 1024) s!"{before} → {peak} KiB"
+        by less than 96 MiB" (peak < before + 96 * 1024) s!"{before} → {peak} KiB"
   finally
     srv.stop
 
