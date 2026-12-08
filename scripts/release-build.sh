@@ -589,7 +589,7 @@ for p in sys.stdin.buffer.read().decode("utf-8", "replace").split("\0"):
   # re-execute it (scripts/crashpad-off.sh) with the whole command line (a stand-in assembly records
   # each call)
   /bin/mkdir -p "$T/ba/scripts" && /bin/cp "$here/bundle-app.sh" "$here/crashpad-off.sh" "$here/crashpad_off.py" \
-    "$here/home-isolate.sh" "$here/env.sh" "$T/ba/scripts/" && /bin/cp "$root/lean-toolchain" "$T/ba/"
+    "$here/home-isolate.sh" "$here/home_isolate.py" "$here/env.sh" "$T/ba/scripts/" && /bin/cp "$root/lean-toolchain" "$T/ba/"
   printf '%s\n' 'echo "$* crashpad=${IDEIL_CRASHPAD_OFF:-}" >>calls' 'o="${5:?}"; /bin/mkdir -p "$o/IDEiL.app/Contents/MacOS"' \
     ': >"$o/IDEiL.app/Contents/MacOS/IDEiL"; /bin/chmod +x "$o/IDEiL.app/Contents/MacOS/IDEiL"' >"$T/ba/scripts/release-build.sh"
   (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" IDEIL_REAL_HOME="$T/ba/real" ELAN_HOME="$IDEIL_REAL_HOME/.elan" \
