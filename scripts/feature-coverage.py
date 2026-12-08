@@ -351,17 +351,24 @@ def selftest_runners():
         put("tests/gui/orphan.sh", "true\n")
         put("tests/gui/flow_reached.txt", "expect x = y\n")
         put("tests/gui/flow_orphan.txt", "expect x = y\n")
+        put("tests/gui/flow_word.txt", "expect x = y\n")
+        put("tests/gui/selftest_py.py", "pass\n")
         put("tests/pty/test_a.py", "run('tests/gui/from_pty.sh')\n")
         put("tests/gui/from_pty.sh", "true\n")
         put("docs/hand-tests/display.md", "Run tests/gui/orphan.sh by hand and look.\n")
         # mentions that run nothing: a comment and a message in a runner, a comment and a docstring in a pty test
         put("scripts/qa.sh", "bash scripts/inner.sh\n# bash tests/gui/in_comment.sh\nx=1  # tests/gui/in_comment2.sh\n"
-                             "echo 'see tests/gui/in_echo.sh'\nbash -c 'bash tests/gui/quoted.sh'\n")
+                             "echo 'see tests/gui/in_echo.sh'\nbash -c 'bash tests/gui/quoted.sh'\n"
+                             # only a self-test or a usage text is run: the test itself is not
+                             "bash tests/gui/selftest_only.sh --selftest && python3 tests/gui/selftest_py.py selftest\n"
+                             "bash tests/gui/classify_only.sh --classify a b\n"
+                             # a step script's name as a bare word (a variable, a label) runs nothing
+                             "name=flow_word; gui-drive \"$name\"\n")
         put("tests/pty/test_b.py", '"""Mentions tests/gui/in_docstring.sh."""\n# run tests/gui/in_pycomment.sh\n'
                                    'S = "tests/gui/by_name.sh"\nsubprocess.run(["bash", S])\n'
                                    'x = "tests/gui/unused_string.sh"\n')
         for n in ("in_comment", "in_comment2", "in_echo", "quoted", "in_docstring", "in_pycomment", "by_name",
-                  "unused_string"):
+                  "unused_string", "selftest_only", "classify_only"):
             put("tests/gui/%s.sh" % n, "true\n")
         c = runner_closure(d)
         cases = [("reached", "tests/gui/reached.sh", "", True), ("flow_reached", "tests/gui/flow_reached.txt", "", True),
@@ -374,7 +381,10 @@ def selftest_runners():
                  ("in_echo", "tests/gui/in_echo.sh", "", False), ("quoted", "tests/gui/quoted.sh", "", True),
                  ("in_docstring", "tests/gui/in_docstring.sh", "", False),
                  ("in_pycomment", "tests/gui/in_pycomment.sh", "", False), ("by_name", "tests/gui/by_name.sh", "", True),
-                 ("unused_string", "tests/gui/unused_string.sh", "", False)]
+                 ("unused_string", "tests/gui/unused_string.sh", "", False),
+                 ("selftest_only", "tests/gui/selftest_only.sh", "", False),
+                 ("classify_only", "tests/gui/classify_only.sh", "", False),
+                 ("flow_word", "tests/gui/flow_word.txt", "", False)]
         for ref, path, qa, ok in cases:
             got = run_error(d, c, ref, path, qa) is None
             if got != ok:
