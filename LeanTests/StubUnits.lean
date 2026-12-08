@@ -52,6 +52,7 @@ import LeanTests.GuiFlowHarness
 import LeanTests.GuiScriptHarness
 import LeanTests.HelpMenuDocsServer
 import LeanTests.HiddenBarSignals
+import LeanTests.HiddenTabsPublish
 import LeanTests.HostileFolder
 import LeanTests.HotExit
 import LeanTests.IdleFrames
@@ -269,6 +270,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PixelChromeBase.run ck  -- pixel chrome foundation (LeanTests/PixelChromeBase.lean)
   PixelChromeBase.timing ck
   TabMarkCost.timing ck  -- a timing unit: the marks of a 20-tab window read no text
+  HiddenTabsPublish.timing ck  -- a timing unit: the engine bridge's rows of 4,000 hidden tabs
   PixelChrome.run ck  -- the chrome rebuild (LeanTests/PixelChrome.lean)
   VisualPolish.run ck
   PixelChrome.tabs ck

@@ -927,6 +927,29 @@ def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array S
     | _ => (v, none)
   return (v', st.note?, back?)
 
+/-- The tabs of `paths` that `publish` makes a row for, in order: the index of the first tab of
+each path, and whether workspace trust refuses its folder (`refused`). A later tab of a path that
+came before is left out: the same path gives the same row. Each tab costs one look-up in a hash set
+and one in `refused`, so the work is linear in the number of tabs. -/
+def hiddenTabs (paths : Array String) (refused : Std.HashSet String) : Array (Nat × Bool) :=
+    Id.run do
+  let mut seen : Std.HashSet String := {}
+  let mut out : Array (Nat × Bool) := #[]
+  for h : i in [0:paths.size] do
+    let p := paths[i]
+    if seen.contains p then continue
+    seen := seen.insert p
+    out := out.push (i, refused.contains p)
+  return out
+
+/-- The kept engine of each document key: by the member's own key and by each document that its
+engine holds (`DocMember.docs`), the first member in the pool's order. This is the member that
+`Array.find?` on the members gives for that key, from one pass over the members. -/
+def memberIndex (pool : Engine.Pool DocMember) : Std.HashMap String (Engine.Pool.Member DocMember) :=
+  pool.members.foldl (init := {}) fun idx m =>
+    (#[m.key] ++ m.state.docs).foldl (init := idx) fun idx k =>
+      if idx.contains k then idx else idx.insert k m
+
 /-- How often (ms) the rows of the tabs that are not followed are read again from their engines,
 whatever occurred. It is four times `Config.holdMs` (one second). Such a tab shows no positive mark,
 so this reading only moves it between the states that are not positive (`·`, `?`, `⟳`, `Δ`).
@@ -977,20 +1000,20 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
       keys := keys.insert abs.toString ⟨← docIdentity abs⟩
     br.sh.keys.set keys
     if trust then
-      let mut refused : Array String := #[]
+      let mut refused : Std.HashSet String := {}
       for d in s.allDocs do
         if needsEngine d && !(← engineAllowed d.doc.path) then
-          refused := refused.push d.doc.path.toString
+          refused := refused.insert d.doc.path.toString
       loc := { loc with refused }
-    let pool ← br.sh.pool.get
+    let owners := memberIndex (← br.sh.pool.get)
     let followed ← if loc.noEngine then pure none
       else pure (some (← docKey br loc.path).toString)
     let mut rows : Array Board.Row := #[]
-    for d in s.allDocs do
-      if !needsEngine d || d.doc.path == loc.path then continue
+    let hidden := s.allDocs.filter fun d => needsEngine d && d.doc.path != loc.path
+    for (i, isRefused) in hiddenTabs (hidden.map (·.doc.path.toString)) loc.refused do
+      let some d := hidden[i]? | continue
       let path := d.doc.path.toString
-      if rows.any (·.path == path) then continue
-      if loc.refused.contains path then
+      if isRefused then
         rows := rows.push
           { path, uid := d.uid, verdict := { engine := some (.restricted, d.editGen) } }
         continue
@@ -1002,7 +1025,7 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
           { path, uid := d.uid,
             verdict := { engine := some (.unconfirmed otherTabWhy, d.editGen) } }
         continue
-      let some m := pool.members.find? fun m => m.key == key || m.state.docs.contains key
+      let some m := owners[key]?
         | continue
       let single := poolSharing m.state.kind != some Engine.Sharing.perProject
       let some sd ← Guard.saidOf m.state.guard key
