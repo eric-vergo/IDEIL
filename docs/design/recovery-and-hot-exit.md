@@ -608,8 +608,12 @@ exclusive rename, and a copy that cannot be renamed stays (never deleted).
 Line endings: one sequence per document, as in VS Code (`editor-buffer.md`): the sequence most of the
 file's line ends use (a lone `\r` counted with CRLF), every line end turned into `\n` on load and every
 `\n` written back as the sequence; an LF or a CRLF file is kept byte for byte, a file with mixed ends is
-saved with one sequence. A recovery copy holds the tab's text with its sequence, and a restored copy gives
-the tab that sequence back. An existing file without a final newline is saved
+saved with one sequence. A recovery copy holds the tab's text with its sequence (`Document.encode`, as a
+save writes it), and a restored copy gives the tab that sequence back, at a start and by File ▸ Restore
+from Recovery Copy alike (`Document.copyCrlf`: the copy's sequence when its text has a line end, the tab's
+otherwise). A file with a carriage return that no line feed follows opens with unsaved changes
+(`editor-buffer.md`): the tab of a start that restores a copy over such a file has them too, whatever the
+copy holds. An existing file without a final newline is saved
 without one (an empty file stays 0 bytes); a new file gets one.
 
 ### Logs and input caps

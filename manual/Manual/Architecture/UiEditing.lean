@@ -408,5 +408,7 @@ tag := "arch-ui-editing-modules"
 : {api}`Ideil.UI.RunDisk`, {api}`Ideil.UI.RunLang`, {api}`Ideil.UI.RunEol`, {api}`Ideil.UI.RunSplit`
 
   Files changed on disk, New File and Save As. Change Language Mode. Change End of Line Sequence:
-  the pick of LF and CRLF, and the dirty mark of a tab whose sequence is not its file's. The split
+  the pick of LF and CRLF, and the dirty mark of a tab whose sequence is not its file's. One rule
+  gives the dirty mark of each tab ({name}`Ideil.Core.Document.unsaved`): changed lines, a
+  different sequence, or a file that Lean reads as a different text than the buffer. The split
   editor, and the scrolling of the pixel tab strip.

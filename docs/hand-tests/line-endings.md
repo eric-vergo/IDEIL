@@ -2,26 +2,33 @@
 
 What a person checks by hand on the end-of-line sequence (Guide ▸ Files ▸ Line Endings,
 `docs/design/editor-buffer.md`). The scripted suites cover the same steps in hidden windows and in a
-pseudo-terminal (`tests/gui/line_endings.txt`, `tests/pty/test_line_endings.py`); this list is for a
-look at the real window.
+pseudo-terminal (`tests/gui/line_endings.txt`, `tests/gui/lone_carriage_return.txt`,
+`tests/pty/test_line_endings.py`, `tests/pty/test_verdict_ground.py`); this list is for a look at the
+real window.
 
 ## Set-up
 
 1. In a terminal, in the IDEiL checkout, build the test GUI: `lake build ideil-gui`.
-2. Make three files outside the checkout:
+2. Make the files outside the checkout:
 
    ```
    rm -rf /tmp/ideil-eol-hand && mkdir -p /tmp/ideil-eol-hand && cd /tmp/ideil-eol-hand
    printf 'def a := 1\r\ndef b := 2\r\n' > crlf.lean
    printf -- '-- one\n-- two\r\n-- three\r\n' > mixed.lean
    printf 'def c := 3\n' > lf.lean
+   printf 'theorem t : 1 = 1 := by\r  rfl\n' > cr.lean
    cp mixed.lean mixed.orig
+   cp cr.lean cr.orig
    ```
 
-3. From the checkout, start the GUI on the folder: `.lake/build/bin/ideil-gui /tmp/ideil-eol-hand`.
+3. From the checkout, start the GUI on the folder, in one command:
+   `bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_ENGINE=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_SESSION=off .lake/build/bin/ideil-gui /tmp/ideil-eol-hand'`.
 
-The test build reads and writes your usual IDEiL settings, as the installed app does. Each check says
-what to do and what "pass" means. Answer by number.
+The command runs the test build on a scratch home of its own, not the product with your settings: you
+see no trust prompt (the scratch home's trust file trusts `/tmp`), and nothing is written to your real
+IDEiL settings, recent files or recovery copies; the scratch home is removed when the command ends. No
+engine runs (the checks are about the files and the tab's state). Each check says what to do and what
+"pass" means. Answer by number.
 
 ## The checks
 
@@ -40,5 +47,21 @@ what to do and what "pass" means. Answer by number.
    is unchanged). Open it again: the bar shows `CRLF` (two of its three line ends are CRLF).
 7. **A mixed file is normalized on save.** Type `x` in `mixed.lean` and press Cmd-S. Run
    `od -c /tmp/ideil-eol-hand/mixed.lean`. Pass: all three lines end in `\r \n`.
+8. **The change of the sequence is not an undo step.** On `lf.lean`, choose `CRLF` in the pick, then
+   press Cmd-Z. Pass: the bar still shows `CRLF` and the tab keeps its unsaved dot. Choose `LF` again:
+   the dot goes away.
+9. **A file with a lone carriage return opens modified and says why.** Open `cr.lean` (its `by` is
+   followed by a carriage return without a line feed; Lean rejects that file, and reads no line end
+   there). Pass: the editor shows two lines (`theorem t : 1 = 1 := by` and `  rfl`); the tab shows its
+   unsaved dot although you typed nothing; a notice reads "cr.lean: a carriage return without a line
+   feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its
+   marks are for the text shown, not for the file, until a save rewrites these line ends".
+10. **It is not written before a save.** Open `lf.lean`, then go back to the tab of `cr.lean`. Pass: the
+    notice shows again. Run `cmp /tmp/ideil-eol-hand/cr.lean /tmp/ideil-eol-hand/cr.orig`. Pass: no
+    output. Close the tab of `cr.lean`: a question about unsaved changes opens; choose Discard. Run
+    the `cmp` again. Pass: no output.
+11. **A save writes the line end.** Open `cr.lean` again and press Cmd-S. Pass: the unsaved dot goes
+    away. Run `od -c /tmp/ideil-eol-hand/cr.lean`. Pass: both lines end in `\n`, and the file has no
+    `\r`.
 
 When done: `rm -rf /tmp/ideil-eol-hand`.

@@ -699,6 +699,13 @@ checked, the rest matches").
 
 ## Alternatives considered
 
+- **"Saved" taken as "the tab has no edit of the user's".** The double tick says that the file on disk is the
+  checked text, and Lean does not read every file as the editor shows it (a carriage return that no line feed
+  follows is a line end in the editor, none for Lean). Rejected for "saved" as a statement about the file:
+  a document that Lean reads differently has unsaved changes from its load on (`Document.leanDiffers`,
+  `editor-buffer.md`, where the other designs for such a file are weighed), so the rule of the tick needs no
+  second condition and no reader of the unsaved state can present such a file as checked.
+
 - **Reading the status bar's label text to decide a tab's mark.** The labels are prose for people; every new
   wording would change what a tab shows. Rejected for sending the facts as data beside each label
   (`EngineRun`, `CheckRun`), which both the tabs and the bar's colours read.

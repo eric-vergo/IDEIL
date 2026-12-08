@@ -277,8 +277,9 @@ PLANTS = {
                       "as another text than the one that was checked", [
                           (DOCUMENT, "leanDiffers := c.cr != 0 }",
                            "leanDiffers := c.cr != 0 && false }")]),
-    "lone-cr-clean-again": ("a tab whose file Lean reads as another text is clean again after an "
-                            "Undo back to the loaded lines", [
+    "lone-cr-clean-again": ("the rule of the unsaved mark forgets that Lean reads the file as "
+                            "another text: after a save that kept the mark, an Undo back to "
+                            "earlier lines makes the tab clean over a file that holds other text", [
                                 (DOCUMENT, "  linesDiffer || d.crlf != d.savedCrlf || d.leanDiffers",
                                  "  linesDiffer || d.crlf != d.savedCrlf")]),
     "cr-line-saved-clean": ("a CRLF document one of whose lines ends in a carriage return is "

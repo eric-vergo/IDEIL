@@ -62,6 +62,48 @@ does the IO.
   change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
   and the theorems about the history are about lines). Keeping each line's own ending was the other
   choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
+  The conversions have one implementation each: `decode` counts the line ends once and calls the
+  count-based vote (`EolCounts.majorityCrlf`, which `detectCrlf` is) and `toLfWith` (which `toLf` is);
+  `encode` is the only function that makes a file's text from a buffer (the two it joins are private to
+  the module), so a save, a recovery copy and the crash handler's text cannot differ; a paste and a
+  restored recovery copy call `toLf`.
+- **A document without unsaved changes holds the text Lean reads from its file.** Lean reads a file, and a
+  text it is handed, with `String.crlfToLf`: a `\r\n` is a line end and a lone `\r` is not (an error in
+  white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For
+  a file without a lone `\r`, `toLfWith` returns `String.crlfToLf` of the file text itself (or the text,
+  when it holds no `\r`), so the engine's text is Lean's reading of the file by the code path, not by an
+  argument about two normalizations. For a file with a lone `\r` the two differ, and `decode` says so
+  (`Decoded.leanDiffers`, the count of lone `\r` not zero): the document is made with unsaved changes
+  (`Decoded.doc`, the one constructor of a loaded document), keeps them through Undo and a change of
+  sequence (`Document.unsaved`, the one rule of the unsaved mark), says why (`State.loneCrMessage`: on
+  the open, on a reload, each time the tab is shown), and loses them only by a save. A save writes
+  `encode`; Lean reads that as the engine's text unless the document is CRLF and a line of the buffer
+  itself ends in `\r` (`\r\r\n`, which `crlfToLf` turns into `\r\n`); `encodeDiffers` finds exactly that
+  case and `Document.saved` keeps the unsaved changes then (`State.crLineMessage`). Every reader of "has
+  unsaved changes" (the marks, the close and quit questions, the recovery copies, the disk check, Revert
+  Hunk, the build's and the audit's notes) thereby treats such a tab as what it is: a buffer that is not
+  the file. `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
+
+  The alternatives. (1) *Keep the tab clean and add a second state "differs from the disk as Lean reads
+  it" to the verdict*: every reader of the unsaved mark listed above would need the second state too, and
+  one that forgot it would again present the file as what was checked; the marks' machinery would gain a
+  route that is not derived from an engine's record. (2) *Keep a lone `\r` in the line, as a character*:
+  the buffer would be Lean's reading for a lone `\r` inside a line, but not for `\r\r\n` (the engines
+  normalize the text they are handed once more, so a line that ends in `\r` loses it), so the same mark
+  on the document would still be needed; and it departs from VS Code, whose behaviour the editor follows
+  for line ends. (3) *Hand the engine the file's text with its sequence*: a change of sequence would then
+  be a change of the engine's text, with a new check for no change of meaning. Chosen: the load-time mark
+  and one rule for the unsaved state. The cost: such a file asks about unsaved changes when its tab is
+  closed, although the user typed nothing; a read-only tab of such a file stays marked modified.
+
+  Positions computed from the file on disk (the `.ilean` references and symbols, a definition in another
+  file, a build's messages, git's hunks) count lines as Lean does. They are exact in a tab without
+  unsaved changes, whose lines are Lean's (`Document.leanLines` gives the same split for a text of git);
+  in a tab the load made modified they are the saved file's, as in every modified tab, and no map between
+  the two line counts is kept (it would be stale after the first edit, and each jump would have to know
+  whether its position came from the disk or from the buffer). Find in Files reads files with `decode`,
+  so its positions are the buffer's in every case; Replace in Files does not write a file with
+  `leanDiffers`, because its save would change lines that hold no hit.
 - `save` refuses to overwrite a file whose modification time changed since it was loaded or last saved,
   unless forced (the overwrite dialog in `view-models.md`). A file that cannot be read (not UTF-8, a
   directory, no permission) opens as an empty buffer with `loadError` set, and saving it is refused.

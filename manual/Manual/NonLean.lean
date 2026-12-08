@@ -3811,6 +3811,11 @@ file := "Test-suites-and-harness"
   its error by itself after the build (both engines). The re-check of a stopped worker does not
   delay the re-check of another tab.
 
+  A file with a carriage return that no line feed follows opens as a modified tab that gives the
+  reason and shows no double tick, if Lake rejects or accepts the file on disk. For each kind of
+  line end, a tab that is not modified shows the double tick only when Lake accepts the bytes on
+  disk.
+
   Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
   from outside the process under test. They also run the `lake` of the toolchain beside it. In this
   repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of Python.
@@ -3966,7 +3971,8 @@ file := "Test-suites-and-harness"
 
   Terminal tests of the end-of-line sequence. A CRLF, a mixed and a lone-CR file are edited, saved
   and compared byte for byte. The status item and the command change the sequence. Opening and
-  quitting leaves the file as it was.
+  quitting leaves the file as it was. A file with a lone CR opens as a modified tab that gives the
+  reason, and only a save writes it.
 
   Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
   from outside the process under test. In this repository, Lean has no replacement for the

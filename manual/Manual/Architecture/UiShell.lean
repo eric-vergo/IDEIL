@@ -153,6 +153,7 @@ Some of the jobs, by what they keep off the main thread:
 The shell also does the file work that the reducer cannot do:
 
 * the bytes that a save writes: line endings and the final newline as the document recorded them
+  ({name}`Ideil.Core.Document.encode`, also for a recovery copy and for the crash handler)
 * the recovery copies of each unsaved buffer (`wantedCopies`): the tab of a file, a tab that was
   never saved, and the input of the scratchpad. IDEiL writes a copy one second after the last
   change, and at most three seconds after the first change that is not yet copied. It writes a copy
