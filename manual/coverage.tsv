@@ -162,6 +162,7 @@ command	searchToggleRegex	find-in-files
 command	toggleMathPreview	math-settings
 command	toggleSmoothScrolling	smooth-scrolling
 command	helpDocs	help-menu
+command	helpProved	help-menu
 command	helpAbout	help-menu
 
 # Menu entries without a command (the macOS application and Window menus)
@@ -173,6 +174,7 @@ menu	Window > Minimize	mac-menus
 menu	Window > Zoom	mac-menus
 menu	Window > Bring All to Front	mac-menus
 menu	Help > About IDEiL	help-menu
+menu	Help > Proved Properties	help-menu
 menu	File > Quit	tui-menus
 menu	View > Redraw Screen	tui-screen
 

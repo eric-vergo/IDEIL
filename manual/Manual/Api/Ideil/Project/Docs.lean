@@ -40,6 +40,8 @@ tag := "api-Ideil.Project.Docs-defs"
 
 {apiDecl Ideil.Project.Docs.Missing.message}
 
+{apiDecl Ideil.Project.Docs.provedDir}
+
 {apiDecl Ideil.Project.Docs.inApp}
 
 {apiDecl Ideil.Project.Docs.candidates}

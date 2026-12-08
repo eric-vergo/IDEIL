@@ -12,7 +12,7 @@ open IdeilManual
 open Verso.Genre.Manual.InlineLean
 open IdeilManual.Figures.Proofs
 
-#doc (Manual) "Proved Properties in Pictures" =>
+#doc (Manual) "Figures of Proved Statements" =>
 %%%
 tag := "proved-pictures"
 %%%

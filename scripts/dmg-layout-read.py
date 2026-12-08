@@ -22,8 +22,8 @@ anywhere in the file.
 
 Usage:
 
-    python3 -I scripts/dmg-layout-read.py FILE                    # print what the file holds
-    python3 -I scripts/dmg-layout-read.py FILE --window 640x400 --icon-size 128 --text-size 14 \\
+    /usr/bin/python3 -I -S scripts/dmg-layout-read.py FILE                    # print what the file holds
+    /usr/bin/python3 -I -S scripts/dmg-layout-read.py FILE --window 640x400 --icon-size 128 --text-size 14 \\
         --item IDEiL.app=170,168 --item Applications=470,168 \\
         --background .background/background.tiff [--volume MOUNT]  # check; exit 1 on a problem
 

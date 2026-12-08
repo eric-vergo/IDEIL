@@ -211,7 +211,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries

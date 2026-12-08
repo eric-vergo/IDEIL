@@ -40,7 +40,9 @@
 #      stylesheet from the network, that every screenshot a page shows is in the site, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
 #      build log and only marks them on the page, so an unused variable would pass unseen), and
-#      that every figure's page shows its code as highlighted source, not signatures;
+#      that every figure's page shows its code as highlighted source, not signatures, and that every
+#      anchor the release's chapter pages give (scripts/proved-pages.py anchors) is on the block of the
+#      same theorem in the Verso chapter, so a link of the manual reaches it on a release's page;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
@@ -230,7 +232,7 @@ else
   echo "== lake build ideil-art-logo (the manual's logo)"
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art-logo >/dev/null || { echo "docs-build: FAIL (lake build ideil-art-logo)"; exit 1; }
   echo "== lake build (manual/)"
-  log="$(mktemp /tmp/ideil-docs-build.XXXXXX)"
+  log="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-build.XXXXXX)"
   if ! (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" build) >"$log" 2>&1; then
     if [ -n "$(ls "$wanted" 2>/dev/null)" ]; then
       echo "   pages asked for new highlighted modules: $(ls "$wanted" | tr '\n' ' ')"
@@ -251,7 +253,7 @@ else
   echo "== ideil-manual --output _out"
   rm -rf manual/_out
   (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) | tail -3
-  glog="$(mktemp /tmp/ideil-docs-gen.XXXXXX)"; code=0
+  glog="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-gen.XXXXXX)"; code=0
   (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) >"$glog" 2>&1 || code=$?
   tail -3 "$glog"
   why="$(generator_problems "$code" "$glog")"; rm -f "$glog"
@@ -290,6 +292,9 @@ sigpages="$(grep -rl 'Shown by its signature' "$site/Figures" --include=index.ht
 if [ -n "$sigpages" ]; then
   echo "   FAIL: figure pages that show signatures instead of highlighted source:"; echo "$sigpages" | sed 's/^/     /'; fail=1
 fi
+# the release's chapter pages carry the anchors Verso gives the same blocks (proved-pages.py anchors)
+/usr/bin/python3 -I -S scripts/proved-pages.py anchors "$site" manual/proved-chapter.json | sed 's/^/   /'
+[ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: an anchor of the release's chapter pages is not on its block in the Verso chapter"; fail=1; }
 bad="$(example_messages "$site")"
 if [ -n "$bad" ]; then echo "   FAIL: Lean examples with a warning or an error:"; echo "$bad" | sed 's/^/     /'; fail=1; fi
 pages="$(find "$site" -name index.html | wc -l | tr -d ' ')"

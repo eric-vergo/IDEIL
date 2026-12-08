@@ -67,6 +67,11 @@ def Missing.message : Missing → String
       "(or next to this program), or set IDEIL_DOCS to its Contents/Resources/docs/html-multi " ++
       "folder"
 
+/-- The folder of the manual's Proved Properties chapter, whose pages a release writes from the
+verdict of its sealed build (`scripts/proved-pages.py`). Help: Documentation serves it with the
+strict rules of `Serve.Site.strict`. -/
+def provedDir (manual : System.FilePath) : System.FilePath := manual / "Proved-Properties"
+
 /-- The manual inside an app bundle at `app`. -/
 def inApp (app : System.FilePath) : System.FilePath :=
   app / "Contents" / "Resources" / "docs" / "html-multi"

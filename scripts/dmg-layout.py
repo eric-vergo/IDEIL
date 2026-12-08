@@ -48,10 +48,10 @@ machine, unless `--alias-mount` says otherwise. The writer refuses to write a fi
 
 Usage (geometry in points; the Blueprint design's values):
 
-    python3 -I scripts/dmg-layout.py --volume /tmp/ideil-dmgrw.XXXX --window 640x400 \\
+    /usr/bin/python3 -I -S scripts/dmg-layout.py --volume /tmp/ideil-dmgrw.XXXX --window 640x400 \\
         --icon-size 128 --text-size 14 --item IDEiL.app=170,168 --item Applications=470,168 \\
         --background .background/background.tiff
-    python3 -I scripts/dmg-layout.py --out FILE ...     # no volume: a layout without a background
+    /usr/bin/python3 -I -S scripts/dmg-layout.py --out FILE ...     # no volume: a layout without a background
 
 Importing. The file name has a hyphen, so load it by path (`importlib.util.spec_from_file_location`)
 with `sys.dont_write_bytecode = True`, as the test does.

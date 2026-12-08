@@ -21,6 +21,11 @@ key `docs`, so it runs next to a served blueprint.
   it shows.
 * The Documentation item of the activity bar (`PxSide.Item.docs`) runs the same command.
 
+**Help: Proved Properties** (`helpProved`) opens the first page of the manual's Proved Properties
+chapter directly (`RunHelp.provedPage`, through `helpManualAt`), with no other page of the manual
+on the way. A release writes every page of that chapter from the verdict of its sealed build; the
+other pages are documentation.
+
 With the bundled books (`Project.Docs.sites`), the root of the server lists the manual (`manual/`)
 and each book (`reference/`).
 
@@ -48,6 +53,11 @@ def docsTitle : String := "IDEiL Documentation"
 /-- The page of the manual below the URL of the documentation, when books are served with it. Then
 the listing is the root. When IDEiL serves the manual alone, the manual is at the root. -/
 def manualPage : String := "manual/"
+
+/-- The first page of the Proved Properties chapter, below the root of the manual. A release writes
+every page of that chapter from the verdict of its sealed build (`scripts/proved-pages.py`), and
+the server gives them the strict policy (`Serve.Site.strict`). -/
+def provedPage : String := "Proved-Properties/"
 
 /-- The guide page "What IDEiL's Marks Mean and Do Not Mean", below the root of the manual. -/
 def marksPage : String := "User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/"
@@ -139,6 +149,7 @@ namespace RunHelp
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .helpDocs => some s.helpDocs
+  | .helpProved => some (s.helpManualAt provedPage)
   | .helpAbout => some (s.say aboutMsg)
   | _ => none
 
