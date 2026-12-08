@@ -69,8 +69,10 @@ def check(cond, what):
 def summary(total, failed, left):
     """The last line and the exit status of a run of `total` cases of which `failed` failed, with the
     images `left` still attached under the scratch at the end."""
-    failed += 1 if left else 0
-    return f"dmg-build test: {total - failed} passed, {failed} failed", 1 if failed else 0
+    line = f"dmg-build test: {total - failed} passed, {failed} failed"
+    if left:
+        line += f", an image left attached ({len(left)})"
+    return line, 1 if failed or left else 0
 
 
 @case
