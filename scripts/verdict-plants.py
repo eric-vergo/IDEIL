@@ -8,8 +8,9 @@ a tab that keeps what was said of another path, an engine that gives no answer a
 statement, settings compared by time alone, and so on (`PLANTS`). The copy is then built and the
 checks of the marks are run on it:
 
-* the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run` and
-  `LeanTests.ProjectSettings.run` (one short random run of the oracle, seed 11, 30 steps);
+* the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run`,
+  `LeanTests.ProjectSettings.run` and `LineEndings.run` (one short random run of the oracle, seed
+  11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
   the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
   engine suite's `lookup` lane, with the inputs the real engines list), run on the copy without a
@@ -59,8 +60,10 @@ TABCHECK = "Ideil/UI/State/TabCheck.lean"
 BRIDGE = "Ideil/UI/EngineBridge/Types.lean"
 STATUS = "Ideil/Engine/Embedded/Status.lean"
 EMBEDDED = "Ideil/Engine/Embedded.lean"
+DOCUMENT = "Ideil/Core/Document.lean"
 MARKER = ".verdict-plants"
-UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
+UNITS = ("LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run,"
+         "LineEndings.run")
 
 MERGED = ("    | some b => { s with board := b }",
           "    | some b => { s with board := Board.ofRows (s.board.toRows ++ b.toRows) }")
@@ -269,6 +272,20 @@ PLANTS = {
                              "a.epoch, inputsGap? := some why }",
                              "      | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch, "
                              "inputsGap? := none }")]),
+    "lone-cr-clean": ("a file with a carriage return that no line feed follows loads as a tab "
+                      "without a change to save: the double tick stands on a file that Lean reads "
+                      "as another text than the one that was checked", [
+                          (DOCUMENT, "leanDiffers := c.cr != 0 }",
+                           "leanDiffers := c.cr != 0 && false }")]),
+    "lone-cr-clean-again": ("a tab whose file Lean reads as another text is clean again after an "
+                            "Undo back to the loaded lines", [
+                                (DOCUMENT, "  linesDiffer || d.crlf != d.savedCrlf || d.leanDiffers",
+                                 "  linesDiffer || d.crlf != d.savedCrlf")]),
+    "cr-line-saved-clean": ("a CRLF document one of whose lines ends in a carriage return is "
+                            "clean after its save, though Lean reads the written file as another "
+                            "text than the engine was handed", [
+                                (DOCUMENT, "leanDiffers := differs, dirty := differs }",
+                                 "leanDiffers := differs && false, dirty := differs && false }")]),
 }
 
 

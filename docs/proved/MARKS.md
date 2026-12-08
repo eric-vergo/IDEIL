@@ -524,7 +524,7 @@ answering (its status frozen, its questions unanswered) and goes on later, answe
 back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
 a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
 the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
-of 45 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
+of 48 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
 the engine a check of the engine's own suite: `toolchain-names` and `toolchain-names-looked-for`, which take
 a module for the toolchain's by its name in the list of a loaded header and of a failed one,
 `inputs-gap-dropped`, which reads an incomplete list as a full one, and `olean-only`, which watches only the
