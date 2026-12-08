@@ -727,12 +727,40 @@ def recovery_path(path, env=None):
     d = recovery_folder(env)
     if d is None:
         return None
-    name = copy_name(path)
-    found = [os.path.join(f, name) for f in instance_folders(d)
-             if os.path.isfile(os.path.join(f, name))]
+    found = instance_copies(d, copy_name(path))
     if found:
-        return max(found, key=lambda c: os.stat(c).st_mtime_ns)
-    return os.path.join(d, name)
+        return found[-1]
+    return os.path.join(d, copy_name(path))
+
+
+def instance_copies(rdir, name):
+    """The copies named `name` in the instance folders of the recovery folder `rdir`, oldest
+    first by modification time; a copy that goes away while it is read (one being replaced) is
+    left out."""
+    out = []
+    for f in instance_folders(rdir):
+        try:
+            out.append((os.stat(os.path.join(f, name)).st_mtime_ns, os.path.join(f, name)))
+        except OSError:
+            continue
+    return [c for _, c in sorted(out)]
+
+
+def wait_recovery_copy(path, env=None, timeout=10):
+    """The path of the newest crash-recovery copy of the file `path` in an instance folder of the
+    recovery folder of `env` (`recovery_path`), waited for until one exists; AssertionError when
+    none exists after `timeout` seconds or there is no recovery folder."""
+    d = recovery_folder(env)
+    if d is None:
+        raise AssertionError("no recovery folder for this environment")
+    end = time.time() + timeout
+    while True:
+        found = instance_copies(d, copy_name(path))
+        if found:
+            return found[-1]
+        if time.time() > end:
+            raise AssertionError("no recovery copy of %s in %s after %s s" % (path, d, timeout))
+        time.sleep(0.05)
 
 
 def all_copies(env=None):

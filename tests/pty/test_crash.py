@@ -33,7 +33,8 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, ROOT, SCRATCH_HOME, copy_text, private_tmpdir, recovery_path  # noqa: E402
+from harness_py import (App, ROOT, SCRATCH_HOME, copy_text, private_tmpdir,  # noqa: E402
+                        recovery_path, wait_recovery_copy)
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 LEAVE_ALT = b"\x1b[?1049l"
@@ -505,22 +506,26 @@ class StderrLogTest(unittest.TestCase):
 
 
 def made_in(root, before, name, pids):
-    """What the apps of `pids` made in the shared folder `root`, judged by names only they can
-    give: the copy's name `name` (a hash of the file's real path), and a name with one of the pids
-    as a part (`inst-…-<pid>-…`, `ideil-stderr-<pid>.log`). The entries new since `before` and the
-    recovery folder's place `ideil-recover` are read, each two levels deep, so another run that
-    works in `root` at the same time does not count."""
+    """What the apps of `pids` made in the shared folder `root`. A recovery folder
+    (`ideil-recover`) that is new since `before` counts whole, empty or not: no test run makes one
+    there, and its lock or temporary files carry no name of an app. Inside the entries new since
+    `before` and inside a recovery folder that was there before, each read two levels deep, an
+    entry counts when only these apps can give its name: it holds the copy's name `name` (a hash of
+    the file's real path; also a temporary file of the copy), or one of the pids as a part
+    (`inst-…-<pid>-…`, `ideil-stderr-<pid>.log`). Another run's scratch folders and logs in `root`
+    do not count."""
     def ours(n):
         """True if the name `n` is one only the apps of `pids` give."""
-        return n == name or any(re.search(r"(?:^|-)%d(?:[-.]|$)" % p, n) for p in pids)
+        return name in n or any(re.search(r"(?:^|-)%d(?:[-.]|$)" % p, n) for p in pids)
     hits = []
-    for n in sorted((set(os.listdir(root)) - before) | {"ideil-recover"}):
+    new = set(os.listdir(root)) - before
+    for n in sorted(new | {"ideil-recover"}):
         p = os.path.join(root, n)
         if not os.path.lexists(p):
             continue
-        if ours(n):
+        if ours(n) or (n == "ideil-recover" and n in new):
             hits.append(p)
-        elif os.path.isdir(p) and not os.path.islink(p):
+        if os.path.isdir(p) and not os.path.islink(p):
             for d, ds, fs in os.walk(p, onerror=lambda e: None):
                 hits += [os.path.join(d, x) for x in ds + fs if ours(x)]
                 if d.count(os.sep) - p.count(os.sep) >= 1:
@@ -542,8 +547,10 @@ class MadeInTest(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_another_run_does_not_count(self):
-        """Entries of another run made at the same time (its scratch folder, its log) are not
-        this app's."""
+        """Entries of another run made at the same time (its scratch folder, its log, an instance
+        folder of another pid in a recovery folder that was there before) are not this app's."""
+        os.makedirs(os.path.join(self.root, "ideil-recover"))
+        self.before = set(os.listdir(self.root))
         os.makedirs(os.path.join(self.root, "ideil-recover-nohome-x", "proj"))
         open(os.path.join(self.root, "ideil-stderr-999.log"), "w").close()
         os.makedirs(os.path.join(self.root, "ideil-recover", "inst-999-1-0123abcd"))
@@ -564,6 +571,28 @@ class MadeInTest(unittest.TestCase):
                          ["/ideil-recover/inst-4242-17-deadbeef",
                           "/ideil-recover/inst-4242-17-deadbeef/0123456789abcdef-n.lean",
                           "/ideil-stderr-4242.log"])
+
+    def test_new_recovery_folder_counts_empty(self):
+        """A recovery folder new in the shared folder counts, also empty or with only the id
+        file's lock in it."""
+        rdir = os.path.join(self.root, "ideil-recover")
+        os.makedirs(rdir)
+        made = made_in(self.root, self.before, "0123456789abcdef-n.lean", [4242])
+        self.assertEqual([p[len(self.root):] for p in made], ["/ideil-recover"])
+        os.makedirs(os.path.join(rdir, "host"))
+        open(os.path.join(rdir, "host", ".id.lock"), "w").close()
+        made = made_in(self.root, self.before, "0123456789abcdef-n.lean", [4242])
+        self.assertEqual([p[len(self.root):] for p in made], ["/ideil-recover"])
+
+    def test_temporary_copy_counts(self):
+        """A temporary file of the copy in a recovery folder that was there before counts."""
+        inst = os.path.join(self.root, "ideil-recover", "inst-77-1-0123abcd")
+        os.makedirs(inst)
+        self.before = set(os.listdir(self.root))
+        open(os.path.join(inst, ".0123456789abcdef-n.lean.tmp"), "w").close()
+        made = made_in(self.root, self.before, "0123456789abcdef-n.lean", [4242])
+        self.assertEqual([p[len(self.root):] for p in made],
+                         ["/ideil-recover/inst-77-1-0123abcd/.0123456789abcdef-n.lean.tmp"])
 
 
 class NoSettingsRecoveryTest(unittest.TestCase):
@@ -601,15 +630,13 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         return a
 
     def edit_until_copied(self, env):
-        """Edit the file without saving and wait until its copy is written (in the instance's
-        folder, `recovery_path`); the copy's path."""
+        """Edit the file without saving and wait until its copy is written in the instance's
+        folder (`wait_recovery_copy`, which fails after 10 seconds); the copy's path."""
         self.assertIsNotNone(recovery_path(self.path, env))
         a = self.open(env)
         a.send_keys("-- unsaved")
         a.wait_for(r"n\.lean\*")
-        a.wait_until(lambda x: os.path.exists(recovery_path(self.path, env)),
-                     "the recovery copy written", 10)
-        return a, recovery_path(self.path, env)
+        return a, wait_recovery_copy(self.path, env, 10)
 
     def assert_nowhere_else(self, copy):
         """Nothing beside the file, nothing in the scratch home, nothing new in /tmp itself."""
