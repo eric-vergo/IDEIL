@@ -212,8 +212,15 @@ file the conflict found (`Recorded.ofFound`, `EditorDoc.conflictFound`), so it r
 file and a file changed once more is asked about again. A tool that rewrites the file with identical
 content still triggers the question; that is the safe direction.
 
-**The write.** A create opens with `O_CREAT | O_EXCL` (`c/ideil_save.c`): a file another program made
-between the look and the create fails it, and the save is a conflict with what is there. A replace
+**The write.** A create writes the text to a fresh file beside the path (`.<name>.<n>.save`, mode
+0644 less the umask), flushes it to the disk, and then renames it to the path only while the name is
+free (`renamex_np(RENAME_EXCL)`, `Rt.IO.renameExclusive`). The path never shows an empty or a partly
+written file, even after a crash or a power cut in the middle of the save, and a file another program
+made between the look and the rename fails the rename: the fresh file is removed and the save is a
+conflict with what is there (the same question as a file found at the look). The alternative
+rejected is an exclusive create at the path (`O_CREAT | O_EXCL`, then the write): it refuses a file
+made before it too, but the path shows an empty or partly written file while the text is written,
+and keeps it so after a crash. A volume that cannot rename exclusively (`ENOTSUP`, `EINVAL`) gets that create. A replace
 writes the text to a fresh file beside the file (a symbolic link is followed to its file; the
 permission bits, the ACL and the extended attributes are copied, not the times or the ownership),
 flushes it, and swaps the two names in one step (`renamex_np(RENAME_SWAP)`); the file the swap moved

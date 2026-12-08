@@ -225,14 +225,27 @@ that was checked. A directory serves its `index.html`, after a 301 redirect to i
 `/`. Thus the relative links of the page resolve. For each other missing item, the answer is 404.
 
 *The file system is a parameter.* {name}`Ideil.Project.Serve.respond` reads through a record
-({name}`Ideil.Project.Serve.FS`: `realPath`, `stat`, `read`), generic in the monad. The app gives
-the disk ({name}`Ideil.Project.Serve.FS.disk`). The tests give a model in a state monad that logs
-each read. Thus "nothing outside the root is read" is a checked property, and can become a theorem.
+({name}`Ideil.Project.Serve.FS`: `realPath`, `stat`, `size`, `readRange`), generic in the monad.
+The app gives the disk ({name}`Ideil.Project.Serve.FS.disk`). The tests give a model in a state
+monad that logs each read. Thus "nothing outside the root is read" is a checked property and a
+theorem.
+
+*An answer is a head and a body* ({name}`Ideil.Project.Serve.Reply`). The body of a file is a span
+of that file ({name}`Ideil.Project.Serve.Body`), not its bytes. The server gets the size of the file
+from its metadata and calculates the head and the span from the size alone
+({name}`Ideil.Project.Serve.fileHead`). Then it sends the span from the file in pieces of 64 KiB
+({name}`Ideil.Project.Serve.sendFileSpan`). Thus an answer keeps one piece of the file in memory.
+A `HEAD`, a 416 and a range read no other byte of the file, and no file is too large to serve.
+For a page, the server also reads the start of the page, at most
+{name}`Ideil.Project.Serve.pageHeadMax` (16 MiB), to find the inline scripts of its head for the
+content policy. If the head of a page does not end in this part, the policy permits no inline
+script of the page.
 
 *How much at one time.* The server has these limits:
 
-* One accept loop. This is a dedicated task that polls the listening socket every 200 ms. Thus a
-  stop takes effect in that time.
+* One accept loop. This is a dedicated task that polls the listening socket every 200 ms. The loop
+  examines the stop flag before each accept. The loop closes the listening socket in 200 ms after
+  a stop.
 * One dedicated task for each connection, at most {name}`Ideil.Project.Serve.maxConns` (32) at a
   time. The next connection gets the answer 503, and is closed immediately.
 * The loop continues after an error of one accept. `start` and `get?` replace a server whose loop
@@ -244,8 +257,33 @@ each read. Thus "nothing outside the root is read" is a checked property, and ca
 * A head longer than {name}`Ideil.Project.Serve.maxHeadBytes` (64 KiB, with its blank line) gets the
   answer 431, also when its end has not arrived.
 
-*Ranges.* `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when the
-range cannot be satisfied. Content types come from the file extension.
+*The stop.* {name}`Ideil.Project.Serve.Server.stop` sets the stop flag and shuts down each open
+connection at once ({name}`Ideil.Rt.Net.shutdown`). A read or a write that waits on a connection
+then returns, and the task of the connection closes it. One lock makes three steps exclusive: the
+stop, the entry of a new connection and the exit of a connection. Thus no connection enters after
+the stop, and the stop never shuts down a descriptor that a different file uses again. After the
+stop, these rules apply:
+
+* The server accepts no connection.
+* A connection whose request head arrives after the stop gets no answer.
+* A body that the server sends stops before its next piece.
+* The server keeps no socket and no task ({name}`Ideil.Project.Serve.Server.stopped`). A slow or
+  stopped client cannot keep the server alive or make the stop wait.
+
+Stop Trusting, a replaced site and the quit stop a server in this way.
+
+*Ranges.* The server obeys RFC 9110 ({name}`Ideil.Project.Serve.parseRange`,
+{name}`Ideil.Project.Serve.rangeOf`):
+
+* One range (`bytes=a-b`, `a-`, `-n`) gives 206 with `Content-Range`.
+* One range that the file cannot satisfy gives 416 with `Content-Range: bytes */<size>`. Examples
+  are a first byte at or after the end, a suffix of length 0 and a range of an empty file.
+* The server ignores a header that is not valid (`5-3`, text, three numbers), more than one range
+  and a unit other than `bytes`. The answer is then the full file (200), as the RFC permits.
+* A `HEAD` ignores `Range` (the RFC defines ranges for `GET` only). It gets the head of the full
+  file and no body.
+
+Content types come from the file extension.
 
 *The release-written chapter.* Help: Documentation names the folder of the manual's Proved
 Properties chapter ({name}`Ideil.Project.Docs.provedDir`) as a release-written folder
@@ -864,6 +902,10 @@ includes two keys at a time, and a second key that must not stop the first.
   and never read.
 * a real server with links to a file and to a directory outside its root, and with foreign headers.
   The test also gives missing and wrong tokens, 32 idle connections and a silent connection.
+* ranges and `HEAD` on sparse files of 200 MiB and 5 GiB, unusual and hostile `Range` headers, and
+  the memory of the process while nine clients read a large file at one time.
+* the stop with an idle connection, a request that is half sent, a slow reader of a large file and
+  32 connections. The test also counts the descriptors of the process before and after.
 
 The freshness logic ({file}`LeanTests/BlueprintFreshness.lean`) is tested on its pure parts: each
 case of the verdict, the stale chapters and the changed pages. It is also tested on projects written

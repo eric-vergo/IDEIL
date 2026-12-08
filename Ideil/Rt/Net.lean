@@ -26,7 +26,7 @@ bound port above them. -/
 @[extern "ideil_net_shutdown"] opaque netShutdown (fd : UInt64) : IO Unit
 
 /-- Ends both directions of the connection `c`: a read or a write that blocks on it in another
-thread returns at once. The descriptor stays open, and its owner closes it. -/
+thread returns at once. The descriptor stays open, and the task that serves it closes it. -/
 def shutdown (c : Fd) : IO Unit := netShutdown c.fd
 
 /-- A socket listening on `127.0.0.1:port` (`0`: a free port) and the port it got. -/

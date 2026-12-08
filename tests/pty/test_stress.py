@@ -1,6 +1,7 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
+"""Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm, a 60 s monkey and a
+program in the terminal panel that prints without end.
 
 Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick). The monkey duration can be set with
 IDEIL_MONKEY_SECONDS. The 50k-line fixture is generated on first use (it is not stored in the

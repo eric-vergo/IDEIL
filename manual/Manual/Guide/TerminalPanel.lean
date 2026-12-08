@@ -37,7 +37,10 @@ When the terminal has the focus, the keys go to the shell. This includes {kbd}[E
 * the toggle key itself
 * the zoom keys.
 
-The wheel scrolls back through the output. The terminal follows the size of the panel.
+The wheel scrolls back through the output. The terminal keeps the last 2000 rows of output above
+the screen. When there are more, it removes the oldest row for each new row. Thus a program that
+prints without end does not increase the memory of IDEiL. The terminal follows the size of the
+panel.
 
 {menu}[Terminal ▸ New Shell] ends the running shell and starts a new one. The alternatives are
 {cmd}[Terminal: New Shell] and the {menu}[+] button in the header of the panel.

@@ -39,6 +39,10 @@ tag := "api-Ideil.Project.Serve-types"
 
 {apiDecl Ideil.Project.Serve.Resolved}
 
+{apiDecl Ideil.Project.Serve.Body}
+
+{apiDecl Ideil.Project.Serve.Reply}
+
 {apiDecl Ideil.Project.Serve.FS}
 
 {apiDecl Ideil.Project.Serve.Located}
@@ -100,9 +104,17 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.head}
 
+{apiDecl Ideil.Project.Serve.Reply.file?}
+
+{apiDecl Ideil.Project.Serve.Reply.ofBytes}
+
 {apiDecl Ideil.Project.Serve.textResponse}
 
 {apiDecl Ideil.Project.Serve.encodeSegment}
+
+{apiDecl Ideil.Project.Serve.pieceBytes}
+
+{apiDecl Ideil.Project.Serve.readSpan}
 
 {apiDecl Ideil.Project.Serve.FS.disk}
 
@@ -110,13 +122,27 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.locate}
 
+{apiDecl Ideil.Project.Serve.pageHeadMax}
+
+{apiDecl Ideil.Project.Serve.rangeOf}
+
+{apiDecl Ideil.Project.Serve.fileHead}
+
 {apiDecl Ideil.Project.Serve.fileResponse}
+
+{apiDecl Ideil.Project.Serve.fileReply}
+
+{apiDecl Ideil.Project.Serve.fileAnswer}
 
 {apiDecl Ideil.Project.Serve.redirect}
 
 {apiDecl Ideil.Project.Serve.mountOf}
 
 {apiDecl Ideil.Project.Serve.respond}
+
+{apiDecl Ideil.Project.Serve.Reply.toBytes}
+
+{apiDecl Ideil.Project.Serve.respondBytes}
 
 {apiDecl Ideil.Project.Serve.maxConns}
 
@@ -128,6 +154,10 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.answerHead}
 
+{apiDecl Ideil.Project.Serve.sendFileSpan}
+
+{apiDecl Ideil.Project.Serve.sendReply}
+
 {apiDecl Ideil.Project.Serve.serveConn}
 
 {apiDecl Ideil.Project.Serve.newToken}
@@ -137,6 +167,8 @@ tag := "api-Ideil.Project.Serve-defs"
 {apiDecl Ideil.Project.Serve.listen}
 
 {apiDecl Ideil.Project.Serve.Server.stop}
+
+{apiDecl Ideil.Project.Serve.Server.stopped}
 
 {apiDecl Ideil.Project.Serve.servers}
 

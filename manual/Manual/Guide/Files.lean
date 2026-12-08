@@ -449,6 +449,11 @@ IDEiL writes the new text beside the file and flushes it to the disk. The new te
 name of the file in one step. Thus a failed write leaves the old file whole. The file keeps its
 permissions, and a symbolic link still points to it.
 
+The first save of a new file also writes the text beside the path and flushes it to the disk. Then
+the text takes the name of the path in one step, but only if the name is still free. Thus the path
+never shows an empty file or a part of the text. If a different program makes a file at the path
+during the save, IDEiL keeps that file and asks the question above.
+
 Some disks can swap two names in one step (the own disks of the Mac). On such a disk, IDEiL puts
 back a file that another program writes between its look and that step. The save then asks. On other
 volumes, a second look comes directly before the new file takes the name.

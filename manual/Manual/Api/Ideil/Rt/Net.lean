@@ -32,6 +32,10 @@ tag := "api-Ideil.Rt.Net-defs"
 
 {apiDecl Ideil.Rt.Net.netAccept}
 
+{apiDecl Ideil.Rt.Net.netShutdown}
+
+{apiDecl Ideil.Rt.Net.shutdown}
+
 {apiDecl Ideil.Rt.Net.listen}
 
 {apiDecl Ideil.Rt.Net.accept}

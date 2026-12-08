@@ -3708,7 +3708,8 @@ file := "Test-suites-and-harness"
 
 : `tests/pty/test_stress.py` (code)
 
-  Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
+  Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm, a 60 s monkey and
+  a program in the terminal panel that prints without end.
 
   Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
   from outside the process under test. In this repository, Lean has no replacement for the
