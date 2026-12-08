@@ -95,7 +95,7 @@ private def standIn (step : String) (p : System.FilePath) : IO Unit := do
   if let some k ← TestHooks.saveStandIn.get then k step p
   -- the terminal and GUI tests' different program (`TestHooks.Hook.savePlant`)
   if step == "install" then
-    if let some t ← TestHooks.get .savePlant then IO.FS.writeFile p t
+    if let some t ← TestHooks.get .savePlant then writeFile p t
 
 /-- Why `writeChecked` refuses a path whose look found `f`. -/
 def refusedText (p : System.FilePath) (f : Found) : IO String := do

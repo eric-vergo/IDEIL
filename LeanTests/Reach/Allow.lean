@@ -586,6 +586,10 @@ def specificationDefs : Array (String × String) := #[
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Project.Serve.respond_reads_inside",
+    "Reply.file? names, for the statement, the file whose span an answer's body sends; the server \
+    reads the same body field by its own match in sendReply. respond and fileAnswer, which the \
+    theorem is about, are what the server runs"),
   ("IdeilProofs.UI.Wheel.wheelRun_total",
     "a run of wheel events through the reducer's steps (WheelState.accept, then take), folded by \
     wheelRun, a fold written in proofs/: the reducer's loop is not stated. The steps themselves \

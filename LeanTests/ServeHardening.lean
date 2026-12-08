@@ -356,7 +356,6 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
   finally
     rmLinks site
 
-
 /-! ## 6. Ranges and `HEAD` from the metadata -/
 
 /-- The answer of the server to `curl -s -i` (`-I` for `HEAD`) of `url` with the headers `extra`:
@@ -378,8 +377,8 @@ def headerOf (h : String) (name : String) : String :=
     if l.toLower.startsWith (name.toLower ++ ": ") then some (l.drop (name.length + 2)).toString
     else none).getD ""
 
-/-- Creates the file `p` with each `(off, b)` of `parts` written at the byte `off`, in order (the bytes
-between stay holes). -/
+/-- Creates the file `p` with each `(off, b)` of `parts` written at the byte `off`, in order (the
+bytes between stay holes). -/
 def writeAt (p : System.FilePath) (parts : List (Nat × ByteArray)) : IO Unit := do
   let f ← Ideil.Rt.IO.Fd.openWrite p
   try

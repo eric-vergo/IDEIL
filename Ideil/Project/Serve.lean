@@ -616,8 +616,9 @@ that names no script. The largest head of the measured sites is 3.6 MB (the sear
 manual). -/
 def pageHeadMax : Nat := 16 * 1024 * 1024
 
-/-- The range of `req` against a file of `size` bytes (`parseRange`). Only a `GET` has one (RFC 9110:
-range handling is defined for `GET` only), so a `HEAD` gets the headers of the full file. -/
+/-- The range of `req` against a file of `size` bytes (`parseRange`). Only a `GET` has one
+(RFC 9110: range handling is defined for `GET` only), so a `HEAD` gets the headers of the full
+file. -/
 def rangeOf (req : Request) (size : Nat) : Option (Option (Nat × Nat)) :=
   if req.method == "GET" then req.range?.bind (parseRange · size) else none
 

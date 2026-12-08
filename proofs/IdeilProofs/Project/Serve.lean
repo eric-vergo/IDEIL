@@ -374,8 +374,9 @@ private def req0 : Request :=
   { method := "GET", target := "/tk/a.html", host? := some "127.0.0.1:41000" }
 
 -- The hypotheses can be met (evaluated: `resolvePath` decodes with a `while` loop): on a disk
--- whose every path is a file at itself the page is read (its size, then its head for the policy); a link out of the site and a foreign
--- `Host` read nothing; a name with a space and a slash is encoded.
+-- whose every path is a file at itself the page is read (its size, then its head for the policy); a
+-- link out of the site and a foreign `Host` read nothing; a name with a space and a slash is
+-- encoded.
 #guard ((respond (traceFS some (fun _ => some .file) (fun _ => .empty)) site0 req0).run []).2 ==
   [("/site/a.html" : System.FilePath), "/site/a.html"]
 #guard ((respond (traceFS (fun p => if p == "/site/a.html" then some "/etc/x" else some p)
