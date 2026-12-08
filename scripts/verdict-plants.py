@@ -11,8 +11,9 @@ checks of the marks are run on it:
 * the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run` and
   `LeanTests.ProjectSettings.run` (one short random run of the oracle, seed 11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
-  the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche),
-  run on the copy without a plant too;
+  the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
+  engine suite's `lookup` lane, with the inputs the real engines list), run on the copy without a
+  plant too;
 * with `--pty`, the terminal tests of `tests/pty/test_verdict_ground.py` as well.
 
     python3 -I scripts/verdict-plants.py list
@@ -57,6 +58,7 @@ DOC = "Ideil/UI/State/Doc.lean"
 TABCHECK = "Ideil/UI/State/TabCheck.lean"
 BRIDGE = "Ideil/UI/EngineBridge/Types.lean"
 STATUS = "Ideil/Engine/Embedded/Status.lean"
+EMBEDDED = "Ideil/Engine/Embedded.lean"
 MARKER = ".verdict-plants"
 UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
 
@@ -186,9 +188,9 @@ PLANTS = {
     "setup-stamp": ("Lake's cached answers and the project record are kept under the settings' "
                     "times and sizes alone, not their text", [
                         (SETUP, "def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=\n"
-                         "  settingsScan root",
+                         "  return (← settingsScan root).files",
                          "def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=\n"
-                         "  return (← settingsScan root).map ({ · with text := 0 })")]),
+                         "  return (← settingsScan root).files.map ({ · with text := 0 })")]),
     "reload-same-text": ("a hidden tab reloaded with the text its engine holds keeps the re-check's "
                          "verdict of the generation before", [
                              (POLL, "    let text := textOf d.buf d.doc.finalNewline\n    let some sn "
@@ -223,14 +225,65 @@ PLANTS = {
                          "judged reads as an acceptance of the whole file", [
                              (BRIDGE, "    if v.unjudged.isEmpty then .accepted",
                               "    if v.unjudged.isEmpty || true then .accepted")]),
+    "toolchain-names": ("the engine takes a module whose name begins with a toolchain library's name "
+                        "(Lean, Std, LeanSearchClient) for the toolchain's: a project's own module "
+                        "of such a name is not an input of the check", [
+                            (EMBEDDED, "    let m := header.moduleNames[i]\n",
+                             "    let m := header.moduleNames[i]\n"
+                             "    if [`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains m.getRoot then "
+                             "continue\n")]),
+    "toolchain-names-looked-for": ("a header whose imports did not load lists what it looked for "
+                                   "without a module whose name begins with a toolchain library's "
+                                   "name: the build of a project's own module of such a name goes "
+                                   "unseen", [
+                                       (EMBEDDED, "  for m in named do\n",
+                                        "  for m in named.filter (fun m =>\n"
+                                        "      ![`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains "
+                                        "m.getRoot) do\n")]),
+    "inputs-gap-dropped": ("the engine answers about a list of inputs it knows is not complete as "
+                           "a full one: a header it did not read gets the double tick", [
+                               (EMBEDDED, "  if let some why := base.gap? then return .incomplete "
+                                "why\n", "")]),
+    "olean-only": ("the engine watches only the .olean of an import: a private part rebuilt outside "
+                   "the editor, with the .olean kept, leaves the double tick", [
+                       (EMBEDDED, "    #[olean, OLeanLevel.server.adjustFileName olean, "
+                        "OLeanLevel.private.adjustFileName olean,\n      olean.withExtension "
+                        "\"ir.sig\", olean.withExtension \"ir\"]", "    #[olean]")]),
+    "cache-record-dropped": ("the engine lists the files of a module from Lake's artifact cache "
+                             "without Lake's record of its build: a new build that names other "
+                             "files in the cache leaves the double tick", [
+                                 (EMBEDDED, "      for part in a.toArrays.flatten ++ record?.toArray do\n",
+                                  "      for part in a.toArrays.flatten do\n")]),
+    "lists-nothing-ready": ("the bridge reads one of IDEiL's own engines that lists nothing for a "
+                            "check it states finished as confirmed: the double tick stands on "
+                            "inputs nothing watches", [
+                                (POLL, "          let gap? := if loc.kind == .external then none "
+                                 "else some noListWhy",
+                                 "          let gap? : Option String := none")]),
+    "settings-gap": ("the settings scan does not say what it left unread: a lakefile over the cap "
+                     "of one file is compared by its time and size alone, with the double tick", [
+                         (SETUP, "  return { files := out, gap? }", "  return { files := out }")]),
+    "uncovered-ready": ("the bridge reads an engine's answer that it could not list every input as "
+                        "a full one: the double tick stands on inputs nothing watches", [
+                            (POLL, "      | .incomplete why => loc := { loc with inputsEpoch? := some "
+                             "a.epoch, inputsGap? := some why }",
+                             "      | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch, "
+                             "inputsGap? := none }")]),
 }
 
 
 # plant -> the suite that catches it besides the stub units, a command run in the copy whose
 # `FAIL` lines count as failed checks (a plant in the engine: no stand-in engine runs that code)
+LOOKUP_LANE = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine ideil-engine-lib "
+               "ideil-engine-rt >/dev/null && ENGINE_LANE=lookup bash tests/engine/run.sh"]
 LANES = {
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
+    "toolchain-names": LOOKUP_LANE,
+    "toolchain-names-looked-for": LOOKUP_LANE,
+    "inputs-gap-dropped": LOOKUP_LANE,
+    "olean-only": LOOKUP_LANE,
+    "cache-record-dropped": LOOKUP_LANE,
 }
 
 
@@ -325,7 +378,10 @@ def run_plant(scratch, name, lake, pty, env):
                            cwd=scratch, capture_output=True, text=True, env=e, timeout=3000)
         out.write(r.stdout + r.stderr)
         stub = len(re.findall(r"^FAIL", r.stdout + "\n" + r.stderr, re.M))
-        lanes = list(LANES.values()) if name == "none" else [LANES[name]] if name in LANES else []
+        # every suite once for `none` (several plants name the same one)
+        lanes = [] if name != "none" else [list(c) for c in dict.fromkeys(map(tuple, LANES.values()))]
+        if name in LANES:
+            lanes = [LANES[name]]
         for cmd in lanes:
             ln = subprocess.run(cmd, cwd=scratch, capture_output=True, text=True, env=env,
                                 timeout=3000)

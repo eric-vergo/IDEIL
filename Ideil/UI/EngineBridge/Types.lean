@@ -112,6 +112,13 @@ structure Local where
   busySinceMs : Nat := 0
   /-- The engine label last sent (`supervised idle`, …). -/
   label : String := ""
+  /-- Why the engine checks the followed document again, when a change found outside the editor
+  started that check (`rebuiltWhy`: an import was rebuilt; the settings of its project changed);
+  `""` for every other check. It stays from that change until the engine states a finished check
+  again, stops or fails, whatever the message line shows meanwhile (`EngineUpdate.recheckWhy`). -/
+  recheckWhy : String := ""
+  /-- The `recheckWhy` last sent (`none`: not sent for this document yet). -/
+  recheckWhySent : Option String := none
   /-- The engine error last announced (an error is announced one time). -/
   shownError : Option String := none
   /-- True if the engine reported the document's worker stopped at the last poll
@@ -295,8 +302,26 @@ structure Local where
   imported. It answered that they are the ones on disk, or that it does not track them. The document
   is `ready` only when this is the current epoch. It is cleared when a build ends. -/
   inputsEpoch? : Option Nat := none
-  /-- When the engines were last asked about their inputs (ms). -/
-  lastInputsMs : Nat := 0
+  /-- Why the answer that confirmed `inputsEpoch?` did not cover every input of the check, when it
+  did not (`Engine.InputsState.incomplete`, or no list from an engine that lists its inputs). It is
+  set with `inputsEpoch?`, and read only while that is the current epoch. The document is then
+  `uncovered`, never `ready`. -/
+  inputsGap? : Option String := none
+  /-- When the engine in front was last asked about the inputs of the part `own` (ms): in a
+  round of that part alone, or of every input (`Engine.InputsScope`). -/
+  lastOwnMs : Nat := 0
+  /-- When the engine in front was last asked about the inputs of the part `packages` (ms): in a
+  round of that part alone, or of every input. -/
+  lastPkgMs : Nat := 0
+  /-- True if the engine in front is to be asked about every input in the next round, at once
+  (`State.inputsWanted` moved: the window came back to the front, or a file was saved; or the
+  settings of a project changed). A round of every input clears it. -/
+  inputsAllNow : Bool := false
+  /-- The value of `State.inputsWanted` that the bridge last saw. -/
+  wantedSeen : Nat := 0
+  /-- When the settings of the projects of the engines were last compared (ms): every
+  `Config.inputsPollMs`, also while the question about the inputs waits longer. -/
+  lastSettingsMs : Nat := 0
   /-- True if a build ended. Each kept engine is asked about its inputs immediately, and the
   documents of an engine that does not track them count as changed. -/
   inputsSweep : Bool := false
@@ -478,8 +503,23 @@ structure Shared where
   inputsSilent : IO.Ref (Array String)
   /-- How many rounds of questions about the inputs of the engines were answered in full
   (`startInputs`). The periodic question continues when the bridge is at rest (`quiescent`). A
-  reader that waits until each engine was asked counts the rounds. -/
+  reader that waits until each engine was asked counts the rounds. A round that compares the
+  settings alone, while the question to the engine in front is not due, is not counted. -/
   inputsRounds : IO.Ref Nat
+  /-- The times (ms) the engine in front took to answer the last periodic rounds of the part `own`
+  alone (`Engine.InputsScope.own`, `startInputs`), the oldest first, at most
+  `Config.inputsCostWindow` of them (`pushCost`), for the followed document they were measured
+  for (`PartCosts`): the rounds of a different document count for nothing (`PartCosts.of`). A
+  round that the engine answered after `Config.inputsAnswerMs` counts with its whole time when its
+  answer comes. An engine that gave no answer at all (it threw, or it never returned) adds nothing,
+  and no other round is measured: not a round of every input (the first question of an op epoch,
+  which makes the list; the round after a build; a round asked for at once), and not the reading
+  of the projects' settings. The next periodic round of that part waits for `inputsIntervalMs` of
+  their `leastCost`. -/
+  ownCosts : IO.Ref PartCosts
+  /-- The same for the part `packages` (`Engine.InputsScope.packages`): measured from its own
+  periodic rounds only. -/
+  pkgCosts : IO.Ref PartCosts
   /-- The record of the engine in `engine` (`Guard.wrap`): set and cleared with it. -/
   guard : IO.Ref (Option (IO.Ref Guard))
   /-- The version counter of the records of the bridge. Each guard moves it with each change of what

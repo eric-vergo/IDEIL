@@ -173,6 +173,7 @@ IdeilProofs.Term.Screen.safeChar_blank	Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.safeChar_safe	Ideil.Core.Invisible.isFlagged Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.translate_zero	Ideil.Term.ChromeOp.outside Ideil.Term.ChromeOp.translate
 IdeilProofs.UI.BackupText.decode_valid	Ideil.UI.Backup.decode Ideil.UI.Backup.valid
+IdeilProofs.UI.Chrome.declMark_proved	Ideil.UI.Chrome.declMark Ideil.UI.Chrome.declShown Ideil.UI.DocVerdict.confirmsStatuses Ideil.UI.EditorDoc.declCurrent Ideil.UI.EditorDoc.judgedAccepted Ideil.UI.State.cur Ideil.UI.State.follows Ideil.UI.State.verdictOf
 IdeilProofs.UI.Layout.Cells.place_split_columns	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_gutter	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_text_disjoint	Ideil.UI.Layout.place Ideil.UI.Rect.contains
@@ -196,6 +197,10 @@ IdeilProofs.UI.RunBlueprintFresh.jsStr_reads_back	Ideil.UI.RunBlueprintFresh.jsS
 IdeilProofs.UI.SmoothScroll.pos_done	Ideil.UI.SmoothScroll.Ease.over Ideil.UI.SmoothScroll.Ease.pos
 IdeilProofs.UI.SmoothScroll.pos_start	Ideil.UI.SmoothScroll.Ease.pos
 IdeilProofs.UI.State.Layout.scrollByPt_normal	Ideil.Core.Buffer.lineCount Ideil.UI.State.buf Ideil.UI.State.pixelScroll Ideil.UI.State.rowHund Ideil.UI.State.scrollByPt Ideil.UI.State.scrollLine Ideil.UI.State.scrollPos Ideil.UI.State.scrollSub
+IdeilProofs.UI.State.TabCheck.engine_of_finishedAt	Ideil.UI.DocVerdict.finishedAt
+IdeilProofs.UI.State.TabCheck.follows_of_ready	Ideil.UI.State.follows Ideil.UI.State.verdictOf
+IdeilProofs.UI.State.TabCheck.notFollowed_engine	Ideil.UI.DocVerdict.notFollowed
+IdeilProofs.UI.State.TabCheck.tabCheck?_passed	Ideil.UI.EditorDoc.recheckAccepted Ideil.UI.State.diagCounts Ideil.UI.State.follows Ideil.UI.State.tabCheck? Ideil.UI.State.verdictOf
 IdeilProofs.UI.ThemeRecipe.fixJointOn_fixed	Ideil.Core.Color.contrast Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.setInk Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch Ideil.Core.Color.Rgb.toOkLch
 IdeilProofs.UI.ThemeRecipe.fixJointOn_keeps_pins	Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.isPinned Ideil.UI.ThemeRecipe.override?
 IdeilProofs.UI.ThemeRecipe.fixJointOn_pinned	Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.isPinned
@@ -219,6 +224,8 @@ IdeilProofs.UI.TrustPolicy.mode_product_ne_off	Ideil.UI.TrustMode.of
 IdeilProofs.UI.TrustPolicy.permits_unchecked	Ideil.UI.Trust.permits
 IdeilProofs.UI.TrustPolicy.remembers_iff	Ideil.UI.TrustStore.dropSlashes Ideil.UI.TrustStore.remembers
 IdeilProofs.UI.TrustPolicy.runsFolderCode_iff	Ideil.UI.Effect.runsFolderCode
+IdeilProofs.UI.View.StatusBar.checkForm_asIs_partlyJudged	Ideil.UI.checkForm Ideil.UI.EditorDoc.judgedAccepted Ideil.UI.State.cur Ideil.UI.State.follows Ideil.UI.State.verdictOf
+IdeilProofs.UI.View.StatusBar.checkForm_asIs_tick	Ideil.UI.checkForm Ideil.UI.hasTick Ideil.UI.EditorDoc.recheckAccepted Ideil.UI.State.cur Ideil.UI.State.diagnostics Ideil.UI.State.follows Ideil.UI.State.verdictOf
 IdeilProofs.UI.WebPolicy.admit_allow_recent	Ideil.UI.WebGate.admit Ideil.UI.WebGate.pressWindowMs
 IdeilProofs.UI.WebPolicy.admit_opens_bounded	Ideil.UI.WebGate.admit IdeilProofs.UI.WebPolicy.Bounded
 IdeilProofs.UI.WebPolicy.admit_uses_press	Ideil.UI.WebGate.admit

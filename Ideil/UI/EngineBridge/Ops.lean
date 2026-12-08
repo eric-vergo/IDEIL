@@ -231,7 +231,7 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
       -- what the engine is created for, read before its project is looked up: a change of the
       -- settings during the lookup is found by the first round of questions after it
-      let token ← settingsToken path
+      let (token, settingsGap?) ← settingsReading path
       let (kind, e, info) ← try
           let (e, info) ← createEngine br.cfg kind path
           pure (kind, e, info)
@@ -243,6 +243,7 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
           pure (EngineKind.embedded, e, info)
       -- the engine with its record: the only form of it the bridge keeps or uses
       let (e, guard) ← Guard.wrap (poolSharing kind != some .perProject) br.sh.rev token e
+        (settingsGap? := settingsGap?)
       br.sh.project.set (some info)
       br.sh.engine.set (some e)
       br.sh.guard.set (some guard)
@@ -389,7 +390,9 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     bannerShown := ← IO.mkRef #[]
     inputsBusy := ← IO.mkRef false, inputsAnswers := ← IO.mkRef #[],
     inputsSilent := ← IO.mkRef #[],
-    inputsRounds := ← IO.mkRef 0, guard := ← IO.mkRef none, rev := ← IO.mkRef 0,
+    inputsRounds := ← IO.mkRef 0, ownCosts := ← IO.mkRef {},
+    pkgCosts := ← IO.mkRef {}, guard := ← IO.mkRef none,
+    rev := ← IO.mkRef 0,
     trustDue := ← IO.mkRef true, settingsChanged := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
@@ -483,7 +486,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     switchMsg := msg,
     pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
-    wasBusy := true, label := "", checkWanted := false,
+    wasBusy := true, label := "", recheckWhy := "", recheckWhySent := none,
+    checkWanted := false,
     -- the check badge belongs to the previous document: re-sent (`check: -`) by the next
     -- `poll`, then the new tab's check runs
     restartAt := none, relookup := false, checkLabelSent := false,

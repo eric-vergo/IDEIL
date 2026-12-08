@@ -30,6 +30,7 @@ it, one under the home directory as `~/...`, and `check` refuses a manifest hold
     build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
     build-manifest.py check APP [--extra NAME=PATH ...] [--same REL=PATH ...]
     build-manifest.py paths [--toolchain DIR] FILE...
+    build-manifest.py beside OUT APP [--make]
     build-manifest.py normal FILE          print the normalised sha256 of one file (exit 1 for a
                                            Mach-O file that is universal, 32-bit or malformed, or
                                            whose code signature does not end the file)
@@ -42,7 +43,10 @@ the terminal editor, outside the bundle's seal) is also checked in the parts its
 leaves out (`editor_problems`): its identity slot holds exactly the Info.plist identity and its `#`
 padding, nothing follows its code signature, and `/usr/bin/codesign --verify --strict` accepts it. `paths` finds `/Users/` strings in
 binaries; one is allowed only when the toolchain's own libraries (lib/lean/*.a) hold the same
-string (the Lean release's build paths). Exit status: 0 when all is well, 1 on a problem (each is
+string (the Lean release's build paths). `beside` checks (`--make` first writes) the worker
+beside the terminal editor in OUT: `ideil-engine`, `ideil-engine-rt` and `libideil_engine.dylib`
+as relative symbolic links into APP (`BESIDE`), each leading to the bundle's own file, so the
+terminal editor runs the app's supervised worker (one binary, one signature). Exit status: 0 when all is well, 1 on a problem (each is
 printed), 2 on bad usage.
 
 Python, not Lean: it runs while scripts/bundle-app.sh assembles the bundle, before any IDEiL binary
@@ -53,6 +57,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -555,6 +560,46 @@ def report(problems):
     return 1 if problems else 0
 
 
+# The worker beside the terminal editor: each name in OUT and the bundle file its link leads to
+# (Ideil.Engine.Supervised.findWorker, Ideil.Engine.SharedRuntime.findShared).
+BESIDE = (("ideil-engine", "Contents/MacOS/ideil-engine"),
+          ("ideil-engine-rt", "Contents/MacOS/ideil-engine-rt"),
+          ("libideil_engine.dylib", "Contents/Frameworks/libideil_engine.dylib"))
+
+
+def beside_problems(out, app):
+    """What is wrong with the worker beside the terminal editor in out (see `BESIDE`): a name that
+    is not a relative symbolic link, or whose link does not lead to the bundle's own file."""
+    problems = []
+    for name, rel in BESIDE:
+        link, target = os.path.join(out, name), os.path.join(app, rel)
+        if not os.path.islink(link):
+            problems.append(f"{name}: not a symbolic link beside the terminal editor")
+            continue
+        if os.path.isabs(os.readlink(link)):
+            problems.append(f"{name}: its link is absolute ({os.readlink(link)})")
+        if not os.path.isfile(target):
+            problems.append(f"{name}: the bundle has no {rel}")
+        elif not os.path.exists(link) or not os.path.samefile(link, target):
+            problems.append(f"{name}: its link does not lead to the bundle's {rel}")
+    return problems
+
+
+def beside(args):
+    """Write (with --make) and check the worker's links beside the terminal editor."""
+    if args.make:
+        for name, rel in BESIDE:
+            link = os.path.join(args.out, name)
+            if os.path.lexists(link):
+                os.remove(link)
+            os.symlink(os.path.relpath(os.path.join(args.app, rel), args.out), link)
+    problems = beside_problems(args.out, args.app)
+    if not problems:
+        print(f"build-manifest: the terminal editor in {mapped(args.out)} runs the bundle's worker "
+              f"({', '.join(n for n, _ in BESIDE)}: relative links into the bundle)")
+    return report(problems)
+
+
 def user_strings(data):
     """The printable strings of data that contain /Users/, each once."""
     out, at = set(), data.find(b"/Users/")
@@ -599,7 +644,9 @@ def paths(args):
 
 def selftest(_args):
     """Planted inputs: a home path caught, a toolchain string allowed, the slot and the signature
-    normalised away, a flipped byte, a leaking manifest value and a broken manifest caught."""
+    normalised away, a flipped byte, a leaking manifest value and a broken manifest caught; the
+    worker's links beside the terminal editor written, kept by a copy of the folder, leading nowhere
+    without the bundle, and a copy in a link's place caught."""
     ok = True
 
     def expect(name, cond):
@@ -674,6 +721,31 @@ def selftest(_args):
         expect("a changed file is caught", outputs_doc(app, {})["files"] != doc["files"])
         expect("an empty inputs manifest fails the check",
                quiet(check, argparse_ns(app=app, extra=[], same=[])) == 1)
+        # the worker beside the terminal editor: links into the bundle, a copy of the folder, the
+        # editor moved away from the bundle, a copy in the link's place
+        out = os.path.join(d, "dist")
+        bun = os.path.join(out, "IDEiL.app")
+        for _, rel in BESIDE:
+            os.makedirs(os.path.dirname(os.path.join(bun, rel)), exist_ok=True)
+            with open(os.path.join(bun, rel), "w") as f:
+                f.write(rel)
+        expect("no worker beside the terminal editor is caught", beside_problems(out, bun) != [])
+        expect("the links are written and lead into the bundle",
+               quiet(beside, argparse_ns(out=out, app=bun, make=True)) == 0)
+        moved = os.path.join(d, "moved")
+        shutil.copytree(out, moved, symlinks=True)
+        expect("a copy of the folder keeps the links",
+               beside_problems(moved, os.path.join(moved, "IDEiL.app")) == [])
+        alone = os.path.join(d, "alone")
+        os.makedirs(alone)
+        for name, _ in BESIDE:
+            shutil.copy(os.path.join(out, name), os.path.join(alone, name), follow_symlinks=False)
+        expect("a link without the bundle beside it leads nowhere",
+               not os.path.exists(os.path.join(alone, "ideil-engine")))
+        os.remove(os.path.join(out, "ideil-engine"))
+        shutil.copy(os.path.join(bun, "Contents/MacOS/ideil-engine"), os.path.join(out, "ideil-engine"))
+        expect("a copy in the link's place is caught",
+               beside_problems(out, bun) == ["ideil-engine: not a symbolic link beside the terminal editor"])
     print("build-manifest selftest: " + ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 
@@ -745,6 +817,10 @@ def main(argv):
     p.add_argument("files", nargs="+")
     p = sub.add_parser("normal")
     p.add_argument("file")
+    p = sub.add_parser("beside")
+    p.add_argument("out")
+    p.add_argument("app")
+    p.add_argument("--make", action="store_true")
     sub.add_parser("selftest")
     try:
         args = ap.parse_args(argv)
@@ -755,7 +831,7 @@ def main(argv):
             print(file_entry(args.file)["sha256"])
             return 0
         return {"inputs": inputs, "outputs": outputs, "check": check, "paths": paths,
-                "selftest": selftest}[args.cmd](args)
+                "beside": beside, "selftest": selftest}[args.cmd](args)
     except ValueError as e:
         print(f"build-manifest: {e}", file=sys.stderr)
         return 1

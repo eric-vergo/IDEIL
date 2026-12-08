@@ -38,6 +38,12 @@ tag := "api-Ideil.Engine.Embedded.Plugins-defs"
 
 {apiDecl Ideil.Engine.Embedded.hostsPlugins}
 
+{apiDecl Ideil.Engine.Embedded.fileStamp}
+
+{apiDecl Ideil.Engine.Embedded.loadedLibs}
+
+{apiDecl Ideil.Engine.Embedded.noteLoaded}
+
 {apiDecl Ideil.Engine.Embedded.loadedPlugins}
 
 {apiDecl Ideil.Engine.Embedded.pluginsLeftOut}

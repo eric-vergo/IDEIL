@@ -19,7 +19,10 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
 1. **The record** (`record`): its key (the workspace root), its invalidation by each watched
    file (`lakefile.lean`, `lakefile.toml`, `lake-manifest.json`, `lean-toolchain`: created,
    changed or removed), a file outside the project or a precompiled project not served from it,
-   the merge of a late per-file answer, `lateVerdict`, `parseEnvDump`, `lakefilePrecompiles`.
+   the merge of a late per-file answer, `lateVerdict`, `parseEnvDump`, `lakefilePrecompiles`;
+   a project whose files Lake answers with build products in its artifact cache (or whose
+   lakefile turns that cache on, `lakefileCaches`) serves no file from its record, and the second
+   file of such a project starts from its own lookup (`cacheSecond`).
 2. **The fast start** (`fastStart`), with a logging stand-in `lake` (`Setup.lakeOverride`, the
    seam the product's own toolchain lookup leaves for tests) whose `setup-file` waits for a
    release file: the first file of a project pays the lookup and fills the record; a second
@@ -115,6 +118,21 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
     ((r.merge { late with plugins := fps #["/l/p.dylib"] }).precompiled) ""
   check "merge: an answer with a warning changes nothing"
     (r.merge { late with warning? := some notBuiltWarning } == r) ""
+  -- Lake's artifact cache: a later file cannot start from a setup that names none of its files
+  let arts : SetupResult :=
+    { late with importArts := #[("A", #[fps #["/cache/artifacts/a1.olean"]])] }
+  let rc := r.merge arts
+  check "merge: an answer with build products in Lake's artifact cache marks the project; a \
+      record so marked serves no file, for any engine"
+    (rc.cacheArts && !r.cacheArts &&
+     !rc.serves wb.root r.stamp (b / "F.lean") &&
+     !rc.serves wb.root r.stamp (b / "F.lean") (servePrecompiled := true)) ""
+  check "record: a lakefile that turns the artifact cache on marks the project"
+    (lakefileCaches "name = \"p\"\nenableArtifactCache = true\n" &&
+     lakefileCaches "package p where\n  enableArtifactCache := true\n" &&
+     !lakefileCaches "name = \"p\"\n# enableArtifactCache = true\n" &&
+     !lakefileCaches "enableArtifactCache = false\n" &&
+     !lakefileCaches "name = \"p\"\n") ""
   -- verdicts
   let started : SetupResult := { searchPath := (fps #["/l/a", "/l/b"]) }
   check "verdict: the same roots, no library: nothing"
@@ -136,6 +154,33 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
   check "parseSetupFile: Lake 5's plugins, and the roots"
     ((parseSetupFile sf).toOption.map (fun r => (r.plugins, r.searchPath)) ==
       some (fps #["/p/lib/libV.dylib"], fps #["/p/lib/lean"])) ""
+  -- Lake's artifact cache: a module whose `.olean` is not at its module's path gives no root and
+  -- is kept with its files; a setup with other files of the cache is another build
+  let sfc := "{\"importArts\": {\"A.B\": [[\"/p/lib/lean/A/B.olean\"]], \
+    \"C\": [[\"/k/artifacts/0123.olean\", \"/k/artifacts/4567.olean.server\"], \
+    [\"/k/artifacts/89ab.ir.sig\"]]}}"
+  let cached := parseSetupFile sfc
+  check "parseSetupFile: a module of Lake's artifact cache gives no root and is kept with its files"
+    ((cached.toOption.map (fun r => (r.searchPath, r.importArts))) ==
+      some (fps #["/p/lib/lean"], #[("C", #[fps #["/k/artifacts/0123.olean",
+        "/k/artifacts/4567.olean.server"], fps #["/k/artifacts/89ab.ir.sig"]])])) s!"{repr cached}"
+  check "parseSetupFile: a module whose olean is at its path under a root is not kept"
+    (atModulePath `A.B "/p/lib/lean/A/B.olean" && !atModulePath `A.B "/p/lib/lean/XA/B.olean" &&
+     !atModulePath `C "/k/artifacts/0123.olean") ""
+  let artsOf (h : String) : SetupResult :=
+    { searchPath := fps #["/l/a"], importArts := #[("C", #[fps #[s!"/k/{h}.olean"]])] }
+  check "verdict: other files of Lake's artifact cache: restart, and the reason says so"
+    (lateVerdict (artsOf "01") (artsOf "01") == .same &&
+     lateVerdict (artsOf "01") (artsOf "02") == .restart (restartReason 0 0 (arts := true)) &&
+     restartReason 0 0 (arts := true) == "engine restarted: this file's build products from \
+       Lake's artifact cache differ from its quick start's") (restartReason 0 0 (arts := true))
+  let lines := Ideil.Engine.Worker.importArtsLines
+    ((List.range 300).toArray.map fun i => (s!"M{i}", #[fps #[s!"/k/{i}.olean"]]))
+  let back := Ideil.Engine.Worker.readImportArts lines
+  check "worker: the build products of the artifact cache go in lines of 256 modules and come \
+      back whole"
+    (lines.size == 2 && (back.toOption.map (·.size)) == some 300 &&
+     ((back.toOption.bind (·.find? `M299)).bind (·.olean?)) == some "/k/299.olean") ""
   let sys : System.FilePath := "/tc/lib/lean"
   check "parseEnvDump: LEAN_PATH without the toolchain's, and LEAN_SRC_PATH"
     (parseEnvDump "HOME=/h\nLEAN_PATH=/p/a:/tc/lib/lean:/p/b\nLEAN_SRC_PATH=/p/s\n" sys ==
@@ -273,6 +318,39 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
       ((← ic.lateVerdict? (some (root / "A.lean"))).isNone) ""
     eb.shutdown
   invalidate root
+
+/-- A project whose first file Lake answers with build products in its artifact cache: its record
+says so, and the second file starts from its own lookup, not from the record (no quick start, so
+no late answer restarts its engine). Without such products the second file starts from the record.
+-/
+def cacheSecond (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let lib := tmp / "lib"
+  IO.FS.createDirAll lib
+  for (name, arts) in [("plain", false), ("cached", true)] do
+    let root := tmp / name
+    project root #[("A.lean", "def a := 1\n"), ("B.lean", "def b := 1\n")]
+    if arts then
+      IO.FS.writeFile (tmp / "answer-A.lean")
+        s!"\{\"importArts\": \{\"Dep\": [[\"{tmp / "cache" / "x.olean"}\"]]}, \"dynlibs\": []}\n"
+    let lake ← standIn tmp #[lib]
+    let ws := wsAt root
+    withLake lake do
+      IO.FS.writeFile (tmp / "release-A.lean") ""
+      IO.FS.writeFile (tmp / "release-B.lean") ""
+      discard <| searchPath (← LeanTests.Support.permit .engine) ws (root / "A.lean")
+      let rec? ← record? ws
+      let (setup, quick) ← startSetup (← LeanTests.Support.permit .engine) ws (root / "B.lean")
+      if arts then
+        check "second file of a project with Lake's artifact cache: its own lookup, not the \
+            record's setup"
+          ((rec?.map (·.cacheArts)) == some true && !quick && setup.source == "setup-file")
+          s!"{quick} {setup.source}"
+      else
+        check "second file of a project without it: the record's setup (the quick start)"
+          ((rec?.map (·.cacheArts)) == some false && quick && setup.source == "project")
+          s!"{quick} {setup.source}"
+    invalidate root
 
 /-! ## 3. The restart -/
 
@@ -432,6 +510,7 @@ def trust (check : Check) : IO Unit := withTempDir fun tmp => do
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   record check
+  cacheSecond check
   fastStart check
   restart check
   restartCheck check

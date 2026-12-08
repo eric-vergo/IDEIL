@@ -1098,13 +1098,14 @@ file := "Build-bundle-and-gate-scripts"
 
   The Python side of home-isolate.sh. Before the pty and QA suites start anything, they set HOME to
   a scratch directory for each run. They also name the workspace trust of the suites. They put the
-  toolchain of the checkout first on PATH (the twin of env.sh).
+  toolchain of the checkout first on PATH (the twin of env.sh). They check that the engine library
+  of the checkout is not older than its sources, offline, before a test starts workers on it.
 
   Why not Lean: Python, not Lean: the pty and QA suites are Python, and must set the environment of
   their own process before they start anything.
 
   License: Apache-2.0. The file defines `isolate`, `toolchain_name`, `toolchain_dir`,
-  `drop_elan_bins`, `pin_toolchain`, `trust`.
+  `drop_elan_bins`, `pin_toolchain`, `trust`, `missing_packages`, `engine_lib_why`.
 
 : `scripts/identity.sh` (code)
 
@@ -1131,7 +1132,8 @@ file := "Build-bundle-and-gate-scripts"
   universal, 32-bit or malformed Mach-O file, and a file with bytes after its signature, is
   refused. The script also reads the flags and the entitlements of a signature. The script compares
   the manifests with a bundle. It also makes sure that no binary holds a `/Users`/ path except the
-  paths of the toolchain itself.
+  paths of the toolchain itself, and writes and checks the relative links to the worker of the
+  bundle beside the terminal editor.
 
   Why not Lean: Python, not Lean: it runs when `scripts/bundle-app.sh` assembles the bundle, before
   a binary of the build can run. It reads git, the compilers and the bytes of the binaries.
@@ -1141,8 +1143,8 @@ file := "Build-bundle-and-gate-scripts"
   `stamped_slot`, `editor_problems`, `codesign_problem`, `file_entry`, `file_entry_bytes`,
   `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `inputs`, `write_json`,
   `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
-  `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`,
-  `quiet`, `raises`, `main`.
+  `report`, `beside_problems`, `beside`, `user_strings`, `allowed_strings`, `paths`, `selftest`,
+  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -2564,6 +2566,18 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `compare`.
 
+: `tests/pty/test_terminal_beside_bundle.py` (code)
+
+  Terminal tests of the terminal editor beside a stand-in app bundle made from the built binaries:
+  with the bundle step's links beside it, it runs the bundle's supervised worker; moved away from
+  the bundle, it uses the embedded engine and says so once.
+
+  Why not Lean: Python because the tests control the real binary through a pseudo-terminal from
+  outside the process under test. In this repository, Lean has no replacement for the
+  `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `TerminalBesideBundleTest`.
+
 : `tests/pty/test_verify_build.py` (code)
 
   Terminal tests of Help: Verify This Build. The terminal editor beside a test app runs the command
@@ -3234,9 +3248,10 @@ file := "Test-suites-and-harness"
   test. In this repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of
   Python.
 
-  License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`, `App`,
-  `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`, `user_temp_dir`,
-  `recovery_path`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
+  License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`,
+  `engine_lib_stale`, `App`, `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`,
+  `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`,
+  `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -3333,6 +3348,21 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `make_project`, `TrustAtRestartTest`.
 
+: `tests/pty/test_import_watch.py` (code)
+
+  Terminal tests of how soon a build outside IDEiL takes the double tick away, by where the rebuilt
+  import lives. A small workspace has a package under `.lake/packages`, and the test build holds
+  the interval of the packages long. A rebuilt module of the workspace takes the tick away within 2
+  s and one round. A rebuilt package is not seen on that interval. The focus report of the terminal
+  and a save look at every input at once. The interval of the packages bounds a change with no
+  event. A changed manifest takes the tick away within the 2 s comparison of the settings.
+
+  Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
+  from outside the process under test. They also run the `lake` of the toolchain beside it. In this
+  repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `mark`, `until_mark_leaves`, `ImportWatchTest`.
+
 : `tests/pty/test_project_settings.py` (code)
 
   Terminal tests that a file shows as checked only if it was checked with the options that its
@@ -3363,7 +3393,8 @@ file := "Test-suites-and-harness"
   from outside the process under test. They also run the `lake` of the toolchain beside it. In this
   repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of Python.
 
-  License: Apache-2.0. The file defines `tab_mark`, `watch_marks`, `VerdictCurrencyTest`.
+  License: Apache-2.0. The file defines `tab_mark`, `watch_marks`, `Sighting`,
+  `VerdictCurrencyTest`.
 
 : `tests/pty/test_verdict_ground.py` (code)
 
@@ -3509,6 +3540,17 @@ file := "Test-suites-and-harness"
   Why not Lean: Python because it tests the harness of the terminal suite itself, which is Python.
 
   License: Apache-2.0. The file defines `LoadBoundTest`.
+
+: `tests/pty/test_engine_lib_check.py` (code)
+
+  The check of the engine library before a terminal test or an engine lane starts workers on it. A
+  stale library is refused with its message. A current one lets the app start. Another failure of
+  Lake says that it is another failure. Lake does not run where it would clone a package, and it
+  runs offline.
+
+  Why not Lean: Python because it tests the harness of the terminal suite itself, which is Python.
+
+  License: Apache-2.0. The file defines `EngineLibCheckTest`.
 
 : `tests/pty/test_bracketed_paste.py` (code)
 

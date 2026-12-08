@@ -70,6 +70,11 @@ structure EngineUpdate where
   checkLabel : Option String := none
   /-- What `engineLabel` says, as data (sent with it). -/
   engineRun : Option EngineRun := none
+  /-- Why the engine checks the active document again now, when a change found outside the editor
+  started that check (an import rebuilt, the settings of its project changed); `""` when no such
+  check runs. The hover of the tab and of the engine item show it while the check runs, whatever
+  the message line shows (`State.recheckWhy`). -/
+  recheckWhy : Option String := none
   /-- What `checkLabel` says, as data (sent with it). -/
   checkRun : Option CheckRun := none
   /-- The `EditorDoc.editGen` of the text that the engine holds, which `engineRun` and `checkRun`

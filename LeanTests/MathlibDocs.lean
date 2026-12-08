@@ -92,6 +92,49 @@ def run (check : Check) : IO Unit := do
     DocsUrl.docsUrl? "/w" "/w/A.lean" "A.x" == none && DocsUrl.moduleOfName? "Init.Prelude" ==
       some "Init/Prelude" &&
     DocsUrl.moduleOfName? "MyProj.A" == none) s!"{DocsUrl.docsUrl? "/w" initSrc "Nat.add_comm"}"
+  -- without the source, the folder of the module's build product decides, as the engine does: a
+  -- module of the project's own build has no hosted page whatever its name
+  let tc := "/Users/u/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean"
+  check "mathlib docs: without the source, a module of the project's own build named under Lean \
+      has no hosted page; a package's and the toolchain's have theirs"
+    (DocsUrl.moduleOfBuildProduct? "/w" "/w/.lake/build/lib/lean/Lean/Foo.olean" == none &&
+     DocsUrl.moduleOfBuildProduct? "/w/" "/w/./.lake/build/lib/lean/Std/Bar.olean" == none &&
+     DocsUrl.moduleOfBuildProduct? "/w"
+       "/w/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Order/Basic.olean" ==
+       some "Mathlib/Order/Basic" &&
+     DocsUrl.moduleOfBuildProduct? "/w" s!"{tc}/Lean/Elab/Command.olean" ==
+       some "Lean/Elab/Command" &&
+     DocsUrl.moduleOfBuildProduct? "/w" "/elsewhere/.lake/build/lib/lean/MyProj/A.olean" ==
+       none &&
+     DocsUrl.moduleOfBuildProduct? "/w" s!"{tc}/Init/Prelude.ilean" == none &&
+     DocsUrl.moduleOfName? "Lean.Foo" == some "Lean/Foo")
+    s!"{DocsUrl.moduleOfBuildProduct? "/w" "/w/.lake/build/lib/lean/Lean/Foo.olean"}"
+  let localLean : UILocation :=
+    { path := "", selection := (⟨0, 0⟩, ⟨0, 1⟩), module? := some "Lean.Foo",
+      buildProduct := "/w/.lake/build/lib/lean/Lean/Foo.olean" }
+  let toolLean : UILocation := { localLean with buildProduct := s!"{tc}/Lean/Foo.olean" }
+  check "mathlib docs: Open Documentation on a project module named under Lean whose source was \
+      not found gives no link; the toolchain's module of that name gives its page"
+    (RunDocs.urlFor (gui "") localLean "Lean.Foo.x" == none &&
+     RunDocs.urlFor (gui "") toolLean "Lean.Foo.x" ==
+       some "https://leanprover-community.github.io/mathlib4_docs/Lean/Foo.html#Lean.Foo.x")
+    s!"{RunDocs.urlFor (gui "") localLean "Lean.Foo.x"}"
+  -- a folder opened through a link: the engine names the build product by its real path, the
+  -- tree by the link; the project's own module still gets no hosted page
+  let real ← IO.FS.realPath (← Ideil.Rt.IO.createTempDir 0o700)
+  let link := real.parent.getD real / s!"{real.fileName.getD "x"}-link"
+  discard <| IO.Process.output { cmd := "ln", args := #["-s", real.toString, link.toString] }
+  let ownReal := real / ".lake/build/lib/lean/Lean/Foo.olean"
+  let viaLink ← EngineBridge.uiLocation (link / "A.lean")
+    { path := "", range := default, selection := default, module? := some `Lean.Foo,
+      buildProduct? := some ownReal }
+  Ideil.Rt.IO.remove link
+  Ideil.Rt.IO.removeAll real
+  let tree := { gui "" with tree := { root := link } }
+  check "mathlib docs: a project module named under Lean, its folder opened through a link and \
+      its build product named by the real path, gives no link"
+    (RunDocs.urlFor tree viaLink "Lean.Foo.x" == none)
+    s!"{viaLink.buildProduct} {RunDocs.urlFor tree viaLink "Lean.Foo.x"}"
   -- 2. the hover signature's full name
   check "fullNameOfSignature: plain, attribute + keyword, «», universes, anonymous instance"
     (DocsUrl.fullNameOfSignature "Nat.add_comm (n m : Nat) : n + m = m + n" == "Nat.add_comm" &&

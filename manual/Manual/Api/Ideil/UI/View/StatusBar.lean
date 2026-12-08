@@ -21,7 +21,18 @@ shortTitle := "UI.View.StatusBar"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.UI.View.StatusBar"}[The tick of the status bar's check item]:
+`checkForm_asIs_partlyJudged`, `checkForm_asIs_tick`
+
 {apiModule Ideil.UI.View.StatusBar}
+
+# Types
+%%%
+tag := "api-Ideil.UI.View.StatusBar-types"
+%%%
+
+{apiDecl Ideil.UI.CheckForm}
 
 # Definitions
 %%%
@@ -36,11 +47,17 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.compactCheck}
 
-{apiDecl Ideil.UI.withoutTick}
+{apiDecl Ideil.UI.tickGlyphs}
+
+{apiDecl Ideil.UI.hasTick}
 
 {apiDecl Ideil.UI.checkTextChanged}
 
 {apiDecl Ideil.UI.checkNotConfirmed}
+
+{apiDecl Ideil.UI.checkNoProject}
+
+{apiDecl Ideil.UI.checkForm}
 
 {apiDecl Ideil.UI.checkShown}
 

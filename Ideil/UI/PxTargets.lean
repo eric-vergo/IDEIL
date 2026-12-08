@@ -223,19 +223,31 @@ def tooltipText (name : String) : Option String :=
 /-- The hover of the tab of document `i` when the tab shows its check state (the status bar is
 hidden). It has these parts:
 
-* the state (`TabCheck.describe`);
+* the state (`TabCheck.describe`; for the active tab `State.describeCheck`, with the reason of a
+  check that runs again because of a change found outside the editor);
 * for the active tab, what the hidden status bar told about it. That is the engine item (the engine,
   its state, the toolchain), the check item, and the kept workers with their memory
   (`EngineWorkers.hoverText`). -/
 def tabCheckTip (s : State) (i : Nat) : Option String := do
   let c ← s.tabCheckShown? i
   if i != s.active || s.drawingOther then return c.describe
+  let c := s.describeCheck i c
   -- the check item as the bar would show it (`checkShown`: unsaved, partial)
   let items := [s.engineLabel, checkShown s].filter (!·.isEmpty)
   -- the workers' lines without the status item's own `Click: Restart Engine`
   let ws := ((EngineWorkers.hoverText s).map fun t =>
     (t.splitOn "\n").filter (· != "Click: Restart Engine")).getD []
-  return "\n".intercalate (c.describe :: items ++ ws)
+  return "\n".intercalate (c :: items ++ ws)
+
+/-- The hover of the engine item of the status bar: why the engine checks the active document
+again, while its run is busy (`State.recheckWhy`, `State.engineRun`), then the kept workers
+(`EngineWorkers.hoverText`). It is `none` when there is neither. -/
+def engineTip (s : State) : Option String :=
+  let why := if s.recheckWhy.isEmpty || !(s.engineRun matches .busy) then []
+    else [State.checkingAgainText s.recheckWhy none]
+  match why ++ (EngineWorkers.hoverText s).toList with
+  | [] => none
+  | ls => some ("\n".intercalate ls)
 
 /-- The tooltip under the pointer at rest: its text and the box of its control (`none` before the
 delay). -/
@@ -248,12 +260,13 @@ where
   /-- The tooltip text of a target. These targets have one:
 
   * the targets of `tooltipText`;
-  * the engine item of the status bar (its kept workers and their memory, `EngineWorkers.hoverText`,
+  * the engine item of the status bar (`engineTip`: the reason of a check that runs again, its
+    kept workers and their memory, `EngineWorkers.hoverText`,
     on more than one line);
   * the check state of a tab (`tabCheckTip`);
   * a toast whose lines do not hold its whole message (`PxDialog.toastFull?`). -/
   tipOf (s : State) (n : String) : Option String :=
-    if n == "status:engine" then EngineWorkers.hoverText s
+    if n == "status:engine" then engineTip s
     else if n.startsWith "tab.check:2:" then
       (n.drop 12).toString.toNat?.bind (tabCheckTip s.inactiveLook)
     else if n.startsWith "tab.check:" then (n.drop 10).toString.toNat?.bind (tabCheckTip s)

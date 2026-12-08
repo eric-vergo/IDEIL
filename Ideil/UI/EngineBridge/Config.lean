@@ -177,11 +177,44 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- The poll interval of the diagnostics when the engine is idle (each tick when it is busy). -/
   idlePollMs : Nat := 500
-  /-- How often (ms) IDEiL asks the engine of the followed tab about the build products that its
-  check imported. The question is if they are still the ones on disk (`Engine.inputs`). IDEiL also
-  asks it one time before its document is reported checked, and it asks each kept engine when a
-  build ends. -/
+  /-- How often (ms) IDEiL asks the engine of the followed tab about the build products of the
+  workspace's own modules and of its dependencies outside `.lake/packages` that its check imported
+  (`Engine.InputsScope.own`). The question is if they are still the ones on disk (`Engine.inputs`).
+  The interval grows only when the shortest of the last `inputsCostWindow` rounds of that part
+  takes more than one part in `inputsCoreShare` of it, and to at most `inputsCeilingMs`. IDEiL
+  also asks about every input one time before the document is reported checked, when a build
+  ends, when the window comes back to the front, after a save and when the settings of a project
+  change. It compares the settings of the projects at this interval too. -/
   inputsPollMs : Nat := 2000
+  /-- Each part of the inputs (`Engine.InputsScope`) is asked about in periodic rounds that take at
+  most one part in this many of one core (100: 1 %), up to the ceiling `inputsCeilingMs`, once four
+  rounds of the followed document were measured (the first four come every `inputsPollMs`) and
+  while they take the same time (rounds that vary take more by the difference). A
+  periodic round of a part comes `inputsIntervalMs` after the start of the last one, which
+  stretches `inputsPollMs` to this many times T, the shortest of the last `inputsCostWindow`
+  periodic rounds of that part (`Shared.ownCosts`, `Shared.pkgCosts`, `leastCost`), and to at most
+  `inputsCeilingMs`. The reason: the idle budget of the whole app is 3 % of one core
+  (`tests/gui/idle_cpu.sh`). The packages of a file that imports all of Mathlib list about 45 600
+  files, and their rounds must not take more than a third of that budget. The part `own` of most
+  workspaces is a few thousand files at most, and its rounds stay at `inputsPollMs` while a round
+  takes at most 20 ms. A larger part `own` (a Mathlib file opened inside Mathlib: all 45 600 files)
+  is stretched in the same way. `0` turns the stretch off. -/
+  inputsCoreShare : Nat := 100
+  /-- How many of the last periodic rounds of a part give its time T (`leastCost`): the shortest
+  of them, and `0` until there are this many. The reason: one round that a busy moment of the
+  machine made slow (a build, a collection of the memory) does not stretch the next interval; a
+  part whose rounds stay slow (four in a row) is stretched. Four rounds of the part `own` take 8 s
+  at the 2 s interval. -/
+  inputsCostWindow : Nat := 4
+  /-- The longest interval (ms) between two periodic rounds of a part, whatever T is. Past it a part
+  takes more than one part in `inputsCoreShare` of one core: one round in this interval, 5 % of
+  one core for a round of `inputsAnswerMs`, and more for a longer round (it counts with its whole
+  time when its answer comes, `startInputs`). A round longer than this interval is followed by the
+  next one when it returns. The reason for
+  30 s: twice the interval of the packages of a file that imports all of Mathlib on a machine with
+  a moderate load (15 to 19 s), so the 1 % rule decides at such a load; under a heavy load a
+  change of an import outside IDEiL is found within 30 s and one round, never later. -/
+  inputsCeilingMs : Nat := 30000
   /-- How long (ms) a round of questions about the inputs waits for the answer of an engine. An
   engine that did not answer by then (its worker is stopped, or hangs) counts as unable to say. What
   it said is not confirmed, and it does not delay the answers of the other engines. -/
@@ -319,7 +352,8 @@ def supervisedFallbackMessage (e : String) : String :=
     {embeddedDiffers}"
 
 /-- The settings of the project of `path` that an engine reads one time, when it is created, as one
-number. They are these:
+number, and why the scan of them is not complete when it is not (`Project.SettingsScan.gap?`). They
+are these:
 
 * the Lake workspace root of the package of the file (none for a loose file);
 * each file of the settings of the workspace (`Project.settingsScan`). These are the
@@ -335,11 +369,12 @@ about one in 2⁶⁴. Nobody is defended against a person who makes such a pair 
 The bridge takes the number before an engine is created. It compares it with the present value on
 each round of questions about the inputs. A statement of an engine created for other settings is not
 a verdict of the project as it is. The value is `0` for a loose file. -/
-def settingsToken (path : System.FilePath) : IO UInt64 := do
+def settingsReading (path : System.FilePath) : IO (UInt64 × Option String) := do
   let ws? ← try Project.engineWorkspace? path (toolchain := false) catch _ => pure none
-  let some ws := ws? | return 0
+  let some ws := ws? | return (0, none)
+  let scan ← Project.settingsScan ws.root
   let mut h : UInt64 := mixHash 7 (hash ws.root.toString)
-  for f in ← Project.settingsScan ws.root do
+  for f in scan.files do
     h := mixHash h (hash f.path.toString)
     -- (the text, not the file's time alone: a rewrite that keeps size and time is another text)
     h := mixHash h f.text
@@ -348,7 +383,66 @@ def settingsToken (path : System.FilePath) : IO UInt64 := do
       | some (sec, nsec, size) => mixHash (hash sec) (mixHash (hash nsec) (hash size))
       | none => 1)
   -- never the loose file's number
-  return if h == 0 then 1 else h
+  return (if h == 0 then 1 else h, scan.gap?)
+
+/-- The number of `settingsReading`: what the settings of the project of `path` are, as one
+number (`0` for a loose file). -/
+def settingsToken (path : System.FilePath) : IO UInt64 :=
+  return (← settingsReading path).1
+
+/-- The time (ms) from the start of one periodic round of questions about a part of the inputs to
+the start of the next round of that part: `pollMs` (`Config.inputsPollMs`), or `share` times
+`costMs` (T, the time of that part: `leastCost` of its last periodic rounds) when that is longer,
+but not longer than `ceilingMs` (`Config.inputsCeilingMs`). Thus the rounds of a part take at most
+one part in `share` of one core (`Config.inputsCoreShare`) while `share * costMs` is at most
+`ceilingMs`, and each file of that part is looked at again within this interval plus the duration
+of a round. `share = 0` gives `pollMs`; a `ceilingMs` below `pollMs` gives `pollMs`. -/
+def inputsIntervalMs (pollMs share ceilingMs costMs : Nat) : Nat :=
+  max pollMs (min ceilingMs (share * costMs))
+
+/-- The times (ms) of the periodic rounds of a part with the time `ms` of one more round: the last
+`window` of them, the oldest first (`window = 0` keeps one). -/
+def pushCost (window : Nat) (costs : Array Nat) (ms : Nat) : Array Nat :=
+  let all := costs.push ms
+  all.extract (all.size - max window 1) all.size
+
+/-- The time T (ms) of a part, from the times of its last periodic rounds (`pushCost`): the
+shortest of the last `window` of them, and `0` while there are fewer than `window` (`window = 0`
+reads the last one alone). Thus one slow round among fast ones does not stretch the interval of
+the part (`inputsIntervalMs`), and a part stretches only when its last `window` rounds were all
+slow (`Config.inputsCostWindow`). -/
+def leastCost (window : Nat) (costs : Array Nat) : Nat :=
+  let w := max window 1
+  if costs.size < w then 0
+  else (costs.extract (costs.size - w) costs.size).foldl min (costs.back?.getD 0)
+
+/-- The times (ms) of the last periodic rounds of one part of the inputs, with the followed
+document and the op epoch they were measured for (`Shared.ownCosts`, `Shared.pkgCosts`). The time
+of a part depends on what the followed document imports, and a new epoch of the same document is a
+new engine run with possibly different imports, so the rounds of one document in one epoch never
+set the interval of a different one (`PartCosts.of`). -/
+structure PartCosts where
+  /-- The followed document (its path) that `costs` were measured for. -/
+  doc : String := ""
+  /-- The op epoch (`Shared.opEpoch`) in which `costs` were measured. -/
+  epoch : Nat := 0
+  /-- The times of its last periodic rounds, the oldest first (`pushCost`). -/
+  costs : Array Nat := #[]
+deriving BEq, Repr, Inhabited
+
+/-- The times of the rounds that `pc` holds for the followed document `doc` in the op epoch
+`epoch`: none when they were measured for a different document or in a different epoch. Thus the
+first rounds of a document that just became the followed one, or whose engine run is new (an edit
+that removed a large import), come every `Config.inputsPollMs`, whatever the rounds before took. -/
+def PartCosts.of (pc : PartCosts) (doc : String) (epoch : Nat := 0) : Array Nat :=
+  if pc.doc == doc && pc.epoch == epoch then pc.costs else #[]
+
+/-- `pc` with the time `ms` of one more round for the followed document `doc` in the op epoch
+`epoch` (`pushCost` of the last `window`). The rounds of a different document or epoch that `pc`
+held are dropped. -/
+def PartCosts.push (window : Nat) (pc : PartCosts) (doc : String) (ms : Nat)
+    (epoch : Nat := 0) : PartCosts :=
+  { doc, epoch, costs := pushCost window (pc.of doc epoch) ms }
 
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=

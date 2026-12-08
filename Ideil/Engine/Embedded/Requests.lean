@@ -63,7 +63,8 @@ modification time (ns after the Unix epoch) and size of the file when it was lis
 structure InputFile where
   /-- The module's name. -/
   module : String
-  /-- Its `.olean` file. -/
+  /-- The file: a part of the module's build product that an import reads
+  (`Embedded.importParts`). -/
   path : System.FilePath
   /-- The modification time of the file, in ns after the Unix epoch. -/
   mtimeNs : Nat
@@ -72,17 +73,30 @@ structure InputFile where
   /-- True if the file did not exist when the list was made: the import looked for it there and did
   not load it. Its arrival counts as a change (`Embedded.inputs`). -/
   absent : Bool := false
+  /-- True if the file is of the part `InputsScope.packages`: it is under the `.lake/packages`
+  folder of the workspace (`Embedded.inPackagesOf`), or it is a file of Lake's artifact cache for a
+  module whose record of its build is. -/
+  inPackages : Bool := false
   deriving Inhabited
 
 /-- The build products of one import (`Embedded.inputs`). -/
 structure InputsBase where
   /-- The import they were listed for (`State.importAt`). -/
   importAt : Nat
-  /-- The `.olean` files outside the toolchain's own library. -/
+  /-- The parts of the build products outside the toolchain's own library: of each module, every
+  file that an import reads (`Embedded.importParts`), present or absent. -/
   files : Array InputFile := #[]
   /-- The module of a file that was written during or after the import, found when the list was
   made. It is not known which version the import read, so the inputs count as changed. -/
   tainted? : Option String := none
+  /-- Why the list is not complete, when it is not: a module that the import read whose build
+  product the search path does not lead to, or a header that was not read. A change there goes
+  unseen, so the inputs are not confirmed as current (`InputsState.incomplete`). -/
+  gap? : Option String := none
+  /-- The module of a listed file that a question after the list found changed, in either part
+  (`InputsScope`). It stays a change for the rest of the import. Thus a question about the other
+  part alone still answers `changed`. -/
+  changed? : Option String := none
   deriving Inhabited
 
 /-- A declaration as written (or as Lean elaborated it), before status. -/
@@ -175,6 +189,13 @@ structure State where
   importAt : IO.Ref Nat
   /-- The build products the last import read, listed at the first `Embedded.inputs` after it. -/
   inputsBase : IO.Ref (Option InputsBase)
+  /-- The native libraries of the project that the engine was given (its `dynlibs` and plugins).
+  Those that the process loaded are inputs of every check (`Embedded.loadedLibs`). -/
+  libs : Array System.FilePath := #[]
+  /-- The build products that Lake names for modules outside the search path (its artifact cache):
+  the import reads these files for those modules (`Lean.importModules`'s `arts`), and they are the
+  inputs of those modules (`Embedded.listInputs`). -/
+  importArts : NameMap ImportArtifacts := {}
 
 /-- True if the range `r` contains the position `p`, ends included (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=

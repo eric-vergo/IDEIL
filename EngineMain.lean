@@ -21,6 +21,7 @@ Else it runs one query against a file through an `Ideil.Engine.Engine`, without 
 answer in a stable text form, which `tests/engine/run.sh` compares against expected output.
 
     ideil-engine [--engine E] [--timeout MS] [--verbose] --diags FILE
+    ideil-engine [--engine E] [--timeout MS] --inputs FILE
     ideil-engine [--engine E] [--timeout MS] --goals L:C FILE
     ideil-engine [--engine E] [--timeout MS] --hover L:C FILE
     ideil-engine [--engine E] [--timeout MS] --goals-structured L:C FILE [--width W] [--spans]
@@ -230,6 +231,9 @@ structure Args where
   timeoutMs : Nat := 60000
   /-- `--diags`: print the diagnostics. -/
   diags : Bool := false
+  /-- `--inputs`: print the engine's answer about the build products its check imported
+  (`Engine.inputs`, `inputsLine`). -/
+  inputs : Bool := false
   /-- `--goals L:C`: print the plain goals there. -/
   goals? : Option Pos := none
   /-- The file the query is about. -/
@@ -286,7 +290,7 @@ structure Args where
 /-- The usage text printed on a usage error: every mode of the module docstring's list. -/
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --hover L:C FILE | \
+   (--diags FILE | --inputs FILE | --goals L:C FILE | --hover L:C FILE | \
    --goals-structured L:C FILE [--width W] [--spans] | --def L:C FILE | --refs L:C FILE | \
    --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | \
    --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | \
@@ -346,6 +350,7 @@ partial def parseArgs (a : Args) : List String → Except String Args
     | some ch => parseArgs { a with checker := ch } rest
     | none => .error s!"unknown checker '{c}'"
   | "--diags" :: f :: rest => parseArgs { a with diags := true, file? := some f } rest
+  | "--inputs" :: f :: rest => parseArgs { a with inputs := true, file? := some f } rest
   | "--goals" :: p :: f :: rest =>
     match parsePos p with
     | some pos => parseArgs { a with goals? := some pos, file? := some f } rest
@@ -685,6 +690,15 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
   eng.shutdown
   return if ok then 0 else 2
 
+/-- The line `--inputs` prints for the engine's answer `i` about the build products its finished
+check imported: `inputs: unchanged N` (`N` files, every one as it was), `inputs: changed M`,
+`inputs: incomplete WHY` or `inputs: untracked`. -/
+def inputsLine : InputsState → String
+  | .unchanged n => s!"inputs: unchanged {n}"
+  | .changed m => s!"inputs: changed {m}"
+  | .incomplete why => s!"inputs: incomplete {why}"
+  | .untracked => "inputs: untracked"
+
 /-- Runs the query `a` against `file` and prints the answer. The result is the exit code. -/
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.exportOnly then return ← runKernel a file
@@ -754,6 +768,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     if a.diags then
       for d in ← eng.diagnostics do
         IO.println (fmtDiag d)
+    if a.inputs then IO.println (inputsLine (← eng.inputs .all))
     if let some pos := a.goals? then
       match ← eng.goalsAt pos with
       | none => IO.println "none"
@@ -976,7 +991,9 @@ def createBlueprint (args : List String) : IO UInt32 := do
   | .refused m => IO.println s!"message: {m}"; return 2
 
 /-- `ideil-engine --serve …`, the worker of the supervised engine. It never returns, but ends the
-process: exit 0 on `shutdown` or EOF, 3 for the fault `worker-exit-on-goals` of the test build. Its
+process: exit 0 on `shutdown` or EOF, 1 with the reason on stderr when its start fails (lines of
+`--import-arts` that are missing or do not read, an engine that cannot be created), 3 for the
+fault `worker-exit-on-goals` of the test build. Its
 threads run at the user-initiated priority, or at utility after the parent parks it
 (`Ideil.Rt.Qos`). -/
 def serve (args : List String) : IO UInt32 := do
@@ -990,8 +1007,14 @@ def serve (args : List String) : IO UInt32 := do
     -- a worker's permit is its start: the supervisor that started it held the folder's permit
     -- (`Supervised.State.gate`); the worker reads no trust store of its own
     let permit ← Ideil.Rt.Permit.ofInvocation .engine "a worker started by its supervisor"
-    Ideil.Engine.Worker.serve permit wa (← IO.Process.getPID).toNat
-      (fun c => IO.Process.exit c) (extra := autoBlueprintHandler permit wa.plugins)
+    -- an error ends the process at once: a return from `main` would wait for the task that
+    -- keeps the priorities, which never ends
+    try
+      Ideil.Engine.Worker.serve permit wa (← IO.Process.getPID).toNat
+        (fun c => IO.Process.exit c) (extra := autoBlueprintHandler permit wa.plugins)
+    catch e =>
+      IO.eprintln s!"worker: {e}"
+      IO.Process.exit 1
     return 0
 
 /-- `--runtime-pins`: the runtime libraries IDEiL was built against, one `<name> <bytes>

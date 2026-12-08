@@ -34,6 +34,8 @@ tag := "api-Ideil.Project.Setup-types"
 
 {apiDecl Ideil.Project.SettingsFile}
 
+{apiDecl Ideil.Project.SettingsScan}
+
 {apiDecl Ideil.Project.ProjectRecord}
 
 {apiDecl Ideil.Project.LateVerdict}
@@ -48,6 +50,8 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.runWithTimeout}
 
 {apiDecl Ideil.Project.oleanRoot}
+
+{apiDecl Ideil.Project.atModulePath}
 
 {apiDecl Ideil.Project.parseSetupFile}
 
@@ -119,6 +123,10 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.workspacePrecompiles}
 
+{apiDecl Ideil.Project.lakefileCaches}
+
+{apiDecl Ideil.Project.workspaceCaches}
+
 {apiDecl Ideil.Project.FileStamp}
 
 {apiDecl Ideil.Project.watchedFiles}
@@ -130,6 +138,8 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.settingsTextCap}
 
 {apiDecl Ideil.Project.settingsBytesCap}
+
+{apiDecl Ideil.Project.unreadWhy}
 
 {apiDecl Ideil.Project.settingsScan}
 

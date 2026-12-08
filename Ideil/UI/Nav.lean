@@ -83,6 +83,9 @@ structure UILocation where
   /-- True if the file is outside the workspace (the toolchain, other projects). Then IDEiL opens it
   as read-only. -/
   readOnly : Bool := false
+  /-- When the source was not found: the module's `.olean` file as the engine found it (`""`:
+  unknown). `DocsUrl.moduleOfBuildProduct?` reads where the module comes from by its folder. -/
+  buildProduct : String := ""
 deriving Repr, BEq, Inhabited
 
 /-- A reference in another file, read from the `.ilean` file of that module. -/

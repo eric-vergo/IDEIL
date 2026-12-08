@@ -238,12 +238,46 @@ item, from `ProjectInfo.warning?` and `ProjectInfo.check?`; design: `docs/design
   (`TabCheck.noProject`). The gutter shows errors, `sorry` and warnings, and neither the dash nor the tick, a
   second checker's acceptance included (`Ideil/UI/Chrome.lean` `declMark`). The status bar's engine item reads
   `idle [no project settings]` in the warning slot (or `⟳ [awaiting Lake]` while Lake's answer is to come), and
-  a check label that would carry `✓` reads `check: - (no project settings)` (`StatusBar.lean` `withoutTick`). `ideil-engine` queries print two
+  a check label that would carry `✓` reads `check: - (no project settings)` (`StatusBar.lean` `checkForm`, `checkNoProject`). `ideil-engine` queries print two
   `project:` lines and exit with status 3; `--check` gives no verdict (exit 3).
 - **Tests.** `tests/pty/test_project_settings.py` (the real terminal UI: an import edited and not rebuilt in a
   project with `autoImplicit = false`, a slow lookup on both engines, a folder trusted while the editor runs,
   trust taken back during the lookup), `tests/engine/run.sh` lane `lookup`, `LeanTests/TabCheckStates.lean`,
   `LeanTests/VerdictOracle.lean` (the stand-in's operation that withholds Lake's answer).
+
+## A qualifier: not every input watched (`·`)
+
+A finished check counts as current only while IDEiL watches what it rests on. IDEiL watches the files the
+import of its header read (of each module outside the toolchain's own library: the `.olean`, the
+`.olean.server` and `.olean.private` of a `module` file, the compiled code `.ir.sig` and `.ir`), the native
+libraries of the project that the engine's process loaded, and the project's settings. When IDEiL cannot
+list or read one of them, a finished check is reported as `EngineRun.uncovered why`, never as `ready`
+(`MARKS.md`, "The engine's verdict for a document"; design: `docs/design/proved-and-marks.md`, "A tick needs
+every input watched"). What is not watched at all is stated in `MARKS.md`, "What is not detected" (items 3,
+4, 5 and 15).
+
+- **When.** The engine's answer is `InputsState.incomplete`: it did not read the header, a native library of
+  the project changed after its process loaded it, or (a defence that Lean 4.36 does not reach) it cannot
+  resolve a module its header imported to a build product. Or one of IDEiL's own engines answers
+  `InputsState.untracked` for a check it states finished, which the bridge reads as a gap ("its engine
+  listed no imports", `Poll.lean` `noListWhy`). Or the scan of the project's settings reached a bound or a
+  file it could not read: more than 64 package folders, a settings file over 1 MiB, more than 8 MiB of them
+  in all, a link or another kind of file, a file without read permission, a file that went away
+  (`Project.SettingsScan.gap?`). Which files are the toolchain's own (not inputs) is decided by the folder
+  they are in, by whole path components, never by a module's name: a project's own `Lean.Foo` is an input.
+- **What is shown.** The neutral dot `·` (dim, never the success colour) with "No errors or warnings; not
+  confirmed as current: WHY. IDEiL cannot watch every input of this check" (`TabCheck.uncovered`); errors,
+  warnings and a rejection are shown as found. The engine item reads `idle [not confirmed: WHY]` in the warning
+  slot, a check label that would carry `✓` reads `check: - (not confirmed)`, and the gutter shows neither
+  the dash nor the tick.
+- **Tests.** `tests/pty/test_verdict_ground.py` (a project module under `Lean.` and `LeanSearchClient.`
+  rebuilt outside the editor; the private part of a `module` file rebuilt with its `.olean` kept),
+  `tests/pty/test_verdict_currency.py` (a lakefile over 1 MiB), `tests/engine/run.sh` lane `lookup` (the
+  inputs the engines list, a header not read, every part of a `module` file's build product),
+  `LeanTests/ProjectSettings.lean` (the scan's coverage, a lakefile without read permission),
+  `LeanTests/EngineInputs.lean` (the toolchain's folder by whole components, the parts of an import, the
+  stamp of a loaded library), `LeanTests/VerdictOracle.lean` (the directed case `uncovered`: an engine that
+  cannot list every input, and one that lists nothing), `LeanTests/TabCheckStates.lean`.
 
 ## Which build
 
@@ -262,7 +296,7 @@ outside the project.
 
 | Route | When | No errors (1) | Kernel inline (2) | Second checker (3) | Declaration marks in the gutter | Imports watched | Strongest tab mark |
 |---|---|---|---|---|---|---|---|
-| Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.36.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | yes, no word | the re-check on save | yes | yes: the worker lists the `.olean` files it imported (`Engine.inputs`) | `✓✓` |
+| Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.36.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | yes, no word | the re-check on save | yes | yes: the worker lists the files its import read outside the toolchain's own folder and the native libraries it loaded (`Engine.inputs`); a check it cannot list in full shows `·` | `✓✓` |
 | Supervised engine, built-in worker (`ideil-engine` as the worker process) | the same, when the runtime libraries differ (an automatic fallback, with a message) or `IDEIL_WORKER_RUNTIME=builtin` | yes | as above | as above | yes | yes | `✓✓` |
 | Embedded engine (Lean inside IDEiL's own process; `IDEIL_ENGINE=embedded`) | on request; refuses a file whose imports bring precompiled code it cannot load (`Ideil/UI/EngineBridge/Config.lean` `createEngine`) | yes | as above | as above | yes | yes (`Ideil/Engine/Embedded.lean` `inputs`) | `✓✓` |
 | External engine, plain `lean --server` (route `plain`) | project on another installed toolchain (for example 4.35.0 or 4.34.1) | yes | the project toolchain's own kernel, no word | none: `check: n/a (Lean v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (v4.34.1)" |

@@ -2,7 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The provenance of a bundle (docs/design/build-manifests.md), without building one:
-#   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests);
+#   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests, the
+#      worker's links beside the terminal editor);
 #   2. the GUI's libraries: each built GUI binary (ideil-gui, ideil-gui-product; a missing one is named)
 #      loads only the system's (/System/Library, /usr/lib), so nothing outside the macOS SDK is linked;
 #   3. scripts/identity.sh in a scratch clone of this checkout (its working scripts committed

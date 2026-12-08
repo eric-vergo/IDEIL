@@ -31,6 +31,18 @@ namespace State
 
 /-! ### The infoview -/
 
+/-- `s` with a request that the engine bridge look at every build product of the followed tab's
+check again, at once (`State.inputsWanted`). The window that comes back to the front and a save
+call it: the usual reason for either is a build outside IDEiL, in a terminal. -/
+def wantInputs (s : State) : State := { s with inputsWanted := s.inputsWanted + 1 }
+
+/-- `s` after the window was drawn `focused` and was drawn `was` before (`none`: never drawn). A
+window that comes back to the front asks for every input to be looked at again (`wantInputs`).
+The GUI calls it with the focus of each frame; the terminal UI has its own event for it
+(`Event.focus`). -/
+def noteWindowFocus (s : State) (was : Option Bool) (focused : Bool) : State :=
+  if was == some false && focused then s.wantInputs else s
+
 /-- The text width of the infoview (its rectangle minus the border column). When the infoview is
 hidden, it is the preference. -/
 def infoWidth (s : State) : Nat :=
@@ -157,7 +169,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   let s := match verdict with | some l => s.withMessage l | none => s
   -- "Restarting engine" goes once the engine states the file checked
   let finishedRun := match u.engineRun with
-    | some .ready | some (.noProject _) => true
+    | some .ready | some (.noProject _) | some (.uncovered _) => true
     | _ => false
   let s := if s.message == "Restarting engine" && finishedRun then s.clearMessage else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
@@ -170,7 +182,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     | none => s
   -- an engine has reported on the active tab (`EditorDoc.heard`)
   let hears := forActive && (match u.engineRun with
-    | some .ready | some .busy | some .stopped | some (.noProject _) => true
+    | some .ready | some .busy | some .stopped | some (.noProject _) | some (.uncovered _) => true
     | _ => false)
   let s := if hears && !s.cur.heard then s.modifyDoc fun d => { d with heard := true } else s
   let s := if forActive then
@@ -197,6 +209,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     -- the status bar's items are the active document's: a report about another tab (a hidden
     -- one whose check is no longer confirmed) changes that tab only
     engineRun := if forActive then u.engineRun.getD s.engineRun else s.engineRun
+    recheckWhy := if forActive then u.recheckWhy.getD s.recheckWhy else s.recheckWhy
     checkRun := if forActive then u.checkRun.getD s.checkRun else s.checkRun
     message := u.message.getD s.message
     build := match u.build with
