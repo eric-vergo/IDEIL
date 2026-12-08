@@ -68,12 +68,6 @@ tag := "api-Ideil.Core.Invisible-defs"
 
 {apiDecl Ideil.Core.Invisible.unseen}
 
-{apiDecl Ideil.Core.Invisible.emojiChar}
-
-{apiDecl Ideil.Core.Invisible.joinerScript}
-
-{apiDecl Ideil.Core.Invisible.inSequence}
-
 {apiDecl Ideil.Core.Invisible.visibleName}
 
 {apiDecl Ideil.Core.Invisible.mayHold}

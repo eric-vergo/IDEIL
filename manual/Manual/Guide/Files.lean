@@ -700,8 +700,9 @@ IDEiL cannot read the hardware id, it makes a random id one time. It keeps this 
 `~/Library/Caches/ideil/host/id`, outside the settings folder, because the settings folder can be
 synchronized. The log then says "this computer's hardware id cannot be read" one time. If IDEiL
 starts more than one time at the same moment, all the starts use the id that is in this file. IDEiL
-does not replace or remove a correct id in this file. IDEiL
-cannot see if IDEiL on the other computer still runs. Thus a start restores the copies of the other
+does not replace or remove a correct id in this file. If IDEiL cannot read this file, it does not
+change it. If IDEiL cannot keep an id, that IDEiL uses a random id of its own, and the log says why.
+IDEiL cannot see if IDEiL on the other computer still runs. Thus a start restores the copies of the other
 computer, but it never removes them. The message line says "1 of them is another computer's copy,
 which stays in the recovery folder until IDEiL on that computer removes it". IDEiL on the other
 computer removes its copies when it restores them, or when you save or discard their text there.

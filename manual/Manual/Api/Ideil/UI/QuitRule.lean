@@ -60,6 +60,8 @@ tag := "api-Ideil.UI.QuitRule-defs"
 
 {apiDecl Ideil.UI.QuitRule.labelMax}
 
+{apiDecl Ideil.UI.QuitRule.codeAt}
+
 {apiDecl Ideil.UI.QuitRule.glyphs}
 
 {apiDecl Ideil.UI.QuitRule.widthOf}

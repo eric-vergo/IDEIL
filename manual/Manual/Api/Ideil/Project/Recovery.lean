@@ -36,6 +36,8 @@ tag := "api-Ideil.Project.Recovery-types"
 
 {apiDecl Ideil.Project.Recovery.IdState}
 
+{apiDecl Ideil.Project.Recovery.IdMiss}
+
 {apiDecl Ideil.Project.Recovery.Instance}
 
 {apiDecl Ideil.Project.Recovery.Held}
@@ -103,7 +105,11 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.idRounds}
 
+{apiDecl Ideil.Project.Recovery.IdMiss.text}
+
 {apiDecl Ideil.Project.Recovery.idStepLocked}
+
+{apiDecl Ideil.Project.Recovery.storedHostIdWhy}
 
 {apiDecl Ideil.Project.Recovery.storedHostId}
 
