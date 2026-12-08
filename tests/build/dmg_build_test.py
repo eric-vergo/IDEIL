@@ -213,7 +213,8 @@ def builds():
     env = dict(os.environ, IDEIL_DMG_SCRATCH=os.path.join(WORK, "scratch"))
     os.makedirs(env["IDEIL_DMG_SCRATCH"])
     with MountWatch(WORK, env["IDEIL_DMG_SCRATCH"]) as w:
-        p = run("bash", BUILD, "build", app, IMG, "--version", VERSION, "--arch", ARCH, env=env)
+        p = run("bash", BUILD, "build", app, IMG, "--background", fresh_tiff(), "--version", VERSION,
+                "--arch", ARCH, env=env)
     check(p.returncode == 0, f"build exit {p.returncode}: {p.stdout}{p.stderr}")
     check(w.samples > 2, f"the mount watcher took {w.samples} samples")
     check(not w.new, f"new entries under /Volumes during the build: {sorted(w.new)}")
@@ -337,7 +338,8 @@ def failure_detaches():
     os.makedirs(scratch)
     env = dict(os.environ, PATH=shim + ":" + os.environ["PATH"], IDEIL_DMG_SCRATCH=scratch)
     img = os.path.join(WORK, "fail", "IDEiL.dmg")
-    p = run("bash", BUILD, "build", os.path.join(WORK, "app", "IDEiL.app"), img, env=env)
+    p = run("bash", BUILD, "build", os.path.join(WORK, "app", "IDEiL.app"), img, "--background", fresh_tiff(),
+            env=env)
     check(p.returncode == 1 and "chflags hidden failed" in p.stderr, f"{p.returncode}: {p.stderr}")
     check(attached_under(scratch) == [], f"left attached: {attached_under(scratch)}")
     check(os.listdir(scratch) == [], f"scratch left: {os.listdir(scratch)}")

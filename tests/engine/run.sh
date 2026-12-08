@@ -550,6 +550,16 @@ expect_proj "lakeproj B.def@8:9 [embedded]" '$ROOT/Lakeproj/A.lean 5:1-5:56 sel 
 # the worker gets the parent's Lake search path and source roots as arguments
 "$bin" --engine supervised --timeout 60000 --def 8:9 "$proj/Lakeproj/B.lean" >"$out/lakeproj-B.def.sup" 2>"$out/lakeproj-B.def.sup.err"
 check "lakeproj B.def@8:9 [embedded vs supervised]" "$out/lakeproj-B.def" "$out/lakeproj-B.def.sup"
+# go-to-definition on an import line lands on the imported module's file: a plain `import`, and each
+# import form of the module system (`public`, `meta`, `public meta`, `all`, `meta … all`)
+for at in "B.lean 1:10" "ModForms.lean 3:20" "ModForms.lean 4:18" "ModForms.lean 5:25" \
+    "ModForms.lean 6:15" "ModForms.lean 7:20"; do
+  set -- $at
+  want='$ROOT/Lakeproj/A.lean 1:1-1:1'; [ "$1" = B.lean ] || want='$ROOT/Lakeproj/ModTarget.lean 1:1-1:1'
+  "$bin" --engine embedded --timeout 60000 --def "$2" "$proj/Lakeproj/$1" >"$out/lakeproj-import.$1.$2" \
+    2>"$out/lakeproj-import.$1.$2.err"
+  expect_proj "lakeproj $1.def@$2, an import line [embedded]" "$want" "$out/lakeproj-import.$1.$2"
+done
 # optional: a Mathlib target resolves into .lake/packages (scripts/mathlib-check.sh project)
 if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean" ]; then
   "$bin" --engine embedded --timeout 180000 --def 13:9 "$IDEIL_MATHLIB_DIR/Check/Basic.lean" \

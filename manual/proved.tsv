@@ -230,10 +230,16 @@ IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	ma
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	metricsPut_view
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	pictureHas_view
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	picturePut_view
+IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	runGet_view
+IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	run_touchAll_view
+IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	run_view
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	setIcons_view
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	setMono_view
+IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	touchAll_view
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	touch_view
 IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	valid_of_change
+IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	valid_of_run
+IdeilGui.CacheState	IdeilProofs.Gui.Caches	The generation of the caches' view	valid_of_runGet
 IdeilGui.CacheState	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_gen_lt
 IdeilGui.CacheState	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_layers
 IdeilGui.Compose	IdeilProofs.Gui.Compose	The input method's messages	decode_marked

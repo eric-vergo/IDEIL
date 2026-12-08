@@ -95,7 +95,7 @@ PATTERNS = {
     "branch": [r"pynhqr/vqrvy-", r"vqrvy-erfrnepu-fpbcr"],
     "work-id": [r"\o(E\q|SK|JC\q*|DN\q+|EI|ERY)-[0-9N-M][0-9N-Mn-m]*",
                 r"(?<![+\j])(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
-                r"\oIVF-\q+"],
+                r"\oIVF-\q+", r"\o[jJ]\q{1,2}[n-m](?:\q{1,2}(?:eri)?|eri)\o"],
     "round": [r"\o[Ee]bhaq[ -]\q", r"\oebhaq-[n-m]+ cnpxntr", r"\oEBHAQ\q"],
     "diary": [r"\oavtug[ -](ybt|ercbeg)", r"AVTUG-(YBT|ERCBEG)", r"\oUNAQBSS\o", r"\oNTRAG-EHYRF\o", r"\oCYNA-\q"],
     "role": [r"\obirefrre", r"\objare('f)?\o", r"\oBJARE-YVFG", r"\ofragvary\o(?! (inyhr|yvar|ebj|olgr))",
@@ -514,13 +514,19 @@ def selftest():
                  ("tag", "scripts/q.sh", "x=1  # as " + "w" "1e asked\n"),
                  ("tag", "docs/q.md", "see the " + "W" "1D" "2 notes\n"),
                  ("tag", "Ideil/Q.lean", "-- the " + "w" "1d2qa pass\ndef q := 1\n"),
-                 ("tag", "tests/gui/" + "r" "5arev_flow.txt", "1\n")]
+                 ("tag", "tests/gui/" + "r" "5arev_flow.txt", "1\n"),
+                 ("work-id", "docs/q.md", "the " + rot("J1p12") + " review\n"),
+                 ("work-id", "docs/q.md", "in " + rot("j1p12eri") + "/flow\n"),
+                 ("work-id", "docs/q.md", "the worker " + rot("j2n6") + " found it\n")]
         for rule, rel, text in cases:
             root = os.path.join(d, "case-" + str(cases.index((rule, rel, text))))
             clean(root)
             put(root, rel, text)
             got = check(root)
-            if not got or not all(g.startswith(rule + ":") for g in got):
+            # a work id of the w-shape is also a tag in prose: either rule may report it beside the other
+            also = {"tag", "work-id"} if rule in ("tag", "work-id") else {rule}
+            if not any(g.startswith(rule + ":") for g in got) or \
+                    not all(g.split(":", 1)[0] in also for g in got):
                 print(f"selftest: {rule} in {rel} not caught as such: {got}"); ok = False
         # what must pass: technical words of the shape, a variable in Lean code, a reserved
         # mail domain, an Apple chip, a build folder, a version, a lone letter and digit
@@ -534,7 +540,7 @@ def selftest():
         put(root, "scripts/g.py", "x" "1b = BIG" "50K + r" "9b  # see the W" "3C note\n")
         put(root, "Ideil/G.lean", "def g (s" "3b : Nat) : String := s!\"{s" "3b} \\\\x" "3c\"\n")
         # in Verso text: code in a fenced block and in an inline span, a colour, an escape
-        put(root, "manual/Manual/F.lean", "#doc (Manual) \"F\" =>\n\n```lean\ndef " + "w" "1b2 := 1\n```\n"
+        put(root, "manual/Manual/F.lean", "#doc (Manual) \"F\" =>\n\n```lean\ndef " + "q" "1b2 := 1\n```\n"
                                           "The level {name}`" + "S" "1` and `" + "T" "1b` are code; ff7b72, u00e9.\n")
         if check(root):
             print("selftest: legitimate shapes fail:", check(root)); ok = False

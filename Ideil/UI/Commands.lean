@@ -375,6 +375,9 @@ inductive Command where
   -- (`helpKeys`).
   /-- Help: Documentation. -/
   | helpDocs
+  /-- Help: Proved Properties: the first page of the manual's Proved Properties chapter, which a
+  release writes from the verdict of its sealed build (`RunHelp.provedPage`). -/
+  | helpProved
   /-- Help: About IDEiL. -/
   | helpAbout
   /-- Help: Verify This Build. It checks the app against its build manifests, with progress and
@@ -485,7 +488,7 @@ def all : Array Command := #[
   blueprintRebuildForce, blueprintAutoRebuildToggle,
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
   toggleMathPreview, toggleSmoothScrolling,
-  helpDocs, helpAbout, helpVerifyBuild,
+  helpDocs, helpProved, helpAbout, helpVerifyBuild,
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers, showRecentMessages,
@@ -684,6 +687,7 @@ def title : Command → String
   | toggleMathPreview => "Lean: Toggle Math Preview"
   | toggleSmoothScrolling => "View: Toggle Smooth Scrolling"
   | helpDocs => "Help: Documentation"
+  | helpProved => "Help: Proved Properties"
   | helpAbout => "Help: About IDEiL"
   | helpVerifyBuild => "Help: Verify This Build"
   | copyLineUp => "Copy Line Up"

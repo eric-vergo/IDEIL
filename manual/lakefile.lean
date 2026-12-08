@@ -51,16 +51,16 @@ lean_exe «ideil-figures-sheet» where
   root := `FiguresSheet
 
 /-- Link stubs for the C symbols that only an executable of IDEiL links (its `moreLinkObjs`), not
-the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Native` and `IdeilGui.Caches`
-(`ideil-gui`'s objects). The manual imports those modules only for their docstrings and never calls
-them. Generated from the sources at build time (nothing to keep in sync by hand); every function
-stub aborts. -/
+the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Native` and
+`IdeilGui.CacheNative` (`ideil-gui`'s objects). The manual imports those modules only for their
+docstrings and never calls them. Generated from the sources at build time (nothing to keep in sync
+by hand); every function stub aborts. -/
 target docs_stubs_o pkg : System.FilePath := do
   let dir := pkg.dir / ".." / "IdeilGui"
   let cFile := pkg.buildDir / "c" / "docs_stubs.c"
   let oFile := pkg.buildDir / "c" / "docs_stubs.o"
   let guiJob ← inputTextFile (dir / "Native.lean")
-  let cachesJob ← inputTextFile (dir / "Caches.lean")
+  let cachesJob ← inputTextFile (dir / "CacheNative.lean")
   let cJob ← (guiJob.zipWith (fun g c => (g, c)) cachesJob).mapM fun (g, c) => do
     let src := (← IO.FS.readFile g) ++ (← IO.FS.readFile c)
     let fns := ((src.splitOn "@[extern \"").drop 1).map fun s => (s.splitOn "\"").headD ""

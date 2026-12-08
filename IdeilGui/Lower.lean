@@ -530,22 +530,23 @@ def chromeNeeds (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) : Need
     | .image p .. => if v.pictures.contains p then n else { n with pictures := n.pictures.push p }
     | _ => n
 
-/-- The needs `n` given to the caches by `give`, which changes the state that `get` reads: once,
-and again with the needs of the same chrome read from the new view while a call emptied the glyph
-atlas (`Atlas.Cache.resets` grew), at most four calls in all. An emptied atlas drops every glyph
-that the view held, also glyphs of the chrome that were not among the needs; the chrome lowered
-after it would lack them, and its bytes would be kept (`Store.needs`) until the next change. -/
-def Needs.supply {m : Type → Type} [Monad m] (get : m CacheState.State) (give : Needs → m Unit)
+/-- The needs `n` given to the caches by `give`, which changes what `get` reads (the atlas's count
+of resets and the view): once, and again with the needs of the same chrome read from the new view
+while a call emptied the glyph atlas (`Atlas.Cache.resets` grew), at most four calls in all. An
+emptied atlas drops every glyph that the view held, also glyphs of the chrome that were not among
+the needs; the chrome lowered after it would lack them, and its bytes would be kept
+(`Store.needs`) until the next change. -/
+def Needs.supply {m : Type → Type} [Monad m] (get : m (Nat × View)) (give : Needs → m Unit)
     (n : Needs) : m Unit := do
   let mut n := n
   for _ in [0:4] do
     if n.isEmpty then return
-    let resets := (← get).atlas.resets
+    let resets := (← get).1
     give n
-    let s ← get
-    if s.atlas.resets == resets then return
+    let (resets', v) ← get
+    if resets' == resets then return
     let (g, faces, ops) := n.chrome
-    n := chromeNeeds g faces s.view ops
+    n := chromeNeeds g faces v ops
 
 /-- The masks (`false`) and pictures (`true`) that the stored ops `ops` and the image tabs `imgs`
 draw, by key, in their order of draw: the chrome under the tiles, the image tabs, then the chrome

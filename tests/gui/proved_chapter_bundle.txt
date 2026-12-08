@@ -1,0 +1,30 @@
+# Help ▸ Proved Properties in a bundle's own app (tests/gui/app-flows.sh flow bundle-proved): gui-drive.sh runs
+# IDEiL.app's own executable (GUI_DRIVE_BIN) with no IDEIL_DOCS, so it finds the manual in Contents/Resources/docs.
+# The command opens the chapter's first page that the bundle script wrote into that manual. It is an ordinary page
+# of the documentation: its first sentence says that a bundle is not a release, the toolbar has only its own
+# buttons and draws no words of its own about the page, and ◀ and ▶ move between it and the manual's first page.
+resize 140 40
+wait 1500
+menu Help Proved Properties
+expect 20000 kind = web 1
+expect 20000 page 1 url ~ /Proved-Properties/
+expect 10000 page 1 title = Proved Properties
+expect page 1 count script = 0
+expect page 1 js document.body.textContent.includes('is not a release') = true
+wait 1000
+expect targets ~ web:reload
+expect targets !~ web:chapter
+expect chrome !~ proof check
+shot proved_bundle_first.png
+web 1 click a[href="../index.html"]
+expect 20000 page 1 url !~ /Proved-Properties/
+wait 1000
+mouse click @web:back
+expect 20000 page 1 url ~ /Proved-Properties/
+expect 10000 page 1 title = Proved Properties
+mouse click @web:forward
+expect 20000 page 1 url !~ /Proved-Properties/
+wait 1000
+expect targets !~ web:chapter
+expect chrome !~ proof check
+quit

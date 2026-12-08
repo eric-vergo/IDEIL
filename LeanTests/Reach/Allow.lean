@@ -654,6 +654,14 @@ def theoremsNotRun : Array (String × String) := #[
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the operations of the caches' state \
     it is used with are what the GUI's backend runs"),
+  ("IdeilProofs.Gui.Caches.valid_of_run",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; run, the interpreter of the caches' \
+    operations that it is about, is what the GUI's backend runs"),
+  ("IdeilProofs.Gui.Caches.valid_of_runGet",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; runGet, the interpreter of the \
+    caches' operations that it is about, is what the GUI's backend runs"),
   ("IdeilProofs.Gui.Lower.push_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \

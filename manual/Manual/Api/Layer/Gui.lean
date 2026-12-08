@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Manual.Api.IdeilGui.Atlas
 import Manual.Api.IdeilGui.Backend
+import Manual.Api.IdeilGui.CacheNative
 import Manual.Api.IdeilGui.CacheState
 import Manual.Api.IdeilGui.Caches
 import Manual.Api.IdeilGui.Compose
@@ -48,6 +49,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 
 * {ref "api-IdeilGui.Atlas"}[`IdeilGui.Atlas`] — The glyph atlas
 * {ref "api-IdeilGui.Backend"}[`IdeilGui.Backend`] — The GUI backend interface
+* {ref "api-IdeilGui.CacheNative"}[`IdeilGui.CacheNative`] — The native calls of the texture caches
 * {ref "api-IdeilGui.CacheState"}[`IdeilGui.CacheState`] — The texture caches' state
 * {ref "api-IdeilGui.Caches"}[`IdeilGui.Caches`] — The texture caches of the window
 * {ref "api-IdeilGui.Compose"}[`IdeilGui.Compose`] — The input method's messages among the key words
@@ -79,6 +81,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.Atlas}
 
 {include 1 Manual.Api.IdeilGui.Backend}
+
+{include 1 Manual.Api.IdeilGui.CacheNative}
 
 {include 1 Manual.Api.IdeilGui.CacheState}
 

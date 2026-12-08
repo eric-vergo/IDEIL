@@ -137,6 +137,10 @@ documentation server with the manual and the bundled books, and a blueprint or a
 in Browser and Detach are commands of the View menu, the palette and the menu of the tab. An
 external page, and an own page whose load failed, have the full toolbar.
 
+The pages of the Proved Properties chapter are pages of the documentation server, so they also get
+the slim row. The toolbar shows the same buttons on these pages as on each other page of the
+manual. It shows no mark and no words of its own about them.
+
 The full toolbar shows a page of the own sites of IDEiL by its path in the site
 ({name Ideil.UI.WebLocation.shown}`WebLocation.shown`). The tab remembers the base of the site on
 which it was opened, `http://127.0.0.1:<port>/<token>/`. Thus the token of the server never shows
