@@ -1,0 +1,23 @@
+# A first save never replaces a file that appears at its path meanwhile (tests/gui/app-flows.sh flow
+# saveappears, hidden). The runner sets IDEIL_SAVE_PLANT (test build): a stand-in for another program
+# writes fresh.lean after the tab's text is flushed beside that path and before the text takes its name.
+# Save As of the untitled tab onto the free name fresh.lean then asks `[Replace] [Cancel]`, Cancel
+# selected; a click on Cancel keeps that file's text (the runner reads it) and the tab's text, untitled
+# and modified. The runner fills in @DIR@.
+resize 140 40
+wait 500
+menu File New File
+expect tab ~ untitled-1.lean
+type def fresh := 7
+menu File Save
+expect overlay ~ pick
+type @DIR@/fresh.lean
+key Enter
+expect overlay ~ dialog Save As [Replace, Cancel]
+mouse press @dialog.button:Cancel
+mouse release @dialog.button:Cancel
+expect overlay = none
+expect tab ~ untitled-1.lean
+expect dirty = true
+expect line = def fresh := 7
+quit

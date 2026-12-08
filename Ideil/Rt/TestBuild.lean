@@ -61,6 +61,7 @@ def envName : Hook → String
   | .hostId => "IDEIL_TEST_HOST_ID"
   | .inputsPackagesFloorMs => "IDEIL_INPUTS_PACKAGES_FLOOR_MS"
   | .inputsCostFloor => "IDEIL_INPUTS_COST_FLOOR"
+  | .savePlant => "IDEIL_SAVE_PLANT"
 
 /-- The table that reads the real variables. -/
 def table : Table where

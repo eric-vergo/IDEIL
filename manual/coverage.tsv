@@ -673,3 +673,7 @@ behaviour	Text an input method composes is never lost at a quit	quitting
 behaviour	A tick only when IDEiL watches every input of the check	marks-editor
 behaviour	A build outside IDEiL takes the double tick away by where the rebuilt import lives	marks-editor
 behaviour	A worker given lines of Lake's artifact cache it cannot use	engine-workers
+behaviour	The first save of a new file (Save As of an untitled tab, Save of a tab opened on a missing path)	saving
+behaviour	The site server answers a file from its metadata	arch-project-serve
+behaviour	Stopping a site server (Stop Trusting, a replaced site, the quit)	arch-project-serve
+behaviour	The terminal panel keeps at most 2000 rows of scrollback	terminal-panel

@@ -257,3 +257,7 @@ tag tests/gui/consistency_sweep.sh ^[dl]1x$
 size scripts/toolchain-pins.txt ^scripts/toolchain-pins\.txt$
 # The build-input rule's self-test plants paths that the rule refuses or accepts; they name no file.
 dangling scripts/tree-export.py ^(proofs/\.lake/|Ideil/|IdeilGui/Build/|proofs/lakefile\.toml$|proofs/lean-toolchain$|c/|scripts/plistlib\.py$|tests/fixtures/proofs/ProofsPlanted/Clean\.lean$|proofs/lakefile\.lean$)
+# The name of a file system (the volumes a save is tested and documented on).
+tag LeanTests/SafeSave.lean FAT32
+tag docs/SECURITY.md FAT32
+tag manual/Manual/Guide/Files.lean FAT32

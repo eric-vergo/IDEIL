@@ -13,20 +13,25 @@ for Save, Save All, the save of a quit or a close, Save As, and Replace in Files
 path (`observe`), and `Ideil.Core.SaveStep.decide` compares what it found with what the tab
 recorded. Then:
 
-* **create**: the function creates the file exclusively (`open` with `O_CREAT | O_EXCL`). Thus, it
-  never writes over a file that a different program made after the examination. The save reports a
-  conflict instead.
+* **create**: the function writes the text to a new file next to the path and flushes it to the
+  disk. Then it gives that file the name of the path in one step, only if the name is still free
+  (`renamex_np` with `RENAME_EXCL`). Thus, the path never shows an empty or a partly written file,
+  and the function never writes over a file that a different program made after the examination.
+  The save reports a conflict instead. On a volume that cannot do an exclusive rename, the function
+  creates the file at the path exclusively (`open` with `O_CREAT | O_EXCL`) and writes into it.
 * **replace**: the function writes the new text to a new file next to the file. (It follows a
   symbolic link to the file that it names, and the link continues to name that file.) The new file
   gets the permission bits of the file. It also gets its ACL and extended attributes where the
-  system copies them. The function flushes the new file to the disk, and swaps the two names in one
-  step (`renamex_np` with `RENAME_SWAP`).
-  * Then it compares the file that the swap moved aside with the identity found at the examination.
-    If it is a different file, the function swaps the names back and the save reports a conflict. (A
-    program wrote between the examination and the swap.) Thus, the text of that program stays at the
-    path.
-  * On a volume that cannot swap, the function examines the path a second time directly before a
-    plain rename.
+  system copies them. The function flushes the new file to the disk, examines the path a last time,
+  and swaps the two names in one step (`renamex_np` with `RENAME_SWAP`).
+  * Then it examines the new file's name. The file of the examination there: done. A different
+    file there (a program wrote after the last look): the function swaps the names back and the
+    save reports a conflict, so the text of that program stays at the path. Nothing there, and the
+    new text at the path: done, with the last look as the check. The new text still there: the save
+    fails.
+  * On a volume that reports the swap as not supported, the last look comes directly before a plain
+    rename. Any other error of the swap fails the save, and the file stays as it was. On such a
+    volume, a write by a different program between the last look and the rename is replaced.
   * Some files are written in place. These are a file with more than one name (a hard link), and a
     file in a folder where IDEiL cannot create a file. The write goes through a descriptor whose
     file the function first checks against the identity. The function refuses a file that IDEiL does
@@ -92,6 +97,9 @@ inductive WriteOutcome where
 (`TestHooks.saveStandIn`). -/
 private def standIn (step : String) (p : System.FilePath) : IO Unit := do
   if let some k ← TestHooks.saveStandIn.get then k step p
+  -- the terminal and GUI tests' different program (`TestHooks.Hook.savePlant`)
+  if step == "install" then
+    if let some t ← TestHooks.get .savePlant then writeFile p t
 
 /-- Why a symbolic link `p` names no file that can be read: `"is a symbolic link to nothing"`
 when what it names does not exist, else `"is a symbolic link that cannot be followed"` (a loop,
@@ -115,17 +123,20 @@ def refusedText (p : System.FilePath) (f : Found) : IO String := do
 
 private builtin_initialize sideSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- A new name next to `target` for its new text, `.<name>.<n>.save`, created exclusively with mode
-0600 (`sysOpenExcl`). If the name is taken, the function uses a new `n`. The result is the name and
-the open descriptor. -/
-private def openBeside (target : System.FilePath) : IO (System.FilePath × Fd) := do
+/-- A new name next to `target` for its new text, `.<name>.<clock>-<n>.save` (the monotonic clock in
+nanoseconds and a counter of the process), created exclusively with the permission bits `mode`,
+less the umask (`sysOpenExcl`). If the name is taken, the function uses a new `n`. The result is
+the name and the open descriptor. A save that stops before its rename leaves this file; nothing
+removes it. -/
+private def openBeside (target : System.FilePath) (mode : UInt32 := 0o600) :
+    IO (System.FilePath × Fd) := do
   let dir := (target.parent.filter (!·.toString.isEmpty)).getD "."
   let name := String.ofList ((target.fileName.getD "file").toList.take 120)
   let mut last : Option IO.Error := none
   for _ in [0:16] do
     let n ← sideSeq.modifyGet fun n => (n, n + 1)
     let tmp := dir / s!".{name}.{← monoNanos}-{n}.save"
-    try return (tmp, ⟨← sysOpenExcl tmp.toString 0o600⟩)
+    try return (tmp, ⟨← sysOpenExcl tmp.toString mode⟩)
     catch e =>
       match e with
       | .alreadyExists .. => last := some e
@@ -137,18 +148,22 @@ did not flush yet is no reason to report that the save failed. -/
 private def flushDir (p : System.FilePath) : IO Unit := do
   try flushDirOf p catch _ => pure ()
 
-/-- Creates `p` with `b` (`SaveStep.create`). A name that something took after the examination is a
-conflict with what is there now. If the write fails, the function removes the file that it created.
--/
-private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
+/-- The outcome when the name `p` was taken after the examination: a conflict with the regular
+file that is there now, or the reason to refuse anything else. -/
+private def takenOutcome (p : System.FilePath) : IO WriteOutcome := do
+  let now ← observe p
+  if now matches .file _ then return .conflict now
+  return .refused (← refusedText p now)
+
+/-- Creates `p` with `b` directly at its name, on a volume that cannot do an exclusive rename. A
+name that something took after the examination is a conflict with what is there now. If the write
+fails, the function removes the file that it created. -/
+private def createAtName (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
   let fd ← try pure (some (← sysOpenExcl p.toString 0o644)) catch e =>
     match e with
     | .alreadyExists .. => pure none
     | _ => throw e
-  let some fd := fd | do
-    let now ← observe p
-    if now matches .file _ then return .conflict now
-    return .refused (← refusedText p now)
+  let some fd := fd | takenOutcome p
   let f : Fd := ⟨fd⟩
   let mine ← f.stat
   try
@@ -167,6 +182,42 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
     catch _ => pure ()
     throw e
 
+/-- The identity of the file that a rename put at `p`, whose text was written as `written`. A
+rename keeps the device, the size and the time of a file; on some volumes it gives the file another
+inode. The result is the identity found at `p` when its size and time are those of `written`, and
+`none` when anything else is there. -/
+private def landed (p : System.FilePath) (written : FileId) : IO (Option FileId) := do
+  match ← observe p with
+  | .file now =>
+    return if now.dev == written.dev && now.size == written.size && now.mtime == written.mtime then
+      some now else none
+  | _ => return none
+
+/-- Creates `p` with `b` (`SaveStep.create`). The function writes `b` to a new file next to `p`
+(mode 0644 less the umask) and flushes it to the disk. Then it renames that file to `p`, only if
+nothing took the name (`renameExclusive`). A name that something took after the examination is a
+conflict with what is there now, and the new file goes. A volume that cannot rename exclusively gets
+`createAtName`. -/
+private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
+  let (tmp, f) ← openBeside p 0o644
+  let drop : IO Unit := try discard <| sysUnlink tmp.toString catch _ => pure ()
+  let newId ← try
+      f.writeAll b
+      f.flushToDisk
+      pure (← f.stat).fileId
+    catch e => f.close; drop; throw e
+  f.close
+  try standIn "install" p catch e => drop; throw e
+  try renameExclusive tmp p
+  catch e =>
+    drop
+    match e with
+    | .alreadyExists .. => return ← takenOutcome p
+    | .unsupportedOperation .. | .invalidArgument .. => return ← createAtName p b
+    | _ => throw e
+  flushDir p
+  return .written ((← landed p newId).getD newId)
+
 /-- Writes `b` into the file `target` itself. This is for a file with more than one name, or a file
 in a folder where no file can be created. The write goes through a descriptor whose file the
 function first checks to be `id`. -/
@@ -184,6 +235,17 @@ private def writeInPlace (target : System.FilePath) (b : ByteArray) (id : FileId
     f.flushToDisk
     return .written (← f.stat).fileId
   finally f.close
+
+/-- Exchanges the names `a` and `b` in one step (`sysRenameSwap`), or calls the stand-in of a unit
+test (`TestHooks.swapCall`). -/
+private def swapNames (a b : System.FilePath) : IO Unit := do
+  if let some k ← TestHooks.swapCall.get then k a.toString b.toString
+  else sysRenameSwap a.toString b.toString
+
+/-- True for the errors of a volume that cannot exchange names (`ENOTSUP`, `EINVAL`). -/
+private def cannotSwap : IO.Error → Bool
+  | .unsupportedOperation .. | .invalidArgument .. => true
+  | _ => false
 
 /-- Replaces the file `id` at `p` with `b` (`SaveStep.replace`, see the module doc). -/
 private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
@@ -216,26 +278,43 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
     catch e => f.close; drop; throw e
   f.close
   try standIn "swap" target catch e => drop; throw e
-  let swapped ← try sysRenameSwap tmp.toString target.toString; pure true catch _ => pure false
+  -- the last look before the names change: the only check of a volume without an exchange
+  let before ← observe target
+  if before != .file id then drop; return .conflict before
+  try standIn "exchange" target catch e => drop; throw e
+  let swapped ← try swapNames tmp target; pure true catch e =>
+    if cannotSwap e then pure false else do
+      drop
+      throw (IO.userError s!"{target} was not saved: exchanging it with its new text failed ({e})")
   if swapped then
-    -- what the swap moved aside: the file of the look, or one written since
+    -- what is at the new text's name now: the file of the look, one written since, or nothing
     let old ← observe tmp
     if old == .file id then
       drop
       flushDir target
       return .written newId
-    try sysRenameSwap tmp.toString target.toString
+    if old matches .absent then
+      -- the new text is at the path and nothing is at the other name: the last look is the check
+      -- of this save
+      if let some now ← landed target newId then
+        flushDir target
+        return .written now
+      throw (IO.userError s!"{target}: the save cannot tell where its new text went; the file \
+        is as found now")
+    if old == .file newId then
+      drop
+      throw (IO.userError s!"{target} was not saved: its name and the new text's were not \
+        exchanged")
+    try swapNames tmp target
     catch e =>
       throw (IO.userError s!"{target} changed while it was saved, and putting it back failed \
         ({e}): the text found there is kept as {tmp}")
     drop
     return .conflict old
-  -- a volume that cannot swap names: a second look, then the rename
-  let now ← observe target
-  if now != .file id then drop; return .conflict now
+  -- a volume that cannot exchange names: the last look above, then the rename
   try rename tmp target catch e => drop; throw e
   flushDir target
-  return .written newId
+  return .written ((← landed target newId).getD newId)
 
 /-- Writes `b` to the user file `p`, which the caller recorded as `r` (see the module doc). The
 function creates the file when nothing is there, and replaces it when the recorded file is there. If

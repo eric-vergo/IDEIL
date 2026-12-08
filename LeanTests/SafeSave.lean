@@ -18,18 +18,25 @@ decision it follows (`Ideil.Core.SaveStep.decide`), on real files in a temporary
 1. **A file that appeared**: a document loaded from a missing path, then a file made there by
    another program: the save reports the conflict and the file keeps its text.
 2. **The races**: another program (`TestHooks.saveStandIn`) creates the file between the look and
-   the create, or writes the file between the look and the swap of the names: each is a conflict,
-   and that program's text is what the path holds; no temporary file is left.
-3. **Replacing a file**: its permission bits kept, a symbolic link kept as a link with its file
+   the create, or while a new file's text waits beside the path, or writes the file between the
+   look and the swap of the names: each is a conflict, and that program's text is what the path
+   holds; no temporary file is left. A new file's path is free until its text is complete and
+   flushed beside it.
+3. **The exchange of the names**, as volumes do it: a real exchange with a file written after the
+   last look (moved back), an exchange after which the new text's name holds nothing (the save is
+   done), one that is not supported (the last look, then a rename), one that fails otherwise (the
+   save fails);
+   and saves on FAT32 and exFAT disk images attached in the test's own folder.
+4. **Replacing a file**: its permission bits kept, a symbolic link kept as a link with its file
    replaced, a file with two names written in place (both names see the text), a read-only file,
    a folder and a dangling link refused, nothing written.
-4. **The answer to the question**: Overwrite replaces exactly the file the conflict found, and a
+5. **The answer to the question**: Overwrite replaces exactly the file the conflict found, and a
    file changed once more is asked about again; Save As asks before replacing (`Cmd.saveAs`,
    `RunDisk.replaceDialog`, the dialog's `Replace`).
-5. **The property**: for every kind of thing at the path and every record, the writer writes
+6. **The property**: for every kind of thing at the path and every record, the writer writes
    exactly when the decision says so, and what it writes is the text (sixty cases over the
    kinds and the records).
-6. **The other writers** of a user's file make or move it in one step: the Explorer's New File and
+7. **The other writers** of a user's file make or move it in one step: the Explorer's New File and
    Rename, the theme export onto a free path never replace a file made there meanwhile.
 -/
 
@@ -97,6 +104,35 @@ def appearedChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       if step == "found" then IO.FS.writeFile p2 "made meanwhile\n") (saveText d "editor text")
   check "save race: a file created between the look and the create is kept (conflict)"
     (isConflict r && (← textOf p2) == "made meanwhile\n") (← textOf p2)
+  -- a new file's text is complete and on the disk beside the path before the path names it:
+  -- at the last moment before the name is given, nothing is at the path yet
+  let p6 := tmp / "staged.lean"
+  let (d, _) ← Document.load p6
+  let seen ← IO.mkRef ("", "")
+  let r ← withStandIn (fun step _ => do
+      if step == "install" then
+        let beside ← leftovers tmp
+        let staged ← match (beside[0]? : Option String) with
+          | some n => textOf (tmp / (n : System.FilePath))
+          | none => pure ""
+        let now ← Ideil.Rt.IO.observe p6
+        seen.set (toString (now matches .absent), staged))
+    (saveText d "complete text")
+  check "save: a new file is written and flushed beside its path, and the path is free until \
+      the text is complete"
+    (!isConflict r && (← seen.get) == ("true", "complete text\n") &&
+      (← textOf p6) == "complete text\n" && (← leftovers tmp).isEmpty) s!"{← seen.get}"
+  -- the race of the install: another program creates the file after the text is written beside
+  -- the path, before the text takes the name
+  let p7 := tmp / "race-install.lean"
+  let (d, _) ← Document.load p7
+  let r ← withStandIn (fun step _ => do
+      if step == "install" then IO.FS.writeFile p7 "theirs, made meanwhile\n")
+    (saveText d "editor text")
+  check "save race: a file created while the new text waits beside the path is kept (conflict), \
+      nothing left beside it"
+    (isConflict r && (← textOf p7) == "theirs, made meanwhile\n" && (← leftovers tmp).isEmpty)
+    s!"{← textOf p7} {← leftovers tmp}"
   -- the race of the replace: another program writes after the look, before the names swap
   let p3 := tmp / "race-swap.lean"
   IO.FS.writeFile p3 "first\n"
@@ -125,6 +161,123 @@ def appearedChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile p5 "second, longer\n"
   check "save: a file changed since it was loaded is a conflict"
     (isConflict (← saveText d "mine") && (← textOf p5) == "second, longer\n") ""
+
+/-- `k` with the stand-in `f` for the system's exchange of two names. -/
+private def withSwap {α} (f : String → String → IO Unit) (k : IO α) : IO α := do
+  Ideil.Rt.TestHooks.swapCall.set (some f)
+  try k finally Ideil.Rt.TestHooks.swapCall.set none
+
+/-- Whether the save's record of the file is what is at `p` now. -/
+private def recordsPath (r : Document.SaveResult) (p : System.FilePath) : IO Bool := do
+  match r, ← Ideil.Rt.IO.observe p with
+  | .saved d, .file id => return match d.recorded with
+      | .file st => st.matches id
+      | _ => false
+  | _, _ => return false
+
+/-- 3a: the exchange of the names, as different volumes do it: a real exchange with a program
+that writes after the last look, an exchange after which the new text's name holds nothing, one
+that is not supported, and one that fails for another reason. -/
+def exchangeChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  -- after the last look, before the exchange: the exchange moves that program's file aside, and
+  -- the save puts it back
+  let p := tmp / "late.lean"
+  IO.FS.writeFile p "first\n"
+  let (d, _) ← Document.load p
+  let r ← withStandIn (fun step _ => do
+      if step == "exchange" then IO.FS.writeFile p "theirs, after the last look\n")
+    (saveText d "mine")
+  check "exchange: a file written after the last look is moved back to its name (conflict)"
+    (isConflict r && (← textOf p) == "theirs, after the last look\n" &&
+      (← leftovers tmp).isEmpty) s!"{← textOf p} {← leftovers tmp}"
+  -- an exchange that reports success and leaves nothing at the new text's name: the save happened
+  let q := tmp / "renamed.lean"
+  IO.FS.writeFile q "first\n"
+  let (d, _) ← Document.load q
+  let r ← withSwap (fun a b => IO.FS.rename a b) (saveText d "second")
+  check "exchange that leaves nothing at the new text's name: the save is reported done, with \
+      the identity of the file at the path, and nothing is left beside it"
+    (!isConflict r && (← textOf q) == "second\n" && (← recordsPath r q) &&
+      (← leftovers tmp).isEmpty) s!"{← textOf q} {← leftovers tmp}"
+  -- an exchange the volume does not support: the last look, then a plain rename
+  let u := tmp / "unsupported.lean"
+  IO.FS.writeFile u "first\n"
+  let (d, _) ← Document.load u
+  let r ← withSwap (fun _ _ => throw (IO.Error.unsupportedOperation 45 "not supported"))
+    (saveText d "second")
+  check "exchange not supported: the save renames after its last look"
+    (!isConflict r && (← textOf u) == "second\n" && (← recordsPath r u) &&
+      (← leftovers tmp).isEmpty) s!"{← textOf u}"
+  -- an exchange that fails for another reason: the save fails, the file keeps its text
+  let w := tmp / "denied.lean"
+  IO.FS.writeFile w "first\n"
+  let (d, _) ← Document.load w
+  let failed ← try
+      discard <| withSwap (fun _ _ => throw (IO.Error.permissionDenied none 13 "denied"))
+        (saveText d "second")
+      pure false
+    catch _ => pure true
+  check "exchange that fails for another reason: the save fails and writes nothing, nothing \
+      left beside the file"
+    (failed && (← textOf w) == "first\n" && (← leftovers tmp).isEmpty)
+    s!"{failed} {← textOf w} {← leftovers tmp}"
+
+/-- `hdiutil` with `args`, at most 60 s; whether it ended with status 0. -/
+private def hdiutil (args : Array String) : IO Bool := do
+  let o ← try Ideil.Rt.IO.runUngated { cmd := "/usr/bin/hdiutil", args } (timeoutMs? := some 60000)
+    catch _ => pure none
+  return (o.map (·.exitCode == 0)).getD false
+
+/-- `k` on a new disk image of the file system `fs` ("MS-DOS FAT32", "ExFAT") attached at a folder
+inside `t`; the image is detached on every exit. `false`, with a `SKIP` line and `k` not run, when
+the image cannot be made or attached. -/
+private def withVolume (t : System.FilePath) (fs : String) (k : System.FilePath → IO Unit) :
+    IO Bool := do
+  let img := t / "vol.dmg"
+  let mnt := t / "mnt"
+  IO.FS.createDirAll mnt
+  unless ← hdiutil #["create", "-quiet", "-size", "40m", "-fs", fs, "-volname", "IDEILTEST",
+      "-o", img.toString] do
+    IO.println s!"SKIP: save on a {fs} volume: hdiutil cannot make the image (not run)"
+    return false
+  unless ← hdiutil #["attach", "-quiet", "-nobrowse", "-noautoopen", "-mountpoint", mnt.toString,
+      img.toString] do
+    IO.println s!"SKIP: save on a {fs} volume: hdiutil cannot attach the image (not run)"
+    return false
+  try k mnt
+  finally
+    unless ← hdiutil #["detach", "-quiet", mnt.toString] do
+      discard <| hdiutil #["detach", "-quiet", "-force", mnt.toString]
+  return true
+
+/-- 3b: saves on FAT32 and exFAT volumes (attached from disk images in the test's own folder): a
+save of an existing file, a first save, and a file written before the last look. -/
+def volumeChecks (check : Check) : IO Unit := do
+  for fs in ["MS-DOS FAT32", "ExFAT"] do
+    withTempDir fun t => do
+      discard <| withVolume t fs fun m => do
+        let p := m / "a.lean"
+        IO.FS.writeFile p "first\n"
+        let (d, _) ← Document.load p
+        let r ← saveText d "second"
+        check s!"volume {fs}: a save of a file is done, with the identity of the file at the path"
+          (!isConflict r && (← textOf p) == "second\n" && (← recordsPath r p) &&
+            (← leftovers m).isEmpty) s!"{← textOf p} {← leftovers m}"
+        let q := m / "new.lean"
+        let (d, _) ← Document.load q
+        let r ← saveText d "fresh"
+        check s!"volume {fs}: a first save is done, with the identity of the file at the path"
+          (!isConflict r && (← textOf q) == "fresh\n" && (← recordsPath r q) &&
+            (← leftovers m).isEmpty) s!"{← textOf q} {← leftovers m}"
+        let w := m / "race.lean"
+        IO.FS.writeFile w "first\n"
+        let (d, _) ← Document.load w
+        let r ← withStandIn (fun step _ => do
+            if step == "swap" then IO.FS.writeFile w "theirs, before the last look\n")
+          (saveText d "mine")
+        check s!"volume {fs}: a file written before the last look is kept (conflict)"
+          (isConflict r && (← textOf w) == "theirs, before the last look\n" &&
+            (← leftovers m).isEmpty) s!"{← textOf w} {← leftovers m}"
 
 /-- 3: what replacing a file keeps, and what is refused. -/
 def replaceChecks (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -335,6 +488,8 @@ def openElsewhereChecks (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   appearedChecks check
   replaceChecks check
+  exchangeChecks check
+  volumeChecks check
   answerChecks check
   otherWriterChecks check
   propertyChecks check

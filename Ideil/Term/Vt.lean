@@ -148,9 +148,11 @@ structure VtScreen where
   modes : Modes := {}
   /-- The window title set by OSC 0 or OSC 2. -/
   title : String := ""
-  /-- Rows that scrolled off the top of the main screen, oldest first (trimmed to `scrollbackCap`
-  with some slack). -/
+  /-- Rows that scrolled off the top of the main screen: a ring of at most `scrollbackCap` rows.
+  The oldest row is at `sbHead`, and the rows that follow it wrap round to index 0 (`sbRow`). -/
   scrollback : Array (Array Cell) := #[]
+  /-- The index in `scrollback` of its oldest row. It is 0 until the ring is full. -/
+  sbHead : Nat := 0
   /-- The number of scrollback rows kept (0 keeps none). -/
   scrollbackCap : Nat := 2000
   /-- DSR and DA answers. The owner writes them to the pty. -/
@@ -361,15 +363,27 @@ namespace VtScreen
   { vt with cur := { vt.cur with row := min row (vt.rows - 1), col := min col (vt.cols - 1),
                                  wrapPending := false } }
 
-/-- Appends `row` to the scrollback. When the scrollback grows, the function cuts it to
-`scrollbackCap` rows (with some slack). -/
+/-- Appends `row` to the scrollback. When the scrollback holds `scrollbackCap` rows, `row` takes
+the place of the oldest row. Thus the scrollback never holds more than `scrollbackCap` rows, and a
+row costs the same work whatever the number of rows. -/
 def pushScrollback (vt : VtScreen) (row : Array Cell) : VtScreen :=
   if vt.scrollbackCap == 0 then vt else
-  let sb := vt.scrollback.push row
-  let sb :=
-    if sb.size > vt.scrollbackCap + 256 then sb.extract (sb.size - vt.scrollbackCap) sb.size
-    else sb
-  { vt with scrollback := sb }
+  if vt.scrollback.size < vt.scrollbackCap then { vt with scrollback := vt.scrollback.push row }
+  else
+    let h := vt.sbHead % vt.scrollback.size
+    { vt with scrollback := vt.scrollback.set! h row, sbHead := (h + 1) % vt.scrollback.size }
+
+/-- The scrollback rows from the oldest to the newest. This copies every row reference, so only a
+resize and the tests use it. -/
+def sbRows (vt : VtScreen) : Array (Array Cell) :=
+  let n := vt.scrollback.size
+  let h := if n == 0 then 0 else vt.sbHead % n
+  vt.scrollback.extract h n ++ vt.scrollback.extract 0 h
+
+/-- The scrollback row `i`, counted from the oldest (0). -/
+def sbRow (vt : VtScreen) (i : Nat) : Array Cell :=
+  let n := vt.scrollback.size
+  if n == 0 then #[] else vt.scrollback.getD ((vt.sbHead + i) % n) #[]
 
 /-- Scrolls rows `[top, bot]` up by `n`. The dropped rows go to the scrollback when `toSb` is true.
 -/
@@ -514,7 +528,8 @@ def leaveAlt (vt : VtScreen) (restoreCur : Bool) : VtScreen :=
 /-- RIS: everything back to `new` except scrollback, title and unsent replies. -/
 def fullReset (vt : VtScreen) : VtScreen :=
   { VtScreen.new vt.cols vt.rows vt.scrollbackCap with
-    scrollback := vt.scrollback, title := vt.title, pendingReplies := vt.pendingReplies }
+    scrollback := vt.scrollback, sbHead := vt.sbHead, title := vt.title,
+    pendingReplies := vt.pendingReplies }
 
 /-- Sets (`on`) or resets mode number `p`. `priv` tells if the sequence had the `?` lead. Unknown
 modes are ignored. -/
@@ -555,7 +570,7 @@ def eraseDisplay (vt : VtScreen) (m : Nat) : VtScreen := Id.run do
     for i in [0:r] do vt := { vt with grid := vt.grid.set! i blank }
     return vt
   | 2 => return { vt with grid := Array.replicate vt.rows blank }
-  | 3 => return { vt with scrollback := #[] }
+  | 3 => return { vt with scrollback := #[], sbHead := 0 }
   | _ => return vt
 
 /-- EL, erase in the line: `m` = 0 from the cursor to the end, 1 from the start to the cursor, 2 the
@@ -865,8 +880,9 @@ def resizeRows (vt : VtScreen) (rows : Nat) : VtScreen :=
     let n := vt.scrollback.size
     let pull := min (rows - vt.rows) n
     if pull == 0 then vt else
-    { vt with grid := (vt.scrollback.extract (n - pull) n).map (fitRow vt.cols) ++ vt.grid,
-              scrollback := vt.scrollback.extract 0 (n - pull), cur := shift (pull : Int) vt.cur,
+    let sb := vt.sbRows
+    { vt with grid := (sb.extract (n - pull) n).map (fitRow vt.cols) ++ vt.grid,
+              scrollback := sb.extract 0 (n - pull), sbHead := 0, cur := shift (pull : Int) vt.cur,
               saved := vt.saved.map (shift (pull : Int)) }
 
 /-- Sets a new size. The rows of the main screen follow the cursor (`resizeRows`), and the alternate
@@ -899,7 +915,8 @@ def render (vt : VtScreen) (off : Nat) : Array (Array Cell) :=
   if off == 0 then vt.grid else
   let n := vt.scrollback.size
   let off := min off n
-  let sb := (vt.scrollback.extract (n - off) n).map (fitRow vt.cols)
+  -- only the rows on the screen: the work does not grow with the scrollback
+  let sb := (Array.range (min off vt.rows)).map fun i => fitRow vt.cols (vt.sbRow (n - off + i))
   (sb ++ vt.grid).extract 0 vt.rows
 
 /-- The cursor (row, col) on the rendered grid. It is none when DECTCEM hid it or the view is

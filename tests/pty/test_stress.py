@@ -1,6 +1,7 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
+"""Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm, a 60 s monkey and a
+program in the terminal panel that prints without end.
 
 Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick). The monkey duration can be set with
 IDEIL_MONKEY_SECONDS. The 50k-line fixture is generated on first use (it is not stored in the
@@ -81,6 +82,36 @@ class StressTest(unittest.TestCase):
         self.apps.append(a)
         a.wait_for(r"IDEiL  ", timeout)
         return a
+
+    def _last_number(self, a):
+        """The largest number on a row of the terminal panel's body (rows 15 to 21 at 80x24), or
+        0 when there is none."""
+        nums = [int(a.row(r).strip()) for r in range(15, 22) if a.row(r).strip().isdigit()]
+        return max(nums or [0])
+
+    def test_terminal_endless_output_memory_bound(self):
+        """A program in the terminal panel that prints without end (`jot 0`: 1, 2, 3, ...) does
+        not make the app's memory grow: the scrollback keeps at most 2000 rows. The RSS is sampled
+        once the scrollback is full and again after millions more lines; it grows by less than
+        32 MiB (a bound on the memory, not on the time).
+        """
+        path = os.path.join(self.tmp, "a.lean")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("def a := 1\n")
+        a = self.app(path, 80, 24, env={"IDEIL_ENGINE": "off", "IDEIL_SHELL": "/usr/bin/jot",
+                                        "IDEIL_SHELL_ARGS": "0"})
+        a.send_keys("<A-Grave>")
+        # the scrollback is full once more than 2000 lines went past the panel
+        a.wait_until(lambda app: self._last_number(app) > 20000, "20000 lines printed", 60)
+        first_n, first_rss = self._last_number(a), a.proc_rss()
+        a.wait_until(lambda app: self._last_number(app) > first_n + 500000, "500000 more lines", 120)
+        last_n, last_rss = self._last_number(a), a.proc_rss()
+        self.assertTrue(a.proc.isalive())
+        sys.stderr.write("[endless output: line %d rss %d kB, line %d rss %d kB] "
+                         % (first_n, first_rss, last_n, last_rss))
+        self.assertLess(last_rss - first_rss, 32 * 1024,
+                        "RSS grew from %d kB to %d kB over %d lines"
+                        % (first_rss, last_rss, last_n - first_n))
 
     def test_paste_10k_chars(self):
         """A 10 000-character bracketed paste arrives complete, saves exactly, and one undo step

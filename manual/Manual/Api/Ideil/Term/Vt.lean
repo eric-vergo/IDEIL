@@ -87,6 +87,10 @@ tag := "api-Ideil.Term.Vt-defs"
 
 {apiDecl Ideil.Term.Vt.VtScreen.pushScrollback}
 
+{apiDecl Ideil.Term.Vt.VtScreen.sbRows}
+
+{apiDecl Ideil.Term.Vt.VtScreen.sbRow}
+
 {apiDecl Ideil.Term.Vt.VtScreen.scrollUp}
 
 {apiDecl Ideil.Term.Vt.VtScreen.scrollDown}

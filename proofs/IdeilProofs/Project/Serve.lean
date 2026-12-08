@@ -11,15 +11,19 @@ These are properties of `Ideil.Project.Serve`, the in-process server of the manu
 blueprint sites:
 
 * The path resolution of a request target gives only plain segments.
-* Take any file system that stands in for the disk. The server reads a file only at a real path
-  in the real path of a root that it serves. This is its root, or the root of a mounted site.
+* Take any file system that stands in for the disk. The server reads a file, and sends a file in
+  its answer, only at a real path in the real path of a root that it serves. This is its root, or
+  the root of a mounted site.
 * The server reads nothing for a request that it does not admit.
 * The path segments of a redirect are percent-encoded to unreserved characters and `%XX`.
 
 The file system is a parameter of `respond` (`FS`). The theorems are true for each model of it,
 with links at any location. They do not cover two items. The first is that `FS.disk.realPath` is
 `realpath(3)` (the C library). The second is a link that is put into the real path between the
-check and the read.
+check and the read. The server answers the second with a check that is outside these theorems: it
+opens the file of an answer one time, checks the path of the open file against the served roots,
+and reads only from that descriptor (`Ideil.Project.Serve.openInside`, `FS.answer`; tested in
+`LeanTests/ServeHardening.lean`).
 
 ## Main statements
 
@@ -29,8 +33,8 @@ check and the read.
   no resolved segment holds a backslash.
 * `IdeilProofs.Project.Serve.resolvePath_nul`: the server refuses a target whose decoded path holds
   a NUL.
-* `IdeilProofs.Project.Serve.respond_reads_inside`: each file that `respond` reads is at a real
-  path in a root that the site serves.
+* `IdeilProofs.Project.Serve.respond_reads_inside`: each file that `respond` reads, and the file
+  whose bytes its answer sends, is at a real path in a root that the site serves.
 * `IdeilProofs.Project.Serve.respond_unadmitted`: a request with a foreign `Host` or `Origin`, or a
   request sent cross-site, reads nothing.
 * `IdeilProofs.Project.Serve.stripToken_empty`: without a token, the server serves no target.
@@ -107,13 +111,16 @@ theorem resolvePath_nul (t p : String)
   simp
 
 /-- A file system for the proofs. It resolves links with any function `real`, and gives kinds with
-any function `kind` and contents with `bytes`. It writes every read to a log (the state). -/
+any function `kind` and contents with `bytes`. It writes every read of a file, of its size or of
+its bytes, to a log (the state). -/
 def traceFS (real : System.FilePath → Option System.FilePath)
     (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray) :
     FS (StateM (List System.FilePath)) where
   realPath p := pure (real p)
   stat p := pure (kind p)
-  read p := do modify (p :: ·); pure (bytes p)
+  size p := do modify (p :: ·); pure (bytes p).size
+  readRange p off len := do modify (p :: ·); pure ((bytes p).extract off (off + len))
+  pageHead p len f := do modify (p :: ·); pure (f ((bytes p).extract 0 len))
 
 /-- What `locate` returns over `traceFS`, as a value. -/
 private def locPure (real : FilePath → Option FilePath) (kind : FilePath → Option Ideil.Rt.IO.Kind)
@@ -185,25 +192,63 @@ private theorem mountOf_root (site : Site) (segs : List String) (r : FilePath)
       exact ⟨(name, r'), mem_of_lookup _ _ _ hl, rfl⟩
     · simp at h
 
+/-- The answer `fileReply` sends bytes only from its file. -/
+private theorem fileReply_file (rp p : FilePath) (x : ByteArray × Nat × Nat)
+    (h : (fileReply rp x).file? = some p) : p = rp := by
+  unfold fileReply Reply.file? at h
+  by_cases hl : x.2.2 == 0 <;> simp [hl] at h
+  exact h.symm
+
+/-- `fileAnswer` over `traceFS` reads only the file `rp`, and its answer sends bytes only from `rp`.
+-/
+private theorem fileAnswer_trace (real : FilePath → Option FilePath)
+    (kind : FilePath → Option Ideil.Rt.IO.Kind) (bytes : FilePath → ByteArray) (req : Request)
+    (name : String) (rp : FilePath) (pol : Option String) (log : List FilePath) :
+    ∃ reads, ((fileAnswer (traceFS real kind bytes) req name rp pol).run log).2 = reads ++ log ∧
+      (∀ p ∈ reads, p = rp) ∧
+      ∀ p, ((fileAnswer (traceFS real kind bytes) req name rp pol).run log).1.file? = some p →
+        p = rp := by
+  cases pol with
+  | some q =>
+    exact ⟨[rp], rfl, by simp, fun p hp => fileReply_file rp p _ hp⟩
+  | none =>
+    by_cases hh : (contentType name).startsWith "text/html" = true
+    · refine ⟨[rp, rp], ?_, by simp, fun p hp => ?_⟩
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure]
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure] at hp
+        exact fileReply_file rp p _ hp
+    · refine ⟨[rp], ?_, by simp, fun p hp => ?_⟩
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure]
+      · simp [fileAnswer, traceFS, hh, StateT.run, bind, StateT.bind, modify, modifyGet,
+          MonadStateOf.modifyGet, StateT.modifyGet, pure, StateT.pure] at hp
+        exact fileReply_file rp p _ hp
+
 /-- Take any file system and any request. The links of the file system can go to any location,
-thus `real` is any function. Then each file that `respond` reads is at a real path in one of the
-roots that the site serves (`servedRoots`). These are its root and the roots of the mounted sites.
-The read occurs only after `locate` resolved the path and `inside` accepted it against the root
-that `mountOf` selected. This statement does not say from which mount a path below
+thus `real` is any function. Then each file that `respond` reads (its size or its bytes) is at a
+real path in one of the roots that the site serves (`servedRoots`), and so is the file whose bytes
+the answer sends (`Reply.file?`). These are its root and the roots of the mounted sites. The read
+occurs only after `locate` resolved the path and `inside` accepted it against the root that
+`mountOf` selected. This statement does not say from which mount a path below
 `/<token>/<name>/` reads. -/
 theorem respond_reads_inside (real : System.FilePath → Option System.FilePath)
     (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)
     (site : Site) (req : Request) (log : List System.FilePath) :
     ∃ reads, ((respond (traceFS real kind bytes) site req).run log).2 = reads ++ log ∧
-      ∀ p ∈ reads, ∃ r ∈ servedRoots site, inside r p = true := by
+      (∀ p ∈ reads, ∃ r ∈ servedRoots site, inside r p = true) ∧
+      ∀ p, ((respond (traceFS real kind bytes) site req).run log).1.file? = some p →
+        ∃ r ∈ servedRoots site, inside r p = true := by
   simp only [respond, locate_trace, pure_bind]
   repeat' split
   all_goals first
-    | exact ⟨[], rfl, by simp⟩
-    | exact ⟨[_], rfl, by
-        simp only [List.mem_singleton, forall_eq]
-        exact ⟨_, mountOf_root _ _ _ _ _ ‹mountOf _ _ = some _›,
-          locPure_file _ _ _ _ _ ‹locPure _ _ _ _ = .file _›⟩⟩
+    | exact ⟨[], rfl, by simp, fun p hp => by simp [Reply.ofBytes, Reply.file?] at hp⟩
+    | (obtain ⟨reads, hrun, hin, hout⟩ := fileAnswer_trace real kind bytes req _ _ _ log
+       have hr : ∃ r ∈ servedRoots site, inside r _ = true :=
+         ⟨_, mountOf_root _ _ _ _ _ ‹mountOf _ _ = some _›,
+           locPure_file _ _ _ _ _ ‹locPure _ _ _ _ = .file _›⟩
+       exact ⟨reads, hrun, fun p hp => (hin p hp) ▸ hr, fun p hp => (hout p hp) ▸ hr⟩)
 
 /-- A request that the server does not admit reads nothing. Such a request has a `Host` other than
 the host of the server, a foreign `Origin`, or `Sec-Fetch-Site: cross-site`. -/
@@ -333,10 +378,11 @@ private def req0 : Request :=
   { method := "GET", target := "/tk/a.html", host? := some "127.0.0.1:41000" }
 
 -- The hypotheses can be met (evaluated: `resolvePath` decodes with a `while` loop): on a disk
--- whose every path is a file at itself the page is read; a link out of the site and a foreign
--- `Host` read nothing; a name with a space and a slash is encoded.
+-- whose every path is a file at itself the page is read (its size, then its head for the policy); a
+-- link out of the site and a foreign `Host` read nothing; a name with a space and a slash is
+-- encoded.
 #guard ((respond (traceFS some (fun _ => some .file) (fun _ => .empty)) site0 req0).run []).2 ==
-  [("/site/a.html" : System.FilePath)]
+  [("/site/a.html" : System.FilePath), "/site/a.html"]
 #guard ((respond (traceFS (fun p => if p == "/site/a.html" then some "/etc/x" else some p)
   (fun _ => some .file) (fun _ => .empty)) site0 req0).run []).2 == []
 #guard ((respond (traceFS some (fun _ => some .file) (fun _ => .empty)) site0
@@ -345,6 +391,6 @@ private def req0 : Request :=
 -- With mounts, a page of a mounted site is read under that mount's root.
 #guard ((respond (traceFS some (fun _ => some .file) (fun _ => .empty))
   { site0 with mounts := [("ref", "/books/ref")] } { req0 with target := "/tk/ref/a.html" }).run
-  []).2 == [("/books/ref/a.html" : System.FilePath)]
+  []).2 == [("/books/ref/a.html" : System.FilePath), "/books/ref/a.html"]
 
 end IdeilProofs.Project.Serve

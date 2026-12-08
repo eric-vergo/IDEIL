@@ -336,7 +336,8 @@ emulator. {name}`Ideil.Term.Vt.VtScreen.feed` reads the bytes that the program w
 these items:
 
 * a cell grid of the same {name}`Ideil.Term.Cell`s
-* the scrollback (2000 rows by default)
+* the scrollback: at most 2000 rows at each moment (`scrollbackCap`). The scrollback is a ring. When
+  it is full, a new row replaces the oldest row, at the same cost for each row.
 * the cursor
 * the modes. These are auto-wrap with the deferred wrap of xterm, insert mode, application cursor
   keys and bracketed paste. They are also the alternate screen, mouse and focus reporting, and the
