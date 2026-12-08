@@ -266,8 +266,8 @@ mentions the primitive is the one checked, not the one that later calls the valu
 the toolchain that go through tables, which is why elaboration's entry points are named one by one
 and the list can miss one; in C, which function of an object uses an import, a name built at run
 time (or a literal not among the scanned names) handed to an import the object is already allowed,
-instruction bytes kept as data, and code not built from `c/` (the toolchain's runtime, raylib, the
-system frameworks).
+instruction bytes kept as data, and code not built from `c/` (the toolchain's runtime, the system
+frameworks).
 
 ### The prompt and the banner
 

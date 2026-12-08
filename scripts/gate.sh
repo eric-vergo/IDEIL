@@ -6,7 +6,7 @@
 # checks of `qa.sh --quick`):
 #
 #   bash scripts/gate.sh --id <ID> [--targets "<exe> ..."] [--units <a,b,...>]
-#        [--test "<command>"]... [--manual] [--frames] [--proofs] [--no-build] [--exe metal]
+#        [--test "<command>"]... [--manual] [--frames] [--proofs] [--no-build]
 #   bash scripts/gate.sh --selftest
 #
 # 1. The build with warnings as errors: `lake build --wfail` and the executables of --targets
@@ -30,8 +30,6 @@
 # 4. --frames (the change alters what a frame draws): the stub units that guard the recorded digests
 #    (tests/digests/hit-digests.txt, tests/digests/frame-digests.txt, tests/digests/screen-digests.txt) must pass on
 #    the merged head; re-record a file whose guard fails.
-# --exe metal: the GUI the --test commands drive is ideil-gui-metal (IDEIL_GUI_EXE=metal for every step,
-#    scripts/env.sh), which the build step then builds too.
 # 5. --manual (the change touched the manual): the full manual build, scripts/docs-build.sh, which
 #    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once) and fails
 #    without building when none is free after 40 waits.
@@ -46,7 +44,7 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 
-id=""; targets=""; units=""; tests=(); manual=0; frames=0; build=1; selftest=0; proofs=0; exe=""
+id=""; targets=""; units=""; tests=(); manual=0; frames=0; build=1; selftest=0; proofs=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --id) id="${2:-}"; shift ;;
@@ -57,7 +55,6 @@ while [ $# -gt 0 ]; do
     --frames) frames=1 ;;
     --proofs) proofs=1 ;;
     --no-build) build=0 ;;
-    --exe) exe="${2:-}"; shift ;;
     --selftest) selftest=1 ;;
     *) echo "gate: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -81,11 +78,13 @@ dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current), and the
 # umbrella modules that no executable imports
 DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features ideil-reach
-ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product
+ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-native-test
 +Ideil.UI.Layout +IdeilGui +LeanTests.Support"
 
-# what the reach gate reads: every program of both builds (their modules' environments, every object of c/)
-REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks"
+# what the reach gate reads: every program of both builds and the native view's test program (their modules'
+# environments, every object of c/)
+REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks
+ideil-native-test"
 
 names=(); results=(); logs=""; covered=""
 
@@ -191,8 +190,6 @@ fi
 
 [ -n "$id" ] || { echo "gate: --id <ID> is required" >&2; exit 2; }
 logs="/tmp/$id-gate"; rm -rf "$logs"; mkdir -p "$logs"
-case "$exe" in "") ;; metal) export IDEIL_GUI_EXE=metal; targets="$targets ideil-gui-metal" ;;
-  *) echo "gate: --exe takes metal" >&2; exit 2 ;; esac
 # shellcheck disable=SC1091
 source scripts/env.sh >/dev/null || { echo "gate: scripts/env.sh failed" >&2; exit 2; }
 export LEAN_NUM_THREADS=8

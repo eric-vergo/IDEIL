@@ -10,7 +10,6 @@ import Manual.Api.Ideil.Cli
 import Manual.Api.IdeilGui
 import Manual.Api.IdeilGui.Entry
 import Manual.Api.Program.ideil_gui
-import Manual.Api.Program.ideil_gui_metal
 import Manual.Api.Program.ideil_gui_product
 import Manual.Api.Program.ideil
 import Manual.Api.Program.ideil_product
@@ -36,8 +35,6 @@ module's docstring:
 * {ref "api-IdeilGui"}[`IdeilGui`] — The GUI shell
 * {ref "api-IdeilGui.Entry"}[`IdeilGui.Entry`] — The `ideil-gui` executable
 * {ref "api-IdeilGui.Main"}[`IdeilGui.Main`] — the `ideil-gui` program: `ideil-gui`, the test build
-* {ref "api-IdeilGui.MetalMain"}[`IdeilGui.MetalMain`] — the `ideil-gui-metal` program:
-  `ideil-gui-metal`, the test build on the native view and Metal
 * {ref "api-IdeilGui.ProductMain"}[`IdeilGui.ProductMain`] — the `ideil-gui-product` program:
   `ideil-gui`, the product
 * {ref "api-Main"}[`Main`] — the `ideil` program: `ideil`, the test build
@@ -54,8 +51,6 @@ module's docstring:
 {include 1 Manual.Api.IdeilGui.Entry}
 
 {include 1 Manual.Api.Program.ideil_gui}
-
-{include 1 Manual.Api.Program.ideil_gui_metal}
 
 {include 1 Manual.Api.Program.ideil_gui_product}
 

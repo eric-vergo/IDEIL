@@ -306,7 +306,7 @@ lettercode() {
   esac
 }
 # The US-layout key under a shifted character (`$` is Shift-4), for `type`: the Unicode key
-# events of `ev type` arrive in GLFW as the key code 0 they carry (an `a`).
+# events of `ev type` arrive in the native view as the key code 0 they carry (an `a`).
 shiftcode() {
   [ ${#1} -eq 1 ] || return 1
   case "$1" in
@@ -319,8 +319,7 @@ shiftcode() {
 }
 
 # Named keys and chords go through Quartz (mac-drive.js key), which holds the modifiers for
-# 60 ms: raylib reads Ctrl/Shift/Alt as key state at frame time, and System Events'
-# `keystroke "b" using {control down}` is over before the next frame, so the app sees a bare B.
+# 60 ms around the key, so the key event carries them.
 # Plain text goes through System Events keystroke.
 key() {
   local k="${1#<}"; k="${k%>}"; shift

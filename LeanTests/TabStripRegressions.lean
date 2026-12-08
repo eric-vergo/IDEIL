@@ -88,7 +88,7 @@ def packageDirs (check : Check) : IO Unit := do
 
 /-- a press and its release in ONE frame (a trackpad tap) act, on every kind of target:
 tabs, a tab's ×, a tree row, a status item, a panel pill, the activity bar, a title button and the
-editor text (the stub shell's frame = one `pollInput` batch, as the raylib backend's edge queue). -/
+editor text (the stub shell's frame = one `pollInput` batch, as the native view's event queue). -/
 def tapTargets (check : Check) : IO Unit := do
   let base := PixelChrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
   let base :=
@@ -471,8 +471,8 @@ def quickOpenRows (check : Check) : IO Unit := do
       s!"{texts}"
 
 /-- The stale hover pill: the window moved / resized under a still
-pointer now outside it (`c/ideil_gui_input.c` marks it, `Mouse.takeLeft` reads it) → the hover goes.
--/
+pointer now outside it (`c/ideil_gui_ninput.m` marks it, `Mouse.takeLeft` reads it) → the hover
+goes. -/
 def hoverAfterMove (check : Check) : IO Unit := do
   let mv : UInt32 := 0x1D  -- kind 5 (moved), button 3 (none)
   let words : Array UInt32 := #[mv ||| Mouse.leftBit, 0, 0, mv, 40, 60]

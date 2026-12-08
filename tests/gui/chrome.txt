@@ -1,4 +1,4 @@
-# The VS Code chrome in the real raylib app (run with GUI_DRIVE_ENV="IDEIL_CHROME=on
+# The VS Code chrome in the real app window (run with GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_ENGINE=embedded" on tests/engine/fixtures/status.lean and tests/fixtures/ok.lean): two
 # tabs with `×`, the breadcrumbs row, the OUTLINE section under the tree, `✓ ? ! ✗` in the gutter,
 # `⌖ ‖` in the infoview title, ` ⤢ ×` in the panel header, the status items.

@@ -458,16 +458,12 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
 * * {env}`IDEIL_GUI_TRACE`
   * App: `1` logs the phases of the launch and the frame trace. For every drawn frame, it logs the
     timestamps, the layout as drawn and the wheel events. The timestamps are the start of the step,
-    its event poll, the end of its work and the swap. They also include the arrival of its first
+    its event poll, the end of its work and the present. They also include the arrival of its first
     input and the pace. {file}`scripts/trace-stats.py` reads the trace.
 * * {env}`IDEIL_GUI_LIVE_LOG`
   * App: `1` logs the frames that IDEiL draws during a live resize. It logs the time of each part
     and the line of the frame trace for each frame. It also logs what the title row did with each
     press on it: a resize left to the system, a control, or a window drag.
-* * {env}`IDEIL_GUI_BATCH`
-  * App: the number of vertex buffers that the renderer takes in turn (default 16). `1` is the own
-    single buffer of raylib. It makes the GPU wait at every rounded shape. It is a setting for
-    comparison.
 * * {env}`IDEIL_GUI_LIVE_MARK`
   * App: `1` draws a small pattern that encodes the canvas size, to check captures for stretch.
 * * {env}`IDEIL_WEB_TRACE`

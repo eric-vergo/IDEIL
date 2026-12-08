@@ -220,7 +220,7 @@ def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String
 
 /-- The own constants of the GUI, which the older presets keep for the slots outside the original 74
 that the back end reads. These are the yellow cursor and the palette similar to xterm (the table of
-`IdeilGui.Raylib`). -/
+`IdeilGui.Native`). -/
 def legacyGui : ThemeSlot → Option Style
   | .cursor => some { fg := hex 0xFFC800 }
   | .ansiBlack => some { fg := hex 0x1E1E1E } | .ansiRed => some { fg := hex 0xCD3131 }

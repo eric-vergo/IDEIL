@@ -89,7 +89,7 @@ def distance (check : Check) : IO Unit := do
   check "pixel scroll: a 240-notch stream moves monotonically, rows and a part of a row"
     (ok && mono)
     s!"{ok} {mono}"
-  -- a recorded trackpad swipe (hundredths of a step: GLFW's tenth of a point) with its momentum
+  -- a recorded trackpad swipe (hundredths of a step: a tenth of a point) with its momentum
   -- tail, replayed one event a frame (120 Hz) and two a frame (60 Hz)
   let swipe : List Nat := [30, 60, 90, 120, 150, 150, 120, 100, 80, 64, 51, 41, 33, 26, 21, 17, 13,
     11, 9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1]

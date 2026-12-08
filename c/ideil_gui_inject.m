@@ -4,7 +4,7 @@
  * file (lines appended by `scripts/mac-drive.sh itap`): `tap <x> <y> [ms] [n] [right]` posts n presses and
  * releases `ms` apart at content point (x, y) into this process's own event queue, the path the window
  * server's events take; nothing leaves the process. Other lines: c/ideil_gui_inject3.m. Objective-C (ARC):
- * NSEvent and NSApp are AppKit API, and GLFW exposes neither the dispatched event nor an injection hook. */
+ * NSEvent and NSApp are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <stdio.h>
@@ -12,20 +12,6 @@
 #include <unistd.h>
 #include <pthread.h>
 int ideil_gui_inject_more(const char *line);  /* c/ideil_gui_inject3.m */
-/* The point of the mouse event AppKit is dispatching (GLFW's button callback runs inside it), content points
- * from the top-left; 0 for no mouse event. GLFW's own cursor follows motion events only. */
-int ideil_gui_event_point(double *x, double *y) {
-  NSEvent *e = NSApp.currentEvent;
-  if (!e || !e.window) return 0;
-  switch (e.type) {
-    case NSEventTypeLeftMouseDown: case NSEventTypeLeftMouseUp: case NSEventTypeRightMouseDown:
-    case NSEventTypeRightMouseUp: case NSEventTypeOtherMouseDown: case NSEventTypeOtherMouseUp: break;
-    default: return 0;
-  }
-  NSView *v = e.window.contentView;
-  NSPoint p = [v convertPoint:e.locationInWindow fromView:nil];
-  *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
-  return 1; }
 /* Post one mouse event of type t at window point p into the app's queue. Called on the follower thread
  * (postEvent: may be called from any thread): a press on a control starts AppKit's tracking loop on the
  * main thread, which only the posted release ends. */
@@ -73,7 +59,7 @@ static void *follow(void *arg) {  /* the follower thread: new complete lines of 
   }
   return NULL;
 }
-/* After InitWindow: start following $IDEIL_GUI_INJECT (no-op without it). */
+/* After the window opened: start following $IDEIL_GUI_INJECT (no-op without it). */
 void ideil_gui_inject_start(void) {
   const char *p = getenv("IDEIL_GUI_INJECT");
   if (!p || !p[0]) return;

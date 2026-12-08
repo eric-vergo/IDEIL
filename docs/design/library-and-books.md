@@ -40,8 +40,10 @@ sections "The Bundled Books" and "The Library").
 
 `scripts/books-build.sh [--fetch] [--force] [--fingerprint] [--sizes] [book…]` knows two books:
 `reference`, the Lean Language Reference (`leanprover/reference-manual`, tag `v4.36.0`), and `tpil`,
-Theorem Proving in Lean 4 (pinned to a commit of its `master`; its examples are built with an installed
-Lean 4.34.0 toolchain, the version its text describes). The bundle carries the Reference only.
+Theorem Proving in Lean 4 (pinned to a commit of its `master`, the first whose generator uses the
+document API of Lean 4.36 and Verso's 4.36 line, which the forks follow; its chapters describe Lean 4.33 /
+4.34, and its examples are built with an installed Lean 4.34.0 toolchain, a version the text
+describes). The bundle carries the Reference only.
 Everything lives under `IDEIL_BOOKS_DIR` (default `<repo>/.lake/books`, git-ignored):
 
 - `src/<book>`: the pinned shallow source, fetched by `--fetch` only (the script's one network access);
@@ -49,6 +51,9 @@ Everything lives under `IDEIL_BOOKS_DIR` (default `<repo>/.lake/books`, git-igno
   the project's forks at the manual's pins (`manual/lake-manifest.json`), and the packages are APFS
   clones of `manual/.lake/packages`, so Lake finds every revision locally and fetches nothing;
 - `site/<book>`: the generated multi-page site, with its `.fingerprint`.
+
+A step that fails (a Lake build of the book or of its examples, the generator) ends that book's build
+at once, with Lake's output in the log the script names; the site is then left as it was.
 
 The patches are applied to the copy only; nothing changes upstream or in the forks:
 

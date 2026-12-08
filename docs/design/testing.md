@@ -91,7 +91,9 @@ stay empty (`scripts/home-leak-check.sh`).
 the Objective-C runtime:
 
 - the activation methods of `NSApplication` and `NSRunningApplication` by no-ops;
-- the activation policy by Accessory, always (no Dock tile, no menu bar);
+- the activation policy by Prohibited, always (no Dock tile, no menu bar; an Accessory app started from a
+  terminal of the frontmost application is made frontmost for a moment, and the user's keys and the input
+  methods then reach it; a watched instance stays Accessory);
 - the ordering of a window: before it is ordered in it is made transparent (`alphaValue` 0),
   click-through (`ignoresMouseEvents`) and moved to x, y < -20000, again on every update, with
   AppKit's constraint of a frame to a screen switched off;

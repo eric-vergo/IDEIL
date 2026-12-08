@@ -1,10 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The live frame on screen in step with the window's frame. A swap of the GL view's surface reaches the
- * screen at once, while AppKit's live resize shows the window's new frame with its Core Animation
- * transaction, one to three refreshes later, and the GL view's layer scales the mismatch (the resize
- * flicker). So a live frame is not swapped: the composed frame is
- * copied into an IOSurface that becomes the contents of a layer over the GL view's own contents (below
+ * The live frame on screen in step with the window's frame. A present of the view's Metal layer reaches
+ * the screen on its own, while AppKit's live resize shows the window's new frame with its Core Animation
+ * transaction, one to three refreshes later, and the layer scales the mismatch (the resize flicker). So a
+ * live frame is not presented: the composed frame is
+ * copied into an IOSurface that becomes the contents of a layer over the view's own contents (below
  * the web views' layers), set in the transaction that carries the window's new size, so both reach the
  * screen together; a mismatch would be a crop pinned to the top-left, never a scale. The window server
  * shows a surface's pixels as they are when it composes, also pixels drawn after the commit that set
@@ -60,7 +60,7 @@ int ideil_gui_livelayer_present(void) {
   g_gen++;
   return 1;
 }
-/* After a swap of the GL surface (the loop's frame): when the layer is shown and no live resize runs,
+/* After a present of the window (the loop's frame): when the layer is shown and no live resize runs,
  * it goes HIDE_MS later, once that frame is on screen, unless a live frame came since. */
 void ideil_gui_livelayer_swapped(void) {
   if (!g_layer || g_layer.hidden || IDEIL_NSWINDOW().inLiveResize) return;

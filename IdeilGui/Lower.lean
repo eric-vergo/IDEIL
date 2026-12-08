@@ -10,7 +10,7 @@ import Ideil.UI.Draw.Frame
 /-!
 # The frame lowered to primitives
 
-The raylib backend keeps the stored layers of a frame here (`Store`): the chrome ops, the cell
+The native backend keeps the stored layers of a frame here (`Store`): the chrome ops, the cell
 decorations, the canvas tiles, the pictures of the image tabs and the cursor. At the end of each
 frame, `Store.frame` lowers them to the primitives of `IdeilGui.Prim` and gives their bytes
 (`IdeilGui.encode`). A glyph, UI text, a Codicon, a mask and a picture become quads of their
@@ -164,7 +164,7 @@ def PxOp.poolBytes : PxOp → Nat
   | .text _ _ s .. | .image s .. | .mask s .. => (cstr s).size
   | _ => 0
 
-/-- One stored cell decoration, as `IdeilGui.Raylib.packDeco` packs a `Deco`: kind 0 a horizontal
+/-- One stored cell decoration, as `IdeilGui.Native.packDeco` packs a `Deco`: kind 0 a horizontal
 line (`a` row, `b` col, `c` length, `d` edge), 1 a vertical line (`a` col, `b` row, `c` length, `d`
 edge), 2 a box, 3 a filled box (`a b c d`: x y w h in cells, `e` the corner radius in points). The
 edges are 0 top, 1 bottom, 2 left, 3 right. In `flags`, bit 0 is thick and bit 1 the top corners
@@ -726,7 +726,7 @@ def frame (s : Store) (g : Geom) (v : View) : ByteArray × Store :=
 end Store
 
 /-- `b` with its pixel chrome, its tiles and its cursor kept in the store `r` (`Store.push` and the
-other changes of `Store`): what the raylib backend lowers at the end of each frame. A glyph face
+other changes of `Store`): what the native backend lowers at the end of each frame. A glyph face
 also goes to `b` (its font is native) and is noted in the store. -/
 def withStore (r : IO.Ref Store) (b : Backend) : Backend :=
   let st (f : Store → Store) : IO Unit := r.modify f

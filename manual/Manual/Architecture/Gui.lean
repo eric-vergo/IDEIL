@@ -7,7 +7,7 @@ import Manual.Meta
 import Ideil.UI.EngineBridge.Requests
 import IdeilGui.Loop
 import IdeilGui.NativeView
-import IdeilGui.Raylib
+import IdeilGui.Native
 import IdeilGui.Stub
 
 open Verso.Genre Manual
@@ -35,7 +35,7 @@ chapters are about rendering and input, the web views and the other native parts
   IdeilGui.Main ─▶ Script.wrap ─▶ Loop.run ─▶ tickOnce
                         │              │       (Ideil.UI.App)
                         ▼              ▼
-                    Backend:  Raylib (the app: C, Objective-C)
+                    Backend:  Native (the app: C, Objective-C)
                               Stub   (the tests: a log of calls)
 ```
 
@@ -58,7 +58,7 @@ touches a window:
 : The stored layers
 
   The decorations, the images, the operations of the pixel chrome, the tiles and the point of the
-  cursor. IDEiL replaces each completely: a clear, then the items of the frame. The raylib backend
+  cursor. IDEiL replaces each completely: a clear, then the items of the frame. The native backend
   keeps them in Lean, and lowers them to the primitives of each frame that it composes
   ({ref "arch-gui-render-lower"}[The Frame as Primitives]).
 
@@ -99,13 +99,12 @@ fonts), `beginFrame` tells this, and the renderer paints all cells again. The un
 
 Two backends implement the record:
 
-* {name}`IdeilGui.Raylib.backend` is the window of the app. It is Lean bindings (`@[extern]`) to the
+* {name}`IdeilGui.Native.backend` is the window of the app. It is Lean bindings (`@[extern]`) to the
   C and Objective-C files under {file}`c/`, each documented with its exports in
   {ref "non-lean-surface"}[Non-Lean Surface]. These files draw through one native interface,
   {file}`c/ideil_r.h`, and only its backend draws
-  ({ref "arch-gui-render-native"}[The Drawing Interface]). The window, the input and the timing are
-  raylib and GLFW calls in other files. The executable `ideil-gui-metal` links other files under the
-  same bindings: the native view of AppKit and the Metal backend
+  ({ref "arch-gui-render-native"}[The Drawing Interface]). Its backend is Metal. The window, the
+  input and the timing are calls of AppKit in other files: the native view
   ({ref "arch-gui-native-view"}[The Native View]).
 * {name}`IdeilGui.Stub.backend` is the backend of the tests. It has no window and no native code.
   It appends each drawing call to a log as a line of text. Each input call reads what the test put
@@ -119,13 +118,13 @@ same loop as the app.
 tag := "arch-gui-threads"
 %%%
 
-Cocoa, and thus raylib and GLFW, must run on the main thread of the process. The runtime of Lean
-runs the Lean `main` on its own thread. The app is linked with a C entry point
+Cocoa, and thus the window and its drawing, must run on the main thread of the process. The runtime
+of Lean runs the Lean `main` on its own thread. The app is linked with a C entry point
 ({file}`c/ideil_gui_main.c`). It starts the `main` of Lean on a second thread, and keeps the main
 thread to serve *jobs*:
 
 * The Lean thread calls each binding.
-* A C function that touches raylib or AppKit runs that part as a job on the main thread, and waits
+* A C function that touches AppKit or Metal runs that part as a job on the main thread, and waits
   for it. Thus the calls stay in program order, and IDEiL touches the window system only where the
   window system permits it.
 
@@ -142,11 +141,11 @@ Some other calls touch only C state, and run on the calling thread. They poll th
 documents and web events in the queues, and the pointer.
 
 ```
-  main thread (Cocoa, raylib)       Lean thread (the editor)
+  main thread (Cocoa, Metal)        Lean thread (the editor)
   ───────────────────────────       ────────────────────────
   runs jobs as they come  ◀──job──  rlBeginFrame, drawRun, …
   AppKit's event loop               (waits for each job)
-  GLFW callbacks: keys, chars,      polls the queues: keys,
+  native view: keys, chars,         polls the queues: keys,
   buttons → ring buffers  ───────▶  mouse, menus, documents
 ```
 
@@ -165,8 +164,8 @@ repeats {name}`IdeilGui.step`, one iteration of the shared loop for each frame. 
 parts:
 
 1. The event poll of the window system ({name IdeilGui.Backend.gatherInput}`Backend.gatherInput`,
-   the `PollInputEvents` of raylib in {file}`c/ideil_gui_pace.c`). The callbacks of GLFW fill the
-   input queues. AppKit dispatches each event in the queue: the scroll of a web page goes to its
+   {cfun}`ideil_native_pump` through {file}`c/ideil_gui_nwin.m`). The native view fills the input
+   queues. AppKit dispatches each event in the queue: the scroll of a web page goes to its
    view here. A window resize draws live frames ({ref "arch-gui-resize"}[Live Resize]). The poll
    comes first, so that the step reads and draws the input that woke the idle wait. After an idle
    wait that timed out, the queue was empty, and the step skips the poll.
@@ -214,7 +213,7 @@ forgets the shown frame.
 That pacing never holds an engine answer that brings new goals or workspace symbols. The bridge
 wakes the loop when it marks the answer finished
 ({name Ideil.UI.EngineBridge.answerWake}`EngineBridge.answerWake`, `answerWoke`, and
-{name IdeilGui.Raylib.rlWake}`Raylib.rlWake` through {cfun}`ideil_gui_wake_loop`). The frame that
+{name IdeilGui.Native.rlWake}`Native.rlWake` through {cfun}`ideil_gui_wake_loop`). The frame that
 shows it is the frame of an answer ({name Ideil.UI.Shell.answerFrame}`Shell.answerFrame`,
 {name IdeilGui.TickIn.answer}`TickIn.answer`).
 
@@ -232,13 +231,13 @@ Before a frame, `present` does these steps:
   The product keeps none.
 * It makes the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
 
-The frame ends in {file}`c/ideil_gui_trace.c`. This file does the `EndDrawing` of raylib in its
-steps, without the event poll, which is the first call of the next step. It flushes and presents
-the frame through the flush and the present of the drawing interface ({file}`c/ideil_r.h`), and
-then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
+The frame ends in {file}`c/ideil_gui_trace.c`. This file does the end of the frame in its steps,
+without the event poll, which is the first call of the next step. It flushes and presents
+the frame through the drawing interface ({file}`c/ideil_r.h`: {cfun}`ideil_r_flush`,
+{cfun}`ideil_r_present`), and then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
 
 Frames that follow each other end on a grid with one refresh interval between them. The interval is
-the refresh rate of the display on which the window is, from GLFW. It is 120 Hz on a 120 Hz or
+the refresh rate of the display on which the window is, from `NSScreen`. It is 120 Hz on a 120 Hz or
 ProMotion display, and 60 on a 60 Hz display. IDEiL asks again on the first frame half a second
 after the last query. Thus a window moved to a different display takes the rate of that display.
 `IDEIL_GUI_REFRESH=<hz>` fixes it for tests.
@@ -249,7 +248,7 @@ a refresh at 120 Hz. A frame that took longer than its slot waits for the next s
 
 After a pause, the grid starts again at the next frame, which thus never waits. Thus a moving view
 (a scroll, a drag, a fade) draws at the rate of the display, and a still view draws nothing. The
-split of the call also lets the frame trace stamp the end of the work of the frame and the swap.
+split of the call also lets the frame trace stamp the end of the work of the frame and the present.
 
 With `IDEIL_GUI_TRACE=1`, each drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`).
 The line holds these items:
@@ -269,10 +268,10 @@ The line holds these items:
 There is also an `fi` line for each idle wait. It tells if an event ended the wait or if it timed
 out. Thus a trace counts the wakes of the loop while it draws nothing.
 
-The C side writes an `ftc` line. It holds the end of the work, the swap, the poll of the step and
-the poll before it. It also holds the arrival of the first input of the frame at its GLFW callback,
-and the pace. It also writes an `fwh` line for each scroll event. C and Lean read the same monotonic
-clock.
+The C side writes an `ftc` line. It holds the end of the work, the present, the poll of the step and
+the poll before it. It also holds the arrival of the first input of the frame at the native view
+(the time of the event itself), and the pace. It also writes an `fwh` line for each scroll event. C
+and Lean read the same monotonic clock.
 
 {file}`scripts/trace-stats.py` changes such a log into the figures that the Feel gates read. These
 are frame rates, input to swap, scroll distances and the movement of the layout during a resize.
@@ -281,8 +280,9 @@ docstring of {api}`IdeilGui.FrameTrace` gives the line format.
 
 Scroll events get to the reducer one by one, each with its own size:
 
-* {file}`c/ideil_gui_mbtn.c` puts each scroll callback of GLFW in a queue with its offsets, in
-  hundredths (`hund`). Its Lean model is {name}`IdeilGui.Mouse.wheelHund`. A NaN offset is no step.
+* {file}`c/ideil_native_queue.c` puts each scroll event of the native view in a queue with its
+  offsets, and {file}`c/ideil_gui_words.c` packs them in hundredths (`hund`). Its Lean model is
+  {name}`IdeilGui.Mouse.wheelHund`. A NaN offset is no step.
 * {name}`IdeilGui.Mouse.decode` makes one mouse event of each. An event over the two axes goes on
   its larger axis, and IDEiL keeps the other as {name Ideil.Term.Mouse.cross}`Mouse.cross`.
 * `Ideil.UI.update` gives it first to the classifier of the wheel, which tells a notch from a
@@ -297,7 +297,7 @@ IDEiL handles a wheel over the editor group without the focus on the swapped gro
 ({name Ideil.UI.State.swapped}`State.swapped`), and the groups then swap back. Thus that group
 scrolls, while the focus, the popups, and the caret and selection of the focused group stay. The
 test hook {file}`c/ideil_gui_wheelinj.c` gives the `wheel` lines of {env}`IDEIL_GUI_INJECT` to the
-own scroll input of GLFW. Thus hidden instances test the same path.
+scroll input of the native view. Thus hidden instances test the same path.
 
 # Live Resize
 %%%
@@ -311,15 +311,15 @@ the last frame stretched.
 
 Instead, IDEiL does these steps:
 
-1. The resize callback of GLFW asks for a frame at the new size. It is chained after the callback of
-   raylib, so the sizes of raylib are already updated. It sets a request and waits.
+1. The resize hook of the native view asks for a frame at the new size. The view has the new size
+   when the hook runs. The hook sets a request and waits.
 2. The Lean thread, which waits in the job queue in all cases, sees the request and runs the stored
    closure, {name}`IdeilGui.liveResize`.
-3. The raylib calls of that closure come back to the main thread through a second job slot. The main
-   thread serves this slot from inside the callback.
+3. The drawing calls of that closure come back to the main thread through a second job slot. The
+   main thread serves this slot from inside the hook.
 
-Thus Lean objects stay on the Lean thread, and raylib calls stay on the main thread, as in all other
-places.
+Thus Lean objects stay on the Lean thread, and drawing calls stay on the main thread, as in all
+other places.
 
 A live frame lays out the state last drawn at the new size, exactly as the resize event does. It
 uses the composed grid, the pure resize of the reducer and `prepareFrame`.
@@ -338,30 +338,29 @@ the run loop next runs. This is mostly in the idle wait
 ({name IdeilGui.Backend.idle}`Backend.idle`). Thus the idle wait serves live frames as the poll
 does, with the state last drawn. `IDEIL_GUI_LIVE=off` turns the live frames off.
 
-IDEiL does not swap a live frame. A swap of the surface of the GL view gets to the screen
-immediately. But AppKit shows the new size of the window with its Core Animation transaction one to
-three refreshes later. The layer of the GL view scales all that does not fit. That was the resize
-flicker: text that jumped, stretched and sharpened, and pane edges that moved, in four frames of
-five.
+IDEiL does not present a live frame. A present of the Metal layer of the view gets to the screen
+on its own. But AppKit shows the new size of the window with its Core Animation transaction one to
+three refreshes later. The layer of the view scales all that does not fit. This is the resize
+flicker: text that jumps, stretches and sharpens, and pane edges that move.
 
 Instead, {file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface (the readback
-into a surface of the drawing interface, {file}`c/ideil_r.h`). It makes the
-surface the contents of a layer over the own contents of the GL view and under the web views. It
+{cfun}`ideil_r_readback_surface` of the drawing interface, {file}`c/ideil_r.h`). It makes the
+surface the contents of a layer over the own contents of the view and under the web views. It
 does this in the transaction that holds the new size of the window. Thus the frame and the size get
 to the screen together. The layer is fixed to the top left. Thus a mismatch can only crop, never
 scale.
 
 The window server shows the pixels of a surface as they are when it composes. A commit can take some
 refreshes to get there. Thus each live frame gets a new surface of its size, which IDEiL never draws
-again. IDEiL sets the alpha of the surface to 1 after the copy. Blending leaves it below 1 at
+again. The copy writes an alpha of 1 into the surface. Blending leaves the alpha below 1 at
 anti-aliased edges.
 
 The window server composites the contents of a layer as premultiplied over what is below it. Without
-the alpha of 1, this drew text and icons bolder while the layer was shown. The GL surface itself is
+the alpha of 1, text and icons are bolder while the layer is shown. The Metal layer itself is
 opaque.
 
-When the loop has swapped a frame after the resize and that frame is on the screen, the layer and
-its surfaces go. The GL view then shows the frames of the loop again. `IDEIL_GUI_LIVE=swap` swaps
+When the loop has presented a frame after the resize and that frame is on the screen, the layer and
+its surfaces go. The view then shows the frames of the loop again. `IDEIL_GUI_LIVE=swap` presents
 each live frame immediately instead. This is the control with which the flicker check compares.
 {file}`docs/measurements/live-resize-flicker.md` has the measurements.
 
@@ -371,16 +370,16 @@ of the resize.
 To follow the pointer at the refresh of the display, a live frame must fit in that time. The refresh
 is 16.7 ms at 60 Hz, and 8.3 ms at 120 Hz. Take a window of about 2200 × 1100 points with two editor
 groups, a web tab and the panel. A live frame takes about 1.5 ms of layout, 1.5 ms of composition
-and a swap. `IDEIL_GUI_LIVE_LOG=1` prints each part. The window follows the pointer at the refresh
-of the display in nine intervals of ten.
+and a present. `IDEIL_GUI_LIVE_LOG=1` prints each part. The window follows the pointer at the
+refresh of the display in nine intervals of ten.
 
 Three costs were removed for that:
 
 * Each cell write of the layout copied its full row, because the row was a shared array. Now
   {name}`Ideil.Term.Screen.set` writes in place.
 * Each text run and chrome operation was a hand-off (above).
-* The single vertex buffer of raylib made the GPU wait at each rounded shape
-  ({ref "arch-gui-render"}[Rendering]).
+* The backend sends a frame to the GPU as one vertex buffer and one command buffer, so no rounded
+  shape or clip makes the GPU wait ({ref "arch-gui-render"}[Rendering]).
 
 # Launch and the Bundle
 %%%
@@ -389,7 +388,7 @@ tag := "arch-gui-launch"
 
 {api}`IdeilGui.Entry` is the body of the executable. It selects the engine and the checker as in the
 terminal editor, and takes the editor font from {env}`IDEIL_GUI_FONT`. Then it runs the loop over
-the raylib backend, wrapped by the script runner. Two roots run it:
+the native backend, wrapped by the script runner. Two roots run it:
 
 * {api}`IdeilGui.ProductMain` is the product, the app as supplied (`ideil-gui-product`). It obeys
   no test hook, and links none of the C test objects. It links {file}`c/ideil_gui_nohooks.c` in
@@ -431,16 +430,16 @@ Each bundle holds two build manifests in `Contents/Resources` ({file}`scripts/bu
 
 * `BUILD-INPUTS.json` names what went into the build. These are the flavor (product or test), the
   commit, tree and dirty flag, and the hash of the supplied source. Also, the Lean toolchain and the
-  hashes of its key files, and the vendored dependencies. They are also raylib, the C compiler, the
-  linkers and the SDK, and the build settings. The identity line names its hash (`inputs …`).
+  hashes of its key files, and the vendored dependencies. They are also the C compiler, the linkers
+  and the SDK, and the build settings. The identity line names its hash (`inputs …`).
 * `BUILD-OUTPUTS.json` holds the hash of each file of the bundle, and the manual as one tree hash.
   The executables are normalized: the code signature is cut off, and the identity slot is reset.
   Thus the hashes stay the same before and after stamping and signing.
 
 The script refuses a bundle whose binaries hold a `/Users/` path other than that of the Lean
 toolchain itself. It changes the *Source* links of the bundled manual to the commit from which the
-app was built (`main` when the tree had uncommitted changes). The GUI builds only against the
-raylib that {file}`lakefile.lean` sets by version and hash (`raylibPin`).
+app was built (`main` when the tree had uncommitted changes). The GUI links only the frameworks of
+the macOS SDK.
 
 *Help: Verify This Build* ({ref "verify-this-build"}[Verify This Build]) checks the running app
 against these manifests in Lean, by the same rules as `scripts/build-manifest.py check`
@@ -471,60 +470,56 @@ not part of this check. The engine checks them when it starts
 tag := "arch-gui-native-view"
 %%%
 
-The app gets its window and its input from GLFW, which raylib bundles. A native view of AppKit is
-the replacement. The executable `ideil-gui-metal` uses it with the Metal backend of the drawing
-interface ({ref "arch-gui-render-native"}[The Drawing Interface]), and the product does not use it
-yet. The test program `ideil-native-test` checks the view alone. The design note is
-{file}`docs/design/native-view.md`.
+The app gets its window and its input from a native view of AppKit, and draws with the Metal
+backend of the drawing interface ({ref "arch-gui-render-native"}[The Drawing Interface]). The app
+links no library outside the macOS SDK. The test program `ideil-native-test` checks the view alone.
+The design note is {file}`docs/design/native-view.md`.
 
 : The window and the view
 
   {file}`c/ideil_native_window.m` makes an `NSWindow` with a minimum size of 400 × 300 points and a
   title. Its content view is the view of {file}`c/ideil_native_view.m`. The view has a layer, and
   its origin is at the top-left corner. Its size in device pixels is its size in points times the
-  backing scale of the window. A change of the size or of the scale calls one hook, which will
-  draw the live frame of a resize ({ref "arch-gui-resize"}[Live Resize]). The Metal backend gives
-  the layer of the view (a `CAMetalLayer`) before the window opens. The event code does not change
-  for it. When the window loses the focus, the view forgets the modifier keys that are held. A
-  close resets the state of the window and the queue of events. The
-  close button does not close the window: the view records the request, and Lean decides. Web
-  views and the title bar are subviews, as today: AppKit sends a click in a subview to that
-  subview.
+  backing scale of the window. A change of the size or of the scale calls one hook, which draws the
+  live frame of a resize ({ref "arch-gui-resize"}[Live Resize]). The Metal backend gives the layer
+  of the view (a `CAMetalLayer`) before the window opens. The event code does not change for it.
+  When the window loses the focus, the view forgets the modifier keys that are held. A close resets
+  the state of the window and the queue of events. The close button does not close the window: the
+  view records the request, and Lean decides. Web views and the title bar are subviews: AppKit sends
+  a click in a subview to that subview.
 
 : The events
 
-  The view packs each event into the same words as the GLFW hooks
-  ({ref "arch-gui-backend"}[The Backend Interface]). Thus {name}`IdeilGui.Keys.decodeEvents` and
-  {name}`IdeilGui.Mouse.decode` read both alike, and the theorems about the words stay true. The
-  map from the key codes of macOS to the key codes of GLFW is Lean data,
-  {name}`IdeilGui.NativeKeys.table`. The window gets it one time, when it opens
-  ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. The rows are the
-  rows of the GLFW that raylib bundles. Text comes through `NSTextInputClient`: the view takes the
-  committed text, so a dead key and an Option sequence give the composed character. The view
-  keeps the marked text of an input method, but does not draw it yet. A modifier key gives a press
-  when that key goes down, also the right key while the left key is held, as in GLFW.
+  The view packs each event into the key words and mouse words of the backend
+  ({ref "arch-gui-backend"}[The Backend Interface]). {name}`IdeilGui.Keys.decodeEvents` and
+  {name}`IdeilGui.Mouse.decode` read them, and the theorems about the words are about these words.
+  The map from the key codes of macOS to the key numbers of the words is Lean data,
+  {name}`IdeilGui.NativeKeys.table`. The key numbers are the numbers of GLFW, and the rows are the
+  map of GLFW for macOS, recorded from GLFW. The window gets the map one time, when it opens
+  ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. Text comes through
+  `NSTextInputClient`: the view takes the committed text, so a dead key and an Option sequence give
+  the composed character. The view does not send the code points U+F700 to U+F7FF, because AppKit
+  uses these code points for the function keys. The same block in each other plane is text (for
+  example 🟢, U+1F7E2). The view keeps the marked text of an input method, but does not draw it. A
+  modifier key gives a press when that key goes down, also the right key while the left key is held.
 
 : The arrival stamps
 
   Each event has the time of the event itself (`NSEvent.timestamp`), on the clock of the frame
-  trace ({ref "arch-gui-loop"}[The Frame Loop]). GLFW gives only the time of its callback,
-  inside the poll.
+  trace ({ref "arch-gui-loop"}[The Frame Loop]).
 
 : Images
 
   {file}`c/ideil_native_image.m` decodes PNG, JPEG, GIF and BMP files with ImageIO to RGBA8 with
-  straight alpha. It reads the samples of the file without a color conversion, as raylib's decoder
-  does. For the test images, the bytes are the same as the bytes of raylib's decoder. An image
-  that has more than 2^26 pixels in its header is not decoded.
+  straight alpha. It reads the samples of the file without a color conversion. For the test images,
+  the bytes are the bytes that `stb_image` gives: a test compares them with recorded fingerprints.
+  An image that has more than 2^26 pixels in its header is not decoded.
 
 : The GUI on the native view
 
-  `ideil-gui-metal` has the same Lean code as `ideil-gui` (its root is {api}`IdeilGui.MetalMain`).
-  The link selects the C files: {file}`c/ideil_gui_nwin.m` and {file}`c/ideil_gui_ninput.m` give
-  the window, the keys, the mouse, the clipboard and the pointer on the native view, and the Metal
-  archive is the drawing backend. Thus {api}`IdeilGui.Raylib` and {api}`IdeilGui.Loop` do not
-  change. The pace stays the kqueue timer, with the refresh rate from `NSScreen`. The GUI suites
-  run on it with `IDEIL_GUI_EXE=metal` ({ref "arch-gui-testing"}[Testing the GUI]).
+  {file}`c/ideil_gui_nwin.m` and {file}`c/ideil_gui_ninput.m` give the window, the keys, the
+  mouse, the clipboard and the pointer to the bindings of {api}`IdeilGui.Native`, and the Metal
+  archive is the drawing backend. The pace is a kqueue timer, with the refresh rate from `NSScreen`.
 
 # Modules
 %%%
@@ -536,18 +531,14 @@ tag := "arch-gui-modules"
   The root of the library. The body of the executable. Its roots in the test build (`ideil-gui`)
   and in the product (`ideil-gui-product`).
 
-: {api}`IdeilGui.MetalMain`
-
-  The root of `ideil-gui-metal`, the test build on the native view and Metal.
-
 : {api}`IdeilGui.Backend`
 
   The interface that a window implements, and the defaults of the editor font.
 
-: {api}`IdeilGui.Raylib`
+: {api}`IdeilGui.Native`, {api}`IdeilGui.Shot`
 
   The bindings to the native layer, the backend over them, and the driver of the real window for
-  the scripted run.
+  the scripted run. The PNG files of the shots, which PILean's encoder writes.
 
 : {api}`IdeilGui.NativeKeys`, {api}`IdeilGui.NativeView`
 

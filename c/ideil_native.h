@@ -1,10 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic) */
 /* Declarations shared by the native view's files (c/ideil_native_*.m, c/ideil_native_queue.c): the window
- * and view of AppKit that take the place of GLFW's, and the queue that packs their events into the key
- * words of IdeilGui.Keys and the mouse words of IdeilGui.Mouse. Declarations only; each function is
- * documented where it is defined. Modifiers are passed in GLFW's bits (1 Shift, 2 Control, 4 Option,
- * 8 Command), so the packing is the same expression as in c/ideil_gui_keys.c and c/ideil_gui_mbtn.c.
+ * and view of AppKit, and the queue that packs their events into the key words of IdeilGui.Keys and the
+ * mouse words of IdeilGui.Mouse. Declarations only; each function is documented where it is defined.
+ * Modifiers are passed in the bits of GLFW's numbering that the key words use (1 Shift, 2 Control,
+ * 4 Option, 8 Command; IdeilGui.NativeKeys).
  * Points are the view's points from its top-left corner. Times are NSEvent timestamps (seconds of
  * CLOCK_UPTIME_RAW); the queue turns them into the trace clock (CLOCK_MONOTONIC_RAW, ns). Every
  * function belongs to the main thread, except where its definition says otherwise. C: the queue's
@@ -45,7 +45,7 @@ void *ideil_native_view_new(double w, double h);
 int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w, int *h);
 #ifdef __OBJC__
 #import <Cocoa/Cocoa.h>
-/* c/ideil_native_view.m: the view and AppKit's modifiers in GLFW's bits; c/ideil_native_keys.m: its keys. */
+/* c/ideil_native_view.m: the view and AppKit's modifiers in those bits; c/ideil_native_keys.m: its keys. */
 @interface IdeilView : NSView
 - (void)pixels:(uint32_t *)w height:(uint32_t *)h scale:(double *)s;  /* its size in device pixels */
 @end

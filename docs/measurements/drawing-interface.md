@@ -1,7 +1,7 @@
 # One drawing interface: launch and pixels
 
 The GUI's C and Objective-C files draw through one header, `c/ideil_r.h`, implemented once over raylib
-(`c/ideil_r_raylib*.c`). This record compares the build before that interface (commit `924d741b7`) with
+(the files `ideil_r_raylib*.c` of that build). This record compares the build before that interface (commit `924d741b7`) with
 the build that draws through it: the same test executable `ideil-gui`, the same machine, the same
 session. The design is in [`docs/design/pixel-chrome.md`](../design/pixel-chrome.md) ("The native
 drawing interface").

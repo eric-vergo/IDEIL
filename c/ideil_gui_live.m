@@ -2,7 +2,7 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside the window's
  * event poll (ideil_gui_poll_events) on the main thread, and no Lean frame runs. The window reports each
- * new size from that loop (GLFW's callbacks or the native view's hook); ideil_gui_live_frame asks the Lean thread (waiting in
+ * new size from that loop (the native view's hook); ideil_gui_live_frame asks the Lean thread (waiting in
  * ideil_gui_on_main, c/ideil_gui_main.c) for a live frame: `IdeilGui.Loop.liveResize` lays the shown state
  * out at the new size and draws it, its drawing calls run here as jobs, and ideil_gui_present_only presents
  * it without polling, in step with the window's new frame (c/ideil_gui_livelayer.m). Lean objects stay on
@@ -18,8 +18,8 @@
 #include <string.h>
 #include "ideil_r.h"
 int ideil_gui_live_serve(int ms); void ideil_gui_live_register(void (*fn)(void));
-void ideil_gui_live_attach(void (*fn)(void));  /* the window: c/ideil_gui.c or c/ideil_gui_nwin.m */
-void ideil_gui_compose(void);             /* c/ideil_gui.c */
+void ideil_gui_live_attach(void (*fn)(void));  /* the window: c/ideil_gui_nwin.m */
+void ideil_gui_compose(void);             /* c/ideil_gui_frame.c */
 int ideil_gui_in_poll = 0;  /* set by ideil_gui_poll_events around the poll */
 static int g_drawing = 0, g_taken = 0, g_log = -1, g_layered; static double g_t1, g_t2, g_t3;
 static lean_object *g_fn;  /* the Lean closure (IO Unit), called on the Lean thread only */
@@ -45,7 +45,7 @@ void ideil_gui_live_frame(void) {
 int ideil_gui_livelayer_present(void);  /* c/ideil_gui_livelayer.m */
 static int g_swap;  /* IDEIL_GUI_LIVE=swap: live frames swapped as the loop's are (the flicker's control) */
 /* After the window opened (main thread): a live frame after each size or backing-scale change, through
- * the window's hook (c/ideil_gui.c on GLFW, c/ideil_gui_nwin.m on the native view). */
+ * the window's hook (c/ideil_gui_nwin.m). */
 void ideil_gui_live_hook(void) {
   const char *e = getenv("IDEIL_GUI_LIVE");
   if (e && !strcmp(e, "off")) return;  /* off: no live frames (a test baseline) */

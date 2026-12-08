@@ -37,12 +37,14 @@ lists: `LeanTests/Reach/Allow.lean`.
 
 ## Implementation notes
 
-The modules checked are the `.lean` files under `Ideil/` and `IdeilGui/` with `Ideil.lean`,
-`IdeilGui.lean` and the root `*Main.lean` files: both builds' programs and everything a module
-of the tree could import. The packages they import (LeAnTeX, PILean) are checked with
-them, as they are linked with them. Every program root declares `main`, so each is imported in
-an environment of its own, in a child process (`--group`): an imported environment stays mapped
-until its process ends.
+The modules checked are the programs' roots (the `*Main.lean` files at the top and under
+`Ideil/` and `IdeilGui/`: both builds' programs) and every module they import, which is what the
+programs link. The packages they import (LeAnTeX, PILean) are checked with them, as they are
+linked with them. A module that no program imports is not read: its `.olean` is not one that a
+gate's build brings up to date (the `IdeilGui` library's root is no default target), and an old
+one can import a module whose source is gone (an orphaned `.olean`, still on the search path).
+Every program root declares `main`, so each is imported in an environment of its own, in a child
+process (`--group`): an imported environment stays mapped until its process ends.
 -/
 
 open Lean
@@ -62,15 +64,15 @@ partial def leanFilesIn (dir : System.FilePath) : IO (Array String) := do
     else if e.fileName.endsWith ".lean" then out := out.push e.path.toString
   return out.qsort (· < ·)
 
-/-- The groups of modules to import together: every module that is no program root, then each
-root (a file named `…Main.lean`) on its own. -/
+/-- The groups of modules to import together: each program root (a file named `…Main.lean`) on
+its own, with what it imports. -/
 def groups : IO (Array (Array String)) := do
   let mut files := (← leanFilesIn "Ideil") ++ (← leanFilesIn "IdeilGui")
   for e in ← System.FilePath.readDir "." do
     if e.fileName.endsWith ".lean" && e.fileName != "lakefile.lean" then
       files := files.push e.fileName
   let isRoot := fun (f : String) => f.endsWith "Main.lean"
-  return #[files.filter (!isRoot ·)] ++ (files.filter isRoot).map (#[·])
+  return (files.filter isRoot).map (#[·])
 
 /-- The source files without an `.olean`. Whether an `.olean` is current is Lake's to say: the
 gates build every target before they run this. -/
@@ -356,6 +358,14 @@ def selftest : IO UInt32 := do
         says "A.unused is listed" && !says "T.kept" && o.problems.size == 4 do
       IO.println s!"  selftest: the theorems' comparison said {o.problems}"
       ok := false
+    -- the modules read: the programs' roots, each on its own; a library's root (whose `.olean`
+    -- no gate's build brings up to date, and which can import an orphaned `.olean`) is not one
+    let gs ← groups
+    unless gs.all (fun g => g.size == 1 && g.all (·.endsWith "Main.lean")) &&
+        gs.any (· == #["IdeilGui/ProductMain.lean"]) &&
+        !gs.any (fun g => g.contains "IdeilGui.lean" || g.contains "Ideil.lean") do
+      IO.println s!"  selftest: the groups are not the programs' roots: {gs}"
+      ok := false
     -- the C plants: the pseudo-terminal's file with starts appended, and an Objective-C file
     let recorded ← recordLines
     let pty ← IO.FS.readFile ("c" / "ideil_pty.c")
@@ -364,7 +374,13 @@ def selftest : IO UInt32 := do
          ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
          ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected),
          ("plant_font.c", Plants.font, "ideil_gui_raster.o", false, Plants.fontExpected),
-         ("plant_draw.c", Plants.draw, "ideil_gui_pxplay.o", false, Plants.drawExpected)] do
+         ("plant_foreign.c", Plants.foreign, "ideil_gui_pxplay.o", false,
+           Plants.foreignExpected "ideil_gui_pxplay.o"),
+         ("plant_foreign_backend.c", Plants.foreign, "ideil_r_metal.o", false,
+           Plants.foreignExpected "ideil_r_metal.o"),
+         ("plant_draw.c", Plants.draw, "ideil_gui_pxplay.o", false, Plants.drawExpected),
+         ("plant_draw_by_message.m", Plants.drawByMessage, "ideil_gui_live.o", true,
+           Plants.drawByMessageExpected)] do
       match ← compilePlant sysroot dir name src as objc with
       | .error e =>
         IO.println s!"  selftest: {name} does not compile: {e}"
@@ -375,14 +391,14 @@ def selftest : IO UInt32 := do
           unless ps.any fun p => (p.splitOn want).length > 1 do
             IO.println s!"  selftest: the C plant `{want}` passed"
             ok := false
-    -- the control: the drawing plant read as the backend's own object is not a drawing report
-    match ← compilePlant sysroot dir "control_draw.c" Plants.draw "ideil_r_raylib.o" false with
+    -- the control: the Metal plant read as the backend's own object is not a drawing report
+    match ← compilePlant sysroot dir "control_draw.c" Plants.draw "ideil_r_metal.o" false with
     | .error e =>
       IO.println s!"  selftest: control_draw.c does not compile: {e}"
       ok := false
     | .ok o =>
       let ps := Objects.problems { objs := #[o], unread := #[] } recorded cSites cStrings
-      if ps.any fun p => (p.splitOn "a drawing function").length > 1 then
+      if ps.any fun p => (p.splitOn "a Metal symbol").length > 1 then
         IO.println s!"  selftest: the backend's own drawing was reported: {ps}"
         ok := false
   finally
@@ -390,7 +406,8 @@ def selftest : IO UInt32 := do
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
     {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length +
-      Plants.fontExpected.length + Plants.drawExpected.length} C plants)"
+      Plants.fontExpected.length + 2 * (Plants.foreignExpected "").length +
+      Plants.drawExpected.length + Plants.drawByMessageExpected.length} C plants)"
   return if ok then 0 else 1
 
 /-- `try FILE`: compiles the Lean file as a module of its own against the built tree, treats it as

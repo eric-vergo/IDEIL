@@ -1,10 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The frame's end and its timestamps. ideil_gui_end_frame is raylib's EndDrawing taken apart: the flush
+ * The frame's end and its timestamps. ideil_gui_end_frame is the flush
  * and the present of c/ideil_r.h and the wait to the display's pace (c/ideil_gui_pace.c); the event poll is not here but at
  * the start of the loop's next step (ideil_gui_poll_events). The steps are stamped: with IDEIL_GUI_TRACE=1
- * it prints `ftc` per frame, the window's input stamps the frame's first input (the GLFW callbacks,
- * chained in c/ideil_gui_keys.c, or the native view's queue), each scroll event prints `fwh` (format:
+ * it prints `ftc` per frame, the window's input stamps the frame's first input (the native view's queue),
+ * each scroll event prints `fwh` (format:
  * IdeilGui/FrameTrace.lean, reader scripts/trace-stats.py). Times are CLOCK_MONOTONIC_RAW in ns, the clock of Lean's IO.monoNanosNow.
  * Main thread only (callbacks run inside the poll). C: plain counters and stderr. */
 #ifdef __APPLE__
@@ -29,7 +29,7 @@ void ideil_gui_stamp_input(int wheel) {
   if (!g_n) g_first = ideil_gui_now_ns();
   g_n++; if (wheel) g_nw++;
 }
-/* A scroll callback's raw offsets (lines for a notch, GLFW's 0.1 x points for precise deltas). */
+/* A scroll event's raw offsets (lines for a notch, 0.1 x points for precise deltas). */
 void ideil_gui_trace_wheel(double dx, double dy) {
   if (!ideil_gui_trace_on()) return;
   ideil_gui_stamp_input(1);
@@ -49,7 +49,7 @@ void ideil_gui_trace_clock(void) {
   if (ideil_gui_trace_on()) fprintf(stderr, "ft-clock v=1 src=c t=%llu\n", (unsigned long long)ideil_gui_now_ns());
 }
 /* The native view's arrival stamps (c/ideil_native_queue.c): `n` events (`nw` scroll events) since its last
- * drain, the first at `first`, added as the GLFW callbacks' are (tracing only). */
+ * drain, the first at `first` (tracing only). */
 void ideil_gui_stamp_add(uint64_t first, unsigned n, unsigned nw) {
   if (!ideil_gui_trace_on() || !n) return;
   if (!g_n || first < g_first) g_first = first;

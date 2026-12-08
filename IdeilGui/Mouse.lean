@@ -7,14 +7,14 @@ import Ideil.Term.Input
 /-!
 # Native mouse events as editor events
 
-`c/ideil_gui_input.c` (`ideil_gui_mouse`, fed in order by the GLFW hooks of `c/ideil_gui_mbtn.c`)
-packs each mouse event into three `UInt32`s:
+The native view's queue (`c/ideil_native_queue.c`, drained in order by `ideil_gui_mouse` of
+`c/ideil_gui_ninput.m`) packs each mouse event into three `UInt32`s:
 - `hdr`, with these bits:
   - bits 0-2, the kind. The kinds are 0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5
     pointer moved, 6 wheel left and 7 wheel right. Kinds 6 and 7 come from the x-offset of the
     wheel. Kind 5 is delivered as `.drag` with button `.none`, the motion event of the reducer,
     unless a button drag is in the same batch.
-  - bits 3-4, the button (raylib numbering: 0 left, 1 right, 2 middle, 3 none);
+  - bits 3-4, the button (0 left, 1 right, 2 middle, 3 none);
   - bit 5 Shift, bit 6 Ctrl or Cmd, bit 7 Alt (Option);
   - bits 8-23, the size of a wheel event in hundredths of a step;
   - bit 24 on a kind-5 word: the pointer is outside the window after the window moved
@@ -40,10 +40,10 @@ open Ideil.Term
 def kindOf : UInt32 → Option MouseKind
   | 0 => some .press | 1 => some .release | 2 => some .drag
   | 3 => some .wheelUp | 4 => some .wheelDown | 5 => some .drag
-  | 6 => some .wheelLeft | 7 => some .wheelRight  -- GLFW's x-offset
+  | 6 => some .wheelLeft | 7 => some .wheelRight  -- the scroll event's x-offset
   | _ => none
 
-/-- The button of the bits 3-4 of a header (raylib numbering). -/
+/-- The button of the bits 3-4 of a header (0 left, 1 right, 2 middle). -/
 def buttonOf : UInt32 → MouseButton
   | 0 => .left | 1 => .right | 2 => .middle | _ => .none
 
@@ -56,10 +56,10 @@ def pairedAt (words : Array UInt32) (i : Nat) : Bool :=
   i > 0 && (h &&& 7 == 6 || h &&& 7 == 7) && h &&& pairBit != 0 &&
     (words[3 * (i - 1)]! &&& 7 == 3 || words[3 * (i - 1)]! &&& 7 == 4)
 
-/-- The size that the `hund` of `c/ideil_gui_mbtn.c` packs into bits 8-23 for a scroll offset `v` (a
-model read off that C expression). It is `|v|` in hundredths of a step, rounded, at most 65535. It
-is 0 for NaN (no step). Thus a NaN delta from the system scrolls nothing, and is never converted to
-an integer. -/
+/-- The size that the `hund` of `c/ideil_gui_words.c` packs into bits 8-23 for a scroll offset `v`
+(a model read off that C expression). It is `|v|` in hundredths of a step, rounded, at most
+65535. It is 0 for NaN (no step). Thus a NaN delta from the system scrolls nothing, and is never
+converted to an integer. -/
 def wheelHund (v : Float) : UInt32 :=
   if v.isNaN then 0
   else
@@ -99,7 +99,7 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
   return out
 
 /-- Bit 24 of a motion word (kind 5): the window moved or changed size under a still pointer, which
-is now outside its content (`c/ideil_gui_input.c`). The word carries no position. -/
+is now outside its content (`c/ideil_gui_ninput.m`). The word carries no position. -/
 def leftBit : UInt32 := 0x1000000
 
 /-- The words without `leftBit` events, and if one came. -/

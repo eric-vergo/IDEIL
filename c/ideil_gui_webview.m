@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Web tabs: one WKWebView per tab id, in a host view (c/ideil_gui_webview3.m) placed in the editor window's
- * content view above the GL view (show: a frame in window points, top-left origin; hide: hidden); detached
+ * content view above the native view (show: a frame in window points, top-left origin; hide: hidden); detached
  * tabs live in their own window (c/ideil_gui_webview2.m). Events "kind\tid\targ" for Lean (queued by
  * ideil_webview_push, c/ideil_gui_webq.c; drained by ideil_gui_webview_poll each frame): nav / done / fail <url>,
  * title <t>, jump <url> (lean: / ideil: links), open <url>, hist <bf> (the navigation delegate,
@@ -31,7 +31,7 @@ WKWebView *ideil_webview_make(long i, NSString *u) {  /* main thread: tab i's vi
   NSView *o = ideil_webview_host(i);  /* the view lives in its host for good (moved by show / detach) */
   v = [[WKWebView alloc] initWithFrame:o.bounds configuration:c]; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   v.navigationDelegate = ideil_webview_delegate(); v.UIDelegate = ideil_webview_delegate(); [o addSubview:v]; g_views[@(i)] = v; ideil_webview_load(v, u); return v; }
-static void unfocus(WKWebView *v) {  /* the keys go back to raylib */
+static void unfocus(WKWebView *v) {  /* the keys go back to the editor's view */
   NSWindow *w = v.window; NSResponder *f = w.firstResponder;
   if ([f isKindOfClass:NSView.class] && [(NSView *)f isDescendantOf:v]) [w makeFirstResponder:w.contentView]; }
 /* Show tab i (made on first use) docked in the editor window at (x, y, w, h) window points. */

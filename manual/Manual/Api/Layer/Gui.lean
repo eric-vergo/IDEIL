@@ -17,14 +17,15 @@ import Manual.Api.IdeilGui.LowerText
 import Manual.Api.IdeilGui.MaskStore
 import Manual.Api.IdeilGui.Menu
 import Manual.Api.IdeilGui.Mouse
+import Manual.Api.IdeilGui.Native
 import Manual.Api.IdeilGui.NativeKeys
 import Manual.Api.IdeilGui.NativeView
 import Manual.Api.IdeilGui.Palette
 import Manual.Api.IdeilGui.Prim
 import Manual.Api.IdeilGui.Probe
-import Manual.Api.IdeilGui.Raylib
 import Manual.Api.IdeilGui.Render
 import Manual.Api.IdeilGui.Script
+import Manual.Api.IdeilGui.Shot
 import Manual.Api.IdeilGui.Stub
 import Manual.Api.IdeilGui.TexCmd
 import Manual.Api.IdeilGui.WebSync
@@ -58,15 +59,16 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The texture stores
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
 * {ref "api-IdeilGui.Mouse"}[`IdeilGui.Mouse`] — Native mouse events as editor events
+* {ref "api-IdeilGui.Native"}[`IdeilGui.Native`] — The native backend
 * {ref "api-IdeilGui.NativeKeys"}[`IdeilGui.NativeKeys`] — The key codes of the native view
 * {ref "api-IdeilGui.NativeView"}[`IdeilGui.NativeView`] — The native view
 * {ref "api-IdeilGui.Palette"}[`IdeilGui.Palette`] — The GUI's palette from the theme
 * {ref "api-IdeilGui.Prim"}[`IdeilGui.Prim`] — The drawing primitives of a frame
 * {ref "api-IdeilGui.Probe"}[`IdeilGui.Probe`] — Scripted GUI assertions: what `expect` and `probe`
   read
-* {ref "api-IdeilGui.Raylib"}[`IdeilGui.Raylib`] — The raylib backend
 * {ref "api-IdeilGui.Render"}[`IdeilGui.Render`] — A screen as backend calls
 * {ref "api-IdeilGui.Script"}[`IdeilGui.Script`] — Scripted GUI runs
+* {ref "api-IdeilGui.Shot"}[`IdeilGui.Shot`] — Shots as PNG files
 * {ref "api-IdeilGui.Stub"}[`IdeilGui.Stub`] — The recording backend
 * {ref "api-IdeilGui.TexCmd"}[`IdeilGui.TexCmd`] — Texture commands
 * {ref "api-IdeilGui.WebSync"}[`IdeilGui.WebSync`] — Web tabs as native views
@@ -98,6 +100,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 
 {include 1 Manual.Api.IdeilGui.Mouse}
 
+{include 1 Manual.Api.IdeilGui.Native}
+
 {include 1 Manual.Api.IdeilGui.NativeKeys}
 
 {include 1 Manual.Api.IdeilGui.NativeView}
@@ -108,11 +112,11 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 
 {include 1 Manual.Api.IdeilGui.Probe}
 
-{include 1 Manual.Api.IdeilGui.Raylib}
-
 {include 1 Manual.Api.IdeilGui.Render}
 
 {include 1 Manual.Api.IdeilGui.Script}
+
+{include 1 Manual.Api.IdeilGui.Shot}
 
 {include 1 Manual.Api.IdeilGui.Stub}
 

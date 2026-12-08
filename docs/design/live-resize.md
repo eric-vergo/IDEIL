@@ -7,12 +7,11 @@ and the frame is presented in the same Core Animation transaction as the window'
 content shown always matches the window. A recorder of the display and a measure of the recorded frames
 check this on real drags.
 
-Where it lives: `c/ideil_gui_live.m` (the hook and the hand-off to the Lean thread), `c/ideil_gui.c`
-(the hook in GLFW's size callbacks; `c/ideil_gui_nwin.m` on the native view), `c/ideil_gui_livelayer.m` (the live layer), `c/ideil_gui_main.c` (the main-thread job slots),
-`c/ideil_gui_idle.m` (the idle wait, which serves live frames too), `c/ideil_gui_titlebar.m` (the title
-row's press monitor), `c/ideil_r_raylib_sdf.c` (the render batch, `ideil_r_init`), `c/ideil_r_raylib_surf.c`
-(the live frame's copy into a surface; `c/ideil_r_metal_read.m` on Metal), `c/ideil_gui_runq.c` (the queue of cell
-runs), `IdeilGui/Loop.lean` (`liveResize`, `liveShown`, `liveAfter`), `IdeilGui/Raylib.lean` (the
+Where it lives: `c/ideil_gui_live.m` (the hook and the hand-off to the Lean thread),
+`c/ideil_gui_nwin.m` (the hook on the native view's resize), `c/ideil_gui_livelayer.m` (the live layer),
+`c/ideil_gui_main.c` (the main-thread job slots), `c/ideil_gui_idle.m` (the idle wait, which serves live
+frames too), `c/ideil_gui_titlebar.m` (the title row's press monitor), `c/ideil_r_metal_read.m` (the
+live frame's copy into a surface), `c/ideil_gui_runq.c` (the queue of cell runs), `IdeilGui/Loop.lean` (`liveResize`, `liveShown`, `liveAfter`), `IdeilGui/Native.lean` (the
 backend's live hook), `Ideil/Term/Screen.lean` (`Screen.set`), and the instrument:
 `scripts/mac-drive.sh` (`edgedrag`), `tests/tools/wincap/` (the recorder), `tests/gui/flicker_run.sh`,
 `tests/gui/flicker_measure.py`, `tests/gui/flicker_check.sh`.
@@ -43,31 +42,27 @@ window's frame view returns itself from `hitTest:` at the press, the press is in
 and is passed on unchanged, and AppKit resizes with all its own behaviour (the minimum size, 640 × 420
 points; the opposite edge fixed; Option for a symmetric resize; a double click on an edge). The margin is
 AppKit's, not a constant of IDEiL's, so it follows the system's; in full screen the monitor does nothing.
-Nothing else in the app moves the window: the GL view's `mouseDownCanMoveWindow` is NO and
+Nothing else in the app moves the window: the native view's `mouseDownCanMoveWindow` is NO and
 `movableByWindowBackground` is off. The title row's controls are the Lean side's `PxTitle.noDrag`
 rectangles. `IDEIL_GUI_LIVE_LOG=1` logs each decision (`title press <x> <y> margin|control|double|drag`).
 
 ### A live frame for every size
 
-GLFW's window delegate reports every size AppKit sets during its live-resize loop, calling the
-framebuffer-size callback and then the window-size callback; a display with another scale calls the
-content-scale callback. `glfwSetWindowSizeCallback` and `glfwSetWindowContentScaleCallback` return the
-previous callback, so the hook (`ideil_gui_live_attach` in `c/ideil_gui.c`, called by
-`c/ideil_gui_live.m`) chains after raylib's, which keeps raylib's own bookkeeping and has the new size
-when the hook runs. On the native view (`ideil-gui-metal`) the same frame is the view's resized hook
-(`ideil_native_set_resized`, `c/ideil_gui_nwin.m`), called after each `setFrameSize:` and each change
-of backing scale, inside the same poll; the Metal backend's window texture follows the view's new
-pixel size at the frame's start, and the live layer's copy reads that texture
-(`docs/design/native-view.md`).
+The native view calls one hook after each size AppKit sets during its live-resize loop
+(`setFrameSize:`) and after each change of backing scale (a display with another scale): the view's
+resized hook (`ideil_native_set_resized`), which `ideil_gui_live_attach` in `c/ideil_gui_nwin.m` sets
+to the live frame (`c/ideil_gui_live.m`). The view has its new size when the hook runs; the Metal
+backend's window texture follows the view's new pixel size at the frame's start, and the live layer's
+copy reads that texture (`docs/design/native-view.md`).
 
 **The Lean thread draws it.** The callback runs on the main thread inside the event poll, a job the Lean
 thread is waiting for in `ideil_gui_on_main`. Calling Lean from the main thread would put the Lean
 thread's objects on another thread. Instead the main thread sets a request and waits
 (`ideil_gui_live_serve`); the Lean thread, waiting in `ideil_gui_on_main`, takes it and runs the closure
-the backend stored (`Backend.setLiveHook` → `IdeilGui.liveResize`). Its raylib calls come back to the main
-thread through a second job slot, which the main thread runs from inside the callback, and the closure
-returns. Lean objects stay on the Lean thread and raylib calls on the main thread, as everywhere else.
-The poll's own frame has already been swapped, so the GL state is between frames. A nested resize during
+the backend stored (`Backend.setLiveHook` → `IdeilGui.liveResize`). Its drawing calls come back to the
+main thread through a second job slot, which the main thread runs from inside the hook, and the closure
+returns. Lean objects stay on the Lean thread and drawing calls on the main thread, as everywhere else.
+The poll's own frame has already been presented, so the backend's state is between frames. A nested resize during
 a live frame is ignored, and the request times out after 100 ms as a guard.
 
 **What a live frame does.** It polls nothing, reads no input (a queued key stays queued), and runs no
@@ -88,13 +83,13 @@ system's own animation, whose last snapshot is then the frame drawn for the full
 
 ### Presenting a live frame in the resize transaction
 
-A swap of the GL view's surface is shown by the window server when it is swapped, while the window's new
+A present of the view's Metal layer is shown by the window server on its own, while the window's new
 frame is shown with AppKit's Core Animation transaction for the resize, one or more refreshes later. A
-live frame is therefore not swapped. It is composed as before into the default framebuffer, copied (one
-blit, rows flipped) into a texture backed by an IOSurface, the GPU is waited for (`glFinish`; the
-drawing interface's `ideil_r_readback_surface`, `c/ideil_r_raylib_surf.c`, whose texture and framebuffer
-are deleted after the copy), and the surface is set as the contents of a layer inserted at the bottom of the GL view's layer: above the GL
-surface, below the web views' layers, with implicit animations off, `contentsGravity` top-left and
+live frame is therefore not presented. It is composed as every frame is into the window's texture,
+drawn (one quad, alpha 1) into a texture backed by an IOSurface, the GPU is waited for (the drawing
+interface's `ideil_r_readback_surface`, `c/ideil_r_metal_read.m`), and the surface is set as the
+contents of a layer inserted at the bottom of the view's layer: above the view's own contents, below the
+web views' layers, with implicit animations off, `contentsGravity` top-left and
 `masksToBounds` (`c/ideil_gui_livelayer.m`). The property change joins the implicit transaction AppKit
 commits with the window's new geometry, so the window server shows the frame and the size together, and
 the web views, which AppKit resizes in the same transaction, agree with the content around them. If a
@@ -107,27 +102,24 @@ window size. So each live frame gets a new surface of its size that is never dra
 its reference two frames later, and the window server keeps its own while it needs it. No surface is kept
 between drags.
 
-**Alpha.** raylib blends the alpha channel too, so the composed frame's alpha is below 1 at anti-aliased
-edges, and layer contents are composited as premultiplied over what lies below them. After the copy the
-surface's alpha is set to 1 (a colour-masked clear), so text is drawn with the same weight in the layer
-as in an ordinary frame.
+**Alpha.** The drawing interface blends the alpha channel too, so the composed frame's alpha is below 1
+at anti-aliased edges, and layer contents are composited as premultiplied over what lies below them. The
+copy into the surface writes alpha 1 (the opaque pipeline), so text is drawn with the same weight in the
+layer as in an ordinary frame.
 
-**After the drag.** The loop's first swapped frame after the resize is followed 50 ms later by the
+**After the drag.** The loop's first presented frame after the resize is followed 50 ms later by the
 layer's removal, unless a live frame came since (`ideil_gui_livelayer_swapped`, called after the loop's
-swap in `c/ideil_gui_trace.c`; logged as `live layer dropped`). At rest the layer holds no image.
-`IDEIL_GUI_LIVE=swap` swaps live frames instead (the measure's control), and `IDEIL_GUI_LIVE=off` installs
-no hook.
+present in `c/ideil_gui_trace.c`; logged as `live layer dropped`). At rest the layer holds no image.
+`IDEIL_GUI_LIVE=swap` presents live frames through the drawable instead (the measure's control), and
+`IDEIL_GUI_LIVE=off` installs no hook.
 
 ### A live frame inside one refresh
 
 Three parts of the frame's cost are designed for this:
 
-- **The render batch** (`c/ideil_r_raylib_sdf.c`, `ideil_r_init`): each rounded shape and each clip
-  flushes raylib's batch.
-  At start-up rlgl is given a batch of 16 vertex buffers of 4,096 quads used in turn
-  (`rlLoadRenderBatch`, `rlSetRenderBatchActive`, public rlgl API; freed before the window closes), so a
-  flush never refills the buffer the previous flush handed to the GPU. `IDEIL_GUI_BATCH=<n>` sets the
-  count (1: raylib's own). The cost is about 11 MB of memory and as much on the GPU.
+- **One vertex buffer a flush** (`c/ideil_r_metal_enc.m`): every primitive of the frame, rounded
+  shapes and clips among them, is recorded into one array, which the flush copies into one new vertex
+  buffer and encodes as one command buffer, so a clip or a box never flushes on its own.
 - **Cell writes in place** (`Screen.set`): the row is taken out of the grid, and the grid out of the
   screen, before each write, so a row filled cell by cell is written in place in linear time rather than
   copied on every write.
@@ -204,24 +196,28 @@ records; the measure reports; the pass bar (no affected frame) is applied by `fl
 ## Alternatives considered
 
 - **Calling the Lean closure on the main thread**: Lean objects across threads; the hand-off makes it
-  unnecessary. **`NSWindowDidResizeNotification` as the hook**: its order against GLFW's delegate, which
-  updates raylib's sizes, is not specified; the chained callbacks are ordered.
+  unnecessary. **`NSWindowDidResizeNotification` as the hook**: it comes after the view's own size
+  change, whose hook is ordered with the resize.
 - **Redrawing the last frame unscaled** as a fallback: not needed.
 - **Drawing from the window-refresh callback, from AppKit's display pass**: no stretched frames, but
   about every other frame on screen showed the window without its content (45 % of frames lost).
-- **Waiting for the GPU around the swap** (`glFinish` before and after): no change.
-- **Top-left gravity on the GL view's own layer**: no frame scaled, but frames drawn for the next size
-  were shown cropped into the old window.
+- **Waiting for the GPU around the swap** (OpenGL's `glFinish` before and after, measured on an OpenGL
+  surface): no change.
+- **Top-left gravity on the view's own layer** (measured on the OpenGL surface): no frame scaled, but
+  frames drawn for the next size were shown cropped into the old window.
 - **Three or six surfaces in turn** instead of a new one per frame: a surface still on its way to the
   screen was drawn again (41 to 105 affected frames in 12 drags with three; with six, none on a quiet
   machine and 3 in 18 drags at load 16).
-- **`glFlush` instead of `glFinish`**, **`[CATransaction flush]` after setting the contents** (commits
-  ahead of AppKit's geometry), **`preservesContentDuringLiveResize = NO`**, **a redraw policy of Never
+- **`glFlush` instead of `glFinish`** (OpenGL), **`[CATransaction flush]` after setting the contents**
+  (commits ahead of AppKit's geometry), **`preservesContentDuringLiveResize = NO`**, **a redraw policy of Never
   during the drag**, **pinning the live layer's autoresizing mask**: no gain or worse.
-- **An IOSurface format without alpha**, or a separate alpha blend function in raylib (touches every draw
-  call), instead of setting alpha to 1 after the copy.
-- **Rendering with Metal**, or patching or vendoring GLFW: not taken; everything is done from the
-  application's side on the view and layer GLFW creates.
+- **An IOSurface format without alpha**, or a separate alpha blend function (touches every draw call),
+  instead of writing alpha 1 in the copy.
+- **Presenting the drawable in the resize transaction** (`presentsWithTransaction` on the Metal layer
+  during a live resize, with the drawable sized on `viewWillStartLiveResize`): it would drop the copy
+  into a surface (about 1 ms a live frame) and the live layer. Not taken: the live layer is what the
+  flicker instrument measured with no affected frame on Metal (below), and the live frames are within
+  the refresh without it (M1, below).
 - **Lowering the work during a drag** (skipping panes or the web tab): with the batch, the in-place cell
   writes and the run queue a full live frame fits the refresh, so nothing degrades.
 - **Recording the window's surface** (the single-window filter, `screencapture -l` in a loop): it shows
@@ -235,8 +231,9 @@ Where a figure below names no machine or no date, it was not recorded.
 
 The full tables are in `docs/measurements/live-resize-flicker.md`.
 
-**The display, real drags** (a 5120 × 2880-pixel display shown as 2560 × 1440 points at 2×, 60 Hz; the
-product bundle built by `scripts/bundle-app.sh`; real drags through `edgedrag`, recorded with `wincap` at
+**The display, real drags, on an OpenGL surface** (the same live layer, filled by an OpenGL blit; a
+5120 × 2880-pixel display shown as 2560 × 1440 points at 2×, 60 Hz; the product bundle built by
+`scripts/bundle-app.sh`; real drags through `edgedrag`, recorded with `wincap` at
 every refresh and measured by `flicker_measure.py`; 15 November 2026, load average 5 to 12):
 
 | Set | Drags affected | Frames affected |
@@ -257,7 +254,7 @@ counted apart. `flicker_check.sh` on the same bundle: 25 drags, 2,187 frames, 0 
 drags affected. Without the alpha set to 1, 10 of 12 drags had 4 to 6 weight-shift frames (mean
 difference over edge pixels 6.3 levels of 255); with it, none in 12 (0.0).
 
-**Resources.** Over 100 drags back to back (9,080 live frames as layer contents, 101 layer drops): resident
+**Resources** (on the OpenGL surface). Over 100 drags back to back (9,080 live frames as layer contents, 101 layer drops): resident
 memory 253 MB at launch and 227 MB after drag 50, after drag 100 and 60 s later; the process's IOSurface
 regions 51 to 64 MB (78 MB at launch); open files 58 throughout; at rest 0.07 s of CPU in 20 s. The copy,
 the wait for the GPU and the new surface cost 1.1 ms a live frame (0.5 ms with reused surfaces), inside a
@@ -266,8 +263,23 @@ itself costly the resize slows: in the theme designer (18 ms frames, 45 to 48 a 
 near the display's size (15 to 16 ms, 53 to 59 a second), of which the composition of the stored drawing
 operations takes 11 to 12 and 9 to 10 ms.
 
-**The frame's parts** (`IDEIL_GUI_LIVE_LOG=1`, a 1000 × 800-point window, `IDEIL_GUI_BATCH` varied):
-compose and
+**The native view and Metal, real drags** (`flicker_check.sh` on the GUI, 2 December 2026, the built-in
+display at 2560 × 1440 points, 2×): 25 drags, 2,191 frames, 0 affected; the control 2 of 2 drags
+affected (`live-resize-flicker.md`, "The Metal backend").
+
+**The live frames' rate (M1)** (`scripts/parity.sh`, the resize scenarios of
+`tests/parity/ideil/feel.sh`: a hidden window shrunk by `anim` steps 8 ms apart, at 1 pixel a point;
+M2 Ultra, 2 December 2026, load averages 4 to 9). The hook's steps are on a grid of absolute times
+(`c/ideil_gui_inject3.m`), so a live frame's own time is not added to the next gap; then each step
+gives one live frame, and the rate is the steps' rate: 125.4 to 126.0 live frames a second on the
+native view and Metal, with the caret at column 5 and at column 200, every interval within one
+refresh. The live frame takes 4.3 to 6.4 ms (median; `IDEIL_GUI_LIVE_LOG=1`), of which 0.1 to 0.2 ms
+are the composition and flush and 0.9 to 1.1 ms the copy into the surface. With steps 2 ms apart (as
+fast as frames can come) Metal gives 134 to 154 live frames a second, the same app on the OpenGL
+surface 109 to 127.
+
+**The frame's parts on the OpenGL surface** (`IDEIL_GUI_LIVE_LOG=1`, a 1000 × 800-point window, the
+number of rlgl's batch buffers varied): compose and
 flush 1.6 to 1.8 ms with 16 batch buffers, 4.2 ms with 4, 9.0 to 9.4 ms with one; the live frame's layout
 with two groups, a web tab and the panel at 2240 × 1115 points 1.4 ms with the in-place cell writes
 (14.5 to 14.9 ms when each write copied its row); about ten hand-offs a live frame with the run queue
@@ -302,8 +314,8 @@ the display.
 - The in-process checks do not exercise the window server's routing of a physical press at the edge or a
   physical title-row drag (the window server follows the real pointer); the `edgedrag` recordings do the
   former, and Option-drag and a double click on an edge are left to AppKit and not measured.
-- Moving the window to a display with another backing scale goes through the content-scale callback,
-  the same path; it is not exercised by a test.
+- Moving the window to a display with another backing scale goes through the view's backing-scale
+  change, the same hook; it is not exercised by a test.
 - Where a live frame takes longer than a refresh (the theme designer, a window near the display's size)
   the window follows the pointer at a lower rate; the composition of the stored drawing operations is
   most of that frame.

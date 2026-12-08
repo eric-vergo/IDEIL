@@ -139,7 +139,7 @@ def run (check : Check) : IO Unit := do
     zr.dpiRef.set 200
     check "gui: a HiDPI display reports doubled cell pixels"
         (cellOf (← zb.fontMetrics) == (24, 50)) s!"{cellOf (← zb.fontMetrics)}"
-    -- the raylib backend's cell width from CoreText's numbers of the editor font (Menlo, SF Mono):
+    -- the native backend's cell width from CoreText's numbers of the editor font (Menlo, SF Mono):
     -- the grid of the goldens and of every zoom step; a zero number gives 0.6 em
     let menlo := [(12, 700), (13, 750), (17, 1000), (24, 1400), (26, 1500), (52, 3100), (80, 4800)]
     let sfMono := [(12, 700), (13, 750), (17, 1000), (24, 1400), (26, 1600), (52, 3200), (80, 4900)]
@@ -181,7 +181,7 @@ def run (check : Check) : IO Unit := do
     let hypRow := (render sh.st 100 20).rowText (iy + 3)
     check "pointer: arrow over a hypothesis row" (log.contains "cursor-shape default" &&
       (hypRow.splitOn "hp : p").length == 2) s!"{log.filter (·.startsWith "cursor-shape")} {hypRow}"
-    -- 9. raylib motion (kind 5) decodes to `.drag`/`.none`; dropped beside a button
+    -- 9. a motion word (kind 5) decodes to `.drag`/`.none`; dropped beside a button
     -- drag; one event per new cell; a motion then a tick 600 ms later asks for the hover
     let cw := 10
     let ch := 20
@@ -522,7 +522,7 @@ def run (check : Check) : IO Unit := do
     check "label: progress tag L42" (EngineBridge.progressTagOf (some 41) false == " L42" &&
       EngineBridge.progressTagOf (some 41) true == "" && EngineBridge.progressTagOf none false ==
       "") ""
-    -- 18. Ctrl-Shift-F (raylib key F with Ctrl and Shift) opens the Find in Files box, drawn
+    -- 18. Ctrl-Shift-F (key F with Ctrl and Shift) opens the Find in Files box, drawn
     -- by the stub with its title
     let fevs := Keys.decodeEvents #[70 ||| Keys.ctrlBit ||| Keys.shiftBit]
     let trF := ← Stub.new 100 30
@@ -560,7 +560,7 @@ def run (check : Check) : IO Unit := do
     check "pointing hand over a goal span" (shapeAt es ex ey == .pointingHand &&
       shapeAt es (el.infoview.x + 3) ey == .default) ""
     -- 20. the lightbulb `✦` in the marker cell of the cursor line (drawn by the stub), and
-    -- Ctrl-. (raylib KEY_PERIOD with Ctrl; Cmd-. arrives the same way) opens the Quick Fix pick
+    -- Ctrl-. (key 46, the period, with Ctrl; Cmd-. arrives the same way) opens the Quick Fix pick
     let tca : UICodeAction := { title := "Try this: exact Nat.add_comm a b", edits :=
       #[{ start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "exact Nat.add_comm a b" }] }
     let cs0 := { stateOf "theorem t : True := by\n  exact?\n" 100 30 with isGui := true }.initTheme

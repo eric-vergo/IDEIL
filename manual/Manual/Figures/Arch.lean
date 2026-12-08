@@ -464,7 +464,7 @@ def framePicture : Pic :=
     ("IdeilGui.plan", #["diff with the last frame:", "changed runs only,", "layers sent whole"]),
     ("Op calls", ops.map (·.1)),
     ("IdeilGui.frame", #["the backend's calls,", "then end of frame"]),
-    ("C layer", #["raylib and Cocoa", "draw them"])]
+    ("C layer", #["Metal and Cocoa", "draw them"])]
   let w : Float := 118
   let gap : Float := 26
   let h : Float := 40 + (ops.size.toFloat) * 14

@@ -17,7 +17,7 @@ keys, mouse events, menu choices and documents. These modules use the interface:
 * `IdeilGui.Render` changes a `Screen` (or the change from the last one) into calls on a
   `Backend`;
 * `IdeilGui.Loop` drives one frame after another;
-* `IdeilGui.Raylib` is the macOS window;
+* `IdeilGui.Native` is the macOS window;
 * `IdeilGui.Stub` records each call as a log line for the tests.
 
 The default of a field is what a backend without that feature does. Examples are no clipboard, no
@@ -76,8 +76,8 @@ structure Backend where
   /-- Shows the cursor at (col, row) in this frame. If the frame does not call it, the cursor is
   hidden. -/
   drawCursor : (col row : Nat) → IO Unit
-  /-- Finishes the frame and presents it. With raylib, it swaps, then waits until one refresh
-  interval of the display of the window passed after the previous frame. -/
+  /-- Finishes the frame and presents it. The native backend then waits until one refresh interval
+  of the display of the window passed after the previous frame. -/
   endFrame : IO Unit
   /-- Keys after the last call, in the `Key` vocabulary of the terminal UI. -/
   pollEvents : IO (Array Key)
@@ -117,11 +117,11 @@ structure Backend where
   buildMenu : Array String → IO Unit := fun _ => pure ()
   /-- The ids (`IdeilGui.Menu.flat` indices) of the menu items chosen after the last call. -/
   pollMenu : IO (Array Nat) := pure #[]
-  /-- `false` lets the loop skip a frame in which nothing changed (raylib). The stub and a running
-  script say `true`, so each tick is a frame. -/
+  /-- `false` lets the loop skip a frame in which nothing changed (the native backend). The stub
+  and a running script say `true`, so each tick is a frame. -/
   frameWanted : IO Bool := pure true
-  /-- Rasterizes the glyphs of the editor for these code points before their first draw (raylib).
-  The stub has no glyphs. -/
+  /-- Rasterizes the glyphs of the editor for these code points before their first draw (the
+  native backend). The stub has no glyphs. -/
   warmGlyphs : String → IO Unit := fun _ => pure ()
   /-- Waits at most `ms` for input, and does not consume it. The result is `true` when some came
   (the `gatherInput` of the next step takes it). -/
@@ -141,7 +141,7 @@ structure Backend where
   result is the chosen path, or `none` when canceled. -/
   pickPath : (folder : Bool) → (startDir : String) → IO (Option String) := fun _ _ => pure none
   /-- True if native dialogs exist. With `false`, IDEiL uses the path prompt of the reducer instead
-  (raylib with `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
+  (the native backend with `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
   hasDialogs : IO Bool := pure false
   /-- The paths of the documents sent to the running app after the last call. They come from
   `open -a`, or a drop on the Dock or the Finder (the open-documents Apple Event). -/
@@ -188,7 +188,7 @@ structure Backend where
   pixelChrome : Bool := false
   /-- Forget the stored chrome ops. -/
   chromeClear : IO Unit := pure ()
-  /--  The op store as the chrome sent after the last `chromeClear` left it (the raylib backend's
+  /--  The op store as the chrome sent after the last `chromeClear` left it (the native backend's
   `IdeilGui.Lower.Store`). It has its entries, its pool bytes and the ops that it dropped because it
   had no room. The default is none. -/
   chromeStats : IO (Nat × Nat × Nat) := pure (0, 0, 0)
@@ -238,7 +238,8 @@ structure Backend where
   (no motion event comes then). A read clears it. The hover point is dropped. -/
   pointerLeft : IO Bool := pure false
   /-- A `Color` with `alpha` as `0xRRGGBBAA` (`fg`: a text color, else a fill, for `.default`). It
-  is in `IO` because raylib resolves `default` and the 16 colors through the palette of the theme.
+  is in `IO` because the native backend resolves `default` and the 16 colors through the palette
+  of the theme.
   -/
   resolveColor : (c : Color) → (alpha : Nat) → (fg : Bool) → IO UInt32 := fun c a _ =>
     pure <| match c with
@@ -358,7 +359,7 @@ def lineHeightPt (pt : Nat) : Nat := (pt * 3 + 1) / 2
 /-- VS Code's status bar height in points (`StatusbarPart.HEIGHT`). -/
 def statusBarPt : Nat := 22
 
-/-- A signed number as a 32-bit word in two's complement. This is how the raylib backend gives the
+/-- A signed number as a 32-bit word in two's complement. This is how the native backend gives the
 coordinates of the sub-point ops to C, which reads them back as `int32_t`. A number outside the
 range of the word is held at its nearest end. It is never wrapped back into the window.
 `ChromeOp.fitSub` keeps the coordinates well inside the range before they get here. -/

@@ -84,8 +84,8 @@ The GUI's C and Objective-C test objects (in-process input `c/ideil_gui_inject.m
 step script runs `c/ideil_gui_testhooks.c`) form the archive `ideil_gui_hooks_a`, linked into `ideil-gui` only.
 `ideil-gui-product` links `c/ideil_gui_nohooks.c` in its place: one stand-in per entry point the shared code
 calls, each doing nothing and reading no environment variable. The two pointer helpers that are not hooks live in
-plain C over GLFW (`c/ideil_gui_pointer.c`), and the focused look of a scripted run is decided in Lean
-(`IdeilGui.Raylib.windowFocused`), so no shared object reads a hook.
+`c/ideil_gui_ninput.m` (AppKit), and the focused look of a scripted run is decided in Lean
+(`IdeilGui.Native.windowFocused`), so no shared object reads a hook.
 
 ### Bundles
 

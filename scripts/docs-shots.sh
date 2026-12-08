@@ -17,7 +17,7 @@
 # files with Go to File); IDEIL_GUI_SCALE=2 (gui-drive.sh's default) makes 2× pictures. Every
 # `shot x.png` of the script becomes manual/static/shots/x-dark.png and x-light.png, scaled to at
 # most 1600 pixels wide (`sips`), so the manual's `:::shot "x"` shows the one that matches the
-# page's theme, and the shot's named targets (IdeilGui.Raylib.writeShotTargets) become
+# page's theme, and the shot's named targets (IdeilGui.Native.writeShotTargets) become
 # x-dark.targets.txt and x-light.targets.txt beside them: the annotated figures of the manual
 # (manual/Manual/Figures/Shots.lean) place their callouts from these.
 #

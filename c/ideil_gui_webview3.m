@@ -9,7 +9,7 @@
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <stdint.h>
-/* A key the page left, packed as IdeilGui.Keys (ASCII = GLFW/raylib key code for printable keys; bit 24
+/* A key the page left, packed as IdeilGui.Keys (ASCII = the key number of IdeilGui.Keys for printable keys; bit 24
  * Ctrl or Cmd, 25 Shift, 26 Alt, 27 Cmd), pushed as "key id <n>"; 0 when it is not one for IDEiL. */
 static uint32_t packed(NSEvent *e) {
   NSString *c = e.charactersIgnoringModifiers.uppercaseString; if (!c.length) return 0;
@@ -45,7 +45,7 @@ static uint32_t packed(NSEvent *e) {
 - (void)scrollWheel:(NSEvent *)e {}
 - (void)mouseDown:(NSEvent *)e {}
 - (void)rightMouseDown:(NSEvent *)e {}
-- (NSView *)hitTest:(NSPoint)p {  /* a press in an overlay's hole goes to the GL view */
+- (NSView *)hitTest:(NSPoint)p {  /* a press in an overlay's hole goes to the editor's view */
   NSPoint q = [self convertPoint:p fromView:self.superview];
   for (NSValue *r in self.holes) if (NSPointInRect(q, r.rectValue)) return nil;
   NSView *h = [super hitTest:p];

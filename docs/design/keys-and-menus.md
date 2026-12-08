@@ -162,7 +162,7 @@ the Lean thread each frame (`Backend.pollMenu`). `Menu.eventOf` turns an id into
   closes any palette, quick pick, prompt, popup and pending chord, runs the command, and does the same
   clean-up a key event does.
 - **Fired from its key equivalent** (bit 16, `Menu.keyFlag`, set when the current event is a key-down):
-  the key itself, as GLFW would have delivered it. The command menus' delegate claims no key equivalent
+  the key itself, as the native view would have delivered it. The command menus' delegate claims no key equivalent
   (`menuHasKeyEquivalent:` answers NO), but AppKit still fires an item on its equivalent before the view
   sees the key; turning it back into the key means the editor sees exactly what it would without the menu,
   so Cmd-V in the find bar pastes into the query, a pending Cmd-K chord sees its second key, the quit and

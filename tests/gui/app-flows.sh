@@ -1312,7 +1312,7 @@ PY
       # trust_sample <out>: the app's descendants' names, every 50 ms, while the app runs
       trust_sample() {
         local pid="" i
-        for i in $(seq 1 600); do pid="$(pgrep -f "$IDEIL_GUI_TARGET .*$w/proj/Marker.lean" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
+        for i in $(seq 1 600); do pid="$(pgrep -f "ideil-gui .*$w/proj/Marker.lean" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
         [ -n "$pid" ] || { echo "no-app" >> "$1"; return; }
         while kill -0 "$pid" 2>/dev/null; do
           ps -A -o pid=,ppid=,comm= | awk -v root="$pid" '{ par[$1]=$2; name[$1]=$3 } END { for (p in par) { q=p; while (q in par && q != root && q > 1) q=par[q]; if (q == root && p != root) { n=name[p]; sub(/.*\//, "", n); print n } } }' >> "$1"
@@ -1551,7 +1551,7 @@ PY
         export GUI_DRIVE_BIN="$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL"
       else
         app="$w/Launch.app"; mkdir -p "$app/Contents/MacOS"
-        cp -c ".lake/build/bin/$IDEIL_GUI_TARGET" "$app/Contents/MacOS/IDEiL"
+        cp -c .lake/build/bin/ideil-gui "$app/Contents/MacOS/IDEiL"
         printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
           '<key>CFBundleExecutable</key><string>IDEiL</string>' \
           '<key>CFBundleIdentifier</key><string>org.ideil.test.launch-elan</string>' \

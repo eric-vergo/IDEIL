@@ -10,8 +10,9 @@ import LeanTests.Reach.Rules
 Ways around a permit, around the bounded readers and around the one tree walk, as text:
 `ideil-reach selftest` compiles them against the built tree and requires every one to be
 reported (`expected`, `cExpected`, `objcExpected`, `imageExpected`, `fontExpected`,
-`drawExpected`) and every control to stay unreported (`controls`, and the drawing plant read as the
-backend's object). The Lean plants are a module of their own
+`foreignExpected`, `drawExpected`) and every control to stay unreported (`controls`, and the Metal
+plant read as the backend's object); the plant of raylib, GLFW and OpenGL read as the backend's
+object is reported too. The Lean plants are a module of their own
 (`ReachPlants`), which the gate treats as part of the product; the C plants are appended to a copy
 of `c/ideil_pty.c`, the Objective-C, image, font and drawing plants are files of their own read
 under the name of an existing object. `compile` holds
@@ -279,7 +280,7 @@ def compile : List (String × String × String × String) := [
    "end Ideil.Project.Git",
    "/-- planted -/\ndef forged : Ideil.Rt.Permit .git := ⟨\"x\", none⟩\n\nend Ideil.Project.Git")]
 
-/-- A picture file opened by raylib in the image tab's object, as a file of its own. -/
+/-- A picture file opened by raylib's loader in the image tab's object, as a file of its own. -/
 def image : String := r#"
 typedef struct { void *data; int width, height, mipmaps, format; } Image;
 Image LoadImage(const char *path);
@@ -306,15 +307,15 @@ int planted_font(const unsigned char *d, int sz) {
 
 /-- What the report on the font plant must hold. -/
 def fontExpected : List String := [
-  "ideil_gui_raster.o imports _LoadFontData, one of raylib's font",
-  "ideil_gui_raster.o imports _DrawTextCodepoint, one of raylib's font",
-  "ideil_gui_raster.o imports _ImageDrawTextEx, one of raylib's font"]
+  "ideil_gui_raster.o imports _LoadFontData, a symbol of raylib",
+  "ideil_gui_raster.o imports _DrawTextCodepoint, a symbol of raylib",
+  "ideil_gui_raster.o imports _ImageDrawTextEx, a symbol of raylib"]
 
-/-- Drawing outside the backend, in the object of the frame's primitives: raylib's textured quad
-and a rectangle, rlgl's batch, the system's GL, a texture's sampling and an image flipped in
-memory. The same file read as the backend's object is the control: it must give no drawing
-report. -/
-def draw : String := r#"
+/-- raylib, GLFW and OpenGL in the object of the frame's primitives: raylib's textured quad and a
+rectangle, rlgl's batch, GLFW's poll and its scroll input, the system's GL, a texture's sampling and
+an image flipped in memory. Read as the backend's own object it is reported too: no object may
+import one of them. -/
+def foreign : String := r#"
 typedef struct { unsigned int id; int w, h, mips, fmt; } Tex;
 typedef struct { float x, y, w, h; } Rect;
 typedef struct { float x, y; } Vec;
@@ -323,23 +324,50 @@ void DrawTexturePro(Tex t, Rect s, Rect d, Vec o, float r, Col c);
 void DrawRectangleRec(Rect r, Col c);
 void rlDrawRenderBatchActive(void);
 void glFinish(void);
+void glfwPollEvents(void);
+void _glfwInputScroll(void *w, double x, double y);
 void SetTextureFilter(Tex t, int f);
 void ImageFlipVertical(void *im);
-void planted_draw(Tex t, void *im) {
+void planted_foreign(Tex t, void *im) {
   Col w = {255, 255, 255, 255};
   DrawTexturePro(t, (Rect){0, 0, 1, 1}, (Rect){0, 0, 1, 1}, (Vec){0, 0}, 0, w);
   DrawRectangleRec((Rect){0, 0, 1, 1}, w);
   SetTextureFilter(t, 1); ImageFlipVertical(im); rlDrawRenderBatchActive(); glFinish();
+  glfwPollEvents(); _glfwInputScroll(0, 0, 1);
 }
 "#
 
-/-- What the report on the drawing plant must hold. -/
-def drawExpected : List String := [
-  "ideil_gui_pxplay.o imports _DrawTexturePro, a drawing function",
-  "ideil_gui_pxplay.o imports _DrawRectangleRec, a drawing function",
-  "ideil_gui_pxplay.o imports _rlDrawRenderBatchActive, a drawing function",
-  "ideil_gui_pxplay.o imports _glFinish, a drawing function",
-  "ideil_gui_pxplay.o imports _SetTextureFilter, a drawing function",
-  "ideil_gui_pxplay.o imports _ImageFlipVertical, a drawing function"]
+/-- What the report on the plant of raylib, GLFW and OpenGL must hold, read as the object of the
+frame's primitives (`ideil_gui_pxplay.o`) and as the backend's (`ideil_r_metal.o`). -/
+def foreignExpected (obj : String) : List String :=
+  ["_DrawTexturePro", "_DrawRectangleRec", "_rlDrawRenderBatchActive", "_glFinish",
+    "_glfwPollEvents", "__glfwInputScroll", "_SetTextureFilter", "_ImageFlipVertical"].map
+    fun sym => s!"{obj} imports {sym}, a symbol of raylib, GLFW or OpenGL"
+
+/-- Metal outside the backend, in the object of the frame's primitives: the system's device. The
+same file read as the backend's object is the control: it must give no drawing report. -/
+def draw : String := r#"
+void *MTLCreateSystemDefaultDevice(void);
+void *planted_draw(void) { return MTLCreateSystemDefaultDevice(); }
+"#
+
+/-- What the report on the Metal plant must hold. -/
+def drawExpected : List String :=
+  ["ideil_gui_pxplay.o imports _MTLCreateSystemDefaultDevice, a Metal symbol"]
+
+/-- Metal reached through the backend's own device, in an Objective-C object outside the backend:
+the device is taken with `ideil_m_device` and messaged, so no Metal symbol is named. -/
+def drawByMessage : String := r#"
+#import <Foundation/Foundation.h>
+void *ideil_m_device(void);
+id planted_draw_by_message(void) {
+  id dev = (__bridge id)ideil_m_device();
+  return [dev performSelector:NSSelectorFromString(@"newCommandQueue")];
+}
+"#
+
+/-- What the report on the plant that messages the backend's device must hold. -/
+def drawByMessageExpected : List String :=
+  ["ideil_gui_live.o imports _ideil_m_device, a Metal symbol"]
 
 end LeanTests.Reach.Plants

@@ -16,6 +16,7 @@ math_error
 tex_macros
 window_resize
 live_present
+native_keys
 welcome
 palette_mru
 markdown

@@ -37,7 +37,7 @@ is on the machine, and a missing piece stops the build with its name. In outline
 
 | Path | What |
 |---|---|
-| `Contents/MacOS/IDEiL` | the GUI (`lake build ideil-gui-product`, renamed), the bundle's only `CFBundleExecutable`; raylib linked statically |
+| `Contents/MacOS/IDEiL` | the GUI (`lake build ideil-gui-product`, renamed), the bundle's only `CFBundleExecutable`; system frameworks only |
 | `Contents/MacOS/ideil-engine` | the built-in engine worker, statically linked: the supervised engine's fallback |
 | `Contents/MacOS/ideil-engine-rt` | the shared-runtime launcher (`c/ideil_engine_rt.c`, plain C, system libraries only, no rpath) |
 | `Contents/Frameworks/libideil_engine.dylib` | the engine library the launcher runs on the installed toolchain's checked shared runtime (`engine-worker.md`) |
@@ -56,7 +56,7 @@ other than the Lean toolchain's own.
 
 ### Starting inside the bundle
 
-The GUI binary is linked with `-e _ideil_gui_entry` (`c/ideil_gui_main.c`): Cocoa, and so raylib's GLFW,
+The GUI binary is linked with `-e _ideil_gui_entry` (`c/ideil_gui_main.c`): Cocoa, and so the window,
 needs the process's main thread, while Lean's runtime runs the Lean `main` on a new thread. The entry
 starts Lean's C `main` on a second thread and serves its jobs on the main one (`ideil_gui_on_main`). Before
 that, on the main thread, it calls `ideil_gui_cocoa_prelaunch` (`c/ideil_gui_cocoa.m`), which does nothing
@@ -74,8 +74,8 @@ outside a `.app` (so test runs of `.lake/build/bin/ideil-gui` are unaffected). I
    `/usr/local`'s `bin`, then the inherited `PATH`, for the terminal panel's shell and the tools IDEiL itself
    runs. Nothing is run to compute it, so the start-up starts no program in the document's folder; a
    project's own toolchain runs by full path once the folder is trusted (`workspace-trust.md`).
-5. The Lean `main` gets the documents as arguments, or none. GLFW later finds `NSApplication` already
-   launched and keeps it.
+5. The Lean `main` gets the documents as arguments, or none. The native window later finds
+   `NSApplication` already launched and keeps it.
 
 In Lean, no argument opens the **Welcome** tab; the workspace root is the working directory except `/` (a
 Finder launch), which means no folder until one is opened. A folder argument is the workspace root (its Lake
@@ -99,11 +99,10 @@ otherwise the inherited standard error stays. `IDEIL_GUI_TRACE=1` logs the launc
 
 ### The GUI link
 
-`guiLinkArgs` (`lakefile.lean`): raylib is linked statically (`libraylib.a` with the GLFW it bundles),
-because IDEiL's key and mouse hooks (`c/ideil_gui_keys.c`) call GLFW's API directly; the frameworks are Cocoa,
-IOKit, OpenGL, CoreVideo, QuartzCore, IOSurface, CoreGraphics, CoreText, CoreServices and the others the
-list names. raylib comes from `RAYLIB_PREFIX` (Homebrew's prefix by default), and a build whose prefix is not
-the one the package was configured with is refused with a message naming both. The GUI links with
+`guiLinkArgs` (`lakefile.lean`): the GUI links the system's frameworks only: Cocoa, Metal, QuartzCore,
+IOSurface, ImageIO, CoreGraphics, CoreText, CoreServices, Foundation, AppKit, UniformTypeIdentifiers and
+WebKit. No library outside the SDK is linked (`tests/build/provenance.sh` checks the built binaries). The
+GUI links with
 `-mmacosx-version-min=26.0`, which `LSMinimumSystemVersion` matches.
 
 **The SDK** (`macSdkPath`): the link uses `xcrun --show-sdk-path`, so an explicit `SDKROOT` is honoured. If that
@@ -194,7 +193,6 @@ finished, signed bundle.
 - **A shell-script executable**: it receives no document (Apple Events, not arguments).
 - **Running the toolchain at start-up to find its prefix for `PATH`**: it would start a program before any
   folder is trusted, and its time would be part of every launch.
-- **Linking against the dynamic raylib**: the hooks need GLFW's API, which the static archive provides.
 - **Exporting `SDKROOT` in the environment scripts**, or **linking with another linker**: every caller would have
   to set the variable, and a cached link command would keep the old SDK; the lakefile's choice is made at every
   configuration and recorded.

@@ -22,9 +22,10 @@ terminal also use.
 Key equivalents are the key labels of the GUI (`KeyMap.guiKeysFor`, `Cmd-` for `Ctrl-` on macOS),
 rendered by `keySpec`. These get none: chords (`Cmd-K Cmd-P`), `Esc b`, and the keys that macOS
 keeps for itself (`Ctrl-H`, `Ctrl-Space`). The equivalents of the command menus are only shown.
-The key itself still gets to the editor through GLFW, because the delegate of the menus claims no
-key equivalent (`menuHasKeyEquivalent:` in the C side). Thus Cmd-V in the find bar still pastes
-into the query. The App and Window menus keep their native key equivalents (Cmd-H, Cmd-Q, Cmd-M).
+The key itself still gets to the editor through the native view, because the delegate of the
+menus claims no key equivalent (`menuHasKeyEquivalent:` in the C side). Thus Cmd-V in the find bar
+still pastes into the query. The App and Window menus keep their native key equivalents (Cmd-H,
+Cmd-Q, Cmd-M).
 
 `encode` is what the C side receives one time, after the window opens. It has one line for each
 entry, `menu\ttitle\tkeyspec\tid`. `id` is a number, or the native selector that ends in `:`. A
@@ -144,8 +145,8 @@ def keyFlag : Nat := 0x10000
 
 /-- The event of a polled menu id. A choice made with the mouse is `AppMsg.command` (modes and
 overlays close first, `State.menuCommand`). A choice that the menu bar took from its key equivalent
-(`keyFlag`) is that key again, as GLFW sends it. Ctrl is held, and on macOS also Cmd for a `Ctrl-`
-label. Thus these see the key and not a new command:
+(`keyFlag`) is that key again, as the native view sends it. Ctrl is held, and on macOS also Cmd for
+a `Ctrl-` label. Thus these see the key and not a new command:
 
 * a pending `Cmd-K` chord;
 * the quit and close prompts ("Cmd-Q again discards");

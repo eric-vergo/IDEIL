@@ -6,7 +6,7 @@ import Ideil
 import Ideil.UI.EngineBridge
 import Ideil.UI.Launch
 import IdeilGui.Loop
-import IdeilGui.Raylib
+import IdeilGui.Native
 import IdeilGui.Script
 import Ideil.Rt.TestHooks
 import Ideil.UI.WebPolicy
@@ -14,14 +14,14 @@ import Ideil.UI.WebPolicy
 /-!
 # The `ideil-gui` executable
 
-The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Raylib.backend`, wrapped by
+The editor in a native macOS window: `IdeilGui.Loop` over `IdeilGui.Native.backend`, wrapped by
 `IdeilGui.Script` for scripted runs, with the same engine bridge hooks as the terminal `ideil`.
 Engine and checker come from `IDEIL_ENGINE` and `IDEIL_CHECKER` (or `--engine`), as in the
 terminal. The editor font comes from `IDEIL_GUI_FONT` (a `.ttf` or `.ttc`). With `--viewer <url>`,
 it is instead the blueprint viewer of the terminal editor (`viewerMain`).
 
 The process starts at the C trampoline of `c/ideil_gui_main.c`. This keeps the main thread for
-Cocoa, and runs the `main` of the root on a second thread (`IdeilGui.Raylib`, "Threads"). Two
+Cocoa, and runs the `main` of the root on a second thread (`IdeilGui.Native`, "Threads"). Two
 roots call `IdeilGui.Entry.main`:
 
 * `IdeilGui/ProductMain.lean`: the product, `ideil-gui-product`, included as `IDEiL.app`;
@@ -57,7 +57,7 @@ def parseArgs : List String → Option (Option String × List String)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
 /-- `ideil-gui --viewer <url>`: the blueprint viewer of the terminal `ideil`. With `-`, the address
-is the first line of the standard input, as the terminal starts it. There is no editor and no raylib
+is the first line of the standard input, as the terminal starts it. There is no editor and no editor
 window. There is one native window with the page, and a menu bar with Quit and Close. The window
 is `webViewDetach` of tab 1, the same window that a detached web tab gets: `◀ ▶ ⟳ Lean`.
 
@@ -69,19 +69,19 @@ The jump of a `lean:` link goes out only after a press in the page (`focus`), as
 (`jump\t1\t<link>\t<page>\t<next>`). The terminal decides if a link of those pages can act
 (`Ideil.UI.WebSource`). -/
 def viewerMain (url : String) : IO UInt32 := do
-  Raylib.rlWvPump 0  -- NSApp, a regular app
-  Raylib.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
+  Native.rlWvPump 0  -- NSApp, a regular app
+  Native.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
     "Window\tClose Window\t1w\tperformClose:", "Window\tMinimize\t1m\tperformMiniaturize:"]
-  Raylib.rlWvDetach 1 "Blueprint" url
+  Native.rlWvDetach 1 "Blueprint" url
   let out ← IO.getStdout
   let mut gate : Ideil.UI.WebGate := {}
   -- the page shown (`done`) and the page a navigation is going to (`nav`, until `done`)
   let mut page := url
   let mut navTo := ""
   repeat
-    Raylib.rlWvPump 50
+    Native.rlWvPump 50
     let mut closed := false
-    for l in ← Raylib.rlWvPoll do
+    for l in ← Native.rlWvPoll do
       let (k, arg) := match l.splitOn "\t" with
         | k :: _ :: rest => (k, "\t".intercalate rest)
         | ws => (ws.headD "", "")
@@ -104,7 +104,7 @@ def viewerMain (url : String) : IO UInt32 := do
   return 0
 
 /-- The entry point of the GUI. It reads the arguments and the environment as above. It starts the
-engine bridge and the raylib backend (wrapped for scripted runs, in the test build). Then it calls
+engine bridge and the native backend (wrapped for scripted runs, in the test build). Then it calls
 `IdeilGui.run`, and exits with its code (2 for bad arguments). `extraUsage` is the lines of
 `--help` of the test build. -/
 def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
@@ -159,12 +159,12 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   -- window PNGs, a timed close and its confirmation; nothing of it in the product.
   let shotMs ← Ideil.Rt.TestHooks.nat .guiShotMs 6000
   let b ←
-    Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") != some "off"))
-      (← Script.fromEnv) (← Raylib.driver)
+    Script.wrap (Native.backend font ((← IO.getEnv "IDEIL_PX_CHROME") != some "off"))
+      (← Script.fromEnv) (← Native.driver)
       ((← Ideil.Rt.TestHooks.get .guiShot).map (·, shotMs))
       (← Ideil.Rt.TestHooks.nat .guiQuitMs 0)
   -- an engine answer that changes the goals ends the loop's idle wait (`EngineBridge.startGoals`)
-  EngineBridge.answerWake.set Raylib.rlWake
+  EngineBridge.answerWake.set Native.rlWake
   -- a test build with a hook set says so in the window title
   let mark ← Ideil.Rt.TestHooks.titleMark
   let b := if mark.isEmpty then b else { b with setTitle := fun t => b.setTitle (t ++ mark) }
@@ -177,7 +177,7 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
       pure 1
   -- after an orderly quit on a signal, the shell's conventional status 128 + signal
   let sig ← Ideil.Rt.Signal.pending
-  Raylib.removeProcessFiles
+  Native.removeProcessFiles
   IO.Process.exit (if sig != 0 then 128 + sig else code).toUInt8
 
 end IdeilGui.Entry

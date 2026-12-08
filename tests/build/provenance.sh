@@ -3,12 +3,8 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The provenance of a bundle (docs/design/build-manifests.md), without building one:
 #   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests);
-#   2. the raylib pin (lakefile.lean `raylibPin`, `raylibCheck`, run with the toolchain's `lean` as
-#      tests/build/local_headers.sh runs `localHeaders`): the installed raylib passes when it is
-#      the pinned one, and fake prefixes (copies under /tmp with one byte of libraylib.a changed, a
-#      header gone, another RAYLIB_VERSION) are refused with the difference named (what was found,
-#      what the pin expects) and the step that updates the pin once the new raylib is reviewed;
-#      nothing installed is touched;
+#   2. the GUI's libraries: each built GUI binary (ideil-gui, ideil-gui-product; a missing one is named)
+#      loads only the system's (/System/Library, /usr/lib), so nothing outside the macOS SDK is linked;
 #   3. scripts/identity.sh in a scratch clone of this checkout (its working scripts committed
 #      there): a clean tree's identity names the input manifest and its pages' Source links move
 #      from `blob/main` to `blob/<commit>`; a changed tracked file and an untracked shipped file
@@ -31,61 +27,17 @@ echo "== build-manifest.py selftest"
 python3 -I scripts/build-manifest.py selftest | sed 's/^/  /'
 [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 
-echo "== the raylib pin"
-defs="$(awk '/^def raylibPin/{on=1} /^def raylibCheck/{on=1} /^def raylibPrefixDrift/{on=1} on&&/^$/{on=0; print ""} on' lakefile.lean)"
-real="${RAYLIB_PREFIX:-/opt/homebrew/opt/raylib}"
-# pin_check PREFIX: the output of raylibCheck on PREFIX (`pinned` when it passes)
-pin_check() {
-  { printf '%s\n' "$defs"
-    printf '#eval show IO Unit from do\n  try raylibCheck "%s"; IO.println "pinned"\n' "$1"
-    printf '  catch e => IO.println s!"refused: {e}"\n'; } >"$tmp/Pin.lean"
-  lean "$tmp/Pin.lean" 2>&1
-}
-ok "raylibPin and raylibCheck found in lakefile.lean" test -n "$defs"
-if [ -f "$real/include/raylib.h" ]; then
-  out="$(pin_check "$real")"
-  ok "the installed raylib ($real) is the pinned build" test "$out" = pinned
-  [ "$out" = pinned ] || echo "       $out"
-else
-  echo "  skip the installed raylib: no raylib at $real"
-fi
-mkfake() {  # mkfake DIR: a writable copy of the pinned file set (empty files when raylib is absent)
-  mkdir -p "$1/include" "$1/lib"
-  for f in lib/libraylib.a include/raylib.h include/raymath.h include/rcamera.h include/rlgl.h; do
-    if [ -f "$real/$f" ]; then cp "$real/$f" "$1/$f"; else : >"$1/$f"; fi
-    chmod u+w "$1/$f"
-  done
-}
-mkfake "$tmp/fake1"; printf 'x' >>"$tmp/fake1/lib/libraylib.a"
-out="$(pin_check "$tmp/fake1")"
-ok "a changed libraylib.a is refused, naming the file" grep -q 'refused: .*lib/libraylib.a: sha256' <<<"$out"
-ok "the refusal names the sha256 found and the one pinned" \
-  grep -Eq 'lib/libraylib.a: sha256 [0-9a-f]{64}, the pin is [0-9a-f]{64}' <<<"$out"
-ok "the refusal names the pin's place and the update step: the version, the shasum command, the check" \
-  bash -c 'grep -q "update the pin in lakefile.lean: in \`raylibPin\` set the version to" <<<"$1" &&
-    grep -qF "  shasum -a 256 '"'"'$2/lib/libraylib.a'"'"' '"'"'$2/include/raylib.h'"'"'" <<<"$1" &&
-    grep -qF "then check the pin with \`lake build raylib_pin\`" <<<"$1"' x "$out" "$tmp/fake1"
-mkfake "$tmp/fake2"; rm "$tmp/fake2/include/rlgl.h"
-out="$(pin_check "$tmp/fake2")"
-ok "a missing header is refused" grep -q 'refused: .*rlgl.h missing' <<<"$out"
-mkfake "$tmp/fake3"
-perl -pi -e 's/^#define RAYLIB_VERSION .*/#define RAYLIB_VERSION  "9.9"/' "$tmp/fake3/include/raylib.h"
-out="$(pin_check "$tmp/fake3")"
-ok "another RAYLIB_VERSION is refused, naming both versions" grep -q 'refused: .*version 9.9, the pin is' <<<"$out"
-ok "the update step names the version found" grep -qF 'set the version to "9.9"' <<<"$out"
-# drift NOW CONFIGURED: raylibPrefixDrift's answer (`same` when none): a build whose RAYLIB_PREFIX is
-# not the prefix Lake's cached configuration (the GUI's link arguments) was elaborated with
-drift() {
-  { printf '%s\n' "$defs"
-    printf '#eval IO.println ((raylibPrefixDrift "%s" "%s").getD "same")\n' "$1" "$2"; } >"$tmp/Drift.lean"
-  lean "$tmp/Drift.lean" 2>&1
-}
-ok "raylibPrefixDrift found in lakefile.lean" grep -q '^def raylibPrefixDrift' <<<"$defs"
-ok "the prefix Lake's configuration holds passes" test "$(drift "$real" "$real")" = same
-out="$(drift "$tmp/fake1" "$real")"
-ok "another prefix than the configured one is refused, naming both and the reset (lake build -R)" \
-  bash -c 'grep -qF "RAYLIB_PREFIX names $2, but Lake'"'"'s configuration was elaborated with $3" <<<"$1" &&
-    grep -qF "Run \`lake build -R\`" <<<"$1"' x "$out" "$tmp/fake1" "$real"
+echo "== the GUI's libraries"
+# every library a built GUI binary loads is the system's (/System/Library, /usr/lib): nothing outside the SDK
+for b in ideil-gui ideil-gui-product; do
+  f=".lake/build/bin/$b"
+  if [ -x "$f" ]; then
+    other="$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -v '^/System/Library/\|^/usr/lib/')"
+    ok "$b loads only system libraries${other:+ (also: $other)}" test -z "$other"
+  else
+    echo "  skip $b: not built"
+  fi
+done
 
 echo "== identity.sh in a scratch clone"
 c="$tmp/clone"

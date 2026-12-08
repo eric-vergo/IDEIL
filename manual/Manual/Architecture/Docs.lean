@@ -6,7 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.Core.Buffer
 import Ideil.Project.OwnSource
-import IdeilGui.Raylib
+import IdeilGui.Native
 import Ideil.Rt.Permit
 
 open Verso.Genre Manual
@@ -241,7 +241,7 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
 : Screenshots
 
   The scripted app writes the named targets of the frame of each shot next to it
-  ({name}`IdeilGui.Raylib.writeShotTargets`). {file}`scripts/docs-shots.sh` keeps them as
+  ({name}`IdeilGui.Native.writeShotTargets`). {file}`scripts/docs-shots.sh` keeps them as
   `manual/static/shots/<name>-<theme>.targets.txt`. A `Shot` puts its callouts, outlines and veil
   from those rectangles. Thus the next shots move the callouts with a layout change.
 

@@ -21,8 +21,8 @@ The parts:
   `manual/Manual/Meta/Excerpt.lean`, `manual/Manual/Meta/Checks.lean`, `scripts/docs-ratchet.py`,
   `manual/ratchet.tsv`, `manual/tests/RoleChecks.lean`: the generated API reference, excerpts and checked
   roles; `manual/Main.lean`: the manual's source links.
-- `lakefile.lean` (`raylibPin`, `raylibCheck`, `leancPrefixMap`): the pinned raylib and the path mapping of
-  compiled C.
+- `lakefile.lean` (`leancPrefixMap`, `guiLinkArgs`): the path mapping of compiled C, and the GUI's link,
+  which names system frameworks only.
 
 The user's page is `manual/Manual/ThisBuild.lean` ("This Build"); the manual's own chapter on its checks is
 `manual/Manual/Architecture/Docs.lean` ("The Manual and Its Checks"). The security rows are
@@ -93,11 +93,10 @@ it shows.
   shared-runtime worker loads); the hash of `lake-manifest.json` and the revisions of the Lake packages pinned by
   git; the packages the bundled blueprint generator is built from (the revisions of
   `generator/lake-manifest.json`); the vendored dependencies (KaTeX,
-  Codicons, the VS Code theme and the licence texts as tree hashes); raylib (version and the pinned files'
-  hashes); the C compiler, the linkers and the SDK the GUI was linked against (read from its link response file,
+  Codicons, the VS Code theme and the licence texts as tree hashes); the C compiler, the linkers and the SDK the GUI was linked against (read from its link response file,
   with the hash of its `SDKSettings.json`); the manual (the docs build's fingerprint and the manual's
   `lake-manifest.json` hash); the settings (`SOURCE_DATE_EPOCH`, ad-hoc or named signing, the deployment
-  target, `SDKROOT`, `RAYLIB_PREFIX`); and the host (macOS version and build, CPU, architecture). The signing
+  target, `SDKROOT`); and the host (macOS version and build, CPU, architecture). The signing
   identity is recorded only as "ad-hoc" or "named identity", never by name.
 - **`BUILD-OUTPUTS.json`** (`ideil-build-outputs/1`): `inputs_sha256`; every file of the bundle except
   `_CodeSignature/`, the manual and the manifest itself, with its SHA-256, size and whether it is Mach-O; the
@@ -129,10 +128,10 @@ holds a `/Users/` string unless the toolchain's own libraries (`lib/lean/*.a`) h
 values are written relative to the tree or as `~/…`, and `check` refuses `/Users/`, the home folder or the
 account name as a path part.
 
-**raylib is pinned** (`raylibPin`: the version and the SHA-256 of `libraylib.a` and the headers the GUI
-compiles against). `raylibCheck` runs before any of the GUI's raylib objects is compiled, so a build of the GUI
-against another raylib fails, naming each difference; `lake build raylib_pin` runs the check alone. Moving to
-another raylib is a change of those lines.
+**No library outside the SDK.** The GUI links the system's frameworks only (AppKit, Metal, Core Animation,
+IOSurface, ImageIO, CoreText, WebKit), so the SDK's version and settings hash name every library it was
+built against; `tests/build/provenance.sh` checks that each built GUI binary loads only system libraries
+(`otool -L`), and `bundle-app.sh` refuses a binary that names a Homebrew path.
 
 ### Verify This Build
 
@@ -262,9 +261,6 @@ decided by a fingerprint of its inputs, not of the site (`Ideil/Project/Blueprin
   no part of the builder's machine, are the same for every build with this toolchain, and patching would make
   the shipped bytes differ from the link's. Rejected: the check allows exactly the strings the toolchain's own
   libraries hold.
-- **Checking raylib when Lake configures the package.** Every Lake command, the plain library and the tests too,
-  would fail on a machine without the pinned raylib. Rejected for the check in the raylib flag group, which only
-  the GUI's objects use.
 - **The path mapping as a traced compiler argument.** Every object of every checkout would compile again for a
   flag that changes no byte of today's objects. Rejected for `weakLeancArgs`.
 - **A report tab instead of a dialog** for Verify This Build. The check is short and its answer one verdict; the
@@ -305,7 +301,7 @@ beside the frame loop.
 ## What is tested and what is proved
 
 - `tests/build/provenance.sh`: the provenance of a bundle without building one: the manifest script's
-  self-test (the path check, the normalisation, the manifests); the raylib pin against fake prefixes; the
+  self-test (the path check, the normalisation, the manifests); the GUI's system libraries; the
   identity in a scratch clone (a clean tree names the input manifest and its pages' links move to the commit; a
   changed tracked file and an untracked shipped file each make the tree dirty and keep the links at `main`); no
   `/Users/` string but the toolchain's own in the built binaries. `scripts/accept.sh` row `provenance` runs

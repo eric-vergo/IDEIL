@@ -104,7 +104,7 @@ only non-code: a `.c .h .m .sh .py .js .mjs` file needs its own row, so code can
 glob. For a `code` file:
 
 - the header above, then a comment saying what the file is for, how it is run or called, its contract
-  where it matters (threads: AppKit, WebKit and raylib are main-thread-only; ownership; units: points,
+  where it matters (threads: AppKit, WebKit and Metal's drawing are main-thread-only; ownership; units: points,
   device pixels or cells) and why it is not Lean;
 - every function has a comment of at least three words: above it, at the end of its first line, or,
   for a run of one-line definitions, above the run naming it; Python functions a docstring or a

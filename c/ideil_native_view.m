@@ -1,14 +1,14 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The native view: the window's content view, which takes the place of GLFW's. Layer-backed, flipped (the
+ * The native view: the window's content view. Layer-backed, flipped (the
  * origin at the top-left, as the GUI's points are), Retina aware: its size in device pixels is its bounds
  * times the window's backing scale, and a change of either calls the resized hook (the live-resize frame
  * of c/ideil_gui_live.m in the GUI). Its backing layer comes from the layer maker a drawing backend sets
  * (a CAMetalLayer), else AppKit's own; the event code below does not depend on it. Mouse buttons, drags,
- * motion and the wheel go to the queue (c/ideil_native_queue.c) with GLFW's numbering and scaling: the
- * first press on a window that is not key acts (acceptsFirstMouse:, as GLFW's view), precise wheel deltas
+ * motion and the wheel go to the queue (c/ideil_native_queue.c) with the numbering and scaling of the
+ * mouse words: the first press on a window that is not key acts (acceptsFirstMouse:), precise wheel deltas
  * are multiplied by 0.1, an event without a delta is dropped. Keys and text: c/ideil_native_keys.m. Web
- * views, the title bar and the menu are hosted as today: subviews of this view, AppKit's own hit test.
+ * views, the title bar and the menu are subviews of this view, under AppKit's own hit test.
  * Main thread. Objective-C (ARC): NSView, NSEvent and CALayer are AppKit and Core Animation API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -18,7 +18,7 @@ static void *(*g_make)(void); static void (*g_resized)(void);
 void ideil_native_set_layer_maker(void *(*make)(void)) { g_make = make; }
 void ideil_native_set_resized(void (*fn)(void)) { g_resized = fn; }  /* called after each size or scale change */
 void ideil_native_resized(void) { if (g_resized) g_resized(); }  /* the hook, when set */
-/* AppKit's modifier flags in GLFW's bits (1 Shift, 2 Control, 4 Option, 8 Command). */
+/* AppKit's modifier flags in the key words' bits (1 Shift, 2 Control, 4 Option, 8 Command). */
 uint32_t ideil_native_mods(NSEventModifierFlags f) {
   return (f & NSEventModifierFlagShift ? 1u : 0) | (f & NSEventModifierFlagControl ? 2u : 0) |
     (f & NSEventModifierFlagOption ? 4u : 0) | (f & NSEventModifierFlagCommand ? 8u : 0);
@@ -66,7 +66,7 @@ uint32_t ideil_native_mods(NSEventModifierFlags f) {
 - (void)mouseDragged:(NSEvent *)e { [self moved:e]; }
 - (void)rightMouseDragged:(NSEvent *)e { [self moved:e]; }
 - (void)otherMouseDragged:(NSEvent *)e { [self moved:e]; }
-/* The wheel as GLFW's view gives it: precise deltas x 0.1; the phase (or the momentum phase) for the trace. */
+/* The wheel in lines: precise deltas x 0.1; the phase (or the momentum phase) for the trace. */
 - (void)scrollWheel:(NSEvent *)e {
   double dx = e.scrollingDeltaX, dy = e.scrollingDeltaY;
   if (e.hasPreciseScrollingDeltas) { dx *= 0.1; dy *= 0.1; }

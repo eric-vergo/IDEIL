@@ -4,10 +4,11 @@
  * (c/ideil_r_metal_enc.m: newLibraryWithSource:): the machine builds with the Command Line Tools, which have
  * no Metal compiler (`xcrun metal`), so a `.metal` file cannot be compiled when IDEiL is built. The
  * vertex shader maps a pass's units to clip space (x right, y down, from the target's top-left). `draw`
- * is the fragment shader of every primitive, the GLSL of c/ideil_r_raylib_sdf.c in Metal: a vertex whose
- * shape z is 1 or less draws its texture times its colour, as raylib's default shader does (a grey and
- * alpha texture reads (g, g, g, a) through the texture's swizzle); a larger z is a rounded box, the same
- * signed distance, the same coverage of a fill, an outline or a shadow (the erf approximation included).
+ * is the fragment shader of every primitive: a vertex whose shape z is 1 or less draws its texture times its
+ * colour (a grey and alpha texture reads (g, g, g, a) through the texture's swizzle); a larger z is a
+ * rounded box: its signed distance d per device pixel, the coverage of d < 0 for a fill, of -thick < d < 0
+ * for an outline (inside the box, as CSS borders are), and for a shadow CSS's `box-shadow: 0 0 blur`
+ * outside the box (sigma = blur / 2, coverage 1/2 erfc(d / sigma sqrt 2), erf by an approximation).
  * `opaque` copies a texture with alpha 1 (the window's frame into an IOSurface). C: a string constant. */
 #ifdef __APPLE__
 const char *ideil_m_msl =

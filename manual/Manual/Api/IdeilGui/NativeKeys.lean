@@ -19,7 +19,8 @@ tag := "api-IdeilGui.NativeKeys"
 shortTitle := "IdeilGui.NativeKeys"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell],
+{ref "arch-gui-render"}[GUI Rendering and Input]
 
 {apiModule IdeilGui.NativeKeys}
 

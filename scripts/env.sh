@@ -17,11 +17,8 @@
 # Linux (no elan): IDEIL_TOOLCHAIN (default /opt/lean/lean-4.36.0-linux) is put on PATH and exported
 # as LEAN_SYSROOT and IDEIL_SUITE_TOOLCHAIN_DIR, and PLAYWRIGHT_BROWSERS_PATH defaults to
 # /opt/pw-browsers.
-# The GUI the suites run: IDEIL_GUI_EXE unset or empty is ideil-gui (raylib), `metal` is ideil-gui-metal (the
-# native view and Metal); IDEIL_GUI_TARGET is exported as that target's name, which the GUI drivers build and
-# run (.lake/build/bin/$IDEIL_GUI_TARGET). Any other value is an error.
 # Exit status (it is sourced: `source` returns it): 0, or 1 when the pinned toolchain is not
-# installed (macOS) or IDEIL_GUI_EXE names no GUI.
+# installed (macOS).
 # Shell, not Lean: it sets the environment variables of the calling shell, which only sourcing can
 # do, before any Lean program can be located.
 
@@ -76,9 +73,4 @@ else
   export IDEIL_SUITE_TOOLCHAIN_DIR="$IDEIL_TOOLCHAIN"
   export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/pw-browsers}"
 fi
-case "${IDEIL_GUI_EXE:-}" in
-  "") export IDEIL_GUI_TARGET=ideil-gui ;;
-  metal) export IDEIL_GUI_TARGET=ideil-gui-metal ;;
-  *) echo "env.sh: ERROR: IDEIL_GUI_EXE=$IDEIL_GUI_EXE names no GUI (empty or metal)" >&2; _ideil_env_status=1 ;;
-esac
 (exit "$_ideil_env_status")

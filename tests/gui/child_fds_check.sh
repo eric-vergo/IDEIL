@@ -50,7 +50,7 @@ GUI_DRIVE_OUT="$w/out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
 drive=$!
 for _ in $(seq 1 600); do
   [ -z "$gui" ] && for p in $(pgrep -f "$w/proj/A.lean" 2>/dev/null); do
-    [ "$(ps -o comm= -p "$p" | sed 's|.*/||')" = "$IDEIL_GUI_TARGET" ] && gui="$p"
+    [ "$(ps -o comm= -p "$p" | sed 's|.*/||')" = ideil-gui ] && gui="$p"
   done
   if [ -n "$gui" ] && [ ! -e "$w/proj/.slow" ] && kids "$gui" | grep -q ' [Pp]ython'; then
     kids "$gui" | grep -q ' ideil-engine' && break

@@ -2,8 +2,7 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The readbacks of c/ideil_r.h on Metal. Both see only what was flushed: they wait for the last committed
  * command buffer (c/ideil_r_metal_enc.m), not for draws still recorded. A target's pixels are read as
- * stored (rows from the top, the blended alpha, as raylib's target readback gives them); the window's
- * texture as RGBA with alpha 1 (as raylib's LoadImageFromScreen). `ideil_r_readback_surface` draws the
+ * stored (rows from the top, the blended alpha); the window's texture as RGBA with alpha 1. `ideil_r_readback_surface` draws the
  * window's texture into the IOSurface with alpha 1 (the opaque pipeline) and waits for the GPU, so the
  * surface is complete before the window server can show it (the live layer, c/ideil_gui_livelayer.m).
  * Main thread. Objective-C (ARC): Metal and IOSurface have no C interface. */

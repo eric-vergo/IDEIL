@@ -33,7 +33,7 @@ The order of the elements is this:
    of the palette).
 
 A frame is a GUI frame when a palette is given. Its colors are resolved with the palette, as the
-raylib backend does. A frame is a terminal frame when the palette is empty, and its colors are
+GUI's backend does. A frame is a terminal frame when the palette is empty, and its colors are
 compared as they are. The decode builds no strings, and it keeps lookups in arrays and the code
 book.
 
