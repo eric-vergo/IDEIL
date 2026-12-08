@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict saveappears hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -1288,6 +1288,16 @@ PY
           echo "app-flows: FAIL ($f: after Cancel '$(cat "$w/after-cancel" 2>/dev/null)' / '$(cat "$w/after-replace-cancel" 2>/dev/null)', at the end '$(head -1 "$w/proj/ok.lean")' / '$(head -1 "$w/proj/made.lean")')"; fail=1
         else summary="$summary $f:ok"; rm -rf "$w"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
+    saveappears)  # a first save onto a free name where a file appears meanwhile (tests/gui/save_new_appears.txt):
+      # the test build's stand-in for another program (IDEIL_SAVE_PLANT) writes fresh.lean after the tab's text is
+      # flushed beside it; the save asks, Cancel keeps that file and the tab's text, and no staged file is left
+      w="$(mktemp -d /tmp/ideil-app-saveappears.XXXXXX)"; mkdir -p "$w/proj"
+      sed "s|@DIR@|$w/proj|g" tests/gui/save_new_appears.txt > "$w/proj/save_new_appears.txt"
+      if run save_new_appears "$w/proj" "IDEIL_ENGINE=off IDEIL_SAVE_PLANT=made_meanwhile" tests/fixtures/ok.lean; then
+        if [ "$(cat "$w/proj/fresh.lean" 2>/dev/null)" != "made_meanwhile" ] || ls -A "$w/proj" | grep -q '\.save$'; then
+          echo "app-flows: FAIL ($f: fresh.lean '$(cat "$w/proj/fresh.lean" 2>/dev/null)', folder '$(ls -A "$w/proj")')"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w"; fi
+      fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
       # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
       # app ends); the next start restores all three with their notices, and the file on disk is untouched

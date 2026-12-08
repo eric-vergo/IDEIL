@@ -18,8 +18,10 @@ decision it follows (`Ideil.Core.SaveStep.decide`), on real files in a temporary
 1. **A file that appeared**: a document loaded from a missing path, then a file made there by
    another program: the save reports the conflict and the file keeps its text.
 2. **The races**: another program (`TestHooks.saveStandIn`) creates the file between the look and
-   the create, or writes the file between the look and the swap of the names: each is a conflict,
-   and that program's text is what the path holds; no temporary file is left.
+   the create, or while a new file's text waits beside the path, or writes the file between the
+   look and the swap of the names: each is a conflict, and that program's text is what the path
+   holds; no temporary file is left. A new file's path is free until its text is complete and
+   flushed beside it.
 3. **Replacing a file**: its permission bits kept, a symbolic link kept as a link with its file
    replaced, a file with two names written in place (both names see the text), a read-only file,
    a folder and a dangling link refused, nothing written.
@@ -97,6 +99,35 @@ def appearedChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       if step == "found" then IO.FS.writeFile p2 "made meanwhile\n") (saveText d "editor text")
   check "save race: a file created between the look and the create is kept (conflict)"
     (isConflict r && (← textOf p2) == "made meanwhile\n") (← textOf p2)
+  -- a new file's text is complete and on the disk beside the path before the path names it:
+  -- at the last moment before the name is given, nothing is at the path yet
+  let p6 := tmp / "staged.lean"
+  let (d, _) ← Document.load p6
+  let seen ← IO.mkRef ("", "")
+  let r ← withStandIn (fun step _ => do
+      if step == "install" then
+        let beside ← leftovers tmp
+        let staged ← match (beside[0]? : Option String) with
+          | some n => textOf (tmp / (n : System.FilePath))
+          | none => pure ""
+        let now ← Ideil.Rt.IO.observe p6
+        seen.set (toString (now matches .absent), staged))
+    (saveText d "complete text")
+  check "save: a new file is written and flushed beside its path, and the path is free until \
+      the text is complete"
+    (!isConflict r && (← seen.get) == ("true", "complete text\n") &&
+      (← textOf p6) == "complete text\n" && (← leftovers tmp).isEmpty) s!"{← seen.get}"
+  -- the race of the install: another program creates the file after the text is written beside
+  -- the path, before the text takes the name
+  let p7 := tmp / "race-install.lean"
+  let (d, _) ← Document.load p7
+  let r ← withStandIn (fun step _ => do
+      if step == "install" then IO.FS.writeFile p7 "theirs, made meanwhile\n")
+    (saveText d "editor text")
+  check "save race: a file created while the new text waits beside the path is kept (conflict), \
+      nothing left beside it"
+    (isConflict r && (← textOf p7) == "theirs, made meanwhile\n" && (← leftovers tmp).isEmpty)
+    s!"{← textOf p7} {← leftovers tmp}"
   -- the race of the replace: another program writes after the look, before the names swap
   let p3 := tmp / "race-swap.lean"
   IO.FS.writeFile p3 "first\n"

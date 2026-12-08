@@ -13,9 +13,12 @@ for Save, Save All, the save of a quit or a close, Save As, and Replace in Files
 path (`observe`), and `Ideil.Core.SaveStep.decide` compares what it found with what the tab
 recorded. Then:
 
-* **create**: the function creates the file exclusively (`open` with `O_CREAT | O_EXCL`). Thus, it
-  never writes over a file that a different program made after the examination. The save reports a
-  conflict instead.
+* **create**: the function writes the text to a new file next to the path and flushes it to the
+  disk. Then it gives that file the name of the path in one step, only if the name is still free
+  (`renamex_np` with `RENAME_EXCL`). Thus, the path never shows an empty or a partly written file,
+  and the function never writes over a file that a different program made after the examination.
+  The save reports a conflict instead. On a volume that cannot do an exclusive rename, the function
+  creates the file at the path exclusively (`open` with `O_CREAT | O_EXCL`) and writes into it.
 * **replace**: the function writes the new text to a new file next to the file. (It follows a
   symbolic link to the file that it names, and the link continues to name that file.) The new file
   gets the permission bits of the file. It also gets its ACL and extended attributes where the
@@ -90,6 +93,9 @@ inductive WriteOutcome where
 (`TestHooks.saveStandIn`). -/
 private def standIn (step : String) (p : System.FilePath) : IO Unit := do
   if let some k ← TestHooks.saveStandIn.get then k step p
+  -- the terminal and GUI tests' different program (`TestHooks.Hook.savePlant`)
+  if step == "install" then
+    if let some t ← TestHooks.get .savePlant then IO.FS.writeFile p t
 
 /-- Why `writeChecked` refuses a path whose look found `f`. -/
 def refusedText (p : System.FilePath) (f : Found) : IO String := do
@@ -103,17 +109,18 @@ def refusedText (p : System.FilePath) (f : Found) : IO String := do
 
 private builtin_initialize sideSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- A new name next to `target` for its new text, `.<name>.<n>.save`, created exclusively with mode
-0600 (`sysOpenExcl`). If the name is taken, the function uses a new `n`. The result is the name and
-the open descriptor. -/
-private def openBeside (target : System.FilePath) : IO (System.FilePath × Fd) := do
+/-- A new name next to `target` for its new text, `.<name>.<n>.save`, created exclusively with the
+permission bits `mode`, less the umask (`sysOpenExcl`). If the name is taken, the function uses a
+new `n`. The result is the name and the open descriptor. -/
+private def openBeside (target : System.FilePath) (mode : UInt32 := 0o600) :
+    IO (System.FilePath × Fd) := do
   let dir := (target.parent.filter (!·.toString.isEmpty)).getD "."
   let name := String.ofList ((target.fileName.getD "file").toList.take 120)
   let mut last : Option IO.Error := none
   for _ in [0:16] do
     let n ← sideSeq.modifyGet fun n => (n, n + 1)
     let tmp := dir / s!".{name}.{← monoNanos}-{n}.save"
-    try return (tmp, ⟨← sysOpenExcl tmp.toString 0o600⟩)
+    try return (tmp, ⟨← sysOpenExcl tmp.toString mode⟩)
     catch e =>
       match e with
       | .alreadyExists .. => last := some e
@@ -125,18 +132,22 @@ did not flush yet is no reason to report that the save failed. -/
 private def flushDir (p : System.FilePath) : IO Unit := do
   try flushDirOf p catch _ => pure ()
 
-/-- Creates `p` with `b` (`SaveStep.create`). A name that something took after the examination is a
-conflict with what is there now. If the write fails, the function removes the file that it created.
--/
-private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
+/-- The outcome when the name `p` was taken after the examination: a conflict with the regular
+file that is there now, or the reason to refuse anything else. -/
+private def takenOutcome (p : System.FilePath) : IO WriteOutcome := do
+  let now ← observe p
+  if now matches .file _ then return .conflict now
+  return .refused (← refusedText p now)
+
+/-- Creates `p` with `b` directly at its name, on a volume that cannot do an exclusive rename. A
+name that something took after the examination is a conflict with what is there now. If the write
+fails, the function removes the file that it created. -/
+private def createAtName (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
   let fd ← try pure (some (← sysOpenExcl p.toString 0o644)) catch e =>
     match e with
     | .alreadyExists .. => pure none
     | _ => throw e
-  let some fd := fd | do
-    let now ← observe p
-    if now matches .file _ then return .conflict now
-    return .refused (← refusedText p now)
+  let some fd := fd | takenOutcome p
   let f : Fd := ⟨fd⟩
   let mine ← f.stat
   try
@@ -154,6 +165,31 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
       if now.dev == mine.dev && now.ino == mine.ino then discard <| sysUnlink p.toString
     catch _ => pure ()
     throw e
+
+/-- Creates `p` with `b` (`SaveStep.create`). The function writes `b` to a new file next to `p`
+(mode 0644 less the umask) and flushes it to the disk. Then it renames that file to `p`, only if
+nothing took the name (`renameExclusive`). A name that something took after the examination is a
+conflict with what is there now, and the new file goes. A volume that cannot rename exclusively gets
+`createAtName`. -/
+private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
+  let (tmp, f) ← openBeside p 0o644
+  let drop : IO Unit := try discard <| sysUnlink tmp.toString catch _ => pure ()
+  let newId ← try
+      f.writeAll b
+      f.flushToDisk
+      pure (← f.stat).fileId
+    catch e => f.close; drop; throw e
+  f.close
+  try standIn "install" p catch e => drop; throw e
+  try renameExclusive tmp p
+  catch e =>
+    drop
+    match e with
+    | .alreadyExists .. => return ← takenOutcome p
+    | .unsupportedOperation .. | .invalidArgument .. => return ← createAtName p b
+    | _ => throw e
+  flushDir p
+  return .written newId
 
 /-- Writes `b` into the file `target` itself. This is for a file with more than one name, or a file
 in a folder where no file can be created. The write goes through a descriptor whose file the

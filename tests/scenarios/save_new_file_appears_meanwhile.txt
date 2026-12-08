@@ -1,0 +1,40 @@
+# A first save never replaces a file that appears at its path while the new text is written: a
+# stand-in for another program (IDEIL_SAVE_PLANT, test build) writes the file after the text is
+# flushed beside the path and before the text takes the path's name. The save then asks, and
+# Cancel keeps both that file's text and the tab's text.
+timeout 10
+env IDEIL_SAVE_PLANT=made meanwhile
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean 100x30
+# Save As of an untitled tab onto a free name: the replace question, Cancel selected
+key C-p
+type >New File
+key Enter
+expect untitled-1\.lean\*
+type def fresh := 7
+key C-s
+expect Save untitled-1\.lean as
+type fresh
+key Enter
+expect “fresh\.lean” already exists\. Do you want to replace it\?
+assert_file $TMP/fresh.lean made meanwhile
+key Enter
+expect_not already exists\. Do you
+assert_file $TMP/fresh.lean made meanwhile
+expect untitled-1\.lean\*
+expect def fresh := 7
+# the first save of a tab opened on a missing path: the changed-on-disk question, Cancel selected
+open $TMP/missing.lean 100x30
+expect missing\.lean
+type def gone := 3
+expect missing\.lean\*
+key C-s
+expect changed on disk since it was opened
+assert_file $TMP/missing.lean made meanwhile
+key Enter
+expect_not changed on disk since it was opened
+assert_file $TMP/missing.lean made meanwhile
+expect missing\.lean\*
+expect def gone := 3
+# nothing left beside either file
+run test -z "$(ls -A | grep '\.save$')"

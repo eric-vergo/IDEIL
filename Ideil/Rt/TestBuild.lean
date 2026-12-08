@@ -60,6 +60,7 @@ def envName : Hook → String
   | .workerRssFake => "IDEIL_WORKER_RSS_FAKE"
   | .inputsPackagesFloorMs => "IDEIL_INPUTS_PACKAGES_FLOOR_MS"
   | .inputsCostFloor => "IDEIL_INPUTS_COST_FLOOR"
+  | .savePlant => "IDEIL_SAVE_PLANT"
 
 /-- The table that reads the real variables. -/
 def table : Table where

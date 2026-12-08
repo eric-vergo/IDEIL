@@ -156,6 +156,12 @@ inductive Hook where
   stands in for a document whose rounds are slow (a large project), for the terminal test of a
   switch from such a document to a small one. -/
   | inputsCostFloor
+  /-- A text that a stand-in for a different program writes at the path of a new file. It writes
+  it at the moment between the write of the new file's text beside the path and the step that
+  gives the text the path's name (`Ideil.Rt.IO.writeChecked`, the step `"install"`). Thus the
+  terminal and GUI tests can show that a save never replaces a file that appears at that moment.
+  -/
+  | savePlant
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -166,7 +172,7 @@ def Hook.all : Array Hook :=
     .siteConLeche, .siteConRon, .siteKernelChecker, .trust, .toolchain, .guiNoDialogs,
     .webTestUrl, .webExternal, .docsBase,
     .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog, .fault,
-    .faultHangMs, .workerRssFake, .inputsPackagesFloorMs, .inputsCostFloor]
+    .faultHangMs, .workerRssFake, .inputsPackagesFloorMs, .inputsCostFloor, .savePlant]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/
@@ -210,6 +216,8 @@ initialize durableStandIn : IO.Ref (Option (String → IO Unit)) ← IO.mkRef no
 It is called with the path and the name of the step:
 
 * `"found"`: the path was examined;
+* `"install"`: the text of a new file is written next to the path and flushed to the disk, and is
+  about to take the free name of the path;
 * `"swap"`: the new text is written next to the path and is about to take its name;
 * `"inPlace"`: the file is open to be written in place.
 

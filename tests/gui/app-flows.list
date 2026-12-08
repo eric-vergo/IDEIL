@@ -38,6 +38,7 @@ hostile
 recover-off
 recover-nohome
 saveconflict
+saveappears
 hotexit
 hotexit-quit
 bidi
