@@ -794,8 +794,18 @@ def readAt (f : Fd) (off len : Nat) : IO ByteArray := do
     acc := acc ++ b
   return acc
 
-/-- The lock that lets the process read one page head at a time (`FS.pageHead`). -/
-initialize pageHeadLock : Std.Mutex Unit ← Std.Mutex.new ()
+/-- The lock that lets the process read one page head at a time (`FS.pageHead`), made on its first
+use (`pageHeadLock`). -/
+initialize pageHeadLockRef : IO.Ref (Option (Std.Mutex Unit)) ← IO.mkRef none
+
+/-- The one lock of the process for page heads. The first caller makes it; a caller that made one
+at the same moment as another takes the one that the reference kept, so all callers share one. -/
+def pageHeadLock : IO (Std.Mutex Unit) := do
+  if let some m ← pageHeadLockRef.get then return m
+  let made ← Std.Mutex.new ()
+  pageHeadLockRef.modifyGet fun o => match o with
+    | some m => (m, o)
+    | none => (made, some made)
 
 /-- The file of `cur` when it is the file at `rp`. If not, the function closes the file of `cur`,
 opens `rp` (`openInside`), and keeps it in `cur`. -/
@@ -819,7 +829,7 @@ def FS.answer (site : Site) (cur : IO.Ref (Option OpenFile)) : FS IO where
   readRange p off len := do readAt (← fileOf site.roots cur p).fd off len
   pageHead p len f := do
     let o ← fileOf site.roots cur p
-    pageHeadLock.atomically (do return f (← readAt o.fd 0 len))
+    (← pageHeadLock).atomically (do return f (← readAt o.fd 0 len))
 
 /-- The most connections served at the same time. The next one gets 503 and is closed. -/
 def maxConns : Nat := 32
