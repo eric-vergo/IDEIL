@@ -6,8 +6,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # What a project on a different toolchain gets, and how IDEiL tells this
 
-A project on a toolchain other than the own toolchain of IDEiL (Lean 4.36.0) runs on the external
-engine. This is the own language server of Lean of the toolchain of the project, in one of two
+A project on a toolchain other than IDEiL's own toolchain (Lean 4.36.0) runs on the external
+engine. This is Lean's own language server of the toolchain of the project, in one of two
 routes:
 
 * the *Beam route*: with the plugin of lean-beam, on a different toolchain of 4.36 or newer that
@@ -16,8 +16,8 @@ routes:
 
 It answers what that server answers. Each message about what such a project gets is written here, so
 that all of them tell the same facts in the same words. They tell which toolchain the project uses
-and what works. They also tell what is available only with a project on Lean 4.36.0 (the own engine
-of IDEiL). They tell what is available only with lean-beam (a different Lean of 4.36 or newer).
+and what works. They also tell what is available only with a project on Lean 4.36.0 (IDEiL's own
+engine). They tell what is available only with lean-beam (a different Lean of 4.36 or newer).
 
 * A request that the server of the project does not answer switches its feature off for that server
   (`serverLacks`). This occurs with an older server ("method not found"). A request that crashes the
@@ -25,10 +25,10 @@ of IDEiL). They tell what is available only with lean-beam (a different Lean of 
   off until the file is edited or the engine restarts. IDEiL tells one time about a worker that
   stopped. The worker is alive with imports that do not build (`workerCrashed`), or crashes each
   time that it starts (`workerCrashLoop`).
-* Some features are available only in the own engine of IDEiL, because it elaborates in the own
-  process of IDEiL. These are the re-check, the declaration status, the Comparator audit, hovers in
-  the goals, and spans of the printed goals. See `ownEngineOnly` and `needsOwnEngine`. The features
-  that use the requests of lean-beam: `needsBeam`.
+* Some features are available only in IDEiL's own engine, because it elaborates in IDEiL's own
+  process. These are the re-check, the declaration status, the Comparator audit, hovers in the
+  goals, and spans of the printed goals. See `ownEngineOnly` and `needsOwnEngine`. The features that
+  use the requests of lean-beam: `needsBeam`.
 * The tag of the engine item in the status bar (`routeTag`), and the check item (`checkLabel`). Also
   the message on the first open of such a project (`banner`). Also the toolchain problems of a
   project without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`). Also the warning when
@@ -67,8 +67,8 @@ def beamVersion : String := "4.36"
 /-- How the messages name a toolchain: `Lean v4.8.0` for the status bar's tag `v4.8.0`. -/
 def leanOf (toolchain : String) : String := s!"Lean {toolchain}"
 
-/-- How the messages name the server of a project: `Lean v4.8.0's server`. For the own toolchain of
-IDEiL (`toolchain` empty), it is the label of the engine (`lean --server`). -/
+/-- How the messages name the server of a project: `Lean v4.8.0's server`. For IDEiL's own toolchain
+(`toolchain` empty), it is the label of the engine (`lean --server`). -/
 def serverName (toolchain label : String) : String :=
   if toolchain.isEmpty then label else s!"{leanOf toolchain}'s server"
 
@@ -107,15 +107,15 @@ def workerCrashLoop (toolchain label : String) : String :=
   s!"{(workerName toolchain label).capitalize} crashed again after it was started again (likely \
     a stack overflow or a fault in the worker); an edit or Restart Engine starts it again"
 
-/-- The features that only the own engine of IDEiL has. Each one uses the environments or info trees
-of the elaborator in the own process of IDEiL. The language server of Lean does not give these out.
+/-- The features that only IDEiL's own engine has. Each one uses the environments or info trees
+of the elaborator in IDEiL's own process. The language server of Lean does not give these out.
 -/
 def ownEngineOnly : Array String :=
   #["Verify", "Declaration status", "Comparator: Audit",
     "Hover in the goals", "Goal spans"]
 
-/-- The message for a feature that only the own engine of IDEiL has, for a project on `toolchain`.
-An empty `toolchain` means a file on the external engine with the own toolchain of IDEiL. An example
+/-- The message for a feature that only IDEiL's own engine has, for a project on `toolchain`.
+An empty `toolchain` means a file on the external engine with IDEiL's own toolchain. An example
 is a file that is too long for the other engines. -/
 def needsOwnEngine (feature : String) (toolchain : String := "") : String :=
   if toolchain.isEmpty then
@@ -125,9 +125,9 @@ def needsOwnEngine (feature : String) (toolchain : String := "") : String :=
     s!"{feature} needs a project on Lean {ownVersion}, where IDEiL's own engine runs; this \
       project uses {leanOf toolchain}"
 
-/-- The message for a feature that uses the requests of lean-beam or the own engine of IDEiL, for a
+/-- The message for a feature that uses the requests of lean-beam or IDEiL's own engine, for a
 project on `toolchain`. (lean-beam is available for a project on Lean 4.36 or newer.) An empty
-`toolchain` means the plain server of the own toolchain of IDEiL. -/
+`toolchain` means the plain server of IDEiL's own toolchain. -/
 def needsBeam (feature : String) (toolchain : String := "") : String :=
   let uses := if toolchain.isEmpty then "this file uses plain lean --server"
     else s!"this project uses {leanOf toolchain}"
@@ -141,14 +141,14 @@ def ownEngineRefusals (toolchain : String) : Array (String × String) :=
   ownEngineOnly.map fun f => (f, needsOwnEngine f toolchain)
 
 /-- The item of the status bar for the on-save verified re-check on the external engine (it needs
-the own engine of IDEiL). -/
+IDEiL's own engine). -/
 def checkLabel (toolchain : String) : String :=
   if toolchain.isEmpty then "check: n/a (external)" else s!"check: n/a ({leanOf toolchain})"
 
 /-- The tag of the status bar after the engine item, for a project on `toolchain` reached by route
 `route`. The route is `Ideil.Project.Route.name`: `beam`, `plain`, `missing`, or a different value.
 Examples are ` [v4.34.1 · Lean server]`, ` [v4.36.0 · lean-beam]` and ` [v4.30.0 not installed]`.
-The tag is empty for the own toolchain of IDEiL. -/
+The tag is empty for IDEiL's own toolchain. -/
 def routeTag (route toolchain : String) : String :=
   if toolchain.isEmpty then "" else
   match route with
@@ -166,7 +166,7 @@ def originNote (elanReason : String) : String :=
 /-- The message on the first open of a project on a different toolchain (one time for each project
 and run). It tells which toolchain, which server, and what is available only with a project on Lean
 4.36.0 or with lean-beam. `route` is as in `routeTag`, and `elanReason` is as in `originNote`. The
-message is empty for the own toolchain of IDEiL and for a toolchain that is not installed (the
+message is empty for IDEiL's own toolchain and for a toolchain that is not installed (the
 warning of the project tells that). -/
 def banner (route toolchain : String) (elanReason : String := "") : Option String :=
   let what := s!"{leanOf toolchain} project{originNote elanReason}"
@@ -178,7 +178,7 @@ def banner (route toolchain : String) (elanReason : String := "") : Option Strin
   | _ => none
 
 /-- The warning for a project whose toolchain cannot be used (`why`). The external engine checks the
-file with the own Lean of IDEiL outside the project, where Lake does not run. Thus, imports from the
+file with IDEiL's own Lean outside the project, where Lake does not run. Thus, imports from the
 project are not found, and nothing of the project is built. -/
 def outsideProject (why : String) : String :=
   s!"{why}: IDEiL checks this file with its own Lean {ownVersion} outside the project, so imports \

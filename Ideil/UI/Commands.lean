@@ -438,7 +438,7 @@ inductive Command where
   `workbench.statusBar.visible` of VS Code). The menu item is View > Status Bar. -/
   | toggleStatusBar
   /-- View: Open Web Page in Browser. It opens the page of the active web tab in the system browser
-  (Open in Browser of the full toolbar). The slim row of the own sites of IDEiL has it only in
+  (Open in Browser of the full toolbar). The slim row of IDEiL's own sites has it only in
   the menus. -/
   | webOpenBrowser
   /-- The overflow button (`...`) of the panel header. It opens the menu of the tabs that do not fit

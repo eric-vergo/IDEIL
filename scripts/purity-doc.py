@@ -492,7 +492,7 @@ small on purpose. It has these parts:
 
 The list below has each such file, with one entry for each file or for each tree of data. Each
 entry tells what the file is for, why it is not Lean, and its license. For code, it also gives the
-functions that the file defines at top level. The own files of IDEiL start with the Apache 2.0
+functions that the file defines at top level. IDEiL's own files start with the Apache 2.0
 header and a comment that tells what they are for. Each function in them has a comment. Each C and
 Objective-C file has fewer than a hundred lines.
 

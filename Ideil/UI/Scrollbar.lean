@@ -189,7 +189,7 @@ def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
       | some (_, sc) => some { total := s.panelListSize, visible := body, top := sc }
       | none => none
 
-/-- Scrolls pane `p` so that `top` is its first shown row (clamped by the own rule of each pane). -/
+/-- Scrolls pane `p` so that `top` is its first shown row (clamped by each pane's own rule). -/
 def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
   match p with
   | .editor =>

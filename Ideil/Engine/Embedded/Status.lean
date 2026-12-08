@@ -24,7 +24,7 @@ never blocks. A command counts as finished only when each task of its subtree is
 * The diagnostics, the new constants and their axioms of a finished command are calculated one time
   for each `(gen, command index)` (`State.statusCache`). `classify` classifies them.
 
-`auditDecls` lists the own constants of the file with their types and axioms, after the version is
+`auditDecls` lists the file's own constants with their types and axioms, after the version is
 fully elaborated (the Comparator audit).
 
 ## References
@@ -302,7 +302,7 @@ command itself (`Found`). Also a flag that is true if the tree records `cmd`.
 * The tree records `cmd` when its root is the `CommandInfo` of syntax of the kind of `cmd`. Also,
   the first token with a position must be that of `cmd` (`firstTokenPos?`). A command whose tokens
   have no position is never recorded.
-* The own declarations of the command (`declsOfStx`) are not in `Found.examples`.
+* The command's own declarations (`declsOfStx`) are not in `Found.examples`.
 * A tree that does not record `cmd` is walked whole.
 * A hole of the tree (information that Lean never filled in, such as that of a `decreasing_by`
   proof) holds nothing to read. -/
@@ -406,8 +406,8 @@ def worstUnjudged (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.Unjudg
   else if ks.contains .unsafeDecl then .unsafeDecl
   else if ks.contains .partialImpl then .partialImpl else .exampleCmd
 
-/-- The statuses of the declarations of one command. The inputs are `raws` (the own declarations of
-the command, `declsOfStx`) and the examples that Lean elaborated for it (`CmdData.found`).
+/-- The statuses of the declarations of one command. The inputs are `raws` (the command's own
+declarations, `declsOfStx`) and the examples that Lean elaborated for it (`CmdData.found`).
 
 The `unjudged` of a declaration lists why the re-check does not judge all of it. The reasons are the
 excluded constants of the command that it owns (`ownerIn`), and the constants that it named that
@@ -596,7 +596,7 @@ def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
     | none => break
   return some cur.elabSnap.resultSnap.get.cmdState.env
 
-/-- The own constants of the file (not internal, with a declaration range) of the fully elaborated
+/-- The file's own constants (not internal, with a declaration range) of the fully elaborated
 current version, sorted by line and then by name. Types print at width 120 with the default
 `Core.Context` (root namespace, no `open`s, so names are fully qualified). The function waits up to
 the goal timeout for the elaboration to finish. The result is `none` when it does not finish. -/

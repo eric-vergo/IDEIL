@@ -30,7 +30,7 @@ The native side still drops the `lean:` navigations that WebKit does not mark as
 (`blocked`). It takes an unknown answer as "not the user's". This gate is the decision, so a WebKit
 that stops to answer cannot make IDEiL act on a page script.
 
-**The location** (`WebLocation.shown`). The own sites of IDEiL show the path of the page in the site
+**The location** (`WebLocation.shown`). IDEiL's own sites show the path of the page in the site
 (`/`, `/Chapter-One/#intro`). These are the manual and the blueprint, served by
 `Ideil.Project.Serve` at `http://127.0.0.1:<port>/<token>/`. Its path and fragment are
 percent-decoded for display (`WebLocation.forDisplay`: `/It's ü dir/` for
@@ -53,7 +53,7 @@ can come permits it (`WebSource.allows`):
 * `lean:scratch/`, which puts code where the Run of the Scratchpad runs it, only from a page of a
   book that IDEiL bundles. Its documentation server serves that page.
 * `lean:decl`, `lean:source` and `ideil:source`, which open a file in the editor, from any page that
-  one of the own servers of IDEiL serves. These are the manual, the books, a blueprint site and a
+  one of IDEiL's own servers serves. These are the manual, the books, a blueprint site and a
   site generated from code.
 * nothing from an internet page or a file.
 
@@ -65,8 +65,8 @@ from the project and its dependencies.
 * Only http, https and mailto addresses go outside IDEiL (the browser, the mail application)
   (`WebScheme.outsideOk`).
 * A page can ask to open an address outside its own navigation. That address loads in the tab when
-  it is on the own origin of the page. For any other scheme, it is refused (`WebScheme.verdict`).
-* The own navigation of a page loads only http, https and `about:` pages. From a local file that the
+  it is on the page's own origin. For any other scheme, it is refused (`WebScheme.verdict`).
+* A page's own navigation loads only http, https and `about:` pages. From a local file that the
   user opened, it also loads other local files (`WebScheme.navOk`).
 
 ## References
@@ -89,7 +89,7 @@ deriving Repr, BEq, DecidableEq, Inhabited
 inductive WebVerdict where
   /-- Act on it. -/
   | allow
-  /-- No press in the page recently in the own record of IDEiL: refused. -/
+  /-- No press in the page recently in IDEiL's own record: refused. -/
   | noPress
   /-- An external open over the limit of the tab: refused. -/
   | tooMany
@@ -155,8 +155,7 @@ as the user's). It is only counted. -/
 def blocked (g : WebGate) : WebGate := { g with refused := g.refused + 1 }
 
 /-- True if the URL of a `jump` event comes from the page (a `lean:` or `ideil:` link), not from a
-native button. That button is the `Lean` of the detached window, which sends the own address of the
-page.
+native button. That button is the `Lean` of the detached window, which sends the page's own address.
 -/
 def pageLink (url : String) : Bool :=
   let u := url.toLower
@@ -227,7 +226,7 @@ def forDisplay (rest : String) : String :=
 
 /-- The location shown for `url` (toolbar, tab name, status messages):
 
-* on one of the own sites of IDEiL (`bases`, each the base `http://127.0.0.1:<port>/<token>/` of a
+* on one of IDEiL's own sites (`bases`, each the base `http://127.0.0.1:<port>/<token>/` of a
   server), the path of the page in the site. It starts with `/`, and is decoded for display
   (`forDisplay`).
 * for any other page, its whole address as it is. -/
@@ -279,7 +278,7 @@ def inBook (rest id : String) : Bool :=
 
 * on the base `docs?` of the documentation server, a book of `books`, or another own page of IDEiL.
   `books` are the bundled books that it serves, by their path below the base.
-* on one of the bases `sites` of the other servers, an own page of IDEiL;
+* on one of the bases `sites` of the other servers, a page of IDEiL's own sites;
 * anything else, elsewhere. -/
 def of (url : String) (docs? : Option String) (books : List String) (sites : List String) :
     WebSource :=
@@ -290,8 +289,9 @@ def of (url : String) (docs? : Option String) (books : List String) (sites : Lis
 /-- True if a link of a page from `src` can act. These links can act:
 
 * `lean:scratch/` (`scratch`, which puts code where the next Run runs it) only from a bundled book;
-* `lean:decl`, `lean:source` and `ideil:source` (which open a file in the editor) from any own page
-  of IDEiL;
+* `lean:decl`, `lean:source` and `ideil:source` (which open a file in the editor) from a book and
+  from any other page of IDEiL's own sites (`ownSite`: the manual, and the sites of IDEiL's other
+  servers);
 * nothing from elsewhere. -/
 def allows (src : WebSource) (scratch : Bool) : Bool :=
   match src with
@@ -344,7 +344,7 @@ def outsideOk (url : String) : Bool := isHttp url || schemeOf url == "mailto"
 /-- What IDEiL does with address `url` that a page of tab `page` asked to open outside its own
 navigation (a link elsewhere, a new window):
 
-* on the own http(s) origin of the page, it loads in the tab;
+* on the page's own http(s) origin, it loads in the tab;
 * another http, https or mailto address goes to the system;
 * anything else is refused. -/
 def verdict (url page : String) : WebSchemeVerdict :=

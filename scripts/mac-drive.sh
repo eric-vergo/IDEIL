@@ -130,7 +130,7 @@ checkout_of() {
 #     the running script lies in;
 #   - a path under /tmp that lies in no checkout (a copy made for a test);
 # and returns 1 with the reason on stdout for everything else: an installed app (any Applications
-# folder), anything else of the own checkout (its dist/ product, wherever the checkout lies and
+# folder), anything else of this checkout (its dist/ product, wherever the checkout lies and
 # whatever its folder is called), anything of another checkout, anything outside /tmp. The rule reads
 # no folder name of a checkout: a clone at any path, a worktree and an exported tree are judged alike.
 path_rule() {

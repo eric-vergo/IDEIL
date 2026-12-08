@@ -19,7 +19,7 @@ the worker, because a process never frees imported environments.
                          [--src-root R]* [--interp] [--goal-timeout MS] [--import-arts N]
 
 `--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options` (the
-plugin libraries of the project and the `leanOptions` of its lakefile). The own file worker of Lean
+plugin libraries of the project and the `leanOptions` of its lakefile). Lean's own file worker
 gives these to its import and to its elaboration. `--import-arts N` says that the first `N` lines on
 stdin, before any request, are JSON objects of what `setup-file` reports under `importArts` for the
 modules outside the search path (Lake's artifact cache, `importArtsLines`): the import reads those

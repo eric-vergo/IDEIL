@@ -28,7 +28,7 @@ A file of another `version`, or without a `root`, reads as nothing. The editor t
 tabs, not with the tabs of the wrong project.
 
 The pane sizes are in points, as the GUI lays out its panes (`sidebarWidthPt`, `infoWidthPt`,
-`panelHeightPt`). With no panel height, the own rule of the panel applies. The split is the widths
+`panelHeightPt`). With no panel height, the panel's own rule applies. The split is the widths
 of the two groups when it was saved (`splitRatio = <left> <right>`), and only the ratio counts.
 Cells are not written. The terminal derives its cells from the points at the cell of the default
 editor font (`Session.cellW`, `Session.cellH`, the cell of Menlo 12). In this example, `→` stands
@@ -99,8 +99,8 @@ structure Session where
   sidebarPt : Option Nat := none
   /-- The width of the infoview in points, with its border (`infoWidthPt`). -/
   infoPt : Option Nat := none
-  /-- The height of the panel card in points (`panelHeightPt`). With `none`, the own rule of the
-  panel applies. -/
+  /-- The height of the panel card in points (`panelHeightPt`). With `none`, the panel's own rule
+  applies. -/
   panelPt : Option Nat := none
   /-- True if the panel is shown. -/
   panelVisible : Bool := false
@@ -127,7 +127,7 @@ open Ideil.Core.KeyValue (boolStr parseBool?)
 /-!
 The cell of the default editor font, and the cells and points of the panes at that cell. The
 terminal derives its cells from the points of a session with these. Also, the cells of a file in the
-cell form or of the terminal become points. Each pair is the own pair of the GUI
+cell form or of the terminal become points. Each pair is the GUI's own pair
 (`State.syncPanePts`), so the cells stay the same after a round trip.
 -/
 

@@ -32,7 +32,7 @@ The commands:
   `AppMsg.themeSaved` answers.
 * `resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`, `themeDarkPlus`, `themeDarkModern`
   and `themeLight2026`.
-* The own presets of IDEiL, `themeIdeilDark` and `themeIdeilLight` (derived from
+* IDEiL's own presets, `themeIdeilDark` and `themeIdeilLight` (derived from
   `ThemeRecipe.ideil`, listed after the presets of VS Code).
 
 In the GUI, the pick ends with "Follow macOS appearance" (`themeFollowMac`, `State.followMacCmd`).
@@ -66,7 +66,7 @@ def initTheme (s : State) (caps : Ideil.Term.Ansi.Caps) : State :=
   s.setTheme (s.themeStart?.getD s.darkPreset)
 
 /-- The mode of the appearance of the system, when the theme follows it: the appearance last read,
-or otherwise the own mode of the theme. -/
+or otherwise the theme's own mode. -/
 def followMode (s : State) : ThemeRules.ThemeMode :=
   match s.sysLight? with
   | some light => if light then .light else .dark

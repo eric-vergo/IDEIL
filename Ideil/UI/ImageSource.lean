@@ -94,9 +94,9 @@ def ManifestVerdict.text : ManifestVerdict → String
   | .notLooked => "manifest not read: the file is outside the folder"
 
 /-- The standing of a figure as its build recorded it in the file (the keys `standing`, `theorems`,
-`trusted` and `refused` of PILean, `proves` in its earlier releases). It is the own claim of the
-file, which the author of the build controls. IDEiL checks none of the theorems, and draws no mark
-from it. -/
+`trusted` and `refused` of PILean, `proves` in its earlier releases). It is the file's own claim,
+which the author of the build controls. IDEiL checks none of the theorems, and draws no mark from
+it. -/
 inductive Standing where
   /-- Recorded in the present format as linked to the named theorems (full names), each an
   unconditional equation of the figure by PILean's check, with the libraries that the author chose

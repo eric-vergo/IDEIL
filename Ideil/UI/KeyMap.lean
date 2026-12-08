@@ -392,7 +392,7 @@ def shellKeysFor (gui : Bool) (c : Command) : Array String :=
   if gui then guiKeysFor c else tuiKeysFor c
 
 /-- The key that a message names for command `c` in this shell (`gui`). It is the first of
-`shellKeysFor`, so the text follows the key map (with the own keys of the macOS app). It is the
+`shellKeysFor`, so the text follows the key map (with the macOS app's own keys). It is the
 palette title of the command when `c` has no key there. -/
 def keyName (gui : Bool) (c : Command) : String :=
   ((shellKeysFor gui c)[0]?).getD c.title

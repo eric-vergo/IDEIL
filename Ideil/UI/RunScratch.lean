@@ -36,7 +36,7 @@ The engine must hold the active file:
   run with a message.
 * The external engine runs the commands through `runAt` of lean-beam. On a server without Beam, it
   answers what it must have.
-* The own answers of the engine come as `✗` rows. These are for a file that is still in elaboration
+* The engine's own answers come as `✗` rows. These are for a file that is still in elaboration
   (`scratchNotReadyMsg`), or for an `#eval` that does not stop (`scratchTimeoutMsg`). In that case,
   the task continues to run, and the stuck rule of the supervised worker or Ctrl-R ends it.
 

@@ -23,6 +23,10 @@ lake exe ideil-reach check       the gate: exit 0 when nothing is unlisted or st
                                  (the theorems' check below included)
 lake exe ideil-reach theorems    each theorem of proofs/ against the definitions the shipped
                                  programs run (`LeanTests/Reach/Theorems.lean`)
+lake exe ideil-reach counts --check
+                                 the theorem counts in README.md against the inventory
+                                 (`manual/proved-subjects.tsv`) and `theoremsNotRun`; with
+                                 `--update`, written again
 lake exe ideil-reach list        every finding with its state and one chain of references, the
                                  `@[extern]`, `@[export]` and `@[implemented_by]` declarations
 lake exe ideil-reach selftest    the plants: each must be reported, each control must not
@@ -266,9 +270,38 @@ returns the problems. -/
 def checkTheorems : IO (Array String) := do
   let (run, problems) ← theoremRuns
   if !problems.isEmpty then return problems
-  let o := Theorems.compare (← Theorems.readRows) run specificationDefs theoremsNotRun
+  let rows ← Theorems.readRows
+  let o := Theorems.compare rows run specificationDefs theoremsNotRun
   for l in o.table do IO.println l
+  let c := Theorems.classify rows theoremsNotRun
+  if o.problems.isEmpty && o.counts != c then
+    return #[s!"theorems: the shipped programs give the counts {repr o.counts}, the inventory and \
+      theoremsNotRun give {repr c}"]
   return o.problems
+
+/-- `counts`: the block of counts in `Theorems.countsFile` against the counts that the inventory
+and `theoremsNotRun` give (`Theorems.classify`); with `update`, the block is written again. -/
+def counts (update : Bool) : IO UInt32 := do
+  let c := Theorems.classify (← Theorems.readRows) theoremsNotRun
+  let text ← IO.FS.readFile Theorems.countsFile
+  let said := s!"{c.all} theorems: {c.product} about what a shipped program runs, {c.notRun} \
+    not run, {c.lean} about Lean's own operations or types"
+  match Theorems.withBlock text (Theorems.countsBlock c) with
+  | none =>
+    IO.println s!"ideil-reach: counts FAIL ({Theorems.countsFile} does not have the two marker \
+      lines of the block of counts once each, in order)"
+    return 1
+  | some new =>
+    if new == text then
+      IO.println s!"ideil-reach: counts PASS ({said})"
+      return 0
+    if update then
+      IO.FS.writeFile Theorems.countsFile new
+      IO.println s!"ideil-reach: counts written to {Theorems.countsFile} ({said})"
+      return 0
+    IO.println s!"ideil-reach: counts FAIL (the block of counts in {Theorems.countsFile} is not \
+      the one for {said}: run `lake exe ideil-reach counts --update`)"
+    return 1
 
 /-- `check`: prints every problem and the verdict. -/
 def check : IO UInt32 := do
@@ -367,6 +400,29 @@ def selftest : IO UInt32 := do
     unless says "T.dead is about" && says "T.runs is listed" && says "T.gone is listed" &&
         says "A.unused is listed" && !says "T.kept" && o.problems.size == 4 do
       IO.println s!"  selftest: the theorems' comparison said {o.problems}"
+      ok := false
+    -- the counts: a theorem about no IDEiL definition is Lean's, one listed as not run is not
+    -- run, the rest are about what runs; the comparison counts the same when it passes; a
+    -- theorem about no IDEiL definition that is listed is reported
+    let rows2 : Array Theorems.Row := #[{ thm := "T.runs", subjects := #["A.run", "A.spec"] },
+      { thm := "T.kept", subjects := #["A.dead"] }, { thm := "T.lean", subjects := #[] }]
+    let c := Theorems.classify rows2 #[("T.kept", "k")]
+    let o2 := Theorems.compare rows2 run #[("A.spec", "s")] #[("T.kept", "k")]
+    let o3 := Theorems.compare rows2 run #[("A.spec", "s")] #[("T.kept", "k"), ("T.lean", "l")]
+    unless c == { all := 3, product := 1, notRun := 1, lean := 1 } && o2.problems.isEmpty &&
+        o2.counts == c && o3.problems.size == 1 do
+      IO.println s!"  selftest: the counts: {repr c}, {repr o2.counts}, {o2.problems}, \
+        {o3.problems}"
+      ok := false
+    -- the block of counts: the right block is kept, a stale number or a missing marker is not
+    let doc :=
+      s!"intro\n{Theorems.countsBegin}\n{Theorems.countsBlock c}{Theorems.countsEnd}\nrest\n"
+    let stale := doc.replace s!"There are {c.all} theorems" s!"There are {c.all + 1} theorems"
+    unless Theorems.withBlock doc (Theorems.countsBlock c) == some doc &&
+        Theorems.withBlock stale (Theorems.countsBlock c) == some doc && stale != doc &&
+        Theorems.withBlock "no block\n" (Theorems.countsBlock c) == none &&
+        Theorems.withBlock (doc ++ doc) (Theorems.countsBlock c) == none do
+      IO.println "  selftest: the block of counts is not replaced as it should be"
       ok := false
     -- the modules read: the programs' roots, each on its own; a library's root (whose `.olean`
     -- no gate's build brings up to date, and which can import an orphaned `.olean`) is not one
@@ -523,6 +579,8 @@ def run (args : List String) : IO UInt32 := do
     for l in ← Theorems.reachedLines sysroot (moduleOfFile file) do IO.println l
     return 0
   | ["check"] => check
+  | ["counts", "--check"] => counts false
+  | ["counts", "--update"] => counts true
   | ["theorems"] =>
     let ps ← checkTheorems
     for p in ps do IO.println p
@@ -534,8 +592,8 @@ def run (args : List String) : IO UInt32 := do
   | ["try", file] => tryFile file
   | ["c-record"] => cRecord
   | _ =>
-    IO.eprintln "usage: ideil-reach check | list | theorems | selftest | plants | try FILE.lean | \
-      c-record (from the repository root)"
+    IO.eprintln "usage: ideil-reach check | list | theorems | counts --check | counts --update | \
+      selftest | plants | try FILE.lean | c-record (from the repository root)"
     return 2
 
 end LeanTests.Reach

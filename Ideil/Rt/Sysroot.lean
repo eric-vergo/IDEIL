@@ -73,7 +73,7 @@ def findSysroot : IO (Except String System.FilePath) := do
     if ← Ideil.Rt.IO.fileExists (d / "lib" / "lean" / "Init.olean") then return .ok d
   askPrefix
 
-/-- The root of the own toolchain of IDEiL (cached). The function throws `sysrootMissing` when there
+/-- The root of IDEiL's own toolchain (cached). The function throws `sysrootMissing` when there
 is none. -/
 def sysroot : IO System.FilePath := do
   if let some r ← sysrootCache.get then return r

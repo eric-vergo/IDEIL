@@ -19,7 +19,7 @@ htmlSplit := .never
 
 Some parts of the macOS app are native AppKit and WebKit objects that the cell grid cannot draw.
 These are the menu bar, the Open dialogs, and the web views. The web views show blueprints, the
-manual, the books and other pages. Web tabs are the only web views of the app. The own code of IDEiL
+manual, the books and other pages. Web tabs are the only web views of the app. IDEiL's own code
 lays out and draws formulas ({ref "arch-ui-math-lean"}[Math Laid Out in Lean]). For each native
 object, the work is in three parts:
 
@@ -122,26 +122,26 @@ only the difference, in a fixed order:
 ```
 
 With pixel chrome, the rectangle of a page comes from the tile that shows its cells. If not, it
-comes from its cells and the metrics of the font. The *holes* are the regions where the own pixel
-overlays of IDEiL are over a docked page. Examples are a toast, a menu, the quick pick and a dialog.
+comes from its cells and the metrics of the font. The *holes* are the regions where IDEiL's own
+pixel overlays are over a docked page. Examples are a toast, a menu, the quick pick and a dialog.
 The native side masks the page there. Thus a native view never hides an overlay that the editor
 draws.
 
 Detach moves the same view, with its page state, into its own window, and dock moves it back. Each
 call is one line in the log of the stub, so the tests fix the order above.
 
-On the own sites of IDEiL, the toolbar is the slim row: `◀ ▶ ⟳` and `Lean`, with no address, and the
+On IDEiL's own sites, the toolbar is the slim row: `◀ ▶ ⟳` and `Lean`, with no address, and the
 tab has no breadcrumbs ({name Ideil.UI.State.webSlim}`State.webSlim`). These sites are the
 documentation server with the manual and the bundled books, and a blueprint or a generated site (by
 {name Ideil.UI.WebSource.of}`WebSource.of`). Another is the site on which the tab was opened. Open
 in Browser and Detach are commands of the View menu, the palette and the menu of the tab. An
-external page, and an own page whose load failed, have the full toolbar.
+external page, and a page of IDEiL's own sites whose load failed, have the full toolbar.
 
 The pages of the Proved Properties chapter are pages of the documentation server, so they also get
 the slim row. The toolbar shows the same buttons on these pages as on each other page of the
 manual. It shows no mark and no words of its own about them.
 
-The full toolbar shows a page of the own sites of IDEiL by its path in the site
+The full toolbar shows a page of IDEiL's own sites by its path in the site
 ({name Ideil.UI.WebLocation.shown}`WebLocation.shown`). The tab remembers the base of the site on
 which it was opened, `http://127.0.0.1:<port>/<token>/`. Thus the token of the server never shows
 there. The tab keeps the real address for history, reload and Open in Browser. All other pages show
@@ -172,8 +172,8 @@ The native side reports back as web events:
   {name Ideil.UI.AppMsg.webEvent}`AppMsg.webEvent`, and applies them to the data of the tab.
 
 The host view stops what the page gets (keys, clicks, scrolls) before it gets to the view of the
-editor. It routes Cmd keys between the page, the menu bar and IDEiL. Find in a page uses the own
-find of WebKit. {name Ideil.UI.AppJob.webTabEval}`AppJob.webTabEval` runs the scripts that IDEiL
+editor. It routes Cmd keys between the page, the menu bar and IDEiL. Find in a page uses WebKit's
+own find. {name Ideil.UI.AppJob.webTabEval}`AppJob.webTabEval` runs the scripts that IDEiL
 writes in the page: the stale banner of the blueprint, and a reload that keeps the scroll position.
 
 # Links in the Pages
@@ -184,7 +184,7 @@ tag := "arch-gui-web-links"
 The pages of IDEiL link back into the editor with two URL schemes:
 
 * `lean:`: a declaration, or a source position
-* `ideil:`: a file of the own source of the app, from the API pages of the manual.
+* `ideil:`: a file of the app's own source, from the API pages of the manual.
 
 The navigation delegate cancels each such navigation and reports it:
 

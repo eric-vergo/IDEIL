@@ -195,10 +195,11 @@ if [ $FAILED -eq 0 ]; then
   # the one tree walk, except the declarations its lists name. Every program of both builds and the native view's
   # test program first (built by the prebuild below when the stages run at once; the default targets by the build
   # stage); then its plants (each must be reported), the trust checks removed one at a time (each must fail to
-  # compile), the check; then the clock rule on every built test module (LeanTests/Reach/Clocks.lean), its plants
+  # compile), the check, the theorem counts in README.md (counts --check); then the clock rule on every built test module (LeanTests/Reach/Clocks.lean), its plants
   # first
   tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks ideil-native-test LeanTests &&
     "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check &&
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach counts --check &&
     "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks-selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks'
   # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
   # new raw read fails until it is documented or made a hook) and on the three product programs just built

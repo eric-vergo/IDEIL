@@ -128,8 +128,8 @@ def retarget (e : Ease) (cur target : Int) (now : Nat) : Ease :=
 end Ease
 
 /-- An eased wheel scroll of a surface other than the focused editor. The shell posts its distance
-frame by frame, as wheel events of `easedPt` points. They go through the own wheel arm of the
-surface (`m`, the notch that started it). Thus each surface keeps its own clamp and row rules. -/
+frame by frame, as wheel events of `easedPt` points. They go through the surface's own wheel arm
+(`m`, the notch that started it). Thus each surface keeps its own clamp and row rules. -/
 structure WheelRun where
   /-- The surface that took the notch. -/
   sf : Wheel.Surface

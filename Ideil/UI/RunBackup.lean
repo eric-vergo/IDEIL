@@ -31,8 +31,8 @@ is on disk now (`RestoreItem`):
 * If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
   time of the file when the copy was made. Thus a save asks before it overwrites the newer file, as
   VS Code reports the conflict on save. If the file is gone, a save writes it again.
-* A tab that already shows the file or name with unsaved changes keeps them, because it is the own
-  buffer of this session.
+* A tab that already shows the file or name with unsaved changes keeps them, because it is this
+  session's own buffer.
 * The copy of the scratchpad fills its input line when that line is empty.
 
 The restored copies go to the shell (`restoredCopies`), which manages them from then on. A save, a

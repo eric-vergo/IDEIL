@@ -39,7 +39,7 @@ These keys are not keys that macOS keeps (see `KeyMap.macLabel`). -/
 def State.shellKey (s : State) (l : String) : String := KeyMap.shellLiteral s.isGui l
 
 /-- The key of command `c` in this shell, from the key map (`KeyMap.keyName`). A message names this
-key, so the message follows the key map of the shell (with the own keys of the macOS app). -/
+key, so the message follows the key map of the shell (with the macOS app's own keys). -/
 def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 
 /-- The name that the quit question gives the input of the Scratchpad (`State.scratchUnkept`). -/

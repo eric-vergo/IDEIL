@@ -36,8 +36,8 @@ The flow:
 
 An answer whose id is not the id of the latest request is removed. A request that the engine cannot
 answer gets an empty answer and the message of the engine. This occurs with the external engine. The
-feature is one that the language server of the project does not have, or that only the own engine of
-IDEiL has.
+feature is one that the language server of the project does not have, or that only IDEiL's own
+engine has.
 
 The hooks in `Ideil/UI/Update.lean` are these:
 

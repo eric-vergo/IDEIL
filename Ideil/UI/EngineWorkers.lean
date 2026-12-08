@@ -63,7 +63,7 @@ def lines (root : System.FilePath) (ws : Array EngineWorker) : Array String :=
 
 /-- The hover of the engine item. It shows the list (`lines`), what its total counts when IDEiL
 keeps more than one worker (`sharedNote`), then what a click does. It is `none` without workers.
-The built-in engine runs in the own process of IDEiL. The supervised engine keeps a worker for
+The built-in engine runs in IDEiL's own process. The supervised engine keeps a worker for
 each document, and the external engine keeps one Lean server for each project. -/
 def hoverText (s : State) : Option String :=
   if s.engineWorkers.isEmpty then none

@@ -63,8 +63,8 @@ tag := "arch-docs-excerpts"
 %%%
 
 `{declSource N}`, on its own line, shows the command that defines `N`, as it is in the source. The
-highlight and the hovers are the same as in the editor. For example, the link rule for the own
-source of IDEiL:
+highlight and the hovers are the same as in the editor. For example, the link rule for IDEiL's
+own source:
 
 {declSource Ideil.Project.OwnSource.relOk}
 

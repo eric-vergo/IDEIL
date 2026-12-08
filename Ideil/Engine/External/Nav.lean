@@ -13,12 +13,12 @@ import Ideil.Engine.Embedded.GoTo
 /-!
 # Navigation and completion over the language server of Lean
 
-This module holds the requests of the `Engine` interface of IDEiL that the own language server of
-Lean answers. It serves both routes of the external engine: the server of lean-beam on 4.36 and
-newer, and plain `lean --server` on older toolchains. It maps them to the same answer types that the
+This module holds the requests of the `Engine` interface of IDEiL that Lean's own language server
+answers. It serves both routes of the external engine: the server of lean-beam on 4.36 and newer,
+and plain `lean --server` on older toolchains. It maps them to the same answer types that the
 embedded engine gives. Thus, the hover, Go to Definition, Find All References, completion, rename,
-code actions and semantic highlighting of the editor use the same paths. Each item gives a field
-of `Engine` and the LSP request that it sends:
+code actions and semantic highlighting of the editor use the same paths. Each item gives a field of
+`Engine` and the LSP request that it sends:
 
 * `hoverAt`: `textDocument/hover` (the markdown split as the embedded engine splits it)
 * `definitionAt`: `textDocument/definition` (`Location` or `LocationLink`)
@@ -29,7 +29,7 @@ of `Engine` and the LSP request that it sends:
 * `codeActionsAt`: `textDocument/codeAction`, then `codeAction/resolve` for the lazy ones
 * `semanticTokens`: `textDocument/semanticTokens/full`, decoded with the legend of the server
 
-`goalsAt` and `symbols` belong to `Ideil.Engine.External`. The own requests of lean-beam belong to
+`goalsAt` and `symbols` belong to `Ideil.Engine.External`. lean-beam's own requests belong to
 `Ideil.Engine.Beam`.
 
 Each request has the goal timeout as its deadline (`External.callDoc`). A timeout when the document
@@ -46,8 +46,8 @@ feature off for that document (`Limits.crashedOn`, `blameCrash`). It stays off u
 edited or closed, or the engine restarts. Thus, an automatic request cannot crash the worker again
 and again. Also, a feature is never switched off for a crash that it did not cause.
 
-When the worker is reported stopped, requests answer nothing at once. The features that only the own
-engine of IDEiL has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
+When the worker is reported stopped, requests answer nothing at once. The features that only IDEiL's
+own engine has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
 
 Positions in other files (definitions, references) are converted against the text of that file. That
 is the text of the open document when the server has it open. If not, it is the file, read from disk
@@ -114,7 +114,7 @@ The function throws `Limits.unavailable` in two cases:
 * the feature is off for this document, because its request crashed the worker of the document two
   times (`blameCrash`).
 
-Only a crash of the own document of this request, when the request was pending, counts. A timeout,
+Only a crash of this request's own document, when the request was pending, counts. A timeout,
 or a crash of a different document, never switches a feature off. -/
 def askWith (st : State) (feature method : String) (params : DocInfo → Json)
     (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option (Json × DocInfo)) := do
@@ -191,8 +191,8 @@ def spelled (cwd? : Option System.FilePath) (p : System.FilePath) : IO System.Fi
   if real == cwd || !(p.toString.startsWith (r ++ "/")) then return p
   return cwd / (p.toString.drop (r.length + 1)).toString
 
-/-- The path that a URI names. For a document that the server has open, it is the own path of the
-open document. If not, it is the path of the `file:` URI (`spelled` under the project root), or `""`
+/-- The path that a URI names. For a document that the server has open, it is the open document's
+own path. If not, it is the path of the `file:` URI (`spelled` under the project root), or `""`
 for a different scheme. -/
 def pathOfUri (st : State) (uri : String) : IO System.FilePath := do
   if let some d := (← st.docs.get)[uri]? then return d.path
@@ -502,7 +502,7 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   return out
 
 /-- The semantic token types of the server, in the order of its legend (from `initialize`). If the
-server sent none, the result is the own list of Lean 4.36. -/
+server sent none, the result is the list of Lean 4.36 itself. -/
 def tokenLegend (st : State) : IO (Array String) := do
   let caps ← st.caps.get
   let types := (caps.getObjVal? "semanticTokensProvider").toOption.bind fun p =>
@@ -535,7 +535,7 @@ def semanticTokens (st : State) : IO (Option Tokens) := do
                 complete := true }
 
 /-- `eng` (the external engine over `st`) with the requests of this module. The features that only
-the own engine of IDEiL has answer `Limits.needsOwnEngine`. -/
+IDEiL's own engine has answer `Limits.needsOwnEngine`. -/
 def extend (st : State) (eng : Engine) : Engine :=
   let own {α : Type} (feature : String) : IO α := throw (Limits.unavailable
     (Limits.needsOwnEngine feature st.cfg.toolchain))

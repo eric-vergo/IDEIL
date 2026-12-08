@@ -80,7 +80,7 @@ def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.nam
 
 * Lake elaborates the lakefile. It runs the `post_update` hooks of the project when it first
   resolves the dependencies, and it can download them from the network.
-* The own commands of a file (`#eval`, `run_cmd`) and the `initialize` blocks of the modules that it
+* A file's own commands (`#eval`, `run_cmd`) and the `initialize` blocks of the modules that it
   imports run when it is checked. The native libraries and plugins of the project are loaded.
 * A commit and a stash of the user from IDEiL run the git hooks of the repository, as `git` in a
   terminal does. -/

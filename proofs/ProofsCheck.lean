@@ -1990,10 +1990,10 @@ def isOwnConst (env : Environment) (own : Array Name) (c : Name) : Bool :=
 
 /-- Why the type `t` of a field of an operation of the state type `ty` is not plain data, or
 `none`. Plain data, read syntactically from the constructors' types with nothing reduced: a type of
-`dataAtoms`; a type of `dataFormers` applied to plain data; or an inductive type of the own code
-(`own`) other than `ty`, with no parameter and no index, whose constructors' fields are all plain
-data (a type met again inside itself counts as plain). Anything else is refused: `ty` itself, a
-function type, a variable, a sort, a definition (an alias), an opaque type, a type of another
+`dataAtoms`; a type of `dataFormers` applied to plain data; or an inductive type of IDEiL's own
+code (`own`) other than `ty`, with no parameter and no index, whose constructors' fields are all
+plain data (a type met again inside itself counts as plain). Anything else is refused: `ty` itself,
+a function type, a variable, a sort, a definition (an alias), an opaque type, a type of another
 library. So no field can hold a state or a function into one. -/
 partial def dataFault? (env : Environment) (own : Array Name) (ty : Name) (seen : Array Name)
     (t : Expr) : Option String :=
@@ -2009,7 +2009,7 @@ partial def dataFault? (env : Environment) (own : Array Name) (ty : Name) (seen 
     else match env.find? c with
       | some (.inductInfo ii) =>
         if !args.isEmpty || ii.numParams != 0 || ii.numIndices != 0 || !isOwnConst env own c then
-          some s!"is {c}, neither a listed data type nor a plain inductive type of the own code"
+          some s!"is {c}, neither a listed data type nor a plain inductive type of IDEiL's own code"
         else ii.ctors.toArray.findSome? fun ctor => match env.find? ctor with
           | some ci => (binderTypes ci.type).findSome? (dataFault? env own ty (seen.push c))
           | none => some s!"is {c}, whose constructor {ctor} is missing"
@@ -2563,11 +2563,15 @@ def intro (nThm nMod : Nat) : String :=
 proved in Lean about those definitions as the source of IDEiL defines them. The reach gate
 (`lake exe ideil-reach check`) checks each statement against what the shipped programs run:
 
-* Almost all theorems are about definitions that a shipped program runs.
-* One theorem (`wheelRun_total`) is about a fold that is written in `proofs/`, which no shipped
-  program runs. `LeanTests/Reach/Allow.lean` names it, with the reason.
-* A few theorems are lemmas about the string, list and array operations of Lean itself that the
-  code of IDEiL uses.
+* Most theorems are about definitions that a shipped program runs.
+* Some theorems are about a definition of IDEiL that no shipped program refers to. Examples are a
+  fold that is written in `proofs/`, and a property of the drawing of the GUI that no program
+  calculates. `LeanTests/Reach/Allow.lean` names each of these theorems, with the reason.
+* Some theorems are lemmas about the operations of Lean itself on strings, lists, arrays and
+  characters that the code of IDEiL uses.
+
+The README of the repository gives the number of each kind. The gate makes sure that these
+numbers agree with the list of theorems (`lake exe ideil-reach counts --check`).
 
 The theorems are in a separate Lake package, `proofs/`. This package requires IDEiL, and IDEiL
 never imports it. Thus the build of the app does not include them, and the modules of IDEiL itself

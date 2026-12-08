@@ -7,7 +7,7 @@ import Ideil.UI.PxThemeEd
 /-!
 # The preview of the theme designer on the pixel layer
 
-The preview of the designer is a built-in scene. The own pipeline of the app composes it at the size
+The preview of the designer is a built-in scene. The app's own pipeline composes it at the size
 of the preview, and embeds it in the window frame (`Draw.designerEmbed`). Its map, its reach and the
 probe are in scene points. This painter draws over it:
 

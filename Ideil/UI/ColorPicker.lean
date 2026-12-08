@@ -303,7 +303,7 @@ structure ThemeSnap where
   recipe? : Option ThemeRecipe
 deriving Inhabited
 
-/-- The own state of the theme designer (`EditorDoc.themeEd`). It holds these values:
+/-- The theme designer's own state (`EditorDoc.themeEd`). It holds these values:
 
 * the page, the selection and its card;
 * the arrangement and the cache of the preview;
@@ -358,7 +358,7 @@ structure ThemeEditorState where
   /-- The scene shown (`s`, `S`). -/
   scene : Scene.Id := .workbench
   /-- The recipe in edit, for the theme in use (`recipeFor`). It is the recipe of the theme file,
-  the own recipe of a preset, or the theme fitted to seeds, which a job prepares (`recipeWant?`). -/
+  a preset's own recipe, or the theme fitted to seeds, which a job prepares (`recipeWant?`). -/
   recipe? : Option ThemeRecipe := none
   /-- The derive environment of `recipe?` in its mode, for the edits that derive again only the
   slots that they reach. -/

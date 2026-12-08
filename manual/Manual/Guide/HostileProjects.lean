@@ -97,7 +97,7 @@ tag := "hostile-limits"
   - When Lean checks a file, it runs the `#eval`s, `run_cmd`s, macros and elaborators of the file.
     It also runs the `initialize` blocks of the modules that the file imports.
 
-    The own `initialize` of a file runs where another file imports it, not while Lean checks it.
+    A file's own `initialize` runs where another file imports it, not while Lean checks it.
     IDEiL loads the precompiled libraries and plugins of the project into the worker of the engine.
     It loads them into IDEiL itself only with the embedded engine, which refuses a project that has
     such libraries or plugins.

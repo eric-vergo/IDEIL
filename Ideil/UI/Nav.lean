@@ -98,7 +98,7 @@ structure UIRefRow where
   text : String
   /-- True if the file changed after its build. Then it is possible that the position moved. -/
   stale : Bool := false
-  /-- True if the file is outside the own sources of the workspace (a package). Then IDEiL opens it
+  /-- True if the file is outside the workspace's own sources (a package). Then IDEiL opens it
   as read-only. -/
   readOnly : Bool := false
 deriving Repr, BEq, Inhabited
@@ -116,7 +116,7 @@ structure UIProjectRefs where
   /-- The references of the other files, grouped by file (files sorted by path), and each file by
   position. -/
   rows : Array UIRefRow := #[]
-  /-- The own modules of the workspace that are not built (their uses are not known). -/
+  /-- The workspace's own modules that are not built (their uses are not known). -/
   unbuilt : Nat := 0
 deriving Repr, BEq, Inhabited
 

@@ -96,8 +96,8 @@ frame, Lean lowers them to the primitives of the drawing interface
 Small C or Objective-C files hold the texture caches. They draw through the drawing interface
 ({ref "arch-gui-render-native"}[The Drawing Interface]):
 
-* *Cell glyphs* come from a CoreText atlas of the editor font, with the own font cascade of
-  CoreText. Thus IDEiL draws a character that Menlo does not have (`∀`, `⟨`, CJK) from a fallback
+* *Cell glyphs* come from a CoreText atlas of the editor font, with CoreText's own font
+  cascade. Thus IDEiL draws a character that Menlo does not have (`∀`, `⟨`, CJK) from a fallback
   font, centered in its cell. IDEiL draws a code point that no font has as `?`. CoreText is the
   only text renderer of the app. Lean lowers each run of cells to primitives
   ({name}`IdeilGui.LowerText.runPrims`): the background, a quad of the atlas for each glyph, and

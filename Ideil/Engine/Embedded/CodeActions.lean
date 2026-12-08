@@ -15,15 +15,15 @@ import Ideil.Engine.Embedded.GoTo
 `codeActionsAt st range` runs the `handleCodeAction` of the toolchain. This runs each registered
 provider: the `Try this` of core, `#guard_msgs`, the hole and command providers, and those of
 Mathlib and Batteries through the environment. The function resolves lazy actions with
-`handleCodeActionResolve` in the same request context. It appends the own unused-variable fix of
-IDEiL (core 4.36 has none).
+`handleCodeActionResolve` in the same request context. It appends IDEiL's own unused-variable fix
+(core 4.36 has none).
 
 Each LSP action is normalized to the codepoint `TextEdit`s of this document, sorted in decreasing
 order. Actions that touch a different file or carry edits that overlap stay in the list, with
 `unavailable?` set. IDEiL also gives `Try exact? here` on each `sorry` (see the section of that name
 below).
 
-IDEiL does not give the own fix of Lean for an unknown identifier
+IDEiL does not give Lean's own fix for an unknown identifier
 (`FileWorker.handleUnknownIdentifierCodeAction`). That fix adds the import or the namespace of a
 declaration found in a different place. That fix asks the watchdog of the language server for its
 index of the modules of the project (`$/lean/queryModule`). An engine that runs the elaborator
@@ -131,7 +131,7 @@ gives the action.
 * For an empty range on the `sorry`, `exact?` runs at the goal of the `sorry` in the final context
   of the command. (This occurs when you select the action, or with `--code-actions L:C`.)
   `exactTimeoutMs` limits it, and an edit cancels it. Its `Try this` suggestions are the answer.
-  These are the `TryThisInfo` leaves that the run pushes, the same as the own `exact?` of Lean
+  These are the `TryThisInfo` leaves that the run pushes, the same as Lean's own `exact?`
   gives.
 
 If `exact?` finds nothing, the action stays, unavailable, with `exact? found nothing`. -/
@@ -188,8 +188,8 @@ where
     | .hole _ => acc
 
 /-- The environment before the command that contains `pos` (the result of the previous command, or
-that of the header). Thus, the search never finds the declaration that is in proof. The own context
-of the info tree is the final context of the command, which already has that declaration. The
+that of the header). Thus, the search never finds the declaration that is in proof. The info tree's
+own context is the final context of the command, which already has that declaration. The
 snapshots up to `pos` are done when its info tree is done. -/
 partial def envBefore (snap : Lean.Language.Lean.InitialSnapshot) (pos : String.Pos.Raw) :
     Option Environment := do

@@ -875,9 +875,9 @@ On the pages of IDEiL itself (this manual, the bundled books, a blueprint, a sit
 code), the row above the page is slim. It has `◀` `▶` `⟳` on the left and *Lean* on the right, with
 no address and no breadcrumbs. *Open in Browser* and *Detach* are then in the {menu}[View] menu
 ({menu}[Open Web Page in Browser], {menu}[Move Web Page to New Window]), in the palette and in the
-right-click menu of the tab. All other pages, and an own page that did not load, have the full
-toolbar with the address. Thus you always see where a page from outside comes from. The full
-toolbar has these parts:
+right-click menu of the tab. All other pages, and a page of IDEiL's own sites that did not load,
+have the full toolbar with the address. Thus you always see where a page from outside comes from.
+The full toolbar has these parts:
 
 : `◀` `▶` `⟳`
 

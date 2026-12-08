@@ -219,7 +219,7 @@ text by con-leche (the verified re-check). `elaborated` is the statement that th
 reported no errors. The kernel of the elaborator stays on and has no mark. IDEiL draws `elaborated`
 dimmed, and never in the success color.
 
-These are their own states:
+Each of these is a separate state:
 
 * a rejection by the re-check
 * a re-check that still runs

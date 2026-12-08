@@ -460,8 +460,9 @@ These are the things that the marks above leave out. They do not change:
   `elab` command or a tactic. IDEiL also counts a declaration that Lean elaborated but whose
   constant Lean did not keep (a `recall`, or a command that puts the environment back). It also
   counts a command for which Lean kept no record (information trees set to off).
-  IDEiL cannot see an `example` that the own code of a command (a command elaborator, `run_cmd`, a
-  tactic) elaborates and then removes the record of. That code can remove the record in these ways:
+  IDEiL cannot see an `example` that the code of a command itself (a command elaborator, `run_cmd`,
+  a tactic) elaborates and then removes the record of. That code can remove the record in these
+  ways:
   - it sets information trees to off around the `example` (`withEnableInfoTree false`, or the same
     by hand)
   - it empties, replaces or puts back the information state of Lean or its whole saved state

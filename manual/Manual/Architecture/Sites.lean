@@ -588,12 +588,12 @@ header that imports the modules. IDEiL asks for it only when a lakefile of the p
 When the check fails, the worker is the built-in engine. When the shared runtime does not load, the
 worker is also the built-in engine.
 
-For another toolchain, IDEiL uses the own source of the extractor, compiled into IDEiL as text
+For another toolchain, IDEiL uses the extractor's own source, compiled into IDEiL as text
 ({name}`Ideil.Project.AutoBlueprint.coreSource`). This source runs under the `lean --run` of that
 toolchain, at utility class.
 
 *What it reads.* {api}`Ideil.Project.AutoBlueprintCore` imports only `Lean`, so the same file is the
-script. For each constant of the own modules of the project, it decides if the constant is a
+script. For each constant of the project's own modules, it decides if the constant is a
 declaration. A declaration is not an internal detail, has its own source range, and is not a
 companion that Lean generates for an inductive type. For each declaration, it records these data:
 
@@ -742,10 +742,10 @@ formulas were all accepted loads no KaTeX file.
 
 1. in the test build, {env}`IDEIL_BLUEPRINT_GENERATOR`
 2. the generator that the app includes
-3. the own VersoBlueprint build of the project.
+3. the project's own VersoBlueprint build.
 
 The Lake package {file}`generator/` builds the generator of the app. It is next to {file}`manual/`
-and {file}`proofs/`, so that the own library of IDEiL depends on no Verso. The package requires
+and {file}`proofs/`, so that IDEiL's own library depends on no Verso. The package requires
 verso-blueprint, verso and subverso from the forks of the project, at the revisions that its
 manifest pins. It links the objects of `vbp`, as Lake links a plugin, into `libideil_vbp.dylib`
 against the shared runtime of the toolchain.
@@ -759,13 +759,13 @@ The bundle also carries the five New Computer Modern font files with which the g
 formulas (`Contents/Resources/fonts/newcomputermodern`). These are the unmodified files of the
 `leantex` package of the generator, with the license and README of the package. IDEiL gives that
 folder to the generator of the app in its environment
-({name}`Ideil.Project.SiteGenerator.mathFontsDir?`). The own generator of a project finds the fonts
+({name}`Ideil.Project.SiteGenerator.mathFontsDir?`). The project's own generator finds the fonts
 in the packages of the project.
 
 The generator runs as the engine worker does ({ref "arch-engine"}[the shared-runtime worker]):
 `ideil-engine-rt <toolchain>/lib/lean …/libideil_vbp.dylib code-site …`. Before, the runtime
 libraries of the toolchain of IDEiL must pass the same check against the hashes compiled into the
-app. If they do not pass, IDEiL uses the own generator of the project if there is one. If not, the
+app. If they do not pass, IDEiL uses the project's own generator if there is one. If not, the
 message tells why. A project on another toolchain still gets its site. Its headline says "not
 compared", with the reason, because the generator (on the toolchain of IDEiL) cannot import the
 build of that project.
@@ -778,7 +778,7 @@ answers with a free name, which a dialog offers. The new folder has these parts:
 * its own Lake package. It requires the project by path, and the forks at the pins of the generator
   ({name}`Ideil.Project.Scaffold.generatorManifest`, the compiled-in manifest of the generator
   package).
-* the own dependencies of the project as path entries into the packages folder of the project. Thus
+* the project's own dependencies as path entries into the packages folder of the project. Thus
   its build uses the build of the project again.
 
 Each text from the project goes into the generated files only in one of these forms:
@@ -812,8 +812,8 @@ the Lean toolchain of the project, `con-leche` and `con-ron`. It accepts only wh
 generator.
 
 The generator looks for the checkers in the `bin` of `LEAN_SYSROOT`. For a site from code,
-{name Ideil.Project.CodeSite.sysrootOf?}`CodeSite.sysrootOf?` gives the own Lean installation of the
-project, and {name Ideil.Project.CodeSite.sysrootEnv}`CodeSite.sysrootEnv` sets it. If that
+{name Ideil.Project.CodeSite.sysrootOf?}`CodeSite.sysrootOf?` gives the project's own Lean
+installation, and {name Ideil.Project.CodeSite.sysrootEnv}`CodeSite.sysrootEnv` sets it. If that
 installation is not there, `sysrootEnv` removes an inherited value. Thus the replay finds no
 checker, not the checkers of another installation.
 
@@ -860,7 +860,7 @@ declarations that they read. Then they ask again
 rebuild can change only the manifest, from which IDEiL reads the node declarations of a graph page.
 Without this refresh, the `Lean` of the toolbar keeps the old answer.
 
-The own fingerprint of the Verso blueprint ({ref "arch-sites-fresh"}[Freshness]) can also count the
+The Verso blueprint's own fingerprint ({ref "arch-sites-fresh"}[Freshness]) can also count the
 files that the Project Stats page reads and no chapter imports. It does so when the site has that
 page. {name}`Ideil.Project.BlueprintCache.statsInputs` gives these files as one more chapter entry,
 `statsChapter`:
@@ -985,7 +985,7 @@ revision exists, and no part of it goes into the app.
 
 1. It gets each pinned source one time (a shallow clone, `--fetch`).
 2. It builds a patched copy against the forks of verso and subverso that the manual pins. It clones
-   their packages from the own build of the manual, so that Lake downloads nothing.
+   their packages from the manual's own build, so that Lake downloads nothing.
 3. It generates the site.
 
 The patches make a site work offline and under a path prefix. They remove the analytics script, make
@@ -1026,7 +1026,7 @@ comes from these values:
 {name Ideil.UI.WebSource.allows}`WebSource.allows` applies these rules:
 
 * `lean:scratch/…` acts only on the pages of the bundled books.
-* `lean:decl`, `lean:source` and the source links of IDEiL act only on the own pages of IDEiL: the
+* `lean:decl`, `lean:source` and the source links of IDEiL act only on IDEiL's own pages: the
   manual, the books, blueprint sites and generated sites.
 * On an internet page or a file, neither acts
   ({name Ideil.UI.State.webLinkRefusal?}`State.webLinkRefusal?`).
@@ -1127,14 +1127,15 @@ The parser turns a `get` row into a link if the row has no stated license, or if
 kind. The theorem `IdeilProofs.UI.Library.actions_get_only` proves this
 ({ref "proved-IdeilProofs.UI.Library"}[Proved Properties: the Library]).
 
-Get and Update run git as an own call of IDEiL, in the own folder of IDEiL. Thus workspace trust
-classes them as a program that IDEiL chooses ({name}`Ideil.UI.Effect.tool`). The steps are these:
+IDEiL itself runs git for Get and Update, in IDEiL's own folder. Thus workspace trust
+classes these git runs as a program that IDEiL chooses ({name}`Ideil.UI.Effect.tool`). The steps are
+these:
 
 1. Make an empty repository with no template (thus no hook) in a partial folder.
 2. Do one shallow `git fetch` of the revision.
 3. Do a checkout.
 
-Each call has the guarded arguments of the own git calls of IDEiL
+Each call has the guarded arguments of IDEiL's own git calls
 ({name}`Ideil.Project.Git.guardedArgs`), and more ({name}`Ideil.Project.Library.fetchGuards`):
 
 * only the protocol of the source
@@ -1225,7 +1226,7 @@ tag := "arch-sites-modules"
 
 : {api}`Ideil.Project.OwnSource`
 
-  Where the own source of IDEiL is, and which of its files a manual link can open.
+  Where IDEiL's own source is, and which of its files a manual link can open.
 
 : {api}`Ideil.Project.Viewer`
 

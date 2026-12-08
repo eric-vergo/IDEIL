@@ -17,16 +17,16 @@ engine that already holds the elaborated file. These actions are:
 
 Thus, nothing is elaborated again.
 
-A pool is plain data: an array of members. Each member is an `Engine` under a key, with the own
-state `σ` of the caller next to it. (The editor keeps the project of the document, the text that the
+A pool is plain data: an array of members. Each member is an `Engine` under a key, with the caller's
+own state `σ` next to it. (The editor keeps the project of the document, the text that the
 engine holds, and the view state of each document there.) The functions here only decide. The caller
 runs the engine calls that they name (`setParked`, `shutdown`) where its threads permit.
 
 ## Main definitions
 
-* `Sharing`, `keyFor`: how a member gets its key. There is one member for each document (the own
-  supervised engine of IDEiL), or one for each project. The second case is for an engine that
-  manages the workers of its files itself, as the server of Lean does.
+* `Sharing`, `keyFor`: how a member gets its key. There is one member for each document (IDEiL's own
+  supervised engine), or one for each project. The second case is for an engine that manages the
+  workers of its files itself, as the server of Lean does.
 * `Member`, `Pool`: the members, and their lookup, insertion and removal.
 * `Pool.unheld`, `Pool.levelChanges`: the members that no open tab holds now (their engines are shut
   down). Also the members whose parked level must change, because their document became visible or
@@ -145,8 +145,8 @@ def coversIn (p : Pool σ) (key : String) (docs : Array String) : Bool :=
       !inner.any fun r => d == r || d.startsWith (r ++ "/")
 
 /-- The keys of the members that no open document holds. `held` are the keys of each open tab that
-uses an engine (in both editor groups). A member for each project is held while one of the own
-documents of its project is held (`coversIn`). The engines of these members are shut down. -/
+uses an engine (in both editor groups). A member for each project is held while one of the
+project's own documents is held (`coversIn`). The engines of these members are shut down. -/
 def unheld (p : Pool σ) (held : Array String) : Array String :=
   (p.members.filter (!p.coversIn ·.key held)).map (·.key)
 

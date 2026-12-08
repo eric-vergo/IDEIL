@@ -57,7 +57,7 @@ structure Scene where
   /-- The name the designer shows. -/
   title : String
   /-- The smallest GUI window in points, for each axis, at which each region for which the scene
-  exists is shown. This uses the own layout of the app (`fits`).
+  exists is shown. This uses the app's own layout (`fits`).
 
   * The width is the width from which the scene fits at each width up to 1440, at a height of 900.
   * The height is the height from which it fits at each height up to 900, at a width of 1440.

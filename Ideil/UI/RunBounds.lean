@@ -13,7 +13,7 @@ import Ideil.UI.Debounce
   (`State.hitAt`). In the GUI, the hit takes one more cell on each side (`Layout.hit … wide`). The
   motion and the release go to the drag code of `mouseEvent`, which also serves the panel header. A
   double click on a border (or the panel header) resets that size. The sizes are sidebar 28,
-  infoview 40, and for the panel rows the own rule of the panel. This module does not change the
+  infoview 40, and for the panel rows the panel's own rule. This module does not change the
   resize by keys.
 * **Command bar** (`RunCore.commandBarMouse`): `◀` and `▶` go back and forward. The center box opens
   quick open, and the glyphs toggle the sidebar, the panel and the infoview.

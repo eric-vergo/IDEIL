@@ -760,8 +760,8 @@ def scratchRssCapFromEnv : IO (Option Nat) := do
 /-- The supervised engine that runs worker `exe`. The function starts the worker now, and throws
 when the worker cannot start.
 
-* `args`: the command line of the worker after the executable, after the own arguments of a
-  launcher. It is `Worker.Args.toList`, which starts with `--serve`.
+* `args`: the command line of the worker after the executable, after a launcher's own
+  arguments. It is `Worker.Args.toList`, which starts with `--serve`.
 * `fallback?`: the worker to run instead when this one cannot start (`Fallback`).
 * `note?`: a message that the first status of the engine carries (`EngineStatus.note?`).
 * `gate`: asked before each worker start (`State.gate`).

@@ -181,7 +181,7 @@ are those of IDEiL, `IDEiL: formula too large to draw (…)` ({name}`Ideil.UI.Te
 * A hover draws formulas until {name Ideil.UI.PxHover.opsMax}`PxHover.opsMax` (32,768) operations
   (`formulasShown`, `withinBudget`, `Mark`). The formulas after that show their source.
 
-IDEiL lays out each formula with the own TeX macros of the project
+IDEiL lays out each formula with the project's own TeX macros
 ({name}`Ideil.UI.State.texMacros`, the `Settings.macros` of LeAnTeX). A background job
 ({name}`Ideil.UI.AppJob.readTexMacros`, {name}`Ideil.Project.TexMacros.load`) reads them where the
 generated sites read them:
@@ -239,7 +239,7 @@ The display list of LeAnTeX becomes chrome operations from the baseline origin o
 hundredths of a point. The em is the size of the editor font × 1.21:
 
 * A glyph of one of the twenty fonts of KaTeX becomes a sub-point glyph in its face. The faces are
-  the own font files of KaTeX, given to the backend as glyph faces at start-up. The size is rounded
+  KaTeX's own font files, given to the backend as glyph faces at start-up. The size is rounded
   to a quarter of a device pixel. IDEiL reflects mirrored material (`\reflectbox`). Some characters
   are not in those fonts: `‖`, `•`, a different script in `\text`, an emoji. It draws such a
   character from the font that the system selects for it, at the advance of that font (below).
@@ -418,7 +418,7 @@ tag := "arch-ui-math-modules"
 
 : {api}`Ideil.Project.TexMacros`, {api}`Ideil.UI.RunTexMacros`
 
-  The own TeX macros of a project: the reader and the reducer side.
+  A project's own TeX macros: the reader and the reducer side.
 
 : {api}`Ideil.UI.HoverItems`, {api}`Ideil.UI.HoverFlow`
 

@@ -11,7 +11,7 @@ import Ideil.UI.ImageSource
 The blueprint generator refuses a project whose Comparator challenge is in the single-challenge
 layout. That layout has `Comparator/Challenge.lean`, `Comparator/Solution.lean` and a
 `comparator.json` at the root. `Ideil.UI.ComparatorText.legacyText` says so on the message line. The
-own command of the fork, `vbp comparator-migrate`, moves the challenge into `Comparator/Main/`.
+fork's own command, `vbp comparator-migrate`, moves the challenge into `Comparator/Main/`.
 IDEiL runs it only on this command, and only after the user saw what it will change:
 
 * **Blueprint: Migrate Comparator Layout…** (`blueprintMigrateComparator`) asks the shell for the

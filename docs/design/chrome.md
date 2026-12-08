@@ -306,8 +306,8 @@ server with the manual and the bundled books, a blueprint, a generated site: `We
 was opened on) shows `◀ ▶ ⟳` on the left and `Lean` on the right, with no address and no breadcrumbs
 (`State.webSlim`). Open in Browser and Detach are in the View menu (View: Open Web Page in Browser, Move Web Page
 to New Window), the palette and the tab's menu. An external page keeps the full toolbar with its address, so the
-user always sees where an outside page is, and so does an own page that failed to load, so the failure and its
-address are visible.
+user always sees where an outside page is, and so does a page of IDEiL's own sites that failed to
+load, so the failure and its address are visible.
 
 ### The first press on a window that is not key
 
