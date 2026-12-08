@@ -1294,12 +1294,13 @@ file := "Build-bundle-and-gate-scripts"
   manifest).
 
   The script caches a fresh verdict by the time of the binary and by each source that the build can
-  read and that git diff does not report: the commit, the diff, the content of the untracked and
-  the ignored source files (outside the .lake folders), the content of the files that the index
-  marks assume-unchanged or skip-worktree, and the revision, diff, untracked sources and marked
-  files of each package in `.lake/packages`. An edit in a package folder that is not a git checkout
-  does not change the key. It caches the hash of a binary by its path, size and time.
-  `GUI_DRIVE_STALE_OK`=1 runs a stale binary on purpose.
+  read and that git diff does not report: the commit, the diff, the content of the untracked source
+  files and of the ignored ones at the top of the checkout and in the folders that hold its tracked
+  sources (outside the .lake folders), the content of the files that the index marks
+  assume-unchanged or skip-worktree, and the revision, diff, untracked sources and marked files of
+  each package in `.lake/packages`. An edit in a package folder that is not a git checkout does not
+  change the key. It caches the hash of a binary by its path, size and time. `GUI_DRIVE_STALE_OK`=1
+  runs a stale binary on purpose.
 
   Why not Lean: Shell, not Lean: it runs before the app that it checks, from the drivers, which are
   shell scripts.
@@ -1375,7 +1376,11 @@ file := "Build-bundle-and-gate-scripts"
   logs, prints the --final-check command and runs it once after its clean-up. The --final-check
   command runs only in a checkout that has the commit checked out, with the trusted files and
   `manual/proved-chapter.json` of the commit. With --log FILE first, the whole output also goes
-  into a new file, and the exit status stays that of the run. It pushes and installs nothing.
+  into a new file (made exclusively: anything at that path, a link, a FIFO or a folder, is refused
+  and not opened), and the exit status stays that of the run. --trusted-digest COMMIT prints the
+  digest of the trusted base, the first step of a reader; with the commit checked out it also
+  requires the trusted files of the work tree to be the commit's. Every git call runs with no
+  replace objects and no grafts. It pushes and installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
@@ -1488,11 +1493,14 @@ file := "Build-bundle-and-gate-scripts"
 
   The files of the trusted base of the proofs check and of the release: the sources and the build
   of the check itself, the sealed build, every script, profile and pin file that phases B and C of
-  the release run or read, the lakefiles and the C code, which the check cannot judge. Its header
-  names the trust outside the repository and the untrusted, sandboxed phase A, and its `#tool`
-  lines name each system tool that phases B and C run. `bash scripts/release-check.sh --tracked`
-  prints the files of the list that a branch changed, and the release refuses a script of the list
-  that is not the release commit's.
+  the release run or read, the lakefiles and the C code, which the check cannot judge, and
+  `scripts/fetch-packages.sh`, which a reader runs before the check. A reader compares its digest
+  (`release-build.sh --trusted-digest <commit>`) with the one the release publishes before running
+  any other script. Its header names the trust outside the repository and the untrusted, sandboxed
+  phase A, and its `#tool` lines name each system tool that phases B and C and
+  `scripts/fetch-packages.sh` run. `bash scripts/release-check.sh --tracked` prints the files of
+  the list that a branch changed, and the release refuses a script of the list that is not the
+  release commit's.
 
   Why not Lean: Data, not Lean: one path for each line, read by a shell script.
 
@@ -1787,13 +1795,19 @@ file := "Build-bundle-and-gate-scripts"
   git repository with every object of the pinned revision and its history from the URL of the
   manifest, completes a partial clone that Lake made for the same URL and revision, keeps a full
   clone at that revision, and refuses any other folder. Then it checks the folders with the check
-  of the sealed build (`scripts/sealed-build.sh packages`). It is not part of the release and not
-  in the trusted base: the sealed build checks the packages itself.
+  of the sealed build (`scripts/sealed-build.sh packages`). It refuses a .lake or `.lake/packages`
+  that is a symbolic link or resolves outside the checkout, and manifest text outside printable
+  ASCII (it prints an escaped form), and its git runs with an empty environment but for fixed
+  settings, no replace objects or grafts, and no program that a fetch could start (credential
+  helpers, askpass). It is not part of the release, but it is in the trusted base: a reader runs it
+  before the proofs check, so its digest is in the trusted-base digest that the reader compares
+  first; it is the one script that the tool check lets fetch. The sealed build still checks the
+  packages itself.
 
   Why not Lean: Shell, not Lean: it runs git before any Lean package of the checkout is present.
 
-  License: Apache-2.0. The file defines `fpgit`, `packages`, `size`, `prepare`, `run`, `checkout`,
-  `selftest`, `main`.
+  License: Apache-2.0. The file defines `fpgit`, `packages`, `size`, `prepare`, `inside`,
+  `prepare_all`, `checkout`, `selftest`, `main`.
 
 : `scripts/proofs-check.sh` (code)
 

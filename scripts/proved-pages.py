@@ -91,8 +91,13 @@ ORIGINS = {
                "makes no claim of its own about them. When the release was built, its final "
                "verification compared each page in the bundle and in the disk image with the pages "
                "that the verdict gives. The release was built from the source tree {tree}. The "
-               "release notes name the commit of the public repository that has this tree. To check "
-               "the pages yourself, get the source at that commit, run "
+               "release notes name the commit of the public repository that has this tree, and the "
+               "digest of the trusted base. The app also keeps this digest as trusted_base_sha256 in "
+               "IDEiL.app/Contents/Resources/BUILD-INPUTS.json. To check the pages yourself, get the "
+               "source at that commit. Before you run other scripts of the source, run "
+               "bash scripts/release-build.sh --trusted-digest with the commit, and make sure that it "
+               "prints the same digest. Equal digests show that the scripts that check the release "
+               "are the files that were reviewed for it. Then run "
                "python3 -I -S scripts/proved-pages.py same "
                "IDEiL.app/Contents/Resources/docs/html-multi manual/proved-chapter.json "
                "--origin release --tree {tree} (with the path of your copy of the app), and run "
@@ -100,7 +105,8 @@ ORIGINS = {
                "second check needs macOS with the Xcode command line tools and the Lean toolchain that "
                "lean-toolchain names, installed with elan. It also needs full git clones of the "
                "packages in lake-manifest.json: bash scripts/fetch-packages.sh makes them. The file "
-               "docs/MAC-APP.md in the source gives all the steps. The pages "
+               "docs/MAC-APP.md in the source gives all the steps, and tells what the digest does not "
+               "show. The pages "
                "of each group are also the same as those of the published chapter for the same source "
                "tree; this first page differs in its first paragraph.",
     "bundle": "The bundle script wrote this page and the pages of each group from the verdict of "
@@ -640,17 +646,24 @@ def selftest():
                and "<em>theorems</em>" in first and "<li>one more</li>" in first and SCOPE in html.unescape(first))
         firsts = {o: html.unescape(pages_of(load(c), o, tree if o == "release" else None)["index.html"].decode())
                   for o in ORIGINS}
-        expect("the release's first page names its source tree and the reader's own check: the command "
-               "of same and proofs-check.sh with what the second check needs and where the steps are, the "
-               "group pages shared with the site's, the app making no claim",
+        expect("the release's first page names its source tree and the reader's own check: the digest of "
+               "the trusted base first and where it is published, the command of same and proofs-check.sh "
+               "with what the second check needs and where the steps are, the group pages shared with the "
+               "site's, the app making no claim",
                f"the source tree {tree}." in firsts["release"]
+               and "the digest of the trusted base. The app also keeps this digest as trusted_base_sha256 in "
+               "IDEiL.app/Contents/Resources/BUILD-INPUTS.json. To check the pages yourself, get the "
+               "source at that commit. Before you run other scripts of the source, run "
+               "bash scripts/release-build.sh --trusted-digest with the commit, and make sure that it "
+               "prints the same digest." in firsts["release"]
                and "python3 -I -S scripts/proved-pages.py same IDEiL.app/Contents/Resources/docs/html-multi "
                f"manual/proved-chapter.json --origin release --tree {tree}" in firsts["release"]
                and "and run bash scripts/proofs-check.sh to check that file against a new sealed build. "
                "This second check needs macOS with the Xcode command line tools and the Lean toolchain "
                "that lean-toolchain names, installed with elan. It also needs full git clones of the "
                "packages in lake-manifest.json: bash scripts/fetch-packages.sh makes them. The file "
-               "docs/MAC-APP.md in the source gives all the steps." in firsts["release"]
+               "docs/MAC-APP.md in the source gives all the steps, and tells what the digest does not "
+               "show." in firsts["release"]
                and "this first page differs in its first paragraph" in firsts["release"]
                and "the app makes no claim of its own" in firsts["release"])
         expect("the scope sentence names the folder, not a menu, on every origin",
