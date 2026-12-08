@@ -19,9 +19,9 @@ valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at
 
 `replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
 end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
-ends is written with the sequence that most of its line ends use, as an editor tab saves it). The shell runs both on a job thread
-(`App.runCmd`). The module also finds where a declaration is defined (`findDecl`), and lists the
-`sorry`s of the workspace (`sorryHits`).
+ends is written with the sequence that most of its line ends use, as an editor tab saves it). The
+shell runs both on a job thread (`App.runCmd`). The module also finds where a declaration is defined
+(`findDecl`), and lists the `sorry`s of the workspace (`sorryHits`).
 
 ## Main definitions
 

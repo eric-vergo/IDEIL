@@ -316,7 +316,8 @@ open Ideil.Core in
 #eval
   let raw := "a\r\nb\nc\r\n"
   let (b, nl, crlf) := Document.decode raw
-  (b.lines, nl, crlf, Document.encode b nl crlf == "a\r\nb\r\nc\r\n")
+  let back := Document.encode b nl crlf
+  (b.lines, nl, crlf, back == "a\r\nb\r\nc\r\n")
 ```
 
 ```leanOutput coreDocEx

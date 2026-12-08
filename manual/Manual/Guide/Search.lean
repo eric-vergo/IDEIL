@@ -251,8 +251,8 @@ use `$1`, `$&` and `$$` when `.*` is on.
 IDEiL changes open files in their tabs, as one undo step each. They stay unsaved until you save
 them. IDEiL rewrites the other files on disk directly, and keeps their end-of-line sequence. A
 file with mixed line ends gets one sequence for each line ({ref "line-endings"}[Line Endings]).
-IDEiL does not change a file that is open in a read-only tab. The dialog counts the matches of such a file, and a
-second line names the file: `Not replaced (open read-only): 1 match in Notes.lean`. The button
+IDEiL does not change a file that is open in a read-only tab. The dialog counts the matches of
+such a file, and a second line names the file: `Not replaced (open read-only): 1 match in Notes.lean`. The button
 counts only the matches that IDEiL replaces.
 
 The message then counts the matches and the files that IDEiL changed:

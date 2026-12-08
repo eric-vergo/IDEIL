@@ -110,6 +110,7 @@ command	acceptPathPick	opening
 command	imageFit	images
 command	imageActual	images
 command	changeLanguage	languages
+command	changeEol	line-endings
 command	clearCommandMru	palette
 command	mdPreview	markdown
 command	mdPreviewSide	markdown
@@ -673,3 +674,5 @@ behaviour	Text an input method composes is never lost at a quit	quitting
 behaviour	A tick only when IDEiL watches every input of the check	marks-editor
 behaviour	A build outside IDEiL takes the double tick away by where the rebuilt import lives	marks-editor
 behaviour	A worker given lines of Lake's artifact cache it cannot use	engine-workers
+behaviour	One end-of-line sequence per file	line-endings
+mouse	6 Status bar | End of line	line-endings

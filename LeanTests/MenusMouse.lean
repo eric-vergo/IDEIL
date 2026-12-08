@@ -111,7 +111,8 @@ def exempt : Array (Command × String) := #[
   (.blueprintExtract, "palette; the generated site's entry point is Blueprint: Open"),
   (.blueprintCodeSite, "palette; Blueprint: Open opens it in a project without a Verso blueprint"),
   (.blueprintScaffold, "palette; it writes a new folder, from the generated site it reads"),
-  (.blueprintMigrateComparator, "palette; a refused generation's message line names it")]
+  (.blueprintMigrateComparator, "palette; a refused generation's message line names it"),
+  (.changeEol, "palette; the status bar's LF / CRLF item (VS Code has no menu entry for it)")]
 
 private def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

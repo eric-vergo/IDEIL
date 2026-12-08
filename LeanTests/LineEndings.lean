@@ -65,8 +65,8 @@ def files (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun dir =
     (d.crlf && d.savedCrlf && b.lines == #["a", "b", "c"] && after == "a\r\nb\r\nc\r\n")
     s!"{d.crlf} {b.lines} {repr after}"
   let mut same := #[]
-  for (name, raw) in [("lf.lean", "a\nb\n"), ("crlf.lean", "a\r\nb\r\n"), ("nofinal.lean", "a\r\nb"),
-      ("empty.lean", ""), ("one.lean", "x")] do
+  for (name, raw) in [("lf.lean", "a\nb\n"), ("crlf.lean", "a\r\nb\r\n"),
+      ("nofinal.lean", "a\r\nb"), ("empty.lean", ""), ("one.lean", "x")] do
     let (_, _, after) ← saveBack name raw
     if after != raw then same := same.push s!"{name}: {repr after}"
   check "files: LF, CRLF, no final newline, empty and one line are saved byte for byte"

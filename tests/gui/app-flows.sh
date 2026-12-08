@@ -1319,6 +1319,7 @@ PY
       w="$(mktemp -d /tmp/ideil-app-lineendings.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
       printf 'def a := 1\r\ndef b := 2\r\n' > "$w/src/crlf.lean"
       log="$w/proj.run/gui.log"; mkdir -p "$w/proj.run"; : > "$log"
+      # seen <text> [n]: wait (bounded) until the flow's log has the line (n times)
       seen() { for _ in $(seq 1 400); do [ "$(grep -cF "$1" "$log" 2>/dev/null)" -ge "${2:-1}" ] && return 0; sleep 0.05; done; return 1; }
       ( seen "expect ok: message ~ Saved" && cat "$w/proj/crlf.lean" > "$w/after-first" ) &
       side=$!
