@@ -38,8 +38,10 @@ def present (standing : String) (rest : List (String × String) := []) : List (S
 /-- The record of the PNG with the fields `fs`. -/
 def recordOf (fs : List (String × String)) : Option ImageSource := ImageSource.read? (pngWith fs)
 
-/-- The image tab's row for the record of the fields `fs`, or `""` when there is no record. -/
-def rowOf (fs : List (String × String)) : String := ((recordOf fs).map ImageSource.row).getD ""
+/-- The image tab's words for the standing of the record of the fields `fs` on one line, or `""`
+when there is no record or no standing. -/
+def rowOf (fs : List (String × String)) : String :=
+  (((recordOf fs).bind (·.standing)).map (·.text)).getD ""
 
 /-- True if `s` contains `t`. -/
 def has (s t : String) : Bool := (s.splitOn t).length > 1
@@ -74,22 +76,166 @@ def combinations : List (List (String × String)) := Id.run do
     opt "refused" ["true", "yes"]]
   return pools.foldl (fun acc pool => acc.flatMap fun fs => pool.map (fs ++ ·)) [[]]
 
+/-- A small linear congruential generator. -/
+def nextSeed (s : Nat) : Nat := (s * 6364136223846793005 + 1442695040888963407) % (2 ^ 64)
+
+/-- The element of `xs` that the state `s` chooses. -/
+def chosen {α} [Inhabited α] (xs : Array α) (s : Nat) : α := xs[(s / 65536) % xs.size]!
+
+/-- Records to start a generated record from: one for each label, in the present and the older
+formats. -/
+def baseRecords : Array (List (String × Option String)) :=
+  let r (record chk standing theorems proves trusted refused : Option String) :=
+    [("record", record), ("checker", chk), ("standing", standing), ("theorems", theorems),
+      ("proves", proves), ("trusted", trusted), ("refused", refused)]
+  let five := some "pilean-record-5"
+  #[r five (some checker) (some "linked") (some "[A.f]") none none none,
+    r five none (some "partial") (some "[A.f,B.g]") none (some "[Mathlib (package mathlib)]") none,
+    r five (some checker) (some "conditional") (some "[A.f]") none none none,
+    r five (some checker) (some "illustration") none none none (some "true"),
+    r (some "pilean-record-2") none (some "linked") (some "[A.f]") none none none,
+    r none none (some "proved") none (some "A.f") none none,
+    r none none (some "linked") (some "A.f B.g") none none none,
+    r none none none none none none none]
+
+/-- The values that a generated record can give the key `k` in place of its base value: well
+formed ones, and the classes of malformed ones (another case, white space, a missing or doubled
+bracket, an escape that is not PILean's, U+007F as it is and as an escape, a name that starts
+with `[` in the form with spaces). -/
+def valuePool (k : String) : Array (Option String) :=
+  match k with
+  | "record" => #[none, some "pilean-record-5", some "pilean-record-2", some "pilean-record-4",
+      some "pilean-record-6", some "Pilean-record-5", some "pilean-record-5 ", some "",
+      some "pilean-record-1", some "pilean-record-3"]
+  | "checker" => #[none, some checker, some (checker.map Char.toUpper), some "",
+      some (checker ++ "c")]
+  | "standing" => #[none, some "linked", some "partial", some "conditional", some "illustration",
+      some "proved", some "unchecked", some "Linked", some "linked ", some " linked", some "",
+      some "LINKED", some "verified", some "linked\n", some "partialStatement"]
+  | "theorems" => #[none, some "[A.f]", some "A.f", some "A.f B.g", some "[A.f,B.g]", some "[]",
+      some "[", some "]", some "[A.f,]", some "[A%2Cb]", some "[A%2cb]", some "[A%41]",
+      some "[A b]", some "[«a b»]", some "A.f  B.g", some " A.f", some "[A.f] ", some "[A.f,A.f]",
+      some "A.f A.f", some "[%5B]", some "[a‮b]", some "[a\tb]", some "[a%09b]", some "[[A.f]]",
+      some "", some "[A.f]x", some "A.f\nB", some "[A.f\n]", some "[%]", some "[%0]",
+      some "[a%7Fb]", some "[a\u007Fb]", some "[A.f B.g]", some "[A.f, B.g]", some "A.f [B.g]",
+      some "[A.f]\u00A0", some "A.f\u00A0B.g", some "[a%5Cb]", some "[a\\b]", some "[a%25b]",
+      some "[a%2Cb,c]", some "[«a%2C b»,c]"]
+  | "proves" => #[none, none, none, some "A.f", some "[A.f]", some "", some "A.f B.g",
+      some "[A.f B.g", some "A.f [x]"]
+  | "trusted" => #[none, none, some "[Mathlib (package mathlib)]", some "Mathlib", some "[]",
+      some "[a,a]", some "[a b]", some "", some "[A (package a),B (package b)]", some "[a%7Fb]",
+      some "A B"]
+  | _ => #[none, none, none, some "true", some "false", some "True", some ""]
+
+/-- A generated record: a base record with each key, one time in five, given a value of its
+`valuePool`; and the next state. -/
+def generatedRecord (seed : Nat) : List (String × String) × Nat := Id.run do
+  let mut s := nextSeed seed
+  let mut out : List (String × String) := []
+  for (k, v) in chosen baseRecords s do
+    s := nextSeed s
+    let change := (s / 65536) % 5 == 0
+    s := nextSeed s
+    if let some v := if change then chosen (valuePool k) s else v then out := out ++ [(k, v)]
+  return (out, s)
+
+/-- An SVG whose source element carries the fields `fs`. -/
+def svgOf (fs : List (String × String)) : ByteArray :=
+  let esc (v : String) : String := v.foldl (fun acc c => acc ++ (match c with
+    | '&' => "&amp;" | '<' => "&lt;" | '>' => "&gt;" | '"' => "&quot;"
+    | c => if c.toNat < 0x20 then s!"&#{c.toNat};" else c.toString)) ""
+  LeanTests.ImageSource.svgWith (LeanTests.ImageSource.ns ++ " " ++
+    " ".intercalate (fs.map fun (k, v) => s!"{k}=\"{esc v}\""))
+
+/-- A GIF whose comment carries the fields `fs`. -/
+def gifOf (fs : List (String × String)) : ByteArray := Id.run do
+  let text := ("PILean source 1\n" ++ "".intercalate (fs.map fun (k, v) => s!"{k}={v}\n")).toUTF8
+  let mut b := "GIF89a".toUTF8 ++ ⟨#[1, 0, 1, 0, 0, 0, 0]⟩ ++ ⟨#[0x21, 0xFE]⟩
+  let mut i := 0
+  while i < text.size do
+    let n := min 255 (text.size - i)
+    b := (b.push n.toUInt8) ++ text.extract i (i + n)
+    i := i + n
+  b := b.push 0
+  return b ++ ⟨#[0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3B]⟩
+
+/-- True if a theorem or a library that PILean's reader gives the image `b` does not have the
+shape that IDEiL asks for (`ImageSource.nameShape`, `ImageSource.libraryShape`). -/
+def pileanNameWithoutShape (b : ByteArray) : Bool :=
+  match PILean.Trust.Source.read? b with
+  | .error _ => false
+  | .ok src => !ImageSource.nameShape src.decl || !(src.theorems.getD #[]).all ImageSource.nameShape
+      || !(src.trusted.getD #[]).all ImageSource.libraryShape
+
+/-- The parts of a generated manifest entry: for each of the standing, the theorems, the trusted
+libraries, the mark `refused`, the checker and other keys, the plain choices first (indexes 0 and
+1), then the classes of malformed ones. -/
+def entryPools : List (Array String) := [
+  #["", "\"standing\":\"linked\",", "\"standing\":\"partial\",",
+    "\"standing\":\"conditional\",", "\"standing\":\"illustration\",",
+    "\"standing\":\"proved\",", "\"standing\":\"unchecked\",", "\"standing\":\"Linked\",",
+    "\"standing\":1,"],
+  #["", "\"theorems\":[\"A.f\"],", "\"theorems\":\"A.f\",", "\"theorems\":\"A.f B.g\",",
+    "\"theorems\":[\"A.f\",\"B.g\"],", "\"theorems\":[],", "\"theorems\":[\"A.f\",\"A.f\"],",
+    "\"theorems\":\"[A.f]\",", "\"theorems\":\"A.f [B]\",", "\"theorems\":[\"a b\"],",
+    "\"theorems\":[\"a\\u007fb\"],", "\"theorems\":[\"a\\u0001b\"],", "\"theorems\":[\"[x]\"],",
+    "\"theorems\":[\"a,b\"],", "\"theorems\":[\"\"],", "\"proves\":\"A.f\",",
+    "\"proves\":\"[A.f]\",", "\"theorems\":[\"A.f\"],\"proves\":\"A.f\","],
+  #["", "", "", "\"trusted\":[\"M (package m)\"],", "\"trusted\":[],", "\"trusted\":\"M\",",
+    "\"trusted\":[\"a\\u0001b\"],", "\"trusted\":[\"a\",\"a\"],"],
+  #["", "", "", "\"refused\":true,", "\"refused\":false,"],
+  #["", "", s!"\"checker\":\"{checker}\",", "\"checker\":\"x\","],
+  #["", "", "", "\"zzz\":1,", "\"darkColours\":[[\"a\",\"b\"]],", "\"darkColours\":[[\"a\"]],",
+    "\"path\":\"x.png\","]]
+
+/-- The manifest formats of a generated manifest: those that PILean reads, and unknown ones. -/
+def manifestFormats : Array String := #["pilean-manifest-8", "pilean-manifest-8",
+  "pilean-manifest-5", "pilean-manifest-4", "pilean-manifest-3", "pilean-manifest-2",
+  "pilean-manifest-1", "pilean-manifest-7", "pilean-manifest-6", "pilean-manifest-9"]
+
+/-- A generated manifest of one entry (three times in four a plain choice of each part), and the
+next state. -/
+def generatedManifest (seed : Nat) : ByteArray × Nat := Id.run do
+  let mut s := nextSeed seed
+  let format := chosen manifestFormats s
+  let mut body := ""
+  for pool in entryPools do
+    s := nextSeed s
+    body := body ++ (if (s / 7) % 4 == 0 then chosen pool (nextSeed s) else pool[(s / 65536) % 2]!)
+  let hex (c : Char) : String := String.ofList (List.replicate 64 c)
+  let e := "{" ++ body ++ "\"path\":\"A/B/A.B.f.png\",\"format\":\"png\",\"bytes\":10," ++
+    s!"\"sha256\":\"{hex 'a'}\",\"fingerprint\":\"{hex 'f'}\",\"module\":\"A.B\"," ++
+    "\"decl\":\"A.B.f\",\"file\":\"A/B.lean\",\"line\":12,\"column\":0,\"version\":\"0.1.0\"}"
+  return (s!"\{\"format\":\"{format}\",\"files\":[{e}]}".toUTF8, s)
+
+/-- The standing of an entry of PILean's manifest reader, in IDEiL's terms. -/
+def pileanEntryStanding (m : PILean.Trust.ManifestEntry) : Option Standing :=
+  let tr := m.trusted.getD #[]
+  match m.standing, m.theorems with
+  | none, _ => none
+  | some "illustration", _ => some (.illustration m.refused)
+  | some "linked", some ts => some (.linked ts tr)
+  | some "partial", some ts => some (.partialStatement ts tr)
+  | some "conditional", some ts => some (.conditional ts tr)
+  | some "unchecked", some ts => some (.unchecked ts)
+  | _, _ => some (.illustration true) -- never given: makes the comparison fail
+
 /-- The checks of the standings, the rows and the manifests. -/
 def run (check : Check) : IO Unit := do
   let ck (name : String) (ok : Bool) (detail : String := "") : IO Unit := check name ok detail
-  let lead := "Claimed by the build: "
+  let lead := "Recorded in the file; not checked by IDEiL. Claimed by the build: "
   -- 1. the present format: each label in PILean's words, as the build's claim
   let linkedRow := rowOf (present "linked" [("theorems", "[A.B.f_spec]")])
   ck "row: a linked figure of the present format says PILean's label as the build's claim"
-    (has linkedRow (lead ++ "Linked theorem, an unconditional equation of the figure: A.B.f_spec"))
+    (has linkedRow (lead ++ "Linked theorem, an unconditional equation of the figure: \"A.B.f_spec\""))
     linkedRow
   let partialRow := rowOf (present "partial" [("theorems", "[A.B.f_spec]")])
   ck "row: a partial figure says the partial label, not the linked one"
-    (has partialRow (lead ++ "Partial statement about the figure, linked by the author: A.B.f_spec")
+    (has partialRow (lead ++ "Partial statement about the figure, linked by the author: \"A.B.f_spec\"")
       && !has partialRow "Linked theorem") partialRow
   let condRow := rowOf (present "conditional" [("theorems", "[A.B.f_spec]")])
   ck "row: a conditional figure says the label of a theorem under hypotheses"
-    (has condRow (lead ++ "Theorem under hypotheses, linked by the author: A.B.f_spec") &&
+    (has condRow (lead ++ "Theorem under hypotheses, linked by the author: \"A.B.f_spec\"") &&
       !has condRow "Linked theorem") condRow
   let illusRow := rowOf (present "illustration")
   ck "row: an illustration says that no theorem is linked to it"
@@ -100,14 +246,16 @@ def run (check : Check) : IO Unit := do
   let trustRow := rowOf (present "linked" [("theorems", "[A.B.f_spec]"),
     ("trusted", "[Mathlib (package mathlib)]")])
   ck "row: the libraries that the author chose to trust are named with the label"
-    (has trustRow "The author chose to trust these libraries: Mathlib (package mathlib).")
+    (has trustRow ("of the figure (1 theorem; the author chose to trust 1 library): " ++
+      "\"A.B.f_spec\" The author chose to trust these libraries: \"Mathlib (package mathlib)\""))
     trustRow
   ck "row: two theorems are counted after the label"
     (has (rowOf (present "linked" [("theorems", "[A.f,B.g]")]))
-      "Linked theorem, an unconditional equation of the figure (2 theorems): A.f, B.g")
+      "Linked theorem, an unconditional equation of the figure (2 theorems): \"A.f\", \"B.g\"")
     (rowOf (present "linked" [("theorems", "[A.f,B.g]")]))
   -- 2. an older format: its linked, conditional and proved read as the weaker label
-  let unchecked := "Theorem linked by the author, not checked under the present rules: A.B.f_spec"
+  let unchecked :=
+    "Theorem linked by the author, not checked under the present rules: \"A.B.f_spec\""
   let olders : List (String × List (String × String)) := [
     ("linked without the key record", [("standing", "linked"), ("theorems", "A.B.f_spec")]),
     ("linked in pilean-record-2", [("record", "pilean-record-2"), ("standing", "linked"),
@@ -164,6 +312,66 @@ def run (check : Check) : IO Unit := do
     if ours != pileanStanding b then disagree := disagree.push (toString fs)
   ck s!"reader: IDEiL's standing is PILean's on {combinations.length} records ({accepted} read)"
     (disagree.isEmpty && accepted > 0) (", ".intercalate (disagree.toList.take 5))
+  -- the list of names of a value, before any shape is asked for: exactly PILean's readers
+  let pileanNames (v : String) (spaced : Bool) : Option (Array String) :=
+    match (if spaced then PILean.Trust.theoremsOfSpaced v else PILean.Trust.theoremsOfText v) with
+    | .ok ts => if PILean.Trust.namesOk ts then some ts else none
+    | .error _ => none
+  let values := ((valuePool "theorems" ++ valuePool "proves" ++ valuePool "trusted").filterMap id)
+    ++ #["[x] y", "[x", "x]", "[a%7F]", "a\u007Fb", "[a\u007Fb]", "[a%1Fb]", "[a%20b]", "x [y] z"]
+  let listWrong := values.filter fun v =>
+    ImageSource.theoremNames? v != pileanNames v false ||
+      ImageSource.theoremNames? v (oldForm := true) != pileanNames v true
+  ck s!"reader: the names of a list are PILean's on {values.size} values, in both forms"
+    listWrong.isEmpty (toString listWrong)
+  ck "reader: a name that starts with [ in the form with spaces, and an escape of U+007F, give none"
+    (ImageSource.theoremNames? "A.f [B.g]" == none &&
+      ImageSource.theoremNames? "[A.f]" (oldForm := true) == none &&
+      ImageSource.theoremNames? "[a%7Fb]" == none &&
+      ImageSource.theoremNames? "[a\u007Fb]" == some #["a\u007Fb"] &&
+      ImageSource.theoremNames? "" == none)
+  -- generated records in the three formats: the same standing as PILean's reader, or IDEiL
+  -- refuses a record in which PILean reads a text that does not have the shape of a name
+  let mut seed := 20261207
+  let mut wrong : Array String := #[]
+  let mut refusedForShape := 0
+  let mut read := 0
+  for _ in [0:20000] do
+    let (fs, s) := generatedRecord seed
+    seed := s
+    for (kind, b) in [("png", pngWith (good ++ fs)), ("svg", svgOf (good ++ fs)),
+        ("gif", gifOf (good ++ fs))] do
+      let ours := (ImageSource.read? b).map (·.standing)
+      if ours.isSome then read := read + 1
+      if ours != pileanStanding b then
+        if ours.isNone && pileanNameWithoutShape b then refusedForShape := refusedForShape + 1
+        else wrong := wrong.push s!"{kind} {fs}"
+  ck s!"reader: on 60000 generated records IDEiL's standing is PILean's ({read} read), or IDEiL \
+      refuses a text without the shape of a name ({refusedForShape})"
+    (wrong.isEmpty && read > 1000 && refusedForShape > 0) (toString (wrong.toList.take 4))
+  let mut wrongM : Array String := #[]
+  let mut readM := 0
+  let mut shapeM := 0
+  for _ in [0:40000] do
+    let (doc, s) := generatedManifest (nextSeed seed)
+    seed := s
+    let ours := match ImageManifest.parse doc with
+      | .ok es => some (es.map fun e => (e.standing, e.checker))
+      | .error _ => none
+    let theirs := match PILean.Trust.Manifest.parse doc with
+      | .ok es => some (es.map fun e => (pileanEntryStanding e, e.checker))
+      | .error _ => none
+    if ours.isSome then readM := readM + 1
+    if ours != theirs then
+      let noShape := match PILean.Trust.Manifest.parse doc with
+        | .ok es => es.any fun e => !(e.theorems.getD #[]).all ImageSource.nameShape ||
+            !(e.trusted.getD #[]).all ImageSource.libraryShape
+        | .error _ => false
+      if ours.isNone && noShape then shapeM := shapeM + 1
+      else wrongM := wrongM.push (String.fromUTF8! doc)
+  ck s!"manifest: on 40000 generated manifests IDEiL's entries are PILean's ({readM} read), or \
+      IDEiL refuses a text without the shape of a name ({shapeM})"
+    (wrongM.isEmpty && readM > 1000) (toString (wrongM.toList.take 2))
   ck "words: IDEiL's labels and lead are PILean's definitions"
     (ImageSource.claimLead == PILean.Trust.claimLead &&
       ImageSource.linkedLabel == PILean.Trust.linkedLabel &&
@@ -172,9 +380,9 @@ def run (check : Check) : IO Unit := do
       ImageSource.uncheckedLabel == PILean.Trust.uncheckedLabel &&
       ImageSource.illustrationLabel == PILean.Trust.illustrationLabel &&
       ImageSource.refusedIllustrationLabel == PILean.Trust.refusedIllustrationLabel &&
-      ImageSource.trustedLibrariesText #["A (package a)", "B (package b)"] ==
+      ImageSource.trustedLead ++ " A (package a), B (package b)." ==
         PILean.Trust.trustedLibrariesText #["A (package a)", "B (package b)"] &&
-      ImageSource.trustedLibrariesText #[] == PILean.Trust.trustedLibrariesText #[] &&
+      ImageSource.packageLead ++ "p)" == (PILean.Trust.trustedRootText "" "p") &&
       ImageSource.recordFormat == PILean.Trust.sourceRecordFormat &&
       ImageSource.olderRecordFormats == PILean.Trust.olderSourceRecordFormats &&
       ImageManifest.currentFormat == PILean.Trust.manifestFormat)

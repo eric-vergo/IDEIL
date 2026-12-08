@@ -490,6 +490,8 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFor
         | some (.arr vs) =>
           let names ← vs.mapM fun | .str n => pure n | _ => throw "a library that is not a string"
           if names.any (·.isEmpty) then throw "an empty library name"
+          if names.any (!·.all ImageSource.xmlChar) then
+            throw "a library name with a character that XML cannot carry"
           pure (some (ImageSource.encodeList names))
         | _ => throw "the key trusted must be an array"
       let refused ← if !keyed then pure none else match field? fs "refused" with
@@ -505,6 +507,7 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFor
   if let some c := e.checker then
     if !isHash c then throw "a checker that is not 64 hex digits"
     if older then throw "a checker in a manifest of an older format"
+  if !ImageSource.nameShape e.decl then throw "a declaration that does not have the shape of a name"
   if !safePath e.path then throw "a path that is not a safe relative path"
   if !["svg", "png", "apng", "gif", "pdf"].contains e.format then throw "an unknown format"
   if !isHash e.sha256 || !isHash e.fingerprint then throw "a hash that is not 64 hex digits"

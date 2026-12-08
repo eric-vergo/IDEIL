@@ -54,6 +54,7 @@ import LeanTests.HiddenBarSignals
 import LeanTests.HostileFolder
 import LeanTests.HotExit
 import LeanTests.IdleFrames
+import LeanTests.ImageRows
 import LeanTests.ImageSource
 import LeanTests.ImageStanding
 import LeanTests.ImageViewer
@@ -476,6 +477,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
   LeanTests.ImageSource.run ck  -- the source line of images PILean generated
   LeanTests.ImageStanding.run ck  -- the standing a figure's file and manifest record
+  LeanTests.ImageRows.run ck  -- the image tab's rows: quoted file texts, broken into lines
   LeanTests.UserFileOpen.run ck  -- opening FIFOs, devices, link loops, huge files
   PendingFrames.run ck  -- a frame pending work asks for is drawn, also when idle
   LeanTests.HiddenBarSignals.run ck  -- a search's end and a stale site, with the bar hidden
