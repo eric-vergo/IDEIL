@@ -954,8 +954,34 @@ file := "Build-bundle-and-gate-scripts"
   must run without a built IDEiL.
 
   License: Apache-2.0. The file defines `generator_problems`, `example_messages`, `selftest`,
-  `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `highlight`,
-  `role_checks`.
+  `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
+  `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`.
+
+: `scripts/figure-audit.sh` (code)
+
+  The script prepares the compiled files of the manual's figures for PILean's audit. It copies the
+  compiled files of this Lean into new folders (APFS clones), leaves out a module that two build
+  folders hold with different bytes, and prints the folders. For a reader in a new clone, it builds
+  the module of the figures, makes the copies and prints the command that starts the audit. It
+  never starts the audit.
+
+  Why not Lean: Shell, not Lean: it runs Lake and copies files of the build folders before any
+  program of this checkout is trusted, and a reader must be able to read it in one sitting.
+
+  License: Apache-2.0. The file defines `header`, `copy_folders`, `new_out`, `toolchain_header`,
+  `selftest`.
+
+: `manual/figure-statements.txt` (data)
+
+  The record of the statements of the manual's linked figures: for each figure, a hash of the
+  statement of each linked theorem and of each definition that the statement pins.
+  `scripts/docs-build.sh` compares it with what `manual/tests/FigureStatements.lean` prints and
+  stops on a difference, so a change to a figure is a difference in a tracked file.
+
+  Why not Lean: Data, not Lean: it is a record that the build compares with what the Lean modules
+  give, so it must not be made by them.
+
+  License: Apache-2.0.
 
 : `scripts/docs-ratchet.py` (code)
 

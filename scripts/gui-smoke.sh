@@ -434,6 +434,9 @@ nImg="$(python3 tests/gui/png_probe.py nearpt "$out/image_preview_fit.png" 1440 
 image_source)  # the source line of an image PILean generated, by its named target
 rIS="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/image_source.txt tests/fixtures/ok.lean tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png)" && ! echo "$rIS" | grep -q "^shot missing" && res="$res"$'\n'"$rIS" || { echo "$rIS"; echo "gui-smoke: FAIL (tests/gui/image_source.txt)"; exit 1; }
 ;;
+image_standing_rows)  # the standing a figure's file records, whole on its own rows; imitated words stay quoted
+rSR="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/image_standing_rows.txt tests/fixtures/ok.lean tests/fixtures/pilean-standing/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.splitFigure.png tests/fixtures/pilean-standing/imitation/label-in-quoted-names.png)" && ! echo "$rSR" | grep -q "^shot missing" && res="$res"$'\n'"$rSR" || { echo "$rSR"; echo "gui-smoke: FAIL (tests/gui/image_standing_rows.txt)"; exit 1; }
+;;
 theme_preview)  # the theme editor by named targets
 rV7m="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/theme_preview.txt tests/fixtures/ok.lean)" && ! echo "$rV7m" | grep -q "^shot missing" && res="$res"$'\n'"$rV7m" || { echo "$rV7m"; echo "gui-smoke: FAIL (tests/gui/theme_preview.txt)"; exit 1; }
 ;;

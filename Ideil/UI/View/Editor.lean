@@ -593,10 +593,12 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
   return scr
 
 /-- An image tab. The gutter is blank. The first row has the toolbar `[Fit] [1:1] [+] [−]` and the
-`fit`/`150%` indicator. The last row has `a.png 2×3 PNG 75 B`. The rows between have the editor
-background. The GUI covers these rows with the texture (`images`), and the terminal shows a centered
-`[image 2×3 PNG]` box there. When IDEiL reads the file (`ImageInfo.checking`), the last row says
-`a.png checking…` and nothing else is drawn. -/
+`fit`/`150%` indicator. The last row has `a.png 2×3 PNG 75 B`, or the last rows have the lines of a
+generated image (`State.imageLines`: the standing that its file records as a quiet note, then the
+source line). The rows between have the editor background. The GUI covers these rows with the
+texture (`images`), and the terminal shows a centered `[image 2×3 PNG]` box there. When IDEiL
+reads the file (`ImageInfo.checking`), the last row says `a.png checking…` and nothing else is
+drawn. -/
 def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Screen := Id.run do
   let th := s.theme
   let a := RunImage.area l
@@ -618,15 +620,24 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
       | some _, _ =>
         scr.putStr (a.y + a.h - 1) x0 s!"{s.doc.path.fileName.getD s.doc.path.toString} checking…"
           { th.dim with bg := th.editor.bg } w
-      | none, some src =>
-        scr.putStr (a.y + a.h - 1) x0 src.row { th.accent with bg := th.editor.bg } w
+      | none, some _ => Id.run do
+        -- the standing that the file records (a quiet note), then the source line
+        let ls := s.imageLines l
+        let top := a.y + a.h - ls.size
+        let mut scr := scr
+        for t in ls.standing, i in [0:ls.standing.size] do
+          scr := scr.putStr (top + i) x0 t { th.dim with bg := th.editor.bg } w
+        for t in ls.source, i in [0:ls.source.size] do
+          scr := scr.putStr (top + ls.standing.size + i) x0 t
+            { th.accent with bg := th.editor.bg } w
+        return scr
       | none, none =>
         match info.unreadable with
         | some why => scr.putStr (a.y + a.h - 1) x0 why { th.dim with bg := th.editor.bg } w
         | none =>
           scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info)
             { th.dim with bg := th.editor.bg } w
-  let r := RunImage.imageRect l
+  let r := s.imageRect l
   if s.isGui || r.isEmpty || info.checking.isSome || info.unreadable.isSome then return scr
   let label := s!"[image {info.dimText}]"
   let bw := label.length + 4
@@ -641,7 +652,7 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
   scr := scr.putStr (by_ + 2) bx (line "└" "─" "┘") st
   return scr
 
-/-- The texture of the GUI over the picture rows of an image tab (`RunImage.imageRect`). It is keyed
+/-- The texture of the GUI over the picture rows of an image tab (`State.imageRect`). It is keyed
 by the bytes that the probe of the tab read (`ImageInfo.textureKey`). There is no texture in these
 cases:
 
@@ -652,7 +663,7 @@ cases:
 * when the file cannot be read now. -/
 def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
-  let r := RunImage.imageRect l
+  let r := s.imageRect l
   let key? := match s.cur.kind with | .image i => i.textureKey | _ => none
   match key? with
   | none => #[]

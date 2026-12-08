@@ -73,6 +73,7 @@ dangling tests/pty/* ^tests/pty/(shots|durations\.tsv)|^tests/fixtures/big50k\.l
 dangling tests/scenarios/README.md ^tests/pty/shots
 dangling scripts/preflight.sh ^tests/harness/shots
 dangling scripts/docs-build.sh ^tests/RoleChecks\.lean
+dangling scripts/docs-build.sh ^tests/FigureStatements\.lean
 # Paths inside other repositories (PILean, LeAnTeX), and sample paths in tests and usage texts.
 dangling Ideil/UI/ImageSource.lean ^docs/TRUST\.md
 dangling Ideil/UI/TexMath.lean ^docs/display-list\.md
