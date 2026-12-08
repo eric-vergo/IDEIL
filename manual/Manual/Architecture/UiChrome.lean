@@ -174,8 +174,24 @@ reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when these conditi
 
 * The engine stated that the version is finished.
 * The engine confirmed that the build products that it imported are the ones on disk. The bridge
-  asks one time before, then every two seconds for the followed document, and for each engine when a
-  build ends.
+  asks about every product one time before. It then asks about two parts on two periods
+  ({name Ideil.Engine.InputsScope}`InputsScope`). The part `own` holds the products of the
+  workspace and of its dependencies outside `.lake/packages`. The part `packages` holds the
+  products under `.lake/packages`. The period of a part is 100 times T, at least two seconds and
+  at most 30 seconds ({name Ideil.UI.EngineBridge.inputsIntervalMs}`inputsIntervalMs`). T is the
+  shortest of the last four periodic questions of that part
+  ({name Ideil.UI.EngineBridge.leastCost}`leastCost`). The bridge keeps these times for the followed
+  document only ({name Ideil.UI.EngineBridge.PartCosts}`PartCosts`). Thus a document that becomes
+  the followed one starts at two seconds. A question that the engine answers after the bridge
+  stopped its wait counts with its full time. Each part uses about 1 % of one processor core while
+  the period is shorter than 30 seconds. It uses more in two cases. The first four questions about a
+  followed document come every two seconds, because T is 0 until then. When the questions take
+  different times, the part uses more by the difference. At 30 seconds, a part uses the time of one
+  question in each 30 seconds: 5 % of one core for a question of 1.5 seconds. The part `own` of
+  most workspaces stays at two seconds. A Mathlib file opened in the Mathlib project has all of
+  Mathlib in its part `own`, and its period grows as that of the packages. The bridge asks about
+  every product at once after a build, a save or a change of the settings. It also does this when
+  the window comes back to the front ({name Ideil.UI.EngineBridge.askInputs}`askInputs`).
 * The {file}`lean-toolchain` and the lakefiles of the project are the ones that IDEiL created the
   engine for. The bridge compares them every two seconds for each project.
 

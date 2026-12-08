@@ -208,11 +208,12 @@ variables, {ref "scripted-runs"}[Testing and Scripted Runs]). `bundle-app.sh` al
 terminal editor next to the app, `dist/ideil`, from `lake build ideil-product`. That copy is the
 product build, which obeys none of the test hooks.
 
-The product copy has no engine worker next to it, because the worker, `ideil-engine`, is in
-`IDEiL.app`. Thus `dist/ideil` does not run the supervised engine. It checks files with the
-embedded engine, in its own process. When it starts, it tells you this on the message line:
-`Supervised engine unavailable (ideil-engine (the engine worker) not found beside this program):
-using the embedded engine.` The message then gives the differences:
+Next to the product copy, `bundle-app.sh` writes links to the engine worker in `IDEiL.app`. Thus
+`dist/ideil` runs the supervised engine with the worker of the app. A copy of the `dist` folder
+keeps the links. When you move `dist/ideil` away from the app, it finds no worker. It then checks
+files with the embedded engine, in its own process. When it starts, it tells you this on the
+message line: `Supervised engine unavailable (ideil-engine (the engine worker) not found beside
+this program): using the embedded engine.` The message then gives the differences:
 
 * Lean checks one file at a time, so it checks a hidden tab again when the tab comes into view.
 * The Scratchpad runs no `#eval`.

@@ -29,12 +29,17 @@ worker program that the supervisor must run (`IDEIL_WORKER_EXE`).
 Lean never unloads a plugin and refuses to load one two times. Thus, each plugin goes to the first
 import of the process only (`takePlugins`).
 
+A native library that a check runs is one of its inputs. The process keeps the stamp of each library
+that it loads, taken before the load (`loadedLibs`). `Embedded.inputs` compares it with the file on
+disk: a library rebuilt after the load is code that the process does not run.
+
 ## Main definitions
 
 * `machOLinksSharedLean`: a Mach-O header names `libleanshared.dylib` in its libraries.
 * `linksSharedLean`: the same for an executable file.
 * `hostsPlugins`: this process runs on the shared runtime.
 * `takePlugins`: the plugins that an import of this process gets.
+* `loadedLibs`, `noteLoaded`: the native libraries that this process loaded, with their stamps.
 
 ## References
 
@@ -96,6 +101,25 @@ def hostsPlugins : IO Bool := do
   hostsRef.set (some h)
   return h
 
+/-- The modification time (ns after the Unix epoch) and the size of a file. The result is `none`
+when it cannot be read. -/
+def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
+  try
+    let m ← p.metadata
+    return some (m.modified.sec.toNat * 1000000000 + m.modified.nsec.toNat, m.byteSize.toNat)
+  catch _ => return none
+
+/-- The native libraries that this process loaded (the `dynlibs` and the plugins of Lake), each with
+its stamp (`fileStamp`) as it was before the load. A process loads a library one time and never
+again, so a different stamp on disk is code that the process does not run. -/
+builtin_initialize loadedLibs : IO.Ref (Array (System.FilePath × Option (Nat × Nat))) ←
+  IO.mkRef #[]
+
+/-- Records that this process loaded the library `p`, whose stamp before the load was `stamp`. The
+first record of a library stays: a later load of the same file gives the code loaded first. -/
+def noteLoaded (p : System.FilePath) (stamp : Option (Nat × Nat)) : IO Unit :=
+  loadedLibs.modify fun ls => if ls.any (·.1 == p) then ls else ls.push (p, stamp)
+
 /-- The plugins that this process gave to an import. -/
 builtin_initialize loadedPlugins : IO.Ref (Array System.FilePath) ← IO.mkRef #[]
 
@@ -104,14 +128,17 @@ builtin_initialize pluginsLeftOut : IO.Ref Nat ← IO.mkRef 0
 
 /-- The plugins of `ps` that an import of this process gets. The result is none when the process
 cannot host them (they are counted in `pluginsLeftOut`). If not, it is the plugins that no earlier
-import loaded, which count as loaded from then on. -/
+import loaded, which count as loaded from then on, each with its stamp now (`noteLoaded`): the
+import loads them after this. -/
 def takePlugins (ps : Array System.FilePath) : IO (Array System.FilePath) := do
   if ps.isEmpty then return #[]
   unless ← hostsPlugins do
     pluginsLeftOut.set ps.size
     return #[]
-  loadedPlugins.modifyGet fun done =>
+  let fresh ← loadedPlugins.modifyGet fun done =>
     let fresh := ps.filter (!done.contains ·)
     (fresh, done ++ fresh)
+  for p in fresh do noteLoaded p (← fileStamp p)
+  return fresh
 
 end Ideil.Engine.Embedded

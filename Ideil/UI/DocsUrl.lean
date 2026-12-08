@@ -35,9 +35,12 @@ A source file comes from one of these places:
 * the own files of the project (under `root`, not in `.lake`) and all other places. These have
   no hosted page (`none`), and the reducer says `No hosted docs for <name> (project-local)`.
 
-`moduleOfName?` is the fallback when IDEiL did not find the source of the module on disk. The
-engine still names the module (`UILocation.module?`, `Init.Prelude`), and the name maps to the
-same page.
+When IDEiL did not find the source of the module on disk, the engine still names the module
+(`UILocation.module?`, `Init.Prelude`) and gives the `.olean` file that the search path leads to
+(`UILocation.buildProduct`). `moduleOfBuildProduct?` decides by the folder of that file, as the
+engine decides which build products are the toolchain's: a module of the project's own build has
+no hosted page, whatever its name (a project may name its own modules under `Lean` or `Std`).
+`moduleOfName?` is the fallback when the engine gave no file; it maps the name to the page.
 
 `fullNameOfSignature` takes the full name of the declaration from the code block of a hover. It
 reads the first line that is not blank, skips attributes `@[…]`, modifiers and declaration
@@ -100,6 +103,22 @@ def moduleOfName? (name : String) : Option String :=
   match parts with
   | [] => none
   | top :: _ => if hostedRoots.contains top then some ("/".intercalate parts) else none
+
+/-- The hosted module page of the module whose `.olean` file is `olean`, seen from workspace root
+`root` (both absolute). It is `none` for a file in the folder of the workspace that is not in its
+`.lake/packages`: the project's own build, whatever the name of the module. Else it is the path of
+the module after the last `/lib/lean/` of `olean` (the root of a Lake build and of the toolchain's
+library), when its first component is a hosted root. -/
+def moduleOfBuildProduct? (root olean : String) : Option String :=
+  let r := (Ideil.Core.Path.normPathRooted root).toString
+  let o := (Ideil.Core.Path.normPathRooted olean).toString
+  if Ideil.Core.Path.within r o &&
+      !Ideil.Core.Path.within (Ideil.Core.Path.withSlash r ++ ".lake/packages") o then none
+  else match (o.splitOn "/lib/lean/").reverse with
+    | rel :: _ :: _ =>
+      if rel.endsWith ".olean" then moduleOfRel? ((rel.dropEnd ".olean".length).toString ++ ".lean")
+      else none
+    | _ => none
 
 /-- The page of module `m` with `fullName` as the anchor, on site `base`. -/
 def urlOf (base m fullName : String) : String :=

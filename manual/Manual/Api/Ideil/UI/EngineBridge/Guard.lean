@@ -47,6 +47,8 @@ tag := "api-Ideil.UI.EngineBridge.Guard-defs"
 
 {apiDecl Ideil.UI.EngineBridge.Guard.tokenOf}
 
+{apiDecl Ideil.UI.EngineBridge.Guard.settingsGapOf}
+
 {apiDecl Ideil.UI.EngineBridge.Guard.say}
 
 {apiDecl Ideil.UI.EngineBridge.Guard.qualify}

@@ -16,11 +16,14 @@ its own process. Thus, the parent (`Ideil.Engine.Supervised`) can get its memory
 the worker, because a process never frees imported environments.
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
-                         [--src-root R]* [--interp] [--goal-timeout MS]
+                         [--src-root R]* [--interp] [--goal-timeout MS] [--import-arts N]
 
 `--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options` (the
 plugin libraries of the project and the `leanOptions` of its lakefile). The own file worker of Lean
-gives these to its import and to its elaboration.
+gives these to its import and to its elaboration. `--import-arts N` says that the first `N` lines on
+stdin, before any request, are JSON objects of what `setup-file` reports under `importArts` for the
+modules outside the search path (Lake's artifact cache, `importArtsLines`): the import reads those
+files for those modules. They can be far longer than a command line allows.
 
 Requests come in on fd 0, one `ReqMsg` on each line (`Ideil.Engine.Protocol`). Mutations (`openDoc`,
 `update`) run inline on the reader thread, in order. Queries run in dedicated tasks, so a slow
@@ -72,6 +75,9 @@ structure Args where
   interp : Bool := false
   /-- The embedded engine's goal timeout, in ms (`--goal-timeout`). -/
   goalTimeoutMs : Nat := 5000
+  /-- The number of lines of build products in Lake's artifact cache that come first on stdin
+  (`--import-arts`, `importArtsLines`). -/
+  importArts : Nat := 0
   deriving Inhabited
 
 /-- `a` updated by the worker arguments. An error names the first argument that is not correct. -/
@@ -90,6 +96,10 @@ def parseArgs (a : Args) : List String → Except String Args
     match t.toNat? with
     | some n => parseArgs { a with goalTimeoutMs := n } rest
     | none => .error s!"bad --goal-timeout '{t}'"
+  | "--import-arts" :: n :: rest =>
+    match n.toNat? with
+    | some k => parseArgs { a with importArts := k } rest
+    | none => .error s!"bad --import-arts '{n}'"
   | x :: _ => .error s!"unexpected worker argument '{x}'"
 
 /-- The inverse of `parseArgs` (used by the parent). -/
@@ -101,7 +111,53 @@ def Args.toList (a : Args) : Array String := Id.run do
   if a.options != "{}" then out := out ++ #["--options", a.options]
   for p in a.srcRoots do out := out ++ #["--src-root", p.toString]
   if a.interp then out := out.push "--interp"
+  if a.importArts > 0 then out := out ++ #["--import-arts", toString a.importArts]
   out ++ #["--goal-timeout", toString a.goalTimeoutMs]
+
+/-- The modules of one line of `importArtsLines`. -/
+def importArtsPerLine : Nat := 256
+
+/-- The build products of `xs` (module, Lake's two groups of files) as lines of JSON objects in the
+shape of Lake's `importArts`, `importArtsPerLine` modules to a line: what the worker reads first on
+stdin (`--import-arts`). -/
+def importArtsLines (xs : Array (String × Array (Array System.FilePath))) : Array String :=
+    Id.run do
+  let mut out := #[]
+  let mut i := 0
+  while i < xs.size do
+    let chunk := xs.extract i (i + importArtsPerLine)
+    let obj := Lean.Json.mkObj (chunk.toList.map fun (m, groups) =>
+      (m, Lean.toJson (groups.map (·.map (·.toString)))))
+    out := out.push obj.compress
+    i := i + importArtsPerLine
+  return out
+
+/-- The build products of the lines of `importArtsLines`, as the import takes them; a line that is
+not such an object throws. -/
+def readImportArts (lines : Array String) : Except String (Lean.NameMap Lean.ImportArtifacts) := do
+  let mut out : Lean.NameMap Lean.ImportArtifacts := {}
+  for l in lines do
+    let m ← Lean.Json.parse l >>= Lean.fromJson? (α := Lean.NameMap Lean.ImportArtifacts)
+    out := m.foldl (init := out) fun acc k v => acc.insert k v
+  return out
+
+/-- Reads the `n` lines of build products in Lake's artifact cache that come first on stdin
+(`--import-arts`, `readImportArts`) from `rd`. The error is the message the worker prints before it
+exits with code 1: the input ended before `n` lines, a line was longer than the reader takes whole
+(`Ideil.Rt.IO.maxLineBytes`), or a line is not such a JSON object. -/
+def readPreamble (rd : LineReader) (n : Nat) :
+    IO (Except String (Lean.NameMap Lean.ImportArtifacts)) := do
+  let mut lines := #[]
+  for _ in [0:n] do
+    let some line ← rd.next
+      | return .error s!"worker: --import-arts {n}: the input ended after {lines.size} lines"
+    if line.endsWith (truncationMarker rd.maxLine) then
+      return .error s!"worker: --import-arts line {lines.size + 1} is longer than \
+        {rd.maxLine} bytes"
+    lines := lines.push line
+  return match readImportArts lines with
+    | .ok m => .ok m
+    | .error e => .error s!"worker: bad --import-arts lines ({e})"
 
 /-- The worker's output side, shared by the reader thread, the query tasks and the poller. -/
 structure Out where
@@ -206,7 +262,7 @@ def query (eng : Engine) : Req → IO Resp
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
   | .evalScratch t => return .scratch (capMessages (← eng.evalScratch t))
-  | .inputs => return .inputs (← eng.inputs)
+  | .inputs scope => return .inputs (← eng.inputs scope)
   | r => return .error s!"not a query: {repr r}"
 
 /-- The project's options of `a` (`Args.options`, checked by `parseArgs`). -/
@@ -222,9 +278,20 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
     (extra : Req → Option (IO Resp) := fun _ => none) : IO Unit := do
   if (← Ideil.Rt.TestHooks.get .fault) == some "worker-hang-hello" then
     IO.sleep (← Ideil.Rt.TestHooks.nat .faultHangMs 60000).toUInt32
+  let rd ← LineReader.new (Fd.mk 0)
+  -- the build products in Lake's artifact cache, the first `--import-arts` lines on stdin: lines
+  -- that are missing or that do not read end the worker with the reason (the parent shows it as
+  -- the worker's exit), before it starts anything
+  let importArts ← match ← readPreamble rd a.importArts with
+    | .ok m => pure m
+    | .error e => do
+      IO.eprintln e
+      exit 1
+      -- (`exit` ends the process; a caller's `exit` that returns gets the error)
+      throw (IO.userError e)
   let eng ← Embedded.create permit a.goalTimeoutMs (searchPath := a.searchPath)
     (dynlibs := a.dynlibs) (srcRoots := a.srcRoots) (options := a.leanOptions)
-    (plugins := a.plugins)
+    (plugins := a.plugins) (importArts := importArts)
   Embedded.interpDisplay.set a.interp
   let o : Out := {
     lock := ← Std.Mutex.new ()
@@ -241,7 +308,6 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
       IO.sleep 50
       try o.lock.atomically (m := IO) (pushState o eng false)
       catch e => IO.eprintln s!"worker: status poll: {e}"
-  let rd ← LineReader.new (Fd.mk 0)
   let mutation (id : Nat) (k : IO Unit) : IO Unit := do
     let r ← try k; pure Resp.unit catch e => pure (.error (toString e))
     o.seq.modify (· + 1)

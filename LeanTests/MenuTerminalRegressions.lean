@@ -156,6 +156,18 @@ def run (check : Check) : IO Unit := do
   check "check badge: no ✓ while the engine checks again or for another version of the text"
     (checkShown ckB == checkNotConfirmed && checkShown ckG == checkTextChanged)
     s!"{checkShown ckB} / {checkShown ckG}"
+  -- every check mark a label can carry counts as its tick: a checker's reason or a name with one
+  -- is not shown as it is while the rule of the tick does not hold
+  let marks := ["✓", "✓✓", "✔", "✅", "☑", "🗸", "🗹"]
+  let rej : State := LeanTests.Support.saidActive ck fun d _ =>
+    { engine := some (.ready, d.editGen), check := some (.rejected "x", d.editGen) }
+  let shown := marks.map fun m => checkShown { rej with checkLabel := s!"check: rejected: a{m}" }
+  check "check badge: a label with any tick glyph (a checker's reason, a name) is not shown as \
+      it is unless the rule of the tick holds"
+    (marks.all (fun m => hasTick s!"check: rejected: a{m}") && !hasTick "check: rejected: √x" &&
+     shown.all (· == checkNotConfirmed) &&
+     marks.all fun m => !(tickGlyphs.any fun c =>
+       (checkShown { ckE with checkLabel := s!"check: a {m} 2" }).contains c)) s!"{shown}"
   -- a wrapped goal continues under its text, right of `⊢ `
   let g : UIGoal :=
     { hyps := #[], type := "(if Nat.nth Nat.Prime (k + 1) % 4 = 3 then 1 else 0) = 1 ↔ Nat.nth",

@@ -240,6 +240,24 @@ Two checks keep this result:
   transaction of the window. It also checks that the layer goes after the drag. It also checks that
   a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
   frames.
+* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock). A stream of wheel
+  notches goes into the scroll input of the window of a background instance. The check reads the
+  frame trace ({file}`scripts/trace-stats.py`). The display link must pace the frames, and the
+  pairs of frames must be on refresh: the second frame is presented in the refresh in which the wait
+  of the first frame stopped, and its own wait stops at the next tick. The limit for the pairs
+  that are not on refresh comes from the 1-minute load average and the number of cores:
+
+  * load at most a quarter of the cores: at least 98.9 % of the pairs are on refresh;
+  * load more than a quarter and at most half of the cores: at most 2 pairs are not on refresh.
+    The allowance covers frames that start late under a moderate load. A defect that hits every
+    frame still fails the limit on the wait after the refresh (see below);
+  * fewer than 100 pairs of frames (a good run has 118 to 121): the result is not comparable;
+  * load more than half of the cores, or more than `IDEIL_TIMING_MAX_LOAD`: the result is not
+    comparable, and the check is skipped.
+
+  These waits must stop near their refresh: for 95 % of them, at most a quarter of a refresh after
+  it. After the last frame, at most 3 ticks can come, and no tick in the next second. The same run
+  with `IDEIL_GUI_PACE=timer` must be paced by the timer, with no tick.
 
 # Measuring Against VS Code
 %%%
@@ -288,10 +306,32 @@ these items:
 * the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
 * the size in device pixels, the minimum size, the focus and a close request;
 * a subview takes its own clicks;
+* 200,000 times of the uptime clock, changed to the clock of the trace, are each within 1 µs of
+  the reads of the trace clock around them;
 * the time of each event is between its post and the poll that read it;
 * the ImageIO decoder gives the sizes and fingerprints of the bytes that `stb_image` gives for the
   test images (recorded);
-* the decoder refuses an image that has more than 2^26 pixels in its header.
+* the decoder refuses an image that has more than 2^26 pixels in its header;
+* the refreshes of the display link ({file}`c/ideil_gui_refresh.c`), without a link and with the
+  rules of {name}`IdeilGui.Pace.Rules` ({file}`LeanTests/LinkPace.lean`). The program gives ticks
+  and the waits of frames through a test object ({file}`c/ideil_gui_refreshtest.c`). These items
+  are checked:
+
+  * the link stops at the tick after `pause` refreshes without a wait (for two values), and the
+    next wait starts it one time;
+  * a wait of a frame that comes after the tick decided to stop, but before it set its stop flag,
+    does not let the link stop while the frame waits. A hook of the test object runs the wait at
+    that point in the tick, so the order of the two threads is the same in each run;
+  * a wait after a tick in the last `window` refreshes stops at the time of that tick plus full
+    periods (for two values);
+  * a wait for a tick that does not come stops at the cap (`capPermille`, for two values), and
+    not more than half a refresh after it. This bound is on the time on the clock, so under a load
+    above the limit a failure is not comparable;
+  * after the window closes, a tick stops the link and writes no trace, and a wait does not start
+    the link again.
+
+  Each of these checks fails when the C has the matching fault: no second check of the waits, a
+  cap that is 20 times longer, or a constant in place of `pause` or `window`.
 
 The injection is refused when the window is not the hidden one. The stub suite has the checks of
 the key map that need no window ({file}`LeanTests/NativeKeys.lean`).

@@ -93,12 +93,17 @@
 #                           the hash of every file that came out of it
 # <out>/ideil               the terminal editor (lake build ideil-product; test build: ideil), stamped
 #                           with the same identity (not part of the app; the terminal editor of this
-#                           build). No engine worker is written beside it (the worker is inside the
-#                           app), so this copy checks files with the embedded engine and says so
-#                           when it starts (`supervisedFallbackMessage`)
+#                           build)
+# <out>/ideil-engine, <out>/ideil-engine-rt, <out>/libideil_engine.dylib  relative symbolic links into
+#                           the bundle (scripts/build-manifest.py beside): the terminal editor runs the
+#                           app's supervised worker, one binary with one signature, found beside it
+#                           (Ideil.Engine.Supervised.findWorker). A copy of <out> keeps them; the
+#                           terminal editor moved away from the app finds no worker and uses the
+#                           embedded engine, and says so once (`supervisedFallbackMessage`)
 # The build identity (scripts/identity.sh): `<version> (commit …, source …, Lean …, <date>)`,
 # computed from the shipped source and the input manifest (`inputs …`: the hash of
-# BUILD-INPUTS.json); stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil
+# BUILD-INPUTS.json); stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil (the links
+# beside <out>/ideil lead to the bundle's stamped worker and are not stamped themselves)
 # (`--version` prints it), written into Info.plist (IDEiLBuildIdentity), Credits.html (the About
 # panel) and every page of the bundled manual (its footer and the "This Build" page), and named by
 # src/MANIFEST. The binaries in .lake/build/bin stay unstamped, so a build never depends on the
@@ -219,7 +224,8 @@ if kind("tpil") != "link": print("the catalogue does not list Theorem Proving in
 }
 # provenance_check APP OUT DOCS GUI TUI: the bundle's manifests and binaries (see the header): both
 # manifests valid and matching the bundle (scripts/build-manifest.py check, the executables against
-# the build's own GUI, TUI and engine), no home path in a binary, and (DOCS=1) the manual's Source
+# the build's own GUI, TUI and engine), no home path in a binary, the terminal editor's worker the
+# bundle's own (scripts/build-manifest.py beside), and (DOCS=1) the manual's Source
 # links where BUILD-INPUTS.json says, at the commit for a clean tree, while manual/_out links `main`.
 # Prints one `provenance:` line; status 1 on a failure.
 provenance_check() {
@@ -241,6 +247,8 @@ provenance_check() {
   fi
   python3 -I scripts/build-manifest.py paths "${bins[@]}" | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "   provenance: FAIL (a binary names a home path)"; return 1; }
+  python3 -I scripts/build-manifest.py beside "$out" "$app" | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "   provenance: FAIL (the terminal editor's worker is not the bundle's)"; return 1; }
   if [ "$3" = 1 ]; then
     want="$(manifest_field "$app" source.manual_source_links)"
     got="$(bash scripts/identity.sh links "$app/Contents/Resources/docs/html-multi")"

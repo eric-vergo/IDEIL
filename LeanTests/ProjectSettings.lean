@@ -27,7 +27,11 @@ folder:
    the number and the key of Lake's cached answers (the texts are compared, by a hash, not the
    times alone): a kept answer and the project record are used only for the same texts;
 4. the bounds: no more folders than `Project.settingsPackageCap`, and a file over
-   `Project.settingsTextCap` is told apart by its time and size.
+   `Project.settingsTextCap` is told apart by its time and size;
+5. the coverage: a scan within its bounds says it is complete, and a scan that left a folder out,
+   did not read a file's text (over its cap, past the cap of all the bytes read, a link) says
+   that it is not and why (`SettingsScan.gap?`), and so does the bridge's reading of the
+   settings an engine is created for (`EngineBridge.settingsReading`).
 -/
 
 namespace LeanTests.ProjectSettings
@@ -74,12 +78,56 @@ def rewriteKeepingTime (p : System.FilePath) (text : String) : IO Bool := do
   IO.FS.removeFile ref
   return (← fileStamp p) == before
 
+/-- The checks of item 5 that need a project of their own: a project within every bound is
+complete; one whose settings files are under the cap of a file each but over the cap of all the
+bytes read is not; one whose lakefile is a symbolic link (the reader does not follow one) is not. -/
+def coverage (check : Check) : IO Unit :=
+  withTempDir fun tmp => do
+    let root ← IO.FS.realPath tmp
+    let a ← project root
+    let scan ← settingsScan root
+    check "settings: a scan within its bounds says it is complete"
+      (scan.gap?.isNone && (← EngineBridge.settingsReading a).2.isNone) s!"{scan.gap?}"
+    -- nine folders whose lakefiles are just under the cap of one file: more than the cap in all
+    let pad := String.ofList (List.replicate (settingsTextCap - 64) 'x')
+    let reqs := (List.range 9).foldl (init := "name = \"p\"\n") fun acc i =>
+      acc ++ s!"\n[[require]]\nname = \"w{i}\"\npath = \"wide/w{i}\"\n"
+    put (root / "lakefile.toml") reqs
+    for i in [0:9] do
+      put (root / "wide" / s!"w{i}" / "lakefile.toml") (s!"name = \"w{i}\"\n# " ++ pad ++ "\n")
+    let wide ← settingsScan root
+    check "settings: files under the cap of one file each, over the cap of all the bytes read: the \
+        scan says it is not complete"
+      (wide.gap?.any (·.contains "in all")) s!"{wide.gap?}"
+    invalidate root
+    IO.FS.removeDirAll (root / "wide")
+    put (root / "lakefile.toml") "name = \"p\"\n"
+    put (root / "real-lakefile.toml") "name = \"p\"\n"
+    IO.FS.removeFile (root / "lakefile.toml")
+    discard <| IO.Process.run
+      { cmd := "/bin/ln", args := #["-s", "real-lakefile.toml", (root / "lakefile.toml").toString] }
+    let linked ← settingsScan root
+    check "settings: a lakefile that is a symbolic link is not read: the scan says it is not \
+        complete"
+      (linked.gap?.any (·.startsWith "lakefile.toml is a symbolic link")) s!"{linked.gap?}"
+    -- a regular lakefile that cannot be read: the reason is the true one, not a link
+    IO.FS.removeFile (root / "lakefile.toml")
+    put (root / "lakefile.toml") "name = \"p\"\n"
+    IO.setAccessRights (root / "lakefile.toml") {}
+    let closed ← settingsScan root
+    IO.setAccessRights (root / "lakefile.toml") { user := { read := true, write := true } }
+    check "settings: a lakefile without read permission is not read: the scan says so, with the \
+        cause the reader met, never that it is a link"
+      (closed.gap? == some "lakefile.toml: permission denied (error code: 13), not read")
+      s!"{closed.gap?}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit :=
   withTempDir fun tmp => do
     let root ← IO.FS.realPath tmp
     let a ← project root
-    let files ← settingsScan root
+    let scan ← settingsScan root
+    let files := scan.files
     let norm (p : System.FilePath) := (Ideil.Core.Path.normPathRooted p).toString
     let folders : Array System.FilePath :=
       #[root, root / "sub", root / "deep", root / "vendored", root / ".lake" / "packages" / "g"]
@@ -125,7 +173,7 @@ def run (check : Check) : IO Unit :=
       token := t
       stamp := s
     check "settings: a package the edited manifest names is looked at from then on"
-      ((← settingsScan root).any (·.path == root / "late" / "lakefile.toml")) ""
+      ((← settingsScan root).files.any (·.path == root / "late" / "lakefile.toml")) ""
     -- a rewrite that a look at the times and sizes cannot see
     put (root / "sub" / "lakefile.toml") "name = \"sub\"\n# option = true \n"
     token ← EngineBridge.settingsToken a
@@ -149,15 +197,25 @@ def run (check : Check) : IO Unit :=
       acc ++ s!"\n[[require]]\nname = \"m{i}\"\npath = \"many/m{i}\"\n"
     put (root / "lakefile.toml") many
     IO.FS.removeFile (root / "lake-manifest.json")
-    let n := (← settingsScan root).size
+    let manyScan ← settingsScan root
+    let n := manyScan.files.size
     check "settings: a lakefile that requires eighty folders by path: no more folders are looked \
         at than the cap, four files of each"
       (n == 4 * settingsPackageCap) s!"{n}"
+    check "settings: that scan says it is not complete: it left folders out"
+      (manyScan.gap?.any (·.contains "package folders")) s!"{manyScan.gap?}"
     let big := String.ofList (List.replicate (settingsTextCap + 1) 'x')
     put (root / "lakefile.toml") ("name = \"p\"\n# " ++ big ++ "\n")
-    let f? := (← settingsScan root).find? (·.path == root / "lakefile.toml")
+    let bigScan ← settingsScan root
+    let f? := bigScan.files.find? (·.path == root / "lakefile.toml")
     check "settings: a settings file larger than the reader takes is not read: it is told apart \
         by its time and size"
       (f?.any fun f => f.stamp.isSome && f.text == 0) s!"{repr (f?.map (·.text))}"
+    check "settings: that scan says it is not complete, and names the file it did not read"
+      (bigScan.gap?.any (·.startsWith "lakefile.toml ")) s!"{bigScan.gap?}"
+    let (_, readingGap?) ← EngineBridge.settingsReading a
+    check "settings: the reading of the settings an engine is created for says so too"
+      (readingGap? == bigScan.gap? && readingGap?.isSome) s!"{readingGap?}"
+    coverage check
 
 end LeanTests.ProjectSettings

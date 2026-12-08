@@ -224,7 +224,7 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .warnings _ | .restricted | .noVerdict _ => some (s.theme.diag .warning).fg
   | .passed _ => some s.theme.success.fg
   | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
-  | .seen | .partlyJudged .. => some s.theme.dim.fg
+  | .seen | .uncovered _ | .partlyJudged .. => some s.theme.dim.fg
 
 /-- The codicon of the neutral mark of a tab that is not in front (`TabCheck.seen`): a small filled
 dot, dim. It is after the name of the tab, apart from the actions slot, where the larger dot of an
@@ -246,6 +246,8 @@ def seenIcon : Nat := Codicon.cp "circle-small-filled"
 * `dash`: no errors or warnings reported, and no acceptance by con-leche. This is not a tick.
 * `check-all`: accepted by con-leche. This is the only tick.
 * `eye-closed`: con-leche accepted what it judged, but the file holds items that it does not judge.
+* `circle-small-filled` (`seenIcon`): a tab that is not in front, or a check of which IDEiL cannot
+  watch every input. This is not a tick.
 -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
@@ -258,7 +260,7 @@ def checkIcon? : TabCheck → Option Nat
   | .outdated => some (Codicon.cp "diff-modified")
   | .unconfirmed _ | .noProject _ => some (Codicon.cp "question")
   | .elaborated _ => some (Codicon.cp "dash")
-  | .seen => some seenIcon
+  | .seen | .uncovered _ => some seenIcon
   | .passed _ => some (Codicon.cp "check-all")
   | .partlyJudged .. => some (Codicon.cp "eye-closed")
   | _ => none

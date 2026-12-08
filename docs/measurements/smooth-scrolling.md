@@ -71,9 +71,9 @@ where the view is to the old target plus 50 px.
 ## IDEiL
 
 **What.** The feel runner, `tests/parity/ideil/feel.sh`: hidden background instances, wheel events
-injected through GLFW's own input path, a test build, under the machine-wide timing lock; one-minute
-load average 9.9 at the start and 12.5 at the end; recorded in November 2026. Figures from
-`scripts/trace-stats.py` on the frame trace.
+injected through the window's own input path (GLFW's, on the build measured here), a test build, under
+the machine-wide timing lock; one-minute load average 9.9 at the start and 12.5 at the end; recorded in
+November 2026. Figures from `scripts/trace-stats.py` on the frame trace.
 
 The editor of `tests/fixtures/big5k.lean`, ten notches 400 ms apart (`wheel-smooth` with the setting
 on, `wheel-smooth-off` without), the frames that moved the text per notch:

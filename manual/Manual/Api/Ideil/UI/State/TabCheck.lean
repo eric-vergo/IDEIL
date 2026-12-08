@@ -22,6 +22,9 @@ shortTitle := "UI.State.TabCheck"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.State.TabCheck"}[The double tick of a tab]:
+`tabCheck?_passed`
+
 {apiModule Ideil.UI.State.TabCheck}
 
 # Types
@@ -47,6 +50,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 {apiDecl Ideil.UI.TabCheck.isError}
 
 {apiDecl Ideil.UI.TabCheck.seenText}
+
+{apiDecl Ideil.UI.TabCheck.uncoveredText}
 
 {apiDecl Ideil.UI.TabCheck.itemsText}
 
@@ -75,5 +80,9 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 {apiDecl Ideil.UI.State.uncheckedOpen}
 
 {apiDecl Ideil.UI.State.problemsEmptyText}
+
+{apiDecl Ideil.UI.State.checkingAgainText}
+
+{apiDecl Ideil.UI.State.describeCheck}
 
 {apiDecl Ideil.UI.State.tabCheckShown?}

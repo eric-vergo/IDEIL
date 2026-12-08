@@ -375,8 +375,9 @@ These are the test hooks:
 * these variables of the table below: {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`,
   {env}`IDEIL_WEB_EXTERNAL`, {env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS`,
   {env}`IDEIL_STATUS_BAR`, {env}`IDEIL_KEEP_CRASH_PORTS`, {env}`IDEIL_TRUST_HOLE`,
-  {env}`IDEIL_SPAWN_LOG`, {env}`IDEIL_FAULT`, {env}`IDEIL_FAULT_HANG_MS` and
-  {env}`IDEIL_WORKER_RSS_FAKE`.
+  {env}`IDEIL_SPAWN_LOG`, {env}`IDEIL_FAULT`, {env}`IDEIL_FAULT_HANG_MS`,
+  {env}`IDEIL_WORKER_RSS_FAKE`, {env}`IDEIL_INPUTS_PACKAGES_FLOOR_MS` and
+  {env}`IDEIL_INPUTS_COST_FLOOR`.
 
 {env}`IDEIL_GUI_SCRIPT` names a file of steps, one for each line:
 
@@ -434,6 +435,10 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * App: IDEiL paces frames that follow each other (scrolling, a drag, a fade) at this number of
     frames per second (24 to 480). Without this variable, it uses the refresh rate of the display
     that the window is on. Tests use `60` for a 60 Hz display.
+* * {env}`IDEIL_GUI_PACE`
+  * App: `timer` paces frames with a timer at the refresh rate, not with the display link of the
+    window. Without this variable, the display link paces them, and the timer paces them only when
+    there is no display link. Tests use `timer` to compare the two.
 * * {env}`IDEIL_GUI_BACKGROUND`
   * App: `1` runs a test instance in the background. It never becomes the active app, and its
     window is never on screen. The test scripts set it, so several scripted runs can go at once.
@@ -515,6 +520,14 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * Test build only: how long `worker-hang-hello` hangs (default 60000 ms).
 * * {env}`IDEIL_WORKER_RSS_FAKE`
   * Test build only: a file whose number the watchdog reads as the memory of the worker in MB.
+* * {env}`IDEIL_INPUTS_PACKAGES_FLOOR_MS`
+  * Test build only: IDEiL waits at least this number of milliseconds between two periodic
+    questions about the build products under `.lake/packages` (default 0). A test with a small
+    project uses it in place of the long interval of a project with many packages.
+* * {env}`IDEIL_INPUTS_COST_FLOOR`
+  * Test build only: `<file name>=<ms>`. IDEiL counts each periodic question about the build
+    products of a followed file with this name as at least this number of milliseconds long. A
+    test with a small project uses it in place of a large file whose questions are slow.
 * * {env}`IDEIL_WATCH_THEN_LINE`
   * The `ideil-engine` test tool switches to its second file only after the engine elaborates this
     line of the first file.

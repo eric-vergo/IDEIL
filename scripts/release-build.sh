@@ -73,7 +73,8 @@
 # assembled from the sealed binaries (each copy checked against SEAL) and from a private copy of
 # phase A's data (checked against the phase-A manifest), the manual's Proved Properties chapter
 # (phase A's chapter folder removed, every page written from the verdict by proved-pages.py
-# install), the identity stamped (never into the chapter), product-check.sh
+# install), the identity stamped (never into the chapter), the terminal editor with the worker's
+# relative links into the bundle beside it (scripts/build-manifest.py beside), product-check.sh
 # static (from scripts/c-symbols.txt), the output manifest, the signature; `ideil --verify-build`
 # on a copy of the bundle in a scratch folder under the sandbox (it cannot write the artifacts);
 # then the final verification, the last step that touches the artifacts: `sealed-build.sh verify`
@@ -1136,6 +1137,9 @@ for b in "$macos/IDEiL" "$macos/ideil-engine" "$macos/ideil-engine-rt" "$fw"/*.d
 done
 for b in "$macos/ideil-engine" "$macos/ideil-engine-rt" "$fw"/*.dylib; do sign_one "$b" "${b#"$app"/}" || fail "codesign $b"; done
 take ".lake/build/bin/$tui_exe" "$out/ideil" || fail "the terminal editor"
+# the terminal editor's worker: the bundle's, through relative links beside it (no program is copied)
+"${PY[@]}" scripts/build-manifest.py beside "$out" "$app" --make | /usr/bin/sed 's/^/   /'
+[ "${PIPESTATUS[0]}" = 0 ] || fail "the worker's links beside the terminal editor"
 if [ "$flavour" = product ]; then
   /bin/bash scripts/product-check.sh static --source "$ck" "$app" "$out/ideil" | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || fail "the product bundle holds test hooks"

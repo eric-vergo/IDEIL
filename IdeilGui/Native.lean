@@ -16,6 +16,8 @@ import IdeilGui.Lower
 import IdeilGui.Caches
 import IdeilGui.Shot
 import IdeilGui.NativeKeys
+import IdeilGui.FrameTrace
+import IdeilGui.Pace
 
 /-!
 # The native backend
@@ -107,8 +109,9 @@ called from the Lean thread only, and the bytes are read inside the main-thread 
 thread waits. -/
 @[extern "ideil_gui_frame_set"] opaque rlFrameSet (b : ByteArray) : IO Unit
 /-- Ends the frame. It composes the canvas and the frame's primitives (`rlFrameSet`) onto the
-window, and presents it. Then it waits until one refresh interval of the display of the window
-passed after the previous frame (`c/ideil_gui_pace.c`). It does not poll the events. Main
+window, and presents it. Then it waits for the pace (`c/ideil_gui_pace.c`): with the display link
+(`rlPaceLink`), until the next refresh of the display; else until one refresh interval of the
+display of the window passed after the previous frame. It does not poll the events. Main
 thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
 /-- The event poll of the window (`c/ideil_gui_nwin.m`). AppKit dispatches the queued events to
@@ -133,6 +136,14 @@ early: a main-thread call of a different thread, an event of a web view, and a l
 of the loop polls and draws what changed: an engine answer that came when the loop was idle. Any
 thread. -/
 @[extern "ideil_gui_wake_loop"] opaque rlWake : IO Unit
+/-- The switch of the pace (`c/ideil_gui_link.m`). It gives the rules of the link's pace
+(`Pace.Rules.words`: the pause count, the window of the phase, the cap of the wait) to
+`c/ideil_gui_refresh.c`. With `want`, it starts the display link of the window's view (of the main
+display when the window is on no screen), and `rlEnd` then waits for its ticks. The result is
+`true` when the link runs. Else (`want` is false, or there is no display) the pace is the timer of
+`c/ideil_gui_pace.c`. It is called one time, after `rlInit`. Main thread. -/
+@[extern "ideil_gui_pace_link"] opaque rlPaceLink (want : Bool) (pause window cap : UInt32) :
+    IO Bool
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
 theme (`c/ideil_gui_idle.m`). Main thread. -/
 @[extern "ideil_gui_set_appearance"] opaque rlSetAppearance (light : Bool) : IO Unit
@@ -545,6 +556,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
     rlSetKeys NativeKeys.encode
+    -- the pace: the display link, or the timer with `IDEIL_GUI_PACE=timer`
+    let (pause, window, cap) := ({} : Pace.Rules).words
+    FrameTrace.paceLine
+      (← rlPaceLink ((← IO.getEnv "IDEIL_GUI_PACE") != some "timer") pause window cap)
     let (w, h) ← cellFor editorFontPt (← rlFontUnits)
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt

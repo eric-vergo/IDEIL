@@ -76,7 +76,10 @@ time kept is a change for the cache too. The files are `lakefile.lean`, `lakefil
 workspace (each package of the root's manifest: a path package, a clone under `.lake/packages`; and
 each folder a lakefile requires by path, followed through those packages' lakefiles), each also when
 it is created or removed. The scan is bounded (64 folders, 1 MiB of a file, 8 MiB in all), reads
-with the bounded control-file reader and runs no Lake. A changed stamp or text runs Lake again; a finished
+with the bounded control-file reader and runs no Lake; a scan that reaches a bound, or meets a file the
+reader does not read (a link, another kind of file, one it cannot open), says so with the reader's cause
+(`SettingsScan.gap?`, `unreadWhy`), and no check of an engine created with such settings is shown as current
+(`proved-and-marks.md`, "A tick needs every input watched"). A changed stamp or text runs Lake again; a finished
 build forgets the workspace (`invalidate`), and so does **Restart Engine**, which therefore always
 asks Lake again. An answer with a warning is not cached. The number an engine is created for
 (`settingsToken`, `proved-and-marks.md`) reads the same list.
@@ -164,7 +167,7 @@ What each place then shows:
 | Tab (`TabCheck.noProject`, `TabCheck.mark`) | `L?` in the terminal, the question-mark icon in the window, dimmed; with errors, the errors as errors (`⊗N`) instead; hover "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)" |
 | Gutter (`Chrome.declMark`) | errors, `sorry` and warnings; no dash and no tick, a second checker's acceptance included |
 | Engine item | `idle [no project settings]`, in the warning slot |
-| Check item (`StatusBar.withoutTick`) | `check: - (no project settings)` where the label would hold a tick |
+| Check item (`StatusBar.checkForm`, `checkNoProject`) | `check: - (no project settings)` where the label would hold a tick |
 | Message line | Lake's reason, once (`project: …`) |
 | `ideil-engine` queries | the answer, two `project:` lines on standard error (`noProjectNote`), exit status 3 (`noProjectCode`) |
 | `ideil-engine --check`, `--export` | no verdict; `--check` exits 3, `--export` 2 |

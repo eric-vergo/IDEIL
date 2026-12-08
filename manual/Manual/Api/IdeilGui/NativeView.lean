@@ -47,6 +47,8 @@ tag := "api-IdeilGui.NativeView-defs"
 
 {apiDecl IdeilGui.NativeView.stamps}
 
+{apiDecl IdeilGui.NativeView.uptimeOnTrace}
+
 {apiDecl IdeilGui.NativeView.rawState}
 
 {apiDecl IdeilGui.NativeView.state}

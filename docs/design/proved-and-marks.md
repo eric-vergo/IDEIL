@@ -189,10 +189,126 @@ between two reads of the status is never reported as checked with the diagnostic
 
 ### The inputs are confirmed
 
-The engine lists the `.olean` files its header imported, outside the toolchain's own library, with
+The engine lists the files its header's import read, outside the toolchain's own library, with
 modification time and size as they were when imported (`Engine.inputs`, one `stat` per file in the engine's
-process; `Engine.InputsState`). The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
-(2000 ms) for the followed document, and every engine when a build IDEiL started ends. The kept engines of
+process; `Engine.InputsState`). For each module these are the parts Lean 4.36's `importModules` reads
+(`Embedded.importParts`, from `readModuleDataPartsOfMod` and `readIRPartsOfMod` of `Lean.Environment`): the
+`.olean`; for a `module` file the `.olean.server` and `.olean.private` (`Lean.OLeanLevel.adjustFileName`),
+which an import reads whenever the module is one (the `.olean` records whether it is: for any other file
+`readModuleDataPartsOfMod` reads the `.olean` alone, so its other levels are not listed, and a rebuild as a
+`module` file rewrites the `.olean` itself); and the compiled code, `.ir.sig` and `.ir` (read when
+`.ir.sig` is there, for any file, which a plain file's import at the private level always asks for; `.ir`
+is listed only when `.ir.sig` is there). A part that is not there is listed as absent, and its arrival is a
+change. The private part matters: under the module system a
+definition's body and a proof are in `.olean.private`, and a rebuild that changes only them writes an
+`.olean` with the same bytes, so a build that leaves an identical output file alone (or a copy that keeps
+times) keeps the `.olean`'s time and size while the check's result changes (measured: `public def f : Nat
+:= 1` changed to `2` gives a byte-identical `A.olean` and `A.olean.server`; Lake itself rewrites them with a
+new time, also with its artifact cache on). The native libraries of the project that the engine's process
+loaded (Lake's plugins and the `dynlibs`) are inputs too: their stamps are taken before the load
+(`Embedded.loadedLibs`), and one that changed after it makes the answer `incomplete` ("L changed after its
+engine loaded it"), not `changed`: a process loads a library one time, so a restart of the embedded engine in
+the same process would run the old code again, and `changed` would restart it for ever. A file is the
+toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroot, by whole path components:
+`Embedded.inToolchainLib`, so `lib/lean-x` is not it), never by its module's name: a project may name its own
+modules under `Lean.` or `Std.`, and `LeanSearchClient` is an ordinary package Mathlib depends on, built
+under `.lake/packages`. Weighed and not taken: keeping a list of toolchain roots as a shortcut before the
+path test (it skipped exactly those project modules, and a change of them kept the double tick; the path test
+alone costs one search-path lookup per imported module, once per import, and `Lean.findOLean` caches the root
+of each package); a hard-coded list of extensions found by looking at a build folder (the parts are taken
+from what the import reads, so a file Lake writes and Lean does not read, `.ilean` or `.trace`, is not an
+input). The cost: a file that imports all of Mathlib lists 45 585 files for its 9 135 modules (Mathlib
+and its packages are `module` files: 5 parts each), and one round of a `stat` of each took 135 to 164 ms
+(`ideil-engine-test --inputs-cost`, supervised and embedded, load average 7 to 8.5), against about 30 ms
+for the `.olean` files alone. All five parts are needed: the `.ir` parts carry the code that the macros,
+tactics, `#eval` and `native_decide` of a dependent file run.
+
+**Lake's artifact cache.** With the cache on, a module Lake takes from the cache has its build products
+only there, each named by its content, and `lake setup-file` names them in `importArts`; the build
+folder holds the `.ilean` and Lake's record of the build (`M.trace`). The engines import such a module from
+those files, as Lean's server does (`Lean.Language.Lean.SetupImportsResult.importArts`, which
+`Lean.importModules` reads as `arts`): `Project.parseSetupFile` keeps the modules whose `.olean` is not at
+the module's path under a search path root (`SetupResult.importArts`), the embedded engine takes them in
+`Embedded.create`, and the worker reads them from its standard input before any request (`--import-arts
+N`: for Mathlib, 9 117 modules of five files each, far over a command line's limit). Every other module is
+imported by the search path, which leads to the files Lake names, so a project without the cache imports
+as before. The inputs of a module of the cache are the files Lake named and its record: a new build names
+other files and leaves the old ones as they were, so only the record's change shows it, and a restart of an
+engine with such imports asks Lake again (a restart with the setup kept would import the old files and
+find the record unchanged). A late setup whose `importArts` differ from the started one restarts the engine
+(`lateVerdict`). Weighed and not taken: stamping only the cache files (a new build is never found);
+watching the cache's folder (every build of any project writes there); `restoreAllArtifacts`, which makes
+Lake copy every module into the build folder (it is the project's choice, and the engines must follow
+what Lake names); passing the whole `importArts` (for a project without the cache it names the files the
+search path leads to, and it would send megabytes to every worker for nothing).
+
+**How often the inputs are asked about.** The bridge asks about every input before it reports `ready`
+(once per operation epoch: this question makes the engine's list), every engine when a build IDEiL started
+ends, and about every input of the followed document at once when the window comes back to the front
+(the GUI's window focus, the terminal's focus report), after a save, and when the settings of a project
+change (the 2 s comparison of the settings: a changed manifest is how `lake update` shows). Between those
+it asks about two parts of the list on two intervals (`Engine.InputsScope`): the part `own` (the build
+products of the workspace's own modules and of its dependencies outside `.lake/packages`: everything not
+under the workspace's `.lake/packages`, and everything when the document itself is under that folder in the
+spelling it was opened by or in its real path, `Embedded.packagesTest`) and the part `packages` (under
+`.lake/packages`). A periodic round of a part starts `inputsIntervalMs` after the start of the last one of
+that part, the larger of `Config.inputsPollMs` (2 s) and `Config.inputsCoreShare` (100) times T, and at
+most `Config.inputsCeilingMs` (30 s). T is the shortest time the front engine took to answer one of the
+last four periodic rounds of that part alone (`Shared.ownCosts`, `Shared.pkgCosts`, `leastCost`,
+`Config.inputsCostWindow`), 0 until four were measured. Nothing else is measured: the listing
+(400 to 530 ms for all of Mathlib: counted, it would give intervals of 40 to 53 s), the rounds of
+every input, and the settings readings are left out. The times are kept for the followed document they
+were measured for (`PartCosts`): a document that becomes the followed one starts at 2 s. One window for
+the whole bridge would make a small file followed after a file that imports all of Mathlib wait as long
+as that file (about 13 s) for its first periodic round. A window per pool key was the other choice,
+rejected because the window of a document that comes back is about an engine that may have
+been replaced and imports that may have changed, and four rounds at 2 s measure it again in 8 s. A round
+that the engine answers after the round stopped waiting (1.5 s) counts with its whole time when its
+answer comes: left out, such rounds would keep T at 0, and the part would be asked again as soon as each
+question returned. So each part takes at most 1 % of one core while 100 T is at most 30 s, once four rounds were
+measured and while they take the same time (the first four come every 2 s; rounds that vary take more by
+the difference); past it a round of R in 30 s (5 % for 1.5 s, more for a longer round, and a round longer
+than 30 s followed at once by the next); and a file of a part is looked at again within
+`min(30 s, max(2 s, 100 T)) + T` plus a round of the other part in flight.
+For a file that imports all of Mathlib the part `own` is a handful of files (a round of 0 to 1 ms, so
+2 s) and the packages are 45,585 files (146 to 186 ms a round, so 14.6 to 18.6 s, measured at a load
+average of 6 to 12 on 24 cores; more load, a longer interval). A module of the workspace rebuilt in a
+terminal, the common case, is found within 2 s and a round (1.57 s in `tests/pty/test_import_watch.py`);
+a package rebuilt in a terminal is found when the window comes back to the front. The soundness of the
+slow interval rests on how a package changes: by a build (IDEiL's own asks every engine, one in a terminal
+is followed by the window coming back; another IDEiL window or another editor's Lean server that builds
+the workspace), by `lake update` (the manifest changes), by a cache fetch, `lake clean`, a removal by hand
+or by `git clean`, a restore or a file sync (the interval, or the focus). The focus trigger needs the GUI's
+pixel chrome (`IDEIL_PX_CHROME=off` turns it off) or, in the terminal UI, mouse support (`IDEIL_NO_MOUSE=1`
+turns it off) and a terminal that sends focus reports (tmux with `focus-events on`); without it, and for
+any change made while IDEiL stays in front and nothing is saved, the interval is the bound: at most 30 s
+and a round. The answer keeps its meaning for either part (`unchanged` covers the part looked
+at now and the other part as it was last looked at; a change found in either part stays a change for that
+import). Weighed and not taken: one interval for all the inputs measured from every round (a workspace module rebuilt in a
+terminal then kept the tick 26 to 57 s, measured on Mathlib: the listing round sets T, and load stretches
+it); a share split between the parts (the part `own` is small in every workspace seen, and splitting would
+only slow the packages); the engine reporting its own stat time (the bridge's wall time of a round of one
+part is that cost plus the reply, which is what the core budget counts); watching folders for events (no
+portable watcher in the toolchain, and a watcher on `.lake/packages` of Mathlib is a large standing cost).
+A workspace whose own part is large (over about 6,000 files; a Mathlib file opened inside the Mathlib
+project lists all 45,600 files as its own) stretches the part `own` the same way, so its bound is
+`min(30 s, max(2 s, 100 T₁)) + T₁`. **The window and the ceiling.** The window of four rounds (T the
+shortest of them) lets a passing load stretch nothing and a sustained one stretch the part within four
+rounds (8 s for the part `own`); its cost is that a part whose rounds vary takes more than the 1 % by the
+difference. The ceiling of 30 s, twice the packages' interval for Mathlib at a moderate load, keeps the
+stated worst case at 30 s and a round whatever the load; past it the part takes up to 5 % of one core.
+Weighed and not taken: T from the last round alone with no ceiling (one round slowed by a busy moment
+sets the next interval, and only the 1.5 s answer deadline caps it, at 150 s: with a Mathlib file opened
+inside Mathlib the mark changed 11.8 to 30.8 s after a rebuild; with the window and the ceiling,
+0.38 to 13.8 s after a touched import over eleven touches of both engines at a load average of 4.5 to
+14.8 on 24 cores); the mean of the window (one slow round
+still stretches by a quarter of its time); the largest of the window (the opposite of the aim); a ceiling
+of 10 s (Mathlib's packages at a moderate load would pass the 1 % share). The rounds run on tasks of their own (the worker's reader runs queries on
+tasks of their own too), and a hover asked during a round was answered in the time it takes alone (1 to
+4 ms). Weighed and not taken before: spreading one pass over several ticks (the same bound needs a cursor
+kept across rounds and gives no smaller worst case); a share of 5 % (the poll alone would exceed the idle
+budget for Mathlib); watching only the `.olean` (a private part rebuilt alone goes unseen); the toolchain's
+library is not listed at all. The kept engines of
 the other tabs are asked at no other time: such a tab shows no positive mark ("The verdict lives with the
 engine", point 4), and its engine is asked when the tab is shown
 (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
@@ -220,6 +336,24 @@ of the shown document's engine forgets the kernel and re-check verdicts and the 
 run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
 shown and its engine restarts.
 
+**A tick needs every input watched.** When IDEiL cannot enumerate or resolve every input of a finished
+check, the check is `uncovered why` (`EngineRun.uncovered`): the tab shows the neutral dot of a tab that is
+not in front, `·`, with the reason in its hover, and the engine item says `[not confirmed: WHY]` in the
+warning slot. The causes: the engine did not read the header, a native library changed after its process
+loaded it, or (a defence that Lean 4.36 does not reach, since `Lean.findOLean` answers from the cached
+package folder without a look at the file) it could not resolve a module its header imported to a build
+product (`InputsState.incomplete`); one of IDEiL's own engines listed nothing for a check it states finished
+(`InputsState.untracked`, read as "its engine listed no imports"); or the scan of the project's settings
+was not complete (below), including a settings file the reader could not open (its reason names the cause,
+"permission denied" for a file without read permission). The gap is decided
+from the same answer that confirms the inputs (`Local.inputsGap?`, set with `Local.inputsEpoch?`) and, for
+the settings, kept with the engine's record from its creation (`Guard.settingsGapOf`): a change that makes a
+complete scan incomplete changes a file's size or the manifest, so the settings' number differs and the
+document is opened anew with a new scan. Weighed and not taken: the question mark of "not confirmed"
+(`unconfirmed`, `?`), which says that what an engine said was taken back and is checked again when the tab is
+shown, neither of which is true here; and keeping the double tick with a qualifier in the hover, which a
+tick read at a glance does not carry.
+
 The external engine (a project on another toolchain) does not list its inputs (`InputsState.untracked`): its
 documents are checked again when a build IDEiL started ends. Its server is asked nothing about a file whose
 tab is hidden, so the end of one file's worker inside the server, or a server stopped without ending, is
@@ -231,7 +365,14 @@ required by path sets its own libraries' options. `Project.settingsScan` lists t
 and of each package the root's manifest places on disk (a path package's `dir`, a clone under
 `.lake/packages`) and of each folder a lakefile requires by path, followed through those packages'
 lakefiles, so a dependency of a dependency counts without a manifest. It is bounded (64 folders, 1 MiB of a
-file, 8 MiB in all), reads through the bounded control-file reader, runs no Lake and fetches nothing. Both
+file, 8 MiB in all), reads through the bounded control-file reader (no link, no FIFO), runs no Lake and
+fetches nothing. **A scan that reaches a bound says so** (`SettingsScan.gap?`: a folder past the 64th, a
+file over 1 MiB, past 8 MiB in all, a link or another kind of file the reader refuses), and every finished
+check of an engine created with such settings is `uncovered`, never `ready`: the file whose text was not
+read is compared by its time and size alone, which a copy that keeps times defeats. Weighed and not taken:
+raising the bounds (a bound is still a bound, and the files are read on every round); hashing a bounded
+head and tail of a large file (an option can be changed in the middle); a SHA-256 or a full read of every
+file however large (a hostile project could make each round read gigabytes). Both
 the number an engine is created for (`settingsToken`) and the key Lake's cached answers are kept under
 (`Project.stampOf`) are made from that one list. **Restart Engine** forgets the kept answers of the file's
 workspace and creates a new engine, so it always asks Lake again. Weighed and not taken: asking Lake for the
@@ -512,7 +653,7 @@ When shown, the bar's engine item says what the engine does (`supervised idle`; 
 unsaved changes (`check: - (unsaved)`), while the text is not the one the re-check accepted (`check: - (text
 changed)`), while no finished check of this text is on record (`check: - (not confirmed)`), while the file has
 errors (`partial`), and while the file was elaborated without its project's settings
-(`StatusBar.withoutTick`): the label keeps its `✓` only under the rule of the tick. The bar's labels and the tabs read the same facts:
+(`StatusBar.checkForm`, `checkNoProject`): the label keeps its `✓` only under the rule of the tick. The bar's labels and the tabs read the same facts:
 the bridge sends each item as data with its label (`EngineUpdate.engineRun`, `checkRun`), and the
 tab state and the bar's colours read the data, never the label's text.
 
@@ -662,7 +803,12 @@ checked, the rest matches").
 - `LeanTests/Unit.lean`, `LeanTests/GuiFeatures.lean`, `tests/scenarios/65_progress_lens.txt`: the progress bar
   and the error lens.
 
-No theorem of `proofs/` covers the marks; the property is tested, not proved.
+The theorems of `proofs/` hold each tick to its rule, about the functions the views call: the tab's
+double tick (`tabCheck?_passed`), the gutter's (`declMark_proved`) and the bar's check item
+(`checkForm_asIs_tick`, `checkForm_asIs_partlyJudged`) each imply the followed tab and the engine item
+`ready` for the current generation of its text, with the rule of the tick or of the judged part
+(`docs/proved/MARKS.md`, "What is proved of the ticks"). That the engine item `ready` is true of the
+world is the construction's, and it is tested, not proved.
 
 ## Known limits
 
@@ -671,9 +817,12 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
    claims only that the elaborator reported no errors or warnings.
 2. **An imported source edited but not rebuilt** changes no mark of a tab already checked: Lean itself would
    still import the old `.olean`. A file whose engine starts in that state gets no answer from Lake and is `L?`.
-3. **Imports are identified by modification time and size** of the `.olean` files loaded, not by contents. A
-   rebuilt import that keeps both is not noticed; until the next answer (up to two seconds) the followed
-   tab's mark is the one from before. The other tabs show no positive mark.
+3. **Imports are identified by modification time and size** of the files their import read (every part of
+   the build product), not by contents. A rebuilt import whose files all keep both is not noticed; until the
+   next answer of its part (2 s and a round for the workspace's own modules; `max(2 s, 100 T) + T` for the
+   packages, 15 to 19 s for all of Mathlib on a machine at a load average of 6 to 12, longer under more load,
+   at once when the window comes back to the front or a file is saved) the followed tab's mark is the one
+   from before. The other tabs show no positive mark.
 4. **The toolchain's own library** is assumed not to change under a running IDEiL; it is not listed.
 5. **On the external engine** the imports are not listed: a build made outside IDEiL is not noticed, and the
    strongest mark is the dash.
@@ -692,8 +841,9 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 11. **What the world changes without telling the editor is found by asking**, so a mark can stand for a
     bounded time after it, on the followed tab, the only one with a positive mark: a link on its path given
     another target (the first poll 250 ms after the path was last resolved), a settings file of the project
-    or of a package it has on disk changed (2 s), an import rebuilt outside (2 s), its worker stopping to
-    answer without ending while it states a finished check (its next question plus 1.5 s: 3.5 s). A worker
+    or of a package it has on disk changed (2 s), an import rebuilt outside (`max(2 s, 100 T) + T`, T the
+    duration of a round of the question about the inputs), its worker stopping to
+    answer without ending while it states a finished check (its next question plus 1.5 s: 3.5 s at the 2 s interval, longer with the interval). A worker
     that stops answering while it is busy with a text reads as busy. A tab that is not followed says `·`
     for up to a second after its worker died. Any change of a settings file turns every other tab of the
     project to `?` until it is shown, also a change that would not alter the file's result.
@@ -703,3 +853,8 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
     marks, the other says why not.
 13. **The manual and some tab hovers call the feature "the verified re-check"** ("Rejected by the re-check: the
     verified re-check: …"); elsewhere "verified" alone is not used, since the word does not say by what.
+14. **What a check reads while it elaborates is not an input**: a file `include_str` or an elaborator of the
+    project reads, what an `#eval`, `run_cmd` or `initialize` block (of the file or of an imported module)
+    reads when it runs, and the environment variables of the engine's process. A change of them gives no
+    new check until the file, an import or the settings change, or the engine starts again
+    (`docs/proved/MARKS.md`, "What is not detected", item 18).

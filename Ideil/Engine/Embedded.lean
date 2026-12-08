@@ -19,6 +19,7 @@ import Ideil.Rt.Interp.Env
 import Ideil.Rt.Interp.Value
 import Ideil.Rt.Interp.Eval
 import Ideil.Rt.Permit
+import Ideil.Core.Path
 import Ideil.Kernel.Verify
 import Std.Time
 
@@ -107,7 +108,7 @@ the import in `importCount` and runs `onImport` (the engine records when the imp
 loads them as the language server does when this process can host them, each one time
 (`Ideil.Engine.Embedded.Plugins`). -/
 def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
-    (onImport : IO Unit) (stx : Elab.HeaderSyntax) :
+    (importArts : NameMap ImportArtifacts) (onImport : IO Unit) (stx : Elab.HeaderSyntax) :
     ProcessingT IO (Except Lean.Language.Lean.HeaderProcessedSnapshot
       Lean.Language.Lean.SetupImportsResult) := do
   -- `importModules` (via `withImporting`) resets the initializer flag when it
@@ -123,15 +124,25 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
     imports := stx.imports
     opts
     plugins := plugins.map Lean.Plugin.ofFilePath
+    importArts
   }
 
-/-- A new incremental processor for the main module `mod`, with the options and plugins of the
-project (`create`). `onImport` runs when each import starts (`setupImports`). -/
+/-- A new incremental processor for the main module `mod`, with the options, plugins and build
+products in Lake's artifact cache of the project (`create`). `onImport` runs when each import starts
+(`setupImports`). -/
 def mkProcessor (mod : Name) (project : LeanOptions := {})
-    (plugins : Array System.FilePath := #[]) (onImport : IO Unit := pure ()) :
+    (plugins : Array System.FilePath := #[]) (importArts : NameMap ImportArtifacts := {})
+    (onImport : IO Unit := pure ()) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
   let opts ← elabOpts project
-  Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts plugins onImport))
+  Language.mkIncrementalProcessor
+    (Language.Lean.process (setupImports mod opts plugins importArts onImport))
+
+/-- The build products of `SetupResult.importArts` as the import takes them: for each module, Lake's
+two groups of files (`[[olean, olean.server?, olean.private?], [ir.sig, ir?]]`). -/
+def importArtsOf (xs : Array (String × Array (Array System.FilePath))) :
+    NameMap ImportArtifacts :=
+  xs.foldl (init := {}) fun m (mod, groups) => m.insert mod.toName (.ofArrays groups)
 
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
 -- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
@@ -460,17 +471,57 @@ def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
 def nowNs : IO Nat :=
   return (← Std.Time.Timestamp.now).toNanosecondsSinceUnixEpoch.val.toNat
 
-/-- The modification time (ns after the Unix epoch) and the size of a file. The result is `none`
-when it cannot be read. -/
-def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
-  try
-    let m ← p.metadata
-    return some (m.modified.sec.toNat * 1000000000 + m.modified.nsec.toNat, m.byteSize.toNat)
-  catch _ => return none
+/-- True if the file `p` is in the library of the toolchain, the folder `sysLib` or below it, by
+whole path components: `<sysroot>/lib/lean-x/F` is not in `<sysroot>/lib/lean`. -/
+def inToolchainLib (sysLib : String) (p : System.FilePath) : Bool :=
+  Ideil.Core.Path.within sysLib p.toString
 
-/-- The modules whose `.olean` files are the toolchain's own (never rebuilt by a project): not
-tracked by `inputs`. -/
-def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake, `LeanSearchClient]
+/-- True if the build product `f` is of the part `InputsScope.packages` for the document whose
+path is spelled in each of the ways `docs` (as written, as its real path): `f` is under
+`A/.lake/packages/` for a folder `A` that holds the document in one of those spellings, and the
+document is under `A/.lake/packages/` in none of them. The paths are compared by whole components,
+as they are written. A path that is not absolute, or that names its folders in another way than
+every spelling of the document's path, is of the part `own`, which is asked more often. Thus a
+misread path is looked at more often, never less. -/
+def inPackagesOfAny (docs : Array System.FilePath) (f : System.FilePath) : Bool := Id.run do
+  if !f.toString.startsWith "/" then return false
+  let fs := (f.toString.splitOn "/").toArray
+  let dss := (docs.filter (·.toString.startsWith "/")).map fun d =>
+    (d.toString.splitOn "/").toArray
+  for h : i in [0:fs.size] do
+    if fs[i] == ".lake" && fs[i + 1]? == some "packages" && i + 2 < fs.size then
+      -- the spellings in which the folder `A` (the first `i` components) holds the document
+      let holds := dss.filter fun ds => i < ds.size && fs.extract 0 i == ds.extract 0 i
+      -- ... and in none of which the document is in the packages of `A`
+      if !holds.isEmpty &&
+          !holds.any (fun ds => ds[i]? == some ".lake" && ds[i + 1]? == some "packages") then
+        return true
+  return false
+
+/-- `inPackagesOfAny` for the document's path in the one spelling `doc`: `f` is under
+`A/.lake/packages/` for a folder `A` that holds the document, and the document is not under
+`A/.lake/packages/`. -/
+def inPackagesOf (doc f : System.FilePath) : Bool := inPackagesOfAny #[doc] f
+
+/-- The files that an import of a module reads, from the `.olean` file `olean` that the search path
+leads to (`Lean.importModules` in Lean 4.36: `readModuleDataPartsOfMod` and `readIRPartsOfMod` of
+`Lean.Environment`):
+
+* the `.olean` file itself;
+* for a `module` file (`isModule`, which the `.olean` records), the parts of the other levels
+  (`Lean.OLeanLevel.adjustFileName`): `.olean.server` and `.olean.private`, read with it whenever
+  the module is one. For any other file the import reads the `.olean` alone, so they are not
+  listed: a rebuild as a `module` file changes the `.olean` itself;
+* the compiled code: `.ir.sig`, and `.ir` when `.ir.sig` is there (for any file: the import looks
+  for `.ir.sig` by its existence).
+
+The `.olean` file comes first, the compiled code last. A part that is not there is not read, and
+its arrival is a change. -/
+def importParts (olean : System.FilePath) (isModule : Bool := true) : Array System.FilePath :=
+  if isModule then
+    #[olean, OLeanLevel.server.adjustFileName olean, OLeanLevel.private.adjustFileName olean,
+      olean.withExtension "ir.sig", olean.withExtension "ir"]
+  else #[olean, olean.withExtension "ir.sig", olean.withExtension "ir"]
 
 /-- The `.olean` files that the messages of a header name when its imports did not load
 ("object file 'F' of module M does not exist"), as (module, file). -/
@@ -485,8 +536,19 @@ def missingObjects (msgs : List String) : Array (String × System.FilePath) := I
       | _ => pure ()
   return out
 
+/-- The test of the part of a listed file for the document at `doc` (`inPackagesOfAny`), against
+the document's path as written and as its real path. A document opened through a link of its folder
+still finds the packages of its workspace. A file is of the part `packages` only when the document
+is under that `.lake/packages` folder in neither spelling: a document of a package opened through
+`A/.lake/packages/dep`, a link to a folder outside it, keeps the build products of its own package
+in the part `own`. -/
+def packagesTest (doc : System.FilePath) : IO (System.FilePath → Bool) := do
+  let real ← try IO.FS.realPath doc catch _ => pure doc
+  return inPackagesOfAny #[doc, real]
+
 /-- What a header whose imports did not load looked for, outside the library of the toolchain
-(`sysLib`):
+(`sysLib`). A file is the toolchain's by the folder it is in (`inToolchainLib`), never by the name
+of its module: a project may name its own modules under `Lean` or `Std`.
 
 * for each module that the header names, its `.olean` as the search path finds it now. It has its
   time and size when it exists, or else it is an absent file;
@@ -499,37 +561,79 @@ inputs finds a build that finishes after the failed import. -/
 def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importAt : Nat) :
     IO InputsBase := do
   let sp ← Lean.searchPathRef.get
+  let inPkgs ← packagesTest d.path
   let mut files : Array InputFile := #[]
   let mut tainted? : Option String := none
   let absent (m : String) (path : System.FilePath) : InputFile :=
-    { module := m, path, mtimeNs := 0, size := 0, absent := true }
+    { module := m, path, mtimeNs := 0, size := 0, absent := true, inPackages := inPkgs path }
   let named := (Lean.Elab.HeaderSyntax.imports ⟨d.snap.stx⟩ (includeInit := false)).map (·.module)
   for m in named do
-    if toolchainRoots.contains m.getRoot then continue
     match ← sp.findWithExt "olean" m with
     | some path =>
-      if path.toString.startsWith sysLib then continue
+      if inToolchainLib sysLib path then continue
       match ← fileStamp path with
       | some (mtimeNs, size) =>
         if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
-        files := files.push { module := toString m, path, mtimeNs, size }
+        files := files.push { module := toString m, path, mtimeNs, size,
+                              inPackages := inPkgs path }
       | none => files := files.push (absent (toString m) path)
     | none =>
       for e in sp do
-        if !e.toString.startsWith sysLib then
+        if !inToolchainLib sysLib e then
           files := files.push (absent (toString m) (Lean.modToFilePath e m "olean"))
   for (m, path) in missingObjects msgs do
-    if !path.toString.startsWith sysLib && (← fileStamp path).isNone then
+    if !inToolchainLib sysLib path && (← fileStamp path).isNone then
       files := files.push (absent m path)
   return { importAt, files, tainted? }
 
+/-- Why the inputs of a check are not all listed when its header was not read. -/
+def headerNotReadWhy : String := "its engine did not read the file's header"
+
+/-- Why the inputs of a check are not all listed when the search path does not lead to the build
+product of module `m`, which the import read. In Lean 4.36 this does not occur after an import that
+loaded: `Lean.findOLean` answers from the folder of the module's package that it found for the
+import, without a look at the file, so the reason is a defense. -/
+def notFoundWhy (m : Name) : String := s!"no build product of {m} on the search path"
+
+/-- Why the inputs of a check are not all listed when module `m` was imported from the files that
+Lake names in its artifact cache and the search path leads to no record of Lake's build of it
+(`<root>/M.trace`): a new build of `m` names other files, and nothing would tell. -/
+def noTraceWhy (m : Name) : String := s!"no record of Lake's build of {m} on the search path"
+
+/-- Why a check is not confirmed as current when the native library `p` of the project (a
+`dynlib` or a plugin of Lake) changed after this process loaded it. A process loads a library one
+time, so its code stays what was loaded until the process ends. -/
+def libChangedWhy (p : System.FilePath) : String :=
+  s!"{p.fileName.getD p.toString} changed after its engine loaded it"
+
 /-- The build products that the finished header of `d` imported, outside the library of the
-toolchain. For each module, this is its `.olean` as the search path finds it now, with its
-modification time and size. A file modified at or after `importAt` (the start of the import) taints
-the list, because it is possible that the import read either version. A header whose imports did
-not load lists what it looked for (`listLookedFor`). -/
-def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
-  let some parsed := d.snap.result? | return { importAt }
+toolchain. For each module, these are the files that its import reads (`importParts`: the
+`.olean`, the private and server parts of a `module` file, the compiled code, `.ir` only when
+`.ir.sig` is there) as the search path finds them now, each with its modification time and size,
+or as absent. A file is the toolchain's
+by the folder that it is in (the `lib/lean` of the sysroot, `inToolchainLib`), never by the name
+of its module: a project may name its own modules under `Lean`, `Std` or the name of a package
+that it depends on. A file modified at or after `importAt` (the start of the import) taints the
+list, because it is possible that the import read either version. A header whose imports did not
+load lists what it looked for (`listLookedFor`).
+
+A module of `arts` (Lake's artifact cache, `State.importArts`) was imported from the files that
+Lake names, so those are listed, each present (a file of the cache is named by its content, so it
+is not rewritten). Beside them is Lake's record of its build, `M.trace`, as the search path finds
+it: Lake writes it again with every build of the module, which names other files in the cache. Its
+change is a change of the inputs, so a new build is found although the files that were read stay
+as they were.
+
+Each file is marked with its part (`InputFile.inPackages`, `inPackagesOf`): the files under the
+`.lake/packages` folder of the workspace, and the files of the cache of a module whose record is
+there, are of the part `packages`; every other file is of the part `own`.
+
+The list says why it is not complete (`InputsBase.gap?`) when the header was not read, when the
+search path does not lead to the build product of a module that the import read, or, for a module
+of the cache, to the record of its build (`noTraceWhy`). -/
+def listInputs (d : DocState) (importAt : Nat) (arts : NameMap ImportArtifacts := {}) :
+    IO InputsBase := do
+  let some parsed := d.snap.result? | return { importAt, gap? := some headerNotReadWhy }
   let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
   let processed := parsed.processedSnap.get
   let some hps := processed.result? | do
@@ -537,38 +641,111 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
     listLookedFor d msgs sysLib importAt
   let mut files : Array InputFile := #[]
   let mut tainted? : Option String := none
-  for m in hps.cmdState.env.header.moduleNames do
-    if toolchainRoots.contains m.getRoot then continue
-    let some path ← (try some <$> Lean.findOLean m catch _ => pure none) | continue
-    if path.toString.startsWith sysLib then continue
-    match ← fileStamp path with
-    | some (mtimeNs, size) =>
-      if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
-      files := files.push { module := toString m, path, mtimeNs, size }
-    | none => if tainted?.isNone then tainted? := some (toString m)
-  return { importAt, files, tainted? }
+  let mut gap? : Option String := none
+  let header := hps.cmdState.env.header
+  let sp ← Lean.searchPathRef.get
+  let inPkgs ← packagesTest d.path
+  for h : i in [0:header.moduleNames.size] do
+    let m := header.moduleNames[i]
+    -- a module of Lake's artifact cache: the files the import read, and the record of the build
+    if let some a := arts.find? m then
+      let record? ← sp.findModuleWithExt "trace" m
+      if record?.isNone && gap?.isNone then gap? := some (noTraceWhy m)
+      -- (the files of the cache are of the part of the module's record)
+      let inPackages := record?.any inPkgs
+      for part in a.toArrays.flatten ++ record?.toArray do
+        match ← fileStamp part with
+        | some (mtimeNs, size) =>
+          if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
+          files := files.push { module := toString m, path := part, mtimeNs, size, inPackages }
+        -- (a file the import read that is gone)
+        | none => if tainted?.isNone then tainted? := some (toString m)
+      continue
+    let path? ← try some <$> Lean.findOLean m catch _ => pure none
+    let some path := path? | do
+      if gap?.isNone then gap? := some (notFoundWhy m)
+      continue
+    if inToolchainLib sysLib path then continue
+    -- (the `.olean` the import read records whether the module is a `module` file)
+    let parts := importParts path ((header.moduleData[i]?.map (·.isModule)).getD true)
+    let inPackages := inPkgs path
+    let mut irSig := true
+    for h : k in [0:parts.size] do
+      let part := parts[k]
+      -- (`.ir` is read only when `.ir.sig` is there, whose arrival is watched)
+      if k + 1 == parts.size && !irSig then continue
+      match ← fileStamp part with
+      | some (mtimeNs, size) =>
+        if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
+        files := files.push { module := toString m, path := part, mtimeNs, size, inPackages }
+      -- a part the module does not have is watched for its arrival; the `.olean` itself was
+      -- read, so without it the list is of files no longer there
+      | none =>
+        if k + 2 == parts.size then irSig := false
+        if k != 0 then
+          files := files.push { module := toString m, path := part, mtimeNs := 0, size := 0,
+                                absent := true, inPackages }
+        else if tainted?.isNone then tainted? := some (toString m)
+  return { importAt, files, tainted?, gap? }
 
-/-- `Engine.inputs`: the `.olean` files that the current, finished check imported are still the
-files on disk (`InputsState`). The function makes the list one time for each import (`listInputs`).
-Each later call is one `stat` for each listed file. A file that the import looked for and did not
-find is listed as absent, and its arrival is a change. (This occurs for a header whose imports did
-not load.) The result is `untracked` during the elaboration, or without a document. -/
-def inputs (st : State) : IO InputsState := do
+/-- The files of the part `scope` of `base` (`InputFile.inPackages`) looked at again: the module of
+the first that is not as it was listed (a file listed as absent that is there now, or a file whose
+modification time or size differs, or that is gone), or `none`. -/
+def changedIn (base : InputsBase) (scope : InputsScope) : IO (Option String) := do
+  for f in base.files do
+    let asked := match scope with
+      | .all => true
+      | .own => !f.inPackages
+      | .packages => f.inPackages
+    if !asked then continue
+    let now ← fileStamp f.path
+    -- (a file the import looked for and did not find counts as changed once it is there)
+    if f.absent then
+      if now.isSome then return some f.module
+    else if now != some (f.mtimeNs, f.size) then return some f.module
+  return none
+
+/-- The answer of `base` about the part `scope` (`changedIn`): the module of a change, which the
+list then keeps (`InputsBase.changed?`), so that a later question about either part answers it too;
+or `none` when the part is as it was listed and no change was found before. -/
+def InputsBase.check (base : InputsBase) (scope : InputsScope) :
+    IO (InputsBase × Option String) := do
+  if let some m := base.tainted? <|> base.changed? then return (base, some m)
+  match ← changedIn base scope with
+  | some m => return ({ base with changed? := some m }, some m)
+  | none => return (base, none)
+
+/-- `Engine.inputs`: the build products that the current, finished check imported are still the
+files on disk (`InputsState`). The function makes the list one time for each import (`listInputs`),
+which reads the stamp of every file of both parts. Each later call is one `stat` for each listed
+file of the part `scope` (`changedIn`) and for each native library of the project that the process
+loaded (`State.libs`, `loadedLibs`). A file that the import looked for and did not find is listed as
+absent, and its arrival is a change. (This occurs for a part that a module does not have, and for a
+header whose imports did not load.) A change of a listed file is `changed`, and it is kept with the
+list (`InputsBase.check`): a later question about the other part alone answers `changed` too. A
+library that changed after the load is `incomplete` (`libChangedWhy`): the process keeps the code
+that it loaded, so a new check in it does not help. Else a list that is not complete is
+`incomplete` with the reason (`InputsBase.gap?`), never `unchanged`. Thus `unchanged` says that the
+part asked is as it was listed now, and that the other part was so when it was last looked at (by
+the list or by a question). The count of `unchanged` is the number of listed files that are there.
+The result is `untracked` during the elaboration, or without a document. -/
+def inputs (st : State) (scope : InputsScope) : IO InputsState := do
   let some d ← st.doc.get | return .untracked
   let r ← st.report.get
   unless r.finished && r.gen == d.gen do return .untracked
   let importAt ← st.importAt.get
   let base ← match ← st.inputsBase.get with
-    | some b => if b.importAt == importAt then pure b else listInputs d importAt
-    | none => listInputs d importAt
+    | some b => if b.importAt == importAt then pure b else listInputs d importAt st.importArts
+    | none => listInputs d importAt st.importArts
+  let (base, changed?) ← base.check scope
   st.inputsBase.set (some base)
-  if let some m := base.tainted? then return .changed m
-  for f in base.files do
-    let now ← fileStamp f.path
-    -- (a file the import looked for and did not find counts as changed once it is there)
-    if f.absent then
-      if now.isSome then return .changed f.module
-    else if now != some (f.mtimeNs, f.size) then return .changed f.module
+  if let some m := changed? then return .changed m
+  let loaded ← loadedLibs.get
+  for p in st.libs do
+    -- (a library that the process did not load, a plugin it cannot host, is no input)
+    let some (_, before) := loaded.find? (·.1 == p) | continue
+    if (← fileStamp p) != before then return .incomplete (libChangedWhy p)
+  if let some why := base.gap? then return .incomplete why
   return .unchanged (base.files.filter (!·.absent)).size
 
 /-- Cancels all elaboration of `d` that is not finished (in the background: `cancelRec` walks the
@@ -599,6 +776,8 @@ def initProcess : IO Unit := do
   are added around them.
 * `options`: the options of the project from Lake (`elabOpts`).
 * `plugins`: its plugin libraries (`setupImports`).
+* `importArts`: the build products that Lake names for modules outside the search path (its
+  artifact cache, `importArtsOf`). The import reads these files for those modules.
 * `permit`: the proof that workspace trust permits an engine for the folder whose files this engine
   elaborates (`Ideil.Rt.Permit.ask .engine`). An elaboration runs the code of the file in this
   process and loads the native code of the project into it. Thus, no embedded engine exists without
@@ -606,19 +785,20 @@ def initProcess : IO Unit := do
 def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
     (srcRoots : Array System.FilePath := #[]) (options : LeanOptions := {})
-    (plugins : Array System.FilePath := #[]) :
+    (plugins : Array System.FilePath := #[]) (importArts : NameMap ImportArtifacts := {}) :
     IO Engine := do
   initProcess
   unless searchPath.isEmpty do
     Lean.initSearchPath (← Ideil.Rt.sysroot) searchPath.toList
   for d in dynlibs do
-    try permit.loadDynlib d catch _ => pure ()
+    let stamp ← fileStamp d
+    try permit.loadDynlib d; noteLoaded d stamp catch _ => pure ()
   let importAt ← IO.mkRef 0
   let noteImport : IO Unit := do importAt.set (← nowNs)
   -- set by `shutdown`: a stopped engine never states a finished check
   let down ← IO.mkRef false
   let st : State := {
-    processor := ← IO.mkRef (← mkProcessor `_root_ options plugins)
+    processor := ← IO.mkRef (← mkProcessor `_root_ options plugins importArts)
     importAt
     inputsBase := ← IO.mkRef none
     doc := ← IO.mkRef none
@@ -633,6 +813,8 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     srcRoots := ← Ideil.Engine.SrcPath.roots srcRoots
     statusCache := ← IO.mkRef {}
     headerDiags := ← IO.mkRef ("", #[], #[])
+    libs := dynlibs ++ plugins
+    importArts
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
@@ -640,7 +822,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
-      st.processor.set (← mkProcessor mod options plugins noteImport)
+      st.processor.set (← mkProcessor mod options plugins importArts noteImport)
     current.set (some (path, version, text))
     startRun st path version text
   return {

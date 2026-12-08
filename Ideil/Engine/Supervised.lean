@@ -191,6 +191,10 @@ structure State where
   helloMs : Nat := 10000
   /-- Environment overrides for the worker (tests: a fault for a test build of the worker). -/
   env : Array (String × Option String) := #[]
+  /-- The lines written to the standard input of each worker before any request: the build
+  products in Lake's artifact cache that the command line announces (`--import-arts N`,
+  `Worker.importArtsLines`), too long for a command line. -/
+  preamble : Array String := #[]
   /-- The current worker got the note that it is not responsive. -/
   helloWarned : IO.Ref Bool
   /-- The RSS growth (MB) that a scratch evaluation can add to the worker before the worker is
@@ -405,6 +409,8 @@ partial def spawn (st : State) : IO Unit := do
   st.rssMb.set none
   st.updateSentMs.set none
   c.watchExit child.wait
+  -- (what the worker reads before any request: the build products its command line announces)
+  for line in st.preamble do writeLine st c line
   Client.background do
     readerLoop st c (← LineReader.new stdout) stdout
   Client.background do
@@ -758,11 +764,14 @@ when the worker cannot start.
   launcher. It is `Worker.Args.toList`, which starts with `--serve`.
 * `fallback?`: the worker to run instead when this one cannot start (`Fallback`).
 * `note?`: a message that the first status of the engine carries (`EngineStatus.note?`).
-* `gate`: asked before each worker start (`State.gate`). -/
+* `gate`: asked before each worker start (`State.gate`).
+* `preamble`: lines written to each worker's standard input before any request (`State.preamble`).
+-/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
     (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
     (scratchRssCapMb? : Option (Option Nat) := none) (fallback? : Option Fallback := none)
-    (note? : Option String := none) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine := do
+    (note? : Option String := none) (gate : IO (Ideil.Rt.Permit .engine))
+    (preamble : Array String := #[]) : IO Engine := do
   let helloMs ← match helloMs? with
     | some n => pure n
     | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
@@ -772,7 +781,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     | none => scratchRssCapFromEnv
   let scratchPollMs ← envNat "IDEIL_SCRATCH_RSS_POLL_MS" 500
   let st : State := {
-    helloMs, env, gate, helloWarned := ← IO.mkRef false
+    helloMs, env, gate, preamble, helloWarned := ← IO.mkRef false
     scratchRssCapMb, scratchPollMs := max 50 scratchPollMs
     cmd := ← IO.mkRef (exe.toString, args), fallback := ← IO.mkRef fallback?, goalTimeoutMs
     switching := ← IO.mkRef false, relaunch := ← IO.mkRef none
@@ -875,8 +884,8 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
                lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",
                note?, finished, run }
     runs := st.client.genCounter.get
-    inputs := do
-      match ← call st .inputs q with
+    inputs := fun scope => do
+      match ← call st (.inputs scope) q with
       | some (.inputs i) => return i
       -- no answer is no statement about the inputs: the caller is told so, not "not tracked"
       | _ => throw (IO.userError "the worker gave no answer about its inputs")

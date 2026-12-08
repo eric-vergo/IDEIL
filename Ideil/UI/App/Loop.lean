@@ -61,7 +61,7 @@ def eventTag : Event → String
 /-- The fields an engine update sets, joined by `+`, for the frame trace's causes. -/
 def EngineUpdate.tag (u : EngineUpdate) : String :=
   let fs : List (String × Bool) :=
-    [("path", u.path.isSome), ("label", u.engineLabel.isSome),
+    [("path", u.path.isSome), ("label", u.engineLabel.isSome), ("recheck", u.recheckWhy.isSome),
      ("refusals", u.engineRefusals.isSome), ("workers", u.workers.isSome),
      ("check", u.checkLabel.isSome),
      ("diags", u.diagnostics.isSome), ("goalsText", u.goalsText.isSome),

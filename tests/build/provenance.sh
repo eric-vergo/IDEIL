@@ -2,7 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The provenance of a bundle (docs/design/build-manifests.md), without building one:
-#   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests);
+#   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests, the
+#      worker's links beside the terminal editor);
 #   2. the GUI's libraries: each built GUI binary (ideil-gui, ideil-gui-product; a missing one is named)
 #      loads only the system's (/System/Library, /usr/lib), so nothing outside the macOS SDK is linked;
 #   3. scripts/identity.sh in a scratch clone of this checkout (its working scripts committed
@@ -46,14 +47,19 @@ cp scripts/identity.sh scripts/build-manifest.py "$c/scripts/"
 git -C "$c" add -A scripts >/dev/null
 git -C "$c" -c user.name=test -c user.email=test@example.org commit -qm "working scripts" >/dev/null 2>&1 || true
 head="$(git -C "$c" rev-parse HEAD)"
-# site DIR: a planted manual with the two Source links the generator writes, and a near miss
+# site DIR [URL]: a planted manual with the two Source links the generator writes at URL (default a
+# repository address of the form release-data.py's SOURCE_URL accepts), and a near miss
 site() {
+  local u="${2:-https://github.com/example/r/blob/main}"
   mkdir -p "$1/A"
-  printf '%s\n' '<head><meta name="ideil-source-url" content="https://example.org/r/blob/main"/></head>' \
-    '<a href="https://example.org/r/blob/main">Source Code</a> <a href="https://example.org/r/blob/mainline">x</a>' \
-    >"$1/index.html"
+  printf '%s\n' "<head><meta name=\"ideil-source-url\" content=\"$u\"/></head>" \
+    "<a href=\"$u\">Source Code</a> <a href=\"${u}line\">x</a>" >"$1/index.html"
   cp "$1/index.html" "$1/A/index.html"
 }
+site "$tmp/s0" https://example.org/r/blob/main
+ok "a Source address off a repository's form is refused and the pages keep it" \
+  bash -c '! bash "$1/scripts/identity.sh" srclinks "$2" >/dev/null 2>&1 && test "$(grep -rlF "https://example.org/r/blob/main\"" "$2" | wc -l | tr -d " ")" = 2' \
+  _ "$c" "$tmp/s0"
 site "$tmp/s1"
 ok "a fresh manual links blob/main" test "$(bash "$c/scripts/identity.sh" links "$tmp/s1")" = blob/main
 ok "clean: srclinks prints the commit" test "$(bash "$c/scripts/identity.sh" srclinks "$tmp/s1")" = "blob/$head"

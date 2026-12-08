@@ -33,6 +33,8 @@ tag := "api-Ideil.UI.EngineBridge.Config-types"
 
 {apiDecl Ideil.UI.EngineBridge.Config}
 
+{apiDecl Ideil.UI.EngineBridge.PartCosts}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Config-defs"
@@ -70,6 +72,18 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.supervisedFallbackMessage}
 
+{apiDecl Ideil.UI.EngineBridge.settingsReading}
+
 {apiDecl Ideil.UI.EngineBridge.settingsToken}
+
+{apiDecl Ideil.UI.EngineBridge.inputsIntervalMs}
+
+{apiDecl Ideil.UI.EngineBridge.pushCost}
+
+{apiDecl Ideil.UI.EngineBridge.leastCost}
+
+{apiDecl Ideil.UI.EngineBridge.PartCosts.of}
+
+{apiDecl Ideil.UI.EngineBridge.PartCosts.push}
 
 {apiDecl Ideil.UI.EngineBridge.realOr}

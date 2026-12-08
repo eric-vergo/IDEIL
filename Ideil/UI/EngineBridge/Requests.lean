@@ -90,6 +90,20 @@ def isUnder (root p : System.FilePath) : IO Bool := do
   let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
   return under root p || under (← realOr root) (← realOr p)
 
+/-- `p` named under `root` as `root` is spelled, when `p` is `root` or below it after `realPath`
+of both (`/private/tmp/w/F` with the root `/tmp/w` gives `/tmp/w/F`); else `p` as given. The
+engine names files by the paths of its search path, and the tree names the root as it was opened,
+so a pure test of one path against the other (`DocsUrl.moduleOfBuildProduct?`) needs one spelling.
+-/
+def inRootSpelling (root p : System.FilePath) : IO System.FilePath := do
+  if Ideil.Core.Path.within root.toString p.toString then return p
+  let realRoot ← realOr root
+  let realP ← realOr p
+  if realP == realRoot then return root
+  match Ideil.Core.Path.relTo? realP realRoot with
+  | some rel => return root / rel
+  | none => return p
+
 /-- True if the definition target `p` opens read-only (no engine, no recovery copy, no edits). This
 occurs in these cases:
 
@@ -105,17 +119,23 @@ def readOnlyTarget (root p : System.FilePath) : Bool :=
 /-- A definition target for the UI. For this file, it is the path of the document itself, so that
 the reducer compares tab paths directly. It is read-only when it is outside the workspace root
 (`Project.find?`, else the directory of the document), or in one of its `.lake` directories
-(`readOnlyTarget`). -/
+(`readOnlyTarget`). A build product named when the source was not found is named under that root
+as the root is spelled (`inRootSpelling`). -/
 def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
   let module? := l.module?.map toString
   let selection := uiRange l.selection
-  if l.path.toString.isEmpty then return { path := "", selection, module? }
   let me ← Project.absolutize docPath
-  if l.path == me || l.path == docPath || (← realOr l.path) == (← realOr me) then
-    return { path := docPath, selection, module? }
   let root ← match ← Project.find? docPath with
     | some ws => pure ws.root
     | none => pure (me.parent.getD ".")
+  if l.path.toString.isEmpty then
+    -- (named as the root is, so the docs lookup sees the project's own build by its folder)
+    let buildProduct ← match l.buildProduct? with
+      | some p => pure (← inRootSpelling root p).toString
+      | none => pure ""
+    return { path := "", selection, module?, buildProduct }
+  if l.path == me || l.path == docPath || (← realOr l.path) == (← realOr me) then
+    return { path := docPath, selection, module? }
   -- writable when either spelling (as given, after `realPath`) is in the root and not in `.lake`
   let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
   return { path := l.path, selection, module?, readOnly := ro }

@@ -54,6 +54,10 @@ def open? (w h : Nat) (title : String) (hidden : Bool) : IO Bool :=
 of `IO.monoNanosNow`, the number of events and the number of scroll events. -/
 @[extern "ideil_native_stamps"] opaque stamps : IO (Array UInt64)
 
+/-- The uptime clock (`CLOCK_UPTIME_RAW`, the clock of AppKit's event times) read now, on the
+clock of the arrival stamps (`IO.monoNanosNow`'s), in ns (`c/ideil_native_clock.c`). Any thread. -/
+@[extern "ideil_native_uptime_on_trace"] opaque uptimeOnTrace : IO UInt64
+
 /-- The raw state of the window: 8 values (see `State`). -/
 @[extern "ideil_native_window_state"] opaque rawState : IO (Array UInt32)
 
