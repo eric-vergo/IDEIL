@@ -182,7 +182,7 @@ if [ $FAILED -eq 0 ]; then
   # are units of gui-timing); IDEIL_THEME_SUITES_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
   # preset
   tstage purity 60 bash scripts/purity-check.sh
-  tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'  # the lakefile's header and embedded-file tracking
+  tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh && bash tests/build/sdk_choice.sh'  # the lakefile's header and embedded-file tracking and its SDK choice
   tstage layer 60 bash scripts/layer-check.sh  # imports go down scripts/layers.txt; the UI core imports no Lean.*
   # every suite that starts IDEiL goes through the suites' workspace trust (scripts/home-isolate.sh,
   # the Lean test mains' trustFixtureRoots): the self-test on planted launchers, then the count

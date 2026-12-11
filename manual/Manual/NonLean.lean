@@ -2069,9 +2069,9 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `usage`, `say`, `die`, `report`, `cleangit`, `sha`,
   `toolchain_dir`, `toolchain_files`, `toolchain_check`, `toolchain_pins`, `materialize`,
   `sealed_env`, `shown`, `run`, `checker_ok`, `check`, `texport`, `export_tree`, `tree_digest`,
-  `pins_checked`, `resolve`, `rsp_args`, `link_check`, `write_seal`, `build`, `sealed_ok`,
-  `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`, `main`,
-  `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`.
+  `pins_checked`, `resolve`, `rsp_args`, `sdk_place_ok`, `link_sdk`, `link_check`, `write_seal`,
+  `build`, `sealed_ok`, `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`,
+  `main`, `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`.
 
 
 # GUI shims (C, CoreFoundation)
@@ -2937,6 +2937,19 @@ file := "Test-suites-and-harness"
   folders.
 
   License: Apache-2.0. The file defines `fail`, `plant`, `fresh`, `kept`, `made_gone`.
+
+: `tests/build/sdk_choice.sh` (code)
+
+  The choice of the macOS SDK that the GUI links against (`macSdkChoice` and `stubReadable` of the
+  lakefile) on stand-in SDK folders: the Command Line Tools only, Xcode only, the two with one or
+  the other selected, no usable SDK, `SDKROOT`, two SDKs of one version, an SDK that has two or
+  more names. It also checks the rule for a readable stub on texts.
+
+  Why not Lean: Shell, not Lean: the definitions are in lakefile.lean, which no Lean module can
+  import. The script copies their text into a scratch file and runs it with the `lean` of the
+  toolchain.
+
+  License: Apache-2.0. The file defines `sdk`, `stub`.
 
 : `tests/build/par_groups.sh` (code)
 

@@ -93,8 +93,10 @@ it shows.
   shared-runtime worker loads); the hash of `lake-manifest.json` and the revisions of the Lake packages pinned by
   git; the packages the bundled blueprint generator is built from (the revisions of
   `generator/lake-manifest.json`); the vendored dependencies (KaTeX,
-  Codicons, the VS Code theme and the licence texts as tree hashes); the C compiler, the linkers and the SDK the GUI was linked against (read from its link response file,
-  with the hash of its `SDKSettings.json`); the manual (the docs build's fingerprint and the manual's
+  Codicons, the VS Code theme and the licence texts as tree hashes); the C compiler with the SDK it compiles
+  against (`compiler.sdk`, `compiler.sdk_version`: the SDK of the selected developer directory, as `xcrun`
+  gives it), the linkers and the SDK the GUI was linked against (`sdk`: the lakefile's choice, read from the
+  GUI's link response file, with its version and the hash of its `SDKSettings.json`); the manual (the docs build's fingerprint and the manual's
   `lake-manifest.json` hash); the settings (`SOURCE_DATE_EPOCH`, ad-hoc or named signing, the deployment
   target, `SDKROOT`); and the host (macOS version and build, CPU, architecture). The signing
   identity is recorded only as "ad-hoc" or "named identity", never by name.
