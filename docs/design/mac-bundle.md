@@ -143,8 +143,9 @@ version, the hash of its `SDKSettings.json`, read from the GUI's link response f
 SDK (`compiler.cc`, `compiler.sdk`, `compiler.sdk_version`); the sealed build's `SEAL` has `cc`, `sdk` and
 `link-sdk` lines, and refuses a GUI link that names an SDK outside the system's SDK folders or an input
 outside that one SDK, the toolchain and the sealed sources. The bytes of the built programs depend on the
-compiler and on both SDKs (the linker records the SDK version and binds each symbol to the library the stubs
-name), so they are the same only for the same compiler and SDKs; nothing of the proved chapter depends on
+compiler and on both SDKs (a link records each library's version from the SDK's stubs and binds each symbol to
+the library the stubs name; a program the system compiler links, `ideil-engine-rt`, records its SDK's
+version), so they are the same only for the same compiler and SDKs; nothing of the proved chapter depends on
 them.
 
 The product executable and `ideil-engine` each link the Lean runtime, elaborator and kernel statically. The
