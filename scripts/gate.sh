@@ -84,7 +84,7 @@ FRAME_UNITS="PixelHitPath.run,ThCompose.runAll,ThProv.runAll"
 # stub units that pin a recorded value another change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
-STATIC_STAGES="purity local-headers sdk-link layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
+STATIC_STAGES="purity local-headers sdk-link sealed-rules layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
 gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync codicon-sync theme-sync art-sync
 dmg-layout menu-check-guard feature-coverage api generator start-cost"

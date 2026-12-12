@@ -187,6 +187,8 @@ if [ $FAILED -eq 0 ]; then
   tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh && bash tests/build/sdk_choice.sh'  # the lakefile's header and embedded-file tracking and its SDK choice
   # the SDK choice against the toolchain's linker (the targets and forms of a stub that it reads, the stubs that the
   # GUI's link opens) and as Lake configures it (the same however Lake is started; what a stale configuration says)
+  # the sealed build's rules on scratch files (the toolchain's pins, the link's inputs and SDK, the sealed root)
+  tstage sealed-rules 300 bash scripts/sealed-build.sh rules-selftest
   tstage sdk-link 300 bash -c 'bash tests/build/sdk_linker.sh && bash tests/build/sdk_configure.sh'
   tstage layer 60 bash scripts/layer-check.sh  # imports go down scripts/layers.txt; the UI core imports no Lean.*
   # every suite that starts IDEiL goes through the suites' workspace trust (scripts/home-isolate.sh,
@@ -224,7 +226,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash scripts/sealed-build.sh rules-selftest && bash tests/gui/flicker_check.sh --selftest && python3 -I tests/gui/front_requests.py selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash scripts/fetch-packages.sh --selftest && bash tests/gui/flicker_check.sh --selftest && python3 -I tests/gui/front_requests.py selftest && bash scripts/qa.sh --tools-selftest && bash tests/build/home_isolate_test.sh && bash tests/gui/pace_check.sh --selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
