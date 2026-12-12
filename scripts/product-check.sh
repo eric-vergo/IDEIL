@@ -91,7 +91,7 @@ source_names() {
 # names_check [ROOT]: the source rule (see the header); prints one line per problem, exit 0 when clean.
 names_check() {
   local r="${1:-.}" t out n
-  t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
+  t="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}"/product-check.XXXXXX)"
   documented_names "$r" >"$t/doc"
   ( cd "$r" && hook_names ) >"$t/hooks"
   source_names "$r" >"$t/src"
@@ -108,7 +108,7 @@ names_check() {
 
 # names_selftest: a scratch tree with the environment page, the hook table, the lakefile and two planted reads.
 names_selftest() {
-  local t ok=1; t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
+  local t ok=1; t="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}"/product-check.XXXXXX)"
   /bin/mkdir -p "$t/manual/Manual/Guide" "$t/Ideil/Rt" "$t/c"
   /bin/cp manual/Manual/Guide/Environment.lean "$t/manual/Manual/Guide/"; /bin/cp Ideil/Rt/TestBuild.lean "$t/Ideil/Rt/"; /bin/cp lakefile.lean "$t/"
   for i in 1 2 3 4 5 6 7 8 9 10; do echo "def v$i := IO.getEnv \"$(documented_names | /usr/bin/grep -Fxv -f <(hook_names) | /usr/bin/sed -n "${i}p")\""; done >"$t/Ideil/Ok.lean"
@@ -151,7 +151,7 @@ hook_symbols() {
 check_binary() {
   local b="$1" t
   [ -f "$b" ] || { echo "$b: missing"; return; }
-  t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
+  t="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}"/product-check.XXXXXX)"
   hook_names >"$t/hooks"; hook_symbols >"$t/hooksyms"; documented_names >"$t/doc"
   LC_ALL=C /usr/bin/grep -aoE 'IDEIL_[A-Z0-9_]+' "$b" | LC_ALL=C /usr/bin/sort -u >"$t/names"
   /usr/bin/nm "$b" 2>/dev/null | LC_ALL=C /usr/bin/grep -E ' _ideil_|Ideil_Rt_TestBuild' | /usr/bin/awk '{ print $NF }' | LC_ALL=C /usr/bin/sort -u >"$t/syms"
@@ -192,7 +192,7 @@ static_check() {
 # static_selftest: the check must find the hooks in the test build and in a planted file, and pass the
 # product build and an empty file.
 static_selftest() {
-  local t ok=1; t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
+  local t ok=1; t="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}"/product-check.XXXXXX)"
   printf 'x IDEIL_GUI_SCRIPT y' >"$t/planted"; : >"$t/empty"
   static_check "$t/planted" >/dev/null && { echo "  selftest: a planted name passed"; ok=0; }
   printf 'x IDEIL_PLANTED_NAME y' >"$t/planted2"
@@ -231,7 +231,7 @@ static_selftest() {
 launch_probe() {
   local app="$1" control="$2" exe="$1/Contents/MacOS/IDEiL" work pid alive=1 ok=1 kids rc
   [ -x "$exe" ] || { echo "product-check: no $exe"; return 2; }
-  work="$(/usr/bin/mktemp -d /tmp/product-check-launch.XXXXXX)"
+  work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}"/product-check-launch.XXXXXX)"
   /bin/cp tests/fixtures/ok.lean "$work/ok.lean"
   printf 'wait 1000\nshot %s/script.png\nquit\n' "$work" >"$work/steps.txt"
   : >"$work/inject.txt"

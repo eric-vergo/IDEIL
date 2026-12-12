@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Version
 import Ideil.Lang.Lex
+import Ideil.Lang.LeanTokens
 import Ideil.Lang.AbbrevTable
 import Ideil.Edit.Abbrev
 import Ideil.UI.App

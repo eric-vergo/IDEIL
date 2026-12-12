@@ -63,6 +63,12 @@ tag := "api-Ideil.Lang.Lex-defs"
 
 {apiDecl Ideil.Lang.Lex.isKeyword}
 
+{apiDecl Ideil.Lang.Lex.rawOpen?}
+
+{apiDecl Ideil.Lang.Lex.charEnd?}
+
+{apiDecl Ideil.Lang.Lex.numberEnd}
+
 {apiDecl Ideil.Lang.Lex.scanLine}
 
 {apiDecl Ideil.Lang.Lex.LexCache.build}

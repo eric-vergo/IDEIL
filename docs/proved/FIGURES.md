@@ -159,7 +159,19 @@ with the PILean IDEiL pins, as `--self-check` (the build's own check, not a read
 0. It then reads the site's pages (`shown_figures`) and fails unless every figure a page shows with a theorem
 has that label on its `ok:` line of the audit, every figure block of the chapter Figures of Proved Statements
 has a theorem under the label `linked`, and the chapter's sentence "All seven pictures of this chapter" gives
-the number of those blocks. The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
+the number of those blocks. The audit's line of each figure is also in a tracked file, the record
+`manual/figure-audit.txt`. What is checked, and where:
+
+- A build of the manual outside a sandbox runs the audit and fails unless the audit's lines are the record's.
+- A release builds the manual in a sandbox, where the audit cannot run (it needs a sandbox of its own). That
+  build does not run the audit. It compares its manifest of figures and its pages with the record, and the
+  release prints `figures: audit not run in this build; compared with manual/figure-audit.txt <SHA-256>`.
+- So a release's labels are those of the record. Nothing in a release checks that a build outside a sandbox
+  was made at the release's commit, or that the record is what the audit gives for that commit: the record
+  is a file of the source, and a wrong record gives wrong labels in a release.
+- The independent check is the reader's own audit (below; `scripts/figure-audit.sh prepare`).
+
+ The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
 T)`) is an error unless `figure_proves` linked `T` to `F`.
 
 ### Run the audit yourself

@@ -58,10 +58,22 @@ paragraph is wrong. This label tells you that PILean found these facts:
 
 The label does not tell you more. PILean did not examine the rest of the theorem: the property of
 IDEiL that the last part states is for you to read. The build that made the manual claims the
-label, and someone who controls that build can make a false label. The build of the manual runs
-the audit of PILean (`pilean-audit`) on the compiled files of the manual and stops when the audit
-does not give each of these pictures the same label. That check uses the PILean that IDEiL pins, so
-it is the check of the build, not your check. To establish a label yourself, get PILean, build
+label, and someone who controls that build can make a false label. The source has a file,
+{file}`manual/figure-audit.txt`, with one line of the audit of PILean (`pilean-audit`) for each
+picture: the picture and its label. Two types of build use this file:
+
+* A build of the manual that is not in a sandbox (the build of a developer, and of the published
+  site) runs the audit on the compiled files of the manual. It stops when the audit does not give
+  each picture the label in the file. That check uses the PILean that IDEiL pins, so it is the
+  check of the build, not your check.
+* The build of the manual of a release, which is the manual in the app, is in a sandbox. The audit
+  cannot run there, and this build does not run it. It compares the label of each picture with
+  the line in the file, and stops on a difference. The output of the release says that the audit
+  did not run.
+
+Thus the labels in a release are the labels in the file. The release does not make sure that the
+audit gave those lines for the source of the release, and it does not establish the labels again
+from its compiled files. To establish a label yourself, get PILean, build
 `pilean-audit`, and run it on the compiled files of the manual, as the section "Establish a label
 yourself" of each figure page tells. The script `scripts/figure-audit.sh` of the repository
 builds the compiled files in a new clone, copies them into folders that the audit accepts, and

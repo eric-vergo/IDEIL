@@ -37,10 +37,13 @@ The app runs on macOS 26 or later on Apple silicon only. IDEiL is built with one
 - [elan](https://github.com/leanprover/elan) with Lean 4.36.0 (`scripts/bootstrap.sh` installs
   both).
 - For the app, a macOS 26 SDK among the installed SDKs, from the command line tools
-  (`xcode-select --install`) or from Xcode: it has the AppKit, Metal and WebKit frameworks the
-  app links, and the app links no library outside the SDK. The build picks the newest installed
-  SDK that the Lean toolchain's linker can read (the macOS 26 SDKs, not the macOS 27 ones) and
-  says what it found when there is none (`docs/design/mac-bundle.md`, "The SDK"). The shaders
+  (`xcode-select --install`) or from Xcode in the Applications folder: it has the AppKit, Metal
+  and WebKit frameworks the app links, and the app links no library outside the SDK. The build
+  picks the newest installed SDK that the Lean toolchain's linker can read (the macOS 26 SDKs,
+  not the macOS 27 ones), the same one whichever developer directory is selected and however
+  the build is started (it does not read `SDKROOT`), and says what it found when there is
+  none. `IDEIL_MACOS_SDK=<SDK folder>` names an SDK in another place for an ordinary build
+  (`docs/design/mac-bundle.md`, "The SDK"). The shaders
   are compiled when the app starts, so no Metal compiler is needed.
 - For `scripts/qa.sh`: GNU `timeout` (`brew install coreutils`), and the Python modules `pexpect`
   and `pyte` for the terminal suite (`python3 -m pip install pexpect pyte`; `qa.sh --no-pty`

@@ -487,14 +487,20 @@ app was built (`main` when the tree had uncommitted changes). The GUI links only
 the macOS SDK.
 
 To build the app, a macOS 26 SDK must be installed, with the Xcode Command Line Tools or with
-Xcode. You can select the Command Line Tools or Xcode as the developer directory (`xcode-select`).
-The build uses the same SDK for the two selections. From the installed SDKs,
-{file}`lakefile.lean` (`macSdk`) uses the newest SDK that the linker of the Lean toolchain can
-read. That linker can read the library stubs of the macOS 26 SDKs. It cannot read those of the
-macOS 27 SDKs. If `SDKROOT` gives a usable SDK, the build uses that SDK. If no installed SDK is
-usable, the build of the GUI stops. The message gives each SDK that the build found and the cause.
-`BUILD-INPUTS.json` records the SDK of the link, and the C compiler with its SDK. The design note
-is {file}`docs/design/mac-bundle.md`.
+Xcode in the Applications folder. You can select the Command Line Tools or Xcode as the developer
+directory (`xcode-select`). The build uses the same SDK for the two selections. From the SDKs in
+the SDK folders of the Command Line Tools and of Xcode, {file}`lakefile.lean` (`macSdk`) uses the
+newest SDK that the linker of the Lean toolchain can read. That linker can read the library stubs
+of the macOS 26 SDKs. It cannot read those of the macOS 27 SDKs. The build does not read `SDKROOT`
+or `DEVELOPER_DIR`, and it starts no program to find the SDK. Thus the result is the same for each
+way to start Lake. To use an SDK in a different folder, set `IDEIL_MACOS_SDK` to the path of the
+SDK folder. Then the build uses that SDK, or stops if the linker cannot read it. A bundle and a
+release do not read this variable. If no SDK is usable, the build of the GUI stops. The message
+gives each SDK that the build found and the cause. Lake makes the selection when it configures
+the package. If the SDK of that configuration is removed, or if the package was configured
+without an SDK, the build of the GUI stops and the message tells you to configure again with
+`lake -R`. `BUILD-INPUTS.json` records the SDK of the link, and the C compiler with its SDK. The
+design note is {file}`docs/design/mac-bundle.md`.
 
 *Help: Verify This Build* ({ref "verify-this-build"}[Verify This Build]) checks the running app
 against these manifests in Lean, by the same rules as `scripts/build-manifest.py check`
