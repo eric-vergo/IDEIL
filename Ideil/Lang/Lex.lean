@@ -264,14 +264,14 @@ private def compEnd (cs : Array Char) (k : Nat) : Nat := Id.run do
   return j
 
 /-- A raw-string opener `r"` / `r#…#"` at `i`: returns the number of hashes. -/
-private def rawOpen? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
+def rawOpen? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   if at? cs i != 'r' then return none
   let mut j := i + 1
   while at? cs j == '#' do j := j + 1
   if at? cs j == '"' then return some (j - i - 1) else return none
 
 /-- A char literal at `i` (`'a'`, `'\n'`, `'\x41'`, `'\u{3b1}'`): returns its end. -/
-private def charEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
+def charEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   let n := cs.size
   if i + 2 ≥ n then return none
   let c := cs[i+1]!
@@ -288,7 +288,7 @@ private def charEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   if at? cs (i+2) == '\'' then return some (i + 3) else return none
 
 /-- The end of a number literal that starts at digit `i`. -/
-private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
+def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
   let n := cs.size
   let c1 := at? cs (i+1)
   if cs[i]! == '0' &&

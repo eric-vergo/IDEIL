@@ -247,6 +247,15 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   `scripts/figure-audit.sh prepare` builds the module of the figures in a new clone, makes the
   copies and prints the command that the reader then starts.
 
+  The line of the audit for each figure is also in the tracked file
+  {file}`manual/figure-audit.txt`. The build fails when the audit gives a different line, or when
+  the manifest of the figures gives a different label. `scripts/docs-build.sh --figure-audit`
+  writes the file again. A release builds the manual in a sandbox
+  ({file}`scripts/phase-a.sb`). The audit cannot run there: it starts a second process in a
+  sandbox of its own, and macOS refuses a sandbox in a sandbox. In a sandbox, the build compares
+  the manifest of the figures and the pages with the file, and its output says that the audit did
+  not run. {file}`tests/build/phase_a_manual.sh` runs the build of the manual in that sandbox.
+
 : The record of the statements
 
   `figure_pins%` writes the pins of a theorem again each time its module is elaborated. Thus a

@@ -9,7 +9,7 @@
 #        [--message TEXT] [--packages-from CHECKOUT] [--books DIR | --no-books] [--no-docs]
 #        [--generator-sources LIST | --no-generator] [--phase-a-builds CHECKOUT] [--commit-only]
 #   bash scripts/release-build.sh --bundle [--flavour product|test] [--out DIR] [--dmg]
-#        [--no-docs] [--no-books] [--no-generator]
+#        [--no-docs] [--no-books] [--no-generator] [--phase-a-only]
 #   bash scripts/release-build.sh --final-check APP|IMAGE SEALED DIGEST COMMIT MANIFEST [EDITOR]
 #   bash scripts/release-build.sh --trusted-digest COMMIT
 #   bash scripts/release-build.sh --selftest
@@ -41,6 +41,12 @@
 #              programs from phase A's output (built in that copy): it is not covered by the
 #              claim, writes no disk image, and is never written into dist/
 #              itself.
+#   --phase-a-only   with --bundle: phase A alone, then stop. The steps run as a bundle's do, in
+#              the sandbox, in phase A's own copy of the checkout, but the copy gets no built
+#              manual (manual/_out), so the whole manual step runs there: the build on the
+#              cloned build folders, the generation and every check of the site, the figure
+#              audit among them. Its output is taken and listed as a release's is; nothing is
+#              sealed or assembled and no output folder is made (tests/build/phase_a_manual.sh)
 #
 # First, before any other trusted script runs (this script's own code, `trusted_base`): every file of
 # scripts/trusted-base.txt in this checkout must be HEAD's (release mode), and the digest of the
@@ -102,8 +108,10 @@
 # end, and runs it itself on the image and on the bundle after its clean-up.
 # --selftest: the checks of this script on scratch files (the normalised comparison across a
 # re-signature, the Mach-O inventory, the sandbox's denials (writes, reads, services, signals,
-# programs, every setuid program of the system), the phase-A exit check, the clean-up raced by a
-# sandboxed process, the bounded removal and the result file); no build.
+# programs, every setuid program of the system), a step's scratch folder (in its TMPDIR; none from
+# a template that names /tmp, and no script that a release runs has such a template), the phase-A
+# exit check, the clean-up raced by a sandboxed process, the bounded removal and the result file);
+# no build. The manual's step itself runs in the sandbox in tests/build/phase_a_manual.sh.
 # Exit status: 0 done, 1 a step failed, 2 usage or a folder that is not empty.
 # Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil around a
 # checkout that has no build yet.
@@ -128,10 +136,21 @@ if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
     log="$2"; shift 2
     # a new file, made with O_EXCL and O_NOFOLLOW: nothing that exists is taken or opened (a file, a
     # symbolic link, dangling or not, a FIFO, a folder) and no link is followed; tee then appends to it
-    /usr/bin/python3 -I -S - "$log" 2>/dev/null <<'PY' || { echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2; }
+    # (python3 with the clean environment of the run: the system's python3 starts through the
+    # developer tools, and a DEVELOPER_DIR or SDKROOT of the caller, which the run does not take,
+    # must not stop it; a python3 that does not start is said as that, not as a fault of the file)
+    /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C /usr/bin/python3 -I -S - "$log" 2>/dev/null <<'PY'
 import os, sys
-os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644))
+try:
+    os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644))
+except OSError:
+    sys.exit(3)
 PY
+    case $? in
+      0) ;;
+      3) echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2 ;;
+      *) echo "release-build: /usr/bin/python3 does not start (it needs the Command Line Tools or Xcode; \`/usr/bin/xcrun -f python3\` shows what it finds); no log file was made" >&2; exit 2 ;;
+    esac
     clean_start "$@" 2>&1 | /usr/bin/tee -a "$log"
     exit "${PIPESTATUS[0]}"
   fi
@@ -235,6 +254,11 @@ normal() { "${PY[@]}" "$here/build-manifest.py" normal "$1"; }
 phase_c_scripts=(release-build.sh release-lib.sh identity.sh dmg-build.sh release-tree.sh sealed-build.sh
   product-check.sh proofs-check.sh build-manifest.py release-data.py proved-pages.py tree-export.py dmg-layout.py
   dmg-layout-read.py)
+# The scripts phase A's steps run (untrusted, in the sandbox): each takes its scratch files from
+# TMPDIR, which is in phase A's tree (the self-test reads them for a template that names /tmp).
+# They are named without their `.sh`: this script runs them in the sandboxed steps only.
+phase_a_scripts=(release-check env home-isolate docs-build figure-audit docs-coverage docs-reference
+  books-build generator-build)
 # The mach services that phase A must not reach (scripts/phase-a.sb denies every service it does
 # not list; the self-test asks the sandbox for each of these and requires a refusal).
 sandbox_denied_services=(com.apple.cfprefsd.agent com.apple.cfprefsd.daemon com.apple.pasteboard.1
@@ -271,18 +295,21 @@ pa_run() {
 # tracked files as they are on disk (scripts/tree-export.py --worktree: the files the sealed build
 # of the bundle exports too), a git index of them (the manual's build lists the tracked files), and
 # APFS clones of ROOT's build folders (.lake, manual/.lake, manual/_out, generator/.lake), so the
-# steps build on what ROOT built. Nothing of ROOT is written, and phase A reads nothing of it.
+# steps build on what ROOT built (with --phase-a-only, manual/_out is left out, so the manual's
+# step builds the site itself). Nothing of ROOT is written, and phase A reads nothing of it.
 # (Bash 3.2 writes a here-document into the first of /var/tmp, /tmp and /usr/tmp it can write, and
 # else into its current folder; under phase A's profile that is the current folder, and the steps
 # change into their tree's top folder themselves, so that folder must be phase A's own.)
 pa_bundle_tree() {
   local src="$1" w="$2" d
+  local -a built=(.lake manual/.lake manual/_out generator/.lake)
+  [ "${pa_only:-0}" = 0 ] || built=(.lake manual/.lake generator/.lake)
   /usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$src" --dest "$w" --worktree . >/dev/null || return 1
   (cd "$w" && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null init -q --template= \
     && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null add -A) || return 1
-  for d in .lake manual/.lake manual/_out generator/.lake; do
+  for d in "${built[@]}"; do
     [ -d "$src/$d" ] && [ ! -L "$src/$d" ] || continue
     /bin/mkdir -p "$(/usr/bin/dirname "$w/$d")" && /bin/cp -c -R "$src/$d" "$w/$d" || return 1
   done
@@ -453,6 +480,24 @@ selftest() {
     "echo x >'$T/a/out/ok'; (echo x >'$T/victim/x') 2>/dev/null; (echo x >'$T/sealroot/x') 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
   [ -f "$T/a/out/ok" ] || { echo "selftest: the sandbox denied its own output folder"; bad=1; }
   [ ! -e "$T/victim/x" ] && [ ! -e "$T/sealroot/x" ] || { echo "selftest: the sandbox allowed a write outside its folders"; bad=1; }
+  # a step's scratch folder: one made in the step's TMPDIR (in phase A's tree) is there; one made
+  # with a template that names the shared temporary folder is refused, so the step fails
+  /bin/mkdir -p "$T/a/tmp"
+  out="$(rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- \
+    /usr/bin/env -i TMPDIR="$T/a/tmp/" PATH=/usr/bin:/bin /bin/sh -c \
+    'd="$(mktemp -d "${TMPDIR%/}/step.XXXXXX")" && echo "made $d"; shared=/tmp; d="$(mktemp -d "$shared/ideil-step.XXXXXX" 2>/dev/null)" && { echo "shared $d"; rmdir "$d"; }; true')"
+  case "$out" in "made $T/a/tmp/step."??????) ;; *) echo "selftest: a step's scratch folder in its TMPDIR: $out"; bad=1 ;; esac
+  # no script that a release runs makes a scratch file or folder from such a template
+  out="$(cd "$here" && /usr/bin/grep -nE 'mktemp( +-[a-z]+)* +"?/(private/)?(var/)?tmp/' "${phase_a_scripts[@]/%/.sh}" "${phase_c_scripts[@]}" fetch-packages.sh)"
+  [ -z "$out" ] || { printf 'selftest: a scratch folder outside TMPDIR in a script that a release runs:\n%s\n' "$out"; bad=1; }
+  # --log with a developer directory of the caller that does not exist: the run does not take the
+  # caller's variables, so the file is made and the run goes on (here to the usage text: no other
+  # argument); a file that exists is refused as that
+  out="$(IDEIL_RELEASE_CLEAN="" DEVELOPER_DIR=/nonexistent /bin/bash "$here/release-build.sh" --log "$T/run.log" 2>&1)"
+  case "$out" in *"takes a new file"*|*"does not start"*) echo "selftest: --log under a DEVELOPER_DIR that does not exist: $out"; bad=1 ;; esac
+  [ -f "$T/run.log" ] || { echo "selftest: --log under a DEVELOPER_DIR that does not exist made no file"; bad=1; }
+  out="$(IDEIL_RELEASE_CLEAN="" DEVELOPER_DIR=/nonexistent /bin/bash "$here/release-build.sh" --log "$T/run.log" 2>&1)"
+  case "$out" in *"run.log exists or cannot be made (--log takes a new file)") ;; *) echo "selftest: --log with a file that exists: $out"; bad=1 ;; esac
   # the sealed root, the toolchain, phase C and the trusted scripts stay denied inside an allowed folder
   /bin/mkdir -p "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr"
   rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr" -- /bin/sh -c \
@@ -846,7 +891,7 @@ recheck_release() {
 # edit of the file while it runs changes nothing.
 main() {
 dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc_opt=""; commit_only=0
-mode=release; flavour=product; out=""; dmg=0; docs=1; nobooks=0; gen=1; seed=""
+mode=release; flavour=product; out=""; dmg=0; docs=1; nobooks=0; gen=1; seed=""; pa_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --name) name="${2:-}"; shift 2 ;;
@@ -862,6 +907,7 @@ while [ $# -gt 0 ]; do
     --phase-a-builds) seed="${2:-}"; shift 2 ;;
     --commit-only) commit_only=1; shift ;;
     --bundle) mode=bundle; shift ;;
+    --phase-a-only) pa_only=1; shift ;;
     --flavour) flavour="${2:-}"; shift 2 ;;
     --out) out="${2:-}"; shift 2 ;;
     --dmg) dmg=1; shift ;;
@@ -883,6 +929,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$flavour" in product|test) ;; *) usage ;; esac
+[ "$pa_only" = 0 ] || { [ "$mode" = bundle ] && [ "$flavour" = product ] && [ -z "$out" ] && [ "$dmg" = 0 ]; } || usage
 # Before any other trusted script runs: in release mode, every trusted file of this checkout must be
 # HEAD's (the commit the release exports), so the scripts this run executes are the commit's; the
 # digest of the trusted base is printed here and at the end, for the operator to compare with the
@@ -943,7 +990,7 @@ else
   ck="$root"; commit="$(repo="$root"; repo_git rev-parse HEAD)"
   version="$("${RD[@]}" version "$root/Ideil/Core/Version.lean")" || fail "the version: $version"
   if [ "$flavour" = product ]; then out="${out:-$root/dist}"; else out="${out:-$root/dist/test}"; fi
-  /bin/mkdir -p "$out" && out="$(cd "$out" && pwd -P)" || fail "no output folder $out"
+  if [ "$pa_only" = 0 ]; then /bin/mkdir -p "$out" && out="$(cd "$out" && pwd -P)" || fail "no output folder $out"; fi
   if [ "$flavour" = test ]; then
     [ "$out" != "$root/dist" ] || fail "the test flavour is never written into dist/ itself (the product's folder)"
     [ "$dmg" = 0 ] || fail "the test build honours test hooks; only the product goes into a disk image"
@@ -1035,6 +1082,10 @@ pa_sum="$(sha "$C/phase-a.manifest")"
 # a copy kept with the logs, which the clean-up leaves: `--final-check` reads it after the release
 /bin/cp "$C/phase-a.manifest" "$R/logs/phase-a.manifest" || fail "the copy of the phase-A manifest"
 echo "   phase A: manifest $pa_sum; no process left that the exit check sees; $(( $(/bin/date +%s) - t_a )) s"
+if [ "$pa_only" = 1 ]; then
+  echo "release-build: logs     $R/logs"
+  echo "release-build: PHASE A PASS (manifest $pa_sum; nothing sealed or assembled: --phase-a-only)"; exit 0
+fi
 
 if [ "$flavour" = product ]; then
   step "phase B: the sealed build of $commit (scripts/sealed-build.sh: the toolchain's pins, then the build)"

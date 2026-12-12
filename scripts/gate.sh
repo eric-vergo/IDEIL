@@ -48,7 +48,8 @@
 #    the merged head; re-record a file whose guard fails.
 # 5. --manual (the change touched the manual): the full manual build, scripts/docs-build.sh, which
 #    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once) and fails
-#    without building when none is free after 40 waits.
+#    without building when none is free after 40 waits; then the manual's step of a release in
+#    phase A's sandbox (tests/build/phase_a_manual.sh), in the same place.
 #
 # Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/ (a folder that a gate
 # still running owns is refused; one left by an earlier run is moved aside to /tmp/<ID>-gate.old-<date-time>), then the
@@ -83,7 +84,7 @@ FRAME_UNITS="PixelHitPath.run,ThCompose.runAll,ThProv.runAll"
 # stub units that pin a recorded value another change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
-STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
+STATIC_STAGES="purity local-headers sdk-link sealed-rules layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
 gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync codicon-sync theme-sync art-sync
 dmg-layout menu-check-guard feature-coverage api generator start-cost"
@@ -411,6 +412,7 @@ step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand
 step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
 step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh && bash tests/build/sdk_choice.sh'
+step sdk-link bash -c 'bash tests/build/sdk_linker.sh && bash tests/build/sdk_configure.sh'
 # the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
 # its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check,
 # the theorem counts in README.md against the inventory (counts --check);
@@ -431,6 +433,7 @@ step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest &
 step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
 step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/qa.sh --tools-selftest &&
   bash scripts/fresh-binary.sh --selftest && bash scripts/release-build.sh --selftest && bash scripts/fetch-packages.sh --selftest &&
+  bash scripts/sealed-build.sh rules-selftest &&
   /usr/bin/python3 -I -S scripts/tree-export.py selftest &&
   bash scripts/crashdump-check.sh selftest &&
   python3 -I scripts/home_guard.py selftest && python3 -I scripts/home_isolate.py selftest &&
@@ -467,6 +470,8 @@ if [ "$manual" = 1 ]; then
   done
   if [ "$slot" = 1 ]; then
     step manual bash scripts/docs-build.sh
+    # and the manual's step of a release, in phase A's sandbox, on this checkout's build folders
+    step release-manual bash tests/build/phase_a_manual.sh
     python3 -I scripts/gate-slot.py free "$id"
   else
     step manual bash -c 'echo "gate: no gate place after 40 waits (scripts/gate-slot.py status); the manual was not built" >&2; exit 1'

@@ -51,6 +51,8 @@ toolchain's `lake` (`lakeFor`) and its toolchain environment:
    `--no-build` makes it exit at once (code 3) when an import is out of date, so a project that was
    never built reports "run build" instead of starting a long build; the warning names the first
    unbuilt module and the command that builds it (`notBuiltFor`, `Ideil.Project.DefaultTarget`).
+   What a plain `lake build` builds is read from the lakefile, never by a run of it ("The default
+   targets of a lakefile", below).
 2. One `lake env printenv` (`lakeEnv`): Lake's `LEAN_PATH` (the project-wide roots) and
    `LEAN_SRC_PATH` (for go-to-definition), read from its output (`parseEnvDump`). When `setup-file`
    fails, `LEAN_PATH` from this run stands in for its roots. The two run side by side, so the lookup
@@ -324,3 +326,44 @@ established by the tests above and documented in `docs/proved/VOCABULARY.md` and
   server's own lookup found is what the server reports.
 - The record and the per-file answers live in the app's process; a new process pays the first
   lookup again.
+
+## The default targets of a lakefile
+
+The "imports not built" message says `run build (F7)` when a plain `lake build` builds the module,
+and says that a module "is outside the default target" when it does not. Both are statements about
+the project, so each needs a ground: IDEiL reads the lakefile (`Ideil.Project.DefaultTarget`) and
+never runs it (a run of a lakefile is a run of the project's code, and a Lake run for each warning
+is slow).
+
+- **A `lakefile.lean` is read as tokens of code** (`Ideil.Lang.LeanTokens.tokens?`): string
+  literals with escapes, raw strings, interpolated strings with the code of their holes, character
+  literals, line comments, nested block comments and documentation comments are text, and brackets
+  are counted in code only. A default target is a `lean_lib` or `lean_exe` after
+  `@[default_target]` at the start of a line, with `roots`, `globs` and `root` as literals in its
+  `where` block or structure instance.
+- **No answer when the file cannot be read with confidence**: a comment or string that does not
+  close, brackets that do not match, a string after an identifier that ends elsewhere when it is
+  an interpolated string (only the elaborator knows which it is), a declaration whose layout is
+  not one of the known forms, a package with a `srcDir`. The message is then the explicit command,
+  `lake build <Module>`, which is right in every case.
+- **A positive answer needs only what was read; a negative one needs everything.** A file can have
+  default targets that the reader cannot follow: a default `target` (its build can build any
+  module: IDEiL's own `ideil-art-logo` builds the art tool's modules), a default library inside a
+  `meta if`, one with a `srcDir` or with roots that are not a literal, the command `attribute`, a
+  command that runs code or defines syntax. The read targets are then a lower bound
+  (`Defaults.complete` is false): a module they reach is built by `lake build`, and the message
+  says Build (F7); for any other module the message gives the command and makes no statement about
+  the default target. "Outside the default target" is said only when every default target was
+  read.
+- A `lakefile.toml` names all its default targets in one list, so its answer is complete.
+
+Rejected: counting brackets line by line and cutting each line at `--` (a `"["` between two
+default targets hides the second one, and its modules are then called outside the default target);
+the highlighting lexer (`Ideil.Lang.Lex`), which colors every line and never refuses one, where
+this reader must refuse what it cannot tell; treating an unreadable part as absent (a partial list
+presented as the whole list is what makes the negative statement false).
+
+Tests: `LeanTests.LakefileDefaults` (the forms, text that is not code, files not read, files read
+in part, IDEiL's own lakefiles, what the product says), the fuzz target `lakefile-noise` (comments
+and string literals with brackets and `--` inserted at random never change the answer), and
+`tests/pty/test_default_target_note.py` (the message in the running editor).

@@ -544,15 +544,16 @@ same bytes.
 - **The order** is the gate's step 1 above, then: the link inputs of each product executable and of
   the engine library (every path its `.rsp` names: the objects, archives, `-L` and `-F` folders, the
   sysroot) must be under `src/`, the toolchain or the one SDK that the GUI's link names, which must be a
-  folder directly in an SDK folder of the system (the Command Line Tools', Xcode's in the Applications
-  folder, or the folder of xcrun's SDK). The response file is parsed as Lake
+  folder directly in an SDK folder of the system (the Command Line Tools', or Xcode's in the Applications
+  folder: the two the lakefile searches; no variable and no `xcrun` adds one). The response file is parsed as Lake
   writes it (one argument a line, in double quotes, `\` and `"` escaped), so a quoted path with a blank
-  is one path; a line of another form, a relative path, an option the check does not know and a `-Wl,`
+  is one path; a line of another form, a relative path, a path with a `.` or `..` component (it starts
+  in an accepted folder and names another: `-L<sdk>/../../evil`), an option the check does not know and a `-Wl,`
   argument outside its short list (`-dead_strip`, `-e,<symbol>`, `-install_name,@rpath/<name>`,
   `-undefined,dynamic_lookup`, `-no_fixup_chains`, `-export_dynamic`) are faults; the verdict (`--out out/`) on the sealed `.olean` files; the **seal
   manifest** `SEAL`: the commit, the export's kind and the digest of the exported files, the toolchain
-  and the SHA-256 of its `lean`, the C compiler's path and version, its SDK (`sdk`) and the SDK of the GUI's link with the SHA-256 of its
-  `SDKSettings.json` (`link-sdk`), the checker's SHA-256, the
+  and the SHA-256 of its `lean`, the C compiler's path and version, its SDK (`sdk`) and the SDK of the GUI's link
+  (`link-sdk`), each with its resolved folder, the `Version` of its `SDKSettings.json` and that file's SHA-256, the checker's SHA-256, the
   scan's and the verdict's lines, `result PASS` or `result FAIL`, and the SHA-256 of every `.olean`,
   `.ilean`, `.ir`, `.c`, `.o`, archive and library under the three build folders and of each product
   executable and library, each product file's normalised SHA-256 (`normal`: below), the pin file's

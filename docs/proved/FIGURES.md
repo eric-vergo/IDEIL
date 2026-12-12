@@ -159,7 +159,11 @@ with the PILean IDEiL pins, as `--self-check` (the build's own check, not a read
 0. It then reads the site's pages (`shown_figures`) and fails unless every figure a page shows with a theorem
 has that label on its `ok:` line of the audit, every figure block of the chapter Figures of Proved Statements
 has a theorem under the label `linked`, and the chapter's sentence "All seven pictures of this chapter" gives
-the number of those blocks. The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
+the number of those blocks. The audit's lines are also a tracked record (`manual/figure-audit.txt`) that every
+such build compares with its run. A release builds the manual in a sandbox, where the audit cannot run (it
+needs a sandbox of its own); that build compares its manifest of figures and its pages with the record, so a
+release's labels are those the audit gave when the commit was checked, not ones established again in the
+release's own build. The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
 T)`) is an error unless `figure_proves` linked `T` to `F`.
 
 ### Run the audit yourself

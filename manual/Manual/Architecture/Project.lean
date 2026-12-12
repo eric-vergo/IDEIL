@@ -148,6 +148,19 @@ process never stops the editor.
   `lake build <Module>` for any other module. The late answer of a file that started from the
   project record holds the same text.
 
+  For a {file}`lakefile.lean`, the reader works on the tokens of the code
+  ({name}`Ideil.Lang.LeanTokens.tokens?`). Thus a bracket or a `--` in a string literal or in a
+  comment changes nothing. The reader gives no answer for a file that it cannot read with
+  confidence: a comment or a string that does not close, a declaration in a layout that it does
+  not know, a package with a `srcDir`. The answer is not complete
+  ({name}`Ideil.Project.DefaultTarget.Defaults`) when the file can have default targets that the
+  reader cannot follow: a default `target`, a default library in a `meta if`, a library with a
+  `srcDir` or with roots that are not a literal, a command that runs code or defines syntax. Then
+  a module that the read targets get to is still built by `lake build`, and IDEiL says so. But
+  IDEiL says "outside the default target" only when it read all the default targets. In each other
+  case the message gives the command `lake build <Module>` and no statement about the default
+  target.
+
 : Blueprint folders
 
   {name}`Ideil.Project.Workspace.blueprint?` finds a Verso blueprint by its generator file at the

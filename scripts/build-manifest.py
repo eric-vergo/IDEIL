@@ -13,9 +13,14 @@ docs/design/build-manifests.md):
     packages the bundled blueprint site generator is built from (`generator`: the revisions of
     generator/lake-manifest.json, the project's verso-blueprint, verso and subverso forks among them,
     and that file's hash; scripts/generator-build.sh), the vendored dependencies, the C compiler
-    with the SDK it compiles against (xcrun's), the linkers and the SDK the GUI links against (the
-    lakefile's choice, read from the link response file; the GUI links no library outside it), the build
-    settings, the host (for information), and for a release the digest of the trusted base
+    with the SDK it compiles against (xcrun's: its resolved path, the Version of its
+    SDKSettings.json and that file's hash, or `sdk_found` false when xcrun names no SDK folder),
+    the linkers and the SDK the GUI links against (the lakefile's choice, read from the link
+    response file; the GUI links no library outside it), the build settings (the variables of this
+    process that a build reads; `IDEIL_MACOS_SDK`, the lakefile's override of the link SDK, is
+    empty in a bundle, whose programs come from a build with a clean environment; `SDKROOT` is
+    not among them: the system's python3 gets one from the tool that starts it, which is not the
+    builder's setting), the host (for information), and for a release the digest of the trusted base
     (`--trusted-digest`, scripts/release-build.sh). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
   * BUILD-OUTPUTS.json: the sha256 and size of every file of the bundle (and of the terminal editor
@@ -338,6 +343,39 @@ def sdk_of(rsp):
     return os.path.realpath(m.group(1)) if m else ""
 
 
+def compile_sdk(path):
+    """What BUILD-INPUTS.json records of the SDK that /usr/bin/cc compiles against, for the folder
+    `path` that `xcrun --show-sdk-path` printed ('' when xcrun failed): the resolved folder, the
+    Version of its SDKSettings.json and that file's hash. When `path` is no folder, `sdk_found` is
+    false and the other values are empty: no folder stands in for it."""
+    if not path or not os.path.isdir(path):
+        return {"sdk": "", "sdk_version": "", "sdk_settings_sha256": "", "sdk_found": False}
+    path = os.path.realpath(path)
+    settings = os.path.join(path, "SDKSettings.json")
+    version = ""
+    if os.path.exists(settings):
+        try:
+            version = json.load(open(settings, encoding="utf-8")).get("Version", "")
+        except (OSError, ValueError, AttributeError):
+            version = ""
+    return {"sdk": mapped(path), "sdk_version": version if isinstance(version, str) else "",
+            "sdk_settings_sha256": sha256_file(settings) if os.path.exists(settings) else "",
+            "sdk_found": True}
+
+
+def build_settings(environ):
+    """The variables of `environ` that a build reads, as BUILD-INPUTS.json records them: the
+    reproducible date, the kind of signing identity, the deployment target, and the lakefile's
+    override of the link SDK (`IDEIL_MACOS_SDK`). `SDKROOT` is not recorded (see the module
+    docstring)."""
+    sign = environ.get("CODESIGN_IDENTITY") or environ.get("IDEIL_SIGN_IDENTITY") or "-"
+    override = environ.get("IDEIL_MACOS_SDK", "")
+    return {"SOURCE_DATE_EPOCH": environ.get("SOURCE_DATE_EPOCH", ""),
+            "signing": "ad-hoc" if sign == "-" else "named identity",
+            "MACOSX_DEPLOYMENT_TARGET": environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
+            "IDEIL_MACOS_SDK": mapped(override) if override else ""}
+
+
 def lake_packages():
     """The git packages lake-manifest.json pins (LeAnTeX, PILean), by name: their pinned revision. The URL is
     left out: the bundle names each package by its revision only."""
@@ -374,7 +412,6 @@ def inputs(args):
     sdk_version = ""
     if os.path.exists(sdk_settings):
         sdk_version = json.load(open(sdk_settings, encoding="utf-8")).get("Version", "")
-    sign = os.environ.get("CODESIGN_IDENTITY") or os.environ.get("IDEIL_SIGN_IDENTITY") or "-"
     manual = None
     if args.docs_fingerprint:
         manual = {"fingerprint": args.docs_fingerprint,
@@ -402,15 +439,11 @@ def inputs(args):
                      "lean_clang": run([os.path.join(tc, "bin/clang"), "--version"]) if tc else "",
                      "lean_lld": run([os.path.join(tc, "bin/ld64.lld"), "--version"]) if tc else "",
                      "ld": run(["/usr/bin/ld", "-v"]),
-                     "sdk": mapped(run(["/usr/bin/xcrun", "--show-sdk-path"]) or "/"),
-                     "sdk_version": run(["/usr/bin/xcrun", "--show-sdk-version"])},
+                     **compile_sdk(run(["/usr/bin/xcrun", "--show-sdk-path"]))},
         "sdk": {"path": mapped(sdk), "version": sdk_version,
                 "settings_sha256": sha256_file(sdk_settings) if os.path.exists(sdk_settings) else ""},
         "manual": manual,
-        "settings": {"SOURCE_DATE_EPOCH": os.environ.get("SOURCE_DATE_EPOCH", ""),
-                     "signing": "ad-hoc" if sign == "-" else "named identity",
-                     "MACOSX_DEPLOYMENT_TARGET": os.environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
-                     "SDKROOT": mapped(os.environ["SDKROOT"]) if os.environ.get("SDKROOT") else ""},
+        "settings": build_settings(os.environ),
         "host": {"macos": run(["/usr/bin/sw_vers", "-productVersion"]), "macos_build": run(["/usr/bin/sw_vers", "-buildVersion"]),
                  "cpu": run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["/usr/bin/uname", "-m"])},
     }
@@ -677,6 +710,23 @@ def selftest(_args):
         expect("a flipped byte is not normalised away", normal_macho(a) != normal_macho(a.replace(b"tail", b"tbil")))
         expect("two slots are refused", raises(lambda: normal_macho(slot + slot)))
         expect("a manifest naming the home is caught", value_problems({"p": HOME + "/x"}) != [])
+        none = compile_sdk("")
+        expect("no SDK from xcrun is recorded as not found, and as no folder",
+               none == {"sdk": "", "sdk_version": "", "sdk_settings_sha256": "", "sdk_found": False}
+               and compile_sdk(os.path.join(d, "no-such.sdk")) == none)
+        sdk = os.path.join(d, "sdks", "MacOSX27.2.sdk")
+        os.makedirs(sdk)
+        with open(os.path.join(sdk, "SDKSettings.json"), "w", encoding="utf-8") as f:
+            f.write('{"Version": "27.2"}\n')
+        os.symlink("MacOSX27.2.sdk", os.path.join(d, "sdks", "MacOSX.sdk"))
+        got = compile_sdk(os.path.join(d, "sdks", "MacOSX.sdk"))
+        expect("the compile SDK is recorded by its resolved folder, its version and its settings' hash",
+               got["sdk"].endswith("/sdks/MacOSX27.2.sdk") and got["sdk_version"] == "27.2" and got["sdk_found"]
+               and got["sdk_settings_sha256"] == sha256_file(os.path.join(sdk, "SDKSettings.json")))
+        st = build_settings({"SDKROOT": "/shim/MacOSX.sdk", "IDEIL_MACOS_SDK": "/x/MacOSX26.5.sdk"})
+        expect("the settings record the link SDK's override and no SDKROOT",
+               "SDKROOT" not in st and st["IDEIL_MACOS_SDK"] == "/x/MacOSX26.5.sdk"
+               and build_settings({})["IDEIL_MACOS_SDK"] == "" and "/shim" not in json.dumps(st))
         expect("a manifest naming /Users/ is caught", value_problems({"p": "/Users/x/y"}) != [])
         expect("a mapped manifest passes", value_problems({"p": mapped(os.path.join(HOME, "x"))}) == [])
         signed1, signed2 = fake_macho(b"code" + slot, 40), fake_macho(b"code" + slot, 72)

@@ -961,7 +961,8 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `generator_problems`, `example_messages`, `selftest`,
   `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
-  `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`.
+  `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`,
+  `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`.
 
 : `scripts/figure-audit.sh` (code)
 
@@ -986,6 +987,18 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Data, not Lean: it is a record that the build compares with what the Lean modules
   give, so it must not be made by them.
+
+  License: Apache-2.0.
+
+: `manual/figure-audit.txt` (data)
+
+  The record of the audit of PILean for the figures of the manual: for each figure, the line of the
+  audit with the label of the figure. `scripts/docs-build.sh` runs the audit and compares its lines
+  with the record. In the sandbox of a release the audit cannot run. There the script compares the
+  manifest of figures of the site and the pages with the record.
+
+  Why not Lean: Data, not Lean: it is a record that the build compares with what the audit program
+  prints, so it must not be made by the build.
 
   License: Apache-2.0.
 
@@ -1243,7 +1256,7 @@ file := "Build-bundle-and-gate-scripts"
   `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `inputs`, `write_json`,
   `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
   `report`, `beside_problems`, `beside`, `user_strings`, `allowed_strings`, `paths`, `selftest`,
-  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
+  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`, `compile_sdk`, `build_settings`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -2071,7 +2084,8 @@ file := "Build-bundle-and-gate-scripts"
   `sealed_env`, `shown`, `run`, `checker_ok`, `check`, `texport`, `export_tree`, `tree_digest`,
   `pins_checked`, `resolve`, `rsp_args`, `sdk_place_ok`, `link_sdk`, `link_check`, `write_seal`,
   `build`, `sealed_ok`, `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`,
-  `main`, `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`.
+  `main`, `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`,
+  `sdk_version`, `sdk_id`.
 
 
 # GUI shims (C, CoreFoundation)
@@ -2840,9 +2854,9 @@ file := "Test-suites-and-harness"
 
 : `tests/build/start_cost.sh` (code)
 
-  The cost of the start of a test program. `ideil-test` and `ideil-gui-test`, each started with one
-  small unit selected, must use at most a fixed CPU time. A test module that computes a value when
-  the program starts fails the check.
+  The cost of the start of a test program. `ideil-test`, `ideil-gui-test` and `ideil-engine-test`,
+  each started with one small unit selected, and `ideil-fuzz --list` must each use at most a fixed
+  CPU time. A test module that computes a value when the program starts fails the check.
 
   Why not Lean: Shell, not Lean: it measures the whole process from outside. The initializers of
   the modules run before the Lean code of a test can read a clock.
@@ -2952,15 +2966,66 @@ file := "Test-suites-and-harness"
 : `tests/build/sdk_choice.sh` (code)
 
   The choice of the macOS SDK that the GUI links against (`macSdkChoice` and `stubReadable` of the
-  lakefile) on stand-in SDK folders: the Command Line Tools only, Xcode only, the two with one or
-  the other selected, no usable SDK, `SDKROOT`, two SDKs of one version, an SDK that has two or
-  more names. It also checks the rule for a readable stub on texts.
+  lakefile) on stand-in SDK folders: the Command Line Tools only, Xcode only, the two in the two
+  orders, no usable SDK, two SDKs of one version, usable SDKs of two major versions, an SDK that
+  has two or more names, an SDK without one stub of the table, and the override `IDEIL_MACOS_SDK`
+  (usable, not usable, not there). It also checks the rule for a readable stub on texts, the texts
+  for a stale configuration, and that the definitions read no other variable and start no program.
 
   Why not Lean: Shell, not Lean: the definitions are in lakefile.lean, which no Lean module can
   import. The script copies their text into a scratch file and runs it with the `lean` of the
   toolchain.
 
-  License: Apache-2.0. The file defines `sdk`, `stub`.
+  License: Apache-2.0.
+
+: `tests/build/sdk_standin.sh` (code)
+
+  Stand-in macOS SDK folders for the tests of the SDK choice of the lakefile, which source this
+  file. It reads the definitions of the choice and the table of stubs out of `lakefile.lean`, and
+  makes an SDK folder with a version and a stub for each entry of the table.
+
+  Why not Lean: Shell, not Lean: the definitions are in lakefile.lean, which no Lean module can
+  import. The tests copy their text into scratch files.
+
+  License: Apache-2.0. The file defines `stub`, `sdk`.
+
+: `tests/build/sdk_linker.sh` (code)
+
+  The rule of the lakefile for a library stub that the linker reads, compared with the `ld64.lld`
+  of the Lean toolchain in the lean-toolchain file. It links a small program against stand-in
+  stubs: one for each architecture name and each platform name, and stubs in different forms. The
+  link must pass exactly for the stubs that the rule accepts. It also links the frameworks of the
+  GUI against the chosen SDK, and compares the stubs that the linker opened with the table of the
+  lakefile.
+
+  Why not Lean: Shell, not Lean: it starts the C compiler and the linker, and compares their
+  results with definitions of lakefile.lean, which no Lean module can import.
+
+  License: Apache-2.0. The file defines `links`, `case_stub`, `form`.
+
+: `tests/build/sdk_configure.sh` (code)
+
+  The choice of the macOS SDK as Lake makes it when it configures a package. A scratch package has
+  the SDK section of the lakefile. The Lake of the toolchain configures it directly, and below a
+  stand-in tool that exports `SDKROOT` and `DEVELOPER_DIR`. The two must give the same SDK. It also
+  checks the override `IDEIL_MACOS_SDK`, and the messages for a configured SDK that was removed and
+  for a configuration without an SDK. Each message must name `lake -R`.
+
+  Why not Lean: Shell, not Lean: it starts Lake several times with different environments.
+
+  License: Apache-2.0. The file defines `run`.
+
+: `tests/build/phase_a_manual.sh` (code)
+
+  The step of a release that builds the manual, in the sandbox of the release. It runs
+  `scripts/release-build.sh --bundle --phase-a-only` on the checkout. The steps run in a copy of
+  the checkout that they can write, and the copy has no built site. Thus the build of the manual,
+  the generation of the site and all checks of the site (with the audit of the figures) run in the
+  sandbox. A step that writes outside that copy, or that reads a file outside it, fails the check.
+
+  Why not Lean: Shell, not Lean: it starts the release script and reads its log.
+
+  License: Apache-2.0.
 
 : `tests/build/par_groups.sh` (code)
 
@@ -3785,6 +3850,20 @@ file := "Test-suites-and-harness"
   repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of Python.
 
   License: Apache-2.0. The file defines `mark`, `until_mark_leaves`, `ImportWatchTest`.
+
+: `tests/pty/test_default_target_note.py` (code)
+
+  Terminal tests of the "imports not built" message for a project whose `lakefile.lean` has a
+  bracket in a string literal between two default targets. For a module of the second default
+  target, the message gives Build (F7). For a module of no default target, the message says that it
+  is outside the default target. With a default target that IDEiL cannot follow, the message gives
+  the command and no statement about the default target.
+
+  Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
+  from outside the process under test. In this repository, Lean has no replacement for the
+  `pty/pexpect/pyte/unittest` stack.
+
+  License: Apache-2.0. The file defines `DefaultTargetNoteTest`.
 
 : `tests/pty/test_project_settings.py` (code)
 

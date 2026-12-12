@@ -265,3 +265,5 @@ tag manual/Manual/Guide/Files.lean FAT32
 tag lakefile.lean ^arm64e$
 tag docs/design/mac-bundle.md ^arm64e$
 tag tests/build/sdk_choice.sh ^arm64e$
+tag tests/build/sdk_linker.sh ^arm64e$
+tag tests/build/sdk_configure.sh ^arm64e$

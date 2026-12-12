@@ -14,17 +14,15 @@ import Ideil.UI.Panel
 /-!
 # The "imports not built" warning names the module and the command that builds it
 
-Run from `LeanTests/LakeServerSetup.lean`'s `run` (`ideil-engine-test`):
+Run from `LeanTests/LakeServerSetup.lean`'s `run` (`ideil-engine-test`). The reader of the default
+targets has its own checks in the stub suite (`LeanTests.LakefileDefaults`).
 
-1. **What `lake build` builds** (`defaults`): the default targets' patterns of a `lakefile.toml`
-   (PrimeNumberTheoremAnd's form, `roots`, `globs`, `root`, no `defaultTargets`, an unknown
-   target) and of a `lakefile.lean` (IDEiL's own, a `where` block, globs), and the matches.
-2. **The message** (`message`): Lake's out-of-date modules read from its `✖ … Building M` lines;
+1. **The message** (`message`): Lake's out-of-date modules read from its `✖ … Building M` lines;
    the three forms of the warning.
-3. **A project** (`project`): a fixture whose default target imports one module and not another;
+2. **A project** (`project`): a fixture whose default target imports one module and not another;
    the first unbuilt import of a file is named, with Build (F7) for the first and
    `lake build <Module>` for the second; a dependency's module gets the explicit command.
-4. **Early and late** (`paths`), with the stand-in `lake` exiting 3: the first file's own lookup
+3. **Early and late** (`paths`), with the stand-in `lake` exiting 3: the first file's own lookup
    shows the named warning; a later file whose engine started from the project record gets it
    late, from its `setup-file` behind the engine, and the editor's message line shows it.
 -/
@@ -35,47 +33,7 @@ open LeanTests.Support (Check withTempDir)
 open LeanTests.LakeReuse (wsAt standIn withLake waitUntil)
 open Ideil.Project Ideil.Project.DefaultTarget Ideil.UI
 
-/-! ## 1. What `lake build` builds -/
-
-/-- The parsers of both lakefile forms and the matches. -/
-def defaults (check : Check) : IO Unit := do
-  let pnt := "name = \"PrimeNumberTheoremAnd\"\ndefaultTargets = [\"PrimeNumberTheoremAnd\"]\n\
-    allowNonModules = true\n\n[leanOptions]\nautoImplicit = false\n\n[[require]]\n\
-    name = \"mathlib\"\ngit = \"https://example.invalid/mathlib4.git\"\n\n[[lean_lib]]\n\
-    name = \"PrimeNumberTheoremAnd\"\n"
-  check "lakefile.toml: a library without roots is its own root (PrimeNumberTheoremAnd)"
-    (parseToml pnt == some #[.one "PrimeNumberTheoremAnd"]) s!"{repr (parseToml pnt)}"
-  let multi := "name = \"p\"\ndefaultTargets = [\n  \"A\",\n  \"main\"\n]\n[[lean_lib]]\n\
-    name = \"A\"\nroots = [\"A\", \"A.Extra\"]\nglobs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
-    [[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n[[lean_lib]]\nname = \"Other\"\n"
-  check "lakefile.toml: roots, globs (.* and .+), an executable's root, a multi-line array"
-    (parseToml multi == some #[.one "A", .one "A.Extra", .sub "A.Tactic" true,
-      .sub "A.Gen" false, .one "Main"]) s!"{repr (parseToml multi)}"
-  check "lakefile.toml: no defaultTargets, or an unknown one: not known"
-    ((parseToml "name = \"p\"\n[[lean_lib]]\nname = \"A\"\n").isNone &&
-     (parseToml "name = \"p\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"A\"\n").isNone) ""
-  let lf := "import Lake\nopen Lake DSL\n\npackage «p» where\n  leanOptions := #[]\n\n\
-    require mathlib from git \"x\"\n\n@[default_target]\nlean_lib «P» where\n\
-    -- the roots\n  roots := #[`P, `P.Main]\n\
-    globs := #[.submodules `P.Gen, .andSubmodules `P.T]\n\n\
-    lean_lib Q where\n  roots := #[`Q]\n\n@[default_target] lean_exe tool where\n\
-    root := `Tool.Main\n"
-  check "lakefile.lean: @[default_target] libraries and executables, roots, globs, root"
-    (parseLean lf == some #[.one "P", .one "P.Main", .sub "P.Gen" false, .sub "P.T" true,
-      .one "Tool.Main"]) s!"{repr (parseLean lf)}"
-  check "lakefile.lean: a library without a where block is its own root; none marked: none"
-    (parseLean "package p\n@[default_target]\nlean_lib Foo\n" == some #[.one "Foo"] &&
-     (parseLean "package p\nlean_lib Foo\n").isNone) ""
-  let own ← try Ideil.Rt.IO.readFile "lakefile.lean" catch _ => pure ""
-  check "lakefile.lean: IDEiL's own lakefile (the Ideil library, the ideil executable)"
-    ((parseLean own).any fun ps => ps.contains (.one "Ideil") && ps.contains (.one "Main"))
-    s!"{repr (parseLean own)}"
-  check "patterns: one, below (without and with the module itself)"
-    ((Pat.one "A").matches "A" && !(Pat.one "A").matches "A.B" &&
-     (Pat.sub "A" false).matches "A.B.C" && !(Pat.sub "A" false).matches "A" &&
-     (Pat.sub "A" true).matches "A" && !(Pat.sub "A" true).matches "AB") ""
-
-/-! ## 2. The message -/
+/-! ## 1. The message -/
 
 /-- Lake's out-of-date lines and the three forms of the warning. -/
 def message (check : Check) : IO Unit := do
@@ -95,7 +53,7 @@ def message (check : Check) : IO Unit := do
      notBuiltMessage (some "D.E") none == "imports not built: D.E; run lake build D.E" &&
      notBuiltMessage none (some true) == notBuiltWarning) ""
 
-/-! ## 3. A project -/
+/-! ## 2. A project -/
 
 /-- A project at `root` whose default target `P` (root `P`) imports `P.In` and not `P.Out`; files
 `F.lean` (imports `P.Out`), `G.lean` (imports `P.In`), `H.lean` (imports `Dep.X`, a dependency's
@@ -142,7 +100,7 @@ def project (check : Check) : IO Unit := withTempDir fun tmp => do
   check "not built: imports all have .olean files: the module Lake reports"
     (g2 == "imports not built: P.Deep; run lake build P.Deep") g2
 
-/-! ## 4. Early and late -/
+/-! ## 3. Early and late -/
 
 /-- The warning from the first file's own lookup, and late for a file started from the record. -/
 def paths (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -205,7 +163,6 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
-  defaults check
   message check
   project check
   paths check

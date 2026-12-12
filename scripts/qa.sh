@@ -185,6 +185,11 @@ if [ $FAILED -eq 0 ]; then
   # preset
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh && bash tests/build/sdk_choice.sh'  # the lakefile's header and embedded-file tracking and its SDK choice
+  # the SDK choice against the toolchain's linker (the targets and forms of a stub that it reads, the stubs that the
+  # GUI's link opens) and as Lake configures it (the same however Lake is started; what a stale configuration says)
+  # the sealed build's rules on scratch files (the toolchain's pins, the link's inputs and SDK, the sealed root)
+  tstage sealed-rules 300 bash scripts/sealed-build.sh rules-selftest
+  tstage sdk-link 300 bash -c 'bash tests/build/sdk_linker.sh && bash tests/build/sdk_configure.sh'
   tstage layer 60 bash scripts/layer-check.sh  # imports go down scripts/layers.txt; the UI core imports no Lean.*
   # every suite that starts IDEiL goes through the suites' workspace trust (scripts/home-isolate.sh,
   # the Lean test mains' trustFixtureRoots): the self-test on planted launchers, then the count
@@ -293,7 +298,9 @@ if [ $FAILED -eq 0 ]; then
   # directory and compared; it prints the allow-list of modules that may still lack docstrings)
   tstage api 300 bash scripts/api-coverage.sh
   if [ "${IDEIL_QA_DOCS:-on}" = off ] || [ $DOCS = 0 ]; then RESULTS+=("docs=skip"); echo "== docs: skipped"
-  else tstage docs 1800 bash scripts/docs-build.sh; fi
+  # then the manual's step of a release in phase A's sandbox (tests/build/phase_a_manual.sh: the whole step in a copy
+  # of this checkout that it may write, so a part of it that writes or reads outside that copy fails here)
+  else tstage docs 3600 bash -c 'bash scripts/docs-build.sh && bash tests/build/phase_a_manual.sh'; fi
 fi
 # the queued test stages at once; then their results in queue order (as the serial run lists them).
 # The targets some stages build themselves (doc-check, feature-coverage) are built first, with the product
