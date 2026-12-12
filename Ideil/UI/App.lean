@@ -152,7 +152,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
         s!"{message}; SVG preview is not supported"
     unless ← docs.anyM (sameFile ·.doc.path doc.path) do
       docs :=
-        docs.push ({ buf, doc } : EditorDoc).withLang
+        docs.push ({ buf, doc } : EditorDoc).asLoaded.withLang
   -- the session's tabs first (cursor, scroll), then the given files not among them;
   -- the first given file is active, else the session's active tab
   let mut active := 0
@@ -170,7 +170,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       let buf := buf.setCursor ⟨t.line, t.col⟩
       restored :=
         restored.push
-          ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
+          ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } :
+            EditorDoc).asLoaded.withLang
       if t.group == 1 then rightPaths := rightPaths.push doc.path
     -- (a given file the session has a tab of, under whatever spelling, is that tab)
     let given := docs

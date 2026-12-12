@@ -28,8 +28,9 @@ coordinate is the bits of a 32-bit float (`Float32.toBits`). A texture is an opa
 These rules apply to every list that `IdeilGui.Lower` makes. `c/ideil_r.h` states them for its
 callers too.
 
-* Every `clipPush` has a `clipPop` later in the same list (`balanced`). Thus the clip stack is
-  empty at each change of target and at the start of each frame.
+* Every `clipPush` has a `clipPop` later in the same list, and at most `clipKept` clips are pushed
+  and not popped at any point (`balanced`). Thus the clip stack is empty at each change of target
+  and at the start of each frame, and the C side keeps every clip that the list pushes.
 * A list does not change the target. The targets (the window, the 2x frame) and their clears are
   the C side's, before and after the list.
 * `sdfEnd` closes each run of `sdf` boxes before the list ends.
@@ -39,7 +40,8 @@ callers too.
 
 * `Prim`: the primitives. `Prim.code`, `Prim.args`, `Prim.bytes`: the encoding as a spec.
 * `encode`: the bytes of a list, as the GUI sends them. `decode`: the bytes read back.
-* `depthAfter`, `balanced`: the depth of the clip stack after a list.
+* `clipKept`, `depthAfter`, `balanced`: the depth of the clip stack after a list, within what the
+  C side keeps.
 -/
 
 namespace IdeilGui
@@ -60,6 +62,18 @@ deriving Repr, BEq, DecidableEq, Inhabited
 /-- The box of four floats. -/
 def Box.ofFloats (x y w h : Float32) : Box := ⟨x.toBits, y.toBits, w.toBits, h.toBits⟩
 
+/-- The intersection of two boxes, with the arithmetic of the C side's `meet`
+(`c/ideil_r_metal_rec.c`): the larger left and top edges, the smaller right and bottom edges, and
+no width or height below zero. -/
+def Box.meet (a b : Box) : Box :=
+  let f := Float32.ofBits
+  let (ax, ay, aw, ah, bx, by_, bw, bh) := (f a.x, f a.y, f a.w, f a.h, f b.x, f b.y, f b.w, f b.h)
+  let x0 := if ax > bx then ax else bx
+  let y0 := if ay > by_ then ay else by_
+  let x1 := if ax + aw < bx + bw then ax + aw else bx + bw
+  let y1 := if ay + ah < by_ + bh then ay + ah else by_ + bh
+  .ofFloats x0 y0 (if x1 > x0 then x1 - x0 else 0) (if y1 > y0 then y1 - y0 else 0)
+
 /-- The texture id of the cell canvas (`g_canvas` of `c/ideil_gui.h`). The texture ids of the
 caches never take it (`IdeilGui.TexCmd.canvasId`). -/
 def texCanvas : UInt32 := TexCmd.canvasId
@@ -69,8 +83,9 @@ def texCanvas : UInt32 := TexCmd.canvasId
 
 A list of primitives that the GUI sends obeys the rules of order of `c/ideil_r.h`:
 
-* it pops each clip that it pushes (`balanced`), because the clip stack is one for all targets
-  and must be empty at each change of target;
+* it pops each clip that it pushes, with at most `clipKept` pushed at a time (`balanced`), because
+  the clip stack is one for all targets, must be empty at each change of target, and keeps
+  `clipKept` clips;
 * it changes no target (targets do not nest, and the C side owns them);
 * it closes each run of `sdf` boxes with `sdfEnd`, and holds no readback or present in the run;
 * it does not present: the C side flushes the list, then presents. -/
@@ -205,19 +220,25 @@ def decode (b : ByteArray) : Option (Array Prim) :=
 
 /-! ### The clip stack -/
 
-/-- The depth of the clip stack after `p`, from depth `d` (`none`: a pop found the stack empty,
-or `d` is `none`). -/
+/-- The number of clips that the C side keeps on its stack (`c/ideil_r.h`). A push on a full stack
+clips, but the C side does not keep it, so the pop after it would drop a clip that it did not
+push. -/
+def clipKept : Nat := 8
+
+/-- The depth of the clip stack after `p`, from depth `d` (`none`: a pop found the stack empty, a
+push found `clipKept` clips on it, or `d` is `none`). -/
 def Prim.step (d : Option Nat) (p : Prim) : Option Nat :=
   match p with
-  | .clipPush _ => d.map (· + 1)
+  | .clipPush _ => d.bind fun n => if n < clipKept then some (n + 1) else none
   | .clipPop => d.bind fun n => if n = 0 then none else some (n - 1)
   | _ => d
 
 /-- The depth of the clip stack after the primitives `l`, from depth `d`. The result is `none` if a
-pop finds the stack empty. -/
+pop finds the stack empty, or a push finds `clipKept` clips on it. -/
 def depthAfter (d : Nat) (l : List Prim) : Option Nat := l.foldl Prim.step (some d)
 
-/-- The primitives `l` pop no clip that they did not push, and pop every clip that they push. -/
+/-- The primitives `l` pop no clip that they did not push, pop every clip that they push, and never
+have more than `clipKept` clips pushed and not popped. -/
 def balanced (l : List Prim) : Prop := depthAfter 0 l = some 0
 
 instance (l : List Prim) : Decidable (balanced l) := inferInstanceAs (Decidable (_ = _))

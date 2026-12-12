@@ -509,7 +509,9 @@ tick on a tab, and the double tick in the gutter of the shown tab, each imply th
 exactly the text the tab holds, against the inputs that are current and with the settings its project gives
 the file, and found it clean; the double tick, on the tab or beside a declaration, implies also that the
 independent check accepted exactly that text and those inputs, that the buffer is saved, and (once the loop
-had its two seconds to look) that the file on disk holds exactly that text; and every positive mark implies
+had its two seconds to look) that Lean reads exactly that text from the file on disk (the file as Lean reads
+it, `String.crlfToLf`, is the text the engine was handed as Lean reads it: "What Lean reads from the file",
+below); and every positive mark implies
 that the bridge keeps an engine for the tab's file as it is named now, which was handed exactly the tab's
 text, **that the tab is the shown one** (a positive mark on any other tab is a failure, on every step),
 and that its engine is answering: at rest no tab whose stand-in gives no answer has a positive mark or a
@@ -524,7 +526,7 @@ answering (its status frozen, its questions unanswered) and goes on later, answe
 back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
 a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
 the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
-of 45 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
+of 48 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
 the engine a check of the engine's own suite: `toolchain-names` and `toolchain-names-looked-for`, which take
 a module for the toolchain's by its name in the list of a loaded header and of a failed one,
 `inputs-gap-dropped`, which reads an incomplete list as a full one, and `olean-only`, which watches only the
@@ -697,6 +699,61 @@ front, the active tab changes, on Refresh and before a diff or an audit.
 Tests: the `disk` and `gone` operations and `planted` of `LeanTests/VerdictOracle.lean`; the file tests of
 `tests/pty/test_verdict_currency.py` (table above).
 
+### What Lean reads from the file
+
+"Saved" in the rule of the double tick is a statement about the file: **a tab that has no unsaved changes
+holds the text that Lean reads from its file.** Lean reads a file, and a text an editor hands it, with
+`String.crlfToLf`: `\r\n` is a line end, and a carriage return that no line feed follows is not (in white
+space it is the error "isolated carriage returns are not allowed"; in a comment the comment goes on after
+it). The editor shows one end-of-line sequence for each file, as VS Code does, and a lone carriage return
+as a line end (`Ideil/Core/Document.lean`); the engine is handed the buffer's lines with `\n` between them
+(`EngineBridge.textOf`). The two readings are held together where a tab becomes one without unsaved changes:
+
+- **A load** (`Document.decode`, used by every open, reload, session start and recovery restore through
+  `Decoded.doc`). When the file has no lone carriage return, the buffer's text is `String.crlfToLf` of the
+  file's text, by the code path itself (`Document.toLfWith` returns that value, or the text unchanged when it
+  holds no carriage return). When it has one, the document carries `leanDiffers` and opens **with unsaved
+  changes** (`Document.unsaved`): the tab says why, the marks are those of an unsaved text (never `✓✓`), and
+  an Undo back to the loaded lines, or the file's sequence chosen again, does not make it saved.
+- **A save** (`Document.save`, `Document.saved`). The bytes written are `Document.encode` of the buffer, the
+  one function that makes a file's text. For an LF document they are the text the engine was handed. For a
+  CRLF document Lean reads them as that text unless a line of the buffer itself ends in a carriage return
+  (`\r\r\n` on disk, which Lean reads as a carriage return and a line end): `Document.encodeDiffers` finds
+  that case, and the document then keeps `leanDiffers` and its unsaved changes after the save, with the
+  reason in the message line.
+
+The file is not written by being opened: its bytes and its modification time stay until a save.
+
+| The file's bytes | The tab after a load | Its mark |
+|---|---|---|
+| `\n` line ends; `\r\n` line ends; both mixed; no final newline | no unsaved changes; the buffer is the text Lean reads | as any saved file: `✓✓` exactly when the checks of that text pass |
+| a carriage return that no line feed follows, inside the text (`a\rb`) | unsaved changes from the load; notice "NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a save rewrites these line ends" (on the open, on a reload, and each time the tab is shown; a read-only tab is told instead that it counts as modified and that its line ends stay as they are; the reason stays on the row of the tab's sequence in the pick of Change End of Line Sequence) | the marks of an unsaved text (`–` or its problems): never `✓✓` |
+| a carriage return at the end of the file; before a CRLF (`\r\r\n`); after a line feed (`\n\r`) | the same | the same |
+| a byte order mark, a NUL | kept as they are in the buffer and in the text the engine gets; no unsaved changes | the engine's verdict of the same characters Lean reads from the file |
+| bytes that are not UTF-8 | opened from the editor (quick open, the sidebar, Open File): no tab, and the message "Not opened: NAME is not UTF-8 text". Named at the start: a tab with an empty buffer and the message "Cannot open NAME: not valid UTF-8 text. Empty buffer; saving is disabled"; a save of that tab is refused ("Save failed: NAME was not loaded (not valid UTF-8 text); not overwriting it") and the file keeps its bytes; the session does not reopen it. (A file that stops being UTF-8 under an open tab: "The file behind a tab", above.) | none |
+
+Positions that Lean, Lake and git compute from the file on disk (a definition in another file, the references
+and workspace symbols of the `.ilean` files, the lines of a build's messages, the hunks of `git diff`) count
+lines as Lean reads them. A tab without unsaved changes has exactly those lines; a tab that a load made
+modified has the saved file's positions until its save, as every modified tab has. Revert Hunk takes the
+lines of the HEAD text as git counts them (`Document.leanLines`).
+
+Tests: `tests/pty/test_verdict_ground.py` `test_lone_carriage_return_that_lake_rejects` (Lake rejects the
+file on disk, the editor's text is a correct proof: modified, the notice, no `✓✓`, the bytes and the time
+kept; after the save Lake accepts it and the tab takes `✓✓`), `test_lone_carriage_return_that_lake_accepts`
+(the reverse: Lake accepts the file, the editor's text has a false theorem: modified, the notice, the error
+of the shown text), `test_tab_and_lake_agree_for_each_kind_of_line_end` (each row of the table with the real
+engine and the toolchain's `lake build`: a tab without unsaved changes shows `✓✓` exactly when Lake accepts
+the bytes on disk); `LeanTests/LineEndings.lean` "lean reading" (every file text of at most nine characters
+over `a`, `\r` and `\n`, every small buffer saved with each sequence, and every sequence of at most four
+operations through the reducer: a document without unsaved changes holds the text Lean reads from its
+file, and `leanDiffers` is set exactly when it would not); the oracle's settled check compares
+`String.crlfToLf` of the file with that of the engine's text, over files rewritten with each kind of line
+end (`withLineEnds`), and `diskUnits` holds a reload of a file with a lone carriage return to "modified,
+told why, no double tick"; plants `lone-cr-clean`, `lone-cr-clean-again`, `cr-line-saved-clean` and `eol-change-clean` of
+`scripts/verdict-plants.py`; `tests/gui/lone_carriage_return.txt` (the hidden GUI: the notice, the modified
+tab, the save).
+
 ## Before trust: what no mark can rest on
 
 A folder opened in IDEiL runs none of its code until the user trusts it: no engine, no Lake, no git command of
@@ -802,8 +859,12 @@ Two of them bound what every tick means, so they come first:
    bodies; "matches its manifest" is the image shipper's own manifest.
 9. **The oracle uses stand-in engines** (above): the property is tested end to end only by the pty cases and
    the scripted GUI flows.
-10. **A file is identified by its modification time** (seconds and nanoseconds). One replaced by another file
-    that carries the same time to the nanosecond is not noticed; after a change on disk a tab shows the mark
+10. **A file is identified by one `stat`: its device, inode, size and modification time** (seconds and
+    nanoseconds; `Stamp.matches`), never by its content. A file rewritten in place (the same inode) with
+    a text of the same size, whose modification time is then set back to what it was, is not noticed: the
+    tab keeps its text and its mark, the double tick included, until it is saved, reverted or its engine
+    starts again. A tab restored from a recovery copy records the time alone, so for it any file of the
+    same time is the same file. After a change on disk a tab shows the mark
     from before until the next look at the disk (scheduled every two seconds). A file that changed and can no
     longer be read (not UTF-8, too large) keeps the tab's text as unsaved changes at a new generation: the tick
     leaves at that look, and the message line says why once.
@@ -896,3 +957,9 @@ Two of them bound what every tick means, so they come first:
     process; Restart Engine does not reset it), or with a larger `IDEIL_EMBEDDED_MAX_IMPORTS` set
     before the start. The supervised engine (the default wherever its worker is found: the app, a
     checkout's builds) imports in its worker, whose memory goes with it, and has no such limit.
+20. **The external engine normalizes the text twice.** With `IDEIL_ENGINE=external`, IDEiL hands the
+    server `String.crlfToLf` of the buffer's text and the server applies `crlfToLf` again. A buffer line
+    that ends in two carriage returns (only an edit made by a command can leave one; a load, a paste and
+    a restored copy never do) is elaborated there without them, while Lean reads the saved LF file with
+    one. `Document.encodeDiffers` does not mark that case. No positive mark rests on it: the external
+    route has no second checker, so its strongest mark is the dash (item 5).

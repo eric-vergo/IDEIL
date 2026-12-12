@@ -1,0 +1,12 @@
+# A start on a file that is not UTF-8 text gives a tab with an empty buffer that says why. That
+# buffer is never written over the file: a save is refused, and the bytes of the file stay.
+env IDEIL_ENGINE=off
+run mkdir -p $TMP/p
+copy $ROOT/tests/fixtures/qa/bad_utf8.lean $TMP/p/bad.lean
+open $TMP/p/bad.lean 140x30
+expect Cannot open .*bad\.lean: not valid UTF-8 text\. Empty buffer; saving is disabled
+type x
+key C-s
+expect Save failed: .*bad\.lean was not loaded \(not valid UTF-8 text\); not overwriting it
+run cmp $ROOT/tests/fixtures/qa/bad_utf8.lean $TMP/p/bad.lean
+assert_alive

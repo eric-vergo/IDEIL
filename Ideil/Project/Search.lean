@@ -17,10 +17,14 @@ skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a f
 valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at `cap` hits (the
 20,000 of VS Code), and early when `live` says that a newer search started.
 
-`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus CRLF
-line endings and the final newline stay as they were. The shell runs both on a job thread
-(`App.runCmd`). The module also finds where a declaration is defined (`findDecl`), and lists the
-`sorry`s of the workspace (`sorryHits`).
+`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
+end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
+ends is written with the sequence that most of its line ends use, as an editor tab saves it). It
+does not write a file that Lean reads as a different text than its buffer
+(`Document.leanDiffers`, a `\r` that no `\n` follows): a save of it changes lines without a hit,
+so the file is left to its tab, and reported with the reason. The
+shell runs both on a job thread (`App.runCmd`). The module also finds where a declaration is defined
+(`findDecl`), and lists the `sorry`s of the workspace (`sorryHits`).
 
 ## Main definitions
 
@@ -51,8 +55,7 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
     let b ← Ideil.Rt.IO.readBytes p
     if looksBinary b || Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return none
     let some raw := String.fromUTF8? b | return none
-    let (buf, _) := Document.parse (Document.toLf (Document.detectCrlf raw) raw)
-    return some buf.lines
+    return some (Document.decode raw).buf.lines
   catch _ => return none
 
 /-- What a search gives when it runs (the `emit` of `searchFiles`). It is the hits of the files up
@@ -197,6 +200,9 @@ def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : 
       if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
       let (d, b) ← Document.load p
       if d.loadError.isSome then skipped := skipped.push (skip "not readable"); continue
+      -- a save of such a file also changes line ends that no hit is in: left to its tab
+      if d.leanDiffers then
+        skipped := skipped.push (skip "a carriage return without a line feed"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then skipped := skipped.push (skip "changed since the search"); continue
       if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue

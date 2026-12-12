@@ -16,9 +16,11 @@ It is monotone, so the order of two coordinates stays after snapping, and an edg
 passes the edge after it. A value that is already on the grid stays where it is. `Geom.snapH`,
 which the lowering calls for a coordinate in hundredths of a point, is monotone too.
 
-Each part of a lowered frame pops every clip that it pushes (`IdeilGui.balanced`), whatever the
-stored ops are: a pop without a clip of the part is dropped, and a part that ends with clips pushed
-pops them. Thus the whole frame is balanced (`parts_balanced`).
+Each part of a lowered frame pops every clip that it pushes, and never has more than the eight clips
+that the C side keeps pushed at a time (`IdeilGui.balanced`, `IdeilGui.clipKept`), whatever the
+stored ops are: a pop without a clip of the part is dropped, a part that ends with clips pushed
+pops them, and a clip nested deeper than eight replaces the top clip and its unclip puts the top
+back. Thus the whole frame is balanced (`parts_balanced`).
 
 The app does not send `parts` itself. It sends the bytes of `Store.frame`, which joins the bytes of
 the parts that it kept from the last frame (`Memo`) with the bytes of the parts that it lowered
@@ -29,7 +31,9 @@ its generation is the view's). A new view keeps a store valid when its generatio
 (`valid_of_gen_lt`); each operation of the caches leaves the view as it is or makes its
 generation larger (`IdeilProofs.Gui.Caches`). `frame_balanced` joins the two results: the bytes
 that the app sends are the bytes of a balanced list of primitives. These properties are about the
-list of primitives. They do not say what the C side's stack of eight clips draws.
+list of primitives. That the C side draws each op in the clip that it asked for is read from its
+source (`c/ideil_r_metal_rec.c`) and tested on a model of its stack
+(`LeanTests/FramePrimitives.lean`), not proved.
 
 ## Main statements
 
@@ -175,17 +179,47 @@ private theorem drawOp_depth (d : Nat) (g : Geom) (faces : UInt32) (v : CacheSta
   all_goals (repeat' split) <;>
     first | rfl | exact outline_depth .. | simp [depthAfter, Prim.step, LowerText.glyphQuad]
 
-/-- A stored op added to a segment keeps its depth the depth of its primitives. -/
-private theorem add_depth (g : Geom) (faces : UInt32) (v : CacheState.View) (ox oy : Float32)
-    (s : Seg) (op : PxOp) (h : depthAfter 0 s.out.toList = some s.depth) :
-    depthAfter 0 (s.add g faces v ox oy op).out.toList = some (s.add g faces v ox oy op).depth := by
+/-- The invariant of a segment: its depth is the depth of its primitives, at most `clipKept`, and it
+is `clipKept` while a clip nested deeper than that is open. -/
+private def SegInv (s : Seg) : Prop :=
+  depthAfter 0 s.out.toList = some s.depth ∧ s.depth ≤ clipKept ∧
+    (s.over ≠ [] → s.depth = clipKept)
+
+/-- A stored op added to a segment keeps the invariant of the segment. -/
+private theorem add_inv (g : Geom) (faces : UInt32) (v : CacheState.View) (ox oy : Float32)
+    (s : Seg) (op : PxOp) (h : SegInv s) : SegInv (s.add g faces v ox oy op) := by
+  obtain ⟨hd, hk, ho⟩ := h
   cases op <;> simp only [Seg.add]
-  case clip => simp [depthAfter, List.foldl_append, Prim.step] at h ⊢; simp [h]
+  case clip =>
+    split
+    · rename_i hlt
+      refine ⟨?_, by simp only []; omega, fun hne => absurd (ho hne) (by omega)⟩
+      simp only []
+      rw [push_step, hd]
+      simp [Prim.step, hlt]
+    · rename_i hge
+      have h8 : s.depth = clipKept := by omega
+      refine ⟨?_, by simp only []; omega, fun _ => h8⟩
+      simp only []
+      rw [push_step, push_step, hd, h8]
+      simp [Prim.step, clipKept]
   case unclip =>
     split
-    · exact h
-    · simp [depthAfter, Prim.step] at h ⊢; simp [h]; omega
-  all_goals rw [drawOp_depth]; exact h
+    · rename_i t rest hov
+      have h8 : s.depth = clipKept := ho (by simp [hov])
+      refine ⟨?_, by simp only []; omega, fun _ => h8⟩
+      simp only []
+      rw [push_step, push_step, hd, h8]
+      simp [Prim.step, clipKept]
+    · rename_i hov
+      split
+      · exact ⟨hd, hk, ho⟩
+      · rename_i hz
+        refine ⟨?_, by simp only []; omega, fun hne => by simp [hov] at hne⟩
+        simp only []
+        rw [push_step, hd]
+        simp [Prim.step, hz]
+  all_goals exact ⟨by rw [drawOp_depth]; exact hd, hk, ho⟩
 
 /-- `n` pops from depth `n` end at depth 0. -/
 private theorem replicate_pop (n : Nat) :
@@ -204,7 +238,7 @@ private theorem close_balanced (s : Seg) (h : depthAfter 0 s.out.toList = some s
 /-- The invariant of `lowerChrome`: the segment's depth is that of its primitives, and the part
 under the tiles is balanced. -/
 private def ChromeInv (a : ChromeAcc) : Prop :=
-  depthAfter 0 a.cur.out.toList = some a.cur.depth ∧ balanced a.under.toList
+  SegInv a.cur ∧ balanced a.under.toList
 
 /-- `chromeStep` keeps the invariant. -/
 private theorem step_inv (g : Geom) (faces : UInt32) (v : CacheState.View) (a : ChromeAcc)
@@ -213,15 +247,15 @@ private theorem step_inv (g : Geom) (faces : UInt32) (v : CacheState.View) (a : 
   unfold chromeStep
   by_cases hm : (!a.marked && op.isTiles) = true
   · simp only [hm, ↓reduceIte]
-    refine ⟨rfl, ?_⟩
+    refine ⟨⟨rfl, Nat.zero_le _, fun h => absurd rfl h⟩, ?_⟩
     dsimp only
     split
-    · exact close_balanced _ hc
+    · exact close_balanced _ hc.1
     · rfl
   · simp only [hm, Bool.false_eq_true, ↓reduceIte]
     rcases a with ⟨under, cur, pending, marked, before⟩
     rcases pending with _ | ⟨ox, oy⟩ <;> cases op <;>
-      first | exact ⟨hc, hu⟩ | exact ⟨add_depth _ _ _ _ _ _ _ hc, hu⟩
+      first | exact ⟨hc, hu⟩ | exact ⟨add_inv _ _ _ _ _ _ _ hc, hu⟩
 
 /-- For every geometry `g`, glyph faces `faces`, view of the caches `v` and stored ops `ops`, both
 lists of `lowerChrome g faces v ops` (the chrome under the tiles and the chrome over them) are
@@ -232,8 +266,9 @@ theorem lowerChrome_balanced (g : Geom) (faces : UInt32) (v : CacheState.View)
       balanced (lowerChrome g faces v ops).2.toList := by
   have h : ChromeInv (ops.foldl (chromeStep g faces v) {}) := by
     rw [← Array.foldl_toList]
-    exact foldl_inv ChromeInv _ _ _ ⟨rfl, rfl⟩ (fun b x hb => step_inv g faces v b x hb)
-  exact ⟨h.2, close_balanced _ h.1⟩
+    exact foldl_inv ChromeInv _ _ _ ⟨⟨rfl, Nat.zero_le _, fun h => absurd rfl h⟩, rfl⟩
+      (fun b x hb => step_inv g faces v b x hb)
+  exact ⟨h.2, close_balanced _ h.1.1⟩
 
 /-- A cell decoration keeps a balanced list balanced. -/
 private theorem decoPrims_depth (g : Geom) (out : Array Prim) (d : DecoOp)
@@ -245,7 +280,7 @@ private theorem decoPrims_depth (g : Geom) (out : Array Prim) (d : DecoOp)
   all_goals first
     | exact h
     | (rw [outline_depth]; exact h)
-    | simp_all [depthAfter, Prim.step, outline_foldl]
+    | simp_all [depthAfter, Prim.step, outline_foldl, clipKept]
 
 /-- The lowered cell decorations are balanced. -/
 private theorem lowerDecos_balanced (g : Geom) (ds : Array DecoOp) :

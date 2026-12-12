@@ -203,13 +203,14 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
     waitRecoveryWrites  -- (a copy a task is writing is read once written)
-    -- the copy's text, when it reads as a copy (`Backup.decode`): this instance's copy of the
-    -- file, else the newest copy of an earlier session (`Recovery.leftovers`), which a save of the
-    -- file then removes (`toldCopies`)
+    -- the copy's text, when it reads as a copy (`Backup.decode`): the newest copy of an earlier
+    -- session (`Recovery.leftovers`), which a save of the file then removes (`toldCopies`), else
+    -- this instance's copy of the file. This instance's copy holds what the buffer held a moment
+    -- ago, so it never stands before a copy that holds an earlier session's text
     let own ← match ← Ideil.Project.Recovery.path? p with
       | some rp => pure (if ← Ideil.Rt.IO.fileExists rp then #[rp] else #[])
       | none => pure #[]
-    let cands := own ++ (← Ideil.Project.Recovery.leftovers p)
+    let cands := (← Ideil.Project.Recovery.leftovers p) ++ own
     let mut text := none
     for rp in cands do
       if let .ok (some b) ← Ideil.Project.Recovery.readCopy rp then

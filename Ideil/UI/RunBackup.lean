@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Session
 import Ideil.UI.BackupText
+import Ideil.UI.RunEol
 import Ideil.UI.FileTree
 
 /-!
@@ -30,8 +31,13 @@ is on disk now (`RestoreItem`):
 * If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
   time of the file when the copy was made. Thus a save asks before it overwrites the newer file, as
   VS Code reports the conflict on save. If the file is gone, a save writes it again.
-* A tab that already shows the file or name with unsaved changes keeps them, because it is this
-  session's own buffer.
+* A tab that already shows the file or name and holds a change (`EditorDoc.holdsChange`: lines
+  that are not the saved lines, or an end-of-line sequence that is not that of the file) keeps it,
+  because it is this session's own buffer. A tab that is unsaved only because Lean reads its file
+  as a different text (a carriage return that no line feed follows) holds no change, and takes the
+  copy.
+* A copy that has the lines of the file and its end-of-line sequence restores nothing. A copy
+  whose sequence is not that of the file gives the tab that sequence, which is a change to save.
 * The copy of the scratchpad fills its input line when that line is empty.
 
 The restored copies go to the shell (`restoredCopies`), which manages them from then on. A save, a
@@ -101,10 +107,9 @@ def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
     let displayName := Document.relativeName s.tree.cwd b.path
     match it.disk with
     | some t =>
-      let crlf := Document.detectCrlf t
-      let (buf, nl) := Document.parse (Document.toLf crlf t)
-      ({ buf, doc := { path := b.path, displayName, finalNewline := nl, existed := true, crlf,
-                       mtime := it.diskMtime } } : EditorDoc).withLang
+      let x := Document.decode t
+      ({ buf := x.buf, doc := { x.doc b.path displayName with mtime := it.diskMtime } } :
+        EditorDoc).asLoaded.withLang
     | none =>
       ({ doc := { path := b.path, displayName, existed := it.diskMtime.isSome } } :
         EditorDoc).withLang
@@ -125,20 +130,27 @@ def restoreBlocked (s : State) (b : Backup) : Bool :=
   s.allDocs.any fun d => s.restoreTarget b d && d.doc.loadError.isSome
 
 /-- Restores one copy into a tab (see the module doc). The value is `true` when the tab now holds
-the text of the copy. Never restores into a tab that did not load its file (`restoreBlocked`). -/
+the text of the copy as a change to save (`EditorDoc.holdsChange`): a copy with the lines and the
+end-of-line sequence of the file restores nothing. Never restores into a tab that did not load its
+file (`restoreBlocked`), nor into a tab that holds a change already. A tab that is unsaved only
+because Lean reads its file as a different text holds no change, and takes the copy. -/
 def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
   let b := it.backup
   let p := s.restoreTarget b
-  if s.restoreBlocked b || s.allDocs.any fun d => p d && d.doc.dirty then (s, false) else
+  if s.restoreBlocked b || s.allDocs.any fun d => p d && d.holdsChange then (s, false) else
   let s := (s.toGroupWith p).1
   let s := match s.docs.findIdx? p with
     | some i => { s with active := i }
     | none =>
       let s := if s.isSplit && b.group != s.activeGroup then (s.focusGroup b.group).1 else s
       s.insertTabAt b.index (s.restoreFresh it)
-  let (nb, nl) := Document.parse (Document.toLf s.doc.crlf b.text)
+  let x := Document.decode b.text
+  let (nb, nl) := (x.buf, x.finalNewline)
+  -- the copy's end-of-line sequence, when its text has a line end to tell it
+  let crlf := Document.copyCrlf b.text s.doc.crlf
+  let s := s.modifyDoc (RunEol.withEol · crlf)
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
-  if !s.doc.dirty then (s, false) else
+  if !s.cur.holdsChange then (s, false) else
   -- a file changed on disk since: the notice says so already, the disk check need not again
   let noticed := if b.kind == .file && it.diskMtime != b.mtime then it.diskMtime else none
   let s := s.modifyDoc fun d =>

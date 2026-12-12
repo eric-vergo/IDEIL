@@ -39,6 +39,8 @@ hostile
 recover-off
 recover-nohome
 saveconflict
+lineendings
+lonecr
 saveappears
 hotexit
 hotexit-quit

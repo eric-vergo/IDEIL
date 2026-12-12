@@ -52,8 +52,69 @@ does the IO.
 - Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N newline-terminated
   lines shows N lines; saving adds it back. A new file defaults to `finalNewline := true`. An existing
   empty file stays empty.
-- A CRLF file (`crlf`, found by reading up to the first line ending, `Document.detectCrlf`) has `\r\n`
-  as its line ending on load, and every `\n` is written back as `\r\n`.
+- One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
+  `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
+  counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
+  `\r` into `\n` (`Document.toLf`), as a paste and a restored recovery copy do, so no text that comes
+  into the buffer from a file, the clipboard or a copy leaves a `\r` in a line, and a column or a search
+  of such text never counts one. A line of the buffer can still hold a `\r`: an edit made by a command can
+  put one there, and nothing removes it; `encodeDiffers` (below) covers the one case where that changes
+  what Lean reads. Saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
+  one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
+  whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
+  change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
+  and the theorems about the history are about lines). Keeping each line's own ending was the other
+  choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
+  The conversions have one implementation each: `decode` counts the line ends once and calls the
+  count-based vote (`EolCounts.majorityCrlf`, which `detectCrlf` is) and `toLfWith` (which `toLf` is);
+  `encode` is the only function that makes a file's text from a buffer (the lines joined with the
+  sequence, one pass), so a save, a recovery copy and the crash handler's text cannot differ, and the
+  engine's text is `encode` with LF; a paste and a restored recovery copy call `toLf`.
+- **A document without unsaved changes holds the text Lean reads from its file.** Lean reads a file, and a
+  text it is handed, with `String.crlfToLf`: a `\r\n` is a line end and a lone `\r` is not (an error in
+  white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For
+  a file without a lone `\r`, `toLfWith` returns `String.crlfToLf` of the file text itself (or the text,
+  when it holds no `\r`), so the engine's text is Lean's reading of the file by the code path, not by an
+  argument about two normalizations. For a file with a lone `\r` the two differ, and `decode` says so
+  (`Decoded.leanDiffers`, the count of lone `\r` not zero): the document is made with unsaved changes
+  (`Decoded.doc`, the one constructor of a loaded document), keeps them through Undo and a change of
+  sequence (`Document.unsaved`, the one rule of the unsaved mark), says why (`State.loneCrMessage`: on
+  the open, on a reload, each time the tab is shown), and loses them only by a save. A save writes
+  `encode`; Lean reads that as the engine's text unless the document is CRLF and a line of the buffer
+  itself ends in `\r` (`\r\r\n`, which `crlfToLf` turns into `\r\n`); `encodeDiffers` finds exactly that
+  case and `Document.saved` keeps the unsaved changes then (`State.crLineMessage`). Every reader of "has
+  unsaved changes" (the marks, the close question, the quit question when no recovery copies are kept,
+  the disk check, Revert Hunk, the build's and the audit's notes) thereby treats such a tab as what it
+  is: a buffer that is not the file. The one function that tells whether a tab is unsaved after a change
+  of its text or of its sequence is `State.dirtyAfter` (an edit, an undo, a redo and Change End of Line
+  Sequence all call it), over `Document.unsaved`. Recovery asks a narrower question, "does the buffer hold
+  a change that the file does not" (`EditorDoc.holdsChange`: the lines or the sequence, not Lean's
+  reading): such a tab gets a recovery copy only then, and takes the copy of an earlier session until
+  then (`recovery-and-hot-exit.md`, "Restore"). The reason for the unsaved state is on the message line
+  when the tab is opened, reloaded or shown (for a read-only tab it says that the line ends stay as they
+  are, since no save of that tab can rewrite them), and it stays on the row of the tab's sequence in the
+  pick of Change End of Line Sequence (`RunEol.currentDetail`). `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
+
+  The alternatives. (1) *Keep the tab clean and add a second state "differs from the disk as Lean reads
+  it" to the verdict*: every reader of the unsaved mark listed above would need the second state too, and
+  one that forgot it would again present the file as what was checked; the marks' machinery would gain a
+  route that is not derived from an engine's record. (2) *Keep a lone `\r` in the line, as a character*:
+  the buffer would be Lean's reading for a lone `\r` inside a line, but not for `\r\r\n` (the engines
+  normalize the text they are handed once more, so a line that ends in `\r` loses it), so the same mark
+  on the document would still be needed; and it departs from VS Code, whose behaviour the editor follows
+  for line ends. (3) *Hand the engine the file's text with its sequence*: a change of sequence would then
+  be a change of the engine's text, with a new check for no change of meaning. Chosen: the load-time mark
+  and one rule for the unsaved state. The cost: such a file asks about unsaved changes when its tab is
+  closed, although the user typed nothing; a read-only tab of such a file stays marked modified.
+
+  Positions computed from the file on disk (the `.ilean` references and symbols, a definition in another
+  file, a build's messages, git's hunks) count lines as Lean does. They are exact in a tab without
+  unsaved changes, whose lines are Lean's (`Document.leanLines` gives the same split for a text of git);
+  in a tab the load made modified they are the saved file's, as in every modified tab, and no map between
+  the two line counts is kept (it would be stale after the first edit, and each jump would have to know
+  whether its position came from the disk or from the buffer). Find in Files reads files with `decode`,
+  so its positions are the buffer's in every case; Replace in Files does not write a file with
+  `leanDiffers`, because its save would change lines that hold no hit.
 - `save` refuses to overwrite a file whose modification time changed since it was loaded or last saved,
   unless forced (the overwrite dialog in `view-models.md`). A file that cannot be read (not UTF-8, a
   directory, no permission) opens as an empty buffer with `loadError` set, and saving it is refused.
@@ -274,6 +335,14 @@ and the tag characters; the module docstring lists them).
   ideil-gui-test`): wrong start states with no look-back 2,975 (11.77 %), 50 lines 78 (0.30 %), 200
   lines 31 (0.12 %), 1,000 lines 0. A count; it depends on no machine (the Mathlib revision and the date
   are not recorded).
+- Edits in a file of 500,001 lines of 70 characters (34 MB), one frame each on the GUI state with the
+  chrome (`LeanTests/LargeFileEdits.lean`; a load average of about 8 on 24 cores; medians): a typed
+  character 5.8 ms (1.9 ms in 5,001 lines), Enter or Backspace that joins two lines 7.3 ms, Enter then Undo
+  15 ms, Page Down 1.0 ms (the same as in 5,001 lines). One copy of the line array, with its release, takes
+  3.0 ms there: an edit of a line array that the state before it still holds copies the array and counts a
+  reference to every line, so an edit is linear in the line count; Undo of a line break makes about five such
+  passes. No step is worse than linear in the line count. Only a different storage of lines (below) would
+  make these independent of it.
 
 ## What is tested and what is proved
 
@@ -312,9 +381,11 @@ Tested:
 - `LeanTests/UndoSteps.lean`: 300 random sequences of edits, undos and redos give the same buffers as the
   snapshot reference; a planted fault is caught.
 - `LeanTests/LargeFileKeys.lean`, `LeanTests/FarJump.lean`, `LeanTests/LargeFileChrome.lean`,
-  `LeanTests/LongLine.lean`, `LeanTests/JobStart.lean`: the keystroke frame on a file of 500,001 lines
-  against the same work on 5,001 lines in the same run (a ratio, so a loaded machine slows both alike),
-  far jumps and the catch-up, very long lines; their time bounds are timing units (`testing.md`).
+  `LeanTests/LongLine.lean`, `LeanTests/JobStart.lean`, `LeanTests/LargeFileEdits.lean`: the keystroke
+  frame on a file of 500,001 lines against the same work on 5,001 lines in the same run (a ratio, so a
+  loaded machine slows both alike), line breaks, undo and Page Down in 500,001 lines of 70 characters
+  (bounded by the small file's frame and a measured copy of the line array), far jumps and the catch-up,
+  very long lines; their time bounds are timing units (`testing.md`).
 - `LeanTests/Fuzz/EditCaches.lean` (fuzz target `edit-caches`): after random edits, undos, redos and
   frames, every per-line cache equals a scan from nothing; `LeanTests/Fuzz/Extreme.lean`: very long lines.
 - `LeanTests/InvisibleChars.lean`, `tests/scenarios/113_bidi_markers.txt` and the `bidi` flow of
@@ -332,9 +403,19 @@ Tested:
 - Typing on a very long non-ASCII line costs a walk to the caret and a copy of the line; only a
   different storage of lines (a piece tree, a rope, chunked lines) would make an edit independent of the
   line's length.
+- An edit in a very large file copies the line array (measured above: about 3 ms per copy at 500,001
+  lines, a few copies per frame); chunked lines would make it independent of the line count.
 - After a far jump in a very large file, visible lines may be coloured from a guessed state until the
   catch-up arrives; with 1,000 lines of look-back the measurement above found no wrong state.
 - An edit that changes many lines (Replace All over a large file) is one synchronous step with an undo
   step that holds every changed line.
 - The `Show more` marker does not lift the render limit.
 - A line too long to tokenise shows no semantic colours.
+- With `IDEIL_ENGINE=external` the text is normalized twice: IDEiL hands the server
+  `String.crlfToLf` of the buffer's text (`Ideil/Engine/External.lean`), and the server applies
+  `crlfToLf` to what it is handed. A buffer line that ends in two carriage returns (only a command's
+  edit can make one) therefore reaches the server's elaborator with none, while Lean reads the saved LF
+  file with one; `encodeDiffers` does not mark that case. The external route shows no tick (the dash
+  at most), so no positive mark rests on it.
+- Copy from a CRLF tab puts `\n` line ends on the clipboard (the buffer's lines joined with `\n`); VS Code
+  puts the document's sequence there.

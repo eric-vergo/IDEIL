@@ -257,8 +257,51 @@ folder's are restored (`State.applyBackups`). The session reopens file tabs as b
 becomes its tab's text as one undoable edit (Undo shows the file on disk), the tab modified. A tab not
 reopened by the session is opened at the copy's place (group, index): the file as it is on disk, or
 an empty tab of that path when it is gone; an untitled copy opens an untitled tab of its name; the
-Scratchpad's copy fills its input line when that is empty. A tab that already shows the file with
-unsaved changes of this session keeps them.
+Scratchpad's copy fills its input line when that is empty. A tab that already shows the file and
+holds a change of this session keeps it.
+
+**The rule for a tab that is unsaved when a copy arrives.** A tab *holds a change*
+(`EditorDoc.holdsChange`) when its lines are not the lines of its file as last loaded or saved, or its
+end-of-line sequence is not the file's, or the lines of its file are not known (the file is gone or can
+no longer be read, so the buffer is the only copy). "Has unsaved changes" is wider: a tab whose file Lean
+reads as a different text (a carriage return that no line feed follows, `Document.leanDiffers`,
+`editor-buffer.md`) has unsaved changes from its load, and holds no change: its buffer is the file's text
+as the editor shows it. Recovery follows "holds a change", in three places:
+
+- *A copy is written only for a tab that holds a change* (`Files.copyDoc`, `copyPlan`). A copy of a
+  buffer that holds none would keep nothing the file does not have, and it would stand, as the newest
+  copy of its place, before a copy of an earlier session that holds an edit. A quit that keeps the
+  copies therefore has no item for such a tab and does not ask about it; with copies off the quit asks
+  about every unsaved tab, this one too.
+- *A start restores a copy into every tab that holds no change* (`State.restoreTab`), and refuses only a
+  tab that holds one (this session's own buffer: an edit typed before the copies were read, or a copy
+  restored a moment before).
+- *A restore counts when the tab then holds a change.* A copy with the file's lines and sequence
+  restores nothing and is not taken over.
+
+The cases at a start, each with its test:
+
+| The tab when the copy arrives | What happens |
+|---|---|
+| no unsaved changes | the copy becomes its text (one undoable edit) |
+| unsaved only because of a lone carriage return in the file, nothing changed here | the same: the copy becomes its text; Undo shows the file's lines, and the tab stays unsaved for the file's reason |
+| its end-of-line sequence changed here (with or without a lone carriage return in the file) | keeps its sequence and lines; the copy stays in the earlier session's folder |
+| its lines changed here | keeps them; the copy stays |
+| any of the above, and the copy's sequence is not the file's | where the copy is restored, the tab takes the copy's sequence (`Document.copyCrlf`), which alone is a change to save, also when the lines are the file's |
+| failed to load its file | never given the copy (below) |
+
+A copy that stays where it is, is not lost and not hidden: each instance writes only in its own folder,
+so a newer instance never writes over the copy of one that ended; File ▸ Restore from Recovery Copy reads
+the newest copy of an earlier session before this instance's own copy of the file (which holds what the
+buffer held a second ago); and the next start that finds two copies of the place restores the newest and
+opens the other in a tab of its own (above). The saved lines of a tab that is unsaved from its load are
+recorded at the load, the reload and the save (`EditorDoc.asLoaded`), so "holds a change" compares the
+lines only for such a tab, and only when the line array is not the recorded one.
+
+Rejected: keeping the guard "the tab has unsaved changes" and clearing the unsaved state of a lone-CR tab
+for the restore (the state is what keeps a mark of the file's text off that tab); writing the copy of an
+unchanged lone-CR tab and comparing texts at the next start (the copy holds the buffer's text, which is
+not the file's bytes, so every start would restore "changes" nobody made).
 
 Each restored tab shows `↺` after its name while the restored change is unsaved, and the message
 line, at the start and on a switch to the tab, says `Restored unsaved changes from 14:32`
@@ -605,9 +648,16 @@ exclusively (`Rt.IO.createExclusive`), its Rename and the Library's Get move wit
 written with `writeDurable`; a damaged copy is set aside under the first free `.bad` name by an
 exclusive rename, and a copy that cannot be renamed stays (never deleted).
 
-Line endings: the first line ending decides. If it is `\r\n`, the file is loaded with every `\r\n`
-turned into `\n` and every `\n` is written back as `\r\n`, so the file stays CRLF throughout; a file
-whose first ending is LF is kept byte for byte. An existing file without a final newline is saved
+Line endings: one sequence per document, as in VS Code (`editor-buffer.md`): the sequence most of the
+file's line ends use (a lone `\r` counted with CRLF), every line end turned into `\n` on load and every
+`\n` written back as the sequence; an LF or a CRLF file is kept byte for byte, a file with mixed ends is
+saved with one sequence. A recovery copy holds the tab's text with its sequence (`Document.encode`, as a
+save writes it), and a restored copy gives the tab that sequence back, at a start and by File ▸ Restore
+from Recovery Copy alike (`Document.copyCrlf`: the copy's sequence when its text has a line end, the tab's
+otherwise). A file with a carriage return that no line feed follows opens with unsaved changes
+(`editor-buffer.md`): the tab of a start that restores a copy over such a file has them too, whatever the
+copy holds; such a tab gets a copy of its own only once it holds a change, and takes the copy of an
+earlier session until then ("Restore", the rule above). An existing file without a final newline is saved
 without one (an empty file stays 0 bytes); a new file gets one.
 
 ### Logs and input caps
@@ -791,7 +841,12 @@ Tested:
   combined name shortened by their columns, a 30-column terminal too narrow for the buttons that
   offers Cancel alone, two names that differ in the middle drawn apart in a 40-column terminal, and
   names that drew alike listed apart), `tests/gui/app-flows.sh` flow `quit-names` (the GUI's rows of
-  the list, one line each and apart, at the smallest window), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
+  the list, one line each and apart, at the smallest window), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases;
+  the rule for a tab that is unsaved when a copy arrives: a file with a lone carriage return and an
+  edit is restored after a kill and saved, the same file without an edit gets no copy and a quit keeps
+  nothing, an edit undone drops its copy, a CRLF file's edit comes back as CRLF, and the Restore command
+  reads an earlier session's copy before this session's own), `LeanTests/HotExit.lean` `restoreChecks`
+  (each row of the table of that rule, and a copy whose sequence is not the file's),
   `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
   `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
   `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,
@@ -836,7 +891,7 @@ Tested:
 - sessions: `LeanTests/SessionRestore.lean`, `LeanTests/SessionFolderRegressions.lean`,
   `tests/scenarios/84_session_restore.txt`, `tests/gui/session_mouse_1.txt` and
   `tests/gui/session_mouse_2.txt` through `scripts/gui-session-check.sh`;
-- saving and loading: `tests/scenarios/crlf_edit_end_of_line.txt`,
+- saving and loading: `tests/scenarios/crlf_edit_end_of_line.txt`, `tests/pty/test_line_endings.py`,
   `external_change_not_overwritten.txt`, `open_invalid_utf8_or_dir.txt`,
   `empty_file_roundtrip.txt`, `save_appeared_file.txt`, `save_as_existing_file.txt`,
   `LeanTests/UserFileOpen.lean`, `LeanTests/SafeSave.lean` (the writer on real files: a file that

@@ -1,0 +1,26 @@
+# One end-of-line sequence per document (tests/gui/app-flows.sh flow lineendings, hidden). The runner opens a CRLF
+# file: the status bar says CRLF; a typed character and File > Save keep CRLF (the runner reads the file); a click
+# on the CRLF item (`status:eol`) opens the pick of the sequences, and LF chosen makes the tab dirty and the bar say
+# LF; File > Save then writes LF for every line.
+resize 140 40
+wait 500
+expect chrome ~ | CRLF |
+type x
+expect dirty = true
+menu File Save
+expect dirty = false
+expect message ~ Saved
+move @status:eol
+mouse press @status:eol
+mouse release @status:eol
+expect overlay ~ pick
+wait 300
+shot line_endings_pick.png
+mouse press @pick.item:LF
+mouse release @pick.item:LF
+expect overlay = none
+expect chrome ~ | LF |
+expect dirty = true
+menu File Save
+expect dirty = false
+quit

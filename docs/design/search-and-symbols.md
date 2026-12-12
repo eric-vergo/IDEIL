@@ -122,8 +122,11 @@ lazy quantifiers, and capture groups.
   runs `Search.inLines` over every text file; a file over `maxBytes`, with a NUL byte in its first 8 KiB,
   or not valid UTF-8 is skipped. Lines are the editor's (`Document` parsing), so columns match an opened
   buffer. `replaceOnDisk` loads each file with `Document.load`, replaces, and saves with
-  `Document.save`, so CRLF line endings and the final newline stay as they were; a hit whose line no
-  longer reads the hit's text is skipped.
+  `Document.save`, so the end-of-line sequence and the final newline stay as they were (a file with mixed
+  line ends is written with one sequence, as a tab saves it); a hit whose line no longer reads the hit's
+  text is skipped, and so is a file that Lean reads as another text than its buffer (a carriage return
+  that no line feed follows, `Document.leanDiffers`): its save would rewrite lines without a hit, so it is
+  left to its tab and reported with the reason.
 - **Streaming**: the job hands its hits on in batches, the first as soon as a file has a hit, then at
   most every 10 ms, through a shell inbox (`Ideil.UI.streamed`, `pushStreamed`) that `drainJobs` reads
   after it has collected finished jobs, so a job's batches always come before its own answer. The first

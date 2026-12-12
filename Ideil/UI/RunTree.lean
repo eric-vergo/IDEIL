@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
+import Ideil.UI.RunEol  -- a restored recovery copy gives the tab its end-of-line sequence
 import Ideil.UI.Chrome  -- the OUTLINE section under the tree (the wheel's deepest position)
 import Ideil.UI.Chrome
 import Ideil.UI.FileTree
@@ -245,7 +246,8 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 /-! ### Shell answers -/
 
 /-- "File: Restore from Recovery Copy" got its answer. The buffer of the tab of `p` (when it is the
-active tab) becomes the text of the recovery copy. Line breaks of any kind end lines. This is one
+active tab) becomes the text of the recovery copy. Line breaks of any kind end lines, and the tab
+takes the end-of-line sequence of the copy (`Document.copyCrlf`). The change of the lines is one
 edit that can be undone, and the tab is dirty. IDEiL never restores into a tab that did not load its
 file, because that tab cannot be saved. Then the copy stays where it is. -/
 def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
@@ -258,12 +260,16 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
       is kept"
   | some text, none =>
     -- the copy is a file (anyone can write it): its line breaks, whatever they are, end lines,
-    -- as a paste's do; no line keeps a carriage return
-    let (nb, _) := Document.parse ((text.replace "\r\n" "\n").replace "\r" "\n")
-    if Ideil.Core.sameLines nb.lines s.buf.lines then
+    -- as a paste's do; no line keeps a carriage return. The tab takes the copy's end-of-line
+    -- sequence, as a start that restores the copy does (`restoreTab`)
+    let nb := (Document.decode text).buf
+    let crlf := Document.copyCrlf text s.doc.crlf
+    if Ideil.Core.sameLines nb.lines s.buf.lines && crlf == s.doc.crlf then
       s.say s!"The recovery copy of {name} matches the buffer"
+    else if s.readOnly then s.say State.readOnlyMessage
     else
       let cur := s.buf.cur
+      let s := s.modifyDoc (RunEol.withEol · crlf)
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
       (s'.withMessage s!"Restored {name} from its recovery copy \
         ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",

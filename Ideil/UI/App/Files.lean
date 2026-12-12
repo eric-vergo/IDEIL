@@ -62,7 +62,7 @@ message line names a tab that can have no copy one time (`warnUncopiable`). -/
 
 /-- The bytes that a save of tab `d` writes. -/
 def docDiskText (d : EditorDoc) : String :=
-  Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
+  Document.encode d.buf d.doc.finalNewline d.doc.crlf
 
 /-- Above this many lines a tab's text for the terminal's crash handler is serialized in a task,
 not in the frame. -/
@@ -185,7 +185,7 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
     let r ← try
         let text ← match src with
           | .buffer buf crlf nl =>
-            IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl)
+            IO.lazyPure fun _ => Document.encode buf nl crlf
           | .text t => pure t
         if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
@@ -231,7 +231,7 @@ def dropRecoveryOf (p : System.FilePath) : IO Unit := do
 
 /-- The bytes that a save writes. -/
 def diskText (s : State) : String :=
-  Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
+  Document.encode s.buf s.doc.finalNewline s.doc.crlf
 
 /-- How many folders up from an image `imageVerdict` looks for a `manifest.json`. -/
 def manifestLevels : Nat := 8
@@ -498,6 +498,8 @@ def openUrl (url : String) : IO Unit := do
 /-- The message shown on open, in this order:
 
 * a load error;
+* the notice of a file that Lean reads as a different text than the buffer (`State.loneCrMessage`,
+  with the words for a read-only tab when `readOnly`);
 * a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder,
   or of an instance that no longer runs), with the path of the copy. This does not include
   `restoring`, the copies that a start restores without help. A copy that a quit discarded and
@@ -505,11 +507,16 @@ def openUrl (url : String) : IO Unit := do
   another computer (`Recovery.foreignCopy`) is named with how to load it and that it stays; any
   other is named with how to load it, and a save of the file then removes it (`toldCopies`);
 * `extra`. -/
-def openMessage (doc : Document) (extra : String) (restoring : Array String := #[]) :
-    IO String := do
+def openMessage (doc : Document) (extra : String) (restoring : Array String := #[])
+    (readOnly : Bool := false) : IO String := do
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
+  -- a file that Lean reads as a different text than the buffer: the tab is modified, and says why
+  if doc.leanDiffers then
+    parts := parts.push
+      (State.loneCrMessage ((System.FilePath.mk doc.displayName).fileName.getD doc.displayName)
+        readOnly)
   let left := (← Ideil.Project.Recovery.leftovers doc.path).filter (!restoring.contains ·.toString)
   if let some rp := left[0]? then
     let temp ← match ← Ideil.Project.Recovery.root with
@@ -575,11 +582,19 @@ and writable, and it is not a File ▸ New File tab that is still empty (it hold
 def unsavedDoc (d : EditorDoc) : Bool :=
   d.doc.dirty && !d.readOnly && !(d.isUntitled && d.buf.lines == #[""])
 
+/-- True if tab `d` holds text that a recovery copy must keep: it is unsaved (`unsavedDoc`), and it
+holds a change that its file does not hold (`EditorDoc.holdsChange`). A tab that is unsaved only
+because Lean reads its file as a different text gets no copy and is no item of a quit that keeps
+the copies: its buffer is the text of its file, so a copy would keep nothing, and at the next start
+it would stand where a copy with an edit of an earlier session is looked for. -/
+def copyDoc (d : EditorDoc) : Bool := unsavedDoc d && d.holdsChange
+
 /-- The copies that the unsaved buffers of `st` must have now (module doc), and the unsaved tabs
 that get none. The copies are for these buffers:
 
-* each unsaved text tab of the two editor groups that was loaded, if its path or name can name a
-  copy. A copy of a file is by its path, and a copy of an untitled tab is by its name;
+* each unsaved text tab of the two editor groups that was loaded and holds a change (`copyDoc`),
+  if its path or name can name a copy. A copy of a file is by its path, and a copy of an untitled
+  tab is by its name;
 * the input line of the scratchpad, when it is not empty and is not code that a page put there
   (`ScratchState.fromPage`).
 
@@ -595,7 +610,7 @@ def copyPlan (st : State) : IO CopyPlan := do
   for (group, docs) in groups do
     for h : index in [0:docs.size] do
       let d := docs[index]
-      unless unsavedDoc d do continue
+      unless copyDoc d do continue
       let name := st.labelIn labels d
       let item := some (QuitRule.Item.tab (st.quitKey d))
       if d.kind != .text then
@@ -821,7 +836,7 @@ def keepCopies (sh : Shell) : IO Shell := do
 /-- The text that the copy `w` must hold now: its tab's text as a save writes it, or the input. -/
 def wantedText (w : WantedCopy) : String :=
   match w.src with
-  | .buffer buf crlf nl => Document.fromLf crlf (Document.serialize buf nl)
+  | .buffer buf crlf nl => Document.encode buf nl crlf
   | .text t => t
 
 /-- Why the copy of `w` on disk does not hold what it must (`none`: it does). The copy is read
@@ -1025,6 +1040,8 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
         | none =>
           st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
           reloaded := reloaded.push d.tabName
+          if doc.leanDiffers then
+            notices := notices.push (State.loneCrMessage d.tabName d.readOnly)
           if i == st.active && pass == 0 then changedActive := true
         | some why => (notices, st) := failed why
       catch e => (notices, st) := failed (toString e)

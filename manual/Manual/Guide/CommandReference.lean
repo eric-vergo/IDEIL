@@ -252,6 +252,11 @@ tag := "commands-files"
   * —
   * —
   * {ref "images"}[Images]
+* * {cmd}[Change End of Line Sequence]
+  * —
+  * —
+  * —
+  * {ref "line-endings"}[Line Endings]
 * * {cmd}[View: Split Editor Right]
   * {menu}[View ▸ Split Editor Right]
   * {kbd}[Cmd-\\]

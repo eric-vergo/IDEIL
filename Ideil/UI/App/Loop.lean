@@ -215,7 +215,7 @@ def handCrashText (pf : Platform) (sh : Shell) (rp : String) : IO Shell := do
   -- the task holds only the text (see `writeCopyLater`) and serializes it itself
   let (buf, crlf, nl) := (sh.st.buf, sh.st.doc.crlf, sh.st.doc.finalNewline)
   let t ← IO.asTask (IO.lazyPure fun _ =>
-    { head with text := Document.fromLf crlf (Document.serialize buf nl) }.encode)
+    { head with text := Document.encode buf nl crlf }.encode)
   return { sh with crashText := some (t, rp), crashTextStale := false }
 
 /-- A text for the crash handler that a task serialized. The handler gets it when it is ready, if
@@ -242,7 +242,8 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures); only where
     -- there is a handler (the terminal), so the GUI never serializes the buffer for it
     if sh.st.dirty && !(← recoveryOff) then
-      unless sh.st.readOnly || sh.st.cur.isUntitled || !pf.keepsCrashText do
+      unless sh.st.readOnly || sh.st.cur.isUntitled || !pf.keepsCrashText ||
+          !sh.st.cur.holdsChange do
         if let some rp ← Ideil.Project.Recovery.path? sh.st.doc.path then
           -- the handler only opens the file: its directory must be there already
           try

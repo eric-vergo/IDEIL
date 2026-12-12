@@ -209,6 +209,12 @@ bounded:
 
 The history always keeps the newest step. A file of 500,001 lines keeps 1000 steps of typing.
 
+The lines of a buffer are one array. An edit of an array that an earlier state still holds copies
+the array. Thus an edit costs time that is linear in the number of lines. In a file of 500,001
+lines of 70 characters, one copy takes about 3 ms, and a frame of a line break or of an undo makes
+a few copies. A timing test keeps this cost within its bound
+({file}`LeanTests/LargeFileEdits.lean`).
+
 The theorems say these facts:
 
 * An undo after an edit gives back exactly the buffer before the edit. This is true for a
@@ -272,8 +278,31 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
 
 : Line endings
 
-  A file whose first line ends in `\r\n` is a CRLF file (`crlf`). Load changes `\r\n` to `\n`, and
-  save writes each `\n` as `\r\n`. The buffer itself only sees `\n`.
+  A document has one end-of-line sequence, LF or CRLF (`crlf`), as VS Code has. Load counts the
+  line ends of the file ({name}`Ideil.Core.Document.eolCounts`). The sequence is CRLF when `\r\n`
+  and a lone `\r` together are more than half of the line ends, and LF in all other cases. A
+  file with no line end is LF. Load changes each `\r\n` and each lone `\r` to `\n`
+  ({name}`Ideil.Core.Document.toLf`). Thus the text of a file comes into the buffer with no `\r`,
+  and the cursor columns and the search see a CRLF line end as one line break. A paste and a
+  restored recovery copy use the same function. An edit that a command makes can put a `\r` in a
+  line, and the line then keeps it. Save writes each `\n` as the sequence of the
+  document. Thus a save writes a file with mixed line ends with one sequence. The sequence that
+  the file had at load or at the last save is `savedCrlf`. A document whose sequence is not
+  `savedCrlf` has a change to save. Load never writes the file.
+
+: The text that Lean reads
+
+  Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
+  is not. The engine gets the text of the buffer with `\n` line ends, and reads it the same way.
+  When the file has no lone `\r`, {name}`Ideil.Core.Document.toLf` gives `String.crlfToLf` of the
+  file text, so the engine gets the text that Lean reads from the file. When the file has a lone
+  `\r`, the buffer has a line end there, and Lean reads a different text. Load then sets
+  `leanDiffers` ({name}`Ideil.Core.Document.Decoded.leanDiffers`), and the document has a change
+  to save ({name}`Ideil.Core.Document.unsaved`) until a save writes the line ends of the buffer.
+  A save also sets `leanDiffers` when it writes a CRLF file in which a line ends in `\r`
+  ({name}`Ideil.Core.Document.encodeDiffers`). Thus a document that has no change to save holds
+  the text that Lean reads from its file. The check marks rely on this
+  ({ref "arch-engine"}[The Engine]).
 
 : Changed on disk
 
@@ -297,22 +326,31 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   that is not UTF-8, a directory, or a file with no permission. IDEiL refuses to save such a buffer.
   Thus IDEiL never replaces a file that it did not read with an empty file.
 
-The pure halves of these rules are separate functions ({name}`Ideil.Core.Document.parse`,
-{name}`Ideil.Core.Document.serialize`, {name}`Ideil.Core.Document.toLf`, `fromLf`,
-{name}`Ideil.Core.Document.detectCrlf`). Thus you can do tests on them and use them without a file:
+The pure halves of these rules are separate functions. {name}`Ideil.Core.Document.decode` makes
+the buffer of a file text: it counts the line ends one time
+({name}`Ideil.Core.Document.eolCounts`), and gives the sequence
+({name}`Ideil.Core.Document.EolCounts.majorityCrlf`, which {name}`Ideil.Core.Document.detectCrlf`
+also uses), the text with `\n` line ends ({name}`Ideil.Core.Document.toLfWith`, which
+{name}`Ideil.Core.Document.toLf` also uses) and the lines ({name}`Ideil.Core.Document.parse`).
+{name}`Ideil.Core.Document.encode` makes the file text of a buffer. Each write of the text of a
+document uses it: a save, a recovery copy and the text for the crash handler. The engine gets
+the same text with LF line ends. A paste and a restored recovery copy change their line ends
+with {name}`Ideil.Core.Document.toLf`. Thus you can do tests on the functions that the product
+uses, without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and
+a save writes CRLF for each line:
 
 ```lean (name := coreDocEx)
 open Ideil.Core in
 #eval
-  let raw := "a\r\nb\r\n"
-  let crlf := Document.detectCrlf raw
-  let (b, nl) := Document.parse (Document.toLf crlf raw)
-  let back := Document.serialize b nl
-  (b.lines, nl, Document.fromLf crlf back == raw)
+  let raw := "a\r\nb\nc\r\n"
+  let x := Document.decode raw
+  let back := Document.encode x.buf x.finalNewline x.crlf
+  (x.buf.lines, x.finalNewline, x.crlf, x.leanDiffers,
+    back == "a\r\nb\r\nc\r\n")
 ```
 
 ```leanOutput coreDocEx
-(#["a", "b"], true, true)
+(#["a", "b", "c"], true, true, false, true)
 ```
 
 `load` and `save` make their file system calls through {api}`Ideil.Rt.IO`
@@ -474,7 +512,8 @@ tag := "arch-core-tests"
 The unit suite (`ideil-test`, {file}`LeanTests/Unit.lean`) covers the core with these tests:
 
 * buffer edits and motions through the reducer
-* the round trips of the final newline and of CRLF
+* the round trips of the final newline and of the end-of-line sequence (LF, CRLF, mixed, a lone
+  `\r`)
 * an empty file that stays empty
 * a file that is not text. The editor opens no tab for it.
 
@@ -515,7 +554,7 @@ tag := "arch-core-modules"
 
 : {api}`Ideil.Core.Document`
 
-  The document record. The pure halves of the final-newline and CRLF rules.
+  The document record. The pure halves of the final-newline and end-of-line rules.
 
 : {api}`Ideil.Core.SaveCheck`
 
@@ -524,8 +563,8 @@ tag := "arch-core-modules"
 
 : {api}`Ideil.Project.Document` (a project service)
 
-  Load and save with the rules for the final newline, CRLF, a file changed on disk and an
-  unreadable file.
+  Load and save with the rules for the final newline, the end-of-line sequence, a file changed on
+  disk and an unreadable file.
 
 : {api}`Ideil.Core.Path`, {api}`Ideil.Core.Text`, {api}`Ideil.Core.Hex`, {api}`Ideil.Core.Url`
 

@@ -229,6 +229,12 @@ inductive Command where
   | changeLanguage
   /-- Change Language Mode: `<language>`. -/
   | setLanguage (name : String)
+  -- The pick of the end-of-line sequence (`RunEol`); `setEol crlf` is its accept (not in the
+  -- palette).
+  /-- Change End of Line Sequence. -/
+  | changeEol
+  /-- Change End of Line Sequence: `LF` (`false`) or `CRLF` (`true`). -/
+  | setEol (crlf : Bool)
   /-- Clears the recently used commands of the palette (`State.commandMru`). -/
   | clearCommandMru
   -- The Markdown preview of the active Markdown tab (`RunMarkdown`).
@@ -470,6 +476,7 @@ def all : Array Command := #[
   openFolder, openFileDialog, openRecent, showWelcome, closeWorkspace, acceptPathPick,
   imageFit, imageActual,
   changeLanguage,
+  changeEol,
   clearCommandMru,
   mdPreview, mdPreviewSide,
   splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,
@@ -518,6 +525,7 @@ def guiOnly : Command → Bool
 def hidden : Command → Bool
   | acceptPathPick => true
   | setLanguage _ => true  -- a pick's accept, never in the palette or its MRU
+  | setEol _ => true  -- a pick's accept, never in the palette or its MRU
   | scratchFill _ => true  -- the history pick's accept
   | treeOpAccept => true  -- the name prompt's accept
   | trustGrant => true  -- the trust prompt's button
@@ -624,6 +632,8 @@ def title : Command → String
   | imageActual => "Image: Actual Size"
   | changeLanguage => "Change Language Mode"
   | setLanguage n => s!"Change Language Mode: {n}"
+  | changeEol => "Change End of Line Sequence"
+  | setEol c => s!"Change End of Line Sequence: {if c then "CRLF" else "LF"}"
   | clearCommandMru => "Palette: Clear Recently Used"
   | mdPreview => "Markdown: Open Preview"
   | mdPreviewSide => "Markdown: Open Preview to the Side"
@@ -717,14 +727,15 @@ def ofKey? (k : String) : Option Command := all.find? (·.key == k)
 
 /-- True if the command never goes into the recently used list. These commands are:
 
-* the commands that carry an argument (`setLanguage`: the accept of a pick, not in `all`);
+* the commands that carry an argument (`setLanguage`, `setEol`: the accept of a pick, not in
+  `all`);
 * `clearCommandMru` itself;
 * `palette` (View ▸ Command Palette…) and `quit`. These two are always at the top of the list
   from the menu bar, and a repeat does not help them.
 
 The `hidden` commands are also not in the list. -/
 def noMru : Command → Bool
-  | setLanguage _ | clearCommandMru | palette | quit => true
+  | setLanguage _ | setEol _ | clearCommandMru | palette | quit => true
   -- panel buttons, a pick's accept
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true
   | treeOpAccept => true

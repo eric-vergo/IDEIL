@@ -454,6 +454,9 @@ So nothing is stored with a tab. The design has three parts:
    is in the same run, without error, and states the same version finished. Made again when any record
    changed (`Shared.rev`), and at the first poll one second after the last such reading (`hiddenHoldMs`)
    for what the world changes without telling anyone: a worker that died, a link given another target.
+   The work is linear in the open tabs: the first tab of each path, the refused folders and the kept engine
+   of each file are hash-table look-ups (`hiddenTabs`, `memberIndex`), so a window of thousands of tabs
+   adds no scan per tab (`LeanTests/HiddenTabsPublish.lean`, a timing unit).
 3. **The tab derives** (`State.verdictOf`): the board's row under its own path, if it is of this very tab
    (`EditorDoc.uid`); then the rule of the tick.
 4. **Only the followed tab can be positive.** The bridge reads one engine on every poll: that of the
@@ -696,6 +699,13 @@ it runs (`CodeSite.generatedMessage`, `SiteGenerator.replayShort?`), a declarati
 checked, the rest matches").
 
 ## Alternatives considered
+
+- **"Saved" taken as "the tab has no edit of the user's".** The double tick says that the file on disk is the
+  checked text, and Lean does not read every file as the editor shows it (a carriage return that no line feed
+  follows is a line end in the editor, none for Lean). Rejected for "saved" as a statement about the file:
+  a document that Lean reads differently has unsaved changes from its load on (`Document.leanDiffers`,
+  `editor-buffer.md`, where the other designs for such a file are weighed), so the rule of the tick needs no
+  second condition and no reader of the unsaved state can present such a file as checked.
 
 - **Reading the status bar's label text to decide a tab's mark.** The labels are prose for people; every new
   wording would change what a tab shows. Rejected for sending the facts as data beside each label

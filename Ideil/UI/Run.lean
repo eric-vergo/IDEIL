@@ -21,6 +21,7 @@ import Ideil.UI.RunDisk
 import Ideil.UI.RunWorkspace
 import Ideil.UI.RunImage
 import Ideil.UI.RunLang
+import Ideil.UI.RunEol
 import Ideil.UI.RunMru
 import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
@@ -100,6 +101,7 @@ def handlers : List CommandHandler := [
   RunWorkspace.handle,  -- Open Folder / File / Recent, Welcome, Close Folder
   RunImage.handle,  -- the image tab's zoom (before core's zoom)
   RunLang.handle,  -- Change Language Mode
+  RunEol.handle,  -- Change End of Line Sequence
   RunMru.handle,  -- Palette: Clear Recently Used
   RunMarkdown.handle,  -- Markdown: Open Preview (to the Side)
   RunSplit.handle,  -- the split editor

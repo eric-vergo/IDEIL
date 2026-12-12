@@ -371,7 +371,11 @@ two pixels; no rule makes that exact, and the tie goes up for both edges, so the
 rounded width. Every other
 float is computed in 32-bit floats in the order the C replay computed it, so the 14 goldens stay at 0
 differing pixels. Each part is balanced: an unclip without a clip of its part is dropped, and the clips a
-part leaves open are popped at its end, where the C replay reset the stack.
+part leaves open are popped at its end, where the C replay reset the stack. A part never has more than the
+eight clips the C side keeps (`clipKept`) pushed: a clip nested deeper pops the top and pushes its
+intersection with the top (`Box.meet`, the C side's arithmetic), and its unclip pops that and pushes the top
+again. Letting the C side count the pushes it does not keep was the other choice; it would only report a
+frame drawn wrong, where the lowering draws it right.
 
 The chrome, the decorations and the tiles are lowered again only when they or the geometry change
 (`Lower.Memo`, keyed by a change counter of each store, the geometry and the faces); the cursor and the
@@ -486,7 +490,7 @@ by (0, 0) gives it back). About the frame's primitives (`proofs/IdeilProofs/Gui/
 `proofs/IdeilProofs/Gui/Prim.lean`): `snap_mono` and `snapH_mono` (snapping is monotone), `snap_mul` (a
 value on the grid stays), `snap_add` (a move by whole pixels moves the snapped coordinate by as many),
 `lowerChrome_balanced` and `parts_balanced` (every clip a lowered frame pushes is popped, a pop never finds
-the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's and read back to the
+the stack empty, a push never finds the eight clips the C side keeps), `encode_data` and `decode_encode` (the bytes are the spec's and read back to the
 primitives), `frame_bytes` and `frame_balanced` (the bytes `Store.frame` sends, cached parts included, are
 the bytes of the store's parts, for a store that is `Valid`), and the theorems that the empty store and
 every change of the store keep it `Valid` (`valid_empty`, `frame_valid`, `push_valid` and the others,
@@ -523,8 +527,9 @@ Nothing about the pixels drawn is proved.
   by digest.
 - `LeanTests/FramePrimitives.lean`: frames drawn on the stub backend with the native backend's store,
   lowered at 2× and 1×: ties and negatives of `snap`, a rule, a glyph and a canvas block of the sub-point
-  sample on their device pixels, stray clips balanced, real frames decoded and balanced, the bytes
-  against the parts, a frame with unchanged ops not lowered again.
+  sample on their device pixels, stray clips balanced, real frames (two windows and every scene) decoded and
+  balanced within the clips the C side keeps, ten nested clips drawn each in its own clip on a model of the
+  C side's stack, the bytes against the parts, a frame with unchanged ops not lowered again.
 - `LeanTests/ThPixel.lean`, `tests/gui/theme_mouse.txt`: the designer's pixel chrome and its targets.
 - `tests/gui/golden.sh` with `tests/gui/golden/`, including `half_tile.png`: whole windows compared
   pixel by pixel at 2×; `tests/gui/reference_1x.txt`: a run at 1×.

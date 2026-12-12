@@ -281,6 +281,71 @@ def restoreChecks (check : Check) : IO Unit := do
   let r2 := mine.applyBackups #[item fa (some "def a := 1\n") (some (1, 0))] #[]
   check "restore: a tab with unsaved changes of its own keeps them"
     (r2.cur.buf.lines == #["mine"] && r2.restoredCopies.isEmpty) ""
+  -- a tab that is unsaved only because Lean reads its file differently (a lone carriage return)
+  -- holds no change: it takes the copy of an earlier session's edit
+  let crText := "def a := 1\rdef b := 2\n"
+  let crTab : EditorDoc :=
+    let x := Document.decode crText
+    ({ buf := x.buf, doc := { x.doc "/p/A.lean" "A.lean" with mtime := some (1, 0) } } :
+      EditorDoc).asLoaded.withLang
+  let crCopy (text : String) : RestoreItem :=
+    item { fa with text, line := 0, col := 0 } (some crText) (some (1, 0))
+  let edited := crCopy "-- kept def a := 1\ndef b := 2\n"
+  let r3 := (stateWith #[crTab]).applyBackups #[edited] #[]
+  check "restore: a tab unsaved only by a lone carriage return of its file takes the copy"
+    (crTab.doc.dirty && !crTab.holdsChange &&
+      r3.cur.buf.lines == #["-- kept def a := 1", "def b := 2"] && r3.cur.holdsChange &&
+      r3.restoredCopies.size == 1 && r3.message.startsWith "Restored 1 unsaved buffer")
+    s!"{r3.cur.buf.lines} {r3.restoredCopies} {r3.message}"
+  check "restore: one undo of it brings back the lines of the file, and the tab stays unsaved"
+    ((r3.doUndo).1.cur.buf.lines == #["def a := 1", "def b := 2"] && (r3.doUndo).1.cur.doc.dirty &&
+      !(r3.doUndo).1.cur.holdsChange) ""
+  -- no tab of the file is open: the tab that the copy opens takes it too
+  let r4 := (stateWith #[diskTab "/p/B.lean" "def b := 1\n"]).applyBackups #[edited] #[]
+  check "restore: the tab that a copy opens for a file with a lone carriage return takes the copy"
+    ((r4.docs.find? (·.doc.path.toString == "/p/A.lean")).any fun d =>
+      d.buf.lines == #["-- kept def a := 1", "def b := 2"] && d.restored.isSome)
+    s!"{r4.docs.map (·.buf.lines)}"
+  -- a copy with the text of such a file holds no change: nothing is restored, the tab says why
+  -- it is unsaved
+  let r5 := (stateWith #[crTab]).applyBackups #[crCopy "def a := 1\ndef b := 2\n"] #[]
+  check "restore: a copy with the lines and the sequence of the file restores nothing"
+    (r5.restoredCopies.isEmpty && r5.cur.restored.isNone && r5.cur.doc.dirty &&
+      (r5.message.splitOn "Restored").length == 1) r5.message
+  -- an edit of this session in such a tab is its own buffer: it keeps it
+  let typed := ((stateWith #[crTab]).edit fun b => b.insertChar 'x').1
+  let r6 := typed.applyBackups #[edited] #[]
+  check "restore: such a tab with an edit of this session keeps it"
+    (typed.cur.holdsChange && r6.cur.buf.lines == #["xdef a := 1", "def b := 2"] &&
+      r6.restoredCopies.isEmpty) s!"{r6.cur.buf.lines}"
+  -- as does one whose end-of-line sequence this session changed (the lines are those of the file)
+  let seq := (stateWith #[crTab]).modifyDoc (RunEol.withEol · true)
+  let r7 := seq.applyBackups #[edited] #[]
+  check "restore: such a tab with a sequence that this session chose keeps it"
+    (seq.cur.holdsChange && r7.cur.buf.lines == #["def a := 1", "def b := 2"] &&
+      r7.cur.doc.crlf && r7.restoredCopies.isEmpty) s!"{r7.cur.buf.lines}"
+  -- a copy whose end-of-line sequence is not that of the file: the tab takes the sequence, which
+  -- is a change to save though the lines are those of the file
+  let lfTab := diskTab "/p/A.lean" "def a := 1\ndef b := 2\n"
+  let r8 := (stateWith #[lfTab]).applyBackups
+    #[item { fa with text := "def a := 1\r\ndef b := 2\r\n" } (some "def a := 1\ndef b := 2\n")
+      (some (1, 0))] #[]
+  check "restore: a copy with the lines of the file and another sequence gives the tab that \
+      sequence, unsaved"
+    (r8.cur.doc.crlf && r8.cur.doc.dirty && r8.cur.buf.lines == #["def a := 1", "def b := 2"] &&
+      r8.restoredCopies.size == 1 && r8.cur.restored.isSome)
+    s!"{r8.cur.doc.crlf} {r8.cur.doc.dirty} {r8.restoredCopies}"
+  -- a CRLF file with a copy of an edit: the tab keeps CRLF
+  let crlfTab : EditorDoc :=
+    let x := Document.decode "def a := 1\r\ndef b := 2\r\n"
+    ({ buf := x.buf, doc := { x.doc "/p/A.lean" "A.lean" with mtime := some (1, 0) } } :
+      EditorDoc).asLoaded.withLang
+  let r9 := (stateWith #[crlfTab]).applyBackups
+    #[item { fa with text := "-- kept def a := 1\r\ndef b := 2\r\n" }
+      (some "def a := 1\r\ndef b := 2\r\n") (some (1, 0))] #[]
+  check "restore: a CRLF file's copy with an edit restores into a CRLF tab"
+    (r9.cur.doc.crlf && r9.cur.buf.lines == #["-- kept def a := 1", "def b := 2"] &&
+      r9.restoredCopies.size == 1) s!"{r9.cur.buf.lines}"
   -- a lone Welcome tab gives its place
   let w := ({ docs := #[{ kind := .welcome, doc := { path := "<Welcome>" } }],
               tree := { root := "/p", cwd := "/p" } } : State).applyBackups #[item un none none] #[]

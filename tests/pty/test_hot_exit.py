@@ -278,6 +278,97 @@ class HotExitTest(unittest.TestCase):
         kids = [c for _, c in b.descendants() if c in ("ideil-engine", "lean", "lake", "git")]
         self.assertEqual(kids, [], "nothing of the folder's ran")
 
+    def test_crlf_tab_keeps_crlf_through_its_copy(self):
+        """A CRLF file with an unsaved edit: its recovery copy holds the text as a save writes it,
+        CRLF for every line; the app killed and started again restores a CRLF tab, and its save
+        writes CRLF for every line."""
+        with open(self.path, "wb") as f:
+            f.write(b"def a := 1\r\ndef b := 2\r\n")
+        a = self.start(env={"IDEIL_CHROME": "on"})
+        a.send_keys("-- kept ")
+        a.wait_until(lambda x: "-- kept " in (copy_text(self.copy()) or ""), "the copy written", 10)
+        self.assertEqual(copy_text(self.copy()), "-- kept def a := 1\r\ndef b := 2\r\n")
+        self.kill(a)
+        b = self.start(env={"IDEIL_CHROME": "on"})
+        b.wait_for(r"Restored 1 unsaved buffer")
+        b.wait_for(r"CRLF  \{\} ")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        App.assert_file(self.path, b"-- kept def a := 1\r\ndef b := 2\r\n")
+
+    def test_lone_cr_file_with_an_edit_is_restored(self):
+        """A file with a carriage return that no line feed follows opens modified (Lean reads it as
+        a different text). An unsaved edit of it has a recovery copy; the app killed and started
+        again on the file restores the edit into the tab of the file, and a save writes it."""
+        with open(self.path, "wb") as f:
+            f.write(b"def a := 1\rdef b := 2\n")
+        a = self.start(env={"IDEIL_CHROME": "on"})
+        a.wait_for(r"a carriage return without a line feed")
+        a.send_keys("-- kept ")
+        a.wait_until(lambda x: "-- kept " in (copy_text(self.copy()) or ""), "the copy written", 10)
+        self.assertEqual(copy_text(self.copy()), "-- kept def a := 1\ndef b := 2\n")
+        self.kill(a)
+        b = self.start(env={"IDEIL_CHROME": "on"})
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(r"-- kept def a := 1")
+        b.wait_for(r"Restored unsaved changes from")
+        App.assert_file(self.path, b"def a := 1\rdef b := 2\n")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        App.assert_file(self.path, b"-- kept def a := 1\ndef b := 2\n")
+
+    def test_lone_cr_file_without_an_edit_has_no_copy(self):
+        """A file with a lone carriage return and no edit: the tab is modified, but its buffer
+        holds nothing that the file does not, so no recovery copy is written, the next start
+        restores nothing and says why the tab is modified, and a quit keeps nothing and leaves
+        the file as it was."""
+        data = b"def a := 1\rdef b := 2\n"
+        with open(self.path, "wb") as f:
+            f.write(data)
+        a = self.start(env={"IDEIL_CHROME": "on"})
+        a.wait_for(r"a carriage return without a line feed")
+        time.sleep(3)
+        self.assertEqual(self.kinds(), [], "no copy of a buffer without a change")
+        self.kill(a)
+        b = self.start(env={"IDEIL_CHROME": "on"})
+        b.wait_for(r"a carriage return without a line feed")
+        time.sleep(3)
+        b.pump()
+        self.assertNotIn("Restored", b.text())
+        self.assertEqual(self.kinds(), [])
+        b.send_keys("<C-q>")
+        b.wait_exit(10)
+        self.assertNotIn("Unsaved changes", b.text())
+        self.assertEqual(self.kinds(), [])
+        App.assert_file(self.path, data)
+
+    def test_lone_cr_file_edit_undone_drops_its_copy(self):
+        """An edit of a file with a lone carriage return gets a copy; Undo brings the buffer back
+        to the text of the file and the copy goes, though the tab stays modified."""
+        with open(self.path, "wb") as f:
+            f.write(b"def a := 1\rdef b := 2\n")
+        a = self.start(env={"IDEIL_CHROME": "on"})
+        a.send_keys("-- kept ")
+        a.wait_until(lambda x: "-- kept " in (copy_text(self.copy()) or ""), "the copy written", 10)
+        a.send_keys("<C-z>")
+        a.wait_until(lambda x: self.kinds() == [], "the copy removed", 10)
+        a.wait_for(r"a\.lean ?\*")
+
+    def test_restore_command_reads_an_earlier_sessions_copy_first(self):
+        """A copy of the file that an earlier session left (here: of another workspace root, so no
+        start restores it) and a copy of this session's own edit: File: Restore from Recovery Copy
+        brings back the earlier session's text, which this session's copy never hides."""
+        os.makedirs(self.rdir, mode=0o700)
+        with open(os.path.join(self.rdir, os.path.basename(self.copy())), "wb") as f:
+            f.write(make_copy("file", self.path, os.path.join(self.tmp, "elsewhere"),
+                              "-- earlier def a := 1\n"))
+        a = self.start()
+        a.send_keys("-- mine ")
+        a.wait_until(lambda x: "-- mine " in (copy_text(self.copy()) or ""), "the copy written", 10)
+        a.send_keys("<F1>Restore from Recovery Copy<Enter>")
+        a.wait_for(r"Restored a\.lean from its recovery copy")
+        a.wait_for(r"-- earlier def a := 1")
+
 
 if __name__ == "__main__":
     unittest.main()

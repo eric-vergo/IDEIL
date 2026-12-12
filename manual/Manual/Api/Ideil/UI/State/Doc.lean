@@ -63,4 +63,8 @@ tag := "api-Ideil.UI.State.Doc-defs"
 
 {apiDecl Ideil.UI.EditorDoc.declKernel}
 
+{apiDecl Ideil.UI.EditorDoc.asLoaded}
+
+{apiDecl Ideil.UI.EditorDoc.holdsChange}
+
 {apiDecl Ideil.UI.EditorDoc.isUntitled}

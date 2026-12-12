@@ -97,6 +97,14 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.recordNav}
 
+{apiDecl Ideil.UI.State.loneCrMessage}
+
+{apiDecl Ideil.UI.State.crLineMessage}
+
+{apiDecl Ideil.UI.State.leanDiffersNotice}
+
+{apiDecl Ideil.UI.State.leanDiffersReason}
+
 {apiDecl Ideil.UI.State.switchTab}
 
 {apiDecl Ideil.UI.State.nextTab}

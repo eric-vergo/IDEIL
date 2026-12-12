@@ -52,6 +52,7 @@ import LeanTests.GuiFlowHarness
 import LeanTests.GuiScriptHarness
 import LeanTests.HelpMenuDocsServer
 import LeanTests.HiddenBarSignals
+import LeanTests.HiddenTabsPublish
 import LeanTests.HostileFolder
 import LeanTests.HotExit
 import LeanTests.IdleFrames
@@ -69,9 +70,11 @@ import LeanTests.KeyChordRegressions
 import LeanTests.KeySequenceRegressions
 import LeanTests.LakefileDefaults
 import LeanTests.LargeFileChrome
+import LeanTests.LargeFileEdits
 import LeanTests.LeanOutline
 import LeanTests.Library
 import LeanTests.LibraryPointer
+import LeanTests.LineEndings
 import LeanTests.ListSliders
 import LeanTests.LiveResize
 import LeanTests.LocalHardening
@@ -255,6 +258,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   WelcomeTab.run ck  -- the Welcome tab, Open Folder / File / Recent, the workspace switch
   ImageViewer.run ck  -- the image viewer (LeanTests/ImageViewer.lean)
   PerTypeLanguages.run ck  -- per-type languages (LeanTests/PerTypeLanguages.lean)
+  LineEndings.run ck  -- one end-of-line sequence per document (LeanTests/LineEndings.lean)
   CommandMru.run ck  -- recently used commands in the palette (LeanTests/CommandMru.lean)
   MarkdownPreview.run ck  -- the Markdown preview and hover markdown
   SplitEditor.run ck  -- the split editor (LeanTests/SplitEditor.lean)
@@ -270,6 +274,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PixelChromeBase.run ck  -- pixel chrome foundation (LeanTests/PixelChromeBase.lean)
   PixelChromeBase.timing ck
   TabMarkCost.timing ck  -- a timing unit: the marks of a 20-tab window read no text
+  HiddenTabsPublish.run ck  -- the rows of hidden tabs and the engines' index: the states
+  HiddenTabsPublish.timing ck  -- a timing unit: the rows of 40,000 hidden tabs, the engines' index
   PixelChrome.run ck  -- the chrome rebuild (LeanTests/PixelChrome.lean)
   VisualPolish.run ck
   PixelChrome.tabs ck
@@ -312,6 +318,9 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   MathRendered.timing ck  -- a timing unit
   -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
   FarJump.timingWithKeys ck
+  -- a timing unit: line breaks, undo and scrolling in 500,001 lines of 70 characters
+  LargeFileEdits.run ck  -- the states: each sequence and each whole-text operation keeps the text
+  LargeFileEdits.timing ck
   -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
   LargeFileChrome.run ck
   LargeFileChrome.timing ck

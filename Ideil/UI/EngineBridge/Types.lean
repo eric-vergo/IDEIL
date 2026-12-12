@@ -9,6 +9,7 @@ import Ideil.UI.EngineBridge.GoalsPace
 import Ideil.UI.EngineBridge.Guard
 import Ideil.UI.State.Doc
 import Std.Data.HashMap
+import Std.Data.HashSet
 import Ideil.Engine.Pool
 
 /-!
@@ -281,7 +282,7 @@ structure Local where
   boardSent : Option (Array Board.Row) := none
   /-- The paths of the open tabs whose folder workspace trust refuses, as last asked
   (`Shared.trustDue`). -/
-  refused : Array String := #[]
+  refused : Std.HashSet String := {}
   /-- The engine and re-check items of the followed document as the bridge recorded them on this
   visit. Each has the generation of the text that it was said of (`DocVerdict.record`, as each
   report is made). They are what its row says, and what is written into the record of its engine

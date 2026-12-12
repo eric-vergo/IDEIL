@@ -153,6 +153,7 @@ Some of the jobs, by what they keep off the main thread:
 The shell also does the file work that the reducer cannot do:
 
 * the bytes that a save writes: line endings and the final newline as the document recorded them
+  ({name}`Ideil.Core.Document.encode`, also for a recovery copy and for the crash handler)
 * the recovery copies of each unsaved buffer (`wantedCopies`): the tab of a file, a tab that was
   never saved, and the input of the scratchpad. IDEiL writes a copy one second after the last
   change, and at most three seconds after the first change that is not yet copied. It writes a copy
@@ -228,7 +229,12 @@ When the box cannot hold such rows, the terminal dialog is too small
 At the start, `initialState` reads the copies of the workspace root
 ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`). It sets aside as `.bad` a copy that does
 not decode. The pure {name Ideil.UI.State.applyBackups}`State.applyBackups` puts the copies in their
-tabs. An Open Folder asks for the copies of the new root with
+tabs. A tab refuses a copy only when it holds a change that its file does not hold
+({name Ideil.UI.EditorDoc.holdsChange}`EditorDoc.holdsChange`): lines that are not the saved
+lines, or an end-of-line sequence that is not the sequence of the file. A tab that has unsaved
+changes only because Lean reads its file as a different text holds no such change. It takes the
+copy, and the shell writes no copy of it (`copyPlan`). An Open Folder asks for the copies of the
+new root with
 {name Ideil.UI.AppJob.loadBackups}`AppJob.loadBackups`.
 
 # The Terminal Front End
@@ -295,6 +301,11 @@ The hooks only record what is wanted, and look at what the tasks left.
   Each operation on the shown document or its engine ends with an increase of an *operation epoch*,
   also when it failed. The operation that gives the kept engine of a hidden tab its changed text
   does not change the epoch. Thus what was answered about the shown document stays current.
+
+  The rows of the hidden tabs come from one look-up in a hash table for each tab: the first tab
+  of each path, the folders that trust refuses, and the kept engine of each file
+  ({name}`Ideil.UI.EngineBridge.hiddenTabs`, {name}`Ideil.UI.EngineBridge.memberIndex`). Thus the
+  work is linear in the number of open tabs.
 
   The end of "busy" reads the diagnostics and starts the checks. A poll that finds the engine not
   busy at a different epoch than the last such poll counts as such an end. This is true also when no

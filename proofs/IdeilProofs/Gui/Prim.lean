@@ -9,7 +9,8 @@ import IdeilGui.Prim
 
 These are properties of `IdeilGui.encode`, the bytes of a frame's primitives that the GUI sends to
 the C side, of `IdeilGui.decode`, which reads them back in Lean, and of `IdeilGui.balanced`, the
-rule that a list of primitives pops every clip that it pushes.
+rule that a list of primitives pops every clip that it pushes, with at most the eight clips that
+the C side keeps (`IdeilGui.clipKept`) pushed at a time.
 
 The encoder writes the bytes that the spec `Prim.bytes` gives, one primitive after the other. The
 decoder gives back the primitives of those bytes. It is not proved that the C side

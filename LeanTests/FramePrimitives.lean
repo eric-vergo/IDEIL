@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Lower
 import IdeilGui.Render
 import LeanTests.PixelChrome
+import LeanTests.ThProv
 
 /-!
 # The frame's primitives
@@ -16,7 +17,11 @@ stub backend whose chrome, tiles and cursor go into a `Lower.Store` (`Lower.with
 
 * snapping: ties up at every position, a rule at least one device pixel thick, the sample of the
   sub-point ops (`IdeilGui.subPointSample`) on its device pixels;
-* clip balance: the frames of real states and stored ops with stray clips and unclips;
+* clip balance: the frames of real states (two windows and every scene of `Ideil.UI.Scene`, the
+  states of the frame guards) and stored ops with stray clips and unclips, every list within the
+  clips that the C side keeps (`IdeilGui.clipKept`); chrome that nests ten clips draws each op in
+  the clip that it asked for, by a model of the C side's stack (`CStack`), also when a clip deeper
+  than the C side keeps reaches out of the clip before it;
 * the encoding: the bytes decode to the frame's primitives (`IdeilGui.decode`);
 * the cache: a frame whose ops did not change is not lowered again, and gives the same bytes; a
   new generation of the caches' view lowers it again;
@@ -112,6 +117,85 @@ def snapping (check : Check) : IO Unit := do
   check "a canvas block's top-left on its device pixel (1050.5 pt, 700.5 pt)"
     (blocks.map (·.2.2.take 2) == #[([1050.5, 700.5] : List Float32)]) s!"{blocks}"
 
+/-- The C side's clip stack as `c/ideil_r_metal_rec.c` keeps it: at most `clipKept` rectangles,
+each met with the one below when pushed, and the clip in force. -/
+structure CStack where
+  /-- The kept rectangles, the top last. -/
+  kept : Array (List Float32) := #[]
+  /-- The clip in force, `none` when there is none. -/
+  cur : Option (List Float32) := none
+
+/-- The C side's `meet`: the intersection of two rectangles `[x, y, w, h]`. -/
+def meetF : List Float32 → List Float32 → List Float32
+  | [ax, ay, aw, ah], [bx, by_, bw, bh] =>
+    let (x0, y0) := (if ax > bx then ax else bx, if ay > by_ then ay else by_)
+    let x1 := if ax + aw < bx + bw then ax + aw else bx + bw
+    let y1 := if ay + ah < by_ + bh then ay + ah else by_ + bh
+    [x0, y0, if x1 > x0 then x1 - x0 else 0, if y1 > y0 then y1 - y0 else 0]
+  | a, _ => a
+
+/-- One primitive on the C side's clip stack. -/
+def CStack.step (c : CStack) : Prim → CStack
+  | .clipPush b =>
+    let r := match c.kept.back? with | some t => meetF (floats b) t | none => floats b
+    { kept := if c.kept.size < clipKept then c.kept.push r else c.kept, cur := some r }
+  | .clipPop => let kept := c.kept.pop; { kept, cur := kept.back? }
+  | _ => c
+
+/-- The clip in force at each rectangle of `ps`, as the C side draws them. -/
+def clipsAtRects (ps : Array Prim) : Array (Option (List Float32)) :=
+  (ps.foldl (init := (({} : CStack), #[])) fun (c, out) p =>
+    match p with
+    | .rect .. => (c, out.push c.cur)
+    | _ => (c.step p, out)).2
+
+/-- Chrome that nests `n` clips, each one inside the one before, with a fill after each clip and
+after each unclip: the ops, and the clip that each fill asks for (the innermost in force). -/
+def nested (n : Nat) : Array PxOp × Array (Option (List Float32)) := Id.run do
+  let fn := Nat.toFloat32
+  let box (k : Nat) : List Float32 := [fn (100 * k), fn (100 * k), fn (10000 - 200 * k),
+    fn (10000 - 200 * k)]
+  let mut ops : Array PxOp := #[]
+  let mut want : Array (Option (List Float32)) := #[]
+  for k in [0:n] do
+    ops := ops ++ #[.clip (100 * k) (100 * k) (10000 - 200 * k) (10000 - 200 * k),
+      .fill 0 0 20000 20000 0 0xFF]
+    want := want.push (some (box k))
+  for k in [0:n] do
+    ops := ops ++ #[.unclip, .fill 0 0 20000 20000 0 0xFF]
+    want := want.push (if k + 1 < n then some (box (n - 2 - k)) else none)
+  return (ops, want)
+
+/-- Chrome that opens the clips `boxes` (`[x, y, w, h]` in points), each inside the clips before
+it, and closes them again, with a fill after each clip and after each unclip: the ops, and the clip
+that each fill asks for, which is the meet of every clip in force (`meetF`). A box need not be
+inside the box before it. -/
+def clipped (boxes : List (List Nat)) : Array PxOp × Array (Option (List Float32)) := Id.run do
+  let fill : PxOp := .fill 0 0 20000 20000 0 0xFF
+  let inForce (open_ : List (List Nat)) : Option (List Float32) :=
+    match open_.map (·.map Nat.toFloat32) with
+    | [] => none
+    | b :: rest => some (rest.foldl meetF b)
+  let mut ops : Array PxOp := #[]
+  let mut want : Array (Option (List Float32)) := #[]
+  let mut open_ : List (List Nat) := []
+  for b in boxes do
+    if let [x, y, w, h] := b then
+      ops := ops ++ #[.clip x y w h, fill]
+      open_ := b :: open_
+      want := want.push (inForce open_)
+  for _ in boxes do
+    ops := ops ++ #[.unclip, fill]
+    open_ := open_.tail
+    want := want.push (inForce open_)
+  return (ops, want)
+
+/-- Eight nested clips, the most that the C side keeps, then two deeper clips that each reach out
+of the clip before: the ninth to the right of the eighth, the tenth above and below the ninth. -/
+def reachingOut : List (List Nat) :=
+  (List.range 8).map (fun k => [100 * k, 100 * k, 10000 - 200 * k, 10000 - 200 * k]) ++
+    [[800, 800, 9000, 300], [0, 850, 20000, 100]]
+
 /-- Checks of the clip balance. -/
 def clips (check : Check) : IO Unit := do
   let stray : Array PxOp := #[.unclip, .clip 0 0 10 10, .clip 1 1 5 5, .fill 0 0 1 1 0 0,
@@ -132,7 +216,32 @@ def clips (check : Check) : IO Unit := do
     match decode bytes with
     | some ps => if !decide (balanced ps.toList) then bad := bad.push name
     | none => bad := bad.push s!"{name}: no decode"
-  check "real frames: the decoded primitives are balanced" bad.isEmpty s!"{bad}"
+  for (fe, sc, st) in ThProv.builtAll () do
+    if fe != .gui then continue
+    let bytes ← frameOf b r none (ThProv.frameOf st) geom2x
+    match decode bytes with
+    | some ps => if !decide (balanced ps.toList) then bad := bad.push sc.id.key
+    | none => bad := bad.push s!"{sc.id.key}: no decode"
+  check "real frames: the decoded primitives are balanced, within the clips that the C side keeps"
+    bad.isEmpty s!"{bad}"
+  -- ten nested clips: two more than the C side keeps
+  let (ops, want) := nested 10
+  let (_, o) := lowerChrome geom1x 0 {} ops
+  check "deep clips: chrome that nests ten clips lowers to a list within the clips kept"
+    (decide (balanced o.toList)) s!"{depthAfter 0 o.toList}"
+  check "deep clips: each fill is drawn in the clip that it asked for, on the C side's stack"
+    (clipsAtRects o == want) s!"{clipsAtRects o}"
+  -- two clips deeper than the C side keeps, each reaching out of the clip before it: a fill in
+  -- them is drawn in the meet of the clips, not in the deep clip alone
+  let (ops, want) := clipped reachingOut
+  let (_, o) := lowerChrome geom1x 0 {} ops
+  check "deep clips: a deep clip that reaches out of the clip before it draws in their meet"
+    (decide (balanced o.toList) && clipsAtRects o == want &&
+      want[8]? == some (some [800, 800, 8500, 300]) &&
+      want[9]? == some (some [800, 850, 8500, 100]) &&
+      want[10]? == some (some [800, 800, 8500, 300]) &&
+      want[11]? == some (some [700, 700, 8600, 8600]))
+    s!"{clipsAtRects o} against {want}"
   -- the decorations: a box with its top corners only pushes a clip and pops it
   let ds : Array DecoOp := #[⟨2, 1, 1, 10, 5, 4, 0xFF, 2⟩, ⟨0, 2, 0, 8, 1, 0, 0xFF, 1⟩]
   let dp := lowerDecos geom2x ds

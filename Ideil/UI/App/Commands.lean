@@ -219,9 +219,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
           pure { st with recent }
         else
         let (doc, buf) ← Document.load path
-        let extra ← openMessage doc ""
+        let extra ← openMessage doc "" (readOnly := readOnly)
         let st0 := if goto.isNone && !State.isBinaryLoad doc then st.recordNav else st
-        let st := st0.openDoc ({ buf, doc, readOnly } : EditorDoc).withLang
+        let st := st0.openDoc ({ buf, doc, readOnly } : EditorDoc).asLoaded.withLang
         let recent ← if sh.recentOn && doc.loadError.isNone then
             Ideil.Project.Tree.addRecent st.recent (Path.absOf path cwd) else pure st.recent
         let st := { st with recent }
