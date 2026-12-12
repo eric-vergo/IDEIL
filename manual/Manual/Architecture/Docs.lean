@@ -252,9 +252,13 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   the manifest of the figures gives a different label. `scripts/docs-build.sh --figure-audit`
   writes the file again. A release builds the manual in a sandbox
   ({file}`scripts/phase-a.sb`). The audit cannot run there: it starts a second process in a
-  sandbox of its own, and macOS refuses a sandbox in a sandbox. In a sandbox, the build compares
-  the manifest of the figures and the pages with the file, and its output says that the audit did
-  not run. {file}`tests/build/phase_a_manual.sh` runs the build of the manual in that sandbox.
+  sandbox of its own, and macOS refuses a sandbox in a sandbox. In a sandbox, the build fails. The
+  one exception is the step of a release, which gives the option `--audit-record-in-sandbox`.
+  With this option, the build compares the manifest of the figures and the pages with the file,
+  and its output names the file and says that the audit did not run. The release prints one
+  line with the SHA-256 of the file. A release does not make sure that the audit gave the lines
+  of the file for its commit. {file}`tests/build/phase_a_manual.sh` runs the build of the manual
+  in that sandbox.
 
 : The record of the statements
 

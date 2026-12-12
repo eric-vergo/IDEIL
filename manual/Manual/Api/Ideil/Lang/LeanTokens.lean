@@ -45,6 +45,8 @@ tag := "api-Ideil.Lang.LeanTokens-defs"
 
 {apiDecl Ideil.Lang.LeanTokens.Tok.isIdent}
 
+{apiDecl Ideil.Lang.LeanTokens.findFrom}
+
 {apiDecl Ideil.Lang.LeanTokens.blockEnd?}
 
 {apiDecl Ideil.Lang.LeanTokens.strEnd?}
@@ -56,6 +58,8 @@ tag := "api-Ideil.Lang.LeanTokens-defs"
 {apiDecl Ideil.Lang.LeanTokens.closerOf?}
 
 {apiDecl Ideil.Lang.LeanTokens.isCloser}
+
+{apiDecl Ideil.Lang.LeanTokens.interpolating}
 
 {apiDecl Ideil.Lang.LeanTokens.Scan.skipTo}
 

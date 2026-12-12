@@ -88,19 +88,66 @@ structure Target where
   name : String
   /-- Its patterns, when it states any. -/
   pats? : Option (Array Pat) := none
+  /-- True when it has a `srcDir`: its modules are then not below the root of the package. -/
+  moved : Bool := false
+  /-- True when it has a field that is not one of `plainFields`. -/
+  more : Bool := false
   deriving Repr, Inhabited
 
 /-- The patterns of a target (a target that states none is its own root module). -/
 def Target.pats (t : Target) : Array Pat := t.pats?.getD #[.one t.name]
 
-/-- The text of a `lakefile.toml` with each array literal joined onto one line, comments (`#`)
-dropped. -/
+/-- What IDEiL read of the default targets of a lakefile: the module patterns of the default
+libraries and executables that it read, and whether they are all that a plain `lake build` builds.
+When `complete` is false, a module that the patterns get to is built by `lake build`, but a module
+that they do not get to can be built too. -/
+structure Defaults where
+  /-- The patterns of the default targets that were read. -/
+  pats : Array Pat
+  /-- True when no other default target can exist. -/
+  complete : Bool
+  deriving Repr, BEq, Inhabited
+
+/-- The fields of a library or an executable that do not change which modules a build of it
+builds: its options, its arguments for the compiler and the linker, and its names. A default
+target with a field outside this list and outside `roots`, `globs` and `root` (`needs`,
+`extraDepTargets`, `defaultFacets`, a field of a later Lake) can build more than its modules, so
+the default targets are then not all known. -/
+def plainFields : List String :=
+  ["name", "leanOptions", "moreLeanArgs", "weakLeanArgs", "moreLeancArgs", "weakLeancArgs",
+    "moreLinkArgs", "weakLinkArgs", "moreServerOptions", "precompileModules", "platformIndependent",
+    "buildType", "backend", "supportInterpreter", "exeName", "libName", "libPrefixOnWindows",
+    "allowImportAll"]
+
+/-- The fields of a package with which a build of a default target builds other targets too. -/
+def widerPackageFields : List String := ["needs", "extraDepTargets"]
+
+/-- A line of a `lakefile.toml` without its comment: the text before the first `#` that is not in
+a string (`"…"` with `\` escapes, or `'…'`). -/
+def tomlCode (l : String) : String := Id.run do
+  let mut out := ""
+  let mut quote : Option Char := none
+  let mut escaped := false
+  for c in l.toList do
+    match quote with
+    | some q =>
+      if escaped then escaped := false
+      else if c == '\\' && q == '"' then escaped := true
+      else if c == q then quote := none
+    | none =>
+      if c == '#' then return out
+      if c == '"' || c == '\'' then quote := some c
+    out := out.push c
+  return out
+
+/-- The text of a `lakefile.toml` with each array literal joined onto one line, comments (`#`
+outside a string) dropped. -/
 def joinedLines (text : String) : Array String := Id.run do
   let mut out := #[]
   let mut acc := ""
   let mut depth : Int := 0
   for l in text.splitOn "\n" do
-    let l := (l.splitOn "#").headD ""
+    let l := tomlCode l
     for c in l.toList do
       if c == '[' then depth := depth + 1
       else if c == ']' then depth := depth - 1
@@ -118,24 +165,37 @@ def valueOf? (l : String) (k : String) (sep : String) : Option String :=
   | key :: rest => if key.trimAscii.toString == k then some (sep.intercalate rest) else none
   | [] => none
 
-/-- The default targets' patterns of a `lakefile.toml`: `defaultTargets = [...]`, each
-`[[lean_lib]]` / `[[lean_exe]]` with `name`, `roots`, `globs`, `root`. `none` without
-`defaultTargets` or when one of them is not a library or executable of the file. -/
-def parseToml (text : String) : Option (Array Pat) := Id.run do
+/-- The default targets of a `lakefile.toml`: `defaultTargets = [...]`, each `[[lean_lib]]` /
+`[[lean_exe]]` with `name`, `roots`, `globs`, `root`.
+
+The result is `none` when the file has no `defaultTargets`, when one of them is not a library or
+executable of the file, when the package has a `srcDir`, when the file has a multi-line string
+(`"""` or `'''`, whose lines this reader cannot tell from tables), or when no default target was
+read.
+
+The result is not `complete` when a default target has a `srcDir` (it is then not read) or a
+field outside `plainFields` (`needs`), or when the package has a field of
+`widerPackageFields`. -/
+def parseToml (text : String) : Option Defaults := Id.run do
+  if (text.splitOn "\"\"\"").length > 1 || (text.splitOn "'''").length > 1 then return none
   let mut defaults : Option (Array String) := none
   let mut targets : Array Target := #[]
   let mut cur : Option Target := none
-  let mut inTarget := false
+  let mut top := true
+  let mut complete := true
   for l in joinedLines text do
     let t := l.trimAscii.toString
     if t.startsWith "[" then
       if let some c := cur then targets := targets.push c
-      cur := none
-      inTarget := t == "[[lean_lib]]" || t == "[[lean_exe]]"
-      if inTarget then cur := some { name := "" }
+      top := false
+      cur := if t == "[[lean_lib]]" || t == "[[lean_exe]]" then some { name := "" } else none
       continue
-    if let some v := valueOf? t "defaultTargets" "=" then
-      if !inTarget && cur.isNone then defaults := some ((arrayItems v).map unquote)
+    let key := ((t.splitOn "=").headD "").trimAscii.toString
+    if top then
+      if let some v := valueOf? t "defaultTargets" "=" then
+        defaults := some ((arrayItems v).map unquote)
+      if key == "srcDir" then return none
+      if widerPackageFields.contains key then complete := false
     if let some c := cur then
       if let some v := valueOf? t "name" "=" then cur := some { c with name := unquote v }
       else if let some v := valueOf? t "roots" "=" then
@@ -145,24 +205,20 @@ def parseToml (text : String) : Option (Array Pat) := Id.run do
         cur := some { c with pats? := some ((c.pats?.getD #[]).push (.one (unquote v))) }
       else if let some v := valueOf? t "globs" "=" then
         cur := some { c with pats? := some ((c.pats?.getD #[]) ++ (arrayItems v).map tomlGlob) }
+      else if key == "srcDir" then cur := some { c with moved := true }
+      else if !key.isEmpty && !plainFields.contains key then cur := some { c with more := true }
   if let some c := cur then targets := targets.push c
   let some ds := defaults | return none
   let mut out := #[]
+  let mut found := false
   for d in ds do
     let some t := targets.find? (·.name == d) | return none
-    out := out ++ t.pats
-  return some out
-
-/-- What IDEiL read of the default targets of a lakefile: the module patterns of the default
-libraries and executables that it read, and whether they are all that a plain `lake build` builds.
-When `complete` is false, a module that the patterns get to is built by `lake build`, but a module
-that they do not get to can be built too. -/
-structure Defaults where
-  /-- The patterns of the default targets that were read. -/
-  pats : Array Pat
-  /-- True when no other default target can exist. -/
-  complete : Bool
-  deriving Repr, BEq, Inhabited
+    if t.more then complete := false
+    if t.moved then complete := false
+    else
+      out := out ++ t.pats
+      found := true
+  return if found then some { pats := out, complete } else none
 
 /-- The words that start a command of a lakefile. A line that starts with one of them, at the
 indentation of a declaration's fields or to their left, ends the declaration. -/
@@ -219,7 +275,7 @@ def whereFields? (ts : Array Tok) (k : Nat) : Option (Array (String × Array Tok
       if u.depth == 0 && fieldAt ts m 0 && (ts[m - 1]?.any fun p => p.isSym ";" && p.depth == 0)
       then break
       m := m + 1
-    fields := fields.push (ts[k]!.text, dropSeparator (ts.extract (k + 2) m) 0)
+    fields := fields.push (unquote ts[k]!.text, dropSeparator (ts.extract (k + 2) m) 0)
     if last || m ≥ ts.size then return some (fields, m)
     k := m
   return none
@@ -244,7 +300,7 @@ def braceFields? (ts : Array Tok) (k : Nat) : Option (Array (String × Array Tok
       if fieldAt ts m 1 && (ts[m]!.first || (ts[m - 1]?.any fun p => p.isSym "," && p.depth == 1))
       then break
       m := m + 1
-    fields := fields.push (ts[k]!.text, dropSeparator (ts.extract (k + 2) m) 1)
+    fields := fields.push (unquote ts[k]!.text, dropSeparator (ts.extract (k + 2) m) 1)
     if m ≥ stop then return some (fields, stop + 1)
     k := m
   return none
@@ -331,8 +387,11 @@ def targetPats? (name : String) (fields : Array (String × Array Tok)) : Option 
       pats? := some ps
   return some (pats?.getD #[.one name])
 
-/-- True if the token names the attribute that marks a default target. -/
-def isDefaultAttr (t : Tok) : Bool := t.isIdent "default_target" || t.isIdent "defaultTarget"
+/-- True if the token names the attribute that marks a default target: the last component of the
+name, without `«»`, is `default_target` (or `defaultTarget`, its name in old versions of Lake). -/
+def isDefaultAttr (t : Tok) : Bool :=
+  t.kind == .ident &&
+    ["default_target", "defaultTarget"].contains (((unquote t.text).splitOn ".").getLastD "")
 
 /-- The default targets of a `lakefile.lean`, read from its tokens (`Ideil.Lang.LeanTokens`), so
 text in comments and in string literals changes nothing. A default target is a `lean_lib` or a
@@ -348,7 +407,9 @@ The result is not `complete` when the file can have default targets that were no
 * a default target of another kind (`target`, `extern_lib`), which can build each module;
 * a default library or executable that is not at the start of a line, or that follows `then`,
   `else` or `in`, or that comes after the `then do` or `else do` of a `meta if`;
-* a default library or executable with a `srcDir`, or with a value that is not a literal;
+* a default library or executable with a `srcDir`, with a value that is not a literal, or with a
+  field outside `plainFields` (`needs`, `extraDepTargets`), and a package with a field of
+  `widerPackageFields`: the build of a default target then builds other targets too;
 * `default_target` in another place (the command `attribute`);
 * a command that defines syntax or runs code (`generatingWords`, and each command that starts
   with `#`). -/
@@ -394,6 +455,9 @@ def parseLean (text : String) : Option Defaults := Id.run do
           | some ps =>
             pats := pats ++ ps
             found := true
+            -- a field that can make the target build more than its modules
+            if fields.any fun (f, _) => !(plainFields ++ ["roots", "globs", "root"]).contains f
+            then complete := false
           | none => complete := false
           next := stop
         | _, _ =>
@@ -413,16 +477,15 @@ def parseLean (text : String) : Option Defaults := Id.run do
       if t.text == "package" && t.first then
         let some (fields, _) := declFields? ts (i + 2) | return none
         if fields.any (·.1 == "srcDir") then return none
+        if fields.any (widerPackageFields.contains ·.1) then complete := false
     i := next
   return if found then some { pats, complete } else none
 
-/-- The default targets of the lakefile of the workspace (`none`: not readable or not recognized).
-A `lakefile.toml` states all its default targets in one list, so its patterns are complete. -/
+/-- The default targets of the lakefile of the workspace, from `parseToml` or `parseLean` (`none`:
+not readable or not recognized). -/
 def patterns? (ws : Workspace) : IO (Option Defaults) := do
   let text ← try Ideil.Rt.IO.readFile ws.lakefile catch _ => return none
-  return if ws.lakefile.extension == some "toml" then
-    (parseToml text).map fun pats => { pats, complete := true }
-  else parseLean text
+  return if ws.lakefile.extension == some "toml" then parseToml text else parseLean text
 
 /-- `A.B.C` → `<root>/A/B/C.lean`. -/
 def moduleFile (root : FilePath) (m : String) : FilePath :=

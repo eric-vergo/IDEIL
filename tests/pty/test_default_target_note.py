@@ -15,6 +15,13 @@ and between their declarations a definition with the string `"["`. Nothing is bu
 * **A default target that IDEiL cannot follow** (a `target` declaration): the message for `Other`
   gives the command and makes no statement about the default target; the message for `Second.X`
   stays Build (F7).
+* **A default target that builds other targets, or whose modules are in another folder**: a
+  default library with `needs` (in a `lakefile.lean` and in a `lakefile.toml`), and a default
+  library with a `srcDir` in a `lakefile.toml`. Lake builds `Other` with the default target, or
+  IDEiL cannot tell where the modules are: no statement about the default target.
+* **A lakefile that hides a default target from a reader of text**: the string of `panic!"{"`
+  before a second default library, and the attribute written `«default_target»`. The message
+  for a module of the second library is not "outside the default target".
 
 Each test starts the real `ideil` under the pty harness with the supervised engine, which asks the
 toolchain's Lake about the file (`lake setup-file`, which builds nothing here). Python because the
@@ -74,9 +81,13 @@ class DefaultTargetNoteTest(unittest.TestCase):
             self.app.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def message(self, lakefile, name):
-        """The app's "imports not built" text for the file `name` of the project with `lakefile`."""
-        with open(os.path.join(self.ws, "lakefile.lean"), "w") as f:
+    def message(self, lakefile, name, toml=False):
+        """The app's "imports not built" text for the file `name` of the project with `lakefile`
+        (a `lakefile.toml` when `toml`)."""
+        for old in ("lakefile.lean", "lakefile.toml"):
+            if os.path.exists(os.path.join(self.ws, old)):
+                os.remove(os.path.join(self.ws, old))
+        with open(os.path.join(self.ws, "lakefile.toml" if toml else "lakefile.lean"), "w") as f:
             f.write(lakefile)
         self.app = App([os.path.join(self.ws, name)], cols=150, rows=30,
                        env={"IDEIL_ENGINE": "supervised"})
@@ -107,6 +118,39 @@ class DefaultTargetNoteTest(unittest.TestCase):
         self.assertNotIn("outside the default target", text)
         text = self.message(LAKEFILE + CUSTOM, "F.lean")
         self.assertIn("imports not built: Second.X; run build (F7)", text)
+
+    def no_statement(self, lakefile, toml=False):
+        """The message for `G.lean` (it imports `Other`) gives the command and no statement about
+        the default target."""
+        text = self.message(lakefile, "G.lean", toml)
+        self.assertIn("imports not built: Other; run lake build Other", text)
+        self.assertNotIn("outside the default target", text)
+
+    def test_no_statement_when_a_default_library_needs_another_target(self):
+        """`needs` on a default library, in both forms of the lakefile: Lake builds `Other` with
+        the default target."""
+        head = "import Lake\nopen Lake DSL\npackage demo\nlean_lib Other\n"
+        self.no_statement(head + "@[default_target]\nlean_lib First where\n  needs := #[Other]\n")
+        self.no_statement('name = "demo"\ndefaultTargets = ["First"]\n[[lean_lib]]\nname = "Other"\n'
+                          '[[lean_lib]]\nname = "First"\nneeds = ["Other"]\n', toml=True)
+
+    def test_no_statement_when_a_default_library_has_a_source_folder(self):
+        """`srcDir` on a default library of a `lakefile.toml`, alone and beside another default
+        library."""
+        lib = '[[lean_lib]]\nname = "Other"\n[[lean_lib]]\nname = "First"\n'
+        self.no_statement('name = "demo"\ndefaultTargets = ["First"]\n' + lib + 'srcDir = "src"\n',
+                          toml=True)
+        self.no_statement('name = "demo"\ndefaultTargets = ["First", "Second"]\n' + lib
+                          + 'srcDir = "src"\n[[lean_lib]]\nname = "Second"\n', toml=True)
+
+    def test_a_hidden_default_target_is_not_called_outside(self):
+        """A second default library after `panic!"{"`, and one marked `«default_target»`: the
+        message for its module does not say "outside the default target"."""
+        head = "import Lake\nopen Lake DSL\npackage demo\n@[default_target]\nlean_lib First\n"
+        self.no_statement(head + 'def f : String := panic!"{"\n@[default_target]\n'
+                          'lean_lib Other\ndef g := "}"\n')
+        text = self.message(head + "@[«default_target»]\nlean_lib Other\n", "G.lean")
+        self.assertIn("imports not built: Other; run build (F7)", text)
 
 
 if __name__ == "__main__":

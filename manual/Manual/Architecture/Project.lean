@@ -155,7 +155,9 @@ process never stops the editor.
   not know, a package with a `srcDir`. The answer is not complete
   ({name}`Ideil.Project.DefaultTarget.Defaults`) when the file can have default targets that the
   reader cannot follow: a default `target`, a default library in a `meta if`, a library with a
-  `srcDir` or with roots that are not a literal, a command that runs code or defines syntax. Then
+  `srcDir` or with roots that are not a literal, a command that runs code or defines syntax. It is
+  also not complete when a default target has a field with which its build builds other targets
+  (`needs`, `extraDepTargets`), in a {file}`lakefile.lean` and in a `lakefile.toml`. Then
   a module that the read targets get to is still built by `lake build`, and IDEiL says so. But
   IDEiL says "outside the default target" only when it read all the default targets. In each other
   case the message gives the command `lake build <Module>` and no statement about the default

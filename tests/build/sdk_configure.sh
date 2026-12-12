@@ -16,10 +16,13 @@
 #    text says that the SDK is not there and names `lake -R`. Configured with an SDK that does not
 #    exist (no SDK), then run with a usable one and no new configuration: the text says that the
 #    package was configured without an SDK and names `lake -R`.
-# 4. `CFlags.leanSdk`, the flags of the object that every GUI program links, stops the build with
-#    that text (read in the source: it calls `macSdkProblem guiSdk`).
+# 4. `CFlags.leanSdk`, the flags of the object that every GUI program links: the scratch package
+#    has the lakefile's definition and a C object compiled with it. The object builds when the
+#    configured SDK is there; in each stale state of part 3 its build stops with the text and
+#    makes no object.
 # Part 1 reads the SDK folders of this machine (the result is the same with or without a usable
-# SDK there); the other parts use stand-in SDKs in the scratch folder. Nothing is linked.
+# SDK there); the other parts use stand-in SDKs in the scratch folder. One small C file is compiled
+# (`cc`); nothing is linked.
 # Exit status: 0 when every case holds, 1 otherwise, 2 when the definitions cannot be read out of
 # lakefile.lean or Lake does not run the scratch package.
 # Shell, not Lean: it starts Lake several times with different environments.
@@ -45,8 +48,23 @@ script choice do
 script problem do
   IO.println ((← macSdkProblem guiSdk (← macSdk)).getD "no problem")
   return 0
+
+namespace CFlags
+LEAN
+  # the flags of the GUI's first object, as the lakefile has them (leanInc and leanSdk)
+  awk '/^def leanInc /{print} /^def leanSdk /{on=1} on && /^\/--/{exit} on' lakefile.lean
+  cat <<'LEAN'
+end CFlags
+
+/-- An object compiled with the flags of the GUI's first object. -/
+target gui_object pkg : System.FilePath := do
+  let src ← inputTextFile (pkg.dir / "main.c")
+  buildO (pkg.buildDir / "main.o") src #[] (← CFlags.leanSdk) "cc"
 LEAN
 } >"$tmp/pkg/lakefile.lean"
+printf 'int main(void) { return 0; }\n' >"$tmp/pkg/main.c"
+grep -q 'macSdkProblem' "$tmp/pkg/lakefile.lean" && grep -q '^def leanSdk ' "$tmp/pkg/lakefile.lean" \
+  || { echo "sdk_configure: CFlags.leanSdk not found in lakefile.lean"; exit 2; }
 old="x86_64-macos, arm64e-macos"
 sdk "$tmp/sdks/Standin26.9.sdk" 26.9 "$old"; ln -s Standin26.9.sdk "$tmp/sdks/Link.sdk"
 sdk "$tmp/sdks/Other26.8.sdk" 26.8 "$old"
@@ -80,23 +98,33 @@ over="$(run IDEIL_MACOS_SDK="$tmp/sdks/Link.sdk" -- "$tmp/tool" "$lake" -R scrip
   || { echo "sdk_configure: FAIL with IDEIL_MACOS_SDK the configured SDK is '$over'"; bad=1; }
 ok="$(run IDEIL_MACOS_SDK="$tmp/sdks/Link.sdk" -- "$lake" script run problem)"
 [ "$ok" = "no problem" ] || { echo "sdk_configure: FAIL a configured SDK that is there has the problem '$ok'"; bad=1; }
+# built OUT-VARS...: status 0 when the object with the GUI's flags builds; the build's output in $tmp/build.out
+built() { (cd "$tmp/pkg" && env -i PATH=/usr/bin:/bin HOME="$tmp/home" LAKE_NO_CACHE=true "$@" "$lake" build gui_object >"$tmp/build.out" 2>&1); }
+built IDEIL_MACOS_SDK="$tmp/sdks/Link.sdk" && [ -f "$tmp/pkg/.lake/build/main.o" ] \
+  || { echo "sdk_configure: FAIL the object with the GUI's flags does not build with a configured SDK that is there:"; tail -5 "$tmp/build.out"; bad=1; }
 mv "$tmp/sdks/Standin26.9.sdk" "$tmp/sdks/Moved.sdk"
 gone="$(run IDEIL_MACOS_SDK="$tmp/sdks/Other26.8.sdk" -- "$lake" script run problem)"
 case "$gone" in "the macOS SDK that this package was configured with is not there: $tmp/sdks/Standin26.9.sdk."*'`lake -R build <target>`'*)
     echo "sdk_configure: a configured SDK that was removed is said, with lake -R" ;;
   *) echo "sdk_configure: FAIL after the configured SDK was removed: '$gone'"; bad=1 ;; esac
+rm -f "$tmp/pkg/.lake/build/main.o"
+if built IDEIL_MACOS_SDK="$tmp/sdks/Other26.8.sdk" || [ -f "$tmp/pkg/.lake/build/main.o" ] \
+    || ! grep -q "the macOS SDK that this package was configured with is not there: $tmp/sdks/Standin26.9.sdk" "$tmp/build.out"; then
+  echo "sdk_configure: FAIL the build of the GUI's object did not stop on a configured SDK that was removed:"; tail -5 "$tmp/build.out"; bad=1
+else echo "sdk_configure: the build of the GUI's object stops on a configured SDK that was removed"; fi
 none="$(run IDEIL_MACOS_SDK="$tmp/sdks/NoSuch.sdk" -- "$lake" -R script run choice)"
 [ "$none" = none ] || { echo "sdk_configure: FAIL configured with an SDK that does not exist: '$none'"; bad=1; }
 late="$(run IDEIL_MACOS_SDK="$tmp/sdks/Other26.8.sdk" -- "$lake" script run problem)"
 case "$late" in "this package was configured when no macOS SDK was usable for the GUI link. $tmp/sdks/Other26.8.sdk is usable now."*'`lake -R build <target>`'*)
     echo "sdk_configure: a package configured without an SDK says so when one is usable, with lake -R" ;;
   *) echo "sdk_configure: FAIL configured without an SDK, one usable now: '$late'"; bad=1 ;; esac
+if built IDEIL_MACOS_SDK="$tmp/sdks/Other26.8.sdk" || [ -f "$tmp/pkg/.lake/build/main.o" ] \
+    || ! grep -q "this package was configured when no macOS SDK was usable" "$tmp/build.out"; then
+  echo "sdk_configure: FAIL the build of the GUI's object did not stop in a package configured without an SDK:"; tail -5 "$tmp/build.out"; bad=1
+else echo "sdk_configure: the build of the GUI's object stops in a package configured without an SDK"; fi
 still="$(run IDEIL_MACOS_SDK="$tmp/sdks/NoSuch.sdk" -- "$lake" script run problem)"
 case "$still" in "IDEIL_MACOS_SDK names $tmp/sdks/NoSuch.sdk, which the GUI cannot link against: no SDKSettings.json."*'`lake -R build <target>`'*) ;;
   *) echo "sdk_configure: FAIL configured without an SDK, none now: '$still'"; bad=1 ;; esac
-# the GUI's first object stops the build with that text
-awk '/^def leanSdk /{on=1} on && /^$/{exit} on' lakefile.lean | grep -q 'macSdkProblem guiSdk' \
-  && awk '/^def leanSdk /{on=1} on && /^$/{exit} on' lakefile.lean | grep -q 'then error why' \
-  || { echo "sdk_configure: FAIL CFlags.leanSdk does not stop the build with macSdkProblem's text"; bad=1; }
+# the GUI's process entry is compiled with these flags
 grep -q '^c_objects leanSdk$' lakefile.lean || { echo "sdk_configure: FAIL no object is compiled with CFlags.leanSdk"; bad=1; }
 [ "$bad" = 0 ] && echo "sdk_configure: PASS" || { echo "sdk_configure: FAIL"; exit 1; }

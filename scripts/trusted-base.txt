@@ -16,7 +16,9 @@
 # system, with the condition that no other process of that account writes the sealed directory,
 # the toolchain or the release's output while a release runs; the Lean toolchain as pinned by
 # digest in scripts/toolchain-pins.txt (the first pin trusts the installation it was taken from),
-# con-leche, the SDK (xcrun's), and the system tools that phases B and C run, each named by its
+# con-leche, the two macOS SDKs (the one that /usr/bin/cc compiles against, which is xcrun's, and
+# the one that the GUI links against, which is the lakefile's choice from the two SDK folders of
+# the system), and the system tools that phases B and C run, each named by its
 # absolute path: the `#tool` lines below. `bash scripts/release-build.sh --selftest` fails when a
 # script of phases B and C or scripts/fetch-packages.sh (scripts/release-data.py `tools`) runs a
 # program without an absolute path or one that is not listed here.

@@ -273,14 +273,16 @@ seal_line() { /usr/bin/awk -v k="$1" -v f="$2" '$1 == k && $3 == f { print $2 }'
 
 # pa_run NAME SCRIPT: one step of phase A: SCRIPT run by /bin/bash in phase A's work tree under the
 # sandbox, with a clean environment (HOME, TMPDIR and the output folder in phase A's tree, the
-# phase's token), its output in the step's log; the log's tail shown (prefixed) on a failure.
+# phase's token; xcrun_nocache, so that the system's tool shims do not try to write their lookup
+# cache into the account's temporary folder, which the sandbox denies), its output in the step's
+# log; the log's tail shown (prefixed) on a failure.
 pa_run() {
   local name="$1" script="$2" rc t
   t=$(/bin/date +%s)
   echo "-- phase A: $name"
   (cd "$work" && rl_sandboxed "$here/phase-a.sb" "$A" "$pa_builds" "$pa_reads" "$sealroot" "$tc" "$C" "$here" -- \
     /usr/bin/env -i HOME="$A/home" CFFIXED_USER_HOME="$A/home" TMPDIR="$A/tmp/" \
-      PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C IDEIL_REAL_HOME="$IDEIL_REAL_HOME" \
+      PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C IDEIL_REAL_HOME="$IDEIL_REAL_HOME" xcrun_nocache=1 \
       ELAN_HOME="$IDEIL_REAL_HOME/.elan" LEAN_NUM_THREADS="$LEAN_NUM_THREADS" GIT_ALLOW_PROTOCOL=file \
       GIT_NO_LAZY_FETCH=1 IDEIL_PHASE_A="$token" OUT="$A/out" VERSION="$version" \
       IDEIL_BOOKS_DIR="$books_dir" IDEIL_GENERATOR_SOURCES="$gensrc" \
@@ -493,11 +495,15 @@ selftest() {
   # --log with a developer directory of the caller that does not exist: the run does not take the
   # caller's variables, so the file is made and the run goes on (here to the usage text: no other
   # argument); a file that exists is refused as that
+  before="$(/bin/ls "$(rl_user_tmp)")"
   out="$(IDEIL_RELEASE_CLEAN="" DEVELOPER_DIR=/nonexistent /bin/bash "$here/release-build.sh" --log "$T/run.log" 2>&1)"
   case "$out" in *"takes a new file"*|*"does not start"*) echo "selftest: --log under a DEVELOPER_DIR that does not exist: $out"; bad=1 ;; esac
   [ -f "$T/run.log" ] || { echo "selftest: --log under a DEVELOPER_DIR that does not exist made no file"; bad=1; }
   out="$(IDEIL_RELEASE_CLEAN="" DEVELOPER_DIR=/nonexistent /bin/bash "$here/release-build.sh" --log "$T/run.log" 2>&1)"
   case "$out" in *"run.log exists or cannot be made (--log takes a new file)") ;; *) echo "selftest: --log with a file that exists: $out"; bad=1 ;; esac
+  # a command line that is refused makes no work folder in the account's temporary folder
+  [ "$(/bin/ls "$(rl_user_tmp)" | /usr/bin/grep '^ideil-release\.')" = "$(printf '%s\n' "$before" | /usr/bin/grep '^ideil-release\.')" ] \
+    || { echo "selftest: a refused command line left a work folder (ideil-release.*) in the temporary folder"; bad=1; }
   # the sealed root, the toolchain, phase C and the trusted scripts stay denied inside an allowed folder
   /bin/mkdir -p "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr"
   rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr" -- /bin/sh -c \
@@ -930,6 +936,12 @@ while [ $# -gt 0 ]; do
 done
 case "$flavour" in product|test) ;; *) usage ;; esac
 [ "$pa_only" = 0 ] || { [ "$mode" = bundle ] && [ "$flavour" = product ] && [ -z "$out" ] && [ "$dmg" = 0 ]; } || usage
+# the arguments of each mode, before anything is made (a refused command line leaves no folder)
+if [ "$mode" = release ]; then
+  [ -n "$dest" ] && [ -n "$name" ] && [ -n "$email" ] && [ -n "$date" ] && [ "$flavour" = product ] || usage
+else
+  [ -z "$dest" ] && [ -z "$name" ] || usage
+fi
 # Before any other trusted script runs: in release mode, every trusted file of this checkout must be
 # HEAD's (the commit the release exports), so the scripts this run executes are the commit's; the
 # digest of the trusted base is printed here and at the end, for the operator to compare with the
@@ -1051,7 +1063,10 @@ pa_run art 'set -e; source scripts/env.sh >/dev/null
   .lake/build/bin/ideil-art dmg "$OUT/dmg" --version "$VERSION" --arch arm64' || fail "phase A: the art"
 if [ "$docs" = 1 ]; then
   pa_run docs 'set -e; bash scripts/docs-build.sh --fingerprint >"$OUT/docs-fingerprint"
-    bash scripts/docs-build.sh; cp -R manual/_out/html-multi "$OUT/html-multi"' || fail "phase A: the manual"
+    bash scripts/docs-build.sh --audit-record-in-sandbox; cp -R manual/_out/html-multi "$OUT/html-multi"' || fail "phase A: the manual"
+  # said here, by this script: the step ran in the sandbox, where PILean's audit of the figures
+  # cannot run, with the option that makes it compare the figures with the commit's record
+  echo "   figures: audit not run in this build; compared with manual/figure-audit.txt $(sha "$ck/manual/figure-audit.txt")"
 fi
 if [ "$nobooks" = 0 ]; then
   pa_run books 'set -e; bash scripts/books-build.sh reference; mkdir -p "$OUT/books"

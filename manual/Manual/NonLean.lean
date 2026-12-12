@@ -3013,7 +3013,7 @@ file := "Test-suites-and-harness"
 
   Why not Lean: Shell, not Lean: it starts Lake several times with different environments.
 
-  License: Apache-2.0. The file defines `run`.
+  License: Apache-2.0. The file defines `run`, `built`.
 
 : `tests/build/phase_a_manual.sh` (code)
 

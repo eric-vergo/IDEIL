@@ -366,11 +366,19 @@ change that moved a label. A release builds the manual in phase A's sandbox (`sc
 `docs/design/proofs-package.md`), and there `pilean-audit` cannot run: it puts its second process in a sandbox
 of its own (`/usr/bin/sandbox-exec`), which macOS refuses to a process that is already in one, and it lists
 `/Volumes`, which phase A's profile denies. In a sandbox (`in_sandbox`: the system refuses a second one) the
-build compares the site's manifest of figures and the figures the pages show with the record instead, and its
-line says that the audit did not run. So a release's pages carry the labels that the audit gave at the
-commit's own gate, and a label that the record does not have fails the release's build; what the sandboxed
-build does not do is establish the standings again from its own compiled files. A label stays the build's
-claim (`docs/proved/FIGURES.md`), which a reader establishes with an audit of their own.
+build fails, unless it was given `--audit-record-in-sandbox`, which only the release's step gives
+(`release-build.sh`, phase A; `tests/build/phase_a_manual.sh` runs that step). With the option it compares the
+site's manifest of figures and the figures the pages show with the record instead, its lines name the record
+as their source, and the release prints `figures: audit not run in this build; compared with
+manual/figure-audit.txt <SHA-256>` to its output and its log. Without `/usr/bin/sandbox-exec` the build fails
+too: it cannot run the audit and cannot tell where it is. So the gates (`gate.sh --manual`, `qa.sh`,
+`accept.sh`) and `docs-publish.sh`, which give no option, pass only when the audit ran.
+What this establishes, exactly: a release's labels are those of the record, and a label that the record does
+not have fails the release's build. A release build does not run the audit, does not establish the standings
+again from its own compiled files, and does not check that a build outside a sandbox was made at its commit
+or that the record is the audit's for that commit; a commit with a wrong record gives a release with wrong
+labels. A label stays the build's claim (`docs/proved/FIGURES.md`); the independent check is the reader's own
+audit (`scripts/figure-audit.sh prepare`).
 Rejected: opening phase A's profile for the audit (a listing of `/Volumes`, and the audit `--unconfined`: a
 wider sandbox for every step of every release, for one check of the build's own); running the audit outside
 the sandbox (its first process is code of a package built in phase A); leaving the check out of a release's

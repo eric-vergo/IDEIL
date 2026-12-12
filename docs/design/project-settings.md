@@ -355,7 +355,19 @@ is slow).
   says Build (F7); for any other module the message gives the command and makes no statement about
   the default target. "Outside the default target" is said only when every default target was
   read.
-- A `lakefile.toml` names all its default targets in one list, so its answer is complete.
+- **A field that widens a build makes the answer incomplete**, in both forms of the lakefile: a default
+  library or executable with `needs`, `extraDepTargets`, `defaultFacets` or any field outside a short list of
+  plain ones (`plainFields`: options, arguments, names), and a package with `needs` or `extraDepTargets`. Lake
+  then builds other targets with the default ones. A default target with a `srcDir` is not read (its modules
+  are not below the package's root), and a package with a `srcDir` gives no answer.
+- A `lakefile.toml` is read line by line: `defaultTargets` and the `[[lean_lib]]` and `[[lean_exe]]` tables,
+  with a `#` in a string kept. A file with a multi-line string (`"""`, `'''`) gives no answer: its lines
+  cannot be told from tables.
+- Identifiers are compared without their `«»`: `@[«default_target»]` marks a default target, and `«roots»` is
+  the field `roots`. The attribute's name counts by its last component (`Lake.DSL.default_target`).
+- A string that can be an argument (after an identifier, a literal or a closing bracket) and the string of a
+  `name!"…"` other than `s!`, `m!`, `f!` (`panic!"{"`) are read only when their plain and their interpolated
+  reading end at the same place; otherwise the file gives no answer.
 
 Rejected: counting brackets line by line and cutting each line at `--` (a `"["` between two
 default targets hides the second one, and its modules are then called outside the default target);

@@ -402,8 +402,9 @@ the lakefile. It reads the default libraries and executables (`defaultTargets` i
 Text in comments and in string literals is not read as a declaration. IDEiL says "outside the
 default target" only when it read all the default targets of the file. It cannot tell when the
 lakefile is not in a form that it reads with confidence, or when the file can have default targets
-that IDEiL cannot follow (for example a `target` declaration, a declaration in a `meta if`, or a
-library with a `srcDir`). The third message is also the one for a module of a dependency.
+that IDEiL cannot follow (for example a `target` declaration, a declaration in a `meta if`, a
+library with a `srcDir`, or a default library with `needs`, which makes Lake build other targets
+with it). The third message is also the one for a module of a dependency.
 
 The same message comes when a built import was edited and not built again. In that state, Lake gives
 no options for the file. Thus the engine works without the settings of the project (`autoImplicit`,

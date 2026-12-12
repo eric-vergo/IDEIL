@@ -44,6 +44,10 @@ open Ideil.Project Ideil.Project.DefaultTarget
 def read (text : String) : Option (Array Pat × Bool) :=
   (parseLean text).map fun d => (d.pats, d.complete)
 
+/-- The answer for the `lakefile.toml` `text` as patterns and completeness. -/
+def readToml (text : String) : Option (Array Pat × Bool) :=
+  (parseToml text).map fun d => (d.pats, d.complete)
+
 /-- 1. `lakefile.toml` and the patterns. -/
 def toml (check : Check) : IO Unit := do
   let pnt := "name = \"PrimeNumberTheoremAnd\"\ndefaultTargets = [\"PrimeNumberTheoremAnd\"]\n\
@@ -51,16 +55,32 @@ def toml (check : Check) : IO Unit := do
     name = \"mathlib\"\ngit = \"https://example.invalid/mathlib4.git\"\n\n[[lean_lib]]\n\
     name = \"PrimeNumberTheoremAnd\"\n"
   check "lakefile.toml: a library without roots is its own root (PrimeNumberTheoremAnd)"
-    (parseToml pnt == some #[.one "PrimeNumberTheoremAnd"]) s!"{repr (parseToml pnt)}"
+    (readToml pnt == some (#[.one "PrimeNumberTheoremAnd"], true)) s!"{repr (parseToml pnt)}"
   let multi := "name = \"p\"\ndefaultTargets = [\n  \"A\",\n  \"main\"\n]\n[[lean_lib]]\n\
     name = \"A\"\nroots = [\"A\", \"A.Extra\"]\nglobs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
     [[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n[[lean_lib]]\nname = \"Other\"\n"
   check "lakefile.toml: roots, globs (.* and .+), an executable's root, a multi-line array"
-    (parseToml multi == some #[.one "A", .one "A.Extra", .sub "A.Tactic" true,
-      .sub "A.Gen" false, .one "Main"]) s!"{repr (parseToml multi)}"
+    (readToml multi == some (#[.one "A", .one "A.Extra", .sub "A.Tactic" true,
+      .sub "A.Gen" false, .one "Main"], true)) s!"{repr (parseToml multi)}"
   check "lakefile.toml: no defaultTargets, or an unknown one: not known"
     ((parseToml "name = \"p\"\n[[lean_lib]]\nname = \"A\"\n").isNone &&
      (parseToml "name = \"p\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"A\"\n").isNone) ""
+  let lib (more : String) : String :=
+    "name = \"p\"\ndefaultTargets = [\"A\", \"B\"]\n[[lean_lib]]\nname = \"A\"\n" ++ more ++
+    "[[lean_lib]]\nname = \"B\"\n[[lean_lib]]\nname = \"Other\"\n"
+  check "lakefile.toml: a default library with `needs` is read, and the answer is not complete"
+    (readToml (lib "needs = [\"Other\"]\n") == some (#[.one "A", .one "B"], false))
+    s!"{repr (parseToml (lib "needs = [\"Other\"]\n"))}"
+  check "lakefile.toml: a default library with a srcDir is not read; the answer is not complete"
+    (readToml (lib "srcDir = \"src\"\n") == some (#[.one "B"], false) &&
+     (parseToml "name = \"p\"\ndefaultTargets = [\"A\"]\n[[lean_lib]]\nname = \"A\"\n\
+       srcDir = \"src\"\n").isNone) s!"{repr (parseToml (lib "srcDir = \"src\"\n"))}"
+  check "lakefile.toml: a package with a srcDir, and a multi-line string: not known"
+    ((parseToml ("srcDir = \"src\"\n" ++ lib "")).isNone &&
+     (parseToml ("description = \"\"\"\ndefaultTargets = [\"A\"]\n\"\"\"\n" ++ lib "")).isNone) ""
+  check "lakefile.toml: an option of a default library, and a `#` in a string, change nothing"
+    (readToml (lib "leanOptions = { x = \"a#b\" } # [\n") == some (#[.one "A", .one "B"], true))
+    s!"{repr (parseToml (lib "leanOptions = { x = \"a#b\" } # [\n"))}"
   check "patterns: one, below (without and with the module itself)"
     ((Pat.one "A").matches "A" && !(Pat.one "A").matches "A.B" &&
      (Pat.sub "A" false).matches "A.B.C" && !(Pat.sub "A" false).matches "A" &&
@@ -158,7 +178,18 @@ def unknown (check : Check) : IO Unit := do
     ("a bracket that another one closes", "def x := (1]"),
     ("a bracket that stays open", "def x := #[1"),
     ("a string after an identifier that can end at another place",
-      "def e (x : Nat) : IO Unit := throwError \"bad {f \"]\"}\"")]
+      "def e (x : Nat) : IO Unit := throwError \"bad {f \"]\"}\""),
+    ("such a string whose other reading has matching brackets",
+      "def e (x : Nat) : IO Unit := throwError \"bad {f \"x\"}\""),
+    ("such a string after a closing parenthesis",
+      "def e (x : Nat) : IO Unit := (throwError) \"bad {f \"x\"}\""),
+    ("such a string after a closing bracket",
+      "def e (x : Array (String → Nat)) : Nat := x[0] \"bad {f \"x\"}\""),
+    ("a string with an open brace after a name with `!` that is not s!, m! or f!",
+      "def f : String := panic!\"{\"\n@[default_target] lean_lib Hidden\ndef g := \"}\""),
+    ("the same after assert!",
+      "def f (n : Nat) : Nat := assert!\"{\" != \"\"; n\n@[default_target] lean_lib Hidden\n\
+        def g := \"}\"")]
   for (what, noise) in cases do
     check s!"not read: {what}" (parseLean (twoTargets noise "")).isNone
       s!"{repr (parseLean (twoTargets noise ""))}"
@@ -190,9 +221,27 @@ def partial_ (check : Check) : IO Unit := do
       "@[default_target]\nlean_lib B where\n  srcDir := \"src\"\n"),
     ("a default library whose roots are no literal",
       "def rs : Array Lean.Name := #[`B]\n@[default_target]\nlean_lib B where\n  roots := rs\n"),
-    ("the command attribute", "lean_lib B\nattribute [default_target] B\n")]
+    ("the command attribute", "lean_lib B\nattribute [default_target] B\n"),
+    ("the attribute with `local`", "@[local default_target]\nlean_lib B\n"),
+    ("a default library with a field in guillemets that is no literal",
+      "@[default_target]\nlean_lib B where\n  «roots» := rs\n"),
+    ("a package that makes each build depend on other targets",
+      "package q where\n  extraDepTargets := #[`X]\n")]
   for (what, more) in cases do
     check s!"read in part: {what}" (read (base ++ more) == a) s!"{repr (parseLean (base ++ more))}"
+  let needs := lines ["package p", "lean_lib Other", "@[default_target]", "lean_lib B where",
+    "  needs := #[Other]"]
+  check "read in part: a default library with `needs` is read, and the answer is not complete"
+    (read needs == some (#[.one "B"], false)) s!"{repr (parseLean needs)}"
+  let facets := "package p\n@[default_target]\nlean_lib B where\n  defaultFacets := #[`x]\n"
+  check "read in part: a default library with a field that is not a plain one"
+    (read facets == some (#[.one "B"], false)) s!"{repr (parseLean facets)}"
+  let guil := lines ["package p", "@[default_target]", "lean_lib A", "@[«default_target»]",
+    "lean_lib B where", "  «roots» := #[`B.X]", "@[Lake.DSL.default_target]", "lean_lib C", "@[",
+    " default_target", " ] lean_lib D"]
+  check "forms: the attribute and a field in guillemets, the attribute's namespace, over lines"
+    (read guil == some (#[.one "A", .one "B.X", .one "C", .one "D"], true))
+    s!"{repr (parseLean guil)}"
   check "read in part: only targets that are not read give no answer"
     (parseLean "package p\n@[default_target]\ntarget t pkg : Unit := pure (pure ())\n").isNone ""
 

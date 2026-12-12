@@ -50,6 +50,12 @@ tag := "api-Ideil.Project.DefaultTarget-defs"
 
 {apiDecl Ideil.Project.DefaultTarget.Target.pats}
 
+{apiDecl Ideil.Project.DefaultTarget.plainFields}
+
+{apiDecl Ideil.Project.DefaultTarget.widerPackageFields}
+
+{apiDecl Ideil.Project.DefaultTarget.tomlCode}
+
 {apiDecl Ideil.Project.DefaultTarget.joinedLines}
 
 {apiDecl Ideil.Project.DefaultTarget.valueOf?}
