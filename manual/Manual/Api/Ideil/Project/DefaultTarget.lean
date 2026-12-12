@@ -19,7 +19,8 @@ tag := "api-Ideil.Project.DefaultTarget"
 shortTitle := "Project.DefaultTarget"
 %%%
 
-*Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
+*Layer:* {ref "api-layer-project"}[Project] · *Architecture:*
+{ref "arch-lang"}[Languages and Lexers], {ref "arch-project"}[Project Services]
 
 {apiModule Ideil.Project.DefaultTarget}
 
@@ -31,6 +32,8 @@ tag := "api-Ideil.Project.DefaultTarget-types"
 {apiDecl Ideil.Project.DefaultTarget.Pat}
 
 {apiDecl Ideil.Project.DefaultTarget.Target}
+
+{apiDecl Ideil.Project.DefaultTarget.Defaults}
 
 # Definitions
 %%%
@@ -53,7 +56,27 @@ tag := "api-Ideil.Project.DefaultTarget-defs"
 
 {apiDecl Ideil.Project.DefaultTarget.parseToml}
 
-{apiDecl Ideil.Project.DefaultTarget.leanGlob}
+{apiDecl Ideil.Project.DefaultTarget.commandWords}
+
+{apiDecl Ideil.Project.DefaultTarget.generatingWords}
+
+{apiDecl Ideil.Project.DefaultTarget.fieldAt}
+
+{apiDecl Ideil.Project.DefaultTarget.dropSeparator}
+
+{apiDecl Ideil.Project.DefaultTarget.whereFields?}
+
+{apiDecl Ideil.Project.DefaultTarget.braceFields?}
+
+{apiDecl Ideil.Project.DefaultTarget.declFields?}
+
+{apiDecl Ideil.Project.DefaultTarget.arrayElems?}
+
+{apiDecl Ideil.Project.DefaultTarget.leanGlob?}
+
+{apiDecl Ideil.Project.DefaultTarget.targetPats?}
+
+{apiDecl Ideil.Project.DefaultTarget.isDefaultAttr}
 
 {apiDecl Ideil.Project.DefaultTarget.parseLean}
 

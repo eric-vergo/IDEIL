@@ -392,7 +392,17 @@ names the first import that is not built and tells you how to build it:
 
 * `imports not built: A.B; run build (F7)`, when a plain `lake build` builds it
 * `imports not built: A.C is outside the default target; run lake build A.C`, when it does not (a
-  module that nothing in the default target of the project imports).
+  module that nothing in the default targets of the project imports)
+* `imports not built: A.D; run lake build A.D`, when IDEiL cannot tell.
+
+IDEiL reads the lakefile of the project to know what a plain `lake build` builds. It does not run
+the lakefile. It reads the default libraries and executables (`defaultTargets` in a
+`lakefile.toml`, `@[default_target]` in a `lakefile.lean`) with their `roots`, `globs` and `root`.
+Text in comments and in string literals is not read as a declaration. IDEiL says "outside the
+default target" only when it read all the default targets of the file. It cannot tell when the
+lakefile is not in a form that it reads with confidence, or when the file can have default targets
+that IDEiL cannot follow (for example a `target` declaration, a declaration in a `meta if`, or a
+library with a `srcDir`). The third message is also the one for a module of a dependency.
 
 The same message comes when a built import was edited and not built again. In that state, Lake gives
 no options for the file. Thus the engine works without the settings of the project (`autoImplicit`,

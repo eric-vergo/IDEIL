@@ -147,6 +147,15 @@ Identifiers follow the rules of Lean. {name}`Ideil.Lang.Lex.isIdFirst` and
 accept letter-like symbols, Greek letters other than `λ Π Σ`, Latin-1 and Latin Extended-A letters,
 and subscripts. The copies are here so that the lexer does not import `Lean`.
 
+The lexer colors each line and never refuses one. A reader that must not guess uses
+{name}`Ideil.Lang.LeanTokens.tokens?` instead. It gives the tokens of the code of a whole file,
+each with the number of brackets that are open around it and its column. The text of comments, of
+string literals (plain, raw and interpolated, with the code in their holes) and of character
+literals is not among the tokens. It gives no tokens at all when it cannot tell code from text
+with confidence: a comment or a string does not close, the brackets do not match, or a string
+after an identifier ends at a different place if it is an interpolated string. The reader of a
+project's `lakefile.lean` ({api}`Ideil.Project.DefaultTarget`) is its caller.
+
 ```lean (name := langLexEx)
 open Ideil.Lang in
 #eval do
@@ -400,6 +409,10 @@ tag := "arch-lang-modules"
 : {api}`Ideil.Lang.Lex`
 
   The Lean lexer, its cache for each line, the semantic overlay.
+
+: {api}`Ideil.Lang.LeanTokens`
+
+  The tokens of the code of a Lean file, for a reader that must not guess.
 
 : {api}`Ideil.Lang.Scan`, {api}`Ideil.Lang.Chars`, {api}`Ideil.Lang.ScanUtil`
 

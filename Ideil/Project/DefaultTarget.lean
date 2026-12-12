@@ -23,13 +23,22 @@ IDEiL reads the lakefile, but never runs it. `parseToml` and `parseLean` recogni
 forms: a library or an executable with `roots`, `globs` or `root`. A library with none of these
 has its own name as its root. The import closure (`closure`) follows only the source files of the
 root package. It reads headers with the fast header parser of Lean (`Lean.parseImports'`, the one
-that Lake uses). If it cannot read something, the result is `none` (`inDefault?`). Then callers
-name the explicit command, which is correct in all cases.
+that Lake uses).
+
+`parseLean` reads the tokens of the code of a `lakefile.lean` (`Ideil.Lang.LeanTokens`). Thus the
+text of a string literal or of a comment is never read as a declaration or as a bracket. A file
+that it cannot read with confidence gives `none` (`inDefault?`). Then callers name the explicit
+command, which is correct in all cases. A file can also have default targets that IDEiL cannot
+follow, for example a `target` declaration, whose build can build each module. Then the answer is
+not complete (`Defaults.complete`): a module that the read targets get to is built by `lake
+build`, and for each other module there is no answer. "Outside the default target" is said only
+when all the default targets were read.
 
 ## Main definitions
 
 * `Pat`, `Pat.matches`: a root module or a glob of a default target.
-* `parseToml`, `parseLean`, `patterns?`: the patterns of the default targets of a lakefile.
+* `Defaults`: the patterns that were read, and whether they are all.
+* `parseToml`, `parseLean`, `patterns?`: the default targets of a lakefile.
 * `closure`: the modules of the root package that a set of patterns gets to through imports.
 * `inDefault?`: if `lake build` builds a module.
 -/

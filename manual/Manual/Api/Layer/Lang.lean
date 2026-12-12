@@ -9,6 +9,7 @@ import Manual.Api.Ideil.Lang.Chars
 import Manual.Api.Ideil.Lang.JsonLex
 import Manual.Api.Ideil.Lang.Lang
 import Manual.Api.Ideil.Lang.LeanDecl
+import Manual.Api.Ideil.Lang.LeanTokens
 import Manual.Api.Ideil.Lang.Lex
 import Manual.Api.Ideil.Lang.MarkdownLex
 import Manual.Api.Ideil.Lang.MathScan
@@ -41,6 +42,7 @@ each module's docstring:
 * {ref "api-Ideil.Lang.JsonLex"}[`Ideil.Lang.JsonLex`] — JSON line scanner
 * {ref "api-Ideil.Lang.Lang"}[`Ideil.Lang.Lang`] — Languages for each file type
 * {ref "api-Ideil.Lang.LeanDecl"}[`Ideil.Lang.LeanDecl`] — Lean declaration heads
+* {ref "api-Ideil.Lang.LeanTokens"}[`Ideil.Lang.LeanTokens`] — The code tokens of a Lean file
 * {ref "api-Ideil.Lang.Lex"}[`Ideil.Lang.Lex`] — Lean 4 lexer for syntax highlighting
 * {ref "api-Ideil.Lang.MarkdownLex"}[`Ideil.Lang.MarkdownLex`] — Markdown line scanner
 * {ref "api-Ideil.Lang.MathScan"}[`Ideil.Lang.MathScan`] — Math spans in comments, Markdown and
@@ -63,6 +65,8 @@ each module's docstring:
 {include 1 Manual.Api.Ideil.Lang.Lang}
 
 {include 1 Manual.Api.Ideil.Lang.LeanDecl}
+
+{include 1 Manual.Api.Ideil.Lang.LeanTokens}
 
 {include 1 Manual.Api.Ideil.Lang.Lex}
 
