@@ -7,6 +7,7 @@ import Lean.Elab.ParseImportsFast
 import Ideil.Project.Workspace
 import Ideil.Rt.IO
 import Ideil.Project.Tree
+import Ideil.Lang.LeanTokens
 
 /-!
 # What a plain `lake build` builds
@@ -36,6 +37,7 @@ name the explicit command, which is correct in all cases.
 namespace Ideil.Project.DefaultTarget
 
 open System
+open Ideil.Lang.LeanTokens (Tok tokens?)
 
 /-- A module pattern of a default target: a root module (`one`), or the modules below one (`sub`).
 `self` is true when the module itself also counts, as for `andSubmodules` of Lake. -/
@@ -82,14 +84,14 @@ structure Target where
 /-- The patterns of a target (a target that states none is its own root module). -/
 def Target.pats (t : Target) : Array Pat := t.pats?.getD #[.one t.name]
 
-/-- The text of a TOML or Lean lakefile with each array literal joined onto one line, comments
-(`#` in TOML, `--` in Lean) dropped. -/
-def joinedLines (text : String) (toml : Bool) : Array String := Id.run do
+/-- The text of a `lakefile.toml` with each array literal joined onto one line, comments (`#`)
+dropped. -/
+def joinedLines (text : String) : Array String := Id.run do
   let mut out := #[]
   let mut acc := ""
   let mut depth : Int := 0
   for l in text.splitOn "\n" do
-    let l := if toml then ((l.splitOn "#").headD "") else ((l.splitOn "--").headD "")
+    let l := (l.splitOn "#").headD ""
     for c in l.toList do
       if c == '[' then depth := depth + 1
       else if c == ']' then depth := depth - 1
@@ -115,7 +117,7 @@ def parseToml (text : String) : Option (Array Pat) := Id.run do
   let mut targets : Array Target := #[]
   let mut cur : Option Target := none
   let mut inTarget := false
-  for l in joinedLines text true do
+  for l in joinedLines text do
     let t := l.trimAscii.toString
     if t.startsWith "[" then
       if let some c := cur then targets := targets.push c
@@ -142,66 +144,276 @@ def parseToml (text : String) : Option (Array Pat) := Id.run do
     out := out ++ t.pats
   return some out
 
-/-- A Lean glob term: `` .submodules `A `` (below `A`), `` .andSubmodules `A `` (`A` and below),
-`` .one `A `` or `` `A `` (exactly `A`). -/
-def leanGlob (g : String) : Pat :=
-  let g := g.trimAscii.toString
-  let name := unquote ((g.splitOn " ").getLastD g)
-  if g.startsWith ".submodules" || g.startsWith "Glob.submodules" then .sub name false
-  else if g.startsWith ".andSubmodules" || g.startsWith "Glob.andSubmodules" then .sub name true
-  else .one name
+/-- What IDEiL read of the default targets of a lakefile: the module patterns of the default
+libraries and executables that it read, and whether they are all that a plain `lake build` builds.
+When `complete` is false, a module that the patterns get to is built by `lake build`, but a module
+that they do not get to can be built too. -/
+structure Defaults where
+  /-- The patterns of the default targets that were read. -/
+  pats : Array Pat
+  /-- True when no other default target can exist. -/
+  complete : Bool
+  deriving Repr, BEq, Inhabited
 
-/-- The patterns of the default targets of a `lakefile.lean`. These are each `lean_lib` or
-`lean_exe` declared immediately after `@[default_target]`, with `roots := #[...]`, `globs := #[...]`
-and `root := ...` in its `where` block (up to the next declaration). The result is `none` when the
-file marks no default target. -/
-def parseLean (text : String) : Option (Array Pat) := Id.run do
-  let ls := joinedLines text false
+/-- The words that start a command of a lakefile. A line that starts with one of them, at the
+indentation of a declaration's fields or to their left, ends the declaration. -/
+def commandWords : List String :=
+  ["lean_lib", "lean_exe", "package", "require", "target", "extern_lib", "script", "input_file",
+    "input_dir", "library_facet", "module_facet", "package_facet", "post_update", "def", "abbrev",
+    "instance", "structure", "inductive", "class", "theorem", "example", "opaque", "axiom", "open",
+    "namespace", "section", "end", "meta", "else", "private", "protected", "partial", "unsafe",
+    "noncomputable", "set_option", "attribute", "variable", "universe", "mutual", "local",
+    "scoped", "export", "macro", "macro_rules", "syntax", "elab", "elab_rules", "notation",
+    "run_cmd", "run_elab", "run_meta", "initialize", "builtin_initialize", "deriving", "import"]
+
+/-- The words that start a command which can declare targets that the text does not show. -/
+def generatingWords : List String :=
+  ["macro", "macro_rules", "syntax", "elab", "elab_rules", "notation", "run_cmd", "run_elab",
+    "run_meta", "initialize", "builtin_initialize"]
+
+/-- True if a field `name := …` starts at token `k`, at bracket depth `d`. -/
+def fieldAt (ts : Array Tok) (k d : Nat) : Bool :=
+  (ts[k]?.any fun t => t.kind == .ident && t.depth == d) &&
+    (ts[k + 1]?.any fun t => t.isSym ":=" && t.depth == d)
+
+/-- A value without the separator (`;` or `,`) that ends it. -/
+def dropSeparator (v : Array Tok) (d : Nat) : Array Tok :=
+  if v.back?.any fun t => (t.isSym ";" || t.isSym ",") && t.depth == d then v.pop else v
+
+/-- The fields of a `where` block whose first token is at `k` (after the `where`), each with the
+tokens of its value, and the index of the first token after the block. The fields start their
+lines at one column, or follow a `;`. A line that starts to the right of that column continues a
+value. The block ends at the end of the file, or at a line that starts at that column or to its
+left with `@[`, `#` or a command word (`commandWords`). `none` for each other layout. -/
+def whereFields? (ts : Array Tok) (k : Nat) : Option (Array (String × Array Tok) × Nat) :=
+  Id.run do
+  unless fieldAt ts k 0 do
+    -- no field: the block is empty when the next command starts a line
+    return if ts[k]?.all (·.first) then some (#[], k) else none
+  let col := ts[k]!.col
+  let mut fields := #[]
+  let mut k := k
+  -- each step reads one field
+  for _ in [0:ts.size] do
+    let mut m := k + 2
+    let mut last := false
+    for _ in [m:ts.size] do
+      let u := ts[m]!
+      if u.depth == 0 && u.first && u.col ≤ col then
+        if fieldAt ts m 0 then
+          if u.col == col then break else return none
+        else if u.isSym "@[" || u.isSym "#" || (u.kind == .ident && commandWords.contains u.text)
+        then
+          last := true
+          break
+        else return none
+      if u.depth == 0 && fieldAt ts m 0 && (ts[m - 1]?.any fun p => p.isSym ";" && p.depth == 0)
+      then break
+      m := m + 1
+    fields := fields.push (ts[k]!.text, dropSeparator (ts.extract (k + 2) m) 0)
+    if last || m ≥ ts.size then return some (fields, m)
+    k := m
+  return none
+
+/-- The fields of a structure instance `{ … }` whose `{` is token `k`, at depth 0, each with the
+tokens of its value, and the index of the first token after the `}`. Each field follows the `{`
+or a `,`, or starts its line. `none` when the instance starts with something else (`{ c with …
+}`). -/
+def braceFields? (ts : Array Tok) (k : Nat) : Option (Array (String × Array Tok) × Nat) :=
+  Id.run do
+  let mut stop := k + 1
+  for _ in [stop:ts.size] do
+    if ts[stop]!.depth == 0 then break
+    stop := stop + 1
+  if stop == k + 1 then return some (#[], stop + 1)
+  unless fieldAt ts (k + 1) 1 do return none
+  let mut fields := #[]
+  let mut k := k + 1
+  for _ in [0:ts.size] do
+    let mut m := k + 2
+    for _ in [m:stop] do
+      if fieldAt ts m 1 && (ts[m]!.first || (ts[m - 1]?.any fun p => p.isSym "," && p.depth == 1))
+      then break
+      m := m + 1
+    fields := fields.push (ts[k]!.text, dropSeparator (ts.extract (k + 2) m) 1)
+    if m ≥ stop then return some (fields, stop + 1)
+    k := m
+  return none
+
+/-- The fields of the declaration whose name is token `k - 1`: those of its `where` block or of
+its structure instance, and no field when the next command follows. The second value is the
+index of the first token after the declaration. `none` when the layout cannot be read. -/
+def declFields? (ts : Array Tok) (k : Nat) : Option (Array (String × Array Tok) × Nat) :=
+  match ts[k]? with
+  | none => some (#[], k)
+  | some t =>
+    if t.depth != 0 then none
+    else if t.isIdent "where" then whereFields? ts (k + 1)
+    else if t.isSym "{" then braceFields? ts k
+    else if t.first then some (#[], k)
+    else none
+
+/-- The elements of an array literal `#[a, b]` that is the whole value `v`, each as its tokens. -/
+def arrayElems? (v : Array Tok) : Option (Array (Array Tok)) := Id.run do
+  let some first := v[0]? | return none
+  let some last := v.back? | return none
+  unless first.isSym "#[" && last.isSym "]" && last.depth == first.depth do return none
+  let d := first.depth + 1
   let mut out := #[]
-  let mut found := false
-  let mut i := 0
-  -- each step moves on by at least one line
-  for _ in [0:ls.size] do
-    if i ≥ ls.size then break
-    let t := (ls[i]?.getD "").trimAscii.toString
-    let mut next := i + 1
-    if t.startsWith "@[default_target]" then
-      -- the declaration: on the same line after the attribute, or on the next line
-      let rest := (t.drop "@[default_target]".length).trimAscii.toString
-      let (decl, j) := if rest.isEmpty then ((ls[i+1]?.getD "").trimAscii.toString, i + 2)
-        else (rest, i + 1)
-      let ws := (decl.splitOn " ").filter (!·.isEmpty)
-      match ws with
-      | kind :: name :: _ =>
-        if kind == "lean_lib" || kind == "lean_exe" then
-          found := true
-          let mut tgt : Target := { name := unquote name }
-          let mut k := j
-          for _ in [j:ls.size] do
-            let b := (ls[k]?.getD "").trimAscii.toString
-            if b.startsWith "@[" || b.startsWith "lean_lib" || b.startsWith "lean_exe" ||
-                b.startsWith "require" || b.startsWith "package" || b.startsWith "target" ||
-                b.startsWith "extern_lib" || b.startsWith "script" then break
-            if let some v := valueOf? b "roots" ":=" then
-              tgt := { tgt with pats? := some ((tgt.pats?.getD #[]) ++
-                (arrayItems v).map (.one ∘ unquote)) }
-            else if let some v := valueOf? b "root" ":=" then
-              tgt := { tgt with pats? := some ((tgt.pats?.getD #[]).push (.one (unquote v))) }
-            else if let some v := valueOf? b "globs" ":=" then
-              let ps := (tgt.pats?.getD #[]) ++ (arrayItems v).map leanGlob
-              tgt := { tgt with pats? := some ps }
-            k := k + 1
-          out := out ++ tgt.pats
-          next := k
-      | _ => pure ()
-    i := next
-  return if found then some out else none
+  let mut cur := #[]
+  for t in v.extract 1 (v.size - 1) do
+    if t.depth < d then return none
+    if t.isSym "," && t.depth == d then
+      out := out.push cur
+      cur := #[]
+    else cur := cur.push t
+  -- a comma can follow the last element
+  if !cur.isEmpty then out := out.push cur
+  return if out.any (·.isEmpty) then none else some out
 
-/-- The patterns of the default targets of the lakefile of the workspace (`none`: not readable or
-not recognized). -/
-def patterns? (ws : Workspace) : IO (Option (Array Pat)) := do
+/-- The pattern of a glob term: `` .submodules `A `` (below `A`), `` .andSubmodules `A `` (`A` and
+below), `` .one `A `` or `` `A `` (exactly `A`), with `Glob.` or `Lake.Glob.` in the place of the
+dot, in parentheses or not. `none` for each other term. -/
+def leanGlob? (e : Array Tok) : Option Pat :=
+  let e := if e.size ≥ 2 && (e[0]?.any (·.isSym "(")) && (e.back?.any (·.isSym ")")) then
+    e.extract 1 (e.size - 1) else e
+  match e.back? with
+  | some n =>
+    if n.kind != .name then none else
+    let name := unquote n.text
+    let ctor := (e.pop.map (·.text)).foldl (· ++ ·) ""
+    if ctor.isEmpty || [".one", "Glob.one", "Lake.Glob.one"].contains ctor then some (.one name)
+    else if [".submodules", "Glob.submodules", "Lake.Glob.submodules"].contains ctor then
+      some (.sub name false)
+    else if [".andSubmodules", "Glob.andSubmodules", "Lake.Glob.andSubmodules"].contains ctor then
+      some (.sub name true)
+    else none
+  | none => none
+
+/-- The patterns that the fields of a default library or executable `name` state (`roots`,
+`globs`, `root`), or its own name as a root module when it states none. `none` when a value is
+not a literal that this module reads, or when the target has a `srcDir` (its modules are then not
+below the root of the package). -/
+def targetPats? (name : String) (fields : Array (String × Array Tok)) : Option (Array Pat) :=
+  Id.run do
+  let mut pats? : Option (Array Pat) := none
+  for (f, v) in fields do
+    if f == "srcDir" then return none
+    else if f == "roots" then
+      let some es := arrayElems? v | return none
+      let mut ps := pats?.getD #[]
+      for e in es do
+        match e with
+        | #[n] => if n.kind == .name then ps := ps.push (.one (unquote n.text)) else return none
+        | _ => return none
+      pats? := some ps
+    else if f == "root" then
+      match v with
+      | #[n] =>
+        if n.kind == .name then pats? := some ((pats?.getD #[]).push (.one (unquote n.text)))
+        else return none
+      | _ => return none
+    else if f == "globs" then
+      let some es := arrayElems? v | return none
+      let mut ps := pats?.getD #[]
+      for e in es do
+        let some p := leanGlob? e | return none
+        ps := ps.push p
+      pats? := some ps
+  return some (pats?.getD #[.one name])
+
+/-- True if the token names the attribute that marks a default target. -/
+def isDefaultAttr (t : Tok) : Bool := t.isIdent "default_target" || t.isIdent "defaultTarget"
+
+/-- The default targets of a `lakefile.lean`, read from its tokens (`Ideil.Lang.LeanTokens`), so
+text in comments and in string literals changes nothing. A default target is a `lean_lib` or a
+`lean_exe` that follows `@[default_target]` at the start of a line, with `roots := #[…]`, `globs
+:= #[…]` and `root := …` in its `where` block or its structure instance.
+
+The result is `none` when the file cannot be read with confidence: the tokens cannot be told
+(`tokens?`), the layout of a declaration is not one of the forms above, the package has a
+`srcDir`, or no default library or executable was read.
+
+The result is not `complete` when the file can have default targets that were not read:
+
+* a default target of another kind (`target`, `extern_lib`), which can build each module;
+* a default library or executable that is not at the start of a line, or that follows `then`,
+  `else` or `in`, or that comes after the `then do` or `else do` of a `meta if`;
+* a default library or executable with a `srcDir`, or with a value that is not a literal;
+* `default_target` in another place (the command `attribute`);
+* a command that defines syntax or runs code (`generatingWords`, and each command that starts
+  with `#`). -/
+def parseLean (text : String) : Option Defaults := Id.run do
+  let some ts := tokens? text | return none
+  let mut pats := #[]
+  let mut found := false
+  let mut complete := true
+  let mut metaIf := false
+  let mut metaDo := false
+  let mut i := 0
+  -- each step moves on by one token or more
+  for _ in [0:ts.size] do
+    let some t := ts[i]? | break
+    let mut next := i + 1
+    if t.isSym "@[" && t.depth == 0 then
+      -- the attribute groups before one declaration
+      let mut j := i
+      let mut marked := false
+      for _ in [i:ts.size] do
+        unless ts[j]?.any fun u => u.isSym "@[" && u.depth == 0 do break
+        let mut k := j + 1
+        for _ in [k:ts.size] do
+          let u := ts[k]!
+          if u.depth == 0 then break
+          if isDefaultAttr u then
+            -- an attribute of its own: `@[default_target]`, `@[a, default_target]`
+            if u.depth == 1 && (ts[k - 1]!.isSym "@[" || ts[k - 1]!.isSym ",") &&
+                (ts[k + 1]?.any fun v => v.isSym "]" || v.isSym ",") then marked := true
+            else complete := false
+          k := k + 1
+        j := k + 1
+      if marked then
+        let conditional := metaDo || !(t.first && t.col == 0) ||
+          (i > 0 && ["then", "else", "do", "in"].contains ts[i - 1]!.text)
+        let kind := (ts[j]?.map (·.text)).getD ""
+        let name? := (ts[j + 1]?.filter fun u => u.kind == .ident && u.depth == 0).map (·.text)
+        match (ts[j]?.any fun u => u.kind == .ident && u.depth == 0 &&
+            (kind == "lean_lib" || kind == "lean_exe")), name? with
+        | true, some name =>
+          let some (fields, stop) := declFields? ts (j + 2) | return none
+          match (if conditional then none else targetPats? (unquote name) fields) with
+          | some ps =>
+            pats := pats ++ ps
+            found := true
+          | none => complete := false
+          next := stop
+        | _, _ =>
+          complete := false
+          next := j
+    else if isDefaultAttr t then complete := false
+    else if t.isSym "#" && t.depth == 0 && t.first then
+      -- a command that runs code (`#eval`), which can declare targets
+      complete := false
+    else if t.kind == .ident && t.depth == 0 then
+      if t.first && t.col == 0 && generatingWords.contains t.text then complete := false
+      if t.text == "meta" && (ts[i + 1]?.any (·.isIdent "if")) then metaIf := true
+      if metaIf && t.text == "do" && i > 0 && ["then", "else"].contains ts[i - 1]!.text then
+        -- the commands of a `meta if … then do`: where they end cannot be told
+        metaDo := true
+        complete := false
+      if t.text == "package" && t.first then
+        let some (fields, _) := declFields? ts (i + 2) | return none
+        if fields.any (·.1 == "srcDir") then return none
+    i := next
+  return if found then some { pats, complete } else none
+
+/-- The default targets of the lakefile of the workspace (`none`: not readable or not recognized).
+A `lakefile.toml` states all its default targets in one list, so its patterns are complete. -/
+def patterns? (ws : Workspace) : IO (Option Defaults) := do
   let text ← try Ideil.Rt.IO.readFile ws.lakefile catch _ => return none
-  return if ws.lakefile.extension == some "toml" then parseToml text else parseLean text
+  return if ws.lakefile.extension == some "toml" then
+    (parseToml text).map fun pats => { pats, complete := true }
+  else parseLean text
 
 /-- `A.B.C` → `<root>/A/B/C.lean`. -/
 def moduleFile (root : FilePath) (m : String) : FilePath :=
@@ -253,12 +465,14 @@ partial def closure (root : FilePath) (pats : Array Pat) (limit : Nat := 20000) 
       if !seen.contains i then todo := todo.push i
   return seen
 
-/-- `some true` if `lake build` in `ws` builds module `m`, and `some false` if not. That is, a
-pattern of a default target matches it, or the imports of the root package get to it from such a
-module (`closure`). The result is `none` when the default targets of the lakefile cannot be read. -/
+/-- `some true` if `lake build` in `ws` builds module `m`: a pattern of a default target matches
+it, or the imports of the root package get to it from such a module (`closure`). `some false` if
+not, which needs all the default targets (`Defaults.complete`). The result is `none` when the
+default targets of the lakefile cannot be read, or when `m` is not among the modules of those that
+were read and other default targets can exist. -/
 def inDefault? (ws : Workspace) (m : String) : IO (Option Bool) := do
-  let some pats ← patterns? ws | return none
-  if pats.any (·.matches m) then return some true
-  return some ((← closure ws.root pats).contains m)
+  let some d ← patterns? ws | return none
+  if d.pats.any (·.matches m) || (← closure ws.root d.pats).contains m then return some true
+  return if d.complete then some false else none
 
 end Ideil.Project.DefaultTarget

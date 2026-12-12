@@ -257,6 +257,32 @@ checks_stamp() {
     find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1
 }
+# audit_folder PL: succeeds when the built pilean-audit of PL says that it reads PILean's library
+# from PL's own build folder. The program fixes that folder when its module of sources is compiled
+# (PILean.Trust.AuditSources), and prints it before it reads its arguments.
+audit_folder() {
+  local here; here="$(cd "$1" && pwd -P)/.lake/build/lib/lean"
+  env -i HOME="$HOME" PATH=/usr/bin:/bin "$1/.lake/build/bin/pilean-audit" 2>/dev/null |
+    grep -qxF "pilean: the library built in \"$here\""
+}
+# audit_here PL: builds pilean-audit in PL (the root's PILean package folder) and makes sure that
+# it is built for this folder. A build folder that was copied from another checkout (a worktree's
+# clone, the tree of a release's sandboxed step) holds an audit that reads PILean's library and
+# sources in that other checkout, and Lake finds nothing to build, as the sources are the same:
+# then the compiled files of the module that holds the folder are removed, and Lake builds the
+# module and the program again in this folder. Fails when the audit is not this folder's after that.
+audit_here() {
+  local pl="$1"
+  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  audit_folder "$pl" && return 0
+  echo "   pilean-audit was built in another folder: building it again in $pl"
+  find "$pl/.lake/build/lib/lean/PILean/Trust" "$pl/.lake/build/ir/PILean/Trust" -maxdepth 1 -type f \
+    -name 'AuditSources.*' -delete 2>/dev/null
+  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  audit_folder "$pl" || { echo "   FAIL: pilean-audit in $pl does not read PILean's library from its own build folder"; return 1; }
+}
 # figure_audit SITE: runs PILean's audit (pilean-audit of the PILean that the root pins, built in
 # .lake/packages/pilean) on the manual's figures: the standings that it establishes again from the
 # compiled files must be those of the site's manifest of figures and of every file that it lists
@@ -268,15 +294,17 @@ checks_stamp() {
 # "Establish a label yourself" asks a reader to run (`figure-audit.sh prepare` prepares that one).
 # It is started from an empty environment (`env -i`), as the audit refuses Lake's and Lean's
 # variables, on a copy of the site's figures folder, as it refuses a manifest in a home folder
-# other than its own (this script runs under a scratch home).
+# other than its own (this script runs under a scratch home). Its scratch folder is made in the
+# caller's temporary folder (TMPDIR), so a build that may write only its own tree (a release's
+# sandboxed step) gives it one inside that tree.
 figure_audit() {
   local site="$1" pl=.lake/packages/pilean man out mods out_file l st=0
   local -a args=()
   man="$site/-verso-data/pilean-figures/manifest.json"
   [ -s "$man" ] || { echo "   FAIL: no manifest of figures ($man)"; return 1; }
-  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
-    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
-  out="$(mktemp -d /tmp/ideil-figure-audit.XXXXXX)"; out="$(cd "$out" && pwd -P)"
+  audit_here "$pl" || return 1
+  out="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-figure-audit.XXXXXX)" && out="$(cd "$out" && pwd -P)" && [ -n "$out" ] ||
+    { echo "   FAIL: no scratch folder for the audit in ${TMPDIR:-/tmp}"; return 1; }
   while IFS= read -r l; do args+=(--lib "$l"); done < <(bash scripts/figure-audit.sh folders "$out/copies")
   [ "${#args[@]}" -gt 0 ] || { echo "   FAIL: no compiled files to audit (scripts/figure-audit.sh folders)"; return 1; }
   mods="$(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$man")"
