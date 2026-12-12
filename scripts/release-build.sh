@@ -273,16 +273,14 @@ seal_line() { /usr/bin/awk -v k="$1" -v f="$2" '$1 == k && $3 == f { print $2 }'
 
 # pa_run NAME SCRIPT: one step of phase A: SCRIPT run by /bin/bash in phase A's work tree under the
 # sandbox, with a clean environment (HOME, TMPDIR and the output folder in phase A's tree, the
-# phase's token; xcrun_nocache, so that the system's tool shims do not try to write their lookup
-# cache into the account's temporary folder, which the sandbox denies), its output in the step's
-# log; the log's tail shown (prefixed) on a failure.
+# phase's token), its output in the step's log; the log's tail shown (prefixed) on a failure.
 pa_run() {
   local name="$1" script="$2" rc t
   t=$(/bin/date +%s)
   echo "-- phase A: $name"
   (cd "$work" && rl_sandboxed "$here/phase-a.sb" "$A" "$pa_builds" "$pa_reads" "$sealroot" "$tc" "$C" "$here" -- \
     /usr/bin/env -i HOME="$A/home" CFFIXED_USER_HOME="$A/home" TMPDIR="$A/tmp/" \
-      PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C IDEIL_REAL_HOME="$IDEIL_REAL_HOME" xcrun_nocache=1 \
+      PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C IDEIL_REAL_HOME="$IDEIL_REAL_HOME" \
       ELAN_HOME="$IDEIL_REAL_HOME/.elan" LEAN_NUM_THREADS="$LEAN_NUM_THREADS" GIT_ALLOW_PROTOCOL=file \
       GIT_NO_LAZY_FETCH=1 IDEIL_PHASE_A="$token" OUT="$A/out" VERSION="$version" \
       IDEIL_BOOKS_DIR="$books_dir" IDEIL_GENERATOR_SOURCES="$gensrc" \

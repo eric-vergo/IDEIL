@@ -228,7 +228,8 @@ figure_audit() {
     [ -s "$out/record.txt" ] || { echo "   FAIL: no record of the audit ($rec)"; return 1; }
     if [ "$(manifest_lines "$man")" != "$(cat "$out/record.txt")" ]; then
       echo "   FAIL: the figures of the site's manifest are not those of $rec (< the record, > the manifest):"
-      diff "$out/record.txt" <(manifest_lines "$man") | grep '^[<>]' | head -12 | sed 's/^/     /'; return 1
+      manifest_lines "$man" >"$out/manifest.txt"
+      diff "$out/record.txt" "$out/manifest.txt" | grep '^[<>]' | head -12 | sed 's/^/     /'; return 1
     fi
     shown_figures "$site" "$out/record.txt" "the record $rec" || return 1
     echo "   figures of the manifest: $(grep -c . "$out/record.txt"), each with the label that $rec records"

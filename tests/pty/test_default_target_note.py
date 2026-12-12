@@ -84,9 +84,11 @@ class DefaultTargetNoteTest(unittest.TestCase):
     def message(self, lakefile, name, toml=False):
         """The app's "imports not built" text for the file `name` of the project with `lakefile`
         (a `lakefile.toml` when `toml`)."""
-        for old in ("lakefile.lean", "lakefile.toml"):
+        # nothing of an earlier lakefile of this folder is left: the file, and what Lake kept of it
+        for old in ("lakefile.lean", "lakefile.toml", "lake-manifest.json"):
             if os.path.exists(os.path.join(self.ws, old)):
                 os.remove(os.path.join(self.ws, old))
+        shutil.rmtree(os.path.join(self.ws, ".lake"), ignore_errors=True)
         with open(os.path.join(self.ws, "lakefile.toml" if toml else "lakefile.lean"), "w") as f:
             f.write(lakefile)
         self.app = App([os.path.join(self.ws, name)], cols=150, rows=30,
