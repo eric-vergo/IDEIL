@@ -27,8 +27,7 @@ sequence whose numbers miss a bound is measured up to twice more:
 * scrolling: Page Down, then Page Up;
 * a paste and its undo: 10,000 lines pasted in the middle of the file, then Undo.
 
-Each pair leaves the text as it was, so every frame edits a file of the same size. The states: the
-text after each sequence is the text before it.
+Each pair leaves the text as it was, so every frame edits a file of the same size.
 
 `bulk` (in the same timing unit) measures the operations whose work is the whole text, where a
 frame bound does not apply:
@@ -44,6 +43,11 @@ that: the factor 4 is the allowance that the timing units give the machine (`Lar
 a step that is quadratic in the line count takes 100 × the linear time, 25 × the bound. A frame
 of an edit is bounded differently (4 × the small file's frame plus 4 copies of the line array),
 because its work outside the one array copy must not grow with the file at all.
+
+`run` has the states, which measure nothing, so they count under any load of the machine. On
+both files: the text after each sequence is the text before it; Replace All changes every line and
+its Undo gives the text back; the CRLF text of the buffer has one `\r\n` for each line, and its
+buffer has the lines again.
 
 The search in a file of 500,001 lines is `LeanTests/FindLarge.lean`'s; far jumps are
 `LeanTests/FarJump.lean`'s.
@@ -79,7 +83,7 @@ def sequences : List Sequence :=
 
 /-- `reps` runs of the keys of `q` on `s`, 60 ms apart on the state's clock: each frame's phases,
 and whether the text after the runs is the text before them. -/
-def run (s : State) (q : Sequence) (reps : Nat) : IO (Array Phases × Bool) := do
+def frames (s : State) (q : Sequence) (reps : Nat) : IO (Array Phases × Bool) := do
   let mut st := s
   let mut out := #[]
   let mut now := s.nowMs + 1000
@@ -100,18 +104,16 @@ def copyTime (lines : Array String) : IO LeanTests.Support.Span :=
 
 /-- The frames of `q` in the large file `big` against those in the small file `small`,
 interleaved: the median frame at most 4 × the small file's plus 4 × one copy of the large file's
-line array (`copyTime`), and the text kept. -/
+line array (`copyTime`). -/
 def measure (q : Sequence) (small big : State) : IO LeanTests.Support.Measured := do
-  let (a, okA) ← run small q 6
+  let (a, _) ← frames small q 6
   let r ← copyTime big.buf.lines
-  let (b, okB) ← run big q 10
-  let (c, okC) ← run small q 6
+  let (b, _) ← frames big q 10
+  let (c, _) ← frames small q 6
   let sm := a ++ c
   return { bounds := #[(s!"large file edits: a frame of {q.name} in 500,001 lines of 70 \
              characters at most 4 × one in 5,001 lines and 4 copies of its line array",
              median (b.map Phases.total), 4 * median (sm.map Phases.total) + 4 * r)]
-           states := #[(s!"large file edits: {q.name} leaves the text as it was",
-             okA && okB && okC)]
            detail := note!"{report "500,001 lines" b}; {report "5,001 lines" sm}; one copy of \
              the line array {r.usText} µs" }
 
@@ -164,12 +166,12 @@ def textRuns (s : State) (reps : Nat) :
 `small` (interleaved): each at most 4 × 100 × its time in the small file, which has a hundredth of
 the lines (see the module doc). -/
 def bulk (small big : State) : IO LeanTests.Support.Measured := do
-  let (r1, u1, ok1) ← replaceRuns small 5
-  let (e1, d1, ok2) ← textRuns small 5
-  let (rb, ub, ok3) ← replaceRuns big 3
-  let (eb, db, ok4) ← textRuns big 3
-  let (r2, u2, ok5) ← replaceRuns small 5
-  let (e2, d2, ok6) ← textRuns small 5
+  let (r1, u1, _) ← replaceRuns small 5
+  let (e1, d1, _) ← textRuns small 5
+  let (rb, ub, _) ← replaceRuns big 3
+  let (eb, db, _) ← textRuns big 3
+  let (r2, u2, _) ← replaceRuns small 5
+  let (e2, d2, _) ← textRuns small 5
   let sm (a b : LeanTests.Support.Span) := median #[a, b]
   let row (what : String) (big small : LeanTests.Support.Span) :=
     (s!"large file edits: {what} in 500,001 lines at most 4 × 100 × its time in 5,001 lines",
@@ -178,18 +180,35 @@ def bulk (small big : State) : IO LeanTests.Support.Measured := do
              row "the Undo of that Replace All" ub (sm u1 u2),
              row "the file text with CRLF line ends (encode)" eb (sm e1 e2),
              row "the buffer of that text (decode)" db (sm d1 d2)]
-           states := #[("large file edits: Replace All changes every line, its Undo gives the \
-               text back, and the CRLF text is the buffer's lines",
-             ok1 && ok2 && ok3 && ok4 && ok5 && ok6)]
            detail := note!"500,001 lines: Replace All {rb.msText} ms, its Undo {ub.msText} ms, \
              encode {eb.msText} ms, decode {db.msText} ms; 5,001 lines: Replace All \
              {(sm r1 r2).usText} µs, its Undo {(sm u1 u2).usText} µs, encode {(sm e1 e2).usText} \
              µs, decode {(sm d1 d2).usText} µs" }
 
+/-- The small file and the large file of the checks, each with the caret in its middle. -/
+def files (_ : Unit) : State × State :=
+  let (small, big) := (bigState 5001 (wideLines 5001), bigState 500001 (wideLines 500001))
+  (at' small ⟨2500, 10⟩, at' big ⟨250000, 10⟩)
+
+/-- The states (see the module doc). They measure nothing, so no load of the machine makes them
+not comparable. -/
+def run (check : Check) : IO Unit := do
+  let (sp, bp) := files ()
+  for q in sequences do
+    let (_, okA) ← frames sp q 1
+    let (_, okB) ← frames bp q 1
+    check s!"large file edits: {q.name} leaves the text as it was" (okA && okB)
+      s!"5,001 lines {okA}, 500,001 lines {okB}"
+  let (_, _, ok1) ← replaceRuns sp 1
+  let (_, _, ok2) ← textRuns sp 1
+  let (_, _, ok3) ← replaceRuns bp 1
+  let (_, _, ok4) ← textRuns bp 1
+  check "large file edits: Replace All changes every line, its Undo gives the text back, and the \
+      CRLF text is the buffer's lines" (ok1 && ok2 && ok3 && ok4) s!"{ok1} {ok2} {ok3} {ok4}"
+
 /-- The timing unit (see the module doc). -/
 def timing (check : Check) : IO Unit := do
-  let (small, big) := (bigState 5001 (wideLines 5001), bigState 500001 (wideLines 500001))
-  let (sp, bp) := (at' small ⟨2500, 10⟩, at' big ⟨250000, 10⟩)
+  let (sp, bp) := files ()
   for q in sequences do
     let r ← LeanTests.Support.measureTries 3 (measure q sp bp)
     say note!"large file edits, {q.name}: {r.detail}"

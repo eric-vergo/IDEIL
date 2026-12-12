@@ -273,6 +273,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PixelChromeBase.run ck  -- pixel chrome foundation (LeanTests/PixelChromeBase.lean)
   PixelChromeBase.timing ck
   TabMarkCost.timing ck  -- a timing unit: the marks of a 20-tab window read no text
+  HiddenTabsPublish.run ck  -- the rows of hidden tabs and the engines' index: the states
   HiddenTabsPublish.timing ck  -- a timing unit: the rows of 40,000 hidden tabs, the engines' index
   PixelChrome.run ck  -- the chrome rebuild (LeanTests/PixelChrome.lean)
   VisualPolish.run ck
@@ -317,6 +318,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
   FarJump.timingWithKeys ck
   -- a timing unit: line breaks, undo and scrolling in 500,001 lines of 70 characters
+  LargeFileEdits.run ck  -- the states: each sequence and each whole-text operation keeps the text
   LargeFileEdits.timing ck
   -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
   LargeFileChrome.run ck

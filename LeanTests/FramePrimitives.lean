@@ -20,7 +20,8 @@ stub backend whose chrome, tiles and cursor go into a `Lower.Store` (`Lower.with
 * clip balance: the frames of real states (two windows and every scene of `Ideil.UI.Scene`, the
   states of the frame guards) and stored ops with stray clips and unclips, every list within the
   clips that the C side keeps (`IdeilGui.clipKept`); chrome that nests ten clips draws each op in
-  the clip that it asked for, by a model of the C side's stack (`CStack`);
+  the clip that it asked for, by a model of the C side's stack (`CStack`), also when a clip deeper
+  than the C side keeps reaches out of the clip before it;
 * the encoding: the bytes decode to the frame's primitives (`IdeilGui.decode`);
 * the cache: a frame whose ops did not change is not lowered again, and gives the same bytes; a
   new generation of the caches' view lowers it again;
@@ -165,6 +166,36 @@ def nested (n : Nat) : Array PxOp × Array (Option (List Float32)) := Id.run do
     want := want.push (if k + 1 < n then some (box (n - 2 - k)) else none)
   return (ops, want)
 
+/-- Chrome that opens the clips `boxes` (`[x, y, w, h]` in points), each inside the clips before
+it, and closes them again, with a fill after each clip and after each unclip: the ops, and the clip
+that each fill asks for, which is the meet of every clip in force (`meetF`). A box need not be
+inside the box before it. -/
+def clipped (boxes : List (List Nat)) : Array PxOp × Array (Option (List Float32)) := Id.run do
+  let fill : PxOp := .fill 0 0 20000 20000 0 0xFF
+  let inForce (open_ : List (List Nat)) : Option (List Float32) :=
+    match open_.map (·.map Nat.toFloat32) with
+    | [] => none
+    | b :: rest => some (rest.foldl meetF b)
+  let mut ops : Array PxOp := #[]
+  let mut want : Array (Option (List Float32)) := #[]
+  let mut open_ : List (List Nat) := []
+  for b in boxes do
+    if let [x, y, w, h] := b then
+      ops := ops ++ #[.clip x y w h, fill]
+      open_ := b :: open_
+      want := want.push (inForce open_)
+  for _ in boxes do
+    ops := ops ++ #[.unclip, fill]
+    open_ := open_.tail
+    want := want.push (inForce open_)
+  return (ops, want)
+
+/-- Eight nested clips, the most that the C side keeps, then two deeper clips that each reach out
+of the clip before: the ninth to the right of the eighth, the tenth above and below the ninth. -/
+def reachingOut : List (List Nat) :=
+  (List.range 8).map (fun k => [100 * k, 100 * k, 10000 - 200 * k, 10000 - 200 * k]) ++
+    [[800, 800, 9000, 300], [0, 850, 20000, 100]]
+
 /-- Checks of the clip balance. -/
 def clips (check : Check) : IO Unit := do
   let stray : Array PxOp := #[.unclip, .clip 0 0 10 10, .clip 1 1 5 5, .fill 0 0 1 1 0 0,
@@ -200,6 +231,17 @@ def clips (check : Check) : IO Unit := do
     (decide (balanced o.toList)) s!"{depthAfter 0 o.toList}"
   check "deep clips: each fill is drawn in the clip that it asked for, on the C side's stack"
     (clipsAtRects o == want) s!"{clipsAtRects o}"
+  -- two clips deeper than the C side keeps, each reaching out of the clip before it: a fill in
+  -- them is drawn in the meet of the clips, not in the deep clip alone
+  let (ops, want) := clipped reachingOut
+  let (_, o) := lowerChrome geom1x 0 {} ops
+  check "deep clips: a deep clip that reaches out of the clip before it draws in their meet"
+    (decide (balanced o.toList) && clipsAtRects o == want &&
+      want[8]? == some (some [800, 800, 8500, 300]) &&
+      want[9]? == some (some [800, 850, 8500, 100]) &&
+      want[10]? == some (some [800, 800, 8500, 300]) &&
+      want[11]? == some (some [700, 700, 8600, 8600]))
+    s!"{clipsAtRects o} against {want}"
   -- the decorations: a box with its top corners only pushes a clip and pops it
   let ds : Array DecoOp := #[⟨2, 1, 1, 10, 5, 4, 0xFF, 2⟩, ⟨0, 2, 0, 8, 1, 0, 0xFF, 1⟩]
   let dp := lowerDecos geom2x ds
