@@ -39,11 +39,13 @@ A document has one end-of-line sequence, LF or CRLF, as in VS Code (`Ideil.Core.
    * Each buffer of at most three lines over `a` and `\r`, with each final newline and sequence
      (`Document.encode`, `Document.saved`): the mark after a save is set exactly when Lean reads
      the written text as a different text than the engine gets.
-   * Each sequence of at most four operations (a typed character, a line break, Undo, Redo, LF,
-     CRLF, a paste with a `\r`, an edit that puts a `\r` at the end of a line, Save) on a tab of
-     an LF file, a CRLF file and a file with a lone `\r`, and of at most three operations on a tab
-     of six other file texts, through the reducer:
-     after each operation, a tab that is not dirty holds the text Lean reads from its file.
+   * Each sequence of operations (a typed character, a line break, Undo, Redo, LF, CRLF, a paste
+     with a `\r`, an edit that puts a `\r` at the end of a line, Save) through the reducer: at
+     most five on a tab of a CRLF file, at most four on a tab of an LF file and of a file with a
+     lone `\r`, and at most three on a tab of six other file texts. After each operation, a tab
+     that is not dirty holds the text Lean reads from its file. One sequence of five on the CRLF
+     file is also a check of its own: a `\r` put at a line end, Save, Undo, LF, CRLF leaves the
+     lines and the sequence of the file as saved, and the tab still has a change to save.
    * Files on disk: a file with a lone `\r` loads with a change to save and keeps its bytes and
      its time; its save writes the line end; a CRLF document one of whose lines ends in `\r` keeps
      a change to save after its save, and says why.
@@ -170,11 +172,9 @@ def textsOf (cs : List Char) : Nat → List String
 def leanOf (b : Buffer) (finalNewline : Bool) : String :=
   (EngineBridge.textOf b finalNewline).crlfToLf
 
-set_option compiler.extract_closed false in
 /-- 4a. Every short file text: one implementation, VS Code's buffer, and the mark exactly when
-Lean reads another text. The value is the first texts that fail each check. It is a function, and
-the compiler keeps its body in it, so the work runs in the check and not when the test program
-starts. -/
+Lean reads another text. The value is the first texts that fail each check. It takes `()`, so the
+program computes it in the check that uses it and not when it starts. -/
 def decodeFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
   for n in List.range 10 do
@@ -198,9 +198,8 @@ def decodeFaults (_ : Unit) : Array String := Id.run do
         if bad.size < 5 then bad := bad.push s!"{repr raw}: {why}"
   return bad
 
-set_option compiler.extract_closed false in
-/-- 4b. Every small buffer, final newline and sequence: the mark after a save is exact (a
-function, as `decodeFaults` is). -/
+/-- 4b. Every small buffer, final newline and sequence: the mark after a save is exact. It takes
+`()`, so the program computes it in the check that uses it and not when it starts. -/
 def encodeFaults (_ : Unit) : Array String := Id.run do
   let lines := ["", "a", "\r", "a\r", "\ra", "\r\r"]
   let mut bad := #[]
@@ -276,19 +275,19 @@ def walkFrom (raw : String) : Nat → State → String → List Op → Array Str
 def plain (raw : String) : State :=
   let x := Document.decode raw
   State.ofDoc ({ buf := x.buf, doc := x.doc "/tmp/ideil-line-endings/sample.lean" "sample.lean" } :
-    EditorDoc).withLang 80 24
+    EditorDoc).asLoaded.withLang 80 24
 
-set_option compiler.extract_closed false in
-/-- 4c. Every sequence of at most four operations on a tab of an LF file, a CRLF file and a file
-with a lone `\r`, and of at most three on a tab of each other file text (`walkFrom`; a function,
-as `decodeFaults` is). -/
+/-- 4c. Every sequence of at most five operations on a tab of a CRLF file, of at most four on a
+tab of an LF file and of a file with a lone `\r`, and of at most three on a tab of each other file
+text (`walkFrom`). It takes `()`, so the program computes it in the check that uses it and not when
+it starts. -/
 def walkFaults (_ : Unit) : Array String :=
-  let deep := ["a\nb\n", "a\r\nb\r\n", "a\rb\n"].foldl (init := #[]) fun bad raw =>
+  let deep := walkFrom "a\r\nb\r\n" 5 (plain "a\r\nb\r\n") "a\r\nb\r\n" [] #[]
+  let deep := ["a\nb\n", "a\rb\n"].foldl (init := deep) fun bad raw =>
     walkFrom raw 4 (plain raw) raw [] bad
   ["a\r\nb\n", "a\r\r\n", "a\n\r", "a\r", "a", ""].foldl (init := deep) fun bad raw =>
     walkFrom raw 3 (plain raw) raw [] bad
 
-set_option compiler.extract_closed false in
 /-- 4. What Lean reads. -/
 def leanReading (check : Check) : IO Unit := do
   let bad := decodeFaults ()
@@ -299,8 +298,20 @@ def leanReading (check : Check) : IO Unit := do
   check "lean reading: each small buffer saved with each sequence: the mark is exact"
     bad.isEmpty s!"{bad}"
   let bad := walkFaults ()
-  check "lean reading: after each of at most four operations, a tab that is not dirty holds the \
-      text Lean reads from its file" bad.isEmpty s!"{bad}"
+  check "lean reading: after each of at most four operations (five on a CRLF file), a tab that \
+      is not dirty holds the text Lean reads from its file" bad.isEmpty s!"{bad}"
+  -- the five operations on a CRLF file after which only the mark of the saved text keeps the tab
+  -- unsaved: a `\r` put at a line end, a save (Lean reads `\r\r\n` as `\r` and a line end), an
+  -- undo, then LF and CRLF chosen. The lines are the saved lines and the sequence is that of the
+  -- file, but the file holds the `\r`
+  let (s5, disk5) := [Op.crEnd, .save, .undo, .lf, .crlf].foldl
+    (init := (plain "a\r\nb\r\n", "a\r\nb\r\n")) fun (s, disk) op => op.apply s disk
+  check "lean reading: a CRLF file saved with a carriage return at a line end, then Undo, LF and \
+      CRLF: the tab still has a change to save"
+    (s5.doc.dirty && s5.doc.leanDiffers && s5.doc.crlf && s5.doc.savedCrlf &&
+      s5.buf.lines == #["a", "b"] && disk5 == "a\r\r\nb\r\n" &&
+      leanOf s5.buf s5.doc.finalNewline != disk5.crlfToLf)
+    s!"{s5.doc.dirty} {s5.doc.leanDiffers} {s5.buf.lines} {repr disk5}"
   -- files on disk
   LeanTests.Support.withRtTempDir fun dir => do
     let p := dir / "cr.lean"

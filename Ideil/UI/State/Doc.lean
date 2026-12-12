@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Document
+import Ideil.Core.LineDiff
 import Ideil.Core.Invisible
 import Ideil.Core.Undo
 import Ideil.Edit.Abbrev
@@ -212,8 +213,12 @@ structure EditorDoc where
   audit : Option (Nat × Array UIAuditDecl) := none
   /-- True if the last audit answer came from a fully elaborated file. -/
   auditReady : Bool := true
-  /-- The buffer lines as last loaded or saved, recorded by the first edit (or undo) after a clean
-  state. An edit, undo or redo that comes back to them clears `dirty`. -/
+  /-- The buffer lines as last loaded or saved. The first edit (or undo) after a clean state
+  records them, and a load or a save that leaves the document with a change to save records them
+  at once (`EditorDoc.asLoaded`). An edit, undo or redo that comes back to them clears `dirty`,
+  unless the document has another change to save (`Document.unsaved`). The value is `none` when
+  they are not known: the document is clean, or the buffer is the only copy of its text (the file
+  is gone, or cannot be read). -/
   savedLines : Option (Array String) := none
   /-- The `git diff -U0 HEAD` hunks of the file as last saved. The value `none` means not known yet.
   It is stale when the buffer is dirty, and it is computed again after a save. -/
@@ -378,6 +383,30 @@ def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : U
     else if !x.unjudged.isEmpty then .notJudged
     else if !x.constants.isEmpty then .verified
     else .notRun
+
+/-- `d` as a tab whose buffer is the text of its file as the editor shows it: after a load, a
+reload or a save. The lines of the buffer are recorded as the saved lines when the document has a
+change to save all the same (Lean reads the file as a different text, `Document.leanDiffers`), so
+that a later edit is compared with them (`State.dirtyAfter`, `EditorDoc.holdsChange`). A clean
+document records them at its first edit. -/
+def EditorDoc.asLoaded (d : EditorDoc) : EditorDoc :=
+  { d with savedLines := if d.doc.dirty then some d.buf.lines else none }
+
+/-- True if `d` holds a change of the user or of a recovery copy, which its file does not hold:
+its lines are not the saved lines, or its end-of-line sequence is not that of its file. A
+document that is unsaved only because Lean reads its file as a different text
+(`Document.leanDiffers`) holds no such change: its buffer is the text of its file as the editor
+shows it. Saved lines that are not known count as a change, as does a document that is unsaved for
+any other reason.
+
+Recovery uses this function: only a tab that holds a change gets a copy, and only such a tab
+refuses the copy of an earlier session (`State.restoreTab`). The lines are compared only for a
+document with `leanDiffers`, and only when they are not the same array (`sameLines`). -/
+def EditorDoc.holdsChange (d : EditorDoc) : Bool :=
+  d.doc.dirty && (!d.doc.leanDiffers || d.doc.crlf != d.doc.savedCrlf ||
+    match d.savedLines with
+    | some sv => !Ideil.Core.sameLines sv d.buf.lines
+    | none => true)
 
 /-- True if the tab has no file behind it. This is the `untitled-N.lean` of File > New File
 (`untitled`). It can also be the placeholder `untitled.lean` left when the last tab closes (the

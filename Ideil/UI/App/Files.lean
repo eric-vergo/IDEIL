@@ -580,11 +580,19 @@ and writable, and it is not a File ▸ New File tab that is still empty (it hold
 def unsavedDoc (d : EditorDoc) : Bool :=
   d.doc.dirty && !d.readOnly && !(d.isUntitled && d.buf.lines == #[""])
 
+/-- True if tab `d` holds text that a recovery copy must keep: it is unsaved (`unsavedDoc`), and it
+holds a change that its file does not hold (`EditorDoc.holdsChange`). A tab that is unsaved only
+because Lean reads its file as a different text gets no copy and is no item of a quit that keeps
+the copies: its buffer is the text of its file, so a copy would keep nothing, and at the next start
+it would stand where a copy with an edit of an earlier session is looked for. -/
+def copyDoc (d : EditorDoc) : Bool := unsavedDoc d && d.holdsChange
+
 /-- The copies that the unsaved buffers of `st` must have now (module doc), and the unsaved tabs
 that get none. The copies are for these buffers:
 
-* each unsaved text tab of the two editor groups that was loaded, if its path or name can name a
-  copy. A copy of a file is by its path, and a copy of an untitled tab is by its name;
+* each unsaved text tab of the two editor groups that was loaded and holds a change (`copyDoc`),
+  if its path or name can name a copy. A copy of a file is by its path, and a copy of an untitled
+  tab is by its name;
 * the input line of the scratchpad, when it is not empty and is not code that a page put there
   (`ScratchState.fromPage`).
 
@@ -600,7 +608,7 @@ def copyPlan (st : State) : IO CopyPlan := do
   for (group, docs) in groups do
     for h : index in [0:docs.size] do
       let d := docs[index]
-      unless unsavedDoc d do continue
+      unless copyDoc d do continue
       let name := st.labelIn labels d
       let item := some (QuitRule.Item.tab (st.quitKey d))
       if d.kind != .text then

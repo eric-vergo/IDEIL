@@ -201,9 +201,12 @@ namespace State
 /-- The message for an edit on a read-only tab. -/
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
-/-- `dirty` and `savedLines` after the buffer of `d` becomes `b`. The document is dirty when its
-lines differ from the saved lines, or it has one of the other changes to save of
-`Document.unsaved` (its end-of-line sequence, a file that Lean reads as a different text).
+/-- `dirty` and `savedLines` after the buffer of `d` becomes `b` and its end-of-line sequence
+becomes `crlf` (by default, the sequence stays). The document is dirty when its lines differ from
+the saved lines, or it has one of the other changes to save of `Document.unsaved` (an end-of-line
+sequence that is not that of its file, a file that Lean reads as a different text). This is the one
+function that tells if a tab has a change to save after a change of its text or of its sequence:
+an edit, an undo, a redo and Change End of Line Sequence (`RunEol.withEol`) use it.
 
 The current lines of a clean document are its saved text. They are recorded here, so the load and
 save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
@@ -212,17 +215,18 @@ the recovery copy of a tab that is clean again on its next `syncRecovery` (`App.
 
 With `diff?`, the change from `d.buf` to `b`, the changed lines are compared with the saved lines
 first. The usual edit is different from the saved text there, and then no other line is compared. -/
-def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none) :
-    Bool × Option (Array String) :=
+def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none)
+    (crlf : Bool := d.doc.crlf) : Bool × Option (Array String) :=
   let saved := if d.doc.dirty then d.savedLines else some d.buf.lines
   let differs := match saved, diff? with
     | some sv, some df =>
       sv.size != b.lines.size ||
         (List.range (b.lines.size - min b.lines.size (df.pre + df.suf))).any (fun i =>
           sv[df.pre + i]! != b.lines[df.pre + i]!) ||
-        sv != b.lines
-    | _, _ => saved != some b.lines
-  (d.doc.unsaved differs, saved)
+        !sameLines sv b.lines
+    | some sv, none => !sameLines sv b.lines
+    | none, _ => true
+  ({ d.doc with crlf }.unsaved differs, saved)
 
 /-- Applies an edit:
 
@@ -1130,7 +1134,9 @@ def markSaved (s : State) (doc : Document) : State :=
   -- the Comparator's kept answers of other files may name what this file defined: they describe
   -- an earlier state of the project, so the next audit asks again (an answer still awaited stays)
   let s := { s with auditCache := s.auditCache.filter fun e => !e.ready || e.path == doc.path }
-  let s := { (s.setDoc doc).setOverwriteArmed false with
+  -- the saved lines are those of the buffer, also when the document still has a change to save
+  let s := (s.setDoc doc).modifyDoc (·.asLoaded)
+  let s := { s.setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" ++
       (if doc.leanDiffers then "; " ++ crLineMessage s.cur.tabName else "") }
   -- saving lakefile / manifest / toolchain changes the engine's search path

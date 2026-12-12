@@ -130,9 +130,9 @@ def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
   { t with doc := { doc with displayName := d.doc.displayName }, undo := {},
            anchor := none, scrollLine := min d.scrollLine (b.lineCount - min b.lineCount 1),
            scrollSub := if d.scrollLine + 1 < b.lineCount then d.scrollSub else 0,
-           savedLines := none, overwriteArmed := false, conflictFound := none,
+           overwriteArmed := false, conflictFound := none,
            diskNoticed := none, reloadFailed := none,
-           gitHunks := none, abbrev? := none, declFresh := none }
+           gitHunks := none, abbrev? := none, declFresh := none }.asLoaded
 
 /-! ### File ▸ New File -/
 

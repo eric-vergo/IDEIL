@@ -242,7 +242,8 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures); only where
     -- there is a handler (the terminal), so the GUI never serializes the buffer for it
     if sh.st.dirty && !(← recoveryOff) then
-      unless sh.st.readOnly || sh.st.cur.isUntitled || !pf.keepsCrashText do
+      unless sh.st.readOnly || sh.st.cur.isUntitled || !pf.keepsCrashText ||
+          !sh.st.cur.holdsChange do
         if let some rp ← Ideil.Project.Recovery.path? sh.st.doc.path then
           -- the handler only opens the file: its directory must be there already
           try
