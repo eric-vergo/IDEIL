@@ -51,8 +51,9 @@ def caseOf (c : Char) : Bool × Bool :=
   (({ text := c.toString } : SearchQuery).caseOn,
    ({ text := c.toString, regex := true } : SearchQuery).caseOn)
 
-/-- The number of characters the fold changes that are lowercase (`CaseFold.foldsLowercase`). -/
-def lowerCount : Nat := Id.run do
+/-- The number of characters the fold changes that are lowercase (`CaseFold.foldsLowercase`).
+It takes `()`, so the program computes it in the check that uses it and not when it starts. -/
+def lowerCount (_ : Unit) : Nat := Id.run do
   let mut n := 0
   for v in [0:0x110000] do
     if v ≥ 0xD800 && v ≤ 0xDFFF then continue
@@ -62,6 +63,7 @@ def lowerCount : Nat := Id.run do
 
 /-- 1. The rule over every character. -/
 def ruleChecks (check : Check) : IO Unit := do
+  let lowerCount := lowerCount ()
   let mut capitals := 0
   let mut bad : Array Nat := #[]
   for v in [0:0x110000] do

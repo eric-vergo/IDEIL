@@ -397,8 +397,9 @@ def glyphsWhole (t : String) : Bool :=
 
 /-- The labels of many generated families of names (`genName`): distinct names always get
 distinct labels, each at most `labelMax` display columns, none with a split glyph. The first
-failure, if any. -/
-def labelProperty : Option String := Id.run do
+failure, if any. It takes `()`, so the program
+computes it in the check that uses it and not when it starts. -/
+def labelProperty (_ : Unit) : Option String := Id.run do
   for seed in [0:400] do
     let names := ((List.range (2 + seed % 5)).map (genName seed)).toArray
     let ls := labels names
@@ -443,7 +444,7 @@ def labelEdgeChecks (check : Check) : IO Unit := do
       ((sc.splitOn "…")[0]!).endsWith "e\u0301") s!"{sc}"
   check "labels: a name that holds … keeps its own"
     (labels #["/w/a…b.lean", "/v/a…b.lean"] == #["w/a…b.lean", "v/a…b.lean"]) ""
-  let prop := labelProperty
+  let prop := labelProperty ()
   check "labels: distinct names always get distinct labels, each within its columns, no glyph \
     split (generated families of names)" prop.isNone (prop.getD "")
   -- a terminal too narrow for the buttons
@@ -522,8 +523,9 @@ def apartFamilies : Array (Array String) := Id.run do
 (`apartFamilies`), at every terminal width from 8 columns (the narrowest box `Dialog.draw` draws)
 to 80 (past the widest box a list needs), with rows for the whole list and with 9 rows (a list that
 scrolls): no two rows of the list are drawn alike, and when the dialog is not too small, every row
-of the list that the box shows is drawn. The first failure, if any. -/
-def drawnApartProperty : Option String := Id.run do
+of the list that the box shows is drawn. The first failure, if any. It takes `()`, so the program
+computes it in the check that uses it and not when it starts. -/
+def drawnApartProperty (_ : Unit) : Option String := Id.run do
   for paths in apartFamilies do
     for cols in [8:81] do
       for rows in [paths.size + 10, 9] do
@@ -558,8 +560,9 @@ def pxListRows (paths : Array String) (tw : Nat) : Option (Array String) := Id.r
 (`apartFamilies`) and every body width from 60 points to 400 (its body is 396 points wide in the
 480-point box): each row of the list is one line, and no two are drawn alike. Among the families,
 a name with a space and the same name without it (`/w/p…p q.lean`, `/w/p…pq.lean`), which a wrap
-at 230 points draws as the same two lines. The first failure, if any. -/
-def pxApartProperty : Option String := Id.run do
+at 230 points draws as the same two lines. The first failure, if any. It takes `()`, so the program
+computes it in the check that uses it and not when it starts. -/
+def pxApartProperty (_ : Unit) : Option String := Id.run do
   let p := String.ofList (List.replicate 30 'p')
   let fams := apartFamilies.push #[s!"/w/{p} q.lean", s!"/w/{p}q.lean"]
   for paths in fams do
@@ -607,11 +610,11 @@ def drawnApartChecks (check : Check) : IO Unit := do
       i < j && ps[i]! != ps[j]! && ls[i]! == ls[j]!
   check "labels: distinct paths get distinct labels, also where codes leave no room for context"
     labelsApart.isEmpty s!"{labelsApart.map labels}"
-  let prop := drawnApartProperty
+  let prop := drawnApartProperty ()
   check "quit dialog: no two rows of the list drawn alike at any width from 8 to 80 columns, \
     every row shown unless the dialog says it is too small (generated families of names)"
     prop.isNone (prop.getD "")
-  let pxProp := pxApartProperty
+  let pxProp := pxApartProperty ()
   check "GUI quit dialog: each row of the list is one line, no two drawn alike at any body width \
     from 60 to 400 points (generated families of names)" pxProp.isNone (pxProp.getD "")
 

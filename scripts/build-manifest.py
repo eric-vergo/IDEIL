@@ -12,8 +12,9 @@ docs/design/build-manifests.md):
     loads, `RUNTIME_LIBS`), the Lake packages pinned by git (their revisions: LeAnTeX), the
     packages the bundled blueprint site generator is built from (`generator`: the revisions of
     generator/lake-manifest.json, the project's verso-blueprint, verso and subverso forks among them,
-    and that file's hash; scripts/generator-build.sh), the vendored dependencies, the C compiler, the
-    linkers and the SDK (the GUI links no library outside it), the build
+    and that file's hash; scripts/generator-build.sh), the vendored dependencies, the C compiler
+    with the SDK it compiles against (xcrun's), the linkers and the SDK the GUI links against (the
+    lakefile's choice, read from the link response file; the GUI links no library outside it), the build
     settings, the host (for information), and for a release the digest of the trusted base
     (`--trusted-digest`, scripts/release-build.sh). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
@@ -400,7 +401,9 @@ def inputs(args):
         "compiler": {"cc": run(["/usr/bin/cc", "--version"]),
                      "lean_clang": run([os.path.join(tc, "bin/clang"), "--version"]) if tc else "",
                      "lean_lld": run([os.path.join(tc, "bin/ld64.lld"), "--version"]) if tc else "",
-                     "ld": run(["/usr/bin/ld", "-v"])},
+                     "ld": run(["/usr/bin/ld", "-v"]),
+                     "sdk": mapped(run(["/usr/bin/xcrun", "--show-sdk-path"]) or "/"),
+                     "sdk_version": run(["/usr/bin/xcrun", "--show-sdk-version"])},
         "sdk": {"path": mapped(sdk), "version": sdk_version,
                 "settings_sha256": sha256_file(sdk_settings) if os.path.exists(sdk_settings) else ""},
         "manual": manual,

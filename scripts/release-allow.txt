@@ -261,3 +261,7 @@ dangling scripts/tree-export.py ^(proofs/\.lake/|Ideil/|IdeilGui/Build/|proofs/l
 tag LeanTests/SafeSave.lean FAT32
 tag docs/SECURITY.md FAT32
 tag manual/Manual/Guide/Files.lean FAT32
+# Apple's name of a processor architecture in a library stub's target (`arm64e-macos`).
+tag lakefile.lean ^arm64e$
+tag docs/design/mac-bundle.md ^arm64e$
+tag tests/build/sdk_choice.sh ^arm64e$

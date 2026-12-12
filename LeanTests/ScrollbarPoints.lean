@@ -489,8 +489,9 @@ def hoverScene : State :=
   | some hg => PixelHitPath.settle { s with hoverPt := some hg.box.centre }
   | none => s
 
-/-- The Markdown preview of a file of four hundred paragraphs (its slider is the editor's). -/
-def markdownScene : State :=
+/-- The Markdown preview of a file of four hundred paragraphs (its slider is the editor's).
+It takes `()`, so the program computes it in the check that uses it and not when it starts. -/
+def markdownScene (_ : Unit) : State :=
   let s := PixelHitPath.scene 1440 900 #["/w/R.md"]
     (text := "\n\n".intercalate ((List.range 400).map fun i => s!"Paragraph {i} of the file."))
   PixelHitPath.settle (Command.run .mdPreview s).1
@@ -498,6 +499,7 @@ def markdownScene : State :=
 /-- The sliders drawn over a section, a page or a popup, and the Markdown preview's (the editor's):
 dragged and pressed in points as the panes' are. -/
 def overlays (check : Check) : IO Unit := do
+  let markdownScene := markdownScene ()
   check "scroll bar Markdown preview: the tab is the preview" markdownScene.cur.kind.isMarkdown
     s!"{markdownScene.message}"
   slider check "Markdown preview" markdownScene .editor

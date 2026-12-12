@@ -154,7 +154,8 @@ tag := "help-menu"
   `python3 -I -S scripts/proved-pages.py same` on the folder `Contents/Resources/docs/html-multi`
   of the app, with `manual/proved-chapter.json --origin release --tree` and the source tree. Then
   run `bash scripts/proofs-check.sh` to check that file against a new sealed build. This second
-  check needs macOS with the Xcode command line tools and the Lean toolchain that
+  check needs macOS with the Xcode command line tools or Xcode, a macOS 26 SDK, and the Lean
+  toolchain that
   {file}`lean-toolchain` names, installed with elan. It also needs full git clones of the
   packages in {file}`lake-manifest.json`. Run `bash scripts/fetch-packages.sh` to make them
   before the check. The check needs approximately 8 GB of free disk space, which includes the

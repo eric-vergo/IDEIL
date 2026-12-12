@@ -195,8 +195,14 @@ against a new sealed build of the same source.
 
 What you need:
 
-- a Mac with Apple silicon, macOS and the Xcode command line tools (`xcode-select --install`): the
-  sealed build compiles C with `/usr/bin/cc` and the SDK that `xcrun` finds;
+- a Mac with Apple silicon and macOS, with the Xcode command line tools (`xcode-select --install`)
+  or Xcode, and a macOS 26 SDK among the installed SDKs (the folder
+  `/Library/Developer/CommandLineTools/SDKs` or Xcode's own; the macOS 26 command line tools and
+  Xcode 26 have one). Either may be the selected developer directory (`xcode-select -p`): the
+  sealed build compiles C with `/usr/bin/cc`, and links the app against the newest installed SDK
+  that the Lean toolchain's linker reads, the same one for either selection. When no installed SDK
+  is usable, the build stops and names each SDK it found and why it cannot be used
+  (`docs/design/mac-bundle.md`, "The SDK");
 - git, `python3` (the command line tools have both) and the network, for the clone and the packages;
 - elan, with the Lean toolchain that the commit's `lean-toolchain` names installed in `~/.elan` (the
   default place). The sealed build compares every file of that toolchain with
@@ -542,9 +548,15 @@ file within its size, and written to a temporary file of its own, flushed and re
 - The window, its input and its drawing are AppKit and Metal; the app links no library outside the
   macOS SDK.
 - macOS 26 or later (`LSMinimumSystemVersion`): the binary is linked with `-mmacosx-version-min=26.0`.
-- The link uses Lean 4.36's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27 SDK.
-  `macSdkPath` in `lakefile.lean` then links against the newest older `MacOSX*.sdk` installed beside it;
-  an explicit `SDKROOT` is honoured first (`docs/design/mac-bundle.md`).
+- Building needs a macOS 26 SDK. The link uses Lean 4.36's bundled `ld64.lld`, which reads the library
+  stubs of the macOS 26 SDKs and not those of the macOS 27 SDKs. `macSdk` in `lakefile.lean` links against
+  the newest installed SDK that linker reads, from the Command Line Tools' SDK folder or Xcode's, whichever
+  of the two is selected; an explicit `SDKROOT` that names a usable SDK is taken first
+  (`docs/design/mac-bundle.md`, "The SDK"). `BUILD-INPUTS.json` records the SDK linked (`sdk`) and the
+  compiler with the SDK it compiled against (`compiler`).
+- The programs' bytes depend on the system's C compiler and on those SDKs, which are not pinned: a build
+  of the same commit on a Mac with another compiler or other SDKs can differ in its executables. The
+  proved chapter does not depend on them, and a reader's check compares the chapter, not the executables.
 - `Contents/MacOS/IDEiL` and `ideil-engine` each link the Lean toolchain's runtime, elaborator and
   kernel statically.
 - Apple Silicon only (`LSArchitecturePriority`), as is the rest of the Mac build.
