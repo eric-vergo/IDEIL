@@ -177,6 +177,8 @@ if [ $FAILED -eq 0 ]; then
   done
   tstage gui-timing 300 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD=timing IDEIL_TEST_UNIT_TIMES=1 \
     ./.lake/build/bin/ideil-gui-test
+  # a test program computes nothing when it starts (a bound on the CPU time of a start with one small unit)
+  tstage start-cost 300 bash tests/build/start_cost.sh
   # the theme designer's paint provenance on its quick-gate presets and the designer's other suites run
   # as units of the shards above (LeanTests/Gui.lean: ThProv.runAll and the Th*.runAll lines; their timing checks
   # are units of gui-timing); IDEIL_THEME_SUITES_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every

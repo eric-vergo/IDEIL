@@ -2838,6 +2838,17 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `why`, `eng`, `snapshot`.
 
+: `tests/build/start_cost.sh` (code)
+
+  The cost of the start of a test program. `ideil-test` and `ideil-gui-test`, each started with one
+  small unit selected, must use at most a fixed CPU time. A test module that computes a value when
+  the program starts fails the check.
+
+  Why not Lean: Shell, not Lean: it measures the whole process from outside. The initializers of
+  the modules run before the Lean code of a test can read a clock.
+
+  License: Apache-2.0. The file defines `cpu_of`.
+
 : `tests/build/verify-build.sh` (code)
 
   Verify This Build through `ideil --verify-build`, on a small test app that the test makes

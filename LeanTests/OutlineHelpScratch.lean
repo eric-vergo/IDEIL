@@ -63,8 +63,9 @@ def swipeK (s : State) (kind : MouseKind) (x y : Nat) (amounts : List Nat) (per 
   return s
 
 /-- The editor's travel in points for the recorded swipe (the measured path of the pixel scroll
-checks): the reference every surface's swipe is checked against. -/
-def editorSwipe : Nat :=
+checks): the reference every surface's swipe is checked against. It takes `()`, so the program
+computes it in the check that uses it and not when it starts. -/
+def editorSwipe (_ : Unit) : Nat :=
   let base := PaneScroll.base
   match (layout base).px.bind fun p => (p.tiles.find? (·.name == "editor")).map (p, ·) with
   | some (ep, et) =>
@@ -111,6 +112,7 @@ def outlineScene : State :=
 
 /-- The OUTLINE section's checks. -/
 def outline (check : Check) : IO Unit := do
+  let editorSwipe := editorSwipe ()
   let s0 := outlineScene
   let n := s0.cur.symbols.size
   let some G := outlineGeo? s0 | check "points outline: the section" false ""; return
@@ -204,6 +206,7 @@ def helpPos (s : State) : Nat := s.helpScroll * VM.Help.pxRowH + s.helpSub
 
 /-- The key reference's checks. -/
 def keyReference (check : Check) : IO Unit := do
+  let editorSwipe := editorSwipe ()
   let s0 := PixelHitPath.run1 PaneScroll.base .help
   let some (vm0, hs) := PxHelp.frame? s0 | check "points help: the page" false ""; return
   let some box := hs.get? .box | check "points help: the box" false ""; return
@@ -310,6 +313,7 @@ def scratchPos (s : State) : Nat :=
 
 /-- The scratchpad's checks. -/
 def scratchpad (check : Check) : IO Unit := do
+  let editorSwipe := editorSwipe ()
   let total := 80
   let s0 := scratchScene total
   let l := layout s0
