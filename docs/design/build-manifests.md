@@ -94,11 +94,15 @@ it shows.
   git; the packages the bundled blueprint generator is built from (the revisions of
   `generator/lake-manifest.json`); the vendored dependencies (KaTeX,
   Codicons, the VS Code theme and the licence texts as tree hashes); the C compiler with the SDK it compiles
-  against (`compiler.sdk`, `compiler.sdk_version`: the SDK of the selected developer directory, as `xcrun`
-  gives it), the linkers and the SDK the GUI was linked against (`sdk`: the lakefile's choice, read from the
+  against (`compiler.sdk`, `compiler.sdk_version`, `compiler.sdk_settings_sha256`: the SDK of the selected
+  developer directory, by the resolved folder `xcrun --show-sdk-path` names, the `Version` of its
+  `SDKSettings.json` and that file's hash; `compiler.sdk_found` is false and the three are empty when `xcrun`
+  names no folder, so no other folder stands in for it), the linkers and the SDK the GUI was linked against (`sdk`: the lakefile's choice, read from the
   GUI's link response file, with its version and the hash of its `SDKSettings.json`); the manual (the docs build's fingerprint and the manual's
   `lake-manifest.json` hash); the settings (`SOURCE_DATE_EPOCH`, ad-hoc or named signing, the deployment
-  target, `SDKROOT`); and the host (macOS version and build, CPU, architecture). The signing
+  target, and `IDEIL_MACOS_SDK`, the lakefile's override of the link SDK, which is empty in a bundle because
+  its programs are built with a clean environment; `SDKROOT` is not recorded: the system's `python3` that
+  writes the file gets one from the shim that starts it, so the value would not be the builder's); and the host (macOS version and build, CPU, architecture). The signing
   identity is recorded only as "ad-hoc" or "named identity", never by name.
 - **`BUILD-OUTPUTS.json`** (`ideil-build-outputs/1`): `inputs_sha256`; every file of the bundle except
   `_CodeSignature/`, the manual and the manifest itself, with its SHA-256, size and whether it is Mach-O; the

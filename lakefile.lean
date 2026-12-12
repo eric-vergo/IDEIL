@@ -69,7 +69,8 @@ must have the main thread of the process, and the runtime of Lean runs the Lean 
 different thread. The window, its input and its drawing are AppKit and Metal (the native view and
 the Metal backend, `docs/design/native-view.md`), with no library outside the macOS SDK. The macOS
 SDK comes from `macSdk`: the newest installed SDK that the linker of the toolchain can read, from
-the Command Line Tools or from Xcode, whichever of the two is selected.
+the Command Line Tools or from Xcode in the Applications folder. The developer directory that is
+selected and `SDKROOT` do not change it.
 
 ## References
 
@@ -112,9 +113,13 @@ require pilean from git "https://github.com/eric-vergo/PILean.git" @ "3a9dc3c037
 
 The GUI links frameworks of a macOS SDK with the `ld64.lld` of the Lean toolchain. That linker reads
 the library stubs of an SDK (TAPI `.tbd` files) only when it knows each target that they name. Thus
-the SDK is chosen from those that are installed, and the choice does not follow the developer
-directory that is selected (`xcode-select`). `tests/build/sdk_choice.sh` runs the definitions from
-this heading to the next one on stand-in SDK folders. See `docs/design/mac-bundle.md`. -/
+the SDK is chosen from those that are installed in the SDK folders of the system
+(`macSdkFolders`). The choice does not follow the developer directory that is selected
+(`xcode-select`, `DEVELOPER_DIR`), and it does not read `SDKROOT`, which the tools of Apple set
+for each program that they start. Only `IDEIL_MACOS_SDK`, a variable of IDEiL, changes it, and no
+program is started to make it. `tests/build/sdk_choice.sh` runs the definitions from this heading
+to the next one on stand-in SDK folders, and `tests/build/sdk_linker.sh` compares them with the
+linker of the toolchain. See `docs/design/mac-bundle.md`. -/
 
 /-- The oldest macOS that the GUI runs on, as major and minor version. The GUI link passes it as
 `-mmacosx-version-min`, and an SDK of an earlier macOS is not usable. It is
@@ -129,26 +134,38 @@ def guiFrameworks : Array String :=
 /-- The architecture names of a stub target that the `ld64.lld` of Lean 4.36 reads. -/
 def stubArchs : List String :=
   ["i386", "x86_64", "x86_64h", "armv4t", "armv5", "armv6", "armv6m", "armv7", "armv7em", "armv7k",
-    "armv7m", "armv7s", "arm64", "arm64e", "arm64_32"]
+    "armv7m", "armv7s", "arm64", "arm64e", "arm64_32", "riscv32"]
 
 /-- The platform names of a stub target that the `ld64.lld` of Lean 4.36 reads. -/
 def stubPlatforms : List String :=
   ["macos", "ios", "tvos", "watchos", "bridgeos", "maccatalyst", "ios-simulator", "tvos-simulator",
     "watchos-simulator", "driverkit", "xros", "xros-simulator"]
 
-/-- The targets that the text of a stub names: the entries of each `targets: [ … ]` list. A
-`targets:` key that no bracketed list follows gives the entry `?`, which is no known target. -/
+/-- The targets that the text of a stub names, at each place where a stub names a target: the
+entries of each `targets:` list (in brackets, or as a block of lines that start with `-`), and the
+value of each `target:` key (the entries of `uuids`). Quotation marks do not count. A `targets:`
+or `target:` key that no entry follows gives the entry `?`, which is no known target. -/
 def stubTargets (text : String) : List String :=
-  -- the two brackets on one line: the reader of lakefiles in `Ideil.Project.DefaultTarget` counts
-  -- the brackets of each line, and knows no string literal
-  let (opening, closing) := ("[", "]")
-  ((text.splitOn "targets:").drop 1).flatMap fun rest =>
-    let list := ((rest.splitOn closing).headD "").trimAscii.toString
-    if list.startsWith opening then
-      ((list.drop 1).toString.splitOn ",").filterMap fun t =>
-        let t := t.trimAscii.toString
-        if t.isEmpty then none else some t
-    else ["?"]
+  let text := (text.replace "\"" "").replace "'" ""
+  let entry (t : String) : Option String :=
+    let t := t.trimAscii.toString
+    if t.isEmpty then none else some t
+  let lists := ((text.splitOn "targets:").drop 1).flatMap fun rest =>
+    -- a list of targets is short: the start of the text after the key holds all of it
+    let rest := (rest.take 4096).toString.trimAsciiStart.toString
+    if rest.startsWith "[" then
+      match rest.splitOn "]" with
+      | list :: _ :: _ => ((list.drop 1).toString.splitOn ",").filterMap entry
+      | _ => ["?"]
+    else
+      -- a block: the lines that start with `-`, up to the first line that does not
+      let items := (rest.splitOn "\n").map (·.trimAscii.toString) |>.takeWhile (·.startsWith "-")
+      if items.isEmpty then ["?"] else items.map fun i => (entry (i.drop 1).toString).getD "?"
+  let single := ((text.splitOn "target:").drop 1).map fun rest =>
+    let value := ((rest.take 256).toString.trimAsciiStart.toString.takeWhile fun c =>
+      !c.isWhitespace && c != ',' && c != '}' && c != ']').toString
+    if value.isEmpty then "?" else value
+  lists ++ single
 
 /-- If the linker knows a stub target: it is `<architecture>-<platform>` with the architecture in
 `stubArchs` and the platform in `stubPlatforms`. -/
@@ -174,11 +191,33 @@ structure MacSdk where
   /-- The position of the folder that lists it in the search order (`macSdkChoice`). -/
   rank : Nat
 
-/-- The stubs that the GUI link reads from an SDK, as paths in the SDK: each framework of
-`guiFrameworks`, and the Objective-C runtime. -/
+/-- The stubs that the GUI link opens in an SDK, as paths in the SDK: those of the frameworks of
+`guiFrameworks` and of the Objective-C runtime, `usr/lib/libSystem.tbd`, and the stubs of the
+libraries that these export again. It is the list that the linker prints (`-Wl,-t`) for the link
+of the GUI against the macOS 26.5 SDK, with symbolic links resolved.
+`tests/build/sdk_linker.sh` makes that link again against the chosen SDK and compares. -/
 def macSdkStubs : Array String :=
-  guiFrameworks.map (fun f => s!"System/Library/Frameworks/{f}.framework/{f}.tbd")
-    ++ #["usr/lib/libobjc.tbd"]
+  #["System/Library/Frameworks/AppKit.framework/Versions/C/AppKit.tbd",
+    "System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices.tbd",
+    "System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork.tbd",
+    "System/Library/Frameworks/Cocoa.framework/Cocoa.tbd",
+    "System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync.tbd",
+    "System/Library/Frameworks/CoreData.framework/Versions/A/CoreData.tbd",
+    "System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation.tbd",
+    "System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics.tbd",
+    "System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.tbd",
+    "System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices.tbd",
+    "System/Library/Frameworks/CoreText.framework/Versions/A/CoreText.tbd",
+    "System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo.tbd",
+    "System/Library/Frameworks/Foundation.framework/Versions/C/Foundation.tbd",
+    "System/Library/Frameworks/IOSurface.framework/IOSurface.tbd",
+    "System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO.tbd",
+    "System/Library/Frameworks/Metal.framework/Metal.tbd",
+    "System/Library/Frameworks/QuartzCore.framework/QuartzCore.tbd",
+    "System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers.tbd",
+    "System/Library/Frameworks/WebKit.framework/WebKit.tbd",
+    "usr/lib/libSystem.tbd",
+    "usr/lib/libobjc.A.tbd"]
 
 /-- The version of the SDK in the folder `sdk`, or why the GUI cannot link against it. The SDK is
 usable when its `SDKSettings.json` gives a `Version` of `macMinVersion` or later, and each stub of
@@ -207,43 +246,51 @@ def macSdkVersion (sdk : System.FilePath) : IO (Except String (Nat × Nat)) := d
           else s!"(targets that it does not know: {", ".intercalate unknown})")
   return .ok version
 
-/-- The SDK that the GUI links against, from a set of usable ones. An SDK that `SDKROOT` names is
-the choice when it is usable. If not, it is the SDK of the newest version. Of two with one version
-it is the one of the lower `rank`, then the one whose path is first in string order. Thus one set
-always gives one answer. -/
-def macSdkBest (sdkroot : Option String) (usable : Array MacSdk) : Option MacSdk :=
+/-- The SDK that the GUI links against, from a set of usable ones: the SDK of the newest version.
+Of two with one version it is the one of the lower `rank`, then the one whose path is first in
+string order. Thus one set always gives one answer. -/
+def macSdkBest (usable : Array MacSdk) : Option MacSdk :=
   let better (a b : MacSdk) : Bool :=
     if a.version != b.version then
       a.version.1 > b.version.1 || (a.version.1 == b.version.1 && a.version.2 > b.version.2)
     else if a.rank != b.rank then a.rank < b.rank
     else a.path < b.path
-  let best := usable.foldl (init := none) fun
+  usable.foldl (init := none) fun
     | none, s => some s
     | some b, s => some (if better s b then s else b)
-  (usable.find? (some ·.path == sdkroot)).orElse fun _ => best
 
-/-- The SDK that the GUI links against, or what was tried when no SDK is usable. The candidates are
-the `MacOSX*.sdk` entries of each folder of `folders`, of the folder that holds `selected` (the
-SDK of the selected developer directory) and of the folder that holds `sdkroot`, then `selected`
-and `sdkroot` themselves. A folder of an SDK that has two or more names (symbolic links) is one
-candidate. Its `rank` is the position of the first folder that lists it. `macSdkVersion` says which
+/-- The SDK that the GUI links against, or what was tried when no SDK is usable.
+
+With an `override` (the value of `IDEIL_MACOS_SDK`), that folder is the only candidate: it is the
+choice when it is usable (`macSdkVersion`), and an error when it is not. No other folder is
+searched for it.
+
+Without one, the candidates are the `MacOSX*.sdk` entries of each folder of `folders`. A folder of
+an SDK that has two or more names (symbolic links) is one candidate, named by its resolved path.
+Its `rank` is the position of the first folder that lists it. `macSdkVersion` says which
 candidates are usable, and `macSdkBest` chooses one of them. -/
-def macSdkChoice (folders : Array String) (selected sdkroot : Option String) :
+def macSdkChoice (folders : Array String) (override : Option String) :
     IO (Except String MacSdk) := do
   let real (path : String) : IO String := do
     try return (← IO.FS.realPath path).toString catch _ => return path
-  let named := #[selected, sdkroot].filterMap id
-  let parents := named.filterMap fun s => (System.FilePath.mk s).parent.map (·.toString)
+  let need := s!"It must be an SDK of macOS {macMinVersion.1}.{macMinVersion.2} or later whose \
+    library stubs the linker of the Lean toolchain reads."
+  if let some sdk := override then
+    let path ← real sdk
+    match ← macSdkVersion path with
+    | .ok version => return .ok { path, version, rank := 0 }
+    | .error why =>
+      return .error s!"IDEIL_MACOS_SDK names {sdk}, which the GUI cannot link against: {why}. \
+        {need} Without the variable, the build chooses an installed SDK."
+  let folders := folders.toList.eraseDups.toArray
   let mut found : Array (String × Nat) := #[]
   let mut rank := 0
-  for folder in folders ++ parents do
+  for folder in folders do
     let entries ← try (System.FilePath.mk folder).readDir catch _ => pure #[]
     for entry in entries.qsort (·.fileName < ·.fileName) do
       if entry.fileName.startsWith "MacOSX" && entry.fileName.endsWith ".sdk" then
         found := found.push (← real entry.path.toString, rank)
     rank := rank + 1
-  for sdk in named do
-    found := found.push (← real sdk, rank)
   let mut usable : Array MacSdk := #[]
   let mut tried : Array String := #[]
   let mut seen : Array String := #[]
@@ -253,15 +300,14 @@ def macSdkChoice (folders : Array String) (selected sdkroot : Option String) :
       match ← macSdkVersion path with
       | .ok version => usable := usable.push { path, version, rank := order }
       | .error why => tried := tried.push s!"{path}: {why}"
-  let sdkroot ← sdkroot.mapM real
-  match macSdkBest sdkroot usable with
+  match macSdkBest usable with
   | some sdk => return .ok sdk
   | none =>
-    return .error <| s!"no macOS SDK that the GUI can link against. It must be an SDK of macOS \
-      {macMinVersion.1}.{macMinVersion.2} or later whose library stubs the linker of the Lean \
-      toolchain reads. Folders searched: {", ".intercalate (folders ++ parents).toList}. "
+    return .error <| s!"no macOS SDK that the GUI can link against. {need} Folders searched: \
+      {", ".intercalate folders.toList}. "
       ++ (if tried.isEmpty then "No SDK is there."
         else s!"SDKs found: {"; ".intercalate tried.toList}.")
+      ++ " To use an SDK in another folder, set IDEIL_MACOS_SDK to its path."
 
 /-- The folders of installed SDKs, in search order: that of the Command Line Tools, then that of
 Xcode in the Applications folder. -/
@@ -269,31 +315,48 @@ def macSdkFolders : Array String :=
   #["/Library/Developer/CommandLineTools/SDKs",
     "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs"]
 
-/-- `macSdkChoice` on this machine: the folders of `macSdkFolders`, the SDK that
-`/usr/bin/xcrun --show-sdk-path` prints (that of the selected developer directory, or of
-`DEVELOPER_DIR`; none when `xcrun` fails), and `SDKROOT`. Nothing else of the environment is
-read, and `xcrun` runs with a query only. -/
+/-- `macSdkChoice` on this machine: the folders of `macSdkFolders`, and `IDEIL_MACOS_SDK` when it
+is set and not empty. Nothing else of the environment is read (not `SDKROOT`, not
+`DEVELOPER_DIR`), and no program is started. -/
 def macSdk : IO (Except String MacSdk) := do
-  let query := "--show-sdk-path"
-  let selected ← try
-      let out ← IO.Process.output { cmd := "/usr/bin/xcrun", args := #[query] }
-      let path := out.stdout.trimAscii.toString
-      pure (if out.exitCode == 0 && !path.isEmpty then some path else none)
-    catch _ => pure none
-  let sdkroot := (← IO.getEnv "SDKROOT").filter (!·.isEmpty)
-  macSdkChoice macSdkFolders selected sdkroot
+  macSdkChoice macSdkFolders ((← IO.getEnv "IDEIL_MACOS_SDK").filter (!·.isEmpty))
+
+/-- Why a GUI program cannot be built with the SDK that the package was configured with
+(`configured`: its path, or `none` when no SDK was usable then), from the choice that the same
+definitions make `now`; `none` when it can. A configured SDK whose `SDKSettings.json` is gone, and
+a package that was configured without an SDK, each need a new configuration. The text names
+`lake -R`. -/
+def macSdkProblem (configured : Option String) (now : Except String MacSdk) :
+    IO (Option String) := do
+  let again := "Configure the package again: give Lake the option -R one time \
+    (`lake -R build <target>`)."
+  match configured, now with
+  | some path, _ =>
+    if ← (System.FilePath.mk path / "SDKSettings.json").pathExists then return none
+    return some s!"the macOS SDK that this package was configured with is not there: {path}. \
+      {again}"
+  | none, .error why => return some s!"{why} After a usable SDK is installed: {again}"
+  | none, .ok sdk =>
+    return some s!"this package was configured when no macOS SDK was usable for the GUI link. \
+      {sdk.path} is usable now. {again}"
 
 /-! ### The choice when Lake configures the package -/
 
-/-- The search paths of the GUI link in the chosen SDK (`macSdk`): its frameworks and its
-`usr/lib`. It is empty when no SDK is usable, and then `CFlags.leanSdk` stops the build of each
-GUI program with what was tried. Lake computes it when it configures the package, and keeps it
-until it configures again (`lake -R`). -/
-def guiSdkArgs : Array String := run_io do
+/-- The folder of the SDK that the GUI links against (`macSdk`), or `none` when no SDK is usable.
+Lake computes it when it configures the package, and keeps it until it configures again
+(`lake -R`). -/
+def guiSdk : Option String := run_io do
   match ← macSdk with
-  | .ok sdk =>
-    return #["-F" ++ sdk.path ++ "/System/Library/Frameworks", "-L" ++ sdk.path ++ "/usr/lib"]
-  | .error _ => return #[]
+  | .ok sdk => return some sdk.path
+  | .error _ => return none
+
+/-- The search paths of the GUI link in the configured SDK (`guiSdk`): its frameworks and its
+`usr/lib`. It is empty when no SDK was usable, and then `CFlags.leanSdk` stops the build of each
+GUI program with what was tried. -/
+def guiSdkArgs : Array String :=
+  match guiSdk with
+  | some sdk => #["-F" ++ sdk ++ "/System/Library/Frameworks", "-L" ++ sdk ++ "/usr/lib"]
+  | none => #[]
 
 /-! ## C and Objective-C objects -/
 
@@ -343,12 +406,14 @@ suffix already selects Objective-C. -/
 namespace CFlags
 /-- Lean's C headers (`lean/lean.h`), for files that take or return Lean objects. -/
 def leanInc : FetchM (Array String) := return #["-I", (← getLeanIncludeDir).toString]
-/-- Lean's headers, for the process entry that each GUI program links (`c/ideil_gui_main.c`). When
-no macOS SDK is usable for the GUI link (`guiSdkArgs` is empty), it stops the build with what
-`macSdk` tried. Thus a GUI program fails with the cause, and no other target is stopped. -/
+/-- Lean's headers, for the process entry that each GUI program links (`c/ideil_gui_main.c`). It
+stops the build when the GUI cannot link with the SDK that the package was configured with
+(`macSdkProblem`): no SDK was usable then (the text says what was tried, or that one is usable
+now), or the configured SDK is not there. Each text names `lake -R`. Thus a GUI program fails with
+the cause before its link, and no other target is stopped. -/
 def leanSdk : FetchM (Array String) := do
-  if guiSdkArgs.isEmpty then
-    if let .error why ← macSdk then error why
+  let now ← if guiSdk.isSome then pure (.error "") else macSdk
+  if let some why ← macSdkProblem guiSdk now then error why
   leanInc
 /-- Lean's headers, deprecation warnings off: macOS 26 deprecates
 `posix_spawn_file_actions_addchdir_np`, which is the portable spelling. -/

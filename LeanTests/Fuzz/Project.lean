@@ -7,6 +7,7 @@ import Ideil.Project.Library
 import Ideil.Project.Workspace
 import Ideil.Project.Recovery
 import Ideil.Project.Build
+import Ideil.Project.DefaultTarget
 import Ideil.UI.Git
 import Ideil.UI.Image
 import Ideil.UI.ImageManifest
@@ -62,6 +63,10 @@ settings files are read back after any edit by hand.
 * `image-manifest`: the reader of the manifest beside a generated image is total; a manifest it
   accepts lists every path once, each a safe relative path with hashes of 64 hexadecimal digits,
   and "matches its manifest" is said only of an entry that lists that path with that hash.
+* `lakefile-noise`: a `lakefile.lean` with comments, documentation comments and definitions with
+  string and character literals put in at random (brackets, `--`, quotes and whole declarations in
+  their text, and a random text as a quoted string, as a line comment and as a block comment)
+  gives the default targets of the file without them (`DefaultTarget.parseLean`).
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
 -/
@@ -626,9 +631,88 @@ private def diff : Target := .pure "diff"
       fun _ => expect (r.truncated || equal == lcs a c) fun _ =>
         s!"{equal} equal rows, longest common subsequence {lcs a c}"]
 
+/-- The lines of a lakefile with four default targets, each with whether a declaration can stand
+before it (a line of a `where` block, or the declaration after its attribute, takes comments
+only). -/
+private def lakefileLines : Array (String × Bool) := #[
+  ("import Lake", false), ("open Lake DSL", true), ("package demo where", true),
+  ("  moreLinkArgs := #[\"-lx\", \"--flag\"]", false), ("@[default_target]", true),
+  ("lean_lib First", false), ("lean_lib Mid where", true), ("  roots := #[`Mid]", false),
+  ("@[default_target]", true), ("lean_lib Second where", false),
+  ("  roots := #[`Second, `Second.A]", false), ("  globs := #[.andSubmodules `Second.B]", false),
+  ("@[default_target] lean_exe tool where", true), ("  root := `Tool.Main", false)]
+
+/-- Comments with text that would be code outside a comment. -/
+private def commentNoise : Array String := #[
+  "-- [ ( { \" ⟨ := @[default_target] lean_lib Ghost",
+  "/- [ /- nested ( -/ \" -- ] -/",
+  "    /- roots := #[`Ghost]\n@[default_target]\nlean_lib Ghost -/",
+  "  --",
+  "/- ' -/"]
+
+/-- Declarations whose literals hold text that would be code outside them; `K` is replaced by a
+number, so that each name is new. -/
+private def declNoise : Array String := #[
+  "/-- A `[` and a \" in a documentation comment. -/\ndef nK : String := \"[ -- ( \\\" {\"",
+  "def sK (x : Nat) : String := s!\"[{x}] -- {\"]\".length} \\{ (\"",
+  "def iK (x : Nat) : String := s!\"a{s!\"[{x + \"(\".length}\"}--\"",
+  "def rK : String := r#\"[ \" -- \"#",
+  "def cK : List Char := ['[', '\"', '\\'', '-', '\\\\']",
+  "def tK : String := \"\n@[default_target]\nlean_lib Ghost\n\"",
+  "def eK (x : Nat) : Except String Nat := throw s!\"no [ {x}\"",
+  "def «b [ K» := 1",
+  "/-! ## A heading with `@[default_target]` -/"]
+
+/-- The tokens of the random text: brackets, quotes, comment marks, declarations. -/
+private def lakefileToks : Array String :=
+  chars "[](){}⟨⟩\"'\\-/!#`:= \n" ++ #["--", "/-", "-/", "/--", "s!\"", "r#\"", "\"#",
+    "@[default_target]", "lean_lib Ghost", "where", "roots := #[`Ghost]", "«", "»", "\\{", "é"]
+
+/-- The reader of a `lakefile.lean` gives one answer with and without text that is not code. -/
+private def lakefileNoise : Target := .pure "lakefile-noise"
+  "DefaultTarget.parseLean: comments and literals with brackets, -- and declarations change nothing"
+  (Gen.withParams (3 * 14 + 2) (Gen.tokens lakefileToks 30)) fun b =>
+    Reader.run b do
+    let place ← Reader.below (lakefileLines.size + 1)
+    let form ← Reader.below 3
+    let mut picks : Array (Nat × Nat × Nat) := #[]
+    for _ in lakefileLines do
+      picks := picks.push (← Reader.byte, ← Reader.byte, ← Reader.below 6)
+    -- the random text, where it is text: a quoted string, a line comment, a block comment
+    let junk := text (← Reader.rest)
+    let extra :=
+      if form == 0 then s!"def junk : String := {junk.quote}"
+      else if form == 1 || (junk.splitOn "-/").length > 1 || (junk.splitOn "/-").length > 1 then
+        "-- " ++ String.ofList (junk.toList.filter (· != '\n'))
+      else s!"/- {junk} -/"
+    -- a definition goes before a line that a declaration can stand before; a comment anywhere
+    let mut at_ := place
+    if form == 0 then
+      for _ in lakefileLines do
+        if lakefileLines[at_]?.any (!·.2) then at_ := at_ + 1
+    let mut ls : Array String := #[]
+    let mut k := 0
+    for i in [0:lakefileLines.size] do
+      let (l, decl) := lakefileLines[i]!
+      let (pick, which, tail) := picks[i]!
+      if i == at_ then ls := ls.push extra
+      if pick % 4 == 1 then ls := ls.push commentNoise[which % commentNoise.size]!
+      else if pick % 4 == 2 && decl then
+        ls := ls.push (declNoise[which % declNoise.size]!.replace "K" (toString k))
+        k := k + 1
+      ls := ls.push (l ++ #["", "", "", "  -- ] (", "  /- [ -/", "  -- \""][tail]!)
+    if at_ ≥ lakefileLines.size then ls := ls.push extra
+    let file := "\n".intercalate ls.toList ++ "\n"
+    let want : Array DefaultTarget.Pat := #[.one "First", .one "Second", .one "Second.A",
+      .sub "Second.B" true, .one "Tool.Main"]
+    let got := DefaultTarget.parseLean file
+    return expect (got == some { pats := want, complete := true }) fun _ =>
+      s!"{repr got} for\n{file}"
+
 /-- This module's targets. -/
 def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, recoveryCopy, buildOutput,
+    lakefileNoise,
     settingsConfig,
     settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
     libraryRecord, trustRecords, imageProbe, imageManifest, diff]
