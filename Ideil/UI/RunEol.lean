@@ -10,12 +10,14 @@ import Ideil.UI.Reduce
 A document has one end-of-line sequence, LF or CRLF (`Ideil.Core.Document.crlf`), as in VS Code.
 The status bar shows it (`LF`, `CRLF`). `Command.changeEol` (the palette, a click on that item of
 the status bar) opens a quick pick of the two sequences, with the sequence of the tab marked
-`current`. The action of a row is `Command.setEol crlf` (`withEol`):
+`current`. For a tab that is unsaved because Lean reads its file as a different text, that row also
+says why (`currentDetail`). The action of a row is `Command.setEol crlf` (`withEol`):
 
 * the tab's sequence becomes `crlf`, and the next save writes every line end with it;
 * the tab has a change to save when its sequence is not the sequence of its file
   (`Document.savedCrlf`), and is clean again when the sequence of its file is chosen again and its
-  lines are the saved lines;
+  lines are the saved lines, unless Lean reads its file as a different text
+  (`State.dirtyAfter`, the one function for the mark);
 * the lines of the buffer do not change: the buffer holds `\n` line ends whatever the sequence.
 
 The change is not an undo step. A tab that is not a text tab, and a read-only tab, refuse it.
@@ -30,10 +32,19 @@ namespace RunEol
 /-- The name of a sequence as the status bar and the pick show it. -/
 def name (crlf : Bool) : String := if crlf then "CRLF" else "LF"
 
-/-- The rows of the pick: LF and CRLF, with the sequence of the active tab marked `current`. -/
+/-- The detail of the row of the sequence that the active tab has: `current`, and for a tab that is
+unsaved because Lean reads its file as a different text, why (`State.leanDiffersReason`). The
+message line shows that reason only until the next message. Here it stays. -/
+def currentDetail (s : State) : String :=
+  match State.leanDiffersReason s.cur with
+  | some why => s!"current · {why}"
+  | none => "current"
+
+/-- The rows of the pick: LF and CRLF, with the sequence of the active tab marked `current`
+(`currentDetail`). -/
 def items (s : State) : Array PickItem :=
   #[false, true].map fun c =>
-    { label := name c, detail := if c == s.doc.crlf then "current" else "",
+    { label := name c, detail := if c == s.doc.crlf then currentDetail s else "",
       action := .command (.setEol c) }
 
 /-- `s` with the pick of the sequences open, its selection on the sequence of the tab. -/
@@ -42,7 +53,7 @@ def openPick (s : State) : State :=
               titleOverride? := some "Select End of Line Sequence (Enter applies, Esc closes)" } :
               QuickPickState).refresh
   let q := { q with sel := (q.filtered.findIdx? fun (i, _) =>
-    (q.items[i]?.map (·.detail)) == some "current").getD 0 }
+    (q.items[i]?.map (·.label)) == some (name s.doc.crlf)).getD 0 }
   { s with overlay := some (.quickPick q) }
 
 /-- `d` with the end-of-line sequence `crlf`. Its dirty mark and its saved lines are those that

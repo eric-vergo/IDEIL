@@ -727,10 +727,10 @@ The file is not written by being opened: its bytes and its modification time sta
 | The file's bytes | The tab after a load | Its mark |
 |---|---|---|
 | `\n` line ends; `\r\n` line ends; both mixed; no final newline | no unsaved changes; the buffer is the text Lean reads | as any saved file: `✓✓` exactly when the checks of that text pass |
-| a carriage return that no line feed follows, inside the text (`a\rb`) | unsaved changes from the load; notice "NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a save rewrites these line ends" (on the open, on a reload, and each time the tab is shown) | the marks of an unsaved text (`–` or its problems): never `✓✓` |
+| a carriage return that no line feed follows, inside the text (`a\rb`) | unsaved changes from the load; notice "NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a save rewrites these line ends" (on the open, on a reload, and each time the tab is shown; a read-only tab is told instead that it counts as modified and that its line ends stay as they are; the reason stays on the row of the tab's sequence in the pick of Change End of Line Sequence) | the marks of an unsaved text (`–` or its problems): never `✓✓` |
 | a carriage return at the end of the file; before a CRLF (`\r\r\n`); after a line feed (`\n\r`) | the same | the same |
 | a byte order mark, a NUL | kept as they are in the buffer and in the text the engine gets; no unsaved changes | the engine's verdict of the same characters Lean reads from the file |
-| bytes that are not UTF-8 | no tab (a file that stops being UTF-8 under an open tab: "The file behind a tab", above) | none |
+| bytes that are not UTF-8 | opened from the editor (quick open, the sidebar, Open File): no tab, and the message "Not opened: NAME is not UTF-8 text". Named at the start: a tab with an empty buffer and the message "Cannot open NAME: not valid UTF-8 text. Empty buffer; saving is disabled"; a save of that tab is refused ("Save failed: NAME was not loaded (not valid UTF-8 text); not overwriting it") and the file keeps its bytes; the session does not reopen it. (A file that stops being UTF-8 under an open tab: "The file behind a tab", above.) | none |
 
 Positions that Lean, Lake and git compute from the file on disk (a definition in another file, the references
 and workspace symbols of the `.ilean` files, the lines of a build's messages, the hunks of `git diff`) count
@@ -859,8 +859,12 @@ Two of them bound what every tick means, so they come first:
    bodies; "matches its manifest" is the image shipper's own manifest.
 9. **The oracle uses stand-in engines** (above): the property is tested end to end only by the pty cases and
    the scripted GUI flows.
-10. **A file is identified by its modification time** (seconds and nanoseconds). One replaced by another file
-    that carries the same time to the nanosecond is not noticed; after a change on disk a tab shows the mark
+10. **A file is identified by one `stat`: its device, inode, size and modification time** (seconds and
+    nanoseconds; `Stamp.matches`), never by its content. A file rewritten in place (the same inode) with
+    a text of the same size, whose modification time is then set back to what it was, is not noticed: the
+    tab keeps its text and its mark, the double tick included, until it is saved, reverted or its engine
+    starts again. A tab restored from a recovery copy records the time alone, so for it any file of the
+    same time is the same file. After a change on disk a tab shows the mark
     from before until the next look at the disk (scheduled every two seconds). A file that changed and can no
     longer be read (not UTF-8, too large) keeps the tab's text as unsaved changes at a new generation: the tick
     leaves at that look, and the message line says why once.
@@ -953,3 +957,9 @@ Two of them bound what every tick means, so they come first:
     process; Restart Engine does not reset it), or with a larger `IDEIL_EMBEDDED_MAX_IMPORTS` set
     before the start. The supervised engine (the default wherever its worker is found: the app, a
     checkout's builds) imports in its worker, whose memory goes with it, and has no such limit.
+20. **The external engine normalizes the text twice.** With `IDEIL_ENGINE=external`, IDEiL hands the
+    server `String.crlfToLf` of the buffer's text and the server applies `crlfToLf` again. A buffer line
+    that ends in two carriage returns (only an edit made by a command can leave one; a load, a paste and
+    a restored copy never do) is elaborated there without them, while Lean reads the saved LF file with
+    one. `Document.encodeDiffers` does not mark that case. No positive mark rests on it: the external
+    route has no second checker, so its strongest mark is the dash (item 5).

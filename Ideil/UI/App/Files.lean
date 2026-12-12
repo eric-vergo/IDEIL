@@ -498,7 +498,8 @@ def openUrl (url : String) : IO Unit := do
 /-- The message shown on open, in this order:
 
 * a load error;
-* the notice of a file that Lean reads as a different text than the buffer (`State.loneCrMessage`);
+* the notice of a file that Lean reads as a different text than the buffer (`State.loneCrMessage`,
+  with the words for a read-only tab when `readOnly`);
 * a leftover recovery copy of the file (`Recovery.leftovers`: one directly in the recovery folder,
   or of an instance that no longer runs), with the path of the copy. This does not include
   `restoring`, the copies that a start restores without help. A copy that a quit discarded and
@@ -506,15 +507,16 @@ def openUrl (url : String) : IO Unit := do
   another computer (`Recovery.foreignCopy`) is named with how to load it and that it stays; any
   other is named with how to load it, and a save of the file then removes it (`toldCopies`);
 * `extra`. -/
-def openMessage (doc : Document) (extra : String) (restoring : Array String := #[]) :
-    IO String := do
+def openMessage (doc : Document) (extra : String) (restoring : Array String := #[])
+    (readOnly : Bool := false) : IO String := do
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
   -- a file that Lean reads as a different text than the buffer: the tab is modified, and says why
   if doc.leanDiffers then
     parts := parts.push
-      (State.loneCrMessage ((System.FilePath.mk doc.displayName).fileName.getD doc.displayName))
+      (State.loneCrMessage ((System.FilePath.mk doc.displayName).fileName.getD doc.displayName)
+        readOnly)
   let left := (← Ideil.Project.Recovery.leftovers doc.path).filter (!restoring.contains ·.toString)
   if let some rp := left[0]? then
     let temp ← match ← Ideil.Project.Recovery.root with
@@ -1038,7 +1040,8 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
         | none =>
           st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
           reloaded := reloaded.push d.tabName
-          if doc.leanDiffers then notices := notices.push (State.loneCrMessage d.tabName)
+          if doc.leanDiffers then
+            notices := notices.push (State.loneCrMessage d.tabName d.readOnly)
           if i == st.active && pass == 0 then changedActive := true
         | some why => (notices, st) := failed why
       catch e => (notices, st) := failed (toString e)

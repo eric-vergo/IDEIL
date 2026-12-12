@@ -55,8 +55,11 @@ does the IO.
 - One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
   `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
   counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
-  `\r` into `\n` (`Document.toLf`), so the buffer never holds a `\r` and a column or a search never
-  counts one; saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
+  `\r` into `\n` (`Document.toLf`), as a paste and a restored recovery copy do, so no text that comes
+  into the buffer from a file, the clipboard or a copy leaves a `\r` in a line, and a column or a search
+  of such text never counts one. A line of the buffer can still hold a `\r`: an edit made by a command can
+  put one there, and nothing removes it; `encodeDiffers` (below) covers the one case where that changes
+  what Lean reads. Saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
   one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
   whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
   change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
@@ -80,9 +83,17 @@ does the IO.
   `encode`; Lean reads that as the engine's text unless the document is CRLF and a line of the buffer
   itself ends in `\r` (`\r\r\n`, which `crlfToLf` turns into `\r\n`); `encodeDiffers` finds exactly that
   case and `Document.saved` keeps the unsaved changes then (`State.crLineMessage`). Every reader of "has
-  unsaved changes" (the marks, the close and quit questions, the recovery copies, the disk check, Revert
-  Hunk, the build's and the audit's notes) thereby treats such a tab as what it is: a buffer that is not
-  the file. `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
+  unsaved changes" (the marks, the close question, the quit question when no recovery copies are kept,
+  the disk check, Revert Hunk, the build's and the audit's notes) thereby treats such a tab as what it
+  is: a buffer that is not the file. The one function that tells whether a tab is unsaved after a change
+  of its text or of its sequence is `State.dirtyAfter` (an edit, an undo, a redo and Change End of Line
+  Sequence all call it), over `Document.unsaved`. Recovery asks a narrower question, "does the buffer hold
+  a change that the file does not" (`EditorDoc.holdsChange`: the lines or the sequence, not Lean's
+  reading): such a tab gets a recovery copy only then, and takes the copy of an earlier session until
+  then (`recovery-and-hot-exit.md`, "Restore"). The reason for the unsaved state is on the message line
+  when the tab is opened, reloaded or shown (for a read-only tab it says that the line ends stay as they
+  are, since no save of that tab can rewrite them), and it stays on the row of the tab's sequence in the
+  pick of Change End of Line Sequence (`RunEol.currentDetail`). `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
 
   The alternatives. (1) *Keep the tab clean and add a second state "differs from the disk as Lean reads
   it" to the verdict*: every reader of the unsaved mark listed above would need the second state too, and
@@ -400,3 +411,11 @@ Tested:
   step that holds every changed line.
 - The `Show more` marker does not lift the render limit.
 - A line too long to tokenise shows no semantic colours.
+- With `IDEIL_ENGINE=external` the text is normalized twice: IDEiL hands the server
+  `String.crlfToLf` of the buffer's text (`Ideil/Engine/External.lean`), and the server applies
+  `crlfToLf` to what it is handed. A buffer line that ends in two carriage returns (only a command's
+  edit can make one) therefore reaches the server's elaborator with none, while Lean reads the saved LF
+  file with one; `encodeDiffers` does not mark that case. The external route shows no tick (the dash
+  at most), so no positive mark rests on it.
+- Copy from a CRLF tab puts `\n` line ends on the clipboard (the buffer's lines joined with `\n`); VS Code
+  puts the document's sequence there.

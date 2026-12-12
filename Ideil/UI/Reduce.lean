@@ -365,11 +365,18 @@ def recordNav (s : State) : State :=
   | none => s
 
 /-- The notice of a tab whose file has a carriage return that no line feed follows
-(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and what the marks are for. -/
-def loneCrMessage (name : String) : String :=
+(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and what the marks are for. A tab
+that can be saved is told that a save rewrites these line ends. A read-only tab (`readOnly`) is
+told that no save from it does. -/
+def loneCrMessage (name : String) (readOnly : Bool := false) : String :=
   s!"{name}: a carriage return without a line feed is shown as a line end, but Lean does not read \
-    it as one. The tab has unsaved changes and its marks are for the text shown, not for the \
-    file, until a save rewrites these line ends"
+    it as one. " ++
+  (if readOnly then
+    "The tab counts as modified and its marks are for the text shown, not for the file. The tab \
+      is read-only, so these line ends stay as they are"
+  else
+    "The tab has unsaved changes and its marks are for the text shown, not for the file, until a \
+      save rewrites these line ends")
 
 /-- The notice of a tab whose save wrote a text that Lean reads differently
 (`Document.encodeDiffers`): a line of a CRLF document ends in a carriage return. -/
@@ -380,12 +387,25 @@ def crLineMessage (name : String) : String :=
 
 /-- The notice of tab `d` when Lean reads its file as a different text than the text of its buffer
 (`Document.leanDiffers`): `crLineMessage` when a save of the buffer writes such a text, and
-`loneCrMessage` if not. The value is `none` for each other tab. -/
+`loneCrMessage` if not (with the words for a read-only tab when `d` is one). The value is `none`
+for each other tab. -/
 def leanDiffersNotice (d : EditorDoc) : Option String :=
   if !d.doc.leanDiffers then none
   else if Document.encodeDiffers d.buf d.doc.finalNewline d.doc.crlf then
     some (crLineMessage d.tabName)
-  else some (loneCrMessage d.tabName)
+  else some (loneCrMessage d.tabName d.readOnly)
+
+/-- Why tab `d` is unsaved when Lean reads its file as a different text than the text of its
+buffer (`Document.leanDiffers`), in a few words, for a place that stays on the screen (the pick of
+Change End of Line Sequence). The value is `none` for each other tab. The message line has the
+whole notice (`leanDiffersNotice`). -/
+def leanDiffersReason (d : EditorDoc) : Option String :=
+  if !d.doc.leanDiffers then none
+  else if Document.encodeDiffers d.buf d.doc.finalNewline d.doc.crlf then
+    some "modified: a line ends in a carriage return, which Lean reads differently with CRLF"
+  else
+    some "modified: the file has a carriage return without a line feed, which Lean does not read \
+      as a line end"
 
 /-- Makes tab `i` active, and emits `docSwitched`. For the active tab, it does nothing. With
 `record`, the place left goes to the back history (this is off for back and forward themselves). A

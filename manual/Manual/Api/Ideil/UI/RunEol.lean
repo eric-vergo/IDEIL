@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.RunEol-defs"
 
 {apiDecl Ideil.UI.RunEol.name}
 
+{apiDecl Ideil.UI.RunEol.currentDetail}
+
 {apiDecl Ideil.UI.RunEol.items}
 
 {apiDecl Ideil.UI.RunEol.openPick}

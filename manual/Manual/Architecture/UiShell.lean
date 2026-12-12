@@ -229,7 +229,12 @@ When the box cannot hold such rows, the terminal dialog is too small
 At the start, `initialState` reads the copies of the workspace root
 ({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`). It sets aside as `.bad` a copy that does
 not decode. The pure {name Ideil.UI.State.applyBackups}`State.applyBackups` puts the copies in their
-tabs. An Open Folder asks for the copies of the new root with
+tabs. A tab refuses a copy only when it holds a change that its file does not hold
+({name Ideil.UI.EditorDoc.holdsChange}`EditorDoc.holdsChange`): lines that are not the saved
+lines, or an end-of-line sequence that is not the sequence of the file. A tab that has unsaved
+changes only because Lean reads its file as a different text holds no such change. It takes the
+copy, and the shell writes no copy of it (`copyPlan`). An Open Folder asks for the copies of the
+new root with
 {name Ideil.UI.AppJob.loadBackups}`AppJob.loadBackups`.
 
 # The Terminal Front End

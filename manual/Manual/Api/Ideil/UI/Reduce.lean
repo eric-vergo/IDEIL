@@ -103,6 +103,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.leanDiffersNotice}
 
+{apiDecl Ideil.UI.State.leanDiffersReason}
+
 {apiDecl Ideil.UI.State.switchTab}
 
 {apiDecl Ideil.UI.State.nextTab}

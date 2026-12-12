@@ -370,6 +370,28 @@ def leanReading (check : Check) : IO Unit := do
       (shown.message.splitOn "a carriage return without a line feed is shown as a line end, but \
         Lean does not read it as one").length == 2 &&
       (cmd shown .prevTab).1.message != shown.message) shown.message
+  -- a read-only tab of such a file: no save of it can rewrite the line ends, and the notice does
+  -- not say that one will
+  let ro := { two with docs := two.docs.modify 1 fun d => { d with readOnly := true } }
+  let (roShown, _) := cmd ro .nextTab
+  check "lean reading: a read-only tab whose file has a lone CR says why, and names no save"
+    (roShown.readOnly && roShown.doc.dirty &&
+      (roShown.message.splitOn "Lean does not read it as one").length == 2 &&
+      (roShown.message.splitOn "read-only").length == 2 &&
+      (roShown.message.splitOn "save rewrites").length == 1) roShown.message
+  -- the reason stays where the sequence is chosen: the row of the tab's sequence in the pick
+  let reasonOf (s : State) : String :=
+    ((RunEol.items s).find? (·.label == RunEol.name s.doc.crlf)).elim "" (·.detail)
+  let picked := match (RunEol.openPick g).overlay with
+    | some (.quickPick q) => (q.filtered[q.sel]?.bind fun (i, _) => q.items[i]?).map (·.label)
+    | _ => none
+  check "lean reading: the pick of the sequences says why a tab whose file has a lone CR is \
+      unsaved, on the row of its sequence, which stays selected"
+    (reasonOf (gui "a\n") == "current" &&
+      (reasonOf g).startsWith "current" &&
+      ((reasonOf g).splitOn "a carriage return without a line feed").length == 2 &&
+      ((reasonOf roShown).splitOn "a carriage return without a line feed").length == 2 &&
+      picked == some (RunEol.name g.doc.crlf)) s!"{reasonOf g}; {picked}"
   let (e1, _) := keys g [.char 'x']
   let (e2, _) := cmd e1 .undo
   let (e3, _) := cmd (cmd g (.setEol true)).1 (.setEol false)

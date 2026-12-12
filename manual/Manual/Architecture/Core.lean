@@ -282,8 +282,10 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   line ends of the file ({name}`Ideil.Core.Document.eolCounts`). The sequence is CRLF when `\r\n`
   and a lone `\r` together are more than half of the line ends, and LF in all other cases. A
   file with no line end is LF. Load changes each `\r\n` and each lone `\r` to `\n`
-  ({name}`Ideil.Core.Document.toLf`). Thus the buffer only sees `\n`, and the cursor columns and the
-  search see a CRLF line end as one line break. Save writes each `\n` as the sequence of the
+  ({name}`Ideil.Core.Document.toLf`). Thus the text of a file comes into the buffer with no `\r`,
+  and the cursor columns and the search see a CRLF line end as one line break. A paste and a
+  restored recovery copy use the same function. An edit that a command makes can put a `\r` in a
+  line, and the line then keeps it. Save writes each `\n` as the sequence of the
   document. Thus a save writes a file with mixed line ends with one sequence. The sequence that
   the file had at load or at the last save is `savedCrlf`. A document whose sequence is not
   `savedCrlf` has a change to save. Load never writes the file.

@@ -471,6 +471,10 @@ The message line gives the reason, each time you go to the tab:
 one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a
 save rewrites these line ends`
 
+For a read-only tab, the message says instead that the tab counts as modified and is read-only, so
+the line ends stay as they are. The reason also stays in the list of
+{cmd}[Change End of Line Sequence], on the row of the sequence of the tab, after `current`.
+
 * The marks of the tab are the marks of the text that the editor shows. The tab cannot show the
   double tick `✓✓` before a save ({ref "marks"}[What the Marks Mean]).
 * IDEiL does not change the file before you save. If you close the tab, IDEiL asks about the
@@ -478,6 +482,9 @@ save rewrites these line ends`
 * A save writes each line end with the sequence of the tab. After the save, Lean reads from the
   file the text that the editor shows, and the tab has no unsaved changes. An Undo back to the
   first text does not remove the unsaved changes: only a save does.
+* IDEiL writes a recovery copy of such a tab only after you change its text or its sequence
+  ({ref "recovery"}[Recovery of Unsaved Changes]). Before that, the tab holds only the text of the
+  file. A quit that keeps the recovery copies thus does not ask about this tab.
 * Replace in Files does not change such a file on disk. It lists the file with the reason
   `a carriage return without a line feed`. Open the file and save it first.
 * The same rule applies to a CR before a CRLF (`\r\r\n`), a CR at the end of the file and a CR
@@ -728,6 +735,11 @@ it writes a copy at least every three seconds. IDEiL writes copies of these:
 * a new file that you never saved ({cmd}[File: New File])
 * the input line of the scratchpad.
 
+A tab can have unsaved changes although you did not change it: its file has a carriage return
+that Lean does not read as a line end ({ref "line-endings"}[Line Endings]). Such a tab gets a copy
+only after you change its text or its end-of-line sequence. A start restores a copy of an earlier
+session into such a tab as into a tab without unsaved changes.
+
 If IDEiL quits or crashes, or the machine loses power or restarts, the next start of IDEiL on that
 folder restores every one of them. Each tab reopens in its place with its unsaved text, marked as
 modified. The tab shows {kbd}[↺] while the restored changes are unsaved. The message line, and the
@@ -821,6 +833,8 @@ that folder is opened. If that folder no longer exists, IDEiL restores the copie
 the usual notice. This happens when IDEiL starts without a folder (from the Dock or the Finder). If
 you open its file from elsewhere, IDEiL says that a recovery copy is there and where it is kept.
 {cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved change.
+When a copy of an earlier session and the copy of your changes in this session are there for one
+file, the command reads the copy of the earlier session.
 
 *Recovery set to off.* `IDEIL_RECOVERY=off` keeps no copies and restores none. A quit with unsaved
 files then asks. IDEiL restores a file in a folder that you did not trust like any other file, in

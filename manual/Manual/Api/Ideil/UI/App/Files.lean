@@ -128,6 +128,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.unsavedDoc}
 
+{apiDecl Ideil.UI.copyDoc}
+
 {apiDecl Ideil.UI.copyPlan}
 
 {apiDecl Ideil.UI.wantedCopies}
