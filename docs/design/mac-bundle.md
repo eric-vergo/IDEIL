@@ -8,7 +8,7 @@ Where it lives: `scripts/bundle-app.sh` (the bundle), `mac/Info.plist`, `mac/Cre
 `mac/library/catalogue.txt`; the start-up Cocoa code `c/ideil_gui_cocoa.m`, the process entry
 `c/ideil_gui_main.c`, documents sent to the running app `c/ideil_gui_open.m`, activation and the menu bar
 `c/ideil_gui_menu.m` (the menus themselves are in `keys-and-menus.md`); the GUI's link in `lakefile.lean`
-(`guiLinkArgs`, `macSdkPath`); the disk image in `scripts/dmg-build.sh`, `scripts/dmg-layout.py`,
+(`guiLinkArgs`, `macSdk`); the disk image in `scripts/dmg-build.sh`, `scripts/dmg-layout.py`,
 `scripts/dmg-layout-read.py`, and its background in `IdeilArt/Dmg.lean`. The operator's description, with
 the full table of the bundle's contents, is `docs/MAC-APP.md`. The product and test flavours of one tree
 are in `product-build.md`; the bundle's input and output manifests (`BUILD-INPUTS.json`,
@@ -105,10 +105,48 @@ WebKit. No library outside the SDK is linked (`tests/build/provenance.sh` checks
 GUI links with
 `-mmacosx-version-min=26.0`, which `LSMinimumSystemVersion` matches.
 
-**The SDK** (`macSdkPath`): the link uses `xcrun --show-sdk-path`, so an explicit `SDKROOT` is honoured. If that
-SDK's `Cocoa.tbd` names the target `arm64e.x1`, the build uses instead the lexicographically newest sibling
-`MacOSX<digit>*.sdk` whose `Cocoa.tbd` does not. C objects are compiled against the default SDK's headers; the
-GUI uses no API that only the newer SDK has. The SDK used is recorded in `BUILD-INPUTS.json`.
+**The SDK** (`macSdk` and the definitions before it in `lakefile.lean`). The GUI is linked by the Lean
+toolchain's own `ld64.lld`, which reads an SDK's library stubs (TAPI `.tbd` files) only when it knows every
+target they name. So the lakefile chooses the SDK from the ones installed, and the choice does not follow the
+selected developer directory (`xcode-select -p`): a Mac with the Command Line Tools, with Xcode, or with both
+builds the same way whichever of the two is selected.
+
+- **Candidates**: every `MacOSX*.sdk` entry of `/Library/Developer/CommandLineTools/SDKs`, of
+  `/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs`, of the folder that
+  holds the selected SDK (`/usr/bin/xcrun --show-sdk-path`, a query; it follows `DEVELOPER_DIR`, and a failing
+  `xcrun` only leaves this source out) and of the folder that holds `SDKROOT`, then those two SDKs themselves.
+  Names that resolve to one folder (`MacOSX.sdk`, `MacOSX27.sdk`, `MacOSX27.0.sdk`) are one candidate, named by
+  its resolved path.
+- **Usable** (`macSdkVersion`): its `SDKSettings.json` gives a `Version` of 26.0 or later (the deployment
+  target, `macMinVersion`), and each stub the link reads (the twelve frameworks of `guiFrameworks` and
+  `usr/lib/libobjc.tbd`) is present and readable. A stub is readable (`stubReadable`) when every entry of every
+  `targets: [ … ]` list is `<architecture>-<platform>` with an architecture and a platform from the lists the
+  linker knows (`stubArchs`, `stubPlatforms`, checked against Lean 4.36's `ld64.lld` on stand-in stubs), and
+  one entry is `arm64-macos` or `arm64e-macos`. A stub with no bracketed list, or with one unknown entry, is not
+  readable: the linker refuses the whole file. The stubs of the macOS 27 SDKs name `arm64e.x1-macos`, which
+  that linker does not know, so those SDKs are not usable; the macOS 26 SDKs are.
+- **The choice** (`macSdkBest`): `SDKROOT`, when it names a usable SDK; otherwise the usable SDK with the
+  newest version; of two with the same version the one from the earlier folder in the order above (the Command
+  Line Tools first), then the one whose path sorts first. The same set of installed SDKs always gives the same
+  answer.
+- **None usable**: the non-GUI targets build as before; a GUI program's build stops at its first object
+  (`CFlags.leanSdk`, the flags of `c/ideil_gui_main.c`, which every GUI program links) with the folders
+  searched and, for each SDK found, why it is not usable.
+- **When**: Lake evaluates the choice when it configures the package (`guiSdkArgs`) and keeps it until it
+  configures again; after SDKs are installed or removed, `lake -R build …` chooses again. A sealed build
+  configures in its new directory, with no `SDKROOT` and no `DEVELOPER_DIR` (its environment is cleaned).
+
+C objects are compiled by `/usr/bin/cc`, the compiler of the selected developer directory, against that
+directory's SDK headers; the GUI uses no API newer than its deployment target, so the headers of a newer SDK
+and the stubs of the chosen one fit. Both are recorded: `BUILD-INPUTS.json` has the link SDK (`sdk`: path,
+version, the hash of its `SDKSettings.json`, read from the GUI's link response file) and the compiler with its
+SDK (`compiler.cc`, `compiler.sdk`, `compiler.sdk_version`); the sealed build's `SEAL` has `cc`, `sdk` and
+`link-sdk` lines, and refuses a GUI link that names an SDK outside the system's SDK folders or an input
+outside that one SDK, the toolchain and the sealed sources. The bytes of the built programs depend on the
+compiler and on both SDKs (a link records each library's version from the SDK's stubs and binds each symbol to
+the library the stubs name; a program the system compiler links, `ideil-engine-rt`, records its SDK's
+version), so they are the same only for the same compiler and SDKs; nothing of the proved chapter depends on
+them.
 
 The product executable and `ideil-engine` each link the Lean runtime, elaborator and kernel statically. The
 bundle is Apple silicon only.
@@ -193,9 +231,23 @@ finished, signed bundle.
 - **A shell-script executable**: it receives no document (Apple Events, not arguments).
 - **Running the toolchain at start-up to find its prefix for `PATH`**: it would start a program before any
   folder is trusted, and its time would be part of every launch.
-- **Exporting `SDKROOT` in the environment scripts**, or **linking with another linker**: every caller would have
-  to set the variable, and a cached link command would keep the old SDK; the lakefile's choice is made at every
-  configuration and recorded.
+- **Exporting `SDKROOT` in the environment scripts**: every caller would have to set the variable, and the
+  sealed build cleans its environment; the lakefile's choice needs no variable and is recorded.
+- **Following the selected developer directory** (`xcrun --show-sdk-path`, with a fallback to the SDKs beside
+  it): selecting Xcode, whose folder holds one SDK, then leaves no SDK the linker reads, although the Command
+  Line Tools' usable SDK is still installed; and the same sources would link against different SDKs on one Mac
+  from one day to the next.
+- **Linking the GUI with the system's linker** (`/usr/bin/ld`, which reads every installed SDK): the product
+  would then be linked by a tool that follows the selected developer directory and is not pinned, in place of
+  the toolchain's linker, whose every file `scripts/toolchain-pins.txt` pins; and the build would need the
+  newest SDK's linker rather than any macOS 26 SDK.
+- **Asking the linker itself whether it reads an SDK** (a trial link per candidate): a process start per
+  candidate at every configuration, where reading the stubs' target lists gives the same answer; the rule's
+  lists are checked against the linker on stand-in stubs.
+- **The oldest usable SDK** in place of the newest: closest to the deployment target, but it would pick an SDK
+  that an update is about to remove, and a partial old SDK folder would need more checks to rule out.
+- **Passing the chosen SDK to the C compiler too** (`-isysroot`): the non-GUI programs, which need no SDK
+  choice today, would then fail to build on a Mac without a usable link SDK.
 - **The disk image's steps inline in `bundle-app.sh`**: a test would have to build a real bundle, and a trap
   there would cover the whole bundle build.
 - **Scripting Finder to arrange the window**: IDEiL's tools never script Finder or open the image; the layout
@@ -211,6 +263,10 @@ None recorded with a method for the start-up or the image step.
 
 Tested:
 
+- the SDK choice: `tests/build/sdk_choice.sh` (the lakefile's own definitions on stand-in SDK folders: the
+  Command Line Tools only, Xcode only, both with either selected, none usable, `SDKROOT`, equal versions, an
+  SDK under several names; the stub rule on texts), in the gates' `local-headers` stage; the sealed build's
+  place rule for the linked SDK in `scripts/sealed-build.sh rules-selftest`;
 - the bundle: `scripts/bundle-app.sh --test` (the test build opened twice on a copy of
   `tests/fixtures/ok.lean`, as a document and with arguments, under the GUI lock, each run checked to draw a
   canvas), `scripts/mac-smoke.sh`, `scripts/product-check.sh` (the product's static checks);

@@ -486,6 +486,16 @@ toolchain itself. It changes the *Source* links of the bundled manual to the com
 app was built (`main` when the tree had uncommitted changes). The GUI links only the frameworks of
 the macOS SDK.
 
+To build the app, a macOS 26 SDK must be installed, with the Xcode Command Line Tools or with
+Xcode. You can select the Command Line Tools or Xcode as the developer directory (`xcode-select`).
+The build uses the same SDK for the two selections. From the installed SDKs,
+{file}`lakefile.lean` (`macSdk`) uses the newest SDK that the linker of the Lean toolchain can
+read. That linker can read the library stubs of the macOS 26 SDKs. It cannot read those of the
+macOS 27 SDKs. If `SDKROOT` gives a usable SDK, the build uses that SDK. If no installed SDK is
+usable, the build of the GUI stops. The message gives each SDK that the build found and the cause.
+`BUILD-INPUTS.json` records the SDK of the link, and the C compiler with its SDK. The design note
+is {file}`docs/design/mac-bundle.md`.
+
 *Help: Verify This Build* ({ref "verify-this-build"}[Verify This Build]) checks the running app
 against these manifests in Lean, by the same rules as `scripts/build-manifest.py check`
 ({api}`Ideil.Project.BuildVerify`):

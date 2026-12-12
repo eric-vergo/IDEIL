@@ -529,7 +529,9 @@ same bytes.
   `LEAN_NUM_THREADS`; the toolchain is `<home>/.elan/toolchains/<lean-toolchain>` with the account's home
   from the user database (`dscl`), never from `HOME`, `ELAN_HOME` or another variable of the caller.
   Every program it runs runs under `env -i` with `HOME` and `TMPDIR` inside the directory, `PATH=/usr/bin:/bin:/usr/sbin:/sbin` (so the C compiler is `/usr/bin/cc`, which xcrun
-  resolves to the Command Line Tools' clang, and the SDK is xcrun's), `LANG=C`, git without global or
+  resolves to the clang of the selected developer directory, the Command Line Tools' or Xcode's, with
+  that directory's SDK headers; the GUI's link SDK is the lakefile's choice among the installed SDKs, the
+  same for either selection: `mac-bundle.md`, "The SDK"), `LANG=C`, git without global or
   system configuration and with local transports only, `LAKE_NO_CACHE=true`, `LAKE_ARTIFACT_CACHE=false`
   and `LEAN_NUM_THREADS`; the toolchain is `$ELAN_HOME/toolchains/<lean-toolchain>` by absolute path
   (`proofs/lean-toolchain` must name the same: an account whose elan folder is elsewhere gets a refusal,
@@ -541,13 +543,16 @@ same bytes.
   `extraDepTargets`), no suite.
 - **The order** is the gate's step 1 above, then: the link inputs of each product executable and of
   the engine library (every path its `.rsp` names: the objects, archives, `-L` and `-F` folders, the
-  sysroot) must be under `src/`, the toolchain or the SDK's folder. The response file is parsed as Lake
+  sysroot) must be under `src/`, the toolchain or the one SDK that the GUI's link names, which must be a
+  folder directly in an SDK folder of the system (the Command Line Tools', Xcode's in the Applications
+  folder, or the folder of xcrun's SDK). The response file is parsed as Lake
   writes it (one argument a line, in double quotes, `\` and `"` escaped), so a quoted path with a blank
   is one path; a line of another form, a relative path, an option the check does not know and a `-Wl,`
   argument outside its short list (`-dead_strip`, `-e,<symbol>`, `-install_name,@rpath/<name>`,
   `-undefined,dynamic_lookup`, `-no_fixup_chains`, `-export_dynamic`) are faults; the verdict (`--out out/`) on the sealed `.olean` files; the **seal
   manifest** `SEAL`: the commit, the export's kind and the digest of the exported files, the toolchain
-  and the SHA-256 of its `lean`, the C compiler's path and version, the SDK, the checker's SHA-256, the
+  and the SHA-256 of its `lean`, the C compiler's path and version, its SDK (`sdk`) and the SDK of the GUI's link with the SHA-256 of its
+  `SDKSettings.json` (`link-sdk`), the checker's SHA-256, the
   scan's and the verdict's lines, `result PASS` or `result FAIL`, and the SHA-256 of every `.olean`,
   `.ilean`, `.ir`, `.c`, `.o`, archive and library under the three build folders and of each product
   executable and library, each product file's normalised SHA-256 (`normal`: below), the pin file's
@@ -811,8 +816,11 @@ scripts", below).
   phase A's own copy of the checkout (the checkout's build folder is not written): it is not covered
   by the claim, writes no disk image, and is never written into `dist/`
   itself.
-- **Reproducibility.** Two releases of the same commit from clean scratch roots give the same commit and
-  the same sealed product files; the disk image is not byte-reproducible (`scripts/dmg-build.sh`: its
+- **Reproducibility.** Two releases of the same commit from clean scratch roots on one machine (the same
+  pinned toolchain, the same system C compiler and the same installed SDKs, which the seal and
+  `BUILD-INPUTS.json` record) give the same commit and the same sealed product files. The system compiler
+  and the SDKs are not pinned, so a machine with others can give other executables; the verdict and the
+  chapter's pages do not depend on them. The disk image is not byte-reproducible (`scripts/dmg-build.sh`: its
   HFS+ dates).
 
 ### The manual's proved pages and the verdict
@@ -1657,8 +1665,9 @@ The guarantee rests on these, and on nothing else the check could read:
    the second check. The scan's argument also takes from the toolchain that its pure functions perform no
    action beyond writing diagnostics (`dbgTrace`, `panic!`), that `IO.RealWorld` stays opaque, and that
    its parser reads the options and the open namespaces only for quotations (Lean 4.36's `Lean.Parser`).
-   With it, outside the repository: the system's C compiler (`/usr/bin/cc`, the Command Line Tools'
-   clang) and SDK (xcrun's), which compile `c/` and link the programs; `/usr/bin/git`, which exports the
+   With it, outside the repository: the system's C compiler (`/usr/bin/cc`, the clang of the selected
+   developer directory) and SDKs (xcrun's for the compiles; for the GUI's link the installed SDK that the
+   lakefile chooses), which compile `c/` and link the programs; `/usr/bin/git`, which exports the
    sources and checks the packages' objects (`fsck`); `/usr/bin/python3` (the export, the response
    files, the manifests, the phase-A copy and its removal, the chapter's pages), `/usr/bin/sandbox-exec`,
    `/usr/bin/codesign`, `/usr/bin/hdiutil`, `/usr/bin/iconutil`, `/usr/bin/tiffutil` and every other

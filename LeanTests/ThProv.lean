@@ -78,8 +78,9 @@ def frameOf (s : State) : Screen :=
   let scr := render s s.cols s.rows
   if s.pxGeom.isSome then PxFrame.screen s scr else scr
 
-/-- Every scene built once per front end. -/
-def builtAll : Array (ThemeSlot.FrontEnd × Scene × State) :=
+/-- Every scene built once per front end. It takes `()`, so the program
+computes it in the check that uses it and not when it starts. -/
+def builtAll (_ : Unit) : Array (ThemeSlot.FrontEnd × Scene × State) :=
   ThemeSlot.FrontEnd.all.flatMap fun fe => Scene.all.map fun sc => (fe, sc, built sc fe)
 
 /-! ## Guards -/
@@ -98,10 +99,11 @@ def wordTable : Array (Color × UInt32) :=
 /-- The digest file of the frames before the information recolour compared provenance. -/
 def digestPath : System.FilePath := "tests/digests/frame-digests.txt"
 
-/-- One line per preset, scene and front end: names and the frame's digest. -/
-def digestLines : Array String := Id.run do
+/-- One line per preset, scene and front end: names and the frame's digest.
+It takes `()`, so the program computes it in the check that uses it and not when it starts. -/
+def digestLines (_ : Unit) : Array String := Id.run do
   let mut out : Array String := #[]
-  for (fe, sc, st) in builtAll do
+  for (fe, sc, st) in builtAll () do
     for (name, sp) in matrix do
       out := out.push s!"{name} {sc.id.key} {feName fe} {frameDigest (frameOf (themed st sp {}))}"
   return out
@@ -136,7 +138,7 @@ def runGuards (ck : Check) : IO Unit := do
     ([Color.std 5, .bright 2, .idx 9].all fun c =>
       IdeilGui.Palette.word short c 0x11223344 == 0x11223344) ""
   -- the frame digests
-  let lines := digestLines
+  let lines := digestLines ()
   if (← IO.getEnv "IDEIL_THEME_DIGEST_UPDATE").isSome then
     IO.FS.createDirAll "tests/digests"
     IO.FS.writeFile digestPath ("\n".intercalate lines.toList ++ "\n")
@@ -291,7 +293,7 @@ def windowScenes : Array (ThemeSlot.FrontEnd × String × State) := Id.run do
 
 /-- The probes of the ten scenes on every front end with the presets whose keys are `keys`. -/
 def sceneProbes (keys : Array String) : Array Probed :=
-  builtAll.flatMap fun (fe, sc, st) =>
+  (builtAll ()).flatMap fun (fe, sc, st) =>
     (matrix.filter fun (k, _) => keys.contains k).map fun (k, sp) =>
       probe fe sc.id.key sc.id k sp st
 

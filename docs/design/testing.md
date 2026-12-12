@@ -564,6 +564,19 @@ the kinds of oracle. The design choices:
   Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
   them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
   bound in an ordinary check.
+- **The start of a test program computes nothing** (`tests/build/start_cost.sh`, the `start-cost` stage of
+  `scripts/qa.sh` and step of `scripts/gate.sh`). A constant without parameters in a test module (`def x : T :=
+  <a search over generated cases>`) is computed when the program starts, before `main`, at every start; a unit
+  that starts its own program many times (`LeanTests/SharedSettingsFolder.lean`, about a hundred starts) then
+  pays it each time. Such a value is a function of `()` that its check calls (`QuitRuleChecks.drawnApartProperty
+  ()`), so the same work runs once, inside the check. The stage starts `ideil-test` and `ideil-gui-test` with
+  one small unit selected and bounds the CPU time of each run (user and system, 1 s; a start is under 0.2 s):
+  CPU time, because load does not change it, measured from outside the process, because the initializers run
+  before any Lean code of a test. Measured on `ideil-gui-test` (M2 Ultra, load average about 15; the median
+  of three and of five starts): 18.3 s of CPU time with the quit dialog's three generated-family properties
+  computed at start, 0.17 s with every such value a function (what is left, about 0.03 s, is spread over the
+  modules); `SharedSettingsFolder.run`, alone, 482 s with the first and 4.7 s with the second; `ideil-test`
+  0.07 s in both. A bound inside a Lean timing unit was rejected: the unit cannot see its own program's start.
 - **Wall bounds outside the discipline** (19 rows of `scripts/clock-allow.txt`, each marked so): an
   elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
   unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy

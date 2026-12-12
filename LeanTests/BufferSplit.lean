@@ -94,8 +94,9 @@ def refDelete (l : String) (c : Nat) : String :=
   String.ofList (cs.take c ++ cs.drop (c + 1))
 
 /-- The buffer's edits against the character-list edits on every sample and column; the failures
-named. -/
-def editsBad : Array String := Id.run do
+named. It takes `()`, so the program
+computes it in the check that uses it and not when it starts. -/
+def editsBad (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
   for h : i in [0:samples.size] do
     let l := samples[i]
@@ -148,7 +149,7 @@ def run (check : Check) : IO Unit := do
   let planted := splitBad faultySplit
   check "line cut: a planted fault (the ASCII cut a byte late) is caught" (!planted.isEmpty)
     s!"{planted.size}"
-  let eb := editsBad
+  let eb := editsBad ()
   check "line cut: typing, Backspace, Delete, line breaks, ranges and windows equal the \
     character-list edits" eb.isEmpty s!"{eb.extract 0 5}"
   -- the work: CPU time (ps), 50 keys and 50 Backspaces on a 2,000,000-character line

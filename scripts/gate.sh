@@ -86,7 +86,7 @@ PINNED_UNITS="ThFixes.run"
 STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
 gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync codicon-sync theme-sync art-sync
-dmg-layout menu-check-guard feature-coverage api generator"
+dmg-layout menu-check-guard feature-coverage api generator start-cost"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
 # the stub suite's shards, run every time (step stub-suite), and how many run side by side
@@ -385,6 +385,8 @@ step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST
 # in any module, which the units a change names do not reach
 step stub-suite stub_suite "$STUB_SHARDS" "$logs/stub-suite" ./.lake/build/bin/ideil-gui-test
 step tmp-leak tmp_leak "$logs/tmp-leak"
+# a test program computes nothing when it starts (the CPU time of a start with one small unit)
+step start-cost bash tests/build/start_cost.sh
 cover "$SUITE_STAGES"
 # the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
@@ -408,7 +410,7 @@ step style bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style
 step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand-check.sh'
 step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
-step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'
+step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh && bash tests/build/sdk_choice.sh'
 # the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
 # its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check,
 # the theorem counts in README.md against the inventory (counts --check);

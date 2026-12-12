@@ -31,13 +31,17 @@ The app runs on macOS 26 or later on Apple silicon only. IDEiL is built with one
 
 ## What you need
 
-- A Mac with Apple silicon and macOS 26 or later, with the Xcode command line tools (`clang`,
-  `git`, `codesign` and the other tools bundling uses) and Python 3 (`python3`).
+- A Mac with Apple silicon and macOS 26 or later, with the Xcode command line tools or Xcode
+  (`clang`, `git`, `codesign` and the other tools bundling uses) and Python 3 (`python3`). Either
+  one may be the selected developer directory (`xcode-select -p`); the build works the same.
 - [elan](https://github.com/leanprover/elan) with Lean 4.36.0 (`scripts/bootstrap.sh` installs
   both).
-- For the app, nothing more: the macOS SDK of the command line tools (`xcode-select --install`)
-  has the AppKit, Metal and WebKit frameworks it links, and it links no library outside the SDK.
-  The shaders are compiled when the app starts, so no Metal compiler is needed.
+- For the app, a macOS 26 SDK among the installed SDKs, from the command line tools
+  (`xcode-select --install`) or from Xcode: it has the AppKit, Metal and WebKit frameworks the
+  app links, and the app links no library outside the SDK. The build picks the newest installed
+  SDK that the Lean toolchain's linker can read (the macOS 26 SDKs, not the macOS 27 ones) and
+  says what it found when there is none (`docs/design/mac-bundle.md`, "The SDK"). The shaders
+  are compiled when the app starts, so no Metal compiler is needed.
 - For `scripts/qa.sh`: GNU `timeout` (`brew install coreutils`), and the Python modules `pexpect`
   and `pyte` for the terminal suite (`python3 -m pip install pexpect pyte`; `qa.sh --no-pty`
   leaves that suite out). `qa.sh` names every missing tool before it runs anything. The first
