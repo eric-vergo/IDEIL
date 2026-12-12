@@ -750,7 +750,7 @@ operations through the reducer: a document without unsaved changes holds the tex
 file, and `leanDiffers` is set exactly when it would not); the oracle's settled check compares
 `String.crlfToLf` of the file with that of the engine's text, over files rewritten with each kind of line
 end (`withLineEnds`), and `diskUnits` holds a reload of a file with a lone carriage return to "modified,
-told why, no double tick"; plants `lone-cr-clean`, `lone-cr-clean-again` and `cr-line-saved-clean` of
+told why, no double tick"; plants `lone-cr-clean`, `lone-cr-clean-again`, `cr-line-saved-clean` and `eol-change-clean` of
 `scripts/verdict-plants.py`; `tests/gui/lone_carriage_return.txt` (the hidden GUI: the notice, the modified
 tab, the save).
 

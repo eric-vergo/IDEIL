@@ -72,12 +72,12 @@ These checks need recovery copies, which the command above switches off. Quit th
 above first. The command below keeps its settings folder (`/tmp/ideil-eol-hand-home`) between two
 starts, so the second start finds the copy of the first.
 
-12. **Set-up.** Run `printf 'theorem t : 1 = 1 := by\r  rfl\n' > /tmp/ideil-eol-hand/cr2.lean`. From
+12. **Set-up.** Run `printf 'theorem t : 1 = 1 := by\r  rfl\n' > /tmp/ideil-eol-hand/restored.lean`. From
     the checkout, start the GUI on that file, in one command:
-    `bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_HOME=/tmp/ideil-eol-hand-home IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_RECENT=off IDEIL_SESSION=off .lake/build/bin/ideil-gui /tmp/ideil-eol-hand/cr2.lean'`.
+    `bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_HOME=/tmp/ideil-eol-hand-home IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_RECENT=off IDEIL_SESSION=off .lake/build/bin/ideil-gui /tmp/ideil-eol-hand/restored.lean'`.
     Pass: the tab shows its unsaved dot and the notice of check 9.
 13. **No copy without an edit.** Wait five seconds, then run
-    `find /tmp/ideil-eol-hand-home/recover -type f -name '*-cr2.lean' | wc -l` (a recovery copy is
+    `find /tmp/ideil-eol-hand-home/recover -type f -name '*-restored.lean' | wc -l` (a recovery copy is
     named after its file). Pass: `0` (or "No such file or directory"): the tab holds nothing that
     the file does not.
 14. **An edit is kept through a kill.** Type `-- kept ` at the start of the first line and wait five
@@ -89,11 +89,11 @@ starts, so the second start finds the copy of the first.
     "Restored 1 unsaved buffer from recovery copies" and "Restored unsaved changes from" with a
     time. Press Cmd-Z. Pass: the first line reads `theorem t : 1 = 1 := by` again, and the tab
     keeps its unsaved dot (the file still has its carriage return). Press Shift-Cmd-Z, then Cmd-S,
-    and run `od -c /tmp/ideil-eol-hand/cr2.lean`. Pass: the file starts with `-- kept`, both lines
+    and run `od -c /tmp/ideil-eol-hand/restored.lean`. Pass: the file starts with `-- kept`, both lines
     end in `\n`, and it has no `\r`.
 16. **A quit keeps nothing for an unedited tab.** Run the `printf` of check 12 again, start the GUI with
     the command of check 12, wait five seconds, and press Cmd-Q. Pass: the GUI quits without a
-    question. Run `cmp <(printf 'theorem t : 1 = 1 := by\r  rfl\n') /tmp/ideil-eol-hand/cr2.lean` and
+    question. Run `cmp <(printf 'theorem t : 1 = 1 := by\r  rfl\n') /tmp/ideil-eol-hand/restored.lean` and
     the `find` of check 13. Pass: no output from `cmp`, and `0` from `find`.
 
 When done: `rm -rf /tmp/ideil-eol-hand /tmp/ideil-eol-hand-home`.

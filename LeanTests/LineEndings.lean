@@ -312,6 +312,24 @@ def leanReading (check : Check) : IO Unit := do
       s5.buf.lines == #["a", "b"] && disk5 == "a\r\r\nb\r\n" &&
       leanOf s5.buf s5.doc.finalNewline != disk5.crlfToLf)
     s!"{s5.doc.dirty} {s5.doc.leanDiffers} {s5.buf.lines} {repr disk5}"
+  -- what the buffer holds beyond its file (`EditorDoc.holdsChange`, the rule of the recovery
+  -- copies): nothing after a load, a reload or a save that left the tab unsaved for Lean's reading
+  -- alone; an edit, until it is undone
+  let cr := plain "a\rb\n"
+  let typed := (keys cr [.char 'x']).1
+  let (saved2, _) := [Op.crEnd, .save].foldl
+    (init := (plain "a\r\nb\r\n", "a\r\nb\r\n")) fun (s, disk) op => op.apply s disk
+  let reloaded :=
+    let x := Document.decode "a\rc\n"
+    RunDisk.reloadDoc typed.cur (x.doc "/tmp/ideil-line-endings/sample.lean" "sample.lean") x.buf
+  check "lean reading: a tab unsaved for Lean's reading alone holds no change of its own after a \
+      load, a save and a reload; an edit is one until it is undone, a chosen sequence is one"
+    (cr.doc.dirty && !cr.cur.holdsChange && typed.cur.holdsChange &&
+      !(cmd typed .undo).1.cur.holdsChange && (cmd cr (.setEol true)).1.cur.holdsChange &&
+      saved2.doc.dirty && !saved2.cur.holdsChange &&
+      (cmd saved2 .undo).1.cur.holdsChange &&
+      reloaded.doc.dirty && !reloaded.holdsChange && reloaded.buf.lines == #["a", "c"])
+    s!"{cr.cur.holdsChange} {typed.cur.holdsChange} {saved2.cur.holdsChange} {reloaded.holdsChange}"
   -- files on disk
   LeanTests.Support.withRtTempDir fun dir => do
     let p := dir / "cr.lean"

@@ -58,6 +58,7 @@ FILES = "Ideil/UI/App/Files.lean"
 DOC = "Ideil/UI/State/Doc.lean"
 TABCHECK = "Ideil/UI/State/TabCheck.lean"
 BRIDGE = "Ideil/UI/EngineBridge/Types.lean"
+EOL = "Ideil/UI/RunEol.lean"
 STATUS = "Ideil/Engine/Embedded/Status.lean"
 EMBEDDED = "Ideil/Engine/Embedded.lean"
 DOCUMENT = "Ideil/Core/Document.lean"
@@ -287,6 +288,14 @@ PLANTS = {
                             "text than the engine was handed", [
                                 (DOCUMENT, "leanDiffers := differs, dirty := differs }",
                                  "leanDiffers := differs && false, dirty := differs && false }")]),
+    "eol-change-clean": ("Change End of Line Sequence tells by a rule of its own whether the tab is "
+                         "unsaved, the lines and the sequence alone: after a save that kept the mark "
+                         "and an Undo, the file's sequence chosen again makes the tab clean over a "
+                         "file that Lean reads as another text", [
+                             (EOL, "  { d with doc := { d.doc with crlf, dirty }, savedLines }",
+                              "  { d with doc := { d.doc with crlf, dirty := dirty && "
+                              "(crlf != d.doc.savedCrlf || savedLines.all (!sameLines · d.buf.lines)) "
+                              "}, savedLines }")]),
 }
 
 
