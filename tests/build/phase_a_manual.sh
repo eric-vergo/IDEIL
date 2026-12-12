@@ -8,11 +8,12 @@
 # It runs `scripts/release-build.sh --bundle --no-books --no-generator --phase-a-only`: phase A of
 # a bundle of this checkout (the art, then the manual) in phase A's own copy of the checkout,
 # without the built site, so the whole of scripts/docs-build.sh runs in the sandbox: the build on
-# the cloned build folders, the generation, and every check of the site with the figure audit
-# (pilean-audit, built for the copy's own folder). A step of the manual's build that writes outside
+# the cloned build folders, the generation, and every check of the site. PILean's audit of the
+# figures cannot run in a sandbox, so there the site's figures are compared with the audit's
+# tracked record (manual/figure-audit.txt). A step of the manual's build that writes outside
 # phase A's tree (a scratch folder in /tmp), or reads a file outside it (the checkout the build
 # folders came from), fails there, and so fails this check. Then the step's log must show that the
-# site was generated, that the audit ran and passed, and that docs-build passed.
+# site was generated, that the figures were compared with the record, and that docs-build passed.
 # Nothing is sealed or assembled, no output folder is made, and the checkout is not written; the
 # run's log folder (in the account's temporary folder) is removed at the end of a pass and named
 # after a failure. It builds what the checkout's build folders lack, so it is a heavy run after a
@@ -34,7 +35,8 @@ fi
 [ -n "$logs" ] && [ -f "$logs/a-docs.log" ] || { echo "phase-a-manual: FAIL (no log of the manual's step)"; exit 1; }
 bad=0
 grep -q '^== ideil-manual --output _out' "$logs/a-docs.log" || { echo "phase-a-manual: the site was not generated in the sandbox"; bad=1; }
-grep -Eq '^   pilean-audit summary: .* exit=0$' "$logs/a-docs.log" || { echo "phase-a-manual: the figure audit did not pass in the sandbox"; bad=1; }
+grep -q '^   figure audit: not run (this build is in a sandbox' "$logs/a-docs.log" && grep -Eq '^   figures of the manifest: [0-9]+, each with the label that manual/figure-audit.txt records$' "$logs/a-docs.log" \
+  || { echo "phase-a-manual: the site's figures were not compared with the audit's record in the sandbox"; bad=1; }
 grep -q '^docs-build: PASS ' "$logs/a-docs.log" || { echo "phase-a-manual: docs-build did not pass in the sandbox"; bad=1; }
 if [ "$bad" != 0 ]; then echo "phase-a-manual: FAIL (the step's log: $logs/a-docs.log)"; exit 1; fi
 rm -rf "${logs%/logs}"

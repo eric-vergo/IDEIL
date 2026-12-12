@@ -7,6 +7,7 @@ import Manual.Meta
 import Ideil.Lang.Lang
 import Ideil.Lang.Chars
 import Ideil.Lang.Lex
+import Ideil.Lang.LeanTokens
 import Ideil.Lang.Scan
 import Ideil.Lang.ScanUtil
 import Ideil.Lang.MarkdownLex
@@ -154,7 +155,7 @@ string literals (plain, raw and interpolated, with the code in their holes) and 
 literals is not among the tokens. It gives no tokens at all when it cannot tell code from text
 with confidence: a comment or a string does not close, the brackets do not match, or a string
 after an identifier ends at a different place if it is an interpolated string. The reader of a
-project's `lakefile.lean` ({api}`Ideil.Project.DefaultTarget`) is its caller.
+project's {file}`lakefile.lean` ({api}`Ideil.Project.DefaultTarget`) is its caller.
 
 ```lean (name := langLexEx)
 open Ideil.Lang in

@@ -61,7 +61,12 @@ IDEiL that the last part states is for you to read. The build that made the manu
 label, and someone who controls that build can make a false label. The build of the manual runs
 the audit of PILean (`pilean-audit`) on the compiled files of the manual and stops when the audit
 does not give each of these pictures the same label. That check uses the PILean that IDEiL pins, so
-it is the check of the build, not your check. To establish a label yourself, get PILean, build
+it is the check of the build, not your check. The lines of the audit are also a file of the
+source, {file}`manual/figure-audit.txt`, and the build stops when the audit gives a different line.
+The manual of a release is built in a sandbox, and the audit cannot run there. That build compares
+the label of each picture with the line in the file, and stops on a difference. Thus the labels in
+a release are those that the audit gave for the source of the release. They are not established
+again from the compiled files of the release. To establish a label yourself, get PILean, build
 `pilean-audit`, and run it on the compiled files of the manual, as the section "Establish a label
 yourself" of each figure page tells. The script `scripts/figure-audit.sh` of the repository
 builds the compiled files in a new clone, copies them into folders that the audit accepts, and

@@ -397,7 +397,8 @@ names the first import that is not built and tells you how to build it:
 
 IDEiL reads the lakefile of the project to know what a plain `lake build` builds. It does not run
 the lakefile. It reads the default libraries and executables (`defaultTargets` in a
-`lakefile.toml`, `@[default_target]` in a `lakefile.lean`) with their `roots`, `globs` and `root`.
+`lakefile.toml`, `@[default_target]` in a {file}`lakefile.lean`) with their `roots`, `globs` and
+`root`.
 Text in comments and in string literals is not read as a declaration. IDEiL says "outside the
 default target" only when it read all the default targets of the file. It cannot tell when the
 lakefile is not in a form that it reads with confidence, or when the file can have default targets

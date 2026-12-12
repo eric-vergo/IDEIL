@@ -196,13 +196,16 @@ against a new sealed build of the same source.
 What you need:
 
 - a Mac with Apple silicon and macOS, with the Xcode command line tools (`xcode-select --install`)
-  or Xcode, and a macOS 26 SDK among the installed SDKs (the folder
-  `/Library/Developer/CommandLineTools/SDKs` or Xcode's own; the macOS 26 command line tools and
-  Xcode 26 have one). Either may be the selected developer directory (`xcode-select -p`): the
-  sealed build compiles C with `/usr/bin/cc`, and links the app against the newest installed SDK
-  that the Lean toolchain's linker reads, the same one for either selection. When no installed SDK
-  is usable, the build stops and names each SDK it found and why it cannot be used
-  (`docs/design/mac-bundle.md`, "The SDK");
+  or Xcode: they give `/usr/bin/cc`, `/usr/bin/git` and `/usr/bin/python3`;
+- a macOS 26 SDK that the Lean toolchain's linker reads, in `/Library/Developer/CommandLineTools/SDKs`
+  or in `/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs` (the
+  macOS 26 command line tools and Xcode 26 have one; Xcode 27 alone is not enough: that linker does
+  not read the library stubs of the macOS 27 SDK). Either the command line tools or Xcode may be the
+  selected developer directory (`xcode-select -p`): the sealed build compiles C with `/usr/bin/cc`,
+  and links the app against the newest SDK of those two folders that the linker reads, the same one
+  for either selection; no variable of your shell changes that. When no SDK there is usable, the
+  build stops and names each SDK it found and why it cannot be used (`docs/design/mac-bundle.md`,
+  "The SDK");
 - git, `python3` (the command line tools have both) and the network, for the clone and the packages;
 - elan, with the Lean toolchain that the commit's `lean-toolchain` names installed in `~/.elan` (the
   default place). The sealed build compares every file of that toolchain with
@@ -550,8 +553,12 @@ file within its size, and written to a temporary file of its own, flushed and re
 - macOS 26 or later (`LSMinimumSystemVersion`): the binary is linked with `-mmacosx-version-min=26.0`.
 - Building needs a macOS 26 SDK. The link uses Lean 4.36's bundled `ld64.lld`, which reads the library
   stubs of the macOS 26 SDKs and not those of the macOS 27 SDKs. `macSdk` in `lakefile.lean` links against
-  the newest installed SDK that linker reads, from the Command Line Tools' SDK folder or Xcode's, whichever
-  of the two is selected; an explicit `SDKROOT` that names a usable SDK is taken first
+  the newest installed SDK that linker reads, from the Command Line Tools' SDK folder
+  (`/Library/Developer/CommandLineTools/SDKs`) or that of Xcode in the Applications folder. The choice is
+  the same whichever of the two is selected and however the build is started: it reads neither the
+  selected developer directory nor `SDKROOT`. For an SDK in another folder, set `IDEIL_MACOS_SDK` to the
+  SDK's path and configure again (`lake -R build …`); that variable works for an ordinary build only: a
+  bundle or a release is built with a clean environment and takes an SDK of the two folders
   (`docs/design/mac-bundle.md`, "The SDK"). `BUILD-INPUTS.json` records the SDK linked (`sdk`) and the
   compiler with the SDK it compiled against (`compiler`).
 - The programs' bytes depend on the system's C compiler and on those SDKs, which are not pinned: a build

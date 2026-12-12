@@ -121,7 +121,7 @@ def text (check : Check) : IO Unit := do
     (read opening == some (#[.one "Demo"], true)) s!"{repr (parseLean opening)}"
   let cut := "/-- Splits at the first `[` of a line. -/\n" ++
     "def cut (s : String) : String := (s.splitOn \"[\").headD \"\""
-  check "text: a \"[\" between two default targets: both are read"
+  check "text: a bracket in a string between two default targets: both are read"
     (read (twoTargets "" cut) == both) s!"{repr (parseLean (twoTargets "" cut))}"
   let cases : Array (String × String) := #[
     ("a line comment with brackets and a quote", "-- [ ( { \" ⟨"),
@@ -231,7 +231,7 @@ def says (check : Check) : IO Unit := withTempDir fun tmp => do
   let say (m : String) : IO String := do return notBuiltMessage (some m) (← inDefault? ws m)
   IO.FS.writeFile ws.lakefile (twoTargets "" cut)
   let x ← say "Second.X"
-  check "says: a module of the second default target, after a \"[\": Build (F7)"
+  check "says: a module of the second default target, after a bracket in a string: Build (F7)"
     (x == "imports not built: Second.X; run build (F7)") x
   let o ← say "Other"
   check "says: a module of no default target, all targets read: outside the default target"

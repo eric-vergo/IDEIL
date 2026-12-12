@@ -4,6 +4,7 @@
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest] [--figure-statements]
+#                              [--figure-audit]
 #
 # The manual is the Lake package manual/ (Verso's Manual genre on the eric-vergo forks of verso and
 # subverso, on their branches `release/v4.36.0` and `release/verso-v4.36.0`, pinned by revision in
@@ -47,16 +48,25 @@
 #      pilean-audit, started from an empty environment, on clean copies of the compiled files and the
 #      site's manifest of figures), that each page shows a figure with the label that the audit gives
 #      it, that every figure of the chapter Figures of Proved Statements is `linked` and the chapter
-#      states their number (shown_figures), and that the statement and the pins of each linked
-#      figure are those of the tracked record manual/figure-statements.txt (figure_statements);
+#      states their number (shown_figures), that the audit's line of each figure is that of the
+#      tracked record manual/figure-audit.txt, and that the statement and the pins of each linked
+#      figure are those of the tracked record manual/figure-statements.txt (figure_statements).
+#      In a sandbox (a release's step: scripts/release-build.sh, phase A) PILean's audit does not
+#      run: it puts its second process in a sandbox of its own, which macOS refuses inside one,
+#      and it lists /Volumes, which that sandbox denies. There the figures of the site's manifest
+#      and the figures that the pages show are compared with the record instead, and the line of
+#      the check says so; every build outside a sandbox holds the record to a run of the audit;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
 # --figure-statements builds the figures' modules, writes manual/figure-statements.txt from them and
 # exits: run it after reading what a change did to the figures, and commit the record with the change.
+# --figure-audit builds and checks as usual, and writes manual/figure-audit.txt from the audit's run
+# in the place of the comparison with it (not in a sandbox): commit the record with the change.
 # --selftest runs the generator-log and example-message checks on planted inputs, the check of the
-# figures that pages show on planted pages, the self-test of scripts/figure-audit.sh and the
+# figures that pages show on planted pages, the lines of an audit and of a manifest of figures, the
+# self-test of scripts/figure-audit.sh and the
 # ratchet's self-test, and exits
 # (scripts/qa.sh stage docs-selftest).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
@@ -134,6 +144,18 @@ print(f"   figures on the pages: {shown} blocks, {in_chapter} in {chapter}" + ("
 sys.exit(1 if bad else 0)
 PY
 }
+# audit_lines FILE: the lines of an audit's output FILE that the record keeps: the line `ok: "<figure>"
+# <label>` of each figure, sorted.
+audit_lines() { grep '^ok: ' "$1" | LC_ALL=C sort -u; }
+# manifest_lines MANIFEST: the figures of a site's manifest of figures in the form of the audit's
+# lines: `ok: "<figure>" <label>` for the declaration and the standing of each file, sorted.
+manifest_lines() {
+  python3 -I -c 'import json, sys
+print("\n".join(sorted({"ok: \"%s\" %s" % (e["decl"], e["standing"]) for e in json.load(open(sys.argv[1]))["files"]})))' "$1" | LC_ALL=C sort -u
+}
+# in_sandbox: status 0 when this process is in a sandbox of macOS (the system then refuses to put a
+# program that it starts into another one, which is what PILean's audit does with its second process).
+in_sandbox() { [ -x /usr/bin/sandbox-exec ] && ! /usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null; }
 # selftest: both checks on planted inputs, the check of the figures that pages show on planted pages
 # and audit lines, then the self-tests of scripts/figure-audit.sh and of the ratchet
 # (scripts/docs-ratchet.py);
@@ -173,6 +195,14 @@ selftest() {
   ! shown_figures "$d/p4" "$d/audit.txt" >/dev/null && echo "  ok   a wrong number of pictures in the chapter's sentence fails" || { echo "  FAIL a wrong number"; ok=1; }
   ! shown_figures "$d/p5" "$d/audit.txt" >/dev/null && echo "  ok   a figure shown as linked that the audit gives another label fails" || { echo "  FAIL a label the audit does not give"; ok=1; }
   ! shown_figures "$d/p6" "$d/audit.txt" >/dev/null && echo "  ok   a figure of another page shown as linked that the audit gives another label fails" || { echo "  FAIL another page's label"; ok=1; }
+  # the lines of an audit and of a manifest of figures: one form, so that the record of one stands for the other
+  printf 'pilean-audit: identity "x"\nok: "F.b" linked\nreads: "/x"\nok: "F.a" illustration\nsummary: figures=2\n' >"$d/audit-out.txt"
+  printf '{"format": "m", "files": [{"decl": "F.b", "standing": "linked"}, {"decl": "F.a", "standing": "illustration"}, {"decl": "F.b", "standing": "linked"}]}\n' >"$d/manifest.json"
+  [ "$(audit_lines "$d/audit-out.txt")" = "$(printf 'ok: "F.a" illustration\nok: "F.b" linked')" ] && [ "$(manifest_lines "$d/manifest.json")" = "$(audit_lines "$d/audit-out.txt")" ] \
+    && echo "  ok   the lines of an audit and of a manifest of the same figures are the same" || { echo "  FAIL the lines of an audit and of a manifest"; ok=1; }
+  printf '{"format": "m", "files": [{"decl": "F.b", "standing": "partial"}, {"decl": "F.a", "standing": "illustration"}]}\n' >"$d/manifest2.json"
+  [ "$(manifest_lines "$d/manifest2.json")" != "$(audit_lines "$d/audit-out.txt")" ] \
+    && echo "  ok   a manifest with another label for a figure differs from the audit's lines" || { echo "  FAIL a manifest with another label"; ok=1; }
   rm -rf "$d"
   # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
   bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
@@ -184,15 +214,16 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-force=0; printfp=0; writestatements=0
+force=0; printfp=0; writestatements=0; auditmode=check
 for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
     --selftest) selftest; exit $? ;;
     --figure-statements) writestatements=1 ;;
+    --figure-audit) auditmode=write ;;
     -h|--help) sed -n '4,40p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--force] [--fingerprint] [--selftest] [--figure-statements]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--force] [--fingerprint] [--selftest] [--figure-statements] [--figure-audit]" >&2; exit 2 ;;
   esac
 done
 
@@ -283,28 +314,44 @@ audit_here() {
     { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
   audit_folder "$pl" || { echo "   FAIL: pilean-audit in $pl does not read PILean's library from its own build folder"; return 1; }
 }
-# figure_audit SITE: runs PILean's audit (pilean-audit of the PILean that the root pins, built in
+# figure_audit SITE MODE: runs PILean's audit (pilean-audit of the PILean that the root pins, built in
 # .lake/packages/pilean) on the manual's figures: the standings that it establishes again from the
 # compiled files must be those of the site's manifest of figures and of every file that it lists
-# (exit status 0), and the pages must show each figure as the audit gives it (shown_figures: every
-# figure of the chapter of proved statements `linked`). The audit reads only .olean files of this
-# Lean, so the folders that it reads are APFS copies, made for the run by scripts/figure-audit.sh
-# (`folders`: its header says what the copies leave out). It runs with --self-check: the PILean is
-# the one this workspace pins, so the run is the build's own check, not the audit that PILean's
-# "Establish a label yourself" asks a reader to run (`figure-audit.sh prepare` prepares that one).
-# It is started from an empty environment (`env -i`), as the audit refuses Lake's and Lean's
-# variables, on a copy of the site's figures folder, as it refuses a manifest in a home folder
-# other than its own (this script runs under a scratch home). Its scratch folder is made in the
-# caller's temporary folder (TMPDIR), so a build that may write only its own tree (a release's
-# sandboxed step) gives it one inside that tree.
+# (exit status 0), the pages must show each figure as the audit gives it (shown_figures: every
+# figure of the chapter of proved statements `linked`), and the audit's line of each figure must be
+# that of the tracked record manual/figure-audit.txt (MODE check) or is written there (MODE write).
+# The audit reads only .olean files of this Lean, so the folders that it reads are APFS copies, made
+# for the run by scripts/figure-audit.sh (`folders`: its header says what the copies leave out). It
+# runs with --self-check: the PILean is the one this workspace pins, so the run is the build's own
+# check, not the audit that PILean's "Establish a label yourself" asks a reader to run
+# (`figure-audit.sh prepare` prepares that one). It is started from an empty environment (`env -i`),
+# as the audit refuses Lake's and Lean's variables, on a copy of the site's figures folder, as it
+# refuses a manifest in a home folder other than its own (this script runs under a scratch home).
+# Its scratch folder is made in the caller's temporary folder (TMPDIR).
+# In a sandbox (in_sandbox) the audit does not run. Then the figures of the site's manifest must be
+# those of the record, line for line, and the pages are compared with the record (shown_figures);
+# the line printed says that the record stood in for the audit. A record cannot be written there.
 figure_audit() {
-  local site="$1" pl=.lake/packages/pilean man out mods out_file l st=0
+  local site="$1" mode="$2" pl=.lake/packages/pilean rec=manual/figure-audit.txt man out mods out_file l new st=0
   local -a args=()
   man="$site/-verso-data/pilean-figures/manifest.json"
   [ -s "$man" ] || { echo "   FAIL: no manifest of figures ($man)"; return 1; }
-  audit_here "$pl" || return 1
   out="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-figure-audit.XXXXXX)" && out="$(cd "$out" && pwd -P)" && [ -n "$out" ] ||
     { echo "   FAIL: no scratch folder for the audit in ${TMPDIR:-/tmp}"; return 1; }
+  if in_sandbox; then
+    [ "$mode" = check ] || { echo "   FAIL: the record of the audit is not written in a sandbox"; return 1; }
+    echo "   figure audit: not run (this build is in a sandbox, where PILean's audit cannot start its own); the site is compared with the audit's record $rec"
+    grep -v '^#' "$rec" 2>/dev/null >"$out/record.txt"
+    [ -s "$out/record.txt" ] || { echo "   FAIL: no record of the audit ($rec)"; return 1; }
+    if [ "$(manifest_lines "$man")" != "$(cat "$out/record.txt")" ]; then
+      echo "   FAIL: the figures of the site's manifest are not those of $rec (< the record, > the manifest):"
+      diff "$out/record.txt" <(manifest_lines "$man") | grep '^[<>]' | head -12 | sed 's/^/     /'; return 1
+    fi
+    shown_figures "$site" "$out/record.txt" || return 1
+    echo "   figures of the manifest: $(grep -c . "$out/record.txt"), each with the label that $rec records"
+    rm -rf "$out"; return 0
+  fi
+  audit_here "$pl" || return 1
   while IFS= read -r l; do args+=(--lib "$l"); done < <(bash scripts/figure-audit.sh folders "$out/copies")
   [ "${#args[@]}" -gt 0 ] || { echo "   FAIL: no compiled files to audit (scripts/figure-audit.sh folders)"; return 1; }
   mods="$(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$man")"
@@ -320,6 +367,22 @@ figure_audit() {
     echo "   FAIL: pilean-audit exit $st:"; grep -E '^(refused|not established|difference|not registered|not listed|refused link):' "$out_file" | cut -c1-400 | sed 's/^/     /'
   else
     shown_figures "$site" "$out_file" || st=1
+    new="$(audit_lines "$out_file")"
+    # the manifest's figures in the audit's own lines: what a build in a sandbox compares with the record
+    if [ "$(manifest_lines "$man")" != "$new" ]; then
+      echo "   FAIL: the figures of the site's manifest are not the audit's lines (< the audit, > the manifest):"
+      diff <(printf '%s\n' "$new") <(manifest_lines "$man") | grep '^[<>]' | head -12 | sed 's/^/     /'; st=1
+    elif [ "$mode" = write ]; then
+      { sed -n '/^#/p' "$rec" 2>/dev/null; printf '%s\n' "$new"; } >"$rec.new" && mv "$rec.new" "$rec"
+      echo "   wrote $rec ($(printf '%s\n' "$new" | grep -c .) figures)"
+    elif [ "$(grep -v '^#' "$rec" 2>/dev/null)" != "$new" ]; then
+      echo "   FAIL: the audit's lines are not those of $rec (< the record, > the audit):"
+      diff <(grep -v '^#' "$rec" 2>/dev/null) <(printf '%s\n' "$new") | grep '^[<>]' | head -12 | sed 's/^/     /'
+      echo "     read what changed in the figures; then \`bash scripts/docs-build.sh --figure-audit\` writes the record, to commit with the change"
+      st=1
+    else
+      echo "   figure audit: $(printf '%s\n' "$new" | grep -c .) figures, each as $rec records it"
+    fi
   fi
   [ "$st" = 0 ] && rm -rf "$out"
   [ "$st" = 0 ] || echo "   (the audit's output: $out_file)"
@@ -497,7 +560,7 @@ sigpages="$(grep -rl 'Shown by its signature' "$site/Figures" --include=index.ht
 if [ -n "$sigpages" ]; then
   echo "   FAIL: figure pages that show signatures instead of highlighted source:"; echo "$sigpages" | sed 's/^/     /'; fail=1
 fi
-figure_audit "$site" || fail=1
+figure_audit "$site" "$auditmode" || fail=1
 figure_statements check || fail=1
 # the release's chapter pages carry the anchors Verso gives the same blocks (proved-pages.py anchors)
 /usr/bin/python3 -I -S scripts/proved-pages.py anchors "$site" manual/proved-chapter.json | sed 's/^/   /'

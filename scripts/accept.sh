@@ -9,8 +9,8 @@
 #   1. build: every target once (lake build --wfail, the three test executables, ideil-gui, ideil-engine,
 #      the product's ideil-product and ideil-gui-product);
 #   2. lock-free, all at once (scripts/par.py): qa.sh (all stages but pty and docs), the pty suite
-#      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the assembly of both
-#      bundles, gui-smoke and gui-regress (background GUI instances: never active, off-screen), native-view
+#      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the manual's step of a
+#      release in phase A's sandbox (tests/build/phase_a_manual.sh) + the assembly of both bundles, gui-smoke and gui-regress (background GUI instances: never active, off-screen), native-view
 #      (the native view's own suite, tests/gui/native_view.sh, a hidden window), mac-smoke's
 #      lock-free part (environment, TUI, mathlib-check);
 #   2b. the parity gate (scripts/parity.sh, after the lock-free checks: their load is not in its figures);
@@ -243,7 +243,7 @@ summary() {
   local pat
   case "$1" in
     qa) pat='^QA (PASS|FAIL)' ;; pty) pat='^(Ran [0-9]+ tests|OK|FAILED|pty: (RETRIED|FLAKY))' ;; engine) pat='^engine(:| tests:)' ;;
-    docs-bundle) pat='^(docs-build:|bundle-app:)' ;; gui-smoke) pat='^gui-smoke: (PASS|FAIL|FLAKY)' ;;
+    docs-bundle) pat='^(docs-build:|phase-a-manual:|bundle-app:)' ;; gui-smoke) pat='^gui-smoke: (PASS|FAIL|FLAKY)' ;;
     gui-regress) pat='^gui-regress: (PASS|FAIL|FLAKY)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; pace) pat='^pace-check: (PASS|FAIL|SKIP)' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
@@ -287,7 +287,7 @@ if [ "$built" = 1 ]; then
   else job pty "python3 tests/pty/run_par.py --log-dir $(printf %q "$L/pty")"; fi
   job engine "bash tests/engine/run.sh$ser"
   # the product bundle (dist/) and the test bundle (dist/test/), which the bundle test and the menu check use
-  if [ "$mac" = 1 ]; then job docs-bundle "bash scripts/docs-build.sh && bash scripts/bundle-app.sh && bash scripts/bundle-app.sh --flavour test"
+  if [ "$mac" = 1 ]; then job docs-bundle "bash scripts/docs-build.sh && bash tests/build/phase_a_manual.sh && bash scripts/bundle-app.sh && bash scripts/bundle-app.sh --flavour test"
   else job docs-bundle "bash scripts/docs-build.sh"; fi
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"

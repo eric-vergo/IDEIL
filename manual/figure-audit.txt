@@ -1,0 +1,33 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The lines of PILean's audit for the figures of the manual: `ok: "<figure>" <label>` for each figure,
+# as `pilean-audit --self-check` printed them for the manual's build (scripts/docs-build.sh,
+# figure_audit). Every build of the manual outside a sandbox runs the audit and compares its lines
+# with these; a build in a release's sandbox, where the audit cannot run, compares the site's
+# manifest of figures and its pages with these lines. `bash scripts/docs-build.sh --figure-audit`
+# writes the lines again: read what changed in the figures first, and commit the file with the change.
+ok: "IdeilManual.Figures.Arch.framePicture" illustration
+ok: "IdeilManual.Figures.Arch.layerGraph" illustration
+ok: "IdeilManual.Figures.Arch.processPicture" illustration
+ok: "IdeilManual.Figures.Arch.trustPicture" illustration
+ok: "IdeilManual.Figures.Arch.verdictPicture" illustration
+ok: "IdeilManual.Figures.Proofs.backspaceFigure" linked
+ok: "IdeilManual.Figures.Proofs.cellsFigure" linked
+ok: "IdeilManual.Figures.Proofs.coversFigure" linked
+ok: "IdeilManual.Figures.Proofs.deleteRangeFigure" linked
+ok: "IdeilManual.Figures.Proofs.permitsFigure" linked
+ok: "IdeilManual.Figures.Proofs.splitFigure" linked
+ok: "IdeilManual.Figures.Proofs.wheelFigure" linked
+ok: "IdeilManual.Figures.Shots.blueprintTab" illustration
+ok: "IdeilManual.Figures.Shots.completion" illustration
+ok: "IdeilManual.Figures.Shots.findWidget" illustration
+ok: "IdeilManual.Figures.Shots.hover" illustration
+ok: "IdeilManual.Figures.Shots.library" illustration
+ok: "IdeilManual.Figures.Shots.markdownPreview" illustration
+ok: "IdeilManual.Figures.Shots.mathPreview" illustration
+ok: "IdeilManual.Figures.Shots.palette" illustration
+ok: "IdeilManual.Figures.Shots.restrictedBanner" illustration
+ok: "IdeilManual.Figures.Shots.searchFiles" illustration
+ok: "IdeilManual.Figures.Shots.themeDesigner" illustration
+ok: "IdeilManual.Figures.Shots.trustPrompt" illustration
+ok: "IdeilManual.Figures.Shots.windowTour" illustration

@@ -38,7 +38,8 @@
 # Then, every program with a clean environment (`env -i`: PATH /usr/bin:/bin:/usr/sbin:/sbin, so the
 # C compiler is /usr/bin/cc, which compiles against xcrun's SDK, and the GUI links against the SDK
 # that the lakefile chooses from the installed ones (docs/design/mac-bundle.md, "The SDK"; the same
-# for either selected developer directory); HOME and TMPDIR inside the directory; git limited
+# for either selected developer directory, and with no variable of the builder: the lakefile's
+# IDEIL_MACOS_SDK is not in this environment); HOME and TMPDIR inside the directory; git limited
 # to local transports, no global or system git configuration; Lake's caches off) and the toolchain
 # named by absolute path from the pinned lean-toolchain:
 #   0. every file of the toolchain's folder against scripts/toolchain-pins.txt (the exported copy):
@@ -54,12 +55,14 @@
 #      executables ideil-gui-product, ideil-product, ideil-engine, ideil-engine-lib, ideil-engine-rt
 #      (dependencies and C objects compiled from source here); then the link inputs of each product
 #      executable and library (its .rsp, parsed argument by argument; an argument it cannot classify
-#      is a fault): every path is under src/, the toolchain or the one SDK that the GUI links
-#      against, which is in an SDK folder of the system (link_sdk);
+#      is a fault, and so is a path with a `.` or `..` component): every path is under src/, the
+#      toolchain or the one SDK that the GUI links against, which is in an SDK folder of the
+#      system (link_sdk);
 #   5. the verdict (`--out out/`) on the built .olean files;
 #   6. the seal manifest SEAL: the commit, the export's kind and label, the exported tree's digest,
 #      the toolchain and the digest of its pin file, the system tools (path and version), the C
-#      compiler, its SDK and the SDK of the GUI link (path and the SHA-256 of its SDKSettings.json),
+#      compiler, its SDK and the SDK of the GUI link (each: path, the Version of its
+#      SDKSettings.json and that file's SHA-256),
 #      the checker's digest, the scan's and the verdict's lines, the result (PASS or
 #      FAIL), the SHA-256 of every .olean, .ilean, .ir, .c, .o, archive and library under the build
 #      folders and of each product executable, and each product file's normalised SHA-256
@@ -514,7 +517,8 @@ PY
 # argument names: an object, an archive, a library or framework folder, the sysroot), and a
 # `fault <text>` line for an argument it cannot classify. Lake writes one argument a line, in
 # double quotes, with `\` and `"` escaped (Lake.mkArgs); a line of another form is a fault, and so
-# is a relative path, an unknown option or a `-Wl,` part outside the list below.
+# is a relative path, a path with a `.` or `..` component (it can name a folder outside the one it
+# starts with), an unknown option or a `-Wl,` part outside the list below.
 rsp_args() {
   /usr/bin/python3 -I -S - "$1" <<'PY'
 import re, sys
@@ -529,7 +533,12 @@ for n, line in enumerate(open(sys.argv[1], encoding="utf-8").read().split("\n")[
     args.append(re.sub(r"\\(.)", r"\1", m.group(1)))
 i = 0
 def path(p, what):
-    out.append(f"input {p}" if p.startswith("/") else f"fault {what} {p!r} is not an absolute path")
+    if not p.startswith("/"):
+        out.append(f"fault {what} {p!r} is not an absolute path")
+    elif any(c in (".", "..") for c in p.split("/")):
+        out.append(f"fault {what} {p!r} has a . or .. component")
+    else:
+        out.append(f"input {p}")
 while i < len(args):
     a = args[i]
     nxt = args[i + 1] if i + 1 < len(args) else None
@@ -574,15 +583,42 @@ PY
 product_rsps=(.lake/build/bin/ideil-gui-product.rsp .lake/build/bin/ideil-product.rsp
   .lake/build/bin/ideil-engine.rsp .lake/build/bin/ideil-engine-rt.rsp .lake/build/lib/libideil_engine.dylib.rsp)
 
-# sdk_place_ok SDK SELECTED: SDK is a folder named `<name>.sdk` directly in an SDK folder of the
-# system: the Command Line Tools', that of Xcode in the Applications folder, or the folder of
-# SELECTED (xcrun's SDK; may be empty).
+# The SDK folders of the system: the Command Line Tools', and that of Xcode in the Applications
+# folder (the folders the lakefile searches, `macSdkFolders`).
+# One text, the folders joined by `:`.
+sdk_folders="/Library/Developer/CommandLineTools/SDKs:/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs"
+
+# sdk_place_ok SDK: SDK is a folder named `<name>.sdk` directly in an SDK folder of the system
+# (sdk_folders), written without a `.` or `..` component.
 sdk_place_ok() {
+  local d ds
+  case "$1" in */./*|*/../*|*/.|*/..) return 1 ;; esac
   case "$(/usr/bin/basename "$1")" in ?*.sdk) ;; *) return 1 ;; esac
-  case "$(/usr/bin/dirname "$1")" in
-    /Library/Developer/CommandLineTools/SDKs|/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs) return 0 ;;
-  esac
-  [ -n "$2" ] && [ "$(/usr/bin/dirname "$1")" = "$(/usr/bin/dirname "$2")" ]
+  IFS=: read -r -a ds <<<"$sdk_folders"
+  for d in "${ds[@]}"; do [ "$(/usr/bin/dirname "$1")" = "$d" ] && return 0; done
+  return 1
+}
+
+# sdk_version FILE: the Version of the SDKSettings.json FILE, or `?` when the file gives none in the
+# form of a version number.
+sdk_version() {
+  /usr/bin/python3 -I -S - "$1" <<'PY'
+import json, re, sys
+try:
+    v = json.load(open(sys.argv[1], encoding="utf-8")).get("Version", "")
+except (OSError, ValueError, AttributeError):
+    v = ""
+print(v if isinstance(v, str) and re.fullmatch(r"[0-9]+(\.[0-9]+){0,3}", v) else "?")
+PY
+}
+
+# sdk_id SDK: `<version> <sha256>` of the SDK folder's SDKSettings.json: its Version (sdk_version)
+# and the file's SHA-256; fails without the file.
+sdk_id() {
+  local v
+  [ -f "$1/SDKSettings.json" ] || return 1
+  v="$(sdk_version "$1/SDKSettings.json")"
+  printf '%s %s\n' "${v:-?}" "$(sha "$1/SDKSettings.json")"
 }
 
 # link_sdk: the SDK that the GUI's link names (the folder of the first `-F<sdk>/System/Library/
@@ -594,14 +630,13 @@ link_sdk() {
     case "$kind $p" in "input "*/System/Library/Frameworks) sdk="${p%/System/Library/Frameworks}"; break ;; esac
   done < <(rsp_args "$S/src/.lake/build/bin/ideil-gui-product.rsp")
   [ -n "$sdk" ] && [ -f "$sdk/SDKSettings.json" ] || { echo "sealed-build: the GUI's link names no SDK" >&2; return 1; }
-  sdk_place_ok "$sdk" "$(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)" \
-    || { echo "sealed-build: the GUI links the SDK $sdk, which is in no SDK folder of the system" >&2; return 1; }
+  sdk_place_ok "$sdk" || { echo "sealed-build: the GUI links the SDK $sdk, which is in no SDK folder of the system" >&2; return 1; }
   printf '%s\n' "$sdk"
 }
 
 # link_check: every input of each product response file (rsp_args) is under src/, the toolchain or
-# the SDK of the GUI's link (link_sdk), and no argument is a fault; the inputs listed in
-# logs/link-inputs.txt.
+# the SDK of the GUI's link (link_sdk), and no argument is a fault (a path with a `.` or `..`
+# component is one, and is refused here again); the inputs listed in logs/link-inputs.txt.
 link_check() {
   local rsp kind p bad=0 sdk
   sdk="$(link_sdk)" || return 1
@@ -612,6 +647,7 @@ link_check() {
       [ -n "$kind" ] || continue
       if [ "$kind" != input ]; then echo "sealed-build: $(/usr/bin/basename "$rsp" .rsp): $p"; bad=1; continue; fi
       echo "$(/usr/bin/basename "$rsp" .rsp) $p" >>"$S/logs/link-inputs.txt"
+      case "$p" in */./*|*/../*|*/.|*/..) echo "sealed-build: $(/usr/bin/basename "$rsp" .rsp) links $p, a path with a . or .. component"; bad=1; continue ;; esac
       case "$p" in "$S/src/"*|"$tc"|"$tc/"*|"$sdk/"*) ;;
         *) echo "sealed-build: $(/usr/bin/basename "$rsp" .rsp) links $p, outside the sealed directory, the toolchain and the SDK"; bad=1 ;;
       esac
@@ -636,8 +672,10 @@ write_seal() {
     echo "system /usr/bin/python3 $(/usr/bin/python3 --version 2>&1)"
     echo "system /usr/bin/xcrun $(/usr/bin/xcrun --version 2>/dev/null)"
     echo "cc $(sealed_env /usr/bin/xcrun -f cc 2>/dev/null) $(sealed_env /usr/bin/cc --version 2>/dev/null | /usr/bin/head -1)"
-    echo "sdk $(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"
-    f="$(link_sdk 2>/dev/null)" && echo "link-sdk $f $(sha "$f/SDKSettings.json")"
+    f="$(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"
+    if [ -n "$f" ] && [ -d "$f" ]; then f="$(cd "$f" && /bin/pwd -P)"; echo "sdk $f $(sdk_id "$f" || echo '? no-settings')"
+    else echo "sdk none (xcrun names no SDK folder)"; fi
+    f="$(link_sdk 2>/dev/null)" && echo "link-sdk $f $(sdk_id "$f")"
     echo "checker $checker_sum"
     echo "scan $(/usr/bin/grep '^proofs scan:' "$S/logs/scan.log" 2>/dev/null | /usr/bin/tail -1)"
     echo "verdict $(/usr/bin/grep '^proofs:' "$S/logs/check.log" 2>/dev/null | /usr/bin/tail -1)"
@@ -902,8 +940,11 @@ recheck_here() {
 # rules_selftest: the rules of this script on scratch files, without a build: the toolchain's
 # pins (a changed, an extra and a missing file are each named), the response files (a quoted path
 # with a blank is one input; a relative path, an unknown option and an unknown linker argument are
-# faults), the place of the SDK that the GUI links against (only a folder directly in an SDK folder
-# of the system), the sealed root (a symbolic link and a root writable by others are refused), the result
+# faults, and so is a path with a `.` or `..` component), the place of the SDK that the GUI links
+# against (only a folder directly in an SDK folder of the system), the SDK and the inputs of
+# stand-in response files (the sealed environment holds no SDK variable of the caller; link_sdk, link_check: an SDK reached through `..`, an input that leaves
+# the SDK, the sources or the toolchain through `..`, an input outside the three), an SDK's
+# version and digest (sdk_id), the sealed root (a symbolic link and a root writable by others are refused), the result
 # file (a symbolic link is refused), the shown logs (a line of built code that reads like this
 # script's is prefixed), and that no caller reads control data from the output.
 rules_selftest() {
@@ -923,15 +964,60 @@ rules_selftest() {
   case "$out" in *"bin/lean: pinned, missing"*) ;; *) echo "rules selftest: a missing toolchain file was not named"; bad=1 ;; esac
   toolchain_check "$T/tc" "$T/pins" t:v2 >/dev/null 2>&1 && { echo "rules selftest: another toolchain's pins passed"; bad=1; }
   printf '"%s"\n' "/a b/c.o" "-L" "/lib dir" "-lfoo" "-Wl,-dead_strip" >"$T/ok.rsp"
-  sdk_place_ok /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk "" \
-    && sdk_place_ok /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk "" \
-    && sdk_place_ok /x/SDKs/MacOSX26.sdk /x/SDKs/MacOSX.sdk || { echo "rules selftest: an SDK of the system's folders was refused"; bad=1; }
+  sdk_place_ok /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk \
+    && sdk_place_ok /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk \
+    || { echo "rules selftest: an SDK of the system's folders was refused"; bad=1; }
   for a in "$T/MacOSX.sdk" /Library/Developer/CommandLineTools/SDKs/a/MacOSX.sdk /Library/Developer/CommandLineTools/SDKs/lib \
-      /Library/Developer/CommandLineTools/SDKs /x/other/MacOSX.sdk; do
-    sdk_place_ok "$a" /x/SDKs/MacOSX.sdk && { echo "rules selftest: the SDK place $a was accepted"; bad=1; }
+      /Library/Developer/CommandLineTools/SDKs /x/SDKs/MacOSX.sdk /Library/Developer/CommandLineTools/SDKs/../SDKs/MacOSX.sdk \
+      /Library/Developer/CommandLineTools/SDKs/./MacOSX.sdk /Library/Developer/CommandLineTools/SDKs/x/../MacOSX.sdk; do
+    sdk_place_ok "$a" && { echo "rules selftest: the SDK place $a was accepted"; bad=1; }
   done
+  # the environment of the sealed programs holds no variable of the caller: the lakefile's override
+  # of the link SDK, SDKROOT and DEVELOPER_DIR are not in it
+  out="$(S="$T/se"; /bin/mkdir -p "$S/home" "$S/tmp"; export IDEIL_MACOS_SDK="$T/x.sdk" SDKROOT="$T/y.sdk" DEVELOPER_DIR="$T/dev"; sealed_env /usr/bin/env)"
+  case "$out" in *IDEIL_MACOS_SDK*|*SDKROOT*|*DEVELOPER_DIR*|*x.sdk*) echo "rules selftest: a variable of the caller is in the sealed environment"; bad=1 ;; esac
+  case "$out" in *"HOME=$T/se/home"*) ;; *) echo "rules selftest: the sealed environment was not read"; bad=1 ;; esac
+  # the SDK and the inputs of stand-in response files, with a scratch folder as the system's SDK
+  # folder: an honest link passes; an SDK or an input reached through `..` or `.`, and an input
+  # outside the SDK, the sources and the toolchain, are refused
+  ( S="$T/ls"; tc="$T/ls/tc"; sdk_folders="$T/ls/sdks"; lbad=0
+    /bin/mkdir -p "$S/src/.lake/build/bin" "$S/src/.lake/build/lib" "$S/logs" "$tc/lib" "$T/ls/sdks/MacOSX26.5.sdk/usr/lib" \
+      "$T/ls/sdks/MacOSX27.0.sdk/usr/lib" "$T/ls/evil" "$T/ls/other/MacOSX26.5.sdk"
+    printf '{"Version": "26.5"}\n' >"$T/ls/sdks/MacOSX26.5.sdk/SDKSettings.json"
+    printf '{"Version": "27.0"}\n' >"$T/ls/sdks/MacOSX27.0.sdk/SDKSettings.json"
+    printf '{"Version": "26.5"}\n' >"$T/ls/other/MacOSX26.5.sdk/SDKSettings.json"
+    sdk="$T/ls/sdks/MacOSX26.5.sdk"
+    # rsps GUI-ARGS...: the product response files, the GUI's with GUI-ARGS, the others with one object
+    rsps() {
+      local r
+      for r in "${product_rsps[@]}"; do printf '"%s"\n' "$S/src/x.o" "-L$tc/lib" >"$S/src/$r"; done
+      printf '"%s"\n' "$S/src/x.o" "$@" >"$S/src/${product_rsps[0]}"
+    }
+    [ "$(sdk_id "$sdk")" = "26.5 $(sha "$sdk/SDKSettings.json")" ] || { echo "rules selftest: an SDK's version and digest: $(sdk_id "$sdk")"; lbad=1; }
+    printf '{"Version": "26.5; x"}\n' >"$T/ls/evil/SDKSettings.json"
+    [ "$(sdk_id "$T/ls/evil")" = "? $(sha "$T/ls/evil/SDKSettings.json")" ] || { echo "rules selftest: a Version that is no version number was printed"; lbad=1; }
+    sdk_id "$T/ls/none" >/dev/null 2>&1 && { echo "rules selftest: an SDK without SDKSettings.json has a version"; lbad=1; }
+    rsps "-F$sdk/System/Library/Frameworks" "-L$sdk/usr/lib" "-framework" "Cocoa" "-lobjc"
+    [ "$(link_sdk 2>/dev/null)" = "$sdk" ] || { echo "rules selftest: the SDK of an honest link was not found"; lbad=1; }
+    link_check >/dev/null 2>&1 || { echo "rules selftest: an honest link was refused: $(link_check 2>&1 | /usr/bin/head -2)"; lbad=1; }
+    rsps "-F$sdk/../MacOSX27.0.sdk/System/Library/Frameworks" "-L$sdk/usr/lib"
+    link_sdk >/dev/null 2>&1 && { echo "rules selftest: an SDK reached through .. was taken"; lbad=1; }
+    link_check >/dev/null 2>&1 && { echo "rules selftest: a link whose SDK is reached through .. passed"; lbad=1; }
+    rsps "-F$T/ls/other/MacOSX26.5.sdk/System/Library/Frameworks"
+    link_sdk >/dev/null 2>&1 && { echo "rules selftest: an SDK outside the system's folders was taken"; lbad=1; }
+    rsps "-L$sdk/usr/lib"
+    link_sdk >/dev/null 2>&1 && { echo "rules selftest: a link without an SDK's frameworks named an SDK"; lbad=1; }
+    for a in "-L$sdk/../MacOSX27.0.sdk/usr/lib" "-L$sdk/../../evil" "-L$sdk/./usr/lib" "$S/src/../../evil/x.o" "-L$tc/../../evil" \
+        "-L$T/ls/evil" "$T/ls/evil/x.o" "-L$sdk/usr/lib/.."; do
+      rsps "-F$sdk/System/Library/Frameworks" "$a"
+      link_check >/dev/null 2>&1 && { echo "rules selftest: a link with the input $a passed"; lbad=1; }
+    done
+    # and in a response file that is not the GUI's
+    rsps "-F$sdk/System/Library/Frameworks"; printf '"%s"\n' "$S/src/x.o" "-L$sdk/../../evil" >"$S/src/${product_rsps[2]}"
+    link_check >/dev/null 2>&1 && { echo "rules selftest: another program's input through .. passed"; lbad=1; }
+    exit $lbad ) || bad=1
   [ "$(rsp_args "$T/ok.rsp")" = "$(printf 'input /a b/c.o\ninput /lib dir')" ] || { echo "rules selftest: a quoted path was misread"; bad=1; }
-  for a in "rel/c.o" "-Wl,-rpath,/x" "-unknown" "-L" ; do
+  for a in "rel/c.o" "-Wl,-rpath,/x" "-unknown" "-L" "/a/../b.o" "-L/a/./b" "-F/a/b/.." "--sysroot=/a/../b" "/a/b/." ; do
     printf '"%s"\n' "$a" >"$T/bad.rsp"
     rsp_args "$T/bad.rsp" | /usr/bin/grep -q '^fault ' || { echo "rules selftest: the argument $a was accepted"; bad=1; }
   done

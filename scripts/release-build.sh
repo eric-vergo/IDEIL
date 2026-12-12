@@ -136,10 +136,21 @@ if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
     log="$2"; shift 2
     # a new file, made with O_EXCL and O_NOFOLLOW: nothing that exists is taken or opened (a file, a
     # symbolic link, dangling or not, a FIFO, a folder) and no link is followed; tee then appends to it
-    /usr/bin/python3 -I -S - "$log" 2>/dev/null <<'PY' || { echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2; }
+    # (python3 with the clean environment of the run: the system's python3 starts through the
+    # developer tools, and a DEVELOPER_DIR or SDKROOT of the caller, which the run does not take,
+    # must not stop it; a python3 that does not start is said as that, not as a fault of the file)
+    /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C /usr/bin/python3 -I -S - "$log" 2>/dev/null <<'PY'
 import os, sys
-os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644))
+try:
+    os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644))
+except OSError:
+    sys.exit(3)
 PY
+    case $? in
+      0) ;;
+      3) echo "release-build: $log exists or cannot be made (--log takes a new file)" >&2; exit 2 ;;
+      *) echo "release-build: /usr/bin/python3 does not start (it needs the Command Line Tools or Xcode; \`/usr/bin/xcrun -f python3\` shows what it finds); no log file was made" >&2; exit 2 ;;
+    esac
     clean_start "$@" 2>&1 | /usr/bin/tee -a "$log"
     exit "${PIPESTATUS[0]}"
   fi
@@ -479,6 +490,14 @@ selftest() {
   # no script that a release runs makes a scratch file or folder from such a template
   out="$(cd "$here" && /usr/bin/grep -nE 'mktemp( +-[a-z]+)* +"?/(private/)?(var/)?tmp/' "${phase_a_scripts[@]/%/.sh}" "${phase_c_scripts[@]}" fetch-packages.sh)"
   [ -z "$out" ] || { printf 'selftest: a scratch folder outside TMPDIR in a script that a release runs:\n%s\n' "$out"; bad=1; }
+  # --log with a developer directory of the caller that does not exist: the run does not take the
+  # caller's variables, so the file is made and the run goes on (here to the usage text: no other
+  # argument); a file that exists is refused as that
+  out="$(IDEIL_RELEASE_CLEAN="" DEVELOPER_DIR=/nonexistent /bin/bash "$here/release-build.sh" --log "$T/run.log" 2>&1)"
+  case "$out" in *"takes a new file"*|*"does not start"*) echo "selftest: --log under a DEVELOPER_DIR that does not exist: $out"; bad=1 ;; esac
+  [ -f "$T/run.log" ] || { echo "selftest: --log under a DEVELOPER_DIR that does not exist made no file"; bad=1; }
+  out="$(IDEIL_RELEASE_CLEAN="" DEVELOPER_DIR=/nonexistent /bin/bash "$here/release-build.sh" --log "$T/run.log" 2>&1)"
+  case "$out" in *"run.log exists or cannot be made (--log takes a new file)") ;; *) echo "selftest: --log with a file that exists: $out"; bad=1 ;; esac
   # the sealed root, the toolchain, phase C and the trusted scripts stay denied inside an allowed folder
   /bin/mkdir -p "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr"
   rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr" -- /bin/sh -c \

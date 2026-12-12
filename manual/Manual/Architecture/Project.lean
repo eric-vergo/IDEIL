@@ -148,7 +148,7 @@ process never stops the editor.
   `lake build <Module>` for any other module. The late answer of a file that started from the
   project record holds the same text.
 
-  For a `lakefile.lean`, the reader works on the tokens of the code
+  For a {file}`lakefile.lean`, the reader works on the tokens of the code
   ({name}`Ideil.Lang.LeanTokens.tokens?`). Thus a bracket or a `--` in a string literal or in a
   comment changes nothing. The reader gives no answer for a file that it cannot read with
   confidence: a comment or a string that does not close, a declaration in a layout that it does

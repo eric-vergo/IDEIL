@@ -359,7 +359,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
   LeanTests.ProductBuild.run ck  -- the product honours no test hook; the test build does
   LeanTests.TreeWalks.run ck  -- one set of rules for every tree walk; .git never reached
-  LeanTests.LakefileDefaults.run ck  -- a lakefile's default targets: code, not text; never a wrong "outside"
+  LeanTests.LakefileDefaults.run ck  -- a lakefile's default targets, read from its code
   LeanTests.TrustRecords.run ck  -- trust records as agreed, git's subject, the terminal title
   LeanTests.TrustFixes.run ck  -- the banner's colours, the close request, Stop Trusting, names
   QuitFromDialog.run ck  -- the quit key while a dialog is open quits

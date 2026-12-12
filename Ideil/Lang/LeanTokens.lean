@@ -78,8 +78,8 @@ def Tok.isSym (t : Tok) (s : String) : Bool := t.kind == .sym && t.text == s
 /-- True if the token is the identifier or keyword `s`. -/
 def Tok.isIdent (t : Tok) (s : String) : Bool := t.kind == .ident && t.text == s
 
-/-- The end of a block comment whose text starts at `j` (after the two characters that open it), with nested comments, or
-`none` when it does not close. -/
+/-- The end of a block comment whose text starts at `j` (after the two characters that open it),
+with nested comments, or `none` when it does not close. -/
 def blockEnd? (cs : Array Char) (j : Nat) : Option Nat := Id.run do
   let mut j := j
   let mut d := 1
