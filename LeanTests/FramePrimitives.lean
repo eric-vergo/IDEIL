@@ -185,7 +185,7 @@ def clips (check : Check) : IO Unit := do
     match decode bytes with
     | some ps => if !decide (balanced ps.toList) then bad := bad.push name
     | none => bad := bad.push s!"{name}: no decode"
-  for (fe, sc, st) in ThProv.builtAll do
+  for (fe, sc, st) in ThProv.builtAll () do
     if fe != .gui then continue
     let bytes ← frameOf b r none (ThProv.frameOf st) geom2x
     match decode bytes with
