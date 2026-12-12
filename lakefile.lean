@@ -139,9 +139,12 @@ def stubPlatforms : List String :=
 /-- The targets that the text of a stub names: the entries of each `targets: [ … ]` list. A
 `targets:` key that no bracketed list follows gives the entry `?`, which is no known target. -/
 def stubTargets (text : String) : List String :=
+  -- the two brackets on one line: the reader of lakefiles in `Ideil.Project.DefaultTarget` counts
+  -- the brackets of each line, and knows no string literal
+  let (opening, closing) := ("[", "]")
   ((text.splitOn "targets:").drop 1).flatMap fun rest =>
-    let list := ((rest.splitOn "]").headD "").trimAscii.toString
-    if list.startsWith "[" then
+    let list := ((rest.splitOn closing).headD "").trimAscii.toString
+    if list.startsWith opening then
       ((list.drop 1).toString.splitOn ",").filterMap fun t =>
         let t := t.trimAscii.toString
         if t.isEmpty then none else some t
@@ -271,8 +274,9 @@ def macSdkFolders : Array String :=
 `DEVELOPER_DIR`; none when `xcrun` fails), and `SDKROOT`. Nothing else of the environment is
 read, and `xcrun` runs with a query only. -/
 def macSdk : IO (Except String MacSdk) := do
+  let query := "--show-sdk-path"
   let selected ← try
-      let out ← IO.Process.output { cmd := "/usr/bin/xcrun", args := #["--show-sdk-path"] }
+      let out ← IO.Process.output { cmd := "/usr/bin/xcrun", args := #[query] }
       let path := out.stdout.trimAscii.toString
       pure (if out.exitCode == 0 && !path.isEmpty then some path else none)
     catch _ => pure none
