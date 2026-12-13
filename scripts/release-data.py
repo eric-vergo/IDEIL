@@ -2670,7 +2670,7 @@ def manifest_figures(data, what):
 # page stops at its first fault, so the time grows with the size of the site and no faster.
 ASSETS_NAME = "site-assets.txt"
 ASSETS_WHAT = "the record scripts/site-assets.txt"
-MAX_VALUE, MAX_TAIL, MAX_TAG_RECORD = 8000, 1 << 20, 2000
+MAX_VALUE, MAX_TAG_RECORD = 8000, 2000
 ASSET_LINE = re.compile(r"([0-9a-f]{64})  (?:(file) ([A-Za-z0-9._@,/-]{1,1024})|(script|style|data-script|page))\Z"
                         r"|(tag) (<[\x20-\x7e]{1,2000}>)\Z")
 TAG = re.compile(r'<(/?)([a-z][a-z0-9]{0,15})((?: [a-z][a-z0-9-]{0,40}(?:="[^"]{0,8000}")?){0,40}) ?(/?)>')
@@ -2813,18 +2813,15 @@ def href_fault(value):
 
 def data_script(text, heads):
     """A data script's text as (the digest of its fixed text, its JSON value, the text of that
-    value), or None when text is not one of heads, one JSON value (no key twice in an object, no
-    constant that is not JSON, no deeper than the reader goes) and at most MAX_TAIL characters
-    after it. The fixed text is the head and the text after the value, with the number of the
-    index's part and the index's version left out."""
+    value), or None when text is not one of heads and one JSON value (no key twice in an object, no
+    constant that is not JSON, no deeper than the reader goes). The fixed text is the head and the
+    text after the value, with the number of the index's part and the index's version left out."""
     m = heads.match(text)
     if not m:
         return None
     try:
         value, end = JSON_DECODER.raw_decode(text, m.end())
     except (ValueError, RecursionError):
-        return None
-    if len(text) - end > MAX_TAIL:
         return None
     fixed = BUCKET_PART.sub("docContents[#]", m.group(0)) + "\0" \
         + VERSION_PART.sub('searchIndexVersion = "#"', text[end:])
@@ -2845,7 +2842,7 @@ def markup_fault(text, folder, rec, learn, loads):
     page) one of PAGE_COMMENTS. An end tag has its name only. A start tag is a tag of the record
     (`tag`: only a `meta`, a `link`, or a tag whose attributes outside ELEMENTS are event
     handlers), the manual's SOURCE_META, or has an element of ELEMENTS with attributes of its
-    list, none twice, and no value with `</`. And:
+    list (a `meta` has none), none twice, and no value with `</`. And:
     - `script` with `src`: `defer="defer"` and `type="module"` at most, no text, a site address;
       without: no attribute, no `<!--`, its text to the first `</script` a `script` of the record,
       or XREF_HEAD's data form whose value has no `<` and no label's class (`data_claims`) and
@@ -2895,7 +2892,7 @@ def markup_fault(text, folder, rec, learn, loads):
         sheet = name == "link" and names == ["rel", "href"] and values["rel"] == "stylesheet"
         if name == "meta" and SOURCE_META.match(tag):
             items.append("source-url")
-        elif (name == "meta" and pairs) or (name == "link" and not sheet) or not allowed.issuperset(names):
+        elif (name == "link" and not sheet) or not allowed.issuperset(names):
             other = [k for k in names if k not in allowed and not k.startswith("on")]
             if not page or (other and name not in ("meta", "link")) or name in ("script", "style", "base") \
                     or len(tag) > MAX_TAG_RECORD or not tag.isascii() or not tag.isprintable() \
@@ -4306,6 +4303,9 @@ def figures_selftest(t, expect):
              "site/-verso-search/searchIndex_7.0123456789abcdef.js",
              "window.docContents[7].resolve(" + "[" * 200_000 + "]" * 200_000 + ");\n", no_index)):
         case(name, 1, fault, put(key, text))
+    case("a site without the search index that its pages load", 1,
+         "loads -verso-search/searchIndex.js, which is no file of the record in the site",
+         put("site/-verso-search/searchIndex.js", None))
     case("a part of the search index with another number and version passes", 0, "by the audit's lines", lambda files: files.update(
         {"site/-verso-search/searchIndex_12.fedcba9876543210.js": 'window.docContents[12].resolve({"/Guide/": "y"});\n'}))
     case("site-asset-link: a file of the record that is a link", 3, "the site is not a tree that the release reads",

@@ -478,18 +478,21 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 222 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 319 cases on an honest
    output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
-   each rule of `figures` and `audit-libs`, each with its status and words; the limits with lowered values;
+   each rule of `figures`, `site-assets` and `audit-libs`, each with its status and words (the site has a
+   record of its own, which the self-test writes with `site-assets`); the limits with lowered values;
    the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool
    check of the script.
-2. `bash tests/build/release_figures.sh`: 141 cases through the command line as a release runs it, on the
+2. `bash tests/build/release_figures.sh`: 208 cases through the command line as a release runs it, on the
    tracked fixture: the pinned state, the one value, the honest fixture's three lines, each plant's status
-   and exact line, the stated limit of the page comparison, `audit-libs` on stand-in folders, the roots of
+   and exact line, the stated limit of the page comparison, the chapter that `scripts/proved-pages.py`
+   writes, the fixture's record as `site-assets` prints it, `audit-libs` on stand-in folders, the roots of
    the toolchain against `scripts/toolchain-pins.txt`. It runs in the gate's self-tests and in `qa.sh`'s
    `sealed-rules` stage.
-3. A mutation check of the two commands: 164 changes that each remove or weaken one rule; each makes a
-   case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
+3. A mutation check of the commands: 164 changes of the audit's reading, the label forms and `audit-libs`,
+   and 80 changes of the rules for the site's style sheets and scripts, that each remove or weaken one
+   rule; each makes a case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
 
 Not tested here, because the build step is not built: the audit program built in a sealed directory, a run
 of the audit by the release, the files of a sandboxed phase A mixed with a sealed build's (the one probe

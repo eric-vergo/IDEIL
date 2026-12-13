@@ -17,7 +17,8 @@
 #      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API reference shows and
 #      whose code the excerpts quote, and what the checked roles read (docs/FEATURES.md,
 #      docs/PURITY.md, the C and Objective-C sources, the list of tracked paths, and what the
-#      figures are drawn from: scripts/layers.txt and LeanTests/Reach/Allow.lean); shasum of the
+#      figures are drawn from: scripts/layers.txt and LeanTests/Reach/Allow.lean), and the record
+#      that the site's style sheets and scripts are compared with (scripts/site-assets.txt); shasum of the
 #      sorted (path, content hash) list and the hash of the tracked paths;
 #   2. when manual/_out/.fingerprint holds that value and the site is there, says "fresh" and stops
 #      (unless --force);
@@ -415,6 +416,8 @@ fingerprint() {
     printf '%s\n' docs/FEATURES.md docs/PURITY.md
     # what the figures are drawn from (manual/Manual/Figures/Data.lean)
     printf '%s\n' scripts/layers.txt LeanTests/Reach/Allow.lean
+    # what the site's style sheets and scripts are compared with (site_record)
+    printf '%s\n' scripts/site-assets.txt
     find c mac -name '*.[cmh]'
   } | LC_ALL=C sort -u | while read -r f; do printf '%s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"; done
     git ls-files | shasum -a 256 | cut -d' ' -f1   # the tracked paths {file} accepts

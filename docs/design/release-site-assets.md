@@ -287,15 +287,23 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 
 ## What is tested
 
-1. `release-data.py selftest`: a site in the forms above with a record of its own, one changed copy for
-   each rule, the recorder on that site, and the long inputs.
-2. `tests/build/release_figures.sh`: the same through the command line on the tracked fixture
-   `tests/fixtures/release-figures` and its record; the pages that `scripts/proved-pages.py` writes, put
-   into the fixture, pass with the record of the tree.
-3. `tests/build/site_asset_sources.sh`: the record against the pinned packages' files.
-4. `scripts/docs-build.sh`: every build of the manual against `scripts/site-assets.txt`.
-5. A mutation check of the rules (not a gate stage): each change that removes or weakens one rule makes a
-   case of 1 or 2 fail.
+1. `release-data.py selftest` (`figures_selftest`): a site in the forms above with a record that the
+   self-test writes with `site-assets`, one changed copy for each rule (97 cases of the rules of this
+   note), the recorder on changed sites, and the long inputs.
+2. `tests/build/release_figures.sh`: 67 cases of the rules of this note through the command line, on the
+   tracked fixture `tests/fixtures/release-figures` and its record, each with its exact line; the pages
+   that `scripts/proved-pages.py` writes, put into the fixture, pass; `scripts/site-assets.txt` has the
+   lines of those pages; `site-assets` prints the fixture's tracked record.
+3. `tests/build/site_asset_sources.sh` (with its self-test): the record against the pinned Verso's files.
+4. `scripts/docs-build.sh` (with its self-test): every build of the manual, with the release's chapter,
+   against `scripts/site-assets.txt`; the record is an input of the manual's fingerprint, so a changed
+   record is compared again.
+5. A mutation check of the rules (not a gate stage): 80 changes that each remove or weaken one rule of
+   `markup_fault`, `site_file_fault`, `svg_fault`, `data_script`, `href_fault`, `site_address`,
+   `asset_record`, `site_loads_problems` and `site_assets`; each makes a case of 1 or 2 fail.
+
+Measured on the manual's site (605 pages, 1,136 files, 166 MB; one machine with other work running):
+`figures` 8.6 s (2.6 s without these rules), `site-assets` 5.2 s.
 
 Not tested: a run by a release (no release calls the comparison); a browser (the rules are about the
 files, and the reading of what a browser does with them is this note's).
