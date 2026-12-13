@@ -1,0 +1,7 @@
+# The record of the statements of this fixture's linked figures.
+figure Demo.Figures.split
+theorem Demo.Figures.split_spec 12345
+pin Demo.value 67890
+figure Demo.Figures.wheel
+theorem Demo.Figures.wheel_spec 12345
+pin Demo.value 67890

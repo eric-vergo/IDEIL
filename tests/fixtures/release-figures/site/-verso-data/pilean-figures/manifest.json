@@ -1,0 +1,65 @@
+{
+ "format": "pilean-manifest-8",
+ "files": [
+  {
+   "path": "Demo/Figures/Demo.Figures.frame.svg",
+   "format": "svg",
+   "bytes": 10,
+   "module": "Demo.Figures",
+   "decl": "Demo.Figures.frame",
+   "standing": "illustration"
+  },
+  {
+   "path": "Demo/Figures/Demo.Figures.frame-dark.svg",
+   "format": "svg",
+   "bytes": 10,
+   "module": "Demo.Figures",
+   "decl": "Demo.Figures.frame",
+   "standing": "illustration"
+  },
+  {
+   "path": "Demo/Figures/Demo.Figures.split.svg",
+   "format": "svg",
+   "bytes": 10,
+   "module": "Demo.Figures",
+   "decl": "Demo.Figures.split",
+   "standing": "linked",
+   "theorems": [
+    "Demo.Figures.split_spec"
+   ]
+  },
+  {
+   "path": "Demo/Figures/Demo.Figures.split-dark.svg",
+   "format": "svg",
+   "bytes": 10,
+   "module": "Demo.Figures",
+   "decl": "Demo.Figures.split",
+   "standing": "linked",
+   "theorems": [
+    "Demo.Figures.split_spec"
+   ]
+  },
+  {
+   "path": "Demo/Figures/Demo.Figures.wheel.svg",
+   "format": "svg",
+   "bytes": 10,
+   "module": "Demo.Figures",
+   "decl": "Demo.Figures.wheel",
+   "standing": "linked",
+   "theorems": [
+    "Demo.Figures.wheel_spec"
+   ]
+  },
+  {
+   "path": "Demo/Figures/Demo.Figures.wheel-dark.svg",
+   "format": "svg",
+   "bytes": 10,
+   "module": "Demo.Figures",
+   "decl": "Demo.Figures.wheel",
+   "standing": "linked",
+   "theorems": [
+    "Demo.Figures.wheel_spec"
+   ]
+  }
+ ]
+}
