@@ -182,10 +182,10 @@ Everything else is refused where it could show a label with the renderer's look:
   `srcdoc` anywhere on a page; a NUL character on a page; a numeric character reference of more than 8
   digits; a comment, other than the release's two identity markers, on a page that has one of the forms.
 
-So the cases that a review found pass no more: a hidden or commented first Source item, a block whose
-opening tag stands in a comment, an end tag in capitals, a document inside the page with a doubly written
-class, a tag that names another figure than the Source item, a label in a file that is not a page; and the
-same for the visible standing of an own page and of the list. The other side of the rule: a page whose
+So none of these passes: a hidden or commented first Source item, a block whose opening tag stands in a
+comment, an end tag in capitals, a document inside the page with a doubly written class, a tag that names
+another figure than the Source item, a label in a file that is not a page; and the same for the visible
+standing of an own page and of the list. The other side of the rule: a page whose
 text names one of these classes (a chapter that describes the renderer), a caption with another element
 than those above, and a figure block of another form of the renderer (an animation, an explorer) fail the
 comparison; the manual has none of them, and a form that the manual comes to use is added here.
@@ -453,7 +453,7 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 218 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 220 cases on an honest
    output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
    each rule of `figures` and `audit-libs`, each with its status and words; the limits with lowered values;
    the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool

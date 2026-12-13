@@ -3539,7 +3539,8 @@ def figures_selftest(t, expect):
         case(f"a label on the page {name}", 1, f"the page Guide/{name}: " + outside, put("site/Guide/" + name, label))
     in_file = "a class or an attribute of a figure's label in a file that is not a page"
     for name, data in (("label.svg", label), ("label.xml", label), ("label.txt", label), ("label.shtml", label),
-                       ("label.bin", label.encode("utf-16-le")), ("refs.svg", label.replace("-linked", "-&#108;inked")),
+                       ("label.bin", label.encode("utf-16-le")),
+                       ("refs.svg", '<span class="pilean-source-&#108;inked">Linked theorem</span>'),
                        ("own.json", '{"x": "data-pilean-standing=linked"}'), ("standing.js", 'x = "pilean-standing-linked"')):
         case(f"a label in the file {name}", 1, f"the file Guide/{name}: " + in_file, put("site/Guide/" + name, data))
     case("a label drawn without the renderer's classes is not read (the stated limit)", 0, "a label drawn without the",
@@ -3557,6 +3558,8 @@ def figures_selftest(t, expect):
          put(f"site/{FIGURE_PAGES}/D.wheel/index.html", own_page("D.wheel", "linked", ("D.wheel_spec", "D.more"))))
     case("an own page whose section has other words than the renderer's", 1, shows,
          edit(own, "Illustration: no theorem is linked to it.", "Linked theorem."))
+    case("an own page whose section has other words for a label than the renderer's", 1, shows,
+         edit(f"site/{FIGURE_PAGES}/D.wheel/index.html", "an unconditional equation of the figure: <code", "in short: <code"))
     case("an own page with two sections of a standing", 1, shows,
          lambda files: files.__setitem__(own, files[own] + files[own][files[own].index("<section"):-6]))
     case("an own page without its section", 1, shows,
@@ -3589,6 +3592,9 @@ def figures_selftest(t, expect):
          lambda files: files.__setitem__(index, files[index] + entry("D.other", "illustration", ())))
     case("an entry of the list with other words than the renderer's", 1, "its entry of the list of figures is not of the",
          edit(index, "Claimed by the build: Illustration: no theorem is linked to it", "Claimed by the build: Linked theorem"))
+    case("an entry of the list with other words for a label than the renderer's", 1,
+         "its entry of the list of figures is not of the renderer's form: not the label's words",
+         edit(index, "an unconditional equation of the figure: <span", "in short: <span"))
     case("an entry of the list that is not whole", 1, not_whole,
          edit(index, "<dt>Fingerprint</dt>", "<dt hidden>Fingerprint</dt>"))
     case("a page that is not UTF-8", 3, "the page Guide/index.html is not UTF-8", put(guide, b"\xff"))
