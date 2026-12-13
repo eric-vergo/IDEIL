@@ -41,7 +41,10 @@
 #    link of another kind; an address of a script, a style sheet or a link with another scheme;
 #    the data of the scripts with code, markup or a label's class; the record's files in another
 #    order; markup that is not plain tags; a picture's name on other bytes; a record that is
-#    missing, a link or of another form. The pages that scripts/proved-pages.py writes pass when
+#    missing, a link or of another form; an address of the scripts' data that is no path of the
+#    site or names a page that is not there; a base or a load inside noscript; an element that a
+#    browser reads in another mode; a link from the server's root or above the site; a page with
+#    the order of another path. The pages that scripts/proved-pages.py writes pass when
 #    they are put into the site, and scripts/site-assets.txt has their lines. `site-assets` prints
 #    the fixture's tracked record, and no record for a site with a style attribute.
 # 8. `audit-libs` puts the honest folders together, and refuses a symbolic link, a file with two
@@ -120,7 +123,7 @@ mkdir "$T/rd" && cp scripts/build-manifest.py "$T/rd/" && cp "$fx/site-assets.tx
 echo "== the honest fixture"
 d="$(fresh honest)"; out="$(figures_in "$d")"
 want "the honest fixture passes and says what was not looked at" 0 \
-  "figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line" "$out"
+  "figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line" "$out"
 want "the honest fixture: the figures by their labels, as the audit's lines give them" 0 "$honest_first" "$out"
 want "the honest fixture: the record by its digest, the forms on the pages, the record of statements by its names" 0 \
   "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), of the site's manifest of figures, and of the renderer's forms on the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 10 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script, inline block and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt $(shasum -a 256 "$fx/site-assets.txt" | cut -d' ' -f1)" "$out"
@@ -450,7 +453,7 @@ in_file() { local d; d="$(fresh "${1%%:*}")"; swap "$d/site/$2" "$3" "$4"; want 
 with_file() { local d; d="$(fresh "${1%%:*}")"; mkdir -p "$(dirname "$d/site/$2")"; printf '%b' "$3" >"$d/site/$2"; want "$1" 1 "$4" "$(figures_in "$d")"; }
 pg="figures: FAIL: the page Guide/index.html: "
 no_tag_end=", which is not of the element's list and no tag of the record"
-no_page="${pg}its style sheets, scripts and blocks, or their order, are no page of the record (SHA-256 "
+no_page="${pg}its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 "
 base='<base href="./../"/>'
 sheet='<link rel="stylesheet" href="book.css"/>'
 style_block='<style>.pilean-source-partial, .pilean-standing-partial .pilean-standing-words { font-weight: 600; }</style>'
@@ -549,11 +552,62 @@ d="$(fresh site-comment)"; swap "$d/site/index.html" "</main>" "<!-- a note --><
 want "site-comment: a comment on a page without a figure" 1 "figures: FAIL: the page index.html: markup that is not a plain tag: '<!-- a note --></main><footer><!--ideil-'" "$(figures_in "$d")"
 in_guide "site-value-end-tag: an end tag inside a value" '<a title="</title>">x</a>' "${pg}an attribute value that holds an end tag: '<a title=\"</title>\">'"
 in_file "site-title-markup: markup in the title" Guide/index.html "<title>Demo</title>" "<title><b>Demo</b></title>" "${pg}a title with markup in it"
-in_guide "site-noscript-script: a script of the record inside noscript" '<noscript><script>start()</script></noscript>' "${pg}the element script inside noscript"
+in_guide "site-noscript-script: a script of the record inside noscript" '<noscript><script>start()</script></noscript>' "${pg}a noscript that is not in the body, or not a whole noscript of the record"
 with_file "site-png-bytes: a picture's name on a page's bytes" shot.png '<html><script>label()</script>' "figures: FAIL: the file shot.png: not the first bytes of a .png file"
 with_file "site-pdf-bytes: a PDF's name on a page's bytes" doc.pdf '<html>' "figures: FAIL: the file doc.pdf: not the first bytes of a .pdf file"
 in_guide "site-attribute-tippy: an attribute that the tooltips' script reads" '<span data-tippy-content="x">x</span>' "${pg}the tag '<span data-tippy-content=\"x\">'$no_tag_end"
 in_guide "site-attribute-links: an attribute that the hovers' script reads" '<span data-verso-links="[]">x</span>' "${pg}the tag '<span data-verso-links=\"[]\">'$no_tag_end"
+
+echo "== the addresses of the scripts' data, noscript, and the paths of a page's order"
+xr="the cross-references: the address"
+no_path=", which is not a path of the site (/name/.../)"
+in_file "site-xref-address: the cross-references of the page find with an address of another site" find/index.html '"address": "/"' '"address": "https://example.org/"' \
+  "figures: FAIL: the page find/index.html: $xr 'https://example.org/'$no_path"
+in_file "site-xref-file-address: the cross-references' file with an address of another site" xref.json '"address": "/"' '"address": "https://example.org/"' \
+  "figures: FAIL: the file xref.json: the address 'https://example.org/'$no_path"
+in_file "site-xref-host: a cross-reference address of another host without a scheme" xref.json '"address": "/"' '"address": "//example.org/"' \
+  "figures: FAIL: the file xref.json: the address '//example.org/'$no_path"
+in_file "site-xref-up: a cross-reference address with a part that leads up" xref.json '"address": "/"' '"address": "/Guide/../../"' \
+  "figures: FAIL: the file xref.json: the address '/Guide/../../'$no_path"
+in_file "site-xref-gone: a cross-reference address of a page that the site does not have" xref.json '"address": "/"' '"address": "/Gone/"' \
+  "figures: FAIL: the data of xref.json has an address of the page Gone/index.html, which the site does not have"
+in_file "site-xref-form: a cross-reference item with another key" xref.json '"data": null' '"data": null, "href": "x"' \
+  "figures: FAIL: the file xref.json: not the cross-references' form (domains, each with a title, a description and contents of items), or an id that is not plain: \"{'id': 'guide', 'data': None, 'href': 'x', 'address': '/'}\""
+in_file "site-index-address: the search index with a document of another site" -verso-search/searchIndex.js '"docInfo": {"/#guide"' '"docInfo": {"https://example.org/#guide"' \
+  "figures: FAIL: the file -verso-search/searchIndex.js: a document whose address 'https://example.org/#guide' is not a path of the site with a fragment"
+in_file "site-index-word: the search index whose words give a document that its store does not have" -verso-search/searchIndex.js '{"/#guide": {"tf": 1}}' '{"javascript:x": {"tf": 1}}' \
+  "figures: FAIL: the file -verso-search/searchIndex.js: a document of the index that the index's store does not have"
+in_file "site-index-part: a part of the search index whose document has another id" -verso-search/searchIndex_0.0123456789abcdef.js '"id": "/#guide"' '"id": "https://example.org/"' \
+  "figures: FAIL: the file -verso-search/searchIndex_0.0123456789abcdef.js: a document whose address '/#guide' is not a path of the site with a fragment, or not its id"
+no_noscript="a noscript that is not in the body, or not a whole noscript of the record"
+in_file "site-noscript-base: the base inside a noscript in the head" Guide/index.html "$base" "<noscript>$base</noscript>" "${pg}$no_noscript"
+in_file "site-noscript-sheet: a style sheet inside a noscript in the head" Guide/index.html "$sheet" "<noscript>$sheet</noscript>" "${pg}$no_noscript"
+in_file "site-noscript-head: the recorded noscript in the head" Guide/index.html "</head>" "<noscript><p>This page needs a script.</p></noscript></head>" "${pg}$no_noscript"
+in_guide "site-noscript-other: a noscript with another text in the body" '<noscript><p>Linked theorem</p></noscript>' "${pg}$no_noscript"
+in_guide "site-noscript-load: a noscript with a style sheet in the body" "<noscript>$sheet</noscript>" "${pg}$no_noscript"
+d="$(fresh site-noscript-recorded)"; swap "$d/$G" "</main>" "<noscript><p>This page needs a script.</p></noscript></main>"
+want "site-noscript-recorded: the recorded noscript in the body of another page passes" 0 "$honest_first" "$(figures_in "$d")"
+for e in template noembed noframes xmp textarea listing math select; do
+  in_guide "site-mode-$e: the element $e" "<$e><p>x</p></$e>" "${pg}the element $e"
+done
+in_guide "site-mode-plaintext: the element plaintext" "<plaintext>" "${pg}the element plaintext"
+in_guide "site-href-host: a link to another host without a scheme" '<a href="//example.org/x">x</a>' "${pg}an address from the server's root or of another host: '//example.org/x'"
+in_guide "site-href-root: a link from the server's root" '<a href="/x/">x</a>' "${pg}an address from the server's root or of another host: '/x/'"
+in_guide "site-href-above: a link that leads above the site's root" '<a href="Guide/../../x/">x</a>' "${pg}an address that leads above the site's root: 'Guide/../../x/'"
+d="$(fresh site-href-inside)"; swap "$d/$G" "</main>" '<a href="Guide/../Figures/#x">x</a></main>'
+want "site-href-inside: a link with a part that leads up and stays in the site passes" 0 "$honest_first" "$(figures_in "$d")"
+d="$(fresh site-page-path)"; mkdir "$d/site/Guide/find"; cp "$d/site/find/index.html" "$d/site/Guide/find/index.html"; swap "$d/site/Guide/find/index.html" "$base" '<base href="./../../"/>'
+want_start "site-page-path: the page find's order on a page of another path" 1 \
+  "figures: FAIL: the page Guide/find/index.html: its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"
+d="$(fresh site-page-chapter)"; mkdir "$d/site/Other"
+rd scripts/proved-pages.py render manual/proved-chapter.json --origin bundle --into "$d/site/Other/Proved-Properties" >/dev/null
+want_start "site-page-chapter: a page of the chapter's form outside the chapter's folder" 1 \
+  "figures: FAIL: the page Other/Proved-Properties/index.html: its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"
+d="$(fresh site-assets-xhtml)"; printf '<p>x</p>' >"$d/site/Guide/p.xhtml"
+want "site-assets-xhtml: a page that a browser reads as XML" 1 "figures: FAIL: the page Guide/p.xhtml: a page that a browser reads as XML" "$(figures_in "$d")"
+cases=$((cases + 1))
+rd scripts/release-data.py site-assets "$d/site" | grep -qxF "site-assets: FAIL: the file Guide/p.xhtml: a page that a browser reads as XML" \
+  && echo "  ok   site-assets prints no record of a site with a page that a browser reads as XML" || { echo "  FAIL site-assets on a site with an .xhtml page"; bad=1; }
 
 # figures_recorded DIR RECORD: `figures` of a copy with the pinned layout whose folder has RECORD
 # (a file, a link, or nothing) as its record of the site's files, on the case folder DIR
