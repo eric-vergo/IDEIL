@@ -602,7 +602,7 @@ the kinds of oracle. The design choices:
   (`GoalsSlowTail`, `Engine.embeddedScratchGuardTests`, `OtherToolchains.misbehaving` and
   `crashProbe`, `SettingsFiles.reader`, `CodeSiteUi.lock`, `ServeHardening`, `JsonNesting.quick`,
   `PtyT.run`), each with its state checked on its own.
-- **Time limits on a probe or a wait** (25 rows of `scripts/clock-allow.txt`, each starting "sets a time
+- **Time limits on a probe or a wait** (24 rows of `scripts/clock-allow.txt`, each starting "sets a time
   limit of"): a declaration that gives a process it starts, or a wait of the product's, a time limit of
   its own. A busy machine can hit such a limit; each is written so that the limit fails the check and
   never gives the value that makes it pass: a probe that did not answer is a value of its own that no
@@ -615,7 +615,7 @@ the kinds of oracle. The design choices:
   answer other than "found" or "not found"), the terminal harness's `App.descendants` (`pgrep`, an
   error after 10 s or on a failure) and `test_settings_files.rss_mb` (`ps`, an error when no number
   is read),
-  `ExternalProbe.running` (`kill -0`), `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
+  `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
   `SpawnHygiene.groupPids` and `psField` (`ps`), `WorkerStop.treeRss` (`ps`),
   `ProjectToolchain.childSees` (`env`) and `sh`, `ToolchainSources.run` (`ln -s`),
   `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`). The waits for an engine or its
@@ -623,6 +623,13 @@ the kinds of oracle. The design choices:
   `EngineClient.externalTests` and `supervisedTests`, `ExternalEngine.wire`, `HeaderDiags.run`,
   `LakeServerSetup.diagsOf` and `plugins`, `OtherToolchains.crashProbe` and `misbehaving`,
   `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`.
+- **Whether a process exists**: the Lean tests ask it through one probe,
+  `LeanTests.Support.processExists` (`kill(pid, 0)` through `Ideil.Rt.IO.sysKill`, no process
+  started, so no time limit): only "no such process" reads as gone, a refusal for permission reads
+  as existing (another user's process has the id), and any other failure, or an id that names no
+  single process (0, or past the signed 32-bit range, where `kill` would address a process group),
+  throws; `ExternalProbe.running` gives that failure as `none`. The terminal suite's
+  `harness_py.pid_exists` is the same probe in Python.
 - A latency bound inside a flow of real processes (the engine suite's) goes through
   `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the
   functional half of the property is a check of its own, with a wait that does not measure the
