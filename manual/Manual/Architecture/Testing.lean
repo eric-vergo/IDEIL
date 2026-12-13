@@ -725,13 +725,17 @@ tag := "arch-testing-gates"
   {file}`scripts/gate.sh` is the one gate that a change runs before it is merged. It runs these
   parts:
 
-  * the build, with warnings as errors
+  * the build, with warnings as errors. The build always includes the test programs that the
+    steps of the gate run and do not build themselves (`ideil-gui-test` and `ideil-test`). With
+    `--no-build`, the gate does not start when Lake must build one of these programs, or a program
+    of `--targets`, again. Lake compares the hashes of the inputs of the program with the hashes
+    that it recorded when it built the program. It does not read the program file.
   * the change's own tests, with the stub units that pin recorded values across themes
   * the full stub suite, in four shards that run at the same time, as the `gui-<k>` stages of
     `qa.sh` run it. The step fails when a shard fails or when the shards did not claim each unit.
   * each fast static and documentation check that `qa.sh --quick` runs: these checks and their
     self-tests, the syncs, `doc-check`, `feature-coverage` and the API pages
-  * the proofs, when the branch changed {file}`proofs/` or a module that they import
+  * the proofs, each time
   * the guards of the digests and the manual build, when asked.
 
   Its summary names the `qa.sh --quick` stages that it did not run. The full suites run in the full

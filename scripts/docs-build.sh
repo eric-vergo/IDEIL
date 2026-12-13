@@ -272,6 +272,38 @@ figure_audit() {
   [ "$st" = 0 ] || echo "   (the audit's output: $out_file)"
   return "$st"
 }
+# figure_statements MODE: builds the modules manual/tests/FigureStatements.lean imports (in manual/;
+# a failed build fails the check), then elaborates the file, which prints the hash of the statement of each theorem linked to a figure and of
+# each pin of it. MODE `check` compares the lines with the tracked record
+# manual/figure-statements.txt and fails on a difference, naming how to write the record again;
+# MODE `write` writes the record. The comparison makes a change to a figure's drawing function, data
+# or a function of IDEiL that it uses a difference in a tracked file; it proves nothing.
+figure_statements() {
+  local rec=manual/figure-statements.txt new imports
+  # the modules the file imports are built first: on a site found fresh nothing else builds them, and the
+  # proofs package they import may be older than its sources, or not built (a copy without proofs/.lake)
+  imports="$(sed -n 's/^import \([A-Za-z0-9_.]*\)$/\1/p' manual/tests/FigureStatements.lean | tr '\n' ' ' | sed 's/ $//')"
+  # shellcheck disable=SC2086
+  new="$(cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build $imports 2>&1)" ||
+    { echo "   FAIL: lake build of the modules manual/tests/FigureStatements.lean imports ($imports), in manual/:"
+      echo "$new" | grep -v '^✔' | tail -5 | sed 's/^/     /'; return 1; }
+  new="$(cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" env lean tests/FigureStatements.lean 2>&1)" ||
+    { echo "   FAIL: manual/tests/FigureStatements.lean:"; echo "$new" | tail -5 | sed 's/^/     /'; return 1; }
+  if ! printf '%s\n' "$new" | grep -q '^figure ' || printf '%s\n' "$new" | grep -qvE '^(figure|theorem|pin) [^ ]+( [0-9]+)?$'; then
+    echo "   FAIL: manual/tests/FigureStatements.lean printed other lines:"; printf '%s\n' "$new" | grep -vE '^(figure|theorem|pin) ' | head -5 | sed 's/^/     /'; return 1
+  fi
+  if [ "$1" = write ]; then
+    { sed -n '/^#/p' "$rec" 2>/dev/null; printf '%s\n' "$new"; } >"$rec.new" && mv "$rec.new" "$rec"
+    echo "   wrote $rec ($(printf '%s\n' "$new" | grep -c '^figure ') figures)"; return 0
+  fi
+  if [ "$(grep -v '^#' "$rec" 2>/dev/null)" != "$new" ]; then
+    echo "   FAIL: the statements of the linked figures are not those of $rec:"
+    diff <(grep -v '^#' "$rec" 2>/dev/null) <(printf '%s\n' "$new") | grep '^[<>]' | head -12 | sed 's/^/     /'
+    echo "     read what changed in the figures; then \`bash scripts/docs-build.sh --figure-statements\` writes the record, to commit with the change"
+    return 1
+  fi
+  echo "   figure statements: $(printf '%s\n' "$new" | grep -c '^figure ') figures, $(printf '%s\n' "$new" | grep -c '^pin ') pins, as $rec records them"
+}
 # selftest: both checks on planted inputs, the check of the figures that pages show on planted pages
 # and audit lines, then the self-tests of scripts/figure-audit.sh and of the ratchet
 # (scripts/docs-ratchet.py);
@@ -324,6 +356,20 @@ selftest() {
   printf '{"format": "m", "files": [{"decl": "F.b", "standing": "partial"}, {"decl": "F.a", "standing": "illustration"}]}\n' >"$d/manifest2.json"
   [ "$(manifest_lines "$d/manifest2.json")" != "$(audit_lines "$d/audit-out.txt")" ] \
     && echo "  ok   a manifest with another label for a figure differs from the audit's lines" || { echo "  FAIL a manifest with another label"; ok=1; }
+  # the statements of the figures are compared on a build of what manual/tests/FigureStatements.lean imports, made
+  # first (a site found fresh builds nothing else): a stand-in lake records its calls; the build comes first and names
+  # each import, and a failed build fails the check before the file is elaborated
+  mkdir -p "$d/tc/bin"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>"$LAKE_CALLS"' '[ "$1" = build ] && [ -n "${LAKE_FAIL:-}" ] && exit 1' \
+    '[ "$1" = env ] && echo "figure F.a 1"; exit 0' >"$d/tc/bin/lake"; chmod +x "$d/tc/bin/lake"
+  local imports; imports="$(grep '^import ' manual/tests/FigureStatements.lean | cut -d' ' -f2 | tr '\n' ' ' | sed 's/ $//')"
+  ( IDEIL_SUITE_TOOLCHAIN_DIR="$d/tc" LAKE_CALLS="$d/calls" figure_statements check >/dev/null ) || true
+  [ -n "$imports" ] && [ "$(sed -n 1p "$d/calls" 2>/dev/null)" = "build $imports" ] && [ "$(sed -n 2p "$d/calls" 2>/dev/null)" = "env lean tests/FigureStatements.lean" ] \
+    && echo "  ok   the figures' statements are elaborated after a build of the file's imports" || { echo "  FAIL the build of the figure statements' imports: $(cat "$d/calls" 2>/dev/null)"; ok=1; }
+  rm -f "$d/calls"
+  out="$(IDEIL_SUITE_TOOLCHAIN_DIR="$d/tc" LAKE_CALLS="$d/calls" LAKE_FAIL=1 figure_statements check)" || true
+  [ "$(cat "$d/calls")" = "build $imports" ] && echo "$out" | grep -q 'FAIL: lake build of the modules manual/tests/FigureStatements.lean imports' \
+    && echo "  ok   a failed build of the imports fails the check before the file is elaborated" || { echo "  FAIL a failed build of the imports: $out"; ok=1; }
   rm -rf "$d"
   # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
   bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
@@ -410,31 +456,6 @@ checks_stamp() {
     find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1
 }
-# figure_statements MODE: elaborates manual/tests/FigureStatements.lean (in manual/, with the
-# manual's build), which prints the hash of the statement of each theorem linked to a figure and of
-# each pin of it. MODE `check` compares the lines with the tracked record
-# manual/figure-statements.txt and fails on a difference, naming how to write the record again;
-# MODE `write` writes the record. The comparison makes a change to a figure's drawing function, data
-# or a function of IDEiL that it uses a difference in a tracked file; it proves nothing.
-figure_statements() {
-  local rec=manual/figure-statements.txt new
-  new="$(cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" env lean tests/FigureStatements.lean 2>&1)" ||
-    { echo "   FAIL: manual/tests/FigureStatements.lean:"; echo "$new" | tail -5 | sed 's/^/     /'; return 1; }
-  if ! printf '%s\n' "$new" | grep -q '^figure ' || printf '%s\n' "$new" | grep -qvE '^(figure|theorem|pin) [^ ]+( [0-9]+)?$'; then
-    echo "   FAIL: manual/tests/FigureStatements.lean printed other lines:"; printf '%s\n' "$new" | grep -vE '^(figure|theorem|pin) ' | head -5 | sed 's/^/     /'; return 1
-  fi
-  if [ "$1" = write ]; then
-    { sed -n '/^#/p' "$rec" 2>/dev/null; printf '%s\n' "$new"; } >"$rec.new" && mv "$rec.new" "$rec"
-    echo "   wrote $rec ($(printf '%s\n' "$new" | grep -c '^figure ') figures)"; return 0
-  fi
-  if [ "$(grep -v '^#' "$rec" 2>/dev/null)" != "$new" ]; then
-    echo "   FAIL: the statements of the linked figures are not those of $rec:"
-    diff <(grep -v '^#' "$rec" 2>/dev/null) <(printf '%s\n' "$new") | grep '^[<>]' | head -12 | sed 's/^/     /'
-    echo "     read what changed in the figures; then \`bash scripts/docs-build.sh --figure-statements\` writes the record, to commit with the change"
-    return 1
-  fi
-  echo "   figure statements: $(printf '%s\n' "$new" | grep -c '^figure ') figures, $(printf '%s\n' "$new" | grep -c '^pin ') pins, as $rec records them"
-}
 # verso_manual_alias: makes manual/.lake/packages/«pilean-verso-manual» a link to the folder
 # pilean-verso-manual. PILean's trust check of the site's renderer (`workspacePackages` in
 # PILean.Trust.Attr) looks for a package's folder under the name that lake-manifest.json writes,
@@ -503,8 +524,6 @@ PY
 }
 if [ "$writestatements" = 1 ]; then
   echo "== the record of the figures' statements (manual/figure-statements.txt)"
-  (cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build Manual.Figures.Proofs Manual.Figures.Arch Manual.Figures.Shots) >/dev/null 2>&1 ||
-    { echo "docs-build: FAIL (lake build of the figures' modules in manual/)"; exit 1; }
   figure_statements write; exit $?
 fi
 fp="$(fingerprint)"
