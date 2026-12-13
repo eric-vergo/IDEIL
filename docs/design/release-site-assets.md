@@ -80,7 +80,7 @@ line of the record that stands for a file of the pinned Verso, it requires the r
 digest of that file at the manifest's revision (read from the package's git objects, not from its working
 copy), and it fails on a `file` line that it does not know. At these pins that covers 86 of the record's
 119 lines: all 60 fonts, 5 of the 8 style sheets, 14 of the 16 code scripts, the 5 source maps and type
-files, and 2 of the 6 inline scripts. The other lines (5 files and 12 inline blocks that Lean code writes,
+files, and 2 of the 6 inline scripts. The other lines (5 files and 13 inline blocks that Lean code writes,
 the data scripts' texts, the pages' orders, the tags, the chapter of the release) are read as text.
 `scripts/docs-build.sh` runs it after every build of the manual.
 
@@ -343,22 +343,23 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 ## What is tested
 
 1. `release-data.py selftest` (`figures_selftest`): a site in the forms above with a record that the
-   self-test writes with `site-assets`, one changed copy for each rule (97 cases of the rules of this
+   self-test writes with `site-assets`, one changed copy for each rule (153 cases of the rules of this
    note), the recorder on changed sites, and the long inputs.
-2. `tests/build/release_figures.sh`: 67 cases of the rules of this note through the command line, on the
+2. `tests/build/release_figures.sh`: 100 cases of the rules of this note through the command line, on the
    tracked fixture `tests/fixtures/release-figures` and its record, each with its exact line; the pages
    that `scripts/proved-pages.py` writes, put into the fixture, pass; `scripts/site-assets.txt` has the
    lines of those pages; `site-assets` prints the fixture's tracked record.
 3. `tests/build/site_asset_sources.sh` (with its self-test): the record against the pinned Verso's files.
 4. `scripts/docs-build.sh` (with its self-test): every build of the manual, with the release's chapter,
-   against `scripts/site-assets.txt`; the record is an input of the manual's fingerprint, so a changed
+   against `scripts/site-assets.txt` (a build of a scratch copy with one more sentence and one more
+   figure had the record's lines, with no change of a file of the trusted base); the record is an input of the manual's fingerprint, so a changed
    record is compared again.
-5. A mutation check of the rules (not a gate stage): 80 changes that each remove or weaken one rule of
+5. A mutation check of the rules (not a gate stage): 116 changes that each remove or weaken one rule of
    `markup_fault`, `site_file_fault`, `svg_fault`, `data_script`, `href_fault`, `site_address`,
-   `asset_record`, `site_loads_problems` and `site_assets`; each makes a case of 1 or 2 fail.
+   `xref_fault`, `index_fault`, `address_page`, `page_allowed`, `asset_record`, `site_loads_problems` and `site_assets`; each makes a case of 1 or 2 fail.
 
 Measured on the manual's site (605 pages, 1,136 files, 166 MB; one machine with other work running):
-`figures` 8.6 s (2.6 s without these rules), `site-assets` 5.2 s.
+`figures` 8.9 s (2.6 s without these rules), `site-assets` 5.2 s.
 
 Not tested: a run by a release (no release calls the comparison); a browser (the rules are about the
 files, and the reading of what a browser does with them is this note's).
