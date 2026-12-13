@@ -219,6 +219,7 @@ LeanTests/PixelHitPath.lean	PixelHitPath.perCall	a wall bound outside the timing
 LeanTests/PointLayout.lean	PointLayout.resizeStep	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/PointLayout.lean	PointLayout.shellAt	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/PointLayout.lean	PointLayout.stepWith	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ProcSample.lean	LeanTests.ProcSample.liveness	reaches a clock or a timer only through code it calls: Ideil.Project.Library.partialOwned (Std.Time.Timestamp.now)
 LeanTests/ProcSample.lean	LeanTests.ProcSample.run	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/ProductBuild.lean	LeanTests.ProductBuild.programHooks	reaches a clock or a timer only through code it calls: Ideil.Engine.SharedRuntime.workerCommand (IO.FS.Metadata.modified, dbgSleep); Ideil.Project.SiteGenerator.locate (IO.FS.Metadata.modified, dbgSleep)
 LeanTests/ProjectSettings.lean	LeanTests.ProjectSettings.coverage	reaches a clock or a timer only through code it calls: Ideil.Project.settingsScan (Ideil.Rt.IO.Stat.mtimeSec), Ideil.UI.EngineBridge.settingsReading (Ideil.Rt.IO.Stat.mtimeSec)
