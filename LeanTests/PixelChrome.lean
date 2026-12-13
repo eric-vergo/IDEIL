@@ -533,6 +533,31 @@ def find (check : Check) : IO Unit := do
         (hs.get? .box).any (·.h == 64) && (hs.get? .replaceInput).isSome &&
           (hs.get? (.button .replaceAll)).isSome) ""
 
+/-- The message of a quit whose Save All failed for two tabs (`State.notSavedQuitText`), with long
+names (one without a blank, one in Japanese) and reasons, as its toast is drawn at window widths
+from 1440 to 420 points: every text of the toast is inside its box, left of the close button, and
+the lines hold the whole message, each name and reason in it, with no `…`. -/
+def toastTwoNames (check : Check) : IO Unit := do
+  let msg := State.notSavedQuitText
+    #[("Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.lean", "is read-only"),
+      ("数学定理の証明についての非常に長いモジュール名前空間ファイル名称一号.lean",
+        "Permission denied (error code: 13)")] 2
+  let squeeze (t : String) : String := String.ofList (t.toList.filter (· != ' '))
+  for (ww, wh) in [(1440, 900), (1000, 700), (600, 700), (420, 700)] do
+    let s := { guiDocs ww wh #["/w/a.lean"] with message := msg }
+    let m := s.uiMetrics
+    let some t := (PxDialog.toasts s).find? (·.stack?.isNone)
+      | check s!"toast: the two names' message at {ww} × {wh}" false ""
+    let b := t.box
+    let texts := (PxDialog.toastOps s).filterMap fun
+      | .text x _ txt sz .. => some (x, x + m.widthPt sz 400 txt, txt)
+      | _ => none
+    let inBox := texts.all fun (l, r, _) => b.x ≤ l && r ≤ (PxDialog.closeBox b).x
+    check s!"toast: a message naming two items wraps inside its box at {ww} × {wh}, whole"
+      (inBox && t.whole && texts.size ≥ 2 && texts.all (!·.2.2.endsWith "…") &&
+        squeeze (String.join (texts.toList.map (·.2.2))) == squeeze msg)
+      s!"box {b.x}+{b.w}, close at {(PxDialog.closeBox b).x}; {texts.map fun (l, r, _) => (l, r)}"
+
 /-- The build message with the replay clause beside changed sources (`qualifyReplay`, the longest
 message a blueprint build gives) as a toast at every window width: inside the window, wrapped,
 and whole where the window is tall enough; in a window too short for it, its last line ends with
