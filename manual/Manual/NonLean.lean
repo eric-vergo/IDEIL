@@ -778,15 +778,17 @@ file := "Build-bundle-and-gate-scripts"
 
   The script builds offline the Lean books that IDEiL bundles (the Language Reference, Theorem
   Proving in Lean). It uses the forks of verso and subverso. It uses pinned shallow sources,
-  patched copies, the Open in Scratchpad links (`ideil-book-links`) and offline checks. It reuses
-  output that is still current.
+  patched copies, the Open in Scratchpad links (`ideil-book-links`) and offline checks. It refuses
+  a copied source that has a symbolic link where the setup removes or writes (`--selftest`). It
+  reuses output that is still current.
 
   Why not Lean: Shell, not Lean: the script controls git, lake and the generators of the books on
   third-party trees. It must run without a built IDEiL. Its JSON and text edits use the standard
   library of Python.
 
   License: Apache-2.0. The file defines `pin`, `fork_pins`, `fingerprint`, `setup_print`,
-  `fetch_src`, `patch_manifest`, `edit`, `packages`, `setup`, `generate`, `check`.
+  `fetch_src`, `patch_manifest`, `edit`, `packages`, `source_links`, `selftest_links`, `setup`,
+  `generate`, `check`.
 
 : `scripts/generator-build.sh` (code)
 
@@ -1928,9 +1930,10 @@ file := "Build-bundle-and-gate-scripts"
   with the standard library.
 
   License: Apache-2.0. The file defines `rot`, `scan`, `Violation`, `line_starts`,
-  `header_attempt`, `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`,
-  `under`, `group_of`, `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`,
-  `report`, `parse_sels`, `main`, `code_tokens`, `selftest`.
+  `header_attempt`, `check_header`, `check_module_doc`, `check_text`, `shell_slash`,
+  `removal_extra`, `fix_safe`, `glob_re`, `under`, `group_of`, `lean_files`, `enforced_entries`,
+  `read`, `doc_rows`, `select`, `collect`, `report`, `parse_sels`, `main`, `code_tokens`,
+  `selftest`.
 
 : `scripts/style-check.sh` (code)
 
