@@ -3,8 +3,9 @@
  * rm -r for Ideil.Rt.IO.removeAll, every step relative to an open directory descriptor: a folder is opened with
  * O_NOFOLLOW and its entries are examined (fstatat without following), opened and removed (unlinkat) through that
  * descriptor, so a folder swapped for a symbolic link while the removal runs cannot redirect it out of the tree; a
- * link is unlinked, never followed. C: the toolchain's IO.FS.removeDirAll follows paths from the top and is barred
- * from Ideil/Rt/; openat, fstatat, fdopendir and unlinkat have no Lean binding. c/ideil_sys.c had no room. */
+ * link is unlinked, never followed. C: each step must be relative to an open folder descriptor, and openat, fstatat,
+ * fdopendir and unlinkat have no Lean binding; Ideil/Rt/ uses no runtime IO of the toolchain. c/ideil_sys.c had no
+ * room. */
 #include <lean/lean.h>
 #include <errno.h>
 #include <fcntl.h>

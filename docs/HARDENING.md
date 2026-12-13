@@ -109,4 +109,7 @@ Other bounds that keep a long session in shape: the undo history keeps at most 2
 - The random inputs are biased towards each grammar and carry no coverage feedback: a target
   without a failure has passed the inputs that were run, nothing more.
 - IDEiL sets no memory limit on its own GUI process; the engine's workers have the watchdog's.
+- A removal of a folder tree (`Ideil.Rt.IO.removeAll`) stops at the first folder it cannot read or
+  entry it cannot remove, with an error that names the removed path, and leaves the rest of the
+  tree; it never follows a link (S-35 of `SECURITY.md`).
 - The rows of §2 and §4 with `—` under "Kept by" have no test of their own.

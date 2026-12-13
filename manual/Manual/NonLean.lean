@@ -234,9 +234,9 @@ file := "Terminal-and-system-shims-C"
   symbolic link during the removal, the removal cannot go out of the tree. The file unlinks a link
   and never follows it. It removes at most 100 levels of folders.
 
-  Why not Lean: C: IO.FS.removeDirAll of the toolchain follows paths from the top, and `Ideil/Rt`/
-  must not use it. openat, fstatat, fdopendir and unlinkat have no Lean binding. `c/ideil_sys.c`
-  had no room under the 100-line rule.
+  Why not Lean: C: each step must be relative to an open folder descriptor, and openat, fstatat,
+  fdopendir and unlinkat have no Lean binding. `Ideil/Rt`/ uses no runtime IO of the toolchain.
+  `c/ideil_sys.c` had no room under the 100-line rule.
 
   License: Apache-2.0. The file defines `clear`, `remove_at`, `ideil_sys_remove_tree`.
 
@@ -1918,9 +1918,10 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/style-check.py` (code)
 
   The checker of the style gate for the Lean files of IDEiL (`docs/STYLE.md`). It checks the
-  header, the module docstring, 100 columns, no ticket references in comments, and whitespace
-  rules. It gives the report for each rule and style-pass package, the enforced paths, the safe
-  mechanical fixes and the rule explanations. It has a self-test.
+  header, the module docstring, 100 columns, no ticket references in comments, whitespace rules,
+  and that a folder tree is removed only with Ideil.Rt.IO.removeAll (in every file). It gives the
+  report for each rule and style-pass package, the enforced paths, the safe mechanical fixes and
+  the rule explanations. It has a self-test.
 
   Why not Lean: Python because the gate must run in a second without a build. It must have a
   scanner that tells the comments of Lean from its string literals, and this is text processing
