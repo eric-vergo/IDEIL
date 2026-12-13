@@ -381,11 +381,13 @@ if [ "$selftest" = 1 ]; then
   printf '%s\n' '#!/usr/bin/env bash' '[ "$2" = --no-build ] || exit 0' '[ "${GATE_STALE:-}" = all ] && exit 3' \
     'case " ${GATE_STALE:-} " in *" $3 "*) exit 3 ;; esac; exit 0' >"$tree/tc/bin/lake"
   chmod +x "$tree/tc/bin/lake"
-  entry() {  # entry <name> <argument>...: the copy's output (exit status kept); its log folder removed
+  # entry <name> <argument>...: the copy's output (exit status kept); its log folder removed
+  entry() {
     local i="${logs##*/}-$1" s; shift
     bash "$tree/scripts/gate.sh" --id "$i" "$@" 2>&1; s=$?
     rm -rf "/tmp/$i-gate"; return "$s"
   }
+  # refused: the programs a refusal of --no-build names (standard input: the gate's output)
   refused() { sed -n 's/^gate: --no-build, and Lake would build these programs again: \([^;]*\);.*/\1/p'; }
   for t in "" "ideil-engine-test ideil-fuzz"; do
     out="$(entry build --targets "$t")"
