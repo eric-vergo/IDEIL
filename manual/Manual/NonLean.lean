@@ -3738,10 +3738,10 @@ file := "Test-suites-and-harness"
   Python.
 
   License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`,
-  `engine_lib_stale`, `App`, `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`,
-  `private_tmpdir`, `user_temp_dir`, `recovery_folder`, `instance_folders`, `copy_name`,
-  `recovery_path`, `instance_copies`, `wait_recovery_copy`, `all_copies`, `read_copy`, `copy_text`,
-  `make_copy`, `ScenarioError`, `Scenario`.
+  `engine_lib_stale`, `pid_exists`, `App`, `unescape`, `settings_folder`, `no_settings_folder`,
+  `run_tmpdir`, `private_tmpdir`, `user_temp_dir`, `recovery_folder`, `instance_folders`,
+  `copy_name`, `recovery_path`, `instance_copies`, `wait_recovery_copy`, `all_copies`, `read_copy`,
+  `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
