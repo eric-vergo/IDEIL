@@ -108,8 +108,19 @@ stay empty (`scripts/home-leak-check.sh`), and with a `TMPDIR` of its own that m
 (`scratchRoot`, `LeanTests/Support/Check.lean`), and runs its body in `withScratch`, which removes that
 folder when the main ends, also after a failed check or an error; the gate's `tmp-leak` step runs the
 stub and unit mains on a unit name that names no unit and on a malformed shard, each with a `TMPDIR` of
-its own, and fails when one leaves such a folder. A process that is killed still leaves its one
-folder; the settings writer that the settings files' checks kill on purpose runs before the folder is
+its own, and fails when one leaves such a folder.
+
+The gate builds every test program that its steps run without building it themselves (`GATE_PROGRAMS`
+in `scripts/gate.sh`: `ideil-gui-test` and `ideil-test`; `start-cost` builds the programs it runs)
+whatever `--targets` names: a program left from an earlier build would judge the tree it was built
+from, not the checkout's. With `--no-build` it refuses to start when Lake would build one of those
+programs or of `--targets` again (`lake build --no-build <program>`). That check reads Lake's trace,
+the hashes of the program's inputs against those recorded when Lake built it; it does not read the
+program file, so a file put in its place by other means passes it. The self-test runs the gate's main
+path in a copy of the script with a stand-in toolchain, and reads the programs the main path runs from
+`.lake/build/bin` from the script itself.
+
+A process that is killed still leaves its one folder; the settings writer that the settings files' checks kill on purpose runs before the folder is
 made. The gate compares only the folders of its own `TMPDIR`s and removes only those; the folders other
 runs left in the user's temporary folder are not touched. The same holds for the gate's own tests
 (`--test`): each runs with a private `TMPDIR` (`/tmp/<ID>-gate/tmp-test-<n>`), and the `leftovers`

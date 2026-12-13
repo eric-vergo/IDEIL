@@ -191,7 +191,8 @@ no plain tag. Every pattern has bounded parts and no repeated part inside a repe
 most 8,000 characters and a tag has at most 40 attributes. The JSON reader of the standard library reads
 in time that grows with the length, and a value nested deeper than it reads is refused. So the time
 grows with the size of the site and no faster; the self-test has the pages and the data that a reader
-without these properties does not finish.
+without these properties does not finish. A file longer than 32 MiB fails the comparison; the search
+index's first file is 19 MB at this size of the manual.
 
 ## Why a script of the record cannot give an element the look of a label
 

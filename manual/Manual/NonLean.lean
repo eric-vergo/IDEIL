@@ -1499,16 +1499,18 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/gate.sh` (code)
 
-  The one gate that a change runs before it lands. It does the build with warnings as errors, and
-  the change's own tests with the units that pin recorded values. It runs the full stub suite in
-  four shards at the same time, each with a TMPDIR of its own that must hold no temporary folder
-  and no file of one process (a stderr log, a geometry file) at its end, and test mains that end on
-  a failed check or an error, which must leave none either. It runs the change's own tests each
-  with a private TMPDIR. After them, no folder that `scripts/gui-drive.sh` made for them is left,
-  and those private folders hold no temporary folder and no file of one process; the shared
-  per-user temporary folder is not read, because another checkout's run can write there at the same
-  time. It runs each fast static and documentation check of `qa.sh --quick`, and the proofs (in a
-  sealed build) each time.
+  The one gate that a change runs before it lands. It does the build with warnings as errors
+  (always with the test programs that its own steps run and do not build themselves; with
+  --no-build it refuses to start when Lake would build one of them, or of --targets, again, by the
+  hashes of their inputs), and the change's own tests with the units that pin recorded values. It
+  runs the full stub suite in four shards at the same time, each with a TMPDIR of its own that must
+  hold no temporary folder and no file of one process (a stderr log, a geometry file) at its end,
+  and test mains that end on a failed check or an error, which must leave none either. It runs the
+  change's own tests each with a private TMPDIR. After them, no folder that `scripts/gui-drive.sh`
+  made for them is left, and those private folders hold no temporary folder and no file of one
+  process; the shared per-user temporary folder is not read, because another checkout's run can
+  write there at the same time. It runs each fast static and documentation check of
+  `qa.sh --quick`, and the proofs (in a sealed build) each time.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1516,8 +1518,9 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Shell, not Lean: it runs the build and the other gates as commands.
 
-  License: Apache-2.0. The file defines `step`, `cover`, `stub_suite`, `tmp_left`, `left_after`,
-  `tmp_leak`, `qa_stages`, `not_run`, `summary`, `main_branch`, `claim_logs`.
+  License: Apache-2.0. The file defines `step`, `cover`, `gate_targets`, `stale_programs`,
+  `stub_suite`, `tmp_left`, `left_after`, `tmp_leak`, `qa_stages`, `not_run`, `summary`,
+  `main_branch`, `claim_logs`.
 
 : `scripts/merge-marker-check.py` (code)
 

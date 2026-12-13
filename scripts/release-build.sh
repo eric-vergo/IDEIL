@@ -294,23 +294,30 @@ pa_run() {
 # that its steps run, like a release's, in a tree that is theirs to write: WORK gets ROOT's
 # tracked files as they are on disk (scripts/tree-export.py --worktree: the files the sealed build
 # of the bundle exports too), a git index of them (the manual's build lists the tracked files), and
-# APFS clones of ROOT's build folders (.lake, manual/.lake, manual/_out, generator/.lake), so the
-# steps build on what ROOT built (with --phase-a-only, manual/_out is left out, so the manual's
-# step builds the site itself). Nothing of ROOT is written, and phase A reads nothing of it.
+# APFS clones of ROOT's build folders (.lake, manual/.lake, manual/_out, proofs/.lake,
+# generator/.lake), so the steps build on what ROOT built (with --phase-a-only, manual/_out is left
+# out, so the manual's step builds the site itself). A site found built is not built again, so the
+# manual's checks then import the modules of the packages manual/lakefile.lean requires by path
+# from those packages' build folders as ROOT has them (.lake, proofs/.lake); the manual's step
+# builds those modules first (scripts/docs-build.sh, figure_statements). A build folder ROOT lacks
+# (or holds as a link) is named and not copied. Nothing of ROOT is written, and phase A reads
+# nothing of it.
 # (Bash 3.2 writes a here-document into the first of /var/tmp, /tmp and /usr/tmp it can write, and
 # else into its current folder; under phase A's profile that is the current folder, and the steps
 # change into their tree's top folder themselves, so that folder must be phase A's own.)
 pa_bundle_tree() {
   local src="$1" w="$2" d
-  local -a built=(.lake manual/.lake manual/_out generator/.lake)
-  [ "${pa_only:-0}" = 0 ] || built=(.lake manual/.lake generator/.lake)
+  local -a built=(.lake manual/.lake manual/_out proofs/.lake generator/.lake)
+  [ "${pa_only:-0}" = 0 ] || built=(.lake manual/.lake proofs/.lake generator/.lake)
   /usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$src" --dest "$w" --worktree . >/dev/null || return 1
   (cd "$w" && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null init -q --template= \
     && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null add -A) || return 1
   for d in "${built[@]}"; do
-    [ -d "$src/$d" ] && [ ! -L "$src/$d" ] || continue
+    if [ ! -d "$src/$d" ] || [ -L "$src/$d" ]; then
+      echo "   phase A's copy: $d: not built in $src (not a folder); the steps that read it build it"; continue
+    fi
     /bin/mkdir -p "$(/usr/bin/dirname "$w/$d")" && /bin/cp -c -R "$src/$d" "$w/$d" || return 1
   done
 }
@@ -714,6 +721,38 @@ if "origin=release" not in rc or 'final_check "$mnt/IDEiL.app"' not in rc or 'fi
 PY
 )"
   [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # a bundle's copy for phase A (pa_bundle_tree): the tracked files, and a clone of every build folder
+  # the manual's step reads when it finds the site built (manual/_out) and builds nothing: the
+  # manual's own and that of each package manual/lakefile.lean requires by path (the checks import
+  # their modules); with --phase-a-only the same, without manual/_out
+  local need d w
+  need="$("${PY[@]}" - "$root/manual/lakefile.lean" <<'PY'
+import os, re, sys
+for p in re.findall(r'^require\s+\S+\s+from\s+"([^"]+)"\s*$', open(sys.argv[1]).read(), re.M):
+    print(os.path.normpath(os.path.join("manual", p, ".lake")))
+PY
+)"
+  for d in .lake proofs/.lake; do
+    printf '%s\n' "$need" | /usr/bin/grep -qx "$d" || { echo "selftest: manual/lakefile.lean's path requires were not read ($d)"; bad=1; }
+  done
+  K="$T/pt"; /bin/mkdir -p "$K/manual" && echo x >"$K/tracked"
+  scratch_git init -q --template= && scratch_git add -A && scratch_git commit -q -m one
+  for d in manual/.lake manual/_out $need; do /bin/mkdir -p "$K/$d" && echo x >"$K/$d/built"; done
+  for pa_only in 0 1; do
+    w="$T/pt-work-$pa_only"
+    out="$(pa_bundle_tree "$K" "$w")" || { echo "selftest: pa_bundle_tree failed (--phase-a-only $pa_only)"; bad=1; }
+    [ -f "$w/tracked" ] || { echo "selftest: phase A's copy lacks a tracked file"; bad=1; }
+    for d in manual/.lake $need; do
+      [ -f "$w/$d/built" ] || { echo "selftest: phase A's copy lacks the build folder $d (--phase-a-only $pa_only)"; bad=1; }
+    done
+    [ "$pa_only" = 1 ] && [ -e "$w/manual/_out" ] && { echo "selftest: --phase-a-only copied the built manual"; bad=1; }
+    [ "$pa_only" = 0 ] && [ ! -f "$w/manual/_out/built" ] && { echo "selftest: phase A's copy lacks the built manual"; bad=1; }
+  done
+  pa_only=0
+  # a build folder the checkout lacks is named (the step that reads it builds it in phase A's copy)
+  /bin/rm -rf "$K/proofs/.lake"
+  out="$(pa_bundle_tree "$K" "$T/pt-work-absent")"
+  case "$out" in *"proofs/.lake: not built in $K"*) ;; *) echo "selftest: an absent proofs/.lake was not named: $out"; bad=1 ;; esac
   # a scratch release checkout: two commits; its trusted base is proved-pages.py, and a copy of this
   # script lies beside it (untracked), for the --log, --trusted-digest and --final-check cases
   K="$T/rk"; /bin/mkdir -p "$K/scripts" "$K/manual"
