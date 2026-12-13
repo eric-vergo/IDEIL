@@ -453,7 +453,7 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 220 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 222 cases on an honest
    output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
    each rule of `figures` and `audit-libs`, each with its status and words; the limits with lowered values;
    the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool
@@ -463,7 +463,7 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
    and exact line, the stated limit of the page comparison, `audit-libs` on stand-in folders, the roots of
    the toolchain against `scripts/toolchain-pins.txt`. It runs in the gate's self-tests and in `qa.sh`'s
    `sealed-rules` stage.
-3. A mutation check of the two commands: 162 changes that each remove or weaken one rule; each makes a
+3. A mutation check of the two commands: 164 changes that each remove or weaken one rule; each makes a
    case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
 
 Not tested here, because the build step is not built: the audit program built in a sealed directory, a run

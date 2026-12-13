@@ -3411,6 +3411,8 @@ def figures_selftest(t, expect):
     case("two lines established of one figure", 3, "is not that of the line ok above it", lines_of(
         lambda ls: [y for x in ls[:-1] for y in ([x, x] if x.startswith('  established: "D.split"') else [x])]
         + [summary(established=3)]))
+    case("two lines axioms of one theorem", 3, "is not that of a theorem of the figure above it", lines_of(
+        lambda ls: [y for x in ls for y in ([x, x] if x.startswith('  axioms: "D.split_spec"') else [x])]))
     case("one theorem twice in a line figure", 3, "two lines figure, or one theorem twice",
          edit("audit", 'theorems ["D.wheel_spec"]', 'theorems ["D.wheel_spec", "D.wheel_spec"]'))
     case("a count with a leading zero", 3, "did not run to its summary", edit("audit", " ok=3 ", " ok=03 "))
@@ -3554,6 +3556,9 @@ def figures_selftest(t, expect):
     case("an own page with another standing in its attributes and its section", 1,
          'the figure\'s own page Figures/D.frame/index.html has "linked"',
          put(own, own_page("D.frame", "linked", ("D.frame_spec",))))
+    case("an own page with another standing and the audit's theorems", 1,
+         'the figure\'s own page Figures/D.wheel/index.html has "partial" with the theorems "D.wheel_spec"',
+         put(f"site/{FIGURE_PAGES}/D.wheel/index.html", own_page("D.wheel", "partial", ("D.wheel_spec",))))
     case("an own page with other theorems", 1, 'has "linked" with the theorems "D.wheel_spec", "D.more"',
          put(f"site/{FIGURE_PAGES}/D.wheel/index.html", own_page("D.wheel", "linked", ("D.wheel_spec", "D.more"))))
     case("an own page whose section has other words than the renderer's", 1, shows,
