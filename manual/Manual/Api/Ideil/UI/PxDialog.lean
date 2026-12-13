@@ -68,6 +68,8 @@ tag := "api-Ideil.UI.PxDialog-defs"
 
 {apiDecl Ideil.UI.PxDialog.cellAt?}
 
+{apiDecl Ideil.UI.PxDialog.quitStoppedPrefix}
+
 {apiDecl Ideil.UI.PxDialog.severityOf}
 
 {apiDecl Ideil.UI.PxDialog.toastFit}

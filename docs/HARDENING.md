@@ -111,5 +111,8 @@ Other bounds that keep a long session in shape: the undo history keeps at most 2
 - IDEiL sets no memory limit on its own GUI process; the engine's workers have the watchdog's.
 - A removal of a folder tree (`Ideil.Rt.IO.removeAll`) stops at the first folder it cannot read or
   entry it cannot remove, with an error that names the removed path, and leaves the rest of the
-  tree; it never follows a link (S-35 of `SECURITY.md`).
+  tree; it follows no link in the tree or at the removed path, also when the path is spelled with
+  trailing slashes, and refuses a path whose last component is `.` or `..` (S-35 of
+  `SECURITY.md`). The scripts' `rm -r` and `shutil.rmtree` are kept safe only by the rule that no
+  operand ends in a slash, `.` or `..`.
 - The rows of §2 and §4 with `—` under "Kept by" have no test of their own.
