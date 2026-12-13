@@ -144,6 +144,12 @@ want "figures-refused: the audit's own refusal, as it printed it" 3 \
 want "figures-refused: the last line" 3 "$not_run" "$out"
 d="$(fresh figures-unconfined)"; sed -i '' -e 's/^confined: .*/unconfined: this run reads the .olean files in this process, without a sandbox./' "$d/audit.txt"
 want "figures-unconfined" 3 "figures: FAIL: the audit's run was not confined (its lines confined and unconfined)" "$(figures_in "$d")"
+d="$(fresh figures-no-probes)"; sed -i '' -e '/^probes: /d' "$d/audit.txt"
+want "figures-no-probes: no line of what the sandbox denied" 3 \
+  "figures: FAIL: the audit's output does not have one line probes (what the sandbox denied inside the confined process)" "$(figures_in "$d")"
+d="$(fresh figures-kernel-count)"; sed -i '' -e 's/^kernel: what 2 standings/kernel: what 0 standings/' "$d/audit.txt"
+want "figures-kernel-count: a kernel line that does not count the established lines" 3 \
+  "figures: FAIL: the audit's output does not have one line kernel that counts its 2 lines established" "$(figures_in "$d")"
 d="$(fresh figures-not-self-check)"; sed -i '' -e '/^self-check: /d' "$d/audit.txt"; summary_with "$d" 's/self-check=yes/self-check=no/'
 want "figures-not-self-check" 3 \
   "figures: FAIL: the audit's run is not a self-check (--self-check): the release runs the PILean that the commit pins, and its output must say so" "$(figures_in "$d")"
@@ -253,6 +259,9 @@ want "figures-page-unlabelled: a figure without a theorem in the chapter" 1 \
 d="$(fresh figures-page-unknown)"; sed -i '' -e 's/<code class="pilean-decl">Demo.Figures.frame</<code class="pilean-decl">Demo.Figures.other</' "$d/site/Guide/index.html"
 want "figures-page-unknown: a block of a figure that the audit does not give" 1 \
   'figures: FAIL: "Demo.Figures.other": the page Guide shows the figure without a label; the audit gives no ok line' "$(figures_in "$d")"
+d="$(fresh figures-page-theorem)"; sed -i '' -e 's/<code class="pilean-decl">Demo.Figures.wheel_spec</<code class="pilean-decl">Demo.Figures.other_spec</' "$d/site/Figures-of-Proved-Statements/Wheel/index.html"
+want "figures-page-theorem: a block that names another theorem than the audit gives" 1 \
+  'figures: FAIL: "Demo.Figures.wheel": the page Figures-of-Proved-Statements/Wheel shows the theorem "Demo.Figures.other_spec"; the audit gives the theorems "Demo.Figures.wheel_spec"' "$(figures_in "$d")"
 d="$(fresh figures-page-own)"; sed -i '' -e 's/data-pilean-standing="illustration" data-pilean-theorems /data-pilean-standing="linked" data-pilean-theorems="Demo.Figures.frame_spec" /' "$d/site/Figures/Demo.Figures.frame/index.html"
 want "figures-page-own: a figure's own page with another standing" 1 \
   'figures: FAIL: "Demo.Figures.frame": the audit gives illustration with the theorems none; the figure'"'"'s own page Figures/Demo.Figures.frame/index.html has "linked" with the theorems "Demo.Figures.frame_spec"' "$(figures_in "$d")"

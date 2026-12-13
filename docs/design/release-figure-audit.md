@@ -98,8 +98,8 @@ not end" found it).
 - the last line, and no other, is a summary; each of its counts is the number of lines of that tag above
   it, `subset` and `self-check` say whether a line `not audited` and a line `self-check` are there, and
   its exit code is the one that its counts give and the program's exit status;
-- there is no line `refused` (exit code 2), one line `confined` and no line `unconfined`, no line
-  `trusted`; the run is a self-check (`--self-check`: the PILean is the one that the commit pins, and the
+- there is no line `refused` (exit code 2), one line `confined`, one line `probes` (what the sandbox
+  denied when the confined process tried it) and no line `unconfined`, no line `trusted`; the run is a self-check (`--self-check`: the PILean is the one that the commit pins, and the
   kept output must say so in PILean's words);
 - the audit classified a figure; every line `figure` has a standing of the list `linked`, `partial`,
   `conditional`, `illustration` (another word fails: a later PILean's new standing is added to the list
@@ -108,7 +108,7 @@ not end" found it).
   a line `established` is that of the line `ok` above it, and a line `axioms` that of a theorem of that
   figure;
 - with exit status 0: every figure has its line `ok`, every figure with a theorem its line `established`,
-  every theorem its line `axioms`.
+  every theorem its line `axioms`, and the one line `kernel` gives the number of the lines `established`.
 
 **Every figure has its label** only when all of this holds (else status 1, "a figure failed"):
 
@@ -122,7 +122,8 @@ not end" found it).
   with the same standing and the same theorems;
 - (c) the figure blocks on the pages (`<figure class="pilean-figure …">`, to the next `</figure>`): the
   figure that a block's Source item names has a line `ok`, and a block with the key of a theorem
-  (`class="pilean-source-key pilean-source-<label>"`) has that figure's standing as its label; every block
+  (`class="pilean-source-key pilean-source-<label>"`) has that figure's standing as its label and, after
+  the key, the name of one of that figure's theorems; every block
   of the chapter Figures of Proved Statements is `linked`, no figure has two blocks there, the chapter has
   a block, and its sentence "All N pictures of this chapter" gives the number of its blocks;
 - (d) each figure's own page: `Figures/<figure>/index.html` has one element with `data-pilean-page`, whose
@@ -143,7 +144,8 @@ quotation marks, in capitals, with `&#108;` for a letter, outside a block, or in
 fails. **The limit:** a page that shows a label without these class names (its own style, a picture of
 text, a script that builds the element when the page is opened, a file of another type that a page loads)
 is not found. `tests/build/release_figures.sh` has that case as one that passes, so the limit is stated by
-a test and not only here.
+a test and not only here. The other side of the rule: a page whose text names one of these class names
+(a chapter that describes the renderer) fails the comparison; the manual has no such page.
 
 **The exact words.** Every line starts with `figures: `. No line says "proved", "verified" or "checked" of
 a figure (`docs/proved/VOCABULARY.md`: a mark says what was looked at, by what, and nothing more); the
@@ -323,14 +325,14 @@ with the same case in `figures_selftest`); the others are plants of the build st
 | 9 | Stale records and stale results | a record that differs from the audit's lines stops the release | built: `figures-record-label`, `figures-record-missing`, `figures-record-extra`, `figures-record-twice`, `figures-record-empty`, `figures-record-none`, `figures-statements-theorem`, `figures-statements-missing`. Not built: the kept output's digest |
 | 10 | A manifest that names fewer modules, so figures are not audited | the manifest's entries then have no figure in the build: `not registered`, exit 1; a page that shows a figure without an `ok` line fails | built: `figures-fewer-modules`, `figures-page-unknown`, `figures-manifest-extra`, `figures-manifest-standing`, `figures-manifest-empty`, `figures-manifest-none` |
 | 11 | The manual built with another PILean than the audit | the two manifests must pin one revision | not built; `figures-other-layout` holds the part that an output shows |
-| 12 | A forged label on a page | a label in a figure block or on a figure's own page that the audit does not give fails; so does a label of the renderer's class in another form. A label shown without those classes is not found | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-own`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-other-file`; the limit: the case "a label drawn without the renderer's classes passes" |
+| 12 | A forged label on a page | a label in a figure block or on a figure's own page that the audit does not give fails; so does a label of the renderer's class in another form. A label shown without those classes is not found | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-theorem`, `figures-page-own`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-other-file`; the limit: the case "a label drawn without the renderer's classes passes" |
 | 13 | Text of the project that reads as a line of the audit | the audit quotes every such text; the comparison takes a tag only at the start of a line and a name only inside its quotation marks | built: `figures-quoted-name`, the case "a quoted field that holds the text of an ok line", `figures-unknown-line`, `figures-bytes-after`, `figures-ok-twice` |
 | 14 | A process of phase A that outlives it | the sandbox, the exit check, the final verification | exists (`rl_left_processes`) |
 
 Also built, for an output that is no result: `figures-first-line-missing`, `figures-no-layout`,
 `figures-empty-output`, `figures-output-missing`, `figures-no-summary`, `figures-summary-counts`,
-`figures-exit-status`, `figures-unconfined`, `figures-not-self-check`, `figures-zero-figures`,
-`figures-unknown-standing`.
+`figures-exit-status`, `figures-unconfined`, `figures-no-probes`, `figures-kernel-count`,
+`figures-not-self-check`, `figures-zero-figures`, `figures-unknown-standing`.
 
 ## Why it is this way: the alternatives
 

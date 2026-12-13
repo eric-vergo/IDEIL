@@ -2207,7 +2207,7 @@ AUDIT_FAILED = ("not established", "difference", "not registered", "not listed",
 # quotation marks of the audit's fixed words) and quoted fields (printable ASCII, `"` and `\` only
 # escaped, the escapes `\"`, `\\`, `\n`, `\r`, `\t` and `\u{H}`). No pattern of this section repeats a
 # repeated part, so the time to read hostile text grows with its length and no faster.
-AUDIT_TEXT = re.compile("[\\x20\\x21\\x23-\\x5b\\x5d-\\x7e“”]+")
+AUDIT_TEXT = re.compile(r"[\x20\x21\x23-\x5b\x5d-\x7e\u201c\u201d]+")
 AUDIT_FIELD = re.compile(r'"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\["\\nrt]|\\u\{[0-9a-f]{1,6}\})*"')
 # The standings that the comparison knows, and those that rest on a theorem. Another word fails.
 STANDINGS = ("linked", "partial", "conditional", "illustration")
@@ -2223,6 +2223,8 @@ FIGURE_LINE = re.compile(r'"(' + PLAIN + r')" ([a-z]+), theorems (none|' + NAME_
 OK_LINE = re.compile(r'"(' + PLAIN + r')" ([a-z]+)\Z')
 ESTABLISHED_LINE = re.compile(r'"(' + PLAIN + r')": the classification and the kernel check of each theorem '
                               r"and its proof\Z")
+KERNEL_LINE = re.compile("what " + NUMBER + " standings rest on was checked again from the base \\(" + NUMBER
+                         + " modules of Lean, PILean and the trusted roots\\)\\Z")
 AXIOMS_LINE = re.compile(r'"(' + PLAIN + r')": (none|"' + PLAIN + r'"(?:, "' + PLAIN + r'")*)\Z')
 # The pages: the forms that PILean's renderer writes (a figure block with its Source item and the
 # key of its theorem; the element of a figure's own page), and the tokens of those forms, which a
@@ -2235,6 +2237,7 @@ FIGURE_TAG = re.compile(r'<figure\b[^<>]*>')
 FIGURE_CLASS = re.compile(r'\bclass="pilean-figure(?: [^"]*)?"')
 BLOCK_SOURCE = re.compile(r'<span class="pilean-source-key">Source</span>(.*?)</span>', re.S)
 BLOCK_LABEL = re.compile(r'class="pilean-source-key pilean-source-([a-z]+)"')
+BLOCK_THEOREM = re.compile(r'class="pilean-source-key pilean-source-[a-z]+">[^<>]*</span>(.*?)</span>', re.S)
 LABEL_TOKEN = re.compile(r"pilean-source-(?:linked|partial|conditional|unchecked)(?![\w-])")
 OWN_PAGE = re.compile(r'<div\b[^<>]*\bdata-pilean-page="[^<>]*>')
 OWN_TOKEN = re.compile(r"data-pilean-(?:page|standing|theorems)(?![\w-])")
@@ -2339,13 +2342,13 @@ def audit_read(lines, status, identity, layout):
     the sealed identity and the pinned layout of records. NotRun unless: the first line, and no
     other, is the audit's first line with that identity and that layout; the last line, and no
     other, is a summary whose counts are those of the lines above it and whose exit code is the one
-    its counts give and the program's status; the status is 0 or 1; the run is confined, a
-    self-check, takes no library as given and classified a figure; each `figure` line has a known
+    its counts give and the program's status; the status is 0 or 1; the run is confined, with one
+    line `probes`, a self-check, takes no library as given and classified a figure; each `figure` line has a known
     standing, plain names, no trusted library, and theorems exactly when its standing rests on one;
     each `ok`, `established` and `axioms` line belongs to the figure above it; and, when the status
-    is 0, every figure has its `ok` line, every figure with a theorem its `established` line and
-    every theorem its `axioms` line. Returns a dict: `figures` {name: (standing, theorems)}, `ok`
-    {name: standing}, `why` {name: the audit's line that says why it failed}, `problems` [(name or
+    is 0, every figure has its `ok` line, every figure with a theorem its `established` line,
+    every theorem its `axioms` line, and one line `kernel` counts the `established` lines. Returns a
+    dict: `figures` {name: (standing, theorems)}, `ok` {name: standing}, `why` {name: the audit's line that says why it failed}, `problems` [(name or
     None, text)] (the audit's own failures and an axiom outside AXIOMS)."""
     if not lines or lines[0][0] != "pilean-audit" or not AUDIT_HEAD.match(lines[0][1]):
         raise NotRun("the first line of the audit's output is not the audit's first line "
@@ -2385,6 +2388,9 @@ def audit_read(lines, status, identity, layout):
         raise NotRun(f"PILean's audit did not run to its summary (exit 2): refused: {first[:400]}")
     if "unconfined" in tags or tags.count("confined") != 1:
         raise NotRun("the audit's run was not confined (its lines confined and unconfined)")
+    if tags.count("probes") != 1:
+        raise NotRun("the audit's output does not have one line probes (what the sandbox denied inside the confined "
+                     "process)")
     if m.group(n + 2) != "yes":
         raise NotRun("the audit's run is not a self-check (--self-check): the release runs the PILean that the "
                      "commit pins, and its output must say so")
@@ -2442,6 +2448,10 @@ def audit_read(lines, status, identity, layout):
             + sorted(t for n in need for t in figures[n][1] if t not in axioms)
         if missing:
             raise NotRun(f'the audit ended with 0 without a line ok, established or axioms for "{missing[0]}"')
+        kernel = [KERNEL_LINE.match(b) for t, b in lines if t == "kernel"]
+        if len(kernel) != 1 or not kernel[0] or int(kernel[0].group(1)) != len(established):
+            raise NotRun(f"the audit's output does not have one line kernel that counts its {len(established)} lines "
+                         "established")
     return {"figures": figures, "ok": ok, "why": why, "problems": problems}
 
 
@@ -2524,10 +2534,11 @@ def manifest_figures(data, what):
 def page_figures(site):
     """What the pages of the site at site show, read in the forms that PILean's renderer writes.
     The tree must have walk's form; a page is a file whose name ends with one of PAGE_SUFFIXES.
-    Returns (blocks, own, sentence, problems): blocks [(folder, name or None, label or None)] for
-    each figure block (FIGURE_TAG with FIGURE_CLASS, to the next `</figure>`: the name from its
-    Source item, the label from the key of its theorem), own {figure: (path, standing, theorems)} for each element of a figure's own page
-    (OWN_PAGE), sentence the number word of the chapter's "All N pictures of this chapter" (None
+    Returns (blocks, own, sentence, problems): blocks [(folder, name or None, label or None,
+    theorem or None)] for each figure block (FIGURE_TAG with FIGURE_CLASS, to the next `</figure>`:
+    the name from its Source item, the label from the key of its theorem, the theorem's name from
+    the text after that key), own {figure: (path, standing, theorems)} for each element of a
+    figure's own page (OWN_PAGE), sentence the number word of the chapter's "All N pictures of this chapter" (None
     without it), problems [(name or None, text)]: a label or an attribute of these forms that
     stands anywhere else on a page (LABEL_TOKEN, OWN_TOKEN, also after HTML's character references
     are read), a block with two labels, an own page that is not Figures/<figure>/index.html or is
@@ -2555,14 +2566,15 @@ def page_figures(site):
             if end < 0:
                 break
             block, at = page[tag.start():end], end
-            src = BLOCK_SOURCE.search(block)
-            first = re.search(r">([^<>]+)<", src.group(1) + "<") if src else None
-            decl = html.unescape(first.group(1)).strip() if first else ""
+            decl, theorem = [html.unescape(first.group(1)).strip() if first else "" for first in (
+                re.search(r">([^<>]+)<", item.group(1) + "<") if item else None
+                for item in (BLOCK_SOURCE.search(block), BLOCK_THEOREM.search(block)))]
             keys = BLOCK_LABEL.findall(block)
             labels += len(keys)
             if len(keys) > 1 or tokens(block, LABEL_TOKEN, ".") != len(keys):
                 problems.append((None, f"the page {path}: a figure block with two labels, or a label in another form"))
-            blocks.append((folder, decl if PLAIN_NAME.match(decl) else None, keys[0] if keys else None))
+            blocks.append((folder, decl if PLAIN_NAME.match(decl) else None, keys[0] if keys else None,
+                           theorem if PLAIN_NAME.match(theorem) else None))
         plain = html.unescape(page)
         if tokens(page, LABEL_TOKEN, ".") != labels or tokens(plain, LABEL_TOKEN, ".") != labels:
             problems.append((None, f"the page {path}: a label of a figure outside a figure block of the renderer's form"))
@@ -2600,7 +2612,7 @@ def figure_problems(audit, record, statements, manifest, pages):
       with one standing; a figure of the audit has theorems exactly as the manifest lists them;
     - the figures with a theorem are those of the record of statements, with the same theorems;
     - every figure block names a figure with an `ok` line, and a block with a label has that
-      figure's standing as its label;
+      figure's standing as its label and names one of that figure's theorems after it;
     - every block of the chapter PROVED_CHAPTER is `linked`, no figure has two blocks there, the
       chapter has a block, and its sentence gives the number of its blocks as a word;
     - every figure has its own page, whose standing and theorems are the audit's, and there is no
@@ -2630,18 +2642,22 @@ def figure_problems(audit, record, statements, manifest, pages):
     blocks, own, sentence, page_problems = pages
     out += page_problems
     chapter = []
-    for folder, name, label in blocks:
+    for folder, name, label, theorem in blocks:
         proved = folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/")
+        who = f'"{name}"' if name else "a figure block"
         if name is None:
             out.append((None, f"the page {folder}: a figure block whose Source item is not a plain name"))
         elif name not in ok or (label is not None and label != ok[name]):
             out.append((name, f'"{name}": the page {folder} shows ' + (label or "the figure without a label")
                         + f"; the audit gives {given(name)}"))
+        elif label is not None and theorem not in figures[name][1]:
+            out.append((name, f'"{name}": the page {folder} shows the theorem {shown([theorem or ""])}; the audit gives '
+                        f"the theorems {shown(figures[name][1])}"))
         if proved:
             if label != "linked":
-                out.append((name, f'"{name}": the page {folder} shows the figure in the chapter Figures of Proved Statements '
+                out.append((name, f"{who}: the page {folder} shows the figure in the chapter Figures of Proved Statements "
                             + (f"with the label {label}" if label else "without a linked theorem")))
-            if name in chapter:
+            if name is not None and name in chapter:
                 out.append((name, f'"{name}": the chapter Figures of Proved Statements shows the figure twice'))
             chapter.append(name)
     n = len(chapter)
@@ -2712,7 +2728,7 @@ def figures(out_path, status, err_path, identity, record_path, statements_path, 
     labels = "each given the label linked" if kinds["linked"] == with_theorem else \
         "given the labels linked ({linked}), partial ({partial}) and conditional ({conditional})".format(**kinds)
     blocks = pages[0]
-    in_chapter = sum(1 for folder, _, _ in blocks if folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/"))
+    in_chapter = sum(1 for b in blocks if b[0] == PROVED_CHAPTER or b[0].startswith(PROVED_CHAPTER + "/"))
     plain = kinds["illustration"]
     return 0, [
         f"figures: {len(ok)} figure{'' if len(ok) == 1 else 's'}: {with_theorem} with a theorem, {labels}, with Lean's "
@@ -2901,7 +2917,10 @@ def figures_selftest(t, expect):
         lines = [f'pilean-audit: identity "{ident}", of 147 source files and the version of Lean; it reads figure '
                  "records of layout 2", "self-check: given with --self-check; this run establishes nothing for a reader",
                  'reads: the folder "/c/audit/libs/s1/lib/lean" and everything in it',
-                 "confined: the files are read in a second process. It can read only what the lines “reads” name."]
+                 "confined: the files are read in a second process. It can read only what the lines \u201creads\u201d name.",
+                 "probes: tried inside the confined process: the sandbox denied starting /usr/bin/touch",
+                 "kernel: what 2 standings rest on was checked again from the base (9 modules of Lean, PILean and "
+                 "the trusted roots)"]
         for name, standing, theorems in figs:
             ths = "[" + ", ".join(f'"{x}"' for x in theorems) + "]" if theorems else "none"
             lines += [f'figure: "{name}" {standing}, theorems {ths}, trusted libraries none', f'ok: "{name}" {standing}']
@@ -3008,12 +3027,18 @@ def figures_selftest(t, expect):
         lambda ls: ls[:2] + ["refused: the folder", ls[-2], summary(figures=0, ok=0, established=0, refusals=1, exit=2)]),
         exit_status=2)
     case("a run without confinement", 3, "was not confined", edit("audit", "confined: the", "unconfined: the"))
+    case("a run without the line of the sandbox's denials", 3, "does not have one line probes",
+         lines_of(lambda ls: [x for x in ls if not x.startswith("probes:")]))
+    case("a kernel line that does not count the established lines", 3, "one line kernel that counts its 2 lines",
+         edit("audit", "kernel: what 2 standings", "kernel: what 0 standings"))
+    case("no kernel line", 3, "one line kernel that counts its 2 lines",
+         lines_of(lambda ls: [x for x in ls if not x.startswith("kernel:")]))
     case("a run that is not a self-check", 3, "is not a self-check", lines_of(
         lambda ls: [x for x in ls[:-1] if not x.startswith("self-check")] + [summary(self_check="no")]))
     case("a library taken as given", 3, "takes a library as given", lines_of(
         lambda ls: ls[:2] + ['trusted: "Mathlib" without a kernel check (package "m", from "/m")'] + ls[2:]))
     case("no figure", 3, "classified no figure", lines_of(
-        lambda ls: ls[:4] + [ls[-2], summary(figures=0, ok=0, established=0, exit=1)]), exit_status=1)
+        lambda ls: ls[:6] + [ls[-2], summary(figures=0, ok=0, established=0, exit=1)]), exit_status=1)
     case("an unknown standing word", 3, "a word that the comparison does not know",
          edit("audit", '"D.frame" illustration', '"D.frame" exact'))
     case("a figure with a trusted library", 3, "takes libraries as given for it",
@@ -3022,9 +3047,9 @@ def figures_selftest(t, expect):
          edit("audit", 'theorems ["D.wheel_spec"]', "theorems none"))
     case("more theorems than the audit lists", 3, "a line figure of the audit's output is of another form",
          edit("audit", '["D.wheel_spec"],', '["D.wheel_spec", and 20 more],'))
-    case("two figure lines of one figure", 3, "two lines figure", lines_of(lambda ls: ls[:5] + ls[4:-1] + [summary(figures=4)]))
+    case("two figure lines of one figure", 3, "two lines figure", lines_of(lambda ls: ls[:7] + ls[6:-1] + [summary(figures=4)]))
     case("two ok lines of one figure", 3, "a second one for its figure",
-         lines_of(lambda ls: ls[:6] + ls[5:-1] + [summary(ok=4)]))
+         lines_of(lambda ls: ls[:8] + ls[7:-1] + [summary(ok=4)]))
     case("an ok line with another standing than its figure line", 3, "without the line figure of that standing",
          edit("audit", 'ok: "D.frame" illustration', 'ok: "D.frame" linked'))
     case("a figure whose name is the escaped text of an ok line", 3, "a line figure of the audit's output is of another form",
@@ -3109,6 +3134,11 @@ def figures_selftest(t, expect):
          lambda files: files.__setitem__(chapter + "/Split/index.html", files["site/Guide/index.html"]))
     case("a block of a figure that the audit does not give", 1, '"D.other": the page Guide shows the figure without a label',
          edit("site/Guide/index.html", '<code class="pilean-decl">D.frame<', '<code class="pilean-decl">D.other<'))
+    case("a block that names another theorem than the audit gives", 1,
+         '/Wheel shows the theorem "D.other_spec"; the audit gives the theorems "D.wheel_spec"',
+         edit(chapter + "/Wheel/index.html", 'pilean-decl">D.wheel_spec<', 'pilean-decl">D.other_spec<'))
+    case("a block with a label and no theorem's name", 1, "shows the theorem ''; the audit gives the theorems",
+         edit(chapter + "/Wheel/index.html", '<code class="pilean-decl">D.wheel_spec</code>', ""))
     case("a block whose Source item is not a plain name", 1, "whose Source item is not a plain name",
          edit("site/Guide/index.html", '<code class="pilean-decl">D.frame<', '<code class="pilean-decl">D frame &lt;x&gt;<'))
     case("a block with two labels", 1, "a figure block with two labels",
@@ -3146,7 +3176,8 @@ def figures_selftest(t, expect):
     files = honest()
     expect("figures: every line of the honest output is of the audit's grammar, and a changed quotation mark is not",
            len(audit_lines("".join(x + "\n" for x in files["audit"]).encode())) == len(files["audit"])
-           and not audit_body_ok('a "b\\q" c') and not audit_body_ok('a "b') and audit_body_ok('a "b\\u{1f600}\\"" “c”'))
+           and not audit_body_ok('a "b\\q" c') and not audit_body_ok('a "b')
+           and audit_body_ok('a "b\\u{1f600}\\"" \u201cc\u201d'))
     # a link in the site: the trusted walk refuses the tree
     d = os.path.join(t, "figures-link")
     os.makedirs(os.path.join(d, "site"))
