@@ -383,7 +383,7 @@ private def onApps (check : Check) : IO Unit := do
     check "an exception of the job itself is the report's error (the dialog's answer)"
       (j.error? == some "no executable path") j.text
   finally
-    discard <| IO.Process.output { cmd := "rm", args := #["-rf", t.toString] }
+    try Ideil.Rt.IO.removeAll t catch _ => pure ()
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

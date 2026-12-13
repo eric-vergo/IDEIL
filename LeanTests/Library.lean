@@ -653,7 +653,7 @@ def partials (check : Check) : IO Unit := withTempDir fun tmp => do
       let gone ← Ideil.Project.Library.sweepPartials lib
       seen.set (some (before, gone, ← mine lib))
   for p in ← mine lib do
-    discard <| IO.Process.output { cmd := "rm", args := #["-rf", (lib / p).toString] }
+    try Ideil.Rt.IO.removeAll (lib / p) catch _ => pure ()
   let (ok, msg, _) ← Ideil.Project.Library.fetchInto lib item "start" false none emit
   check "Library partial: a scan during a fetch leaves the fetch's partial folder alone"
     (ok && match ← seen.get with
