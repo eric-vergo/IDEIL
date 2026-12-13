@@ -101,6 +101,14 @@ generator_problems() {
 example_messages() {
   grep -rlE --include='*.html' -- 'class="has-info (warning|error)' "$1" || true
 }
+# diff_texts A B: the differences of the lines of the texts A and B, as diff prints them. The texts
+# go through two files of a scratch folder: in the sandbox of a release's phase A a program cannot
+# open the shell's `<(...)`, and the difference would be lost.
+diff_texts() {
+  local t; t="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-diff-texts.XXXXXX)" || return 2
+  printf '%s\n' "$1" >"$t/a"; printf '%s\n' "$2" >"$t/b"
+  diff "$t/a" "$t/b"; rm -rf "$t"
+}
 # shown_figures SITE AUDIT: the figures that the pages of SITE show against the lines of PILean's
 # audit in the file AUDIT. A page shows a figure as PILean's figure block (`<figure
 # class="pilean-figure …">`), which names its declaration in its `Source` item and, for a figure
@@ -264,13 +272,13 @@ figure_audit() {
     # the manifest's figures in the audit's own lines: what a build in a sandbox compares with the record
     if [ "$(manifest_lines "$man")" != "$new" ]; then
       echo "   FAIL: the figures of the site's manifest are not the audit's lines (< the audit, > the manifest):"
-      diff <(printf '%s\n' "$new") <(manifest_lines "$man") | grep '^[<>]' | head -12 | sed 's/^/     /'; st=1
+      diff_texts "$new" "$(manifest_lines "$man")" | grep '^[<>]' | head -12 | sed 's/^/     /'; st=1
     elif [ "$mode" = write ]; then
       { sed -n '/^#/p' "$rec" 2>/dev/null; printf '%s\n' "$new"; } >"$rec.new" && mv "$rec.new" "$rec"
       echo "   wrote $rec ($(printf '%s\n' "$new" | grep -c .) figures)"
     elif [ "$(grep -v '^#' "$rec" 2>/dev/null)" != "$new" ]; then
       echo "   FAIL: the audit's lines are not those of $rec (< the record, > the audit):"
-      diff <(grep -v '^#' "$rec" 2>/dev/null) <(printf '%s\n' "$new") | grep '^[<>]' | head -12 | sed 's/^/     /'
+      diff_texts "$(grep -v '^#' "$rec" 2>/dev/null)" "$new" | grep '^[<>]' | head -12 | sed 's/^/     /'
       echo "     read what changed in the figures; then \`bash scripts/docs-build.sh --figure-audit\` writes the record, to commit with the change"
       st=1
     else
@@ -296,8 +304,10 @@ site_record() {
     echo "   FAIL: scripts/proved-pages.py did not write the chapter"; rm -rf "$t"; return 1
   fi
   if ! /usr/bin/python3 -I -S scripts/release-data.py site-assets "$site" "$t/chapter" >"$t/lines"; then
-    echo "   FAIL: the site has a style, a script or a load that no record covers ($rec):"
-    head -20 "$t/lines" | cut -c1-300 | sed 's/^/     /'; rm -rf "$t"; return 1
+    echo "   FAIL: the site has something that no record covers ($rec):"
+    head -20 "$t/lines" | cut -c1-300 | sed 's/^/     /'
+    echo "     \`--site-assets\` does not change this. When the manual has an element or an attribute for the first time, it is put on the list ELEMENTS of scripts/release-data.py, a file of the trusted base (docs/design/release-site-assets.md); any other line names markup or data that no site of a release may have"
+    rm -rf "$t"; return 1
   fi
   if [ "$mode" = write ]; then
     { grep '^#' "$rec"; cat "$t/lines"; } >"$t/new" && cat "$t/new" >"$rec" \
@@ -336,7 +346,7 @@ figure_statements() {
   fi
   if [ "$(grep -v '^#' "$rec" 2>/dev/null)" != "$new" ]; then
     echo "   FAIL: the statements of the linked figures are not those of $rec:"
-    diff <(grep -v '^#' "$rec" 2>/dev/null) <(printf '%s\n' "$new") | grep '^[<>]' | head -12 | sed 's/^/     /'
+    diff_texts "$(grep -v '^#' "$rec" 2>/dev/null)" "$new" | grep '^[<>]' | head -12 | sed 's/^/     /'
     echo "     read what changed in the figures; then \`bash scripts/docs-build.sh --figure-statements\` writes the record, to commit with the change"
     return 1
   fi
@@ -397,14 +407,17 @@ selftest() {
   # the record of a site's style sheets, scripts and loads (site_record), on the fixture of
   # tests/build/release_figures.sh
   local fx=tests/fixtures/release-figures
-  site_record "$fx/site" check "$fx/site-assets.txt" | grep -q "the 17 lines of $fx/site-assets.txt" \
+  site_record "$fx/site" check "$fx/site-assets.txt" | grep -q "the 18 lines of $fx/site-assets.txt" \
     && echo "  ok   a site whose style sheets, scripts and loads are the record's passes" || { echo "  FAIL a site with the record's style sheets and scripts"; ok=1; }
   cp -R "$fx/site" "$d/site-sheet"; echo '.pilean-decl { display: none }' >>"$d/site-sheet/book.css"
   site_record "$d/site-sheet" check "$fx/site-assets.txt" | grep -q "FAIL: the site's style sheets, scripts or loads are not those of" \
     && echo "  ok   a site with a changed style sheet fails, with the lines that differ" || { echo "  FAIL a site with a changed style sheet"; ok=1; }
   cp -R "$fx/site" "$d/site-style"; sed -i '' -e 's|</main>|<p style="color: green">x</p></main>|' "$d/site-style/Guide/index.html"
-  site_record "$d/site-style" check "$fx/site-assets.txt" | grep -q "FAIL: the site has a style, a script or a load that no record covers" \
-    && echo "  ok   a site with a style attribute fails" || { echo "  FAIL a site with a style attribute"; ok=1; }
+  out="$(site_record "$d/site-style" check "$fx/site-assets.txt" || true)"
+  printf '%s\n' "$out" | grep -q "FAIL: the site has something that no record covers" && printf '%s\n' "$out" | grep -q "the list ELEMENTS of scripts/release-data.py, a file of the trusted base" \
+    && echo "  ok   a site with a style attribute fails, and the hint names the list of the trusted base" || { echo "  FAIL a site with a style attribute"; ok=1; }
+  [ "$(diff_texts "$(printf 'a\nb')" "$(printf 'a\nc')" | grep -c '^[<>]' || true)" = 2 ] && [ -z "$(diff_texts x x)" ] \
+    && echo "  ok   the differences of two texts are printed without a process substitution" || { echo "  FAIL the differences of two texts"; ok=1; }
   grep '^#' "$fx/site-assets.txt" >"$d/record.txt"; site_record "$d/site-sheet" write "$d/record.txt" >/dev/null
   site_record "$d/site-sheet" check "$d/record.txt" >/dev/null && ! site_record "$fx/site" check "$d/record.txt" >/dev/null \
     && echo "  ok   the record that is written for a site is that site's, and no other's" || { echo "  FAIL the record written for a site"; ok=1; }

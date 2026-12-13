@@ -12,9 +12,10 @@
 # - the fixed text around the JSON value of a data script (the search index and its parts, the
 #   cross-references of the page `find/`) has the SHA-256 of a line `data-script`;
 # - the order of a page's base, style sheets, scripts, inline blocks and recorded tags has the
-#   SHA-256 of a line `page`;
-# - a `<meta>`, a `<link>` that is no style sheet's and a tag with an event handler is a line `tag`,
-#   byte for byte.
+#   SHA-256 of a line `page` whose pattern allows the page's path (`*`: every page; a path: that
+#   page; `<folder>/*`: the pages under that folder);
+# - a `<meta>`, a `<link>` that is no style sheet's, a tag with an event handler and a whole
+#   `noscript` element is a line `tag`, byte for byte.
 # The lines are those of the manual as scripts/docs-build.sh builds it at the revisions of
 # manual/lake-manifest.json, and of the chapter Proved Properties as scripts/proved-pages.py writes
 # it into a bundle. They change when a pin of Verso, SubVerso or PILean moves, and when the
@@ -131,10 +132,10 @@ f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  style
 3dbe59efc23866ddd9bbdbfcc6b42e3e6c5f9ce16602255e4f6139679d5b9c05  data-script
 62c19ccfaccde166377d16fd051c8d772001f9d1d257b99c7b35a4e3b5003df0  data-script
 86eeeb052744119fad3c6ba2da50e6329e6fa718f45f1047009766f66c41acca  data-script
-050a5c2cbfe9b3596f00e3aa278a9645e89715d37784eae0690d5dd9d2395053  page
-ac3e77304afbe8587fe1b89a651061a963b721da961795e597633feb3f855160  page
-d0f00670780a9915a43670a3b7726e9b6e7fd7f209667448b47663c301470bd3  page
-eb3c23884f40d8e6d380467cb0628b16d938db28f8c4c39eefbe4eefcf910ba5  page
+050a5c2cbfe9b3596f00e3aa278a9645e89715d37784eae0690d5dd9d2395053  page search/index.html
+ac3e77304afbe8587fe1b89a651061a963b721da961795e597633feb3f855160  page *
+d0f00670780a9915a43670a3b7726e9b6e7fd7f209667448b47663c301470bd3  page find/index.html
+eb3c23884f40d8e6d380467cb0628b16d938db28f8c4c39eefbe4eefcf910ba5  page Proved-Properties/*
 tag <div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()">
 tag <link rel="preload" href="xref.json" as="fetch"/>
 tag <meta charset="utf-8"/>
@@ -142,3 +143,4 @@ tag <meta charset="utf-8">
 tag <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 tag <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/>
 tag <meta name="viewport" content="width=device-width, initial-scale=1">
+tag <noscript><p>This search feature requires JavaScript.</p></noscript>

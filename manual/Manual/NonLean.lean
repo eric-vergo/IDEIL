@@ -964,7 +964,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `generator_problems`, `example_messages`, `selftest`,
   `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
   `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`,
-  `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`, `site_record`.
+  `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`, `site_record`,
+  `diff_texts`.
 
 : `scripts/figure-audit.sh` (code)
 
@@ -1816,8 +1817,9 @@ file := "Build-bundle-and-gate-scripts"
   `free_part_fault`, `standing_words_fault`, `audit_body_ok`, `audit_lines`, `audit_read`,
   `record_lines`, `statement_lines`, `manifest_figures`, `page_figures`, `figure_problems`,
   `figures`, `module_of`, `read_sealed`, `audit_libs`, `figures_selftest`, `raises`, `json_object`,
-  `json_constant`, `asset_record`, `record_lines_of`, `sha256_text`, `accepts`, `site_address`,
-  `href_fault`, `data_script`, `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`,
+  `json_constant`, `asset_record`, `page_pattern`, `page_allowed`, `address_page`, `xref_fault`,
+  `index_fault`, `record_lines_of`, `sha256_text`, `accepts`, `site_address`, `href_fault`,
+  `data_script`, `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`,
   `site_loads_problems`, `site_assets`.
 
 : `scripts/proved-pages.py` (code)
