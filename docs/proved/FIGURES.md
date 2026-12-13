@@ -170,6 +170,10 @@ the number of those blocks. The audit's line of each figure is also in a tracked
   was made at the release's commit, or that the record is what the audit gives for that commit: the record
   is a file of the source, and a wrong record gives wrong labels in a release.
 - The independent check is the reader's own audit (below; `scripts/figure-audit.sh prepare`).
+- A release that runs the audit itself, on the compiled files of its own sealed build, is designed
+  (`docs/design/release-figure-audit.md`). Of it, the tree has the trusted comparison of an audit's output
+  with the record, the manifest and the pages (`scripts/release-data.py figures`); no release runs it, so
+  the three points above are what a release does.
 
  The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
 T)`) is an error unless `figure_proves` linked `T` to `F`.

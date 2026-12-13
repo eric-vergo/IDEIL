@@ -187,8 +187,9 @@ if [ $FAILED -eq 0 ]; then
   tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh && bash tests/build/sdk_choice.sh'  # the lakefile's header and embedded-file tracking and its SDK choice
   # the SDK choice against the toolchain's linker (the targets and forms of a stub that it reads, the stubs that the
   # GUI's link opens) and as Lake configures it (the same however Lake is started; what a stale configuration says)
-  # the sealed build's rules on scratch files (the toolchain's pins, the link's inputs and SDK, the sealed root)
-  tstage sealed-rules 300 bash scripts/sealed-build.sh rules-selftest
+  # the sealed build's rules on scratch files (the toolchain's pins, the link's inputs and SDK, the sealed root);
+  # the release's comparison of the audit of the figures, and the audit's folders, on planted faults
+  tstage sealed-rules 300 bash -c 'bash scripts/sealed-build.sh rules-selftest && bash tests/build/release_figures.sh'
   tstage sdk-link 300 bash -c 'bash tests/build/sdk_linker.sh && bash tests/build/sdk_configure.sh'
   tstage layer 60 bash scripts/layer-check.sh  # imports go down scripts/layers.txt; the UI core imports no Lean.*
   # every suite that starts IDEiL goes through the suites' workspace trust (scripts/home-isolate.sh,
