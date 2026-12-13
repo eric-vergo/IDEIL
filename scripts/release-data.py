@@ -4611,8 +4611,8 @@ def figures_selftest(t, expect):
                                                                                     ["Chapter/index.html", "*"])
            and sum(x.endswith("  style") for x in lines) == 2)
     expect("site-assets: the pattern of an order is its page, its pages' one top folder, or every page",
-           page_pattern({"a/b.html"}) == "a/b.html" and page_pattern({"a/b.html", "a/c/d.html"}) == "a/*"
-           and page_pattern({"a/b.html", "c/d.html"}) == "*" and page_pattern({"a/b.html", "index.html"}) == "*"
+           page_pattern({"a/b.html"}) == "a/b.html" and page_pattern({"a/b.html", "a/e/d.html"}) == "a/*"
+           and page_pattern({"a/b.html", "e/d.html"}) == "*" and page_pattern({"a/b.html", "index.html"}) == "*"
            and page_allowed({"a/*"}, "a/b/c.html") and not page_allowed({"a/*"}, "ab/c.html") and not page_allowed({"a/*"}, "a")
            and page_allowed({"x", "*"}, "y") and not page_allowed({"a/b.html"}, "a/b.htmlx") and not page_allowed((), "a"))
     # the time: inputs that a reader with a repeated part inside a repeated part does not finish
