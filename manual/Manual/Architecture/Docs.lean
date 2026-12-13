@@ -275,8 +275,8 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   root as a module of the sealed build. The audit of the pinned PILean does not give the layout
   of the figure records in its first line, and PILean says that such an audit establishes
   nothing. Thus the command `figures` accepts no output as the result of an audit until the pin
-  of PILean changes. {file}`tests/build/release_figures.sh` gives planted faults to the two commands: a
-  false label on a page, an incorrect record, a link between the compiled files.
+  of PILean changes. {file}`tests/build/release_figures.sh` gives planted faults to the two
+  commands: a false label on a page, an incorrect record, a link between the compiled files.
 
 : The record of the statements
 
