@@ -294,16 +294,19 @@ pa_run() {
 # that its steps run, like a release's, in a tree that is theirs to write: WORK gets ROOT's
 # tracked files as they are on disk (scripts/tree-export.py --worktree: the files the sealed build
 # of the bundle exports too), a git index of them (the manual's build lists the tracked files), and
-# APFS clones of ROOT's build folders (.lake, manual/.lake, manual/_out, generator/.lake), so the
-# steps build on what ROOT built (with --phase-a-only, manual/_out is left out, so the manual's
-# step builds the site itself). Nothing of ROOT is written, and phase A reads nothing of it.
+# APFS clones of ROOT's build folders (.lake, manual/.lake, manual/_out, proofs/.lake,
+# generator/.lake), so the steps build on what ROOT built (with --phase-a-only, manual/_out is left
+# out, so the manual's step builds the site itself). A site found built is not built again, so the
+# manual's checks then import the modules of the packages manual/lakefile.lean requires by path
+# from those packages' build folders as ROOT has them (.lake, proofs/.lake). Nothing of ROOT is
+# written, and phase A reads nothing of it.
 # (Bash 3.2 writes a here-document into the first of /var/tmp, /tmp and /usr/tmp it can write, and
 # else into its current folder; under phase A's profile that is the current folder, and the steps
 # change into their tree's top folder themselves, so that folder must be phase A's own.)
 pa_bundle_tree() {
   local src="$1" w="$2" d
-  local -a built=(.lake manual/.lake manual/_out generator/.lake)
-  [ "${pa_only:-0}" = 0 ] || built=(.lake manual/.lake generator/.lake)
+  local -a built=(.lake manual/.lake manual/_out proofs/.lake generator/.lake)
+  [ "${pa_only:-0}" = 0 ] || built=(.lake manual/.lake proofs/.lake generator/.lake)
   /usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$src" --dest "$w" --worktree . >/dev/null || return 1
   (cd "$w" && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null init -q --template= \

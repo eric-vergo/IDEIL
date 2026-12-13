@@ -13,8 +13,11 @@
 #
 # 1. The build with warnings as errors: `lake build --wfail` and the executables of --targets
 #    (`ideil-gui-test ideil-test ideil-engine-test ideil-fuzz`, the product executables when the
-#    change touched what they contain), LEAN_NUM_THREADS=8. `ideil-gui-test` is always built (the
-#    pinned units below need it).
+#    change touched what they contain), LEAN_NUM_THREADS=8. The test programs the gate's own steps
+#    run (GATE_PROGRAMS: `ideil-gui-test` for the stub units and the stub suite, `ideil-test` too
+#    for tmp-leak) are always built. With --no-build there is no build step, and the gate refuses to
+#    start (exit 2, the programs named) when Lake would build one of them again
+#    (`lake build --no-build <program>` fails): it never judges the tree by a program of another.
 # 2. The change's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
 #    scratch home; a timing unit too), with the units that pin recorded values across themes
 #    (PINNED_UNITS) always added. Every time, also the whole stub suite (step stub-suite): its
@@ -111,8 +114,9 @@ ideil-native-test LeanTests"
 TMP_LEAK_RUNS=("ideil-gui-test IDEIL_TEST_UNITS=NoUnitOfThisName" "ideil-gui-test IDEIL_TEST_SHARD=0/0"
   "ideil-test IDEIL_TEST_UNITS=NoUnitOfThisName")
 # the test programs the gate's own steps run (stub-units, stub-suite, tmp-leak: TMP_LEAK_RUNS), which the
-# build step builds whatever --targets names
-GATE_PROGRAMS="ideil-gui-test"
+# build step builds whatever --targets names (with --no-build the gate refuses to start when Lake would build
+# one of them again)
+GATE_PROGRAMS="ideil-gui-test ideil-test"
 
 names=(); results=(); logs=""; covered=""
 
@@ -123,6 +127,14 @@ gate_targets() {
     case " $t " in *" $p "*) ;; *) t="$t $p" ;; esac
   done
   echo "$t"
+}
+
+# stale_programs <program>...: the programs that Lake would build again (`$lake build --no-build <program>`
+# fails: its own trace, by content), space-separated (empty: each is built from the checkout as it is)
+stale_programs() {
+  local p out=""
+  for p in "$@"; do "$lake" build --no-build "$p" >/dev/null 2>&1 || out="$out $p"; done
+  echo "${out# }"
 }
 
 # step <name> <command…>: run one step, its output in $logs/<name>.log; record ok or FAIL
@@ -346,6 +358,10 @@ if [ "$selftest" = 1 ]; then
     case " $(gate_targets "") " in *" ${run%% *} "*) ;;
       *) echo "selftest: the gate runs ${run%% *} and a gate without --targets does not build it"; bad=1 ;; esac
   done
+  # a program Lake would build again is named, a built one is not (a stand-in for lake that refuses ideil-test)
+  lake="$logs/lake"; printf '%s\n' '#!/usr/bin/env bash' '[ "$3" = ideil-test ] && exit 3; exit 0' >"$lake"; chmod +x "$lake"
+  [ "$(stale_programs ideil-gui-test ideil-test)" = ideil-test ] ||
+    { echo "selftest: the programs Lake would build again are not named exactly: $(stale_programs ideil-gui-test ideil-test)"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # an id names a folder under /tmp: one that could reach another folder, or a hidden or overlong name, is refused
@@ -389,7 +405,17 @@ logs="/tmp/$id-gate"; claim_logs "$logs" || exit 2
 source scripts/env.sh >/dev/null || { echo "gate: scripts/env.sh failed" >&2; exit 2; }
 export LEAN_NUM_THREADS=8
 
+lake="$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"
 targets="$(gate_targets "$targets")"
+if [ "$build" = 0 ]; then
+  # the gate's own steps never run a test program built from other sources than the checkout's
+  # shellcheck disable=SC2086
+  stale="$(stale_programs $GATE_PROGRAMS)"
+  if [ -n "$stale" ]; then
+    echo "gate: --no-build, and Lake would build these test programs again: $stale; they are not built from this checkout as it is, and the gate runs them (lake build $stale, or run the gate without --no-build)" >&2
+    exit 2
+  fi
+fi
 if [ "$build" = 1 ]; then
   # shellcheck disable=SC2086
   step build "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $targets

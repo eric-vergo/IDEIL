@@ -725,7 +725,10 @@ tag := "arch-testing-gates"
   {file}`scripts/gate.sh` is the one gate that a change runs before it is merged. It runs these
   parts:
 
-  * the build, with warnings as errors
+  * the build, with warnings as errors. The build always includes the test programs that the
+    steps of the gate run (`ideil-gui-test` and `ideil-test`). With `--no-build`, the gate does not
+    start when Lake must build one of these programs again, because such a program is not the
+    program of the checkout.
   * the change's own tests, with the stub units that pin recorded values across themes
   * the full stub suite, in four shards that run at the same time, as the `gui-<k>` stages of
     `qa.sh` run it. The step fails when a shard fails or when the shards did not claim each unit.

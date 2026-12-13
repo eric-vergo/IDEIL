@@ -659,8 +659,11 @@ scripts", below).
     of the account. A bundle of a checkout (`--bundle`) names none either: phase A works in its own
     copy (`pa_bundle_tree`: the checkout's tracked files as they are on disk, the files the bundle's
     sealed build exports too, a git index of them, and APFS clones of the checkout's `.lake`,
-    `manual/.lake`, `manual/_out` and `generator/.lake`, so the steps build on what the checkout
-    built), with the generator's sources and the books copied in, so its steps neither write nor read
+    `manual/.lake`, `manual/_out`, `proofs/.lake` and `generator/.lake`, so the steps build on what
+    the checkout built; a site found built is not built again, and the manual's checks then import
+    the modules of the packages `manual/lakefile.lean` requires by path from their build folders, so
+    each of those folders is in the copy: `release-build.sh --selftest` reads the requires and checks
+    the copy), with the generator's sources and the books copied in, so its steps neither write nor read
     the checkout (its ignored files included), and the checkout's own build folders are not updated by
     a bundle. A copy, not the checkout with writes for a here-document: bash 3.2 writes a
     here-document into the first of `/var/tmp`, `/tmp` and `/usr/tmp` it can write and else into its
