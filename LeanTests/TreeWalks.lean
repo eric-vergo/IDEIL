@@ -230,7 +230,13 @@ def removalRace (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let r2 ← try Ideil.Rt.IO.removeAll deep; pure "" catch e => pure (toString e)
   check "removeAll: folders nested past 100 levels are refused, not removed half-way out"
     (!r2.isEmpty && (← out.pathExists)) r2
+  -- removed in two parts, each within the bound: the lower 55 levels first, then the rest
+  let mut half := deep
+  for _ in [0:50] do half := half / "d"
+  try Ideil.Rt.IO.removeAll half catch _ => pure ()
   try Ideil.Rt.IO.removeAll deep catch _ => pure ()
+  check "removeAll: the deep tree removed in parts within the bound leaves nothing"
+    (!(← deep.pathExists)) ""
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
