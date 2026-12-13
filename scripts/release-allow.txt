@@ -90,6 +90,7 @@ dangling scripts/toolchain-suites-check.py ^tests/
 dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad)
 # Files of other repositories named with their repository (`pilean:`, the generator's fork).
 dangling docs/proved/FIGURES.md ^docs/(PROOFS|TRUST)\.md
+dangling docs/design/release-figure-audit.md ^docs/TRUST\.md
 dangling docs/proved/SITES.md ^tests/VersoBlueprintTests/
 # The harness's installed packages (ignored by git).
 dangling * ^tests/harness/node_modules

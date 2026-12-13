@@ -1,0 +1,4 @@
+# The record of the audit's lines for the figures of this fixture.
+ok: "Demo.Figures.frame" illustration
+ok: "Demo.Figures.split" linked
+ok: "Demo.Figures.wheel" linked

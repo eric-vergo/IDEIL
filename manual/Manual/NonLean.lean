@@ -1752,21 +1752,30 @@ file := "Build-bundle-and-gate-scripts"
   final check), rewrites only the pages that the manifest lists outside the Proved Properties
   chapter (the identity, the Source links), checks the version (and that the sealed build compiled
   the same), the toolchain name and the identity, writes Info.plist from a fixed key set, removes
-  the release's trees through folder descriptors without following a link, and lints each script of
-  phases B and C: it starts only programs on the list of the trusted base (no eval, no program from
-  a variable but checked command arrays; Python's process starts read from its syntax tree, also in
-  a here-document quoted as \<\<'PY'), and runs no string as code in the forms the lint reads (no
-  trap string, no shell or python3 with -c, also through a wrapper or in a Python list, python3
-  only with -I and -S, no awk program that runs a command or calls a function outside a closed
-  list, no source of a computed path, no unquoted here-document with a command substitution, no set
-  -a, no unset of a function, closed compiler options, no Python alias of os or subprocess and no
-  exec or eval). It reads every command word after quote removal and in each case arm, refuses the
-  builtins that run code (eval, let, enable, mapfile and others), holds assignments in front of a
-  command and env's to a closed set of names, the variables used in arithmetic to values that are
-  digits, git to the configuration values, subcommands and options the scripts use, and the
-  variables a trusted path starts from to fixed assignments. The lint refuses the forms it knows;
-  it is a pattern check, not a parser of bash or Python, and its self-test lists forms known to
-  pass it. What a release runs is fixed by the trusted-base digest and by review.
+  the release's trees through folder descriptors without following a link, compares the output of
+  the audit of PILean for the figures of the manual with the two records of the commit, the
+  manifest of figures of the site and the files of the site (`figures`: it reads the output by the
+  grammar of the audit, it requires each form in which the renderer shows a label whole and refuses
+  the classes of a label in all other places of all files, it does not read the style sheets and
+  the scripts, and it takes no output as a result of the audit while `AUDIT_LAYOUT` is None,
+  because the audit of the pinned PILean names no layout of figure records), puts together the
+  folders of compiled files that the audit reads from the sealed build and from the copies of phase
+  A (`audit-libs`: no link, one name for each file, only the allowed names, bounded counts and
+  sizes), and lints each script of phases B and C: it starts only programs on the list of the
+  trusted base (no eval, no program from a variable but checked command arrays; Python's process
+  starts read from its syntax tree, also in a here-document quoted as \<\<'PY'), and runs no string
+  as code in the forms the lint reads (no trap string, no shell or python3 with -c, also through a
+  wrapper or in a Python list, python3 only with -I and -S, no awk program that runs a command or
+  calls a function outside a closed list, no source of a computed path, no unquoted here-document
+  with a command substitution, no set -a, no unset of a function, closed compiler options, no
+  Python alias of os or subprocess and no exec or eval). It reads every command word after quote
+  removal and in each case arm, refuses the builtins that run code (eval, let, enable, mapfile and
+  others), holds assignments in front of a command and env's to a closed set of names, the
+  variables used in arithmetic to values that are digits, git to the configuration values,
+  subcommands and options the scripts use, and the variables a trusted path starts from to fixed
+  assignments. The lint refuses the forms it knows; it is a pattern check, not a parser of bash or
+  Python, and its self-test lists forms known to pass it. What a release runs is fixed by the
+  trusted-base digest and by review.
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1781,7 +1790,11 @@ file := "Build-bundle-and-gate-scripts"
   `without_selftests`, `call_tokens`, `command_vars`, `in_case_pattern`, `toolchain_program`,
   `python_problems`, `shell_option_words`, `form_problems`, `sed_program_ok`, `literal`,
   `trusted_path`, `launched`, `trusted_names`, `unquoted`, `assignments`, `arith_problems`,
-  `anchor_problems`, `git_problems`, `awk_problems`, `defined_functions`, `shell_state_problems`.
+  `anchor_problems`, `git_problems`, `awk_problems`, `defined_functions`, `shell_state_problems`,
+  `NotRun`, `NotCompared`, `read_bounded`, `shown`, `claim_tokens`, `references_read`,
+  `free_part_fault`, `standing_words_fault`, `audit_body_ok`, `audit_lines`, `audit_read`,
+  `record_lines`, `statement_lines`, `manifest_figures`, `page_figures`, `figure_problems`,
+  `figures`, `module_of`, `read_sealed`, `audit_libs`, `figures_selftest`, `raises`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -3028,6 +3041,25 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it starts the release script and reads its log.
 
   License: Apache-2.0.
+
+: `tests/build/release_figures.sh` (code)
+
+  The planted faults for the comparison of the audit of the figures in a release. It runs
+  `scripts/release-data.py figures` and `audit-libs` as a release runs them, on the honest fixture
+  `tests/fixtures/release-figures` and on one changed copy for each plant. The script as it is must
+  take no output as a result of the audit. A copy with the one value `AUDIT_LAYOUT = 2` must pass
+  the honest fixture and must give each plant its exit status and its exact line: a forged label on
+  a page, on the page of a figure or in the list of figures, a label in a hidden or changed form of
+  the renderer, a label in a file that is not a page, a wrong record, an extra figure, an output
+  without its first line, a link among the compiled files. One case states the limit of the
+  comparison: a label that a page draws without the classes of the renderer, or that a style sheet
+  changes, is not found.
+
+  Why not Lean: Shell, not Lean: it runs the trusted Python script of the release on planted files.
+
+  License: Apache-2.0. The file defines `rd`, `figures_in`, `fresh`, `want`, `want_start`,
+  `summary_with`, `as_frame`, `compiled`, `sealed_in`, `copies_in`, `libs_case`, `libs_new`,
+  `libs_take`, `libs_refused`.
 
 : `tests/build/par_groups.sh` (code)
 
