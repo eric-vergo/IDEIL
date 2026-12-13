@@ -481,20 +481,20 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 319 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 375 cases on an honest
    output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
    each rule of `figures`, `site-assets` and `audit-libs`, each with its status and words (the site has a
    record of its own, which the self-test writes with `site-assets`); the limits with lowered values;
    the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool
    check of the script.
-2. `bash tests/build/release_figures.sh`: 208 cases through the command line as a release runs it, on the
+2. `bash tests/build/release_figures.sh`: 241 cases through the command line as a release runs it, on the
    tracked fixture: the pinned state, the one value, the honest fixture's three lines, each plant's status
    and exact line, the stated limit of the page comparison, the chapter that `scripts/proved-pages.py`
    writes, the fixture's record as `site-assets` prints it, `audit-libs` on stand-in folders, the roots of
    the toolchain against `scripts/toolchain-pins.txt`. It runs in the gate's self-tests and in `qa.sh`'s
    `sealed-rules` stage.
 3. A mutation check of the commands: 164 changes of the audit's reading, the label forms and `audit-libs`,
-   and 80 changes of the rules for the site's style sheets and scripts, that each remove or weaken one
+   and 116 changes of the rules for the site's style sheets and scripts, that each remove or weaken one
    rule; each makes a case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
 
 Not tested here, because the build step is not built: the audit program built in a sealed directory, a run
@@ -513,7 +513,7 @@ At the pin, one machine (M2 Ultra) with other work running.
 | `figure-audit.sh folders` (the copies, APFS clones) | 23 s to 26 s |
 | `release-data.py take` of the copies (2,229,613,002 bytes in 2,508 entries) | 5.3 s |
 | `release-data.py audit-libs` on a sealed build and them | 8.4 s |
-| `release-data.py figures` on the manual's site (605 pages, 1,136 files, 166 MB), with the reading of every page as tags and of the scripts' data | 8.6 s |
+| `release-data.py figures` on the manual's site (605 pages, 1,136 files, 166 MB), with the reading of every page as tags and of the scripts' data | 8.9 s |
 | `release-data.py site-assets` on that site | 5.2 s |
 
 ## When the PILean pin moves

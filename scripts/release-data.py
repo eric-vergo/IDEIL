@@ -3050,7 +3050,7 @@ def markup_fault(text, folder, rec, learn, loads):
                 return "a title with markup in it"
         elif name == "noscript":
             close = END_NOSCRIPT.search(text, end)
-            whole = text[at:close.start() + 11] if close and text.startswith("</noscript>", close.start()) else ""
+            whole = text[at:close.start() + 11] if close else ""
             if not in_body or not whole or markup_fault(text[end:close.start()], folder, rec, False, None) \
                     or len(whole) > MAX_TAG_RECORD or not whole.isascii() or not whole.isprintable() \
                     or not accepts(rec, learn, "tag", whole):
@@ -4412,7 +4412,7 @@ def figures_selftest(t, expect):
             ("a cross-reference domain with another key", '"description": null', '"description": null, "x": 1', no_form),
             ("a cross-reference domain whose title is no string", '"title": "Sections"', '"title": 1', no_form),
             ("cross-reference contents that are no lists of items", '[{"id": "guide", "data": null, "address": "/Guide/"}]',
-             '{"id": "guide"}', no_form)):
+             "5", no_form)):
         case(name, 1, in_home + fault, edit(home, old, new))
     case("a cross-reference address of a page that the site does not have", 1,
          "the data of index.html has an address of the page Gone/index.html, which the site does not have",
@@ -4593,6 +4593,8 @@ def figures_selftest(t, expect):
     recorder("a page that loads a part of the search index",
              "loads -verso-search/searchIndex_7.0123456789abcdef.js, which is no file of the record in the site",
              edit(guide, "</main>", '<script src="-verso-search/searchIndex_7.0123456789abcdef.js"></script></main>'))
+    recorder("a noscript with a style sheet in it is in no record", "the file Guide/index.html: a noscript that is not in the body",
+             edit(guide, "</main>", '<noscript><link rel="stylesheet" href="book.css"/></noscript></main>'))
     recorder("a page that a browser reads as XML is in no record", "the file Guide/p.xhtml: a page that a browser reads as XML",
              put("site/Guide/p.xhtml", "<p>x</p>"))
     recorder("the cross-references of a page that the site does not have",
