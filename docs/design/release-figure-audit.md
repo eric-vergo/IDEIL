@@ -222,10 +222,14 @@ folder that the audit is given, the sealed build's first:
 figures: the folders for the audit: <n> compiled files, <b> bytes: <n1> of the sealed build (IDEiL's library, the proofs package and their packages), <n2> of phase A (the manual and its packages; manifest <SHA-256>); not used: <u> of phase A's files, which the sealed build also made, <d> of them with other bytes
 ```
 
-Measured on this checkout's build folders, with a stand-in for the sealed directory made from the same
-compiled files (no sealed build was used): 2,346 compiled files, 2,229,612,992 bytes, 874 of the stand-in
-and 1,472 of phase A's copies; 874 of phase A's files not used, 0 with other bytes; 4.8 s. The pinned audit
-accepted those folders (`figures=25 ok=25 established=7 … exit=0`).
+Measured once, on a sealed build of this tree (`bash scripts/proofs-check.sh --keep`) and, standing in for
+phase A's copies, the copies that `figure-audit.sh folders` makes of a developer's build folders (so the
+root's folder also holds the test modules; no phase A ran): 2,350 compiled files, 2,243,927,472 bytes, 587
+of the sealed build and 1,763 of the copies; 583 files of the copies not used, 1 of them with other bytes
+than the sealed file (`ProofsCheck.olean`, the root module of the proofs check's program, which no figure
+imports); 8.4 s. The pinned audit, built in the checkout's package folder and not in the sealed directory,
+accepted those folders (`figures=25 ok=25 established=7 … self-check=yes exit=0`), and its lines `figure`,
+`ok`, `established`, `statement` and `axioms` were the same bytes as on the copies alone.
 
 ## The design of the build step (not built)
 
@@ -330,7 +334,8 @@ with the same case in `figures_selftest`); the others are plants of the build st
 | 14 | A process of phase A that outlives it | the sandbox, the exit check, the final verification | exists (`rl_left_processes`) |
 
 Also built, for an output that is no result: `figures-first-line-missing`, `figures-no-layout`,
-`figures-empty-output`, `figures-output-missing`, `figures-no-summary`, `figures-summary-counts`,
+`figures-empty-output`, `figures-output-missing`, `figures-no-summary`, `figures-summary-twice`,
+`figures-summary-counts`,
 `figures-exit-status`, `figures-unconfined`, `figures-no-probes`, `figures-kernel-count`,
 `figures-not-self-check`, `figures-zero-figures`, `figures-unknown-standing`.
 
@@ -360,20 +365,20 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 114 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 122 cases on an honest
    output, records, manifest and site that the self-test writes, one changed copy for each rule of
    `figures` and `audit-libs`, each with its status and words; the limits of `audit-libs` with lowered
    values. It runs in `bash scripts/release-build.sh --selftest`, with the tool check of the script.
-2. `bash tests/build/release_figures.sh`: 81 cases through the command line as a release runs it, on the
+2. `bash tests/build/release_figures.sh`: 85 cases through the command line as a release runs it, on the
    tracked fixture: the pinned state, the one value, the honest fixture's three lines, each plant's status
    and exact line, the stated limit of the page comparison, `audit-libs` on stand-in folders. It runs in
    the gate's self-tests and in `qa.sh`'s `sealed-rules` stage.
-3. A mutation check of the comparison, when it was written: 92 changes that each remove or weaken one rule
+3. A mutation check of the comparison, when it was written: 96 changes that each remove or weaken one rule
    of `figures` or `audit-libs`; each makes a case of 1 or 2 fail.
 
 Not tested here, because the build step is not built: the audit program built in a sealed directory, a run
-of the audit by the release, a sealed build's files mixed with phase A's, `--final-check` with an audit
-output.
+of the audit by the release, the files of a sandboxed phase A mixed with a sealed build's (the one probe
+under "The folders" used a developer's build folders), `--final-check` with an audit output.
 
 ## Cost, as measured
 
@@ -386,7 +391,7 @@ At the pin, one machine (M2 Ultra) with other work running.
 | One run of the audit on the manual (25 figures, 7 with a theorem) | 7.3 s to 10.8 s wall; peak memory 4.0 GB |
 | `figure-audit.sh folders` (the copies, APFS clones) | 23 s to 26 s |
 | `release-data.py take` of the copies (2,229,613,002 bytes in 2,508 entries) | 5.3 s |
-| `release-data.py audit-libs` on them | 4.8 s |
+| `release-data.py audit-libs` on a sealed build and them | 8.4 s |
 | `release-data.py figures` on the manual's site (605 pages, 206 MB) | 2.6 s |
 
 ## When the PILean pin moves

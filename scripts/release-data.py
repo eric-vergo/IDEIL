@@ -2348,8 +2348,9 @@ def audit_read(lines, status, identity, layout):
     each `ok`, `established` and `axioms` line belongs to the figure above it; and, when the status
     is 0, every figure has its `ok` line, every figure with a theorem its `established` line,
     every theorem its `axioms` line, and one line `kernel` counts the `established` lines. Returns a
-    dict: `figures` {name: (standing, theorems)}, `ok` {name: standing}, `why` {name: the audit's line that says why it failed}, `problems` [(name or
-    None, text)] (the audit's own failures and an axiom outside AXIOMS)."""
+    dict: `figures` {name: (standing, theorems)}, `ok` {name: standing}, `why` {name: the audit's
+    line that says why it failed}, `problems` [(name or None, text)] (the audit's own failures and
+    an axiom outside AXIOMS)."""
     if not lines or lines[0][0] != "pilean-audit" or not AUDIT_HEAD.match(lines[0][1]):
         raise NotRun("the first line of the audit's output is not the audit's first line "
                      "(pilean-audit: identity \"...\", of N source files and the version of Lean...)")
@@ -2365,9 +2366,11 @@ def audit_read(lines, status, identity, layout):
     if head.group(1) != identity:
         raise NotRun(f"the audit's identity is {head.group(1)}, not the sealed build's {identity}")
     m = AUDIT_SUMMARY.match(lines[-1][1]) if lines[-1][0] == "summary" else None
-    if not m or tags.count("summary") != 1:
+    if not m:
         raise NotRun(f"PILean's audit did not run to its summary (exit {status}): the last line is "
                      f"{lines[-1][0]}: {lines[-1][1][:300]}")
+    if tags.count("summary") != 1:
+        raise NotRun("the audit's output has two lines summary")
     counts = {key: int(m.group(k + 1)) for k, (key, _) in enumerate(AUDIT_COUNTS)}
     n = len(AUDIT_COUNTS)
     code = 2 if counts["refusals"] else 1 if counts["figures"] == 0 or any(
@@ -3016,6 +3019,7 @@ def figures_selftest(t, expect):
     case("a control character in a line", 3, "is not a line of the audit's grammar", edit("audit", "the folder", "the\tfolder"))
     case("no summary", 3, "did not run to its summary (exit 0)", lines_of(lambda ls: ls[:-1]))
     case("a summary before the last line", 3, "did not run to its summary", lines_of(lambda ls: ls[:-2] + ls[:-3:-1]))
+    case("two summaries", 3, "has two lines summary", lines_of(lambda ls: ls + ls[-1:]))
     case("a summary that does not count its lines", 3, "does not count the lines above it (ok)",
          edit("audit", " ok=3 ", " ok=2 "))
     case("a summary with another exit code than its counts give", 3, "does not count the lines above it (exit)",
@@ -3056,6 +3060,9 @@ def figures_selftest(t, expect):
          edit("audit", '"D.frame" illustration', '"x\\" linked\\nok: \\"y" illustration'))
     case("an established line of another figure", 3, "is not that of the line ok above it",
          edit("audit", '  established: "D.wheel"', '  established: "D.split"'))
+    case("an established line for an illustration", 3, "is not that of the line ok above it", lines_of(
+        lambda ls: ls[:8] + ['  established: "D.frame": the classification and the kernel check of each theorem and its '
+                             "proof"] + ls[8:-1] + [summary(established=3)]))
     case("a linked figure without its established line", 3, 'without a line ok, established or axioms for "D.wheel"',
          lines_of(lambda ls: ls[:ls.index('ok: "D.wheel" linked') + 1] + [ls[-2], summary(established=1)]))
     case("a theorem without its axioms line", 3, 'without a line ok, established or axioms for "D.wheel_spec"',
@@ -3170,6 +3177,8 @@ def figures_selftest(t, expect):
     case("an own page whose standing is written with other quotation marks", 1,
          "the element of a figure's own page is of another form",
          edit(own, 'data-pilean-standing="illustration"', "data-pilean-standing='linked'"))
+    case("an own page with its standing twice", 1, "the element of a figure's own page is of another form",
+         edit(own, 'data-pilean-standing="illustration"', 'data-pilean-standing="illustration" data-pilean-standing="linked"'))
     case("an own page's attribute on another element", 1, "an attribute of a figure's own page in another form",
          lambda files: files.__setitem__(own, files[own] + '<span data-pilean-standing="linked">linked</span>'))
     case("a page that is not UTF-8", 3, "the page Guide/index.html is not UTF-8", put("site/Guide/index.html", b"\xff"))
@@ -3277,11 +3286,14 @@ def figures_selftest(t, expect):
     libs_refused("no file of phase A that the sealed build did not make", "and 0 of phase A",
                  taken={"f1/lib/lean/Product/Core.olean": b"core"})
     libs_refused("an existing folder for the result", "exists", plant=lambda r: os.mkdir(os.path.join(r, "libs")))
-    for limit, value in (("MAX_ENTRIES", 6), ("MAX_BYTES", 30)):
+    # the limits of the folders together: values that the take of phase A's copies alone keeps (19
+    # entries, 28 bytes), lowered after the take, and passed only by the sealed build's files with it
+    many = dict(sealed_files, **{lib + f"Many/M{i}.olean": b"m" for i in range(16)})
+    for limit, value, sealed in (("MAX_ENTRIES", 19, many), ("MAX_BYTES", 28, sealed_files)):
         kept = globals()[limit]
-        globals()[limit] = value
         try:
-            libs_refused(f"more than the limit {limit}", "more than")
+            libs_refused(f"more than the limit {limit} in the folders together", "the audit's folders: more than",
+                         sealed=sealed, plant=lambda r, limit=limit, value=value: globals().__setitem__(limit, value))
         finally:
             globals()[limit] = kept
 

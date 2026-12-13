@@ -127,6 +127,9 @@ want "figures-bytes-after: bytes after the last line feed" 3 "figures: FAIL: the
 d="$(fresh figures-unknown-line)"; sed -i '' -e '3s/^/label: /' "$d/audit.txt"
 want "figures-unknown-line: a line with a tag that the audit does not have" 3 \
   "figures: FAIL: line 3 of the audit's output is not a line of the audit's grammar: 'label: lean: \"Lean 4.36.0, commit 0000000000000000000000000000000000000000\", lib'" "$(figures_in "$d")"
+d="$(fresh figures-summary-twice)"; sed -i '' -n -e '/^summary: /p' -e p "$d/audit.txt"
+want "figures-summary-twice: two summary lines" 3 \
+  "figures: FAIL: the audit's output has two lines summary" "$(figures_in "$d")"
 d="$(fresh figures-summary-counts)"; summary_with "$d" 's/ established=2 / established=3 /'
 want "figures-summary-counts" 3 "figures: FAIL: the summary of the audit's output does not count the lines above it (established)" "$(figures_in "$d")"
 d="$(fresh figures-stderr)"; printf 'dyld: Library not loaded\n' >"$T/err"
