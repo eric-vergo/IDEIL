@@ -93,7 +93,9 @@ def staleAgeS : Nat := 86400
 
 /-- At start, removes the old files of IDEiL for each process in `$TMPDIR` (`processFilePid?`). A
 file is removed when it is older than `staleAgeS` and its process is gone (a killed app leaves
-them). It ignores errors. -/
+them): the process probe (`Rt.IO.probeProcess`) says that no process has its id, or that a process
+of another user has it (the per-user temporary folder holds this user's files, so their process is
+gone). A file whose probe failed is kept. It ignores errors. -/
 def cleanStale : IO Unit := do
   let dir : System.FilePath := ((← IO.getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
   -- the wall clock as the file system sees it: a fresh directory's modification time
@@ -110,9 +112,8 @@ def cleanStale : IO Unit := do
     let p := dir / n
     let some (secs, _) ← (try Ideil.Rt.IO.mtime? p catch _ => pure none) | continue
     if secs + staleAgeS > nowS then continue
-    -- kill(pid, 0) fails when no such process exists (or it is not ours: not IDEiL either)
-    if ← (do discard <| Ideil.Rt.IO.sysKill pid.toUInt64 0; pure true : IO Bool) <|> pure false
-    then continue
+    let answer ← try pure (some (← Ideil.Rt.IO.probeProcess pid)) catch _ => pure none
+    unless answer == some .gone || answer == some .otherUser do continue
     try Ideil.Rt.IO.remove p catch _ => pure ()
 
 end Ideil.UI.Launch

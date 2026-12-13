@@ -202,7 +202,7 @@ def run (check : Check) : IO Unit := do
       (sh3.quit && (← IO.FS.readFile (dir / "q.lean")) == "newer q\n")
       s!"{sh3.quit} {sh3.st.message}"
   finally
-    try IO.FS.removeDirAll dir catch _ => pure ()
+    try Ideil.Rt.IO.removeAll dir catch _ => pure ()
   -- 8. config
   let c : UIConfig := { splitWidth := 50 }
   check "split: the split width round trips through the UI config"

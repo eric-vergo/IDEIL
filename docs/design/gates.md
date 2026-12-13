@@ -44,7 +44,9 @@ Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/
   the module docstring with a `#` title; a Verso document's `#doc` title stands for it),
   `line-length` (at most 100 Unicode codepoints, as Lean counts them; Mathlib's URL and import-line
   exemptions are adopted), `ticket`, `trailing-ws`, `tab`, `final-newline`, `crlf`, `blank-lines`
-  (at most one blank line in a row) and `syntax` (`$`, `λ`, `by` alone on a line, in code only).
+  (at most one blank line in a row), `syntax` (`$`, `λ`, `by` alone on a line, in code only) and
+  `removal` (a folder tree is removed only with `Ideil.Rt.IO.removeAll`, in code only; the files that
+  cannot import IDEiL's runtime are listed with their reasons in `REMOVAL_ALLOWED`).
   The one piece of real work is a scanner that classifies every character as code, string literal,
   comment, docstring, module docstring or Verso text (nested block comments, escapes and string gaps,
   raw strings, character literals such as `'"'`, the holes of `s!` / `m!` / `f!` strings, everything
@@ -69,7 +71,9 @@ comment, or a block marker. A `docs/…` path in a module docstring may contain 
 
 **Enforcement.** `scripts/style-enforced.txt` lists selectors (a file, a directory ending in `/`, a
 glob with `*` within a segment and `**` across); both checkers read it. The report modes fail only for
-violations under an enforced selector; `--enforce` with no paths checks exactly the list. Entries are
+violations under an enforced selector, and for a `removal` violation in any checked file (`ALWAYS`:
+a rule about safety, not about form, so it does not wait for a file to be cleaned); `--enforce` with
+no paths checks exactly the list, and the `removal` rule over every file. Entries are
 only appended, so a file once clean stays clean. Test inputs under `tests/` (whose bytes are what the
 tests read) and `vendor/` are not checked; `manual/` is checked by the text rules and by its own
 build for docstrings.

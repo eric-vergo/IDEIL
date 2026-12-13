@@ -232,7 +232,7 @@ def fake (check : Check) : IO Unit := do
       (stopped && notesF == [alive] && (← st2.recoveries.get) == 0) s!"{stopped} {notesF}"
     eng2.shutdown
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- IDEiL's own server on a project whose toolchain is not installed (route `missing`), on a file
 whose import does not exist: its worker stops alive, and the note names IDEiL's server, not the
@@ -260,7 +260,7 @@ def realMissingRoute (check : Check) : IO Unit := do
        !notes.any (has · "v4.99.0")) s!"{route} {idle} {repr s} {notes}"
     eng.shutdown
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- A stand-in server that answers `initialize` and then never reads its input again. -/
 def deafPy : String := "import sys, json, time
@@ -314,7 +314,7 @@ def deafServer (check : Check) : IO Unit := do
     check "deaf server: the quit while a write is stuck does not wait for it" (qms < 1000)
       s!"{qms} ms"
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- The server's memory from one process table: the server, its workers and their children,
 nothing else. -/

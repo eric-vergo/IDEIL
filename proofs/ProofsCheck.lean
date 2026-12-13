@@ -3583,6 +3583,11 @@ def resolveMutations : List (String × ResolveMutation) :=
    ("other source roots not searched", { noDuplicates := true }),
    ("files Lake does not build not searched", { noStrays := true })]
 
+/-- Whether `p` is a real folder, read without following a link: the check before a fixed-name
+folder of the self-test is removed, so a link put at that name is never removed through. -/
+def isRealDir (p : System.FilePath) : IO Bool := do
+  try return (← p.symlinkMetadata).type == .dir catch _ => return false
+
 /-- The faults of `resolutionFaults` (mutation `mu`) on plant `pl`, laid out in a fresh folder
 under `base`. -/
 def resolvePlantFaults (base : System.FilePath) (i : Nat) (mu : ResolveMutation)
@@ -3771,7 +3776,7 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
     | .ok pe => pure !(← statementOf pe `ProofsPlanted.InitForms.noisy).isEmpty
     | .error e => do IO.println s!"FAIL the printing environment: {e}"; pure false
   searchPathRef.set sp
-  IO.FS.removeDirAll fake
+  if ← isRealDir fake then IO.FS.removeDirAll fake
   IO.println s!"{if printed && refused then "ok  " else "FAIL"} the printing step prints from the \
     toolchain's Init alone, and refuses another set of Init modules"
   ok := ok && printed && refused
@@ -3789,7 +3794,7 @@ def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool :=
   let wrote ← (out3 / "proved-chapter.json").pathExists
   let marked ← (marker "InitMark").pathExists
   if marked then IO.FS.removeFile (marker "InitMark")
-  if ← out3.pathExists then IO.FS.removeDirAll out3
+  if ← isRealDir out3 then IO.FS.removeDirAll out3
   let pass := passed == 0 && wrote && marked
   IO.println s!"{if pass then "ok  " else "FAIL"} a clean verdict runs the printing step: its \
     import ran the planted module's initializer, and the files were written \

@@ -207,7 +207,7 @@ private def projectSearch (check : Check) : IO Unit := do
     check "replaceOnDisk: regex with $1 in two files" (files == 2 && n == 3 &&
       a == "theorem n1 : True := trivial\ndef n22 := 1\n" && b == "-- n333 and t_x\n") s!"{a} {b}"
   finally
-    try IO.FS.removeDirAll root catch _ => pure ()
+    try Ideil.Rt.IO.removeAll root catch _ => pure ()
 
 private def web (check : Check) : IO Unit := do
   let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]

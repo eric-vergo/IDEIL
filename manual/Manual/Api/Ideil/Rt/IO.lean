@@ -60,6 +60,8 @@ tag := "api-Ideil.Rt.IO-types"
 
 {apiDecl Ideil.Rt.IO.Output}
 
+{apiDecl Ideil.Rt.IO.ProcessAnswer}
+
 # Definitions
 %%%
 tag := "api-Ideil.Rt.IO-defs"
@@ -254,6 +256,12 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.descendants?}
 
 {apiDecl Ideil.Rt.IO.descendants}
+
+{apiDecl Ideil.Rt.IO.maxPid}
+
+{apiDecl Ideil.Rt.IO.probeProcess}
+
+{apiDecl Ideil.Rt.IO.processExists}
 
 {apiDecl Ideil.Rt.IO.killAll}
 

@@ -468,7 +468,7 @@ def selftest : IO UInt32 := do
         IO.println s!"  selftest: the backend's own drawing was reported: {ps}"
         ok := false
   finally
-    IO.FS.removeDirAll dir
+    Ideil.Rt.IO.removeAll dir
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
     {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length +
@@ -504,7 +504,7 @@ def tryFile (file : String) : IO UInt32 := do
     IO.println s!"ideil-reach: try: {problems.size} declaration report(s) for {file}"
     return if problems.isEmpty then 0 else 1
   finally
-    IO.FS.removeDirAll dir
+    Ideil.Rt.IO.removeAll dir
 
 /-- Whether the Lean file `file` compiles against the built tree, and the compiler's output. -/
 def compiles (sysroot : System.FilePath) (file : System.FilePath) : IO (Bool × String) := do
@@ -556,7 +556,7 @@ def plants : IO UInt32 := do
       IO.println s!"  plants: {name}: {if bad then "COMPILES (not caught)" else s!"refused{why}"}"
       if bad then ok := false
   finally
-    IO.FS.removeDirAll dir
+    Ideil.Rt.IO.removeAll dir
   IO.println s!"ideil-reach: plants {if ok then "PASS" else "FAIL"}"
   return if ok then 0 else 1
 

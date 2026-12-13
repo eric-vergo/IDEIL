@@ -234,17 +234,17 @@ names itself immediately after `git init` made the folder. -/
 def unnamedGraceS : Nat := 60
 
 /-- True if the partial folder `p` belongs to a fetch that still runs. This is a fetch of this
-process (`running`), or the process that its owner file names, if it is alive. That process is a
-different IDEiL that uses the same folder. A folder that names no process counts as running if it is
-younger than `unnamedGraceS`. -/
+process (`running`), or the process that its owner file names, unless the process probe says that
+no process has that id (`Rt.IO.probeProcess` is `.gone`; a probe that failed keeps the folder). That
+process is a different IDEiL that uses the same folder. A folder that names no process counts as
+running if it is younger than `unnamedGraceS`. -/
 def partialOwned (p : FilePath) : IO Bool := do
   if (← running.get).any (·.2 == p) then return true
   let text ← try readControlText (p / ".git" / ownerName) catch _ => pure ""
   match text.trimAscii.toString.toNat? with
   | some pid =>
     if pid == (← selfPid) then return false  -- ours, and not running: left over
-    -- kill(pid, 0) fails when no such process exists
-    (do discard <| sysKill pid.toUInt64 0; pure true) <|> pure false
+    try return (← probeProcess pid) != .gone catch _ => return true
   | none =>
     let some (secs, _) ← mtime? p | return false
     let now := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val.toNat

@@ -206,6 +206,23 @@ def engine_lib_stale():
     return _ENGINE_LIB[0]
 
 
+def pid_exists(pid):
+    """Whether process `pid` exists, by `kill(pid, 0)` (the Lean suites' `processExists`): True when the
+    call succeeds or is refused for permission (another user's process has the id), False only on "no such
+    process". Any other failure raises, and so does an id that names no single process (0 or less, or past
+    the signed 32-bit range, where `kill` would address a process group), so a failed probe is never read
+    as "gone". A zombie (ended, not yet reaped) still exists."""
+    if not 0 < pid < 2 ** 31:
+        raise ValueError("pid_exists: %r is not a process id" % (pid,))
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
 class App:
     def __init__(self, path, cols=80, rows=24, env=None, binary=BIN, preexec=None,
                  quiet_crash=False):
