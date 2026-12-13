@@ -286,7 +286,8 @@ figure_audit() {
 # records them, against the tracked record RECORD (default scripts/site-assets.txt;
 # docs/design/release-site-assets.md). MODE check fails when the lines differ, or when the site has
 # a style, a script or a load that no record covers; MODE write writes the lines into RECORD, after
-# its comment lines.
+# its comment lines. It compares files of its scratch folder: in the sandbox of a release's phase A
+# a program cannot open the shell's `<(...)`.
 site_record() {
   local site="$1" mode="$2" rec="${3:-scripts/site-assets.txt}" t st=0
   t="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-site-record.XXXXXX)" && mkdir "$t/chapter" || return 1
@@ -301,7 +302,7 @@ site_record() {
   if [ "$mode" = write ]; then
     { grep '^#' "$rec"; cat "$t/lines"; } >"$t/new" && cat "$t/new" >"$rec" \
       && echo "   the site's style sheets, scripts and loads: $(wc -l <"$t/lines" | tr -d ' ') lines written to $rec"
-  elif ! diff <(grep -v '^#' "$rec") "$t/lines" >"$t/diff"; then
+  elif ! { grep -v '^#' "$rec" >"$t/record"; diff "$t/record" "$t/lines" >"$t/diff"; }; then
     echo "   FAIL: the site's style sheets, scripts or loads are not those of $rec (< the record, > this build):"
     head -20 "$t/diff" | cut -c1-200 | sed 's/^/     /'
     echo "     read what changed (a pin of Verso, SubVerso or PILean, the manual's theme, scripts/proved-pages.py); then \`bash scripts/docs-build.sh --site-assets\` writes the record, to commit with the change"
