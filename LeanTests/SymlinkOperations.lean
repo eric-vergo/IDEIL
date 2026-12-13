@@ -330,6 +330,23 @@ def fixedPath (check : Check) : IO Unit := withTempDir fun tmp => do
     (r.isEmpty && (← snapshot out) == before && !(← present (tmp / "fixed")))
     s!"{r}; outside now {← snapshot out}"
 
+/-- 8. The timing lock's release (`LeanTests.Support.releaseLockAt`) at a scratch lock path: a
+real lock folder with its `owner` file is removed; a link that another process put at the path
+stays a link at the path, and the folder it names keeps its `owner` file. -/
+def lockRelease (check : Check) : IO Unit := withTempDir fun tmp => do
+  IO.FS.createDirAll (tmp / "lock")
+  IO.FS.writeFile (tmp / "lock" / "owner") "me\n"
+  LeanTests.Support.releaseLockAt (tmp / "lock")
+  check "releaseLockAt: a real lock folder is removed" (!(← present (tmp / "lock"))) ""
+  IO.FS.createDirAll (tmp / "outside")
+  IO.FS.writeFile (tmp / "outside" / "owner") "someone else\n"
+  sh tmp s!"ln -s '{tmp / "outside"}' lock"
+  LeanTests.Support.releaseLockAt (tmp / "lock")
+  let isLink ← try pure ((← (tmp / "lock").symlinkMetadata).type == .symlink) catch _ => pure false
+  let left := (← (tmp / "outside").readDir).map (·.fileName)
+  check "releaseLockAt: a link planted at the lock path stays, the folder it names keeps its owner"
+    (isLink && (← (tmp / "outside" / "owner").pathExists) && left.size == 1) s!"{left}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   removal check
@@ -338,6 +355,7 @@ def run (check : Check) : IO Unit := do
   fallback check
   unreadable check
   spelling check
+  lockRelease check
   fixedPath check
 
 end LeanTests.SymlinkOperations

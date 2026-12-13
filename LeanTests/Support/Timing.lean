@@ -569,14 +569,24 @@ def acquireTimingLock (owner : String) (tries : Nat) : IO Bool := do
     IO.sleep 500
   return false
 
-/-- Give the machine-wide timing lock back: its `owner` file and then the folder itself are removed,
-each by itself (no recursive removal). Nothing is removed when the path is not a real folder (a link
-that another process put there): what such a link names is never touched. -/
-def releaseTimingLock : IO Unit := do
-  let real ← try pure ((← timingLockDir.symlinkMetadata).type == .dir) catch _ => pure false
-  unless real do return
-  try IO.FS.removeFile (timingLockDir / "owner") catch _ => pure ()
-  try IO.FS.removeDir timingLockDir catch _ => pure ()
+/-- Give back a lock folder at `dir` that this process made (its `owner` file in it): the folder is
+first renamed to a new name beside it that no other process knows (a rename moves a link itself,
+never what it names), and only when what was renamed is a real folder are its `owner` file and then
+the folder removed, each by itself (no recursive removal). A link that another process put at `dir`
+is renamed back and what it names is never touched. -/
+def releaseLockAt (dir : System.FilePath) : IO Unit := do
+  let tag := (← IO.getRandomBytes 8).foldl (fun t b => t ++ toString b.toNat) ""
+  let aside : System.FilePath := dir.toString ++ s!".released-{tag}"
+  try IO.FS.rename dir aside catch _ => return
+  let real ← try pure ((← aside.symlinkMetadata).type == .dir) catch _ => pure false
+  unless real do
+    try IO.FS.rename aside dir catch _ => pure ()
+    return
+  try IO.FS.removeFile (aside / "owner") catch _ => pure ()
+  try IO.FS.removeDir aside catch _ => pure ()
+
+/-- Give the machine-wide timing lock back (`releaseLockAt timingLockDir`). -/
+def releaseTimingLock : IO Unit := releaseLockAt timingLockDir
 
 /-- Run `act` under the machine-wide timing lock (`/tmp/ideil-timing.lock`, its `owner` file
 naming `owner`), waiting for it up to 20 minutes; inside another `withTimingLock` of this process
