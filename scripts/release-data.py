@@ -3693,7 +3693,7 @@ def figures_selftest(t, expect):
                  "site/font.woff2": b"wOF2\x00\x01", "site/shot.png": b"\x89PNG\r\n\x1a\n\x00", "site/doc.pdf": b"%PDF-1.7\n",
                  "site/licenses/a.txt": "A licence.\n",
                  "site/x.svg": SVG_HEAD + 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><title>t</title>'
-                 '<g fill="none"><path d="M0 0L1 1" stroke="#000"/></g></svg>\n',
+                 '<g fill="none"><path d="M 0 0 L 1 1" stroke="#000"/></g></svg>\n',
                  "site/-verso-search/searchIndex.js": 'const __verso_searchIndexData = {"index": {"a": [1, "b < c"]}};\n\n'
                  'window.docContents = {};\nwindow.searchIndexVersion = "0123456789abcdef";\n',
                  "site/-verso-search/searchIndex_7.0123456789abcdef.js": 'window.docContents[7].resolve({"/Guide/": "x"});\n',
@@ -4348,6 +4348,11 @@ def figures_selftest(t, expect):
              edit(guide, "</main>", '<p onclick="é()">x</p></main>'))
     recorder("a script file as a tag of the record is in no record", "the file Guide/index.html: the tag",
              edit(guide, "</main>", '<script onload="x()" src="site.js"></script></main>'))
+    recorder("a tag longer than a line of the record is in no record", "the file Guide/index.html: the tag",
+             edit(guide, "</main>", '<p onclick="' + "x" * MAX_TAG_RECORD + '">x</p></main>'))
+    recorder("a page that loads a part of the search index",
+             "loads -verso-search/searchIndex_7.0123456789abcdef.js, which is no file of the record in the site",
+             edit(guide, "</main>", '<script src="-verso-search/searchIndex_7.0123456789abcdef.js"></script></main>'))
     recorder("two sites with a file of one path and other bytes", "the file book.css: other bytes than the file of this path",
              put("second/book.css", sheet + "\n"), ("second",))
     write(os.path.join(t, "figures-two"), {"site/a/index.html": html_page("<p>x</p>", 0), "site/a/book.css": sheet,

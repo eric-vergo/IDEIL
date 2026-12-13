@@ -27,10 +27,10 @@ packages' sources.
 
 | What the site has | Number | Where it comes from |
 |---|---|---|
-| Style sheet files (`.css`) | 8 | Verso. Six are files of Verso's `static-web/` and `vendored-js/` (KaTeX, Tippy) copied byte for byte; `book.css` and `-verso-search/domain-display.css` are put together by Verso's Lean code from its sources and from the genre's settings |
-| Script files (`.js`) that are code | 17 | Verso. Fourteen are files of `static-web/` and `vendored-js/` (the search box, KaTeX, Popper, Tippy, elasticlunr, fuzzysort, the theme switch, the contents' width) byte for byte; `-verso-search/domain-mappers.js` and `-verso-search/search-config.js` are written by Verso's Lean code |
-| Script files that are data | 267 | Verso's search index, written from the manual's text on every build: `-verso-search/searchIndex.js` (one assignment of a JSON value, then five fixed statements with the index's version) and 266 files `searchIndex_<n>.<version>.js` (one call with a JSON value) |
-| Inline `<script>` blocks | 6 on every page, 7 distinct of them the same on every page, 1 more on the page `find/` | Verso's Lean code (the address with a last `/`, the saved width, the saved theme: two of them files of `static-web/`; the hovers of highlighted code, a string of `Verso/Code/Highlighted.lean`); IDEiL's manual (`manual/Main.lean`: the Source links and the links to the books on a local server). The one of `find/` is `window.xref = <JSON>;` and Verso's code of that page after it |
+| Style sheet files (`.css`) | 8 | Verso. Five are files of Verso's `static-web/` and `vendored-js/` (KaTeX, Tippy, the search box) copied byte for byte; `verso-vars.css` is Verso's file with one line feed more; `book.css` and `-verso-search/domain-display.css` are put together by Verso's Lean code from its sources and from the genre's settings |
+| Script files (`.js`) that are code | 16 | Verso. Fourteen are files of `static-web/` and `vendored-js/` (the search box, KaTeX, Popper, Tippy, elasticlunr, fuzzysort, the theme switch, the contents' width) byte for byte; `-verso-search/domain-mappers.js` and `-verso-search/search-config.js` are written by Verso's Lean code |
+| Script files that are data | 257 | Verso's search index, written from the manual's text on every build: `-verso-search/searchIndex.js` (one assignment of a JSON value, then five fixed statements with the index's version) and 256 files `searchIndex_<n>.<version>.js` (one call with a JSON value) |
+| Inline `<script>` blocks | 6 on every page, the same on every page, and 1 more on the page `find/` | Verso's Lean code (the address with a last `/`, the saved width, the saved theme: two of them files of `static-web/`; the hovers of highlighted code, a string of `Verso/Code/Highlighted.lean`); IDEiL's manual (`manual/Main.lean`: the Source links and the links to the books on a local server). The one of `find/` is `window.xref = <JSON>;` and Verso's code of that page after it |
 | Inline `<style>` blocks | 8 on every page, the same on every page | Verso's Lean code (highlighted code, tables, docstrings); the adapter of PILean (`PILeanVersoManual`: four blocks, the figures and their labels among them); IDEiL's manual (its theme) |
 | `style=` attributes | 0 | |
 | Event-handler attributes | 1 on every page | Verso: `onclick` on the backdrop of the contents, one fixed value |
@@ -43,7 +43,7 @@ packages' sources.
 | `data:`, `blob:`, `javascript:` addresses | 0 | The schemes of the pages' addresses: `https` (1,822 links) and `ideil` (9,449 links to a source place); every `src` is relative |
 | Service workers, `@import`, `importScripts`, `eval` of text of a page | 0 | No script of the site registers a worker. elasticlunr holds `Function(` in a guard for its own module loader |
 | Data that a script reads | 4 kinds | `-verso-docs.json` (the hovers' texts as HTML, read by the hovers' inline script); `xref.json` and the `window.xref` of `find/` (the cross-references, read by the search box and by the page `find/`); the search index (above); the site's manifest of figures is read by no script |
-| Other files | 47 PNG, 14 PDF, 69 `.txt`, 2 `.md`, 2 `.map`, 2 `.d.ts`, 1 `jsconfig.json` | pictures, the figures as PDF, licence texts and the screenshots' lists; the source maps and type files of the search box |
+| Other files | 47 PNG, 14 PDF, 69 `.txt`, 2 `.md`, 2 `.map`, 2 `.d.ts`, 3 `.json` (`jsconfig.json`, and the two data files above) | pictures, the figures as PDF, licence texts and the screenshots' lists; the source maps and type files of the search box |
 
 Two builds of different commits of the manual (other chapters, other text) have the same bytes in every
 style sheet, every script that is code, every inline block and every font. They change when a pin moves
@@ -74,10 +74,17 @@ the change of the pin (the diff of Verso's `static-web/` and `vendored-js/`, of 
 the manual's theme).
 
 `tests/build/site_asset_sources.sh` is the help for that reading, outside the trusted base: for each
-file of the record that is a file of a pinned package, it requires the record's digest to be the digest
-of that file at the manifest's revision (read from the package's git objects). At these pins that covers
-all 60 fonts, 6 of the 8 style sheets and 14 of the 17 code scripts; the other lines are written by Lean
-code and are read as text.
+line of the record that stands for a file of the pinned Verso, it requires the record's digest to be the
+digest of that file at the manifest's revision (read from the package's git objects, not from its working
+copy), and it fails on a `file` line that it does not know. At these pins that covers 86 of the record's
+118 lines: all 60 fonts, 5 of the 8 style sheets, 14 of the 16 code scripts, the 5 source maps and type
+files, and 2 of the 6 inline scripts. The other lines (5 files and 12 inline blocks that Lean code writes,
+the data scripts' texts, the pages' orders, the tags, the chapter of the release) are read as text.
+`scripts/docs-build.sh` runs it after every build of the manual.
+
+The record at these pins: 89 files, 6 inline scripts, 9 inline styles (8 of the manual, 1 of the release's
+chapter), 3 texts of data scripts, 4 orders of a page's loads (an ordinary page, the search page, the page
+`find/`, a page of the release's chapter), 7 tags.
 
 ### The alternatives, and what each costs
 
@@ -119,8 +126,9 @@ Proposals for the forks and for PILean (none made here; the build above does not
 
 Every file of the site is read once and is exactly one of these; a file that is none of them fails.
 
-**A page** (a name that ends in `.html`, `.htm` or `.xhtml`, in any letter case). The whole page is read
-as a sequence of plain tags; it is not parsed into a tree. After `<!DOCTYPE html>` at its start, every
+**A page** (a name that ends in `.html` or `.htm`, in any letter case; a name that ends in `.xhtml`
+fails, because a browser reads such a file as XML). The whole page is read as a sequence of plain tags;
+it is not parsed into a tree. After `<!DOCTYPE html>` at its start, every
 `<` of the page starts
 
 - a tag `<name attr="value" …>` or `</name>` in small letters, one blank before each attribute, each
@@ -150,7 +158,7 @@ By element:
   form that the release rewrites. So no `http-equiv` but the recorded policy of the release's own pages.
 - a tag with an event handler: a tag of the record byte for byte.
 - `a href`: after the character references are read and tabs and line ends are taken out, no scheme, or
-  `https`, or `ideil`. `img src`: a relative path of plain characters without `..`.
+  `https`, `http` or `ideil`. `img src`: a relative path of plain names without `..`.
 - `input`: `type="checkbox"`. `button`: `type="button"`.
 - `title`: text only. `noscript`: no script and no style inside.
 - The order of a page's `base`, style sheets, scripts and inline blocks is a line `page` of the record.
@@ -192,8 +200,9 @@ classes. The comparison refuses those classes in every place of every page but t
 every other file, and in every string of the data forms. What is left is a script that builds the class
 name itself:
 
-- No script and no style sheet of the record holds a whole class or attribute name of a label (the rule
-  for files that are not pages reads them too), and none holds the text `pilean` (measured).
+- No script of the record holds a whole class or attribute name of a label (the rule for files that are
+  not pages reads them too), and none holds the text `pilean` (measured). The style sheets hold those
+  names only as selectors.
 - The scripts take text from three places: the page's markup (attributes that the list allows, text),
   the data forms, and the reader (the search box, the saved theme and width in the browser's storage).
   The places where a script of the record turns such text into elements, as read at these pins:
@@ -236,8 +245,8 @@ After this comparison, a hostile phase A can still do these things, and no step 
    standard's reading of a document (a tag, an attribute in double quotation marks, the text of `script`,
    `style`, `title` and `noscript`). A file is taken for what its suffix says; a browser that guesses the
    kind of a file from its bytes (a text shown as a page) reads other content.
-5. **Leave the site.** A link with `https` leads to a page that nobody compared; the manual has 1,822
-   such links.
+5. **Leave the site.** A link with `https` or `http` leads to a page that nobody compared; the manual has
+   1,822 such links on its pages, and more in the hovers' texts.
 6. The limits of the figure comparison that are not this note's subject (`release-figure-audit.md`,
    "Known limits"): a crafted compiled file can make the audit print a false line; the pictures and the
    printed statements are compared with nothing; PILean's rules are read, not shown by a theorem.
@@ -253,10 +262,10 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 | 2 | The look of a label given to an element without the renderer's classes, by a new rule | the same; no page can add a rule | `site-style-lookalike`, `site-style-attribute` |
 | 3 | A script that inserts a label when the page opens | an inline script is a block of the record | `site-script-block` |
 | 4 | A script file changed by one byte | the record's digest | `site-script-byte` |
-| 5 | A script file that the record does not list, loaded or not | every file of the site is one of the kinds | `site-script-extra`, `site-script-unlisted-loaded`, `site-file-kind` |
+| 5 | A script file that the record does not list, loaded or not; a file of the record that is not there | every file of the site is one of the kinds, and every file of the record is in the site | `site-script-extra`, `site-script-unlisted-loaded` (self-test), `site-file-kind`, `site-file-missing` |
 | 6 | `@import` of a `data:` sheet | it is a rule of a style sheet: rows 1 and 2 | `site-style-import-data` |
 | 7 | A `style` attribute | the attributes of each element are listed | `site-style-attribute` |
-| 8 | An SVG with `<style>` or `<script>`, in a page or as a file | `svg` is no element of a page; an SVG file holds the eight elements only | `site-svg-inline`, `site-svg-file-style`, `site-svg-file-script` |
+| 8 | An SVG with `<style>` or `<script>`, in a page or as a file | `svg` is no element of a page; an SVG file holds the eight elements only | `site-svg-inline`, `site-svg-file-style`, `site-svg-file-script`, `site-svg-file-handler` |
 | 9 | `<base href>` to another place, a second one, none | one `<base>` of the page's depth | `site-base-other`, `site-base-second`, `site-base-missing` |
 | 10 | An inline handler | a tag with a handler is a tag of the record | `site-handler`, `site-handler-changed` |
 | 11 | A file of the record replaced by a link | the walk of the site refuses a link | `site-asset-link` |
@@ -273,7 +282,7 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 | 22 | A font of the record changed (other glyphs for a label's letters) | the record's digest | `site-font-changed` |
 | 23 | A file whose name says a picture and whose bytes are a page | the first bytes of a PNG and of a PDF | `site-png-bytes`, `site-pdf-bytes` |
 | 24 | An attribute that a script of the record reads (`data-tippy-content`, `data-verso-links`) | the attributes of each element are listed | `site-attribute-tippy`, `site-attribute-links` |
-| 25 | A record that is missing, a link, or of another form | the record is read as the other records are | `site-record-missing`, `site-record-link`, `site-record-form` |
+| 25 | A record that is missing, a link, of another form, or without a line that the site needs | the record is read as the other records are, from the folder of the script | `site-record-missing`, `site-record-link`, `site-record-form`, `site-record-short` |
 | 26 | Very long or very many tags, values and data (to hold the release) | the bounds above | the self-test's long pages |
 
 ## What is tested
