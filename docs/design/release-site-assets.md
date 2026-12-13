@@ -67,7 +67,9 @@ record.
 
 Nothing that phase A wrote is trusted: a byte of a style sheet, of a script or of an inline block that
 is not the record's fails the comparison. An ordinary edit of the manual changes none of the record's
-lines. A move of a pin or a change of the manual's theme does: `bash scripts/docs-build.sh` then fails
+lines. A move of a pin or a change of the manual's theme does, and so does the first use of a part of
+Verso or of the adapter that brings a style or a script of its own, or of an element or an attribute
+that no page had (the lists of `release-data.py` then get it, with a change of the trusted base): `bash scripts/docs-build.sh` then fails
 with the lines that differ, `/usr/bin/python3 -I -S scripts/release-data.py site-assets
 manual/_out/html-multi` prints the new record, and the change of `scripts/site-assets.txt` is read with
 the change of the pin (the diff of Verso's `static-web/` and `vendored-js/`, of the adapter's style, of
