@@ -736,7 +736,7 @@ PY
   for d in manual/.lake manual/_out $need; do /bin/mkdir -p "$K/$d" && echo x >"$K/$d/built"; done
   for pa_only in 0 1; do
     w="$T/pt-work-$pa_only"
-    pa_bundle_tree "$K" "$w" || { echo "selftest: pa_bundle_tree failed (--phase-a-only $pa_only)"; bad=1; }
+    out="$(pa_bundle_tree "$K" "$w")" || { echo "selftest: pa_bundle_tree failed (--phase-a-only $pa_only)"; bad=1; }
     [ -f "$w/tracked" ] || { echo "selftest: phase A's copy lacks a tracked file"; bad=1; }
     for d in manual/.lake $need; do
       [ -f "$w/$d/built" ] || { echo "selftest: phase A's copy lacks the build folder $d (--phase-a-only $pa_only)"; bad=1; }
@@ -745,6 +745,10 @@ PY
     [ "$pa_only" = 0 ] && [ ! -f "$w/manual/_out/built" ] && { echo "selftest: phase A's copy lacks the built manual"; bad=1; }
   done
   pa_only=0
+  # a build folder the checkout lacks is named (the step that reads it builds it in phase A's copy)
+  /bin/rm -rf "$K/proofs/.lake"
+  out="$(pa_bundle_tree "$K" "$T/pt-work-absent")"
+  case "$out" in *"proofs/.lake: not built in $K"*) ;; *) echo "selftest: an absent proofs/.lake was not named: $out"; bad=1 ;; esac
   # a scratch release checkout: two commits; its trusted base is proved-pages.py, and a copy of this
   # script lies beside it (untracked), for the --log, --trusted-digest and --final-check cases
   K="$T/rk"; /bin/mkdir -p "$K/scripts" "$K/manual"

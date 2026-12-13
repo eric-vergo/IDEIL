@@ -352,16 +352,53 @@ if [ "$selftest" = 1 ]; then
   wait "$other"
   TMPDIR="$lt/shared" left_after "$lt/made.txt" "$lt/clean" >/dev/null ||
     { echo "selftest: another ended process's file in the shared folder was reported"; bad=1; }
-  # every test program a step of the gate runs is built by the build step, also when --targets names none
-  # (a program left out ran as an earlier tree built it, and its step judged that tree)
-  for run in "${TMP_LEAK_RUNS[@]}" "ideil-gui-test (stub-units, stub-suite)"; do
-    case " $(gate_targets "") " in *" ${run%% *} "*) ;;
-      *) echo "selftest: the gate runs ${run%% *} and a gate without --targets does not build it"; bad=1 ;; esac
+  # every test program a step of the gate runs from .lake/build/bin (read from the gate's own main path, and the runs
+  # of tmp-leak) is built by a gate without --targets: a program of the build step's (gate_targets), of the reach
+  # step's (REACH_TARGETS) or one a step builds itself (`lake" build <program>`); a program left out runs as an
+  # earlier tree built it, and its step judges that tree
+  main_text="$(awk '/^\[ -n "\$id" \]/ { m = 1 } m' "$0" | grep -v '^[[:space:]]*#')"
+  built=" $(echo $(gate_targets "") $REACH_TARGETS $(echo "$main_text" | grep -oE 'bin/lake" build [a-z0-9 -]+' | sed 's/.*build //')) "
+  [ "$(echo "$main_text" | grep -c '\.lake/build/bin/ideil-gui-test')" -ge 1 ] ||
+    { echo "selftest: the programs of the gate's main path were not read"; bad=1; }
+  for p in $(echo "$main_text" | grep -oE '\.lake/build/bin/[a-z0-9-]+' | sed 's|.*/||') "${TMP_LEAK_RUNS[@]%% *}"; do
+    case "$built" in *" $p "*) ;; *) echo "selftest: the gate runs $p and a gate without --targets does not build it"; bad=1 ;; esac
   done
   # a program Lake would build again is named, a built one is not (a stand-in for lake that refuses ideil-test)
   lake="$logs/lake"; printf '%s\n' '#!/usr/bin/env bash' '[ "$3" = ideil-test ] && exit 3; exit 0' >"$lake"; chmod +x "$lake"
   [ "$(stale_programs ideil-gui-test ideil-test)" = ideil-test ] ||
     { echo "selftest: the programs Lake would build again are not named exactly: $(stale_programs ideil-gui-test ideil-test)"; bad=1; }
+  # the main path itself, in a copy of this script in a scratch tree whose scripts/env.sh names a stand-in toolchain
+  # (its lake answers `build --no-build <program>` with 3 for the programs in GATE_STALE, `all` for every one) and
+  # stops the gate at its first step (`step: <name> <command>`): the build step builds gate_targets' programs;
+  # with --no-build, every program of the build's list that Lake would build again is named and the gate exits 2
+  # before any step, and a gate whose programs are built starts its first step
+  tree="$logs/tree"
+  mkdir -p "$tree/scripts" "$tree/tc/bin" && cp "$0" "$tree/scripts/gate.sh"
+  printf '%s\n' "export IDEIL_SUITE_TOOLCHAIN_DIR='$tree/tc'" 'step() { echo "step: $*"; exit 0; }' >"$tree/scripts/env.sh"
+  printf '%s\n' '#!/usr/bin/env bash' '[ "$2" = --no-build ] || exit 0' '[ "${GATE_STALE:-}" = all ] && exit 3' \
+    'case " ${GATE_STALE:-} " in *" $3 "*) exit 3 ;; esac; exit 0' >"$tree/tc/bin/lake"
+  chmod +x "$tree/tc/bin/lake"
+  entry() {  # entry <name> <argument>...: the copy's output (exit status kept); its log folder removed
+    local i="${logs##*/}-$1" s; shift
+    bash "$tree/scripts/gate.sh" --id "$i" "$@" 2>&1; s=$?
+    rm -rf "/tmp/$i-gate"; return "$s"
+  }
+  refused() { sed -n 's/^gate: --no-build, and Lake would build these programs again: \([^;]*\);.*/\1/p'; }
+  for t in "" "ideil-engine-test ideil-fuzz"; do
+    out="$(entry build --targets "$t")"
+    want="step: build $tree/tc/bin/lake build --wfail $(echo $(gate_targets "$t"))"
+    [ "$(echo "$out" | grep '^step: ')" = "$want" ] ||
+      { echo "selftest: the build step of a gate with --targets '$t' is not: $want ($out)"; bad=1; }
+    out="$(GATE_STALE=all entry stale --no-build --targets "$t")"; st=$?
+    [ "$st" = 2 ] && [ "$(echo "$out" | refused)" = "$(echo $(gate_targets "$t"))" ] && ! echo "$out" | grep -q '^step: ' ||
+      { echo "selftest: --no-build with --targets '$t' and every program stale did not refuse naming each: $out"; bad=1; }
+  done
+  out="$(GATE_STALE=ideil-fuzz entry one --no-build --targets "ideil-engine-test ideil-fuzz")"; st=$?
+  [ "$st" = 2 ] && [ "$(echo "$out" | refused)" = ideil-fuzz ] ||
+    { echo "selftest: --no-build did not name exactly the one stale program of --targets: $out"; bad=1; }
+  out="$(GATE_STALE= entry fresh --no-build)"; st=$?
+  [ "$st" = 0 ] && [ "$(echo "$out" | grep '^step: ' | cut -d' ' -f2)" = stub-units ] ||
+    { echo "selftest: --no-build with every program built did not start its first step: $out"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # an id names a folder under /tmp: one that could reach another folder, or a hidden or overlong name, is refused
