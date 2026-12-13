@@ -87,9 +87,9 @@ quoted fields that end and hold only the audit's escapes. A line of another form
 skipped. A tag counts only at the start of a line and a name only inside its quotation marks, so the text
 of a statement or of a name cannot stand for a line. A figure's or a theorem's name must be a plain Lean
 name (letters, digits, `_`, `.`, `'`); a name that the audit writes with an escape fails the comparison.
-No pattern that reads this text repeats a repeated part, so the time grows with the length and no faster
-(a first draft of the quoted-field pattern did not have this property; the plant "a quoted field that does
-not end" found it).
+The numbers of the summary have no leading zero. No pattern that reads this text repeats a repeated part,
+so the time to read it grows with its length and no faster; the plant "a quoted field that does not end"
+holds that for the quoted fields.
 
 **The audit ran** only when all of this holds (else status 3, "the audit did not run"):
 
@@ -98,9 +98,10 @@ not end" found it).
 - the last line, and no other, is a summary; each of its counts is the number of lines of that tag above
   it, `subset` and `self-check` say whether a line `not audited` and a line `self-check` are there, and
   its exit code is the one that its counts give and the program's exit status;
-- there is no line `refused` (exit code 2), one line `confined`, one line `probes` (what the sandbox
-  denied when the confined process tried it) and no line `unconfined`, no line `trusted`; the run is a self-check (`--self-check`: the PILean is the one that the commit pins, and the
-  kept output must say so in PILean's words);
+- there is no line `refused` (exit code 2); there is one line `confined`, one line `probes` (what the
+  sandbox denied when the confined process tried it) and no line `unconfined`; there is no line `trusted`,
+  no line `trusted libraries` and no line `nothing established`; the run is a self-check (`--self-check`:
+  the PILean is the one that the commit pins, and the kept output must say so in PILean's words);
 - the audit classified a figure; every line `figure` has a standing of the list `linked`, `partial`,
   `conditional`, `illustration` (another word fails: a later PILean's new standing is added to the list
   with the pin move), no trusted library, and theorems exactly when its standing rests on one; no figure
@@ -119,33 +120,94 @@ not end" found it).
   the same standing; the figures with a theorem are those of `manual/figure-statements.txt`, each with the
   same theorems (the record's hashes of statements are not read: the audit prints no hash);
 - (b) the site's manifest of figures (`-verso-data/pilean-figures/manifest.json`): the same figures, each
-  with the same standing and the same theorems;
-- (c) the figure blocks on the pages (`<figure class="pilean-figure …">`, to the next `</figure>`): the
-  figure that a block's Source item names has a line `ok`, and a block with the key of a theorem
-  (`class="pilean-source-key pilean-source-<label>"`) has that figure's standing as its label and, after
-  the key, the name of one of that figure's theorems; every block
-  of the chapter Figures of Proved Statements is `linked`, no figure has two blocks there, the chapter has
-  a block, and its sentence "All N pictures of this chapter" gives the number of its blocks;
-- (d) each figure's own page: `Figures/<figure>/index.html` has one element with `data-pilean-page`, whose
-  `data-pilean-standing` and `data-pilean-theorems` are the standing and the theorems of the audit's line
-  `figure`; every figure of the audit has that page, and no other page has such an element.
+  with the same standing and the same theorems. No object of the manifest has a key twice: PILean's reader
+  keeps the first value of a key and Python's the last, so a manifest with two standings for one entry
+  would be two manifests;
+- (c) the figure blocks on the pages: the figure that a block names has a line `ok`; a block with a theorem
+  item has that figure's standing as its label and names one of that figure's theorems; every block of the
+  chapter Figures of Proved Statements is `linked`, no figure has two blocks there, the chapter has a
+  block, and it has one sentence "All N pictures of this chapter", whose N is the number of its figures;
+- (d) each figure's own page `Figures/<figure>/index.html`: its element's `data-pilean-standing` and
+  `data-pilean-theorems`, and the standing and the theorems that its section Standing shows in words, are
+  those of the audit's line `figure`; every figure of the audit has that page, and no other page has such
+  an element or such a section;
+- (e) the list of figures (the page Figures): every entry shows, for its figure, the audit's standing and
+  theorems.
 
-A record that is missing, empty or of another form, a manifest that is missing, lists no file or records
-two standings for one figure, a page that is not UTF-8, and a site that is not a tree of regular files and
-folders with plain names (a symbolic link) end with status 3 and "the audit's result could not be
-compared". Nothing is vacuous: zero figures, on any side, is a failure.
+A figure need not have a block on a page or an entry of the list: the renderer gives every figure its own
+page, and a page shows a figure only where an author puts it. So a figure that no page shows passes.
 
-**The pages are hostile HTML.** The comparison reads the forms that PILean's renderer writes. To close the
-near forms, it reads every file whose name ends in `.html`, `.htm` or `.xhtml` (not only `index.html`), and
-a page may hold the class of a label (`pilean-source-linked`, `-partial`, `-conditional`, `-unchecked`) or
-an attribute of a figure's own page only inside those forms: in any letter case, also when written with
-character references, and not after `.` or `[` (a selector of a style sheet). So a label with other
-quotation marks, in capitals, with `&#108;` for a letter, outside a block, or in a block of another form
-fails. **The limit:** a page that shows a label without these class names (its own style, a picture of
-text, a script that builds the element when the page is opened, a file of another type that a page loads)
-is not found. `tests/build/release_figures.sh` has that case as one that passes, so the limit is stated by
-a test and not only here. The other side of the rule: a page whose text names one of these class names
-(a chapter that describes the renderer) fails the comparison; the manual has no such page.
+A record that is missing, empty or of another form, or that is a symbolic link or a FIFO (the files are
+opened without following a link and without waiting); a manifest that is missing, lists no file or records
+two standings for one figure; a page that is not UTF-8; a file of the site longer than 32 MiB; more than
+100,000 forms; and a site that is not a tree of regular files and folders with plain names end with
+status 3 and "the audit's result could not be compared". Nothing is vacuous: zero figures, on any side, is
+a failure.
+
+**The pages are hostile HTML, and the comparison reads exact forms.** PILean's renderer shows a figure's
+label in three places, each in one form: the source line of a figure block, a figure's own page, and an
+entry of the list of figures. The comparison finds each form by its first text and then requires it whole,
+character for character, with the values that the audit gives:
+
+- *A figure block.* The opening tag `<figure [id="…"] class="pilean-figure[ pilean-figure-has-dark]"
+  data-lean-decl="NAME">`; then a free part (the picture and the caption's text); then the source line,
+  from `<span class="pilean-figure-source">` to `</figcaption></figure>`: one Source item whose name is
+  the tag's `NAME`, the fingerprint, at most one theorem item whose key has the label's class and the
+  label's words as PILean defines them (`PILean.Trust.linkedLabel` and the others), and the link to the
+  figure's own page. In the free part every `<` starts a plain tag (small letters, attributes in double
+  quotation marks) of the elements `div`, `img`, `figcaption`, `span`, `p`, `code`, `a`, `em`, `strong`,
+  `i`, `b`, `sub`, `sup`, `br`, `kbd`, `q`, without the attributes `hidden`, `style`, `srcdoc` and without
+  an event handler. So a block holds no comment, no second Source item, no other figure and no end of one
+  in another spelling, no frame of another document, and no element that hides or folds what follows.
+- *A figure's own page.* The element `<div class="pilean-figure-page…" data-pilean-page="NAME"
+  data-pilean-standing="…" data-pilean-theorems[="…"] id="pilean-page-NAME">` and one section `<section
+  class="pilean-page-standing pilean-standing-…" id="pilean-page-NAME-standing">` with the words "Claimed
+  by the build:", the label's words and the theorems; the section shows what the attributes say.
+- *An entry of the list of figures*, `<dl class="pilean-index-facts">` to `</dl>`: the Source name, the
+  fingerprint, the files, the standing in the same words, the link to the figure's own page.
+
+Everything else is refused where it could show a label with the renderer's look:
+
+- The class of a label (`pilean-source-linked`, `-partial`, `-conditional`, `-unchecked`), the classes of a
+  source line (`pilean-figure-source`, `pilean-source-key`), the class of a visible standing
+  (`pilean-standing-linked` and the others) and an attribute of an own page (`data-pilean-page`,
+  `-standing`, `-theorems`) may stand only inside those forms: in any letter case, also when written with
+  character references, also with references to references (they are read up to three times), and not
+  after `.` or `[` (a selector of a style sheet).
+- The rule holds for every file of the site, whatever its name: a page is a file whose name ends in
+  `.html`, `.htm` or `.xhtml` in any letter case; any other file (`.svg`, `.xml`, `.txt`, a script, a data
+  file) may hold none of these tokens, read as bytes and again without its NUL bytes (text in two-byte
+  characters).
+- A `figure` tag that names a class of the renderer and does not open a whole block; the attribute
+  `srcdoc` anywhere on a page; a NUL character on a page; a numeric character reference of more than 8
+  digits; a comment, other than the release's two identity markers, on a page that has one of the forms.
+
+So the cases that a review found pass no more: a hidden or commented first Source item, a block whose
+opening tag stands in a comment, an end tag in capitals, a document inside the page with a doubly written
+class, a tag that names another figure than the Source item, a label in a file that is not a page; and the
+same for the visible standing of an own page and of the list. The other side of the rule: a page whose
+text names one of these classes (a chapter that describes the renderer), a caption with another element
+than those above, and a figure block of another form of the renderer (an animation, an explorer) fail the
+comparison; the manual has none of them, and a form that the manual comes to use is added here.
+
+**The limit that remains.** The comparison reads markup. It does not evaluate the style sheets and the
+scripts of the site, and phase A writes those too. So a hostile phase A can still change what a reader
+sees: a style sheet can hide a name, show other text or give any element the look of a label; a script can
+build or change elements when the page is opened; a page can draw a label without the renderer's class
+names (plain text, its own classes, a picture of text); a page can load a document from a `data:` address
+or from a compressed or encoded file. None of these is found. What the comparison holds is this: every
+place where a page uses the renderer's own markup for a label, in any file of the site, says what the
+audit gives. `tests/build/release_figures.sh` has the case that passes (a label drawn without the class
+names, with a style sheet that hides a name), so the limit is stated by a test and not only here; and the
+third line of a pass says it in every log.
+
+**Time and memory.** Every file is read once, at most 32 MiB of it. Each form is tried only where its first
+text stands, the patterns have bounded parts and no repeated part inside a repeated part, the search for a
+block's opening tag starts after the block before it, the figures of the chapter are kept in a set, and of
+the chapter's text only the sentence is kept. At most 200 problems and 100,000 forms are kept. So the time
+grows with the size of the site and no faster; the self-test has pages that a reader without these
+properties does not finish (400,000 starts of an own page's element, a reference of 8,000,000 digits,
+400,000 figures in the chapter).
 
 **The exact words.** Every line starts with `figures: `. No line says "proved", "verified" or "checked" of
 a figure (`docs/proved/VOCABULARY.md`: a mark says what was looked at, by what, and nothing more); the
@@ -153,19 +215,29 @@ tests refuse those words in every line of every case, but in the chapter's name.
 is quoted keeps PILean's words.
 
 Status 0, three lines; the third is printed on every pass, and the numbers are counted from the audit's
-lines:
+lines and from the forms found:
 
 ```
-figures: 25 figures: 7 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 18 illustrations, which have no theorem
-figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, its theorems those of manual/figure-statements.txt <SHA-256>, and both those of the site's manifest of figures and of the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages)
-figures: not looked at: the pictures, the statements as the pages print them, PILean's rules. A crafted compiled file of phase A can make the audit print a false line
+figures: by the audit's lines: 25 figures: 7 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 18 illustrations, which have no theorem
+figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names
+figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; and what a page shows otherwise than by the renderer's markup (the style sheets and the scripts of the site, which phase A writes, and a label drawn without the renderer's class names). A crafted compiled file of phase A can make the audit print a false line
 ```
 
-Status 1, each problem on its own line (at most 40), then the count of figures:
+The first line says whose statement it is (the audit's lines). The second gives no digest of
+`manual/figure-statements.txt`: only its theorem names are compared, and a digest beside the word would
+suggest that its hashes were.
+
+Status 1, each problem on its own line (at most 40), then what failed: the number of figures, and apart
+from it the number of problems that name no figure (a chapter's sentence, a form that is not whole):
 
 ```
 figures: FAIL: "IdeilManual.Figures.Proofs.wheelFigure": the page Figures-of-Proved-Statements/The-Mouse-Wheel shows linked; the audit gives no ok line (not established: …)
 figures: the audit does not give 1 figure the label that this build shows
+```
+
+```
+figures: FAIL: the chapter Figures of Proved Statements shows 7 figures and says "All eight pictures of this chapter"
+figures: the pages or the records have 1 problem; this build does not show what the audit gives
 ```
 
 Status 3, the reason, then one of two last lines:
@@ -206,26 +278,42 @@ holds in memory (`sealed-build.sh verify`) and has made `TAKEN` with `release-da
   tree of the take's form that holds only `left-out.txt`, `other-lean.txt` and folders `f<i>/lib/lean` of
   compiled files. Every compiled file whose module the sealed build did not compile goes to
   `DEST/a<i>/lib/lean`. A file whose module the sealed build compiled is not used; the command counts
-  these, and how many differ in bytes from the sealed file. Refused: a file that is not a compiled file,
-  a folder of another name, a module under `Init`, `Std`, `Lean`, `Lake` or `PILean` (the libraries that
-  the audit reads from its own folders), a module in two of phase A's folders.
+  these, and how many differ in bytes from the sealed file. Refused: a file that is not a compiled file; a
+  folder of another name; a module under a root of the libraries that the audit reads from its own folders,
+  in any letter case (the top modules of the pinned toolchain's `lib/lean`: `Init`, `Std`, `Lean`, `Lake`,
+  `LakeMain`, `Leanc`, `LeanChecker`, `LeanExport`, `LeanIR`; and `PILean`, `PILeanTest`; the build test
+  compares the list with `scripts/toolchain-pins.txt`); a module or a root whose name differs only in
+  letter case from one of the sealed build (on the file system of a release the two are one name); a
+  module in two of phase A's folders.
+- **A module of phase A under a root that the sealed build also has** (`Ideil/…`, `IdeilGui/…`,
+  `IdeilProofs/…`), which the sealed build did not compile, is copied, counted apart and named (a line
+  `under-sealed-root MODULE`). It is not refused, because an honest phase A has such modules: the product's
+  sealed build compiles what the shipped programs import, and phase A's root folder also holds modules of
+  the tests and of the test programs (in the probe below, five: one module under `Ideil.UI` and four of
+  the GUI program's test build). The line does not call them the manual's,
+  and a reader of the log sees each name; a figure's theorem that rested on one would rest on a file of
+  phase A.
 - **Limits:** the take's (100,000 files, 4 GiB) for the folders together. No file from the sealed build,
-  or none from phase A, is a refusal.
+  or none from phase A, is a refusal. A `SEAL` that is not a regular file, a manifest with an entry of
+  another form, and an existing `DEST` or `DEST-MANIFEST` are refused before a folder is made.
 
-So IDEiL's own library and the proofs package, which the figures' theorems are about, are the files that
-the shipped programs were built from; only the manual's modules and the packages that only the manual uses
-come from phase A. The command writes `DEST-MANIFEST` in the take's form (so `release-data.py check DEST
-DEST-MANIFEST` compares the folders again later), one line of counts, and a line `lib <folder>` for each
-folder that the audit is given, the sealed build's first:
+So every module that the sealed build compiled is read from the sealed build: IDEiL's own library and the
+proofs package, which the figures' theorems are about, are the files that the shipped programs were built
+from. From phase A come the manual's modules, the packages that only the manual uses, and the modules
+under the sealed build's roots that the sealed build did not compile, which the command names. The command
+writes `DEST-MANIFEST` in the take's form (so `release-data.py check DEST DEST-MANIFEST` compares the
+folders again later), one line of counts, the lines `left-out` and `under-sealed-root`, and a line `lib
+<folder>` for each folder that the audit is given, the sealed build's first:
 
 ```
-figures: the folders for the audit: <n> compiled files, <b> bytes: <n1> of the sealed build (IDEiL's library, the proofs package and their packages), <n2> of phase A (the manual and its packages; manifest <SHA-256>); not used: <u> of phase A's files, which the sealed build also made, <d> of them with other bytes
+figures: the folders for the audit: <n> compiled files, <b> bytes: <n1> of the sealed build (IDEiL's library, the proofs package and their packages), <n2> of phase A (manifest <SHA-256>): <m> of the manual and its packages, and <e> of modules under a root of the sealed build that the sealed build did not compile; not used: <u> of phase A's files, which the sealed build also made, <d> of them with other bytes
 ```
 
 Measured once, on a sealed build of this tree (`bash scripts/proofs-check.sh --keep`) and, standing in for
 phase A's copies, the copies that `figure-audit.sh folders` makes of a developer's build folders (so the
 root's folder also holds the test modules; no phase A ran): 2,350 compiled files, 2,243,927,472 bytes, 587
-of the sealed build and 1,763 of the copies; 583 files of the copies not used, 1 of them with other bytes
+of the sealed build and 1,763 of the copies (5 of them modules under the sealed build's roots, named
+above); 583 files of the copies not used, 1 of them with other bytes
 than the sealed file (`ProofsCheck.olean`, the root module of the proofs check's program, which no figure
 imports); 8.4 s. The pinned audit, built in the checkout's package folder and not in the sealed directory,
 accepted those folders (`figures=25 ok=25 established=7 … self-check=yes exit=0`), and its lines `figure`,
@@ -322,14 +410,14 @@ with the same case in `figures_selftest`); the others are plants of the build st
 | 2 | A malformed compiled file | the audit refuses a cut file and a file of another Lean, and its first process refuses after a crash of the confined one (measured at the pin); `figures` takes a refusal as "did not run". A file crafted to take control without a crash is not refused: the condition of the claim | built: `figures-refused`. Not built: the plants on real compiled files |
 | 3 | A swapped audit program | the sealed directory, `SEAL`, the program's own check of its sources, the pinned identity | built: `figures-identity` (an output with another identity). Not built: the rest |
 | 4 | Lakefile tricks in the sealed tree | pinned lakefiles; the link inputs | not built |
-| 5 | Links and odd paths among the taken files | the take refuses them; `audit-libs` walks the take again with the same rules and against its manifest, and opens the sealed files without following a link | built: `figures-libs-link`, `figures-libs-hardlink`, `figures-libs-changed`, `figures-libs-added`, `figures-libs-name`, `figures-libs-folder`, `figures-libs-base`, `figures-libs-audit-own`, `figures-libs-two-folders`, `figures-libs-sealed-link`, `figures-libs-sealed-hardlink`, `figures-libs-sealed-folder-link`, `figures-libs-sealed-changed`; `figures-site-link` for the site |
+| 5 | Links and odd paths among the taken files | the take refuses them; `audit-libs` walks the take again with the same rules and against its manifest, and opens the sealed files without following a link | built: `figures-libs-link`, `figures-libs-hardlink`, `figures-libs-changed`, `figures-libs-added`, `figures-libs-name`, `figures-libs-folder`, `figures-libs-base`, `figures-libs-audit-own`, `figures-libs-two-folders`, `figures-libs-sealed-link`, `figures-libs-sealed-hardlink`, `figures-libs-sealed-folder-link`, `figures-libs-sealed-changed`; `figures-site-link` for the site; `figures-libs-base-…`, `figures-libs-case-root`, `figures-libs-case-module`, `figures-libs-manifest-entry`, `figures-libs-seal-link`, `figures-libs-src-link`, `figures-libs-manifest-exists`; `figures-output-link`, `figures-record-link`, `figures-record-fifo` for the inputs of `figures` |
 | 6 | The audit's record written by phase A | the comparison reads the record of the release checkout, which phase A cannot write | not built (the caller passes the path) |
 | 7 | Environment variables | `env -i` for the run; `release-data.py` reads no variable | built: `figures-stderr` (a loader that cannot start prints to the standard error), `figures-exit-signal`. Not built: the run's environment |
-| 8 | Resource exhaustion | the take's limits, the audit's own bounds; `figures` reads at most 64 MiB of output, 32 MiB a page and 16 MiB a record, in time that grows with the length | built: the limits of `audit-libs` (self-test). Not built: the run's bound |
+| 8 | Resource exhaustion | the take's limits, the audit's own bounds; `figures` reads at most 64 MiB of output, 32 MiB a file of the site and 16 MiB a record, keeps at most 200 problems and 100,000 forms, and reads in time that grows with the length ("Time and memory") | built: the limits of `audit-libs` and of the site, and the long pages (self-test). Not built: the run's bound |
 | 9 | Stale records and stale results | a record that differs from the audit's lines stops the release | built: `figures-record-label`, `figures-record-missing`, `figures-record-extra`, `figures-record-twice`, `figures-record-empty`, `figures-record-none`, `figures-statements-theorem`, `figures-statements-missing`. Not built: the kept output's digest |
 | 10 | A manifest that names fewer modules, so figures are not audited | the manifest's entries then have no figure in the build: `not registered`, exit 1; a page that shows a figure without an `ok` line fails | built: `figures-fewer-modules`, `figures-page-unknown`, `figures-manifest-extra`, `figures-manifest-standing`, `figures-manifest-empty`, `figures-manifest-none` |
 | 11 | The manual built with another PILean than the audit | the two manifests must pin one revision | not built; `figures-other-layout` holds the part that an output shows |
-| 12 | A forged label on a page | a label in a figure block or on a figure's own page that the audit does not give fails; so does a label of the renderer's class in another form. A label shown without those classes is not found | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-theorem`, `figures-page-own`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-other-file`; the limit: the case "a label drawn without the renderer's classes passes" |
+| 12 | A forged label on a page | a label of the renderer's markup that the audit does not give fails, in a figure block, on a figure's own page (its attributes and its visible section) and in the list of figures; each of these forms is required whole, and the renderer's classes and attributes of a label are refused in any other place of any file of the site. Not found: what a style sheet or a script of the site makes a reader see, and a label drawn without the renderer's class names ("The limit that remains") | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-unknown`, `figures-page-theorem`, `figures-page-tag-name`, `figures-page-label-words`, `figures-page-hidden-source`, `figures-page-comment-source`, `figures-page-hidden-name`, `figures-page-comment`, `figures-page-end-tag`, `figures-page-hidden`, `figures-page-style`, `figures-page-frame`, `figures-page-nested`, `figures-page-open-tag-in-comment`, `figures-page-srcdoc`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-capitals`, `figures-page-not-a-block`, `figures-page-note`, `figures-page-named-…`, `figures-file-…`, `figures-file-wide`, `figures-page-own`, `figures-page-own-visible`, `figures-page-own-both`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-own-moved`, `figures-list-label`, `figures-list-words`; the limit: the case "a label drawn without the renderer's class names, and a style sheet that hides a name, pass" |
 | 13 | Text of the project that reads as a line of the audit | the audit quotes every such text; the comparison takes a tag only at the start of a line and a name only inside its quotation marks | built: `figures-quoted-name`, the case "a quoted field that holds the text of an ok line", `figures-unknown-line`, `figures-bytes-after`, `figures-ok-twice` |
 | 14 | A process of phase A that outlives it | the sandbox, the exit check, the final verification | exists (`rl_left_processes`) |
 
@@ -365,16 +453,18 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 122 cases on an honest
-   output, records, manifest and site that the self-test writes, one changed copy for each rule of
-   `figures` and `audit-libs`, each with its status and words; the limits of `audit-libs` with lowered
-   values. It runs in `bash scripts/release-build.sh --selftest`, with the tool check of the script.
-2. `bash tests/build/release_figures.sh`: 85 cases through the command line as a release runs it, on the
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 218 cases on an honest
+   output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
+   each rule of `figures` and `audit-libs`, each with its status and words; the limits with lowered values;
+   the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool
+   check of the script.
+2. `bash tests/build/release_figures.sh`: 141 cases through the command line as a release runs it, on the
    tracked fixture: the pinned state, the one value, the honest fixture's three lines, each plant's status
-   and exact line, the stated limit of the page comparison, `audit-libs` on stand-in folders. It runs in
-   the gate's self-tests and in `qa.sh`'s `sealed-rules` stage.
-3. A mutation check of the comparison, when it was written: 96 changes that each remove or weaken one rule
-   of `figures` or `audit-libs`; each makes a case of 1 or 2 fail.
+   and exact line, the stated limit of the page comparison, `audit-libs` on stand-in folders, the roots of
+   the toolchain against `scripts/toolchain-pins.txt`. It runs in the gate's self-tests and in `qa.sh`'s
+   `sealed-rules` stage.
+3. A mutation check of the two commands: 162 changes that each remove or weaken one rule; each makes a
+   case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
 
 Not tested here, because the build step is not built: the audit program built in a sealed directory, a run
 of the audit by the release, the files of a sandboxed phase A mixed with a sealed build's (the one probe
@@ -411,8 +501,9 @@ At the pin, one machine (M2 Ultra) with other work running.
 ## Known limits
 
 1. The condition of the claim: a crafted compiled file of phase A can make the audit print a false line.
-2. Pages are compared in the forms that PILean's renderer writes; a page built to show a label without the
-   renderer's class names is not found.
+2. The pages are compared as markup, in the renderer's exact forms. What a style sheet or a script of the
+   site makes a reader see is not looked at, and phase A writes both; a label drawn without the renderer's
+   class names is not found ("The limit that remains").
 3. The pictures and the printed statements are not compared with anything.
 4. PILean's rules of classification are code that is read, not shown by a theorem; a release takes them as
    given.
@@ -424,3 +515,10 @@ At the pin, one machine (M2 Ultra) with other work running.
    line (`PILean/Trust/Audit.lean`, read at the pin); the manual has no such figure, so this was not run
    against the real audit.
 8. `audit-libs` trusts `SEAL` as given: its caller verifies `SEAL`'s digest first.
+9. The forms of the pages and the words of the labels are those of the pinned PILean's renderer and of the
+   manual's link to a source place. The manual has figures with the labels `linked` and none only, so the
+   forms of a `partial` or `conditional` figure, of a figure with several theorems, and of an animated
+   figure were read in the renderer's source or not at all, and were not run against a real page; a form
+   that does not match fails the comparison.
+10. A module of phase A under a root of the sealed build that the sealed build did not compile is read from
+    phase A. `audit-libs` names each one; nothing compares a figure's dependencies with that list.

@@ -75,19 +75,25 @@ position or a path join without a containment check.
   TAKEN, the take of phase A's copies, which must be exactly what TAKEN-MANIFEST lists
   (`audit_libs` states every refusal). It writes DEST-MANIFEST (take's form, so `check` compares
   DEST with it later) and prints one line of counts, a line `left-out MODULE` for each module
-  that two sealed folders hold with different files, and a line `lib FOLDER` for each folder of
-  DEST that the audit is given.
+  that two sealed folders hold with different files, a line `under-sealed-root MODULE` for each
+  module of phase A under a root of the sealed build that the sealed build did not compile, and
+  a line `lib FOLDER` for each folder of DEST that the audit is given.
 * `figures` compares the output AUDIT-OUT of that audit (its exit status N, its standard error
   FILE, the audit's identity ID as the sealed build records it) with the commit's records
-  (`manual/figure-audit.txt`, `manual/figure-statements.txt`), with the manifest of figures of
-  the site DIR and with DIR's pages (`figures`, `audit_read`, `figure_problems` state every
-  rule). The audit's output comes from a process that read phase A's files: it is read by the
-  audit's own grammar, and a line that is not of the grammar fails. Exit status 0: the audit ran
-  and every figure has the audit's label in the record, in the manifest and on the pages; the
-  lines say what was compared and what was not looked at. 1: a figure failed. 3: the audit did
-  not run to a result that the release takes, or the result could not be compared. While
-  `AUDIT_LAYOUT` is None (the audit of the pinned PILean names no layout of figure records, and
-  such an audit establishes nothing) the status is always 3: no output is an audit's result.
+  (`manual/figure-audit.txt`, and the theorem names of `manual/figure-statements.txt`), with the
+  manifest of figures of the site DIR and with DIR's files (`figures`, `audit_read`,
+  `figure_problems` and `page_figures` state every rule). The audit's output comes from a process
+  that read phase A's files: it is read by the audit's own grammar, and a line that is not of the
+  grammar fails. The pages are hostile too: the three forms in which PILean's renderer shows a
+  label are each required whole, and the renderer's classes and attributes of a label are refused
+  in any other place of any file. The style sheets and the scripts of the site are not read, so
+  what they make a reader see is not looked at; a pass says so. Exit status 0: the audit ran and
+  every figure has the audit's label in the record, in the manifest and in those forms; the
+  lines say what was compared and what was not looked at. 1: a figure failed, or a page or a
+  record has a problem. 3: the audit did not run to a result that the release takes, or the
+  result could not be compared. While `AUDIT_LAYOUT` is None (the audit of the pinned PILean
+  names no layout of figure records, and such an audit establishes nothing) the status is always
+  3: no output is an audit's result.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
   an absolute path or not on the trusted base's tool list (its `#tool <path>` lines), and on every
@@ -2226,31 +2232,74 @@ ESTABLISHED_LINE = re.compile(r'"(' + PLAIN + r')": the classification and the k
 KERNEL_LINE = re.compile("what " + NUMBER + " standings rest on was checked again from the base \\(" + NUMBER
                          + " modules of Lean, PILean and the trusted roots\\)\\Z")
 AXIOMS_LINE = re.compile(r'"(' + PLAIN + r')": (none|"' + PLAIN + r'"(?:, "' + PLAIN + r'")*)\Z')
-# The pages: the forms that PILean's renderer writes (a figure block with its Source item and the
-# key of its theorem; the element of a figure's own page), and the tokens of those forms, which a
-# page may hold nowhere else (`tokens` counts them in any letter case; a token after `.` or `[` is
-# a selector of a style sheet, not a class or an attribute).
+# The pages. PILean's renderer shows a figure's label in three places, each in one exact form: the
+# source line of a figure block (FIGURE_OPEN, FIGURE_TAIL), a figure's own page (the element
+# OWN_OPEN with its attributes, the section OWN_STANDING with the visible words), and an entry of
+# the list of figures (INDEX_ENTRY). The comparison requires each form whole, and refuses the tokens
+# of these forms anywhere else in any file of the site (LABEL_TOKEN, OWN_TOKEN, STANDING_TOKEN and,
+# for a source line and its keys, SOURCE_TOKEN, in any letter case; a token after `.` or `[` is a
+# selector of a style sheet, not a class or an attribute). The words of the labels are PILean's
+# (`PILean.Trust.linkedLabel` and the others); PLACE is the form of the manual's link to a
+# declaration's source. Every pattern has bounded parts and no repeated part inside a repeated
+# part, so the time to read a hostile page grows with its length and no faster.
 PROVED_CHAPTER = "Figures-of-Proved-Statements"
 FIGURE_PAGES = "Figures"
 PAGE_SUFFIXES = (".html", ".htm", ".xhtml")
-FIGURE_TAG = re.compile(r'<figure\b[^<>]*>')
-FIGURE_CLASS = re.compile(r'\bclass="pilean-figure(?: [^"]*)?"')
-BLOCK_SOURCE = re.compile(r'<span class="pilean-source-key">Source</span>(.*?)</span>', re.S)
-BLOCK_LABEL = re.compile(r'class="pilean-source-key pilean-source-([a-z]+)"')
-BLOCK_THEOREM = re.compile(r'class="pilean-source-key pilean-source-[a-z]+">[^<>]*</span>(.*?)</span>', re.S)
+PAGE_COMMENTS = ("<!--ideil-identity-->", "<!--/ideil-identity-->")
+MAX_PROBLEMS, MAX_FORMS, REFERENCE_ROUNDS = 200, 100_000, 3
+LABEL_TEXT = {"linked": "Linked theorem, an unconditional equation of the figure",
+              "partial": "Partial statement about the figure, linked by the author",
+              "conditional": "Theorem under hypotheses, linked by the author"}
+ILLUSTRATION_TEXT = "Illustration: no theorem is linked to it"
 LABEL_TOKEN = re.compile(r"pilean-source-(?:linked|partial|conditional|unchecked)(?![\w-])")
-OWN_PAGE = re.compile(r'<div\b[^<>]*\bdata-pilean-page="[^<>]*>')
 OWN_TOKEN = re.compile(r"data-pilean-(?:page|standing|theorems)(?![\w-])")
-OWN_ATTR = {"page": re.compile(r'\bdata-pilean-page="([^"]*)"'),
-            "standing": re.compile(r'\bdata-pilean-standing="([^"]*)"'),
-            "theorems": re.compile(r'\bdata-pilean-theorems(?:="([^"]*)")?(?=[ >])')}
+STANDING_TOKEN = re.compile(r"pilean-standing-(?:linked|partial|conditional|illustration)(?![\w-])")
+SOURCE_TOKEN = re.compile(r"pilean-(?:figure-source|source-key)(?![\w-])")
+FIGURE_START = re.compile(r"<figure(?![a-z0-9_-])[^<>]{0,2000}", re.I | re.A)
+LONG_REFERENCE = re.compile(r"&#[xX]?[0-9a-fA-F]{9}")
+PLAIN_CODE = r'<code class="pilean-decl">(' + PLAIN + r")</code>"
+SOURCE_PATH, LINE_NUMBER, DIGEST_HEX = r"[A-Za-z0-9_./-]{1,300}", r"[0-9]{1,7}", r"[0-9a-f]{64}"
+PLACE = (r'(?:<a class="ideil-src-app" href="ideil:source/' + SOURCE_PATH + ":" + LINE_NUMBER + ":" + LINE_NUMBER
+         + r'" title="Open the source in IDEiL \(read-only\)">' + SOURCE_PATH + ":" + LINE_NUMBER
+         + r'</a><span class="ideil-src-text" data-path="' + SOURCE_PATH + r'" data-line="' + LINE_NUMBER + r'">'
+         + SOURCE_PATH + ":" + LINE_NUMBER + "</span>)?")
+FINGERPRINT = r'<code class="pilean-fingerprint" title="' + DIGEST_HEX + r'">' + DIGEST_HEX + "</code>"
+PAGE_LINK = r'<a class="pilean-page-link" href="([^"<>]{1,700})">code, standing and provenance</a>'
+FIGURE_OPEN = re.compile(r'<figure(?: id="[A-Za-z0-9_.:-]{1,300}")? class="pilean-figure(?: pilean-figure-has-dark)?" '
+                         r'data-lean-decl="(' + PLAIN + r')">\Z')
+FIGURE_TAIL = re.compile(
+    r'<span class="pilean-figure-source"><span class="pilean-source-item"><span class="pilean-source-key">Source</span>'
+    + PLAIN_CODE + PLACE + r'</span><span class="pilean-source-item"><span class="pilean-source-key">Fingerprint</span>'
+    + FINGERPRINT + r'</span>(?:<span class="pilean-source-item"><span class="pilean-source-key pilean-source-'
+    r'([a-z]{1,20})">([^<>]{0,200})</span>' + PLAIN_CODE + PLACE + r'</span>)?<span class="pilean-source-item">'
+    r'<span class="pilean-source-key">Page</span>' + PAGE_LINK + "</span></span></figcaption></figure>")
+FREE_TAG = re.compile(r'</?([a-z][a-z0-9]{0,15})((?: [a-z][a-z0-9-]{0,40}(?:="[^"<>]{0,4000}")?){0,40}) ?/?>')
+FREE_ATTR = re.compile(r' ([a-z][a-z0-9-]{0,40})(?:="[^"<>]{0,4000}")?')
+FREE_TAGS = frozenset("div img figcaption span p code a em strong i b sub sup br kbd q".split())
+FREE_ATTRS = frozenset(("hidden", "style", "srcdoc"))
+OWN_OPEN = re.compile(r'<div class="pilean-figure-page(?: pilean-figure-has-dark)?" data-pilean-page="(' + PLAIN
+                      + r')" data-pilean-standing="([a-z]{1,40})" data-pilean-theorems(?:="(' + PLAIN + "(?: " + PLAIN
+                      + r'){0,63})")? id="pilean-page-(' + PLAIN + r')">')
+OWN_STANDING = re.compile(
+    r'<section class="pilean-page-standing pilean-standing-([a-z]{1,20})" id="pilean-page-(' + PLAIN + r')-standing">'
+    r'<h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words"><span class="pilean-standing-lead">'
+    r'Claimed by the build:</span> ([^<>]{1,200})((?:<code class="pilean-decl">' + PLAIN + r"</code>(?:, )?){0,64})</p>")
+INDEX_ENTRY = re.compile(
+    r'<dl class="pilean-index-facts"><dt>Source</dt><dd>' + PLAIN_CODE + PLACE + r"</dd><dt>Fingerprint</dt><dd>"
+    + FINGERPRINT + r'</dd><dt>Files</dt><dd class="pilean-index-files">(?:<a href="[^"<>]{1,700}" title="[^"<>]{0,200}">'
+    r'[^<>]{1,80}</a>){0,64}</dd><dt>Standing</dt><dd class="pilean-standing pilean-standing-([a-z]{1,20})">'
+    r'Claimed by the build: ([^<>]{1,200})((?:<span class="pilean-standing-theorem"><code class="pilean-decl">' + PLAIN
+    + r"</code>" + PLACE + r"</span>){0,64})</dd><dt>Page</dt><dd>" + PAGE_LINK + "</dd></dl>")
+CHAPTER_SENTENCE = re.compile(r"All ([a-z]{1,20}) pictures of this chapter")
 NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
                 "fifteen sixteen seventeen eighteen nineteen twenty").split()
-# The folders of the audit (`audit-libs`): the compiled files that the audit reads, the libraries
-# that it reads from its own folders (a module of phase A under one of these names is refused), and
-# the package whose build folder is the audit's own.
+# The folders of the audit (`audit-libs`): the compiled files that the audit reads; the roots of
+# the libraries that it reads from its own folders, in lower case (the top modules of the pinned
+# toolchain's `lib/lean`, which tests/build/release_figures.sh compares with
+# scripts/toolchain-pins.txt, and of PILean's build; a module of phase A under one of these names,
+# in any letter case, is refused); and the package whose build folder is the audit's own.
 COMPILED = (".olean.server", ".olean.private", ".olean", ".ir")
-BASE_ROOTS = frozenset(("Init", "Std", "Lean", "Lake", "PILean"))
+BASE_ROOTS = frozenset("init std lean lake lakemain leanc leanchecker leanexport leanir pilean pileantest".split())
 AUDIT_PACKAGE = "pilean"
 LIB = "lib/lean/"
 SEALED_LIBS = re.compile(r"(\.lake/build/|proofs/\.lake/build/|\.lake/packages/([A-Za-z0-9._-]+)/\.lake/build/)"
@@ -2268,10 +2317,11 @@ class NotCompared(Exception):
 
 
 def read_bounded(path, limit, what):
-    """The bytes of the regular file at path (its last part no link), at most limit; NotCompared
-    otherwise (what names the file in the message)."""
+    """The bytes of the regular file at path (its last part no link; opened without waiting, so a
+    FIFO does not hold the release), at most limit; NotCompared otherwise (what names the file in
+    the message)."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as e:
         raise NotCompared(f"{what} cannot be read ({e.strerror})") from None
     with os.fdopen(fd, "rb") as f:
@@ -2292,12 +2342,63 @@ def shown(names):
     return ", ".join(f'"{n}"' if PLAIN_NAME.match(n) else ascii(n[:200]) for n in list(names)[:8]) or "none"
 
 
-def tokens(text, pattern, lead):
-    """The number of places in text, read in lower case, where pattern (LABEL_TOKEN, OWN_TOKEN)
-    matches and the character before it is not a letter, a digit, `_`, `-` or lead."""
+def claim_tokens(text):
+    """The numbers of tokens in text, read in lower case, that claim a label: those of LABEL_TOKEN,
+    of OWN_TOKEN, of STANDING_TOKEN and of SOURCE_TOKEN. A token counts where the character before it is not a
+    letter, a digit, `_` or `-`, and not `.` (for OWN_TOKEN: `[`), which makes it a selector of a
+    style sheet."""
     low = text.lower()
-    return sum(1 for m in pattern.finditer(low)
-               if m.start() == 0 or not (low[m.start() - 1].isalnum() or low[m.start() - 1] in "_-" + lead))
+    return tuple(sum(1 for m in pattern.finditer(low)
+                     if m.start() == 0 or not (low[m.start() - 1].isalnum() or low[m.start() - 1] in "_-" + lead))
+                 for pattern, lead in ((LABEL_TOKEN, "."), (OWN_TOKEN, "["), (STANDING_TOKEN, "."), (SOURCE_TOKEN, ".")))
+
+
+def references_read(text):
+    """text with HTML's character references read until none is left that changes it (at most
+    REFERENCE_ROUNDS times, so a reference to a reference is read too); None when text holds a
+    numeric reference of more than 8 digits (no character has one; reading it costs time that grows
+    faster than its length) or still changes after the last round."""
+    if LONG_REFERENCE.search(text):
+        return None
+    for _ in range(REFERENCE_ROUNDS):
+        if "&" not in text:
+            return text
+        new = html.unescape(text)
+        if new == text:
+            return text
+        text = new
+    return None
+
+
+def free_part_fault(text):
+    """Why the part of a figure block between its opening tag and its source line is refused (None
+    when it is accepted): every `<` starts a tag of FREE_TAG's form whose name is one of FREE_TAGS
+    and whose attributes are none of FREE_ATTRS and no event handler. So it holds no comment, no
+    other figure and no end of one, no frame of another document, and no `hidden` or `style`."""
+    at = text.find("<")
+    while at >= 0:
+        m = FREE_TAG.match(text, at)
+        if not m:
+            return "markup that is not a plain tag: " + ascii(text[at:at + 30])
+        if m.group(1) not in FREE_TAGS:
+            return f"the element {m.group(1)}"
+        for name in FREE_ATTR.findall(m.group(2)):
+            if name in FREE_ATTRS or name.startswith("on"):
+                return f"the attribute {name}"
+        at = text.find("<", m.end())
+    return None
+
+
+def standing_words_fault(word, text, names, end):
+    """Why the visible words of a standing are not the renderer's for the standing word with the
+    theorems names (None when they are): for a standing with a theorem, its label of LABEL_TEXT
+    and `:`; for an illustration, ILLUSTRATION_TEXT (and end, the full stop of a figure's own
+    page) and no theorem."""
+    if word in LABEL_TEXT:
+        return None if names and text == LABEL_TEXT[word] + ": " else "not the label's words with its theorems"
+    if word == "illustration":
+        return None if not names and text == ILLUSTRATION_TEXT + end else "not the words of an illustration"
+    return f"the standing {word}, a word that the comparison does not know"
 
 
 def audit_body_ok(body):
@@ -2343,7 +2444,8 @@ def audit_read(lines, status, identity, layout):
     other, is the audit's first line with that identity and that layout; the last line, and no
     other, is a summary whose counts are those of the lines above it and whose exit code is the one
     its counts give and the program's status; the status is 0 or 1; the run is confined, with one
-    line `probes`, a self-check, takes no library as given and classified a figure; each `figure` line has a known
+    line `probes`, a self-check, takes no library as given (no line `trusted` or `trusted
+    libraries`), has no line `nothing established` and classified a figure; each `figure` line has a known
     standing, plain names, no trusted library, and theorems exactly when its standing rests on one;
     each `ok`, `established` and `axioms` line belongs to the figure above it; and, when the status
     is 0, every figure has its `ok` line, every figure with a theorem its `established` line,
@@ -2397,8 +2499,11 @@ def audit_read(lines, status, identity, layout):
     if m.group(n + 2) != "yes":
         raise NotRun("the audit's run is not a self-check (--self-check): the release runs the PILean that the "
                      "commit pins, and its output must say so")
-    if "trusted" in tags:
-        raise NotRun("the audit's run takes a library as given (a line trusted); the release gives it none")
+    if "trusted" in tags or "trusted libraries" in tags:
+        raise NotRun("the audit's run takes a library as given (a line trusted or trusted libraries); the release "
+                     "gives it none")
+    if "nothing established" in tags:
+        raise NotRun("the audit's output has a line nothing established")
     if counts["figures"] == 0:
         raise NotRun("the audit classified no figure")
     figures, ok, why, problems, established, axioms, cur = {}, {}, {}, [], set(), {}, None
@@ -2510,11 +2615,18 @@ def manifest_figures(data, what):
     """The site's manifest of figures (bytes data) as {figure: (standing, theorems)}: a JSON object
     whose `files` is a list of objects, each with the strings `decl`, `standing` and `module` (a
     plain module name) and, with a theorem, the list `theorems` of strings; the files of one figure
-    agree. NotCompared otherwise, with no file, or with more than MAX_MODULES modules."""
+    agree. No object has a key twice (PILean's reader keeps the first value and this one would
+    keep the last). NotCompared otherwise, with no file, or with more than MAX_MODULES modules."""
+    def once(pairs):
+        """An object's pairs as a dict; a key twice is refused (ValueError)."""
+        d = dict(pairs)
+        if len(d) != len(pairs):
+            raise ValueError("a key twice")
+        return d
     try:
-        doc = json.loads(data.decode("utf-8"))
+        doc = json.loads(data.decode("utf-8"), object_pairs_hook=once)
     except (UnicodeDecodeError, ValueError, RecursionError):
-        raise NotCompared(f"{what} is not JSON") from None
+        raise NotCompared(f"{what} is not JSON, or an object of it has a key twice") from None
     files = doc.get("files") if isinstance(doc, dict) else None
     if not isinstance(files, list) or not files:
         raise NotCompared(f"{what} lists no file")
@@ -2535,76 +2647,154 @@ def manifest_figures(data, what):
 
 
 def page_figures(site):
-    """What the pages of the site at site show, read in the forms that PILean's renderer writes.
-    The tree must have walk's form; a page is a file whose name ends with one of PAGE_SUFFIXES.
-    Returns (blocks, own, sentence, problems): blocks [(folder, name or None, label or None,
-    theorem or None)] for each figure block (FIGURE_TAG with FIGURE_CLASS, to the next `</figure>`:
-    the name from its Source item, the label from the key of its theorem, the theorem's name from
-    the text after that key), own {figure: (path, standing, theorems)} for each element of a
-    figure's own page (OWN_PAGE), sentence the number word of the chapter's "All N pictures of this chapter" (None
-    without it), problems [(name or None, text)]: a label or an attribute of these forms that
-    stands anywhere else on a page (LABEL_TOKEN, OWN_TOKEN, also after HTML's character references
-    are read), a block with two labels, an own page that is not Figures/<figure>/index.html or is
-    a second one of its figure. NotCompared when the tree or a page cannot be read."""
-    blocks, own, problems, text = [], {}, [], []
+    """What the files of the site at site show of the figures' labels, read in the exact forms
+    that PILean's renderer writes. The tree must have walk's form, and no file may be longer than
+    MAX_PAGE_BYTES. A page is a file whose name ends, in any letter case, with one of
+    PAGE_SUFFIXES; it must be UTF-8 without a NUL character.
+    Returns a dict: `blocks` [(folder, figure, label or None, theorem or None)], one for each figure
+    block; `own` {figure: (path, standing, theorems)}, one for each figure's own page; `index`
+    [(path, figure, standing, theorems)], one for each entry of a list of figures; `sentences`, the
+    number words of the chapter's sentences "All N pictures of this chapter"; `pages`, the number
+    of pages read; `problems` [(figure or None, text)].
+    The forms, each found by its first text and then required whole:
+    - a figure block: the opening tag FIGURE_OPEN, a free part that `free_part_fault` accepts, and
+      the source line FIGURE_TAIL to `</figure>`: one Source item whose name is the tag's
+      `data-lean-decl`, the fingerprint, at most one theorem item whose key has the label's class
+      and the label's words (LABEL_TEXT), and the link to the figure's own page;
+    - a figure's own page `Figures/<figure>/index.html`: one element OWN_OPEN and one section
+      OWN_STANDING, whose visible standing and theorems are those of the element's attributes;
+    - an entry of the list of figures, INDEX_ENTRY.
+    A problem is: a form that starts and is not whole; a `figure` tag that names a class of the
+    renderer and does not open a whole block; a token of a label, of a source line, of an own
+    page's attributes or of a visible standing (`claim_tokens`) anywhere else in a page, also when
+    it is written with character references (`references_read`); such a token in any file that is not a
+    page (read as bytes, also with its NUL bytes left out); the attribute name `srcdoc` on a page;
+    a comment, other than the release's identity markers, on a page that has one of the forms.
+    Problems beyond MAX_PROBLEMS are not kept. NotCompared when the tree or a file cannot be read,
+    or with more than MAX_FORMS forms."""
+    out = {"blocks": [], "own": {}, "index": [], "sentences": [], "pages": 0, "problems": []}
+    forms = [0]
+
+    def problem(name, text):
+        """Keep one problem, up to MAX_PROBLEMS."""
+        if len(out["problems"]) < MAX_PROBLEMS:
+            out["problems"].append((name, text))
+
+    def each(page, start, form, path):
+        """The matches of form at each place of page where the text start stands; a place where
+        the form is not whole is a problem."""
+        at = page.find(start)
+        while at >= 0:
+            m = form.match(page, at)
+            forms[0] += 1
+            if forms[0] > MAX_FORMS:
+                raise NotCompared(f"the site has more than {MAX_FORMS} figure blocks, own pages and list entries")
+            if m:
+                yield m
+            else:
+                problem(None, f"the page {path}: a form of the renderer that is not whole: {ascii(page[at:at + 60])}")
+            at = page.find(start, m.end() if m else at + 1)
+
+    def other_file(path, data):
+        """A file that is not a page: no token that claims a label, as bytes or without NUL bytes."""
+        for text in {data.decode("latin-1"), data.replace(b"\0", b"").decode("latin-1")}:
+            plain = references_read(text)
+            if plain is None or any(claim_tokens(text)) or (plain != text and any(claim_tokens(plain))):
+                problem(None, f"the file {path}: a class or an attribute of a figure's label in a file that is not "
+                        "a page, or character references that the comparison does not read")
+                return
 
     def visit(path, dfd, name, st):
-        """Read one page."""
-        if not name.lower().endswith(PAGE_SUFFIXES):
-            return
+        """Read one file of the site."""
         if st.st_size > MAX_PAGE_BYTES:
-            raise NotCompared(f"the page {path} is longer than {MAX_PAGE_BYTES} bytes")
+            raise NotCompared(f"the file {path} of the site is longer than {MAX_PAGE_BYTES} bytes")
+        data = read_file(dfd, name, st, path)
+        if not name.lower().endswith(PAGE_SUFFIXES):
+            return other_file(path, data)
         try:
-            page = read_file(dfd, name, st, path).decode("utf-8")
+            page = data.decode("utf-8")
         except UnicodeDecodeError:
             raise NotCompared(f"the page {path} is not UTF-8") from None
+        out["pages"] += 1
         folder = path.rsplit("/", 1)[0] if "/" in path else "."
-        labels, at = 0, 0
-        while True:
-            tag = FIGURE_TAG.search(page, at)
-            if tag and not FIGURE_CLASS.search(tag.group(0)):
-                at = tag.end()
-                continue
-            end = page.find("</figure>", tag.end()) if tag else -1
-            if end < 0:
-                break
-            block, at = page[tag.start():end], end
-            decl, theorem = [html.unescape(first.group(1)).strip() if first else "" for first in (
-                re.search(r">([^<>]+)<", item.group(1) + "<") if item else None
-                for item in (BLOCK_SOURCE.search(block), BLOCK_THEOREM.search(block)))]
-            keys = BLOCK_LABEL.findall(block)
-            labels += len(keys)
-            if len(keys) > 1 or tokens(block, LABEL_TOKEN, ".") != len(keys):
-                problems.append((None, f"the page {path}: a figure block with two labels, or a label in another form"))
-            blocks.append((folder, decl if PLAIN_NAME.match(decl) else None, keys[0] if keys else None,
-                           theorem if PLAIN_NAME.match(theorem) else None))
-        plain = html.unescape(page)
-        if tokens(page, LABEL_TOKEN, ".") != labels or tokens(plain, LABEL_TOKEN, ".") != labels:
-            problems.append((None, f"the page {path}: a label of a figure outside a figure block of the renderer's form"))
-        tags = OWN_PAGE.findall(page)
-        if tokens(page, OWN_TOKEN, "[") != 3 * len(tags) or tokens(plain, OWN_TOKEN, "[") != 3 * len(tags):
-            problems.append((None, f"the page {path}: an attribute of a figure's own page in another form"))
-        for tag in tags:
-            got = {k: r.findall(tag) for k, r in OWN_ATTR.items()}
-            if any(len(v) != 1 for v in got.values()) or not PLAIN_NAME.match(got["page"][0]):
-                problems.append((None, f"the page {path}: the element of a figure's own page is of another form"))
-                continue
-            decl = got["page"][0]
-            if path != f"{FIGURE_PAGES}/{decl}/index.html" or decl in own or len(tags) != 1:
-                problems.append((decl, f'"{decl}": the page {path} is a second own page of the figure, or not its '
-                                 f"page {FIGURE_PAGES}/{decl}/index.html"))
-                continue
-            own[decl] = (path, got["standing"][0], tuple(got["theorems"][0].split()))
+        plain = references_read(page)
+        if plain is None or "\0" in page:
+            return problem(None, f"the page {path}: a NUL character, or character references that the comparison "
+                           "does not read (more than 8 digits, or references to references)")
+        if "srcdoc" in page.lower() or "srcdoc" in plain.lower():
+            problem(None, f"the page {path}: the attribute srcdoc (a document inside the page)")
+        labels = owns = stands = 0
+        end, opened = 0, set()
+        for m in each(page, '<span class="pilean-figure-source">', FIGURE_TAIL, path):
+            source, label, text, theorem, link = m.groups()
+            start = page.rfind("<figure", end, m.start())
+            close = page.find(">", start, m.start()) if start >= 0 else -1
+            tag = FIGURE_OPEN.match(page[start:close + 1]) if close >= 0 else None
+            fault = "no opening tag of the renderer's form" if not tag else free_part_fault(page[close + 1:m.start()])
+            if not fault and tag.group(1) != source:
+                fault = f"the tag names {tag.group(1)} and the Source item {source}"
+            if not fault and label is not None and text != LABEL_TEXT.get(label):
+                fault = f"the label {label} with other words than the renderer's"
+            if not fault and not re.fullmatch(r"(?:\.\./){0,32}" + FIGURE_PAGES + "/" + re.escape(source)
+                                               + r"/(?:#[A-Za-z0-9_.-]{0,400})?", link):
+                fault = "a link to another page than the figure's own"
+            end = m.end()
+            opened.add(start)
+            labels += label is not None
+            if fault:
+                problem(source, f'"{source}": the page {path}: its figure block is not of the renderer\'s form: {fault}')
+            else:
+                out["blocks"].append((folder, source, label, theorem))
+        seen = []
+        for m in each(page, '<div class="pilean-figure-page', OWN_OPEN, path):
+            owns += 1
+            seen.append((m.group(1), m.group(2), tuple((m.group(3) or "").split()), m.group(4)))
+        sections = []
+        for m in each(page, '<section class="pilean-page-standing', OWN_STANDING, path):
+            stands += 1
+            names = tuple(re.findall(PLAIN_CODE, m.group(4)))
+            sections.append((m.group(2), m.group(1), names, standing_words_fault(m.group(1), m.group(3), names, ".")))
+        for figure, standing, theorems, ident in seen:
+            if path != f"{FIGURE_PAGES}/{figure}/index.html" or figure in out["own"] or len(seen) != 1 or ident != figure:
+                problem(figure, f'"{figure}": the page {path} is a second own page of the figure, or not its page '
+                        f"{FIGURE_PAGES}/{figure}/index.html")
+            elif len(sections) != 1 or sections[0][3] or sections[0][:3] != (figure, standing, theorems):
+                problem(figure, f'"{figure}": the page {path}: the standing that the page shows is not one section of '
+                        "the renderer's form with the standing and the theorems of the page's attributes")
+            else:
+                out["own"][figure] = (path, standing, theorems)
+        if sections and len(seen) != 1:
+            problem(None, f"the page {path}: a section of a figure's standing on a page that is not one figure's own")
+        for m in each(page, '<dl class="pilean-index-facts">', INDEX_ENTRY, path):
+            stands += 1
+            names = tuple(re.findall(PLAIN_CODE, m.group(4)))
+            fault = standing_words_fault(m.group(2), m.group(3), names, "")
+            if not fault and not re.fullmatch(r"(?:\.\./){0,32}" + FIGURE_PAGES + "/" + re.escape(m.group(1))
+                                               + r"/(?:#[A-Za-z0-9_.-]{0,400})?", m.group(5)):
+                fault = "a link to another page than the figure's own"
+            if fault:
+                problem(m.group(1), f'"{m.group(1)}": the page {path}: its entry of the list of figures is not of the '
+                        f"renderer's form: {fault}")
+            else:
+                out["index"].append((path, m.group(1), m.group(2), names))
+        want = (labels, 3 * owns, stands, 4 * len(opened) + labels)
+        if claim_tokens(page) != want or claim_tokens(plain) != want:
+            problem(None, f"the page {path}: a class or an attribute of a figure's label outside the renderer's forms")
+        if any("pilean" in m.group(0).lower() and m.start() not in opened for m in FIGURE_START.finditer(page)):
+            problem(None, f"the page {path}: a figure of the renderer's class that is not a block of the renderer's form")
+        if (opened or owns or stands) and page.count("<!--") != sum(page.count(c) for c in PAGE_COMMENTS):
+            problem(None, f"the page {path}: a comment on a page that shows a figure's label")
         if folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/"):
-            text.append(re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^<>]*>", " ", page))))
+            said = CHAPTER_SENTENCE.search(re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^<>]*>", " ", page))))
+            if said and len(out["sentences"]) < MAX_PROBLEMS:
+                out["sentences"].append(said.group(1))
     try:
         walk(site, visit)
     except Refused as e:
         raise NotCompared(f"the site is not a tree that the release reads: {e}") from None
     except OSError as e:
         raise NotCompared(f"the site cannot be read ({e.strerror})") from None
-    m = re.search(r"All (\w+) pictures of this chapter", " ".join(text))
-    return blocks, own, m.group(1) if m else None, problems
+    return out
 
 
 def figure_problems(audit, record, statements, manifest, pages):
@@ -2614,12 +2804,16 @@ def figure_problems(audit, record, statements, manifest, pages):
     - the figures of the audit's `ok` lines, of the record and of the manifest are the same, each
       with one standing; a figure of the audit has theorems exactly as the manifest lists them;
     - the figures with a theorem are those of the record of statements, with the same theorems;
+    - the pages have no problem of their own (`page_figures`);
     - every figure block names a figure with an `ok` line, and a block with a label has that
       figure's standing as its label and names one of that figure's theorems after it;
     - every block of the chapter PROVED_CHAPTER is `linked`, no figure has two blocks there, the
-      chapter has a block, and its sentence gives the number of its blocks as a word;
+      chapter has a block, and it has one sentence, which gives the number of its figures as a word;
     - every figure has its own page, whose standing and theorems are the audit's, and there is no
-      other own page."""
+      other own page;
+    - every entry of a list of figures has the audit's standing and theorems for its figure.
+    A figure need not have a block or an entry: the renderer gives every figure its own page, and
+    a page shows a figure only where an author puts it."""
     figures, ok, why = audit["figures"], audit["ok"], audit["why"]
     out = list(audit["problems"])
 
@@ -2642,32 +2836,27 @@ def figure_problems(audit, record, statements, manifest, pages):
             out.append((name, f"{shown([name])}: the audit gives {given(name)}"
                         + (f" with the theorems {shown(want[1])}" if want else "") + "; the site's manifest of figures has "
                         + (f"{shown([got[0]])} with the theorems {shown(got[1])}" if got else "no entry")))
-    blocks, own, sentence, page_problems = pages
-    out += page_problems
-    chapter = []
-    for folder, name, label, theorem in blocks:
-        proved = folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/")
-        who = f'"{name}"' if name else "a figure block"
-        if name is None:
-            out.append((None, f"the page {folder}: a figure block whose Source item is not a plain name"))
-        elif name not in ok or (label is not None and label != ok[name]):
+    out += pages["problems"]
+    chapter = set()
+    for folder, name, label, theorem in pages["blocks"]:
+        if name not in ok or (label is not None and label != ok[name]):
             out.append((name, f'"{name}": the page {folder} shows ' + (label or "the figure without a label")
                         + f"; the audit gives {given(name)}"))
         elif label is not None and theorem not in figures[name][1]:
-            out.append((name, f'"{name}": the page {folder} shows the theorem {shown([theorem or ""])}; the audit gives '
+            out.append((name, f'"{name}": the page {folder} shows the theorem {shown([theorem])}; the audit gives '
                         f"the theorems {shown(figures[name][1])}"))
-        if proved:
+        if folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/"):
             if label != "linked":
-                out.append((name, f"{who}: the page {folder} shows the figure in the chapter Figures of Proved Statements "
-                            + (f"with the label {label}" if label else "without a linked theorem")))
-            if name is not None and name in chapter:
+                out.append((name, f'"{name}": the page {folder} shows the figure in the chapter Figures of Proved '
+                            "Statements " + (f"with the label {label}" if label else "without a linked theorem")))
+            if name in chapter:
                 out.append((name, f'"{name}": the chapter Figures of Proved Statements shows the figure twice'))
-            chapter.append(name)
-    n = len(chapter)
-    if n == 0 or n >= len(NUMBER_WORDS) or sentence != NUMBER_WORDS[n]:
+            chapter.add(name)
+    n, said = len(chapter), pages["sentences"]
+    if n == 0 or n >= len(NUMBER_WORDS) or said != [NUMBER_WORDS[n]]:
         out.append((None, f"the chapter Figures of Proved Statements shows {n} figures and says "
-                    + (f'"All {ascii(sentence[:20])[1:-1]} pictures of this chapter"' if sentence
-                       else "no number of pictures")))
+                    + (" and ".join(f'"All {w} pictures of this chapter"' for w in said[:4]) or "no number of pictures")))
+    own = pages["own"]
     for name in sorted(set(ok) | set(own)):
         want = (ok[name], figures[name][1]) if name in ok else None
         got = own.get(name)
@@ -2676,6 +2865,11 @@ def figure_problems(audit, record, statements, manifest, pages):
                         + (f" with the theorems {shown(want[1])}" if want else "") + "; the figure's own page "
                         + (f"{got[0]} has {shown([got[1]])} with the theorems {shown(got[2])}" if got
                            else f"{FIGURE_PAGES}/{name}/index.html is not there")))
+    for path, name, standing, theorems in pages["index"]:
+        if name not in ok or (ok[name], list(figures[name][1])) != (standing, list(theorems)):
+            out.append((name, f'"{name}": the list of figures on the page {path} shows {standing} with the theorems '
+                        f"{shown(theorems)}; the audit gives {given(name)}"
+                        + (f" with the theorems {shown(figures[name][1])}" if name in ok else "")))
     return out
 
 
@@ -2721,28 +2915,35 @@ def figures(out_path, status, err_path, identity, record_path, statements_path, 
         return 3, [f"figures: FAIL: {e}",
                    "figures: the audit's result could not be compared; this build says nothing about the figures"]
     if problems:
-        n = len({name for name, _ in problems if name is not None}) + sum(1 for name, _ in problems if name is None)
+        named = len({name for name, _ in problems if name is not None})
+        other = sum(1 for name, _ in problems if name is None)
+        last = f"the audit does not give {named} figure{'' if named == 1 else 's'} the label that this build shows"
+        if other:
+            last = (last + ", and" if named else "") + f" the pages or the records have {other} " \
+                + ("other " if named else "") + f"problem{'' if other == 1 else 's'}" \
+                + ("" if named else "; this build does not show what the audit gives")
         return 1, [f"figures: FAIL: {text}" for _, text in problems[:40]] \
-            + ([f"figures: FAIL: and {len(problems) - 40} more"] if len(problems) > 40 else []) \
-            + [f"figures: the audit does not give {n} figure{'' if n == 1 else 's'} the label that this build shows"]
+            + ([f"figures: FAIL: and {len(problems) - 40} more"] if len(problems) > 40 else []) + ["figures: " + last.strip()]
     ok = audit["ok"]
     kinds = {s: sum(1 for v in ok.values() if v == s) for s in STANDINGS}
     with_theorem = len(ok) - kinds["illustration"]
     labels = "each given the label linked" if kinds["linked"] == with_theorem else \
         "given the labels linked ({linked}), partial ({partial}) and conditional ({conditional})".format(**kinds)
-    blocks = pages[0]
+    blocks = pages["blocks"]
     in_chapter = sum(1 for b in blocks if b[0] == PROVED_CHAPTER or b[0].startswith(PROVED_CHAPTER + "/"))
     plain = kinds["illustration"]
     return 0, [
-        f"figures: {len(ok)} figure{'' if len(ok) == 1 else 's'}: {with_theorem} with a theorem, {labels}, with Lean's "
-        f"kernel accepting again what the label rests on; {plain} illustration{'' if plain == 1 else 's'}, which "
-        f"ha{'s' if plain == 1 else 've'} no theorem",
-        f"figures: the audit's lines are those of manual/figure-audit.txt {hashlib.sha256(rec).hexdigest()}, its "
-        f"theorems those of manual/figure-statements.txt {hashlib.sha256(sta).hexdigest()}, and both those of the "
-        f"site's manifest of figures and of the pages ({len(blocks)} blocks, {in_chapter} in Figures of Proved "
-        f"Statements, {len(pages[1])} figure pages)",
-        "figures: not looked at: the pictures, the statements as the pages print them, PILean's rules. A crafted "
-        "compiled file of phase A can make the audit print a false line"]
+        f"figures: by the audit's lines: {len(ok)} figure{'' if len(ok) == 1 else 's'}: {with_theorem} with a theorem, "
+        f"{labels}, with Lean's kernel accepting again what the label rests on; {plain} "
+        f"illustration{'' if plain == 1 else 's'}, which ha{'s' if plain == 1 else 've'} no theorem",
+        f"figures: the audit's lines are those of manual/figure-audit.txt {hashlib.sha256(rec).hexdigest()}, of the "
+        f"site's manifest of figures, and of the renderer's forms on the pages ({len(blocks)} blocks, {in_chapter} in "
+        f"Figures of Proved Statements, {len(pages['own'])} figure pages, {len(pages['index'])} entries of the list of "
+        f"figures, in {pages['pages']} pages); the theorems' names are those that manual/figure-statements.txt names",
+        "figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in "
+        "manual/figure-statements.txt; PILean's rules; and what a page shows otherwise than by the renderer's markup "
+        "(the style sheets and the scripts of the site, which phase A writes, and a label drawn without the "
+        "renderer's class names). A crafted compiled file of phase A can make the audit print a false line"]
 
 
 def module_of(rest):
@@ -2793,13 +2994,29 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
       `other-lean.txt` and folders `f<i>/lib/lean` of compiled files: every compiled file whose
       module the sealed build did not compile, into dest/a<i>/lib/lean. A file whose module the
       sealed build compiled is not used; these are counted, and how many differ from the sealed
-      file. Refused: a module under a root of BASE_ROOTS, a module in two of phase A's folders.
-    Refused also: a sealed path of another form, more than MAX_ENTRIES files or MAX_BYTES bytes,
-    no file from the sealed build, no file from phase A, an existing dest."""
+      file. A module under a root that the sealed build also has, which the sealed build did not
+      compile (a module of the tests), is copied, counted and named (`under-sealed-root`): an honest
+      phase A has such modules, so they are not refused, and the line does not call them the
+      manual's. Refused: a module under a root of BASE_ROOTS, a module or a root whose name differs
+      only in letter case from one of the sealed build, a module in two of phase A's folders.
+    Refused also: a SEAL that is not a regular file, a manifest of another form, a sealed path of
+    another form, more than MAX_ENTRIES files or MAX_BYTES bytes, no file from the sealed build, no
+    file from phase A, an existing dest or dest_manifest (before anything is written)."""
+    if os.path.lexists(dest) or os.path.lexists(dest_manifest):
+        raise Refused(f"{dest if os.path.lexists(dest) else dest_manifest} exists")
+    try:
+        if not stat.S_ISREG(os.lstat(os.path.join(sealed, "SEAL")).st_mode):
+            raise Refused("the sealed directory's SEAL is not a regular file")
+        doc = load_manifest(taken_manifest)
+        if not all(isinstance(e, dict) for e in doc["files"].values()):
+            raise ValueError
+    except (OSError, ValueError, RecursionError):
+        raise Refused("the sealed directory's SEAL or the manifest of phase A's copies cannot be read, or the "
+                      "manifest has an entry of another form") from None
     sealed_files = {}  # prefix -> {rest: digest}
     for (kind, path), digest in read_seal(os.path.join(sealed, "SEAL")).items():
         m = SEALED_LIBS.match(path) if kind == "file" else None
-        if not m or m.group(2) == AUDIT_PACKAGE or module_of(m.group(3)) is None:
+        if not m or (m.group(2) or "").lower() == AUDIT_PACKAGE or module_of(m.group(3)) is None:
             continue
         if any(name_fault(n) for n in path.split("/")) or len(path.encode()) > MAX_PATH \
                 or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -2815,12 +3032,12 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
             if mod in home and home[mod][1] != fs:
                 left_out.add(mod)
             home.setdefault(mod, (prefix, fs))
-    if os.path.lexists(dest):
-        raise Refused(f"{dest} exists")
+    roots = {mod.split("/", 1)[0] for mod in home}
+    lower, lower_roots = {mod.lower() for mod in home}, {r.lower() for r in roots}
     os.mkdir(dest, 0o700)
     dfd = os.open(dest, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    count = {"sealed": 0, "a": 0, "bytes": 0, "unused": 0, "differ": 0}
-    libs = []
+    count = {"sealed": 0, "a": 0, "bytes": 0, "unused": 0, "differ": 0, "extra": 0}
+    libs, extra = [], set()
 
     def put(folder, rest, data):
         """One compiled file into dest/folder/lib/lean, within the limits."""
@@ -2831,7 +3048,10 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
         if f"{folder}/lib/lean" not in libs:
             libs.append(f"{folder}/lib/lean")
     try:
-        sfd = os.open(os.path.join(sealed, "src"), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            sfd = os.open(os.path.join(sealed, "src"), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError as e:
+            raise Refused(f"the sealed directory's src is not a folder ({e.strerror})") from None
         try:
             for i, prefix in enumerate(order, 1):
                 for rest in sorted(sealed_files[prefix], key=str.encode):
@@ -2842,13 +3062,12 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
                     put(f"s{i}", rest, read_sealed(sfd, prefix + LIB + rest, sealed_files[prefix][rest]))
         finally:
             os.close(sfd)
-        doc = load_manifest(taken_manifest)
         seen, dirs, where = set(), [], {}
 
         def visit(path, tfd, name, st):
             """One file of phase A's copies: checked against its manifest, then used or counted."""
             data = read_file(tfd, name, st, path)
-            if (doc["files"].get(path) or {}).get("sha256") != hashlib.sha256(data).hexdigest():
+            if doc["files"].get(path, {}).get("sha256") != hashlib.sha256(data).hexdigest():
                 raise Refused(f"{path}: not as the manifest of phase A's copies lists it")
             seen.add(path)
             if path in ("left-out.txt", "other-lean.txt"):
@@ -2857,15 +3076,20 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
             mod = module_of(m.group(3)[1:]) if m and m.group(3) else None
             if mod is None:
                 raise Refused(f"{path}: not a compiled file in a folder f<i>/lib/lean of phase A's copies")
-            folder, rest = path.split("/", 1)[0], m.group(3)[1:]
-            if mod.split("/", 1)[0] in BASE_ROOTS:
+            folder, rest, root = path.split("/", 1)[0], m.group(3)[1:], mod.split("/", 1)[0]
+            if root.lower() in BASE_ROOTS:
                 raise Refused(f"{path}: a module of a library that the audit reads from its own folders")
             if mod in home:
                 count["unused"] += 1
                 count["differ"] += home[mod][1].get(rest) != hashlib.sha256(data).hexdigest()
                 return
-            if where.setdefault(mod, folder) != folder:
+            if mod.lower() in lower or (root not in roots and root.lower() in lower_roots):
+                raise Refused(f"{path}: a module whose name differs only in letter case from one of the sealed build")
+            if where.setdefault(mod.lower(), folder) != folder:
                 raise Refused(f"{path}: its module is in two folders of phase A's copies")
+            if root in roots:
+                count["extra"] += 1
+                extra.add(mod)
             count["a"] += 1
             put("a" + folder[1:], rest, data)
 
@@ -2874,7 +3098,10 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
             if not TAKEN_ENTRY.match(path):
                 raise Refused(f"{path}/: not a folder f<i>/lib/lean of phase A's copies")
             dirs.append(path)
-        walk(taken, visit, visit_dir)
+        try:
+            walk(taken, visit, visit_dir)
+        except OSError as e:
+            raise Refused(f"phase A's copies cannot be read ({e.strerror})") from None
         if seen != set(doc["files"]) or sorted(dirs) != sorted(doc["dirs"]):
             raise Refused("phase A's copies are not what their manifest lists")
     finally:
@@ -2885,10 +3112,12 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
         f.write(json.dumps(scan(dest), indent=1, sort_keys=True, ensure_ascii=True) + "\n")
     return [f"figures: the folders for the audit: {count['sealed'] + count['a']} compiled files, {count['bytes']} "
             f"bytes: {count['sealed']} of the sealed build (IDEiL's library, the proofs package and their packages), "
-            f"{count['a']} of phase A (the manual and its packages; manifest {BM.sha256_file(taken_manifest)}); "
-            f"not used: {count['unused']} of phase A's files, which the sealed build also made, {count['differ']} of "
-            "them with other bytes"] \
-        + [f"left-out {m}" for m in sorted(left_out)] + [f"lib {d}" for d in libs]
+            f"{count['a']} of phase A (manifest {BM.sha256_file(taken_manifest)}): {count['a'] - count['extra']} of the "
+            f"manual and its packages, and {count['extra']} of modules under a root of the sealed build that the sealed "
+            f"build did not compile; not used: {count['unused']} of phase A's files, which the sealed build also made, "
+            f"{count['differ']} of them with other bytes"] \
+        + [f"left-out {m}" for m in sorted(left_out)] + [f"under-sealed-root {m}" for m in sorted(extra)[:64]] \
+        + ([f"under-sealed-root and {len(extra) - 64} more"] if len(extra) > 64 else []) + [f"lib {d}" for d in libs]
 
 
 def figures_selftest(t, expect):
@@ -3185,13 +3414,15 @@ def figures_selftest(t, expect):
     case("one theorem twice in a line figure", 3, "two lines figure, or one theorem twice",
          edit("audit", 'theorems ["D.wheel_spec"]', 'theorems ["D.wheel_spec", "D.wheel_spec"]'))
     case("a count with a leading zero", 3, "did not run to its summary", edit("audit", " ok=3 ", " ok=03 "))
-    case("a character outside ASCII in a line", 3, "is not a line of the audit's grammar", edit("audit", "the folder", "the földer"))
+    case("a character outside ASCII in a line", 3, "is not a line of the audit's grammar", 
+         edit("audit", "the folder", "the f\u00f6lder"))
     case("a line longer than the bound", 3, "is not a line of the audit's grammar",
          lines_of(lambda ls: ls[:2] + ["reads: " + "a" * MAX_AUDIT_LINE] + ls[2:]))
     case("a summary whose subset word is not that of its lines", 3, "does not count the lines above it (subset)",
          edit("audit", " subset=no", " subset=yes"))
     case("a line trusted libraries under a figure", 3, "takes a library as given", lines_of(
-        lambda ls: [y for x in ls for y in ([x, '  trusted libraries: "Mathlib"'] if x.startswith("  axioms: \"D.wheel") else [x])]))
+        lambda ls: [y for x in ls for y in ([x, '  trusted libraries: "Mathlib"'] if x.startswith('  axioms: "D.wheel')
+                                            else [x])]))
     case("a line nothing established in a run with figures", 3, "has a line nothing established", lines_of(
         lambda ls: ls[:-1] + ["nothing established: the audit classified no figure", ls[-1]]))
     case("an audit output that is a symbolic link", 3, "the audit's output cannot be read",
@@ -3202,11 +3433,11 @@ def figures_selftest(t, expect):
          lambda files: files.update({"statements2": files["statements"], "statements": ("link", "statements2")}))
     case("a record that is a FIFO", 3, "figure-audit.txt is not a file", put("record", ("fifo",)))
     case("a manifest that is a symbolic link", 3, "could not be compared",
-         lambda files: files.update({"site/m2.json": files[man], man: ("link", "site/m2.json")}))
+         lambda files: files.update({"site/other.json": files[man], man: ("link", "site/other.json")}))
     case("a theorem twice in the record of statements", 3, "says a figure or a theorem twice",
          edit("statements", "theorem D.wheel_spec 12\n", "theorem D.wheel_spec 12\ntheorem D.wheel_spec 12\n"))
-    case("a manifest with more modules than the bound", 3, f"names more than {MAX_MODULES} modules", lambda files: files.__setitem__(
-        man, json.dumps({"files": json.loads(files[man])["files"] + [
+    case("a manifest with more modules than the bound", 3, f"names more than {MAX_MODULES} modules",
+         lambda files: files.__setitem__(man, json.dumps({"files": json.loads(files[man])["files"] + [
             {"decl": "D.frame", "standing": "illustration", "module": f"D{k}"} for k in range(MAX_MODULES)]})))
     case("a manifest whose object has the key files twice", 3, "has a key twice",
          lambda files: files.__setitem__(man, '{"files": [], ' + files[man][1:]))
@@ -3246,7 +3477,8 @@ def figures_selftest(t, expect):
     not_whole, not_form = "a form of the renderer that is not whole", "its figure block is not of the renderer's form: "
     outside = "a class or an attribute of a figure's label outside the renderer's forms"
     case("a block whose tag names another figure than its Source item", 1,
-         not_form + "the tag names D.split and the Source item D.frame", put(guide, block("D.frame", "illustration", (), "D.split")))
+         not_form + "the tag names D.split and the Source item D.frame",
+         put(guide, block("D.frame", "illustration", (), "D.split")))
     case("a block whose label has other words than the renderer's", 1, not_form + "the label linked with other words",
          edit(wheel, "Linked theorem, an unconditional equation of the figure</span>", "Linked theorem</span>"))
     case("a block with a link to another figure's page", 1, not_form + "a link to another page",
@@ -3257,7 +3489,8 @@ def figures_selftest(t, expect):
     for how, old, new in (
             ("a hidden first Source item", source, '<span class="pilean-source-item" hidden>' + source[33:]
              + '<code class="pilean-decl">D.split</code></span>' + source),
-            ("a Source item in a comment before the real one", source, "<!--" + source + "<code>D.split</code></span>-->" + source),
+            ("a Source item in a comment before the real one", source,
+             "<!--" + source + "<code>D.split</code></span>-->" + source),
             ("a hidden name inside the Source item", source, source + "<i hidden>D.split</i>"),
             ("a theorem item twice", "</span></figcaption>", "</span></figcaption>"),
             ("a Source item that is not a plain name", 'pilean-decl">D.frame<', 'pilean-decl">D frame &lt;x&gt;<')):
@@ -3272,8 +3505,8 @@ def figures_selftest(t, expect):
                             ("a script", "<p>The picture.</p><script>x</script>", "the element script"),
                             ("an element that folds", "<details><p>The picture.</p>", "the element details"),
                             ("another figure", '<p>The picture.</p><figure class="x"></figure>', "no opening tag"),
-                            ("the end of a figure in capitals", "<p>The picture.</p></FIGURE >", "markup that is not a plain tag"),
-                            ("a tag with other quotation marks", "<p class='x'>The picture.</p>", "markup that is not a plain tag")):
+                            ("the end of a figure in capitals", "<p>The picture.</p></FIGURE >", "markup that is"),
+                            ("a tag with other quotation marks", "<p class='x'>The picture.</p>", "markup that is")):
         case(f"a block with {how} before its source line", 1, not_form + fault, edit(guide, text, new))
     label = '<span class="pilean-source-key pilean-source-linked">Linked theorem</span>'
     for how, text in (("outside a block", label), ("with other quotation marks", label.replace('"', "'")),
@@ -3290,9 +3523,11 @@ def figures_selftest(t, expect):
                       ("as a visible standing", '<dd class="pilean-standing pilean-standing-linked">Claimed by the '
                        "build: Linked theorem</dd>"),
                       ("as an own page's attribute on another element", '<span data-pilean-standing="linked">linked</span>'),
-                      ("as an own page's attribute with a character reference", '<span data-pilean-&#115;tanding="linked">x</span>')):
+                      ("as an own page's attribute with a character reference",
+                       '<span data-pilean-&#115;tanding="linked">x</span>')):
         case(f"a label {how}", 1, outside, lambda files, text=text: files.__setitem__(guide, files[guide] + text))
-    case("the attribute srcdoc on a page", 1, "the attribute srcdoc", edit(guide, "</main>", '<iframe srcdoc="x"></iframe></main>'))
+    case("the attribute srcdoc on a page", 1, "the attribute srcdoc",
+         edit(guide, "</main>", '<iframe srcdoc="x"></iframe></main>'))
     case("a figure of the renderer's class that is not a block", 1, "that is not a block of the renderer's form",
          edit(guide, "</main>", '<FIGURE class="pilean-figure"><p>Source: D.frame, a linked theorem</p></FIGURE></main>'))
     case("a comment on a page that shows a figure's label", 1, "a comment on a page that shows a figure's label",
@@ -3316,14 +3551,16 @@ def figures_selftest(t, expect):
     case("an own page whose attributes say linked and whose section does not", 1, shows,
          put(own, own_page("D.frame", "linked", ("D.frame_spec",), ("illustration", ()))))
     case("an own page with another standing in its attributes and its section", 1,
-         'the figure\'s own page Figures/D.frame/index.html has "linked"', put(own, own_page("D.frame", "linked", ("D.frame_spec",))))
+         'the figure\'s own page Figures/D.frame/index.html has "linked"',
+         put(own, own_page("D.frame", "linked", ("D.frame_spec",))))
     case("an own page with other theorems", 1, 'has "linked" with the theorems "D.wheel_spec", "D.more"',
          put(f"site/{FIGURE_PAGES}/D.wheel/index.html", own_page("D.wheel", "linked", ("D.wheel_spec", "D.more"))))
     case("an own page whose section has other words than the renderer's", 1, shows,
          edit(own, "Illustration: no theorem is linked to it.", "Linked theorem."))
     case("an own page with two sections of a standing", 1, shows,
          lambda files: files.__setitem__(own, files[own] + files[own][files[own].index("<section"):-6]))
-    case("an own page without its section", 1, shows, lambda files: files.__setitem__(own, files[own][:files[own].index("<section")]))
+    case("an own page without its section", 1, shows,
+         lambda files: files.__setitem__(own, files[own][:files[own].index("<section")]))
     case("no own page of a figure", 1, "Figures/D.frame/index.html is not there", put(own, "<p></p>"))
     case("a second own page of a figure", 1, "is a second own page of the figure",
          lambda files: files.__setitem__("site/Guide/More/index.html", files[own]))
@@ -3331,7 +3568,8 @@ def figures_selftest(t, expect):
     def moved(files):
         """The own page of a figure at another path only."""
         files["site/Guide/Frame/index.html"], files[own] = files[own], "<p></p>"
-    case("an own page at another path", 1, "is a second own page of the figure, or not its page Figures/D.frame/index.html", moved)
+    case("an own page at another path", 1,
+         "is a second own page of the figure, or not its page Figures/D.frame/index.html", moved)
     case("an own page of a figure that the audit does not give", 1,
          '"D.other": the audit gives no ok line; the figure\'s own page',
          lambda files: files.__setitem__(f"site/{FIGURE_PAGES}/D.other/index.html", files[own].replace("D.frame", "D.other")))
@@ -3351,7 +3589,8 @@ def figures_selftest(t, expect):
          lambda files: files.__setitem__(index, files[index] + entry("D.other", "illustration", ())))
     case("an entry of the list with other words than the renderer's", 1, "its entry of the list of figures is not of the",
          edit(index, "Claimed by the build: Illustration: no theorem is linked to it", "Claimed by the build: Linked theorem"))
-    case("an entry of the list that is not whole", 1, not_whole, edit(index, "<dt>Fingerprint</dt>", "<dt hidden>Fingerprint</dt>"))
+    case("an entry of the list that is not whole", 1, not_whole,
+         edit(index, "<dt>Fingerprint</dt>", "<dt hidden>Fingerprint</dt>"))
     case("a page that is not UTF-8", 3, "the page Guide/index.html is not UTF-8", put(guide, b"\xff"))
     for limit, value, words_ in (("MAX_PAGE_BYTES", 2000, "of the site is longer than 2000 bytes"),
                                  ("MAX_FORMS", 4, "more than 4 figure blocks, own pages and list entries")):
@@ -3469,13 +3708,15 @@ def figures_selftest(t, expect):
     for name, path in (("of the library Std", "f5/lib/lean/Std/Extra.olean"), ("LakeMain", "f5/lib/lean/LakeMain.olean"),
                        ("under init in small letters", "f5/lib/lean/init/Prelude.olean"),
                        ("of PILean's tests", "f5/lib/lean/PILeanTest/Audit.olean")):
-        libs_refused(f"a module {name}", "a library that the audit reads from its own folders", taken=dict(copies, **{path: b"x"}))
+        libs_refused(f"a module {name}", "a library that the audit reads from its own folders",
+                     taken=dict(copies, **{path: b"x"}))
     libs_refused("a root that differs only in letter case from a sealed one", "differs only in letter case",
                  taken=dict(copies, **{"f5/lib/lean/product/Extra.olean": b"x"}))
     libs_refused("a module that differs only in letter case from a sealed one", "differs only in letter case",
                  taken=dict(copies, **{"f5/lib/lean/Product/core.olean": b"x"}))
-    libs_refused("a manifest of the copies with an entry of another form", "an entry of another form", plant=lambda r: open(
-        os.path.join(r, "a.manifest"), "w").write('{"schema": "%s", "dirs": [], "files": {"f5/lib/lean/Verso.olean": "x"}}' % SCHEMA))
+    libs_refused("a manifest of the copies with an entry of another form", "an entry of another form",
+                 plant=lambda r: open(os.path.join(r, "a.manifest"), "w").write(
+                     '{"schema": "%s", "dirs": [], "files": {"f5/lib/lean/Verso.olean": "x"}}' % SCHEMA))
     libs_refused("a manifest of the copies nested without end", "cannot be read, or the manifest",
                  plant=lambda r: open(os.path.join(r, "a.manifest"), "w").write("[" * 100_000))
     libs_refused("a SEAL that is a symbolic link", "SEAL is not a regular file", plant=lambda r: (
@@ -3513,7 +3754,8 @@ def figures_selftest(t, expect):
             globals()[limit] = kept
     # hostile pages whose reading must take time that grows with their length and no faster: a
     # reader that tries each start against the rest of the page does not end on these
-    case("a long page of starts of an own page's element", 1, outside, put("site/Guide/long.html", "<div " + 'data-pilean-page="' * 400_000 + "<"))
+    case("a long page of starts of an own page's element", 1, outside,
+         put("site/Guide/long.html", "<div " + 'data-pilean-page="' * 400_000 + "<"))
     case("a long numeric character reference", 1, "a NUL character, or character references",
          put("site/Guide/long.html", "<p>&#" + "9" * 8_000_000 + ";</p>"))
     case("a long chapter page of figures that are not blocks", 1, "that is not a block of the renderer's form",

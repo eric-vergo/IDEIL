@@ -14,19 +14,31 @@
 # 2. The one value. A copy of the script whose line `AUDIT_LAYOUT = None` reads `AUDIT_LAYOUT = 2`
 #    (no other line differs) is the comparison as it is after the move of the PILean pin; every
 #    case below runs that copy.
-# 3. The honest fixture passes with its three lines, the line "not looked at" among them, and no
-#    line of any case says proved, verified or checked.
+# 3. The honest fixture passes with its three lines: the first says "by the audit's lines", the
+#    second gives no digest of the record of statements (only its theorem names are compared), the
+#    third says what was not looked at. No line of any case says proved, verified or checked.
 # 4. Each plant of `figures` ends with its status and its exact line: 1 for a figure that failed
-#    (a forged label on a page, an extra figure, a wrong record, a wrong manifest, an axiom outside
-#    the three), 3 for an audit that did not run to a result the release takes (no first line, no
-#    layout, another identity, a refusal, no summary, wrong counts, a second line of a figure) or a
-#    result that cannot be compared (a missing or empty record, a link in the site).
-# 5. The forms of a label that the comparison does not read: a page that draws a label without the
-#    renderer's classes passes. The case states that limit; it is not a check that holds a release.
-# 6. `audit-libs` puts the honest folders together, and refuses a symbolic link, a file with two
-#    names, a changed sealed file, a name outside the allowed set, a module of Lean's or PILean's
-#    library and a module in two folders; a file of phase A that the sealed build also made is not
-#    used and is counted.
+#    or a page that has a problem, 3 for an audit that did not run to a result the release takes
+#    (no first line, no layout, another identity, a refusal, no summary, wrong counts, a second
+#    line of a figure or of the sandbox, a line that such a run never has) or a result that cannot
+#    be compared (a missing or empty record, a record that is a link or a FIFO, a manifest with a
+#    key twice, a link in the site).
+# 5. The pages. The fixture's pages have the three forms in which PILean's renderer shows a label
+#    (a figure block's source line, a figure's own page, an entry of the list of figures). A plant
+#    changes one of them, or puts the renderer's class of a label in another place: an illustration
+#    shown as linked in a whole block, on its own page or in the list; a hidden or commented Source
+#    item; a tag that names another figure; a comment, a hidden part, a style, a frame or another
+#    figure in a block; a block whose opening tag stands in a comment; a document inside the page;
+#    other quotation marks, capitals, character references; a file that is not a page.
+# 6. The limit that remains: a page that draws a label without the renderer's class names, with a
+#    style sheet that hides a name, passes. The case states that limit; it holds no release.
+# 7. `audit-libs` puts the honest folders together, and refuses a symbolic link, a file with two
+#    names, a changed sealed file, a name outside the allowed set, a module under a root of the
+#    toolchain's or PILean's library (the roots are compared with scripts/toolchain-pins.txt), a
+#    name that differs only in letter case from a sealed one, a module in two folders, a SEAL or a
+#    manifest of another form, an existing manifest; a file of phase A that the sealed build also
+#    made is not used and is counted; a module of phase A under a root of the sealed build is
+#    copied, counted apart and named.
 # Exit status: 0 when every case gave its status and its line, 1 otherwise (each failed case is
 # named). It writes only a scratch folder in TMPDIR, removed at the end.
 # Shell, not Lean: it runs the release's trusted Python script on planted files.
@@ -490,9 +502,9 @@ libs_new figures-libs-manifest-exists; libs_take figures-libs-manifest-exists; :
 out="$(rd scripts/release-data.py audit-libs "$T/figures-libs-manifest-exists/sealed" "$T/figures-libs-manifest-exists/a" "$T/figures-libs-manifest-exists/a.manifest" "$T/figures-libs-manifest-exists/libs" "$T/figures-libs-manifest-exists/out.manifest"; echo "status $?")"
 want "figures-libs-manifest-exists: an existing manifest for the result" 1 "release-data: $T/figures-libs-manifest-exists/out.manifest exists" "$out"
 [ ! -e "$T/figures-libs-manifest-exists/libs" ] || { echo "  FAIL figures-libs-manifest-exists: the folders were made before the refusal"; bad=1; }
-libs_new libs-under-sealed-root; compiled "$T/libs-under-sealed-root/pa/f1/lib/lean/Ideil/Tests/Extra.olean" x
+libs_new libs-under-sealed-root; compiled "$T/libs-under-sealed-root/pa/f1/lib/lean/LeAnTeX/Extra.olean" x
 compiled "$T/libs-under-sealed-root/pa/f3/lib/lean/IdeilProofs/Extra.olean" y; libs_take libs-under-sealed-root; out="$(libs_case libs-under-sealed-root)"
-want "audit-libs: a module of phase A under a root of the sealed build is copied, counted and named" 0 "under-sealed-root Ideil/Tests/Extra" "$out"
+want "audit-libs: a module of phase A under a root of the sealed build is copied, counted and named" 0 "under-sealed-root LeAnTeX/Extra" "$out"
 want "audit-libs: the second such module" 0 "under-sealed-root IdeilProofs/Extra" "$out"
 printf '%s\n' "$out" | grep -q ": 4 of the manual and its packages, and 2 of modules under a root of the sealed build that the sealed build did not compile; " \
   || { echo "  FAIL libs-under-sealed-root: the line does not count the two modules apart from the manual's"; bad=1; }
