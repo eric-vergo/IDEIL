@@ -17,6 +17,9 @@ the repository, the bundle's description and the signature policy (docs/design/p
     release-data.py entitlements PROGRAM OUT
     release-data.py tools TRUSTED-BASE SCRIPT...
     release-data.py remove ROOT NAME           ROOT/NAME removed through folder descriptors
+    release-data.py audit-libs SEALED TAKEN TAKEN-MANIFEST DEST DEST-MANIFEST
+    release-data.py figures AUDIT-OUT --exit N --stderr FILE --identity ID --record FILE
+                            --statements FILE --site DIR
     release-data.py selftest
 
 Every value that comes from the repository or from phase A is hostile bytes here: a name, a file's
@@ -65,6 +68,26 @@ position or a path join without a containment check.
   release's clean-up) through folder descriptors (`remove_entry`): no link is followed, no entry
   on another device is entered, each folder's user flags and mode are changed only through its
   own descriptor, and an entry that cannot be removed is named and left.
+* `audit-libs` puts together, in the new folder DEST, the folders of compiled files that PILean's
+  audit of the manual's figures reads (docs/design/release-figure-audit.md): the files of the
+  sealed build SEALED that its SEAL lists (IDEiL's library, the proofs package, their packages but
+  the audit's own), each compared with SEAL's digest as it is copied, and the other files of
+  TAKEN, the take of phase A's copies, which must be exactly what TAKEN-MANIFEST lists
+  (`audit_libs` states every refusal). It writes DEST-MANIFEST (take's form, so `check` compares
+  DEST with it later) and prints one line of counts, a line `left-out MODULE` for each module
+  that two sealed folders hold with different files, and a line `lib FOLDER` for each folder of
+  DEST that the audit is given.
+* `figures` compares the output AUDIT-OUT of that audit (its exit status N, its standard error
+  FILE, the audit's identity ID as the sealed build records it) with the commit's records
+  (`manual/figure-audit.txt`, `manual/figure-statements.txt`), with the manifest of figures of
+  the site DIR and with DIR's pages (`figures`, `audit_read`, `figure_problems` state every
+  rule). The audit's output comes from a process that read phase A's files: it is read by the
+  audit's own grammar, and a line that is not of the grammar fails. Exit status 0: the audit ran
+  and every figure has the audit's label in the record, in the manifest and on the pages; the
+  lines say what was compared and what was not looked at. 1: a figure failed. 3: the audit did
+  not run to a result that the release takes, or the result could not be compared. While
+  `AUDIT_LAYOUT` is None (the audit of the pinned PILean names no layout of figure records, and
+  such an audit establishes nothing) the status is always 3: no output is an audit's result.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
   an absolute path or not on the trusted base's tool list (its `#tool <path>` lines), and on every
@@ -73,12 +96,13 @@ position or a path join without a containment check.
   scripts' own forms, not a parser of bash or Python: a form it does not know can pass it (its
   self-test lists such forms); what a release runs is fixed by the trusted-base digest and review.
 
-Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
+Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage; `figures` also 3.
 Python, not Lean: it runs in the release's trusted phases, before any IDEiL program of the release
 may run, as the system's Python with no site packages and no environment.
 """
 import ctypes
 import hashlib
+import html
 import importlib.util
 import json
 import os
@@ -2147,10 +2171,1104 @@ def tool_problems(base, scripts):
     return out, seen
 
 
+# The figures of the manual: the output of PILean's audit (`pilean-audit`) against the commit's
+# records, the site's manifest of figures and the pages (docs/design/release-figure-audit.md).
+#
+# The layout of figure records that the audit of the pinned PILean names in its first line (`; it
+# reads figure records of layout N`). None: the audit of the pinned PILean names no layout there.
+# PILean's document says of such an audit that it can print `ok` and `established` for a figure
+# whose theorem the kernel never checked, so `figures` then takes no output as an audit's result
+# (`not_pinned`). The move of the PILean pin sets this one value to the layout of the new pin.
+AUDIT_LAYOUT = None
+MAX_AUDIT_BYTES, MAX_AUDIT_LINE, MAX_PAGE_BYTES, MAX_RECORD_BYTES = 64 << 20, 4 << 20, 32 << 20, 16 << 20
+MAX_MODULES = 64
+NUMBER = r"(0|[1-9][0-9]{0,8})"
+AUDIT_HEAD = re.compile(r'identity "([0-9a-f]{64})", of ' + NUMBER + r" source files and the version of Lean"
+                        r"(?:; it reads figure records of layout " + NUMBER + r")?\Z")
+# The summary's counts and the tag whose lines each one counts, in the summary's order.
+AUDIT_COUNTS = (("figures", "figure"), ("ok", "ok"), ("established", "established"),
+                ("not-established", "not established"), ("differences", "difference"),
+                ("not-registered", "not registered"), ("not-listed", "not listed"),
+                ("refused-links", "refused link"), ("not-classified", "not classified"), ("refusals", "refused"))
+AUDIT_SUMMARY = re.compile("".join(f"{key}={NUMBER} " for key, _ in AUDIT_COUNTS)
+                           + r"subset=(yes|no) self-check=(yes|no) exit=" + NUMBER + r"\Z")
+# Every tag of a line of the audit, and whether its lines are indented by two blanks.
+AUDIT_TAGS = {"pilean-audit": False, "lean": False, "pilean": False, "self-check": False, "not used": False,
+              "reads": False, "confined": False, "unconfined": False, "nothing established": False,
+              "probes": False, "folder": False, "loaded": False, "not audited": False, "not run": False,
+              "trusted": False, "kernel": False, "figure": False, "not classified": False,
+              "not established": False, "refused link": True, "established": True, "statement": True,
+              "axioms": True, "trusted libraries": True, "not checked": True, "difference": False,
+              "not registered": False, "not listed": False, "ok": False, "note": True, "refused": False,
+              "summary": False}
+# The tags of the lines that say why the audit ended with 1.
+AUDIT_FAILED = ("not established", "difference", "not registered", "not listed", "not classified")
+# A line's body: text outside quoted fields (printable ASCII but `"` and `\`, and the two curly
+# quotation marks of the audit's fixed words) and quoted fields (printable ASCII, `"` and `\` only
+# escaped, the escapes `\"`, `\\`, `\n`, `\r`, `\t` and `\u{H}`). No pattern of this section repeats a
+# repeated part, so the time to read hostile text grows with its length and no faster.
+AUDIT_TEXT = re.compile("[\\x20\\x21\\x23-\\x5b\\x5d-\\x7e“”]+")
+AUDIT_FIELD = re.compile(r'"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\["\\nrt]|\\u\{[0-9a-f]{1,6}\})*"')
+# The standings that the comparison knows, and those that rest on a theorem. Another word fails.
+STANDINGS = ("linked", "partial", "conditional", "illustration")
+WITH_THEOREM = ("linked", "partial", "conditional")
+AXIOMS = frozenset(("propext", "Classical.choice", "Quot.sound"))
+# A figure's or a theorem's name as the comparison takes it: a plain Lean name. A name of another
+# form (one that the audit writes with an escape among them) fails the comparison.
+PLAIN = r"[A-Za-z_][A-Za-z0-9_.']{0,299}"
+PLAIN_NAME = re.compile(PLAIN + r"\Z")
+NAME_LIST = r'\[(?:"' + PLAIN + r'"(?:, "' + PLAIN + r'")*)?\]'
+FIGURE_LINE = re.compile(r'"(' + PLAIN + r')" ([a-z]+), theorems (none|' + NAME_LIST
+                         + r"), trusted libraries (none|.+)\Z")
+OK_LINE = re.compile(r'"(' + PLAIN + r')" ([a-z]+)\Z')
+ESTABLISHED_LINE = re.compile(r'"(' + PLAIN + r')": the classification and the kernel check of each theorem '
+                              r"and its proof\Z")
+AXIOMS_LINE = re.compile(r'"(' + PLAIN + r')": (none|"' + PLAIN + r'"(?:, "' + PLAIN + r'")*)\Z')
+# The pages: the forms that PILean's renderer writes (a figure block with its Source item and the
+# key of its theorem; the element of a figure's own page), and the tokens of those forms, which a
+# page may hold nowhere else (`tokens` counts them in any letter case; a token after `.` or `[` is
+# a selector of a style sheet, not a class or an attribute).
+PROVED_CHAPTER = "Figures-of-Proved-Statements"
+FIGURE_PAGES = "Figures"
+PAGE_SUFFIXES = (".html", ".htm", ".xhtml")
+FIGURE_TAG = re.compile(r'<figure\b[^<>]*>')
+FIGURE_CLASS = re.compile(r'\bclass="pilean-figure(?: [^"]*)?"')
+BLOCK_SOURCE = re.compile(r'<span class="pilean-source-key">Source</span>(.*?)</span>', re.S)
+BLOCK_LABEL = re.compile(r'class="pilean-source-key pilean-source-([a-z]+)"')
+LABEL_TOKEN = re.compile(r"pilean-source-(?:linked|partial|conditional|unchecked)(?![\w-])")
+OWN_PAGE = re.compile(r'<div\b[^<>]*\bdata-pilean-page="[^<>]*>')
+OWN_TOKEN = re.compile(r"data-pilean-(?:page|standing|theorems)(?![\w-])")
+OWN_ATTR = {"page": re.compile(r'\bdata-pilean-page="([^"]*)"'),
+            "standing": re.compile(r'\bdata-pilean-standing="([^"]*)"'),
+            "theorems": re.compile(r'\bdata-pilean-theorems(?:="([^"]*)")?(?=[ >])')}
+NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                "fifteen sixteen seventeen eighteen nineteen twenty").split()
+# The folders of the audit (`audit-libs`): the compiled files that the audit reads, the libraries
+# that it reads from its own folders (a module of phase A under one of these names is refused), and
+# the package whose build folder is the audit's own.
+COMPILED = (".olean.server", ".olean.private", ".olean", ".ir")
+BASE_ROOTS = frozenset(("Init", "Std", "Lean", "Lake", "PILean"))
+AUDIT_PACKAGE = "pilean"
+LIB = "lib/lean/"
+SEALED_LIBS = re.compile(r"(\.lake/build/|proofs/\.lake/build/|\.lake/packages/([A-Za-z0-9._-]+)/\.lake/build/)"
+                         r"lib/lean/(.+)\Z")
+TAKEN_ENTRY = re.compile(r"f[1-9][0-9]?(/lib(/lean(/.+)?)?)?\Z")
+
+
+class NotRun(Exception):
+    """PILean's audit did not run to a result that the release takes; the message says why."""
+
+
+class NotCompared(Exception):
+    """A record, the manifest or the site is missing or not of its form, so the audit's result
+    cannot be compared with it; the message says why."""
+
+
+def read_bounded(path, limit, what):
+    """The bytes of the regular file at path (its last part no link), at most limit; NotCompared
+    otherwise (what names the file in the message)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as e:
+        raise NotCompared(f"{what} cannot be read ({e.strerror})") from None
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise NotCompared(f"{what} is not a file")
+        if st.st_size > limit:
+            raise NotCompared(f"{what} is longer than {limit} bytes")
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise NotCompared(f"{what} is longer than {limit} bytes")
+    return data
+
+
+def shown(names):
+    """The names of a list for a message: a plain name in quotation marks, another text escaped,
+    `none` for no name."""
+    return ", ".join(f'"{n}"' if PLAIN_NAME.match(n) else ascii(n[:200]) for n in list(names)[:8]) or "none"
+
+
+def tokens(text, pattern, lead):
+    """The number of places in text, read in lower case, where pattern (LABEL_TOKEN, OWN_TOKEN)
+    matches and the character before it is not a letter, a digit, `_`, `-` or lead."""
+    low = text.lower()
+    return sum(1 for m in pattern.finditer(low)
+               if m.start() == 0 or not (low[m.start() - 1].isalnum() or low[m.start() - 1] in "_-" + lead))
+
+
+def audit_body_ok(body):
+    """Whether a line's body follows the audit's grammar (AUDIT_TEXT, AUDIT_FIELD)."""
+    i = 0
+    while i < len(body):
+        m = AUDIT_TEXT.match(body, i) or AUDIT_FIELD.match(body, i)
+        if not m:
+            return False
+        i = m.end()
+    return True
+
+
+def audit_lines(data):
+    """The lines of an audit's output data as (tag, body) pairs. NotRun unless data is not empty,
+    within the bounds, UTF-8, ends with a line feed, and every line is a line of the audit's
+    grammar: a tag of AUDIT_TAGS with its indentation, `:`, and nothing or a blank and a body that
+    audit_body_ok accepts."""
+    if not data:
+        raise NotRun("the audit's output is empty")
+    if len(data) > MAX_AUDIT_BYTES:
+        raise NotRun(f"the audit's output is longer than {MAX_AUDIT_BYTES} bytes")
+    if not data.endswith(b"\n"):
+        raise NotRun("the audit's output has bytes after its last line feed")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise NotRun("the audit's output is not UTF-8") from None
+    out = []
+    for no, line in enumerate(text[:-1].split("\n"), 1):
+        indented = line.startswith("  ")
+        word, colon, rest = line[2 if indented else 0:].partition(":")
+        if len(line) > MAX_AUDIT_LINE or not colon or AUDIT_TAGS.get(word) is not indented \
+                or (rest and not rest.startswith(" ")) or not audit_body_ok(rest[1:]):
+            raise NotRun(f"line {no} of the audit's output is not a line of the audit's grammar: {ascii(line[:80])}")
+        out.append((word, rest[1:]))
+    return out
+
+
+def audit_read(lines, status, identity, layout):
+    """What an audit's lines (audit_lines) establish for the release, for the program's exit status,
+    the sealed identity and the pinned layout of records. NotRun unless: the first line, and no
+    other, is the audit's first line with that identity and that layout; the last line, and no
+    other, is a summary whose counts are those of the lines above it and whose exit code is the one
+    its counts give and the program's status; the status is 0 or 1; the run is confined, a
+    self-check, takes no library as given and classified a figure; each `figure` line has a known
+    standing, plain names, no trusted library, and theorems exactly when its standing rests on one;
+    each `ok`, `established` and `axioms` line belongs to the figure above it; and, when the status
+    is 0, every figure has its `ok` line, every figure with a theorem its `established` line and
+    every theorem its `axioms` line. Returns a dict: `figures` {name: (standing, theorems)}, `ok`
+    {name: standing}, `why` {name: the audit's line that says why it failed}, `problems` [(name or
+    None, text)] (the audit's own failures and an axiom outside AXIOMS)."""
+    if not lines or lines[0][0] != "pilean-audit" or not AUDIT_HEAD.match(lines[0][1]):
+        raise NotRun("the first line of the audit's output is not the audit's first line "
+                     "(pilean-audit: identity \"...\", of N source files and the version of Lean...)")
+    head = AUDIT_HEAD.match(lines[0][1])
+    tags = [t for t, _ in lines]
+    if tags.count("pilean-audit") != 1:
+        raise NotRun("the audit's output has two first lines (pilean-audit:)")
+    if head.group(3) is None:
+        raise NotRun("the first line of the audit's output names no layout of figure records: an audit older "
+                     "than layout 2, which by PILean's document establishes nothing")
+    if int(head.group(3)) != layout:
+        raise NotRun(f"the audit reads figure records of layout {head.group(3)}, not of the pinned layout {layout}")
+    if head.group(1) != identity:
+        raise NotRun(f"the audit's identity is {head.group(1)}, not the sealed build's {identity}")
+    m = AUDIT_SUMMARY.match(lines[-1][1]) if lines[-1][0] == "summary" else None
+    if not m or tags.count("summary") != 1:
+        raise NotRun(f"PILean's audit did not run to its summary (exit {status}): the last line is "
+                     f"{lines[-1][0]}: {lines[-1][1][:300]}")
+    counts = {key: int(m.group(k + 1)) for k, (key, _) in enumerate(AUDIT_COUNTS)}
+    n = len(AUDIT_COUNTS)
+    code = 2 if counts["refusals"] else 1 if counts["figures"] == 0 or any(
+        counts[k] for k in ("not-established", "differences", "not-registered", "not-listed", "not-classified")) else 0
+    wrong = [key for key, tag in AUDIT_COUNTS if counts[key] != tags.count(tag)]
+    if m.group(n + 1) != ("yes" if "not audited" in tags else "no"):
+        wrong.append("subset")
+    if m.group(n + 2) != ("yes" if "self-check" in tags else "no"):
+        wrong.append("self-check")
+    if int(m.group(n + 3)) != code:
+        wrong.append("exit")
+    if wrong:
+        raise NotRun("the summary of the audit's output does not count the lines above it (" + ", ".join(wrong) + ")")
+    if status != code:
+        raise NotRun(f"the audit's program ended with {status} and its summary says exit={code}")
+    if code == 2:
+        first = next(b for t, b in lines if t == "refused")
+        raise NotRun(f"PILean's audit did not run to its summary (exit 2): refused: {first[:400]}")
+    if "unconfined" in tags or tags.count("confined") != 1:
+        raise NotRun("the audit's run was not confined (its lines confined and unconfined)")
+    if m.group(n + 2) != "yes":
+        raise NotRun("the audit's run is not a self-check (--self-check): the release runs the PILean that the "
+                     "commit pins, and its output must say so")
+    if "trusted" in tags:
+        raise NotRun("the audit's run takes a library as given (a line trusted); the release gives it none")
+    if counts["figures"] == 0:
+        raise NotRun("the audit classified no figure")
+    figures, ok, why, problems, established, axioms, cur = {}, {}, {}, [], set(), {}, None
+    for tag, body in lines:
+        if tag == "figure":
+            f = FIGURE_LINE.match(body)
+            if not f:
+                raise NotRun(f"a line figure of the audit's output is of another form: {body[:200]}")
+            name, standing = f.group(1), f.group(2)
+            theorems = tuple(re.findall('"(' + PLAIN + ')"', f.group(3)))
+            if standing not in STANDINGS:
+                raise NotRun(f'"{name}": the audit gives the standing {standing}, a word that the comparison does not know')
+            if f.group(4) != "none":
+                raise NotRun(f'"{name}": the audit takes libraries as given for it ({f.group(4)[:200]})')
+            if name in figures or len(set(theorems)) != len(theorems):
+                raise NotRun(f'"{name}": two lines figure, or one theorem twice')
+            if bool(theorems) != (standing in WITH_THEOREM):
+                raise NotRun(f'"{name}": the standing {standing} with {len(theorems)} theorems')
+            figures[name] = (standing, theorems)
+            cur = None
+        elif tag == "ok":
+            f = OK_LINE.match(body)
+            if not f or f.group(1) in ok or figures.get(f.group(1), ("",))[0] != f.group(2):
+                raise NotRun(f"a line ok of the audit's output is of another form, a second one for its figure, "
+                             f"or without the line figure of that standing above it: {body[:200]}")
+            ok[f.group(1)] = f.group(2)
+            cur = f.group(1)
+        elif tag == "established":
+            f = ESTABLISHED_LINE.match(body)
+            if not f or f.group(1) != cur or cur in established or ok[cur] not in WITH_THEOREM:
+                raise NotRun(f"a line established of the audit's output is not that of the line ok above it: {body[:200]}")
+            established.add(cur)
+        elif tag == "axioms":
+            f = AXIOMS_LINE.match(body)
+            if not f or cur not in established or f.group(1) not in figures[cur][1] or f.group(1) in axioms:
+                raise NotRun(f"a line axioms of the audit's output is not that of a theorem of the figure above "
+                             f"it: {body[:200]}")
+            axioms[f.group(1)] = re.findall('"(' + PLAIN + ')"', f.group(2))
+            for a in axioms[f.group(1)]:
+                if a not in AXIOMS:
+                    problems.append((cur, f'"{cur}": its theorem "{f.group(1)}" rests on the axiom {a}'))
+        elif tag in AUDIT_FAILED:
+            f = re.match('(?:the manifest lists )?"(' + PLAIN + ')"', body)
+            name = f.group(1) if f else None
+            why.setdefault(name, f"{tag}: {body[:200]}")
+            problems.append((name, f"the audit: {tag}: {body[:400]}"))
+    if code == 0:
+        need = {n for n, (s, _) in figures.items() if s in WITH_THEOREM}
+        missing = sorted(set(figures) - set(ok)) + sorted(need - established) \
+            + sorted(t for n in need for t in figures[n][1] if t not in axioms)
+        if missing:
+            raise NotRun(f'the audit ended with 0 without a line ok, established or axioms for "{missing[0]}"')
+    return {"figures": figures, "ok": ok, "why": why, "problems": problems}
+
+
+def record_lines(data, what):
+    """The audit's record (manual/figure-audit.txt, bytes data) as {figure: standing}: each line
+    that is not a comment is `ok: "<plain name>" <a known standing>`, and no figure has two.
+    NotCompared otherwise, or when it records no figure."""
+    out = {}
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError:
+        raise NotCompared(f"{what} is not ASCII") from None
+    for no, line in enumerate(text.split("\n"), 1):
+        if not line or line.startswith("#"):
+            continue
+        m = OK_LINE.match(line[4:]) if line.startswith("ok: ") else None
+        if not m or m.group(2) not in STANDINGS or m.group(1) in out:
+            raise NotCompared(f"{what}: line {no} is not `ok: \"<figure>\" <standing>`, or is a second line of its figure")
+        out[m.group(1)] = m.group(2)
+    if not out:
+        raise NotCompared(f"{what} records no figure")
+    return out
+
+
+def statement_lines(data, what):
+    """The record of statements (manual/figure-statements.txt, bytes data) as {figure: theorems}:
+    `figure F`, then `theorem T H` and `pin C H` lines of that figure (the hashes are not read: the
+    audit prints none). NotCompared on another line, a figure twice, a theorem twice or a figure
+    without a theorem, or when it records no figure."""
+    out, cur = {}, None
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError:
+        raise NotCompared(f"{what} is not ASCII") from None
+    for no, line in enumerate(text.split("\n"), 1):
+        if not line or line.startswith("#"):
+            continue
+        m = re.match("(figure) (" + PLAIN + r")\Z|(theorem|pin) (" + PLAIN + r") [0-9]{1,20}\Z", line)
+        if not m or (m.group(1) and m.group(2) in out) or (m.group(3) and cur is None) \
+                or (m.group(3) == "theorem" and m.group(4) in out[cur]):
+            raise NotCompared(f"{what}: line {no} is not a line of the record, or says a figure or a theorem twice")
+        if m.group(1):
+            cur = m.group(2)
+            out[cur] = []
+        elif m.group(3) == "theorem":
+            out[cur].append(m.group(4))
+    if not out or not all(out.values()):
+        raise NotCompared(f"{what} records no figure, or a figure without a theorem")
+    return {k: tuple(v) for k, v in out.items()}
+
+
+def manifest_figures(data, what):
+    """The site's manifest of figures (bytes data) as {figure: (standing, theorems)}: a JSON object
+    whose `files` is a list of objects, each with the strings `decl`, `standing` and `module` (a
+    plain module name) and, with a theorem, the list `theorems` of strings; the files of one figure
+    agree. NotCompared otherwise, with no file, or with more than MAX_MODULES modules."""
+    try:
+        doc = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise NotCompared(f"{what} is not JSON") from None
+    files = doc.get("files") if isinstance(doc, dict) else None
+    if not isinstance(files, list) or not files:
+        raise NotCompared(f"{what} lists no file")
+    out, modules = {}, set()
+    for e in files:
+        ths = e.get("theorems", []) if isinstance(e, dict) else None
+        if not isinstance(e, dict) or not isinstance(e.get("decl"), str) or not isinstance(e.get("standing"), str) \
+                or not isinstance(e.get("module"), str) or not re.fullmatch(r"[A-Za-z0-9_.]{1,300}", e["module"]) \
+                or not isinstance(ths, list) or not all(isinstance(t, str) for t in ths):
+            raise NotCompared(f"{what} has an entry of another form")
+        modules.add(e["module"])
+        if out.setdefault(e["decl"], (e["standing"], tuple(ths))) != (e["standing"], tuple(ths)):
+            raise NotCompared(f"{what}: the files of {shown([e['decl']])} do not record one standing and one list of "
+                              "theorems")
+    if len(modules) > MAX_MODULES:
+        raise NotCompared(f"{what} names more than {MAX_MODULES} modules")
+    return out
+
+
+def page_figures(site):
+    """What the pages of the site at site show, read in the forms that PILean's renderer writes.
+    The tree must have walk's form; a page is a file whose name ends with one of PAGE_SUFFIXES.
+    Returns (blocks, own, sentence, problems): blocks [(folder, name or None, label or None)] for
+    each figure block (FIGURE_TAG with FIGURE_CLASS, to the next `</figure>`: the name from its
+    Source item, the label from the key of its theorem), own {figure: (path, standing, theorems)} for each element of a figure's own page
+    (OWN_PAGE), sentence the number word of the chapter's "All N pictures of this chapter" (None
+    without it), problems [(name or None, text)]: a label or an attribute of these forms that
+    stands anywhere else on a page (LABEL_TOKEN, OWN_TOKEN, also after HTML's character references
+    are read), a block with two labels, an own page that is not Figures/<figure>/index.html or is
+    a second one of its figure. NotCompared when the tree or a page cannot be read."""
+    blocks, own, problems, text = [], {}, [], []
+
+    def visit(path, dfd, name, st):
+        """Read one page."""
+        if not name.lower().endswith(PAGE_SUFFIXES):
+            return
+        if st.st_size > MAX_PAGE_BYTES:
+            raise NotCompared(f"the page {path} is longer than {MAX_PAGE_BYTES} bytes")
+        try:
+            page = read_file(dfd, name, st, path).decode("utf-8")
+        except UnicodeDecodeError:
+            raise NotCompared(f"the page {path} is not UTF-8") from None
+        folder = path.rsplit("/", 1)[0] if "/" in path else "."
+        labels, at = 0, 0
+        while True:
+            tag = FIGURE_TAG.search(page, at)
+            if tag and not FIGURE_CLASS.search(tag.group(0)):
+                at = tag.end()
+                continue
+            end = page.find("</figure>", tag.end()) if tag else -1
+            if end < 0:
+                break
+            block, at = page[tag.start():end], end
+            src = BLOCK_SOURCE.search(block)
+            first = re.search(r">([^<>]+)<", src.group(1) + "<") if src else None
+            decl = html.unescape(first.group(1)).strip() if first else ""
+            keys = BLOCK_LABEL.findall(block)
+            labels += len(keys)
+            if len(keys) > 1 or tokens(block, LABEL_TOKEN, ".") != len(keys):
+                problems.append((None, f"the page {path}: a figure block with two labels, or a label in another form"))
+            blocks.append((folder, decl if PLAIN_NAME.match(decl) else None, keys[0] if keys else None))
+        plain = html.unescape(page)
+        if tokens(page, LABEL_TOKEN, ".") != labels or tokens(plain, LABEL_TOKEN, ".") != labels:
+            problems.append((None, f"the page {path}: a label of a figure outside a figure block of the renderer's form"))
+        tags = OWN_PAGE.findall(page)
+        if tokens(page, OWN_TOKEN, "[") != 3 * len(tags) or tokens(plain, OWN_TOKEN, "[") != 3 * len(tags):
+            problems.append((None, f"the page {path}: an attribute of a figure's own page in another form"))
+        for tag in tags:
+            got = {k: r.findall(tag) for k, r in OWN_ATTR.items()}
+            if any(len(v) != 1 for v in got.values()) or not PLAIN_NAME.match(got["page"][0]):
+                problems.append((None, f"the page {path}: the element of a figure's own page is of another form"))
+                continue
+            decl = got["page"][0]
+            if path != f"{FIGURE_PAGES}/{decl}/index.html" or decl in own or len(tags) != 1:
+                problems.append((decl, f'"{decl}": the page {path} is a second own page of the figure, or not its '
+                                 f"page {FIGURE_PAGES}/{decl}/index.html"))
+                continue
+            own[decl] = (path, got["standing"][0], tuple(got["theorems"][0].split()))
+        if folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/"):
+            text.append(re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^<>]*>", " ", page))))
+    try:
+        walk(site, visit)
+    except Refused as e:
+        raise NotCompared(f"the site is not a tree that the release reads: {e}") from None
+    except OSError as e:
+        raise NotCompared(f"the site cannot be read ({e.strerror})") from None
+    m = re.search(r"All (\w+) pictures of this chapter", " ".join(text))
+    return blocks, own, m.group(1) if m else None, problems
+
+
+def figure_problems(audit, record, statements, manifest, pages):
+    """The differences between an audit's result (audit_read) and the record (record_lines), the
+    record of statements (statement_lines), the manifest (manifest_figures) and the pages
+    (page_figures), as [(figure or None, text)]; none when, and only when:
+    - the figures of the audit's `ok` lines, of the record and of the manifest are the same, each
+      with one standing; a figure of the audit has theorems exactly as the manifest lists them;
+    - the figures with a theorem are those of the record of statements, with the same theorems;
+    - every figure block names a figure with an `ok` line, and a block with a label has that
+      figure's standing as its label;
+    - every block of the chapter PROVED_CHAPTER is `linked`, no figure has two blocks there, the
+      chapter has a block, and its sentence gives the number of its blocks as a word;
+    - every figure has its own page, whose standing and theorems are the audit's, and there is no
+      other own page."""
+    figures, ok, why = audit["figures"], audit["ok"], audit["why"]
+    out = list(audit["problems"])
+
+    def given(name):
+        """What the audit gives the figure name, for a message."""
+        return ok[name] if name in ok else "no ok line" + (f" ({why[name]})" if name in why else "")
+    for name in sorted(set(ok) | set(record)):
+        if ok.get(name) != record.get(name):
+            out.append((name, f'"{name}": the audit gives {given(name)}; the record manual/figure-audit.txt has '
+                        + record.get(name, "no line")))
+    with_theorem = {n: t for n, (s, t) in figures.items() if s in WITH_THEOREM and n in ok}
+    for name in sorted(set(with_theorem) | set(statements)):
+        if with_theorem.get(name) is None or sorted(with_theorem[name]) != sorted(statements.get(name, ())):
+            out.append((name, f'"{name}": the audit gives the theorems {shown(with_theorem.get(name, ()))}; the record '
+                        f"manual/figure-statements.txt has {shown(statements.get(name, ()))}"))
+    for name in sorted(set(ok) | set(manifest), key=ascii):
+        want = (ok[name], figures[name][1]) if name in ok else None
+        got = manifest.get(name)
+        if want is None or got is None or want[0] != got[0] or sorted(want[1]) != sorted(got[1]):
+            out.append((name, f"{shown([name])}: the audit gives {given(name)}"
+                        + (f" with the theorems {shown(want[1])}" if want else "") + "; the site's manifest of figures has "
+                        + (f"{shown([got[0]])} with the theorems {shown(got[1])}" if got else "no entry")))
+    blocks, own, sentence, page_problems = pages
+    out += page_problems
+    chapter = []
+    for folder, name, label in blocks:
+        proved = folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/")
+        if name is None:
+            out.append((None, f"the page {folder}: a figure block whose Source item is not a plain name"))
+        elif name not in ok or (label is not None and label != ok[name]):
+            out.append((name, f'"{name}": the page {folder} shows ' + (label or "the figure without a label")
+                        + f"; the audit gives {given(name)}"))
+        if proved:
+            if label != "linked":
+                out.append((name, f'"{name}": the page {folder} shows the figure in the chapter Figures of Proved Statements '
+                            + (f"with the label {label}" if label else "without a linked theorem")))
+            if name in chapter:
+                out.append((name, f'"{name}": the chapter Figures of Proved Statements shows the figure twice'))
+            chapter.append(name)
+    n = len(chapter)
+    if n == 0 or n >= len(NUMBER_WORDS) or sentence != NUMBER_WORDS[n]:
+        out.append((None, f"the chapter Figures of Proved Statements shows {n} figures and says "
+                    + (f'"All {ascii(sentence[:20])[1:-1]} pictures of this chapter"' if sentence
+                       else "no number of pictures")))
+    for name in sorted(set(ok) | set(own)):
+        want = (ok[name], figures[name][1]) if name in ok else None
+        got = own.get(name)
+        if want is None or got is None or (want[0], list(want[1])) != (got[1], list(got[2])):
+            out.append((name, f'"{name}": the audit gives {given(name)}'
+                        + (f" with the theorems {shown(want[1])}" if want else "") + "; the figure's own page "
+                        + (f"{got[0]} has {shown([got[1]])} with the theorems {shown(got[2])}" if got
+                           else f"{FIGURE_PAGES}/{name}/index.html is not there")))
+    return out
+
+
+def figures(out_path, status, err_path, identity, record_path, statements_path, site, layout):
+    """The `figures` command: the result (exit status, lines) for the audit's output at out_path,
+    the exit status of its program, its standard error at err_path, the sealed build's identity of
+    the audit, the commit's two records, the site, and the pinned layout of records (AUDIT_LAYOUT).
+    Status 0: the audit ran and every figure has, in the record, the manifest and on the pages,
+    the label that the audit gives it; the lines say what was compared and what was not looked at.
+    Status 1: a figure failed (each problem a line, then the count). Status 3: the audit did not
+    run to a result that the release takes, or its result could not be compared; with layout None
+    always, before a file is read. No line says more of a figure than that the audit ran and what
+    it gave."""
+    not_run = "figures: the audit did not run; this build says nothing about the figures"
+    if layout is None:
+        return 3, ["figures: FAIL: this revision pins no layout of the audit's figure records (AUDIT_LAYOUT of "
+                   "scripts/release-data.py): the audit of the pinned PILean names none in its first line, and "
+                   "PILean's document says that such an audit establishes nothing. No output is taken as an audit's "
+                   "result", not_run]
+    try:
+        try:
+            err = read_bounded(err_path, 1 << 20, "the audit's standard error")
+            data = read_bounded(out_path, MAX_AUDIT_BYTES, "the audit's output")
+        except NotCompared as e:
+            raise NotRun(str(e)) from None
+        if err:
+            raise NotRun(f"the audit wrote {len(err)} bytes to its standard error")
+        if status not in (0, 1, 2):
+            raise NotRun(f"PILean's audit did not run to its summary (exit {status})")
+        audit = audit_read(audit_lines(data), status, identity, layout)
+    except NotRun as e:
+        return 3, [f"figures: FAIL: {e}", not_run]
+    try:
+        rec = read_bounded(record_path, MAX_RECORD_BYTES, "the record manual/figure-audit.txt")
+        sta = read_bounded(statements_path, MAX_RECORD_BYTES, "the record manual/figure-statements.txt")
+        man = read_bounded(os.path.join(site, "-verso-data", "pilean-figures", "manifest.json"), MAX_RECORD_BYTES,
+                           "the site's manifest of figures")
+        pages = page_figures(site)
+        problems = figure_problems(audit, record_lines(rec, "the record manual/figure-audit.txt"),
+                                   statement_lines(sta, "the record manual/figure-statements.txt"),
+                                   manifest_figures(man, "the site's manifest of figures"), pages)
+    except NotCompared as e:
+        return 3, [f"figures: FAIL: {e}",
+                   "figures: the audit's result could not be compared; this build says nothing about the figures"]
+    if problems:
+        n = len({name for name, _ in problems if name is not None}) + sum(1 for name, _ in problems if name is None)
+        return 1, [f"figures: FAIL: {text}" for _, text in problems[:40]] \
+            + ([f"figures: FAIL: and {len(problems) - 40} more"] if len(problems) > 40 else []) \
+            + [f"figures: the audit does not give {n} figure{'' if n == 1 else 's'} the label that this build shows"]
+    ok = audit["ok"]
+    kinds = {s: sum(1 for v in ok.values() if v == s) for s in STANDINGS}
+    with_theorem = len(ok) - kinds["illustration"]
+    labels = "each given the label linked" if kinds["linked"] == with_theorem else \
+        "given the labels linked ({linked}), partial ({partial}) and conditional ({conditional})".format(**kinds)
+    blocks = pages[0]
+    in_chapter = sum(1 for folder, _, _ in blocks if folder == PROVED_CHAPTER or folder.startswith(PROVED_CHAPTER + "/"))
+    plain = kinds["illustration"]
+    return 0, [
+        f"figures: {len(ok)} figure{'' if len(ok) == 1 else 's'}: {with_theorem} with a theorem, {labels}, with Lean's "
+        f"kernel accepting again what the label rests on; {plain} illustration{'' if plain == 1 else 's'}, which "
+        f"ha{'s' if plain == 1 else 've'} no theorem",
+        f"figures: the audit's lines are those of manual/figure-audit.txt {hashlib.sha256(rec).hexdigest()}, its "
+        f"theorems those of manual/figure-statements.txt {hashlib.sha256(sta).hexdigest()}, and both those of the "
+        f"site's manifest of figures and of the pages ({len(blocks)} blocks, {in_chapter} in Figures of Proved "
+        f"Statements, {len(pages[1])} figure pages)",
+        "figures: not looked at: the pictures, the statements as the pages print them, PILean's rules. A crafted "
+        "compiled file of phase A can make the audit print a false line"]
+
+
+def module_of(rest):
+    """The module path of a compiled file's path rest under `lib/lean/` (its COMPILED suffix cut
+    off); None for another file."""
+    for s in COMPILED:
+        if rest.endswith(s) and len(rest) > len(s):
+            return rest[:-len(s)]
+    return None
+
+
+def read_sealed(root_fd, path, digest):
+    """The bytes of the sealed file path under the folder open at root_fd, opened part by part
+    without following a link; Refused unless it is a regular file with one name and the SHA-256
+    digest."""
+    parts = path.split("/")
+    fd = os.dup(root_fd)
+    try:
+        for part in parts[:-1]:
+            nfd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = nfd
+        st = os.stat(parts[-1], dir_fd=fd, follow_symlinks=False)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise Refused(f"the sealed file {path}: not a regular file with one name")
+        data = read_file(fd, parts[-1], st, path)
+    except OSError as e:
+        raise Refused(f"the sealed file {path}: {e.strerror}") from None
+    finally:
+        os.close(fd)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise Refused(f"the sealed file {path}: not the bytes that SEAL lists")
+    return data
+
+
+def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
+    """The `audit-libs` command: the folders that the audit reads, put together in the new folder
+    dest, and their manifest (take's form) written to the new file dest_manifest. Returns the
+    output lines.
+    - From the sealed build at sealed: every compiled file (COMPILED) that SEAL lists under
+      `lib/lean` of the root's build folder, of the proofs package's and of each package's but the
+      audit's own (AUDIT_PACKAGE), read without following a link and compared with SEAL's digest
+      as it is copied, into dest/s<i>/lib/lean (the root, the proofs package, then the packages
+      by name). A module that two of these folders hold stays once when its files are the same
+      bytes, and is left out of both, and named, when they differ.
+    - From phase A's copies at taken, which must be exactly what taken_manifest lists (each file
+      hashed as it is read) and a tree of walk's form that holds only `left-out.txt`,
+      `other-lean.txt` and folders `f<i>/lib/lean` of compiled files: every compiled file whose
+      module the sealed build did not compile, into dest/a<i>/lib/lean. A file whose module the
+      sealed build compiled is not used; these are counted, and how many differ from the sealed
+      file. Refused: a module under a root of BASE_ROOTS, a module in two of phase A's folders.
+    Refused also: a sealed path of another form, more than MAX_ENTRIES files or MAX_BYTES bytes,
+    no file from the sealed build, no file from phase A, an existing dest."""
+    sealed_files = {}  # prefix -> {rest: digest}
+    for (kind, path), digest in read_seal(os.path.join(sealed, "SEAL")).items():
+        m = SEALED_LIBS.match(path) if kind == "file" else None
+        if not m or m.group(2) == AUDIT_PACKAGE or module_of(m.group(3)) is None:
+            continue
+        if any(name_fault(n) for n in path.split("/")) or len(path.encode()) > MAX_PATH \
+                or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise Refused(f"SEAL lists a compiled file of another form: {path[:80]!r}")
+        sealed_files.setdefault(m.group(1), {})[m.group(3)] = digest
+    order = sorted(sealed_files, key=lambda p: (p.startswith(".lake/packages/"), p.startswith("proofs/"), p))
+    home, left_out = {}, set()  # module -> (the first folder that holds it, its files)
+    for prefix in order:
+        mods = {}
+        for rest, digest in sealed_files[prefix].items():
+            mods.setdefault(module_of(rest), {})[rest] = digest
+        for mod, fs in mods.items():
+            if mod in home and home[mod][1] != fs:
+                left_out.add(mod)
+            home.setdefault(mod, (prefix, fs))
+    if os.path.lexists(dest):
+        raise Refused(f"{dest} exists")
+    os.mkdir(dest, 0o700)
+    dfd = os.open(dest, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    count = {"sealed": 0, "a": 0, "bytes": 0, "unused": 0, "differ": 0}
+    libs = []
+
+    def put(folder, rest, data):
+        """One compiled file into dest/folder/lib/lean, within the limits."""
+        count["bytes"] += len(data)
+        if count["sealed"] + count["a"] > MAX_ENTRIES or count["bytes"] > MAX_BYTES:
+            raise Refused(f"the audit's folders: more than {MAX_ENTRIES} files or {MAX_BYTES} bytes")
+        write_new(dfd, f"{folder}/{LIB}{rest}", data, False)
+        if f"{folder}/lib/lean" not in libs:
+            libs.append(f"{folder}/lib/lean")
+    try:
+        sfd = os.open(os.path.join(sealed, "src"), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            for i, prefix in enumerate(order, 1):
+                for rest in sorted(sealed_files[prefix], key=str.encode):
+                    mod = module_of(rest)
+                    if mod in left_out or home[mod][0] != prefix:
+                        continue
+                    count["sealed"] += 1
+                    put(f"s{i}", rest, read_sealed(sfd, prefix + LIB + rest, sealed_files[prefix][rest]))
+        finally:
+            os.close(sfd)
+        doc = load_manifest(taken_manifest)
+        seen, dirs, where = set(), [], {}
+
+        def visit(path, tfd, name, st):
+            """One file of phase A's copies: checked against its manifest, then used or counted."""
+            data = read_file(tfd, name, st, path)
+            if (doc["files"].get(path) or {}).get("sha256") != hashlib.sha256(data).hexdigest():
+                raise Refused(f"{path}: not as the manifest of phase A's copies lists it")
+            seen.add(path)
+            if path in ("left-out.txt", "other-lean.txt"):
+                return
+            m = TAKEN_ENTRY.match(path)
+            mod = module_of(m.group(3)[1:]) if m and m.group(3) else None
+            if mod is None:
+                raise Refused(f"{path}: not a compiled file in a folder f<i>/lib/lean of phase A's copies")
+            folder, rest = path.split("/", 1)[0], m.group(3)[1:]
+            if mod.split("/", 1)[0] in BASE_ROOTS:
+                raise Refused(f"{path}: a module of a library that the audit reads from its own folders")
+            if mod in home:
+                count["unused"] += 1
+                count["differ"] += home[mod][1].get(rest) != hashlib.sha256(data).hexdigest()
+                return
+            if where.setdefault(mod, folder) != folder:
+                raise Refused(f"{path}: its module is in two folders of phase A's copies")
+            count["a"] += 1
+            put("a" + folder[1:], rest, data)
+
+        def visit_dir(path):
+            """One folder of phase A's copies: of the allowed names only."""
+            if not TAKEN_ENTRY.match(path):
+                raise Refused(f"{path}/: not a folder f<i>/lib/lean of phase A's copies")
+            dirs.append(path)
+        walk(taken, visit, visit_dir)
+        if seen != set(doc["files"]) or sorted(dirs) != sorted(doc["dirs"]):
+            raise Refused("phase A's copies are not what their manifest lists")
+    finally:
+        os.close(dfd)
+    if not count["sealed"] or not count["a"]:
+        raise Refused(f"the audit's folders: {count['sealed']} files of the sealed build and {count['a']} of phase A")
+    with open(dest_manifest, "x", encoding="ascii") as f:
+        f.write(json.dumps(scan(dest), indent=1, sort_keys=True, ensure_ascii=True) + "\n")
+    return [f"figures: the folders for the audit: {count['sealed'] + count['a']} compiled files, {count['bytes']} "
+            f"bytes: {count['sealed']} of the sealed build (IDEiL's library, the proofs package and their packages), "
+            f"{count['a']} of phase A (the manual and its packages; manifest {BM.sha256_file(taken_manifest)}); "
+            f"not used: {count['unused']} of phase A's files, which the sealed build also made, {count['differ']} of "
+            "them with other bytes"] \
+        + [f"left-out {m}" for m in sorted(left_out)] + [f"lib {d}" for d in libs]
+
+
+def figures_selftest(t, expect):
+    """The plants of `figures` and `audit-libs` (called by selftest, in its scratch folder t): an
+    honest audit output, records, manifest and site in the forms of PILean's audit and renderer,
+    then one changed copy for each rule, each with the status and the words that it must give."""
+    ident = "ab" * 32
+    figs = (("D.frame", "illustration", ()), ("D.split", "linked", ("D.split_spec",)),
+            ("D.wheel", "linked", ("D.wheel_spec",)))
+
+    def summary(**changed):
+        """The audit's summary line for the honest counts with the changed ones."""
+        c = {"figures": 3, "ok": 3, "established": 2, "not-established": 0, "differences": 0, "not-registered": 0,
+             "not-listed": 0, "refused-links": 0, "not-classified": 0, "refusals": 0, "subset": "no",
+             "self-check": "yes", "exit": 0}
+        c.update({k.replace("_", "-"): v for k, v in changed.items()})
+        return "summary: " + " ".join(f"{k}={v}" for k, v in c.items())
+
+    def block(name, standing, theorems):
+        """A figure block as PILean's renderer writes it."""
+        key = "".join(f'<span class="pilean-source-item"><span class="pilean-source-key pilean-source-{standing}">Linked '
+                      f'theorem</span><code class="pilean-decl">{th}</code></span>' for th in theorems)
+        return (f'<figure id="f" class="pilean-figure pilean-figure-has-dark" data-lean-decl="{name}"><figcaption>'
+                '<span class="pilean-figure-source"><span class="pilean-source-item"><span class="pilean-source-key">'
+                f'Source</span><code class="pilean-decl">{name}</code></span>{key}</span></figcaption></figure>')
+
+    def honest():
+        """The honest case: {file: text}, the audit's output as a list of lines."""
+        lines = [f'pilean-audit: identity "{ident}", of 147 source files and the version of Lean; it reads figure '
+                 "records of layout 2", "self-check: given with --self-check; this run establishes nothing for a reader",
+                 'reads: the folder "/c/audit/libs/s1/lib/lean" and everything in it',
+                 "confined: the files are read in a second process. It can read only what the lines “reads” name."]
+        for name, standing, theorems in figs:
+            ths = "[" + ", ".join(f'"{x}"' for x in theorems) + "]" if theorems else "none"
+            lines += [f'figure: "{name}" {standing}, theorems {ths}, trusted libraries none', f'ok: "{name}" {standing}']
+            for th in theorems:
+                lines += [f'  established: "{name}": the classification and the kernel check of each theorem and its proof',
+                          f'  statement: "{th}", as the audit prints it: "Eq \\"a\\nok: \\\\\\"D.frame\\\\\\" linked\\" b"',
+                          f'  axioms: "{th}": "propext", "Quot.sound"', "  not checked: the picture, the page"]
+        lines += ["self-check: this run is a self-check: it establishes nothing for a reader", summary()]
+        files = {"audit": lines, "err": "", "record": "# the record\n" + "".join(f'ok: "{n}" {s}\n' for n, s, _ in figs),
+                 "statements": "".join(f"figure {n}\ntheorem {th[0]} 12\npin D.value 34\n" for n, _, th in figs if th),
+                 "site/-verso-data/pilean-figures/manifest.json": json.dumps({"files": [
+                     dict({"decl": n, "standing": s, "module": "D"}, **({"theorems": list(th)} if th else {}))
+                     for n, s, th in figs for _ in range(2)]}),
+                 "site/Guide/index.html": "<main>" + block(*figs[0]) + "</main>",
+                 f"site/{PROVED_CHAPTER}/index.html": "<p>All two pictures of this chapter have the label.</p>",
+                 f"site/{PROVED_CHAPTER}/Split/index.html": block(*figs[1]),
+                 f"site/{PROVED_CHAPTER}/Wheel/index.html": block(*figs[2])}
+        for name, standing, theorems in figs:
+            ths = f'data-pilean-theorems="{" ".join(theorems)}"' if theorems else "data-pilean-theorems"
+            files[f"site/{FIGURE_PAGES}/{name}/index.html"] = (
+                f'<div class="pilean-figure-page" data-pilean-page="{name}" data-pilean-standing="{standing}" {ths} id="p">')
+        return files
+    count = [0]
+
+    def case(name, status, words, change=None, exit_status=0, layout=2, identity=ident):
+        """`figures` on the honest case with change(files) applied gives status and a line that
+        holds words; every line starts with `figures: `, and none has the words proved, verified or
+        checked (but in the chapter's name)."""
+        files = honest()
+        if change:
+            change(files)
+        count[0] += 1
+        d = os.path.join(t, f"figures-{count[0]}")
+        for rel, text in files.items():
+            if text is None:
+                continue
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
+                f.write("".join(x + "\n" for x in text) if isinstance(text, list) else "" if isinstance(text, bytes) else text)
+            if isinstance(text, bytes):
+                with open(os.path.join(d, rel), "wb") as f:
+                    f.write(text)
+        got, lines = figures(os.path.join(d, "audit"), exit_status, os.path.join(d, "err"), identity,
+                             os.path.join(d, "record"), os.path.join(d, "statements"), os.path.join(d, "site"), layout)
+        said = [x for x in lines if re.search("proved|verified|checked", re.sub("Figures.of.Proved.Statements", "", x), re.I)]
+        expect(f"figures: {name}", got == status and any(words in x for x in lines) and not said
+               and all(x.startswith("figures: ") for x in lines))
+
+    def edit(key, old, new):
+        """A change that replaces old by new in the file key (in each line of the audit's output)."""
+        def change(files):
+            """Apply it; the text must be there."""
+            before = files[key]
+            files[key] = [x.replace(old, new) for x in before] if isinstance(before, list) else before.replace(old, new)
+            assert files[key] != before, (key, old)
+        return change
+
+    def lines_of(fn):
+        """A change that replaces the audit's lines by fn(lines)."""
+        def change(files):
+            """Apply it."""
+            files["audit"] = fn(files["audit"])
+        return change
+
+    def put(key, text):
+        """A change that writes text as the file key (None: no such file)."""
+        return lambda files: files.__setitem__(key, text)
+    man = "site/-verso-data/pilean-figures/manifest.json"
+    chapter = f"site/{PROVED_CHAPTER}"
+    not_run, no_compare = "the audit did not run; this build says nothing", "could not be compared; this build says nothing"
+    case("the honest case passes, and says what was not looked at", 0, "not looked at: the pictures, the statements")
+    case("the honest case: the figures by their labels", 0, "3 figures: 2 with a theorem, each given the label linked")
+    case("the honest case: the blocks and the pages", 0, "(3 blocks, 2 in Figures of Proved Statements, 3 figure pages)")
+    case("no pinned layout: the honest output is no audit's result", 3, "pins no layout", layout=None)
+    case("no pinned layout: the last line", 3, not_run, layout=None)
+    case("a first line without a layout (the pinned audit's form)", 3, "names no layout of figure records",
+         edit("audit", "; it reads figure records of layout 2", ""))
+    case("another layout", 3, "layout 3, not of the pinned layout 2", edit("audit", "of layout 2", "of layout 3"))
+    case("another identity", 3, "not the sealed build's", identity="cd" * 32)
+    case("no first line", 3, "is not the audit's first line", lines_of(lambda ls: ls[1:]))
+    case("two first lines", 3, "two first lines", lines_of(lambda ls: ls[:1] + ls))
+    case("an empty output", 3, "output is empty", put("audit", ""))
+    case("no output", 3, "cannot be read", put("audit", None))
+    case("bytes after the last line feed", 3, "bytes after its last line feed",
+         lambda files: files.__setitem__("audit", "\n".join(files["audit"])))
+    case("an output that is not UTF-8", 3, "is not UTF-8", put("audit", b"reads: \xff\n"))
+    case("a line with a tag that the audit does not have", 3, "is not a line of the audit's grammar",
+         lines_of(lambda ls: ls[:2] + ["passed: all"] + ls[2:]))
+    case("an indented line of a tag that is not indented", 3, "is not a line of the audit's grammar",
+         edit("audit", 'ok: "D.frame"', '  ok: "D.frame"'))
+    case("a quoted field that does not end", 3, "is not a line of the audit's grammar",
+         edit("audit", '"/c/audit/libs/s1/lib/lean" and', '"/c/audit/libs/s1/lib/lean and'))
+    case("a control character in a line", 3, "is not a line of the audit's grammar", edit("audit", "the folder", "the\tfolder"))
+    case("no summary", 3, "did not run to its summary (exit 0)", lines_of(lambda ls: ls[:-1]))
+    case("a summary before the last line", 3, "did not run to its summary", lines_of(lambda ls: ls[:-2] + ls[:-3:-1]))
+    case("a summary that does not count its lines", 3, "does not count the lines above it (ok)",
+         edit("audit", " ok=3 ", " ok=2 "))
+    case("a summary with another exit code than its counts give", 3, "does not count the lines above it (exit)",
+         edit("audit", " exit=0", " exit=1"), exit_status=1)
+    case("a program whose status is not the summary's", 3, "ended with 1 and its summary says exit=0", exit_status=1)
+    case("a program ended by a signal", 3, "did not run to its summary (exit 139)", exit_status=139)
+    case("bytes on the standard error", 3, "wrote 5 bytes to its standard error", put("err", "dyld\n"))
+    case("a refusal", 3, "did not run to its summary (exit 2): refused: the folder", lines_of(
+        lambda ls: ls[:2] + ["refused: the folder", ls[-2], summary(figures=0, ok=0, established=0, refusals=1, exit=2)]),
+        exit_status=2)
+    case("a run without confinement", 3, "was not confined", edit("audit", "confined: the", "unconfined: the"))
+    case("a run that is not a self-check", 3, "is not a self-check", lines_of(
+        lambda ls: [x for x in ls[:-1] if not x.startswith("self-check")] + [summary(self_check="no")]))
+    case("a library taken as given", 3, "takes a library as given", lines_of(
+        lambda ls: ls[:2] + ['trusted: "Mathlib" without a kernel check (package "m", from "/m")'] + ls[2:]))
+    case("no figure", 3, "classified no figure", lines_of(
+        lambda ls: ls[:4] + [ls[-2], summary(figures=0, ok=0, established=0, exit=1)]), exit_status=1)
+    case("an unknown standing word", 3, "a word that the comparison does not know",
+         edit("audit", '"D.frame" illustration', '"D.frame" exact'))
+    case("a figure with a trusted library", 3, "takes libraries as given for it",
+         edit("audit", '["D.wheel_spec"], trusted libraries none', '["D.wheel_spec"], trusted libraries ["Mathlib"]'))
+    case("a linked figure without a theorem", 3, "the standing linked with 0 theorems",
+         edit("audit", 'theorems ["D.wheel_spec"]', "theorems none"))
+    case("more theorems than the audit lists", 3, "a line figure of the audit's output is of another form",
+         edit("audit", '["D.wheel_spec"],', '["D.wheel_spec", and 20 more],'))
+    case("two figure lines of one figure", 3, "two lines figure", lines_of(lambda ls: ls[:5] + ls[4:-1] + [summary(figures=4)]))
+    case("two ok lines of one figure", 3, "a second one for its figure",
+         lines_of(lambda ls: ls[:6] + ls[5:-1] + [summary(ok=4)]))
+    case("an ok line with another standing than its figure line", 3, "without the line figure of that standing",
+         edit("audit", 'ok: "D.frame" illustration', 'ok: "D.frame" linked'))
+    case("a figure whose name is the escaped text of an ok line", 3, "a line figure of the audit's output is of another form",
+         edit("audit", '"D.frame" illustration', '"x\\" linked\\nok: \\"y" illustration'))
+    case("an established line of another figure", 3, "is not that of the line ok above it",
+         edit("audit", '  established: "D.wheel"', '  established: "D.split"'))
+    case("a linked figure without its established line", 3, 'without a line ok, established or axioms for "D.wheel"',
+         lines_of(lambda ls: ls[:ls.index('ok: "D.wheel" linked') + 1] + [ls[-2], summary(established=1)]))
+    case("a theorem without its axioms line", 3, 'without a line ok, established or axioms for "D.wheel_spec"',
+         lines_of(lambda ls: [x for x in ls if not x.startswith('  axioms: "D.wheel_spec"')]))
+    case("an axiom outside the three", 1, 'its theorem "D.wheel_spec" rests on the axiom sorryAx',
+         edit("audit", '"D.wheel_spec": "propext"', '"D.wheel_spec": "sorryAx"'))
+
+    def failed(ls):
+        """The audit's lines when the kernel refuses the wheel's theorem (exit 1)."""
+        i = ls.index('ok: "D.wheel" linked')
+        return ls[:i] + ['not established: "D.wheel": the kernel refused "D.wheel_spec"', ls[-2],
+                         summary(ok=2, established=1, not_established=1, exit=1)]
+    case("a figure that the audit does not establish: its line", 1, 'the audit: not established: "D.wheel": the kernel',
+         lines_of(failed), exit_status=1)
+    case("a figure that the audit does not establish: the page that shows its label", 1,
+         f'"D.wheel": the page {PROVED_CHAPTER}/Wheel shows linked; the audit gives no ok line (not established: "D.wheel"',
+         lines_of(failed), exit_status=1)
+    case("a figure that the audit does not establish: the count", 1, "does not give 1 figure the label", lines_of(failed),
+         exit_status=1)
+    case("a record with another label", 1,
+         '"D.frame": the audit gives illustration; the record manual/figure-audit.txt has linked',
+         edit("record", '"D.frame" illustration', '"D.frame" linked'))
+    case("a record without a figure", 1, 'the audit gives linked; the record manual/figure-audit.txt has no line',
+         edit("record", 'ok: "D.wheel" linked\n', ""))
+    case("a record with one more figure", 1, '"D.eighth": the audit gives no ok line; the record',
+         lambda files: files.__setitem__("record", files["record"] + 'ok: "D.eighth" linked\n'))
+    case("a record with two lines of a figure", 3, "is a second line of its figure",
+         lambda files: files.__setitem__("record", files["record"] + 'ok: "D.wheel" linked\n'))
+    case("a record with two lines of a figure: the last line", 3, no_compare,
+         lambda files: files.__setitem__("record", files["record"] + 'ok: "D.wheel" linked\n'))
+    case("a record of no figure", 3, "records no figure", put("record", "# nothing\n"))
+    case("no record", 3, "figure-audit.txt cannot be read", put("record", None))
+    case("a record of statements with another theorem", 1, 'has "D.wheel_other"',
+         edit("statements", "theorem D.wheel_spec", "theorem D.wheel_other"))
+    case("a record of statements with one more figure", 1, '"D.frame": the audit gives the theorems none',
+         lambda files: files.__setitem__("statements", files["statements"] + "figure D.frame\ntheorem D.frame_spec 1\n"))
+    case("a record of statements with a line of another form", 3, "is not a line of the record",
+         edit("statements", "pin D.value 34", "pin D.value"))
+    case("no record of statements", 3, "figure-statements.txt cannot be read", put("statements", None))
+    case("a manifest with another standing", 1, 'the site\'s manifest of figures has "linked"',
+         edit(man, '"standing": "illustration"', '"standing": "linked"'))
+    case("a manifest with other theorems", 1, 'manifest of figures has "linked" with the theorems "D.wheel_other"',
+         edit(man, "D.wheel_spec", "D.wheel_other"))
+    case("a manifest with one more figure", 1, '"D.eighth": the audit gives no ok line; the site\'s manifest',
+         edit(man, '{"files": [', '{"files": [{"decl": "D.eighth", "standing": "linked", "module": "D"}, '))
+    case("a manifest whose files of one figure disagree", 3, "do not record one standing",
+         edit(man, '{"files": [', '{"files": [{"decl": "D.frame", "standing": "linked", "module": "D"}, '))
+    case("a manifest with a module name that is not plain", 3, "has an entry of another form",
+         edit(man, '"module": "D"', '"module": "D --lib /x"'))
+    case("a manifest of no file", 3, "lists no file", put(man, '{"files": []}'))
+    case("a manifest that is not JSON", 3, "is not JSON", put(man, "{"))
+    case("no manifest", 3, "manifest of figures cannot be read", put(man, None))
+    forged = block("D.frame", "linked", ("D.frame_spec",))
+    case("a page that shows an illustration as linked", 1,
+         '"D.frame": the page Guide shows linked; the audit gives illustration',
+         put("site/Guide/index.html", forged))
+
+    def eighth(files):
+        """One more block in the chapter, its sentence changed too."""
+        files[chapter + "/More/index.html"] = forged
+        files[chapter + "/index.html"] = files[chapter + "/index.html"].replace("All two", "All three")
+    case("one more figure in the chapter, its sentence changed too", 1,
+         f'"D.frame": the page {PROVED_CHAPTER}/More shows linked; the audit gives illustration', eighth)
+
+    def twice(files):
+        """A linked figure a second time in the chapter, its sentence changed too."""
+        files[chapter + "/More/index.html"] = files[chapter + "/Wheel/index.html"]
+        files[chapter + "/index.html"] = files[chapter + "/index.html"].replace("All two", "All three")
+    case("a linked figure twice in the chapter", 1, "shows the figure twice", twice)
+    case("a chapter whose sentence gives another number", 1, 'shows 2 figures and says "All seven pictures',
+         edit(chapter + "/index.html", "All two", "All seven"))
+    case("a chapter without its sentence", 1, "says no number of pictures", put(chapter + "/index.html", "<p>Pictures.</p>"))
+    case("a chapter without a figure", 1, "shows 0 figures",
+         lambda files: [files.__setitem__(chapter + f"/{k}/index.html", "<p></p>") for k in ("Split", "Wheel")])
+    case("a figure without a theorem in the chapter", 1, "without a linked theorem",
+         lambda files: files.__setitem__(chapter + "/Split/index.html", files["site/Guide/index.html"]))
+    case("a block of a figure that the audit does not give", 1, '"D.other": the page Guide shows the figure without a label',
+         edit("site/Guide/index.html", '<code class="pilean-decl">D.frame<', '<code class="pilean-decl">D.other<'))
+    case("a block whose Source item is not a plain name", 1, "whose Source item is not a plain name",
+         edit("site/Guide/index.html", '<code class="pilean-decl">D.frame<', '<code class="pilean-decl">D frame &lt;x&gt;<'))
+    case("a block with two labels", 1, "a figure block with two labels",
+         put("site/Guide/index.html", block("D.frame", "linked", ("a", "b"))))
+    label = '<span class="pilean-source-key pilean-source-linked">Linked theorem</span>'
+    outside = "a label of a figure outside a figure block of the renderer's form"
+    for how, text in (("outside a block", label), ("with other quotation marks", label.replace('"', "'")),
+                      ("in capitals", label.replace("pilean-source-linked", "PILEAN-SOURCE-LINKED")),
+                      ("with a character reference", label.replace("-linked", "-&#108;inked")),
+                      ("in a block of another form", f"<figure class='pilean-figure'>{label}</figure>")):
+        case(f"a label {how}", 1, outside, lambda files, text=text: files.__setitem__(
+            "site/Guide/index.html", files["site/Guide/index.html"] + text))
+    case("a label on a page that is not an index.html", 1, "the page Guide/other.xhtml: " + outside,
+         put("site/Guide/other.xhtml", label))
+    case("a label drawn without the renderer's classes is not read (the stated limit)", 0, "not looked at",
+         lambda files: files.__setitem__("site/Guide/index.html", files["site/Guide/index.html"]
+                                         + '<span style="color: green">Linked theorem</span>'))
+    own = f"site/{FIGURE_PAGES}/D.frame/index.html"
+    case("an own page with another standing", 1, 'the figure\'s own page Figures/D.frame/index.html has "linked"',
+         edit(own, 'standing="illustration"', 'standing="linked"'))
+    case("an own page with other theorems", 1, 'with the theorems "D.frame_spec"',
+         edit(own, "data-pilean-theorems ", 'data-pilean-theorems="D.frame_spec" '))
+    case("no own page of a figure", 1, "Figures/D.frame/index.html is not there", put(own, "<p></p>"))
+    case("a second own page of a figure", 1, "is a second own page of the figure",
+         lambda files: files.__setitem__("site/Guide/More/index.html", files[own]))
+    case("an own page of a figure that the audit does not give", 1,
+         '"D.other": the audit gives no ok line; the figure\'s own page',
+         lambda files: files.__setitem__(f"site/{FIGURE_PAGES}/D.other/index.html", files[own].replace("D.frame", "D.other")))
+    case("an own page whose standing is written with other quotation marks", 1,
+         "the element of a figure's own page is of another form",
+         edit(own, 'data-pilean-standing="illustration"', "data-pilean-standing='linked'"))
+    case("an own page's attribute on another element", 1, "an attribute of a figure's own page in another form",
+         lambda files: files.__setitem__(own, files[own] + '<span data-pilean-standing="linked">linked</span>'))
+    case("a page that is not UTF-8", 3, "the page Guide/index.html is not UTF-8", put("site/Guide/index.html", b"\xff"))
+    files = honest()
+    expect("figures: every line of the honest output is of the audit's grammar, and a changed quotation mark is not",
+           len(audit_lines("".join(x + "\n" for x in files["audit"]).encode())) == len(files["audit"])
+           and not audit_body_ok('a "b\\q" c') and not audit_body_ok('a "b') and audit_body_ok('a "b\\u{1f600}\\"" “c”'))
+    # a link in the site: the trusted walk refuses the tree
+    d = os.path.join(t, "figures-link")
+    os.makedirs(os.path.join(d, "site"))
+    os.symlink(t, os.path.join(d, "site", "l"))
+    expect("figures: a symbolic link in the site is refused",
+           raises(NotCompared, lambda: page_figures(os.path.join(d, "site"))))
+
+    # audit-libs: stand-ins for a sealed build and for the take of phase A's copies
+    def libs(name, sealed_files, copies, plant=None, seal=None):
+        """audit_libs on a sealed directory with sealed_files {path under src: bytes} (listed in
+        its SEAL, or the SEAL text seal) and on the take of copies {path: bytes}, plant(root)
+        applied after the take; the lines, with the folder of the case."""
+        r = os.path.join(t, "libs-" + name)
+        for base, fs in (("sealed/src", sealed_files), ("pa", copies)):
+            for rel, data in fs.items():
+                os.makedirs(os.path.dirname(os.path.join(r, base, rel)), exist_ok=True)
+                with open(os.path.join(r, base, rel), "wb") as f:
+                    f.write(data)
+        with open(os.path.join(r, "sealed", "SEAL"), "w") as f:
+            f.write(seal if seal is not None else "ideil-seal 1\n" + "".join(
+                f"file {hashlib.sha256(data).hexdigest()}  {rel}\n" for rel, data in sealed_files.items()))
+        take(os.path.join(r, "pa"), os.path.join(r, "a"), os.path.join(r, "a.manifest"))
+        if plant:
+            plant(r)
+        return audit_libs(os.path.join(r, "sealed"), os.path.join(r, "a"), os.path.join(r, "a.manifest"),
+                          os.path.join(r, "libs"), os.path.join(r, "libs.manifest")), r
+    lib, pk = ".lake/build/lib/lean/", ".lake/packages/"
+    sealed_files = {lib + "Ideil/Core.olean": b"core", lib + "Ideil/Core.ir": b"core-ir", lib + "Main.olean": b"main",
+                    lib + "Ideil/Core.ilean": b"not read", "proofs/" + lib + "IdeilProofs.olean": b"proofs",
+                    "proofs/" + lib + "Main.olean": b"main", pk + "leantex/" + lib + "LeAnTeX.olean": b"leantex",
+                    pk + "pilean/" + lib + "PILean.olean": b"pilean", ".lake/build/bin/ideil": b"program"}
+    copies = {"f1/lib/lean/Ideil/Core.olean": b"cOre", "f1/lib/lean/LeanTests/Unit.olean": b"unit",
+              "f3/lib/lean/Manual/Figures.olean": b"figures", "f3/lib/lean/Manual/Figures.olean.server": b"server",
+              "f5/lib/lean/Verso.olean": b"verso", "left-out.txt": b"", "other-lean.txt": b"0\n"}
+    lines, r = libs("honest", sealed_files, copies)
+    held = scan(os.path.join(r, "libs"))["files"]
+    expect("audit-libs: the sealed build's files, phase A's other files, the counts and the folders",
+           sorted(held) == ["a1/lib/lean/LeanTests/Unit.olean", "a3/lib/lean/Manual/Figures.olean",
+                            "a3/lib/lean/Manual/Figures.olean.server", "a5/lib/lean/Verso.olean",
+                            "s1/lib/lean/Ideil/Core.ir", "s1/lib/lean/Ideil/Core.olean", "s1/lib/lean/Main.olean",
+                            "s2/lib/lean/IdeilProofs.olean", "s3/lib/lean/LeAnTeX.olean"]
+           and held["s1/lib/lean/Ideil/Core.olean"]["sha256"] == hashlib.sha256(b"core").hexdigest()
+           and "9 compiled files, 50 bytes: 5 of the sealed build" in lines[0] and "4 of phase A" in lines[0]
+           and "not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" in lines[0]
+           and lines[1:] == [f"lib {x}/lib/lean" for x in ("s1", "s2", "s3", "a1", "a3", "a5")]
+           and compare(held and scan(os.path.join(r, "libs")), load_manifest(os.path.join(r, "libs.manifest"))) == [])
+    lines, r = libs("two-sealed", dict(sealed_files, **{"proofs/" + lib + "Main.olean": b"other"}), copies)
+    expect("audit-libs: a module that two sealed folders hold with different files is in neither, and is named",
+           "left-out Main" in lines and not any(p.endswith("Main.olean") for p in scan(os.path.join(r, "libs"))["files"]))
+
+    def libs_refused(name, words, sealed=sealed_files, taken=copies, plant=None, seal=None):
+        """The case is refused with words, and no manifest of the folders is written."""
+        try:
+            libs(name, sealed, taken, plant, seal)
+            said = ""
+        except Refused as e:
+            said = str(e)
+        expect(f"audit-libs refuses: {name}",
+               words in said and not os.path.exists(os.path.join(t, "libs-" + name, "libs.manifest")))
+    core = "sealed/src/" + lib + "Ideil/Core.olean"
+    libs_refused("a symbolic link among phase A's copies", "a symbolic link",
+                 plant=lambda r: os.symlink("/etc/hosts", os.path.join(r, "a/f3/lib/lean/Hosts.olean")))
+    libs_refused("a file with two names among phase A's copies", "2 hard links",
+                 plant=lambda r: os.link(os.path.join(r, "a/f5/lib/lean/Verso.olean"),
+                                         os.path.join(r, "a/f5/lib/lean/Twin.olean")))
+    libs_refused("a copy changed after its manifest", "not as the manifest of phase A's copies lists it",
+                 plant=lambda r: open(os.path.join(r, "a/f5/lib/lean/Verso.olean"), "wb").write(b"other"))
+    libs_refused("a copy removed after its manifest", "are not what their manifest lists",
+                 plant=lambda r: os.remove(os.path.join(r, "a/f5/lib/lean/Verso.olean")))
+    libs_refused("a file that is not a compiled file", "not a compiled file in a folder",
+                 taken=dict(copies, **{"f5/lib/lean/notes.txt": b"x"}))
+    libs_refused("a compiled file outside lib/lean", "not a compiled file in a folder",
+                 taken=dict(copies, **{"f5/X.olean": b"x"}))
+    libs_refused("a folder of another name", "not a folder f<i>/lib/lean",
+                 taken=dict(copies, **{"extra/lib/lean/X.olean": b"x"}))
+    libs_refused("a module of Lean's library", "a library that the audit reads from its own folders",
+                 taken=dict(copies, **{"f5/lib/lean/Lean/Elab.olean": b"x"}))
+    libs_refused("a module of PILean's library", "a library that the audit reads from its own folders",
+                 taken=dict(copies, **{"f5/lib/lean/PILean.olean": b"x"}))
+    libs_refused("a module in two of phase A's folders", "in two folders of phase A's copies",
+                 taken=dict(copies, **{"f5/lib/lean/Manual/Figures.olean": b"other"}))
+    libs_refused("a sealed file that is a symbolic link", "not a regular file with one name", plant=lambda r: (
+        os.rename(os.path.join(r, core), os.path.join(r, core + ".real")),
+        os.symlink(os.path.join(r, core + ".real"), os.path.join(r, core))))
+    libs_refused("a sealed file with two names", "not a regular file with one name",
+                 plant=lambda r: os.link(os.path.join(r, core), os.path.join(r, core + ".twin")))
+    libs_refused("a sealed folder that is a symbolic link", "the sealed file", plant=lambda r: (
+        os.rename(os.path.join(r, "sealed/src/.lake/build/lib"), os.path.join(r, "sealed/src/.lake/build/real")),
+        os.symlink(os.path.join(r, "sealed/src/.lake/build/real"), os.path.join(r, "sealed/src/.lake/build/lib"))))
+    libs_refused("a sealed file with other bytes than SEAL lists", "not the bytes that SEAL lists",
+                 plant=lambda r: open(os.path.join(r, core), "wb").write(b"cOre"))
+    libs_refused("a sealed file that SEAL lists and that is not there", "the sealed file",
+                 plant=lambda r: os.remove(os.path.join(r, core)))
+    libs_refused("a sealed path that leaves the sealed tree", "of another form",
+                 seal=f"file {'0' * 64}  .lake/build/lib/lean/../../../../x.olean\n")
+    libs_refused("no compiled file of the sealed build", "0 files of the sealed build", seal="ideil-seal 1\n")
+    libs_refused("no file of phase A that the sealed build did not make", "and 0 of phase A",
+                 taken={"f1/lib/lean/Ideil/Core.olean": b"core"})
+    libs_refused("an existing folder for the result", "exists", plant=lambda r: os.mkdir(os.path.join(r, "libs")))
+    for limit, value in (("MAX_ENTRIES", 6), ("MAX_BYTES", 30)):
+        kept = globals()[limit]
+        globals()[limit] = value
+        try:
+            libs_refused(f"more than the limit {limit}", "more than")
+        finally:
+            globals()[limit] = kept
+
+
+def raises(kind, fn):
+    """Whether fn() raises an exception of the class kind."""
+    try:
+        fn()
+    except kind:
+        return True
+    return False
+
+
 def selftest():
     """Plants for every rule: names and entries refused, the manifest, the copy, the late change,
     the rewriting of listed files only, the version, identity and Info.plist forms, the signature
-    policy and the tool check. Returns the exit status."""
+    policy, the tool check, and the figures (figures_selftest: the audit's output against the
+    records, the manifest and the pages; the audit's folders). Returns the exit status."""
     bad = []
 
     def expect(name, cond):
@@ -2709,6 +3827,7 @@ def selftest():
                stat.S_IMODE(os.stat(victim_dir).st_mode) == 0o751 and sorted(os.listdir(victim_dir)) == before
                and any("swap" in x for x in probs_b))
         remove(rt, "b")
+        figures_selftest(t, expect)
     print("release-data selftest: " + ("FAIL" if bad else "PASS"))
     return 1 if bad else 0
 
@@ -2817,6 +3936,20 @@ def run(argv):
         for p in probs:
             print(p)
         return 1 if probs else 0
+    if cmd == "figures" and len(rest) == 13:
+        opts = dict(zip(rest[1::2], rest[2::2]))
+        if set(opts) != {"--exit", "--stderr", "--identity", "--record", "--statements", "--site"} \
+                or not re.fullmatch(r"[0-9]{1,3}", opts["--exit"]) or not re.fullmatch(r"[0-9a-f]{64}", opts["--identity"]):
+            return usage()
+        status, lines = figures(rest[0], int(opts["--exit"]), opts["--stderr"], opts["--identity"], opts["--record"],
+                                opts["--statements"], opts["--site"], AUDIT_LAYOUT)
+        for line in lines:
+            print(line)
+        return status
+    if cmd == "audit-libs" and len(rest) == 5:
+        for line in audit_libs(*rest):
+            print(line)
+        return 0
     if cmd == "selftest" and not rest:
         return selftest()
     return usage()
