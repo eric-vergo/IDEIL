@@ -172,8 +172,10 @@ the number of those blocks. The audit's line of each figure is also in a tracked
 - The independent check is the reader's own audit (below; `scripts/figure-audit.sh prepare`).
 - A release that runs the audit itself, on the compiled files of its own sealed build, is designed
   (`docs/design/release-figure-audit.md`). Of it, the tree has the trusted comparison of an audit's output
-  with the record, the manifest and the pages (`scripts/release-data.py figures`); no release runs it, so
-  the three points above are what a release does.
+  with the record, the manifest and the pages (`scripts/release-data.py figures`), which also holds every
+  style sheet, script, inline block and font of the site to a record of the trusted base
+  (`scripts/site-assets.txt`, `docs/design/release-site-assets.md`); no release runs it, so the three
+  points above are what a release does.
 
  The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
 T)`) is an error unless `figure_proves` linked `T` to `F`.

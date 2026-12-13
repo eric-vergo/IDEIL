@@ -4,7 +4,7 @@
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest] [--figure-statements]
-#                              [--figure-audit] [--audit-record-in-sandbox]
+#                              [--figure-audit] [--site-assets] [--audit-record-in-sandbox]
 #
 # The manual is the Lake package manual/ (Verso's Manual genre on the eric-vergo forks of verso and
 # subverso, on their branches `release/v4.36.0` and `release/verso-v4.36.0`, pinned by revision in
@@ -50,7 +50,12 @@
 #      it, that every figure of the chapter Figures of Proved Statements is `linked` and the chapter
 #      states their number (shown_figures), that the audit's line of each figure is that of the
 #      tracked record manual/figure-audit.txt, and that the statement and the pins of each linked
-#      figure are those of the tracked record manual/figure-statements.txt (figure_statements).
+#      figure are those of the tracked record manual/figure-statements.txt (figure_statements),
+#      and that every style sheet, script, inline block, font and load of the site, and of the
+#      chapter that scripts/proved-pages.py writes into a bundle, is a line of the tracked record
+#      scripts/site-assets.txt, which a release's comparison of the pages trusts for them
+#      (site_record: `scripts/release-data.py site-assets`), and that each line of that record
+#      that stands for a file of the pinned Verso is that file (tests/build/site_asset_sources.sh).
 #      The audit must run: a build that cannot run it fails (in a sandbox, or without
 #      /usr/bin/sandbox-exec). The one exception is --audit-record-in-sandbox, which only a
 #      release's step gives (scripts/release-build.sh, phase A; tests/build/phase_a_manual.sh
@@ -67,6 +72,9 @@
 # exits: run it after reading what a change did to the figures, and commit the record with the change.
 # --figure-audit builds and checks as usual, and writes manual/figure-audit.txt from the audit's run
 # in the place of the comparison with it (not in a sandbox): commit the record with the change.
+# --site-assets builds and checks as usual, and writes scripts/site-assets.txt from the site in the
+# place of the comparison with it: run it after reading what a moved pin or a changed theme did to
+# the style sheets and the scripts, and commit the record with the change.
 # --selftest runs the generator-log and example-message checks on planted inputs, the check of the
 # figures that pages show on planted pages, the lines of an audit and of a manifest of figures, the
 # self-test of scripts/figure-audit.sh and the
@@ -272,6 +280,34 @@ figure_audit() {
   [ "$st" = 0 ] || echo "   (the audit's output: $out_file)"
   return "$st"
 }
+# site_record SITE MODE [RECORD]: the style sheets, the scripts and the loads of SITE and of the
+# chapter that scripts/proved-pages.py writes into a bundle, as `scripts/release-data.py site-assets`
+# records them, against the tracked record RECORD (default scripts/site-assets.txt;
+# docs/design/release-site-assets.md). MODE check fails when the lines differ, or when the site has
+# a style, a script or a load that no record covers; MODE write writes the lines into RECORD, after
+# its comment lines.
+site_record() {
+  local site="$1" mode="$2" rec="${3:-scripts/site-assets.txt}" t st=0
+  t="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-site-record.XXXXXX)" && mkdir "$t/chapter" || return 1
+  if ! /usr/bin/python3 -I -S scripts/proved-pages.py render manual/proved-chapter.json --origin bundle \
+      --into "$t/chapter/Proved-Properties" >/dev/null; then
+    echo "   FAIL: scripts/proved-pages.py did not write the chapter"; rm -rf "$t"; return 1
+  fi
+  if ! /usr/bin/python3 -I -S scripts/release-data.py site-assets "$site" "$t/chapter" >"$t/lines"; then
+    echo "   FAIL: the site has a style, a script or a load that no record covers ($rec):"
+    head -20 "$t/lines" | cut -c1-300 | sed 's/^/     /'; rm -rf "$t"; return 1
+  fi
+  if [ "$mode" = write ]; then
+    { grep '^#' "$rec"; cat "$t/lines"; } >"$t/new" && cat "$t/new" >"$rec" \
+      && echo "   the site's style sheets, scripts and loads: $(wc -l <"$t/lines" | tr -d ' ') lines written to $rec"
+  elif ! diff <(grep -v '^#' "$rec") "$t/lines" >"$t/diff"; then
+    echo "   FAIL: the site's style sheets, scripts or loads are not those of $rec (< the record, > this build):"
+    head -20 "$t/diff" | cut -c1-200 | sed 's/^/     /'
+    echo "     read what changed (a pin of Verso, SubVerso or PILean, the manual's theme, scripts/proved-pages.py); then \`bash scripts/docs-build.sh --site-assets\` writes the record, to commit with the change"
+    st=1
+  else echo "   the site's style sheets, scripts and loads: the $(wc -l <"$t/lines" | tr -d ' ') lines of $rec"; fi
+  rm -rf "$t"; return "$st"
+}
 # selftest: both checks on planted inputs, the check of the figures that pages show on planted pages
 # and audit lines, then the self-tests of scripts/figure-audit.sh and of the ratchet
 # (scripts/docs-ratchet.py);
@@ -324,9 +360,25 @@ selftest() {
   printf '{"format": "m", "files": [{"decl": "F.b", "standing": "partial"}, {"decl": "F.a", "standing": "illustration"}]}\n' >"$d/manifest2.json"
   [ "$(manifest_lines "$d/manifest2.json")" != "$(audit_lines "$d/audit-out.txt")" ] \
     && echo "  ok   a manifest with another label for a figure differs from the audit's lines" || { echo "  FAIL a manifest with another label"; ok=1; }
+  # the record of a site's style sheets, scripts and loads (site_record), on the fixture of
+  # tests/build/release_figures.sh
+  local fx=tests/fixtures/release-figures
+  site_record "$fx/site" check "$fx/site-assets.txt" | grep -q "the 17 lines of $fx/site-assets.txt" \
+    && echo "  ok   a site whose style sheets, scripts and loads are the record's passes" || { echo "  FAIL a site with the record's style sheets and scripts"; ok=1; }
+  cp -R "$fx/site" "$d/site-sheet"; echo '.pilean-decl { display: none }' >>"$d/site-sheet/book.css"
+  site_record "$d/site-sheet" check "$fx/site-assets.txt" | grep -q "FAIL: the site's style sheets, scripts or loads are not those of" \
+    && echo "  ok   a site with a changed style sheet fails, with the lines that differ" || { echo "  FAIL a site with a changed style sheet"; ok=1; }
+  cp -R "$fx/site" "$d/site-style"; sed -i '' -e 's|</main>|<p style="color: green">x</p></main>|' "$d/site-style/Guide/index.html"
+  site_record "$d/site-style" check "$fx/site-assets.txt" | grep -q "FAIL: the site has a style, a script or a load that no record covers" \
+    && echo "  ok   a site with a style attribute fails" || { echo "  FAIL a site with a style attribute"; ok=1; }
+  grep '^#' "$fx/site-assets.txt" >"$d/record.txt"; site_record "$d/site-sheet" write "$d/record.txt" >/dev/null
+  site_record "$d/site-sheet" check "$d/record.txt" >/dev/null && ! site_record "$fx/site" check "$d/record.txt" >/dev/null \
+    && echo "  ok   the record that is written for a site is that site's, and no other's" || { echo "  FAIL the record written for a site"; ok=1; }
   rm -rf "$d"
   # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
   bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
+  # the record of the site's files against the pinned Verso's (tests/build/site_asset_sources.sh)
+  bash tests/build/site_asset_sources.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   python3 -I scripts/docs-ratchet.py --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   [ "$ok" = 0 ] && echo "docs-build selftest: PASS" || echo "docs-build selftest: FAIL"
   return "$ok"
@@ -335,7 +387,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-force=0; printfp=0; writestatements=0; auditmode=check; recordok=0
+force=0; printfp=0; writestatements=0; auditmode=check; recordok=0; sitemode=check
 for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
@@ -343,9 +395,10 @@ for a in "$@"; do
     --selftest) selftest; exit $? ;;
     --figure-statements) writestatements=1 ;;
     --figure-audit) auditmode=write ;;
+    --site-assets) sitemode=write ;;
     --audit-record-in-sandbox) recordok=1 ;;
     -h|--help) sed -n '4,40p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--force] [--fingerprint] [--selftest] [--figure-statements] [--figure-audit] [--audit-record-in-sandbox]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--force] [--fingerprint] [--selftest] [--figure-statements] [--figure-audit] [--site-assets] [--audit-record-in-sandbox]" >&2; exit 2 ;;
   esac
 done
 
@@ -584,6 +637,10 @@ if [ -n "$sigpages" ]; then
 fi
 figure_audit "$site" "$auditmode" || fail=1
 figure_statements check || fail=1
+site_record "$site" "$sitemode" || fail=1
+# the record's lines that are files of the pinned Verso are that package's files
+bash tests/build/site_asset_sources.sh | sed 's/^/   /'
+[ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: a line of scripts/site-assets.txt is not the file of the pinned Verso that it stands for"; fail=1; }
 # the release's chapter pages carry the anchors Verso gives the same blocks (proved-pages.py anchors)
 /usr/bin/python3 -I -S scripts/proved-pages.py anchors "$site" manual/proved-chapter.json | sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: an anchor of the release's chapter pages is not on its block in the Verso chapter"; fail=1; }

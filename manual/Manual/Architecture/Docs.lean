@@ -266,9 +266,20 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   {file}`manual/figure-statements.txt`, the manifest of the figures and the pages. It reads the
   output with the grammar of the audit, and it refuses a line of a different form. On the pages, it
   accepts the label of a figure only in the exact forms that the renderer of PILean writes, and it
-  refuses the classes of a label in all other places of all files. It does not read the style
-  sheets and the scripts of the site: a style sheet or a script can change what a reader sees,
-  and the command does not find that. The command
+  refuses the classes of a label in all other places of all files. A style sheet or a script
+  can change what a reader sees, and the sandbox of the release writes them. Thus the command
+  also compares each style sheet, each script, each inline block and each font of the site with
+  {file}`scripts/site-assets.txt`, a record of SHA-256 digests in the trusted base. It reads each
+  page as a sequence of plain tags. It refuses an element or an attribute that is not on its
+  list, a `style` attribute, an event handler that is not in the record, a frame, an address
+  with a scheme that can run a script, and a page that loads the recorded files in a different
+  order. It reads the data files of the scripts as JSON, and it refuses markup in them that can
+  run a script or that has the classes of a label. The command does not find these: a label
+  that a page writes in plain words or shows in a picture, an incorrect operation of a recorded
+  script on the markup or the data of a page, and a browser that does not read a page as the
+  HTML standard specifies. {file}`scripts/docs-build.sh` compares each build of the manual with
+  the record. After a change of a pin or of the theme, read the change, and then write the
+  record again with `bash scripts/docs-build.sh --site-assets`. The command
   `audit-libs` puts together the folders of compiled files that the audit reads. It takes the
   files of IDEiL and of the proofs package from the sealed build, and the files of the manual from
   the sandbox of the release. It gives the name of each module from the sandbox that has the same
@@ -276,7 +287,8 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   of the figure records in its first line, and PILean says that such an audit establishes
   nothing. Thus the command `figures` accepts no output as the result of an audit until the pin
   of PILean changes. {file}`tests/build/release_figures.sh` gives planted faults to the two
-  commands: a false label on a page, an incorrect record, a link between the compiled files.
+  commands: a false label on a page, an incorrect record, a link between the compiled files, a
+  changed style sheet, an added script, a `style` attribute.
 
 : The record of the statements
 

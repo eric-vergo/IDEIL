@@ -20,6 +20,7 @@ the repository, the bundle's description and the signature policy (docs/design/p
     release-data.py audit-libs SEALED TAKEN TAKEN-MANIFEST DEST DEST-MANIFEST
     release-data.py figures AUDIT-OUT --exit N --stderr FILE --identity ID --record FILE
                             --statements FILE --site DIR
+    release-data.py site-assets SITE...
     release-data.py selftest
 
 Every value that comes from the repository or from phase A is hostile bytes here: a name, a file's
@@ -86,14 +87,23 @@ position or a path join without a containment check.
   that read phase A's files: it is read by the audit's own grammar, and a line that is not of the
   grammar fails. The pages are hostile too: the three forms in which PILean's renderer shows a
   label are each required whole, and the renderer's classes and attributes of a label are refused
-  in any other place of any file. The style sheets and the scripts of the site are not read, so
-  what they make a reader see is not looked at; a pass says so. Exit status 0: the audit ran and
-  every figure has the audit's label in the record, in the manifest and in those forms; the
-  lines say what was compared and what was not looked at. 1: a figure failed, or a page or a
+  in any other place of any file. The style sheets and the scripts of the site decide what a
+  reader sees of a page, and phase A writes them: they are not evaluated; each must be the bytes
+  of the record `site-assets.txt` beside this script (a file of the trusted base, never an
+  argument), and a page has no other way to a style or a script (`markup_fault`,
+  `site_file_fault`; docs/design/release-site-assets.md). Exit status 0: the audit ran and
+  every figure has the audit's label in the record, in the manifest and in those forms, and the
+  site's style sheets and scripts are the record's; the lines say what was compared and what was
+  not looked at. 1: a figure failed, or a page or a
   record has a problem. 3: the audit did not run to a result that the release takes, or the
   result could not be compared. While `AUDIT_LAYOUT` is None (the audit of the pinned PILean
   names no layout of figure records, and such an audit establishes nothing) the status is always
   3: no output is an audit's result.
+* `site-assets` prints the record of the style sheets, the scripts and the loads of the sites
+  SITE... (the manual's site; the folder of the chapter that the release writes), in the form of
+  `site-assets.txt`: the lines that scripts/docs-build.sh compares with the tracked record and
+  writes there after a pin moved (`site_assets`). Exit status 1, with each reason, when a site has
+  something that no record covers. It says nothing of a figure and is run by no release.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
   an absolute path or not on the trusted base's tool list (its `#tool <path>` lines), and on every

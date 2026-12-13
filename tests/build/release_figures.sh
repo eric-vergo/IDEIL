@@ -30,9 +30,21 @@
 #    item; a tag that names another figure; a comment, a hidden part, a style, a frame or another
 #    figure in a block; a block whose opening tag stands in a comment; a document inside the page;
 #    other quotation marks, capitals, character references; a file that is not a page.
-# 6. The limit that remains: a page that draws a label without the renderer's class names, with a
-#    style sheet that hides a name, passes. The case states that limit; it holds no release.
-# 7. `audit-libs` puts the honest folders together, and refuses a symbolic link, a file with two
+# 6. A limit that remains: a page that says a label in plain words, without the renderer's class
+#    names, passes. The case states that limit; it holds no release.
+# 7. The site's style sheets, scripts and loads (docs/design/release-site-assets.md). The copy of
+#    the script has the fixture's record tests/fixtures/release-figures/site-assets.txt beside it,
+#    as a release has scripts/site-assets.txt. A plant gives the site a style or a script that is
+#    not the record's, by each route: a changed style sheet, script file or font; a file that the
+#    record does not list; an inline style or script; a style attribute; an event handler; an SVG,
+#    a frame, an object in a page; a script or a style in an SVG file; another base, a meta tag, a
+#    link of another kind; an address of a script, a style sheet or a link with another scheme;
+#    the data of the scripts with code, markup or a label's class; the record's files in another
+#    order; markup that is not plain tags; a picture's name on other bytes; a record that is
+#    missing, a link or of another form. The pages that scripts/proved-pages.py writes pass when
+#    they are put into the site, and scripts/site-assets.txt has their lines. `site-assets` prints
+#    the fixture's tracked record, and no record for a site with a style attribute.
+# 8. `audit-libs` puts the honest folders together, and refuses a symbolic link, a file with two
 #    names, a changed sealed file, a name outside the allowed set, a module under a root of the
 #    toolchain's or PILean's library (the roots are compared with scripts/toolchain-pins.txt), a
 #    name that differs only in letter case from a sealed one, a module in two folders, a SEAL or a
