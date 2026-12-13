@@ -286,22 +286,22 @@ def spelling (check : Check) : IO Unit := withTempDir fun tmp => do
   let out := tmp / "outside"
   plantOutside out
   let before ← snapshot out
-  sh tmp s!"ln -s '{out}' ln1 && ln -s '{out}' ln2 && ln -s '{out}' ln3 && mkdir -p plain/sub"
+  sh tmp s!"ln -s '{out}' lnA && ln -s '{out}' lnB && ln -s '{out}' lnC && mkdir -p plain/sub"
   -- the outside folder as it is now; empty when it is gone
   let snap : IO (Array (String × String)) := do try snapshot out catch _ => pure #[]
   let attempt (p : String) : IO String := do
     try Ideil.Rt.IO.removeAll p; pure "" catch e => pure (toString e)
-  let r1 ← attempt s!"{tmp}/ln1/"
+  let r1 ← attempt s!"{tmp}/lnA/"
   check "removeAll: a link spelled with a trailing slash loses only the link"
-    (r1.isEmpty && !(← present (tmp / "ln1")) && (← snap) == before)
+    (r1.isEmpty && !(← present (tmp / "lnA")) && (← snap) == before)
     s!"error {r1}; outside now {← snapshot out}"
-  let r2 ← attempt s!"{tmp}/ln2//"
+  let r2 ← attempt s!"{tmp}/lnB//"
   check "removeAll: a link spelled with two trailing slashes loses only the link"
-    (r2.isEmpty && !(← present (tmp / "ln2")) && (← snap) == before)
+    (r2.isEmpty && !(← present (tmp / "lnB")) && (← snap) == before)
     s!"error {r2}; outside now {← snapshot out}"
-  let r3 ← attempt s!"{tmp}/ln3/."
+  let r3 ← attempt s!"{tmp}/lnC/."
   check "removeAll: a path ending in `/.` is refused; the link and what it names stay"
-    (!r3.isEmpty && (← present (tmp / "ln3")) && (← snap) == before)
+    (!r3.isEmpty && (← present (tmp / "lnC")) && (← snap) == before)
     s!"error {r3}; outside now {← snapshot out}"
   let r4 ← attempt s!"{tmp}/plain/sub/.."
   check "removeAll: a path ending in `/..` is refused; nothing is removed"

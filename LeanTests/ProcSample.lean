@@ -62,8 +62,8 @@ def run (check : Check) : IO Unit := do
 on it: this process runs, a reaped child is gone, a process of another user (launchd, process 1)
 is `.otherUser` and exists, an id that names no single process makes the probe throw. A Save's
 temporary file named for a gone process is swept and one named for process 1 is kept
-(`ConfigDir.sweepTemps`); a Library partial folder whose owner is process 1 is owned, one whose
-owner is gone is not (`Library.partialOwned`). -/
+(`ConfigDir.sweepTemps`); a Library partial folder recorded for process 1 is held, one recorded
+for a gone process is not (`Library.partialOwned`). -/
 def liveness (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let me := (← IO.Process.getPID).toNat
   let probe (pid : Nat) : IO String := do
@@ -89,7 +89,7 @@ def liveness (check : Check) : IO Unit := withRtTempDir fun tmp => do
   Ideil.Project.ConfigDir.sweepTemps f
   check "sweepTemps: the file of a gone process is removed, that of process 1 is kept"
     (!(← (tmp / s!"a.json.{dead}-0.tmp").pathExists) && (← (tmp / "a.json.1-0.tmp").pathExists)) ""
-  -- the owner of a Library partial folder
+  -- the process a Library partial folder is recorded for
   let owned (pid : Nat) : IO Bool := do
     let d := tmp / s!"part-{pid}"
     IO.FS.createDirAll (d / ".git")

@@ -43,6 +43,7 @@ role docs/design/lean-features.md owner\?
 role docs/FEATURES.md owner probe|owner frames
 role LeanTests/Th*.lean [Oo]wner
 role LeanTests/Support/Timing.lean owner
+role LeanTests/SymlinkOperations.lean owner
 role LeanTests/WorkspaceSymbols.lean owner
 role LeanTests/Library.lean [Oo]wner
 # A lock's owner file and the variables that name it.
