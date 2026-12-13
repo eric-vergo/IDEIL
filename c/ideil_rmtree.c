@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -51,16 +52,23 @@ static int remove_at(int dfd, const char *name, int depth) {
   return unlinkat(dfd, name, 0) < 0 && errno != ENOENT ? errno : 0;
 }
 
-/* removeAll's work on the path p: p itself unlinked when it is not a real folder, else emptied through its
- * descriptor and removed; an IO.Error naming p on the first failure. */
+/* removeAll's work on the path p: trailing slashes dropped (a slash would make open and unlink resolve a link), an
+ * empty path, "/" and a last component "." or ".." refused (EINVAL); then p itself unlinked when it is not a real
+ * folder, else emptied through its descriptor and removed; an IO.Error naming p on the first failure. */
 LEAN_EXPORT lean_obj_res ideil_sys_remove_tree(b_lean_obj_arg p, lean_obj_arg w) {
-  const char *path = lean_string_cstr(p);
-  int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  char *path = strdup(lean_string_cstr(p));
+  if (!path) return lean_io_result_mk_error(lean_decode_io_error(ENOMEM, p));
+  size_t n = strlen(path);
+  while (n > 1 && path[n - 1] == '/') path[--n] = 0;
+  const char *last = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
   int err = 0;
-  if (fd < 0) {
-    if (errno != ELOOP && errno != ENOTDIR) return lean_io_result_mk_error(lean_decode_io_error(errno, p));
-    if (unlink(path) < 0) err = errno;
-  } else if (!(err = clear(fd, DEPTH)) && rmdir(path) < 0) err = errno;
+  if (!n || !strcmp(path, "/") || !strcmp(last, ".") || !strcmp(last, "..")) err = EINVAL;
+  else {
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) err = (errno != ELOOP && errno != ENOTDIR) ? errno : (unlink(path) < 0 ? errno : 0);
+    else if (!(err = clear(fd, DEPTH)) && rmdir(path) < 0) err = errno;
+  }
+  free(path);
   if (err) return lean_io_result_mk_error(lean_decode_io_error(err, p));
   return lean_io_result_mk_ok(lean_box(0));
 }

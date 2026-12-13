@@ -279,6 +279,39 @@ def unreadable (check : Check) : IO Unit := withTempDir fun tmp => do
       they stay, nothing behind the link among them is touched"
     (!r2.isEmpty && roLeft && (← snapshot out) == before) s!"error {r2}"
 
+/-- 7. The removed path's spelling: a trailing `/` (one or more) names the entry itself, so a link
+spelled `ln/` or `ln//` loses only the link and a real folder spelled `dir/` is removed; a path
+whose last component is `.` or `..`, and an empty path, are refused with nothing removed. -/
+def spelling (check : Check) : IO Unit := withTempDir fun tmp => do
+  let out := tmp / "outside"
+  plantOutside out
+  let before ← snapshot out
+  sh tmp s!"ln -s '{out}' ln1 && ln -s '{out}' ln2 && ln -s '{out}' ln3 && mkdir -p plain/sub"
+  -- the outside folder as it is now; empty when it is gone
+  let snap : IO (Array (String × String)) := do try snapshot out catch _ => pure #[]
+  let attempt (p : String) : IO String := do
+    try Ideil.Rt.IO.removeAll p; pure "" catch e => pure (toString e)
+  let r1 ← attempt s!"{tmp}/ln1/"
+  check "removeAll: a link spelled with a trailing slash loses only the link"
+    (r1.isEmpty && !(← present (tmp / "ln1")) && (← snap) == before)
+    s!"error {r1}; outside now {← snapshot out}"
+  let r2 ← attempt s!"{tmp}/ln2//"
+  check "removeAll: a link spelled with two trailing slashes loses only the link"
+    (r2.isEmpty && !(← present (tmp / "ln2")) && (← snap) == before)
+    s!"error {r2}; outside now {← snapshot out}"
+  let r3 ← attempt s!"{tmp}/ln3/."
+  check "removeAll: a path ending in `/.` is refused; the link and what it names stay"
+    (!r3.isEmpty && (← present (tmp / "ln3")) && (← snap) == before)
+    s!"error {r3}; outside now {← snapshot out}"
+  let r4 ← attempt s!"{tmp}/plain/sub/.."
+  check "removeAll: a path ending in `/..` is refused; nothing is removed"
+    (!r4.isEmpty && (← present (tmp / "plain" / "sub"))) s!"error {r4}"
+  let r5 ← attempt ""
+  check "removeAll: an empty path is refused" (!r5.isEmpty) ""
+  let r6 ← attempt s!"{tmp}/plain/"
+  check "removeAll: a real folder spelled with a trailing slash is removed"
+    (r6.isEmpty && !(← present (tmp / "plain"))) s!"error {r6}"
+
 /-- 6. The test support's folder at a fixed path (`withDirAt`): a link that another process
 planted at that path before the run is removed itself, and what it names is never touched; the
 folder the body gets is a new real folder. -/
@@ -304,6 +337,7 @@ def run (check : Check) : IO Unit := do
   walks check
   fallback check
   unreadable check
+  spelling check
   fixedPath check
 
 end LeanTests.SymlinkOperations

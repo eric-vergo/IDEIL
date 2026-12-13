@@ -119,7 +119,8 @@ link itself, not what it names). -/
 They are in the order that the directory gives them. The binding never reads the rest. -/
 @[extern "ideil_sys_list_dir_max"]
 opaque sysListDirMax (path : @& String) (max : UInt32) : IO (Array String)
-/-- The C binding of `removeAll` (`c/ideil_rmtree.c`). If `path` is not a real directory, the
+/-- The C binding of `removeAll` (`c/ideil_rmtree.c`). It drops the trailing slashes of `path` and
+refuses an empty path, `/` and a last component `.` or `..`. If `path` is not a real directory, the
 binding unlinks it. If not, it empties the directory relative to its open descriptor (`openat` with
 `O_NOFOLLOW`, `fstatat`, `unlinkat`) and removes it. It goes into at most 100 levels of folders. -/
 @[extern "ideil_sys_remove_tree"] opaque sysRemoveTree (path : @& String) : IO Unit
@@ -542,7 +543,9 @@ tree, `p` itself included, and touches nothing behind it. (Examples are a link t
 Each step below `p` is relative to the open descriptor of the folder that it is in
 (`sysRemoveTree`). No step uses a path from the top. Thus, if a different process replaces a folder
 with a link during the removal, the removal cannot go outside `p`. Only the path of `p` itself is
-resolved. The function refuses folders nested more than 100 levels deep (the error names `p`). -/
+resolved. Trailing slashes of `p` are dropped, so `p` names the entry itself (`ln/` is the link
+`ln`, never the folder it names). An empty path, `/` and a path whose last component is `.` or `..`
+are refused. The function refuses folders nested more than 100 levels deep (the error names `p`). -/
 def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 
 /-- Rename `src` to `dst`. -/
