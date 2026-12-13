@@ -4,7 +4,8 @@
 """Style gate for IDEiL's Lean files: the text rules of docs/STYLE.md (called by style-check.sh).
 
     bash scripts/style-check.sh                       report: counts per rule and group; fails
-                                                      only on a violation under scripts/style-enforced.txt
+                                                      only on a violation under scripts/style-enforced.txt,
+                                                      or on a `removal` violation in any file
     bash scripts/style-check.sh --list [SEL...]       every violation as file:line:col: rule: message
     bash scripts/style-check.sh --enforce [SEL...]    the same, exit 1 on any (default SEL: the
                                                       entries of scripts/style-enforced.txt)
@@ -73,6 +74,18 @@ TICKET_BARE = re.compile(rot(r"(?:^|(?<=\()|(?<=-- )|(?<=/-- )|(?<=/-! ))[NOPQRZ
                              r"JK]\q{1,2}[n-q]?(?=:(?:\f|$)|\)|\f+(?:ortva|raq)\o|\f*$)"))
 HEADER_LINE = re.compile(r"^(?:(?:public\s+)?(?:meta\s+)?import\s|module\s*$|prelude\s*$)")
 URL = re.compile(r"https?://")
+# A recursive removal that is not IDEiL's own (`Ideil.Rt.IO.removeAll`, which follows no link).
+REMOVAL = re.compile(r"(?<![\w'])(?:removeDirAll(?:IfExists)?|IO\.FS\.withTempDir)(?![\w'!?])")
+# A spawn of `rm` with a recursive flag (`{ cmd := "rm", args := #["-rf", …] }`).
+RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[rR]")
+# A shell `rm` with a recursive flag, and its operands (up to the end of the command).
+SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
+# The files that may still call the toolchain's recursive removal, each with why.
+REMOVAL_ALLOWED = {
+    "proofs/ProofsCheck.lean": "the proofs check imports only Lean's own modules (proofs/lakefile.lean), "
+                               "so it cannot call IDEiL's runtime; it removes only the fresh temporary "
+                               "folders it made and two fixed names in its own working folder",
+}
 SYNTAX = [(re.compile(r"(?<!\S)\$(?!\S)"), "`$` as an operator: write `<|`"),
           (re.compile("\u03bb"), "`\u03bb`: write `fun`"),
           (re.compile(r"^\s*by\s*$"), "`by` alone on a line: end the line before with it")]
@@ -105,8 +118,10 @@ GROUPS = [
 RULES = [
     ("header", True), ("module-doc", False), ("line-length", False), ("ticket", False),
     ("trailing-ws", True), ("tab", True), ("final-newline", True), ("crlf", True),
-    ("blank-lines", True), ("syntax", False), ("doc", False),
+    ("blank-lines", True), ("syntax", False), ("removal", False), ("doc", False),
 ]
+# Rules that fail the gate in every checked file, not only under scripts/style-enforced.txt.
+ALWAYS = {"removal"}
 
 EXPLAIN = {
     "header": """header: the file starts with exactly these four lines (docs/STYLE.md "File header"):
@@ -191,6 +206,20 @@ macOS quirk, the measured number, the reason for an odd order) and drop its hist
           -- stale objects
   after:  -- Lake does not track `#include`d headers, so they are added to the trace here: a
           -- change to a header alone rebuilds the objects that include it.""",
+    "removal": """removal: a folder tree is removed only with `Ideil.Rt.IO.removeAll` (docs/SECURITY.md,
+"Recursive removals"), never with the toolchain's `IO.FS.removeDirAll`, in every checked file (the
+product, the tests, the tools), not only the enforced ones. `removeAll` removes a symbolic link
+itself wherever it is in the tree (the removed path included) and works through open folder
+descriptors, so a link planted in the tree, or put in the place of a folder while the removal runs,
+never sends it outside. The forms refused: `removeDirAll`, `removeDirAllIfExists`, `IO.FS.withTempDir`
+(its cleanup removes the folder recursively) and a spawn of `rm` with a recursive flag. Checked in
+code only: a docstring or comment may name the call. The tracked Lean files under tests/ are checked
+too. A file that cannot import IDEiL's runtime is listed in REMOVAL_ALLOWED with its reason. In
+every tracked shell script, no operand of a recursive `rm` ends in `/`, `/.` or `/..`: such an
+operand names what a link at that path points to.
+  before: try IO.FS.removeDirAll dir catch _ => pure ()
+  after:  try Ideil.Rt.IO.removeAll dir catch _ => pure ()
+Not by --fix-safe.""",
     "naming": """naming (report: `lake exe ideil-doc-check --naming`): types (`inductive`, `structure`,
 `class`, a `def` whose value is a type) are UpperCamelCase; every other `def`, constructor and
 field is lowerCamelCase; theorems are snake_case; `?` suffix for an `Option` result; `is`/`has`
@@ -424,6 +453,12 @@ def check_text(path, text):
                 cls[off - 1] not in (STRING, PROSE):
             out.append(Violation(path, ln + 1, 1, "blank-lines", "more than one blank line in a row",
                                  True))
+        if path not in REMOVAL_ALLOWED:
+            for m in list(REMOVAL.finditer(body)) + list(RM_SPAWN.finditer(body)):
+                if cls[off + m.start()] == CODE:
+                    out.append(Violation(path, ln + 1, m.start() + 1, "removal",
+                                         "a recursive removal outside IDEiL's runtime: use "
+                                         "`Ideil.Rt.IO.removeAll`, which follows no link", False))
         for pat, why in SYNTAX:
             for m in pat.finditer(body):
                 at = m.start() + len(m.group()) - len(m.group().lstrip())
@@ -451,6 +486,53 @@ def check_text(path, text):
         out.append(Violation(path, len(lines), 1, "final-newline", "blank lines at the end of the file",
                              True))
     return out
+
+
+def shell_slash(path, text):
+    """The `removal` rule in a shell script: no operand of a recursive `rm` ends in `/`, `/.` or `/..`
+    (such an operand names what a link at that path points to, so the link's target would be
+    removed). Comment lines are skipped."""
+    out = []
+    for ln, line in enumerate(text.split("\n")):
+        if line.lstrip().startswith("#"):
+            continue
+        for m in SHELL_RM.finditer(line):
+            for tok in m.group(1).split()[1:]:
+                bare = tok.strip("\"'")
+                if bare.endswith(("/", "/.", "/..")) and not tok.startswith("-"):
+                    out.append(Violation(path, ln + 1, m.start(1) + 1, "removal",
+                                         f"`rm -r` operand `{tok}` ends in a slash, `.` or `..`: it "
+                                         "would remove what a link there names; drop the ending",
+                                         False))
+    return out
+
+
+def removal_extra(root):
+    """The `removal` rule outside the files of `lean_files`: the tracked Lean files under tests/
+    and every tracked shell script (`shell_slash`)."""
+    try:
+        out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--", "tests/*.lean", "*.sh"],
+                             capture_output=True, text=True, check=True).stdout
+        files = [f for f in out.split("\0") if f]
+        if not files and not os.path.isdir(os.path.join(root, ".git")):
+            raise subprocess.CalledProcessError(1, "git")
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        files = []
+        for d, dirs, names in os.walk(root):
+            dirs[:] = [x for x in dirs if not x.startswith(".")]
+            for nm in names:
+                rel = os.path.relpath(os.path.join(d, nm), root).replace(os.sep, "/")
+                if nm.endswith(".sh") or (rel.startswith("tests/") and nm.endswith(".lean")):
+                    files.append(rel)
+    files = sorted(f for f in files if not f.startswith(("vendor/", ".lake/")))
+    vs = []
+    for f in files:
+        text = read(root, f)
+        if f.endswith(".sh"):
+            vs += shell_slash(f, text)
+        elif f not in REMOVAL_ALLOWED:
+            vs += [v for v in check_text(f, text) if v.rule == "removal"]
+    return vs
 
 
 def fix_safe(text):
@@ -749,6 +831,10 @@ def main(argv, root=ROOT, out=None):
                 return 0
         chosen = select(files, sels)
         vs = collect(root, chosen, flags["--doc"])
+        if mode == "--enforce" and not rest:
+            picked = set(chosen)
+            vs += [v for v in collect(root, [f for f in files if f not in picked]) if v.rule in ALWAYS]
+            vs += removal_extra(root)
         for v in vs:
             print(v)
         status = "FAIL" if vs and mode == "--enforce" else "PASS"
@@ -760,7 +846,9 @@ def main(argv, root=ROOT, out=None):
     report(root, chosen, vs, flags["--markdown"])
     entries = enforced_entries(root)
     enforced = select(chosen, entries) if entries else []
-    bad = [v for v in vs if v.path in set(enforced) and v.rule != "doc"]
+    bad = [v for v in vs if (v.path in set(enforced) and v.rule != "doc") or v.rule in ALWAYS]
+    if not sels:
+        bad += removal_extra(root)
     print()
     for v in bad:
         print(v)
@@ -855,6 +943,17 @@ DIRTY = {
     "syntax-lambda": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := \u03bb y => y\n", {"syntax"}),
     "syntax-by": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ntheorem x : True :=\n  by\n  trivial\n",
                   {"syntax"}),
+    "removal": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x (d : System.FilePath) : IO Unit :=\n"
+                "  IO.FS.removeDirAll d\n", {"removal"}),
+    "removal-ifexists": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x (d : System.FilePath) : IO Unit :=\n"
+                         "  Lake.removeDirAllIfExists d\n", {"removal"}),
+    "removal-tempdir": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x : IO Unit :=\n"
+                        "  IO.FS.withTempDir fun _ => pure ()\n", {"removal"}),
+    "removal-spawn": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x : IO Unit := do\n"
+                      "  discard <| IO.Process.output { cmd := \"rm\", args := #[\"-rf\", \"d\"] }\n",
+                      {"removal"}),
+    "removal-open": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\nopen IO.FS in\n"
+                     "def x (d : System.FilePath) : IO Unit := do\n  removeDirAll d\n", {"removal"}),
 }
 # Fixtures --fix-safe must make clean, and one it must leave alone (the string's value).
 FIXABLE = ["header", "header-old", "trailing-ws", "tab", "final-newline", "final-blank", "crlf", "blank-lines"]
@@ -899,6 +998,19 @@ def selftest():
     for name, (text, rules) in DIRTY.items():
         got = {v.rule for v in check_text(name + ".lean", text)}
         expect(got == rules, f"{name}: rules {sorted(got)}, expected {sorted(rules)}")
+    got = {v.rule for v in check_text("proofs/ProofsCheck.lean", DIRTY["removal"][0])}
+    expect(not got, f"removal in an allowed file: rules {sorted(got)}")
+    named = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.FS.removeDirAll`. -/\ndef x := 1\n"
+    got = {v.rule for v in check_text("Named.lean", named)}
+    expect(not got, f"removal named in a docstring: rules {sorted(got)}")
+    single = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x : IO Unit := do\n" \
+        "  discard <| IO.Process.output { cmd := \"/bin/rm\", args := #[\"-f\", \"d\"] }\n"
+    got = {v.rule for v in check_text("Single.lean", single)}
+    expect(not got, f"rm without a recursive flag: rules {sorted(got)}")
+    sh_bad = 'rm -rf "$w/link/" x\n/bin/rm -r -f "$d"/.\nfoo; rm -fr a b/..\n'
+    sh_ok = 'rm -rf "$w" "$w.run"\n# rm -rf "$w/"\nrm -f a/\nrm -rf "$d"/*\n'
+    expect(len(shell_slash("a.sh", sh_bad)) == 3, f"shell: {list(map(str, shell_slash('a.sh', sh_bad)))}")
+    expect(not shell_slash("b.sh", sh_ok), f"shell clean: {list(map(str, shell_slash('b.sh', sh_ok)))}")
     for name in FIXABLE:
         text = DIRTY[name][0]
         fixed = fix_safe(text)
@@ -942,6 +1054,24 @@ def selftest():
             with open(os.path.join(tmp, ENFORCED), "a") as fh:
                 fh.write("dirty/Bad.lean  # the dirty file\n")
             rc_rep_dirty = main([], root=tmp)
+            os.makedirs(os.path.join(tmp, "loose"))
+            with open(os.path.join(tmp, ENFORCED), "w") as fh:
+                fh.write("clean/\n")
+            rc_rep_loose_clean = main([], root=tmp)
+            with open(os.path.join(tmp, "loose", "Rm.lean"), "w", encoding="utf-8") as fh:
+                fh.write(DIRTY["removal"][0])
+            rc_rep_loose = main([], root=tmp)
+            rc_enf_loose = main(["--enforce"], root=tmp)
+            os.remove(os.path.join(tmp, "loose", "Rm.lean"))
+            rc_rep_noshell = main([], root=tmp)
+            with open(os.path.join(tmp, "loose", "clean.sh"), "w", encoding="utf-8") as fh:
+                fh.write('rm -rf "$w"/link' + "/\n")
+            rc_rep_shell = main([], root=tmp)
+            os.makedirs(os.path.join(tmp, "tests"))
+            os.remove(os.path.join(tmp, "loose", "clean.sh"))
+            with open(os.path.join(tmp, "tests", "T.lean"), "w", encoding="utf-8") as fh:
+                fh.write(DIRTY["removal-spawn"][0])
+            rc_rep_tests = main([], root=tmp)
         finally:
             sys.stdout = saved
             devnull.close()
@@ -949,13 +1079,19 @@ def selftest():
         expect(rc_dirty == 1, f"--enforce on the dirty directory: exit {rc_dirty}")
         expect(rc_rep_clean == 0, f"report with clean/ enforced: exit {rc_rep_clean}")
         expect(rc_rep_dirty == 1, f"report with dirty/Bad.lean enforced: exit {rc_rep_dirty}")
+        expect(rc_rep_loose_clean == 0, f"report with only clean/ enforced: exit {rc_rep_loose_clean}")
+        expect(rc_rep_loose == 1, f"report with a removal in a file not enforced: exit {rc_rep_loose}")
+        expect(rc_enf_loose == 1, f"--enforce with a removal in a file not enforced: exit {rc_enf_loose}")
+        expect(rc_rep_noshell == 0, f"report after the removal was taken out: exit {rc_rep_noshell}")
+        expect(rc_rep_shell == 1, f"report with a shell `rm -r` operand ending in a slash: exit {rc_rep_shell}")
+        expect(rc_rep_tests == 1, f"report with a spawn of `rm -rf` under tests/: exit {rc_rep_tests}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for f in fails:
         print("selftest FAIL: " + f)
-    n = len(DIRTY) + 2
+    n = len(DIRTY) + 7
     print(f"style-check selftest: {n} fixtures, {len(FIXABLE) + len(UNFIXABLE)} fix cases, "
-          f"4 enforce cases; " + ("PASS" if not fails else f"FAIL ({len(fails)})"))
+          f"10 enforce cases; " + ("PASS" if not fails else f"FAIL ({len(fails)})"))
     return 0 if not fails else 1
 
 

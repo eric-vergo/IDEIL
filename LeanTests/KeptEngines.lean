@@ -270,8 +270,9 @@ def pollUntil (hk : Hooks) (s : State) (seen : IO.Ref Shown) (done : Shown → B
 outside IDEiL; its worker stays the pooled one throughout (module docstring, part 2). -/
 def stableKey (check : Check) : IO Unit := do
   let dir : System.FilePath := s!"/tmp/ideil-kept-keys-{← IO.Process.getPID}"
-  if ← dir.pathExists then IO.FS.removeDirAll dir
-  IO.FS.createDirAll dir
+  -- what is left at the path (also a link another process put there) goes without being followed
+  try Ideil.Rt.IO.removeAll dir catch _ => pure ()
+  IO.FS.createDir dir
   let a := dir / "A.lean"
   let errs (n : Nat) : String :=
     "def a : Nat := 1\n" ++
@@ -337,7 +338,7 @@ def stableKey (check : Check) : IO Unit := do
     hk.onQuit
     check "kept key: no exception" false (toString e)
   finally
-    try IO.FS.removeDirAll dir catch _ => pure ()
+    try Ideil.Rt.IO.removeAll dir catch _ => pure ()
 
 /-! ## 3. A kind change -/
 

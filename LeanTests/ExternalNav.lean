@@ -251,7 +251,7 @@ def switchedOff (check : Check) : IO Unit := do
     check "external nav: the other requests still answer"
       (defs.map (·.selection) == #[⟨⟨0, 4⟩, ⟨0, 5⟩⟩] && defs.all (·.path == a)) s!"{repr defs}"
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- Every quick check of this module. -/
 def run (check : Check) : IO Unit := do

@@ -48,6 +48,6 @@ def run (check : Check) : IO Unit := do
     check "toolchain sources: a toolchain file outside src/ is not a source"
       (!(← Trust.toolchainSource (root / "lib" / "lean" / "Init.olean"))) ""
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 end LeanTests.ToolchainSources

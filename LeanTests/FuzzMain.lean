@@ -122,7 +122,7 @@ def main (args : List String) : IO UInt32 := do
   if o.selftest then
     let scratch ← IO.FS.createTempDir
     let f ← selftest scratch
-    IO.FS.removeDirAll scratch
+    Ideil.Rt.IO.removeAll scratch
     failed := failed + f
     summary := summary ++ [if f == 0 then "selftest ok" else s!"selftest {f} failed"]
   if o.extreme && o.only.isEmpty then

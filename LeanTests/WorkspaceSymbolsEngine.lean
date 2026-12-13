@@ -111,7 +111,7 @@ def withFake (mode : String) (body : Engine → System.FilePath → System.FileP
     eng.openDoc a "def a := 1\n"
     try body eng a log finally eng.shutdown
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- The quick checks (module docstring). -/
 def run (check : Check) : IO Unit := do

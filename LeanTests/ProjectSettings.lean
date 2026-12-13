@@ -100,7 +100,7 @@ def coverage (check : Check) : IO Unit :=
         scan says it is not complete"
       (wide.gap?.any (·.contains "in all")) s!"{wide.gap?}"
     invalidate root
-    IO.FS.removeDirAll (root / "wide")
+    Ideil.Rt.IO.removeAll (root / "wide")
     put (root / "lakefile.toml") "name = \"p\"\n"
     put (root / "real-lakefile.toml") "name = \"p\"\n"
     IO.FS.removeFile (root / "lakefile.toml")

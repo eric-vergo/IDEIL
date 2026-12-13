@@ -224,7 +224,7 @@ def elanHomes (check : Check) : IO Unit := do
     check "elan route: builds refuse a project with no toolchain"
       ((← ws.toolchainProblem?).any (has · "no engine or build")) ""
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-! ## A server that misbehaves -/
 
@@ -377,7 +377,7 @@ def misbehaving (check : Check) : IO Unit := do
       (h5 == "answered" && (← hovers) == 4) s!"{h5} {← hovers}"
     eng.shutdown
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- Every quick check of this module. -/
 def run (check : Check) : IO Unit := do

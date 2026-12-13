@@ -2977,6 +2977,7 @@ ideil_rmtree.o	U	_close
 ideil_rmtree.o	U	_closedir
 ideil_rmtree.o	U	_dirfd
 ideil_rmtree.o	U	_fdopendir
+ideil_rmtree.o	U	_free
 ideil_rmtree.o	U	_fstatat
 ideil_rmtree.o	U	_lean_alloc_small_object_core
 ideil_rmtree.o	U	_lean_decode_io_error
@@ -2986,6 +2987,9 @@ ideil_rmtree.o	U	_openat
 ideil_rmtree.o	U	_readdir
 ideil_rmtree.o	U	_rewinddir
 ideil_rmtree.o	U	_rmdir
+ideil_rmtree.o	U	_strdup
+ideil_rmtree.o	U	_strlen
+ideil_rmtree.o	U	_strrchr
 ideil_rmtree.o	U	_unlink
 ideil_rmtree.o	U	_unlinkat
 ideil_rmtree.o	D	_ideil_sys_remove_tree

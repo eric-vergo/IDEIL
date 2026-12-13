@@ -119,7 +119,8 @@ link itself, not what it names). -/
 They are in the order that the directory gives them. The binding never reads the rest. -/
 @[extern "ideil_sys_list_dir_max"]
 opaque sysListDirMax (path : @& String) (max : UInt32) : IO (Array String)
-/-- The C binding of `removeAll` (`c/ideil_rmtree.c`). If `path` is not a real directory, the
+/-- The C binding of `removeAll` (`c/ideil_rmtree.c`). It drops the trailing slashes of `path` and
+refuses an empty path, `/` and a last component `.` or `..`. If `path` is not a real directory, the
 binding unlinks it. If not, it empties the directory relative to its open descriptor (`openat` with
 `O_NOFOLLOW`, `fstatat`, `unlinkat`) and removes it. It goes into at most 100 levels of folders. -/
 @[extern "ideil_sys_remove_tree"] opaque sysRemoveTree (path : @& String) : IO Unit
@@ -542,7 +543,9 @@ tree, `p` itself included, and touches nothing behind it. (Examples are a link t
 Each step below `p` is relative to the open descriptor of the folder that it is in
 (`sysRemoveTree`). No step uses a path from the top. Thus, if a different process replaces a folder
 with a link during the removal, the removal cannot go outside `p`. Only the path of `p` itself is
-resolved. The function refuses folders nested more than 100 levels deep (the error names `p`). -/
+resolved. Trailing slashes of `p` are dropped, so `p` names the entry itself (`ln/` is the link
+`ln`, never the folder it names). An empty path, `/` and a path whose last component is `.` or `..`
+are refused. The function refuses folders nested more than 100 levels deep (the error names `p`). -/
 def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 
 /-- Rename `src` to `dst`. -/
@@ -1055,6 +1058,41 @@ partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   let mut out := kids
   for k in kids do out := out ++ (← descendants k (depth - 1))
   return out
+
+/-- The largest process id the process probe takes (`probeProcess`): `kill` reads its argument as
+a signed 32-bit `pid_t`, where zero and a negative value name a process group, not a process. -/
+def maxPid : Nat := 2 ^ 31 - 1
+
+/-- What the process probe (`probeProcess`) learned about a process id. -/
+inductive ProcessAnswer where
+  /-- A process has the id, and this process may signal it (the same user). -/
+  | running
+  /-- A process of another user has the id (the system refused the probe for permission). -/
+  | otherUser
+  /-- No process has the id. -/
+  | gone
+  deriving BEq, Repr, Inhabited
+
+/-- Probes process `pid` with `kill(pid, 0)`, which sends no signal (`sysKill`): `.running` when
+the call succeeds, `.otherUser` when the system refuses it for permission (`EPERM`), `.gone` only
+when no process has the id (`ESRCH`). Any other failure throws, and so does an id of 0 or above
+`maxPid`, so a probe that failed is never read as "gone". A process that ended and that its parent
+has not reaped yet (a zombie) is `.running`. -/
+def probeProcess (pid : Nat) : IO ProcessAnswer := do
+  if pid == 0 || pid > maxPid then
+    throw <| IO.userError s!"probeProcess: {pid} is not a process id"
+  try
+    discard <| sysKill pid.toUInt64 0
+    return .running
+  catch e =>
+    match e with
+    | .noSuchThing _ 3 _ => return .gone
+    | .permissionDenied _ 1 _ => return .otherUser
+    | _ => throw <| IO.userError s!"probeProcess {pid}: {e}"
+
+/-- Whether process `pid` exists (`probeProcess` is not `.gone`): a process of another user with
+the id exists too. It throws where `probeProcess` throws. -/
+def processExists (pid : Nat) : IO Bool := return (← probeProcess pid) != .gone
 
 /-- Sends `sig` (by default 9, SIGKILL) to each of `pids`. The caller collects them with
 `descendants` before a shutdown. Thus, it finds the grandchildren that a worker leaves (`lake`,

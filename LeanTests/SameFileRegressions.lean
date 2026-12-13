@@ -194,6 +194,6 @@ def run (check : Check) : IO Unit := do
 
     -- the copy is removed
   finally
-    try IO.FS.removeDirAll tmpRoot catch _ => pure ()
+    try Ideil.Rt.IO.removeAll tmpRoot catch _ => pure ()
 
 end SameFileRegressions

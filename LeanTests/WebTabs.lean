@@ -327,7 +327,7 @@ private def anchorsPart (check : Check) : IO Unit := do
   check "pageDecls on a graph page: the graph's node views" (pg == gd && !pg.isEmpty) s!"{pg}"
   let po ← pageDecls (tmp / "Other.html")
   check "pageDecls on another page: its own anchors only" (po == #[("x", #["A.b"])]) s!"{po}"
-  IO.FS.removeDirAll tmp
+  Ideil.Rt.IO.removeAll tmp
   let w : WebTab := { id := 1, url := "http://h/Dependency-Graph/#node=thm_a",
                       decls := pg, declsPage := "http://h/Dependency-Graph/" }
   check "Lean on a graph page with a node view open: that node's declarations"

@@ -4,6 +4,7 @@
 # Build the Lean books IDEiL bundles, offline, with IDEiL's Verso pipeline.
 #
 #   bash scripts/books-build.sh [--fetch] [--force] [--fingerprint] [--sizes] [book…]
+#   bash scripts/books-build.sh --selftest   the refusal of links in a copied source (scratch only)
 #
 # Books (default: both): `reference`, the Lean Language Reference (leanprover/reference-manual,
 # tag v4.36.0), and `tpil`, Theorem Proving in Lean 4 (leanprover/theorem_proving_in_lean4,
@@ -34,6 +35,10 @@
 # writer's sources; a site with the same fingerprint is "fresh" and not rebuilt (unless --force).
 # --fingerprint prints each book's fingerprint and exits; --sizes prints each built site's size
 # (apparent bytes: APFS clones share blocks, so allocated sizes mislead).
+# The copy of a source keeps its symbolic links as they are, and the setup later removes and writes
+# below `.lake`, `book/.lake` and `examples/.lake` of the copy: a link at one of those paths, or at
+# `.lake/packages`, `book` or `examples`, is refused right after the copy (source_links), so no
+# removal of the setup goes through a link that the downloaded source holds.
 # Exit status: 0 when every book is fresh or built and checked, 1 on a failure, 2 on bad usage.
 # Shell, not Lean: it orchestrates git, lake and the books' own generators on third-party trees,
 # and must run without a built IDEiL; the one JSON edit uses Python's standard library.
@@ -43,16 +48,17 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 lake="${ELAN_HOME:-$IDEIL_REAL_HOME/.elan}/bin/lake"
 dir="${IDEIL_BOOKS_DIR:-$root/.lake/books}"
-fetch=0; force=0; printfp=0; sizes=0; books=""
+fetch=0; force=0; printfp=0; sizes=0; selftest=0; books=""
 for a in "$@"; do
   case "$a" in
     --fetch) fetch=1 ;;
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
     --sizes) sizes=1 ;;
+    --selftest) selftest=1 ;;
     reference|tpil) books="$books $a" ;;
-    -h|--help) sed -n '4,37p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--fetch] [--force] [--fingerprint] [--sizes] [reference|tpil]…" >&2; exit 2 ;;
+    -h|--help) sed -n '4,42p' "$0"; exit 0 ;;
+    *) echo "usage: $0 [--fetch] [--force] [--fingerprint] [--sizes] [--selftest] [reference|tpil]…" >&2; exit 2 ;;
   esac
 done
 books="${books:-reference tpil}"
@@ -130,6 +136,34 @@ packages() {
     rm -rf "${d:?}/$p"; cp -c -R "manual/.lake/packages/$p" "$d/$p"
   done
 }
+# source_links B: status 1, naming it, when a path of the copied source B that the setup removes or
+# writes below is a symbolic link (the copy keeps the source's links).
+source_links() {
+  local p
+  for p in .lake .lake/packages book book/.lake examples examples/.lake; do
+    if [ -L "$1/$p" ]; then
+      echo "books-build: $1/$p is a symbolic link in the source: refused (nothing is removed through it)" >&2
+      return 1
+    fi
+  done
+}
+# selftest_links: source_links on scratch trees: a clean copy passes; a link at each checked path
+# fails, and the folder the link names keeps its file.
+selftest_links() {
+  local t p n=0 bad=0; t="$(mktemp -d "${TMPDIR:-/tmp}/books-selftest.XXXXXX")"
+  mkdir -p "$t/outside" "$t/clean/book/.lake" "$t/clean/examples" "$t/clean/.lake/packages"
+  echo keep >"$t/outside/precious"
+  source_links "$t/clean" || { echo "books-build selftest: FAIL a clean copy was refused"; bad=1; }
+  for p in .lake .lake/packages book book/.lake examples examples/.lake; do
+    n=$((n + 1)); mkdir -p "$t/c$n/$(dirname "$p")"; ln -s "$t/outside" "$t/c$n/$p"
+    if source_links "$t/c$n" 2>/dev/null; then echo "books-build selftest: FAIL a link at $p passed"; bad=1; fi
+  done
+  [ -f "$t/outside/precious" ] || { echo "books-build selftest: FAIL the linked folder lost its file"; bad=1; }
+  /bin/rm -rf "$t"
+  [ "$bad" = 0 ] && echo "books-build selftest: PASS ($n planted links refused, a clean copy passed)"
+  return "$bad"
+}
+if [ "$selftest" = 1 ]; then selftest_links; exit $?; fi
 # setup BOOK: build/BOOK from src/BOOK with the patches; existing .lake folders are kept.
 setup() {
   local b="$dir/build/$1" keep="$dir/build/.keep-$1" sp; sp="$(setup_print "$1")"
@@ -139,7 +173,7 @@ setup() {
   [ -d "$b/.lake" ] && mv "$b/.lake" "$keep/root"
   [ -d "$b/book/.lake" ] && mv "$b/book/.lake" "$keep/book"
   [ -d "$b/examples/.lake" ] && mv "$b/examples/.lake" "$keep/examples"
-  rm -rf "$b"; mkdir -p "$dir/build"; cp -c -R "$dir/src/$1" "$b"; rm -rf "$b/.git"
+  rm -rf "$b"; mkdir -p "$dir/build"; cp -c -R "$dir/src/$1" "$b"; source_links "$b" || return 1; rm -rf "$b/.git"
   local deps="verso subverso illuminate Cli plausible MD4Lean"
   case "$1" in
     reference)

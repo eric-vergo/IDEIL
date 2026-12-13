@@ -249,11 +249,113 @@ def fallback (check : Check) : IO Unit := do
     check "trashWith: a failed move and no Trash both throw and keep the item"
       (!r1.isEmpty && !r2.isEmpty && (← (tmp / "d" / "x.txt").pathExists)) s!"{r1} / {r2}"
 
+/-- 5. What a removal leaves when it cannot finish: an unreadable folder and a folder whose
+entries cannot be unlinked stop `removeAll` with an error that names the removed path, the
+entries it could not remove stay, and nothing behind a link in the tree is touched. -/
+def unreadable (check : Check) : IO Unit := withTempDir fun tmp => do
+  let out := tmp / "outside"
+  plantOutside out
+  let before ← snapshot out
+  let rx : IO.AccessRight := { read := true, execution := true }
+  let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+  IO.FS.createDirAll (tmp / "locked" / "sealed" / "in")
+  IO.FS.writeFile (tmp / "locked" / "sealed" / "in" / "f.txt") "x\n"
+  IO.FS.createDirAll (tmp / "fixed" / "ro")
+  IO.FS.writeFile (tmp / "fixed" / "ro" / "kept.txt") "x\n"
+  sh tmp s!"ln -s '{out}' locked/ln && ln -s '{out}' fixed/ro/ln"
+  IO.setAccessRights (tmp / "locked" / "sealed") {}
+  IO.setAccessRights (tmp / "fixed" / "ro") { user := rx }
+  let r1 ← try Ideil.Rt.IO.removeAll (tmp / "locked"); pure "" catch e => pure (toString e)
+  let r2 ← try Ideil.Rt.IO.removeAll (tmp / "fixed"); pure "" catch e => pure (toString e)
+  let sealedLeft ← present (tmp / "locked" / "sealed")
+  let roLeft ← present (tmp / "fixed" / "ro" / "kept.txt")
+  IO.setAccessRights (tmp / "locked" / "sealed") { user := rwx }
+  IO.setAccessRights (tmp / "fixed" / "ro") { user := rwx }
+  check "removeAll: an unreadable folder in the tree stops the removal with an error naming the \
+      removed path; that folder stays, nothing outside is touched"
+    ((r1.splitOn (tmp / "locked").toString).length > 1 && sealedLeft &&
+      (← snapshot out) == before) s!"error {r1}; outside now {← snapshot out}"
+  check "removeAll: entries of a folder that cannot be changed stop the removal with an error; \
+      they stay, nothing behind the link among them is touched"
+    (!r2.isEmpty && roLeft && (← snapshot out) == before) s!"error {r2}"
+
+/-- 7. The removed path's spelling: a trailing `/` (one or more) names the entry itself, so a link
+spelled `ln/` or `ln//` loses only the link and a real folder spelled `dir/` is removed; a path
+whose last component is `.` or `..`, and an empty path, are refused with nothing removed. -/
+def spelling (check : Check) : IO Unit := withTempDir fun tmp => do
+  let out := tmp / "outside"
+  plantOutside out
+  let before ← snapshot out
+  sh tmp s!"ln -s '{out}' lnA && ln -s '{out}' lnB && ln -s '{out}' lnC && mkdir -p plain/sub"
+  -- the outside folder as it is now; empty when it is gone
+  let snap : IO (Array (String × String)) := do try snapshot out catch _ => pure #[]
+  let attempt (p : String) : IO String := do
+    try Ideil.Rt.IO.removeAll p; pure "" catch e => pure (toString e)
+  let r1 ← attempt s!"{tmp}/lnA/"
+  check "removeAll: a link spelled with a trailing slash loses only the link"
+    (r1.isEmpty && !(← present (tmp / "lnA")) && (← snap) == before)
+    s!"error {r1}; outside now {← snapshot out}"
+  let r2 ← attempt s!"{tmp}/lnB//"
+  check "removeAll: a link spelled with two trailing slashes loses only the link"
+    (r2.isEmpty && !(← present (tmp / "lnB")) && (← snap) == before)
+    s!"error {r2}; outside now {← snapshot out}"
+  let r3 ← attempt s!"{tmp}/lnC/."
+  check "removeAll: a path ending in `/.` is refused; the link and what it names stay"
+    (!r3.isEmpty && (← present (tmp / "lnC")) && (← snap) == before)
+    s!"error {r3}; outside now {← snapshot out}"
+  let r4 ← attempt s!"{tmp}/plain/sub/.."
+  check "removeAll: a path ending in `/..` is refused; nothing is removed"
+    (!r4.isEmpty && (← present (tmp / "plain" / "sub"))) s!"error {r4}"
+  let r5 ← attempt ""
+  check "removeAll: an empty path is refused" (!r5.isEmpty) ""
+  let r6 ← attempt s!"{tmp}/plain/"
+  check "removeAll: a real folder spelled with a trailing slash is removed"
+    (r6.isEmpty && !(← present (tmp / "plain"))) s!"error {r6}"
+
+/-- 6. The test support's folder at a fixed path (`withDirAt`): a link that another process
+planted at that path before the run is removed itself, and what it names is never touched; the
+folder the body gets is a new real folder. -/
+def fixedPath (check : Check) : IO Unit := withTempDir fun tmp => do
+  let out := tmp / "outside"
+  plantOutside out
+  let before ← snapshot out
+  sh tmp s!"ln -s '{out}' fixed"
+  let r ← try
+      LeanTests.Support.withDirAt (tmp / "fixed") fun d => do
+        let real := (← d.symlinkMetadata).type == .dir
+        IO.FS.writeFile (d / "mine.txt") "mine\n"
+        return if real then "" else "the body's folder is not a real folder"
+    catch e => pure (toString e)
+  check "withDirAt: a link planted at the fixed path goes, the folder it names keeps its files"
+    (r.isEmpty && (← snapshot out) == before && !(← present (tmp / "fixed")))
+    s!"{r}; outside now {← snapshot out}"
+
+/-- 8. The timing lock's release (`LeanTests.Support.releaseLockAt`) at a scratch lock path: a
+real lock folder with its `owner` file is removed; a link that another process put at the path
+stays a link at the path, and the folder it names keeps its `owner` file. -/
+def lockRelease (check : Check) : IO Unit := withTempDir fun tmp => do
+  IO.FS.createDirAll (tmp / "lock")
+  IO.FS.writeFile (tmp / "lock" / "owner") "me\n"
+  LeanTests.Support.releaseLockAt (tmp / "lock")
+  check "releaseLockAt: a real lock folder is removed" (!(← present (tmp / "lock"))) ""
+  IO.FS.createDirAll (tmp / "outside")
+  IO.FS.writeFile (tmp / "outside" / "owner") "someone else\n"
+  sh tmp s!"ln -s '{tmp / "outside"}' lock"
+  LeanTests.Support.releaseLockAt (tmp / "lock")
+  let isLink ← try pure ((← (tmp / "lock").symlinkMetadata).type == .symlink) catch _ => pure false
+  let left := (← (tmp / "outside").readDir).map (·.fileName)
+  check "releaseLockAt: a link planted at the lock path stays, the folder it names keeps its owner"
+    (isLink && (← (tmp / "outside" / "owner").pathExists) && left.size == 1) s!"{left}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   removal check
   property check
   walks check
   fallback check
+  unreadable check
+  spelling check
+  lockRelease check
+  fixedPath check
 
 end LeanTests.SymlinkOperations

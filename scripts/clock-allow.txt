@@ -83,7 +83,6 @@ LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.pollLabels	deadline: ends a
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.run	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.runPool	a wall bound outside the timing discipline: an elapsed time compared in an ordinary check (docs/design/testing.md, "Wall bounds outside the discipline")
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.runRoutes	reaches a clock or a timer only through code it calls: Ideil.Core.Document.load (Ideil.Rt.IO.Stat.mtimeSec); Ideil.UI.EngineBridge.hooks (IO.monoMsNow, dbgSleep)
-LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.running	sets a time limit of 2000 ms on `kill -0`; a timeout fails the check (docs/design/testing.md, "Time limits on a probe or a wait"); it reaches a clock or a timer only through code it calls: Ideil.Rt.IO.runUngated (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/ExternalProbe.lean	LeanTests.ExternalProbe.workersOf	reaches a clock or a timer only through code it calls: Ideil.Rt.IO.descendants (Ideil.Rt.IO.sysMonoNs, dbgSleep)
 LeanTests/FeatureGaps.lean	FeatureGaps.part4	reaches a clock or a timer only through code it calls: Ideil.UI.initialState (Ideil.Rt.IO.Stat.mtimeSec); IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/FindAndSearch.lean	FindAndSearch.projectSearch	reaches a clock or a timer only through code it calls: Ideil.Project.Search.replaceOnDisk (Ideil.Rt.IO.Stat.mtimeSec); Ideil.Project.Search.searchFiles (IO.monoMsNow)
@@ -220,6 +219,7 @@ LeanTests/PixelHitPath.lean	PixelHitPath.perCall	a wall bound outside the timing
 LeanTests/PointLayout.lean	PointLayout.resizeStep	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/PointLayout.lean	PointLayout.shellAt	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
 LeanTests/PointLayout.lean	PointLayout.stepWith	reaches a clock or a timer only through code it calls: IdeilGui.step (IO.monoMsNow, dbgSleep)
+LeanTests/ProcSample.lean	LeanTests.ProcSample.liveness	reaches a clock or a timer only through code it calls: Ideil.Project.Library.partialOwned (Std.Time.Timestamp.now)
 LeanTests/ProcSample.lean	LeanTests.ProcSample.run	sleep: the poll step of a wait for a state, bounded by a count of polls; the state is checked after it
 LeanTests/ProductBuild.lean	LeanTests.ProductBuild.programHooks	reaches a clock or a timer only through code it calls: Ideil.Engine.SharedRuntime.workerCommand (IO.FS.Metadata.modified, dbgSleep); Ideil.Project.SiteGenerator.locate (IO.FS.Metadata.modified, dbgSleep)
 LeanTests/ProjectSettings.lean	LeanTests.ProjectSettings.coverage	reaches a clock or a timer only through code it calls: Ideil.Project.settingsScan (Ideil.Rt.IO.Stat.mtimeSec), Ideil.UI.EngineBridge.settingsReading (Ideil.Rt.IO.Stat.mtimeSec)

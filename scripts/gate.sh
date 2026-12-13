@@ -522,6 +522,7 @@ step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest &
 step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
 step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/qa.sh --tools-selftest &&
   bash scripts/fresh-binary.sh --selftest && bash scripts/release-build.sh --selftest && bash scripts/fetch-packages.sh --selftest &&
+  bash scripts/books-build.sh --selftest &&
   bash scripts/sealed-build.sh rules-selftest && bash tests/build/release_figures.sh &&
   /usr/bin/python3 -I -S scripts/tree-export.py selftest &&
   bash scripts/crashdump-check.sh selftest &&

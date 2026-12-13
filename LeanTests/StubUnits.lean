@@ -288,6 +288,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PixelChrome.find ck
   PixelChrome.overlays ck
   PixelChrome.toastWrap ck  -- a long build message's toast at every width
+  PixelChrome.toastTwoNames ck  -- a quit message naming two items wraps inside its toast
   ChromePolish.run ck
   CellPagesPixel.run ck
   CellPagesPixel.infoTiming ck  -- a timing unit
@@ -508,6 +509,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PendingFrames.run ck  -- a frame pending work asks for is drawn, also when idle
   LeanTests.HiddenBarSignals.run ck  -- a search's end and a stale site, with the bar hidden
   LeanTests.ProcSample.run ck  -- a gone worker sampled without ps; a session's tree ended
+  LeanTests.ProcSample.liveness ck  -- the process probe and the removals that rest on it
   EditDiff.run ck  -- the editor against a model of its text (differential)
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab

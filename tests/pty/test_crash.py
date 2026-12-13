@@ -33,7 +33,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import (App, ROOT, SCRATCH_HOME, copy_text, private_tmpdir,  # noqa: E402
+from harness_py import (App, ROOT, SCRATCH_HOME, copy_text, pid_exists, private_tmpdir,  # noqa: E402
                         recovery_path, wait_recovery_copy)
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
@@ -225,17 +225,10 @@ class CrashTest(unittest.TestCase):
         time.sleep(1)
         a.send_keys("<C-r>")
 
-        def alive(p):
-            """Whether process `p` still exists (signal 0)."""
-            try:
-                os.kill(p, 0)
-                return True
-            except OSError:
-                return False
         deadline = time.time() + 15
-        while any(alive(p) for p in old):
+        while any(pid_exists(p) for p in old):
             if time.time() > deadline:
-                raise AssertionError("old lean processes still running: %r" % [p for p in old if alive(p)])
+                raise AssertionError("old lean processes still running: %r" % [p for p in old if pid_exists(p)])
             time.sleep(0.2)
 
     def cpu_seconds(self, a):

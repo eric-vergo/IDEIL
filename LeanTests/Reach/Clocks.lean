@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Rt.IO
 import LeanTests.Reach.ClockPlants
 import LeanTests.Reach.Graph
 
@@ -605,7 +606,7 @@ def selftest : IO UInt32 := do
         IO.println s!"  clocks-selftest: an unplanted problem was reported: {p}"
         ok := false
   finally
-    IO.FS.removeDirAll dir
+    Ideil.Rt.IO.removeAll dir
   IO.println s!"ideil-reach: clocks-selftest {if ok then "PASS" else "FAIL"} \
     ({ClockPlants.expected.length} plants in {ClockPlants.modules.size} modules, one control)"
   return if ok then 0 else 1

@@ -317,7 +317,7 @@ def run (check : Check) : IO Unit := do
     | _ => false
   ck "shell: a shown image that cannot be read again keeps its tab, with no picture or verdict"
     (s5.docs.size == s2.docs.size && kept) s5.message
-  IO.FS.removeDirAll tmp
+  Ideil.Rt.IO.removeAll tmp
   -- 3. hostile files
   ck "hostile: a built PNG with the fields is read" ((ImageSource.read? (pngWith good)).isSome)
   let built := pngWith good
@@ -535,6 +535,6 @@ def run (check : Check) : IO Unit := do
     ((pc.any fun | .io (.serveSite d) => d.toString == bsite.toString | _ => false) &&
       !(pn.any fun | .io (.serveSite _) => true | _ => false))
     s!"{repr pc} {repr pn}"
-  IO.FS.removeDirAll tmp
+  Ideil.Rt.IO.removeAll tmp
 
 end LeanTests.ImageSource
