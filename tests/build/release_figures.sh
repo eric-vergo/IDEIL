@@ -596,6 +596,13 @@ in_guide "site-href-root: a link from the server's root" '<a href="/x/">x</a>' "
 in_guide "site-href-above: a link that leads above the site's root" '<a href="Guide/../../x/">x</a>' "${pg}an address that leads above the site's root: 'Guide/../../x/'"
 d="$(fresh site-href-inside)"; swap "$d/$G" "</main>" '<a href="Guide/../Figures/#x">x</a></main>'
 want "site-href-inside: a link with a part that leads up and stays in the site passes" 0 "$honest_first" "$(figures_in "$d")"
+d="$(fresh site-data-place)"; f="$d/site/find/index.html"
+# the page find with its cross-references' script (the end of line 2, line 3, the start of line 4) before its first script
+pre="$(sed -n '2s|<script>start()</script>.*||p' "$f")"; x="$(sed -n '2s|.*<script>window.xref = |window.xref = |p' "$f")"
+post="$(sed -n '2s|.*<script>start()</script>||p' "$f" | sed 's|<script>window.xref = .*||')"
+{ sed -n 1p "$f"; printf '%s<script>%s\nfind();\n</script><script>start()</script>%s' "$pre" "$x" "$post"; sed -n '4,$p' "$f" | sed '1s|^</script>||'; } >"$f.new" && mv "$f.new" "$f"
+grep -q '^<html><head><script>window.xref = ' "$f" || { echo "  FAIL site-data-place: the plant did not move the script"; bad=1; }
+want "site-data-place: the cross-references' script at another place among the page's scripts passes" 0 "$honest_first" "$(figures_in "$d")"
 d="$(fresh site-page-path)"; mkdir "$d/site/Guide/find"; cp "$d/site/find/index.html" "$d/site/Guide/find/index.html"; swap "$d/site/Guide/find/index.html" "$base" '<base href="./../../"/>'
 want_start "site-page-path: the page find's order on a page of another path" 1 \
   "figures: FAIL: the page Guide/find/index.html: its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"

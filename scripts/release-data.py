@@ -2967,10 +2967,12 @@ def markup_fault(text, folder, rec, learn, loads):
     - `input`: `type="checkbox"`; `button`: `type="button"`;
     - `title`: text only.
     The order of a page's base, recorded tags, style sheets, scripts and blocks is a `page` of the
-    record whose pattern allows the page's path (loads["path"]). The cross-references of
+    record whose pattern allows the page's path (loads["path"]); the data scripts of a page count
+    for its order, and their places among the other loads do not (the manual's build puts a
+    page's inline scripts in an order that follows their texts, and the data's text changes). The cross-references of
     XREF_HEAD's form are held to `xref_fault`; loads gets `wanted`, the pages that they name. With learn, what the record lacks is put into it and not refused."""
     page = loads is not None
-    items, refs, based, bases, in_body, wanted = [], set(), False, 0, False, {}
+    items, data, refs, based, bases, in_body, wanted = [], [], set(), False, 0, False, {}
     at = text.find("<")
     if page:
         if not text.startswith("<!DOCTYPE html>"):
@@ -3037,7 +3039,7 @@ def markup_fault(text, folder, rec, learn, loads):
                 fault = xref_fault(form[1], loads["path"], wanted)
                 if fault:
                     return "the cross-references: " + fault
-                items.append("data-script " + form[0])
+                data.append("data-script " + form[0])
             else:
                 digest = sha256_text(body)
                 if not accepts(rec, learn, name, digest):
@@ -3073,7 +3075,7 @@ def markup_fault(text, folder, rec, learn, loads):
             return f"the element {name} of another type"
         at = text.find("<", end)
     if page:
-        order = sha256_text("\n".join(items))
+        order = sha256_text("\n".join(items + sorted(data)))
         if learn:
             rec["page"].setdefault(order, set()).add(loads["path"])
         if not learn and not page_allowed(rec["page"].get(order, ()), loads["path"]):
@@ -4417,6 +4419,11 @@ def figures_selftest(t, expect):
          edit(home, '"/Guide/"', '"/Gone/"'))
     case("a page with the order of another page's path", 1, "the page Guide/More/index.html: " + no_page,
          lambda files: files.__setitem__("site/Guide/More/index.html", files[home].replace('href="./"', 'href="./../../"')))
+    case("the cross-references' script at another place among the page's scripts passes", 0, "by the audit's lines",
+         lambda files: files.__setitem__(home, files[home].replace(f"<script>{xref}</script>", "").replace(
+             "<script>start()</script>", f"<script>{xref}</script><script>start()</script>")))
+    case("the cross-references' script twice", 1, in_home + no_page,
+         edit(home, f"<script>{xref}</script>", f"<script>{xref}</script><script>{xref}</script>"))
     case("a Source address with a commit passes", 0, "by the audit's lines", edit(home, "blob/main", "blob/" + "a" * 40))
     not_record, no_kind = "not the bytes of the record", "no file of the record, and of no kind that the comparison reads"
     svg, index_js = honest()["site/x.svg"], honest()["site/-verso-search/searchIndex.js"]

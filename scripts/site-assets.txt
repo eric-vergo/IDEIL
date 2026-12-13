@@ -133,8 +133,8 @@ f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  style
 62c19ccfaccde166377d16fd051c8d772001f9d1d257b99c7b35a4e3b5003df0  data-script
 86eeeb052744119fad3c6ba2da50e6329e6fa718f45f1047009766f66c41acca  data-script
 050a5c2cbfe9b3596f00e3aa278a9645e89715d37784eae0690d5dd9d2395053  page search/index.html
+23cc064376a2845a7efa0d97704bb94792412caa80b8c20738aef6f3fb8847a8  page find/index.html
 ac3e77304afbe8587fe1b89a651061a963b721da961795e597633feb3f855160  page *
-d0f00670780a9915a43670a3b7726e9b6e7fd7f209667448b47663c301470bd3  page find/index.html
 eb3c23884f40d8e6d380467cb0628b16d938db28f8c4c39eefbe4eefcf910ba5  page Proved-Properties/*
 tag <div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()">
 tag <link rel="preload" href="xref.json" as="fetch"/>

@@ -274,7 +274,9 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   list, a `style` attribute, an event handler that is not in the record, a frame, an address
   with a scheme that can run a script, and a page that loads the recorded files in a different
   order. It reads the data files of the scripts as JSON, and it refuses markup in them that can
-  run a script or that has the classes of a label. The command does not find these: a label
+  run a script or that has the classes of a label. It refuses an address in these data that is
+  not a path of a page of the site, a link without a scheme that goes out of the site, and a
+  `noscript` element that is not the recorded one. The command does not find these: a label
   that a page writes in plain words or shows in a picture, an incorrect operation of a recorded
   script on the markup or the data of a page, and a browser that does not read a page as the
   HTML standard specifies. {file}`scripts/docs-build.sh` compares each build of the manual with

@@ -79,14 +79,15 @@ the manual's theme).
 line of the record that stands for a file of the pinned Verso, it requires the record's digest to be the
 digest of that file at the manifest's revision (read from the package's git objects, not from its working
 copy), and it fails on a `file` line that it does not know. At these pins that covers 86 of the record's
-118 lines: all 60 fonts, 5 of the 8 style sheets, 14 of the 16 code scripts, the 5 source maps and type
+119 lines: all 60 fonts, 5 of the 8 style sheets, 14 of the 16 code scripts, the 5 source maps and type
 files, and 2 of the 6 inline scripts. The other lines (5 files and 12 inline blocks that Lean code writes,
 the data scripts' texts, the pages' orders, the tags, the chapter of the release) are read as text.
 `scripts/docs-build.sh` runs it after every build of the manual.
 
 The record at these pins: 89 files, 6 inline scripts, 9 inline styles (8 of the manual, 1 of the release's
-chapter), 3 texts of data scripts, 4 orders of a page's loads (an ordinary page, the search page, the page
-`find/`, a page of the release's chapter), 7 tags.
+chapter), 3 texts of data scripts, 4 orders of a page's loads, each with the pages that may have it (`*`:
+every page; `search/index.html`; `find/index.html`; `Proved-Properties/*`, the release's chapter), 8 tags
+(one of them the whole `noscript` element of the search page).
 
 ### The alternatives, and what each costs
 
@@ -159,11 +160,29 @@ By element:
 - `meta`: a tag of the record byte for byte, or the manual's `ideil-source-url` with an address of the
   form that the release rewrites. So no `http-equiv` but the recorded policy of the release's own pages.
 - a tag with an event handler: a tag of the record byte for byte.
-- `a href`: after the character references are read and tabs and line ends are taken out, no scheme, or
-  `https`, `http` or `ideil`. `img src`: a relative path of plain names without `..`.
+- `a href`: after the character references are read and tabs and line ends are taken out, one of the
+  schemes `https`, `http` and `ideil`, or no scheme; without a scheme it does not start with `/` or `\`
+  (the server's root, another host), and its `..` parts (also written `%2e`) do not lead above the site's
+  root, counted from the site's root after the `<base>` and from the page's folder without one.
+  `img src`: a relative path of plain names without `..`.
 - `input`: `type="checkbox"`. `button`: `type="button"`.
-- `title`: text only. `noscript`: no script and no style inside.
-- The order of a page's `base`, style sheets, scripts and inline blocks is a line `page` of the record.
+- `title`: text only.
+- `noscript`: a browser that runs scripts reads its content as text, and one that does not reads it as
+  markup; so a base or a load inside it would count for the comparison and not for the reader. It may
+  stand only after the `body` tag, and the whole element, from its tag to its end tag, is a tag of the
+  record byte for byte (the manual has one, on the search page), with no `base`, `link`, `meta`, `script`
+  or `style` in it.
+- The other elements that a browser reads in a mode of their own (`template`, `noembed`, `noframes`,
+  `xmp`, `iframe`, `textarea`, `plaintext`, `listing`, `select`, `svg` and `math`) are on no list, so each
+  fails.
+- The order of a page's `base`, style sheets, scripts, inline blocks and recorded tags is a line `page`
+  of the record whose pattern allows the page's path. A data script counts for the order, and its place
+  among the other loads does not: the manual's build puts the inline scripts of a page in an order that
+  follows their texts, so the place of the cross-references' script on the page `find/` changes with the
+  manual's text (measured: a build with one more sentence and one more figure moved it by two places).
+  The patterns: the order of the page `find/`, with its data
+  script, only at `find/index.html`; the order of the release's chapter, which has no script and no
+  `<base>`, only under `Proved-Properties/`.
 
 **A file of the record**: its bytes have the record's SHA-256. Every style sheet, every script that is
 code, every font, source map and type file is one. Every file of the record must be in the site.
@@ -173,13 +192,38 @@ code, every font, source map and type file is one. Every file of the record must
 - `-verso-search/searchIndex.js` and `-verso-search/searchIndex_<n>.<16 hex>.js`: the recorded text, one
   JSON value, the recorded text (the index's version and the number of the part are not part of the
   recorded text);
-- `xref.json`, and the same form inside the page `find/`;
+- `xref.json`, and the same form inside the page `find/`: an object of domains, each with exactly a
+  `title`, a `description` and `contents`; the contents are lists of items, each with exactly an
+  `address`, an `id` of plain characters and `data`;
 - `-verso-docs.json`: an object of strings. Each string is read as markup by the rules of a page, and
   may hold only elements that show text (no `script`, `style`, `link`, `meta`, `base`, no handler);
 - the site's manifest of figures (`docs/design/release-figure-audit.md`).
 
 No string of a data form holds a class or an attribute of a figure's label after its JSON escapes are
 read (and, for the hovers' texts, after their character references are read).
+
+**The addresses of the data.** A string of the data that a recorded script uses as an address has the
+form of a path of the site: `/`, then plain names (letters, digits, `.`, `_`, `-`, `@`, `,`), each with a
+`/` after it; for a document of the search index also `#` and a fragment of plain characters. So it has
+no scheme (no `:` at all), no `//`, no `\`, no name `.` or `..`, no blank and no control character. The
+page that it names (`<path>index.html`) must be a file of the compared site. The fields, as read in every
+script of the record at these pins:
+
+| Data | Field | What a script does with it | Held by |
+|---|---|---|---|
+| cross-references (`xref.json`, the page `find/`) | an item's `address` | the page `find/` reads it as an address relative to the base and goes there, or makes it a link; the search box puts it after the site's base address and goes there or makes it a link | the path form, no fragment; the page is in the site |
+| | an item's `id` | the fragment of that address | plain characters (letters, digits, `_`, `.`, `:`, `-`) |
+| | a domain's name and `title`, a name of the contents, an item's `data` (a search term, a title, a context, a display name) | text of an element; a key that is looked up | the label-class rule; no other rule: it reaches no address, class, attribute or markup |
+| search index, first file | the keys of `documentStore.docInfo` and `.docs` | a result's link: after the site's base address | the path form with a fragment; the page is in the site |
+| | the keys of each `docs` object inside `index` (the documents that a word gives) | the documents of a search, looked up in the store and in the parts | each is a key of `docInfo` |
+| | the version (in the recorded text) | the name of a part's file | 16 hexadecimal digits |
+| search index, a part | each key and its document's `id` | a result's link, as above | the path form with a fragment; the `id` is the key; the page is in the site |
+| | `contents`, `header`, `context` | text of an element | the label-class rule |
+| hovers (`-verso-docs.json`) | each string | markup of a tooltip | the markup rules of a page, the rules for a link among them |
+| `search-config.js`, `domain-mappers.js` | the search page's path, the classes of the domains | a file of the record | its SHA-256 |
+
+No field of the data reaches a class name or an attribute's name; the classes that the scripts set are
+their own texts or those of `domain-mappers.js`.
 
 **A picture or a text, by its suffix**: `.png` (it starts with the PNG signature), `.pdf` (it starts with
 `%PDF-`), `.txt`, `.md`; and `.svg`, read as a sequence of plain tags of the eight elements above with
@@ -214,9 +258,10 @@ name itself:
   no script, no style and no handler); Tippy (it takes HTML from `data-tippy-…` attributes, which no
   page may have, and from the hovers above); KaTeX (it typesets the text of elements with the class
   `math`, with its `trust` setting off, so the text cannot name a class, a style, an address or a
-  picture); the search box and the search page (they put the index's and the cross-references' strings
-  into elements as text, and build addresses by putting a string after the site's base address, so a
-  string cannot be an address of another scheme); the manual's Source links (an address made from the
+  picture); the search box, the search page and the page `find/` (they put the index's and the
+  cross-references' strings into elements as text, and make addresses from the fields of the table under
+  "The addresses of the data", each of which the comparison holds to the form of a path of the site); the
+  manual's Source links (an address made from the
   `ideil-source-url`, whose form the comparison requires, and from two attributes).
 - A class name put together from parts (a script that joins two strings of the data) is not found by
   reading the strings. The reading of the scripts above found no place that sets a class from data but
@@ -233,11 +278,14 @@ After this comparison, a hostile phase A can still do these things, and no step 
 1. **Make a script of the record do something that the reading above did not see.** The scripts are the
    record's bytes; the markup and the data that they work on are phase A's, held to the rules above. A
    fault of one of these scripts that turns allowed markup or a data string into an element with a
-   label's class, into a script, or into an address of another scheme would not be found. An `id` of a
-   page can also stand for a global name that a script reads (the scripts then stop or do less).
+   label's class, into a script, or into an address outside the site would not be found; the fields that
+   the reading found to reach an address are held to a form, and a field that the reading missed is not.
+   An `id` of a page can also stand for a global name that a script reads (the scripts then stop or do
+   less).
 2. **Say a label without the look.** A page can write the words of a label as plain text, show a picture
-   of a label (a PNG, a PDF, an SVG figure: the pictures are not looked at), or typeset text and a
-   coloured box with KaTeX. None of these has the classes of a label, so none has the rules that the
+   of a label (a PNG, a PDF, an SVG figure: the pictures are not looked at), write it into a text file
+   (the content of a `.txt` or `.md` file is held to no rule but that it has no class of a label), or
+   typeset text and a coloured box with KaTeX. None of these has the classes of a label, so none has the rules that the
    adapter's style gives a label; how near it comes to the look is not measured.
 3. **Arrange the record's own classes.** A page can give its elements any class of the record's style
    sheets but a label's. It can hide a whole figure block or cover it with another element (a closed
@@ -248,8 +296,9 @@ After this comparison, a hostile phase A can still do these things, and no step 
    standard's reading of a document (a tag, an attribute in double quotation marks, the text of `script`,
    `style`, `title` and `noscript`). A file is taken for what its suffix says; a browser that guesses the
    kind of a file from its bytes (a text shown as a page) reads other content.
-5. **Leave the site.** A link with `https` or `http` leads to a page that nobody compared; the manual has
-   1,822 such links on its pages, and more in the hovers' texts.
+5. **Leave the site.** A link with the scheme `https` or `http` leads to a page that nobody compared; the
+   manual has 1,822 such links on its pages, and more in the hovers' texts. A link without a scheme stays
+   in the compared site: one from the server's root, to another host, or above the site's root fails.
 6. The limits of the figure comparison that are not this note's subject (`release-figure-audit.md`,
    "Known limits"): a crafted compiled file can make the audit print a false line; the pictures and the
    printed statements are compared with nothing; PILean's rules are read, not shown by a theorem.
@@ -280,12 +329,15 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 | 17 | A script of another type (an import map, a module that names another file) | an inline script is a block of the record whatever its type; the types of a script with `src` | `site-script-importmap`, `site-script-type` |
 | 18 | The data of the hovers with a script, a style, a handler, a label's class, also behind JSON escapes | each string is read as markup | `site-docs-script`, `site-docs-handler`, `site-docs-label`, `site-docs-escape` |
 | 19 | The search index or the cross-references as a script that does more than give its value | the recorded text around one JSON value | `site-index-code`, `site-index-tail`, `site-xref-code`, `site-data-label` |
-| 20 | A page that loads the record's own files in another order, twice, or not at all (the adapter's style left out, a sheet after another) | the order of a page's loads is a line of the record | `site-order`, `site-load-missing`, `site-load-twice` |
-| 21 | Markup that a browser reads otherwise than the comparison (a tag in capitals, an attribute without quotation marks, a comment, `<!`, an end tag inside a value, text in a title) | the page is plain tags only | `site-tag-capitals`, `site-attribute-bare`, `site-comment`, `site-value-end-tag`, `site-title-markup`, `site-noscript-script` |
+| 20 | A page that loads the record's own files in another order, twice, or not at all (the adapter's style left out, a sheet after another); a base or a load inside `noscript`, which the comparison would count and a browser with scripts would not read | the order of a page's loads is a line of the record; `noscript` only in the body and only as the whole recorded element | `site-order`, `site-load-missing`, `site-load-twice`, `site-noscript-base`, `site-noscript-sheet`, `site-noscript-head`, `site-noscript-other`, `site-noscript-load`, `site-noscript-script` |
+| 21 | Markup that a browser reads otherwise than the comparison (a tag in capitals, an attribute without quotation marks, a comment, `<!`, an end tag inside a value, text in a title) | the page is plain tags only | `site-tag-capitals`, `site-attribute-bare`, `site-comment`, `site-value-end-tag`, `site-title-markup`; an element that a browser reads in a mode of its own: `site-mode-template`, `-noembed`, `-noframes`, `-xmp`, `-textarea`, `-plaintext`, `-listing`, `-math`, `-select`, `site-frame`, `site-svg-inline` |
 | 22 | A font of the record changed (other glyphs for a label's letters) | the record's digest | `site-font-changed` |
 | 23 | A file whose name says a picture and whose bytes are a page | the first bytes of a PNG and of a PDF | `site-png-bytes`, `site-pdf-bytes` |
 | 24 | An attribute that a script of the record reads (`data-tippy-content`, `data-verso-links`) | the attributes of each element are listed | `site-attribute-tippy`, `site-attribute-links` |
 | 25 | A record that is missing, a link, of another form, or without a line that the site needs | the record is read as the other records are, from the folder of the script | `site-record-missing`, `site-record-link`, `site-record-form`, `site-record-short` |
+| 27 | An address in the scripts' data that leads out of the site (a scheme, another host, a part that leads up), or names a page that is not there, in the cross-references of the page `find/`, in `xref.json`, in the search index and its parts | the addresses of the data have the form of a path of the site and name a file of the site; the data have their forms | `site-xref-address`, `site-xref-file-address`, `site-xref-host`, `site-xref-up`, `site-xref-gone`, `site-xref-form`, `site-index-address`, `site-index-word`, `site-index-part` |
+| 28 | A page with the load order of another kind of page (the data script of `find/` on another page; the release's chapter form, without scripts and base, elsewhere) | a line `page` has the pattern of the paths that may have the order | `site-page-path`, `site-page-chapter` |
+| 29 | A link without a scheme that leaves the compared site (`//host/…`, `/…`, `../` above the root) | the rules of `a href` | `site-href-host`, `site-href-root`, `site-href-above` |
 | 26 | Very long or very many tags, values and data (to hold the release) | the bounds above | the self-test's long pages |
 
 ## What is tested

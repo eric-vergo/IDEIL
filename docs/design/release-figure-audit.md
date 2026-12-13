@@ -204,8 +204,11 @@ the alternatives and the attacks):
 - every page is read as a sequence of plain tags with the elements and attributes of a fixed list; every
   inline script and style is a block of the record; a tag with an event handler, a `<meta>` and a
   `<link>` that is no style sheet's is a tag of the record; there is one `<base>`, of the page's depth;
-  the addresses of scripts, style sheets and pictures are files of the site, and a link has no scheme but
-  `https`, `http` and `ideil`; the order of a page's loads is a line of the record.
+  the addresses of scripts, style sheets and pictures are files of the site; a link has no scheme but
+  `https`, `http` and `ideil`, and without a scheme it stays in the site; `noscript` is the whole
+  recorded element, in the body; the order of a page's loads is a line of the record for the page's path;
+- every address in the data that a recorded script goes to or links (the cross-references, the search
+  index) has the form of a path of the site and names a page of the site.
 
 So none of these passes: a style sheet that hides a name; a new rule that gives another element the look
 of a label; a script that builds or changes elements when the page is opened, in a file or in the page; a
@@ -216,8 +219,8 @@ address; a file of an unknown kind (a compressed or encoded document among them)
 markup for a label, in any file of the site, says what the audit gives; and the rules that give that
 markup its look are the record's, with no rule added. It does not find: a fault of a recorded script that
 turns allowed markup or data into something else; a label that a page says in plain words, in a picture
-or with other classes of the recorded style sheets; a whole block that a page hides or covers with the
-record's own classes; a browser that does not read a page as the HTML standard says; a page outside the
+with other classes of the recorded style sheets, or in a text file; a whole block that a page hides or
+covers with the record's own classes; a browser that does not read a page as the HTML standard says; a page outside the
 site that a link leads to (`docs/design/release-site-assets.md`, "The limit that remains", has each with
 its reason). `tests/build/release_figures.sh` has the case that passes (a label in plain words), so the
 limit is stated by a test and not only here; and the third line of a pass says it in every log.
@@ -244,7 +247,7 @@ lines and from the forms found:
 ```
 figures: by the audit's lines: 25 figures: 7 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 18 illustrations, which have no theorem
 figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script, inline block and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt <SHA-256>
-figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line
+figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line
 ```
 
 The first line says whose statement it is (the audit's lines). The second gives no digest of
