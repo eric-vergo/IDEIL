@@ -101,17 +101,17 @@ printf '%s\n' "$out" | grep -q '^figures: FAIL: this revision pins no layout of 
   || { echo "  FAIL the pinned state does not say that no layout is pinned"; bad=1; }
 
 echo "== the one value: a copy with AUDIT_LAYOUT = 2"
-mkdir "$T/rd" && cp scripts/build-manifest.py "$T/rd/" && sed 's/^AUDIT_LAYOUT = None$/AUDIT_LAYOUT = 2/' scripts/release-data.py >"$T/rd/release-data.py"
+mkdir "$T/rd" && cp scripts/build-manifest.py "$T/rd/" && cp "$fx/site-assets.txt" "$T/rd/site-assets.txt" && sed 's/^AUDIT_LAYOUT = None$/AUDIT_LAYOUT = 2/' scripts/release-data.py >"$T/rd/release-data.py"
 [ "$(diff scripts/release-data.py "$T/rd/release-data.py" | grep -c '^[<>]')" = 2 ] \
   || { echo "  FAIL the copy does not differ from the script in exactly one line"; bad=1; }
 
 echo "== the honest fixture"
 d="$(fresh honest)"; out="$(figures_in "$d")"
 want "the honest fixture passes and says what was not looked at" 0 \
-  "figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; and what a page shows otherwise than by the renderer's markup (the style sheets and the scripts of the site, which phase A writes, and a label drawn without the renderer's class names). A crafted compiled file of phase A can make the audit print a false line" "$out"
+  "figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line" "$out"
 want "the honest fixture: the figures by their labels, as the audit's lines give them" 0 "$honest_first" "$out"
 want "the honest fixture: the record by its digest, the forms on the pages, the record of statements by its names" 0 \
-  "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), of the site's manifest of figures, and of the renderer's forms on the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 9 pages); the theorems' names are those that manual/figure-statements.txt names" "$out"
+  "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), of the site's manifest of figures, and of the renderer's forms on the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 10 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script, inline block and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt $(shasum -a 256 "$fx/site-assets.txt" | cut -d' ' -f1)" "$out"
 [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 4 ] || { echo "  FAIL the honest fixture prints other lines"; bad=1; }
 ! printf '%s\n' "$out" | grep -q "$(shasum -a 256 "$d/figure-statements.txt" | cut -d' ' -f1)" \
   || { echo "  FAIL the honest fixture prints the digest of the record of statements, whose hashes are not read"; bad=1; }
@@ -286,9 +286,10 @@ outside="figures: FAIL: the page Guide/index.html: a class or an attribute of a 
 not_form='figures: FAIL: "Demo.Figures.frame": the page Guide/index.html: its figure block is not of the renderer'"'"'s form: '
 src='<span class="pilean-source-item"><span class="pilean-source-key">Source</span>'
 free='<span class="pilean-source-key pilean-source-linked">Linked theorem, an unconditional equation of the figure</span>'
-# as_frame FILE: the page FILE with the figure wheel named frame in every place (a whole block of
-# the renderer's form that shows the illustration with the label linked)
-as_frame() { sed 's/Demo\.Figures\.wheel/Demo.Figures.frame/g' "$1"; }
+# as_frame FILE: the page FILE of the chapter with the figure wheel named frame in every place (a
+# whole block of the renderer's form that shows the illustration with the label linked), and with
+# the base of a page of the Guide's depth
+as_frame() { sed -e 's/Demo\.Figures\.wheel/Demo.Figures.frame/g' -e 's|<base href="./../../"/>|<base href="./../"/>|' "$1"; }
 d="$(fresh figures-page-label)"; as_frame "$d/$C/Wheel/index.html" >"$d/$G"
 out="$(figures_in "$d")"
 want "figures-page-label: an illustration shown as linked, in a whole block" 1 \
@@ -415,11 +416,183 @@ d="$(fresh figures-site-link)"; ln -s "$d/site/Guide" "$d/site/Linked"
 want "figures-site-link: a symbolic link in the site" 3 \
   "figures: FAIL: the site is not a tree that the release reads: Linked: a symbolic link, not a file or a folder" "$(figures_in "$d")"
 
-echo "== the limit: what a page shows otherwise than by the renderer's markup"
+echo "== the limit: a label in plain words, without the renderer's classes"
 d="$(fresh form-not-read)"
 sed -i '' -e 's|</main>|<span class="fine-print">Linked theorem, an unconditional equation of the figure</span></main>|' "$d/$G"
-printf '.fine-print { font-weight: 600 }\n.pilean-decl { display: none }\n' >>"$d/site/book.css"
-want "a label drawn without the renderer's class names, and a style sheet that hides a name, pass (the stated limit of the page comparison)" 0 "$honest_first" "$(figures_in "$d")"
+want "a label in plain words with a class of no rule passes (a stated limit of the page comparison)" 0 "$honest_first" "$(figures_in "$d")"
+
+echo "== the site's style sheets, scripts and loads (docs/design/release-site-assets.md)"
+# sed_old TEXT, sed_new TEXT: TEXT as a pattern and as a replacement of a sed `s|…|…|` command
+sed_old() { printf '%s' "$1" | sed -e 's/[][\\.*^$|]/\\&/g'; }
+sed_new() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
+# swap FILE OLD NEW: FILE with the text OLD, which it must hold, replaced by NEW
+swap() {
+  grep -qF -- "$2" "$1" || { echo "  FAIL the plant's text is not in $1: $2"; bad=1; }
+  sed -i '' -e "s|$(sed_old "$2")|$(sed_new "$3")|" "$1"
+}
+# in_guide NAME MARKUP LINE: the case NAME: MARKUP at the end of the Guide page gives status 1 and LINE
+in_guide() { local d; d="$(fresh "${1%%:*}")"; swap "$d/$G" "</main>" "$2</main>"; want "$1" 1 "$3" "$(figures_in "$d")"; }
+# in_file NAME FILE OLD NEW LINE: the case NAME: OLD replaced by NEW in FILE of the site gives status 1 and LINE
+in_file() { local d; d="$(fresh "${1%%:*}")"; swap "$d/site/$2" "$3" "$4"; want "$1" 1 "$5" "$(figures_in "$d")"; }
+# with_file NAME FILE TEXT LINE: the case NAME: the file FILE of the site with the bytes TEXT gives status 1 and LINE
+with_file() { local d; d="$(fresh "${1%%:*}")"; mkdir -p "$(dirname "$d/site/$2")"; printf '%b' "$3" >"$d/site/$2"; want "$1" 1 "$4" "$(figures_in "$d")"; }
+pg="figures: FAIL: the page Guide/index.html: "
+no_tag_end=", which is not of the element's list and no tag of the record"
+no_page="${pg}its style sheets, scripts and blocks, or their order, are no page of the record (SHA-256 "
+base='<base href="./../"/>'
+sheet='<link rel="stylesheet" href="book.css"/>'
+style_block='<style>.pilean-source-partial, .pilean-standing-partial .pilean-standing-words { font-weight: 600; }</style>'
+
+d="$(fresh site-sheet-changed)"; printf '.pilean-decl { display: none }\n' >>"$d/site/book.css"
+want "site-sheet-changed: a style sheet that hides a name" 1 \
+  "figures: FAIL: the file book.css: not the bytes of the record (SHA-256 $(shasum -a 256 "$d/site/book.css" | cut -d' ' -f1))" "$(figures_in "$d")"
+d="$(fresh site-style-import-data)"; { printf '@import url("data:text/css,.pilean-decl{display:none}");\n'; cat "$fx/site/book.css"; } >"$d/site/book.css"
+want "site-style-import-data: a style sheet that imports a sheet from a data address" 1 \
+  "figures: FAIL: the file book.css: not the bytes of the record (SHA-256 $(shasum -a 256 "$d/site/book.css" | cut -d' ' -f1))" "$(figures_in "$d")"
+d="$(fresh site-style-block)"; swap "$d/$G" "{ font-weight: 600; }</style>" "{ font-weight: 600; } .pilean-decl { display: none }</style>"
+want_start "site-style-block: the inline style with a rule that hides a name" 1 "${pg}an inline style that is no block of the record (SHA-256 " "$(figures_in "$d")"
+d="$(fresh site-style-lookalike)"; swap "$d/$G" "</main>" '<style>.fine-print { color: green; border: 1px solid }</style><span class="fine-print">Linked theorem</span></main>'
+want_start "site-style-lookalike: a new rule that gives another element the look of a label" 1 "${pg}an inline style that is no block of the record (SHA-256 " "$(figures_in "$d")"
+in_guide "site-style-attribute: a style attribute" '<p style="color: green">Linked theorem</p>' \
+  "${pg}the tag '<p style=\"color: green\">'$no_tag_end"
+d="$(fresh site-script-block)"; swap "$d/$G" "</main>" "<script>document.querySelector('main').append('Linked theorem')</script></main>"
+want_start "site-script-block: a script that puts a label into the page when it opens" 1 "${pg}an inline script that is no block of the record (SHA-256 " "$(figures_in "$d")"
+d="$(fresh site-script-byte)"; sed -i '' -e 's/const start = () => 0;/const start = () => 1;/' "$d/site/site.js"
+want "site-script-byte: a script file with one other byte" 1 \
+  "figures: FAIL: the file site.js: not the bytes of the record (SHA-256 $(shasum -a 256 "$d/site/site.js" | cut -d' ' -f1))" "$(figures_in "$d")"
+with_file "site-script-extra: a script file that the record does not list" extra.js 'label();\n' \
+  "figures: FAIL: the file extra.js: no file of the record, and of no kind that the comparison reads"
+with_file "site-file-kind: a file of a kind that the comparison does not read" Guide/data.xml '<x/>\n' \
+  "figures: FAIL: the file Guide/data.xml: no file of the record, and of no kind that the comparison reads"
+d="$(fresh site-file-missing)"; rm "$d/site/site.js"
+want "site-file-missing: a file of the record that the site does not have" 1 \
+  "figures: FAIL: the site does not have the file site.js of the record scripts/site-assets.txt" "$(figures_in "$d")"
+d="$(fresh site-font-changed)"; printf 'x' >>"$d/site/fonts/demo.woff2"
+want_start "site-font-changed: a font with other bytes" 1 "figures: FAIL: the file fonts/demo.woff2: not the bytes of the record (SHA-256 " "$(figures_in "$d")"
+in_guide "site-svg-inline: an SVG with a style in a page" '<svg><style>p { display: none }</style></svg>' "${pg}the element svg"
+in_file "site-svg-file-style: an SVG file with a style" x.svg "<title>" "<style>text { display: none }</style><title>" \
+  "figures: FAIL: the file x.svg: markup that is not a tag of the renderer's SVG elements: '<style>text { display: none }</style><ti'"
+in_file "site-svg-file-script: an SVG file with a script" x.svg "<title>" "<script>label()</script><title>" \
+  "figures: FAIL: the file x.svg: markup that is not a tag of the renderer's SVG elements: '<script>label()</script><title>A frame</'"
+in_file "site-svg-file-handler: an SVG file with a handler" x.svg "<svg " '<svg onload="label()" ' "figures: FAIL: the file x.svg: the attribute onload"
+in_file "site-base-other: a base to another place" Guide/index.html "$base" '<base href="https://example.org/"/>' \
+  "${pg}a base that is not the one base of the page's depth: '<base href=\"https://example.org/\"/>'"
+in_file "site-base-second: two bases" Guide/index.html "$base" "$base$base" "${pg}a base that is not the one base of the page's depth: '<base href=\"./../\"/>'"
+d="$(fresh site-base-missing)"; swap "$d/$G" "$base" ""
+want_start "site-base-missing: a page without its base" 1 "$no_page" "$(figures_in "$d")"
+in_guide "site-handler: an event handler" '<p onclick="label()">x</p>' "${pg}the tag '<p onclick=\"label()\">'$no_tag_end"
+in_file "site-handler-changed: the recorded handler with another text" Guide/index.html 'onclick="toc()"' 'onclick="label()"' \
+  "${pg}the tag '<div class=\"toc-backdrop\" onclick=\"label()\">'$no_tag_end"
+d="$(fresh site-asset-link)"; mv "$d/site/book.css" "$d/book.css"; ln -s "$d/book.css" "$d/site/book.css"
+want "site-asset-link: a file of the record replaced by a link" 3 \
+  "figures: FAIL: the site is not a tree that the release reads: book.css: a symbolic link, not a file or a folder" "$(figures_in "$d")"
+in_guide "site-meta-refresh: a meta tag that leads to another page" '<meta http-equiv="refresh" content="0; url=https://example.org/"/>' \
+  "${pg}the tag '<meta http-equiv=\"refresh\" content=\"0; url=https://example.o'$no_tag_end"
+in_guide "site-link-other: a link of another kind" '<link rel="import" href="book.css"/>' "${pg}the tag '<link rel=\"import\" href=\"book.css\"/>'$no_tag_end"
+in_guide "site-link-data: a style sheet from a data address" '<link rel="stylesheet" href="data:text/css,p{display:none}"/>' \
+  "${pg}a style sheet that is not a file of the site: '<link rel=\"stylesheet\" href=\"data:text/css,p{display:none}\"/'"
+in_guide "site-link-network: a style sheet from the network" '<link rel="stylesheet" href="https://example.org/x.css"/>' \
+  "${pg}a style sheet that is not a file of the site: '<link rel=\"stylesheet\" href=\"https://example.org/x.css\"/>'"
+in_guide "site-frame: a frame" '<iframe src="x.html"></iframe>' "${pg}the element iframe"
+in_guide "site-object: an object" '<object data="x.html"></object>' "${pg}the element object"
+in_guide "site-embed: an embedded document" '<embed src="x.svg"/>' "${pg}the element embed"
+in_guide "site-href-javascript: a link that runs a script" '<a href="javascript:label()">x</a>' "${pg}an address of the scheme 'javascript'"
+in_guide "site-href-data: a link to a data address" '<a href="data:text/html,x">x</a>' "${pg}an address of the scheme 'data'"
+in_guide "site-href-reference: a scheme behind a character reference" '<a href="&#106;avascript:label()">x</a>' "${pg}an address of the scheme 'javascript'"
+in_guide "site-href-tab: a scheme with a tab inside" '<a href="java&#9;script:label()">x</a>' "${pg}an address of the scheme 'javascript'"
+in_guide "site-script-network: a script from the network" '<script src="https://example.org/x.js"></script>' \
+  "${pg}a script that is not a file of the site with the forms of its attributes: '<script src=\"https://example.org/x.js\">'"
+in_guide "site-script-data: a script from a data address" '<script src="data:text/javascript,label()"></script>' \
+  "${pg}a script that is not a file of the site with the forms of its attributes: '<script src=\"data:text/javascript,label()\">'"
+in_guide "site-script-src-text: a script file with a text of its own" '<script src="site.js">label()</script>' \
+  "${pg}a script that is not a file of the site with the forms of its attributes: '<script src=\"site.js\">'"
+in_guide "site-script-importmap: an inline script with a type" '<script type="importmap">{"imports": {}}</script>' \
+  "${pg}an inline script with an attribute, or with <!-- in its text"
+in_guide "site-script-type: a script file of another type" '<script type="text/plain" src="site.js"></script>' \
+  "${pg}a script that is not a file of the site with the forms of its attributes: '<script type=\"text/plain\" src=\"site.js\">'"
+with_file "site-docs-script: the hovers' data with a script" -verso-docs.json '{"0": "<script>label()</script>"}' \
+  "figures: FAIL: the file -verso-docs.json: the string '0': the element script"
+with_file "site-docs-handler: the hovers' data with a handler" -verso-docs.json '{"0": "<img src=\\"x\\" onerror=\\"label()\\"/>"}' \
+  "figures: FAIL: the file -verso-docs.json: the string '0': the tag '<img src=\"x\" onerror=\"label()\"/>'$no_tag_end"
+with_file "site-docs-label: the hovers' data with a label's class" -verso-docs.json '{"0": "<span class=\\"pilean-source-key pilean-source-linked\\">Linked theorem</span>"}' \
+  "figures: FAIL: the file -verso-docs.json: a class or an attribute of a figure's label in a string of the data"
+with_file "site-docs-escape: the hovers' data with a label's class behind an escape" -verso-docs.json '{"0": "<span class=\\"\\u0070ilean-source-linked\\">Linked theorem</span>"}' \
+  "figures: FAIL: the file -verso-docs.json: a class or an attribute of a figure's label in a string of the data"
+no_index="figures: FAIL: the file -verso-search/searchIndex.js: a script of the search index's form that is not one JSON value and the record's text"
+in_file "site-index-code: the search index as a script that calls a function" -verso-search/searchIndex.js "= {" "= label() || {" "$no_index"
+d="$(fresh site-index-tail)"; printf 'label();\n' >>"$d/site/-verso-search/searchIndex.js"
+want "site-index-tail: the search index with another text after its value" 1 "$no_index" "$(figures_in "$d")"
+in_file "site-data-label: the search index with a label's class behind an escape" -verso-search/searchIndex.js '"trimmer"' '"pilean-source-linked"' "$no_index"
+in_file "site-xref-code: the cross-references' script with a call" find/index.html "window.xref = {" "window.xref = label() || {" \
+  "figures: FAIL: the page find/index.html: a script of the cross-references' form that is not one JSON value and the record's text"
+d="$(fresh site-order)"; swap "$d/$G" "$sheet<script defer=\"defer\" src=\"-verso-search/searchIndex.js\"></script>" "<script defer=\"defer\" src=\"-verso-search/searchIndex.js\"></script>$sheet"
+want_start "site-order: a page that loads the style sheet after a script" 1 "$no_page" "$(figures_in "$d")"
+d="$(fresh site-load-missing)"; swap "$d/$G" "$style_block" ""
+want_start "site-load-missing: a page without the inline style" 1 "$no_page" "$(figures_in "$d")"
+d="$(fresh site-load-twice)"; swap "$d/$G" "$sheet" "$sheet$sheet"
+want_start "site-load-twice: a page that loads a style sheet twice" 1 "$no_page" "$(figures_in "$d")"
+in_guide "site-tag-capitals: a tag in capitals" '<P>x</P>' "${pg}markup that is not a plain tag: '<P>x</P></main><footer><!--ideil-identit'"
+in_guide "site-attribute-bare: a value without quotation marks" '<p class=x>x</p>' "${pg}markup that is not a plain tag: '<p class=x>x</p></main><footer><!--ideil'"
+d="$(fresh site-comment)"; swap "$d/site/index.html" "</main>" "<!-- a note --></main>"
+want "site-comment: a comment on a page without a figure" 1 "figures: FAIL: the page index.html: markup that is not a plain tag: '<!-- a note --></main><footer><!--ideil-'" "$(figures_in "$d")"
+in_guide "site-value-end-tag: an end tag inside a value" '<a title="</title>">x</a>' "${pg}an attribute value that holds an end tag: '<a title=\"</title>\">'"
+in_file "site-title-markup: markup in the title" Guide/index.html "<title>Demo</title>" "<title><b>Demo</b></title>" "${pg}a title with markup in it"
+in_guide "site-noscript-script: a script of the record inside noscript" '<noscript><script>start()</script></noscript>' "${pg}the element script inside noscript"
+with_file "site-png-bytes: a picture's name on a page's bytes" shot.png '<html><script>label()</script>' "figures: FAIL: the file shot.png: not the first bytes of a .png file"
+with_file "site-pdf-bytes: a PDF's name on a page's bytes" doc.pdf '<html>' "figures: FAIL: the file doc.pdf: not the first bytes of a .pdf file"
+in_guide "site-attribute-tippy: an attribute that the tooltips' script reads" '<span data-tippy-content="x">x</span>' "${pg}the tag '<span data-tippy-content=\"x\">'$no_tag_end"
+in_guide "site-attribute-links: an attribute that the hovers' script reads" '<span data-verso-links="[]">x</span>' "${pg}the tag '<span data-verso-links=\"[]\">'$no_tag_end"
+
+# figures_recorded DIR RECORD: `figures` of a copy with the pinned layout whose folder has RECORD
+# (a file, a link, or nothing) as its record of the site's files, on the case folder DIR
+figures_recorded() {
+  rm -rf "$T/rd-record"; mkdir "$T/rd-record"; cp "$T/rd/release-data.py" "$T/rd/build-manifest.py" "$T/rd-record/"
+  case "$2" in none) ;; link) cp "$fx/site-assets.txt" "$T/rd-record/other.txt"; ln -s other.txt "$T/rd-record/site-assets.txt" ;;
+    *) cp "$2" "$T/rd-record/site-assets.txt" ;; esac
+  rd "$T/rd-record/release-data.py" figures "$1/audit.txt" --exit 0 --stderr "$T/empty" --identity "$ident" \
+    --record "$1/figure-audit.txt" --statements "$1/figure-statements.txt" --site "$1/site"
+  echo "status $?"
+}
+d="$(fresh site-record)"
+want "site-record-missing: no record of the site's files beside the script" 3 \
+  "figures: FAIL: the record scripts/site-assets.txt cannot be read (No such file or directory)" "$(figures_recorded "$d" none)"
+want "site-record-link: a record of the site's files that is a link" 3 \
+  "figures: FAIL: the record scripts/site-assets.txt cannot be read (Too many levels of symbolic links)" "$(figures_recorded "$d" link)"
+{ cat "$fx/site-assets.txt"; printf '%064d  sheet\n' 0; } >"$T/record-form"
+want "site-record-form: a record with a line of another form" 3 \
+  "figures: FAIL: the record scripts/site-assets.txt: line $(grep -c '' "$T/record-form") is not a line of the record, or stands twice" "$(figures_recorded "$d" "$T/record-form")"
+grep -v '  file site.js$' "$fx/site-assets.txt" >"$T/record-short"
+want "site-record-short: a record without the line of a script file" 1 \
+  "figures: FAIL: the file site.js: no file of the record, and of no kind that the comparison reads" "$(figures_recorded "$d" "$T/record-short")"
+
+echo "== the chapter that the release writes, and the record of this tree"
+d="$(fresh site-chapter)"
+rd scripts/proved-pages.py render manual/proved-chapter.json --origin bundle --into "$d/site/Proved-Properties" >/dev/null \
+  || { echo "  FAIL scripts/proved-pages.py did not write the chapter"; bad=1; }
+chapter_pages="$(find "$d/site/Proved-Properties" -name index.html | wc -l | tr -d ' ')"
+out="$(figures_in "$d")"
+want "the pages that scripts/proved-pages.py writes, put into the site, pass" 0 "$honest_first" "$out"
+printf '%s\n' "$out" | grep -q "in $((10 + chapter_pages)) pages)" || { echo "  FAIL the chapter's pages were not read"; bad=1; }
+swap "$d/site/Proved-Properties/index.html" "</style>" " .stmt { display: none }</style>"
+want_start "a page of the chapter with another style" 1 "figures: FAIL: the page Proved-Properties/index.html: an inline style that is no block of the record (SHA-256 " "$(figures_in "$d")"
+mkdir "$T/chapter-only"; rd scripts/proved-pages.py render manual/proved-chapter.json --origin release --tree "$(printf 'a%.0s' $(seq 40))" --into "$T/chapter-only/Proved-Properties" >/dev/null
+cases=$((cases + 1))
+if rd scripts/release-data.py site-assets "$T/chapter-only" >"$T/chapter-lines" && [ -s "$T/chapter-lines" ] \
+    && ! grep -vxF -f <(grep -v '^#' scripts/site-assets.txt) "$T/chapter-lines" | grep -q .; then
+  echo "  ok   scripts/site-assets.txt has the lines of the chapter as scripts/proved-pages.py writes it"
+else echo "  FAIL scripts/site-assets.txt does not have the lines of the chapter that scripts/proved-pages.py writes:"; sed 's/^/       | /' "$T/chapter-lines"; bad=1; fi
+grep -qx 'scripts/site-assets.txt' scripts/trusted-base.txt || { echo "  FAIL scripts/site-assets.txt is not in the trusted base"; bad=1; }
+
+echo "== site-assets: the record of a site"
+cases=$((cases + 2))
+if diff <(grep -v '^#' "$fx/site-assets.txt") <(rd scripts/release-data.py site-assets "$fx/site" "$T/chapter-only") >"$T/record-diff"; then
+  echo "  ok   site-assets prints the tracked record of the fixture's site and of the chapter"
+else echo "  FAIL site-assets does not print the tracked record of the fixture:"; sed 's/^/       | /' "$T/record-diff"; bad=1; fi
+d="$(fresh site-assets-style)"; swap "$d/$G" "</main>" '<p style="color: green">x</p></main>'
+out="$(rd scripts/release-data.py site-assets "$d/site"; echo "status $?")"
+if [ "$(printf '%s\n' "$out" | tail -n 1)" = "status 1" ] && [ "$(printf '%s\n' "$out" | grep -c '^site-assets: FAIL: the file Guide/index.html: the tag ')" = 1 ] \
+    && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 2 ]; then echo "  ok   site-assets prints no record of a site with a style attribute"
+else echo "  FAIL site-assets on a site with a style attribute"; printf '%s\n' "$out" | cut -c1-300 | sed 's/^/       | /'; bad=1; fi
 
 echo "== audit-libs: the folders that the audit reads"
 # compiled NAME TEXT: a stand-in compiled file NAME with the bytes TEXT
