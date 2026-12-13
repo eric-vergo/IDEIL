@@ -6,7 +6,6 @@ import Ideil.Project.CodeSite
 import LeanTests.CodeSiteUi
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
-import LeanTests.Support.Liveness
 import LeanTests.Support.Permits
 
 /-!
@@ -301,7 +300,7 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let r ← IO.ofExcept (← IO.wait run)
   let elapsed := (← IO.monoMsNow) - start
   IO.sleep 200
-  let alive ← started.filterM LeanTests.Support.processExists
+  let alive ← started.filterM Ideil.Rt.IO.processExists
   Ideil.Project.CodeSite.clearCancel proj
   check "run: Build: Cancel ends the generator and the processes it started"
     (shown r == s!"error: {Ideil.Project.CodeSite.cancelledText}" && started.length == 2 &&

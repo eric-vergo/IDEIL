@@ -7,7 +7,6 @@ import Ideil.Project.Document
 import Ideil.Project.Trust
 import Ideil.Rt.IO
 import Ideil.UI.EngineBridge
-import LeanTests.Support.Liveness
 import LeanTests.Support.Permits
 import LeanTests.Support.Timing
 import Ideil.Engine.Pool
@@ -107,12 +106,12 @@ def workersOf (pid : Nat) : IO (Option (Array Nat)) := do
     if (c.splitOn "--worker").length > 1 then out := out.push p
   return some out
 
-/-- Whether process `pid` still exists (`LeanTests.Support.processExists`); `none` when the probe
+/-- Whether process `pid` still exists (`Ideil.Rt.IO.processExists`); `none` when the probe
 failed (any answer but "no such process" or success). A check compares with `some true` or
 `some false`, so a failed probe fails both a check that the process runs and a check that it
 ended. -/
 def running (pid : Nat) : IO (Option Bool) := do
-  try return some (← LeanTests.Support.processExists pid) catch _ => return none
+  try return some (← Ideil.Rt.IO.processExists pid) catch _ => return none
 
 /-- Polls `cond` every 100 ms for at most `ms`; then `cond` once more (a read of the state, made
 after the wait). -/

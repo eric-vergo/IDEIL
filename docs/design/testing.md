@@ -623,12 +623,12 @@ the kinds of oracle. The design choices:
   `EngineClient.externalTests` and `supervisedTests`, `ExternalEngine.wire`, `HeaderDiags.run`,
   `LakeServerSetup.diagsOf` and `plugins`, `OtherToolchains.crashProbe` and `misbehaving`,
   `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`.
-- **Whether a process exists**: the Lean tests ask it through one probe,
-  `LeanTests.Support.processExists` (`kill(pid, 0)` through `Ideil.Rt.IO.sysKill`, no process
+- **Whether a process exists**: the tests ask it through the product's one probe,
+  `Ideil.Rt.IO.probeProcess` and `processExists` (`kill(pid, 0)` through `Rt.IO.sysKill`, no process
   started, so no time limit): only "no such process" reads as gone, a refusal for permission reads
-  as existing (another user's process has the id), and any other failure, or an id that names no
-  single process (0, or past the signed 32-bit range, where `kill` would address a process group),
-  throws; `ExternalProbe.running` gives that failure as `none`. The terminal suite's
+  as another user's process, and any other failure, or an id that names no single process (0, or
+  past the signed 32-bit range, where `kill` would address a process group), throws;
+  `ExternalProbe.running` gives that failure as `none`. The terminal suite's
   `harness_py.pid_exists` is the same probe in Python.
 - A latency bound inside a flow of real processes (the engine suite's) goes through
   `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the

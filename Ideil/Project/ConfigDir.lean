@@ -301,7 +301,9 @@ def tempPid? (f : System.FilePath) (name : String) : Option Nat := do
   | _ => none
 
 /-- Removes the temporary files of the writes of `f` (`tempFor`) that processes left before they
-stopped (a process killed during a save). It does not touch those of processes that run. It
+stopped (a process killed during a save). A file is removed only when the process probe says that
+no process has its id (`Rt.IO.probeProcess` is `.gone`): the file of a process that runs, also one
+of another user (a folder that two users write), and a file whose probe failed are kept. It
 ignores errors. -/
 def sweepTemps (f : System.FilePath) : IO Unit := do
   let some d := f.parent | return
@@ -310,10 +312,8 @@ def sweepTemps (f : System.FilePath) : IO Unit := do
   for n in names do
     let some pid := tempPid? f n | continue
     if pid == (← selfPid) then continue
-    -- `kill(pid, 0)` fails for a process that is gone
-    let alive ← try (discard <| Ideil.Rt.IO.sysKill pid.toUInt64 0); pure true
-      catch _ => pure false
-    unless alive do
+    let gone ← try pure ((← Ideil.Rt.IO.probeProcess pid) == .gone) catch _ => pure false
+    if gone then
       try Ideil.Rt.IO.remove (d / n) catch _ => pure ()
 
 /-- Writes `text` to `f` safely. These are the steps:
