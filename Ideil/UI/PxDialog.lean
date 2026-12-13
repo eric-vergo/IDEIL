@@ -302,11 +302,16 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo :=
 
 /-! ### The message toast -/
 
-/-- The severity of a message by its words (`error`, `warning`). Otherwise, the severity is info. -/
+/-- The prefix of the message of a quit that a failed save stopped (`State.notSavedQuitText`). -/
+def quitStoppedPrefix : String := "Not saved, IDEiL stays open"
+
+/-- The severity of a message by its words (`error`, `warning`). A quit that a failed save stopped
+(`quitStoppedPrefix`) is a warning, as VS Code shows a close that was stopped. Otherwise, the
+severity is info. -/
 def severityOf (msg : String) : Severity :=
   let t := msg.toLower
   if t.startsWith "error" || (t.splitOn "failed").length > 1 then .error
-  else if t.startsWith "warning" then .warning else .info
+  else if t.startsWith "warning" || msg.startsWith quitStoppedPrefix then .warning else .info
 
 /-- The lines of the message of a toast, each at most `tw` points wide, and `true` if they are the
 whole message.

@@ -533,10 +533,12 @@ def find (check : Check) : IO Unit := do
         (hs.get? .box).any (·.h == 64) && (hs.get? .replaceInput).isSome &&
           (hs.get? (.button .replaceAll)).isSome) ""
 
-/-- The message of a quit whose Save All failed for two tabs (`State.notSavedQuitText`), with long
-names (one without a blank, one in Japanese) and reasons, as its toast is drawn at window widths
-from 1440 to 420 points: every text of the toast is inside its box, left of the close button, and
-the lines hold the whole message, each name and reason in it, with no `…`. -/
+/-- The message of a quit whose Save All failed for two tabs (`State.notSavedQuitText`, which
+shortens each long name in its middle by design), with long names (one without a blank, one in
+Japanese) and reasons, as its toast is drawn at window widths from 1440 to 420 points: every text
+of the toast is inside its box, left of the close button; the lines, joined without blanks, equal
+that shortened message joined so, and no line ends with `…` (the toast did not cut it); the toast
+shows the warning icon in the warning colour. -/
 def toastTwoNames (check : Check) : IO Unit := do
   let msg := State.notSavedQuitText
     #[("Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.lean", "is read-only"),
@@ -553,6 +555,11 @@ def toastTwoNames (check : Check) : IO Unit := do
       | .text x _ txt sz .. => some (x, x + m.widthPt sz 400 txt, txt)
       | _ => none
     let inBox := texts.all fun (l, r, _) => b.x ≤ l && r ≤ (PxDialog.closeBox b).x
+    let warn := s.theme.fgOr .msgWarning (.rgb 0xCC 0xA7 0)
+    let icon := (PxDialog.toastOps s).any fun
+      | .icon cp _ _ _ c => cp == Codicon.warning && c == warn
+      | _ => false
+    check s!"toast: a quit that a failed save stopped shows the warning icon at {ww} × {wh}" icon ""
     check s!"toast: a message naming two items wraps inside its box at {ww} × {wh}, whole"
       (inBox && t.whole && texts.size ≥ 2 && texts.all (!·.2.2.endsWith "…") &&
         squeeze (String.join (texts.toList.map (·.2.2))) == squeeze msg)
