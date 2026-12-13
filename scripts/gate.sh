@@ -107,7 +107,23 @@ ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-produc
 REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks
 ideil-native-test LeanTests"
 
+# the runs of the step tmp-leak (tmp_leak): a test program of .lake/build/bin and the selector it ends on
+TMP_LEAK_RUNS=("ideil-gui-test IDEIL_TEST_UNITS=NoUnitOfThisName" "ideil-gui-test IDEIL_TEST_SHARD=0/0"
+  "ideil-test IDEIL_TEST_UNITS=NoUnitOfThisName")
+# the test programs the gate's own steps run (stub-units, stub-suite, tmp-leak: TMP_LEAK_RUNS), which the
+# build step builds whatever --targets names
+GATE_PROGRAMS="ideil-gui-test"
+
 names=(); results=(); logs=""; covered=""
+
+# gate_targets <targets>: the programs of the build step, <targets> with each of GATE_PROGRAMS added
+gate_targets() {
+  local t="$1" p
+  for p in $GATE_PROGRAMS; do
+    case " $t " in *" $p "*) ;; *) t="$t $p" ;; esac
+  done
+  echo "$t"
+}
 
 # step <name> <command…>: run one step, its output in $logs/<name>.log; record ok or FAIL
 step() {
@@ -192,9 +208,8 @@ left_after() {
 # malformed shard), each with a TMPDIR of its own under <dir> (made here, removed after), must leave no
 # `ideil-<digits>-<digits>` folder there (LeanTests/Support/Check.lean, withScratch); status 0 when none did
 tmp_leak() {
-  local dir="$1" bad=0 i=0 bin sel left
-  for run in "ideil-gui-test IDEIL_TEST_UNITS=NoUnitOfThisName" "ideil-gui-test IDEIL_TEST_SHARD=0/0" \
-      "ideil-test IDEIL_TEST_UNITS=NoUnitOfThisName"; do
+  local dir="$1" bad=0 i=0 bin sel left run
+  for run in "${TMP_LEAK_RUNS[@]}"; do
     i=$((i + 1)); bin="${run%% *}"; sel="${run#* }"
     rm -rf "$dir/tmp-$i"; mkdir -p -m 700 "$dir/tmp-$i"
     if bash -c 'source scripts/home-isolate.sh >/dev/null && "$@"' _ env TMPDIR="$dir/tmp-$i/" "$sel" \
@@ -325,6 +340,12 @@ if [ "$selftest" = 1 ]; then
   wait "$other"
   TMPDIR="$lt/shared" left_after "$lt/made.txt" "$lt/clean" >/dev/null ||
     { echo "selftest: another ended process's file in the shared folder was reported"; bad=1; }
+  # every test program a step of the gate runs is built by the build step, also when --targets names none
+  # (a program left out ran as an earlier tree built it, and its step judged that tree)
+  for run in "${TMP_LEAK_RUNS[@]}" "ideil-gui-test (stub-units, stub-suite)"; do
+    case " $(gate_targets "") " in *" ${run%% *} "*) ;;
+      *) echo "selftest: the gate runs ${run%% *} and a gate without --targets does not build it"; bad=1 ;; esac
+  done
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # an id names a folder under /tmp: one that could reach another folder, or a hidden or overlong name, is refused
@@ -368,7 +389,7 @@ logs="/tmp/$id-gate"; claim_logs "$logs" || exit 2
 source scripts/env.sh >/dev/null || { echo "gate: scripts/env.sh failed" >&2; exit 2; }
 export LEAN_NUM_THREADS=8
 
-case " $targets " in *" ideil-gui-test "*) ;; *) targets="$targets ideil-gui-test" ;; esac
+targets="$(gate_targets "$targets")"
 if [ "$build" = 1 ]; then
   # shellcheck disable=SC2086
   step build "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $targets

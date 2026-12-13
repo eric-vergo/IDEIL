@@ -714,6 +714,34 @@ if "origin=release" not in rc or 'final_check "$mnt/IDEiL.app"' not in rc or 'fi
 PY
 )"
   [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # a bundle's copy for phase A (pa_bundle_tree): the tracked files, and a clone of every build folder
+  # the manual's step reads when it finds the site built (manual/_out) and builds nothing: the
+  # manual's own and that of each package manual/lakefile.lean requires by path (the checks import
+  # their modules); with --phase-a-only the same, without manual/_out
+  local need d w
+  need="$("${PY[@]}" - "$root/manual/lakefile.lean" <<'PY'
+import os, re, sys
+for p in re.findall(r'^require\s+\S+\s+from\s+"([^"]+)"\s*$', open(sys.argv[1]).read(), re.M):
+    print(os.path.normpath(os.path.join("manual", p, ".lake")))
+PY
+)"
+  for d in .lake proofs/.lake; do
+    printf '%s\n' "$need" | /usr/bin/grep -qx "$d" || { echo "selftest: manual/lakefile.lean's path requires were not read ($d)"; bad=1; }
+  done
+  K="$T/pt"; /bin/mkdir -p "$K/manual" && echo x >"$K/tracked"
+  scratch_git init -q --template= && scratch_git add -A && scratch_git commit -q -m one
+  for d in manual/.lake manual/_out $need; do /bin/mkdir -p "$K/$d" && echo x >"$K/$d/built"; done
+  for pa_only in 0 1; do
+    w="$T/pt-work-$pa_only"
+    pa_bundle_tree "$K" "$w" || { echo "selftest: pa_bundle_tree failed (--phase-a-only $pa_only)"; bad=1; }
+    [ -f "$w/tracked" ] || { echo "selftest: phase A's copy lacks a tracked file"; bad=1; }
+    for d in manual/.lake $need; do
+      [ -f "$w/$d/built" ] || { echo "selftest: phase A's copy lacks the build folder $d (--phase-a-only $pa_only)"; bad=1; }
+    done
+    [ "$pa_only" = 1 ] && [ -e "$w/manual/_out" ] && { echo "selftest: --phase-a-only copied the built manual"; bad=1; }
+    [ "$pa_only" = 0 ] && [ ! -f "$w/manual/_out/built" ] && { echo "selftest: phase A's copy lacks the built manual"; bad=1; }
+  done
+  pa_only=0
   # a scratch release checkout: two commits; its trusted base is proved-pages.py, and a copy of this
   # script lies beside it (untracked), for the --log, --trusted-digest and --final-check cases
   K="$T/rk"; /bin/mkdir -p "$K/scripts" "$K/manual"
