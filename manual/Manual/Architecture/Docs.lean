@@ -260,6 +260,19 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   of the file for its commit. {file}`tests/build/phase_a_manual.sh` runs the build of the manual
   in that sandbox.
 
+  The source has the first parts of a release that runs the audit after its sealed build. No
+  release runs these parts. {file}`scripts/release-data.py` has two commands for them. The command
+  `figures` compares the output of an audit with {file}`manual/figure-audit.txt`,
+  {file}`manual/figure-statements.txt`, the manifest of the figures and the pages. It reads the
+  output with the grammar of the audit, and it refuses a line of a different form. The command
+  `audit-libs` puts together the folders of compiled files that the audit reads. It takes the
+  files of IDEiL and of the proofs package from the sealed build, and the files of the manual from
+  the sandbox of the release. The audit of the pinned PILean does not give the layout of the
+  figure records in its first line, and PILean says that such an audit establishes nothing. Thus
+  the command `figures` accepts no output as the result of an audit until the pin of PILean
+  changes. {file}`tests/build/release_figures.sh` gives planted faults to the two commands: a
+  false label on a page, an incorrect record, a link between the compiled files.
+
 : The record of the statements
 
   `figure_pins%` writes the pins of a theorem again each time its module is elaborated. Thus a

@@ -1013,6 +1013,17 @@ and how it reads them:
 | the object store of the checkout (`tree-export.py`) | the blobs `git cat-file --batch` gives | each blob hashed again in the repository's hash format and refused when it is not the object its id names |
 | `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf`, `mac/library/catalogue.txt`, `mac/Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
 
+Two commands of `release-data.py` read hostile bytes and are run by no phase of a release
+(`docs/design/release-figure-audit.md`: the comparison of PILean's audit of the figures, built before the
+step that runs the audit):
+
+| Where | What | How it is read |
+|---|---|---|
+| the output of PILean's audit (`figures`) | lines that a process printed after it read phase A's compiled files | at most 64 MiB, UTF-8, a last line feed; every line by the audit's grammar (its tags, its quoted fields), a line of another form refused; names only inside their quotation marks, plain Lean names only; the summary's counts recomputed; while `AUDIT_LAYOUT` is `None` no output is an audit's result |
+| the manual's pages and its manifest of figures (`figures`) | hostile HTML and JSON | the tree by the take's walk; a page at most 32 MiB, UTF-8; the figure block and the own-page element in the renderer's exact forms, and the renderer's label classes and attributes refused anywhere else on a page; `json` of the standard library for the manifest, its form checked |
+| the take of phase A's copies of compiled files (`audit-libs`) | names, types, links, sizes, contents | the take's walk again, each file against the take's manifest as it is read; only `f<i>/lib/lean` folders of compiled files; no module of Lean's or PILean's library; no module in two folders |
+| the sealed build's compiled files (`audit-libs`) | the paths that `SEAL` lists | each path of the take's name form, opened part by part without following a link, one name, the bytes compared with `SEAL`'s digest as they are copied |
+
 ### What the release bundles
 
 The bundle's programs and libraries (`Contents/MacOS/IDEiL`, `ideil-engine`, `ideil-engine-rt`,

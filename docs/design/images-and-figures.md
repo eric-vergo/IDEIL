@@ -379,6 +379,12 @@ again from its own compiled files, and does not check that a build outside a san
 or that the record is the audit's for that commit; a commit with a wrong record gives a release with wrong
 labels. A label stays the build's claim (`docs/proved/FIGURES.md`); the independent check is the reader's own
 audit (`scripts/figure-audit.sh prepare`).
+**The audit in a release** is designed and partly built (`docs/design/release-figure-audit.md`): the trusted
+comparison of an audit's output with the records, the manifest and the pages (`scripts/release-data.py
+figures`) and the folders that the audit reads (`audit-libs`) are in the tree with their plants
+(`tests/build/release_figures.sh`); no release runs them, and the comparison takes no output as an audit's
+result while the pinned PILean's audit names no layout of figure records. The step that builds the audit in
+the sealed directory and runs it is not built, so the paragraph above stays what a release does.
 Rejected: opening phase A's profile for the audit (a listing of `/Volumes`, and the audit `--unconfined`: a
 wider sandbox for every step of every release, for one check of the build's own); running the audit outside
 the sandbox (its first process is code of a package built in phase A); leaving the check out of a release's

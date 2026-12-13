@@ -2953,7 +2953,7 @@ def figures_selftest(t, expect):
     def edit(key, old, new):
         """A change that replaces old by new in the file key (in each line of the audit's output)."""
         def change(files):
-            """Apply it; the text must be there."""
+            """Replace old by new in files[key]; old must be there."""
             before = files[key]
             files[key] = [x.replace(old, new) for x in before] if isinstance(before, list) else before.replace(old, new)
             assert files[key] != before, (key, old)
@@ -2961,10 +2961,10 @@ def figures_selftest(t, expect):
 
     def lines_of(fn):
         """A change that replaces the audit's lines by fn(lines)."""
-        def change(files):
-            """Apply it."""
+        def change_lines(files):
+            """Replace the audit's lines in files by fn of them."""
             files["audit"] = fn(files["audit"])
-        return change
+        return change_lines
 
     def put(key, text):
         """A change that writes text as the file key (None: no such file)."""
@@ -3174,11 +3174,11 @@ def figures_selftest(t, expect):
         return audit_libs(os.path.join(r, "sealed"), os.path.join(r, "a"), os.path.join(r, "a.manifest"),
                           os.path.join(r, "libs"), os.path.join(r, "libs.manifest")), r
     lib, pk = ".lake/build/lib/lean/", ".lake/packages/"
-    sealed_files = {lib + "Ideil/Core.olean": b"core", lib + "Ideil/Core.ir": b"core-ir", lib + "Main.olean": b"main",
-                    lib + "Ideil/Core.ilean": b"not read", "proofs/" + lib + "IdeilProofs.olean": b"proofs",
+    sealed_files = {lib + "Product/Core.olean": b"core", lib + "Product/Core.ir": b"core-ir", lib + "Main.olean": b"main",
+                    lib + "Product/Core.ilean": b"not read", "proofs/" + lib + "IdeilProofs.olean": b"proofs",
                     "proofs/" + lib + "Main.olean": b"main", pk + "leantex/" + lib + "LeAnTeX.olean": b"leantex",
                     pk + "pilean/" + lib + "PILean.olean": b"pilean", ".lake/build/bin/ideil": b"program"}
-    copies = {"f1/lib/lean/Ideil/Core.olean": b"cOre", "f1/lib/lean/LeanTests/Unit.olean": b"unit",
+    copies = {"f1/lib/lean/Product/Core.olean": b"cOre", "f1/lib/lean/LeanTests/Unit.olean": b"unit",
               "f3/lib/lean/Manual/Figures.olean": b"figures", "f3/lib/lean/Manual/Figures.olean.server": b"server",
               "f5/lib/lean/Verso.olean": b"verso", "left-out.txt": b"", "other-lean.txt": b"0\n"}
     lines, r = libs("honest", sealed_files, copies)
@@ -3186,9 +3186,9 @@ def figures_selftest(t, expect):
     expect("audit-libs: the sealed build's files, phase A's other files, the counts and the folders",
            sorted(held) == ["a1/lib/lean/LeanTests/Unit.olean", "a3/lib/lean/Manual/Figures.olean",
                             "a3/lib/lean/Manual/Figures.olean.server", "a5/lib/lean/Verso.olean",
-                            "s1/lib/lean/Ideil/Core.ir", "s1/lib/lean/Ideil/Core.olean", "s1/lib/lean/Main.olean",
+                            "s1/lib/lean/Main.olean", "s1/lib/lean/Product/Core.ir", "s1/lib/lean/Product/Core.olean",
                             "s2/lib/lean/IdeilProofs.olean", "s3/lib/lean/LeAnTeX.olean"]
-           and held["s1/lib/lean/Ideil/Core.olean"]["sha256"] == hashlib.sha256(b"core").hexdigest()
+           and held["s1/lib/lean/Product/Core.olean"]["sha256"] == hashlib.sha256(b"core").hexdigest()
            and "9 compiled files, 50 bytes: 5 of the sealed build" in lines[0] and "4 of phase A" in lines[0]
            and "not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" in lines[0]
            and lines[1:] == [f"lib {x}/lib/lean" for x in ("s1", "s2", "s3", "a1", "a3", "a5")]
@@ -3206,7 +3206,7 @@ def figures_selftest(t, expect):
             said = str(e)
         expect(f"audit-libs refuses: {name}",
                words in said and not os.path.exists(os.path.join(t, "libs-" + name, "libs.manifest")))
-    core = "sealed/src/" + lib + "Ideil/Core.olean"
+    core = "sealed/src/" + lib + "Product/Core.olean"
     libs_refused("a symbolic link among phase A's copies", "a symbolic link",
                  plant=lambda r: os.symlink("/etc/hosts", os.path.join(r, "a/f3/lib/lean/Hosts.olean")))
     libs_refused("a file with two names among phase A's copies", "2 hard links",
@@ -3244,7 +3244,7 @@ def figures_selftest(t, expect):
                  seal=f"file {'0' * 64}  .lake/build/lib/lean/../../../../x.olean\n")
     libs_refused("no compiled file of the sealed build", "0 files of the sealed build", seal="ideil-seal 1\n")
     libs_refused("no file of phase A that the sealed build did not make", "and 0 of phase A",
-                 taken={"f1/lib/lean/Ideil/Core.olean": b"core"})
+                 taken={"f1/lib/lean/Product/Core.olean": b"core"})
     libs_refused("an existing folder for the result", "exists", plant=lambda r: os.mkdir(os.path.join(r, "libs")))
     for limit, value in (("MAX_ENTRIES", 6), ("MAX_BYTES", 30)):
         kept = globals()[limit]
