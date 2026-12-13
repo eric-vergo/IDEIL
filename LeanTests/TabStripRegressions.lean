@@ -73,7 +73,7 @@ def packageDirs (check : Check) : IO Unit := do
     let m0 ← Ideil.Project.missingDeps ws
     check "missingDeps: Rokicki's manifest with Lake's directories → none missing"
       m0.isEmpty s!"{m0}"
-    IO.FS.removeDirAll (tmp / ".lake" / "packages" / "verso-slides")
+    Ideil.Rt.IO.removeAll (tmp / ".lake" / "packages" / "verso-slides")
     let m1 ← Ideil.Project.missingDeps ws
     check "missingDeps: verso-slides really absent → reported" (m1 == #["verso-slides"])
       s!"{m1}"

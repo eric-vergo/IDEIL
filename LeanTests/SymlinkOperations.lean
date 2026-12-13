@@ -249,11 +249,61 @@ def fallback (check : Check) : IO Unit := do
     check "trashWith: a failed move and no Trash both throw and keep the item"
       (!r1.isEmpty && !r2.isEmpty && (← (tmp / "d" / "x.txt").pathExists)) s!"{r1} / {r2}"
 
+/-- 5. What a removal leaves when it cannot finish: an unreadable folder and a folder whose
+entries cannot be unlinked stop `removeAll` with an error that names the removed path, the
+entries it could not remove stay, and nothing behind a link in the tree is touched. -/
+def unreadable (check : Check) : IO Unit := withTempDir fun tmp => do
+  let out := tmp / "outside"
+  plantOutside out
+  let before ← snapshot out
+  let rx : IO.AccessRight := { read := true, execution := true }
+  let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+  IO.FS.createDirAll (tmp / "locked" / "sealed" / "in")
+  IO.FS.writeFile (tmp / "locked" / "sealed" / "in" / "f.txt") "x\n"
+  IO.FS.createDirAll (tmp / "fixed" / "ro")
+  IO.FS.writeFile (tmp / "fixed" / "ro" / "kept.txt") "x\n"
+  sh tmp s!"ln -s '{out}' locked/ln && ln -s '{out}' fixed/ro/ln"
+  IO.setAccessRights (tmp / "locked" / "sealed") {}
+  IO.setAccessRights (tmp / "fixed" / "ro") { user := rx }
+  let r1 ← try Ideil.Rt.IO.removeAll (tmp / "locked"); pure "" catch e => pure (toString e)
+  let r2 ← try Ideil.Rt.IO.removeAll (tmp / "fixed"); pure "" catch e => pure (toString e)
+  let sealedLeft ← present (tmp / "locked" / "sealed")
+  let roLeft ← present (tmp / "fixed" / "ro" / "kept.txt")
+  IO.setAccessRights (tmp / "locked" / "sealed") { user := rwx }
+  IO.setAccessRights (tmp / "fixed" / "ro") { user := rwx }
+  check "removeAll: an unreadable folder in the tree stops the removal with an error naming the \
+      removed path; that folder stays, nothing outside is touched"
+    ((r1.splitOn (tmp / "locked").toString).length > 1 && sealedLeft &&
+      (← snapshot out) == before) s!"error {r1}; outside now {← snapshot out}"
+  check "removeAll: entries of a folder that cannot be changed stop the removal with an error; \
+      they stay, nothing behind the link among them is touched"
+    (!r2.isEmpty && roLeft && (← snapshot out) == before) s!"error {r2}"
+
+/-- 6. The test support's folder at a fixed path (`withDirAt`): a link that another process
+planted at that path before the run is removed itself, and what it names is never touched; the
+folder the body gets is a new real folder. -/
+def fixedPath (check : Check) : IO Unit := withTempDir fun tmp => do
+  let out := tmp / "outside"
+  plantOutside out
+  let before ← snapshot out
+  sh tmp s!"ln -s '{out}' fixed"
+  let r ← try
+      LeanTests.Support.withDirAt (tmp / "fixed") fun d => do
+        let real := (← d.symlinkMetadata).type == .dir
+        IO.FS.writeFile (d / "mine.txt") "mine\n"
+        return if real then "" else "the body's folder is not a real folder"
+    catch e => pure (toString e)
+  check "withDirAt: a link planted at the fixed path goes, the folder it names keeps its files"
+    (r.isEmpty && (← snapshot out) == before && !(← present (tmp / "fixed")))
+    s!"{r}; outside now {← snapshot out}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   removal check
   property check
   walks check
   fallback check
+  unreadable check
+  fixedPath check
 
 end LeanTests.SymlinkOperations

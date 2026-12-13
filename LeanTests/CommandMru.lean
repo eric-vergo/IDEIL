@@ -207,7 +207,7 @@ def run (check : Check) : IO Unit := do
     check "saveCommandsTo / loadCommandsFrom round trip"
       (ok && back == #["toggleSidebar", "save"] && missing.isEmpty) s!"{back}"
   finally
-    try IO.FS.removeDirAll dir catch _ => pure ()
+    try Ideil.Rt.IO.removeAll dir catch _ => pure ()
   check "commandsPath: none while the test main disables config files"
     ((← Ideil.Project.Config.commandsPath).isNone &&
         (← Ideil.Project.Config.loadCommands).isEmpty &&

@@ -109,7 +109,7 @@ private def budgetChecks (check : Check) : IO Unit := do
     check "Find in Files: truncated by the budget, the next file still searched"
       (trunc && hs.any (·.path == root / "b.txt")) s!"{hs.size} {trunc}"
   finally
-    try IO.FS.removeDirAll root catch _ => pure ()
+    try Ideil.Rt.IO.removeAll root catch _ => pure ()
 
 /-! ### the macOS app's keys (VS Code for Mac) -/
 

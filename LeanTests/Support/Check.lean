@@ -92,7 +92,7 @@ def scratchRoot : IO System.FilePath := do
 nothing else. -/
 def removeScratch : IO Unit := do
   if let some d ← scratchRef.get then
-    try IO.FS.removeDirAll d catch _ => pure ()
+    try Ideil.Rt.IO.removeAll d catch _ => pure ()
     scratchRef.set none
 
 /-- `act`, then this test main's scratch folder removed (`removeScratch`), also when a check of

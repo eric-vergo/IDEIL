@@ -495,7 +495,7 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
       ((← IO.FS.readFile tf).splitOn (toString dest)).length == 1) (← IO.FS.readFile tf)
   -- Remove: to the Trash, the trust record dropped; only the item's own folder
   IO.FS.writeFile tf s!"{dest}\n"
-  IO.FS.removeDirAll (trash / "book")
+  Ideil.Rt.IO.removeAll (trash / "book")
   let (rok, rmsg) ← withMode (.store (some tf)) do
     Ideil.Project.Library.removeIn lib (some trash.toString) "book" dest
   let (rbad, _) ← Ideil.Project.Library.removeIn lib (some trash.toString) "book" (tmp / "src")
@@ -659,7 +659,7 @@ def partials (check : Check) : IO Unit := withTempDir fun tmp => do
     (ok && match ← seen.get with
       | some (before, gone, after) => before.size == 1 && gone.isEmpty && after == before
       | none => false) s!"{msg} {repr (← seen.get)}"
-  IO.FS.removeDirAll (lib / "book")
+  Ideil.Rt.IO.removeAll (lib / "book")
   -- Quit during a fetch (`stopAll`, what the quit command runs): git ends, no partial folder
   let started ← IO.Promise.new
   let emit2 (_ : String) (_ : Nat) : IO Unit := do

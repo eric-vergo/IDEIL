@@ -134,7 +134,7 @@ def routing (check : Check) : IO Unit := do
       check "external route: the beam436 fixture's installed toolchain" (got.name == want)
         s!"{repr got}"
   finally
-    discard <| (IO.FS.removeDirAll tmp).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll tmp).toBaseIO
 
 /-- The goals Beam's `$/lean/goalsPrev` answered on the fixture (the recorded transcript). -/
 def beamGoals (check : Check) : IO Unit := do
@@ -225,7 +225,7 @@ def wire (check : Check) : IO Unit := do
       ((lines.drop 3).take 4 == ["textDocument/didOpen A.lean", "textDocument/didOpen B.lean",
         "textDocument/didChange B.lean", "textDocument/didClose A.lean"]) s!"{lines}"
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- The `lean --server` processes among `pid`'s descendants (`ps` of each); `none` when the list
 of descendants (`Rt.IO.descendants?`) or one `ps` did not answer within its 2 s limit, which no
@@ -287,7 +287,7 @@ def trust (check : Check) : IO Unit := do
        !(← (proj / ".lake").pathExists)) s!"{thrown} {mine} {kids}"
   finally
     Ideil.Project.Trust.override.set old
-    discard <| (IO.FS.removeDirAll tmp).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll tmp).toBaseIO
 
 /-- The pool's decisions for a per-project member (the external engine's). -/
 def pool (check : Check) : IO Unit := do

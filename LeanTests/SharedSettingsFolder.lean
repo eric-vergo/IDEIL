@@ -630,7 +630,7 @@ def heldChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let b : Backup := { kind := .scratch, root := "/p", text := "one" }
     Ideil.Project.Recovery.writeChecked (d / "c1") b.encode.toUTF8
     discard <| Ideil.Project.Recovery.takeReheld
-    IO.FS.removeDirAll d
+    Ideil.Rt.IO.removeAll d
     let r ← try Ideil.Project.Recovery.writeChecked (d / "c1") b.encode.toUTF8; pure ""
       catch e => pure (toString e)
     check "held: a removed instance folder is made and held again at the next write"

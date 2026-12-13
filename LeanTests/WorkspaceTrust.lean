@@ -396,7 +396,7 @@ def suites (check : Check) : IO Unit := do
       ← lv "/usr/bin", ← lv "/")
     check "test mains: /tmp, the temporary folder and the checkout trusted; other folders not"
       (got == (.trusted, .trusted, .trusted, .restricted, .restricted)) s!"{repr got}"
-    discard <| (IO.FS.removeDirAll tmp).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll tmp).toBaseIO
   finally Ideil.Project.Trust.override.set old
   -- a file not saved yet, opened through a symbolic link (`/tmp` is one on macOS), in a folder
   -- recorded by its real path

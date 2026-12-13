@@ -569,9 +569,14 @@ def acquireTimingLock (owner : String) (tries : Nat) : IO Bool := do
     IO.sleep 500
   return false
 
-/-- Give the machine-wide timing lock back. -/
+/-- Give the machine-wide timing lock back: its `owner` file and then the folder itself are removed,
+each by itself (no recursive removal). Nothing is removed when the path is not a real folder (a link
+that another process put there): what such a link names is never touched. -/
 def releaseTimingLock : IO Unit := do
-  try IO.FS.removeDirAll timingLockDir catch _ => pure ()
+  let real ← try pure ((← timingLockDir.symlinkMetadata).type == .dir) catch _ => pure false
+  unless real do return
+  try IO.FS.removeFile (timingLockDir / "owner") catch _ => pure ()
+  try IO.FS.removeDir timingLockDir catch _ => pure ()
 
 /-- Run `act` under the machine-wide timing lock (`/tmp/ideil-timing.lock`, its `owner` file
 naming `owner`), waiting for it up to 20 minutes; inside another `withTimingLock` of this process

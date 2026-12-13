@@ -230,7 +230,7 @@ def removalRace (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let r2 ← try Ideil.Rt.IO.removeAll deep; pure "" catch e => pure (toString e)
   check "removeAll: folders nested past 100 levels are refused, not removed half-way out"
     (!r2.isEmpty && (← out.pathExists)) r2
-  try IO.FS.removeDirAll deep catch _ => pure ()
+  try Ideil.Rt.IO.removeAll deep catch _ => pure ()
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do

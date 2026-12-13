@@ -6,6 +6,7 @@ import LeanTests.MathEdges
 import LeanTests.PaneMath
 import LeanTests.ThCompose
 import IdeilGui.MaskStore
+import LeanTests.Support.TempDir
 
 /-!
 # What looking at a formula may cost
@@ -657,12 +658,11 @@ private def zoomChecks (check : Check) : IO Unit := do
 /-! ## 6. Tools -/
 
 private def toolChecks (check : Check) : IO Unit := do
-  let dir := "/tmp/ideil-math-cost-keep"
-  IO.FS.createDirAll dir
-  IO.FS.writeFile s!"{dir}/precious.txt" "kept"
-  let out ← IO.Process.output { cmd := "bash", args := #["tests/gui/math_parity.sh", dir] }
-  let kept ← IO.FS.readFile s!"{dir}/precious.txt"
-  IO.FS.removeDirAll dir
+  let (out, kept) ← LeanTests.Support.withDirAt "/tmp/ideil-math-cost-keep" fun dir => do
+    IO.FS.writeFile (dir / "precious.txt") "kept"
+    let out ← IO.Process.output
+      { cmd := "bash", args := #["tests/gui/math_parity.sh", dir.toString] }
+    return (out, ← IO.FS.readFile (dir / "precious.txt"))
   check "tools: math_parity.sh refuses an output folder it did not make, and deletes nothing"
     (out.exitCode == 2 && kept == "kept" && has out.stderr "refused") out.stderr
 

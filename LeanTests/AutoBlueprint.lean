@@ -456,8 +456,8 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   IO.FS.writeFile (proj / "Comparator" / "Bad name" / "Challenge.lean") ""
   IO.FS.createDirAll (proj / "Comparator" / "Empty")
   let found := (← CodeSite.challengesOf proj).map (·.name)
-  IO.FS.removeDirAll (proj / "Comparator" / "Bad name")
-  IO.FS.removeDirAll (proj / "Comparator" / "Empty")
+  Ideil.Rt.IO.removeAll (proj / "Comparator" / "Bad name")
+  Ideil.Rt.IO.removeAll (proj / "Comparator" / "Empty")
   ck check "challenge: the challenges are the folders Comparator/<Name>/ with a Challenge.lean"
     (found == #["Main", "Second"] && ComparatorLayout.isChallengeName "Main2" &&
       !ComparatorLayout.isChallengeName "main" && !ComparatorLayout.isChallengeName "Bad name" &&
@@ -554,7 +554,7 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let r3 ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   ck check "challenge: a data file that cannot be written stops the generation"
     (!r3.ok && (r3.message.splitOn "could not be written").length == 2) s!"{repr r3}"
-  IO.FS.removeDirAll (folder / "code-site.json")
+  Ideil.Rt.IO.removeAll (folder / "code-site.json")
   -- Comparator files off the layout: the generator's check stops the generation before anything
   -- is built or extracted; the single-challenge layout's message names the rule and the fork's
   -- migration command, any other names the first broken rule and how many
@@ -566,7 +566,7 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   IO.FS.writeFile (proj / "Comparator" / "Challenge.lean") "theorem legacy : True := sorry\n"
   let rl ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   IO.FS.removeFile (proj / "Comparator" / "Challenge.lean")
-  IO.FS.removeDirAll (proj / "Comparator" / "Bad name")
+  Ideil.Rt.IO.removeAll (proj / "Comparator" / "Bad name")
   ck check "challenge: Comparator files off the layout stop the generation, the rule named"
     (!rb.ok && !rl.ok && (← readHash ()) == before &&
       (rb.message.splitOn "do not follow the layout (1 problem; the Build panel lists them): \
@@ -670,7 +670,7 @@ def realLayoutCheck (check : Check) : IO Unit := LeanTests.Support.withTempDir f
   IO.FS.rename (c / "Main" / "Challenge.lean") (c / "Challenge.lean")
   IO.FS.rename (c / "Main" / "Solution.lean") (c / "Solution.lean")
   IO.FS.rename (c / "Main" / "comparator.json") (proj / "comparator.json")
-  IO.FS.removeDirAll (c / "Main")
+  Ideil.Rt.IO.removeAll (c / "Main")
   let r ← CodeSite.generate proj (gen? := some gen) (cache? := some (tmp / "cache"))
     (onLine := fun l => lines.modify (·.push l))
   let ls ← lines.get

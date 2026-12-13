@@ -107,7 +107,7 @@ def reader (check : Check) : IO Unit := do
     check "control file: a link to a regular file is not followed"
       (match rl with | .refused why => has why "symbolic link" | _ => false) (caseOf rl)
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-! ## `find?` before trust -/
 
@@ -162,7 +162,7 @@ def findCrafted (check : Check) : IO Unit := do
       (wr.origin == .notRead && wr.toolchain?.isNone && (← wr.toolchainProblem?).isSome &&
        (← route wr).name == "unresolved") s!"{repr wr}"
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-! ## The project's own `lean-toolchain`, as elan reads it -/
 
@@ -202,7 +202,7 @@ def ownFile (check : Check) : IO Unit := do
          ((← ws.toolchainProblem?).isNone == (wantRoute != "missing")))
         s!"{ws.toolchain?} {r.name}"
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-- elan's override for a folder above, and a `lean-toolchain` above, found along the real path of
 a project opened through a symbolic link (a scratch elan home). -/
@@ -232,7 +232,7 @@ def realPath (check : Check) : IO Unit := do
     check "elan through a link: elsewhere elan's default" (c == .ok
       ("leanprover/lean4:v4.34.1", "elan's default")) s!"{repr c}"
   finally
-    discard <| (IO.FS.removeDirAll dir).toBaseIO
+    discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 
 /-! ## The server: where, with what, and Lake -/
 

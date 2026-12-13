@@ -644,7 +644,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "requestPaste falls back to the internal clipboard"
       (sh5.st.buf.lines == #["clip!intdef other := 1"])
     s!"{sh5.st.buf.lines}"
-  IO.FS.removeDirAll tmp
+  Ideil.Rt.IO.removeAll tmp
   -- Truecolour, 256-colour and italic reach the backend
   check r "styleStr rgb idx italic"
       (Stub.styleStr { fg := .rgb 1 2 3, bg := .idx 236, italic := true } ==
@@ -711,7 +711,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "click opens the file in a tab"
       (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
     s!"{ts3.st.docs.size} {ts3.st.buf.lines}"
-  IO.FS.removeDirAll ttmp
+  Ideil.Rt.IO.removeAll ttmp
   -- Ctrl-click asks for the definition (the answer opens the target through
   -- `Cmd.openFile`); the completion popup is drawn by the backend
   let ns := stateOf "def a := 1\ndef b := a" 60 12
