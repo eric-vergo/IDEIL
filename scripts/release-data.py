@@ -2907,13 +2907,57 @@ def figures_selftest(t, expect):
         c.update({k.replace("_", "-"): v for k, v in changed.items()})
         return "summary: " + " ".join(f"{k}={v}" for k, v in c.items())
 
-    def block(name, standing, theorems):
-        """A figure block as PILean's renderer writes it."""
-        key = "".join(f'<span class="pilean-source-item"><span class="pilean-source-key pilean-source-{standing}">Linked '
-                      f'theorem</span><code class="pilean-decl">{th}</code></span>' for th in theorems)
-        return (f'<figure id="f" class="pilean-figure pilean-figure-has-dark" data-lean-decl="{name}"><figcaption>'
-                '<span class="pilean-figure-source"><span class="pilean-source-item"><span class="pilean-source-key">'
-                f'Source</span><code class="pilean-decl">{name}</code></span>{key}</span></figcaption></figure>')
+    hex64 = "0123456789abcdef" * 4
+    words = {"linked": "Linked theorem, an unconditional equation of the figure",
+             "partial": "Partial statement about the figure, linked by the author"}
+
+    def place(line):
+        """The manual's link to a declaration's source, as a page has it."""
+        return (f'<a class="ideil-src-app" href="ideil:source/d/D.lean:{line}:1" title="Open the source in IDEiL '
+                f'(read-only)">d/D.lean:{line}</a><span class="ideil-src-text" data-path="d/D.lean" data-line="{line}">'
+                f"d/D.lean:{line}</span>")
+
+    def link(name):
+        """The link to a figure's own page."""
+        return f'<a class="pilean-page-link" href="Figures/{name}/#figure-page">code, standing and provenance</a>'
+
+    def block(name, standing, theorems, tag=None):
+        """A figure block as PILean's renderer writes it (tag: another name in its opening tag)."""
+        key = "".join(f'<span class="pilean-source-item"><span class="pilean-source-key pilean-source-{standing}">'
+                      f'{words.get(standing, "x")}</span><code class="pilean-decl">{th}</code>{place(2)}</span>'
+                      for th in theorems)
+        return (f'<figure id="f" class="pilean-figure pilean-figure-has-dark" data-lean-decl="{tag or name}">'
+                '<div class="pilean-figure-frame"><img class="pilean-figure-img" src="x.svg" alt decoding="async"/></div>'
+                '<figcaption class="pilean-figure-caption" id="c"><span class="pilean-figure-number">Figure 1</span>'
+                '<span class="pilean-figure-text"><p>The picture.</p></span><span class="pilean-figure-source">'
+                '<span class="pilean-source-item"><span class="pilean-source-key">Source</span>'
+                f'<code class="pilean-decl">{name}</code>{place(1)}</span><span class="pilean-source-item">'
+                f'<span class="pilean-source-key">Fingerprint</span><code class="pilean-fingerprint" title="{hex64}">'
+                f'{hex64}</code></span>{key}<span class="pilean-source-item"><span class="pilean-source-key">Page</span>'
+                f"{link(name)}</span></span></figcaption></figure>")
+
+    def own_page(name, standing, theorems, visible=None):
+        """A figure's own page (visible: the standing and theorems that its section shows, when they
+        are not those of its attributes)."""
+        said, names = visible or (standing, theorems)
+        ths = f'data-pilean-theorems="{" ".join(theorems)}"' if theorems else "data-pilean-theorems"
+        text = words.get(said, "x") + ": " + ", ".join(f'<code class="pilean-decl">{x}</code>' for x in names) \
+            if names else "Illustration: no theorem is linked to it."
+        return (f'<div class="pilean-figure-page" data-pilean-page="{name}" data-pilean-standing="{standing}" {ths} '
+                f'id="pilean-page-{name}"><section class="pilean-page-standing pilean-standing-{said}" '
+                f'id="pilean-page-{name}-standing"><h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words">'
+                f'<span class="pilean-standing-lead">Claimed by the build:</span> {text}</p></section></div>')
+
+    def entry(name, standing, theorems):
+        """An entry of the list of figures."""
+        text = "Claimed by the build: " + (words.get(standing, "x") + ": " + "".join(
+            f'<span class="pilean-standing-theorem"><code class="pilean-decl">{x}</code>{place(2)}</span>'
+            for x in theorems) if theorems else "Illustration: no theorem is linked to it")
+        return (f'<li><dl class="pilean-index-facts"><dt>Source</dt><dd><code class="pilean-decl">{name}</code>{place(1)}'
+                f'</dd><dt>Fingerprint</dt><dd><code class="pilean-fingerprint" title="{hex64}">{hex64}</code></dd>'
+                '<dt>Files</dt><dd class="pilean-index-files"><a href="x.svg" title="1 byte">SVG</a></dd><dt>Standing</dt>'
+                f'<dd class="pilean-standing pilean-standing-{standing}">{text}</dd><dt>Page</dt><dd>{link(name)}</dd></dl>'
+                "</li>")
 
     def honest():
         """The honest case: {file: text}, the audit's output as a list of lines."""
@@ -2937,14 +2981,16 @@ def figures_selftest(t, expect):
                  "site/-verso-data/pilean-figures/manifest.json": json.dumps({"files": [
                      dict({"decl": n, "standing": s, "module": "D"}, **({"theorems": list(th)} if th else {}))
                      for n, s, th in figs for _ in range(2)]}),
-                 "site/Guide/index.html": "<main>" + block(*figs[0]) + "</main>",
+                 "site/index.html": "<p>The manual.</p><!-- a comment on a page without a figure -->",
+                 "site/book.css": ".pilean-source-partial, .pilean-standing-linked .x, [data-pilean-standing] { }\n",
+                 "site/Guide/index.html": "<style>.pilean-source-key, .pilean-standing-partial .x { }</style><main>"
+                 + block(*figs[0]) + "</main><!--ideil-identity-->x<!--/ideil-identity-->",
                  f"site/{PROVED_CHAPTER}/index.html": "<p>All two pictures of this chapter have the label.</p>",
                  f"site/{PROVED_CHAPTER}/Split/index.html": block(*figs[1]),
-                 f"site/{PROVED_CHAPTER}/Wheel/index.html": block(*figs[2])}
-        for name, standing, theorems in figs:
-            ths = f'data-pilean-theorems="{" ".join(theorems)}"' if theorems else "data-pilean-theorems"
-            files[f"site/{FIGURE_PAGES}/{name}/index.html"] = (
-                f'<div class="pilean-figure-page" data-pilean-page="{name}" data-pilean-standing="{standing}" {ths} id="p">')
+                 f"site/{PROVED_CHAPTER}/Wheel/index.html": block(*figs[2]),
+                 f"site/{FIGURE_PAGES}/index.html": "<ol>" + "".join(entry(*f) for f in figs) + "</ol>"}
+        for f in figs:
+            files[f"site/{FIGURE_PAGES}/{f[0]}/index.html"] = own_page(*f)
         return files
     count = [0]
 
@@ -2961,6 +3007,10 @@ def figures_selftest(t, expect):
             if text is None:
                 continue
             os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            if isinstance(text, tuple):
+                os.symlink(os.path.join(d, text[1]), os.path.join(d, rel)) if text[0] == "link" \
+                    else os.mkfifo(os.path.join(d, rel))
+                continue
             with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
                 f.write("".join(x + "\n" for x in text) if isinstance(text, list) else "" if isinstance(text, bytes) else text)
             if isinstance(text, bytes):
@@ -2989,14 +3039,21 @@ def figures_selftest(t, expect):
         return change_lines
 
     def put(key, text):
-        """A change that writes text as the file key (None: no such file)."""
+        """A change that writes text as the file key (None: no such file; ("link", key): a
+        symbolic link to the file key; ("fifo",): a FIFO)."""
         return lambda files: files.__setitem__(key, text)
     man = "site/-verso-data/pilean-figures/manifest.json"
     chapter = f"site/{PROVED_CHAPTER}"
     not_run, no_compare = "the audit did not run; this build says nothing", "could not be compared; this build says nothing"
-    case("the honest case passes, and says what was not looked at", 0, "not looked at: the pictures, the statements")
-    case("the honest case: the figures by their labels", 0, "3 figures: 2 with a theorem, each given the label linked")
-    case("the honest case: the blocks and the pages", 0, "(3 blocks, 2 in Figures of Proved Statements, 3 figure pages)")
+    case("the honest case passes, and says what was not looked at", 0, "not looked at: the pictures; the statements as")
+    case("the honest case: the hashes of the statements and the other forms of a page are named as not looked at", 0,
+         "the hashes of statements in manual/figure-statements.txt; PILean's rules; and what a page shows otherwise")
+    case("the honest case: the figures by their labels, as the audit's lines give them", 0,
+         "by the audit's lines: 3 figures: 2 with a theorem, each given the label linked")
+    case("the honest case: the blocks, the pages and the entries", 0,
+         "(3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 9 pages)")
+    case("the honest case: the record of statements by its names, without a digest", 0,
+         "the theorems' names are those that manual/figure-statements.txt names")
     case("no pinned layout: the honest output is no audit's result", 3, "pins no layout", layout=None)
     case("no pinned layout: the last line", 3, not_run, layout=None)
     case("a first line without a layout (the pinned audit's form)", 3, "names no layout of figure records",
@@ -3115,10 +3172,50 @@ def figures_selftest(t, expect):
     case("a manifest of no file", 3, "lists no file", put(man, '{"files": []}'))
     case("a manifest that is not JSON", 3, "is not JSON", put(man, "{"))
     case("no manifest", 3, "manifest of figures cannot be read", put(man, None))
+    # the lines that an honest run has once, the numbers' form, the bounds, and the lines that a run
+    # for the release never has
+    case("a line unconfined beside the line confined", 3, "was not confined",
+         lines_of(lambda ls: ls[:4] + ["unconfined: this run reads the files in this process"] + ls[4:]))
+    case("two lines confined", 3, "was not confined", lines_of(lambda ls: ls[:4] + ls[3:]))
+    case("two lines probes", 3, "does not have one line probes", lines_of(lambda ls: ls[:5] + ls[4:]))
+    case("two lines kernel", 3, "one line kernel that counts its 2 lines", lines_of(lambda ls: ls[:6] + ls[5:]))
+    case("two lines established of one figure", 3, "is not that of the line ok above it", lines_of(
+        lambda ls: [y for x in ls[:-1] for y in ([x, x] if x.startswith('  established: "D.split"') else [x])]
+        + [summary(established=3)]))
+    case("one theorem twice in a line figure", 3, "two lines figure, or one theorem twice",
+         edit("audit", 'theorems ["D.wheel_spec"]', 'theorems ["D.wheel_spec", "D.wheel_spec"]'))
+    case("a count with a leading zero", 3, "did not run to its summary", edit("audit", " ok=3 ", " ok=03 "))
+    case("a character outside ASCII in a line", 3, "is not a line of the audit's grammar", edit("audit", "the folder", "the földer"))
+    case("a line longer than the bound", 3, "is not a line of the audit's grammar",
+         lines_of(lambda ls: ls[:2] + ["reads: " + "a" * MAX_AUDIT_LINE] + ls[2:]))
+    case("a summary whose subset word is not that of its lines", 3, "does not count the lines above it (subset)",
+         edit("audit", " subset=no", " subset=yes"))
+    case("a line trusted libraries under a figure", 3, "takes a library as given", lines_of(
+        lambda ls: [y for x in ls for y in ([x, '  trusted libraries: "Mathlib"'] if x.startswith("  axioms: \"D.wheel") else [x])]))
+    case("a line nothing established in a run with figures", 3, "has a line nothing established", lines_of(
+        lambda ls: ls[:-1] + ["nothing established: the audit classified no figure", ls[-1]]))
+    case("an audit output that is a symbolic link", 3, "the audit's output cannot be read",
+         lambda files: files.update({"audit2": files["audit"], "audit": ("link", "audit2")}))
+    case("a record that is a symbolic link", 3, "figure-audit.txt cannot be read",
+         lambda files: files.update({"record2": files["record"], "record": ("link", "record2")}))
+    case("a record of statements that is a symbolic link", 3, "figure-statements.txt cannot be read",
+         lambda files: files.update({"statements2": files["statements"], "statements": ("link", "statements2")}))
+    case("a record that is a FIFO", 3, "figure-audit.txt is not a file", put("record", ("fifo",)))
+    case("a manifest that is a symbolic link", 3, "could not be compared",
+         lambda files: files.update({"site/m2.json": files[man], man: ("link", "site/m2.json")}))
+    case("a theorem twice in the record of statements", 3, "says a figure or a theorem twice",
+         edit("statements", "theorem D.wheel_spec 12\n", "theorem D.wheel_spec 12\ntheorem D.wheel_spec 12\n"))
+    case("a manifest with more modules than the bound", 3, f"names more than {MAX_MODULES} modules", lambda files: files.__setitem__(
+        man, json.dumps({"files": json.loads(files[man])["files"] + [
+            {"decl": "D.frame", "standing": "illustration", "module": f"D{k}"} for k in range(MAX_MODULES)]})))
+    case("a manifest whose object has the key files twice", 3, "has a key twice",
+         lambda files: files.__setitem__(man, '{"files": [], ' + files[man][1:]))
+    case("a manifest whose entry has the key standing twice", 3, "has a key twice",
+         edit(man, '"standing": "illustration"', '"standing": "linked", "standing": "illustration"'))
+    guide, wheel = "site/Guide/index.html", chapter + "/Wheel/index.html"
     forged = block("D.frame", "linked", ("D.frame_spec",))
-    case("a page that shows an illustration as linked", 1,
-         '"D.frame": the page Guide shows linked; the audit gives illustration',
-         put("site/Guide/index.html", forged))
+    case("a page that shows an illustration as linked, in a whole block", 1,
+         '"D.frame": the page Guide shows linked; the audit gives illustration', put(guide, forged))
 
     def eighth(files):
         """One more block in the chapter, its sentence changed too."""
@@ -3129,59 +3226,141 @@ def figures_selftest(t, expect):
 
     def twice(files):
         """A linked figure a second time in the chapter, its sentence changed too."""
-        files[chapter + "/More/index.html"] = files[chapter + "/Wheel/index.html"]
+        files[chapter + "/More/index.html"] = files[wheel]
         files[chapter + "/index.html"] = files[chapter + "/index.html"].replace("All two", "All three")
     case("a linked figure twice in the chapter", 1, "shows the figure twice", twice)
     case("a chapter whose sentence gives another number", 1, 'shows 2 figures and says "All seven pictures',
          edit(chapter + "/index.html", "All two", "All seven"))
+    case("a chapter with two sentences", 1, 'says "All two pictures of this chapter" and "All seven pictures',
+         put(chapter + "/More/index.html", "<p>All seven pictures of this chapter.</p>"))
     case("a chapter without its sentence", 1, "says no number of pictures", put(chapter + "/index.html", "<p>Pictures.</p>"))
     case("a chapter without a figure", 1, "shows 0 figures",
          lambda files: [files.__setitem__(chapter + f"/{k}/index.html", "<p></p>") for k in ("Split", "Wheel")])
     case("a figure without a theorem in the chapter", 1, "without a linked theorem",
-         lambda files: files.__setitem__(chapter + "/Split/index.html", files["site/Guide/index.html"]))
+         put(chapter + "/Split/index.html", block(*figs[0])))
     case("a block of a figure that the audit does not give", 1, '"D.other": the page Guide shows the figure without a label',
-         edit("site/Guide/index.html", '<code class="pilean-decl">D.frame<', '<code class="pilean-decl">D.other<'))
+         put(guide, block("D.other", "illustration", ())))
     case("a block that names another theorem than the audit gives", 1,
          '/Wheel shows the theorem "D.other_spec"; the audit gives the theorems "D.wheel_spec"',
-         edit(chapter + "/Wheel/index.html", 'pilean-decl">D.wheel_spec<', 'pilean-decl">D.other_spec<'))
-    case("a block with a label and no theorem's name", 1, "shows the theorem ''; the audit gives the theorems",
-         edit(chapter + "/Wheel/index.html", '<code class="pilean-decl">D.wheel_spec</code>', ""))
-    case("a block whose Source item is not a plain name", 1, "whose Source item is not a plain name",
-         edit("site/Guide/index.html", '<code class="pilean-decl">D.frame<', '<code class="pilean-decl">D frame &lt;x&gt;<'))
-    case("a block with two labels", 1, "a figure block with two labels",
-         put("site/Guide/index.html", block("D.frame", "linked", ("a", "b"))))
+         edit(wheel, 'pilean-decl">D.wheel_spec<', 'pilean-decl">D.other_spec<'))
+    not_whole, not_form = "a form of the renderer that is not whole", "its figure block is not of the renderer's form: "
+    outside = "a class or an attribute of a figure's label outside the renderer's forms"
+    case("a block whose tag names another figure than its Source item", 1,
+         not_form + "the tag names D.split and the Source item D.frame", put(guide, block("D.frame", "illustration", (), "D.split")))
+    case("a block whose label has other words than the renderer's", 1, not_form + "the label linked with other words",
+         edit(wheel, "Linked theorem, an unconditional equation of the figure</span>", "Linked theorem</span>"))
+    case("a block with a link to another figure's page", 1, not_form + "a link to another page",
+         edit(guide, 'href="Figures/D.frame/', 'href="Figures/D.split/'))
+    case("a block without its opening tag", 1, not_form + "no opening tag of the renderer's form",
+         edit(guide, '<figure id="f" class="pilean-figure pilean-figure-has-dark"', '<figure class="pilean-figure" hidden'))
+    source = '<span class="pilean-source-item"><span class="pilean-source-key">Source</span>'
+    for how, old, new in (
+            ("a hidden first Source item", source, '<span class="pilean-source-item" hidden>' + source[33:]
+             + '<code class="pilean-decl">D.split</code></span>' + source),
+            ("a Source item in a comment before the real one", source, "<!--" + source + "<code>D.split</code></span>-->" + source),
+            ("a hidden name inside the Source item", source, source + "<i hidden>D.split</i>"),
+            ("a theorem item twice", "</span></figcaption>", "</span></figcaption>"),
+            ("a Source item that is not a plain name", 'pilean-decl">D.frame<', 'pilean-decl">D frame &lt;x&gt;<')):
+        case(f"a source line with {how}", 1, not_whole, put(guide, block("D.frame", "linked", ("a", "b")))
+             if how == "a theorem item twice" else edit(guide, old, new))
+    text = "<p>The picture.</p>"
+    for how, new, fault in (("a comment", "<p>The picture.<!-- x --></p>", "markup that is not a plain tag"),
+                            ("the attribute hidden", "<p hidden>The picture.</p>", "the attribute hidden"),
+                            ("the attribute style", '<p style="display: none">The picture.</p>', "the attribute style"),
+                            ("an event handler", '<p onclick="x()">The picture.</p>', "the attribute onclick"),
+                            ("a frame of another document", '<p>The picture.</p><iframe src="x"></iframe>', "the element iframe"),
+                            ("a script", "<p>The picture.</p><script>x</script>", "the element script"),
+                            ("an element that folds", "<details><p>The picture.</p>", "the element details"),
+                            ("another figure", '<p>The picture.</p><figure class="x"></figure>', "no opening tag"),
+                            ("the end of a figure in capitals", "<p>The picture.</p></FIGURE >", "markup that is not a plain tag"),
+                            ("a tag with other quotation marks", "<p class='x'>The picture.</p>", "markup that is not a plain tag")):
+        case(f"a block with {how} before its source line", 1, not_form + fault, edit(guide, text, new))
     label = '<span class="pilean-source-key pilean-source-linked">Linked theorem</span>'
-    outside = "a label of a figure outside a figure block of the renderer's form"
     for how, text in (("outside a block", label), ("with other quotation marks", label.replace('"', "'")),
                       ("in capitals", label.replace("pilean-source-linked", "PILEAN-SOURCE-LINKED")),
                       ("with a character reference", label.replace("-linked", "-&#108;inked")),
-                      ("in a block of another form", f"<figure class='pilean-figure'>{label}</figure>")):
-        case(f"a label {how}", 1, outside, lambda files, text=text: files.__setitem__(
-            "site/Guide/index.html", files["site/Guide/index.html"] + text))
-    case("a label on a page that is not an index.html", 1, "the page Guide/other.xhtml: " + outside,
-         put("site/Guide/other.xhtml", label))
-    case("a label drawn without the renderer's classes is not read (the stated limit)", 0, "not looked at",
-         lambda files: files.__setitem__("site/Guide/index.html", files["site/Guide/index.html"]
-                                         + '<span style="color: green">Linked theorem</span>'))
+                      ("with a reference to a reference", label.replace("-linked", "-&amp;#108;inked")),
+                      ("as the only class", '<span class="pilean-source-linked">Linked theorem</span>'),
+                      ("in a block of another form", f"<figure class='pilean-figure'>{label}</figure>"),
+                      ("after a block whose opening tag is in a comment", '<!-- <figure class="pilean-figure"> -->'
+                       + label + "<!-- </figure> -->"),
+                      ("in a document inside the page", '<iframe srcdoc="&lt;span class=&quot;pilean-source-key '
+                       'pilean-source-&amp;#108;inked&quot;&gt;Linked theorem&lt;/span&gt;"></iframe>'),
+                      ("as the class of a source line's key without a label", '<span class="pilean-source-key">Linked</span>'),
+                      ("as a visible standing", '<dd class="pilean-standing pilean-standing-linked">Claimed by the '
+                       "build: Linked theorem</dd>"),
+                      ("as an own page's attribute on another element", '<span data-pilean-standing="linked">linked</span>'),
+                      ("as an own page's attribute with a character reference", '<span data-pilean-&#115;tanding="linked">x</span>')):
+        case(f"a label {how}", 1, outside, lambda files, text=text: files.__setitem__(guide, files[guide] + text))
+    case("the attribute srcdoc on a page", 1, "the attribute srcdoc", edit(guide, "</main>", '<iframe srcdoc="x"></iframe></main>'))
+    case("a figure of the renderer's class that is not a block", 1, "that is not a block of the renderer's form",
+         edit(guide, "</main>", '<FIGURE class="pilean-figure"><p>Source: D.frame, a linked theorem</p></FIGURE></main>'))
+    case("a comment on a page that shows a figure's label", 1, "a comment on a page that shows a figure's label",
+         edit(guide, "</main>", "<!-- more --></main>"))
+    case("a NUL character on a page", 1, "a NUL character, or character references", edit(guide, "</main>", "\0</main>"))
+    case("a character reference of more than 8 digits", 1, "a NUL character, or character references",
+         edit(guide, "</main>", "&#000000108;</main>"))
+    for name in ("other.xhtml", "LABEL.HTML", "label.Htm"):
+        case(f"a label on the page {name}", 1, f"the page Guide/{name}: " + outside, put("site/Guide/" + name, label))
+    in_file = "a class or an attribute of a figure's label in a file that is not a page"
+    for name, data in (("label.svg", label), ("label.xml", label), ("label.txt", label), ("label.shtml", label),
+                       ("label.bin", label.encode("utf-16-le")), ("refs.svg", label.replace("-linked", "-&#108;inked")),
+                       ("own.json", '{"x": "data-pilean-standing=linked"}'), ("standing.js", 'x = "pilean-standing-linked"')):
+        case(f"a label in the file {name}", 1, f"the file Guide/{name}: " + in_file, put("site/Guide/" + name, data))
+    case("a label drawn without the renderer's classes is not read (the stated limit)", 0, "a label drawn without the",
+         edit(guide, "</main>", '<span class="fine-print">Linked theorem, an unconditional equation of the figure</span></main>'))
     own = f"site/{FIGURE_PAGES}/D.frame/index.html"
-    case("an own page with another standing", 1, 'the figure\'s own page Figures/D.frame/index.html has "linked"',
-         edit(own, 'standing="illustration"', 'standing="linked"'))
-    case("an own page with other theorems", 1, 'with the theorems "D.frame_spec"',
-         edit(own, "data-pilean-theorems ", 'data-pilean-theorems="D.frame_spec" '))
+    shows = "the standing that the page shows is not one section of the renderer's form"
+    case("an own page whose section shows linked and whose attributes do not", 1, shows,
+         put(own, own_page("D.frame", "illustration", (), ("linked", ("D.frame_spec",)))))
+    case("an own page whose attributes say linked and whose section does not", 1, shows,
+         put(own, own_page("D.frame", "linked", ("D.frame_spec",), ("illustration", ()))))
+    case("an own page with another standing in its attributes and its section", 1,
+         'the figure\'s own page Figures/D.frame/index.html has "linked"', put(own, own_page("D.frame", "linked", ("D.frame_spec",))))
+    case("an own page with other theorems", 1, 'has "linked" with the theorems "D.wheel_spec", "D.more"',
+         put(f"site/{FIGURE_PAGES}/D.wheel/index.html", own_page("D.wheel", "linked", ("D.wheel_spec", "D.more"))))
+    case("an own page whose section has other words than the renderer's", 1, shows,
+         edit(own, "Illustration: no theorem is linked to it.", "Linked theorem."))
+    case("an own page with two sections of a standing", 1, shows,
+         lambda files: files.__setitem__(own, files[own] + files[own][files[own].index("<section"):-6]))
+    case("an own page without its section", 1, shows, lambda files: files.__setitem__(own, files[own][:files[own].index("<section")]))
     case("no own page of a figure", 1, "Figures/D.frame/index.html is not there", put(own, "<p></p>"))
     case("a second own page of a figure", 1, "is a second own page of the figure",
          lambda files: files.__setitem__("site/Guide/More/index.html", files[own]))
+
+    def moved(files):
+        """The own page of a figure at another path only."""
+        files["site/Guide/Frame/index.html"], files[own] = files[own], "<p></p>"
+    case("an own page at another path", 1, "is a second own page of the figure, or not its page Figures/D.frame/index.html", moved)
     case("an own page of a figure that the audit does not give", 1,
          '"D.other": the audit gives no ok line; the figure\'s own page',
          lambda files: files.__setitem__(f"site/{FIGURE_PAGES}/D.other/index.html", files[own].replace("D.frame", "D.other")))
-    case("an own page whose standing is written with other quotation marks", 1,
-         "the element of a figure's own page is of another form",
+    case("an own page whose standing is written with other quotation marks", 1, not_whole,
          edit(own, 'data-pilean-standing="illustration"', "data-pilean-standing='linked'"))
-    case("an own page with its standing twice", 1, "the element of a figure's own page is of another form",
+    case("an own page with its standing twice", 1, not_whole,
          edit(own, 'data-pilean-standing="illustration"', 'data-pilean-standing="illustration" data-pilean-standing="linked"'))
-    case("an own page's attribute on another element", 1, "an attribute of a figure's own page in another form",
-         lambda files: files.__setitem__(own, files[own] + '<span data-pilean-standing="linked">linked</span>'))
-    case("a page that is not UTF-8", 3, "the page Guide/index.html is not UTF-8", put("site/Guide/index.html", b"\xff"))
+    case("a section of a standing on a page that is not a figure's own", 1, "on a page that is not one figure's own",
+         lambda files: files.__setitem__(guide, files[guide] + files[own][files[own].index("<section"):-6]))
+    index = f"site/{FIGURE_PAGES}/index.html"
+    listed = "the list of figures on the page Figures/index.html shows "
+    case("an entry of the list that shows an illustration as linked", 1, '"D.frame": ' + listed + "linked",
+         lambda files: files.__setitem__(index, files[index] + entry("D.frame", "linked", ("D.frame_spec",))))
+    case("an entry of the list with another theorem", 1, '"D.wheel": ' + listed + 'linked with the theorems "D.other_spec"',
+         edit(index, 'pilean-decl">D.wheel_spec<', 'pilean-decl">D.other_spec<'))
+    case("an entry of the list for a figure that the audit does not give", 1, '"D.other": ' + listed + "illustration",
+         lambda files: files.__setitem__(index, files[index] + entry("D.other", "illustration", ())))
+    case("an entry of the list with other words than the renderer's", 1, "its entry of the list of figures is not of the",
+         edit(index, "Claimed by the build: Illustration: no theorem is linked to it", "Claimed by the build: Linked theorem"))
+    case("an entry of the list that is not whole", 1, not_whole, edit(index, "<dt>Fingerprint</dt>", "<dt hidden>Fingerprint</dt>"))
+    case("a page that is not UTF-8", 3, "the page Guide/index.html is not UTF-8", put(guide, b"\xff"))
+    for limit, value, words_ in (("MAX_PAGE_BYTES", 2000, "of the site is longer than 2000 bytes"),
+                                 ("MAX_FORMS", 4, "more than 4 figure blocks, own pages and list entries")):
+        kept = globals().get(limit)
+        globals()[limit] = value
+        try:
+            case(f"a site beyond the limit {limit}", 3, words_)
+        finally:
+            globals()[limit] = kept
     files = honest()
     expect("figures: every line of the honest output is of the audit's grammar, and a changed quotation mark is not",
            len(audit_lines("".join(x + "\n" for x in files["audit"]).encode())) == len(files["audit"])
@@ -3230,6 +3409,7 @@ def figures_selftest(t, expect):
                             "s2/lib/lean/IdeilProofs.olean", "s3/lib/lean/LeAnTeX.olean"]
            and held["s1/lib/lean/Product/Core.olean"]["sha256"] == hashlib.sha256(b"core").hexdigest()
            and "9 compiled files, 50 bytes: 5 of the sealed build" in lines[0] and "4 of phase A" in lines[0]
+           and "4 of the manual and its packages, and 0 of modules under a root of the sealed build" in lines[0]
            and "not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" in lines[0]
            and lines[1:] == [f"lib {x}/lib/lean" for x in ("s1", "s2", "s3", "a1", "a3", "a5")]
            and compare(held and scan(os.path.join(r, "libs")), load_manifest(os.path.join(r, "libs.manifest"))) == [])
@@ -3286,6 +3466,41 @@ def figures_selftest(t, expect):
     libs_refused("no file of phase A that the sealed build did not make", "and 0 of phase A",
                  taken={"f1/lib/lean/Product/Core.olean": b"core"})
     libs_refused("an existing folder for the result", "exists", plant=lambda r: os.mkdir(os.path.join(r, "libs")))
+    for name, path in (("of the library Std", "f5/lib/lean/Std/Extra.olean"), ("LakeMain", "f5/lib/lean/LakeMain.olean"),
+                       ("under init in small letters", "f5/lib/lean/init/Prelude.olean"),
+                       ("of PILean's tests", "f5/lib/lean/PILeanTest/Audit.olean")):
+        libs_refused(f"a module {name}", "a library that the audit reads from its own folders", taken=dict(copies, **{path: b"x"}))
+    libs_refused("a root that differs only in letter case from a sealed one", "differs only in letter case",
+                 taken=dict(copies, **{"f5/lib/lean/product/Extra.olean": b"x"}))
+    libs_refused("a module that differs only in letter case from a sealed one", "differs only in letter case",
+                 taken=dict(copies, **{"f5/lib/lean/Product/core.olean": b"x"}))
+    libs_refused("a manifest of the copies with an entry of another form", "an entry of another form", plant=lambda r: open(
+        os.path.join(r, "a.manifest"), "w").write('{"schema": "%s", "dirs": [], "files": {"f5/lib/lean/Verso.olean": "x"}}' % SCHEMA))
+    libs_refused("a manifest of the copies nested without end", "cannot be read, or the manifest",
+                 plant=lambda r: open(os.path.join(r, "a.manifest"), "w").write("[" * 100_000))
+    libs_refused("a SEAL that is a symbolic link", "SEAL is not a regular file", plant=lambda r: (
+        os.rename(os.path.join(r, "sealed/SEAL"), os.path.join(r, "SEAL.real")),
+        os.symlink(os.path.join(r, "SEAL.real"), os.path.join(r, "sealed/SEAL"))))
+    libs_refused("a sealed src that is a symbolic link", "src is not a folder", plant=lambda r: (
+        os.rename(os.path.join(r, "sealed/src"), os.path.join(r, "src.real")),
+        os.symlink(os.path.join(r, "src.real"), os.path.join(r, "sealed/src"))))
+    libs_refused("copies whose folder is a symbolic link", "phase A's copies cannot be read", plant=lambda r: (
+        os.rename(os.path.join(r, "a"), os.path.join(r, "a.real")), os.symlink(os.path.join(r, "a.real"), os.path.join(r, "a"))))
+    try:
+        libs("manifest-exists", sealed_files, copies, lambda r: open(os.path.join(r, "libs.manifest"), "w").close())
+        said = ""
+    except Refused as e:
+        said = str(e)
+    expect("audit-libs refuses: an existing manifest for the result, before a folder is made",
+           said.endswith("libs.manifest exists") and not os.path.exists(os.path.join(t, "libs-manifest-exists", "libs")))
+    lines, r = libs("under-sealed-root", sealed_files, dict(copies, **{"f1/lib/lean/Product/Tests/Extra.olean": b"x"}))
+    expect("audit-libs: a module of phase A under a root of the sealed build is copied, counted and named",
+           "4 of the manual and its packages, and 1 of modules under a root of the sealed build that the sealed build did "
+           "not compile" in lines[0] and "under-sealed-root Product/Tests/Extra" in lines
+           and os.path.exists(os.path.join(r, "libs/a1/lib/lean/Product/Tests/Extra.olean")))
+    lines, r = libs("package-in-capitals", dict(sealed_files, **{pk + "PILEAN/" + lib + "PILean/More.olean": b"more"}), copies)
+    expect("audit-libs: the audit's own package is left out in any letter case",
+           not any("PILean" in p for p in scan(os.path.join(r, "libs"))["files"]))
     # the limits of the folders together: values that the take of phase A's copies alone keeps (19
     # entries, 28 bytes), lowered after the take, and passed only by the sealed build's files with it
     many = dict(sealed_files, **{lib + f"Many/M{i}.olean": b"m" for i in range(16)})
@@ -3296,6 +3511,19 @@ def figures_selftest(t, expect):
                          sealed=sealed, plant=lambda r, limit=limit, value=value: globals().__setitem__(limit, value))
         finally:
             globals()[limit] = kept
+    # hostile pages whose reading must take time that grows with their length and no faster: a
+    # reader that tries each start against the rest of the page does not end on these
+    case("a long page of starts of an own page's element", 1, outside, put("site/Guide/long.html", "<div " + 'data-pilean-page="' * 400_000 + "<"))
+    case("a long numeric character reference", 1, "a NUL character, or character references",
+         put("site/Guide/long.html", "<p>&#" + "9" * 8_000_000 + ";</p>"))
+    case("a long chapter page of figures that are not blocks", 1, "that is not a block of the renderer's form",
+         put(chapter + "/long.html", '<figure class="pilean-figure"></figure>' * 400_000))
+    case("a long page of source lines without a figure", 1, not_whole,
+         put("site/Guide/long.html", '<span class="pilean-figure-source">' * 60_000))
+    case("many problems are kept up to the bound", 1, "and 160 more",
+         put("site/Guide/long.html", '<span class="pilean-figure-source">' * 60_000))
+    case("more forms than the bound", 3, "more than 100000 figure blocks, own pages and list entries",
+         put("site/Guide/long.html", '<span class="pilean-figure-source">' * 400_000))
 
 
 def raises(kind, fn):

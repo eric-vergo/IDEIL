@@ -66,6 +66,14 @@ want() {
 # summary_with DIR SED-EXPRESSION: rewrites the summary line of DIR's audit output
 summary_with() { sed -i '' -e "/^summary: /$2" "$1/audit.txt"; }
 
+# want_start NAME STATUS START OUTPUT: as want, for a line of OUTPUT that starts with START
+want_start() {
+  cases=$((cases + 1))
+  if [ "$(printf '%s\n' "$4" | tail -n 1)" = "status $2" ] && printf '%s\n' "$4" | cut -c1-${#3} | grep -qxF -- "$3"; then echo "  ok   $1"
+  else echo "  FAIL $1 (wanted status $2 and a line that starts: $3)"; printf '%s\n' "$4" | cut -c1-600 | sed 's/^/       | /'; bad=1; fi
+}
+
+honest_first="figures: by the audit's lines: 3 figures: 2 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 1 illustration, which has no theorem"
 not_run="figures: the audit did not run; this build says nothing about the figures"
 no_compare="figures: the audit's result could not be compared; this build says nothing about the figures"
 one="figures: the audit does not give 1 figure the label that this build shows"
@@ -88,16 +96,16 @@ mkdir "$T/rd" && cp scripts/build-manifest.py "$T/rd/" && sed 's/^AUDIT_LAYOUT =
 echo "== the honest fixture"
 d="$(fresh honest)"; out="$(figures_in "$d")"
 want "the honest fixture passes and says what was not looked at" 0 \
-  "figures: not looked at: the pictures, the statements as the pages print them, PILean's rules. A crafted compiled file of phase A can make the audit print a false line" "$out"
-want "the honest fixture: the figures by their labels" 0 \
-  "figures: 3 figures: 2 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 1 illustration, which has no theorem" "$out"
-want "the honest fixture: the records by their digests, the blocks and the pages" 0 \
-  "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), its theorems those of manual/figure-statements.txt $(shasum -a 256 "$d/figure-statements.txt" | cut -d' ' -f1), and both those of the site's manifest of figures and of the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages)" "$out"
+  "figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; and what a page shows otherwise than by the renderer's markup (the style sheets and the scripts of the site, which phase A writes, and a label drawn without the renderer's class names). A crafted compiled file of phase A can make the audit print a false line" "$out"
+want "the honest fixture: the figures by their labels, as the audit's lines give them" 0 "$honest_first" "$out"
+want "the honest fixture: the record by its digest, the forms on the pages, the record of statements by its names" 0 \
+  "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), of the site's manifest of figures, and of the renderer's forms on the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 9 pages); the theorems' names are those that manual/figure-statements.txt names" "$out"
 [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 4 ] || { echo "  FAIL the honest fixture prints other lines"; bad=1; }
+! printf '%s\n' "$out" | grep -q "$(shasum -a 256 "$d/figure-statements.txt" | cut -d' ' -f1)" \
+  || { echo "  FAIL the honest fixture prints the digest of the record of statements, whose hashes are not read"; bad=1; }
 d="$(fresh quoted-field)"
 sed -i '' -e 's|^  statement: "Demo.Figures.wheel_spec".*|  statement: "Demo.Figures.wheel_spec", as the audit prints it: "x\\nok: \\"Demo.Figures.frame\\" linked"|' "$d/audit.txt"
-want "a quoted field that holds the text of an ok line is not a line (the fixture still passes)" 0 \
-  "figures: 3 figures: 2 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 1 illustration, which has no theorem" "$(figures_in "$d")"
+want "a quoted field that holds the text of an ok line is not a line (the fixture still passes)" 0 "$honest_first" "$(figures_in "$d")"
 
 echo "== the audit's first line and its layout"
 d="$(fresh figures-first-line-missing)"; sed -i '' -e 1d "$d/audit.txt"
@@ -153,6 +161,20 @@ want "figures-no-probes: no line of what the sandbox denied" 3 \
 d="$(fresh figures-kernel-count)"; sed -i '' -e 's/^kernel: what 2 standings/kernel: what 0 standings/' "$d/audit.txt"
 want "figures-kernel-count: a kernel line that does not count the established lines" 3 \
   "figures: FAIL: the audit's output does not have one line kernel that counts its 2 lines established" "$(figures_in "$d")"
+d="$(fresh figures-confined-twice)"; sed -i '' -n -e '/^confined: /p' -e p "$d/audit.txt"
+want "figures-confined-twice: two lines confined" 3 "figures: FAIL: the audit's run was not confined (its lines confined and unconfined)" "$(figures_in "$d")"
+d="$(fresh figures-trusted-libraries-line)"
+sed -i '' -e 's|^  axioms: "Demo.Figures.wheel_spec".*|&\'$'\n''  trusted libraries: "Mathlib"|' "$d/audit.txt"
+want "figures-trusted-libraries-line: a line trusted libraries under a figure that says none" 3 \
+  "figures: FAIL: the audit's run takes a library as given (a line trusted or trusted libraries); the release gives it none" "$(figures_in "$d")"
+d="$(fresh figures-nothing-established-line)"
+sed -i '' -e 's|^summary: |nothing established: the audit classified no figure\'$'\n''&|' "$d/audit.txt"
+want "figures-nothing-established-line: a line nothing established in a run with figures" 3 \
+  "figures: FAIL: the audit's output has a line nothing established" "$(figures_in "$d")"
+d="$(fresh figures-leading-zero)"; summary_with "$d" 's/ ok=3 / ok=03 /'
+want_start "figures-leading-zero: a count with a leading zero" 3 "figures: FAIL: PILean's audit did not run to its summary (exit 0): the last line is summary: figures=3 ok=03 " "$(figures_in "$d")"
+d="$(fresh figures-output-link)"; mv "$d/audit.txt" "$d/audit-real.txt"; ln -s "$d/audit-real.txt" "$d/audit.txt"
+want "figures-output-link: an audit output that is a symbolic link" 3 "figures: FAIL: the audit's output cannot be read (Too many levels of symbolic links)" "$(figures_in "$d")"
 d="$(fresh figures-not-self-check)"; sed -i '' -e '/^self-check: /d' "$d/audit.txt"; summary_with "$d" 's/self-check=yes/self-check=no/'
 want "figures-not-self-check" 3 \
   "figures: FAIL: the audit's run is not a self-check (--self-check): the release runs the PILean that the commit pins, and its output must say so" "$(figures_in "$d")"
@@ -212,6 +234,12 @@ want "figures-record-twice: two lines of one figure" 3 \
 want "figures-record-twice: the last line" 3 "$no_compare" "$out"
 d="$(fresh figures-record-empty)"; echo '# no line' >"$d/figure-audit.txt"
 want "figures-record-empty" 3 "figures: FAIL: the record manual/figure-audit.txt records no figure" "$(figures_in "$d")"
+d="$(fresh figures-record-link)"; mv "$d/figure-audit.txt" "$d/record-real.txt"; ln -s "$d/record-real.txt" "$d/figure-audit.txt"
+want "figures-record-link: a record that is a symbolic link" 3 "figures: FAIL: the record manual/figure-audit.txt cannot be read (Too many levels of symbolic links)" "$(figures_in "$d")"
+d="$(fresh figures-record-fifo)"; mv "$d/figure-audit.txt" "$d/record-real.txt"; mkfifo "$d/figure-audit.txt"
+want "figures-record-fifo: a record that is a FIFO does not hold the comparison" 3 "figures: FAIL: the record manual/figure-audit.txt is not a file" "$(figures_in "$d")"
+d="$(fresh figures-statements-twice)"; sed -i '' -n -e '/^theorem Demo.Figures.wheel_spec /p' -e p "$d/figure-statements.txt"
+want_start "figures-statements-twice: a theorem twice in the record of statements" 3 "figures: FAIL: the record manual/figure-statements.txt: line " "$(figures_in "$d")"
 d="$(fresh figures-record-none)"; rm "$d/figure-audit.txt"
 want "figures-record-none: no record" 3 "figures: FAIL: the record manual/figure-audit.txt cannot be read (No such file or directory)" "$(figures_in "$d")"
 d="$(fresh figures-statements-theorem)"; sed -i '' -e 's/^theorem Demo.Figures.wheel_spec /theorem Demo.Figures.wheel_other /' "$d/figure-statements.txt"
@@ -230,70 +258,156 @@ d="$(fresh figures-manifest-extra)"
 sed -i '' -e 's|^ "files": \[$| "files": [ {"path": "e.svg", "module": "Demo.Figures", "decl": "Demo.Figures.eighth", "standing": "linked", "theorems": ["Demo.Figures.eighth_spec"]},|' "$d/$man"
 want "figures-manifest-extra: a figure of the manifest that the audit does not give" 1 \
   'figures: FAIL: "Demo.Figures.eighth": the audit gives no ok line; the site'"'"'s manifest of figures has "linked" with the theorems "Demo.Figures.eighth_spec"' "$(figures_in "$d")"
+d="$(fresh figures-manifest-key-twice)"; sed -i '' -e 's/"standing": "illustration"/"standing": "linked", "standing": "illustration"/' "$d/$man"
+want "figures-manifest-key-twice: an entry with two standings, of which PILean's reader and this one would keep different ones" 3 \
+  "figures: FAIL: the site's manifest of figures is not JSON, or an object of it has a key twice" "$(figures_in "$d")"
 d="$(fresh figures-manifest-empty)"; echo '{"format": "pilean-manifest-8", "files": []}' >"$d/$man"
 want "figures-manifest-empty" 3 "figures: FAIL: the site's manifest of figures lists no file" "$(figures_in "$d")"
 d="$(fresh figures-manifest-none)"; rm "$d/$man"
 want "figures-manifest-none: no manifest" 3 "figures: FAIL: the site's manifest of figures cannot be read (No such file or directory)" "$(figures_in "$d")"
+d="$(fresh no-block)"; mv "$d/site/Guide" "$d/moved-away"
+want "a figure need not have a block on a page: the fixture without the page Guide passes" 0 "$honest_first" "$(figures_in "$d")"
 
-echo "== the pages"
-key='<span class="pilean-source-item"><span class="pilean-source-key pilean-source-linked">Linked theorem, an unconditional equation of the figure</span><code class="pilean-decl">Demo.Figures.frame_spec</code></span>'
-d="$(fresh figures-page-label)"; sed -i '' -e "s|<span class=\"pilean-source-item\"><span class=\"pilean-source-key\">Page</span>|$key&|" "$d/site/Guide/index.html"
+echo "== the pages: the renderer's forms, and nothing of them anywhere else"
+G=site/Guide/index.html; C=site/Figures-of-Proved-Statements; F=site/Figures
+outside="figures: FAIL: the page Guide/index.html: a class or an attribute of a figure's label outside the renderer's forms"
+not_form='figures: FAIL: "Demo.Figures.frame": the page Guide/index.html: its figure block is not of the renderer'"'"'s form: '
+src='<span class="pilean-source-item"><span class="pilean-source-key">Source</span>'
+free='<span class="pilean-source-key pilean-source-linked">Linked theorem, an unconditional equation of the figure</span>'
+# as_frame FILE: the page FILE with the figure wheel named frame in every place (a whole block of
+# the renderer's form that shows the illustration with the label linked)
+as_frame() { sed 's/Demo\.Figures\.wheel/Demo.Figures.frame/g' "$1"; }
+d="$(fresh figures-page-label)"; as_frame "$d/$C/Wheel/index.html" >"$d/$G"
 out="$(figures_in "$d")"
-want "figures-page-label: an illustration shown as linked" 1 \
+want "figures-page-label: an illustration shown as linked, in a whole block" 1 \
   'figures: FAIL: "Demo.Figures.frame": the page Guide shows linked; the audit gives illustration' "$out"
 want "figures-page-label: the last line" 1 "$one" "$out"
-d="$(fresh figures-page-eighth)"
-sed "s|<span class=\"pilean-source-item\"><span class=\"pilean-source-key\">Page</span>|$key&|" "$d/site/Guide/index.html" >"$T/eighth.html"
-mkdir "$d/site/Figures-of-Proved-Statements/Frame" && mv "$T/eighth.html" "$d/site/Figures-of-Proved-Statements/Frame/index.html"
-sed -i '' -e 's/All two pictures/All three pictures/' "$d/site/Figures-of-Proved-Statements/index.html"
-want "figures-page-eighth: one more figure in the chapter of proved statements, its sentence changed too" 1 \
+d="$(fresh figures-page-eighth)"; mkdir "$d/$C/Frame"; as_frame "$d/$C/Wheel/index.html" >"$d/$C/Frame/index.html"
+sed -i '' -e 's/All two pictures/All three pictures/' "$d/$C/index.html"
+want "figures-page-eighth: one more figure in the chapter Figures of Proved Statements, its sentence changed too" 1 \
   'figures: FAIL: "Demo.Figures.frame": the page Figures-of-Proved-Statements/Frame shows linked; the audit gives illustration' "$(figures_in "$d")"
-d="$(fresh figures-page-twice)"; mkdir "$d/site/Figures-of-Proved-Statements/Again"
-cp "$d/site/Figures-of-Proved-Statements/Wheel/index.html" "$d/site/Figures-of-Proved-Statements/Again/index.html"
-sed -i '' -e 's/All two pictures/All three pictures/' "$d/site/Figures-of-Proved-Statements/index.html"
+d="$(fresh figures-page-twice)"; mkdir "$d/$C/Again"; cp "$d/$C/Wheel/index.html" "$d/$C/Again/index.html"
+sed -i '' -e 's/All two pictures/All three pictures/' "$d/$C/index.html"
 want "figures-page-twice: one linked figure shown twice in the chapter" 1 \
   'figures: FAIL: "Demo.Figures.wheel": the chapter Figures of Proved Statements shows the figure twice' "$(figures_in "$d")"
-d="$(fresh figures-page-number)"; sed -i '' -e 's/All two pictures/All seven pictures/' "$d/site/Figures-of-Proved-Statements/index.html"
+d="$(fresh figures-page-number)"; sed -i '' -e 's/All two pictures/All seven pictures/' "$d/$C/index.html"
+out="$(figures_in "$d")"
 want "figures-page-number: the chapter's sentence gives another number" 1 \
-  'figures: FAIL: the chapter Figures of Proved Statements shows 2 figures and says "All seven pictures of this chapter"' "$(figures_in "$d")"
-d="$(fresh figures-page-unlabelled)"; cp "$d/site/Guide/index.html" "$d/site/Figures-of-Proved-Statements/Split/index.html"
+  'figures: FAIL: the chapter Figures of Proved Statements shows 2 figures and says "All seven pictures of this chapter"' "$out"
+want "figures-page-number: the last line names no figure" 1 \
+  "figures: the pages or the records have 1 problem; this build does not show what the audit gives" "$out"
+d="$(fresh figures-page-unlabelled)"; cp "$d/$G" "$d/$C/Split/index.html"
 want "figures-page-unlabelled: a figure without a theorem in the chapter" 1 \
   'figures: FAIL: "Demo.Figures.frame": the page Figures-of-Proved-Statements/Split shows the figure in the chapter Figures of Proved Statements without a linked theorem' "$(figures_in "$d")"
-d="$(fresh figures-page-unknown)"; sed -i '' -e 's/<code class="pilean-decl">Demo.Figures.frame</<code class="pilean-decl">Demo.Figures.other</' "$d/site/Guide/index.html"
+d="$(fresh figures-page-unknown)"; sed -i '' -e 's/Demo\.Figures\.frame/Demo.Figures.other/g' "$d/$G"
 want "figures-page-unknown: a block of a figure that the audit does not give" 1 \
   'figures: FAIL: "Demo.Figures.other": the page Guide shows the figure without a label; the audit gives no ok line' "$(figures_in "$d")"
-d="$(fresh figures-page-theorem)"; sed -i '' -e 's/<code class="pilean-decl">Demo.Figures.wheel_spec</<code class="pilean-decl">Demo.Figures.other_spec</' "$d/site/Figures-of-Proved-Statements/Wheel/index.html"
+d="$(fresh figures-page-theorem)"; sed -i '' -e 's/<code class="pilean-decl">Demo.Figures.wheel_spec</<code class="pilean-decl">Demo.Figures.other_spec</' "$d/$C/Wheel/index.html"
 want "figures-page-theorem: a block that names another theorem than the audit gives" 1 \
   'figures: FAIL: "Demo.Figures.wheel": the page Figures-of-Proved-Statements/Wheel shows the theorem "Demo.Figures.other_spec"; the audit gives the theorems "Demo.Figures.wheel_spec"' "$(figures_in "$d")"
-d="$(fresh figures-page-own)"; sed -i '' -e 's/data-pilean-standing="illustration" data-pilean-theorems /data-pilean-standing="linked" data-pilean-theorems="Demo.Figures.frame_spec" /' "$d/site/Figures/Demo.Figures.frame/index.html"
-want "figures-page-own: a figure's own page with another standing" 1 \
+d="$(fresh figures-page-tag-name)"; sed -i '' -e 's/data-lean-decl="Demo.Figures.split"/data-lean-decl="Demo.Figures.frame"/' "$d/$C/Split/index.html"
+want "figures-page-tag-name: a block whose tag names another figure than its Source item" 1 \
+  'figures: FAIL: "Demo.Figures.split": the page Figures-of-Proved-Statements/Split/index.html: its figure block is not of the renderer'"'"'s form: the tag names Demo.Figures.frame and the Source item Demo.Figures.split' "$(figures_in "$d")"
+d="$(fresh figures-page-label-words)"; sed -i '' -e 's/">Linked theorem, an unconditional equation of the figure</">Linked theorem</' "$d/$C/Wheel/index.html"
+want "figures-page-label-words: a label with other words than the renderer's" 1 \
+  'figures: FAIL: "Demo.Figures.wheel": the page Figures-of-Proved-Statements/Wheel/index.html: its figure block is not of the renderer'"'"'s form: the label linked with other words than the renderer'"'"'s' "$(figures_in "$d")"
+whole="figures: FAIL: the page Guide/index.html: a form of the renderer that is not whole: "
+d="$(fresh figures-page-hidden-source)"
+sed -i '' -e "s|$src|<span class=\"pilean-source-item\" hidden><span class=\"pilean-source-key\">Source</span><code class=\"pilean-decl\">Demo.Figures.split</code></span>&|" "$d/$G"
+want_start "figures-page-hidden-source: a hidden first Source item that names another figure" 1 "$whole" "$(figures_in "$d")"
+d="$(fresh figures-page-comment-source)"; sed -i '' -e "s|$src|<!--$src<code>Demo.Figures.split</code></span>-->&|" "$d/$G"
+want_start "figures-page-comment-source: a Source item in a comment before the real one" 1 "$whole" "$(figures_in "$d")"
+d="$(fresh figures-page-hidden-name)"; sed -i '' -e "s|$src|&<i hidden>Demo.Figures.split</i>|" "$d/$G"
+want_start "figures-page-hidden-name: a hidden name inside the Source item" 1 "$whole" "$(figures_in "$d")"
+d="$(fresh figures-page-comment)"; sed -i '' -e 's|<span class="pilean-figure-text">|&<!-- x -->|' "$d/$G"
+want_start "figures-page-comment: a comment in a block" 1 "${not_form}markup that is not a plain tag: " "$(figures_in "$d")"
+d="$(fresh figures-page-end-tag)"; sed -i '' -e 's|<span class="pilean-figure-text">|</FIGURE >&|' "$d/$G"
+want_start "figures-page-end-tag: an end of a figure that a browser reads, in a block" 1 "${not_form}markup that is not a plain tag: " "$(figures_in "$d")"
+d="$(fresh figures-page-hidden)"; sed -i '' -e 's|<span class="pilean-figure-text">|<span class="pilean-figure-text" hidden>|' "$d/$G"
+want "figures-page-hidden: the attribute hidden in a block" 1 "${not_form}the attribute hidden" "$(figures_in "$d")"
+d="$(fresh figures-page-style)"; sed -i '' -e 's|<span class="pilean-figure-text">|<span class="pilean-figure-text" style="display: none">|' "$d/$G"
+want "figures-page-style: the attribute style in a block" 1 "${not_form}the attribute style" "$(figures_in "$d")"
+d="$(fresh figures-page-frame)"; sed -i '' -e 's|<span class="pilean-figure-text">|<iframe src="x"></iframe>&|' "$d/$G"
+want "figures-page-frame: a frame of another document in a block" 1 "${not_form}the element iframe" "$(figures_in "$d")"
+d="$(fresh figures-page-nested)"; sed -i '' -e 's|<span class="pilean-figure-text">|<figure class="x"></figure>&|' "$d/$G"
+want "figures-page-nested: another figure in a block" 1 "${not_form}no opening tag of the renderer's form" "$(figures_in "$d")"
+d="$(fresh figures-page-open-tag-in-comment)"
+sed -i '' -e "s|</main>|<!-- <figure class=\"pilean-figure\"> --><p>Source: Demo.Figures.frame</p>$free<!-- </figure> --></main>|" "$d/$G"
+want "figures-page-open-tag-in-comment: a label after a block whose opening tag stands in a comment" 1 "$outside" "$(figures_in "$d")"
+d="$(fresh figures-page-srcdoc)"
+sed -i '' -e 's|</main>|<iframe srcdoc="\&lt;span class=\&quot;pilean-source-key pilean-source-\&amp;#108;inked\&quot;\&gt;Linked theorem\&lt;/span\&gt;"></iframe></main>|' "$d/$G"
+out="$(figures_in "$d")"
+want "figures-page-srcdoc: a label in a document inside the page, its class written with a reference to a reference" 1 "$outside" "$out"
+want "figures-page-srcdoc: the attribute is named" 1 "figures: FAIL: the page Guide/index.html: the attribute srcdoc (a document inside the page)" "$out"
+d="$(fresh figures-page-form-quotes)"; sed -i '' -e "s|</main>|<span class='pilean-source-key pilean-source-linked'>Linked theorem</span></main>|" "$d/$G"
+want "figures-page-form-quotes: a label written with other quotation marks" 1 "$outside" "$(figures_in "$d")"
+d="$(fresh figures-page-form-reference)"; sed -i '' -e 's|</main>|<span class="pilean-source-key pilean-source-\&#108;inked">Linked theorem</span></main>|' "$d/$G"
+want "figures-page-form-reference: a label whose class is written with a character reference" 1 "$outside" "$(figures_in "$d")"
+d="$(fresh figures-page-form-capitals)"; sed -i '' -e 's|</main>|<span class="PILEAN-SOURCE-LINKED">Linked theorem</span></main>|' "$d/$G"
+want "figures-page-form-capitals: a label's class in capitals, as the only class" 1 "$outside" "$(figures_in "$d")"
+d="$(fresh figures-page-not-a-block)"; sed -i '' -e 's|</main>|<FIGURE CLASS="pilean-figure"><p>Source: Demo.Figures.frame. Linked theorem.</p></FIGURE></main>|' "$d/$G"
+want "figures-page-not-a-block: a figure of the renderer's class that is not a block" 1 \
+  "figures: FAIL: the page Guide/index.html: a figure of the renderer's class that is not a block of the renderer's form" "$(figures_in "$d")"
+d="$(fresh figures-page-note)"; sed -i '' -e 's|</main>|<!-- a note --></main>|' "$d/$G"
+want "figures-page-note: a comment on a page that shows a figure" 1 \
+  "figures: FAIL: the page Guide/index.html: a comment on a page that shows a figure's label" "$(figures_in "$d")"
+in_file="a class or an attribute of a figure's label in a file that is not a page, or character references that the comparison does not read"
+for name in other.htm LABEL.HTML label.xhtml; do
+  d="$(fresh "figures-page-named-$name")"; printf '%s' "$free" >"$d/site/Guide/$name"
+  want "figures-page-named: a label on the page $name" 1 \
+    "figures: FAIL: the page Guide/$name: a class or an attribute of a figure's label outside the renderer's forms" "$(figures_in "$d")"
+done
+for name in label.svg label.xml label.xht label.shtml label.mhtml label.txt label.json; do
+  d="$(fresh "figures-file-$name")"; printf '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject>%s</foreignObject></svg>' "$free" >"$d/site/Guide/$name"
+  want "figures-file: a label in the file $name" 1 "figures: FAIL: the file Guide/$name: $in_file" "$(figures_in "$d")"
+done
+d="$(fresh figures-file-wide)"; printf '%s' "$free" | iconv -f UTF-8 -t UTF-16LE >"$d/site/Guide/label.bin"
+want "figures-file-wide: a label in two-byte characters" 1 "figures: FAIL: the file Guide/label.bin: $in_file" "$(figures_in "$d")"
+shows="the standing that the page shows is not one section of the renderer's form with the standing and the theorems of the page's attributes"
+linked_words='Linked theorem, an unconditional equation of the figure: <code class="pilean-decl">Demo.Figures.frame_spec</code>'
+d="$(fresh figures-page-own)"; sed -i '' -e 's/data-pilean-standing="illustration" data-pilean-theorems /data-pilean-standing="linked" data-pilean-theorems="Demo.Figures.frame_spec" /' "$d/$F/Demo.Figures.frame/index.html"
+want "figures-page-own: an own page whose attributes say linked and whose section does not" 1 \
+  "figures: FAIL: \"Demo.Figures.frame\": the page Figures/Demo.Figures.frame/index.html: $shows" "$(figures_in "$d")"
+d="$(fresh figures-page-own-visible)"
+sed -i '' -e "s|pilean-standing-illustration|pilean-standing-linked|; s|Illustration: no theorem is linked to it\\.|$linked_words|" "$d/$F/Demo.Figures.frame/index.html"
+want "figures-page-own-visible: an own page whose section shows linked and whose attributes do not" 1 \
+  "figures: FAIL: \"Demo.Figures.frame\": the page Figures/Demo.Figures.frame/index.html: $shows" "$(figures_in "$d")"
+d="$(fresh figures-page-own-both)"
+sed -i '' -e 's/data-pilean-standing="illustration" data-pilean-theorems /data-pilean-standing="linked" data-pilean-theorems="Demo.Figures.frame_spec" /' \
+  -e "s|pilean-standing-illustration|pilean-standing-linked|; s|Illustration: no theorem is linked to it\\.|$linked_words|" "$d/$F/Demo.Figures.frame/index.html"
+want "figures-page-own-both: an own page that shows an illustration as linked in its attributes and its section" 1 \
   'figures: FAIL: "Demo.Figures.frame": the audit gives illustration with the theorems none; the figure'"'"'s own page Figures/Demo.Figures.frame/index.html has "linked" with the theorems "Demo.Figures.frame_spec"' "$(figures_in "$d")"
-d="$(fresh figures-page-own-theorems)"; sed -i '' -e 's/data-pilean-theorems="Demo.Figures.wheel_spec"/data-pilean-theorems="Demo.Figures.wheel_spec Demo.Figures.more"/' "$d/site/Figures/Demo.Figures.wheel/index.html"
+d="$(fresh figures-page-own-theorems)"
+sed -i '' -e 's/data-pilean-theorems="Demo.Figures.wheel_spec"/data-pilean-theorems="Demo.Figures.wheel_spec Demo.Figures.more"/' \
+  -e 's|<code class="pilean-decl">Demo.Figures.wheel_spec</code></p>|<code class="pilean-decl">Demo.Figures.wheel_spec</code>, <code class="pilean-decl">Demo.Figures.more</code></p>|' "$d/$F/Demo.Figures.wheel/index.html"
 want "figures-page-own-theorems: a figure's own page with other theorems" 1 \
   'figures: FAIL: "Demo.Figures.wheel": the audit gives linked with the theorems "Demo.Figures.wheel_spec"; the figure'"'"'s own page Figures/Demo.Figures.wheel/index.html has "linked" with the theorems "Demo.Figures.wheel_spec", "Demo.Figures.more"' "$(figures_in "$d")"
-d="$(fresh figures-page-own-missing)"; rm -r "$d/site/Figures/Demo.Figures.wheel"
+d="$(fresh figures-page-own-missing)"; mv "$d/$F/Demo.Figures.wheel" "$d/moved-away"
 want "figures-page-own-missing: a figure without its own page" 1 \
   'figures: FAIL: "Demo.Figures.wheel": the audit gives linked with the theorems "Demo.Figures.wheel_spec"; the figure'"'"'s own page Figures/Demo.Figures.wheel/index.html is not there' "$(figures_in "$d")"
-d="$(fresh figures-page-own-second)"; mkdir "$d/site/Guide/More"; cp "$d/site/Figures/Demo.Figures.wheel/index.html" "$d/site/Guide/More/index.html"
+d="$(fresh figures-page-own-second)"; mkdir "$d/site/Guide/More"; cp "$d/$F/Demo.Figures.wheel/index.html" "$d/site/Guide/More/index.html"
 want "figures-page-own-second: a second own page of a figure, in another folder" 1 \
   'figures: FAIL: "Demo.Figures.wheel": the page Guide/More/index.html is a second own page of the figure, or not its page Figures/Demo.Figures.wheel/index.html' "$(figures_in "$d")"
-outside="figures: FAIL: the page Guide/index.html: a label of a figure outside a figure block of the renderer's form"
-d="$(fresh figures-page-form-quotes)"; sed -i '' -e "s|</main>|<span class='pilean-source-key pilean-source-linked'>Linked theorem</span></main>|" "$d/site/Guide/index.html"
-want "figures-page-form-quotes: a label written with other quotation marks, outside a block" 1 "$outside" "$(figures_in "$d")"
-d="$(fresh figures-page-form-reference)"; sed -i '' -e 's|</main>|<span class="pilean-source-key pilean-source-\&#108;inked">Linked theorem</span></main>|' "$d/site/Guide/index.html"
-want "figures-page-form-reference: a label whose class is written with a character reference" 1 "$outside" "$(figures_in "$d")"
-d="$(fresh figures-page-form-other-file)"; sed "s|</main>|<span class=\"pilean-source-key pilean-source-linked\">Linked theorem</span></main>|" "$d/site/Guide/index.html" >"$d/site/Guide/other.htm"
-want "figures-page-form-other-file: a label on a page that is not an index.html" 1 \
-  "figures: FAIL: the page Guide/other.htm: a label of a figure outside a figure block of the renderer's form" "$(figures_in "$d")"
+d="$(fresh figures-page-own-moved)"; mkdir "$d/site/Guide/Frame"; mv "$d/$F/Demo.Figures.frame/index.html" "$d/site/Guide/Frame/index.html"
+want "figures-page-own-moved: a figure's own page at another path only" 1 \
+  'figures: FAIL: "Demo.Figures.frame": the page Guide/Frame/index.html is a second own page of the figure, or not its page Figures/Demo.Figures.frame/index.html' "$(figures_in "$d")"
+d="$(fresh figures-list-label)"
+sed -i '' -e 's|pilean-standing-illustration">Claimed by the build: Illustration: no theorem is linked to it|pilean-standing-linked">Claimed by the build: Linked theorem, an unconditional equation of the figure: <span class="pilean-standing-theorem"><code class="pilean-decl">Demo.Figures.frame_spec</code></span>|' "$d/$F/index.html"
+want "figures-list-label: the list of figures shows an illustration as linked" 1 \
+  'figures: FAIL: "Demo.Figures.frame": the list of figures on the page Figures/index.html shows linked with the theorems "Demo.Figures.frame_spec"; the audit gives illustration with the theorems none' "$(figures_in "$d")"
+d="$(fresh figures-list-words)"
+sed -i '' -e 's|Claimed by the build: Illustration: no theorem is linked to it|Claimed by the build: Linked theorem|' "$d/$F/index.html"
+want "figures-list-words: an entry of the list with other words than the renderer's" 1 \
+  'figures: FAIL: "Demo.Figures.frame": the page Figures/index.html: its entry of the list of figures is not of the renderer'"'"'s form: not the words of an illustration' "$(figures_in "$d")"
 d="$(fresh figures-site-link)"; ln -s "$d/site/Guide" "$d/site/Linked"
 want "figures-site-link: a symbolic link in the site" 3 \
   "figures: FAIL: the site is not a tree that the release reads: Linked: a symbolic link, not a file or a folder" "$(figures_in "$d")"
 
-echo "== the limit: a label in a form that the comparison does not read"
+echo "== the limit: what a page shows otherwise than by the renderer's markup"
 d="$(fresh form-not-read)"
-sed -i '' -e 's|</main>|<span style="font-weight: 600; color: green">Linked theorem, an unconditional equation of the figure</span></main>|' "$d/site/Guide/index.html"
-want "a label drawn without the renderer's classes passes (the stated limit of the page comparison)" 0 \
-  "figures: 3 figures: 2 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 1 illustration, which has no theorem" "$(figures_in "$d")"
+sed -i '' -e 's|</main>|<span class="fine-print">Linked theorem, an unconditional equation of the figure</span></main>|' "$d/$G"
+printf '.fine-print { font-weight: 600 }\n.pilean-decl { display: none }\n' >>"$d/site/book.css"
+want "a label drawn without the renderer's class names, and a style sheet that hides a name, pass (the stated limit of the page comparison)" 0 "$honest_first" "$(figures_in "$d")"
 
 echo "== audit-libs: the folders that the audit reads"
 # compiled NAME TEXT: a stand-in compiled file NAME with the bytes TEXT
@@ -324,7 +438,7 @@ libs_take() { rd scripts/release-data.py take "$T/$1/pa" "$T/$1/a" "$T/$1/a.mani
 
 libs_new libs-honest; libs_take libs-honest; out="$(libs_case libs-honest)"
 want "audit-libs: the honest folders, with what was not used" 0 \
-  "figures: the folders for the audit: 9 compiled files, 58 bytes: 5 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (the manual and its packages; manifest $(shasum -a 256 "$T/libs-honest/a.manifest" | cut -d' ' -f1)); not used: 1 of phase A's files, which the sealed build also made, 0 of them with other bytes" "$out"
+  "figures: the folders for the audit: 9 compiled files, 58 bytes: 5 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (manifest $(shasum -a 256 "$T/libs-honest/a.manifest" | cut -d' ' -f1)): 4 of the manual and its packages, and 0 of modules under a root of the sealed build that the sealed build did not compile; not used: 1 of phase A's files, which the sealed build also made, 0 of them with other bytes" "$out"
 [ "$(printf '%s\n' "$out" | grep '^lib ' | tr '\n' ' ')" = "lib s1/lib/lean lib s2/lib/lean lib s3/lib/lean lib a1/lib/lean lib a3/lib/lean lib a5/lib/lean " ] \
   || { echo "  FAIL audit-libs does not print the folders, the sealed build's first"; bad=1; }
 L="$T/libs-honest/libs"
@@ -355,6 +469,40 @@ libs_new figures-libs-base; compiled "$T/figures-libs-base/pa/f5/lib/lean/Lean/E
 libs_refused figures-libs-base "release-data: f5/lib/lean/Lean/Elab.olean: a module of a library that the audit reads from its own folders"
 libs_new figures-libs-audit-own; compiled "$T/figures-libs-audit-own/pa/f5/lib/lean/PILean/Trust.olean" x; libs_take figures-libs-audit-own
 libs_refused figures-libs-audit-own "release-data: f5/lib/lean/PILean/Trust.olean: a module of a library that the audit reads from its own folders"
+for m in Std/Extra LakeMain init/Prelude Leanc PILeanTest/Audit; do
+  n="figures-libs-base-$(printf '%s' "$m" | tr '/' '-')"; libs_new "$n"; compiled "$T/$n/pa/f5/lib/lean/$m.olean" x; libs_take "$n"
+  libs_refused "$n" "release-data: f5/lib/lean/$m.olean: a module of a library that the audit reads from its own folders"
+done
+libs_new figures-libs-case-root; compiled "$T/figures-libs-case-root/pa/f5/lib/lean/ideil/Extra.olean" x; libs_take figures-libs-case-root
+libs_refused figures-libs-case-root "release-data: f5/lib/lean/ideil/Extra.olean: a module whose name differs only in letter case from one of the sealed build"
+libs_new figures-libs-case-module; compiled "$T/figures-libs-case-module/pa/f5/lib/lean/Ideil/core.olean" x; libs_take figures-libs-case-module
+libs_refused figures-libs-case-module "release-data: f5/lib/lean/Ideil/core.olean: a module whose name differs only in letter case from one of the sealed build"
+libs_new figures-libs-manifest-entry; libs_take figures-libs-manifest-entry
+sed -i '' -e 's|"f5/lib/lean/Verso.olean": {|"f5/lib/lean/Verso.olean": "x", "f5/lib/lean/Other.olean": {|' "$T/figures-libs-manifest-entry/a.manifest"
+libs_refused figures-libs-manifest-entry "release-data: the sealed directory's SEAL or the manifest of phase A's copies cannot be read, or the manifest has an entry of another form"
+libs_new figures-libs-seal-link; libs_take figures-libs-seal-link
+mv "$T/figures-libs-seal-link/sealed/SEAL" "$T/figures-libs-seal-link/SEAL.real"; ln -s "$T/figures-libs-seal-link/SEAL.real" "$T/figures-libs-seal-link/sealed/SEAL"
+libs_refused figures-libs-seal-link "release-data: the sealed directory's SEAL is not a regular file"
+libs_new figures-libs-src-link; libs_take figures-libs-src-link
+mv "$T/figures-libs-src-link/sealed/src" "$T/figures-libs-src-link/src.real"; ln -s "$T/figures-libs-src-link/src.real" "$T/figures-libs-src-link/sealed/src"
+libs_refused figures-libs-src-link "release-data: the sealed directory's src is not a folder (Not a directory)"
+libs_new figures-libs-manifest-exists; libs_take figures-libs-manifest-exists; : >"$T/figures-libs-manifest-exists/out.manifest"
+out="$(rd scripts/release-data.py audit-libs "$T/figures-libs-manifest-exists/sealed" "$T/figures-libs-manifest-exists/a" "$T/figures-libs-manifest-exists/a.manifest" "$T/figures-libs-manifest-exists/libs" "$T/figures-libs-manifest-exists/out.manifest"; echo "status $?")"
+want "figures-libs-manifest-exists: an existing manifest for the result" 1 "release-data: $T/figures-libs-manifest-exists/out.manifest exists" "$out"
+[ ! -e "$T/figures-libs-manifest-exists/libs" ] || { echo "  FAIL figures-libs-manifest-exists: the folders were made before the refusal"; bad=1; }
+libs_new libs-under-sealed-root; compiled "$T/libs-under-sealed-root/pa/f1/lib/lean/Ideil/Tests/Extra.olean" x
+compiled "$T/libs-under-sealed-root/pa/f3/lib/lean/IdeilProofs/Extra.olean" y; libs_take libs-under-sealed-root; out="$(libs_case libs-under-sealed-root)"
+want "audit-libs: a module of phase A under a root of the sealed build is copied, counted and named" 0 "under-sealed-root Ideil/Tests/Extra" "$out"
+want "audit-libs: the second such module" 0 "under-sealed-root IdeilProofs/Extra" "$out"
+printf '%s\n' "$out" | grep -q ": 4 of the manual and its packages, and 2 of modules under a root of the sealed build that the sealed build did not compile; " \
+  || { echo "  FAIL libs-under-sealed-root: the line does not count the two modules apart from the manual's"; bad=1; }
+# the roots of the libraries that the audit reads itself: every top module of the pinned toolchain
+roots="$(sed -n 's/^BASE_ROOTS = frozenset("\(.*\)".split())$/\1/p' scripts/release-data.py)"
+for m in $(sed -n 's|^[0-9a-f]*  lib/lean/\([A-Za-z0-9_]*\)\.olean$|\1|p' scripts/toolchain-pins.txt | tr 'A-Z' 'a-z') pilean; do
+  case " $roots " in *" $m "*) ;; *) echo "  FAIL BASE_ROOTS of scripts/release-data.py lacks $m, a top module of the pinned toolchain"; bad=1 ;; esac
+done
+[ -n "$roots" ] && [ "$(sed -n 's|^[0-9a-f]*  lib/lean/\([A-Za-z0-9_]*\)\.olean$|\1|p' scripts/toolchain-pins.txt | wc -l | tr -d ' ')" -ge 4 ] \
+  || { echo "  FAIL the top modules of the pinned toolchain were not read from scripts/toolchain-pins.txt"; bad=1; }
 libs_new figures-libs-two-folders; compiled "$T/figures-libs-two-folders/pa/f5/lib/lean/Manual/Figures.olean" other; libs_take figures-libs-two-folders
 libs_refused figures-libs-two-folders "release-data: f5/lib/lean/Manual/Figures.olean: its module is in two folders of phase A's copies"
 libs_new figures-libs-sealed-link; libs_take figures-libs-sealed-link
@@ -375,7 +523,7 @@ libs_refused figures-libs-exists "release-data: $T/figures-libs-exists/libs exis
 
 libs_new libs-differs; printf cOre >"$T/libs-differs/pa/f1/lib/lean/Ideil/Core.olean"; libs_take libs-differs; out="$(libs_case libs-differs)"
 want "audit-libs: a file of phase A that the sealed build also made, with other bytes, is not used and is counted" 0 \
-  "figures: the folders for the audit: 9 compiled files, 58 bytes: 5 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (the manual and its packages; manifest $(shasum -a 256 "$T/libs-differs/a.manifest" | cut -d' ' -f1)); not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" "$out"
+  "figures: the folders for the audit: 9 compiled files, 58 bytes: 5 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (manifest $(shasum -a 256 "$T/libs-differs/a.manifest" | cut -d' ' -f1)): 4 of the manual and its packages, and 0 of modules under a root of the sealed build that the sealed build did not compile; not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" "$out"
 [ "$(cat "$T/libs-differs/libs/s1/lib/lean/Ideil/Core.olean")" = core ] || { echo "  FAIL libs-differs: the file is not the sealed build's"; bad=1; }
 libs_new libs-two-sealed; printf other >"$T/libs-two-sealed/sealed/src/proofs/.lake/build/lib/lean/Main.olean"
 (cd "$T/libs-two-sealed/sealed/src" && { echo "ideil-seal 1"; find .lake proofs -type f | LC_ALL=C sort | xargs shasum -a 256 | sed 's/^/file /'; } >../SEAL)
