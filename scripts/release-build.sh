@@ -298,8 +298,10 @@ pa_run() {
 # generator/.lake), so the steps build on what ROOT built (with --phase-a-only, manual/_out is left
 # out, so the manual's step builds the site itself). A site found built is not built again, so the
 # manual's checks then import the modules of the packages manual/lakefile.lean requires by path
-# from those packages' build folders as ROOT has them (.lake, proofs/.lake). Nothing of ROOT is
-# written, and phase A reads nothing of it.
+# from those packages' build folders as ROOT has them (.lake, proofs/.lake); the manual's step
+# builds those modules first (scripts/docs-build.sh, figure_statements). A build folder ROOT lacks
+# (or holds as a link) is named and not copied. Nothing of ROOT is written, and phase A reads
+# nothing of it.
 # (Bash 3.2 writes a here-document into the first of /var/tmp, /tmp and /usr/tmp it can write, and
 # else into its current folder; under phase A's profile that is the current folder, and the steps
 # change into their tree's top folder themselves, so that folder must be phase A's own.)
@@ -313,7 +315,9 @@ pa_bundle_tree() {
     && /usr/bin/env -i PATH=/usr/bin:/bin HOME="$w" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_NO_REPLACE_OBJECTS=1 /usr/bin/git -c core.hooksPath=/dev/null add -A) || return 1
   for d in "${built[@]}"; do
-    [ -d "$src/$d" ] && [ ! -L "$src/$d" ] || continue
+    if [ ! -d "$src/$d" ] || [ -L "$src/$d" ]; then
+      echo "   phase A's copy: $d: not built in $src (not a folder); the steps that read it build it"; continue
+    fi
     /bin/mkdir -p "$(/usr/bin/dirname "$w/$d")" && /bin/cp -c -R "$src/$d" "$w/$d" || return 1
   done
 }

@@ -16,8 +16,10 @@
 #    change touched what they contain), LEAN_NUM_THREADS=8. The test programs the gate's own steps
 #    run (GATE_PROGRAMS: `ideil-gui-test` for the stub units and the stub suite, `ideil-test` too
 #    for tmp-leak) are always built. With --no-build there is no build step, and the gate refuses to
-#    start (exit 2, the programs named) when Lake would build one of them again
-#    (`lake build --no-build <program>` fails): it never judges the tree by a program of another.
+#    start (exit 2, the programs named) when Lake would build one of those or of --targets again
+#    (`lake build --no-build <program>` fails). That asks Lake's trace, which compares the hashes of
+#    the program's inputs with those recorded at its build; it does not read the program file, so
+#    a file put in its place by other means is not seen.
 # 2. The change's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
 #    scratch home; a timing unit too), with the units that pin recorded values across themes
 #    (PINNED_UNITS) always added. Every time, also the whole stub suite (step stub-suite): its
@@ -115,7 +117,7 @@ TMP_LEAK_RUNS=("ideil-gui-test IDEIL_TEST_UNITS=NoUnitOfThisName" "ideil-gui-tes
   "ideil-test IDEIL_TEST_UNITS=NoUnitOfThisName")
 # the test programs the gate's own steps run (stub-units, stub-suite, tmp-leak: TMP_LEAK_RUNS), which the
 # build step builds whatever --targets names (with --no-build the gate refuses to start when Lake would build
-# one of them again)
+# one of them, or of --targets, again)
 GATE_PROGRAMS="ideil-gui-test ideil-test"
 
 names=(); results=(); logs=""; covered=""
@@ -130,7 +132,8 @@ gate_targets() {
 }
 
 # stale_programs <program>...: the programs that Lake would build again (`$lake build --no-build <program>`
-# fails: its own trace, by content), space-separated (empty: each is built from the checkout as it is)
+# fails: its trace, the hashes of the program's inputs against those recorded at its build; the program file
+# itself is not read), space-separated (empty: Lake would build none of them)
 stale_programs() {
   local p out=""
   for p in "$@"; do "$lake" build --no-build "$p" >/dev/null 2>&1 || out="$out $p"; done
@@ -445,11 +448,11 @@ export LEAN_NUM_THREADS=8
 lake="$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"
 targets="$(gate_targets "$targets")"
 if [ "$build" = 0 ]; then
-  # the gate's own steps never run a test program built from other sources than the checkout's
+  # no step runs a program of the build's list (GATE_PROGRAMS and --targets) whose inputs changed since Lake built it
   # shellcheck disable=SC2086
-  stale="$(stale_programs $GATE_PROGRAMS)"
+  stale="$(stale_programs $targets)"
   if [ -n "$stale" ]; then
-    echo "gate: --no-build, and Lake would build these test programs again: $stale; they are not built from this checkout as it is, and the gate runs them (lake build $stale, or run the gate without --no-build)" >&2
+    echo "gate: --no-build, and Lake would build these programs again: $stale; their inputs changed since they were built (lake build $stale, or run the gate without --no-build)" >&2
     exit 2
   fi
 fi

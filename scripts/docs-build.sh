@@ -272,14 +272,21 @@ figure_audit() {
   [ "$st" = 0 ] || echo "   (the audit's output: $out_file)"
   return "$st"
 }
-# figure_statements MODE: elaborates manual/tests/FigureStatements.lean (in manual/, with the
-# manual's build), which prints the hash of the statement of each theorem linked to a figure and of
+# figure_statements MODE: builds the modules manual/tests/FigureStatements.lean imports (in manual/;
+# a failed build fails the check), then elaborates the file, which prints the hash of the statement of each theorem linked to a figure and of
 # each pin of it. MODE `check` compares the lines with the tracked record
 # manual/figure-statements.txt and fails on a difference, naming how to write the record again;
 # MODE `write` writes the record. The comparison makes a change to a figure's drawing function, data
 # or a function of IDEiL that it uses a difference in a tracked file; it proves nothing.
 figure_statements() {
-  local rec=manual/figure-statements.txt new
+  local rec=manual/figure-statements.txt new imports
+  # the modules the file imports are built first: on a site found fresh nothing else builds them, and the
+  # proofs package they import may be older than its sources, or not built (a copy without proofs/.lake)
+  imports="$(sed -n 's/^import \([A-Za-z0-9_.]*\)$/\1/p' manual/tests/FigureStatements.lean | tr '\n' ' ' | sed 's/ $//')"
+  # shellcheck disable=SC2086
+  new="$(cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build $imports 2>&1)" ||
+    { echo "   FAIL: lake build of the modules manual/tests/FigureStatements.lean imports ($imports), in manual/:"
+      echo "$new" | grep -v '^✔' | tail -5 | sed 's/^/     /'; return 1; }
   new="$(cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" env lean tests/FigureStatements.lean 2>&1)" ||
     { echo "   FAIL: manual/tests/FigureStatements.lean:"; echo "$new" | tail -5 | sed 's/^/     /'; return 1; }
   if ! printf '%s\n' "$new" | grep -q '^figure ' || printf '%s\n' "$new" | grep -qvE '^(figure|theorem|pin) [^ ]+( [0-9]+)?$'; then
@@ -517,8 +524,6 @@ PY
 }
 if [ "$writestatements" = 1 ]; then
   echo "== the record of the figures' statements (manual/figure-statements.txt)"
-  (cd manual && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build Manual.Figures.Proofs Manual.Figures.Arch Manual.Figures.Shots) >/dev/null 2>&1 ||
-    { echo "docs-build: FAIL (lake build of the figures' modules in manual/)"; exit 1; }
   figure_statements write; exit $?
 fi
 fp="$(fingerprint)"
