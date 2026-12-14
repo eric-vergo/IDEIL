@@ -26,8 +26,10 @@ a project copy, against the server its route starts (lean-beam on 4.36 and newer
 3. goals at a position: `goalsAt` at `--goal L:C` (zero-based line, column) shows `--want TEXT`,
    and on Beam `goalsStructuredAt` too (Beam's `$/lean/goalsPrev`);
 4. a killed file worker: every `lean --worker` of the server is killed; the next goal request
-   ends at its deadline (`--goal-ms`, plus a second for the round trip), and the document is
-   re-sent, so the file is checked again and the goal comes back;
+   answers without a goal (the server answers the document's requests with the worker's crash, at
+   once on every toolchain measured), at the latest at its deadline (`--goal-ms`, plus a second for
+   the round trip), and the document is re-sent, so the file is checked again and the goal comes
+   back;
 5. restart after a kill: the server is killed; its exit is reported, `restart` starts a new
    one (another pid), the diagnostics and the goal come back;
 6. shutdown: the server is gone.
@@ -163,7 +165,8 @@ def run (args : List String) : IO UInt32 := do
     check s!"{tag} structured goals (Beam goalsPrev)"
       (sg?.any fun sg => sg.goals.any fun g => (g.type.splitOn o.want).length > 1 ||
         g.hyps.any fun h => (h.type.splitOn o.want).length > 1) s!"{repr sg?}"
-  -- 4. a killed file worker: the request ends at its deadline, the document is re-sent
+  -- 4. a killed file worker: the request answers without a goal, within its deadline; the
+  -- document is re-sent
   let some pid := pidOf (← eng.status).label
     | check s!"{tag} server pid" false (← eng.status).label; return 1
   let ws := (← workersOf pid).getD #[]
@@ -174,8 +177,9 @@ def run (args : List String) : IO UInt32 := do
   let (hung?, waited) ← LeanTests.Support.timeOf goalText
   LeanTests.Support.say
     note!"killed workers {ws}: the goal request answered {hung?} after {waited.msText} ms"
+  check s!"{tag} a request to a killed worker answers without a goal" hung?.isNone s!"{hung?}"
   LeanTests.Support.loadBoundTime (fun n ok d => check n ok d)
-    s!"{tag} a request to a killed worker ends at its deadline"
+    s!"{tag} a request to a killed worker answers within its deadline"
     waited (LeanTests.Support.Span.ofMs (2 * o.goalMs + 1500)) s!"{hung?}"
   let idle2 ← eng.waitIdle o.idleMs
   let g2? ← goalText

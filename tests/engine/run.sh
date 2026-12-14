@@ -817,8 +817,8 @@ fi
 fi  # oldtc
 # The external engine's LSP client against real servers (LeanTests/ExternalProbe.lean): lean-beam on
 # the 4.36 fixture, plain `lean --server` on the 4.34.1 fixture and on 4.8.0. Each run: the route,
-# diagnostics, goals at a position, a killed file worker (the request ends at its deadline, the
-# document is re-sent and checked again), the server killed and restarted, shutdown. A fixture whose
+# diagnostics, goals at a position, a killed file worker (the request answers without a goal within
+# its deadline, the document is re-sent and checked again), the server killed and restarted, shutdown. A fixture whose
 # toolchain is not installed is skipped with its name.
 # suite_rows <name> <file>: count the probe's PASS / FAIL lines; print the failures.
 suite_rows() {
