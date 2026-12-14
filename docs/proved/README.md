@@ -34,6 +34,15 @@ bundled generator, the project's fork of verso-blueprint at the revision `genera
 the VersoBlueprint its project pins, and IDEiL shows a frame line when it cannot tell from the site's own record
 that the two-checker replay made it.
 
+IDEiL's own code carries theorems too: the Lake package `proofs/`, listed in the manual's chapter "Proved
+Properties". There "proved" means only that `bash scripts/proofs-check.sh` passes on the commit in question
+(the top-level `README.md` gives the counts), and each theorem's docstring says where it stops. Two groups are
+about what a user is shown or keeps: the ticks (`MARKS.md`, "What is proved of the ticks") and the quit rule
+(`proofs/IdeilProofs/UI/QuitRule.lean`, `named_or_kept`: when a quit's check asks about no item, each unsaved
+item was named by a dialog that the user answered, or has a current recovery copy that the quit keeps). That a
+copy is truly current on the disk is what the shell's check of the copy says, which is tested, not proved
+(`docs/design/recovery-and-hot-exit.md`, "What is tested and what is proved").
+
 ## What you are asked to do
 
 1. Read `VOCABULARY.md` (what each kind of check claims, trusts, and how it can be wrong).

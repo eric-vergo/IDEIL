@@ -217,6 +217,24 @@ Thus the close button and a quit from the system wait on a dialog only when an u
 current copy. A quit through the {menu}[Discard] of the dialog removes the copies of what the
 dialog named, and keeps the others.
 
+These theorems are about the decision of steps 3 and 4 ({ref "proved-properties"}[Proved
+Properties]):
+
+* `IdeilProofs.UI.QuitRule.named_or_kept`: when `mustName` gives no item, each unsaved item is
+  named by the record and the quit removes its copy, or its copy is current and the quit keeps it.
+* `IdeilProofs.UI.QuitRule.mem_removes`, `mem_keeps` and `not_mem_keeps_of_mem_removes`: the quit
+  removes the copies of exactly the items that the record names, and keeps the copies of exactly
+  the other items. No item is in both groups.
+* `IdeilProofs.UI.QuitRule.quitNamedNow_has` and `uncopiedQuit_has`: the record of a dialog names
+  exactly the items that the dialog lists, and the record before it.
+* `IdeilProofs.UI.QuitRule.listed_perm` and `listed_input_first`: a dialog lists each item one
+  time, and the input of the Scratchpad first.
+* `IdeilProofs.UI.QuitRule.composingEntries_mustName`: a composition of the input method that is
+  not in its tab makes the quit name that tab.
+
+The theorems stop at the shell. The tests examine that the entries tell what each copy holds, that
+the shell removes and keeps the copies that the functions name, and that a dialog shows its list.
+
 A quit dialog names each item by a label
 ({name Ideil.UI.QuitRule.labels}`QuitRule.labels`), in the visible form of its name
 ({name}`Ideil.Core.Invisible.visibleName`). The dialog marks the lines of its list
