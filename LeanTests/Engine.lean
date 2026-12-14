@@ -1010,13 +1010,14 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   let st0 ← eng.status
   let some pid0 := pidOf st0.label
     | check r "scratch runaway: the worker's pid in the label" false st0.label; eng.shutdown; return
-  let t0 ← IO.monoMsNow
-  let ds ← eng.evalScratch
+  let (ds, dt) ← LeanTests.Support.timeOf <| eng.evalScratch
     "#eval Id.run do\n  let mut i := 0\n  while i < 10 ^ 18 do\n    i := i + 1\n  pure i"
-  let dt := (← IO.monoMsNow) - t0
-  check r "the runaway is answered with the restarted wording within the call's bound"
-    (ds.any (·.message == scratchTimeoutRestartedMsg (2 * gt)) && ds.all isScratchTimeout &&
-      dt < 4 * gt + 4000) s!"{repr ds} in {dt} ms"
+  check r "the runaway is answered with the restarted wording"
+    (ds.any (·.message == scratchTimeoutRestartedMsg (2 * gt)) && ds.all isScratchTimeout)
+    s!"{repr ds}"
+  LeanTests.Support.loadBoundTime (fun n ok d => check r n ok d)
+    "the runaway is answered with the restarted wording within the call's bound" dt
+    (LeanTests.Support.Span.ofMs (4 * gt + 4000)) (strict := true)
   let st1 ← eng.status
   check r "a new worker (pid changed), the note says so"
     (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? ==
@@ -1071,12 +1072,13 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let some pid0 := pidOf st0.label
     | check r "scratch memory cap: the worker's pid in the label" false st0.label
       eng.shutdown; return
-  let t0 ← IO.monoMsNow
   -- a list of 10^9 boxed naturals: gigabytes if it ran to the end
-  let ds ← eng.evalScratch "#eval (List.range 1000000000).length"
-  let dt := (← IO.monoMsNow) - t0
-  check r "the runaway is stopped by the memory cap, long before the 10 s budget"
-    (ds.any isScratchRssRestart && dt < 2 * gt) s!"{repr ds} in {dt} ms"
+  let (ds, dt) ← LeanTests.Support.timeOf <|
+    eng.evalScratch "#eval (List.range 1000000000).length"
+  check r "the runaway is stopped by the memory cap" (ds.any isScratchRssRestart) s!"{repr ds}"
+  LeanTests.Support.loadBoundTime (fun n ok d => check r n ok d)
+    "the runaway is stopped by the memory cap, long before the 10 s budget" dt
+    (LeanTests.Support.Span.ofMs (2 * gt)) (strict := true)
   check r "the row names the cap"
     (ds.any fun d => (d.message.splitOn "exceeded 64 MB of growth (RSS ").length > 1) s!"{repr ds}"
   let st1 ← eng.status

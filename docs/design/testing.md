@@ -520,9 +520,8 @@ the kinds of oracle. The design choices:
   `Std.Async.Sleep.mk` and `wait`, a wait of the product that gives back a `Bool`, an `Option` or a
   structure (`Rt.IO.runUngated`, `Embedded.waitIdle`, `AutoBlueprint.waitFor`), the GUI's frame loop
   and a file's identity (`Rt.IO.Stat.fileId`, which holds its modification time) are sources: a test
-  declaration that refers to one has a row (398 rows; a row of this kind says which code it reaches
-  the clock or the timer through).
-  one. The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
+  declaration that refers to one has a row (305 of the 418 rows say which code their declaration
+  reaches a clock or a timer through). The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
   libuv's modules), so a renamed runtime function fails it. Its plants, each compiled into a module of
   its own in a scratch folder, never part of the suite (`LeanTests/Reach/ClockPlants.lean`): a private
   constant of the support module named by its mangled name in an `elab`; an `unsafe` def and an
@@ -588,21 +587,30 @@ the kinds of oracle. The design choices:
   computed at start, 0.17 s with every such value a function (what is left, about 0.03 s, is spread over the
   modules); `SharedSettingsFolder.run`, alone, 482 s with the first and 4.7 s with the second; `ideil-test`
   0.07 s in both. A bound inside a Lean timing unit was rejected: the unit cannot see its own program's start.
-- **Wall bounds outside the discipline** (19 rows of `scripts/clock-allow.txt`, each marked so): an
-  elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
-  unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
-  machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
-  `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
-  `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `SpawnHygiene.run`, `TexMacrosTest.pureChecks`,
-  `WebJumpTrust.stepUntil`, `WorkerPreamble.run`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
-  `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
-  `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
-  behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
+- **Every bound on a measured time is in the discipline**: no row of `scripts/clock-allow.txt` holds
+  one. A test that is not a timing unit and bounds a latency measures it through the support module
+  (`timeOf`, `Stamp.now` and `Stamp.elapsed`; `timedPure` for CPU time) and judges it with
+  `loadBoundTime` (a ceiling, not comparable above the load limit) or `floorCheck` (the floor of a
+  wait, an ordinary check), and the state it waits for is a check of its own: the engine client's
+  timeouts, exit waits and stops (`EngineClient`), a lookup under a permit
+  (`LookupPermit.sleepUnder`), the control files and `find?` before trust (`ProjectToolchain`), the
+  worker that the server reports stopped and the deaf server (`WorkerStop`), Back and the respawn in
+  the document pool (`DocumentPool.bridge`, `ExternalProbe.runPool`), the request to a killed file
+  worker (`ExternalProbe.run`), the scratchpad's runaways (`Engine.scratchRunawayTests`,
+  `scratchRssCapTests`), a stream's first batch (`SearchScaleTests.drainChecks`), the generator's
+  Cancel (`SiteGenerator.runs`), the end of a process group (`SpawnHygiene.run`), the worker's
+  preamble (`WorkerPreamble.run`), an exploding TeX macro (`TexMacrosTest.pureChecks`, on CPU
+  time) and the fuzz program's extreme inputs (`Fuzz.Extreme.run`, on CPU time, so a loaded machine
+  makes a slow case not comparable instead of failed). A time printed for a reader is measured the
+  same way and shown as a `SpanText` (`PixelHitPath.perCall`, `PointLayout.timing`,
+  `UndoSteps.undoRedoUs`). A wait for a state goes through `waitUntil` (`WebJumpTrust.stepUntil`),
+  or keeps a row as a deadline that decides no check (`FuzzMain.main`: the budget of `--long`). The
+  bounds that guarded visible behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
   its deadline, the poll's timeout and the pty's write) go through `loadBoundTime` and `floorCheck`
   (`GoalsSlowTail`, `Engine.embeddedScratchGuardTests`, `OtherToolchains.misbehaving` and
   `crashProbe`, `SettingsFiles.reader`, `CodeSiteUi.lock`, `ServeHardening`, `JsonNesting.quick`,
   `PtyT.run`), each with its state checked on its own.
-- **Time limits on a probe or a wait** (24 rows of `scripts/clock-allow.txt`, each starting "sets a time
+- **Time limits on a probe or a wait** (27 rows of `scripts/clock-allow.txt`, each starting "sets a time
   limit of"): a declaration that gives a process it starts, or a wait of the product's, a time limit of
   its own. A busy machine can hit such a limit; each is written so that the limit fails the check and
   never gives the value that makes it pass: a probe that did not answer is a value of its own that no
@@ -618,11 +626,15 @@ the kinds of oracle. The design choices:
   `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
   `SpawnHygiene.groupPids` and `psField` (`ps`), `WorkerStop.treeRss` (`ps`),
   `ProjectToolchain.childSees` (`env`) and `sh`, `ToolchainSources.run` (`ln -s`),
-  `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`). The waits for an engine or its
+  `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`), `ExternalProbe.run` (`kill`,
+  whose outcome it discards: the check after it reads the processes). The waits for an engine or its
   log: `Engine.sorryActionTests`, `goalWidthTests` and `embeddedScratchGuardTests`,
   `EngineClient.externalTests` and `supervisedTests`, `ExternalEngine.wire`, `HeaderDiags.run`,
   `LakeServerSetup.diagsOf` and `plugins`, `OtherToolchains.crashProbe` and `misbehaving`,
-  `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`.
+  `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`. Other waits: `LookupPermit.sleepUnder`
+  (a `sleep` under a permit: a check that wants another ending fails on a timeout, and the one that
+  wants the timeout reads it as its own value), `SearchScaleTests.drainChecks` (the first batch's
+  wait of 20 s: the check's bound of 10 s tells the drains from that limit).
 - **Whether a process exists**: the tests ask it through the product's one probe,
   `Ideil.Rt.IO.probeProcess` and `processExists` (`kill(pid, 0)` through `Rt.IO.sysKill`, no process
   started, so no time limit): only "no such process" reads as gone, a refusal for permission reads

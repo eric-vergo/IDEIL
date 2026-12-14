@@ -20,6 +20,7 @@ import Ideil.Core.PathFill
 import Ideil.UI.View
 import Ideil.UI.Update
 import LeanTests.Fuzz.Harness
+import LeanTests.Support.Timing
 import Ideil.UI.Panel
 import Ideil.UI.Search
 
@@ -279,32 +280,41 @@ private def cases : List Case := longCases ++ [
     run := fun _ =>
       (Project.ThemeImport.ofTexts (rep "// x\n/* y */" 80000 ++ "{} /*")).toOption.isSome.toNat }]
 
-/-- Run every case; the number that failed (each printed as `FAIL: extreme …`). -/
+/-- Run every case; the number that failed (each printed as `FAIL: extreme …`). A case's time is
+its CPU time where `ps` reads it (else its wall time), measured and compared through the support
+module (`LeanTests.Support.timedPure`, `loadBoundTime`): above the load limit a bound that fails is
+reported not comparable, so a busy machine does not fail a case that a scan gone quadratic
+would. -/
 def run : IO Nat := do
-  let mut failed := 0
+  let failed ← IO.mkRef 0
   for c in cases do
     let buf ← IO.mkRef ({} : IO.FS.Stream.Buffer)
     let old ← IO.setStderr (IO.FS.Stream.ofBuffer buf)
-    let t0 ← IO.monoMsNow
-    let n ← IO.lazyPure c.run
-    let ms := (← IO.monoMsNow) - t0
+    let (n, cpu, wall) ← LeanTests.Support.timedPure c.run
     let _ ← IO.setStderr old
     let err := (← buf.get).data
     if err.size > 0 then
-      failed := failed + 1
+      failed.modify (· + 1)
       IO.println s!"FAIL: extreme {c.name}: panic: {(text (err.extract 0 300)).trimAscii}"
-    else if ms > c.limitMs then
+      continue
+    -- the bound's report: a known open defect over its limit is printed and not counted
+    let over ← IO.mkRef false
+    let report (name : String) (ok : Bool) (detail : String) : IO Unit := do
+      if ok then return
+      over.set true
       match c.knownOpen with
-      | some bug =>
-        IO.println s!"extreme {c.name}: {ms} ms (limit {c.limitMs} ms; known open: {bug})"
+      | some bug => IO.println s!"extreme {name}: {detail} (known open: {bug})"
       | none =>
-        failed := failed + 1
-        IO.println s!"FAIL: extreme {c.name}: {ms} ms (limit {c.limitMs} ms)"
-    else
-      let note := match c.knownOpen with
+        failed.modify (· + 1)
+        IO.println s!"FAIL: extreme {name}: {detail}"
+    LeanTests.Support.loadBoundTime report c.name cpu (LeanTests.Support.Span.ofMs c.limitMs)
+      note!"wall time {wall.msText} ms"
+    unless ← over.get do
+      let more := match c.knownOpen with
         | some bug => s!"; {bug} passes now: remove its known-open mark"
         | none => ""
-      IO.println s!"extreme {c.name}: {ms} ms ({n}){note}"
-  return failed
+      LeanTests.Support.say
+        note!"extreme {c.name}: {cpu.msText} ms of CPU time, {wall.msText} ms ({n}){more}"
+  failed.get
 
 end LeanTests.Fuzz.Extreme

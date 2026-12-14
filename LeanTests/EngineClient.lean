@@ -139,11 +139,13 @@ def running (pid : Nat) : IO Bool := do
   let o ← IO.Process.output { cmd := "ps", args := #["-o", "pid=", "-p", toString pid] }
   return o.exitCode == 0 && !o.stdout.trimAscii.isEmpty
 
-/-- Milliseconds `act` took, with its result. -/
-def timed {α : Type} (act : IO α) : IO (α × Nat) := do
-  let t0 ← IO.monoMsNow
-  let a ← act
-  return (a, (← IO.monoMsNow) - t0)
+/-- `act`'s result and its wall time, as a measured time (`LeanTests.Support.timeOf`): it is
+compared only through the support module, a floor (`floorCheck`: load only lengthens a wait) or a
+ceiling that is not judged on a loaded machine (`loadBoundTime`). -/
+def timed {α : Type} (act : IO α) : IO (α × LeanTests.Support.Span) := timeOf act
+
+/-- `n` milliseconds, as the limit of a measured time (`floorCheck`, `loadBoundTime`). -/
+def msBound (n : Nat) : LeanTests.Support.Span := LeanTests.Support.Span.ofMs n
 
 /-! ## The core, against an in-process fake peer -/
 
@@ -308,7 +310,8 @@ private def requestTests (check : Check) : IO Unit := do
   let (r, ms) ← timed (cl.await id p 60 (timedOut.set true))
   cl.resolve id (.ok 1)
   check "engine client: a request times out, is forgotten and runs onTimeout"
-    (r.isNone && ms ≥ 55 && (← timedOut.get) && !(← cl.inFlight)) s!"{ms} ms"
+    (r.isNone && (← timedOut.get) && !(← cl.inFlight)) ""
+  floorCheck check "engine client: a request that times out waits its timeout" ms (msBound 55)
   let late ← waitTimeout p.result? 50
   check "engine client: an answer after the timeout is ignored"
     (!(late matches some (some (.ok _)))) ""
@@ -367,15 +370,20 @@ private def lifetimeTests (check : Check) : IO Unit := do
   let (_, ms) ← timed <| cl.endOfOutput link2 (pure true) 80 (fun code tail =>
     report.set (some (Client.exitReport "fake" code tail))) "fake exited"
   check "engine client: the exit code is waited for at most the deadline"
-    ((← report.get) == some "fake exited: boom" && ms ≥ 75 && ms < 1000) s!"{ms} ms"
+    ((← report.get) == some "fake exited: boom") s!"{← report.get}"
+  floorCheck check "engine client: the exit code is waited for until the deadline" ms
+    (msBound 75)
+  loadBoundTime check "engine client: the wait for the exit code ends at the deadline" ms
+    (msBound 1000) (strict := true)
   -- with the stderr wait: until stderr ended too
   let link3 ← Client.Link.new 3
   link3.exitCode.set (some 0)
   Client.background do IO.sleep 60; link3.stderrDone.set true
   let (_, ms) ← timed <| cl.endOfOutput link3 (pure true) 2000 (fun _ _ => pure ()) "x"
     (stderr := true)
-  check "engine client: the end of stderr is waited for when asked" (ms ≥ 55 && ms < 1500)
-    s!"{ms} ms"
+  floorCheck check "engine client: the end of stderr is waited for when asked" ms (msBound 55)
+  loadBoundTime check "engine client: the wait for the end of stderr ends when stderr ends" ms
+    (msBound 1500) (strict := true)
   -- a replaced child's output ends silently
   report.set none
   let (_, p) ← cl.request (fun n => n) fun _ => pure ()
@@ -392,13 +400,16 @@ private def lifetimeTests (check : Check) : IO Unit := do
     (do ev "orderly"; Client.background (do IO.sleep 30; link5.exitCode.set (some 0)))
     (ev "detach") (ev "kill")
   check "engine client: stop: orderly shutdown, detach, the exit, then the kill"
-    ((← events.get) == #["orderly", "detach", "kill"] && ms < 1000) s!"{← events.get} {ms} ms"
+    ((← events.get) == #["orderly", "detach", "kill"]) s!"{← events.get}"
+  loadBoundTime check "engine client: stop: a child that exits ends the stop at once" ms
+    (msBound 1000) (strict := true)
   events.set #[]
   let link6 ← Client.Link.new 6
   let (_, ms) ← timed <| Client.stop (some link6) (ev "orderly") (ev "detach") (ev "kill")
     (exitMs := 100)
   check "engine client: stop: a child that does not exit is killed after the exit wait"
-    ((← events.get) == #["orderly", "detach", "kill"] && ms ≥ 95) s!"{ms} ms"
+    ((← events.get) == #["orderly", "detach", "kill"]) s!"{← events.get}"
+  floorCheck check "engine client: stop: the kill comes after the exit wait" ms (msBound 95)
   events.set #[]
   link6.alive.set false
   Client.stop (some link6) (ev "orderly") (ev "detach") (ev "kill")
@@ -439,8 +450,11 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
     (st.label.startsWith "lean --server (pid " && (pidOf st.label).isSome) st.label
   let (g, ms) ← timed (eng.goalsAt ⟨0, 0⟩)
   -- the timeout re-sends the document (a killed file worker leaves the server silent)
-  check "engine client: external goal request times out after the goal timeout"
-    (g.isNone && ms ≥ 280 && ms < 3000) s!"{ms} ms"
+  check "engine client: external goal request times out after the goal timeout" g.isNone ""
+  floorCheck check "engine client: external goal request waits the goal timeout" ms
+    (msBound 280)
+  loadBoundTime check "engine client: external goal request ends at the goal timeout" ms
+    (msBound 3000) (strict := true)
   let (_, ms) ← timed eng.shutdown
   let _ ← waitFor 2000 (return (← logLines log).contains "bye")
   let lines ← logLines log
@@ -449,7 +463,8 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
       "textDocument/waitForDiagnostics 1", "response r1 null", "$/lean/plainGoal \
             2", "$/cancelRequest", "textDocument/didChange",
       "shutdown 3", "exit", "bye"]) s!"{lines}"
-  check "engine client: external orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
+  loadBoundTime check "engine client: external orderly shutdown needs no kill" ms
+    (msBound 1500) (strict := true)
   -- a server that ignores `exit`: killed once the exit wait is over
   let log2 := dir / "lsp-second.log"
   let eng2 ← External.create (LeanTests.Support.permit .engine)
@@ -461,8 +476,11 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
     | some pid => waitFor 2000 (return !(← running pid))
     | none => pure false
   check "engine client: external shutdown kills a server that does not exit, after the wait"
-    (ms ≥ 1900 && ms < 6000 && gone && (← logLines log2).getLast? == some "exit")
-    s!"{ms} ms gone={gone} {← logLines log2}"
+    (gone && (← logLines log2).getLast? == some "exit") s!"gone={gone} {← logLines log2}"
+  floorCheck check "engine client: external shutdown waits for the exit before the kill" ms
+    (msBound 1900)
+  loadBoundTime check "engine client: external shutdown ends after the exit wait" ms
+    (msBound 6000) (strict := true)
   -- a server that dies at once
   let dead ← writeSh dir "dead-lean" "echo boom >&2\nsleep 0.2\nexit 3"
   let eng3 ← External.create (LeanTests.Support.permit .engine)
@@ -473,8 +491,9 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
      !st.busy) s!"{st.lastError}"
   eng3.openDoc doc "theorem t : True := trivial\n"
   let (g, ms) ← timed (eng3.goalsAt ⟨0, 0⟩)
-  check "engine client: external request to a dead server answers at once"
-    (g.isNone && ms < 280) s!"{ms} ms"
+  check "engine client: external request to a dead server answers" g.isNone ""
+  loadBoundTime check "engine client: external request to a dead server answers at once" ms
+    (msBound 280) (strict := true)
   eng3.shutdown
 
 /-! ## Supervised (the worker) -/
@@ -492,14 +511,18 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
     (st.label.startsWith "supervised (pid " && (pidOf st.label).isSome) st.label
   let (g, ms) ← timed (eng.goalsAt ⟨0, 0⟩)
   -- the query timeout: two goal timeouts and the round trip
-  check "engine client: supervised goal request times out after the query timeout"
-    (g.isNone && ms ≥ 2500 && ms < 6000) s!"{ms} ms"
+  check "engine client: supervised goal request times out after the query timeout" g.isNone ""
+  floorCheck check "engine client: supervised goal request waits the query timeout" ms
+    (msBound 2500)
+  loadBoundTime check "engine client: supervised goal request ends at the query timeout" ms
+    (msBound 6000) (strict := true)
   let (_, ms) ← timed eng.shutdown
   let _ ← waitFor 2000 (return (← logLines log).contains "bye")
   let lines ← logLines log
   check "engine client: supervised requests, ids and their order (no cancel)"
     (lines == ["openDoc 1", "waitIdle 2", "goalsAt 3", "shutdown 4", "bye"]) s!"{lines}"
-  check "engine client: supervised orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
+  loadBoundTime check "engine client: supervised orderly shutdown needs no kill" ms
+    (msBound 1500) (strict := true)
   -- a worker that answers `shutdown` but does not exit: killed after the wait
   let log2 := dir / "worker2.log"
   let eng2 ← Supervised.create fake #[log2.toString, "noexit"] 300
@@ -510,7 +533,11 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
     | some pid => waitFor 2000 (return !(← running pid))
     | none => pure false
   check "engine client: supervised shutdown kills a worker that does not exit, after the wait"
-    (ms ≥ 1900 && ms < 6000 && gone) s!"{ms} ms gone={gone} {← logLines log2}"
+    gone s!"gone={gone} {← logLines log2}"
+  floorCheck check "engine client: supervised shutdown waits for the exit before the kill" ms
+    (msBound 1900)
+  loadBoundTime check "engine client: supervised shutdown ends after the exit wait" ms
+    (msBound 6000) (strict := true)
   -- a worker that dies at once
   let dead ← writeSh dir "dead-worker" "echo boom >&2\nexit 3"
   let eng3 ← Supervised.create dead #[] 300
@@ -521,8 +548,9 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
     (st.lastError == some "worker exited (exit code 3): boom" && !st.busy &&
      st.progressLine.isNone) s!"{st.lastError}"
   let (g, ms) ← timed (eng3.goalsAt ⟨0, 0⟩)
-  check "engine client: supervised request to a dead worker answers at once"
-    (g.isNone && ms < 500) s!"{ms} ms"
+  check "engine client: supervised request to a dead worker answers" g.isNone ""
+  loadBoundTime check "engine client: supervised request to a dead worker answers at once" ms
+    (msBound 500) (strict := true)
   eng3.shutdown
   -- a worker that reports a stack overflow: the report replaces the backtrace
   let ovf ← writeSh dir "ovf-worker"

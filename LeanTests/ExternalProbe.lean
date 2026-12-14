@@ -171,12 +171,12 @@ def run (args : List String) : IO UInt32 := do
   for w in ws do
     discard <| Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-9", toString w] } (some 2000)
   discard <| waitFor 3000 (return !(← ws.anyM fun w => return (← running w) != some false))
-  let t0 ← IO.monoMsNow
-  let hung? ← goalText
-  let ms := (← IO.monoMsNow) - t0
-  IO.println s!"killed workers {ws}: the goal request answered {hung?} after {ms} ms"
-  let inTime := ms ≤ 2 * o.goalMs + 1500
-  check s!"{tag} a request to a killed worker ends at its deadline" inTime s!"{ms} ms {hung?}"
+  let (hung?, waited) ← LeanTests.Support.timeOf goalText
+  LeanTests.Support.say
+    note!"killed workers {ws}: the goal request answered {hung?} after {waited.msText} ms"
+  LeanTests.Support.loadBoundTime (fun n ok d => check n ok d)
+    s!"{tag} a request to a killed worker ends at its deadline"
+    waited (LeanTests.Support.Span.ofMs (2 * o.goalMs + 1500)) s!"{hung?}"
   let idle2 ← eng.waitIdle o.idleMs
   let g2? ← goalText
   let back := idle2 && g2?.any fun g => (g.splitOn o.want).length > 1
@@ -276,13 +276,15 @@ def runPool (args : List String) : IO UInt32 := do
       (okB && pidB == pidA && keys == #[s!"project:{dir}"]) s!"{labB} {pidA} {pidB} {keys}"
     let w2 ← workersOf (pidA.getD 0)
     check "pool: the server keeps a worker per open file" (w2.map (·.size) == some 2) s!"{w2}"
-    let t0 ← IO.monoMsNow
-    hk.onDocSwitched sA
-    let (back, labBack, dBack) ← pollDoc hk sA "external idle" 1 10000
-    let backMs := (← IO.monoMsNow) - t0
+    let ((back, labBack, dBack), backTime) ← LeanTests.Support.timeOf do
+      hk.onDocSwitched sA
+      pollDoc hk sA "external idle" 1 10000
     check "pool: Back shows the first file's diagnostics again, without elaborating it"
-      (back && backMs ≤ 1500 && !labBack.any hasProgressTag && !dBack.contains 0 &&
-        (← serverPid) == pidA) s!"{backMs} ms {labBack} {dBack}"
+      (back && !labBack.any hasProgressTag && !dBack.contains 0 && (← serverPid) == pidA)
+      s!"{labBack} {dBack}"
+    LeanTests.Support.loadBoundTime (fun n ok d => check n ok d)
+      "pool: Back shows the first file's diagnostics again within 1.5 s" backTime
+      (LeanTests.Support.Span.ofMs 1500)
     -- the second tab closes: its document is closed on the server, the server is kept
     let sOne : State := { sA with docs := #[da], active := 0 }
     let closed ← waitFor 10000 do

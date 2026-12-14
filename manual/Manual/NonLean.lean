@@ -1987,9 +1987,10 @@ file := "Build-bundle-and-gate-scripts"
 
   The declarations of LeanTests that read a clock or sleep outside the support module of the timing
   units, each with its reason (a deadline that ends a wait, a time printed for a reader, the
-  present time handed to the shell's loop, a wall-time bound left to move under the timing
-  discipline, the poll step of a wait, a pause before a file's next write, a stand-in that answers
-  late).
+  present time handed to the shell's loop, a time limit that a test sets on a probe or a wait, code
+  of IDEiL that the declaration calls and that reaches a clock, the poll step of a wait, a pause
+  before a file's next write, a stand-in that answers late). No row holds a bound on a measured
+  time: such a bound goes through the timing discipline.
 
   Why not Lean: A list that the clock rule on the built environment (`lake exe ideil-reach clocks`)
   and `scripts/retry_rule.py` read.

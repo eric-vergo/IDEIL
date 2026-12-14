@@ -46,11 +46,9 @@ def sh (cmd : String) (args : Array String) : IO Unit := do
     | throw (IO.userError s!"{cmd} {args}: the command did not answer within 10 s")
   pure ()
 
-/-- `act`'s result and how long it took, in milliseconds. -/
-def timed {α : Type} (act : IO α) : IO (α × Nat) := do
-  let t0 ← IO.monoMsNow
-  let a ← act
-  return (a, (← IO.monoMsNow) - t0)
+/-- `act`'s result and its wall time, as a measured time (`timeOf`), compared only through the
+support module (`loadBoundTime`: not judged on a loaded machine). -/
+def timed {α : Type} (act : IO α) : IO (α × Span) := timeOf act
 
 /-- A file of `size` bytes at `p` that occupies no disk space (one byte at the end). -/
 def sparse (p : System.FilePath) (size : Nat) : IO Unit := do
@@ -90,8 +88,9 @@ def reader (check : Check) : IO Unit := do
       let p := dir / s!"c{what.length}"
       make p
       let (r, ms) ← timed (Ideil.Rt.IO.readControl p)
-      check s!"control file: {what} is refused at once ({ms} ms)"
-        (caseOf r == "refused" && ms < 1000) (caseOf r)
+      check s!"control file: {what} is refused" (caseOf r == "refused") (caseOf r)
+      loadBoundTime check s!"control file: {what} is refused at once" ms (Span.ofMs 1000)
+        (strict := true)
     let big := dir / "big"
     sparse big 100000
     let (rt, _) ← timed (Ideil.Rt.IO.readControl big 4096 (truncate := true))
@@ -130,9 +129,11 @@ def findCrafted (check : Check) : IO Unit := do
       let ws := ws?.getD default
       let problem ← ws.toolchainProblem?
       let lake ← try discard <| lakeFor ws; pure "ran" catch e => pure s!"{e}"
-      check s!"find?: {what} as the project's lean-toolchain answers at once ({ms} ms)"
-        (ws?.isSome && ms < 1000 && ws.toolchain?.isNone &&
+      check s!"find?: {what} as the project's lean-toolchain answers"
+        (ws?.isSome && ws.toolchain?.isNone &&
          (match ws.origin with | .unreadable _ => true | _ => false)) s!"{repr ws.origin}"
+      loadBoundTime check s!"find?: {what} as the project's lean-toolchain answers at once" ms
+        (Span.ofMs 1000) (strict := true)
       check s!"find?: {what} as the project's lean-toolchain: no Lake, the external engine \
           outside the project"
         (problem.isSome && lake != "ran" && (← route ws).name == "missing" &&
@@ -143,18 +144,22 @@ def findCrafted (check : Check) : IO Unit := do
       make (up / "lean-toolchain")
       let (wu?, mu) ← timed (find? (up / "p"))
       let wu := wu?.getD default
-      check s!"find?: {what} as the lean-toolchain above answers at once ({mu} ms)"
-        (wu?.isSome && mu < 1000 && wu.toolchain?.isNone &&
+      check s!"find?: {what} as the lean-toolchain above answers"
+        (wu?.isSome && wu.toolchain?.isNone &&
          (match wu.origin with | .unresolved why => has why "is not read" | _ => false))
         s!"{repr wu.origin}"
+      loadBoundTime check s!"find?: {what} as the lean-toolchain above answers at once" mu
+        (Span.ofMs 1000) (strict := true)
       -- the lakefile
       let lf := dir / s!"lf{i}"
       project lf (lakefile := false)
       make (lf / "lakefile.toml")
       IO.FS.writeFile (lf / "lean-toolchain") s!"{ideilToolchain}\n"
       let (wl?, ml) ← timed (find? lf)
-      check s!"find?: {what} as the lakefile answers at once ({ml} ms)"
-        (ml < 1000 && wl?.any (·.name == s!"lf{i}")) s!"{repr wl?}"
+      check s!"find?: {what} as the lakefile answers" (wl?.any (·.name == s!"lf{i}"))
+        s!"{repr wl?}"
+      loadBoundTime check s!"find?: {what} as the lakefile answers at once" ml (Span.ofMs 1000)
+        (strict := true)
     -- the trust check's root alone: no toolchain is looked up
     let (wr?, _) ← timed (engineWorkspace? (dir / "own0") (toolchain := false))
     let wr := wr?.getD default

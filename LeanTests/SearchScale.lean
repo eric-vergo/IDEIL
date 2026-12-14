@@ -27,7 +27,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/design/search-and-symbols.md`).
 namespace SearchScaleTests
 
 open Ideil.Core Ideil.Term Ideil.UI
-open LeanTests.Support (Check evs keys typed hasJob frame withRtTempDir)
+open LeanTests.Support (Check evs keys typed hasJob frame withRtTempDir Span Stamp waitUntil
+  loadBoundTime)
 
 /-- The open quick pick's query, `<closed>` without one. -/
 def queryOf (s : State) : String :=
@@ -253,16 +254,18 @@ def drainChecks (check : Check) : IO Unit := do
   check "search: drainJobs delivers nothing a second time" evs2.isEmpty ""
   -- the first batch waits until the loop has drawn the frame after it: two more drains
   let t ← IO.asTask (pushStreamedShown (.app (.searchBatch 9 #[] "/w/a" 1 2)) (maxMs := 20000))
-  let t0 ← IO.monoMsNow
-  repeat
-    if !(← streamed.get).isEmpty || (← IO.monoMsNow) > t0 + 10000 then break
-    IO.sleep 1
+  let t0 ← Stamp.now
+  waitUntil (return !(← streamed.get).isEmpty) 10000 (stepMs := 1)
   let (sh, es1) ← drainJobs sh
   let (_, es2) ← drainJobs sh
   let got := es1.size + es2.size
   let waited ← IO.wait t
-  check "first batch: the job goes on after two drains, not the time limit"
-    (waited matches .ok () && got == 1 && (← IO.monoMsNow) < t0 + 10000) s!"{got}"
+  let took ← t0.elapsed
+  check "first batch: the job goes on after two drains" (waited matches .ok () && got == 1)
+    s!"{got}"
+  -- the job's own time limit is 20 s: ending well before it, it went on because of the drains
+  loadBoundTime check "first batch: the job goes on after two drains, not the time limit" took
+    (Span.ofMs 10000) (strict := true)
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do

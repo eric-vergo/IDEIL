@@ -75,12 +75,14 @@ def pureChecks (check : Check) : IO Unit := do
   -- a macro whose expansion doubles at each level is bounded by LeAnTeX's token limit
   let name (k : Nat) : String := s!"\\b{String.ofList (List.replicate k 'a')}"
   let bomb := (List.range 40).toArray.map fun i => (name (i + 1), name (i + 2) ++ name (i + 2))
-  let t0 ← IO.monoMsNow
-  let e := TexMath.layout "\\ba" false {} bomb
-  let dt := (← IO.monoMsNow) - t0
-  check "tex macros: an exploding macro is rejected, in bounded work"
-    (match e with | .error _ => dt < 5000 | .ok _ => false)
-    s!"{dt} ms: {match e with | .error m => m | .ok _ => "laid out"}"
+  let (e, cpu, _) ← LeanTests.Support.timedPure fun _ => TexMath.layout "\\ba" false {} bomb
+  check "tex macros: an exploding macro is rejected"
+    (match e with | .error _ => true | .ok _ => false)
+    (match e with | .error m => m | .ok _ => "laid out")
+  -- the work done, as CPU time where `ps` reads it: not judged on a loaded machine
+  LeanTests.Support.loadBoundTime check
+    "tex macros: an exploding macro is rejected, in bounded work" cpu
+    (LeanTests.Support.Span.ofMs 5000) (strict := true)
 
 /-- The text of formula `tex` (inline) as drawn with `defs`: the characters of its glyphs, in
 order; `none` when it is rejected. -/
@@ -191,11 +193,9 @@ def loadChecks (check : Check) : IO Unit := do
       (proj / "blueprint" / "src" / "link.tex").toString] }
     discard <| IO.Process.output { cmd := "ln", args := #["-s", (outside / "Secret.lean").toString,
       (proj / "Link.lean").toString] }
-    let t0 ← IO.monoMsNow
     let some g ← load proj | check "tex macros: the project is read" false ""
-    let dt := (← IO.monoMsNow) - t0
     check "tex macros: only the project's own files; no link out, no FIFO, no oversized file"
-      (g.macros == #[("\\Own", "o"), ("\\Mine", "m")]) s!"{g.macros} in {dt} ms"
+      (g.macros == #[("\\Own", "o"), ("\\Mine", "m")]) s!"{g.macros}"
     -- a macro file changed on disk is read again
     IO.sleep 20
     IO.FS.writeFile (proj / "blueprint" / "src" / "content.tex")

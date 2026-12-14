@@ -260,19 +260,19 @@ def golden : IO (Array (String × String)) := do
 
 /-! ## Timing -/
 
-/-- Microseconds per call of `f` over `n` calls (the argument keeps the work in the loop). -/
-def perCall (n : Nat) (f : Nat → Nat) : IO Nat := do
-  let t0 ← IO.monoNanosNow
-  let mut k := 0
-  for i in [0:n] do k := k + f i
-  let t1 ← IO.monoNanosNow
-  if k == 12345678901 then IO.println ""
-  return (t1 - t0) / n / 1000
+/-- The wall time of one call of `f`, over `n` calls (the argument keeps the work in the loop), as
+a measured time (`LeanTests.Support.timeOf`): it is printed (`usText`), never compared. -/
+def perCall (n : Nat) (f : Nat → Nat) : IO LeanTests.Support.Span := do
+  let (_, all) ← LeanTests.Support.timeOf do
+    let mut k := 0
+    for i in [0:n] do k := k + f i
+    if k == 12345678901 then IO.println ""
+  return all / n
 
 /-- The stub frame's parts for state `s` (µs): the composed frame (`screenOf`), the named targets
 (`PxTargets.lines`), the pointer's cell, a keystroke frame (update, prepare, compose, targets,
 grid). -/
-def timing (s : State) : IO String := do
+def timing (s : State) : IO LeanTests.Support.Note := do
   let v (i : Nat) : State := { s with nowMs := s.nowMs + (if i == 1000000000 then 1 else 0) }
   let compose ← perCall 50 fun i => (screenOf (v i)).chrome.size
   let targets ← perCall 50 fun i => (PxTargets.lines (v i)).size
@@ -282,8 +282,8 @@ def timing (s : State) : IO String := do
     let st := ((update (v i) (.key (.char 'x') {})).1).prepareFrame
     (screenOf st).chrome.size + (PxTargets.lines st).size +
         (st.pxGeom.map fun g => (PxFrame.gridFor st g).1).getD 0
-  return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame \
-        {key} µs"
+  return note!"compose {compose.usText} µs, targets {targets.usText} µs, pointer cell \
+    {pointer.usText} µs, keystroke frame {key.usText} µs"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
@@ -311,6 +311,6 @@ def run (check : Check) : IO Unit := do
   -- the stub frame times (printed, not checked: the oracle is the digests)
   let base := (scenes.find? (·.1 == "split-panel-infoview")).map (·.2)
   if let some s := base then
-    IO.println s!"stub frame (1440×900 pt, split, panel, infoview): {← timing s}"
+    LeanTests.Support.say note!"stub frame (1440×900 pt, split, panel, infoview): {← timing s}"
 
 end PixelHitPath
