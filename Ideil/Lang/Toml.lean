@@ -299,13 +299,13 @@ inductive Raw where
 /-- A plain decimal integer at `i`, as written, and the index after it: `0`, or a digit from 1 to 9
 and digits with single `_` between them. `none` when a character that can continue a number of
 another form follows (a letter, a digit, `_`, `.`, `:`, `+` or `-`), and for one digit other than
-`0` at the very end of the text, which Lake refuses. -/
+`0` that ends the text. -/
 def decInt? (cs : Array Char) (i : Nat) : Option (String × Nat) := do
   let c ← cs[i]?
   let mut j := i + 1
   if c ≠ '0' then
     guard (c ≥ '1' && c ≤ '9')
-    -- Lake refuses one such digit at the very end of the text
+    -- one such digit that ends the text is no value here
     guard (j < cs.size)
     while h : j < cs.size do
       if cs[j].isDigit then j := j + 1
