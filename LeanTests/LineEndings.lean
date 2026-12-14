@@ -614,8 +614,12 @@ def finalNewline (check : Check) : IO Unit := do
       change to save"
     (cu.doc.dirty && written cu == "abc" && cu.message == "Nothing to undo") cu.message
   let (cs, disk) := Op.save.apply c "abc\n"
-  check "final newline: its save writes the copy's text, and the tab is clean"
-    (!cs.doc.dirty && disk == "abc") s!"{cs.doc.dirty} {repr disk}"
+  let (ce, _) := keys cs [.char 'y']
+  let (ceu, _) := cmd ce .undo
+  check "final newline: its save writes the copy's text, and the tab is clean; an edit and Undo \
+      after the save bring the tab back to the text written, clean"
+    (!cs.doc.dirty && disk == "abc" && ce.doc.dirty && !ceu.doc.dirty && written ceu == "abc")
+    s!"{cs.doc.dirty} {repr disk} {ce.doc.dirty} {ceu.doc.dirty} {repr (written ceu)}"
   -- a file that Lean reads differently (a lone carriage return) is unsaved from its load; a copy
   -- that differs from it only by the final newline is still a change it holds, so the start
   -- restores it and a hot exit keeps a copy of it
