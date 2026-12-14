@@ -459,4 +459,17 @@ def run (check : Check) : IO Unit := do
     check "engine inputs: the reason of a library changed after its load names the file"
       (libChangedWhy p == "libprobe.dylib changed after its engine loaded it") (libChangedWhy p)
 
+/-- Item 10 of the module docstring: a file is the toolchain's by its real path. -/
+def toolchainRealPaths (check : Check) : IO Unit := withTempDir fun tmp0 => do
+  let tmp ← IO.FS.realPath tmp0
+  let lib := tmp / "sys" / "lib" / "lean"
+  IO.FS.createDirAll (lib / "Init")
+  IO.FS.writeFile (lib / "Init" / "Prelude.olean") ""
+  IO.FS.createDirAll (tmp / "x" / "build")
+  IO.FS.writeFile (tmp / "x" / "build" / "M.olean") ""
+  let dotted := lib / ".." / ".." / ".." / "x" / "build" / "M.olean"
+  check "engine inputs: a path spelled under the toolchain's library with .. components, whose \
+      file is outside it, is not the toolchain's"
+    (!inToolchainLib lib.toString dotted) dotted.toString
+
 end LeanTests.EngineInputs

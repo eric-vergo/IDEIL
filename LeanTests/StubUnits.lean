@@ -163,6 +163,7 @@ import LeanTests.TabMarkCost
 import LeanTests.TabStripRegressions
 import LeanTests.TargetsFile
 import LeanTests.TermToolchain
+import LeanTests.TerminalUntrustedText
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
 import LeanTests.TexMacros
@@ -517,6 +518,9 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
   LeanTests.ProjectSettings.run ck  -- a project's settings reach into the packages it has on disk
   LeanTests.EngineInputs.run ck  -- the inputs an engine lists for its check
+  LeanTests.EngineInputs.toolchainRealPaths ck  -- a file is the toolchain's by its real path
+  LeanTests.TerminalUntrustedText.paste ck  -- a paste cannot end itself or send an escape
+  LeanTests.TerminalUntrustedText.notice ck  -- a folder name in the terminal shows its markers
   LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 
