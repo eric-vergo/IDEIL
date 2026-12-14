@@ -206,8 +206,12 @@ is elaborated and nothing is written into the project.
   challenge's name holding `Challenge.lean`; the module `Comparator.<Name>.Challenge`; `comparator.json` is
   never read) is always the one skipped, and it is skipped also when its solution module
   is one of the project's (the challenge's proofs are `sorry` by design; the `.ilean` files list no
-  theorem proved by `sorry`, so a name clash cannot always be seen). Source modules of the packages'
-  top-level folders without an `.ilean` are reported as *not built* (`Ilean.unbuilt`), never as failed.
+  theorem proved by `sorry`, so a name clash cannot always be seen). A built module under `Comparator`
+  whose source file is in no source folder of the lakefile (`BlueprintCache.srcDirs`) is left out: a
+  challenge moved into its folder leaves the old build's files behind. When the lakefile's folders are not
+  known (a `lakefile.toml` that the TOML reader refuses), no module is left out on that ground. Source
+  modules of the packages' top-level folders without an `.ilean` are reported as *not built*
+  (`Ilean.unbuilt`), never as failed.
 - **What a declaration is**: a constant of one of the project's own modules whose name, with a
   private prefix removed, is not an internal detail (`Name.isInternalDetail`), that has a source
   range of its own, and that is not a companion Lean generates for an inductive type (constructor,

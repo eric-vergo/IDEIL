@@ -7,6 +7,7 @@ import Ideil.Rt.IO
 import Ideil.Rt.Sysroot
 import Ideil.Project.ElanToolchain
 import Ideil.Engine.External.Limits
+import Ideil.Lang.Toml
 
 /-!
 # Lake workspace detection
@@ -129,22 +130,31 @@ def absolutize (p : System.FilePath) : IO System.FilePath := do
   if p.isAbsolute then return p
   return (← IO.currentDir) / p
 
-/-- Package name from a lakefile: `name = "x"` (TOML) or `package x` /
-`package «x»` (Lean). -/
+/-- IDEiL reads at most this many bytes of a lakefile for the package name (`parsePackageName`). The
+name comes before the first table or declaration. -/
+def lakefileProbeBytes : Nat := 64 * 1024
+
+/-- The package name of a lakefile whose text is `text`. A `lakefile.toml` is read as Lake reads it
+(`Ideil.Lang.Toml.read?`): the string `name` of its root table, `none` when the reader refuses the
+text or the root has no such string. A text as long as the probe (`lakefileProbeBytes`), which can
+be the start of a longer file, is read up to its last line break when the whole of it is refused:
+a root key such as the name comes before the first table header, and a start that the reader
+accepts gives the name that the whole file has when Lake accepts it. A `lakefile.lean` gives the
+`x` of its line `package x` or `package «x»`. -/
 def parsePackageName (lakefile : System.FilePath) (text : String) : Option String := Id.run do
+  if lakefile.extension == some "toml" then
+    let name (t : String) : Option String :=
+      (Ideil.Lang.Toml.read? t).bind fun root => (Ideil.Lang.Toml.find? root "name").bind (·.str?)
+    if let some n := name text then return some n
+    if text.utf8ByteSize < lakefileProbeBytes then return none
+    let lines := text.splitOn "\n"
+    return name ("\n".intercalate lines.dropLast ++ "\n")
   let unq (s : String) : String :=
     ((s.trimAscii.toString.dropWhile (fun c => c == '"' || c == '«')).toString.takeWhile
       (fun c => c != '"' && c != '»' && c != ' ' && c != '\n')).toString
   for l in text.splitOn "\n" do
     let l := l.trimAscii.toString
-    if lakefile.extension == some "toml" then
-      if l.startsWith "name" then
-        match l.splitOn "=" with
-        | [_, v] => return some (unq v)
-        | _ => pure ()
-      -- the package name precedes the first table
-      if l.startsWith "[" then return none
-    else if l.startsWith "package " then
+    if l.startsWith "package " then
       return some (unq (l.drop 8).toString)
   return none
 
@@ -181,10 +191,6 @@ def toolchainDir? (text : String) : Option String :=
   | .ok t =>
     let d := elanDirName t
     if isOneComponent d then some d else none
-
-/-- IDEiL reads at most this many bytes of a lakefile for the package name (`parsePackageName`). The
-name comes before the first table or declaration. -/
-def lakefileProbeBytes : Nat := 64 * 1024
 
 /-- The toolchain of the workspace at `dir` and where it comes from (`Workspace.toolchain?`,
 `Workspace.origin`). It is its `lean-toolchain`, read with `Ideil.Rt.IO.readControl` and resolved

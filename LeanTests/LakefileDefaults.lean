@@ -190,6 +190,40 @@ def tomlLimits (check : Check) : IO Unit := do
     s!"{repr (parseToml "name = 'p'\ndefaultTargets = ['L']\n[[lean_lib]]\nname = 'L'\n\
       roots = ['A']\nglobs = ['B.+']\n")}"
 
+/-- The package name of a `lakefile.toml` as Lake reads it (`parsePackageName`): a literal string, a
+quoted key, `=` and an escape in the string, a key that starts with `name`, a multi-line string
+that holds a `name` line; a key given twice: none. The start of a file longer than the probe
+(`lakefileProbeBytes`) gives the name; a start that ends in a string that does not close, none. -/
+def packageName (check : Check) : IO Unit := do
+  let name (t : String) := parsePackageName "lakefile.toml" t
+  check "package name: a literal string, a quoted key, `=` and an escape in the string"
+    (name "name = 'lit'\n" == some "lit" && name "\"name\" = \"quoted\"\n" == some "quoted" &&
+      name "name = \"a=b\"\n" == some "a=b" && name "name = \"p\\u0041\"\n" == some "pA")
+    s!"{name "name = 'lit'\n"} {name "\"name\" = \"quoted\"\n"}"
+  check "package name: a key that starts with `name`, a multi-line string with a `name` line"
+    (name "nameless = 1\nname = \"p\"\n" == some "p" &&
+      name "doc = \"\"\"\nname = \"ghost\"\n\"\"\"\nname = \"real\"\n" == some "real") ""
+  check "package name: a key given twice, no name, a name that is no string: none"
+    ((name "name = \"p\"\nname = \"q\"\n").isNone && (name "version = \"1\"\n").isNone &&
+      (name "name = 1\n").isNone) ""
+  -- a start of exactly the probe's size, cut inside a string: `head`, then `z = "uuu…`
+  let probeCut (head : String) : String :=
+    let pad := String.join ((List.range ((lakefileProbeBytes - head.utf8ByteSize) / 16)).map
+      fun i => s!"x{i} = \"v\"\n")
+    let start := head ++ pad
+    start ++ "z = \"" ++ String.ofList (List.replicate (lakefileProbeBytes - start.utf8ByteSize - 5)
+      'u')
+  let cut := probeCut "name = \"big\"\n[[lean_lib]]\nname = \"A\"\n"
+  check "package name: the start of a file longer than the probe, cut in a string, gives its name"
+    (cut.utf8ByteSize == lakefileProbeBytes && (Ideil.Lang.Toml.read? cut).isNone &&
+      name cut == some "big") s!"{name cut} {cut.utf8ByteSize}"
+  let open_ := probeCut "name = \"big\"\ndoc = \"\"\"\n"
+  check "package name: a start whose lines end in a string that does not close: none"
+    (open_.utf8ByteSize == lakefileProbeBytes && (name open_).isNone) s!"{name open_}"
+  check "package name: a lakefile.lean's package line"
+    (parsePackageName "lakefile.lean" "import Lake\nopen Lake DSL\npackage «my-pkg» where\n" ==
+      some "my-pkg") ""
+
 /-- The lines as one text. -/
 def lines (ls : List String) : String := "\n".intercalate ls ++ "\n"
 
@@ -421,6 +455,7 @@ def run (check : Check) : IO Unit := do
   toml check
   tomlStrings check
   tomlLimits check
+  packageName check
   forms check
   text check
   unknown check
