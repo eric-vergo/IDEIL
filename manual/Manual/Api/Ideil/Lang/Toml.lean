@@ -30,7 +30,11 @@ tag := "api-Ideil.Lang.Toml-types"
 
 {apiDecl Ideil.Lang.Toml.Value}
 
+{apiDecl Ideil.Lang.Toml.Paths}
+
 {apiDecl Ideil.Lang.Toml.Raw}
+
+{apiDecl Ideil.Lang.Toml.Built}
 
 {apiDecl Ideil.Lang.Toml.KeyKind}
 
@@ -42,6 +46,10 @@ tag := "api-Ideil.Lang.Toml-defs"
 %%%
 
 {apiDecl Ideil.Lang.Toml.maxDepth}
+
+{apiDecl Ideil.Lang.Toml.maxKeyParts}
+
+{apiDecl Ideil.Lang.Toml.maxKeys}
 
 {apiDecl Ideil.Lang.Toml.isControl}
 
@@ -75,21 +83,27 @@ tag := "api-Ideil.Lang.Toml-defs"
 
 {apiDecl Ideil.Lang.Toml.key?}
 
-{apiDecl Ideil.Lang.Toml.decInt?}
+{apiDecl Ideil.Lang.Toml.Paths.child}
 
-{apiDecl Ideil.Lang.Toml.value?}
+{apiDecl Ideil.Lang.Toml.Raw.pairs}
+
+{apiDecl Ideil.Lang.Toml.decInt?}
 
 {apiDecl Ideil.Lang.Toml.array?}
 
 {apiDecl Ideil.Lang.Toml.inlineTable?}
 
+{apiDecl Ideil.Lang.Toml.value?}
+
+{apiDecl Ideil.Lang.Toml.Built.toValue}
+
 {apiDecl Ideil.Lang.Toml.alter}
 
 {apiDecl Ideil.Lang.Toml.appendTable}
 
-{apiDecl Ideil.Lang.Toml.simp}
-
 {apiDecl Ideil.Lang.Toml.insert}
+
+{apiDecl Ideil.Lang.Toml.simp}
 
 {apiDecl Ideil.Lang.Toml.ElabState.keyval}
 

@@ -237,6 +237,8 @@ and 4 and about the quit question ({ref "proved-properties"}[Proved Properties])
   its record and its dialog from the same rows.
 * `IdeilProofs.UI.QuitRule.listed_perm` and `listed_input_first`: the order of a dialog's list is a
   permutation of the entries, with no tab before the input of the Scratchpad.
+* `IdeilProofs.UI.QuitRule.rowsApart_spec` and `fitRows_apart`: two equal rows that `fitRows` gives
+  a dialog's list are rows of equal lines.
 * `IdeilProofs.UI.QuitRule.composingEntries_mustName`: a composition of the input method that is
   not in its tab makes `mustName` give that tab.
 

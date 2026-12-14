@@ -22,7 +22,8 @@ shortTitle := "UI.RunCore"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-reducer"}[The Reducer and Commands]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]: `uncopiedQuit_has`
+*Proved properties:* {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]:
+`quitCommand_record_dialog`, `uncopiedQuit_has`
 
 {apiModule Ideil.UI.RunCore}
 

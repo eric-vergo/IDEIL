@@ -54,6 +54,8 @@ tag := "api-Ideil.Project.DefaultTarget-defs"
 
 {apiDecl Ideil.Project.DefaultTarget.tomlTarget?}
 
+{apiDecl Ideil.Project.DefaultTarget.parseRoot}
+
 {apiDecl Ideil.Project.DefaultTarget.parseToml}
 
 {apiDecl Ideil.Project.DefaultTarget.commandWords}

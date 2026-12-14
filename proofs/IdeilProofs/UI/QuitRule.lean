@@ -19,7 +19,8 @@ The theorems are about these functions, on any entries, any record and any state
 cover the shell's input and output, which are tested (`LeanTests/QuitRule.lean`,
 `LeanTests/UnsavedWork.lean`, the terminal and GUI quit tests), not proved: that the entries cover
 every unsaved item and say truly what each copy holds after the writes of the quit (`quitEntries`,
-`copyTrouble`); that the record is that of a dialog that the user answered; that the shell removes
+`copyTrouble`); that the record is that of a dialog that the user answered; that two different
+items get different labels (`labels`); that the shell removes
 and keeps the copies these functions name; that a quit on a signal, which does not pass
 `quitChecked`, writes the copies at once; and that the view draws the dialog's body.
 
@@ -45,6 +46,8 @@ and keeps the copies these functions name; that a quit on a signal, which does n
   input, and the quit command makes the record and the dialog from the same rows.
 * `IdeilProofs.UI.QuitRule.uncopiedQuit_has`: the dialog of the items without a copy adds exactly
   those items to the record.
+* `IdeilProofs.UI.QuitRule.rowsApart_spec`, `fitRows_apart`: two equal rows that `fitRows` gives a
+  dialog's list are rows of equal lines.
 * `IdeilProofs.UI.QuitRule.composingEntries_mustName`, `composingEntries_current`: a tab with text
   that the input method composes and that is not in the tab yet is given by `mustName` when the
   record does not name it, and each entry of the check whose copy is current is one of the entries
@@ -396,6 +399,142 @@ theorem composingEntries_current (st : State) (es : Array Entry) (e : Entry)
       · exact h
       · simp at hcur
 
+/-! ## The rows of a dialog's list -/
+
+/-- An invariant of a loop `forIn'` over a list in `Id` that can stop early: `inv pre b` holds of
+the state `b` after the elements `pre`; a step that goes on keeps it, and a step that stops gives a
+state of which `stop` holds. Then the loop's result has `inv` of the whole list, or `stop`. -/
+private theorem forIn'_inv {α β : Type} (inv : List α → β → Prop) (stop : β → Prop) :
+    ∀ (xs pre : List α) (f : (a : α) → a ∈ xs → β → Id (ForInStep β)) (b : β), inv pre b →
+      (∀ pre' a suf (h : xs = pre' ++ a :: suf) c, inv (pre ++ pre') c →
+        match (f a (by simp [h]) c).run with
+        | .yield c' => inv (pre ++ pre' ++ [a]) c'
+        | .done c' => stop c') →
+      inv (pre ++ xs) (forIn' xs b f).run ∨ stop (forIn' xs b f).run := by
+  intro xs
+  induction xs with
+  | nil => intro pre f b hb _; simpa using Or.inl hb
+  | cons a as ih =>
+    intro pre f b hb hstep
+    have h0 := hstep [] a as rfl b (by simpa using hb)
+    rw [List.forIn'_cons]
+    revert h0
+    cases f a List.mem_cons_self b with
+    | done c => intro h0; exact Or.inr h0
+    | yield c =>
+      intro h0
+      simp only [Id.run, List.append_nil] at h0
+      have := ih (pre ++ [a]) (fun x hx => f x (List.mem_cons_of_mem a hx)) c h0
+        (fun pre' x suf h c' hc => by
+          have := hstep (a :: pre') x suf (by simp [h]) c' (by simpa using hc)
+          simpa using this)
+      simp only [List.append_assoc, List.singleton_append] at this
+      exact this
+
+/-- When `rowsApart lines rows` holds, two equal rows have equal lines: `rows[i] = rows[j]` gives
+`lines.getD i "" = lines.getD j ""`. -/
+theorem rowsApart_spec (lines rows : Array String) :
+    rowsApart lines rows = true → ∀ i j (hi : i < rows.size) (hj : j < rows.size),
+      rows[i] = rows[j] → lines.getD i "" = lines.getD j "" := by
+  intro hx i j hi hj e
+  unfold rowsApart at hx
+  simp only [Std.Legacy.Range.forIn'_eq_forIn'_range', Id.run, Std.Legacy.Range.size,
+    Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one] at hx
+  generalize hr : (forIn' (List.range' 0 rows.size)
+    ((none : Option Bool), (∅ : Std.HashMap String String)) _ : Id _) = r at hx
+  have mem : ∀ k, k ∈ List.range' 0 rows.size ↔ k < rows.size := by
+    intro k
+    simp
+  -- the rows read so far are apart, and the map holds each one's line
+  let inv : List Nat → Option Bool × Std.HashMap String String → Prop := fun pre s =>
+    s.1 = none ∧
+      (∀ a ∈ pre, ∀ b ∈ pre, ∀ (ha : a < rows.size) (hb : b < rows.size),
+        rows[a] = rows[b] → lines.getD a "" = lines.getD b "") ∧
+      (∀ a ∈ pre, ∀ (ha : a < rows.size), s.2[rows[a]]? = some (lines.getD a ""))
+  have key : inv ([] ++ List.range' 0 rows.size) r.run ∨ r.run.1 = some false :=
+    hr ▸ forIn'_inv inv (fun s => s.1 = some false) _ [] _ (none, ∅) ⟨rfl, by simp, by simp⟩ (by
+      intro pre a suf hxs c hc
+      simp only [List.nil_append] at hc ⊢
+      obtain ⟨hn, h1, h2⟩ := hc
+      have ha : a < rows.size := (mem a).1 (by rw [hxs]; simp)
+      rcases hs : c.snd[rows[a]]? with _ | l'
+      · -- a row not read before: no row read so far is it, and the map gets its line
+        have hnew : ∀ b ∈ pre, ∀ (hb : b < rows.size), rows[b] ≠ rows[a] := by
+          intro b hb hb' eb
+          have := h2 b hb hb'
+          rw [eb, hs] at this
+          simp at this
+        refine ⟨rfl, ?_, ?_⟩
+        · intro b hb d hd hb' hd' ebd
+          simp only [List.mem_append, List.mem_singleton] at hb hd
+          rcases hb with hb | rfl <;> rcases hd with hd | rfl
+          · exact h1 b hb d hd hb' hd' ebd
+          · exact absurd ebd (hnew b hb hb')
+          · exact absurd ebd.symm (hnew d hd hd')
+          · rfl
+        · intro b hb hb'
+          simp only [List.mem_append, List.mem_singleton] at hb
+          rcases hb with hb | rfl
+          · rw [Std.HashMap.getElem?_insert]
+            have : (rows[a] == rows[b]) = false := by
+              simpa [beq_iff_eq] using fun eb => hnew b hb hb' eb.symm
+            rw [this]
+            exact h2 b hb hb'
+          · simp
+      · by_cases hl : l' = lines.getD a ""
+        · -- the row was read before with the same line: the map is as it was
+          have hne : (l' != lines.getD a "") = false := by simp [hl]
+          simp only [hne, Bool.false_eq_true, ↓reduceIte]
+          refine ⟨rfl, ?_, ?_⟩
+          · intro b hb d hd hb' hd' ebd
+            simp only [List.mem_append, List.mem_singleton] at hb hd
+            rcases hb with hb | rfl <;> rcases hd with hd | rfl
+            · exact h1 b hb d hd hb' hd' ebd
+            · have eb : some (lines.getD b "") = some l' := (ebd ▸ h2 b hb hb').symm.trans hs
+              simp only [Option.some.injEq] at eb
+              rw [eb, hl]
+            · have ed : some (lines.getD d "") = some l' := (ebd ▸ h2 d hd hd').symm.trans hs
+              simp only [Option.some.injEq] at ed
+              rw [ed, hl]
+            · rfl
+          · intro b hb hb'
+            simp only [List.mem_append, List.mem_singleton] at hb
+            rcases hb with hb | rfl
+            · exact h2 b hb hb'
+            · rw [← hl]
+              exact hs
+        · -- the row was read before with another line: the loop stops with `false`
+          have hne : (l' != lines.getD a "") = true := bne_iff_ne.2 hl
+          simp only [hne, ↓reduceIte]
+          rfl)
+  simp only [List.nil_append] at key
+  rcases key with ⟨_, h1, _⟩ | hs
+  · exact h1 i ((mem i).2 hi) j ((mem j).2 hj) hi hj e
+  · rcases r with ⟨r1, r2⟩
+    have h1 : r1 = some false := hs
+    subst h1
+    have : false = true := hx
+    exact absurd this (by decide)
+
+/-- The rows that `fitRows` gives a dialog's list keep apart what its lines keep apart: two equal
+rows are rows of equal lines. With labels that differ for different items (`labels`, tested), no
+two items of a quit dialog are drawn as the same row. -/
+theorem fitRows_apart (wf : String → Nat) (n : Nat) (ls rows : Array String)
+    (h : fitRows wf n ls = some rows) (i j : Nat) (hi : i < rows.size) (hj : j < rows.size)
+    (e : rows[i] = rows[j]) : ls.getD i "" = ls.getD j "" := by
+  unfold fitRows at h
+  by_cases hall : (ls.all fun x => decide (wf x ≤ n)) = true
+  · simp only [hall, ↓reduceIte, Id.run] at h
+    obtain rfl : ls = rows := Option.some.inj h
+    simp only [Array.getD, hi, hj, ↓reduceDIte]
+    exact e
+  · simp only [hall, Bool.false_eq_true, ↓reduceIte] at h
+    repeat' (split at h)
+    all_goals first
+      | (obtain rfl : _ = rows := Option.some.inj h
+         exact rowsApart_spec ls _ ‹_› i j hi hj e)
+      | (simp at h)
+
 /-! ## Examples
 
 The hypotheses can be met: each is evaluated on values written by hand in the forms that the shell
@@ -453,5 +592,11 @@ private def inputAlone : State := { (default : State) with scratch := { input :=
 
 -- `quitCommand_record_dialog`: the quit command asks for the file named as the input.
 #guard ({ namedAsInput "" with quitUncopiedAsked := false, quitRemoveTold := false } : State).quitAsks
+
+-- `rowsApart_spec`: two equal rows of equal lines are apart; of different lines, not
+#guard rowsApart #["a", "a", "b"] #["x", "x", "y"] && !rowsApart #["a", "b"] #["x", "x"]
+
+-- `fitRows_apart`: two long names that end alike, fitted to a narrow box, come back as rows
+#guard (fitRows widthOf 12 #["/one/long-name-that-ends.lean", "/two/long-name-that-ends.lean"]).isSome
 
 end IdeilProofs.UI.QuitRule

@@ -178,6 +178,7 @@ Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	proportionalOf_proportioned
 Ideil.UI.Library	IdeilProofs.UI.Library	The Library page	actions_get_only
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	fitRows_apart
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	has_ofItems
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	has_union
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	listed_input_first
@@ -188,6 +189,7 @@ Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	mem_removes
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	named_or_kept
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	not_mem_keeps_of_mem_removes
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	quitNamedNow_has
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	rowsApart_spec
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	uncopiedQuit_has
 Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
 Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog

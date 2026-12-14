@@ -928,15 +928,17 @@ the quit command makes the record and the dialog from the same rows); `has_union
 `uncopiedQuit_has` (the record after the no-recovery-copy dialog names an item exactly when the
 record before it does or one of the dialog's entries has it); `listed_perm` and
 `listed_input_first` (the order of a dialog's list is a permutation of the entries, with no tab
-before the Scratchpad's input); `composingEntries_mustName` and `composingEntries_current` (a
+before the Scratchpad's input); `rowsApart_spec` and `fitRows_apart` (two equal rows that `fitRows`
+gives a dialog's list are rows of equal lines); `composingEntries_mustName` and
+`composingEntries_current` (a
 composition that is not in its tab makes `mustName` give that tab, and the check makes no copy
 current that was not current in the entries given). They stop at the shell and speak of the entries
 and the record they are given. Tested above, not proved: that the entries cover every unsaved item
 and say truly what each copy holds after the quit's writes (`quitEntries`, `copyTrouble`); that the
 record is that of a dialog the user answered; that the shell removes and keeps the copies these
 functions name; that a quit on a signal, which skips `quitChecked`, writes the copies at once; that
-the view draws the dialog's body; and that two different items are never drawn as the same row
-(`labels`, `fitRows`).
+the view draws the dialog's body; and that two different items get different labels (`labels`),
+so that, with `fitRows_apart`, they are never drawn as the same row.
 
 ## Known limits
 
