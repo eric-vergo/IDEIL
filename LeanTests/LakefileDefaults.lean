@@ -63,7 +63,8 @@ def toml (check : Check) : IO Unit := do
   check "lakefile.toml: a library without roots is its own root (PrimeNumberTheoremAnd)"
     (readToml pnt == some (#[.one "PrimeNumberTheoremAnd"], true)) s!"{repr (parseToml pnt)}"
   let multi := "name = \"p\"\ndefaultTargets = [\n  \"A\",\n  \"R\",\n  \"main\"\n]\n\
-    [[lean_lib]]\nname = \"A\"\nroots = [\"A\", \"A.Extra\"]\nglobs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
+    [[lean_lib]]\nname = \"A\"\nroots = [\"A\", \"A.Extra\"]\n\
+    globs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
     [[lean_lib]]\nname = \"R\"\nroots = [\"R\", \"R.Extra\"]\n\
     [[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n[[lean_lib]]\nname = \"Other\"\n"
   check "lakefile.toml: a library's globs (.* and .+) and not its roots, a library's roots, an \

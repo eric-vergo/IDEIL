@@ -227,7 +227,8 @@ and 4 and about the quit question ({ref "proved-properties"}[Proved Properties])
   is in `removes` exactly when the record names it and an entry has it, and in `keeps` exactly
   when the record does not name it and an entry has it. No item is in both.
 * `IdeilProofs.UI.QuitRule.quitNamedNow_has`: the record of the quit question names an item
-  exactly when it is the item of a row of `State.quitItems`. `uncopiedQuit_has`: the record after
+  exactly when it is the item of a row of {name Ideil.UI.State.quitItems}`State.quitItems`.
+  `uncopiedQuit_has`: the record after
   the dialog of the items without a current copy names an item exactly when the record before it
   names it or one of those entries has it.
 * `IdeilProofs.UI.QuitRule.quitDialog_of_tab`, `quitDialog_inputOnly` and

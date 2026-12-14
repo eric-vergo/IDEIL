@@ -22,9 +22,10 @@ toolchain ships (`Lake.Toml.loadToml`), run in this process on the same text:
   and the default targets that `DefaultTarget.parseToml` reads from the text are those that
   `DefaultTarget.parseRoot` reads from Lake's table, none when the reader gives none. The random
   documents are far smaller than the reader's limits on key parts and keys (`maxKeyParts`,
-  `maxKeys`), which `LeanTests/LakefileDefaults.lean` tests. Its generator mutates real and hostile `lakefile.toml` texts (`seeds`), or puts
-  TOML's tokens together (`tomlToks`), or writes documents of random keys, strings, escapes,
-  arrays, inline tables and headers (`docGen`), mutated or not. The stored cases
+  `maxKeys`), which `LeanTests/LakefileDefaults.lean` tests. Its generator mutates real and
+  hostile `lakefile.toml` texts (`seeds`), or puts TOML's tokens together (`tomlToks`), or writes
+  documents of random keys, strings, escapes, arrays, inline tables and headers (`docGen`),
+  mutated or not. The stored cases
   (`tests/fixtures/fuzz/lakefile-toml/`) are hostile files, replayed in every run.
 -/
 

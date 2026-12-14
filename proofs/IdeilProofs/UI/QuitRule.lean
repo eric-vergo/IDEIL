@@ -285,11 +285,11 @@ theorem uncopiedQuit_has (s : State) (missing : Array Entry) (i : Item) :
 
 /-! ## The dialog of the quit question -/
 
-/-- When a row of the quit question (`State.quitItems`) is not the Scratchpad's input, the question's
-dialog (`State.quitDialog`) offers Save All, and its body is the terminal's line (when a command
-runs in the terminal panel) followed by the lines `State.listLines` makes of the names of exactly
-those rows, in their order. Thus the dialog that lists a file can save it; that its body is drawn
-is the view's (tested). -/
+/-- When a row of the quit question (`State.quitItems`) is not the Scratchpad's input, the
+question's dialog (`State.quitDialog`) offers Save All, and its body is the terminal's line (when a
+command runs in the terminal panel) followed by the lines `State.listLines` makes of the names of
+exactly those rows, in their order. Thus the dialog that lists a file can save it; that its body is
+drawn is the view's (tested). -/
 theorem quitDialog_of_tab (s : State) (unsaved : Bool)
     (h : ∃ x ∈ s.quitItems unsaved, x.1 ≠ .input) :
     ("Save All", DialogAction.saveAll) ∈ (s.quitDialog unsaved).buttons ∧
@@ -591,12 +591,14 @@ private def inputAlone : State := { (default : State) with scratch := { input :=
   inputAlone.quitDialog.buttons.map (·.1) == #["Quit", "Cancel"]
 
 -- `quitCommand_record_dialog`: the quit command asks for the file named as the input.
-#guard ({ namedAsInput "" with quitUncopiedAsked := false, quitRemoveTold := false } : State).quitAsks
+#guard ({ namedAsInput "" with quitUncopiedAsked := false, quitRemoveTold := false } :
+  State).quitAsks
 
 -- `rowsApart_spec`: two equal rows of equal lines are apart; of different lines, not
 #guard rowsApart #["a", "a", "b"] #["x", "x", "y"] && !rowsApart #["a", "b"] #["x", "x"]
 
 -- `fitRows_apart`: two long names that end alike, fitted to a narrow box, come back as rows
-#guard (fitRows widthOf 12 #["/one/long-name-that-ends.lean", "/two/long-name-that-ends.lean"]).isSome
+#guard (fitRows widthOf 12
+  #["/one/long-name-that-ends.lean", "/two/long-name-that-ends.lean"]).isSome
 
 end IdeilProofs.UI.QuitRule

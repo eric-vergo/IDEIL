@@ -2284,7 +2284,7 @@
      "line": 293,
      "kind": "theorem",
      "doc":
-     "When a row of the quit question (`State.quitItems`) is not the Scratchpad's input, the question's\ndialog (`State.quitDialog`) offers Save All, and its body is the terminal's line (when a command\nruns in the terminal panel) followed by the lines `State.listLines` makes of the names of exactly\nthose rows, in their order. Thus the dialog that lists a file can save it; that its body is drawn\nis the view's (tested).",
+     "When a row of the quit question (`State.quitItems`) is not the Scratchpad's input, the\nquestion's dialog (`State.quitDialog`) offers Save All, and its body is the terminal's line (when a\ncommand runs in the terminal panel) followed by the lines `State.listLines` makes of the names of\nexactly those rows, in their order. Thus the dialog that lists a file can save it; that its body is\ndrawn is the view's (tested).",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
      "about": ["Ideil.UI.Reduce"]},
     {"subjects": ["Ideil.UI.State.quitDialog", "Ideil.UI.State.quitItems"],

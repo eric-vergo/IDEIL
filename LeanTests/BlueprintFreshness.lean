@@ -111,7 +111,8 @@ private def pure1 (check : Check) : IO Unit := do
   check "docModule?: (%doc Contents) as vbp finds it"
     (docModule? "  main\n    (%doc Contents)\n    args" == some "Contents" &&
     docModule? "def main := pure ()\n" == none) ""
-  check "srcDirs: a lakefile.toml as Lake reads it (a target's below the package's), a lakefile.lean"
+  check "srcDirs: a lakefile.toml as Lake reads it (a target's below the package's), a \
+      lakefile.lean"
     (srcDirs "[[lean_lib]]\nname = \"X\"\nsrcDir = \"blueprint\"\n" true == some #["blueprint"] &&
     srcDirs "srcDir = 'lit'\n" true == some #["lit"] &&
     srcDirs "srcDir = \"src\"\n[[lean_lib]]\nname = \"A\"\nsrcDir = \"lib\"\n[[lean_exe]]\n\
@@ -154,7 +155,8 @@ private def pure1 (check : Check) : IO Unit := do
   check "verdict: no site → missing" (verdict fp none (some rec_) == .missing) ""
   check "verdict: a lakefile's source folders not known → stale, all, even with the record's total"
     ((verdict { fp with dirsKnown := false } (some (5, 200, 0)) (some rec_)) matches .stale _ true _
-      && (verdict { fp with dirsKnown := false } (some (5, 200, 0)) none) matches .stale _ true _) ""
+      && (verdict { fp with dirsKnown := false } (some (5, 200, 0)) none) matches
+        .stale _ true _) ""
   check "verdict: same total and site stamp → fresh"
     (verdict fp (some (5, 200, 0)) (some rec_) == .fresh false) ""
   check "verdict: one chapter changed → stale [that chapter]"

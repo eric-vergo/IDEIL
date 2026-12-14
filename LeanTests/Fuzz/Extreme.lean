@@ -163,13 +163,13 @@ private def longCases : List Case := [
         (UI.Infoview.messageLines UI.Theme.dark d).size +
         (UI.Hover.layoutAll { signature := longLine, doc := "" }).1.size }]
 
-/-- The TOML reader (`Ideil.Lang.Toml.read?`, which reads a project's `lakefile.toml` once the project
-is trusted) on documents at and over its limits (`maxKeyParts`, `maxKeys`, `maxDepth`): each is read
-or refused in time linear in its length. At a load average of 21 the reader took at most 20 ms of
-CPU time on each, but 220 ms on the 9,999 keys of 64 parts (2.5 MB of text). A reader that built
-each key's parts by appending to a list, found a table's key by a scan of its pairs and copied the
-map of declared keys at each header took 11.2 s on the key of 32,000 parts, 1.08 s on the keys of
-64 parts and 0.62 s on 10,000 keys or headers. -/
+/-- The TOML reader (`Ideil.Lang.Toml.read?`, which reads a project's `lakefile.toml` once the
+project is trusted) on documents at and over its limits (`maxKeyParts`, `maxKeys`, `maxDepth`):
+each is read or refused in time linear in its length. At a load average of 21 the reader took at
+most 20 ms of CPU time on each, but 220 ms on the 9,999 keys of 64 parts (2.5 MB of text). A
+reader that built each key's parts by appending to a list, found a table's key by a scan of its
+pairs and copied the map of declared keys at each header took 11.2 s on the key of 32,000 parts,
+1.08 s on the keys of 64 parts and 0.62 s on 10,000 keys or headers. -/
 private def tomlCases : List Case :=
   let toml (t : String) : Nat := ((Ideil.Lang.Toml.read? t).map (·.size)).getD 0
   let parts (n : Nat) : String := ".".intercalate ((List.range n).map fun i => s!"k{i}")
@@ -187,12 +187,13 @@ private def tomlCases : List Case :=
      run := fun _ => toml (rep "[[a]]\nb = 1\n" 5000) },
    { name := "lakefile.toml: an inline table of 9,999 keys", limitMs := strictMs,
      run := fun _ =>
-       toml ("t = { " ++ ", ".intercalate ((List.range 9999).map fun i => s!"k{i} = 1") ++ " }\n") },
+       let pairs := ", ".intercalate ((List.range 9999).map fun i => s!"k{i} = 1")
+       toml ("t = { " ++ pairs ++ " }\n") },
    { name := "lakefile.toml: arrays nested 100,000 deep", limitMs := strictMs,
      run := fun _ => toml ("a = " ++ rep "[" 100000 ++ rep "]" 100000 ++ "\n") }]
 
 /-- The cases. -/
-private def cases : List Case := longCases ++ [
+private def cases : List Case := longCases ++ tomlCases ++ [
   { name := "Lean lexer: 100,000 nested `/-`", run := fun _ =>
       (Lang.Lex.scanLine .normal (rep "/-" 100000)).1.size },
   { name := "Lean lexer: a 1 MB string literal line", run := fun _ =>
@@ -307,9 +308,7 @@ private def cases : List Case := longCases ++ [
         "}, \"tokenColors\": [" ++ ", ".intercalate rules ++ "]}")).toOption.isSome.toNat },
   { name := "theme import: 1 MB of comments and an unclosed one", limitMs := 1000,
     run := fun _ =>
-      (Project.ThemeImport.ofTexts (rep "// x\n/* y */" 80000 ++ "{} /*")).toOption.isSome.toNat }] ++
-  tomlCases
-
+      (Project.ThemeImport.ofTexts (rep "// x\n/* y */" 80000 ++ "{} /*")).toOption.isSome.toNat }]
 
 /-- Run every case; the number that failed (each printed as `FAIL: extreme …`). A case's time is
 its CPU time where `ps` reads it (else its wall time), measured and compared through the support

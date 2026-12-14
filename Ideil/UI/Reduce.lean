@@ -166,9 +166,9 @@ def State.quitInputOnly (s : State) (unsaved : Bool := true) : Bool :=
 /-- The quit confirmation on the message line. It names the unsaved items (`quitNames`, in one
 line: `namesInLine`), with the input of the Scratchpad first when a quit will lose it. It offers
 Save All (`Ctrl-S` when the confirmation is shown). When the input is the only unsaved text
-(`quitInputOnly`), it says that the input cannot be saved (`inputOnlyPrompt`). With `unsaved := false`, the unsaved
-buffers are kept for the next start, and the confirmation names only the command of the terminal.
-No quit key answers it (`quitKeysText`). -/
+(`quitInputOnly`), it says that the input cannot be saved (`inputOnlyPrompt`). With
+`unsaved := false`, the unsaved buffers are kept for the next start, and the confirmation names only
+the command of the terminal. No quit key answers it (`quitKeysText`). -/
 def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
   let names := s.quitNames unsaved
   -- a command running in the terminal panel is named too (quitting ends it)
