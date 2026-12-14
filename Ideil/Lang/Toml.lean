@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Std.Data.HashMap
+import Std.Data.TreeMap
 import Ideil.Lang.Lex
 
 /-!
@@ -34,11 +35,19 @@ with confidence, so that a caller never states more than it knows:
 
 * a value that is a number other than a plain decimal integer (`0`, `42`, `1_000`), a float or a
   date-time;
-* arrays and inline tables nested more than `maxDepth` deep.
+* arrays and inline tables nested more than `maxDepth` deep;
+* a key of more than `maxKeyParts` simple keys, and more than `maxKeys` keys in the document.
+
+Its time is proportional to the length of the text, times the logarithm of the number of keys for
+the maps of declared keys: a key's path is numbered once (`Paths`) and found by its last simple
+key, a table under construction finds a key by its index (`Built`), and the scopes of array tables
+are persistent maps, so that keeping one for later copies nothing. With the limits above, no
+document makes it slower than that (the extreme inputs of `LeanTests/Fuzz/Extreme.lean`).
 
 ## Main definitions
 
 * `Value`: a value of a document.
+* `maxDepth`, `maxKeyParts`, `maxKeys`: the limits of what the reader reads.
 * `read?`: the root table of a document, or `none`.
 * `Value.find?`, `Value.str?`, `Value.strings?`: what a reader asks of a table.
 -/
@@ -59,8 +68,17 @@ inductive Value where
   | other (text : String)
   deriving Inhabited, Repr
 
-/-- The most arrays and inline tables nested in one another that `read?` reads. -/
+/-- The most arrays and inline tables nested in one another that `read?` reads: a value inside 64
+of them is read, an array or inline table inside 64 of them is not. -/
 def maxDepth : Nat := 64
+
+/-- The most simple keys in one key that `read?` reads (`a.b.c` has three), in a pair, a table
+header or an inline table. -/
+def maxKeyParts : Nat := 64
+
+/-- The most keys that `read?` reads in a document: its pairs, its table headers and the pairs of
+its inline tables. -/
+def maxKeys : Nat := 10000
 
 /-! ## The characters -/
 
@@ -267,20 +285,38 @@ def simpleKey? (cs : Array Char) (i : Nat) : Option (String × Nat) := do
     return (String.ofList (cs.extract i j).toList, j)
   else none
 
-/-- A key at `i`: simple keys joined by `.` (with spaces or tabs around it), and the index after
-its last simple key. -/
-def key? (cs : Array Char) (i : Nat) : Option (List String × Nat) := Id.run do
+/-- A key at `i`: simple keys joined by `.` (with spaces or tabs around it), in order, and the index
+after its last simple key. `none` for a key of more than `maxKeyParts` simple keys. -/
+def key? (cs : Array Char) (i : Nat) : Option (Array String × Nat) := Id.run do
   let some (k, j) := simpleKey? cs i | return none
-  let mut ks := [k]
+  let mut ks := #[k]
   let mut j := j
   -- each step reads one more simple key
   for _ in [0:cs.size] do
     let d := skipWs cs j
     unless cs[d]? == some '.' do break
+    if ks.size ≥ maxKeyParts then return none
     let some (k, e) := simpleKey? cs (skipWs cs (d + 1)) | return none
-    ks := ks ++ [k]
+    ks := ks.push k
     j := e
   return some (ks, j)
+
+/-- The keys of a document or of an inline table by their path, each path a number: `0` is the
+path of no key, and `ids` maps a path and one more simple key to the path one key longer. A path
+is thus looked up in time proportional to the length of its last key, not of the whole path. -/
+structure Paths where
+  /-- The path one key longer than a path, by that path and the key. -/
+  ids : Std.HashMap (Nat × String) Nat := {}
+  /-- The number of the next new path. -/
+  size : Nat := 1
+
+/-- The path of the key `k` below the path `p`, numbered when it is new. -/
+def Paths.child (ps : Paths) (p : Nat) (k : String) : Paths × Nat :=
+  match ps.ids[(p, k)]? with
+  | some n => (ps, n)
+  | none =>
+    let n := ps.size
+    ({ ids := ps.ids.insert (p, k) n, size := n + 1 }, n)
 
 /-! ## Values -/
 
@@ -291,10 +327,18 @@ inductive Raw where
   /-- An array. -/
   | arr (vs : Array Raw)
   /-- An inline table: each key as its simple keys, with its value. -/
-  | table (kvs : Array (List String × Raw))
+  | table (kvs : Array (Array String × Raw))
   /-- A boolean or a plain decimal integer. -/
   | other (text : String)
   deriving Inhabited
+
+/-- The number of pairs of the inline tables in `r`, with `fuel` more than the depth at which
+arrays and inline tables nest in it (what is deeper is not counted). -/
+def Raw.pairs : Nat → Raw → Nat
+  | 0, _ => 0
+  | f + 1, .arr vs => vs.foldl (fun n v => n + Raw.pairs f v) 0
+  | f + 1, .table kvs => kvs.foldl (fun n (_, v) => n + 1 + Raw.pairs f v) 0
+  | _ + 1, _ => 0
 
 /-- A plain decimal integer at `i`, as written, and the index after it: `0`, or a digit from 1 to 9
 and digits with single `_` between them. `none` when a character that can continue a number of
@@ -316,40 +360,18 @@ def decInt? (cs : Array Char) (i : Nat) : Option (String × Nat) := do
   if cs[j]?.any more then none
   return (String.ofList (cs.extract i j).toList, j)
 
-mutual
-
-/-- A value at `i` and the index after it, with at most `depth` arrays and inline tables nested in
-one another. -/
-partial def value? (cs : Array Char) (i : Nat) : Nat → Option (Raw × Nat)
-  | 0 => none
-  | depth + 1 => do
-    let c ← cs[i]?
-    if c == '"' || c == '\'' then
-      let (s, j) ← string? cs i
-      return (.str s, j)
-    else if c == 't' then
-      guard (cs.extract i (i + 4) == "true".toList.toArray)
-      return (.other "true", i + 4)
-    else if c == 'f' then
-      guard (cs.extract i (i + 5) == "false".toList.toArray)
-      return (.other "false", i + 5)
-    else if c == '[' then array? cs (i + 1) depth
-    else if c == '{' then inlineTable? cs (i + 1) depth
-    else
-      let (t, j) ← decInt? cs i
-      return (.other t, j)
-
 /-- The rest of an array whose elements start at `i` (after its `[`): the array and the index after
-its `]`. Spaces, line breaks and comments may come around the elements and the commas, and a comma
-may follow the last element. -/
-partial def array? (cs : Array Char) (i : Nat) (depth : Nat) : Option (Raw × Nat) := Id.run do
+its `]`, each element read by `elem` at its index. Spaces, line breaks and comments may come around
+the elements and the commas, and a comma may follow the last element. -/
+def array? (cs : Array Char) (i : Nat) (elem : Nat → Option (Raw × Nat)) :
+    Option (Raw × Nat) := Id.run do
   let some (j, _) := trailing cs i | return none
   if cs[j]? == some ']' then return some (.arr #[], j + 1)
   let mut vs : Array Raw := #[]
   let mut j := j
   -- each step reads one element and what follows it
   for _ in [0:cs.size] do
-    let some (v, k) := value? cs j depth | return none
+    let some (v, k) := elem j | return none
     vs := vs.push v
     let some (k, _) := trailing cs k | return none
     match cs[k]? with
@@ -362,33 +384,39 @@ partial def array? (cs : Array Char) (i : Nat) (depth : Nat) : Option (Raw × Na
   return none
 
 /-- The rest of an inline table whose pairs start at `i` (after its `{`): the table and the index
-after its `}`. As Lake reads it: spaces, line breaks and comments may follow the `{`, a pair is
-followed by spaces or tabs and then `,` or `}`, and no comma may follow the last pair. A key is
-defined once, and a dotted key can extend only a table that dotted keys of this inline table
-made. -/
-partial def inlineTable? (cs : Array Char) (i : Nat) (depth : Nat) :
+after its `}`, each value read by `elem` at its index. As Lake reads it: spaces, line breaks and
+comments may follow the `{`, a pair is followed by spaces or tabs and then `,` or `}`, and no comma
+may follow the last pair. A key is defined once, and a dotted key can extend only a table that
+dotted keys of this inline table made. -/
+def inlineTable? (cs : Array Char) (i : Nat) (elem : Nat → Option (Raw × Nat)) :
     Option (Raw × Nat) := Id.run do
   let some (j, _) := trailing cs i | return none
   if cs[j]? == some '}' then return some (.table #[], j + 1)
-  -- the keys defined: `false` for a table that dotted keys made, `true` for a value
-  let mut defined : Std.HashMap (List String) Bool := {}
-  let mut kvs : Array (List String × Raw) := #[]
+  let mut paths : Paths := {}
+  -- the keys defined, by path: `false` for a table that dotted keys made, `true` for a value
+  let mut defined : Std.HashMap Nat Bool := {}
+  let mut kvs : Array (Array String × Raw) := #[]
   let mut j := j
   -- each step reads one pair and what follows it
   for _ in [0:cs.size] do
     let some (ks, k) := key? cs j | return none
+    let some last := ks.back? | return none
     let k := skipWs cs k
     unless cs[k]? == some '=' do return none
-    let some (v, k) := value? cs (skipWs cs (k + 1)) depth | return none
-    let mut pre : List String := []
-    for p in ks.dropLast do
-      pre := pre ++ [p]
-      match defined[pre]? with
+    let some (v, k) := elem (skipWs cs (k + 1)) | return none
+    let mut id := 0
+    for p in ks.pop do
+      let (ps, n) := paths.child id p
+      paths := ps
+      id := n
+      match defined[id]? with
       | some true => return none
       | some false => pure ()
-      | none => defined := defined.insert pre false
-    if defined.contains ks then return none
-    defined := defined.insert ks true
+      | none => defined := defined.insert id false
+    let (ps, n) := paths.child id last
+    paths := ps
+    if defined.contains n then return none
+    defined := defined.insert n true
     kvs := kvs.push (ks, v)
     let k := skipWs cs k
     match cs[k]? with
@@ -397,53 +425,119 @@ partial def inlineTable? (cs : Array Char) (i : Nat) (depth : Nat) :
     | _ => return none
   return none
 
-end
+/-- A value at `i` and the index after it, inside at most `depth` arrays and inline tables nested
+in one another (`maxDepth`): a string, a boolean or an integer at any depth, an array or an inline
+table when `depth` is at least one, its elements then read with one less. -/
+def value? (cs : Array Char) (i : Nat) (depth : Nat) : Option (Raw × Nat) := do
+  let c ← cs[i]?
+  if c == '"' || c == '\'' then
+    let (s, j) ← string? cs i
+    return (.str s, j)
+  else if c == 't' then
+    guard (cs.extract i (i + 4) == "true".toList.toArray)
+    return (.other "true", i + 4)
+  else if c == 'f' then
+    guard (cs.extract i (i + 5) == "false".toList.toArray)
+    return (.other "false", i + 5)
+  else if c == '[' then
+    match depth with
+    | 0 => none
+    | d + 1 => array? cs (i + 1) fun j => value? cs j d
+  else if c == '{' then
+    match depth with
+    | 0 => none
+    | d + 1 => inlineTable? cs (i + 1) fun j => value? cs j d
+  else
+    let (t, j) ← decInt? cs i
+    return (.other t, j)
 
 /-! ## Tables -/
 
-/-- The table `t` with `f` applied to the value of key `k`, or with `k` added at the end with
-`f none`. -/
-def alter (t : Array (String × Value)) (k : String) (f : Option Value → Value) :
-    Array (String × Value) :=
-  match t.findIdx? (·.1 == k) with
-  | some n => t.modify n fun (k, v) => (k, f (some v))
-  | none => t.push (k, f none)
+/-- A value while `read?` builds the table: as `Value`, with each table's index of its keys (the
+position of each key among its pairs), so that a key is found without a scan of the pairs. -/
+inductive Built where
+  /-- A string. -/
+  | str (s : String)
+  /-- An array. -/
+  | arr (vs : Array Built)
+  /-- A table: its pairs in order, and the position of each key among them. -/
+  | table (kvs : Array (String × Built)) (index : Std.HashMap String Nat)
+  /-- A boolean or a plain decimal integer, as written. -/
+  | other (text : String)
+  deriving Inhabited
 
-/-- The table `t` with each pair of `u` set: a key of `t` gets `u`'s value, a new key is added at
-the end. -/
-def appendTable (t u : Array (String × Value)) : Array (String × Value) :=
-  u.foldl (fun t (k, v) => alter t k fun _ => v) t
-
-mutual
-
-/-- The value of a raw value: each inline table's dotted keys made into tables. -/
-partial def simp : Raw → Value
+/-- The value of a built value. -/
+def Built.toValue : Built → Value
   | .str s => .str s
   | .other t => .other t
-  | .arr vs => .arr (vs.map simp)
-  | .table kvs => .table (kvs.foldl (fun t (ks, v) => match ks with
-      | [] => t
-      | k :: ks => insert t k ks v) #[])
+  | .arr vs => .arr (vs.attach.map fun ⟨v, _⟩ => v.toValue)
+  | .table kvs _ => .table (kvs.attach.map fun ⟨(k, v), _⟩ => (k, v.toValue))
+termination_by b => sizeOf b
+decreasing_by
+  all_goals simp_wf
+  · have := Array.sizeOf_lt_of_mem ‹_ ∈ vs›
+    omega
+  · have := Array.sizeOf_lt_of_mem ‹(k, v) ∈ kvs›
+    simp only [Prod.mk.sizeOf_spec] at this
+    omega
 
-/-- The table `t` with the value `v` put at the key `k` and the keys `ks` below it, as Lake puts
-it: a table or an array of tables that is there already gets the new table's keys or the new
-array's elements, and the keys below go into the last element of an array of tables. -/
-partial def insert (t : Array (String × Value)) (k : String) (ks : List String) (v : Raw) :
-    Array (String × Value) :=
+/-- The table `kvs` (with its index `index`) with `f` applied to the value of key `k`, or with `k`
+added at the end with `f none`. -/
+def alter (kvs : Array (String × Built)) (index : Std.HashMap String Nat) (k : String)
+    (f : Option Built → Built) : Array (String × Built) × Std.HashMap String Nat :=
+  match index[k]? with
+  | some n => (kvs.modify n fun (k, v) => (k, f (some v)), index)
+  | none =>
+    let n := kvs.size
+    (kvs.push (k, f none), index.insert k n)
+
+/-- The table `kvs` (with its index `index`) with each pair of `new` set: a key of `kvs` gets
+`new`'s value, a new key is added at the end. -/
+def appendTable (kvs : Array (String × Built)) (index : Std.HashMap String Nat)
+    (new : Array (String × Built)) : Array (String × Built) × Std.HashMap String Nat :=
+  new.foldl (fun (t, i) (k, v) => alter t i k fun _ => v) (kvs, index)
+
+/-- The table `kvs` (with its index `index`) with the value `nv` put at the key `k` and the keys
+`ks` below it, as Lake puts it: a table or an array of tables that is there already gets the new
+table's keys or the new array's elements, and the keys below go into the last element of an array
+of tables. -/
+def insert (kvs : Array (String × Built)) (index : Std.HashMap String Nat) (k : String)
+    (ks : List String) (nv : Built) : Array (String × Built) × Std.HashMap String Nat :=
   match ks with
-  | [] => alter t k fun old => match old, simp v with
-    | some (.table vt), .table nt => .table (appendTable vt nt)
+  | [] => alter kvs index k fun old => match old, nv with
+    | some (.table vt vi), .table nt _ =>
+      let (t, i) := appendTable vt vi nt
+      .table t i
     | some (.arr vs), .arr nvs => .arr (vs ++ nvs)
     | some (.arr vs), nv => .arr (vs.push nv)
     | _, nv => nv
-  | k' :: ks => alter t k fun old => match old with
+  | k' :: ks => alter kvs index k fun old => match old with
     | some (.arr vs) => .arr (vs.modify (vs.size - 1) fun
-      | .table t' => .table (insert t' k' ks v)
-      | _ => .table #[])
-    | some (.table t') => .table (insert t' k' ks v)
-    | _ => .table (insert #[] k' ks v)
+      | .table t' i' =>
+        let (t, i) := insert t' i' k' ks nv
+        .table t i
+      | _ => .table #[] {})
+    | some (.table t' i') =>
+      let (t, i) := insert t' i' k' ks nv
+      .table t i
+    | _ =>
+      let (t, i) := insert #[] {} k' ks nv
+      .table t i
 
-end
+/-- The built value of a raw value, each inline table's dotted keys made into tables, with `fuel`
+more than the depth at which arrays and inline tables nest in it; `none` when it nests deeper. -/
+def simp : Nat → Raw → Option Built
+  | 0, _ => none
+  | _ + 1, .str s => some (.str s)
+  | _ + 1, .other t => some (.other t)
+  | f + 1, .arr vs => return .arr (← vs.mapM fun v => simp f v)
+  | f + 1, .table kvs => do
+    let (t, i) ← kvs.foldlM (init := (#[], {})) fun (t, i) (ks, v) => do
+      let nv ← simp f v
+      match ks.toList with
+      | [] => return (t, i)
+      | k :: ks => return insert t i k ks nv
+    return .table t i
 
 /-- How a key was declared, as Lake records it while it reads a document. -/
 inductive KeyKind where
@@ -460,91 +554,123 @@ inductive KeyKind where
   deriving BEq, Inhabited
 
 /-- What the reading of a document keeps between its lines, as Lake keeps it: the keys declared,
-by their full path from the root, in the scope of the array table being read, the scopes of the
-array tables, the scope each array table was declared in, the current array table and table, and
-the pairs read so far (a header puts an empty table or an array of one empty table). -/
+by their path from the root (`Paths`), in the scope of the array table being read, the scopes of
+the array tables, the scope each array table was declared in, the current array table and table.
+The maps are persistent trees, so that a scope kept for later and changed now costs a step
+logarithmic in its size, not a copy. -/
 structure ElabState where
   /-- The keys declared in the current scope. -/
-  keyTys : Std.HashMap (List String) KeyKind := {}
+  keyTys : Std.TreeMap Nat KeyKind := {}
   /-- The keys declared in the scope of each array table. -/
-  arrKeyTys : Std.HashMap (List String) (Std.HashMap (List String) KeyKind) := {}
+  arrKeyTys : Std.TreeMap Nat (Std.TreeMap Nat KeyKind) := {}
   /-- The scope in which each array table was declared. -/
-  arrParents : Std.HashMap (List String) (List String) := {}
-  /-- The array table whose element is being read (`[]`: none). -/
-  currArrKey : List String := []
-  /-- The table whose pairs are being read (`[]`: the root). -/
-  currKey : List String := []
-  /-- The pairs read so far, by their full path. -/
-  items : Array (List String × Raw) := #[]
+  arrParents : Std.TreeMap Nat Nat := {}
+  /-- The array table whose element is being read (`0`: none). -/
+  currArrKey : Nat := 0
+  /-- The table whose pairs are being read (`0`: the root). -/
+  currKey : Nat := 0
+  /-- The simple keys of the table whose pairs are being read. -/
+  currParts : Array String := #[]
 
-/-- A pair `ks = v` of the current table, or `none` when one of its keys is declared already in a
-way that it cannot extend. -/
-def ElabState.keyval (s : ElabState) (ks : List String) (v : Raw) : Option ElabState := do
+/-- A pair `ks = v` of the current table: the state, the paths, and whether the pair can be
+declared (`false` when one of its keys is declared already in a way that it cannot extend). The
+paths come back in every case, so that the caller's are never shared while they grow. -/
+def ElabState.keyval (s : ElabState) (paths : Paths) (ks : Array String) :
+    ElabState × Paths × Bool := Id.run do
   let mut s := s
-  let mut k := s.currKey
-  for p in ks.dropLast do
-    k := k ++ [p]
-    match s.keyTys[k]? with
+  let mut paths := paths
+  let mut id := s.currKey
+  let mut ok := true
+  for p in ks.pop do
+    let (ps, n) := paths.child id p
+    paths := ps
+    id := n
+    match s.keyTys[id]? with
     | some .dottedPrefix => pure ()
-    | some _ => none
-    | none => s := { s with keyTys := s.keyTys.insert k .dottedPrefix }
-  let key := k ++ [← ks.getLast?]
-  if s.keyTys.contains key then none
-  return { s with items := s.items.push (key, v), keyTys := s.keyTys.insert key .value }
+    | some _ =>
+      ok := false
+      break
+    | none => s := { s with keyTys := s.keyTys.insert id .dottedPrefix }
+  let some last := ks.back? | return (s, paths, false)
+  let (ps, key) := paths.child id last
+  if !ok || s.keyTys.contains key then return (s, ps, false)
+  return ({ s with keyTys := s.keyTys.insert key .value }, ps, true)
 
 /-- The keys of a header but its last (`ks`), from the root: the scope goes back to the root's, and
-then into each array table the keys name. -/
-def ElabState.headerKeys (s : ElabState) (ks : List String) : Option (ElabState × List String) := do
+then into each array table the keys name. The state, the paths, the path of those keys, and
+whether they can be declared so. -/
+def ElabState.headerKeys (s : ElabState) (paths : Paths) (ks : Array String) :
+    ElabState × Paths × Nat × Bool := Id.run do
   let arrKeyTys := s.arrKeyTys.insert s.currArrKey s.keyTys
-  let root : List String := []
-  let mut s := { s with arrKeyTys, currArrKey := [], keyTys := (arrKeyTys[root]?).getD {} }
-  let mut k : List String := []
+  let mut s := { s with arrKeyTys, currArrKey := 0, keyTys := (arrKeyTys[0]?).getD {} }
+  let mut paths := paths
+  let mut k := 0
+  let mut ok := true
   for p in ks do
-    k := k ++ [p]
+    let (ps, n) := paths.child k p
+    paths := ps
+    k := n
     match s.keyTys[k]? with
     | some .array =>
-      let keyTys ← s.arrKeyTys[k]?
-      s := { s with keyTys, currArrKey := k }
+      match s.arrKeyTys[k]? with
+      | some keyTys => s := { s with keyTys, currArrKey := k }
+      | none =>
+        ok := false
+        break
     | some .stdTable | some .headerPrefix | some .dottedPrefix => pure ()
-    | some .value => none
+    | some .value =>
+      ok := false
+      break
     | none => s := { s with keyTys := s.keyTys.insert k .headerPrefix }
-  return (s, k)
+  return (s, paths, k, ok)
 
-/-- A table header `[ks]`, or `none` when the table is declared already. -/
-def ElabState.stdTable (s : ElabState) (ks : List String) : Option ElabState := do
-  let (s, k) ← s.headerKeys ks.dropLast
-  let k := k ++ [← ks.getLast?]
+/-- A table header `[ks]`: the state, the paths, and whether the table can be declared (`false`
+when it is declared already). -/
+def ElabState.stdTable (s : ElabState) (paths : Paths) (ks : Array String) :
+    ElabState × Paths × Bool := Id.run do
+  let (s, paths, k, ok) := s.headerKeys paths ks.pop
+  let some last := ks.back? | return (s, paths, false)
+  let (paths, k) := paths.child k last
+  if !ok then return (s, paths, false)
   if let some ty := s.keyTys[k]? then
-    unless ty == .headerPrefix do none
-  return { s with currKey := k, keyTys := s.keyTys.insert k .stdTable,
-                  items := s.items.push (k, .table #[]) }
+    unless ty == .headerPrefix do return (s, paths, false)
+  return ({ s with currKey := k, currParts := ks, keyTys := s.keyTys.insert k .stdTable }, paths,
+    true)
 
-/-- An array table header `[[ks]]`: a new element of the array, or `none` when its key is declared
-as something else than an array table. -/
-def ElabState.arrayTable (s : ElabState) (ks : List String) : Option ElabState := do
-  let (s, k) ← s.headerKeys ks.dropLast
-  let k := k ++ [← ks.getLast?]
+/-- An array table header `[[ks]]`, a new element of the array: the state, the paths, and whether
+it can be declared (`false` when its key is declared as something else than an array table). -/
+def ElabState.arrayTable (s : ElabState) (paths : Paths) (ks : Array String) :
+    ElabState × Paths × Bool := Id.run do
+  let (s, paths, k, ok) := s.headerKeys paths ks.pop
+  let some last := ks.back? | return (s, paths, false)
+  let (paths, k) := paths.child k last
+  if !ok then return (s, paths, false)
   match s.keyTys[k]? with
   | some .array =>
-    let keyTys ← s.arrParents[k]? >>= (s.arrKeyTys[·]?)
-    return { s with keyTys, currKey := k, currArrKey := k,
-                    items := s.items.push (k, .arr #[.table #[]]) }
-  | some _ => none
+    match s.arrParents[k]? >>= (s.arrKeyTys[·]?) with
+    | some keyTys =>
+      return ({ s with keyTys, currKey := k, currArrKey := k, currParts := ks }, paths, true)
+    | none => return (s, paths, false)
+  | some _ => return (s, paths, false)
   | none =>
     let keyTys := s.keyTys.insert k .array
-    return { s with keyTys, currKey := k, currArrKey := k,
-                    arrKeyTys := s.arrKeyTys.insert s.currArrKey keyTys,
-                    arrParents := s.arrParents.insert k s.currArrKey,
-                    items := s.items.push (k, .arr #[.table #[]]) }
+    return ({ s with keyTys, currKey := k, currArrKey := k, currParts := ks,
+                     arrKeyTys := s.arrKeyTys.insert s.currArrKey keyTys,
+                     arrParents := s.arrParents.insert k s.currArrKey }, paths, true)
 
 /-- The root table of the TOML document `text`, as Lake builds it, or `none` when Lake would not
-accept the text or this reader cannot read it with confidence (the module doc). -/
+accept the text or this reader cannot read it with confidence (the module doc). Its time is
+proportional to the length of the text, times the logarithm of the number of keys for the maps of
+declared keys. -/
 def read? (text : String) : Option (Array (String × Value)) := Id.run do
   -- Lake reads the text with each carriage return and line feed made a line feed
   -- (`Lean.Parser.mkInputContext`), so a multi-line string holds a line feed there
   let cs := text.crlfToLf.toList.toArray
   let some (j, _) := trailing cs 0 | return none
   let mut s : ElabState := {}
+  let mut paths : Paths := {}
+  let mut items : Array (Array String × Raw) := #[]
+  let mut keys := 0
   let mut j := j
   let mut first := true
   let mut brokeLine := true
@@ -557,30 +683,50 @@ def read? (text : String) : Option (Array (String × Value)) := Id.run do
       let arrayTable := cs[j + 1]? == some '['
       let some (ks, k) := key? cs (skipWs cs (j + if arrayTable then 2 else 1)) | return none
       let k := skipWs cs k
+      keys := keys + 1
       if arrayTable then
         unless cs[k]? == some ']' && cs[k + 1]? == some ']' do return none
-        let some s' := s.arrayTable ks | return none
+        let (s', ps, ok) := s.arrayTable paths ks
         s := s'
+        paths := ps
+        unless ok do return none
+        items := items.push (ks, .arr #[.table #[]])
         j := k + 2
       else
         unless cs[k]? == some ']' do return none
-        let some s' := s.stdTable ks | return none
+        let (s', ps, ok) := s.stdTable paths ks
         s := s'
+        paths := ps
+        unless ok do return none
+        items := items.push (ks, .table #[])
         j := k + 1
     else
       let some (ks, k) := key? cs j | return none
       let k := skipWs cs k
       unless cs[k]? == some '=' do return none
       let some (v, k) := value? cs (skipWs cs (k + 1)) maxDepth | return none
-      let some s' := s.keyval ks v | return none
+      keys := keys + 1 + v.pairs (maxDepth + 1)
+      let (s', ps, ok) := s.keyval paths ks
       s := s'
+      paths := ps
+      unless ok do return none
+      items := items.push (s.currParts ++ ks, v)
       j := k
+    if keys > maxKeys then return none
     let some (k, nl) := trailing cs j | return none
     j := k
     brokeLine := nl
-  return some (s.items.foldl (fun t (ks, v) => match ks with
-    | [] => t
-    | k :: ks => insert t k ks v) #[])
+  let mut root : Array (String × Built) := #[]
+  let mut index : Std.HashMap String Nat := {}
+  for (ks, v) in items do
+    let some nv := simp (maxDepth + 1) v | return none
+    match ks.toList with
+    | [] => pure ()
+    | k :: ks =>
+      let (r, i) := insert root index k ks nv
+      root := r
+      index := i
+  return some (root.map fun (k, v) => (k, v.toValue))
 
 /-! ## What readers ask -/
 

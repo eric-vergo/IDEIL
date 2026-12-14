@@ -18,8 +18,11 @@ toolchain ships (`Lake.Toml.loadToml`), run in this process on the same text:
   table (the same keys in the same order, the same strings, arrays, tables, booleans and
   integers); when IDEiL's reader gives none, Lake refuses the text too, or the text holds what the
   reader refuses on purpose (a number other than a plain decimal integer, a float, a date-time,
-  nesting deeper than `Ideil.Lang.Toml.maxDepth`); and `DefaultTarget.parseToml` gives an answer
-  without a panic. Its generator mutates real and hostile `lakefile.toml` texts (`seeds`), or puts
+  nesting deeper than `Ideil.Lang.Toml.maxDepth`, counted apart from the reader by `nesting`);
+  and the default targets that `DefaultTarget.parseToml` reads from the text are those that
+  `DefaultTarget.parseRoot` reads from Lake's table, none when the reader gives none. The random
+  documents are far smaller than the reader's limits on key parts and keys (`maxKeyParts`,
+  `maxKeys`), which `LeanTests/LakefileDefaults.lean` tests. Its generator mutates real and hostile `lakefile.toml` texts (`seeds`), or puts
   TOML's tokens together (`tomlToks`), or writes documents of random keys, strings, escapes,
   arrays, inline tables and headers (`docGen`), mutated or not. The stored cases
   (`tests/fixtures/fuzz/lakefile-toml/`) are hostile files, replayed in every run.
@@ -82,15 +85,54 @@ def lakeRead (text : String) : IO (Except (Option String) (Array (String × Toml
     | some kvs => return .ok kvs
     | none => return .error (some "a value IDEiL's reader refuses on purpose")
 
-/-- Whether `text` nests arrays or inline tables deeper than the reader reads. -/
-def tooDeep (text : String) : Bool := Id.run do
-  let mut depth := 0
+/-- The deepest nesting of brackets and braces in the TOML document `text`, outside its strings and
+comments (a table header's brackets count too, one or two deep). A string is skipped from its
+opening quote to its closing one (`"…"` with its escapes, `'…'`, `"""…"""`, `'''…'''`), a comment
+from `#` to the end of its line. For a text that Lake accepts this is how deep its arrays and inline
+tables nest; it is written apart from the reader, so that the reader's refusal can be checked. -/
+def nesting (text : String) : Nat := Id.run do
+  let cs := text.toList.toArray
+  let mut i := 0
+  let mut depth : Nat := 0
   let mut most := 0
-  for c in text.toList do
-    if c == '[' || c == '{' then depth := depth + 1
-    else if c == ']' || c == '}' then depth := depth - 1
-    most := max most depth
-  return most > Ideil.Lang.Toml.maxDepth
+  -- each step moves past at least one character
+  for _ in [0:cs.size] do
+    if h : i < cs.size then
+      let c := cs[i]
+      let three := cs[i + 1]? == some c && cs[i + 2]? == some c
+      if c == '#' then
+        while h : i < cs.size do
+          if cs[i] == '\n' then break else i := i + 1
+      else if (c == '"' || c == '\'') && three then
+        i := i + 3
+        while h : i < cs.size do
+          if cs[i] == c && cs[i + 1]? == some c && cs[i + 2]? == some c then
+            i := i + 3
+            break
+          i := i + (if c == '"' && cs[i]? == some '\\' then 2 else 1)
+      else if c == '"' || c == '\'' then
+        i := i + 1
+        while h : i < cs.size do
+          if cs[i] == c then
+            i := i + 1
+            break
+          i := i + (if c == '"' && cs[i]? == some '\\' then 2 else 1)
+      else
+        if c == '[' || c == '{' then
+          depth := depth + 1
+          most := max most depth
+        else if c == ']' || c == '}' then depth := depth - 1
+        i := i + 1
+  return most
+
+/-- Whether `text` nests arrays or inline tables deeper than the reader reads (`nesting`). -/
+def tooDeep (text : String) : Bool := nesting text > Ideil.Lang.Toml.maxDepth
+
+-- brackets in strings and comments are no nesting; real ones are
+#guard nesting ("a = \"" ++ String.ofList (List.replicate 70 '[') ++ "\" # [[[\n") == 0
+#guard nesting ("a = '''\n" ++ String.ofList (List.replicate 70 '{') ++ "'''\nb = [[1]]\n") == 2
+#guard nesting "a = \"\\\"[\" # x\nb = [{ c = [1] }]\n" == 3
+#guard !tooDeep ("a = \"" ++ String.ofList (List.replicate 70 '[') ++ "\"\n")
 
 /-- Real forms of `lakefile.toml` (a package, its default targets, libraries with `roots`, `globs`
 and options, an executable) and hostile ones (strings with `#`, `[`, `=` and escapes, quoted and
@@ -215,7 +257,7 @@ def docGen : Gen ByteArray := do
 def target : Target :=
   { name := "lakefile-toml"
     doc := "Toml.read?: the table Lake builds, or none where Lake refuses (or a number IDEiL \
-      refuses on purpose); parseToml total"
+      refuses on purpose); parseToml: the default targets of Lake's table"
     gen := do
       match ← Gen.below 8 with
       | 0 => Gen.mutate (← Gen.pick seeds).toUTF8
@@ -226,16 +268,20 @@ def target : Target :=
     check := fun b => do
       let some text := String.fromUTF8? b | return none
       let mine := Ideil.Lang.Toml.read? text
-      let _ := Ideil.Project.DefaultTarget.parseToml text
+      let defaults := Ideil.Project.DefaultTarget.parseToml text
       match mine, ← lakeRead text with
       | some t, .ok u =>
-        return expect (same (.table t) (.table u)) fun _ =>
-          s!"IDEiL read {repr t}, Lake {repr u}"
+        let lakes := Ideil.Project.DefaultTarget.parseRoot u
+        return expect (same (.table t) (.table u) && defaults == lakes) fun _ =>
+          s!"IDEiL read {repr t} ({repr defaults}), Lake {repr u} ({repr lakes})"
       | some t, .error none => return some s!"IDEiL read {repr t}; Lake refuses the text"
       | some _, .error (some why) => return some s!"IDEiL read a text that holds {why}"
       | none, .ok u =>
-        return expect (tooDeep text) fun _ => s!"IDEiL refused a text Lake reads as {repr u}"
-      | none, .error _ => return none
+        return expect (tooDeep text && defaults.isNone) fun _ =>
+          s!"IDEiL refused a text Lake reads as {repr u} (default targets {repr defaults})"
+      | none, .error _ =>
+        return expect defaults.isNone fun _ =>
+          s!"parseToml read {repr defaults} from a text that both refuse"
     weight := 2
     reaches := some fun b => (String.fromUTF8? b).any (Ideil.Lang.Toml.read? · |>.isSome)
     minReachPct := 20 }

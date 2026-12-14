@@ -62,12 +62,14 @@ def toml (check : Check) : IO Unit := do
     name = \"PrimeNumberTheoremAnd\"\n"
   check "lakefile.toml: a library without roots is its own root (PrimeNumberTheoremAnd)"
     (readToml pnt == some (#[.one "PrimeNumberTheoremAnd"], true)) s!"{repr (parseToml pnt)}"
-  let multi := "name = \"p\"\ndefaultTargets = [\n  \"A\",\n  \"main\"\n]\n[[lean_lib]]\n\
-    name = \"A\"\nroots = [\"A\", \"A.Extra\"]\nglobs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
+  let multi := "name = \"p\"\ndefaultTargets = [\n  \"A\",\n  \"R\",\n  \"main\"\n]\n\
+    [[lean_lib]]\nname = \"A\"\nroots = [\"A\", \"A.Extra\"]\nglobs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
+    [[lean_lib]]\nname = \"R\"\nroots = [\"R\", \"R.Extra\"]\n\
     [[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n[[lean_lib]]\nname = \"Other\"\n"
-  check "lakefile.toml: roots, globs (.* and .+), an executable's root, a multi-line array"
-    (readToml multi == some (#[.one "A", .one "A.Extra", .sub "A.Tactic" true,
-      .sub "A.Gen" false, .one "Main"], true)) s!"{repr (parseToml multi)}"
+  check "lakefile.toml: a library's globs (.* and .+) and not its roots, a library's roots, an \
+      executable's root, a multi-line array"
+    (readToml multi == some (#[.sub "A.Tactic" true, .sub "A.Gen" false, .one "R",
+      .one "R.Extra", .one "Main"], true)) s!"{repr (parseToml multi)}"
   check "lakefile.toml: no defaultTargets, or an unknown one: not known"
     ((parseToml "name = \"p\"\n[[lean_lib]]\nname = \"A\"\n").isNone &&
      (parseToml "name = \"p\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"A\"\n").isNone) ""
@@ -147,6 +149,46 @@ def tomlStrings (check : Check) : IO Unit := do
      (readToml ("defaultTargets = [\"A\"]\nversion = 1.5\n" ++ lib)).isNone &&
      (readToml ("defaultTargets = [\"A\"]\n" ++ lib ++ lib)).isNone &&
      (readToml ("defaultTargets = [\"A\"] [\"B\"]\n" ++ lib)).isNone) ""
+
+/-- The root table that the TOML reader gives for `text`, or `none`. -/
+def tomlRoot (text : String) : Option (Array (String × Ideil.Lang.Toml.Value)) :=
+  Ideil.Lang.Toml.read? text
+
+/-- `s` repeated `n` times. -/
+def rep (s : String) (n : Nat) : String := String.join (List.replicate n s)
+
+/-- What the TOML reader reads and refuses at its limits: arrays and inline tables nested as deep as
+it reads (64) and one deeper; a bracket inside a string or a comment is no nesting; a key of as many
+parts as it reads (64), in a pair, a header and an inline table, and one part more; as many keys as
+it reads (10,000, the pairs of inline tables counted) and one more. A library with `globs` builds
+its globs and not its `roots`, as Lake builds it. -/
+def tomlLimits (check : Check) : IO Unit := do
+  let arrays (n : Nat) := "a = " ++ rep "[" n ++ "1" ++ rep "]" n ++ "\n"
+  let tables (n : Nat) := "a = " ++ rep "{ b = " n ++ "1" ++ rep " }" n ++ "\n"
+  check "TOML limits: 64 nested arrays and 64 nested inline tables are read"
+    ((tomlRoot (arrays 64)).isSome && (tomlRoot (tables 64)).isSome)
+    s!"{(tomlRoot (arrays 64)).isSome} {(tomlRoot (tables 64)).isSome}"
+  check "TOML limits: 65 nested arrays, 65 nested inline tables, 65 nested empty arrays: no answer"
+    ((tomlRoot (arrays 65)).isNone && (tomlRoot (tables 65)).isNone &&
+      (tomlRoot ("a = " ++ rep "[" 65 ++ rep "]" 65 ++ "\n")).isNone) ""
+  check "TOML limits: brackets in a string and a comment are no nesting"
+    ((tomlRoot ("a = [\"" ++ rep "[{" 100 ++ "\"] # " ++ rep "[" 100 ++ "\n")).isSome) ""
+  let key (n : Nat) := ".".intercalate ((List.range n).map fun i => s!"k{i}")
+  check "TOML limits: a key of 64 parts is read in a pair, a header and an inline table"
+    ((tomlRoot (key 64 ++ " = 1\n")).isSome && (tomlRoot ("[" ++ key 64 ++ "]\n")).isSome &&
+      (tomlRoot ("a = { " ++ key 64 ++ " = 1 }\n")).isSome) ""
+  check "TOML limits: a key of 65 parts is no answer in a pair, a header and an inline table"
+    ((tomlRoot (key 65 ++ " = 1\n")).isNone && (tomlRoot ("[" ++ key 65 ++ "]\n")).isNone &&
+      (tomlRoot ("a = { " ++ key 65 ++ " = 1 }\n")).isNone) ""
+  let pairs (n : Nat) := String.join ((List.range n).map fun i => s!"k{i} = 1\n")
+  check "TOML limits: 10,000 keys are read; 10,001 are no answer"
+    ((tomlRoot (pairs 10000)).isSome && (tomlRoot (pairs 10001)).isNone &&
+      (tomlRoot (pairs 9999 ++ "t = { x = 1 }\n")).isNone) ""
+  check "lakefile.toml: a library with globs builds its globs, not its roots (complete)"
+    (readToml "name = 'p'\ndefaultTargets = ['L']\n[[lean_lib]]\nname = 'L'\nroots = ['A']\n\
+      globs = ['B.+']\n" == some (#[.sub "B" false], true))
+    s!"{repr (parseToml "name = 'p'\ndefaultTargets = ['L']\n[[lean_lib]]\nname = 'L'\n\
+      roots = ['A']\nglobs = ['B.+']\n")}"
 
 /-- The lines as one text. -/
 def lines (ls : List String) : String := "\n".intercalate ls ++ "\n"
@@ -378,6 +420,7 @@ def says (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   toml check
   tomlStrings check
+  tomlLimits check
   forms check
   text check
   unknown check
