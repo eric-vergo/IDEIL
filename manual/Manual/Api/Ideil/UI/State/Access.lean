@@ -22,8 +22,9 @@ shortTitle := "UI.State.Access"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
 *Proved properties:* {ref "proved-IdeilProofs.UI.Chrome"}[The double tick beside a declaration]:
-`declMark_proved`; {ref "proved-IdeilProofs.UI.State.Layout"}[The scroll position of the editor]:
-`scrollByPt_normal`;
+`declMark_proved`; {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]:
+`composingEntries_mustName`, `quitCommand_record_dialog`;
+{ref "proved-IdeilProofs.UI.State.Layout"}[The scroll position of the editor]: `scrollByPt_normal`;
 {ref "proved-IdeilProofs.UI.View.StatusBar"}[The tick of the status bar's check item]:
 `checkForm_asIs_partlyJudged`, `checkForm_asIs_tick`
 

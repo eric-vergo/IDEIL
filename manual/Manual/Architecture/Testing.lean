@@ -650,7 +650,8 @@ tag := "arch-testing-gates"
   own C defines.
 
   For C and Objective-C, the gate compares the symbols that each object imports with the record
-  {file}`scripts/c-symbols.txt`. An import that starts, looks up, opens or lists needs a reason. The
+  {file}`scripts/c-symbols.txt`. The record also holds the names of the `IDEIL_` variables that
+  each object holds as text. An import that starts, looks up, opens or lists needs a reason. The
   string constants of the objects are scanned for a short list of names. The code of an object must
   be only in its text section, and that section can hold no system-call instruction. An object
   outside the drawing backend can import no Metal symbol
@@ -679,7 +680,9 @@ tag := "arch-testing-gates"
 
   {file}`scripts/product-check.sh` (`names`, `static`) compares each `IDEIL_` variable that the
   sources and programs of the product name with the environment page of this manual. No variable is
-  undocumented, and none is a test hook.
+  undocumented, and none is a test hook. The names of the test hooks come from the literals of
+  {file}`Ideil/Rt/TestBuild.lean` and from the names that the C test objects hold, as the record
+  {file}`scripts/c-symbols.txt` gives them.
 
   {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text. It checks
   these rules:
@@ -888,7 +891,11 @@ bind to clocks in C, and the fields that hold a file time. A call graph of the n
 these functions. The timer sources are the same for the sleeps, the timers and the functions that
 tell if a task ended. Two functions are not sources, and each has its reason in the rule
 (`exclusions`). Thus a wait of IDEiL that gives back a `Bool` or an `Option` is a source too. A row
-of {file}`scripts/clock-allow.txt` is for a whole declaration. The self-test
+of {file}`scripts/clock-allow.txt` is for a whole declaration. It records each source that the
+declaration refers to, and the number of the references (`ideil-reach clocks --record` writes the
+record). The rule fails when the record and the declaration are different. Thus a new reference to
+a clock or a sleep in a declaration that has a row gets a review. The record counts references, not
+how many times they run. The self-test
 (`ideil-reach clocks-selftest`) compiles planted modules in a scratch folder, and each plant must
 fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
 first line, and it also refuses a clock read in each function that a timing unit reaches.
@@ -898,7 +905,8 @@ The rule does not see these things:
 * a check callback of the test that a bound calls;
 * a count that the test keeps itself, also a counter that a task increments while the work runs;
 * a wait of the support module that a test uses as a timer;
-* a second clock or sleep in a declaration that has a row (the reading of a row must check this);
+* what a declaration takes from a source that its row records, for example a time limit that it
+  sets on a wait of the product (the reading of the reason must check this);
 * the output or the log that a test reads back;
 * a time that a different process gives, and the time of a process that a test measures from
   outside;

@@ -482,9 +482,18 @@ the kinds of oracle. The design choices:
     a clock read (the task sets a flag after the sleep; the test reads the flag after the work), and so is
     a task that only spins, raced against the work with an observer, so every such reference outside the
     support module is named and its reason read. A row that names no declaration with a clock or a timer
-    is stale. A row covers its whole declaration: a second clock or sleep added to a declaration that has
-    a row is not reported, so the reading of a row checks that the declaration holds no other one and
-    takes no time from what its row names.
+    is stale.
+  * **record**: each row records, in its fourth column, the clock and timer sources that its
+    declaration refers to and how many times (`<source>*<count>`, by name, summed over every constant
+    the declaration holds: `refCounts`, `refsOf`), and the rule fails when the record and the
+    declaration differ. So a new reference in a declaration that has a row (to a clock or a sleep, or
+    a call of code that reaches one), or one taken away, is reported until the declaration is read
+    again and `lake exe ideil-reach clocks --record` writes the column. The record counts
+    references, not how many times they run: a reference that a change makes run more often (in a
+    loop) is not reported. A reference is counted where the
+    declaration's value names the source; a use outside the value (an `implemented_by` target)
+    counts one. The alternative of a row per reference was rejected: a row is the unit a reviewer
+    reads, and its reason says what the declaration takes from all of its sources.
   The clock sources come from the environment, not from a list of names: they are every constant, of
   the toolchain and of IDEiL alike, from which a clock primitive is reachable through values
   (`ClockSources.of`, `reachingFrom`), whatever its name and whatever its type gives back, and the
@@ -520,9 +529,8 @@ the kinds of oracle. The design choices:
   `Std.Async.Sleep.mk` and `wait`, a wait of the product that gives back a `Bool`, an `Option` or a
   structure (`Rt.IO.runUngated`, `Embedded.waitIdle`, `AutoBlueprint.waitFor`), the GUI's frame loop
   and a file's identity (`Rt.IO.Stat.fileId`, which holds its modification time) are sources: a test
-  declaration that refers to one has a row (398 rows; a row of this kind says which code it reaches
-  the clock or the timer through).
-  one. The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
+  declaration that refers to one has a row (305 of the 418 rows say which code their declaration
+  reaches a clock or a timer through). The self-test requires every symbol to be bound in its environment (which imports `Std.Time` and
   libuv's modules), so a renamed runtime function fails it. Its plants, each compiled into a module of
   its own in a scratch folder, never part of the suite (`LeanTests/Reach/ClockPlants.lean`): a private
   constant of the support module named by its mangled name in an `elab`; an `unsafe` def and an
@@ -534,8 +542,8 @@ the kinds of oracle. The design choices:
   reachability finds (`Timestamp.since`, `getHighResolutionTime`, `getUpTime`, `Sleep.mk` and `wait`),
   a product wait whose result is no number, the native view's event times, a private declaration, an
   instance that Lean names, a race of a spinning task against the work (`IO.hasFinished`,
-  `IO.waitAny`), native code over any type in a listed module; a stale row of each list. Each must be
-  reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
+  `IO.waitAny`), native code over any type in a listed module; a second reference to a clock in a
+  declaration whose row records one; a stale row of each list. Each must be reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
   waits, a `partial def`, an inductive type with data, a `where` helper) must give nothing.
 - **The text rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so in
   every gate) is the fast first line over the source text, with string literals (raw ones too) and
@@ -566,14 +574,19 @@ the kinds of oracle. The design choices:
   clock, so the rule does not see such a race.
   A wait of the support module used as a timer (the work in a task, `waitUntil`, then the state read),
   which is the documented form of a wait for a state: a slow machine makes it fail as an ordinary check,
-  never retried. A second clock or sleep in a declaration that `clock-allow.txt` already names (rows are
-  per declaration; the reading of a row checks for it). A check callback of the test's own handed to a
+  never retried. What a declaration that `clock-allow.txt` names takes from a source that its row
+  records: the record names each source and counts the references, but not what the declaration does
+  with a source's result, so a time limit that it sets on a wait of the product is read in the row's
+  reason, not found (the known limits below). A check callback of the test's own handed to a
   bound, to `checkNote` or to `waitCheck`, or whether `measureTwice` retried. A polymorphic function
   outside `LeanTests` compiled from unsafe code (the toolchain's safe functions are parametric; IDEiL's
   native code is the reach gate's). A clock reading that native code keeps in memory and another
   function gives back, when it is not listed by hand, and a wait that native code makes through
-  Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
-  them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
+  Objective-C messages: the call graph does not see them. The objects of `c/` that import a clock, a
+  timed wait or a selector of a time (33 of them, by `scripts/c-symbols.txt`) were read once, by the
+  call graph and by hand, not by a check that a new import or export of them must pass. The window's
+  event poll (`ideil_gui_poll_events`) gives nothing back: the events it takes reach Lean through the
+  event queue, whose arrival times are a listed source (`ideil_native_stamps`). Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
   bound in an ordinary check.
 - **The start of a test program computes nothing** (`tests/build/start_cost.sh`, the `start-cost` stage of
   `scripts/qa.sh` and step of `scripts/gate.sh`). A constant without parameters in a test module (`def x : T :=
@@ -588,21 +601,33 @@ the kinds of oracle. The design choices:
   computed at start, 0.17 s with every such value a function (what is left, about 0.03 s, is spread over the
   modules); `SharedSettingsFolder.run`, alone, 482 s with the first and 4.7 s with the second; `ideil-test`
   0.07 s in both. A bound inside a Lean timing unit was rejected: the unit cannot see its own program's start.
-- **Wall bounds outside the discipline** (19 rows of `scripts/clock-allow.txt`, each marked so): an
-  elapsed time read with the clock and compared in an ordinary check of a unit that is not a timing
-  unit, or returned to callers that compare it. They are known, accepted, and not load-proof: a busy
-  machine can fail them. The functions: `DocumentPool.bridge`, `Engine.scratchRunawayTests`,
-  `Engine.scratchRssCapTests`, `ExternalProbe.run`, `ExternalProbe.runPool`, `FuzzMain.main`,
-  `SearchScaleTests.drainChecks`, `SiteGenerator.runs`, `SpawnHygiene.run`, `TexMacrosTest.pureChecks`,
-  `WebJumpTrust.stepUntil`, `WorkerPreamble.run`, `Fuzz.Extreme.run` (compared in place), and `EngineClient.timed`,
-  `LookupPermit.sleepUnder`, `PixelHitPath.perCall`, `ProjectToolchain.timed`,
-  `UndoSteps.undoRedoUs`, `WorkerStop.timed` (returned to callers). The bounds that guarded visible
-  behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
+- **Every bound on a measured time is in the discipline**: no row of `scripts/clock-allow.txt` holds
+  one. A test that is not a timing unit and bounds a latency measures it through the support module
+  (`timeOf`, `Stamp.now` and `Stamp.elapsed`; `timedPure` for CPU time) and judges it with
+  `loadBoundTime` (a ceiling, not comparable above the load limit) or `floorCheck` (the floor of a
+  wait, an ordinary check), and the state it waits for is a check of its own: the engine client's
+  timeouts, exit waits and stops (`EngineClient`), a lookup under a permit
+  (`LookupPermit.sleepUnder`), the control files and `find?` before trust (`ProjectToolchain`), the
+  worker that the server reports stopped and the deaf server (`WorkerStop`), Back and the respawn in
+  the document pool (`DocumentPool.bridge`, `ExternalProbe.runPool`), the request to a killed file
+  worker (`ExternalProbe.run`), the scratchpad's runaways (`Engine.scratchRunawayTests`,
+  `scratchRssCapTests`), the generator's Cancel (`SiteGenerator.runs`), the end of a process group
+  (`SpawnHygiene.run`) and the worker's preamble (`WorkerPreamble.run`). A bound on the CPU time of
+  the test's own work (`timedPure`) is judged with `boundCheck`, as load lengthens a process's CPU
+  time little and the limit is far above the time measured: an exploding TeX macro
+  (`TexMacrosTest.pureChecks`) and the fuzz program's extreme inputs (`Fuzz.Extreme.run`). A wait
+  that its own result says the end of is an ordinary check of that result, not a bound on its time:
+  a stream's first batch (`SearchScaleTests.drainChecks`: `pushStreamedShown` says whether the two
+  drains or its time limit ended it). A time printed for a reader is measured the
+  same way and shown as a `SpanText` (`PixelHitPath.perCall`, `PointLayout.timing`,
+  `UndoSteps.undoRedoUs`). A wait for a state goes through `waitUntil` (`WebJumpTrust.stepUntil`),
+  or keeps a row as a deadline that decides no check (`FuzzMain.main`: the budget of `--long`). The
+  bounds that guarded visible behaviour (an answer "at once", a refusal "at once", a lock taken at once, a request that ends at
   its deadline, the poll's timeout and the pty's write) go through `loadBoundTime` and `floorCheck`
   (`GoalsSlowTail`, `Engine.embeddedScratchGuardTests`, `OtherToolchains.misbehaving` and
   `crashProbe`, `SettingsFiles.reader`, `CodeSiteUi.lock`, `ServeHardening`, `JsonNesting.quick`,
   `PtyT.run`), each with its state checked on its own.
-- **Time limits on a probe or a wait** (24 rows of `scripts/clock-allow.txt`, each starting "sets a time
+- **Time limits on a probe or a wait** (27 rows of `scripts/clock-allow.txt`, each starting "sets a time
   limit of"): a declaration that gives a process it starts, or a wait of the product's, a time limit of
   its own. A busy machine can hit such a limit; each is written so that the limit fails the check and
   never gives the value that makes it pass: a probe that did not answer is a value of its own that no
@@ -618,11 +643,15 @@ the kinds of oracle. The design choices:
   `ExternalProbe.commandOf` (`ps`), `ExternalEngine.leanChildren`,
   `SpawnHygiene.groupPids` and `psField` (`ps`), `WorkerStop.treeRss` (`ps`),
   `ProjectToolchain.childSees` (`env`) and `sh`, `ToolchainSources.run` (`ln -s`),
-  `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`). The waits for an engine or its
+  `RepoHardening.fixtureGit`, `gitConfig` and `gitInstalled` (`git`), `ExternalProbe.run` (`kill`,
+  whose outcome it discards: the check after it reads the processes). The waits for an engine or its
   log: `Engine.sorryActionTests`, `goalWidthTests` and `embeddedScratchGuardTests`,
   `EngineClient.externalTests` and `supervisedTests`, `ExternalEngine.wire`, `HeaderDiags.run`,
   `LakeServerSetup.diagsOf` and `plugins`, `OtherToolchains.crashProbe` and `misbehaving`,
-  `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`.
+  `SpawnClass.workerChecks`, `WorkerStop.realMissingRoute`. Other waits: `LookupPermit.sleepUnder`
+  (a `sleep` under a permit: a check that wants another ending fails on a timeout, and the one that
+  wants the timeout reads it as its own value), `SearchScaleTests.drainChecks` (the first batch's
+  wait of 20 s: the check's bound of 10 s tells the drains from that limit).
 - **Whether a process exists**: the tests ask it through the product's one probe,
   `Ideil.Rt.IO.probeProcess` and `processExists` (`kill(pid, 0)` through `Rt.IO.sysKill`, no process
   started, so no time limit): only "no such process" reads as gone, a refusal for permission reads
@@ -750,14 +779,16 @@ engine output line) failed that suite after its retry, with every other check pa
 - The `NOT COMPARABLE` verdict means a timing bound was not judged on a loaded machine; it is not a
   pass.
 - Fixtures on another toolchain must not use a bare `lake`; this is documented, not checked.
-- A time limit that a test declaration chooses for a probe or a wait is found only by reading the rows
-  of `scripts/clock-allow.txt` that say "reaches a clock or a timer only through code it calls": the
-  clock rule sees that the declaration reaches a clock through the product, not that it chose the
-  limit. A follow-up design would close this in two parts: a check at each call site of a function
-  that takes a time limit (`Rt.IO.runUngated`'s `timeoutMs?`, an engine's `waitIdle`, a wait helper's
-  limit) that a literal limit there has a row that says so; and a short product-side list of the
-  functions whose results carry no reading (an id, a path, a parsed file), at which reachability
-  stops, so that the remaining "only through code it calls" rows are few enough to read one by one.
+- A time limit that a test declaration sets on a probe or a wait of the product is read in its row's
+  reason, not found. The clock rule finds that the declaration refers to code that reaches a clock or
+  a timer, and the row's record names that code and how many times the declaration calls it, so a new
+  call is reported and the row is read again; it does not find whether the declaration chose the
+  limit, nor what it does with the outcome. Two checks would find it, and neither exists: one at each
+  call site of a function that takes a time limit (`Rt.IO.runUngated`'s `timeoutMs?`, an engine's
+  `waitIdle`, a wait helper's limit), requiring a row that says the limit; and a short product-side
+  list of the functions whose results carry no reading (an id, a path, a parsed file), at which
+  reachability stops, so that the rows of code reached (305 of 418) are few enough to read one by
+  one.
 - The stale-binary guard's cache key reads git's view of each tree: an edit in a package folder that
   is not a git checkout, or in a source outside the folders that hold the checkout's tracked sources,
   does not change it. A verdict cached before such an edit is reused; Lake's trace, which the guard

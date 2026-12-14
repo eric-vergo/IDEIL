@@ -27,7 +27,7 @@ The control: one good line, announced as one, and the worker checks the document
 namespace LeanTests.WorkerPreamble
 
 open Ideil.Engine
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span timeOf loadBoundTime)
 
 /-- One line in the shape of Lake's `importArts`, for a module the document does not import. -/
 def goodLine : String := "{\"A\":[[\"/tmp/ideil-preamble-A.olean\"],[]]}"
@@ -53,18 +53,19 @@ def run (check : Check) : IO Unit := do
      ("a line longer than the reader takes whole", #[huge], 1, "is longer than")]
   for (what, lines, n, reason) in cases do
     let args := ({ importArts := n } : Worker.Args).toList
-    let t0 ← IO.monoMsNow
-    let eng ← Supervised.create exe args 5000 (helloMs? := some 400) (preamble := lines)
-      (gate := LeanTests.Support.permit .engine)
-    eng.openDoc "/tmp/ideil-preamble.lean" "def one := 1\n"
-    let st ← statusAtEnd eng 10000
-    let ms := (← IO.monoMsNow) - t0
+    let ((eng, st), took) ← timeOf do
+      let eng ← Supervised.create exe args 5000 (helloMs? := some 400) (preamble := lines)
+        (gate := LeanTests.Support.permit .engine)
+      eng.openDoc "/tmp/ideil-preamble.lean" "def one := 1\n"
+      return (eng, ← statusAtEnd eng 10000)
     let err := st.lastError.getD ""
-    check s!"worker preamble: {what}: the worker ends at once with exit code 1 and its reason, \
+    check s!"worker preamble: {what}: the worker ends with exit code 1 and its reason, \
         and the engine states no finished check"
       ((err.splitOn "exit code 1").length > 1 && (err.splitOn reason).length > 1 &&
-       !st.label.endsWith Supervised.noAnswerTag && st.finished.isNone && ms < 10000)
-      s!"{ms} ms; {st.label}; {(err.take 300).toString}"
+       !st.label.endsWith Supervised.noAnswerTag && st.finished.isNone)
+      s!"{st.label}; {(err.take 300).toString}"
+    loadBoundTime check s!"worker preamble: {what}: the worker ends at once" took
+      (Span.ofMs 10000) (strict := true)
     eng.shutdown
   let eng ← Supervised.create exe (({ importArts := 1 } : Worker.Args).toList) 5000
     (preamble := #[goodLine]) (gate := LeanTests.Support.permit .engine)

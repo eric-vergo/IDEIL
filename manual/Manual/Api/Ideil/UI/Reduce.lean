@@ -22,6 +22,10 @@ shortTitle := "UI.Reduce"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-reducer"}[The Reducer and Commands]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]:
+`composingEntries_mustName`, `quitCommand_record_dialog`, `quitDialog_inputOnly`,
+`quitDialog_of_tab`, `quitNamedNow_has`
+
 {apiModule Ideil.UI.Reduce}
 
 # Definitions
@@ -40,6 +44,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 {apiDecl Ideil.UI.State.scratchUnkeptWhy}
 
 {apiDecl Ideil.UI.State.quitKey}
+
+{apiDecl Ideil.UI.State.apartFromInput}
 
 {apiDecl Ideil.UI.State.unsavedLabels}
 
@@ -62,6 +68,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 {apiDecl Ideil.UI.State.inputOnlyDialog}
 
 {apiDecl Ideil.UI.State.inputOnlyPrompt}
+
+{apiDecl Ideil.UI.State.quitInputOnly}
 
 {apiDecl Ideil.UI.State.quitPromptFor}
 

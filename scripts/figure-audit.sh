@@ -63,13 +63,21 @@ header() { head -c 80 "$1" | xxd -p | tr -d '\n'; }
 # copy_folders BASE OUT REF: copies the compiled files of each folder of SOURCES under BASE into
 # OUT/f<i>/lib/lean by the rules of the header (REF is the header a file must have), prints each
 # folder that received a file, and writes OUT/left-out.txt (modules in two folders with different
-# files) and OUT/other-lean.txt (the number of files of another Lean)
+# files) and OUT/other-lean.txt (the number of files of another Lean); it fails (status 1) when a
+# folder cannot be listed in full
 copy_folders() {
   local base="$1" out="$2" ref="$3" i=0 src dst f b prev p mark other=0
   mkdir -p "$out/seen"; : >"$out/left-out.txt"
   for src in $SOURCES; do
     [ -d "$base/$src" ] || continue
     i=$((i+1)); dst="$out/f$i/lib/lean"; mkdir -p "$dst"
+    # the compiled files go through a file of OUT, not a process substitution: a sandbox that
+    # refuses the shell's /dev/fd would leave the list empty (scripts/docs-build.sh, audit_libs);
+    # a find that fails (a folder it cannot read) fails the copy, so no part list is taken as whole
+    if ! (set -o pipefail; cd "$base/$src" && find . -name '*.olean' | LC_ALL=C sort) >"$out/seen/.list"; then
+      echo "figure-audit: cannot list the compiled files of $base/$src" >&2
+      return 1
+    fi
     while IFS= read -r f; do
       if [ "$(header "$base/$src/$f")" != "$ref" ]; then other=$((other+1)); continue; fi
       b="${f%.olean}"; mark="$out/seen/$b.where"
@@ -86,7 +94,7 @@ copy_folders() {
       for p in "$b.olean" "$b.olean.server" "$b.olean.private" "$b.ir"; do
         if [ -f "$base/$src/$p" ]; then cp -c "$base/$src/$p" "$dst/$p" 2>/dev/null || cp "$base/$src/$p" "$dst/$p"; fi
       done
-    done < <(cd "$base/$src" && find . -name '*.olean' | LC_ALL=C sort)
+    done <"$out/seen/.list"
     if [ -n "$(find "$dst" -name '*.olean' -print -quit)" ]; then printf '%s\n' "$dst"; fi
   done
   rm -rf "$out/seen"
@@ -134,6 +142,27 @@ selftest() {
   check "each folder that received a file is printed" '[ "$(printf "%s\n" "$got" | wc -l | tr -d " ")" = 2 ]'
   check "no copy is a second name of a build file" \
     '[ "$(stat -f %l "$d/base/.lake/build/lib/lean/A/B.olean")" = 1 ]'
+  # a folder that cannot be listed in full (a folder in it that cannot be read) fails the copy,
+  # instead of copying the part that the list holds
+  mkdir -p "$d/bad/.lake/build/lib/lean/Hidden" "$d/out-bad"
+  printf 'this-lean%071d one' 0 >"$d/bad/.lake/build/lib/lean/A.olean"
+  chmod 000 "$d/bad/.lake/build/lib/lean/Hidden"
+  local bad_status=0
+  (copy_folders "$d/bad" "$d/out-bad" "$ref" >/dev/null 2>&1) || bad_status=$?
+  chmod 700 "$d/bad/.lake/build/lib/lean/Hidden"
+  check "a folder that cannot be listed in full fails the copy" '[ "$bad_status" != 0 ]'
+  # the same copies in a sandbox that refuses every read of /dev/fd, where a process substitution
+  # reads nothing; not run when this run cannot start a sandbox (it is in one, or has no sandbox-exec)
+  local fdless='(version 1)(allow default)(deny file-read* (regex #"^/dev/fd/"))' got_fdless
+  if [ -x /usr/bin/sandbox-exec ] && /usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null; then
+    mkdir -p "$d/out-fdless"
+    got_fdless="$(/usr/bin/sandbox-exec -p "$fdless" /bin/bash -c \
+      "$(declare -f header copy_folders); $(declare -p SOURCES); copy_folders '$d/base' '$d/out-fdless' '$ref'")"
+    check "in a sandbox without /dev/fd the same files are copied, and the same folders printed" \
+      '[ "$(cd "$d/out" && find . -name "*.olean" | sort)" = "$(cd "$d/out-fdless" && find . -name "*.olean" | sort)" ] && [ "$(printf "%s\n" "$got_fdless" | sed "s|/out-fdless/|/out/|")" = "$got" ]'
+  else
+    echo "  --   the copies in a sandbox without /dev/fd: not run (this run is in a sandbox, or has no sandbox-exec)"
+  fi
   rm -rf "$d"
   [ "$ok" = 0 ] && echo "figure-audit selftest: PASS" || echo "figure-audit selftest: FAIL"
   return "$ok"

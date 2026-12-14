@@ -12,6 +12,7 @@ import Ideil.Core.Hex
 import Ideil.Project.ConfigDir
 import Ideil.Project.Tree
 import Ideil.Project.JsonCap
+import Ideil.Lang.Toml
 
 /-!
 # Blueprint freshness: the fingerprint and its cache
@@ -160,8 +161,36 @@ def moduleRel (m : String) : System.FilePath :=
   let parts := m.splitOn "."
   (System.mkFilePath parts).addExtension "lean"
 
-/-- The `srcDir` values of a lakefile (`srcDir = "x"` in TOML, `srcDir := "x"` in Lean). -/
-def srcDirs (lakefile : String) : Array String := Id.run do
+/-- The source folders that a lakefile names, relative to its package's folder, or `none` when they
+are not known. A `lakefile.toml` (`toml`) is read as Lake reads it (`Ideil.Lang.Toml.read?`): the
+`srcDir` of the package, and that of each library and executable, which Lake places below the
+package's; `none` when the reader refuses the text or a `srcDir` is not a string. A `lakefile.lean`
+gives the string of each line that starts with `srcDir`. A folder is given once. -/
+def srcDirs (lakefile : String) (toml : Bool) : Option (Array String) := Id.run do
+  if toml then
+    let some root := Ideil.Lang.Toml.read? lakefile | return none
+    -- a table's `srcDir`: `some none` when it has none, `none` when it is not a string
+    let dirOf (t : Array (String × Ideil.Lang.Toml.Value)) : Option (Option String) :=
+      match Ideil.Lang.Toml.find? t "srcDir" with
+      | none => some none
+      | some v => v.str?.map some
+    let some pkg := dirOf root | return none
+    let mut out := #[]
+    if let some d := pkg then out := out.push d
+    for kind in ["lean_lib", "lean_exe"] do
+      match Ideil.Lang.Toml.find? root kind with
+      | none => pure ()
+      | some (.arr vs) =>
+        for v in vs do
+          let .table t := v | return none
+          let some d? := dirOf t | return none
+          if let some d := d? then
+            let full := match pkg with
+              | some p => if p.isEmpty || p == "." then d else if d == "." then p else s!"{p}/{d}"
+              | none => d
+            if !out.contains full then out := out.push full
+      | some _ => return none
+    return some out
   let mut out := #[]
   for l in lakefile.splitOn "\n" do
     let l := l.trimAscii.toString
@@ -169,7 +198,7 @@ def srcDirs (lakefile : String) : Array String := Id.run do
     match l.splitOn "\"" with
     | _ :: v :: _ => if !v.isEmpty && !out.contains v then out := out.push v
     | _ => pure ()
-  return out
+  return some out
 
 /-- The `dir` of every `"type": "path"` package in a `lake-manifest.json`. -/
 def pathPackages (manifest : String) : Array String := Id.run do
@@ -253,6 +282,10 @@ structure Fingerprint where
   docModule : String := ""
   /-- The newest input's mtime (s, ns). -/
   newest : Nat × Nat := (0, 0)
+  /-- False when a lakefile's source folders are not known (`srcDirs`): a module there may be an
+  input that the fingerprint does not hold, so the fingerprint says nothing about freshness
+  (`verdict`). -/
+  dirsKnown : Bool := true
   /-- The number of files `stat`ed by the computation. -/
   stats : Nat := 0
   /-- The number of files the computation read (the rest came from the stat cache). -/
@@ -285,14 +318,19 @@ def findGenerator (ws : Workspace) (info : BlueprintInfo) : IO (Option String) :
 
 /-- The directories where IDEiL finds modules, relative to the root (`""` is the root). They are the
 root, the `srcDir`s of its lakefile, and each path package and its `srcDir`s. The result also has
-the global input files (lakefiles, manifest, toolchain, overrides). -/
-def layout (ws : Workspace) : IO (Array String × Array String) := do
+the global input files (lakefiles, manifest, toolchain, overrides), and whether every lakefile's
+source folders are known (`srcDirs`). -/
+def layout (ws : Workspace) : IO (Array String × Array String × Bool) := do
   let readOr (p : System.FilePath) : IO String := try Ideil.Rt.IO.readFile p catch _ => pure ""
   let lfName := ws.lakefile.fileName.getD "lakefile.lean"
+  let isToml (p : System.FilePath) : Bool := p.extension == some "toml"
   let mut dirs : Array String := #[""]
+  let mut known := true
   let mut globals : Array String :=
     #["lean-toolchain", "lake-manifest.json", lfName, ".lake/package-overrides.json"]
-  for d in srcDirs (← readOr ws.lakefile) do
+  let own := srcDirs (← readOr ws.lakefile) (isToml ws.lakefile)
+  if own.isNone then known := false
+  for d in own.getD #[] do
     let d := if d == "." then "" else d
     if !dirs.contains d then dirs := dirs.push d
   for d in pathPackages (← readOr ws.manifest) do
@@ -304,10 +342,12 @@ def layout (ws : Workspace) : IO (Array String × Array String) := do
       let p : System.FilePath := if d.startsWith "/" then rel else ws.root / rel
       if ← Ideil.Rt.IO.fileExists p then
         globals := globals.push rel
-        for s in srcDirs (← readOr p) do
+        let theirs := srcDirs (← readOr p) (isToml p)
+        if theirs.isNone then known := false
+        for s in theirs.getD #[] do
           let s := if s == "." then d else s!"{d}/{s}"
           if !dirs.contains s then dirs := dirs.push s
-  return (dirs, globals)
+  return (dirs, globals, known)
 
 /-! ## The Project Stats page -/
 
@@ -373,7 +413,7 @@ partial def compute (ws : Workspace) (info : BlueprintInfo) (flags : Array Strin
   -- the stat cache: this process's last computation, else the record's files (a restart)
   let old := ((← lastFiles.get)[key]?).getD (seed.foldl (init := {}) fun m e => m.insert e.path e)
   let st ← IO.mkRef ({} : Stats)
-  let (dirs, globals) ← layout ws
+  let (dirs, globals, dirsKnown) ← layout ws
   let mut files : Std.HashMap String FileEntry := {}
   let mut globalPairs : Array (String × UInt64) := #[("flags", hash (" ".intercalate flags.toList))]
   for g in globals do
@@ -462,7 +502,7 @@ partial def compute (ws : Workspace) (info : BlueprintInfo) (flags : Array Strin
   lastFiles.modify (·.insert key (sorted.foldl (init := {}) fun m e => m.insert e.path e))
   let stats ← st.get
   return { total, chapters, global := hex globalH, top := hex (combine topPairs), files := sorted,
-           generator := gen?.getD "", docModule := docMod, newest, stats := stats.stats,
+           generator := gen?.getD "", docModule := docMod, newest, dirsKnown, stats := stats.stats,
            reads := stats.reads, ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
 /-! ## Records -/
@@ -590,12 +630,15 @@ def staleChapters (old new : Array (String × String)) : Array String :=
 /-- True if `a` is strictly newer than `b` (s, ns). -/
 def newer (a b : Nat × Nat) : Bool := a.1 > b.1 || (a.1 == b.1 && a.2 > b.2)
 
-/-- The verdict for fingerprint `fp`, site stamp `stamp` and record `rec?` (pure). -/
+/-- The verdict for fingerprint `fp`, site stamp `stamp` and record `rec?` (pure). A fingerprint
+whose source folders are not known (`Fingerprint.dirsKnown`) gives a stale site, all of it: what it
+does not hold may have changed. -/
 def verdict (fp : Fingerprint) (stamp? : Option (Nat × Nat × Nat)) (rec? : Option Record) :
     BlueprintVerdict :=
   match stamp? with
   | none => .missing
   | some stamp =>
+    if !fp.dirsKnown then .stale #[] true "the source folders of a lakefile could not be read" else
     let siteNewer := newer (stamp.2.1, stamp.2.2) fp.newest
     match rec? with
     | none => if siteNewer then .fresh true else .stale #[] true "no record of the last build"

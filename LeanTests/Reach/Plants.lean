@@ -365,6 +365,17 @@ int planted_image(const char *p) { return LoadImage(p).width; }
 /-- What the report on the image plant must hold. -/
 def imageExpected : List String := ["ideil_gui_image.o imports _LoadImage (read)"]
 
+/-- A test hook's variable read in the test hooks' object through two literals that the compiler
+joins, so that no `getenv("IDEIL_…")` is in the source: its object holds the whole name. -/
+def envName : String := r#"
+#include <stdlib.h>
+const char *planted_env(void) { return getenv("IDEIL_" "PLANTED_IN_PARTS"); }
+"#
+
+/-- What the report on the plant of a joined name must hold: the record lacks the name. -/
+def envNameExpected : List String :=
+  ["ideil_gui_testhooks.o holds the name of the variable IDEIL_PLANTED_IN_PARTS"]
+
 /-- A second text renderer in the text atlas's object: raylib's TrueType loader, its glyph drawing
 and its text drawn into an image, chosen by variables. -/
 def font : String := r#"

@@ -14,12 +14,14 @@ import Ideil.Edit.Diff
 import Ideil.Engine.Protocol
 import Ideil.Project.ThemeImport
 import Ideil.Project.CodeSiteTex
+import Ideil.Lang.Toml
 import Ideil.Project.Serve
 import Ideil.UI.TexMath
 import Ideil.Core.PathFill
 import Ideil.UI.View
 import Ideil.UI.Update
 import LeanTests.Fuzz.Harness
+import LeanTests.Support.Timing
 import Ideil.UI.Panel
 import Ideil.UI.Search
 
@@ -161,8 +163,37 @@ private def longCases : List Case := [
         (UI.Infoview.messageLines UI.Theme.dark d).size +
         (UI.Hover.layoutAll { signature := longLine, doc := "" }).1.size }]
 
+/-- The TOML reader (`Ideil.Lang.Toml.read?`, which reads a project's `lakefile.toml` once the
+project is trusted) on documents at and over its limits (`maxKeyParts`, `maxKeys`, `maxDepth`):
+each is read or refused in time linear in its length. At a load average of 21 the reader took at
+most 20 ms of CPU time on each, but 220 ms on the 9,999 keys of 64 parts (2.5 MB of text). A
+reader that built each key's parts by appending to a list, found a table's key by a scan of its
+pairs and copied the map of declared keys at each header took 11.2 s on the key of 32,000 parts,
+1.08 s on the keys of 64 parts and 0.62 s on 10,000 keys or headers. -/
+private def tomlCases : List Case :=
+  let toml (t : String) : Nat := ((Ideil.Lang.Toml.read? t).map (·.size)).getD 0
+  let parts (n : Nat) : String := ".".intercalate ((List.range n).map fun i => s!"k{i}")
+  [{ name := "lakefile.toml: a key of 32,000 dotted parts", limitMs := strictMs,
+     run := fun _ => toml (".".intercalate (List.replicate 32000 "a") ++ " = 1\n") },
+   { name := "lakefile.toml: 10,000 keys of the root", limitMs := strictMs,
+     run := fun _ => toml (String.join ((List.range 10000).map fun i => s!"k{i} = 1\n")) },
+   { name := "lakefile.toml: 9,999 keys of 64 parts that share their first 63", limitMs := strictMs,
+     run := fun _ =>
+       let pre := parts 63
+       toml (String.join ((List.range 9999).map fun i => s!"{pre}.x{i} = 1\n")) },
+   { name := "lakefile.toml: 10,000 table headers", limitMs := strictMs,
+     run := fun _ => toml (String.join ((List.range 10000).map fun i => s!"[t{i}]\n")) },
+   { name := "lakefile.toml: 5,000 array tables with a key each", limitMs := strictMs,
+     run := fun _ => toml (rep "[[a]]\nb = 1\n" 5000) },
+   { name := "lakefile.toml: an inline table of 9,999 keys", limitMs := strictMs,
+     run := fun _ =>
+       let pairs := ", ".intercalate ((List.range 9999).map fun i => s!"k{i} = 1")
+       toml ("t = { " ++ pairs ++ " }\n") },
+   { name := "lakefile.toml: arrays nested 100,000 deep", limitMs := strictMs,
+     run := fun _ => toml ("a = " ++ rep "[" 100000 ++ rep "]" 100000 ++ "\n") }]
+
 /-- The cases. -/
-private def cases : List Case := longCases ++ [
+private def cases : List Case := longCases ++ tomlCases ++ [
   { name := "Lean lexer: 100,000 nested `/-`", run := fun _ =>
       (Lang.Lex.scanLine .normal (rep "/-" 100000)).1.size },
   { name := "Lean lexer: a 1 MB string literal line", run := fun _ =>
@@ -279,32 +310,41 @@ private def cases : List Case := longCases ++ [
     run := fun _ =>
       (Project.ThemeImport.ofTexts (rep "// x\n/* y */" 80000 ++ "{} /*")).toOption.isSome.toNat }]
 
-/-- Run every case; the number that failed (each printed as `FAIL: extreme …`). -/
+/-- Run every case; the number that failed (each printed as `FAIL: extreme …`). A case's time is
+its CPU time where `ps` reads it (else its wall time), measured and compared through the support
+module (`LeanTests.Support.timedPure`, `boundCheck`): a busy machine lengthens a process's CPU time
+little, and each limit is far above the time measured, so a failure is the work's, never the
+load's. -/
 def run : IO Nat := do
-  let mut failed := 0
+  let failed ← IO.mkRef 0
   for c in cases do
     let buf ← IO.mkRef ({} : IO.FS.Stream.Buffer)
     let old ← IO.setStderr (IO.FS.Stream.ofBuffer buf)
-    let t0 ← IO.monoMsNow
-    let n ← IO.lazyPure c.run
-    let ms := (← IO.monoMsNow) - t0
+    let (n, cpu, wall) ← LeanTests.Support.timedPure c.run
     let _ ← IO.setStderr old
     let err := (← buf.get).data
     if err.size > 0 then
-      failed := failed + 1
+      failed.modify (· + 1)
       IO.println s!"FAIL: extreme {c.name}: panic: {(text (err.extract 0 300)).trimAscii}"
-    else if ms > c.limitMs then
+      continue
+    -- the bound's report: a known open defect over its limit is printed and not counted
+    let over ← IO.mkRef false
+    let report (name : String) (ok : Bool) (detail : String) : IO Unit := do
+      if ok then return
+      over.set true
       match c.knownOpen with
-      | some bug =>
-        IO.println s!"extreme {c.name}: {ms} ms (limit {c.limitMs} ms; known open: {bug})"
+      | some bug => IO.println s!"extreme {name}: {detail} (known open: {bug})"
       | none =>
-        failed := failed + 1
-        IO.println s!"FAIL: extreme {c.name}: {ms} ms (limit {c.limitMs} ms)"
-    else
-      let note := match c.knownOpen with
+        failed.modify (· + 1)
+        IO.println s!"FAIL: extreme {name}: {detail}"
+    LeanTests.Support.boundCheck report c.name cpu (LeanTests.Support.Span.ofMs c.limitMs)
+      note!"wall time {wall.msText} ms"
+    unless ← over.get do
+      let more := match c.knownOpen with
         | some bug => s!"; {bug} passes now: remove its known-open mark"
         | none => ""
-      IO.println s!"extreme {c.name}: {ms} ms ({n}){note}"
-  return failed
+      LeanTests.Support.say
+        note!"extreme {c.name}: {cpu.msText} ms of CPU time, {wall.msText} ms ({n}){more}"
+  failed.get
 
 end LeanTests.Fuzz.Extreme

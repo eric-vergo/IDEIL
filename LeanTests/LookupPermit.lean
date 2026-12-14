@@ -27,16 +27,14 @@ process (`/bin/sleep`) in a folder with its own trust file:
 
 namespace LeanTests.LookupPermit
 
-open LeanTests.Support (Check withTempDir)
+open LeanTests.Support (Check withTempDir Span timeOf floorCheck loadBoundTime)
 open Ideil.Project
 
 /-- `sleep secs` in `dir` under `p`, with deadline `timeoutMs`: how it ended and how long it
-took (ms). -/
+took, as a measured time (`LeanTests.Support.timeOf`), compared through the support module only. -/
 def sleepUnder {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (dir : System.FilePath)
-    (secs : String) (timeoutMs : Nat) : IO (RunEnd × Nat) := do
-  let t0 ← IO.monoMsNow
-  let r ← runWithTimeout p { cmd := "/bin/sleep", args := #[secs], cwd := some dir } timeoutMs
-  return (r, (← IO.monoMsNow) - t0)
+    (secs : String) (timeoutMs : Nat) : IO (RunEnd × Span) :=
+  timeOf <| runWithTimeout p { cmd := "/bin/sleep", args := #[secs], cwd := some dir } timeoutMs
 
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit :=
@@ -54,7 +52,8 @@ def run (check : Check) : IO Unit :=
       let (r1, ms1) ← sleepUnder asked proj "0.8" 20000
       check "lookup permit: under a permit of the trust decision the child runs to its end \
           while the folder stays trusted"
-        (r1 == .exited 0 "" "" && ms1 ≥ 700) s!"{repr r1} after {ms1} ms"
+        (r1 == .exited 0 "" "") s!"{repr r1}"
+      floorCheck check "lookup permit: that child ran its whole sleep" ms1 (Span.ofMs 700)
       check "lookup permit: that permit still stands" ((← asked.stillHeld) == none) ""
       -- trust taken back while the child runs
       let revoke ← IO.asTask (prio := .dedicated) do
@@ -65,7 +64,9 @@ def run (check : Check) : IO Unit :=
       let refusal := Ideil.UI.Trust.refusal .engine
       check "lookup permit: trust taken back while the child runs ends it, with the refusal as \
           the reason, and not as a timeout"
-        (r2 == .stopped refusal && ms2 < 5000) s!"{repr r2} after {ms2} ms"
+        (r2 == .stopped refusal) s!"{repr r2}"
+      loadBoundTime check "lookup permit: trust taken back ends the child well before its \
+          20 s sleep" ms2 (Span.ofMs 5000) (strict := true)
       check "lookup permit: that permit no longer stands, and says the refusal"
         ((← asked.stillHeld) == some refusal) s!"{← asked.stillHeld}"
       -- a permit of the process's own invocation, in a folder no record covers
@@ -73,7 +74,8 @@ def run (check : Check) : IO Unit :=
       let (r3, ms3) ← sleepUnder own proj "0.8" 20000
       check "lookup permit: under a permit of the process's own invocation the child runs to \
           its end in a folder the trust store does not list"
-        (r3 == .exited 0 "" "" && ms3 ≥ 700) s!"{repr r3} after {ms3} ms"
+        (r3 == .exited 0 "" "") s!"{repr r3}"
+      floorCheck check "lookup permit: that child ran its whole sleep too" ms3 (Span.ofMs 700)
       check "lookup permit: a permit of the invocation stands whatever the store says"
         ((← own.stillHeld) == none) ""
       -- the deadline, under either permit
@@ -81,7 +83,9 @@ def run (check : Check) : IO Unit :=
       IO.FS.writeFile store record
       let (r5, _) ← sleepUnder (← Ideil.Rt.Permit.ask .engine proj) proj "20" 500
       check "lookup permit: only the deadline is a timeout"
-        (r4 == .timedOut && r5 == .timedOut && ms4 < 5000) s!"{repr r4} {repr r5} after {ms4} ms"
+        (r4 == .timedOut && r5 == .timedOut) s!"{repr r4} {repr r5}"
+      loadBoundTime check "lookup permit: the deadline of 500 ms ends the child well before its \
+          20 s sleep" ms4 (Span.ofMs 5000) (strict := true)
     finally Trust.override.set old
     -- the two endings never share a text, and neither is mistaken for the other
     let t := lookupTimeoutMessage 30000

@@ -188,13 +188,16 @@ def plan (root : FilePath) : IO Plan := do
         | none => #[]
       mods := mods.push { file := f, package := p.name, imports, declared, ilean := i? }
   -- a compiled module under `Comparator` whose source is gone (a challenge moved into its folder
-  -- `Comparator/<Name>/` leaves the old build's files behind) is not the project's code
-  let lakefile := (← ConfigDir.readText? (root / "lakefile.toml")).getD
-    ((← ConfigDir.readText? (root / "lakefile.lean")).getD "")
-  let dirs := #["."] ++ BlueprintCache.srcDirs lakefile
+  -- `Comparator/<Name>/` leaves the old build's files behind) is not the project's code; when the
+  -- lakefile's source folders are not known, no module is taken for one whose source is gone
+  let srcDirs? ← match ← ConfigDir.readText? (root / "lakefile.toml") with
+    | some text => pure (BlueprintCache.srcDirs text true)
+    | none => pure (BlueprintCache.srcDirs
+        ((← ConfigDir.readText? (root / "lakefile.lean")).getD "") false)
+  let dirs := #["."] ++ srcDirs?.getD #[]
   let mut orphans : Array Name := #[]
   for m in mods do
-    if (`Comparator).isPrefixOf m.file.module then
+    if srcDirs?.isSome && (`Comparator).isPrefixOf m.file.module then
       let found ← dirs.anyM fun d =>
         (modToFilePath (if d == "." then m.file.pkgDir else m.file.pkgDir / d) m.file.module
           "lean").pathExists

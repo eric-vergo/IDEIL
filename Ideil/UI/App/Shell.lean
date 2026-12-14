@@ -264,13 +264,16 @@ initialize drains : IO.Ref Nat ← IO.mkRef 0
 /-- Gives on `e` (`pushStreamed`) and waits until the loop collected it and drew the frame after it.
 This is two more `drainJobs`, at most `maxMs`. The second starts the iteration after the one whose
 frame shows `e`. The first hit of a search uses this function, so that the hit is on screen before
-the search continues. -/
-def pushStreamedShown (e : Event) (maxMs : Nat := 100) : IO Unit := do
+the search continues. The result says how the wait ended: `true` after the two drains, `false`
+when `maxMs` passed first. -/
+def pushStreamedShown (e : Event) (maxMs : Nat := 100) : IO Bool := do
   let g ← drains.get
   pushStreamed e
   let t0 ← IO.monoMsNow
   repeat
-    if (← drains.get) ≥ g + 2 || (← IO.monoMsNow) ≥ t0 + maxMs then break
+    if (← drains.get) ≥ g + 2 then return true
+    if (← IO.monoMsNow) ≥ t0 + maxMs then return false
     IO.sleep 1
+  return false
 
 end Ideil.UI

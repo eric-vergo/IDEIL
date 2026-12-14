@@ -149,6 +149,8 @@ Ideil.Term.ColorQuery	IdeilProofs.Term.ColorQuery	The color answers of the termi
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_blank
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_safe
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	translate_zero
+Ideil.UI.App.Files	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_current
+Ideil.UI.App.Files	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid
 Ideil.UI.Chrome	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
 Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives for the input method	push?_none_due
@@ -175,14 +177,37 @@ Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_layout_proportional
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	proportionalOf_proportioned
 Ideil.UI.Library	IdeilProofs.UI.Library	The Library page	actions_get_only
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	fitRows_apart
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	has_ofItems
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	has_union
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	listed_input_first
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	listed_perm
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	mem_keeps
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	mem_mustName
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	mem_removes
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	named_or_kept
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	not_mem_keeps_of_mem_removes
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	quitNamedNow_has
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	rowsApart_spec
+Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	uncopiedQuit_has
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitDialog_inputOnly
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitDialog_of_tab
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitNamedNow_has
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	ofPos_sub_lt
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	pos_ofPos
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_no_break
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_reads_back
+Ideil.UI.RunCore	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog
+Ideil.UI.RunCore	IdeilProofs.UI.QuitRule	The quit rule	uncopiedQuit_has
 Ideil.UI.RunDisk	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_done
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_start
 Ideil.UI.State.Access	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
+Ideil.UI.State.Access	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
+Ideil.UI.State.Access	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The scroll position of the editor	scrollByPt_normal
 Ideil.UI.State.Access	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
 Ideil.UI.State.Access	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
@@ -222,6 +247,7 @@ Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	mode_product_ne_
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	permits_unchecked
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	remembers_iff
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	runsFolderCode_iff
+Ideil.UI.View	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
 Ideil.UI.View.StatusBar	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
 Ideil.UI.View.StatusBar	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The gate of the web tabs	admit_allow_recent

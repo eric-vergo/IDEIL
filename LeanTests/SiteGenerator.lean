@@ -39,7 +39,7 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
 
 namespace LeanTests.SiteGenerator
 
-open LeanTests.Support (Check withTempDir evs cmd hasJob)
+open LeanTests.Support (Check withTempDir evs cmd hasJob Span Stamp loadBoundTime)
 open Ideil.Project.SiteGenerator
 
 /-- Writes `text` to `p` (its folder created) and makes it executable when `exec`. -/
@@ -287,7 +287,7 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   put gen s!"#!/bin/sh\nsleep 60 &\necho $! > '{pids}'\necho $$ >> '{pids}'\nwait\n"
     (exec := true)
   Ideil.Project.CodeSite.clearCancel proj
-  let start ← IO.monoMsNow
+  let start ← Stamp.now
   let run ← IO.asTask (Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
     g proj data (tmp / "out"))
   let readPids : IO (List Nat) := do
@@ -298,13 +298,16 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let started ← readPids
   Ideil.Project.CodeSite.cancel proj
   let r ← IO.ofExcept (← IO.wait run)
-  let elapsed := (← IO.monoMsNow) - start
+  let elapsed ← start.elapsed
   IO.sleep 200
   let alive ← started.filterM Ideil.Rt.IO.processExists
   Ideil.Project.CodeSite.clearCancel proj
   check "run: Build: Cancel ends the generator and the processes it started"
     (shown r == s!"error: {Ideil.Project.CodeSite.cancelledText}" && started.length == 2 &&
-      alive.isEmpty && elapsed < 30000) s!"{shown r} {started} alive {alive}"
+      alive.isEmpty) s!"{shown r} {started} alive {alive}"
+  -- the stand-in's own child sleeps 60 s: a run that ends well before that was cancelled
+  loadBoundTime check "run: Build: Cancel ends the generator well before its child's 60 s"
+    elapsed (Span.ofMs 30000) (strict := true)
   put gen "#!/bin/sh\necho 'the last line' >&2\nexit 3\n" (exec := true)
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
     g proj data (tmp / "out")

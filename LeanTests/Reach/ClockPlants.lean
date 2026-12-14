@@ -20,7 +20,8 @@ wrappers whose names do not say `now` or `sleep` (`Timestamp.since`, `getHighRes
 `getUpTime`, `Sleep.mk` and `wait`), a wait of the product whose result is no number, the native
 view's event times, a private declaration, an instance that Lean names, and a race of a spinning
 task against the work (`IO.hasFinished`, `IO.waitAny`). A module of `native-allow.txt` may hold no
-native code over any type.
+native code over any type. A row of `clock-allow.txt` records its declaration's references: a
+second clock read in a declaration whose row records one is reported.
 -/
 
 namespace LeanTests.Reach.ClockPlants
@@ -132,6 +133,12 @@ def started : IO Nat := Ideil.Project.Recovery.procStart 1
 
 /-- A clock read with a row of the allow-list (allowed). -/
 def allowed : IO Nat := IO.monoMsNow
+
+/-- A second clock read in a declaration whose row records one. -/
+def allowedOnce : IO Nat := do
+  let a ← IO.monoMsNow
+  let b ← IO.monoMsNow
+  return a + b
 "#),
   ("ClockPlantFileTime", r#"
 /-- A file's modification time. -/
@@ -280,11 +287,16 @@ def expected : List String := [
   "timer: ClockPlantReach.lean: spinRace",
   "timer: ClockPlantReach.lean: anyRace",
   "scripts/clock-allow.txt: ClockPlantControl.lean noSuchDecl has no clock",
+  "clock record: ClockPlantClocks.lean: allowedOnce records \"IO.monoMsNow*1\" and refers to \
+    \"IO.monoMsNow*2\"",
   "scripts/native-allow.txt: ClockPlantFileTime.lean holds no native code"]
 
-/-- The rows of `clock-allow.txt` the self-test reads: one that allows a clock read, one stale. -/
+/-- The rows of `clock-allow.txt` the self-test reads: one that allows a clock read, one whose
+record names one clock read where its declaration has two, one stale. -/
 def clockRows : String :=
-  "ClockPlantClocks.lean\tallowed\ta planted row\nClockPlantControl.lean\tnoSuchDecl\tstale\n"
+  "ClockPlantClocks.lean\tallowed\ta planted row\tIO.monoMsNow*1\n\
+   ClockPlantClocks.lean\tallowedOnce\ta planted row that records one clock read\t\
+   IO.monoMsNow*1\nClockPlantControl.lean\tnoSuchDecl\tstale\n"
 
 /-- The rows of `native-allow.txt` the self-test reads: a listed module, and one stale. -/
 def nativeRows : String :=

@@ -35,6 +35,9 @@ lake exe ideil-reach plants      a trust check removed from each start site in t
 lake exe ideil-reach try F.lean  what the gate reports for the declarations of the file F.lean,
                                  compiled against the built tree as if it were part of the product
 lake exe ideil-reach c-record    rewrite scripts/c-symbols.txt from the built objects
+lake exe ideil-reach clocks      the clock rule on the built test modules
+                                 (`LeanTests/Reach/Clocks.lean`); with `--record`, the fourth
+                                 column of scripts/clock-allow.txt written first
 ```
 
 What is checked, what a gate and a listed declaration are, and what the gate cannot see:
@@ -439,6 +442,8 @@ def selftest : IO UInt32 := do
         [("plant_pty.c", pty ++ Plants.c, "ideil_pty.o", false, Plants.cExpected),
          ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
          ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected),
+         ("plant_env_name.c", Plants.envName, "ideil_gui_testhooks.o", false,
+           Plants.envNameExpected),
          ("plant_font.c", Plants.font, "ideil_gui_raster.o", false, Plants.fontExpected),
          ("plant_foreign.c", Plants.foreign, "ideil_gui_pxplay.o", false,
            Plants.foreignExpected "ideil_gui_pxplay.o"),
@@ -472,6 +477,7 @@ def selftest : IO UInt32 := do
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
     {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length +
+      Plants.envNameExpected.length +
       Plants.fontExpected.length + 2 * (Plants.foreignExpected "").length +
       Plants.drawExpected.length + Plants.drawByMessageExpected.length} C plants)"
   return if ok then 0 else 1
@@ -570,6 +576,7 @@ def run (args : List String) : IO UInt32 := do
     for l in (analyse w classes).lines do IO.println l
     return 0
   | ["clocks"] => Clocks.check
+  | ["clocks", "--record"] => Clocks.check (record := true)
   | ["clocks-selftest"] => Clocks.selftest
   | "--clocks-group" :: mods =>
     let w ← World.load sysroot (mods.toArray.map String.toName)
@@ -593,7 +600,8 @@ def run (args : List String) : IO UInt32 := do
   | ["c-record"] => cRecord
   | _ =>
     IO.eprintln "usage: ideil-reach check | list | theorems | counts --check | counts --update | \
-      selftest | plants | try FILE.lean | c-record (from the repository root)"
+      selftest | plants | try FILE.lean | c-record | clocks [--record] | clocks-selftest (from \
+      the repository root)"
     return 2
 
 end LeanTests.Reach

@@ -8,6 +8,7 @@ import Ideil.Project.Workspace
 import Ideil.Rt.IO
 import Ideil.Project.Tree
 import Ideil.Lang.LeanTokens
+import Ideil.Lang.Toml
 
 /-!
 # What a plain `lake build` builds
@@ -20,10 +21,12 @@ set. Thus a message about such a module must name `lake build <Module>` instead
 (`Ideil.Project.notBuiltMessage`).
 
 IDEiL reads the lakefile, but never runs it. `parseToml` and `parseLean` recognize the usual
-forms: a library or an executable with `roots`, `globs` or `root`. A library with none of these
-has its own name as its root. The import closure (`closure`) follows only the source files of the
-root package. It reads headers with the fast header parser of Lean (`Lean.parseImports'`, the one
-that Lake uses).
+forms: a library with `roots` or `globs`, an executable with `root`. A library or an executable
+with none of these has its own name as its root. `parseToml` reads the TOML text as Lake reads it
+(`Ideil.Lang.Toml.read?`: quoted and dotted keys, escapes, a `#` or a bracket inside a string,
+multi-line strings, inline tables). The import closure (`closure`) follows only the source files
+of the root package. It reads headers with the fast header parser of Lean
+(`Lean.parseImports'`, the one that Lake uses).
 
 `parseLean` reads the tokens of the code of a `lakefile.lean` (`Ideil.Lang.LeanTokens`). Thus the
 text of a string literal or of a comment is never read as a declaration or as a bracket. A file
@@ -68,18 +71,15 @@ def unquote (s : String) : String :=
   (((s.trimAscii.toString.replace "\"" "").replace "«" "").replace "»" "").replace "`" ""
     |>.trimAscii.toString
 
-/-- The items of an array literal `[a, b]` / `#[a, b]` (already joined onto one line). -/
-def arrayItems (v : String) : Array String :=
-  let inner := ((v.trimAscii.toString.dropWhile (fun c => c == '#' || c == '[')).toString.takeWhile
-    (· != ']')).toString
-  ((inner.splitOn ",").map (·.trimAscii.toString)).filter (!·.isEmpty) |>.toArray
-
-/-- A TOML glob string: `"A.*"` (`A` and below), `"A.+"` (below `A`), else exactly the module. -/
-def tomlGlob (g : String) : Pat :=
-  let g := unquote g
-  if g.endsWith ".*" then .sub (g.dropEnd 2).toString true
-  else if g.endsWith ".+" then .sub (g.dropEnd 2).toString false
-  else .one g
+/-- A TOML glob string of a library (Lake's `Glob`): `"A.*"` (`A` and below), `"A.+"` (below `A`),
+else exactly the module `A`; `none` unless the module is a plain name (`Ideil.Lang.Toml.plainName`),
+which Lake reads as itself. -/
+def tomlGlob? (g : String) : Option Pat :=
+  let (base, pat) :=
+    if g.endsWith ".*" then ((g.dropEnd 2).toString, fun b => Pat.sub b true)
+    else if g.endsWith ".+" then ((g.dropEnd 2).toString, fun b => Pat.sub b false)
+    else (g, Pat.one)
+  if Ideil.Lang.Toml.plainName base then some (pat base) else none
 
 /-- A target of a lakefile: its name and module patterns (`roots`, `globs` or `root`). The patterns
 are `none` when it states none. A library then has its own name as its root. -/
@@ -122,93 +122,66 @@ def plainFields : List String :=
 /-- The fields of a package with which a build of a default target builds other targets too. -/
 def widerPackageFields : List String := ["needs", "extraDepTargets"]
 
-/-- A line of a `lakefile.toml` without its comment: the text before the first `#` that is not in
-a string (`"…"` with `\` escapes, or `'…'`). -/
-def tomlCode (l : String) : String := Id.run do
-  let mut out := ""
-  let mut quote : Option Char := none
-  let mut escaped := false
-  for c in l.toList do
-    match quote with
-    | some q =>
-      if escaped then escaped := false
-      else if c == '\\' && q == '"' then escaped := true
-      else if c == q then quote := none
-    | none =>
-      if c == '#' then return out
-      if c == '"' || c == '\'' then quote := some c
-    out := out.push c
-  return out
+/-- The target of a table of `lean_lib` (`exe` false) or `lean_exe` (`exe` true) of a
+`lakefile.toml`, as Lake reads it: its `name`, and of a library the modules it builds, which are
+its `globs` (an array of globs, or one glob) when it has them, else its `roots` (an array of names:
+Lake's `globs` are the `roots` by default), of an executable its `root` (one name). A key that Lake
+does not read for that kind of target (`root` of a library, `roots` and `globs` of an executable)
+changes no module, and with every other key outside `plainFields` it makes the target `more`; a
+`srcDir` makes it `moved`. `none` when a value read is not of its type, or a name or a module is not
+a plain name (`Ideil.Lang.Toml.plainName`), the `roots` of a library with `globs` included. -/
+def tomlTarget? (t : Array (String × Ideil.Lang.Toml.Value)) (exe : Bool) : Option Target := do
+  let name ← (Ideil.Lang.Toml.find? t "name").bind (·.str?)
+  guard (Ideil.Lang.Toml.plainName name)
+  let mut tgt : Target := { name }
+  let mut roots : Option (Array Pat) := none
+  let mut globs : Option (Array Pat) := none
+  for (k, v) in t do
+    if k == "name" then continue
+    else if k == "roots" && !exe then
+      let rs ← v.strings?
+      guard (rs.all Ideil.Lang.Toml.plainName)
+      roots := some (rs.map .one)
+    else if k == "globs" && !exe then
+      let gs ← match v with
+        | .str g => some #[g]
+        | v => v.strings?
+      globs := some (← gs.mapM tomlGlob?)
+    else if k == "root" && exe then
+      let r ← v.str?
+      guard (Ideil.Lang.Toml.plainName r)
+      roots := some #[.one r]
+    else if k == "srcDir" then tgt := { tgt with moved := true }
+    else if !plainFields.contains k then tgt := { tgt with more := true }
+  return { tgt with pats? := globs <|> roots }
 
-/-- The text of a `lakefile.toml` with each array literal joined onto one line, comments (`#`
-outside a string) dropped. -/
-def joinedLines (text : String) : Array String := Id.run do
-  let mut out := #[]
-  let mut acc := ""
-  let mut depth : Int := 0
-  for l in text.splitOn "\n" do
-    let l := tomlCode l
-    for c in l.toList do
-      if c == '[' then depth := depth + 1
-      else if c == ']' then depth := depth - 1
-    acc := if acc.isEmpty then l else acc ++ " " ++ l.trimAscii.toString
-    if depth ≤ 0 then
-      out := out.push acc
-      acc := ""
-      depth := 0
-  if !acc.isEmpty then out := out.push acc
-  return out
+/-- The default targets of the root table `root` of a `lakefile.toml`: the strings of
+`defaultTargets`, and each table of the arrays `lean_lib` and `lean_exe` (`tomlTarget?`).
 
-/-- `key = value` / `key := value` on line `l`: the value when the key is `k`. -/
-def valueOf? (l : String) (k : String) (sep : String) : Option String :=
-  match l.splitOn sep with
-  | key :: rest => if key.trimAscii.toString == k then some (sep.intercalate rest) else none
-  | [] => none
-
-/-- The default targets of a `lakefile.toml`: `defaultTargets = [...]`, each `[[lean_lib]]` /
-`[[lean_exe]]` with `name`, `roots`, `globs`, `root`.
-
-The result is `none` when the file has no `defaultTargets`, when one of them is not a library or
-executable of the file, when the package has a `srcDir`, when the file has a multi-line string
-(`"""` or `'''`, whose lines this reader cannot tell from tables), or when no default target was
-read.
+The result is `none` when the package has no `defaultTargets`, when one of them is not a plain name
+or is not a library or executable of the file, when two targets share a name, when a target cannot
+be read (`tomlTarget?`), when the package has a `srcDir`, or when no default target was read.
 
 The result is not `complete` when a default target has a `srcDir` (it is then not read) or a
 field outside `plainFields` (`needs`), or when the package has a field of
 `widerPackageFields`. -/
-def parseToml (text : String) : Option Defaults := Id.run do
-  if (text.splitOn "\"\"\"").length > 1 || (text.splitOn "'''").length > 1 then return none
-  let mut defaults : Option (Array String) := none
+def parseRoot (root : Array (String × Ideil.Lang.Toml.Value)) : Option Defaults := Id.run do
+  if (Ideil.Lang.Toml.find? root "srcDir").isSome then return none
+  let mut complete := !widerPackageFields.any fun k => (Ideil.Lang.Toml.find? root k).isSome
+  let some ds := (Ideil.Lang.Toml.find? root "defaultTargets").bind (·.strings?) | return none
+  unless ds.all Ideil.Lang.Toml.plainName do return none
   let mut targets : Array Target := #[]
-  let mut cur : Option Target := none
-  let mut top := true
-  let mut complete := true
-  for l in joinedLines text do
-    let t := l.trimAscii.toString
-    if t.startsWith "[" then
-      if let some c := cur then targets := targets.push c
-      top := false
-      cur := if t == "[[lean_lib]]" || t == "[[lean_exe]]" then some { name := "" } else none
-      continue
-    let key := ((t.splitOn "=").headD "").trimAscii.toString
-    if top then
-      if let some v := valueOf? t "defaultTargets" "=" then
-        defaults := some ((arrayItems v).map unquote)
-      if key == "srcDir" then return none
-      if widerPackageFields.contains key then complete := false
-    if let some c := cur then
-      if let some v := valueOf? t "name" "=" then cur := some { c with name := unquote v }
-      else if let some v := valueOf? t "roots" "=" then
-        let ps := (c.pats?.getD #[]) ++ (arrayItems v).map (.one ∘ unquote)
-        cur := some { c with pats? := some ps }
-      else if let some v := valueOf? t "root" "=" then
-        cur := some { c with pats? := some ((c.pats?.getD #[]).push (.one (unquote v))) }
-      else if let some v := valueOf? t "globs" "=" then
-        cur := some { c with pats? := some ((c.pats?.getD #[]) ++ (arrayItems v).map tomlGlob) }
-      else if key == "srcDir" then cur := some { c with moved := true }
-      else if !key.isEmpty && !plainFields.contains key then cur := some { c with more := true }
-  if let some c := cur then targets := targets.push c
-  let some ds := defaults | return none
+  for (kind, exe) in [("lean_lib", false), ("lean_exe", true)] do
+    match Ideil.Lang.Toml.find? root kind with
+    | none => pure ()
+    | some (.arr vs) =>
+      for v in vs do
+        let .table t := v | return none
+        let some tgt := tomlTarget? t exe | return none
+        targets := targets.push tgt
+    | some _ => return none
+  let names := targets.map (·.name)
+  unless names.toList.eraseDups.length == names.size do return none
   let mut out := #[]
   let mut found := false
   for d in ds do
@@ -219,6 +192,13 @@ def parseToml (text : String) : Option Defaults := Id.run do
       out := out ++ t.pats
       found := true
   return if found then some { pats := out, complete } else none
+
+/-- The default targets of a `lakefile.toml` (`parseRoot`), read with Lake's own reading of TOML
+(`Ideil.Lang.Toml.read?`), whatever form the file gives them (array tables, an array of inline
+tables, quoted or dotted keys, escapes in the strings, comments anywhere). `none` when the file is
+not one that Lake reads, or that the reader reads with confidence. -/
+def parseToml (text : String) : Option Defaults :=
+  (Ideil.Lang.Toml.read? text).bind parseRoot
 
 /-- The words that start a command of a lakefile. A line that starts with one of them, at the
 indentation of a declaration's fields or to their left, ends the declaration. -/

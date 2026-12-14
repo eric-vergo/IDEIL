@@ -671,8 +671,8 @@ def timing : IO Unit := do
     { t with nowMs := t.nowMs + (if i == 1000000000 then 1 else 0) }
   let fits ← PixelHitPath.perCall 2000 fun i => (layout (v s i)).status.w
   let gives ← PixelHitPath.perCall 2000 fun i => (layout (v narrow i)).status.w
-  IO.println s!"point layout: one layout {fits} µs when every pane keeps its size, {gives} µs \
-    when panes give way (1440 × 900 pt, split, panel, infoview)"
+  LeanTests.Support.say note!"point layout: one layout {fits.usText} µs when every pane keeps \
+    its size, {gives.usText} µs when panes give way (1440 × 900 pt, split, panel, infoview)"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

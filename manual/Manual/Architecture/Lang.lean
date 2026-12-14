@@ -8,6 +8,7 @@ import Ideil.Lang.Lang
 import Ideil.Lang.Chars
 import Ideil.Lang.Lex
 import Ideil.Lang.LeanTokens
+import Ideil.Lang.Toml
 import Ideil.Lang.Scan
 import Ideil.Lang.ScanUtil
 import Ideil.Lang.MarkdownLex
@@ -156,6 +157,16 @@ literals is not among the tokens. It gives no tokens at all when it cannot tell 
 with confidence: a comment or a string does not close, the brackets do not match, or a string
 after an identifier ends at a different place if it is an interpolated string. The reader of a
 project's {file}`lakefile.lean` ({api}`Ideil.Project.DefaultTarget`) is its caller.
+
+{name}`Ideil.Lang.Toml.read?` is the same kind of reader for TOML: it gives the root table of a
+`lakefile.toml` as the Lake of the toolchain builds it. It decodes strings and their escapes, quoted
+and dotted keys, multi-line strings, arrays and inline tables, and it follows the rules of Lake
+for keys and tables that a file defines two times. It gives no table for a text that Lake refuses.
+It also gives no table for a number other than a plain decimal integer, a float, a date-time,
+arrays and inline tables nested more than 64 deep, a key of more than 64 parts, and more than
+10,000 keys ({name}`Ideil.Lang.Toml.maxDepth`, {name}`Ideil.Lang.Toml.maxKeyParts`,
+{name}`Ideil.Lang.Toml.maxKeys`). With these limits, its time is proportional to the length of the
+text. A test runs the TOML reader of Lake on random documents and compares the two tables.
 
 ```lean (name := langLexEx)
 open Ideil.Lang in
@@ -414,6 +425,10 @@ tag := "arch-lang-modules"
 : {api}`Ideil.Lang.LeanTokens`
 
   The tokens of the code of a Lean file, for a reader that must not guess.
+
+: {api}`Ideil.Lang.Toml`
+
+  The root table of a TOML document as Lake reads it, for a reader that must not guess.
 
 : {api}`Ideil.Lang.Scan`, {api}`Ideil.Lang.Chars`, {api}`Ideil.Lang.ScanUtil`
 

@@ -26,8 +26,10 @@ a project copy, against the server its route starts (lean-beam on 4.36 and newer
 3. goals at a position: `goalsAt` at `--goal L:C` (zero-based line, column) shows `--want TEXT`,
    and on Beam `goalsStructuredAt` too (Beam's `$/lean/goalsPrev`);
 4. a killed file worker: every `lean --worker` of the server is killed; the next goal request
-   ends at its deadline (`--goal-ms`, plus a second for the round trip), and the document is
-   re-sent, so the file is checked again and the goal comes back;
+   answers without a goal (the server answers the document's requests with the worker's crash, at
+   once on every toolchain measured), at the latest at its deadline (`--goal-ms`, plus a second for
+   the round trip), and the document is re-sent, so the file is checked again and the goal comes
+   back;
 5. restart after a kill: the server is killed; its exit is reported, `restart` starts a new
    one (another pid), the diagnostics and the goal come back;
 6. shutdown: the server is gone.
@@ -163,7 +165,8 @@ def run (args : List String) : IO UInt32 := do
     check s!"{tag} structured goals (Beam goalsPrev)"
       (sg?.any fun sg => sg.goals.any fun g => (g.type.splitOn o.want).length > 1 ||
         g.hyps.any fun h => (h.type.splitOn o.want).length > 1) s!"{repr sg?}"
-  -- 4. a killed file worker: the request ends at its deadline, the document is re-sent
+  -- 4. a killed file worker: the request answers without a goal, within its deadline; the
+  -- document is re-sent
   let some pid := pidOf (← eng.status).label
     | check s!"{tag} server pid" false (← eng.status).label; return 1
   let ws := (← workersOf pid).getD #[]
@@ -171,12 +174,13 @@ def run (args : List String) : IO UInt32 := do
   for w in ws do
     discard <| Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-9", toString w] } (some 2000)
   discard <| waitFor 3000 (return !(← ws.anyM fun w => return (← running w) != some false))
-  let t0 ← IO.monoMsNow
-  let hung? ← goalText
-  let ms := (← IO.monoMsNow) - t0
-  IO.println s!"killed workers {ws}: the goal request answered {hung?} after {ms} ms"
-  let inTime := ms ≤ 2 * o.goalMs + 1500
-  check s!"{tag} a request to a killed worker ends at its deadline" inTime s!"{ms} ms {hung?}"
+  let (hung?, waited) ← LeanTests.Support.timeOf goalText
+  LeanTests.Support.say
+    note!"killed workers {ws}: the goal request answered {hung?} after {waited.msText} ms"
+  check s!"{tag} a request to a killed worker answers without a goal" hung?.isNone s!"{hung?}"
+  LeanTests.Support.loadBoundTime (fun n ok d => check n ok d)
+    s!"{tag} a request to a killed worker answers within its deadline"
+    waited (LeanTests.Support.Span.ofMs (2 * o.goalMs + 1500)) s!"{hung?}"
   let idle2 ← eng.waitIdle o.idleMs
   let g2? ← goalText
   let back := idle2 && g2?.any fun g => (g.splitOn o.want).length > 1
@@ -276,13 +280,15 @@ def runPool (args : List String) : IO UInt32 := do
       (okB && pidB == pidA && keys == #[s!"project:{dir}"]) s!"{labB} {pidA} {pidB} {keys}"
     let w2 ← workersOf (pidA.getD 0)
     check "pool: the server keeps a worker per open file" (w2.map (·.size) == some 2) s!"{w2}"
-    let t0 ← IO.monoMsNow
-    hk.onDocSwitched sA
-    let (back, labBack, dBack) ← pollDoc hk sA "external idle" 1 10000
-    let backMs := (← IO.monoMsNow) - t0
+    let ((back, labBack, dBack), backTime) ← LeanTests.Support.timeOf do
+      hk.onDocSwitched sA
+      pollDoc hk sA "external idle" 1 10000
     check "pool: Back shows the first file's diagnostics again, without elaborating it"
-      (back && backMs ≤ 1500 && !labBack.any hasProgressTag && !dBack.contains 0 &&
-        (← serverPid) == pidA) s!"{backMs} ms {labBack} {dBack}"
+      (back && !labBack.any hasProgressTag && !dBack.contains 0 && (← serverPid) == pidA)
+      s!"{labBack} {dBack}"
+    LeanTests.Support.loadBoundTime (fun n ok d => check n ok d)
+      "pool: Back shows the first file's diagnostics again within 1.5 s" backTime
+      (LeanTests.Support.Span.ofMs 1500)
     -- the second tab closes: its document is closed on the server, the server is kept
     let sOne : State := { sA with docs := #[da], active := 0 }
     let closed ← waitFor 10000 do
