@@ -25,7 +25,11 @@ is on disk now (`RestoreItem`):
   disk, or an empty tab of that path when the file is gone. An untitled copy opens an untitled tab
   of its name.
 * The text comes in as one edit that can be undone. Thus the tab is modified, and Undo brings back
-  the text of the file.
+  the text of the file. The final newline of the tab stays when the copy allows it
+  (`Document.decodeInto`): a line end at the end of a copy of a file that has no final newline is
+  an empty last line of the buffer, which Undo removes. Only a copy that does not end in a line end,
+  restored into a tab whose file ends in one, changes the final newline. That change is not an undo
+  step, so the tab keeps a change to save after Undo until a save or Revert File.
 * The notice of the tab (`EditorDoc.restored`, `restoreNotice`) tells when the copy was written. It
   also tells if the file changed on disk after that, or is gone.
 * If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
@@ -36,8 +40,9 @@ is on disk now (`RestoreItem`):
   because it is this session's own buffer. A tab that is unsaved only because Lean reads its file
   as a different text (a carriage return that no line feed follows) holds no change, and takes the
   copy.
-* A copy that has the lines of the file and its end-of-line sequence restores nothing. A copy
-  whose sequence is not that of the file gives the tab that sequence, which is a change to save.
+* A copy whose text is the text of the file (the lines, the final newline and the end-of-line
+  sequence; `EditorDoc.holdsChange`) restores nothing. A copy whose sequence is not that of the file
+  gives the tab that sequence, which is a change to save.
 * The copy of the scratchpad fills its input line when that line is empty.
 
 The restored copies go to the shell (`restoredCopies`), which manages them from then on. A save, a
@@ -130,10 +135,11 @@ def restoreBlocked (s : State) (b : Backup) : Bool :=
   s.allDocs.any fun d => s.restoreTarget b d && d.doc.loadError.isSome
 
 /-- Restores one copy into a tab (see the module doc). The value is `true` when the tab now holds
-the text of the copy as a change to save (`EditorDoc.holdsChange`): a copy with the lines and the
-end-of-line sequence of the file restores nothing. Never restores into a tab that did not load its
-file (`restoreBlocked`), nor into a tab that holds a change already. A tab that is unsaved only
-because Lean reads its file as a different text holds no change, and takes the copy. -/
+the text of the copy as a change to save (`EditorDoc.holdsChange`): a copy with the lines, the final
+newline and the end-of-line sequence of the file restores nothing. Never restores into a tab that
+did not load its file (`restoreBlocked`), nor into a tab that holds a change already. A tab that is
+unsaved only because Lean reads its file as a different text holds no change, and takes the copy.
+-/
 def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
   let b := it.backup
   let p := s.restoreTarget b
@@ -144,20 +150,20 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
     | none =>
       let s := if s.isSplit && b.group != s.activeGroup then (s.focusGroup b.group).1 else s
       s.insertTabAt b.index (s.restoreFresh it)
-  let x := Document.decode b.text
-  let (nb, nl) := (x.buf, x.finalNewline)
+  -- the copy in the lines where the tab's final newline allows it, so Undo gives the file back
+  let (nb, nl) := Document.decodeInto b.text s.doc.finalNewline
   -- the copy's end-of-line sequence, when its text has a line end to tell it
   let crlf := Document.copyCrlf b.text s.doc.crlf
-  let s := s.modifyDoc (RunEol.withEol · crlf)
+  let s := s.modifyDoc fun d => withFinalNewline (RunEol.withEol d crlf) nl
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
+  -- the lines, the final newline and the sequence: the whole text of the copy against the file's
   if !s.cur.holdsChange then (s, false) else
   -- a file changed on disk since: the notice says so already, the disk check need not again
   let noticed := if b.kind == .file && it.diskMtime != b.mtime then it.diskMtime else none
   let s := s.modifyDoc fun d =>
     { d with restored := some (restoreNotice it), undo := d.undo.breakGroup,
              diskNoticed := noticed.orElse fun _ => d.diskNoticed,
-             doc := { d.doc with finalNewline := nl,
-                                 mtime := if b.kind == .file && it.disk.isSome then b.mtime
+             doc := { d.doc with mtime := if b.kind == .file && it.disk.isSome then b.mtime
                                    else d.doc.mtime } }
   (s, true)
 

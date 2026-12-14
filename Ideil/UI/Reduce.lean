@@ -201,12 +201,15 @@ namespace State
 /-- The message for an edit on a read-only tab. -/
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
-/-- `dirty` and `savedLines` after the buffer of `d` becomes `b` and its end-of-line sequence
-becomes `crlf` (by default, the sequence stays). The document is dirty when its lines differ from
-the saved lines, or it has one of the other changes to save of `Document.unsaved` (an end-of-line
-sequence that is not that of its file, a file that Lean reads as a different text). This is the one
-function that tells if a tab has a change to save after a change of its text or of its sequence:
-an edit, an undo, a redo and Change End of Line Sequence (`RunEol.withEol`) use it.
+/-- `dirty` and `savedLines` after the buffer of `d` becomes `b`, its end-of-line sequence becomes
+`crlf` and its final newline becomes `finalNewline` (by default, the sequence and the final newline
+stay). The document is dirty when its lines differ from the saved lines, or it has one of the other
+changes to save of `Document.unsaved` (a final newline or an end-of-line sequence that is not that
+of its file, a file that Lean reads as a different text). Thus a document that is not dirty holds
+the text that was loaded or saved: the lines, the final newline and the sequence make it
+(`Document.encode`). This is the one function that tells if a tab has a change to save after a
+change of its text, of its final newline or of its sequence: an edit, an undo, a redo, Change End
+of Line Sequence (`RunEol.withEol`) and the restore of a recovery copy (`withFinalNewline`) use it.
 
 The current lines of a clean document are its saved text. They are recorded here, so the load and
 save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
@@ -216,7 +219,8 @@ the recovery copy of a tab that is clean again on its next `syncRecovery` (`App.
 With `diff?`, the change from `d.buf` to `b`, the changed lines are compared with the saved lines
 first. The usual edit is different from the saved text there, and then no other line is compared. -/
 def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none)
-    (crlf : Bool := d.doc.crlf) : Bool × Option (Array String) :=
+    (crlf : Bool := d.doc.crlf) (finalNewline : Bool := d.doc.finalNewline) :
+    Bool × Option (Array String) :=
   let saved := if d.doc.dirty then d.savedLines else some d.buf.lines
   let differs := match saved, diff? with
     | some sv, some df =>
@@ -226,7 +230,21 @@ def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none)
         !sameLines sv b.lines
     | some sv, none => !sameLines sv b.lines
     | none, _ => true
-  ({ d.doc with crlf }.unsaved differs, saved)
+  ({ d.doc with crlf, finalNewline }.unsaved differs, saved)
+
+/-- `d` with the final newline `nl` (the same final newline changes nothing). The final newline is
+part of the text of the file and of the text that the engine gets (`EngineBridge.textOf`), so its
+change is a change of the text: the version tag moves (`EditorDoc.withText`), and nothing said of
+the text before is read as said of this one. The declaration statuses stay current at most above
+the last line, as after an edit of that line. The dirty mark and the saved lines are those that
+`dirtyAfter` gives: the mark is set when the final newline is not that of the file
+(`Document.savedFinalNewline`). The change is not an undo step. -/
+def withFinalNewline (d : EditorDoc) (nl : Bool) : EditorDoc :=
+  if d.doc.finalNewline == nl then d else
+  let (dirty, savedLines) := dirtyAfter d d.buf (finalNewline := nl)
+  let t := d.withText d.buf
+  { t with doc := { d.doc with finalNewline := nl, dirty }, savedLines,
+           declFresh := d.declFresh.map (min (d.buf.lines.size - 1)) }
 
 /-- Applies an edit:
 

@@ -450,6 +450,185 @@ def recoveryAndGit (check : Check) : IO Unit := do
     (Document.leanLines "a\rb\r\nc\n" == #["a\rb", "c"] &&
       Document.leanLines "a\nb" == #["a", "b"] && Document.leanLines "" == #[""]) ""
 
+/-! ## The final newline -/
+
+/-- The text that a save of `s` writes (`Document.encode`). -/
+def written (s : State) : String := Document.encode s.buf s.doc.finalNewline s.doc.crlf
+
+/-- `s` after a start restored the recovery copy `text` into its tab (`State.restoreTab`), and if
+it restored it. The copy was written while the file was `disk`, as the tab loaded it: the copy and
+the file have one modification time, so there is no notice of a change on disk. -/
+def restoreAtStart (s : State) (disk text : String) : State × Bool :=
+  let b : Backup := { kind := .file, path := (s.absPath s.doc.path).toString, mtime := s.doc.mtime,
+                      text }
+  s.restoreTab { backup := b, copy := "", disk := some disk, diskMtime := s.doc.mtime }
+
+/-- The line end of the sequence of `s`. -/
+def eolOf (s : State) : String := if s.doc.crlf then "\r\n" else "\n"
+
+/-- `t` without the line end at its end, or with `x` at its end when it has none. -/
+def cutEnd (t : String) : String :=
+  if t.endsWith "\r\n" then (t.dropEnd 2).toString
+  else if t.endsWith "\n" || t.endsWith "\r" then (t.dropEnd 1).toString
+  else t ++ "x"
+
+/-- The operations of `copyWalkFaults`: the operations of `walkFaults` that a recovery copy meets,
+and recovery copies of the file brought back at a start and by the command. -/
+inductive CopyOp where
+  /-- An operation of `walkFaults`. -/
+  | op (o : Op)
+  /-- A start that restores a copy of the file with `x` and a line end typed at its end, as a
+  hot exit keeps an edit at the end of the file. -/
+  | startEdit
+  /-- A start that restores a copy of the file with a line end more at its end, as a hot exit keeps
+  a line break typed at the end of a file that has no final newline. -/
+  | startBreak
+  /-- A start that restores a copy of the file without the line end at its end, as a copy written
+  before the file got its final newline (or with `x` at its end when the file has no line end
+  there). -/
+  | startCut
+  /-- Restore from Recovery Copy, with a copy of the file with a line end more at its end. -/
+  | commandBreak
+  /-- Restore from Recovery Copy, with a copy of the file without the line end at its end. -/
+  | commandCut
+deriving Repr, Inhabited
+
+/-- `s` with its file text `disk` after `op`, through the reducer. -/
+def CopyOp.apply (s : State) (disk : String) : CopyOp → State × String
+  | .op o => o.apply s disk
+  | .startEdit => ((restoreAtStart s disk (disk ++ "x" ++ eolOf s)).1, disk)
+  | .startBreak => ((restoreAtStart s disk (disk ++ eolOf s)).1, disk)
+  | .startCut => ((restoreAtStart s disk (cutEnd disk)).1, disk)
+  | .commandBreak => ((s.restoreRecovery s.doc.path (some (disk ++ eolOf s))).1, disk)
+  | .commandCut => ((s.restoreRecovery s.doc.path (some (cutEnd disk))).1, disk)
+
+/-- The operations of `copyWalkFaults`, in order. -/
+def CopyOp.all : List CopyOp :=
+  [.op .char, .op .enter, .op .undo, .op .redo, .op .lf, .op .save, .startEdit, .startBreak,
+    .startCut, .commandBreak, .commandCut]
+
+/-- The faults of each sequence of at most `depth` more operations of `CopyOp.all` on `s` with the
+file text `disk`, reached by the operations `path` (the last first). After each operation, a tab
+that is not dirty holds the text that Lean reads from its file, and a save of it writes the text
+that was loaded or saved (`Document.encode` of the file as a load decodes it: the file's bytes, with
+each line end in the one sequence of the document). At most five faults are kept. -/
+def copyWalkFrom (raw : String) : Nat → State → String → List CopyOp → Array String →
+    Array String
+  | 0, _, _, _, bad => bad
+  | depth + 1, s, disk, path, bad =>
+    CopyOp.all.foldl (init := bad) fun bad op =>
+      let (s', disk') := op.apply s disk
+      let x := Document.decode disk'
+      let fault := !s'.doc.dirty && (leanOf s'.buf s'.doc.finalNewline != disk'.crlfToLf ||
+        written s' != Document.encode x.buf x.finalNewline x.crlf)
+      let bad := if fault && bad.size < 5 then
+        bad.push s!"{repr raw} {repr (op :: path).reverse}: {s'.buf.lines} \
+          {s'.doc.finalNewline} over {repr disk'}"
+      else bad
+      copyWalkFrom raw depth s' disk' (op :: path) bad
+
+/-- 6a. Every sequence of at most four operations of `CopyOp.all` on a tab of each of seven file
+texts (with and without a final newline, empty, CRLF, a trailing empty line). It takes `()`, so the
+program computes it in the check that uses it and not when it starts. -/
+def copyWalkFaults (_ : Unit) : Array String :=
+  ["abc", "abc\n", "", "a\r\nb", "a\r\nb\r\n", "a\n\n", "\n"].foldl (init := #[]) fun bad raw =>
+    copyWalkFrom raw 4 (plain raw) raw [] bad
+
+/-- 6. The final newline through a recovery copy: the start's restore and Restore from Recovery
+Copy, both directions of the change, Undo, Redo and Save, with recovery on and off. -/
+def finalNewline (check : Check) : IO Unit := do
+  let bad := copyWalkFaults ()
+  check "final newline: after each of at most four operations among edits, Undo, Redo, Save and \
+      recovery copies, a tab that is not dirty holds the text Lean reads from its file, and its \
+      save writes the text that was loaded or saved" bad.isEmpty s!"{bad}"
+  -- a line break typed at the end of a file without a final newline, kept by hot exit: the start
+  -- restores it as an empty last line, which Undo removes and Redo brings back
+  let (r, ok) := restoreAtStart (plain "abc") "abc" "abc\n"
+  check "final newline: a copy that differs from its file only by a line end at its end is \
+      restored: dirty, the copy's text, the line end an empty last line"
+    (ok && r.doc.dirty && written r == "abc\n" && r.buf.lines == #["abc", ""])
+    s!"{ok} {r.doc.dirty} {repr (written r)} {r.buf.lines}"
+  let (u, _) := cmd r .undo
+  let (rd, _) := cmd u .redo
+  check "final newline: Undo gives the file back (clean, a save writes its bytes, the engine gets \
+      them); Redo gives the copy back (dirty)"
+    (!u.doc.dirty && written u == "abc" && EngineBridge.textOf u.buf u.doc.finalNewline == "abc" &&
+      rd.doc.dirty && written rd == "abc\n")
+    s!"{u.doc.dirty} {repr (written u)} {rd.doc.dirty} {repr (written rd)}"
+  let (e, ok) := restoreAtStart (plain "") "" "\n"
+  check "final newline: an empty file and a copy of one line end: restored, Undo gives the empty \
+      file back"
+    (ok && e.doc.dirty && written e == "\n" && !(cmd e .undo).1.doc.dirty &&
+      written (cmd e .undo).1 == "") s!"{ok} {repr (written e)}"
+  -- the sequence of a false double tick: an edit and a line break at the end of a file without a
+  -- final newline, kept by hot exit; after Undo the tab is clean only on the file's own text,
+  -- which is what the engine gets
+  let src := "import Lean\nopen Lean\nrun_cmd do\n" ++
+    "  unless (← getFileMap).source.endsWith \"\\n\" do\n" ++
+    "    throwError \"missing final newline\"\ntheorem t : True := trivial"
+  let (r, ok) := restoreAtStart (plain src) src (src ++ "X\n")
+  let (u, _) := cmd r .undo
+  check "final newline: an edit and a line end at the end of a file without a final newline, \
+      restored and undone: the engine gets the file's text, without a final newline"
+    (ok && r.doc.dirty && (u.doc.dirty || EngineBridge.textOf u.buf u.doc.finalNewline == src))
+    s!"{ok} {u.doc.dirty} {repr (EngineBridge.textOf u.buf u.doc.finalNewline)}"
+  check "final newline: and that tab is clean, as the file it holds"
+    (!u.doc.dirty && written u == src) s!"{u.doc.dirty} {repr (written u)}"
+  let crlfTab := plain "a\r\nb"
+  let (k, ok) := restoreAtStart crlfTab "a\r\nb" "a\r\nb\r\n"
+  let (ku, _) := cmd k .undo
+  check "final newline: a CRLF file without a final newline and a copy with one: restored with \
+      CRLF; Undo gives the file's bytes back"
+    (ok && k.doc.crlf && written k == "a\r\nb\r\n" && !ku.doc.dirty && written ku == "a\r\nb")
+    s!"{ok} {repr (written k)} {repr (written ku)}"
+  -- the other direction: a copy without the final newline that the file has now (the file got
+  -- it after the copy was written)
+  let full := plain "abc\n"
+  let (c, ok) := restoreAtStart full "abc\n" "abc"
+  check "final newline: a copy without the file's final newline is restored: dirty, the copy's \
+      text, and a new version of the text (nothing said of the file's text is said of it)"
+    (ok && c.doc.dirty && written c == "abc" && c.cur.editGen != full.cur.editGen)
+    s!"{ok} {c.doc.dirty} {repr (written c)}"
+  let (cu, _) := cmd c .undo
+  check "final newline: that change of the final newline is not an undo step; the tab keeps a \
+      change to save"
+    (cu.doc.dirty && written cu == "abc" && cu.message == "Nothing to undo") cu.message
+  let (cs, disk) := Op.save.apply c "abc\n"
+  check "final newline: its save writes the copy's text, and the tab is clean"
+    (!cs.doc.dirty && disk == "abc") s!"{cs.doc.dirty} {repr disk}"
+  let (cx, ok) := restoreAtStart full "abc\n" "abcX"
+  let (cxu, _) := cmd cx .undo
+  check "final newline: a copy with an edit and without the final newline: Undo gives the lines \
+      back, and the tab still has a change to save, so its marks are of an unsaved text"
+    (ok && cxu.doc.dirty && cxu.buf.lines == #["abc"] && written cxu == "abc")
+    s!"{ok} {cxu.doc.dirty} {cxu.buf.lines}"
+  -- Restore from Recovery Copy
+  let p := (plain "a\nb").doc.path
+  let (m1, _) := (plain "a\nb").restoreRecovery p (some "a\nb\n")
+  check "final newline: Restore from Recovery Copy of a copy with one line end more than the file \
+      restores it (it does not match the buffer), and Undo gives the file back"
+    (m1.doc.dirty && written m1 == "a\nb\n" && !(cmd m1 .undo).1.doc.dirty &&
+      written (cmd m1 .undo).1 == "a\nb") m1.message
+  let (m2, cs2) := (plain "a\nb\n").restoreRecovery p (some "a\nb")
+  check "final newline: Restore from Recovery Copy of a copy without the file's final newline: \
+      dirty, the copy's text, a new version of the text, and the engine is told"
+    (m2.doc.dirty && written m2 == "a\nb" && m2.cur.editGen != (plain "a\nb\n").cur.editGen &&
+      cs2.any (· matches .docChanged)) m2.message
+  -- recovery off: the line break typed at the end, Undo, Redo, Save, Undo
+  let t := plain "abc"
+  let t := t.setBuf (t.buf.setCursor ⟨0, 3⟩)
+  let (t1, _) := keys t [.enter]
+  let (t2, _) := cmd t1 .undo
+  let (t3, _) := cmd t2 .redo
+  let (t4, d4) := Op.save.apply t3 "abc"
+  let (t5, _) := cmd t4 .undo
+  check "final newline: without a copy, a line break typed at the end of a file without a final \
+      newline: dirty; Undo clean on the file's bytes; Redo dirty; Save writes it and is clean; Undo \
+      after the save is dirty"
+    (t1.doc.dirty && written t1 == "abc\n" && !t2.doc.dirty && written t2 == "abc" &&
+      t3.doc.dirty && d4 == "abc\n" && !t4.doc.dirty && t5.doc.dirty && written t5 == "abc")
+    s!"{t1.doc.dirty} {t2.doc.dirty} {t3.doc.dirty} {repr d4} {t4.doc.dirty} {t5.doc.dirty}"
+
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
   files check
@@ -457,5 +636,6 @@ def run (check : Check) : IO Unit := do
   edits check
   leanReading check
   recoveryAndGit check
+  finalNewline check
 
 end LineEndings

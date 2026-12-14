@@ -393,17 +393,19 @@ def EditorDoc.asLoaded (d : EditorDoc) : EditorDoc :=
   { d with savedLines := if d.doc.dirty then some d.buf.lines else none }
 
 /-- True if `d` holds a change of the user or of a recovery copy, which its file does not hold:
-its lines are not the saved lines, or its end-of-line sequence is not that of its file. A
-document that is unsaved only because Lean reads its file as a different text
-(`Document.leanDiffers`) holds no such change: its buffer is the text of its file as the editor
-shows it. Saved lines that are not known count as a change, as does a document that is unsaved for
-any other reason.
+its lines are not the saved lines, or its final newline or its end-of-line sequence is not that of
+its file. These three parts make the text of the file (`Document.encode`), so the value is true
+exactly when a save would write another text than the text loaded or saved. A document that is
+unsaved only because Lean reads its file as a different text (`Document.leanDiffers`) holds no
+such change: its buffer is the text of its file as the editor shows it. Saved lines that are not
+known count as a change, as does a document that is unsaved for any other reason.
 
 Recovery uses this function: only a tab that holds a change gets a copy, and only such a tab
 refuses the copy of an earlier session (`State.restoreTab`). The lines are compared only for a
 document with `leanDiffers`, and only when they are not the same array (`sameLines`). -/
 def EditorDoc.holdsChange (d : EditorDoc) : Bool :=
-  d.doc.dirty && (!d.doc.leanDiffers || d.doc.crlf != d.doc.savedCrlf ||
+  d.doc.dirty && (!d.doc.leanDiffers || d.doc.finalNewline != d.doc.savedFinalNewline ||
+    d.doc.crlf != d.doc.savedCrlf ||
     match d.savedLines with
     | some sv => !Ideil.Core.sameLines sv d.buf.lines
     | none => true)

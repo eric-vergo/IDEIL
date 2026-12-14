@@ -15,6 +15,14 @@ When IDEiL loads a file, it removes one final `\n` and records it in `finalNewli
 N lines, each with a newline at its end, shows N lines. A save adds the newline again. See
 `docs/design/editor-buffer.md`.
 
+The text of a file is a function of three parts of a document: the lines of its buffer, its final
+newline and its end-of-line sequence (`encode`). The record keeps each part as it was at the load or
+the last save: the lines in the editor's state (`EditorDoc.savedLines`), `savedFinalNewline` and
+`savedCrlf` here. A document has no change to save only when all three parts are those of its file
+and Lean reads the file as the text of the buffer (`unsaved`). Thus the text that a save writes is
+the text that was loaded or saved, and the text that the engine gets is the text that Lean reads
+from the file.
+
 The record carries these rules:
 
 * One end-of-line sequence per document, as VS Code has (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
@@ -49,6 +57,9 @@ structure Document where
   displayName : String := path.toString
   /-- True if the file ends in `\n` (new files have `true` by default). -/
   finalNewline : Bool := true
+  /-- The final newline of the file at load or at the last save (`finalNewline` then). A document
+  whose `finalNewline` differs from it has a change to save, as a changed line does. -/
+  savedFinalNewline : Bool := true
   /-- True if the file existed when it was loaded. -/
   existed : Bool := false
   /-- True if the buffer has changes that are not saved. -/
@@ -159,6 +170,22 @@ def copyCrlf (text : String) (current : Bool) : Bool :=
   let c := eolCounts text
   if c == {} then current else c.majorityCrlf
 
+/-- A copy of a file text (a recovery copy) as the lines and the final newline of a tab whose final
+newline is `finalNewline`. The final newline of the tab stays when the text allows it, so the copy
+is all in the lines, which an edit changes and Undo gives back:
+
+* a tab without a final newline takes each line end of the text as a line end of its buffer, the
+  last one too (a text that ends in a line end gives a last line that is empty);
+* a tab with a final newline takes the text as a load does (`parse`) when the text ends in a line
+  end;
+* only a text that does not end in a line end, in a tab with a final newline, changes the final
+  newline (to `false`).
+
+In each case, `encode` of the value with `\n` line ends is `toLf text`. -/
+def decodeInto (text : String) (finalNewline : Bool) : Buffer × Bool :=
+  let t := toLf text
+  if finalNewline then parse t else (Buffer.ofString t, false)
+
 /-- The lines of a file text as Lean and git count them: `\n` and `\r\n` end a line, and a `\r`
 that no `\n` follows stays in its line (`String.crlfToLf`, `parse`). They are the lines of the
 buffer of a document of this text that has no change to save. -/
@@ -168,8 +195,9 @@ def leanLines (text : String) : Array String := (parse text.crlfToLf).1.lines
 that of the file. The document has a change to save when Lean reads the file as a different text
 (`Decoded.leanDiffers`). -/
 def Decoded.doc (x : Decoded) (path : System.FilePath) (displayName : String) : Document :=
-  { path, displayName, finalNewline := x.finalNewline, existed := true, crlf := x.crlf,
-    savedCrlf := x.crlf, leanDiffers := x.leanDiffers, dirty := x.leanDiffers }
+  { path, displayName, finalNewline := x.finalNewline, savedFinalNewline := x.finalNewline,
+    existed := true, crlf := x.crlf, savedCrlf := x.crlf, leanDiffers := x.leanDiffers,
+    dirty := x.leanDiffers }
 
 /-- The file text of buffer `b` with its final newline and end-of-line sequence: the lines of `b`
 with the sequence between them (`\r\n` when `crlf`, and `\n` if not), and the sequence at the end
@@ -191,17 +219,20 @@ def encodeDiffers (b : Buffer) (finalNewline crlf : Bool) : Bool :=
     (finalNewline || i + 1 < b.lines.size) && b.lines[i].endsWith "\r"
 
 /-- True if `d` has a change to save, when `linesDiffer` says if its lines differ from the saved
-lines. The other changes are an end-of-line sequence that is not that of the file (`savedCrlf`),
-and a file that Lean reads as a different text (`leanDiffers`). -/
+lines. The other changes are a final newline that is not that of the file (`savedFinalNewline`), an
+end-of-line sequence that is not that of the file (`savedCrlf`), and a file that Lean reads as a
+different text (`leanDiffers`). The lines, the final newline and the sequence make the text of the
+file (`encode`): when the value is false, that text is the text that was loaded or saved. -/
 def unsaved (d : Document) (linesDiffer : Bool) : Bool :=
-  linesDiffer || d.crlf != d.savedCrlf || d.leanDiffers
+  linesDiffer || d.finalNewline != d.savedFinalNewline || d.crlf != d.savedCrlf || d.leanDiffers
 
-/-- `d` after a save wrote `encode b d.finalNewline d.crlf` to its file. The end-of-line sequence
-of the file is that of `d`. The document has no change to save, unless Lean reads the written text
-differently (`encodeDiffers`). -/
+/-- `d` after a save wrote `encode b d.finalNewline d.crlf` to its file. The final newline and the
+end-of-line sequence of the file are those of `d`. The document has no change to save, unless Lean
+reads the written text differently (`encodeDiffers`). -/
 def saved (d : Document) (b : Buffer) : Document :=
   let differs := encodeDiffers b d.finalNewline d.crlf
-  { d with existed := true, savedCrlf := d.crlf, leanDiffers := differs, dirty := differs }
+  { d with existed := true, savedFinalNewline := d.finalNewline, savedCrlf := d.crlf,
+           leanDiffers := differs, dirty := differs }
 
 /-- What the document recorded of its file (`Recorded`). It is the file with its modification time
 (and device, inode and size when known). It is no file when no time is recorded. -/

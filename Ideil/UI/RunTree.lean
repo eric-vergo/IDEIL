@@ -247,9 +247,13 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 
 /-- "File: Restore from Recovery Copy" got its answer. The buffer of the tab of `p` (when it is the
 active tab) becomes the text of the recovery copy. Line breaks of any kind end lines, and the tab
-takes the end-of-line sequence of the copy (`Document.copyCrlf`). The change of the lines is one
-edit that can be undone, and the tab is dirty. IDEiL never restores into a tab that did not load its
-file, because that tab cannot be saved. Then the copy stays where it is. -/
+takes the end-of-line sequence of the copy (`Document.copyCrlf`). The copy goes into the lines where
+the final newline of the tab allows it (`Document.decodeInto`, as a start that restores the copy
+does), so the change is one edit that can be undone, and the tab is dirty; only a copy that does not
+end in a line end, in a tab with a final newline, also changes the final newline. A copy whose text
+is the text of the tab (the lines, the final newline and the sequence) matches the buffer. IDEiL
+never restores into a tab that did not load its file, because that tab cannot be saved. Then the
+copy stays where it is. -/
 def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
@@ -262,18 +266,22 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     -- the copy is a file (anyone can write it): its line breaks, whatever they are, end lines,
     -- as a paste's do; no line keeps a carriage return. The tab takes the copy's end-of-line
     -- sequence, as a start that restores the copy does (`restoreTab`)
-    let nb := (Document.decode text).buf
+    let (nb, nl) := Document.decodeInto text s.doc.finalNewline
     let crlf := Document.copyCrlf text s.doc.crlf
-    if Ideil.Core.sameLines nb.lines s.buf.lines && crlf == s.doc.crlf then
+    if Ideil.Core.sameLines nb.lines s.buf.lines && crlf == s.doc.crlf &&
+        nl == s.doc.finalNewline then
       s.say s!"The recovery copy of {name} matches the buffer"
     else if s.readOnly then s.say State.readOnlyMessage
     else
       let cur := s.buf.cur
-      let s := s.modifyDoc (RunEol.withEol · crlf)
+      let nlChanged := nl != s.doc.finalNewline
+      let s := s.modifyDoc fun d => State.withFinalNewline (RunEol.withEol d crlf) nl
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
       (s'.withMessage s!"Restored {name} from its recovery copy \
         ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
-        cs)
+        -- a change of the final newline alone changes the engine's text, and is no edit of the
+        -- lines
+        if cs.isEmpty && nlChanged then #[.docChanged] else cs)
 
 /-- `Event.app`: a directory listing for the tree, or the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=

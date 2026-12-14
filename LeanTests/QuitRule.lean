@@ -39,13 +39,15 @@ open Ideil.UI Ideil.UI.QuitRule Ideil.Core LeanTests.Support
 /-- The unsaved tab of the file `n` of the cases (`/p/<n>`). -/
 def tabNamed (n : String) : EditorDoc :=
   let (buf, nl) := Document.parse "a\n"
-  ({ buf, doc := { path := s!"/p/{n}", finalNewline := nl, existed := true, dirty := true } } :
+  ({ buf, doc := { path := s!"/p/{n}", finalNewline := nl, savedFinalNewline := nl,
+                    existed := true, dirty := true } } :
     EditorDoc).withLang
 
 /-- The unsaved tab of the file at `path`. -/
 def tabAt (path : String) : EditorDoc :=
   let (buf, nl) := Document.parse "a\n"
-  ({ buf, doc := { path, finalNewline := nl, existed := true, dirty := true } } :
+  ({ buf, doc := { path, finalNewline := nl, savedFinalNewline := nl, existed := true,
+                    dirty := true } } :
     EditorDoc).withLang
 
 /-- The unsaved tab of the single-tab cases. -/

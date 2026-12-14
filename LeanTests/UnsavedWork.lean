@@ -60,7 +60,8 @@ def stateWith (docs : Array EditorDoc) : State :=
 /-- A tab of the file `path` holding `text` as loaded from disk at `mtime`, `dirty` or not. -/
 def diskTab (path text : String) (dirty : Bool := false) : EditorDoc :=
   let (buf, nl) := Document.parse text
-  ({ buf, doc := { path, finalNewline := nl, existed := true, mtime := some (1, 0), dirty } } :
+  ({ buf, doc := { path, finalNewline := nl, savedFinalNewline := nl, existed := true,
+                    mtime := some (1, 0), dirty } } :
     EditorDoc).withLang
 
 /-! ## 1. Quit -/
