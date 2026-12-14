@@ -272,6 +272,44 @@ theorem uncopiedQuit_has (s : State) (missing : Array Entry) (i : Item) :
   rw [h, has_union]
   simp only [mem_listed]
 
+/-! ## The dialog of the quit question -/
+
+/-- When a row of the quit question (`State.quitItems`) is not the Scratchpad's input, the question's
+dialog (`State.quitDialog`) offers Save All, and its body is the terminal's line (when a command
+runs in the terminal panel) followed by the lines `State.listLines` makes of the names of exactly
+those rows, in their order. Thus the dialog that lists a file can save it; that its body is drawn
+is the view's (tested). -/
+theorem quitDialog_of_tab (s : State) (unsaved : Bool)
+    (h : ∃ x ∈ s.quitItems unsaved, x.1 ≠ .input) :
+    ("Save All", DialogAction.saveAll) ∈ (s.quitDialog unsaved).buttons ∧
+      (s.quitDialog unsaved).body =
+        (if s.term.busy && s.term.alive then
+          #["A command is running in the terminal; quitting ends it."] else #[]) ++
+          State.listLines "Unsaved changes in" ((s.quitItems unsaved).map (·.2)) := by
+  sorry
+
+/-- When every row of the quit question (`State.quitItems`) is the Scratchpad's input and there is
+one, the question's dialog is the input's (`State.inputOnlyDialog`: `[Quit] [Cancel]`). Together
+with `quitDialog_of_tab`, the kind of the dialog is decided by the rows' items, never by their
+names. -/
+theorem quitDialog_inputOnly (s : State) (unsaved : Bool)
+    (hne : s.quitItems unsaved ≠ #[]) (h : ∀ x ∈ s.quitItems unsaved, x.1 = .input) :
+    (s.quitDialog unsaved).buttons = #[("Quit", .discard), ("Cancel", .cancel)] := by
+  sorry
+
+/-- When the quit command asks (`State.quitAsks` of the state with its two quit flags reset, `s₁`),
+the record it keeps (`quitNamed`) and the dialog it opens are made from one list: the record is
+`s₁.quitNamedNow u` and the dialog `s₁.quitDialog u`, for the same `u` (whether the unsaved buffers
+are asked about). With `quitNamedNow_has`, `quitDialog_of_tab` and `quitDialog_inputOnly`, the
+record names exactly the items of the rows the dialog lists. -/
+theorem quitCommand_record_dialog (s : State)
+    (h : ({ s with quitUncopiedAsked := false, quitRemoveTold := false } : State).quitAsks = true) :
+    let s₁ : State := { s with quitUncopiedAsked := false, quitRemoveTold := false }
+    let u := !(s.backupsOn && !s.configSaved.askToSaveOnQuit.getD false)
+    s.quitCommand.1.quitNamed = s₁.quitNamedNow u ∧
+      s.quitCommand.1.dialog? = some (s₁.quitDialog u) := by
+  sorry
+
 /-! ## The entries of a quit's check -/
 
 /-- When the state `st` holds text that the input method composes (`st.composition.text` is not
