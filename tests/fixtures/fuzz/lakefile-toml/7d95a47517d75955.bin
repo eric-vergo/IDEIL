@@ -1,0 +1,8 @@
+defaultTargets = ["A"]
+name = 'p'
+description = """
+[[lean_lib]]
+name = "Ghost"
+"""
+[[lean_lib]]
+name = 'A'

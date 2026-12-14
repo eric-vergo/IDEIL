@@ -21,6 +21,9 @@ shortTitle := "UI.View"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]:
+`composingEntries_mustName`
+
 {apiModule Ideil.UI.View}
 
 # Definitions

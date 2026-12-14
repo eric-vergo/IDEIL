@@ -18,6 +18,7 @@ import Manual.Api.Ideil.Lang.Scan
 import Manual.Api.Ideil.Lang.ScanUtil
 import Manual.Api.Ideil.Lang.ShellLex
 import Manual.Api.Ideil.Lang.TexUnicode
+import Manual.Api.Ideil.Lang.Toml
 import Manual.Api.Ideil.Lang.TomlLex
 import Manual.Api.Ideil.Lang.YamlLex
 
@@ -53,6 +54,7 @@ each module's docstring:
   scanners
 * {ref "api-Ideil.Lang.ShellLex"}[`Ideil.Lang.ShellLex`] — Shell line scanner
 * {ref "api-Ideil.Lang.TexUnicode"}[`Ideil.Lang.TexUnicode`] — TeX to Unicode approximation
+* {ref "api-Ideil.Lang.Toml"}[`Ideil.Lang.Toml`] — A reader of TOML documents, as Lake reads them
 * {ref "api-Ideil.Lang.TomlLex"}[`Ideil.Lang.TomlLex`] — TOML line scanner
 * {ref "api-Ideil.Lang.YamlLex"}[`Ideil.Lang.YamlLex`] — YAML line scanner
 
@@ -83,6 +85,8 @@ each module's docstring:
 {include 1 Manual.Api.Ideil.Lang.ShellLex}
 
 {include 1 Manual.Api.Ideil.Lang.TexUnicode}
+
+{include 1 Manual.Api.Ideil.Lang.Toml}
 
 {include 1 Manual.Api.Ideil.Lang.TomlLex}
 

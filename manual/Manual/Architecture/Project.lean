@@ -157,7 +157,11 @@ process never stops the editor.
   reader cannot follow: a default `target`, a default library in a `meta if`, a library with a
   `srcDir` or with roots that are not a literal, a command that runs code or defines syntax. It is
   also not complete when a default target has a field with which its build builds other targets
-  (`needs`, `extraDepTargets`), in a {file}`lakefile.lean` and in a `lakefile.toml`. Then
+  (`needs`, `extraDepTargets`), in a {file}`lakefile.lean` and in a `lakefile.toml`. A
+  `lakefile.toml` is read as Lake reads TOML ({name}`Ideil.Lang.Toml.read?`): strings with
+  their escapes, quoted and dotted keys, multi-line strings, inline tables. A text that Lake
+  refuses gives no answer, and so does a number or a name that the reader does not read as Lake
+  does. Then
   a module that the read targets get to is still built by `lake build`, and IDEiL says so. But
   IDEiL says "outside the default target" only when it read all the default targets. In each other
   case the message gives the command `lake build <Module>` and no statement about the default

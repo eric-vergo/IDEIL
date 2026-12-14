@@ -360,9 +360,20 @@ is slow).
   plain ones (`plainFields`: options, arguments, names), and a package with `needs` or `extraDepTargets`. Lake
   then builds other targets with the default ones. A default target with a `srcDir` is not read (its modules
   are not below the package's root), and a package with a `srcDir` gives no answer.
-- A `lakefile.toml` is read line by line: `defaultTargets` and the `[[lean_lib]]` and `[[lean_exe]]` tables,
-  with a `#` in a string kept. A file with a multi-line string (`"""`, `'''`) gives no answer: its lines
-  cannot be told from tables.
+- A `lakefile.toml` is read as Lake reads TOML (`Ideil.Lang.Toml.read?`, which follows the toolchain's
+  `Lake.Toml.loadToml`: its grammar, its CRLF made LF, its rules for keys and tables defined twice): basic,
+  literal and multi-line strings with their escapes, quoted and dotted keys, comments, arrays over lines,
+  inline tables, `[a]` and `[[a]]` headers. `defaultTargets` and each table of the arrays `lean_lib` and
+  `lean_exe` are read from the table that results, in whatever form the file gives them (array tables, an
+  array of inline tables); of a library `roots` and `globs`, of an executable `root`, as Lake decodes them,
+  and a key Lake does not read for that kind of target changes no module. The reader gives no answer for a
+  text Lake refuses, and also for a number other than a plain decimal integer, a float, a date-time, arrays
+  nested more than 64 deep, and a name that is not a plain identifier (`«…»`, a number component): Lake would
+  read such a name its own way. The rejected alternative: the line reader that cut each line at the first `#`
+  outside a quote and took the text between `=` and the end as the value, removing quotes; it kept the quotes
+  of a literal string (`name = 'A'` gave the library `'A'`, so its modules were called outside the default
+  target), left escapes undecoded, missed quoted keys and an array of inline tables, and refused every file
+  with a multi-line string.
 - Identifiers are compared without their `«»`: `@[«default_target»]` marks a default target, and `«roots»` is
   the field `roots`. The attribute's name counts by its last component (`Lake.DSL.default_target`).
 - A string that can be an argument (after an identifier, a literal or a closing bracket) and the string of a
@@ -376,6 +387,10 @@ this reader must refuse what it cannot tell; treating an unreadable part as abse
 presented as the whole list is what makes the negative statement false).
 
 Tests: `LeanTests.LakefileDefaults` (the forms, text that is not code, files not read, files read
-in part, IDEiL's own lakefiles, what the product says), the fuzz target `lakefile-noise` (comments
-and string literals with brackets and `--` inserted at random never change the answer), and
+in part, IDEiL's own lakefiles, TOML's strings, keys and tables as Lake reads them, what the
+product says), the fuzz target `lakefile-noise` (comments and string literals with brackets and
+`--` inserted at random never change the answer), the fuzz target `lakefile-toml` (on random and
+mutated documents, the TOML reader's table is the one that Lake's own reader, run in the test
+process, builds, and the reader refuses only what Lake refuses or what it refuses on purpose;
+1,111,000 inputs at random seeds and four times the length showed no difference), and
 `tests/pty/test_default_target_note.py` (the message in the running editor).

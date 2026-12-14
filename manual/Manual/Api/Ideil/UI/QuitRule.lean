@@ -22,6 +22,11 @@ shortTitle := "UI.QuitRule"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]:
+`composingEntries_mustName`, `has_ofItems`, `has_union`, `listed_input_first`, `listed_perm`,
+`mem_keeps`, `mem_mustName`, `mem_removes`, `named_or_kept`, `not_mem_keeps_of_mem_removes`,
+`quitNamedNow_has`, `uncopiedQuit_has`
+
 {apiModule Ideil.UI.QuitRule}
 
 # Types

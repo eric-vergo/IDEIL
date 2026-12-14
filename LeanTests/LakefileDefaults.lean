@@ -14,7 +14,13 @@ Run from the stub suite (`ideil-gui-test`, unit `LakefileDefaults.run`), from th
 the checkout (it reads IDEiL's own lakefiles).
 
 1. **`lakefile.toml`** (`toml`): PrimeNumberTheoremAnd's form, `roots`, `globs`, `root`, a
-   multi-line array, no `defaultTargets`, an unknown target; and what a pattern matches.
+   multi-line array, no `defaultTargets`, an unknown target; and what a pattern matches. As Lake
+   reads TOML (`tomlStrings`): IDEiL's own fixtures; literal strings and quoted keys, escapes, a
+   `#`, a bracket or `=` inside a string, a multi-line string that holds a table, an array of inline
+   tables, a library's sub-table, CRLF line ends, keys that Lake does not read for a kind of target;
+   a key given twice, an invalid escape, a name in `«»`, a float, two values on a line: no answer.
+   The fuzz target `lakefile-toml` (`LeanTests/Fuzz/LakefileToml.lean`) holds the reader to Lake's
+   own on random documents.
 2. **The forms of a `lakefile.lean`** (`forms`): a `where` block, a structure instance, no block,
    several attributes, fields after `;`, `Glob.` and `Lake.Glob.` terms.
 3. **Text that is not code** (`text`): a `--` or a bracket in a string literal, in an interpolated
@@ -75,9 +81,8 @@ def toml (check : Check) : IO Unit := do
     (readToml (lib "srcDir = \"src\"\n") == some (#[.one "B"], false) &&
      (parseToml "name = \"p\"\ndefaultTargets = [\"A\"]\n[[lean_lib]]\nname = \"A\"\n\
        srcDir = \"src\"\n").isNone) s!"{repr (parseToml (lib "srcDir = \"src\"\n"))}"
-  check "lakefile.toml: a package with a srcDir, and a multi-line string: not known"
-    ((parseToml ("srcDir = \"src\"\n" ++ lib "")).isNone &&
-     (parseToml ("description = \"\"\"\ndefaultTargets = [\"A\"]\n\"\"\"\n" ++ lib "")).isNone) ""
+  check "lakefile.toml: a package with a srcDir: not known"
+    (parseToml ("srcDir = \"src\"\n" ++ lib "")).isNone ""
   check "lakefile.toml: an option of a default library, and a `#` in a string, change nothing"
     (readToml (lib "leanOptions = { x = \"a#b\" } # [\n") == some (#[.one "A", .one "B"], true))
     s!"{repr (parseToml (lib "leanOptions = { x = \"a#b\" } # [\n"))}"
@@ -85,6 +90,63 @@ def toml (check : Check) : IO Unit := do
     ((Pat.one "A").matches "A" && !(Pat.one "A").matches "A.B" &&
      (Pat.sub "A" false).matches "A.B.C" && !(Pat.sub "A" false).matches "A" &&
      (Pat.sub "A" true).matches "A" && !(Pat.sub "A" true).matches "AB") ""
+
+/-- 1b. TOML as Lake reads it (`Ideil.Lang.Toml.read?`): IDEiL's own fixtures, and files whose
+strings, keys and comments a line reader takes for something else. -/
+def tomlStrings (check : Check) : IO Unit := do
+  -- IDEiL's own lakefile.toml fixtures, read from the checkout
+  let fixture (dir : String) : IO (Option (Array Pat × Bool)) := do
+    return readToml (← IO.FS.readFile ("tests" / "fixtures" / dir / "lakefile.toml"))
+  check "lakefile.toml: IDEiL's fixtures (lakeproj, beam436, autobp, review)"
+    ((← fixture "lakeproj") == some (#[.one "Lakeproj.A", .one "Lakeproj.B", .one "Lakeproj.Bad",
+        .one "Lakeproj.ModTarget", .one "Lakeproj.ModForms"], true) &&
+     (← fixture "beam436") == some (#[.one "Beam436"], true) &&
+     (← fixture "autobp") == some (#[.sub "AutoBpFix" true], true) &&
+     (← fixture "review") == some (#[.one "Review"], true)) ""
+  let lib := "[[lean_lib]]\nname = \"A\"\n"
+  -- literal strings and quoted keys: a line reader kept the quotes of 'A' in the name
+  check "lakefile.toml: literal strings and quoted keys are read as Lake reads them"
+    (readToml "name = 'p'\n'defaultTargets' = ['A']\n[[lean_lib]]\n\"name\" = 'A'\n" ==
+      some (#[.one "A"], true) &&
+     readToml "\"defaultTargets\" = [\"A\"]\n[[ lean_lib ]]\nname = \"A\"\n\"roots\" = ['A.B']\n" ==
+      some (#[.one "A.B"], true)) ""
+  -- escapes are decoded: `.` is a dot, `B` a B
+  check "lakefile.toml: escapes in names and modules are decoded"
+    (readToml "defaultTargets = [\"A\\u0042\"]\n[[lean_lib]]\nname = \"AB\"\n\
+       roots = [\"A\\u002EB\"]\n" == some (#[.one "A.B"], true)) ""
+  -- a `#`, a `]`, a `=` inside a string is the string's
+  check "lakefile.toml: a #, a bracket and = inside strings change nothing"
+    (readToml ("name = \"p # [x] = 1\"\ndefaultTargets = [\"A\"] # [\"B\"]\n\
+       moreLinkArgs = [\"]\", \"#[\", '[\"]', \"=\"]\n" ++ lib) == some (#[.one "A"], true)) ""
+  -- a multi-line string holds what looks like a table header and a key
+  let ml (q : String) : String :=
+    s!"description = {q}\ndefaultTargets = [\"Ghost\"]\n[[lean_lib]]\nname = \"Ghost\"\n{q}\n\
+      defaultTargets = [\"A\"]\n" ++ lib
+  check "lakefile.toml: a multi-line string that holds a table and a key is one string"
+    (readToml (ml "\"\"\"") == some (#[.one "A"], true) &&
+     readToml (ml "'''") == some (#[.one "A"], true)) ""
+  -- the forms of a table: an array of inline tables, a library's sub-table, CRLF line ends
+  check "lakefile.toml: an array of inline tables, a library's sub-table, CRLF line ends"
+    (readToml "defaultTargets = [\"A\"]\nlean_lib = [{ name = \"A\", roots = [\"A\"] }]\n" ==
+      some (#[.one "A"], true) &&
+     readToml ("defaultTargets = [\"A\"]\n" ++ lib ++ "[lean_lib.leanOptions]\nx = false\n") ==
+      some (#[.one "A"], true) &&
+     readToml "defaultTargets = [\r\n  \"A\", # the library\r\n]\r\n[[lean_lib]]\r\n\
+       name = \"A\"\r\n" ==
+      some (#[.one "A"], true)) ""
+  -- what Lake does not read for a kind of target changes no module, and is not all known
+  check "lakefile.toml: a library's root and an executable's globs are no patterns (not complete)"
+    (readToml ("defaultTargets = [\"A\", \"t\"]\n" ++ lib ++ "root = \"B\"\n[[lean_exe]]\n\
+       name = \"t\"\nglobs = [\"X.*\"]\nroot = \"Tool\"\n") ==
+      some (#[.one "A", .one "Tool"], false)) ""
+  -- what Lake refuses, and what the reader does not read with confidence: no answer
+  check "lakefile.toml: a key given twice, an invalid escape, a name in «», a float: not known"
+    ((readToml ("defaultTargets = [\"A\"]\n" ++ lib ++ "name = \"B\"\n")).isNone &&
+     (readToml ("defaultTargets = [\"A\\q\"]\n" ++ lib)).isNone &&
+     (readToml "defaultTargets = [\"«A»\"]\n[[lean_lib]]\nname = \"«A»\"\n").isNone &&
+     (readToml ("defaultTargets = [\"A\"]\nversion = 1.5\n" ++ lib)).isNone &&
+     (readToml ("defaultTargets = [\"A\"]\n" ++ lib ++ lib)).isNone &&
+     (readToml ("defaultTargets = [\"A\"] [\"B\"]\n" ++ lib)).isNone) ""
 
 /-- The lines as one text. -/
 def lines (ls : List String) : String := "\n".intercalate ls ++ "\n"
@@ -297,10 +359,25 @@ def says (check : Check) : IO Unit := withTempDir fun tmp => do
   let x ← say "Second.X"
   check "says: a lakefile that is not read: the explicit command, no statement"
     (x == "imports not built: Second.X; run lake build Second.X") x
+  -- a lakefile.toml with literal strings: a line reader took the library to be `'Second'`, so it
+  -- said that Second.X was outside the default target
+  let wsToml : Workspace := { ws with lakefile := root / "lakefile.toml" }
+  IO.FS.writeFile wsToml.lakefile
+    "name = 'demo'\ndefaultTargets = ['Second']\n[[lean_lib]]\nname = 'Second' # [x]\n"
+  let sayToml (m : String) : IO String := do
+    return notBuiltMessage (some m) (← inDefault? wsToml m)
+  let x ← sayToml "Second.X"
+  let o ← sayToml "Other"
+  check "says: a lakefile.toml with literal strings: its default library's module is built by \
+      Build (F7), another module is outside the default target"
+    (x == "imports not built: Second.X; run build (F7)" &&
+     o == "imports not built: Other is outside the default target; run lake build Other")
+    s!"{x} / {o}"
 
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   toml check
+  tomlStrings check
   forms check
   text check
   unknown check
