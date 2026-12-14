@@ -439,6 +439,8 @@ def selftest : IO UInt32 := do
         [("plant_pty.c", pty ++ Plants.c, "ideil_pty.o", false, Plants.cExpected),
          ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
          ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected),
+         ("plant_env_name.c", Plants.envName, "ideil_gui_testhooks.o", false,
+           Plants.envNameExpected),
          ("plant_font.c", Plants.font, "ideil_gui_raster.o", false, Plants.fontExpected),
          ("plant_foreign.c", Plants.foreign, "ideil_gui_pxplay.o", false,
            Plants.foreignExpected "ideil_gui_pxplay.o"),
@@ -472,6 +474,7 @@ def selftest : IO UInt32 := do
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
     {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length +
+      Plants.envNameExpected.length +
       Plants.fontExpected.length + 2 * (Plants.foreignExpected "").length +
       Plants.drawExpected.length + Plants.drawByMessageExpected.length} C plants)"
   return if ok then 0 else 1

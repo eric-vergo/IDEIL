@@ -26,7 +26,9 @@ These checks set the table themselves and put it back as they found it:
    "test mode" in the title, no variable kept from the terminal panel's shell.
 2. **The test build** (a table): the hooks read through it, `off` switches trust off, the title
    says "test mode" while a hook is set, the hooks' variables stay out of the panel's shell.
-3. **The names**: `Ideil.Rt.TestBuild.envName` names every hook, once, with an `IDEIL_` variable.
+3. **The names**: `Ideil.Rt.TestBuild.envName` names every hook, once, with an `IDEIL_` variable,
+   written as a string literal of `Ideil/Rt/TestBuild.lean`, where `scripts/product-check.sh` reads
+   the hooks' names (read from the top folder of the checkout).
 4. **The programs IDEiL runs and the trust store**: the engine worker (`IDEIL_WORKER_EXE`), the
    terminal's viewer window (`IDEIL_GUI_BIN`), the blueprint site generator
    (`IDEIL_BLUEPRINT_GENERATOR`) and the trust store (`IDEIL_TRUST`) come from the hook table: a
@@ -114,7 +116,8 @@ def testBuild (check : Check) : IO Unit := do
 
 /-! ## 3. The names -/
 
-/-- Every hook has one `IDEIL_` variable, and no two share one. -/
+/-- Every hook has one `IDEIL_` variable, no two share one, and each is written as a string
+literal of `Ideil/Rt/TestBuild.lean`. -/
 def envNames (check : Check) : IO Unit := do
   let ns := Hook.all.map Ideil.Rt.TestBuild.envName
   check "names: every hook an IDEIL_ variable" (ns.all (·.startsWith "IDEIL_")) s!"{ns}"
@@ -123,6 +126,11 @@ def envNames (check : Check) : IO Unit := do
   check "names: the four the security finding names are hooks"
     (["IDEIL_GUI_SCRIPT", "IDEIL_GUI_INJECT", "IDEIL_OPEN_URL", "IDEIL_SHELL",
       "IDEIL_GUI_BACKGROUND"].all ns.contains) ""
+  -- the product check finds a hook's name in the product's binaries by the literals of the source
+  let src ← IO.FS.readFile ("Ideil" / "Rt" / "TestBuild.lean")
+  let notLiteral := ns.filter fun n => (src.splitOn s!"\"{n}\"").length < 2
+  check "names: each is a string literal of Ideil/Rt/TestBuild.lean, where the product check \
+    reads it" notLiteral.isEmpty s!"{notLiteral}"
 
 /-! ## 4. The programs IDEiL runs and the trust store -/
 

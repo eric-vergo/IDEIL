@@ -650,7 +650,8 @@ tag := "arch-testing-gates"
   own C defines.
 
   For C and Objective-C, the gate compares the symbols that each object imports with the record
-  {file}`scripts/c-symbols.txt`. An import that starts, looks up, opens or lists needs a reason. The
+  {file}`scripts/c-symbols.txt`. The record also holds the names of the `IDEIL_` variables that
+  each object holds as text. An import that starts, looks up, opens or lists needs a reason. The
   string constants of the objects are scanned for a short list of names. The code of an object must
   be only in its text section, and that section can hold no system-call instruction. An object
   outside the drawing backend can import no Metal symbol
@@ -679,7 +680,9 @@ tag := "arch-testing-gates"
 
   {file}`scripts/product-check.sh` (`names`, `static`) compares each `IDEIL_` variable that the
   sources and programs of the product name with the environment page of this manual. No variable is
-  undocumented, and none is a test hook.
+  undocumented, and none is a test hook. The names of the test hooks come from the literals of
+  {file}`Ideil/Rt/TestBuild.lean` and from the names that the C test objects hold, as the record
+  {file}`scripts/c-symbols.txt` gives them.
 
   {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text. It checks
   these rules:

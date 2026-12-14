@@ -1662,7 +1662,9 @@ file := "Build-bundle-and-gate-scripts"
 
   The product build obeys no test hook (SECURITY S-12). `static` looks in a product bundle or
   binary for three types of names. These are the name of a hook variable, a symbol of
-  Ideil.Rt.TestBuild, and a symbol that only the C test objects define, read from
+  Ideil.Rt.TestBuild, and a symbol that only the C test objects define. The names of the hook
+  variables come from `Ideil/Rt/TestBuild.lean`, from the getenv calls of the C test objects and
+  from the names that the compiled test objects hold; those names and the symbols are read from
   `scripts/c-symbols.txt` (not from a build folder). It must find none (with a self-test on the
   test build and on a planted object). `--source ROOT` reads the names from the release checkout.
   `names` compares each `IDEIL_*` variable that the sources of the product name with the
@@ -1682,9 +1684,11 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/c-symbols.txt` (data)
 
-  The symbols that each object built from c/ imports and defines, as `nm` prints them. The reach
-  gate (`lake exe ideil-reach check`, `LeanTests/Reach/CObjects.lean`) compares the built objects
-  with this record. Thus a new call out of the C layer fails until it is recorded.
+  The symbols that each object built from c/ imports and defines, as `nm` prints them, and the
+  names of the IDEIL\_ variables that its bytes hold as text. The reach gate
+  (`lake exe ideil-reach check`, `LeanTests/Reach/CObjects.lean`) compares the built objects with
+  this record. Thus a new call out of the C layer, or a new variable name, fails until it is
+  recorded; `scripts/product-check.sh` reads the test hooks' names from it.
   `lake exe ideil-reach c-record` writes the file again.
 
   Why not Lean: Data, not Lean: one line for each symbol, so that the additions of two branches

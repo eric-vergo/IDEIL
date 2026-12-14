@@ -6,12 +6,13 @@
 #
 #   bash scripts/product-check.sh static <IDEiL.app | binary>...
 #        no test hook's variable name in any of the binaries' strings (the names: the literals of
-#        Ideil/Rt/TestBuild.lean and the getenv calls of the C test objects, read from the sources), no
-#        symbol of the Lean module Ideil.Rt.TestBuild, and no symbol that only the C test objects define
-#        (lakefile.lean's ideil_gui_hooks_a, less the stand-ins of c/ideil_gui_nohooks.c, read from
-#        scripts/c-symbols.txt, the reviewed record of every C object's symbols that the reach gate
-#        holds to the built objects; no build folder of the checkout is read, so a checkout with no
-#        or a hostile .lake changes nothing). For an app: Contents/MacOS/IDEiL, Contents/MacOS/ideil-engine, the shared-runtime
+#        Ideil/Rt/TestBuild.lean, the getenv calls of the C test objects' sources, and every IDEIL_
+#        name that the compiled C test objects hold, in whatever form the source gave it), no symbol
+#        of the Lean module Ideil.Rt.TestBuild, and no symbol that only the C test objects define
+#        (lakefile.lean's ideil_gui_hooks_a, less the stand-ins of c/ideil_gui_nohooks.c). The
+#        objects' names and symbols are read from scripts/c-symbols.txt, the reviewed record of every
+#        C object's symbols and names that the reach gate holds to the built objects; no build folder
+#        of the checkout is read, so a checkout with no or a hostile .lake changes nothing). For an app: Contents/MacOS/IDEiL, Contents/MacOS/ideil-engine, the shared-runtime
 #        worker's Contents/MacOS/ideil-engine-rt and Contents/Frameworks/libideil_engine.dylib, and the
 #        blueprint site generator's Contents/Frameworks/libideil_vbp.dylib when the bundle has it.
 #        Also: every IDEIL_ name in the binaries' strings is one the manual's environment page documents
@@ -20,7 +21,8 @@
 #        instead of this checkout. The release runs this mode among its trusted steps.
 #   bash scripts/product-check.sh static --selftest
 #        the check finds the hooks in the test builds (.lake/build/bin/ideil-gui, ideil-engine-hooks) and in a
-#        planted file, an undocumented name in a planted file, and passes the product build
+#        planted file, an undocumented name in a planted file, a documented hook's name that a test
+#        object holds in a form no getenv call of its source shows, and passes the product build
 #        (.lake/build/bin/ideil-gui-product, ideil-product, ideil-engine)
 #   bash scripts/product-check.sh names [ROOT]
 #        the same rule on the sources, without a build: every "IDEIL_…" string literal of the product's Lean
@@ -56,11 +58,19 @@ root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 
 # hook_names: the test hooks' variable names, one per line: the string literals of
-# Ideil/Rt/TestBuild.lean and the getenv names of the C test objects' sources.
+# Ideil/Rt/TestBuild.lean, the getenv names of the C test objects' sources, and the names that the
+# compiled test objects hold (the `E` lines of scripts/c-symbols.txt for the objects of
+# hook_sources), so a name the source spells in another form (two literals that the compiler joins,
+# an Objective-C literal, a literal kept in a variable) is a hook's name too. A product variable
+# that a test object names in a message becomes a hook's name here, and the check then fails on
+# the product: a false alarm, never a hook missed.
 hook_names() {
+  local objs
+  objs="$(hook_sources | /usr/bin/sed 's/\.[cm]$/.o/' | /usr/bin/tr '\n' ' ')"
   {
     /usr/bin/grep -oE '"IDEIL_[A-Z0-9_]+"' Ideil/Rt/TestBuild.lean | /usr/bin/tr -d '"'
     for f in $(hook_sources); do /usr/bin/grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "c/$f" 2>/dev/null | /usr/bin/sed 's/getenv("//; s/")//'; done
+    /usr/bin/awk -F'\t' -v objs=" $objs " '$2 == "E" && index(objs, " " $1 " ") { print $3 }' scripts/c-symbols.txt
   } | LC_ALL=C /usr/bin/sort -u
 }
 
@@ -111,6 +121,7 @@ names_selftest() {
   local t ok=1; t="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}"/product-check.XXXXXX)"
   /bin/mkdir -p "$t/manual/Manual/Guide" "$t/Ideil/Rt" "$t/c"
   /bin/cp manual/Manual/Guide/Environment.lean "$t/manual/Manual/Guide/"; /bin/cp Ideil/Rt/TestBuild.lean "$t/Ideil/Rt/"; /bin/cp lakefile.lean "$t/"
+  /bin/mkdir -p "$t/scripts"; /bin/cp scripts/c-symbols.txt "$t/scripts/"
   for i in 1 2 3 4 5 6 7 8 9 10; do echo "def v$i := IO.getEnv \"$(documented_names | /usr/bin/grep -Fxv -f <(hook_names) | /usr/bin/sed -n "${i}p")\""; done >"$t/Ideil/Ok.lean"
   names_check "$t" >/dev/null || { echo "  selftest: a tree of documented names failed"; names_check "$t"; ok=0; }
   echo 'def p := IO.getEnv "IDEIL_PLANTED_NAME"' >"$t/Ideil/Planted.lean"
@@ -209,6 +220,25 @@ static_selftest() {
   if /usr/bin/cc -c -o "$t/planted.o" "$t/planted.c" 2>/dev/null; then
     static_check "$t/planted.o" >"$t/o.out" 2>&1
     /usr/bin/grep -q 'links the C test object symbol _ideil_gui_inject_blur' "$t/o.out" || { echo "  selftest: a planted test-object symbol passed"; ok=0; }
+  fi
+  # a hook's name that a test object holds in a form that no getenv("IDEIL_…") of its source shows
+  # (two literals that the compiler joins), documented on the environment page: the record of the
+  # objects names it (the line that `ideil-reach c-record` writes for such an object), so a
+  # program that holds the name fails
+  /bin/mkdir -p "$t/hooks/scripts" "$t/hooks/Ideil/Rt" "$t/hooks/manual/Manual/Guide" "$t/hooks/c"
+  /bin/cp lakefile.lean "$t/hooks/"; /bin/cp Ideil/Rt/TestBuild.lean "$t/hooks/Ideil/Rt/"
+  /bin/cp c/*.c c/*.m "$t/hooks/c/" 2>/dev/null
+  printf '#include <stdlib.h>\nconst char *ideil_test_hook_flag(void) { return getenv("IDEIL_" "PLANTED_HOOK"); }\n' \
+    >"$t/hooks/c/ideil_gui_testhooks.c"
+  { /bin/cat manual/Manual/Guide/Environment.lean; printf '%s\n' '{env}`IDEIL_PLANTED_HOOK`'; } \
+    >"$t/hooks/manual/Manual/Guide/Environment.lean"
+  { /bin/cat scripts/c-symbols.txt; printf 'ideil_gui_testhooks.o\tE\tIDEIL_PLANTED_HOOK\n'; } >"$t/hooks/scripts/c-symbols.txt"
+  if /usr/bin/cc -c -o "$t/planted-hook.o" "$t/hooks/c/ideil_gui_testhooks.c" 2>/dev/null; then
+    (cd "$t/hooks" && static_check "$t/planted-hook.o") >"$t/hook.out" 2>&1
+    /usr/bin/grep -q 'names the test hook IDEIL_PLANTED_HOOK' "$t/hook.out" \
+      || { echo "  selftest: a documented hook's name that a test object holds in another form passed"; ok=0; }
+  else
+    echo "  selftest: the planted test object does not compile"; ok=0
   fi
   # the symbols come from scripts/c-symbols.txt, not from a build folder: a tree with no .lake gives
   # the same list
