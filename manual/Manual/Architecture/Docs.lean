@@ -277,11 +277,12 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   run a script or that has the classes of a label. It refuses an address in these data that is
   not a path of a page of the site, a link without a scheme that goes out of the site, and a
   `noscript` element that is not the recorded one. The command does not find these: a label
-  that a page writes in plain words or shows in a picture, an incorrect operation of a recorded
-  script on the markup or the data of a page, and a browser that does not read a page as the
-  HTML standard specifies. {file}`scripts/docs-build.sh` compares each build of the manual with
-  the record. After a change of a pin or of the theme, read the change, and then write the
-  record again with `bash scripts/docs-build.sh --site-assets`. The command
+  that a page writes in plain words or shows in a picture, a label in a text file of the site,
+  an incorrect operation of a recorded script on the markup or the data of a page, and a browser
+  that does not read a page as the HTML standard specifies. {file}`scripts/docs-build.sh`
+  compares each build of the manual with the record. After a change of a pin or of the theme,
+  read the change, and then write the record again with
+  `bash scripts/docs-build.sh --site-assets`. The command
   `audit-libs` puts together the folders of compiled files that the audit reads. It takes the
   files of IDEiL and of the proofs package from the sealed build, and the files of the manual from
   the sandbox of the release. It gives the name of each module from the sandbox that has the same

@@ -285,8 +285,8 @@ After this comparison, a hostile phase A can still do these things, and no step 
 2. **Say a label without the look.** A page can write the words of a label as plain text, show a picture
    of a label (a PNG, a PDF, an SVG figure: the pictures are not looked at), write it into a text file
    (the content of a `.txt` or `.md` file is held to no rule but that it has no class of a label), or
-   typeset text and a coloured box with KaTeX. None of these has the classes of a label, so none has the rules that the
-   adapter's style gives a label; how near it comes to the look is not measured.
+   typeset text and a coloured box with KaTeX. None of these has the classes of a label, so none has the
+   rules that the adapter's style gives a label; how near it comes to the look is not measured.
 3. **Arrange the record's own classes.** A page can give its elements any class of the record's style
    sheets but a label's. It can hide a whole figure block or cover it with another element (a closed
    `details`, the attribute `hidden` on the element where the list allows it, a class that a recorded
@@ -300,8 +300,9 @@ After this comparison, a hostile phase A can still do these things, and no step 
    manual has 1,822 such links on its pages, and more in the hovers' texts. A link without a scheme stays
    in the compared site: one from the server's root, to another host, or above the site's root fails.
 6. The limits of the figure comparison that are not this note's subject (`release-figure-audit.md`,
-   "Known limits"): a crafted compiled file can make the audit print a false line; the pictures and the
-   printed statements are compared with nothing; PILean's rules are read, not shown by a theorem.
+   "Known limits"): a crafted compiled file can make the audit print a false line; the pictures, the text
+   files and the printed statements are compared with nothing; PILean's rules are read, not shown by a
+   theorem.
 
 ## The attacks
 
@@ -335,10 +336,10 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 | 23 | A file whose name says a picture and whose bytes are a page | the first bytes of a PNG and of a PDF | `site-png-bytes`, `site-pdf-bytes` |
 | 24 | An attribute that a script of the record reads (`data-tippy-content`, `data-verso-links`) | the attributes of each element are listed | `site-attribute-tippy`, `site-attribute-links` |
 | 25 | A record that is missing, a link, of another form, or without a line that the site needs | the record is read as the other records are, from the folder of the script | `site-record-missing`, `site-record-link`, `site-record-form`, `site-record-short` |
+| 26 | Very long or very many tags, values and data (to hold the release) | the bounds above | the self-test's long pages |
 | 27 | An address in the scripts' data that leads out of the site (a scheme, another host, a part that leads up), or names a page that is not there, in the cross-references of the page `find/`, in `xref.json`, in the search index and its parts | the addresses of the data have the form of a path of the site and name a file of the site; the data have their forms | `site-xref-address`, `site-xref-file-address`, `site-xref-host`, `site-xref-up`, `site-xref-gone`, `site-xref-form`, `site-index-address`, `site-index-word`, `site-index-part` |
 | 28 | A page with the load order of another kind of page (the data script of `find/` on another page; the release's chapter form, without scripts and base, elsewhere) | a line `page` has the pattern of the paths that may have the order | `site-page-path`, `site-page-chapter` |
 | 29 | A link without a scheme that leaves the compared site (`//host/…`, `/…`, `../` above the root) | the rules of `a href` | `site-href-host`, `site-href-root`, `site-href-above` |
-| 26 | Very long or very many tags, values and data (to hold the release) | the bounds above | the self-test's long pages |
 
 ## What is tested
 
@@ -352,11 +353,12 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 3. `tests/build/site_asset_sources.sh` (with its self-test): the record against the pinned Verso's files.
 4. `scripts/docs-build.sh` (with its self-test): every build of the manual, with the release's chapter,
    against `scripts/site-assets.txt` (a build of a scratch copy with one more sentence and one more
-   figure had the record's lines, with no change of a file of the trusted base); the record is an input of the manual's fingerprint, so a changed
-   record is compared again.
+   figure had the record's lines, with no change of a file of the trusted base); the record is an input
+   of the manual's fingerprint, so a changed record is compared again.
 5. A mutation check of the rules (not a gate stage): 116 changes that each remove or weaken one rule of
    `markup_fault`, `site_file_fault`, `svg_fault`, `data_script`, `href_fault`, `site_address`,
-   `xref_fault`, `index_fault`, `address_page`, `page_allowed`, `asset_record`, `site_loads_problems` and `site_assets`; each makes a case of 1 or 2 fail.
+   `xref_fault`, `index_fault`, `address_page`, `page_allowed`, `asset_record`, `site_loads_problems`
+   and `site_assets`; each makes a case of 1 or 2 fail.
 
 Measured on the manual's site (605 pages, 1,136 files, 166 MB; one machine with other work running):
 `figures` 8.9 s (2.6 s without these rules), `site-assets` 5.2 s.

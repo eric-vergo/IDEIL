@@ -219,11 +219,12 @@ address; a file of an unknown kind (a compressed or encoded document among them)
 markup for a label, in any file of the site, says what the audit gives; and the rules that give that
 markup its look are the record's, with no rule added. It does not find: a fault of a recorded script that
 turns allowed markup or data into something else; a label that a page says in plain words, in a picture
-with other classes of the recorded style sheets, or in a text file; a whole block that a page hides or
-covers with the record's own classes; a browser that does not read a page as the HTML standard says; a page outside the
-site that a link leads to (`docs/design/release-site-assets.md`, "The limit that remains", has each with
-its reason). `tests/build/release_figures.sh` has the case that passes (a label in plain words), so the
-limit is stated by a test and not only here; and the third line of a pass says it in every log.
+or with other classes of the recorded style sheets, and one that a text file of the site says; a whole
+block that a page hides or covers with the record's own classes; a browser that does not read a page as
+the HTML standard says; a page outside the site that a link leads to
+(`docs/design/release-site-assets.md`, "The limit that remains", has each with its reason).
+`tests/build/release_figures.sh` has the case that passes (a label in plain words), so the limit is
+stated by a test and not only here; and the third line of a pass says it in every log.
 
 **Time and memory.** Every file is read once, at most 32 MiB of it. Each form is tried only where its first
 text stands, the patterns have bounded parts and no repeated part inside a repeated part, the search for a
@@ -537,10 +538,10 @@ At the pin, one machine (M2 Ultra) with other work running.
 1. The condition of the claim: a crafted compiled file of phase A can make the audit print a false line.
 2. The pages are compared as markup, in the renderer's exact forms, and their style sheets and scripts as
    the bytes of a record. Not found: a fault of a recorded script on allowed markup and data; a label in
-   plain words, in a picture or with other classes of the recorded sheets; a block hidden or covered with
-   the record's own classes; a browser that reads a page otherwise than the standard says
+   plain words, in a picture, in a text file or with other classes of the recorded sheets; a block hidden
+   or covered with the record's own classes; a browser that reads a page otherwise than the standard says
    (`docs/design/release-site-assets.md`, "The limit that remains").
-3. The pictures and the printed statements are not compared with anything.
+3. The pictures, the text files and the printed statements are not compared with anything.
 4. PILean's rules of classification are code that is read, not shown by a theorem; a release takes them as
    given.
 5. The publisher chooses the PILean revision, so the run is a self-check in PILean's sense.
