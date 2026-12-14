@@ -195,7 +195,14 @@ elaboration still running on another thread (a long `#eval`) does not hold the p
    a test object builds at run time or holds only in UTF-16 (an Objective-C literal with a character outside
    ASCII), which the binaries' check (`grep -aoE`, ASCII text) would not see either; the archive's symbols are
    compared besides. A product variable that a test object names in a message counts as a hook's name, and the
-   check then fails on the product: a false alarm, not a hook missed.
+   check then fails on the product: a false alarm, not a hook missed. The same holds for the product's own
+   objects: a read of the environment whose name the product builds at run time passes every rule, as no rule
+   lists such reads (no reach rule over the compiled code lists them). The product's
+   Lean code reads the environment with a name that is not a literal at the call in three places, each
+   with literal names in fact: `Supervised.envNat` (each caller passes a literal), `CodeSite`'s
+   `replaySecondsVar` (a constant) and the GUI probe's `$NAME` (`IdeilGui/Probe.lean`, which only a step
+   script reaches, and the product runs none); its C and Objective-C code calls `getenv` with literals
+   only. A new such read is found by review, not by a check.
 3. **The launch check covers one launch with the hooks set**, for 8 s; it shows that those hooks did not take
    effect, not that no other path could.
 4. **"Test mode" is in the native window title**, which the unified title bar hides; it shows in the Window menu,
