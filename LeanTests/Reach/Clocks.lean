@@ -41,6 +41,12 @@ constant (`World.owners`).
 A row of `clock-allow.txt` that names no declaration with a clock or a timer is stale, and the
 check fails on it; so does a row of `native-allow.txt` that names no module of `LeanTests`.
 
+Each row of `clock-allow.txt` records, in its fourth column, the clock and timer sources that its
+declaration refers to and how many times (`refsText`, counted over every constant that the
+declaration holds, `refCounts`). The check fails when the record differs from the declaration, so
+a second clock or sleep added to a declaration that has a row is reported, and so is one taken
+away; `lake exe ideil-reach clocks --record` writes the column after the change is read.
+
 ## The clock sources
 
 `ClockSources.of` finds them in the environment, from a short list of primitives: the clock
@@ -89,9 +95,9 @@ its modification time) are sources: a test declaration that refers to one has a 
   loop ran, or a counter that a task increments while the work runs and that the test reads after
   it, with no observer of the task's end. A loop that counts its own sleeps holds a reference to
   `IO.sleep` and needs a row.
-* A second clock or sleep in a declaration that already has a row: rows are per declaration, so
-  the reading of a row checks that the declaration holds no other one and takes no time from what
-  its row names.
+* What a source that a row records gives the declaration: a row names its sources and how many
+  times they are referred to, and its reason says what the declaration takes from them (a time
+  limit that it sets on a product's wait is read there, not found).
 * What a polymorphic function outside `LeanTests` does with a value: a function of IDEiL or of a
   package that is safe in its type and compiled from unsafe code could read a carrier. The
   toolchain's safe functions are parametric; the native code of IDEiL is the reach gate's
@@ -298,6 +304,26 @@ def overAnyType (ty : Expr) : Bool := Id.run do
 def overAnyTypeText : String :=
   "is native code over any type (a measured time can instantiate it)"
 
+/-- How many times each constant that satisfies `p` occurs in `e` (shared subterms counted at each
+place they occur). -/
+partial def countConsts (e : Expr) (p : Name → Bool)
+    (acc : Std.HashMap Name Nat := {}) : Std.HashMap Name Nat :=
+  match e with
+  | .const n _ => if p n then acc.insert n (acc.getD n 0 + 1) else acc
+  | .app f a => countConsts a p (countConsts f p acc)
+  | .lam _ ty b _ | .forallE _ ty b _ => countConsts b p (countConsts ty p acc)
+  | .letE _ ty v b _ => countConsts b p (countConsts v p (countConsts ty p acc))
+  | .mdata _ b | .proj _ _ b => countConsts b p acc
+  | _ => acc
+
+/-- The clock and timer sources that constant `ci` refers to (among its uses, `World.uses`), each
+with how many times its value names it (at least once: a use outside the value, such as an
+`implemented_by` target, counts one). -/
+def refCounts (w : World) (src : ClockSources) (ci : ConstantInfo) : Array (Name × Nat) :=
+  let isSrc := fun n => src.clocks.contains n || src.timers.contains n
+  let counts := (ci.value?.map (countConsts · isSrc)).getD {}
+  ((w.uses ci).filter isSrc).toList.eraseDups.toArray.map fun u => (u, max 1 (counts.getD u 0))
+
 /-- One finding: the rule group, the module, the declaration that holds the constant (its name as
 written), the constant, and what it refers to or is. -/
 structure Finding where
@@ -384,12 +410,29 @@ def measuredRefs (w : World) (extra : Array Name := #[]) : Array String := Id.ru
       out := out.push s!"M\t{m}\t{decl}\t{(names.map privateToUserName).toList.take 4}"
   return out
 
+/-- The references of every constant that a module of `LeanTests` other than the support module
+declares to clock and timer sources (`refCounts`), as `R <module> <declaration> <constant> <source>
+<count>` lines: the record of `clock-allow.txt` sums them over a declaration's constants. -/
+def refLines (w : World) (src : ClockSources) (extra : Array Name := #[]) : Array String :=
+    Id.run do
+  let own := w.owners
+  let mut out := #[]
+  for (n, ci) in w.env.constants.map₁ do
+    let m := w.moduleOf n
+    unless isTest extra m && m != supportModule do continue
+    let decl := (privateToUserName (own.getD n n)).eraseMacroScopes
+    for (u, k) in refCounts w src ci do
+      out := out.push s!"R\t{m}\t{decl}\t{(privateToUserName n).eraseMacroScopes}\t\
+        {privateToUserName u}\t{k}"
+  return out
+
 /-- The lines a child process prints for one environment: the findings, the measured references,
-the modules of `LeanTests` it holds (`G <module>`), the clock sources and timers
-(`S clock|timer <name> <why>`) and the unbound symbols (`U <symbol>`). -/
+the references to clock and timer sources (`refLines`), the modules of `LeanTests` it holds
+(`G <module>`), the clock sources and timers (`S clock|timer <name> <why>`) and the unbound
+symbols (`U <symbol>`). -/
 def lines (w : World) (extra : Array Name := #[]) : Array String :=
   let src := ClockSources.of w w.users extra
-  (findings w src extra).map (·.line) ++ measuredRefs w extra ++
+  (findings w src extra).map (·.line) ++ measuredRefs w extra ++ refLines w src extra ++
     ((w.env.header.moduleNames.filter (isTest extra ·)).map (s!"G\t{·}")) ++
     (src.clocks.toArray.map fun (n, why) => s!"S\tclock\t{privateToUserName n}\t{why}") ++
     (src.timers.toArray.map fun (n, why) => s!"S\ttimer\t{privateToUserName n}\t{why}") ++
@@ -398,21 +441,47 @@ def lines (w : World) (extra : Array Name := #[]) : Array String :=
 /-- The file of the module `m` (`LeanTests.Unit` is `LeanTests/Unit.lean`). -/
 def fileOf (m : Name) : String := "/".intercalate (m.components.map (·.toString)) ++ ".lean"
 
-/-- The rows of `scripts/clock-allow.txt` (`<file>\t<declaration>\t<reason>`; `#` comments and blank
-lines skipped), and the rows that are not of that form or are given twice. -/
-def readClockAllow (text : String) : Std.HashMap (String × String) String × Array String :=
+/-- A row of `scripts/clock-allow.txt`: its reason, and the record of the sources its declaration
+refers to (`refsText`; empty when the row has no fourth column). -/
+structure AllowRow where
+  /-- Why the declaration may read a clock or wait. -/
+  why : String
+  /-- The recorded sources and counts. -/
+  refs : String := ""
+
+/-- The rows of `scripts/clock-allow.txt` (`<file>\t<declaration>\t<reason>\t<sources>`, the
+fourth column written by `clocks --record`; `#` comments and blank lines skipped), and the rows that
+are not of that form or are given twice. -/
+def readClockAllow (text : String) : Std.HashMap (String × String) AllowRow × Array String :=
   Id.run do
-  let mut rows : Std.HashMap (String × String) String := {}
+  let mut rows : Std.HashMap (String × String) AllowRow := {}
   let mut bad := #[]
   for l in text.splitOn "\n" do
     if l.trimAscii.isEmpty || l.startsWith "#" then continue
-    match l.splitOn "\t" with
-    | [f, d, why] =>
-      if why.trimAscii.isEmpty then bad := bad.push s!"clock-allow.txt: a row without a reason: {l}"
-      else if rows.contains (f, d) then bad := bad.push s!"clock-allow.txt: a row given twice: {l}"
-      else rows := rows.insert (f, d) why
-    | _ => bad := bad.push s!"clock-allow.txt: want <file>\t<declaration>\t<reason>: {l}"
+    let cols := l.splitOn "\t"
+    unless cols.length == 3 || cols.length == 4 do
+      bad := bad.push s!"clock-allow.txt: want <file>\t<declaration>\t<reason>\t<sources>: {l}"
+      continue
+    let (f, d, why, refs) := (cols[0]!, cols[1]!, cols[2]!, cols.getD 3 "")
+    if why.trimAscii.isEmpty then bad := bad.push s!"clock-allow.txt: a row without a reason: {l}"
+    else if rows.contains (f, d) then bad := bad.push s!"clock-allow.txt: a row given twice: {l}"
+    else rows := rows.insert (f, d) { why, refs }
   return (rows, bad)
+
+/-- The record of a declaration's references (`R` lines of `ls` summed per source): its sources
+with their counts, sorted by name, each `<source>*<count>`, separated by spaces. -/
+def refsOf (ls : Array String) : Std.HashMap (String × String) String := Id.run do
+  let mut sums : Std.HashMap (String × String) (Std.HashMap String Nat) := {}
+  for l in ls do
+    match l.splitOn "\t" with
+    | ["R", m, decl, _, u, k] =>
+      let key := (fileOf m.toName, decl)
+      let s := sums.getD key {}
+      sums := sums.insert key (s.insert u (s.getD u 0 + k.toNat!))
+    | _ => pure ()
+  return sums.fold (init := {}) fun out key s =>
+    out.insert key (" ".intercalate ((s.toArray.qsort (·.1 < ·.1)).toList.map fun (u, k) =>
+      s!"{u}*{k}"))
 
 /-- The rows of `scripts/native-allow.txt` (`<file>\t<reason>`), and the rows that are not of that
 form or are given twice. -/
@@ -442,7 +511,7 @@ def readNativeAllow (text : String) : Std.HashMap String String × Array String 
 * a test module of the source that no environment held (not built, or not checked).
 
 Returns the problems and the numbers of findings per group. -/
-def problems (ls : Array String) (clock : Std.HashMap (String × String) String)
+def problems (ls : Array String) (clock : Std.HashMap (String × String) AllowRow)
     (native : Std.HashMap String String) (modules : Array Name) :
     Array String × Std.HashMap String Nat := Id.run do
   let mut out := #[]
@@ -482,6 +551,15 @@ def problems (ls : Array String) (clock : Std.HashMap (String × String) String)
     unless usedClock.contains k do
       out := out.push s!"scripts/clock-allow.txt: {k.1} {k.2} has no clock and no timer \
         (a stale row)"
+  -- the record of each row against the references of its declaration
+  let refs := refsOf ls
+  for k in usedClock do
+    let now := refs.getD k ""
+    let row := (clock.get? k).getD { why := "" }
+    unless row.refs == now do
+      out := out.push s!"clock record: {k.1}: {k.2} records \"{row.refs}\" and refers to \
+        \"{now}\" (a clock or a timer added or taken away: read the declaration, then \
+        `lake exe ideil-reach clocks --record` writes the column)"
   for (f, _) in native do
     unless usedNative.contains f do
       out := out.push s!"scripts/native-allow.txt: {f} holds no native code (a stale row)"
@@ -506,10 +584,25 @@ def runGroup (mods : Array Name) : IO (Except String (Array String)) := do
     return .error s!"{mods[0]!}…: exit {out.exitCode}: {out.stderr.takeEnd 600}"
   return .ok ((out.stdout.splitOn "\n").toArray.filter (· != ""))
 
+/-- `scripts/clock-allow.txt`'s text `text` with the fourth column of each row set to the record
+`refs` gives its declaration (`refsOf`); a row whose declaration has no reference keeps its three
+columns, and comment lines are kept. -/
+def withRecords (text : String) (refs : Std.HashMap (String × String) String) : String :=
+  "\n".intercalate ((text.splitOn "\n").map fun l =>
+    if l.trimAscii.isEmpty || l.startsWith "#" then l else
+    match l.splitOn "\t" with
+    | f :: d :: why :: _ =>
+      match refs.get? (f, d) with
+      | some r => s!"{f}\t{d}\t{why}\t{r}"
+      | none => s!"{f}\t{d}\t{why}"
+    | _ => l)
+
 /-- `clocks`: the clock rule on the built environment of every test module. Each test program's
 root is imported in a process of its own (each declares `main`), then the test modules that no
-root imports, together. Prints each problem and the verdict; 0 when there is none. -/
-def check : IO UInt32 := do
+root imports, together. Prints each problem and the verdict; 0 when there is none. With `record`
+(`clocks --record`) it first writes the fourth column of `scripts/clock-allow.txt` from the
+references it found (`withRecords`), then checks. -/
+def check (record : Bool := false) : IO UInt32 := do
   let files : Array (String × String) ←
     (← leanFilesIn "LeanTests").mapM fun (f : String) => return (f, ← IO.FS.readFile ⟨f⟩)
   let modules := files.map (moduleOfFile ·.1)
@@ -536,9 +629,13 @@ def check : IO UInt32 := do
     match ← runGroup rest with
     | .ok l => ls := ls ++ l
     | .error e => errs := errs.push e
+  let uniq := (ls.foldl (fun (s : Std.HashSet String) l => s.insert l) {}).toArray
+  if record then
+    let text ← IO.FS.readFile "scripts/clock-allow.txt"
+    IO.FS.writeFile "scripts/clock-allow.txt" (withRecords text (refsOf uniq))
+    IO.println "ideil-reach: wrote the records of scripts/clock-allow.txt"
   let (clock, badClock) := readClockAllow (← IO.FS.readFile "scripts/clock-allow.txt")
   let (native, badNative) := readNativeAllow (← IO.FS.readFile "scripts/native-allow.txt")
-  let uniq := (ls.foldl (fun (s : Std.HashSet String) l => s.insert l) {}).toArray
   let (ps, counts) := problems uniq clock native modules
   let all := errs ++ badClock ++ badNative ++ ps
   for p in all do IO.println p

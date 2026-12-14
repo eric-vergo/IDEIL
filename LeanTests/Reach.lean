@@ -35,6 +35,9 @@ lake exe ideil-reach plants      a trust check removed from each start site in t
 lake exe ideil-reach try F.lean  what the gate reports for the declarations of the file F.lean,
                                  compiled against the built tree as if it were part of the product
 lake exe ideil-reach c-record    rewrite scripts/c-symbols.txt from the built objects
+lake exe ideil-reach clocks      the clock rule on the built test modules
+                                 (`LeanTests/Reach/Clocks.lean`); with `--record`, the fourth
+                                 column of scripts/clock-allow.txt written first
 ```
 
 What is checked, what a gate and a listed declaration are, and what the gate cannot see:
@@ -573,6 +576,7 @@ def run (args : List String) : IO UInt32 := do
     for l in (analyse w classes).lines do IO.println l
     return 0
   | ["clocks"] => Clocks.check
+  | ["clocks", "--record"] => Clocks.check (record := true)
   | ["clocks-selftest"] => Clocks.selftest
   | "--clocks-group" :: mods =>
     let w ← World.load sysroot (mods.toArray.map String.toName)
@@ -596,7 +600,8 @@ def run (args : List String) : IO UInt32 := do
   | ["c-record"] => cRecord
   | _ =>
     IO.eprintln "usage: ideil-reach check | list | theorems | counts --check | counts --update | \
-      selftest | plants | try FILE.lean | c-record (from the repository root)"
+      selftest | plants | try FILE.lean | c-record | clocks [--record] | clocks-selftest (from \
+      the repository root)"
     return 2
 
 end LeanTests.Reach

@@ -482,9 +482,16 @@ the kinds of oracle. The design choices:
     a clock read (the task sets a flag after the sleep; the test reads the flag after the work), and so is
     a task that only spins, raced against the work with an observer, so every such reference outside the
     support module is named and its reason read. A row that names no declaration with a clock or a timer
-    is stale. A row covers its whole declaration: a second clock or sleep added to a declaration that has
-    a row is not reported, so the reading of a row checks that the declaration holds no other one and
-    takes no time from what its row names.
+    is stale.
+  * **record**: each row records, in its fourth column, the clock and timer sources that its
+    declaration refers to and how many times (`<source>*<count>`, by name, summed over every constant
+    the declaration holds: `refCounts`, `refsOf`), and the rule fails when the record and the
+    declaration differ. So a second clock or sleep added to a declaration that has a row, a new call
+    of code that reaches one, or one taken away is reported until the declaration is read again and
+    `lake exe ideil-reach clocks --record` writes the column. A reference is counted where the
+    declaration's value names the source; a use outside the value (an `implemented_by` target)
+    counts one. The alternative of a row per reference was rejected: a row is the unit a reviewer
+    reads, and its reason says what the declaration takes from all of its sources.
   The clock sources come from the environment, not from a list of names: they are every constant, of
   the toolchain and of IDEiL alike, from which a clock primitive is reachable through values
   (`ClockSources.of`, `reachingFrom`), whatever its name and whatever its type gives back, and the
@@ -533,8 +540,8 @@ the kinds of oracle. The design choices:
   reachability finds (`Timestamp.since`, `getHighResolutionTime`, `getUpTime`, `Sleep.mk` and `wait`),
   a product wait whose result is no number, the native view's event times, a private declaration, an
   instance that Lean names, a race of a spinning task against the work (`IO.hasFinished`,
-  `IO.waitAny`), native code over any type in a listed module; a stale row of each list. Each must be
-  reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
+  `IO.waitAny`), native code over any type in a listed module; a second clock read in a declaration
+  whose row records one; a stale row of each list. Each must be reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
   waits, a `partial def`, an inductive type with data, a `where` helper) must give nothing.
 - **The text rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so in
   every gate) is the fast first line over the source text, with string literals (raw ones too) and
@@ -565,14 +572,19 @@ the kinds of oracle. The design choices:
   clock, so the rule does not see such a race.
   A wait of the support module used as a timer (the work in a task, `waitUntil`, then the state read),
   which is the documented form of a wait for a state: a slow machine makes it fail as an ordinary check,
-  never retried. A second clock or sleep in a declaration that `clock-allow.txt` already names (rows are
-  per declaration; the reading of a row checks for it). A check callback of the test's own handed to a
+  never retried. What a declaration that `clock-allow.txt` names takes from a source that its row
+  records: the record names each source and counts the references, but not what the declaration does
+  with a source's result, so a time limit that it sets on a wait of the product is read in the row's
+  reason, not found (the known limits below). A check callback of the test's own handed to a
   bound, to `checkNote` or to `waitCheck`, or whether `measureTwice` retried. A polymorphic function
   outside `LeanTests` compiled from unsafe code (the toolchain's safe functions are parametric; IDEiL's
   native code is the reach gate's). A clock reading that native code keeps in memory and another
   function gives back, when it is not listed by hand, and a wait that native code makes through
-  Objective-C messages (the window's event poll, `ideil_gui_poll_events`): the call graph does not see
-  them. Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
+  Objective-C messages: the call graph does not see them. The objects of `c/` that import a clock, a
+  timed wait or a selector of a time (33 of them, by `scripts/c-symbols.txt`) were read once, by the
+  call graph and by hand, not by a check that a new import or export of them must pass. The window's
+  event poll (`ideil_gui_poll_events`) gives nothing back: the events it takes reach Lean through the
+  event queue, whose arrival times are a listed source (`ideil_native_stamps`). Each takes a deliberate step that a review sees; the types and the rules refuse the accidental
   bound in an ordinary check.
 - **The start of a test program computes nothing** (`tests/build/start_cost.sh`, the `start-cost` stage of
   `scripts/qa.sh` and step of `scripts/gate.sh`). A constant without parameters in a test module (`def x : T :=
@@ -762,14 +774,16 @@ engine output line) failed that suite after its retry, with every other check pa
 - The `NOT COMPARABLE` verdict means a timing bound was not judged on a loaded machine; it is not a
   pass.
 - Fixtures on another toolchain must not use a bare `lake`; this is documented, not checked.
-- A time limit that a test declaration chooses for a probe or a wait is found only by reading the rows
-  of `scripts/clock-allow.txt` that say "reaches a clock or a timer only through code it calls": the
-  clock rule sees that the declaration reaches a clock through the product, not that it chose the
-  limit. A follow-up design would close this in two parts: a check at each call site of a function
-  that takes a time limit (`Rt.IO.runUngated`'s `timeoutMs?`, an engine's `waitIdle`, a wait helper's
-  limit) that a literal limit there has a row that says so; and a short product-side list of the
-  functions whose results carry no reading (an id, a path, a parsed file), at which reachability
-  stops, so that the remaining "only through code it calls" rows are few enough to read one by one.
+- A time limit that a test declaration sets on a probe or a wait of the product is read in its row's
+  reason, not found. The clock rule finds that the declaration refers to code that reaches a clock or
+  a timer, and the row's record names that code and how many times the declaration calls it, so a new
+  call is reported and the row is read again; it does not find whether the declaration chose the
+  limit, nor what it does with the outcome. Two checks would find it, and neither exists: one at each
+  call site of a function that takes a time limit (`Rt.IO.runUngated`'s `timeoutMs?`, an engine's
+  `waitIdle`, a wait helper's limit), requiring a row that says the limit; and a short product-side
+  list of the functions whose results carry no reading (an id, a path, a parsed file), at which
+  reachability stops, so that the rows of code reached (305 of 418) are few enough to read one by
+  one.
 - The stale-binary guard's cache key reads git's view of each tree: an edit in a package folder that
   is not a git checkout, or in a source outside the folders that hold the checkout's tracked sources,
   does not change it. A verdict cached before such an edit is reused; Lake's trace, which the guard

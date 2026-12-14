@@ -891,7 +891,10 @@ bind to clocks in C, and the fields that hold a file time. A call graph of the n
 these functions. The timer sources are the same for the sleeps, the timers and the functions that
 tell if a task ended. Two functions are not sources, and each has its reason in the rule
 (`exclusions`). Thus a wait of IDEiL that gives back a `Bool` or an `Option` is a source too. A row
-of {file}`scripts/clock-allow.txt` is for a whole declaration. The self-test
+of {file}`scripts/clock-allow.txt` is for a whole declaration. It records each source that the
+declaration refers to, and the number of the references (`ideil-reach clocks --record` writes the
+record). The rule fails when the record and the declaration are different. Thus a second clock or
+sleep in a declaration that has a row gets a review. The self-test
 (`ideil-reach clocks-selftest`) compiles planted modules in a scratch folder, and each plant must
 fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
 first line, and it also refuses a clock read in each function that a timing unit reaches.
@@ -901,7 +904,8 @@ The rule does not see these things:
 * a check callback of the test that a bound calls;
 * a count that the test keeps itself, also a counter that a task increments while the work runs;
 * a wait of the support module that a test uses as a timer;
-* a second clock or sleep in a declaration that has a row (the reading of a row must check this);
+* what a declaration takes from a source that its row records, for example a time limit that it
+  sets on a wait of the product (the reading of the reason must check this);
 * the output or the log that a test reads back;
 * a time that a different process gives, and the time of a process that a test measures from
   outside;
