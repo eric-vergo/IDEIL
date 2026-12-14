@@ -217,23 +217,33 @@ Thus the close button and a quit from the system wait on a dialog only when an u
 current copy. A quit through the {menu}[Discard] of the dialog removes the copies of what the
 dialog named, and keeps the others.
 
-These theorems are about the decision of steps 3 and 4 ({ref "proved-properties"}[Proved
-Properties]):
+Every quit but a signal's passes these steps. These theorems are about the decision of steps 3
+and 4 and about the quit question ({ref "proved-properties"}[Proved Properties]):
 
-* `IdeilProofs.UI.QuitRule.named_or_kept`: when `mustName` gives no item, each unsaved item is
-  named by the record and the quit removes its copy, or its copy is current and the quit keeps it.
-* `IdeilProofs.UI.QuitRule.mem_removes`, `mem_keeps` and `not_mem_keeps_of_mem_removes`: the quit
-  removes the copies of exactly the items that the record names, and keeps the copies of exactly
-  the other items. No item is in both groups.
-* `IdeilProofs.UI.QuitRule.quitNamedNow_has` and `uncopiedQuit_has`: the record of a dialog names
-  exactly the items that the dialog lists, and the record before it.
-* `IdeilProofs.UI.QuitRule.listed_perm` and `listed_input_first`: a dialog lists each item one
-  time, and the input of the Scratchpad first.
+* `IdeilProofs.UI.QuitRule.named_or_kept`: when `mustName` gives no entry, the item of each entry
+  is named by the record and is in `removes`, or the entry's copy is current and its item is in
+  `keeps`.
+* `IdeilProofs.UI.QuitRule.mem_removes`, `mem_keeps` and `not_mem_keeps_of_mem_removes`: an item
+  is in `removes` exactly when the record names it and an entry has it, and in `keeps` exactly
+  when the record does not name it and an entry has it. No item is in both.
+* `IdeilProofs.UI.QuitRule.quitNamedNow_has`: the record of the quit question names an item
+  exactly when it is the item of a row of `State.quitItems`. `uncopiedQuit_has`: the record after
+  the dialog of the items without a current copy names an item exactly when the record before it
+  names it or one of those entries has it.
+* `IdeilProofs.UI.QuitRule.quitDialog_of_tab`, `quitDialog_inputOnly` and
+  `quitCommand_record_dialog`: when a row of `quitItems` is a tab, the dialog offers
+  {menu}[Save All] and its list is the names of exactly the rows, in order; the dialog is the
+  input's {menu}[Quit] and {menu}[Cancel] only when every row is the input; the quit command makes
+  its record and its dialog from the same rows.
+* `IdeilProofs.UI.QuitRule.listed_perm` and `listed_input_first`: the order of a dialog's list is a
+  permutation of the entries, with no tab before the input of the Scratchpad.
 * `IdeilProofs.UI.QuitRule.composingEntries_mustName`: a composition of the input method that is
-  not in its tab makes the quit name that tab.
+  not in its tab makes `mustName` give that tab.
 
-The theorems stop at the shell. The tests examine that the entries tell what each copy holds, that
-the shell removes and keeps the copies that the functions name, and that a dialog shows its list.
+The theorems stop at the shell and speak of the entries and the record they are given. The tests
+examine that the entries cover every unsaved item and tell truly what each copy holds, that the
+record is that of a dialog the user answered, that the shell removes and keeps the copies that the
+functions name, and that the view draws the dialog's list.
 
 A quit dialog names each item by a label
 ({name Ideil.UI.QuitRule.labels}`QuitRule.labels`), in the visible form of its name

@@ -190,17 +190,22 @@ Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	not_mem_keeps_of_mem_rem
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	quitNamedNow_has
 Ideil.UI.QuitRule	IdeilProofs.UI.QuitRule	The quit rule	uncopiedQuit_has
 Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitDialog_inputOnly
+Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitDialog_of_tab
 Ideil.UI.Reduce	IdeilProofs.UI.QuitRule	The quit rule	quitNamedNow_has
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	ofPos_sub_lt
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	pos_ofPos
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_no_break
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_reads_back
+Ideil.UI.RunCore	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog
 Ideil.UI.RunCore	IdeilProofs.UI.QuitRule	The quit rule	uncopiedQuit_has
 Ideil.UI.RunDisk	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_done
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_start
 Ideil.UI.State.Access	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
 Ideil.UI.State.Access	IdeilProofs.UI.QuitRule	The quit rule	composingEntries_mustName
+Ideil.UI.State.Access	IdeilProofs.UI.QuitRule	The quit rule	quitCommand_record_dialog
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The scroll position of the editor	scrollByPt_normal
 Ideil.UI.State.Access	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_partlyJudged
 Ideil.UI.State.Access	IdeilProofs.UI.View.StatusBar	The tick of the status bar's check item	checkForm_asIs_tick

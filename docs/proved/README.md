@@ -38,9 +38,11 @@ IDEiL's own code carries theorems too: the Lake package `proofs/`, listed in the
 Properties". There "proved" means only that `bash scripts/proofs-check.sh` passes on the commit in question
 (the top-level `README.md` gives the counts), and each theorem's docstring says where it stops. Two groups are
 about what a user is shown or keeps: the ticks (`MARKS.md`, "What is proved of the ticks") and the quit rule
-(`proofs/IdeilProofs/UI/QuitRule.lean`, `named_or_kept`: when a quit's check asks about no item, each unsaved
-item was named by a dialog that the user answered, or has a current recovery copy that the quit keeps). That a
-copy is truly current on the disk is what the shell's check of the copy says, which is tested, not proved
+(`proofs/IdeilProofs/UI/QuitRule.lean`, `named_or_kept`: when `mustName` gives no entry, each entry's item is
+named by the record and among the copies removed, or the entry says its copy is current and its item is among
+the copies kept). The theorems speak of the entries and the record they are given. That the entries cover every
+unsaved item and say truly whether each copy is current on the disk, that the record is that of a dialog the
+user answered, and that a quit on a signal (which skips the check) writes its copies are tested, not proved
 (`docs/design/recovery-and-hot-exit.md`, "What is tested and what is proved").
 
 ## What you are asked to do

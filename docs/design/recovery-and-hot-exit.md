@@ -323,10 +323,11 @@ only place that text exists.
 unsaved text (an unsaved tab, the Scratchpad's input) ends in one of three places before IDEiL
 ends: a saved file, a current recovery copy that the next start restores, or a quit dialog that
 named it and that the user answered. The pure part is `Ideil/UI/QuitRule.lean`; the shell applies it
-in `quitChecked` (`Ideil/UI/App/Files.lean`), which every quit but a signal's passes. The pure part's
-decision is proved (`proofs/IdeilProofs/UI/QuitRule.lean`, `named_or_kept`: when no item must be
-named, each is named by the record or kept in a current copy; "What is tested and what is proved"
-lists the others and where they stop).
+in `quitChecked` (`Ideil/UI/App/Files.lean`), which every quit but a signal's passes. The rule as a
+whole is tested. Of the pure part, `proofs/IdeilProofs/UI/QuitRule.lean` proves `named_or_kept`:
+when `mustName` gives no entry, each entry's item is named by the record and in `removes`, or the
+entry says its copy is current and its item is in `keeps`; "What is tested and what is proved"
+lists the others and where they stop.
 
 **What a dialog names is recorded when it opens** (`State.quitNamed`, a `QuitRule.Named`: the tabs by
 their paths, and whether it named the input). The record is made from the list the dialog shows
@@ -914,19 +915,28 @@ replaces that file and asks again about another), `disk_keep_file` (the disk che
 regular file only when it recorded it or already said its notice). That the create is exclusive and
 the swap checks what it moved aside is the system's part, tested, not proved.
 `proofs/IdeilProofs/UI/QuitRule.lean`, about the quit rule's pure decision and the state functions
-that use it: `named_or_kept` (when `mustName` gives no item, each unsaved item is named by the
-record and its copy removed, or its copy is current and the quit keeps it); `mem_removes`,
-`mem_keeps` and `not_mem_keeps_of_mem_removes` (the quit removes the copies of exactly the items
-the record names, keeps exactly the others' copies, never both, also for two readings of the
-entries); `mem_mustName`; `has_ofItems` and `quitNamedNow_has` (the record of the quit question
-names exactly the items it lists); `has_union` and `uncopiedQuit_has` (the no-recovery-copy dialog
-adds exactly its items to the record); `listed_perm` and `listed_input_first` (a dialog lists each
-item once, the Scratchpad's input first); `composingEntries_mustName` and
-`composingEntries_current` (a composition that is not in its tab makes the quit name that tab, and
-the check makes no copy current). They stop at the shell: that the entries say truly what each copy
-holds after the quit's writes (`quitEntries`, `copyTrouble`), that the shell removes and keeps the
-copies these functions name, that a dialog shows the list it records, and that two different items
-are never drawn as the same row (`labels`, `fitRows`) are tested above, not proved.
+that use it: `named_or_kept` (when `mustName` gives no entry, each entry's item is named by the
+record and in `removes`, or the entry's copy is `current` and its item in `keeps`); `mem_removes`,
+`mem_keeps` and `not_mem_keeps_of_mem_removes` (an item is in `removes` exactly when the record
+names it and an entry has it, in `keeps` exactly when the record does not name it and an entry has
+it, never in both, also for two lists of entries); `mem_mustName`; `has_ofItems` and
+`quitNamedNow_has` (the record of the quit question names an item exactly when it is the item of a
+row of `State.quitItems`); `quitDialog_of_tab`, `quitDialog_inputOnly` and
+`quitCommand_record_dialog` (when a row is a tab the dialog offers Save All and lists the names of
+exactly the rows, in order; it is the input's `[Quit] [Cancel]` only when every row is the input;
+the quit command makes the record and the dialog from the same rows); `has_union` and
+`uncopiedQuit_has` (the record after the no-recovery-copy dialog names an item exactly when the
+record before it does or one of the dialog's entries has it); `listed_perm` and
+`listed_input_first` (the order of a dialog's list is a permutation of the entries, with no tab
+before the Scratchpad's input); `composingEntries_mustName` and `composingEntries_current` (a
+composition that is not in its tab makes `mustName` give that tab, and the check makes no copy
+current that was not current in the entries given). They stop at the shell and speak of the entries
+and the record they are given. Tested above, not proved: that the entries cover every unsaved item
+and say truly what each copy holds after the quit's writes (`quitEntries`, `copyTrouble`); that the
+record is that of a dialog the user answered; that the shell removes and keeps the copies these
+functions name; that a quit on a signal, which skips `quitChecked`, writes the copies at once; that
+the view draws the dialog's body; and that two different items are never drawn as the same row
+(`labels`, `fitRows`).
 
 ## Known limits
 

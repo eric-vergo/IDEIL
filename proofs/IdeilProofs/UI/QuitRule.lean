@@ -9,22 +9,25 @@ import Ideil.UI.App.Files
 
 These are properties of the pure decision of a quit (`Ideil.UI.QuitRule`) and of the state
 functions that use it: the record of what a quit dialog named (`State.quitNamedNow`,
-`State.uncopiedQuit`) and the entries of a quit's check (`composingEntries`). The shell's check of
-every quit (`quitChecked`) asks `mustName` for the unsaved items that the record does not name and
-whose recovery copy is not current; when there is none, it removes the copies of `removes` and
-keeps the copies of `keeps`. The rule is that unsaved text is never lost without a word: each item
-is named by a dialog that the user answered, or kept in a current copy.
+`State.uncopiedQuit`), the dialog of the quit question (`State.quitDialog`, `State.quitCommand`)
+and the entries of a quit's check (`composingEntries`). The shell's check of every quit but a
+signal's (`quitChecked`) asks `mustName` for the entries whose item the record does not name and
+whose copy is not current; when there is none, it removes the copies of `removes` and keeps the
+copies of `keeps`.
 
-The theorems are about the functions that the shell calls, on any entries and any record. They do
-not cover the shell's input and output: that the entries say truly what each copy holds after the
-writes of the quit (`quitEntries`, `copyTrouble`), that the shell removes and keeps the copies that
-these functions name, and that a dialog shows the list it records. Those are tested
-(`LeanTests/QuitRule.lean`, `LeanTests/UnsavedWork.lean`), not proved.
+The theorems are about these functions, on any entries, any record and any state. They do not
+cover the shell's input and output, which are tested (`LeanTests/QuitRule.lean`,
+`LeanTests/UnsavedWork.lean`, the terminal and GUI quit tests), not proved: that the entries cover
+every unsaved item and say truly what each copy holds after the writes of the quit (`quitEntries`,
+`copyTrouble`); that the record is that of a dialog that the user answered; that the shell removes
+and keeps the copies these functions name; that a quit on a signal, which does not pass
+`quitChecked`, writes the copies at once; and that the view draws the dialog's body.
 
 ## Main statements
 
-* `IdeilProofs.UI.QuitRule.named_or_kept`: when no item must be named, each unsaved item is named
-  by the record and its copy is removed, or it has a current copy and the quit keeps it.
+* `IdeilProofs.UI.QuitRule.named_or_kept`: when `mustName` gives no entry, each entry's item is
+  named by the record and among the copies removed, or its copy is current and its item among the
+  copies kept.
 * `IdeilProofs.UI.QuitRule.mem_removes`, `mem_keeps`, `not_mem_keeps_of_mem_removes`: the quit
   removes the copies of exactly the items that the record names, keeps the copies of exactly the
   others, and never both.
@@ -32,15 +35,20 @@ these functions name, and that a dialog shows the list it records. Those are tes
   record does not name and whose copy is not current.
 * `IdeilProofs.UI.QuitRule.has_ofItems`, `has_union`: the record of a list names exactly the items
   of the list; a record with more items names what it named before and those items.
-* `IdeilProofs.UI.QuitRule.listed_perm`, `listed_input_first`: a dialog lists every item once, the
-  Scratchpad's input first.
-* `IdeilProofs.UI.QuitRule.quitNamedNow_has`: the record of the quit question names exactly the
-  items that the question lists.
+* `IdeilProofs.UI.QuitRule.listed_perm`, `listed_input_first`: the order of a dialog's list is a
+  permutation of the entries, with no tab before the Scratchpad's input.
+* `IdeilProofs.UI.QuitRule.quitNamedNow_has`: the record of the quit question names an item exactly
+  when it is the item of a row of `State.quitItems`.
+* `IdeilProofs.UI.QuitRule.quitDialog_of_tab`, `quitDialog_inputOnly`,
+  `quitCommand_record_dialog`: the quit question's dialog offers Save All when a row is a tab and
+  lists the names of exactly its rows, is the input's `[Quit] [Cancel]` only when every row is the
+  input, and the quit command makes the record and the dialog from the same rows.
 * `IdeilProofs.UI.QuitRule.uncopiedQuit_has`: the dialog of the items without a copy adds exactly
   those items to the record.
 * `IdeilProofs.UI.QuitRule.composingEntries_mustName`, `composingEntries_current`: a tab with text
-  that the input method composes and that is not in the tab yet must be named, and the entries of
-  the check make no copy current.
+  that the input method composes and that is not in the tab yet is given by `mustName` when the
+  record does not name it, and each entry of the check whose copy is current is one of the entries
+  given.
 -/
 
 namespace IdeilProofs.UI.QuitRule
@@ -196,11 +204,11 @@ theorem not_mem_keeps_of_mem_removes (named : Named) (es es' : Array Entry) (i :
   rw [mem_keeps, h.1] at hk
   exact Bool.noConfusion hk.1
 
-/-- **Unsaved text is never lost without a word.** When the quit must name no item (`mustName
-named es` is empty), each entry `e` of `es` is named by the record `named` and the quit removes its
-copy (`removes`), or its copy is current and the quit keeps it (`keeps`). It does not say that the
-copy is truly current on the disk: that is what the entry says, from the shell's check of the copy
-(`copyTrouble`). -/
+/-- When `mustName named es` is empty, each entry `e` of `es` has its item named by the record
+`named` and among the items whose copies the quit removes (`removes`), or its copy is `current` and
+its item among those whose copies the quit keeps (`keeps`). It speaks of the entries it is given:
+that they cover every unsaved item and that a copy said to be current is current on the disk is the
+shell's (`quitEntries`, `copyTrouble`), tested, not proved. -/
 theorem named_or_kept (named : Named) (es : Array Entry) (h : mustName named es = #[]) (e : Entry)
     (he : e ∈ es) :
     (named.has e.item = true ∧ e.item ∈ removes named es) ∨
@@ -286,7 +294,25 @@ theorem quitDialog_of_tab (s : State) (unsaved : Bool)
         (if s.term.busy && s.term.alive then
           #["A command is running in the terminal; quitting ends it."] else #[]) ++
           State.listLines "Unsaved changes in" ((s.quitItems unsaved).map (·.2)) := by
-  sorry
+  obtain ⟨x, hx, hne⟩ := h
+  have hall : (s.quitItems unsaved).all (·.1 == .input) = false := by
+    rw [Bool.eq_false_iff]
+    intro ha
+    obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.1 hx
+    exact hne (eq_of_beq (Array.all_eq_true.1 ha i hi))
+  have hio : s.quitInputOnly unsaved = false := by
+    unfold State.quitInputOnly
+    dsimp only
+    rw [hall, Bool.and_false]
+  have hnames : (s.quitNames unsaved).isEmpty = false := by
+    have hne' : s.quitItems unsaved ≠ #[] := fun he => by
+      rw [he] at hx
+      exact absurd hx (Array.not_mem_empty _)
+    simpa [State.quitNames] using hne'
+  unfold State.quitDialog
+  simp only [hnames, hio, Bool.false_eq_true, ↓reduceIte]
+  unfold Dialog.withListLead
+  split <;> simp [State.quitNames]
 
 /-- When every row of the quit question (`State.quitItems`) is the Scratchpad's input and there is
 one, the question's dialog is the input's (`State.inputOnlyDialog`: `[Quit] [Cancel]`). Together
@@ -295,7 +321,21 @@ names. -/
 theorem quitDialog_inputOnly (s : State) (unsaved : Bool)
     (hne : s.quitItems unsaved ≠ #[]) (h : ∀ x ∈ s.quitItems unsaved, x.1 = .input) :
     (s.quitDialog unsaved).buttons = #[("Quit", .discard), ("Cancel", .cancel)] := by
-  sorry
+  have hio : s.quitInputOnly unsaved = true := by
+    unfold State.quitInputOnly
+    dsimp only
+    have hne' : (s.quitItems unsaved).isEmpty = false := by
+      cases he : (s.quitItems unsaved).isEmpty
+      · rfl
+      · exact absurd (Array.isEmpty_iff.1 he) hne
+    rw [hne', Bool.not_false, Bool.true_and, Array.all_eq_true]
+    intro i hi
+    exact beq_iff_eq.2 (h _ (Array.getElem_mem hi))
+  have hnames : (s.quitNames unsaved).isEmpty = false := by
+    simpa [State.quitNames] using hne
+  unfold State.quitDialog
+  simp only [hnames, hio, Bool.false_eq_true, ↓reduceIte]
+  rfl
 
 /-- When the quit command asks (`State.quitAsks` of the state with its two quit flags reset, `s₁`),
 the record it keeps (`quitNamed`) and the dialog it opens are made from one list: the record is
@@ -308,7 +348,10 @@ theorem quitCommand_record_dialog (s : State)
     let u := !(s.backupsOn && !s.configSaved.askToSaveOnQuit.getD false)
     s.quitCommand.1.quitNamed = s₁.quitNamedNow u ∧
       s.quitCommand.1.dialog? = some (s₁.quitDialog u) := by
-  sorry
+  intro s₁ u
+  unfold State.quitCommand
+  simp only [h, ↓reduceIte]
+  exact ⟨rfl, rfl⟩
 
 /-! ## The entries of a quit's check -/
 
@@ -355,7 +398,8 @@ theorem composingEntries_current (st : State) (es : Array Entry) (e : Entry)
 
 /-! ## Examples
 
-The hypotheses can be met: each is evaluated on values that IDEiL makes. -/
+The hypotheses can be met: each is evaluated on values written by hand in the forms that the shell
+makes. -/
 
 /-- Two unsaved tabs: `a.lean` with a current copy, `b.lean` named by the dialog. -/
 private def sampleEntries : Array Entry :=
@@ -389,5 +433,25 @@ private def composing : State := { (default : State) with composition := { text 
 -- `composingEntries_current`: an entry of the check whose copy is current, from the entries given.
 #guard (composingEntries composing sampleEntries).any fun e =>
   e.copy == .current && sampleEntries.contains e
+
+/-- An unsaved file named as the Scratchpad's input, alone and with the input. -/
+private def namedAsInput (input : String) : State :=
+  { (default : State) with
+    docs := #[{ doc := { path := s!"/w/{State.scratchInputName}", dirty := true } }], active := 0,
+    scratch := { input } }
+
+-- `quitDialog_of_tab`: a row is a tab (the file named as the input), and the dialog has Save All.
+#guard ((namedAsInput "").quitItems).any (fun x => x.1 != Item.input) &&
+  ((namedAsInput "").quitDialog).buttons.any (·.1 == "Save All")
+
+-- `quitDialog_inputOnly`: the input alone (no unsaved tab, copies off) is the input's dialog.
+/-- The Scratchpad's input alone, unsaved, with copies off. -/
+private def inputAlone : State := { (default : State) with scratch := { input := "#eval 1" } }
+
+#guard inputAlone.quitItems.all (fun x => x.1 == Item.input) &&
+  inputAlone.quitDialog.buttons.map (·.1) == #["Quit", "Cancel"]
+
+-- `quitCommand_record_dialog`: the quit command asks for the file named as the input.
+#guard ({ namedAsInput "" with quitUncopiedAsked := false, quitRemoveTold := false } : State).quitAsks
 
 end IdeilProofs.UI.QuitRule
