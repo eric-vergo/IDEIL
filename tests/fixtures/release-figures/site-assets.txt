@@ -1,0 +1,21 @@
+# The record of the style sheets, the scripts and the loads of the demonstration site beside it and
+# of the chapter that scripts/proved-pages.py writes, in the form of scripts/site-assets.txt
+# (tests/build/release_figures.sh puts it beside its copy of scripts/release-data.py).
+70d475c5d04371c07cebd4978ad72e5936fd15b772fc1875286dd461716db0b2  file book.css
+cab46ac70d35b2c5ffd7eb0fa33d208a54494e9c7617f7ec2473c821d276d98c  file fonts/demo.woff2
+a6ba0f9ea8d85815ce537e0c2ec99b4d90fddc831e0c229278a317a0d059feb5  file site.js
+0c89bb5894ba64a0d87b9a852cfcbe87824523d068979426602e7b9addc56f4d  script
+f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  style
+fcc92fa12a30937c9a12be53208dda949d987320ee5841f399a4be0d047ed78c  style
+3589ac0a44aac72c9913121e4120a1fb512584e60bd9b44b3843ff56d6aa7cba  data-script
+5235033da961b610fc0a78c43220b46696ea1b45e6ab4b1ffe1782363665b349  data-script
+d1812e6d29f9ab056ce2d62b30da1981291a1f515df1be49b1d643dcce1c5568  data-script
+22fd6f422362416b201dd9b322786193420c3f704ea00b9e0a0c82b1244039fd  page *
+a67a812ce38606c63f1b21d5d07cdb0a37d9d443067dbb77e949ca5bd6b8967d  page find/index.html
+eb3c23884f40d8e6d380467cb0628b16d938db28f8c4c39eefbe4eefcf910ba5  page Proved-Properties/*
+tag <div class="toc-backdrop" onclick="toc()">
+tag <meta charset="utf-8"/>
+tag <meta charset="utf-8">
+tag <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+tag <meta name="viewport" content="width=device-width, initial-scale=1">
+tag <noscript><p>This page needs a script.</p></noscript>

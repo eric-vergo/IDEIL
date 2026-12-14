@@ -14,7 +14,9 @@ for the form of the newer audit's first line; Lean 4.36.0; macOS on an M2 Ultra.
 **Built** (and run by the gates, not by a release):
 
 - `scripts/release-data.py figures`: the comparison of an audit's output with the records, the manifest and
-  the pages ("The comparison" below).
+  the pages ("The comparison" below), and of every style sheet, script, inline block, font and load of
+  the site with the record `scripts/site-assets.txt` of the trusted base
+  (`docs/design/release-site-assets.md`).
 - `scripts/release-data.py audit-libs`: the folders of compiled files that the audit reads, put together
   from a sealed build and from the take of phase A's copies ("The folders" below).
 - Their plants: `release-data.py selftest` (`figures_selftest`) and `tests/build/release_figures.sh` on the
@@ -190,24 +192,50 @@ text names one of these classes (a chapter that describes the renderer), a capti
 than those above, and a figure block of another form of the renderer (an animation, an explorer) fail the
 comparison; the manual has none of them, and a form that the manual comes to use is added here.
 
-**The limit that remains.** The comparison reads markup. It does not evaluate the style sheets and the
-scripts of the site, and phase A writes those too. So a hostile phase A can still change what a reader
-sees: a style sheet can hide a name, show other text or give any element the look of a label; a script can
-build or change elements when the page is opened; a page can draw a label without the renderer's class
-names (plain text, its own classes, a picture of text); a page can load a document from a `data:` address
-or from a compressed or encoded file. None of these is found. What the comparison holds is this: every
-place where a page uses the renderer's own markup for a label, in any file of the site, says what the
-audit gives. `tests/build/release_figures.sh` has the case that passes (a label drawn without the class
-names, with a style sheet that hides a name), so the limit is stated by a test and not only here; and the
-third line of a pass says it in every log.
+**The style sheets and the scripts.** What a reader sees of that markup is decided by the style sheets
+and the scripts that a page loads, and phase A writes those too. The comparison does not evaluate them;
+it requires that they are the bytes of a record of the trusted base, `scripts/site-assets.txt`, and that
+a page has no other way to get a style or a script (`docs/design/release-site-assets.md` has the rules,
+the alternatives and the attacks):
+
+- every file of the site is a page, a file with the record's SHA-256 (a style sheet, a script, a font), a
+  data file of the scripts in its form (the search index, the cross-references, the hovers' texts, the
+  manifest of figures), or a picture or a text by its suffix; a file of another kind fails;
+- every page is read as a sequence of plain tags with the elements and attributes of a fixed list; every
+  inline script and style is a block of the record; a tag with an event handler, a `<meta>` and a
+  `<link>` that is no style sheet's is a tag of the record; there is one `<base>`, of the page's depth;
+  the addresses of scripts, style sheets and pictures are files of the site; a link has no scheme but
+  `https`, `http` and `ideil`, and without a scheme it stays in the site; `noscript` is the whole
+  recorded element, in the body; the order of a page's loads is a line of the record for the page's path;
+- every address in the data that a recorded script goes to or links (the cross-references, the search
+  index) has the form of a path of the site and names a page of the site.
+
+So none of these passes: a style sheet that hides a name; a new rule that gives another element the look
+of a label; a script that builds or changes elements when the page is opened, in a file or in the page; a
+`style` attribute; an inline handler; a frame, an object or an SVG in the page; content from a `data:`
+address; a file of an unknown kind (a compressed or encoded document among them).
+
+**The limit that remains.** The comparison holds this: every place where a page uses the renderer's own
+markup for a label, in any file of the site, says what the audit gives; and the rules that give that
+markup its look are the record's, with no rule added. It does not find: a fault of a recorded script that
+turns allowed markup or data into something else; a label that a page says in plain words, in a picture
+or with other classes of the recorded style sheets, and one that a text file of the site says; a whole
+block that a page hides or covers with the record's own classes; a browser that does not read a page as
+the HTML standard says; a page outside the site that a link leads to
+(`docs/design/release-site-assets.md`, "The limit that remains", has each with its reason).
+`tests/build/release_figures.sh` has the case that passes (a label in plain words), so the limit is
+stated by a test and not only here; and the third line of a pass says it in every log.
 
 **Time and memory.** Every file is read once, at most 32 MiB of it. Each form is tried only where its first
 text stands, the patterns have bounded parts and no repeated part inside a repeated part, the search for a
 block's opening tag starts after the block before it, the figures of the chapter are kept in a set, and of
-the chapter's text only the sentence is kept. At most 200 problems and 100,000 forms are kept. So the time
-grows with the size of the site and no faster; the self-test has pages that a reader without these
-properties does not finish (400,000 starts of an own page's element, a reference of 8,000,000 digits,
-400,000 figures in the chapter).
+the chapter's text only the sentence is kept. At most 200 problems and 100,000 forms are kept. The reading
+of a page as tags goes once from its start to its end and stops at the first `<` that starts no plain tag;
+a data file is read by the JSON reader of the standard library. So the time grows with the size of the
+site and no faster; the self-test has pages that a reader without these properties does not finish
+(400,000 starts of an own page's element, a reference of 8,000,000 digits, 400,000 figures in the
+chapter, 400,000 starts of a tag that is not whole, a tag of long values that does not end, data nested
+200,000 deep).
 
 **The exact words.** Every line starts with `figures: `. No line says "proved", "verified" or "checked" of
 a figure (`docs/proved/VOCABULARY.md`: a mark says what was looked at, by what, and nothing more); the
@@ -219,13 +247,14 @@ lines and from the forms found:
 
 ```
 figures: by the audit's lines: 25 figures: 7 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 18 illustrations, which have no theorem
-figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names
-figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; and what a page shows otherwise than by the renderer's markup (the style sheets and the scripts of the site, which phase A writes, and a label drawn without the renderer's class names). A crafted compiled file of phase A can make the audit print a false line
+figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script, inline block and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt <SHA-256>
+figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line
 ```
 
 The first line says whose statement it is (the audit's lines). The second gives no digest of
 `manual/figure-statements.txt`: only its theorem names are compared, and a digest beside the word would
-suggest that its hashes were.
+suggest that its hashes were. It gives the digest of `scripts/site-assets.txt`, every line of which is
+compared.
 
 Status 1, each problem on its own line (at most 40), then what failed: the number of figures, and apart
 from it the number of problems that name no figure (a chapter's sentence, a form that is not whole):
@@ -417,7 +446,7 @@ with the same case in `figures_selftest`); the others are plants of the build st
 | 9 | Stale records and stale results | a record that differs from the audit's lines stops the release | built: `figures-record-label`, `figures-record-missing`, `figures-record-extra`, `figures-record-twice`, `figures-record-empty`, `figures-record-none`, `figures-statements-theorem`, `figures-statements-missing`. Not built: the kept output's digest |
 | 10 | A manifest that names fewer modules, so figures are not audited | the manifest's entries then have no figure in the build: `not registered`, exit 1; a page that shows a figure without an `ok` line fails | built: `figures-fewer-modules`, `figures-page-unknown`, `figures-manifest-extra`, `figures-manifest-standing`, `figures-manifest-empty`, `figures-manifest-none` |
 | 11 | The manual built with another PILean than the audit | the two manifests must pin one revision | not built; `figures-other-layout` holds the part that an output shows |
-| 12 | A forged label on a page | a label of the renderer's markup that the audit does not give fails, in a figure block, on a figure's own page (its attributes and its visible section) and in the list of figures; each of these forms is required whole, and the renderer's classes and attributes of a label are refused in any other place of any file of the site. Not found: what a style sheet or a script of the site makes a reader see, and a label drawn without the renderer's class names ("The limit that remains") | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-unknown`, `figures-page-theorem`, `figures-page-tag-name`, `figures-page-label-words`, `figures-page-hidden-source`, `figures-page-comment-source`, `figures-page-hidden-name`, `figures-page-comment`, `figures-page-end-tag`, `figures-page-hidden`, `figures-page-style`, `figures-page-frame`, `figures-page-nested`, `figures-page-open-tag-in-comment`, `figures-page-srcdoc`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-capitals`, `figures-page-not-a-block`, `figures-page-note`, `figures-page-named-…`, `figures-file-…`, `figures-file-wide`, `figures-page-own`, `figures-page-own-visible`, `figures-page-own-both`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-own-moved`, `figures-list-label`, `figures-list-words`; the limit: the case "a label drawn without the renderer's class names, and a style sheet that hides a name, pass" |
+| 12 | A forged label on a page | a label of the renderer's markup that the audit does not give fails, in a figure block, on a figure's own page (its attributes and its visible section) and in the list of figures; each of these forms is required whole, and the renderer's classes and attributes of a label are refused in any other place of any file of the site; every style sheet, script, inline block and font is the record's, and a page has no other way to a style or a script (`docs/design/release-site-assets.md`, whose table has the attacks on the style sheets and the scripts with their plants `site-…`). Not found: a label in plain words or in a picture, and a fault of a recorded script ("The limit that remains") | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-unknown`, `figures-page-theorem`, `figures-page-tag-name`, `figures-page-label-words`, `figures-page-hidden-source`, `figures-page-comment-source`, `figures-page-hidden-name`, `figures-page-comment`, `figures-page-end-tag`, `figures-page-hidden`, `figures-page-style`, `figures-page-frame`, `figures-page-nested`, `figures-page-open-tag-in-comment`, `figures-page-srcdoc`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-capitals`, `figures-page-not-a-block`, `figures-page-note`, `figures-page-named-…`, `figures-file-…`, `figures-file-wide`, `figures-page-own`, `figures-page-own-visible`, `figures-page-own-both`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-own-moved`, `figures-list-label`, `figures-list-words`; the limit: the case "a label in plain words with a class of no rule passes" |
 | 13 | Text of the project that reads as a line of the audit | the audit quotes every such text; the comparison takes a tag only at the start of a line and a name only inside its quotation marks | built: `figures-quoted-name`, the case "a quoted field that holds the text of an ok line", `figures-unknown-line`, `figures-bytes-after`, `figures-ok-twice` |
 | 14 | A process of phase A that outlives it | the sandbox, the exit check, the final verification | exists (`rl_left_processes`) |
 
@@ -453,18 +482,21 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 222 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 375 cases on an honest
    output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
-   each rule of `figures` and `audit-libs`, each with its status and words; the limits with lowered values;
+   each rule of `figures`, `site-assets` and `audit-libs`, each with its status and words (the site has a
+   record of its own, which the self-test writes with `site-assets`); the limits with lowered values;
    the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool
    check of the script.
-2. `bash tests/build/release_figures.sh`: 141 cases through the command line as a release runs it, on the
+2. `bash tests/build/release_figures.sh`: 241 cases through the command line as a release runs it, on the
    tracked fixture: the pinned state, the one value, the honest fixture's three lines, each plant's status
-   and exact line, the stated limit of the page comparison, `audit-libs` on stand-in folders, the roots of
+   and exact line, the stated limit of the page comparison, the chapter that `scripts/proved-pages.py`
+   writes, the fixture's record as `site-assets` prints it, `audit-libs` on stand-in folders, the roots of
    the toolchain against `scripts/toolchain-pins.txt`. It runs in the gate's self-tests and in `qa.sh`'s
    `sealed-rules` stage.
-3. A mutation check of the two commands: 164 changes that each remove or weaken one rule; each makes a
-   case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
+3. A mutation check of the commands: 164 changes of the audit's reading, the label forms and `audit-libs`,
+   and 116 changes of the rules for the site's style sheets and scripts, that each remove or weaken one
+   rule; each makes a case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
 
 Not tested here, because the build step is not built: the audit program built in a sealed directory, a run
 of the audit by the release, the files of a sandboxed phase A mixed with a sealed build's (the one probe
@@ -482,7 +514,8 @@ At the pin, one machine (M2 Ultra) with other work running.
 | `figure-audit.sh folders` (the copies, APFS clones) | 23 s to 26 s |
 | `release-data.py take` of the copies (2,229,613,002 bytes in 2,508 entries) | 5.3 s |
 | `release-data.py audit-libs` on a sealed build and them | 8.4 s |
-| `release-data.py figures` on the manual's site (605 pages, 206 MB) | 2.6 s |
+| `release-data.py figures` on the manual's site (605 pages, 1,136 files, 166 MB), with the reading of every page as tags and of the scripts' data | 8.9 s |
+| `release-data.py site-assets` on that site | 5.2 s |
 
 ## When the PILean pin moves
 
@@ -495,16 +528,20 @@ At the pin, one machine (M2 Ultra) with other work running.
   of a figure's own page against the new adapter. Between the pin and `main` as read for this note, only
   the first line differs.
 - `manual/figure-audit.txt` and `manual/figure-statements.txt` are written again and read.
+- `scripts/site-assets.txt` is written again (`bash scripts/docs-build.sh --site-assets`) and read: the
+  adapter's style blocks are lines of it.
 - Then the build step: the sealed build's audit target, the second take, the step of phase C, the final
   verification, the documents that state what a release does with the figures.
 
 ## Known limits
 
 1. The condition of the claim: a crafted compiled file of phase A can make the audit print a false line.
-2. The pages are compared as markup, in the renderer's exact forms. What a style sheet or a script of the
-   site makes a reader see is not looked at, and phase A writes both; a label drawn without the renderer's
-   class names is not found ("The limit that remains").
-3. The pictures and the printed statements are not compared with anything.
+2. The pages are compared as markup, in the renderer's exact forms, and their style sheets and scripts as
+   the bytes of a record. Not found: a fault of a recorded script on allowed markup and data; a label in
+   plain words, in a picture, in a text file or with other classes of the recorded sheets; a block hidden
+   or covered with the record's own classes; a browser that reads a page otherwise than the standard says
+   (`docs/design/release-site-assets.md`, "The limit that remains").
+3. The pictures, the text files and the printed statements are not compared with anything.
 4. PILean's rules of classification are code that is read, not shown by a theorem; a release takes them as
    given.
 5. The publisher chooses the PILean revision, so the run is a self-check in PILean's sense.
@@ -519,6 +556,8 @@ At the pin, one machine (M2 Ultra) with other work running.
    manual's link to a source place. The manual has figures with the labels `linked` and none only, so the
    forms of a `partial` or `conditional` figure, of a figure with several theorems, and of an animated
    figure were read in the renderer's source or not at all, and were not run against a real page; a form
-   that does not match fails the comparison.
+   that does not match fails the comparison. The same holds for the elements and the attributes of a
+   page: a page with an element or an attribute that the manual does not use today fails, and the list in
+   `release-data.py` (`ELEMENTS`) gets it with a change of the trusted base.
 10. A module of phase A under a root of the sealed build that the sealed build did not compile is read from
     phase A. `audit-libs` names each one; nothing compares a figure's dependencies with that list.

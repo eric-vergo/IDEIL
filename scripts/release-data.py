@@ -20,6 +20,7 @@ the repository, the bundle's description and the signature policy (docs/design/p
     release-data.py audit-libs SEALED TAKEN TAKEN-MANIFEST DEST DEST-MANIFEST
     release-data.py figures AUDIT-OUT --exit N --stderr FILE --identity ID --record FILE
                             --statements FILE --site DIR
+    release-data.py site-assets SITE...
     release-data.py selftest
 
 Every value that comes from the repository or from phase A is hostile bytes here: a name, a file's
@@ -86,14 +87,23 @@ position or a path join without a containment check.
   that read phase A's files: it is read by the audit's own grammar, and a line that is not of the
   grammar fails. The pages are hostile too: the three forms in which PILean's renderer shows a
   label are each required whole, and the renderer's classes and attributes of a label are refused
-  in any other place of any file. The style sheets and the scripts of the site are not read, so
-  what they make a reader see is not looked at; a pass says so. Exit status 0: the audit ran and
-  every figure has the audit's label in the record, in the manifest and in those forms; the
-  lines say what was compared and what was not looked at. 1: a figure failed, or a page or a
+  in any other place of any file. The style sheets and the scripts of the site decide what a
+  reader sees of a page, and phase A writes them: they are not evaluated; each must be the bytes
+  of the record `site-assets.txt` beside this script (a file of the trusted base, never an
+  argument), and a page has no other way to a style or a script (`markup_fault`,
+  `site_file_fault`; docs/design/release-site-assets.md). Exit status 0: the audit ran and
+  every figure has the audit's label in the record, in the manifest and in those forms, and the
+  site's style sheets and scripts are the record's; the lines say what was compared and what was
+  not looked at. 1: a figure failed, or a page or a
   record has a problem. 3: the audit did not run to a result that the release takes, or the
   result could not be compared. While `AUDIT_LAYOUT` is None (the audit of the pinned PILean
   names no layout of figure records, and such an audit establishes nothing) the status is always
   3: no output is an audit's result.
+* `site-assets` prints the record of the style sheets, the scripts and the loads of the sites
+  SITE... (the manual's site; the folder of the chapter that the release writes), in the form of
+  `site-assets.txt`: the lines that scripts/docs-build.sh compares with the tracked record and
+  writes there after a pin moved (`site_assets`). Exit status 1, with each reason, when a site has
+  something that no record covers. It says nothing of a figure and is run by no release.
 * `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
   Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
   an absolute path or not on the trusted base's tool list (its `#tool <path>` lines), and on every
@@ -2646,7 +2656,570 @@ def manifest_figures(data, what):
     return out
 
 
-def page_figures(site):
+# The style sheets, the scripts and the loads of the site (docs/design/release-site-assets.md).
+# Phase A writes them, and they decide what a reader sees of a page's markup. The record
+# ASSETS_NAME, a file of the trusted base beside this script, lists by SHA-256 every file of the
+# site that is not a page, a data form, a picture or a text (`file`), every inline block (`script`,
+# `style`), the fixed text around the JSON value of a data script (`data-script`), the order of a
+# page's loads with the pages that may have it (`page`: `*` for every page, a page's path, or
+# `<folder>/*`), and word for word every tag that a page may hold beyond the lists below (`tag`: a
+# `<meta>`, a `<link>` that is no style sheet's, a tag with an event handler, and a whole `noscript`
+# element).
+# A page is read as a sequence of plain tags (TAG, TAG_ATTR): small letters, one blank before an
+# attribute, a value in double quotation marks. ELEMENTS gives each element of a page its
+# attributes; PAGE_ONLY are the elements that a string of the hovers' data may not hold. Every
+# pattern has bounded parts and no repeated part inside a repeated part, and the reading of a
+# page stops at its first fault, so the time grows with the size of the site and no faster.
+ASSETS_NAME = "site-assets.txt"
+ASSETS_WHAT = "the record scripts/site-assets.txt"
+MAX_VALUE, MAX_TAG_RECORD = 8000, 2000
+ASSET_LINE = re.compile(r"([0-9a-f]{64})  (?:(file|page) ([A-Za-z0-9._@,/-]{1,1024}|\*|[A-Za-z0-9._@,-]{1,200}/\*)"
+                        r"|(script|style|data-script))\Z|(tag) (<[\x20-\x7e]{1,2000}>)\Z")
+TAG = re.compile(r'<(/?)([a-z][a-z0-9]{0,15})((?: [a-z][a-z0-9-]{0,40}(?:="[^"]{0,8000}")?){0,40}) ?(/?)>')
+TAG_ATTR = re.compile(r' ([a-z][a-z0-9-]{0,40})(?:="([^"]{0,8000})")?')
+ELEMENTS = {name: frozenset(attrs.split()) for name, attrs in (
+    ("a", "class data-bytes data-sha256 download href id rel title"), ("base", "href"), ("body", ""),
+    ("button", "aria-checked data-theme-choice role title type"), ("code", "class data-lean-context title"),
+    ("dd", "class"), ("details", "class"),
+    ("div", "aria-hidden aria-label aria-labelledby class data-inherited-from data-pilean-page data-pilean-standing "
+            "data-pilean-theorems data-search-host data-verso-theme-toggle hidden id role"),
+    ("dl", "class"), ("dt", ""), ("em", ""), ("figcaption", "class id"), ("figure", "class data-lean-decl id"),
+    ("footer", "class"), ("h1", "id"), ("h2", "class id"), ("h3", "class id"), ("head", ""), ("header", ""),
+    ("html", "lang"), ("img", "alt class decoding height loading src title width"),
+    ("input", "checked class data-parent-idx id type"), ("kbd", "class"), ("label", "class for id"), ("li", "class"),
+    ("link", "href rel"), ("main", ""), ("meta", ""), ("nav", "class id"), ("noscript", ""), ("ol", "class start"),
+    ("p", "class id"), ("pre", "class"), ("script", "defer src type"),
+    ("section", "class data-inherited-from data-lean-decl id"),
+    ("span", "aria-hidden class data-binding data-line data-path data-verdict data-verso-hover id"), ("strong", ""),
+    ("style", ""), ("summary", ""), ("table", "class"), ("td", "class"), ("th", ""), ("thead", ""), ("title", ""),
+    ("tr", "class"), ("ul", "class id"))}
+ELEMENTS.update({name: frozenset(("class", "id")) for name in
+                 "abbr b blockquote br caption cite del dfn h4 h5 h6 hr i ins mark q s samp small sub sup tbody tfoot u var "
+                 "wbr".split()})
+PAGE_ONLY = frozenset("html head body title base meta link script style noscript".split())
+END_SCRIPT, END_STYLE, END_NOSCRIPT = (re.compile(x, re.I) for x in ("</script", "</style", "</noscript"))
+SOURCE_META = re.compile(r'<meta name="ideil-source-url" content="https://github\.com/[A-Za-z0-9-]{1,39}/'
+                         r'[A-Za-z0-9._-]{1,100}/blob/(?:main|[0-9a-f]{40})"/>\Z')
+SITE_PATH = re.compile(r"[A-Za-z0-9._@,-]{1,200}(?:/[A-Za-z0-9._@,-]{1,200}){0,32}\Z")
+SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*\Z")
+SITE_ADDRESS = re.compile(r"/((?:[A-Za-z0-9._@,-]{1,200}/){0,32})(?:#([A-Za-z0-9_.:-]{0,300}))?\Z")
+ITEM_ID = re.compile(r"[A-Za-z0-9_.:-]{1,300}\Z")
+SCHEMES = frozenset(("https", "http", "ideil"))
+# The data forms. A data script is one of DATA_HEADS (a file) or XREF_HEAD (in a page), one JSON
+# value, and a text after it; the record has the digest of the two texts, with the number of the
+# index's part and the index's version left out (BUCKET_PART, VERSION_PART).
+DATA_SCRIPT = re.compile(r"-verso-search/searchIndex(?:_[0-9]{1,6}\.[0-9a-f]{16})?\.js\Z")
+DATA_HEADS = re.compile(r"const __verso_searchIndexData = |window\.docContents\[[0-9]{1,6}\]\.resolve\(")
+XREF_HEAD = re.compile(r"window\.xref = ")
+BUCKET_PART = re.compile(r"docContents\[[0-9]{1,6}\]")
+VERSION_PART = re.compile(r'searchIndexVersion = "[0-9a-f]{16}"')
+DOCS_DATA, XREF_DATA, FIGURE_MANIFEST = "-verso-docs.json", "xref.json", "-verso-data/pilean-figures/manifest.json"
+# The files that are pictures or texts by their suffix, with the first bytes that a picture has;
+# and the elements and the attributes of an SVG file as PILean writes it.
+INERT = {".png": b"\x89PNG\r\n\x1a\n", ".pdf": b"%PDF-", ".txt": b"", ".md": b""}
+SVG_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<svg '
+SVG_TAG = re.compile(r'<(/?)([a-z][a-z:]{0,20})((?: [A-Za-z][A-Za-z:-]{0,30}="[^"<]{0,100000}"){0,40}) ?/?>')
+SVG_ATTR = re.compile(r' ([A-Za-z][A-Za-z:-]{0,30})=')
+SVG_ELEMENTS = frozenset(("svg", "g", "path", "text", "title", "desc", "metadata", "pilean:source"))
+SVG_ATTRS = frozenset("xmlns version width height viewBox xmlns:pilean fill fill-opacity d stroke stroke-width "
+                      "stroke-linejoin stroke-linecap stroke-dasharray x y font-size text-anchor font-family font-weight "
+                      "module decl file line column fingerprint record checker standing theorems".split())
+
+
+def json_object(pairs):
+    """An object's pairs as a dict. ValueError on a key twice (a reader that keeps the first value
+    and one that keeps the last would read two objects) and on the key `__proto__` (in a script's
+    text it is not a key)."""
+    d = dict(pairs)
+    if len(d) != len(pairs) or "__proto__" in d:
+        raise ValueError("a key twice")
+    return d
+
+
+def json_constant(word):
+    """ValueError: `NaN` and `Infinity` are no JSON."""
+    raise ValueError(word)
+
+
+JSON_DECODER = json.JSONDecoder(object_pairs_hook=json_object, parse_constant=json_constant)
+
+
+def asset_record(data):
+    """The record ASSETS_NAME (bytes data) as a dict: `file` {path: SHA-256}, `page` {SHA-256: the
+    set of its patterns}, and the sets `script`, `style`, `data-script` (SHA-256 each) and `tag`
+    (the tags' texts). Each line that is not a comment is `<SHA-256>  file <path>`, `<SHA-256>
+    page <pattern>` (`*`, a path, or `<folder>/*`), `<SHA-256>  script`, `... style`,
+    `... data-script` or `tag <a tag in printable ASCII>`, and no line stands twice. NotCompared
+    otherwise, or when it lists no file or no page."""
+    rec = {"file": {}, "script": set(), "style": set(), "data-script": set(), "page": {}, "tag": set()}
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError:
+        raise NotCompared(f"{ASSETS_WHAT} is not ASCII") from None
+    for no, line in enumerate(text.split("\n"), 1):
+        if not line or line.startswith("#"):
+            continue
+        m = ASSET_LINE.match(line)
+        kind = m and (m.group(2) or m.group(4) or m.group(5))
+        key = m and (m.group(3) if kind == "file" else m.group(6) if kind == "tag" else m.group(1))
+        if not m or (key in rec[kind] if kind != "page" else m.group(3) in rec["page"].get(key, ())) \
+                or (kind == "file" and ("*" in key or key.endswith("/"))):
+            raise NotCompared(f"{ASSETS_WHAT}: line {no} is not a line of the record, or stands twice")
+        if kind == "file":
+            rec["file"][key] = m.group(1)
+        elif kind == "page":
+            rec["page"].setdefault(key, set()).add(m.group(3))
+        else:
+            rec[kind].add(key)
+    if not rec["file"] or not rec["page"]:
+        raise NotCompared(f"{ASSETS_WHAT} lists no file or no page")
+    return rec
+
+
+def page_pattern(paths):
+    """The pattern of a record's line `page` for an order that the pages paths have: the path of
+    one page; `<folder>/*` when all are under one top folder; else `*`."""
+    tops = {p.split("/")[0] if "/" in p else "" for p in paths}
+    return next(iter(paths)) if len(paths) == 1 else next(iter(tops)) + "/*" if len(tops) == 1 and "" not in tops else "*"
+
+
+def page_allowed(patterns, path):
+    """Whether the page path may have an order with the patterns of its record lines."""
+    return any(p == "*" or p == path or (p.endswith("/*") and path.startswith(p[:-1])) for p in patterns)
+
+
+def record_lines_of(rec):
+    """The lines of the record for rec, as `site_assets` learns it (`page`: {SHA-256: the paths of
+    the pages with that order}): the files by their paths, the blocks by their digests, each order
+    with the pattern of its pages (`page_pattern`), the tags by their texts."""
+    return [f"{d}  file {p}" for p, d in sorted(rec["file"].items())] \
+        + [f"{d}  {kind}" for kind in ("script", "style", "data-script") for d in sorted(rec[kind])] \
+        + [f"{d}  page {page_pattern(paths)}" for d, paths in sorted(rec["page"].items())] \
+        + [f"tag {t}" for t in sorted(rec["tag"])]
+
+
+def sha256_text(text):
+    """The SHA-256 of text as UTF-8 (surrogates as they were read)."""
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def accepts(rec, learn, kind, key):
+    """Whether the record rec has key under kind; when learn, key is put there."""
+    if learn:
+        rec[kind].add(key)
+    return key in rec[kind]
+
+
+def site_address(value, folder, based):
+    """The path in the site of the relative address value of a page in folder (based: after the
+    page's `<base>`, so from the site's root): None unless value is a path of plain names without
+    `.` and `..` (no scheme, no `//`, no query, no character reference)."""
+    if value is None or len(value) > 1024 or not SITE_PATH.match(value) or any(p in (".", "..") for p in value.split("/")):
+        return None
+    return value if based or folder == "." else folder + "/" + value
+
+
+def href_fault(value, folder, based):
+    """Why the address value of a link of a page in folder (based: after the page's `<base>`, so
+    from the site's root) is refused (None when it is accepted): after its character references
+    are read and tabs and line ends are taken out, as a browser does, it has one of SCHEMES, or it
+    has no scheme, does not start with `/` or `\\` (the server's root, another host) and its `..`
+    parts (also written `%2e`) do not lead above the site's root."""
+    plain = references_read(value)
+    if plain is None:
+        return "an address with character references that the comparison does not read"
+    plain = plain.replace("\t", "").replace("\n", "").replace("\r", "").lstrip("".join(map(chr, range(33))))
+    colon = plain.find(":")
+    if colon > 0 and SCHEME.match(plain, 0, colon) and plain[:colon].lower() not in SCHEMES:
+        return "an address of the scheme " + ascii(plain[:colon][:20].lower())
+    if colon > 0 and SCHEME.match(plain, 0, colon):
+        return None
+    if plain[:1] in ("/", "\\"):
+        return "an address from the server's root or of another host: " + ascii(plain[:40])
+    depth = 0 if based or folder == "." else folder.count("/") + 1
+    parts = re.split(r"[?#]", plain, 1)[0].lower().replace("%2e", ".").replace("\\", "/").split("/")
+    for part in parts[:-1] + ([parts[-1]] if parts[-1] == ".." else []):
+        depth += -1 if part == ".." else 0 if part in ("", ".") else 1
+        if depth < 0:
+            return "an address that leads above the site's root: " + ascii(plain[:40])
+    return None
+
+
+def data_script(text, heads):
+    """A data script's text as (the digest of its fixed text, its JSON value, the text of that
+    value), or None when text is not one of heads and one JSON value (no key twice in an object, no
+    constant that is not JSON, no deeper than the reader goes). The fixed text is the head and the
+    text after the value, with the number of the index's part and the index's version left out."""
+    m = heads.match(text)
+    if not m:
+        return None
+    try:
+        value, end = JSON_DECODER.raw_decode(text, m.end())
+    except (ValueError, RecursionError):
+        return None
+    fixed = BUCKET_PART.sub("docContents[#]", m.group(0)) + "\0" \
+        + VERSION_PART.sub('searchIndexVersion = "#"', text[end:])
+    return sha256_text(fixed), value, text[m.end():end]
+
+
+def address_page(value, fragment):
+    """The site path of the page that the address value of the scripts' data names, or None when
+    value is not of SITE_ADDRESS's form (`/`, plain names each with `/` after it, and, exactly when
+    fragment, `#` and plain characters), or has a name `.` or `..`. So it has no scheme, no `//`,
+    no `\\`, no blank and no control character."""
+    m = SITE_ADDRESS.match(value) if isinstance(value, str) else None
+    if not m or (m.group(2) is not None) is not fragment or any(p in (".", "..") for p in m.group(1).split("/")):
+        return None
+    return m.group(1) + "index.html"
+
+
+def xref_fault(value, where, wanted):
+    """Why the cross-references value (of the file or the page where) are refused (None when they
+    are accepted): an object of domains, each an object with exactly `title` and `description` (a
+    string or null) and `contents`, an object of lists of items; an item is an object with exactly
+    `address` (`address_page`, no fragment), `id` (ITEM_ID) and `data`. The page of each address
+    goes into wanted ({site path: where}); the site must have it (`site_loads_problems`)."""
+    form = "not the cross-references' form (domains, each with a title, a description and contents of items)"
+    if not isinstance(value, dict):
+        return form
+    for domain in value.values():
+        if not isinstance(domain, dict) or set(domain) != {"title", "description", "contents"} \
+                or not isinstance(domain["contents"], dict) \
+                or not all(domain[k] is None or isinstance(domain[k], str) for k in ("title", "description")):
+            return form
+        for items in domain["contents"].values():
+            if not isinstance(items, list):
+                return form
+            for item in items:
+                if not isinstance(item, dict) or set(item) != {"address", "id", "data"} \
+                        or not isinstance(item["id"], str) or not ITEM_ID.match(item["id"]):
+                    return form + ", or an id that is not plain: " + ascii(str(item)[:60])
+                page = address_page(item["address"], False)
+                if page is None:
+                    return "the address " + ascii(str(item["address"])[:60]) + ", which is not a path of the site (/name/.../)"
+                wanted.setdefault(page, where)
+    return None
+
+
+def index_fault(value, first, where, wanted):
+    """Why the search index's value is refused (None when it is accepted). The first file
+    (first): an object whose `documentStore` has the objects `docInfo` and `docs`, each key a
+    document's address (`address_page` with a fragment), and whose `index` is an object in which
+    every key of an object under a key `docs` is a key of `docInfo` (the documents that a search
+    gives). A part: an object of documents, each key a document's address and each value an object
+    whose `id` is that key. The page of each address goes into wanted."""
+    form = "not the search index's form"
+    if not isinstance(value, dict):
+        return form
+    if not first:
+        for key, doc in value.items():
+            page = address_page(key, True)
+            if page is None or not isinstance(doc, dict) or doc.get("id") != key:
+                return "a document whose address " + ascii(key[:60]) + " is not a path of the site with a fragment, or not its id"
+            wanted.setdefault(page, where)
+        return None
+    store, index = value.get("documentStore"), value.get("index")
+    if not isinstance(store, dict) or not isinstance(index, dict) \
+            or not all(isinstance(store.get(k), dict) for k in ("docInfo", "docs")):
+        return form
+    for key in list(store["docInfo"]) + list(store["docs"]):
+        page = address_page(key, True)
+        if page is None:
+            return "a document whose address " + ascii(key[:60]) + " is not a path of the site with a fragment"
+        wanted.setdefault(page, where)
+    known, todo = store["docInfo"], [index]
+    while todo:
+        for key, child in todo.pop().items():
+            if key == "docs":
+                if not isinstance(child, dict) or not all(k in known for k in child):
+                    return "a document of the index that the index's store does not have"
+            elif isinstance(child, dict):
+                todo.append(child)
+    return None
+
+
+def data_claims(value):
+    """Whether a string of the JSON value value, as a script reads it (its escapes read), holds a
+    class or an attribute of a figure's label (`claim_tokens`)."""
+    return any(claim_tokens(json.dumps(value, ensure_ascii=False)))
+
+
+def markup_fault(text, folder, rec, learn, loads):
+    """Why the markup text is refused (None when it is accepted). loads is a dict for a page of the
+    site in folder (it gets `refs`, the site paths of the files that the page loads) and None for a
+    string of the hovers' data, which may hold no element of PAGE_ONLY and no tag of the record.
+    A page starts with `<!DOCTYPE html>`. Every other `<` starts a tag of TAG's form, or (in a
+    page) one of PAGE_COMMENTS. An end tag has its name only. A start tag is a tag of the record
+    (`tag`: only a `meta`, a `link`, or a tag whose attributes outside ELEMENTS are event
+    handlers), the manual's SOURCE_META, or has an element of ELEMENTS with attributes of its
+    list (a `meta` has none), none twice, and no value with `</`. And:
+    - `script` with `src`: `defer="defer"` and `type="module"` at most, no text, a site address;
+      without: no attribute, no `<!--`, its text to the first `</script` a `script` of the record,
+      or XREF_HEAD's data form whose value has no `<` and no label's class (`data_claims`) and
+      whose fixed text is a `data-script` of the record;
+    - `style`: no attribute, its text to the first `</style` a `style` of the record;
+    - `link`: `rel="stylesheet"` and a site address;
+    - `base`: one in a page, `./` and one `../` for each folder of the page's path;
+    - `a`: an address that `href_fault` accepts; `img`: a site address;
+    - `noscript` (a browser with scripts reads its content as text): only after the `body` tag,
+      and the whole element to its end tag is a `tag` of the record, with no element of PAGE_ONLY
+      (no base, no load) in it;
+    - `input`: `type="checkbox"`; `button`: `type="button"`;
+    - `title`: text only.
+    The order of a page's base, recorded tags, style sheets, scripts and blocks is a `page` of the
+    record whose pattern allows the page's path (loads["path"]); the data scripts of a page count
+    for its order, and their places among the other loads do not (the manual's build puts a
+    page's inline scripts in an order that follows their texts, and the data's text changes). The cross-references of
+    XREF_HEAD's form are held to `xref_fault`; loads gets `wanted`, the pages that they name. With learn, what the record lacks is put into it and not refused."""
+    page = loads is not None
+    items, data, refs, based, bases, in_body, wanted = [], [], set(), False, 0, False, {}
+    at = text.find("<")
+    if page:
+        if not text.startswith("<!DOCTYPE html>"):
+            return "no <!DOCTYPE html> at its start"
+        at = text.find("<", 1)
+    while at >= 0:
+        m = TAG.match(text, at)
+        if not m:
+            mark = next((c for c in PAGE_COMMENTS if page and text.startswith(c, at)), None)
+            if mark is None:
+                return "markup that is not a plain tag: " + ascii(text[at:at + 40])
+            at = text.find("<", at + len(mark))
+            continue
+        end, name, attrs, tag = m.end(), m.group(2), m.group(3), m.group(0)
+        allowed = ELEMENTS.get(name)
+        if allowed is None or not (page or name not in PAGE_ONLY):
+            return f"the element {name}"
+        if m.group(1):
+            if attrs or m.group(4):
+                return "an end tag with more than its name: " + ascii(tag[:40])
+            at = text.find("<", end)
+            continue
+        pairs = TAG_ATTR.findall(attrs) if attrs else []
+        names = [k for k, _ in pairs]
+        if len(set(names)) != len(names):
+            return "an attribute twice in a tag: " + ascii(tag[:40])
+        if "</" in attrs:
+            return "an attribute value that holds an end tag: " + ascii(tag[:40])
+        values = dict(pairs)
+        sheet = name == "link" and names == ["rel", "href"] and values["rel"] == "stylesheet"
+        if name == "meta" and SOURCE_META.match(tag):
+            items.append("source-url")
+        elif (name == "link" and not sheet) or not allowed.issuperset(names):
+            other = [k for k in names if k not in allowed and not k.startswith("on")]
+            if not page or (other and name not in ("meta", "link")) or name in ("script", "style", "base") \
+                    or len(tag) > MAX_TAG_RECORD or not tag.isascii() or not tag.isprintable() \
+                    or not accepts(rec, learn, "tag", tag):
+                return f"the tag {ascii(tag[:60])}, which is not of the element's list and no tag of the record"
+            items.append(tag)
+        elif name == "link":
+            path = site_address(values["href"], folder, based)
+            if path is None:
+                return "a style sheet that is not a file of the site: " + ascii(tag[:60])
+            refs.add(path)
+            items.append(tag)
+        elif name in ("script", "style"):
+            close = (END_SCRIPT if name == "script" else END_STYLE).search(text, end)
+            if not close or not text.startswith(f"</{name}>", close.start()):
+                return f"a {name} without its end tag </{name}>"
+            body = text[end:close.start()]
+            end = close.start() + len(name) + 3
+            if "src" in values:
+                path = site_address(values["src"], folder, based)
+                if path is None or body or values.get("defer", "defer") != "defer" or values.get("type", "module") != "module":
+                    return "a script that is not a file of the site with the forms of its attributes: " + ascii(tag[:60])
+                refs.add(path)
+                items.append(tag)
+            elif pairs or "<!--" in body:
+                return f"an inline {name} with an attribute, or with <!-- in its text"
+            elif name == "script" and XREF_HEAD.match(body):
+                form = data_script(body, XREF_HEAD)
+                if not form or "<" in form[2] or data_claims(form[1]) or not accepts(rec, learn, "data-script", form[0]):
+                    return "a script of the cross-references' form that is not one JSON value and the record's text"
+                fault = xref_fault(form[1], loads["path"], wanted)
+                if fault:
+                    return "the cross-references: " + fault
+                data.append("data-script " + form[0])
+            else:
+                digest = sha256_text(body)
+                if not accepts(rec, learn, name, digest):
+                    return f"an inline {name} that is no block of the record (SHA-256 {digest})"
+                items.append(f"{name} {digest}")
+        elif name == "title":
+            if not text.startswith("</title>", text.find("<", end)):
+                return "a title with markup in it"
+        elif name == "noscript":
+            close = END_NOSCRIPT.search(text, end)
+            whole = text[at:close.start() + 11] if close else ""
+            if not in_body or not whole or markup_fault(text[end:close.start()], folder, rec, False, None) \
+                    or len(whole) > MAX_TAG_RECORD or not whole.isascii() or not whole.isprintable() \
+                    or not accepts(rec, learn, "tag", whole):
+                return "a noscript that is not in the body, or not a whole noscript of the record"
+            end = close.start() + 11
+        elif name == "body":
+            in_body = True
+        elif name == "base":
+            bases += 1
+            if bases > 1 or values != {"href": "./" + "../" * (0 if folder == "." else folder.count("/") + 1)}:
+                return "a base that is not the one base of the page's depth: " + ascii(tag[:60])
+            based = True
+            items.append("base")
+        elif name == "a":
+            fault = href_fault(values["href"], folder, based) if values.get("href") else None
+            if fault:
+                return fault
+        elif name == "img":
+            if "src" in values and site_address(values["src"], folder, based) is None:
+                return "a picture that is not a file of the site: " + ascii(tag[:60])
+        elif (name == "input" and values.get("type") != "checkbox") or (name == "button" and values.get("type") != "button"):
+            return f"the element {name} of another type"
+        at = text.find("<", end)
+    if page:
+        order = sha256_text("\n".join(items + sorted(data)))
+        if learn:
+            rec["page"].setdefault(order, set()).add(loads["path"])
+        if not learn and not page_allowed(rec["page"].get(order, ()), loads["path"]):
+            return f"its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 {order})"
+        loads["refs"], loads["wanted"] = refs, wanted
+    return None
+
+
+def svg_fault(data):
+    """Why the SVG file data is refused (None when it is accepted): UTF-8 that starts with SVG_HEAD,
+    and after it every `<` starts a tag of SVG_TAG's form with an element of SVG_ELEMENTS and
+    attributes of SVG_ATTRS. So it holds no script, style, foreign content, address, animation,
+    handler, comment, declaration or entity."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return "not UTF-8"
+    if not text.startswith(SVG_HEAD):
+        return "not the start of an SVG file of the renderer"
+    at = len(SVG_HEAD) - 5
+    while at >= 0:
+        m = SVG_TAG.match(text, at)
+        if not m or m.group(2) not in SVG_ELEMENTS or (m.group(1) and m.group(3)):
+            return "markup that is not a tag of the renderer's SVG elements: " + ascii(text[at:at + 40])
+        for k in SVG_ATTR.findall(m.group(3)):
+            if k not in SVG_ATTRS:
+                return f"the attribute {k}"
+        at = text.find("<", m.end())
+    return None
+
+
+def site_file_fault(path, data, rec, learn, wanted):
+    """Why the file path of the site that is not a page, with the bytes data, is refused (None when
+    it is accepted). It is exactly one of: the manifest of figures (read elsewhere); a data script
+    (DATA_SCRIPT: `data_script` of DATA_HEADS, its fixed text a `data-script` of the record, no
+    label's class in its value); the cross-references XREF_DATA (JSON, no label's class); the
+    hovers' data DOCS_DATA (a JSON object of strings, each accepted by `markup_fault` as a string
+    of data, with no label's class also after its character references are read); a picture or a
+    text by its suffix (INERT, with a picture's first bytes; `.svg`: `svg_fault`); a `file` of the
+    record with the record's SHA-256. With learn, a file of no other kind is put into the record.
+    The cross-references are held to `xref_fault` and the search index to `index_fault`; wanted
+    gets the pages that their addresses name."""
+    if path == FIGURE_MANIFEST:
+        return None
+    if DATA_SCRIPT.match(path) or path in (XREF_DATA, DOCS_DATA):
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            return "not UTF-8"
+        if path in (XREF_DATA, DOCS_DATA):
+            try:
+                value = JSON_DECODER.decode(text)
+            except (ValueError, RecursionError):
+                return "not JSON, or an object of it has a key twice"
+            if data_claims(value):
+                return "a class or an attribute of a figure's label in a string of the data"
+            if path == XREF_DATA:
+                return xref_fault(value, path, wanted)
+            if path == DOCS_DATA:
+                if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
+                    return "not an object of strings"
+                for key, v in value.items():
+                    plain = references_read(v)
+                    fault = markup_fault(v, ".", rec, False, None)
+                    if fault or plain is None or any(claim_tokens(plain)):
+                        return f"the string {ascii(key[:20])}: " + (fault or "a label's class behind character references")
+            return None
+        form = data_script(text, DATA_HEADS)
+        if not form or data_claims(form[1]) or not accepts(rec, learn, "data-script", form[0]):
+            return "a script of the search index's form that is not one JSON value and the record's text"
+        return index_fault(form[1], path == "-verso-search/searchIndex.js", path, wanted)
+    low = path.lower()
+    for suffix, first in INERT.items():
+        if low.endswith(suffix):
+            return None if data.startswith(first) else f"not the first bytes of a {suffix} file"
+    if low.endswith(".svg"):
+        return svg_fault(data)
+    digest = hashlib.sha256(data).hexdigest()
+    if learn:
+        rec["file"][path] = digest
+    if path not in rec["file"]:
+        return "no file of the record, and of no kind that the comparison reads"
+    return None if rec["file"][path] == digest else f"not the bytes of the record (SHA-256 {digest})"
+
+
+def site_loads_problems(rec, seen, refs, wanted):
+    """The problems of a whole site, as texts: a file of the record that the site does not have
+    (seen: the paths of its files), a file that a page loads (refs: {path: a page}) and that is
+    no file of the record and not the search index's first file, or is not in the site, and a page
+    that an address of the scripts' data names (wanted: {path: the data's file}) and that the site
+    does not have."""
+    out = [f"the site does not have the file {p} of {ASSETS_WHAT}" for p in sorted(set(rec["file"]) - seen)]
+    for path, page in sorted(refs.items()):
+        if path not in seen or (path not in rec["file"] and path != "-verso-search/searchIndex.js"):
+            out.append(f"the page {page} loads {path}, which is no file of the record in the site")
+    for path, where in sorted(wanted.items()):
+        if path not in seen:
+            out.append(f"the data of {where} has an address of the page {path}, which the site does not have")
+    return out[:MAX_PROBLEMS]
+
+
+def site_assets(sites):
+    """The `site-assets` command: (exit status, lines) for the sites at the paths sites (the
+    manual's site; the folder of the chapter that the release writes). Status 0: the lines are the
+    one record of the sites (`record_lines_of`): every file that is not a page, a data form, a
+    picture or a text, every inline block, every fixed text of a data script, every order of a
+    page's loads, every tag beyond the lists. Status 1: a site has something that no record covers,
+    or two sites have a file of one path with other bytes (each a line `site-assets: FAIL: ...`).
+    The lines say nothing of a figure."""
+    rec = {"file": {}, "script": set(), "style": set(), "data-script": set(), "page": {}, "tag": set()}
+    seen, refs, problems, files, wanted = set(), {}, [], {}, {}
+
+    def visit(path, dfd, name, st):
+        """Read one file of the site into the record."""
+        if st.st_size > MAX_PAGE_BYTES:
+            raise Refused(f"the file {path} of the site is longer than {MAX_PAGE_BYTES} bytes")
+        data = read_file(dfd, name, st, path)
+        seen.add(path)
+        if not name.lower().endswith(PAGE_SUFFIXES):
+            fault = site_file_fault(path, data, rec, True, wanted)
+        else:
+            loads = {"path": path}
+            try:
+                fault = "a page that a browser reads as XML" if name.lower().endswith(".xhtml") else markup_fault(
+                    data.decode("utf-8"), path.rsplit("/", 1)[0] if "/" in path else ".", rec, True, loads)
+            except UnicodeDecodeError:
+                fault = "not UTF-8"
+            for ref in loads.get("refs", ()):
+                refs.setdefault(ref, path)
+            for ref, where in loads.get("wanted", {}).items():
+                wanted.setdefault(ref, where)
+        if not fault and files.setdefault(path, rec["file"].get(path)) != rec["file"].get(path):
+            fault = "other bytes than the file of this path in another site"
+        if fault and len(problems) < MAX_PROBLEMS:
+            problems.append(f"the file {path}: {fault}")
+    for site in sites:
+        walk(site, visit)
+    problems += site_loads_problems(rec, seen, refs, wanted)
+    if problems or not rec["page"]:
+        return 1, [f"site-assets: FAIL: {p}" for p in problems[:40] or ["the site has no page"]]
+    return 0, record_lines_of(rec)
+
+
+def page_figures(site, rec):
     """What the files of the site at site show of the figures' labels, read in the exact forms
     that PILean's renderer writes. The tree must have walk's form, and no file may be longer than
     MAX_PAGE_BYTES. A page is a file whose name ends, in any letter case, with one of
@@ -2656,6 +3229,9 @@ def page_figures(site):
     [(path, figure, standing, theorems)], one for each entry of a list of figures; `sentences`, the
     number words of the chapter's sentences "All N pictures of this chapter"; `pages`, the number
     of pages read; `problems` [(figure or None, text)].
+    Every file is also held to the record rec (`asset_record`) of the site's style sheets, scripts
+    and loads: a page by `markup_fault`, with a problem for a page that a browser reads as XML
+    (`.xhtml`); any other file by `site_file_fault`; the whole site by `site_loads_problems`.
     The forms, each found by its first text and then required whole:
     - a figure block: the opening tag FIGURE_OPEN, a free part that `free_part_fault` accepts, and
       the source line FIGURE_TAIL to `</figure>`: one Source item whose name is the tag's
@@ -2673,7 +3249,7 @@ def page_figures(site):
     Problems beyond MAX_PROBLEMS are not kept. NotCompared when the tree or a file cannot be read,
     or with more than MAX_FORMS forms."""
     out = {"blocks": [], "own": {}, "index": [], "sentences": [], "pages": 0, "problems": []}
-    forms = [0]
+    forms, in_site, refs, wanted = [0], set(), {}, {}
 
     def problem(name, text):
         """Keep one problem, up to MAX_PROBLEMS."""
@@ -2696,7 +3272,11 @@ def page_figures(site):
             at = page.find(start, m.end() if m else at + 1)
 
     def other_file(path, data):
-        """A file that is not a page: no token that claims a label, as bytes or without NUL bytes."""
+        """A file that is not a page: one of the kinds of `site_file_fault`, and no token that
+        claims a label, as bytes or without NUL bytes."""
+        fault = site_file_fault(path, data, rec, False, wanted)
+        if fault:
+            problem(None, f"the file {path}: {fault}")
         for text in {data.decode("latin-1"), data.replace(b"\0", b"").decode("latin-1")}:
             plain = references_read(text)
             if plain is None or any(claim_tokens(text)) or (plain != text and any(claim_tokens(plain))):
@@ -2709,6 +3289,7 @@ def page_figures(site):
         if st.st_size > MAX_PAGE_BYTES:
             raise NotCompared(f"the file {path} of the site is longer than {MAX_PAGE_BYTES} bytes")
         data = read_file(dfd, name, st, path)
+        in_site.add(path)
         if not name.lower().endswith(PAGE_SUFFIXES):
             return other_file(path, data)
         try:
@@ -2717,6 +3298,15 @@ def page_figures(site):
             raise NotCompared(f"the page {path} is not UTF-8") from None
         out["pages"] += 1
         folder = path.rsplit("/", 1)[0] if "/" in path else "."
+        loads = {"path": path}
+        fault = "a page that a browser reads as XML" if name.lower().endswith(".xhtml") \
+            else markup_fault(page, folder, rec, False, loads)
+        if fault:
+            problem(None, f"the page {path}: {fault}")
+        for ref in loads.get("refs", ()):
+            refs.setdefault(ref, path)
+        for ref, where in loads.get("wanted", {}).items():
+            wanted.setdefault(ref, where)
         plain = references_read(page)
         if plain is None or "\0" in page:
             return problem(None, f"the page {path}: a NUL character, or character references that the comparison "
@@ -2794,6 +3384,8 @@ def page_figures(site):
         raise NotCompared(f"the site is not a tree that the release reads: {e}") from None
     except OSError as e:
         raise NotCompared(f"the site cannot be read ({e.strerror})") from None
+    for text in site_loads_problems(rec, in_site, refs, wanted):
+        problem(None, text)
     return out
 
 
@@ -2873,10 +3465,11 @@ def figure_problems(audit, record, statements, manifest, pages):
     return out
 
 
-def figures(out_path, status, err_path, identity, record_path, statements_path, site, layout):
+def figures(out_path, status, err_path, identity, record_path, statements_path, site, layout, assets_path):
     """The `figures` command: the result (exit status, lines) for the audit's output at out_path,
     the exit status of its program, its standard error at err_path, the sealed build's identity of
-    the audit, the commit's two records, the site, and the pinned layout of records (AUDIT_LAYOUT).
+    the audit, the commit's two records, the site, the pinned layout of records (AUDIT_LAYOUT), and the record of the site's style sheets
+    and scripts at assets_path (ASSETS_NAME beside this script).
     Status 0: the audit ran and every figure has, in the record, the manifest and on the pages,
     the label that the audit gives it; the lines say what was compared and what was not looked at.
     Status 1: a figure failed (each problem a line, then the count). Status 3: the audit did not
@@ -2907,7 +3500,8 @@ def figures(out_path, status, err_path, identity, record_path, statements_path, 
         sta = read_bounded(statements_path, MAX_RECORD_BYTES, "the record manual/figure-statements.txt")
         man = read_bounded(os.path.join(site, "-verso-data", "pilean-figures", "manifest.json"), MAX_RECORD_BYTES,
                            "the site's manifest of figures")
-        pages = page_figures(site)
+        assets = read_bounded(assets_path, MAX_RECORD_BYTES, ASSETS_WHAT)
+        pages = page_figures(site, asset_record(assets))
         problems = figure_problems(audit, record_lines(rec, "the record manual/figure-audit.txt"),
                                    statement_lines(sta, "the record manual/figure-statements.txt"),
                                    manifest_figures(man, "the site's manifest of figures"), pages)
@@ -2939,11 +3533,14 @@ def figures(out_path, status, err_path, identity, record_path, statements_path, 
         f"figures: the audit's lines are those of manual/figure-audit.txt {hashlib.sha256(rec).hexdigest()}, of the "
         f"site's manifest of figures, and of the renderer's forms on the pages ({len(blocks)} blocks, {in_chapter} in "
         f"Figures of Proved Statements, {len(pages['own'])} figure pages, {len(pages['index'])} entries of the list of "
-        f"figures, in {pages['pages']} pages); the theorems' names are those that manual/figure-statements.txt names",
-        "figures: not looked at: the pictures; the statements as the pages print them; the hashes of statements in "
-        "manual/figure-statements.txt; PILean's rules; and what a page shows otherwise than by the renderer's markup "
-        "(the style sheets and the scripts of the site, which phase A writes, and a label drawn without the "
-        "renderer's class names). A crafted compiled file of phase A can make the audit print a false line"]
+        f"figures, in {pages['pages']} pages); the theorems' names are those that manual/figure-statements.txt names; "
+        f"every style sheet, script, inline block and font of the site, and the order in which each page loads them, "
+        f"is that of scripts/site-assets.txt {hashlib.sha256(assets).hexdigest()}",
+        "figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in "
+        "manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup "
+        "and the data of the pages; a label that a page says in plain words, in a picture or with other classes of "
+        "the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted "
+        "compiled file of phase A can make the audit print a false line"]
 
 
 def module_of(rest):
@@ -3188,8 +3785,22 @@ def figures_selftest(t, expect):
                 f'<dd class="pilean-standing pilean-standing-{standing}">{text}</dd><dt>Page</dt><dd>{link(name)}</dd></dl>'
                 "</li>")
 
+    sheet = ".pilean-source-partial, .pilean-standing-linked .x, [data-pilean-standing] { }\n"
+    inline = ".pilean-source-key, .pilean-standing-partial .x { }"
+    xref = 'window.xref = {"D.section": {"title": "Sections", "description": null, "contents": {"guide": [{"id": "guide", "data": null, "address": "/Guide/"}]}}};\nfind();\n'
+
+    def html_page(body, depth, more=""):
+        """A page of the site in the forms of the manual's pages: the head that every page has (an
+        inline script, the base of the page's depth, a style sheet, a script file, an inline style;
+        more: other markup of the head), and body."""
+        return ('<!DOCTYPE html>\n<html><head><script>start()</script><base href="./' + "../" * depth
+                + '"/><meta charset="utf-8"/><title>The manual</title><link rel="stylesheet" href="book.css"/>'
+                '<script defer="defer" src="site.js"></script><script defer="defer" src="-verso-search/searchIndex.js">'
+                f"</script><style>{inline}</style>{more}</head><body>{body}</body></html>")
+
     def honest():
-        """The honest case: {file: text}, the audit's output as a list of lines."""
+        """The honest case: {file: text}, the audit's output as a list of lines. A page that does
+        not start with a document type is written inside `html_page` (`write`)."""
         lines = [f'pilean-audit: identity "{ident}", of 147 source files and the version of Lean; it reads figure '
                  "records of layout 2", "self-check: given with --self-check; this run establishes nothing for a reader",
                  'reads: the folder "/c/audit/libs/s1/lib/lean" and everything in it',
@@ -3210,10 +3821,27 @@ def figures_selftest(t, expect):
                  "site/-verso-data/pilean-figures/manifest.json": json.dumps({"files": [
                      dict({"decl": n, "standing": s, "module": "D"}, **({"theorems": list(th)} if th else {}))
                      for n, s, th in figs for _ in range(2)]}),
-                 "site/index.html": "<p>The manual.</p><!-- a comment on a page without a figure -->",
-                 "site/book.css": ".pilean-source-partial, .pilean-standing-linked .x, [data-pilean-standing] { }\n",
-                 "site/Guide/index.html": "<style>.pilean-source-key, .pilean-standing-partial .x { }</style><main>"
-                 + block(*figs[0]) + "</main><!--ideil-identity-->x<!--/ideil-identity-->",
+                 "site/index.html": html_page(
+                     '<div class="backdrop" onclick="toc()"></div><p>The manual.</p><noscript><p>No script.</p></noscript>'
+                     '<a href="Guide/#g">The guide</a>'
+                     '<a href="https://example.org/">A link</a><img src="shot.png" alt="A picture"/>'
+                     '<input type="checkbox" id="t"/><button type="button">B</button>', 0,
+                     f'<script>{xref}</script><meta name="ideil-source-url" content="https://github.com/a/b/blob/main"/>'),
+                 "site/book.css": sheet, "site/site.js": "const start = () => 0;\n",
+                 "site/font.woff2": b"wOF2\x00\x01", "site/shot.png": b"\x89PNG\r\n\x1a\n\x00", "site/doc.pdf": b"%PDF-1.7\n",
+                 "site/licenses/a.txt": "A licence.\n",
+                 "site/x.svg": SVG_HEAD + 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><title>t</title>'
+                 '<g fill="none"><path d="M 0 0 L 1 1" stroke="#000"/></g></svg>\n',
+                 "site/-verso-search/searchIndex.js": 'const __verso_searchIndexData = {"documentStore": {"docInfo": {"/Guide/#g": '
+                 '{"id": 1}}, "docs": {"/Guide/#g": {}}}, "index": {"id": {"root": {"g": {"docs": {"/Guide/#g": {"tf": 1}}, '
+                 '"df": 1}}}}, "pipeline": ["b < c"]};\n\n'
+                 'window.docContents = {};\nwindow.searchIndexVersion = "0123456789abcdef";\n',
+                 "site/-verso-search/searchIndex_7.0123456789abcdef.js":
+                 'window.docContents[7].resolve({"/Guide/#g": {"contents": "x", "id": "/Guide/#g"}});\n',
+                 "site/xref.json": '{"D.section": {"title": "Sections", "description": null, "contents": {"guide": [{"id": "guide", "data": null, "address": "/Guide/"}]}}}',
+                 "site/-verso-docs.json": '{"1": "<code>D.frame : Nat</code><div class=\\"docstring\\"><p>A <a href=\\"'
+                 'http://example.org/\\">text</a> &amp; more.</p></div>"}',
+                 "site/Guide/index.html": "<main>" + block(*figs[0]) + "</main><!--ideil-identity-->x<!--/ideil-identity-->",
                  f"site/{PROVED_CHAPTER}/index.html": "<p>All two pictures of this chapter have the label.</p>",
                  f"site/{PROVED_CHAPTER}/Split/index.html": block(*figs[1]),
                  f"site/{PROVED_CHAPTER}/Wheel/index.html": block(*figs[2]),
@@ -3221,17 +3849,11 @@ def figures_selftest(t, expect):
         for f in figs:
             files[f"site/{FIGURE_PAGES}/{f[0]}/index.html"] = own_page(*f)
         return files
-    count = [0]
 
-    def case(name, status, words, change=None, exit_status=0, layout=2, identity=ident):
-        """`figures` on the honest case with change(files) applied gives status and a line that
-        holds words; every line starts with `figures: `, and none has the words proved, verified or
-        checked (but in the chapter's name)."""
-        files = honest()
-        if change:
-            change(files)
-        count[0] += 1
-        d = os.path.join(t, f"figures-{count[0]}")
+    def write(d, files):
+        """Write files ({path: text, a list of lines, bytes, None for no file, ("link", path) or
+        ("fifo",)}) under d; a page of the site that starts with no document type goes into
+        `html_page`."""
         for rel, text in files.items():
             if text is None:
                 continue
@@ -3240,13 +3862,35 @@ def figures_selftest(t, expect):
                 os.symlink(os.path.join(d, text[1]), os.path.join(d, rel)) if text[0] == "link" \
                     else os.mkfifo(os.path.join(d, rel))
                 continue
-            with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
-                f.write("".join(x + "\n" for x in text) if isinstance(text, list) else "" if isinstance(text, bytes) else text)
-            if isinstance(text, bytes):
-                with open(os.path.join(d, rel), "wb") as f:
-                    f.write(text)
+            if isinstance(text, str) and rel.startswith("site/") and rel.lower().endswith(PAGE_SUFFIXES) \
+                    and not text.startswith("<!"):
+                text = html_page(text, rel.count("/") - 1)
+            with open(os.path.join(d, rel), "wb") as f:
+                f.write(text if isinstance(text, bytes)
+                        else ("".join(x + "\n" for x in text) if isinstance(text, list) else text).encode("utf-8"))
+    write(os.path.join(t, "figures-honest"), honest())
+    got, recorded = site_assets([os.path.join(t, "figures-honest", "site")])
+    expect("site-assets: the honest site has a record, of each kind of line",
+           got == 0 and sorted({x.split("  ")[-1].split(" ")[0] for x in recorded})
+           == ["data-script", "file", "page", "script", "style", "tag"] and len(recorded) == 13
+           and sum(x.endswith("  page *") for x in recorded) == sum(x.endswith("  page index.html") for x in recorded) == 1)
+    recorded = "# the record of the site\n" + "".join(x + "\n" for x in recorded)
+    count = [0]
+
+    def case(name, status, words, change=None, exit_status=0, layout=2, identity=ident):
+        """`figures` on the honest case with change(files) applied gives status and a line that
+        holds words; every line starts with `figures: `, and none has the words proved, verified or
+        checked (but in the chapter's name)."""
+        files = honest()
+        files["assets"] = recorded
+        if change:
+            change(files)
+        count[0] += 1
+        d = os.path.join(t, f"figures-{count[0]}")
+        write(d, files)
         got, lines = figures(os.path.join(d, "audit"), exit_status, os.path.join(d, "err"), identity,
-                             os.path.join(d, "record"), os.path.join(d, "statements"), os.path.join(d, "site"), layout)
+                             os.path.join(d, "record"), os.path.join(d, "statements"), os.path.join(d, "site"), layout,
+                             os.path.join(d, "assets"))
         said = [x for x in lines if re.search("proved|verified|checked", re.sub("Figures.of.Proved.Statements", "", x), re.I)]
         expect(f"figures: {name}", got == status and any(words in x for x in lines) and not said
                and all(x.startswith("figures: ") for x in lines))
@@ -3274,9 +3918,14 @@ def figures_selftest(t, expect):
     man = "site/-verso-data/pilean-figures/manifest.json"
     chapter = f"site/{PROVED_CHAPTER}"
     not_run, no_compare = "the audit did not run; this build says nothing", "could not be compared; this build says nothing"
-    case("the honest case passes, and says what was not looked at", 0, "not looked at: the pictures; the statements as")
+    case("the honest case passes, and says what was not looked at", 0,
+         "not looked at: the pictures and the text files of the site; the statements as")
     case("the honest case: the hashes of the statements and the other forms of a page are named as not looked at", 0,
-         "the hashes of statements in manual/figure-statements.txt; PILean's rules; and what a page shows otherwise")
+         "the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of "
+         "scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words")
+    case("the honest case: the record of the site's style sheets and scripts by its digest", 0,
+         "and the order in which each page loads them, is that of scripts/site-assets.txt "
+         + hashlib.sha256(recorded.encode()).hexdigest())
     case("the honest case: the figures by their labels, as the audit's lines give them", 0,
          "by the audit's lines: 3 figures: 2 with a theorem, each given the label linked")
     case("the honest case: the blocks, the pages and the entries", 0,
@@ -3545,7 +4194,7 @@ def figures_selftest(t, expect):
                        ("refs.svg", '<span class="pilean-source-&#108;inked">Linked theorem</span>'),
                        ("own.json", '{"x": "data-pilean-standing=linked"}'), ("standing.js", 'x = "pilean-standing-linked"')):
         case(f"a label in the file {name}", 1, f"the file Guide/{name}: " + in_file, put("site/Guide/" + name, data))
-    case("a label drawn without the renderer's classes is not read (the stated limit)", 0, "a label drawn without the",
+    case("a label in plain words with a class of no rule is not read (the stated limit)", 0, "a label that a page says in plain",
          edit(guide, "</main>", '<span class="fine-print">Linked theorem, an unconditional equation of the figure</span></main>'))
     own = f"site/{FIGURE_PAGES}/D.frame/index.html"
     shows = "the standing that the page shows is not one section of the renderer's form"
@@ -3611,6 +4260,370 @@ def figures_selftest(t, expect):
             case(f"a site beyond the limit {limit}", 3, words_)
         finally:
             globals()[limit] = kept
+    # the style sheets, the scripts and the loads of the site (docs/design/release-site-assets.md)
+    def head(key, old, new):
+        """A change that replaces old by new in the whole page key, its head included."""
+        def change(files):
+            """Replace old by new in the page files[key] as it is written; old must be there."""
+            text = files[key] if files[key].startswith("<!") else html_page(files[key], key.count("/") - 1)
+            assert old in text, (key, old)
+            files[key] = text.replace(old, new)
+        return change
+    in_guide, home = "the page Guide/index.html: ", "site/index.html"
+    no_tag, no_plain = "which is not of the element's list and no tag of the record", "markup that is not a plain tag"
+    no_page = "its style sheets, scripts and blocks, or their order, are no page of the record for its path"
+    no_noscript = "a noscript that is not in the body, or not a whole noscript of the record"
+    no_root, no_above = "an address from the server's root or of another host", "an address that leads above the site's root"
+    no_script, no_sheet = "a script that is not a file of the site with the forms", "a style sheet that is not a file of the site"
+    for name, markup, fault in (
+            ("site-style-lookalike: a style block that gives another element the look of a label",
+             "<style>.fine-print { color: green }</style>", "an inline style that is no block of the record"),
+            ("site-script-block: a script that puts a label into the page",
+             "<script>document.body.append('Linked theorem')</script>", "an inline script that is no block of the record"),
+            ("site-style-attribute: a style attribute", '<p style="display: none">x</p>', no_tag),
+            ("site-svg-inline: an SVG with a style in the page", "<svg><style>p { display: none }</style></svg>",
+             "the element svg"),
+            ("site-handler: an event handler", '<p onclick="label()">x</p>', no_tag),
+            ("site-meta-refresh: a meta tag that leads to another page",
+             '<meta http-equiv="refresh" content="0; url=https://example.org/"/>', no_tag),
+            ("site-link-other: a link of another kind", '<link rel="import" href="book.css"/>', no_tag),
+            ("site-link-data: a style sheet from a data address",
+             '<link rel="stylesheet" href="data:text/css,p{display:none}"/>', no_sheet),
+            ("site-link-network: a style sheet from the network",
+             '<link rel="stylesheet" href="https://example.org/x.css"/>', no_sheet),
+            ("a style sheet from the folder above the site", '<link rel="stylesheet" href="../book.css"/>', no_sheet),
+            ("site-frame: a frame", '<iframe src="x.html"></iframe>', "the element iframe"),
+            ("site-object: an object", '<object data="x.html"></object>', "the element object"),
+            ("site-embed: an embedded document", '<embed src="x.svg"/>', "the element embed"),
+            ("a template", "<template><p>x</p></template>", "the element template"),
+            ("a form", '<form action="https://example.org/"></form>', "the element form"),
+            ("site-href-javascript: a link that runs a script", '<a href="javascript:label()">x</a>', "an address of the scheme 'javascript'"),
+            ("site-href-data: a link to a data address", '<a href="data:text/html,x">x</a>', "an address of the scheme 'data'"),
+            ("a link to a blob address", '<a href="blob:x">x</a>', "an address of the scheme 'blob'"),
+            ("site-href-reference: a scheme behind a character reference", '<a href="&#106;avascript:label()">x</a>',
+             "an address of the scheme 'javascript'"),
+            ("site-href-tab: a scheme with a blank before it and a tab inside", '<a href=" java&#9;script:label()">x</a>',
+             "an address of the scheme 'javascript'"),
+            ("a scheme in capitals", '<a href="JaVaScRiPt:label()">x</a>', "an address of the scheme 'javascript'"),
+            ("site-script-network: a script from the network", '<script src="https://example.org/x.js"></script>', no_script),
+            ("site-script-data: a script from a data address", '<script src="data:text/javascript,label()"></script>',
+             no_script),
+            ("site-script-src-text: a script file with a text of its own", '<script src="site.js">label()</script>', no_script),
+            ("site-script-type: a script file of another type", '<script type="text/plain" src="site.js"></script>', no_script),
+            ("a script file with another value of defer", '<script defer="no" src="site.js"></script>', no_script),
+            ("site-script-importmap: an inline script with a type", '<script type="importmap">{"imports": {}}</script>',
+             "an inline script with an attribute"),
+            ("an inline script with the start of a comment", "<script>start()<!--</script>",
+             "an inline script with an attribute, or with <!-- in its text"),
+            ("a script without its end tag", "<script>start()", "a script without its end tag </script>"),
+            ("a script whose end tag has a blank", "<script>start()</script >", "a script without its end tag </script>"),
+            ("a style whose end tag is in capitals", f"<style>{inline}</STYLE>", "a style without its end tag </style>"),
+            ("site-tag-capitals: a tag in capitals", "<P>x</P>", no_plain),
+            ("site-attribute-bare: a value without quotation marks", "<p class=x>x</p>", no_plain),
+            ("a declaration", "<![CDATA[<p>x</p>]]>", no_plain),
+            ("a value longer than the bound", '<p class="' + "a" * (MAX_VALUE + 1) + '">x</p>', no_plain),
+            ("site-value-end-tag: an end tag inside a value", '<a title="</title>">x</a>',
+             "an attribute value that holds an end tag"),
+            ("site-noscript-script: a script of the record inside noscript",
+             "<noscript><script>start()</script></noscript>", no_noscript),
+            ("a style of the record inside noscript", f"<noscript><style>{inline}</style></noscript>", no_noscript),
+            ("site-noscript-other: a noscript with another text than the recorded one", "<noscript><p>Other.</p></noscript>",
+             no_noscript),
+            ("a noscript without its end tag", "<noscript><p>No script.</p>", no_noscript),
+            ("a noscript whose end tag has a blank", "<noscript><p>No script.</p></noscript >", no_noscript),
+            ("site-mode-template: a template", "<template><base href='x'/></template>", "the element template"),
+            ("site-mode-noembed: noembed", "<noembed><p>x</p></noembed>", "the element noembed"),
+            ("site-mode-noframes: noframes", "<noframes><p>x</p></noframes>", "the element noframes"),
+            ("site-mode-xmp: xmp", "<xmp><p>x</p></xmp>", "the element xmp"),
+            ("site-mode-textarea: a textarea", "<textarea><p>x</p></textarea>", "the element textarea"),
+            ("site-mode-plaintext: plaintext", "<plaintext>", "the element plaintext"),
+            ("site-mode-listing: listing", "<listing><p>x</p></listing>", "the element listing"),
+            ("site-mode-math: math", "<math><mi>x</mi></math>", "the element math"),
+            ("site-mode-select: a select", "<select><option>x</option></select>", "the element select"),
+            ("site-href-host: a link to another host without a scheme", '<a href="//example.org/x">x</a>', no_root),
+            ("a link from the server's root", '<a href="/x/">x</a>', no_root),
+            ("a link to another host with backslashes", '<a href="\\\\example.org/x">x</a>', no_root),
+            ("site-href-above: a link that leads above the site's root", '<a href="Guide/../../x/">x</a>', no_above),
+            ("a link that leads above the site's root with escapes", '<a href="%2E%2e/x">x</a>', no_above),
+            ("a link whose last part leads above the site's root", '<a href="..">x</a>', no_above),
+            ("an end tag with an attribute", '<p>x</p class="x">', "an end tag with more than its name"),
+            ("an attribute twice", '<p class="a" class="b">x</p>', "an attribute twice in a tag"),
+            ("site-attribute-tippy: an attribute that the tooltips' script reads", '<span data-tippy-content="x">x</span>',
+             no_tag),
+            ("site-attribute-links: an attribute that the hovers' script reads", '<span data-verso-links="[]">x</span>', no_tag),
+            ("an input that is no checkbox", '<input type="text"/>', "the element input of another type"),
+            ("an input without a type", "<input/>", "the element input of another type"),
+            ("a button of another type", '<button type="submit">x</button>', "the element button of another type"),
+            ("a picture from the network", '<img src="https://example.org/x.png"/>', "a picture that is not a file of the site"),
+            ("a picture from the folder above the site", '<img src="../x.png"/>', "a picture that is not a file of the site"),
+            ("a tag of the record in another form", '<meta charset="utf-16"/>', no_tag)):
+        case(name, 1, fault if fault is no_tag else in_guide + fault, edit(guide, "</main>", markup + "</main>"))
+    for name, old, new, fault in (
+            ("site-style-block: the inline style with one more rule", inline, inline + " .pilean-decl { display: none }",
+             "an inline style that is no block of the record"),
+            ("site-base-other: a base to another place", 'href="./../"', 'href="https://example.org/"',
+             "a base that is not the one base of the page's depth"),
+            ("a base of another depth", 'href="./../"', 'href="./"', "a base that is not the one base of the page's depth"),
+            ("site-base-second: two bases", '<base href="./../"/>', '<base href="./../"/><base href="./../"/>',
+             "a base that is not the one base of the page's depth"),
+            ("site-base-missing: no base", '<base href="./../"/>', "", no_page),
+            ("site-order: the style sheet after the script", '<link rel="stylesheet" href="book.css"/><script defer="defer" '
+             'src="site.js"></script>', '<script defer="defer" src="site.js"></script><link rel="stylesheet" href="book.css"/>',
+             no_page),
+            ("site-load-missing: a page without the inline style", f"<style>{inline}</style>", "", no_page),
+            ("site-load-twice: a style sheet twice", '<link rel="stylesheet" href="book.css"/>',
+             '<link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="book.css"/>', no_page),
+            ("site-title-markup: markup in the title", "<title>The manual</title>", "<title><b>x</b></title>",
+             "a title with markup in it"),
+            ("site-noscript-base: the base inside a noscript in the head", '<base href="./../"/>',
+             '<noscript><base href="./../"/></noscript>', no_noscript),
+            ("site-noscript-sheet: a style sheet inside a noscript in the head", '<link rel="stylesheet" href="book.css"/>',
+             '<noscript><link rel="stylesheet" href="book.css"/></noscript>', no_noscript),
+            ("the recorded noscript in the head", "</head>", "<noscript><p>No script.</p></noscript></head>", no_noscript),
+            ("a page without its document type", "<!DOCTYPE html>", "<!doctype html>", "no <!DOCTYPE html> at its start")):
+        case(name, 1, in_guide + fault, head(guide, old, new))
+    in_home, no_xref = "the page index.html: ", "a script of the cross-references' form that is not one JSON value"
+    for name, old, new, fault in (
+            ("site-comment: a comment on a page without a figure", "<p>The manual.</p>", "<p>The manual.</p><!-- x -->", no_plain),
+            ("site-handler-changed: the recorded handler with another text", 'onclick="toc()"', 'onclick="label()"', no_tag),
+            ("a Source address of another form", "blob/main", "blob/main/x", no_tag),
+            ("site-xref-code: the cross-references' script with a call", "window.xref = {", "window.xref = label() || {", no_xref),
+            ("the cross-references' script with another text after its value", "find();", "find(); label();", no_xref),
+            ("the cross-references' script with markup in a string", '"/Guide/"', '"<b>"', no_xref),
+            ("the cross-references' script with a label's class behind an escape", '"/Guide/"',
+             '"\\u0070ilean-source-linked"', no_xref),
+            ("the cross-references' script with a key twice", '{"id": "guide", ', '{"id": "guide", "id": "x", ', no_xref)):
+        case(name, 1, fault if fault is no_tag else in_home + fault, edit(home, old, new))
+    no_form, no_path = "the cross-references: not the cross-references' form", ", which is not a path of the site (/name/.../)"
+    for name, old, new, fault in (
+            ("site-xref-address: the cross-references of a page with an address of another site", '"/Guide/"',
+             '"https://example.org/"', "the cross-references: the address 'https://example.org/'" + no_path),
+            ("a cross-reference address of another host without a scheme", '"/Guide/"', '"//example.org/"',
+             "the cross-references: the address '//example.org/'" + no_path),
+            ("a cross-reference address with a part that leads up", '"/Guide/"', '"/Guide/../"',
+             "the cross-references: the address '/Guide/../'" + no_path),
+            ("a cross-reference address with a backslash", '"/Guide/"', '"/\\\\example.org/"',
+             "the cross-references: the address '/\\\\example.org/'" + no_path),
+            ("a cross-reference address with a fragment", '"/Guide/"', '"/Guide/#x"',
+             "the cross-references: the address '/Guide/#x'" + no_path),
+            ("a cross-reference address that is no string", '"/Guide/"', '["/Guide/"]', "the cross-references: the address"),
+            ("a cross-reference id that is not plain", '"id": "guide"', '"id": "a b"', no_form),
+            ("a cross-reference item with another key", '"data": null', '"data": null, "href": "x"', no_form),
+            ("a cross-reference domain with another key", '"description": null', '"description": null, "x": 1', no_form),
+            ("a cross-reference domain whose title is no string", '"title": "Sections"', '"title": 1', no_form),
+            ("cross-reference contents that are no lists of items", '[{"id": "guide", "data": null, "address": "/Guide/"}]',
+             "5", no_form)):
+        case(name, 1, in_home + fault, edit(home, old, new))
+    case("a cross-reference address of a page that the site does not have", 1,
+         "the data of index.html has an address of the page Gone/index.html, which the site does not have",
+         edit(home, '"/Guide/"', '"/Gone/"'))
+    case("a page with the order of another page's path", 1, "the page Guide/More/index.html: " + no_page,
+         lambda files: files.__setitem__("site/Guide/More/index.html", files[home].replace('href="./"', 'href="./../../"')))
+    case("the cross-references' script at another place among the page's scripts passes", 0, "by the audit's lines",
+         lambda files: files.__setitem__(home, files[home].replace(f"<script>{xref}</script>", "").replace(
+             "<script>start()</script>", f"<script>{xref}</script><script>start()</script>")))
+    case("the cross-references' script twice", 1, in_home + no_page,
+         edit(home, f"<script>{xref}</script>", f"<script>{xref}</script><script>{xref}</script>"))
+    case("a Source address with a commit passes", 0, "by the audit's lines", edit(home, "blob/main", "blob/" + "a" * 40))
+    not_record, no_kind = "not the bytes of the record", "no file of the record, and of no kind that the comparison reads"
+    svg, index_js = honest()["site/x.svg"], honest()["site/-verso-search/searchIndex.js"]
+    no_svg, no_index = "markup that is not a tag of the renderer's SVG elements", "a script of the search index's form"
+    in_data, docs = "a class or an attribute of a figure's label in a string of the data", "site/-verso-docs.json"
+    for name, key, text, fault in (
+            ("site-sheet-changed: a style sheet that hides a name", "site/book.css", sheet + ".pilean-decl { display: none }\n",
+             "the file book.css: " + not_record),
+            ("site-style-import-data: a style sheet that imports a data address", "site/book.css",
+             '@import url("data:text/css,p{display:none}");\n' + sheet, "the file book.css: " + not_record),
+            ("site-script-byte: a script file with one other byte", "site/site.js", "const start = () => 1;\n",
+             "the file site.js: " + not_record),
+            ("site-font-changed: a font with other bytes", "site/font.woff2", b"wOF2\x00\x02", "the file font.woff2: " + not_record),
+            ("site-script-extra: a script file that the record does not list", "site/extra.js", "label();\n",
+             "the file extra.js: " + no_kind),
+            ("site-file-kind: a file of another kind", "site/Guide/data.xml", "<x/>\n", "the file Guide/data.xml: " + no_kind),
+            ("a second file of the search index's name in another folder", "site/Guide/searchIndex.js", index_js,
+             "the file Guide/searchIndex.js: " + no_kind),
+            ("a file of the record that the site does not have", "site/site.js", None,
+             "the site does not have the file site.js of the record"),
+            ("site-svg-file-style: an SVG file with a style", "site/x.svg",
+             svg.replace("<title>", "<style>text { display: none }</style><title>"), "the file x.svg: " + no_svg),
+            ("site-svg-file-script: an SVG file with a script", "site/x.svg",
+             svg.replace("<title>", "<script>label()</script><title>"), "the file x.svg: " + no_svg),
+            ("an SVG file with foreign content", "site/x.svg", svg.replace("<title>", "<foreignObject/><title>"),
+             "the file x.svg: " + no_svg),
+            ("an SVG file with a comment", "site/x.svg", svg.replace("<title>", "<!-- x --><title>"), "the file x.svg: " + no_svg),
+            ("an SVG file with an end tag that has an attribute", "site/x.svg", svg.replace("</g>", '</g fill="x">'),
+             "the file x.svg: " + no_svg),
+            ("an SVG file with a handler", "site/x.svg", svg.replace("<svg ", '<svg onload="label()" '),
+             "the file x.svg: the attribute onload"),
+            ("an SVG file with a document type", "site/x.svg", svg.replace("<svg ", '<!DOCTYPE svg [<!ENTITY x "y">]>\n<svg '),
+             "the file x.svg: not the start of an SVG file"),
+            ("an SVG file that is not UTF-8", "site/x.svg", b"\xff", "the file x.svg: not UTF-8"),
+            ("site-png-bytes: a picture's name on a page's bytes", "site/shot.png", b"<html><script>label()</script>",
+             "the file shot.png: not the first bytes of a .png file"),
+            ("site-pdf-bytes: a PDF's name on a page's bytes", "site/doc.pdf", b"<html>",
+             "the file doc.pdf: not the first bytes of a .pdf file"),
+            ("site-docs-script: the hovers' data with a script", docs, json.dumps({"1": "<script>label()</script>"}),
+             "the string '1': the element script"),
+            ("the hovers' data with a style", docs, json.dumps({"1": "<style>p { display: none }</style>"}),
+             "the string '1': the element style"),
+            ("site-docs-handler: the hovers' data with a handler", docs, json.dumps({"1": '<img src="x" onerror="label()"/>'}),
+             "the string '1': the tag"),
+            ("the hovers' data with a tag of the record", docs, json.dumps({"1": '<div class="backdrop" onclick="toc()"></div>'}),
+             "the string '1': the tag"),
+            ("the hovers' data with a link that runs a script", docs, json.dumps({"1": '<a href="javascript:label()">x</a>'}),
+             "the string '1': an address of the scheme 'javascript'"),
+            ("site-docs-label: the hovers' data with a label's class", docs,
+             json.dumps({"1": '<span class="pilean-source-key pilean-source-linked">Linked theorem</span>'}), in_data),
+            ("site-docs-escape: the hovers' data with a label's class behind an escape", docs,
+             '{"1": "<span class=\\"\\u0070ilean-source-linked\\">Linked theorem</span>"}', in_data),
+            ("the hovers' data with a label's class behind a character reference", docs,
+             json.dumps({"1": '<span class="&#112;ilean-source-linked">Linked theorem</span>'}),
+             "the string '1': a label's class behind character references"),
+            ("the hovers' data that is no object of strings", docs, '{"1": ["<b>x</b>"]}', "not an object of strings"),
+            ("the hovers' data that is not JSON", docs, "{", "not JSON, or an object of it has a key twice"),
+            ("the hovers' data with a key twice", docs, '{"1": "a", "1": "b"}', "not JSON, or an object of it has a key twice"),
+            ("the hovers' data that is not UTF-8", docs, b'{"1": "\xff"}', "the file -verso-docs.json: not UTF-8"),
+            ("the cross-references with a label's class behind an escape", "site/xref.json",
+             '{"a": "data-pilean-\\u0073tanding"}', "the file xref.json: " + in_data),
+            ("the cross-references that are not JSON", "site/xref.json", "x = 1", "the file xref.json: not JSON"),
+            ("site-index-code: the search index as a script that calls a function", "site/-verso-search/searchIndex.js",
+             index_js.replace(" = {", " = label() || {"), no_index),
+            ("site-index-tail: the search index with another text after its value", "site/-verso-search/searchIndex.js",
+             index_js + "label();\n", no_index),
+            ("the search index with a constant that is not JSON", "site/-verso-search/searchIndex.js",
+             index_js.replace('"b < c"', "NaN"), no_index),
+            ("site-index-address: the search index with a document of another site", "site/-verso-search/searchIndex.js",
+             index_js.replace('"/Guide/#g": {"id": 1}', '"https://example.org/#g": {"id": 1}'),
+             "a document whose address 'https://example.org/#g' is not a path of the site with a fragment"),
+            ("the search index with a document without a fragment", "site/-verso-search/searchIndex.js",
+             index_js.replace('"docs": {"/Guide/#g": {}}', '"docs": {"/Guide/": {}}'),
+             "a document whose address '/Guide/' is not a path of the site with a fragment"),
+            ("the search index whose words give a document that its store does not have", "site/-verso-search/searchIndex.js",
+             index_js.replace('{"/Guide/#g": {"tf": 1}}', '{"javascript:x": {"tf": 1}}'),
+             "a document of the index that the index's store does not have"),
+            ("the search index without its store", "site/-verso-search/searchIndex.js",
+             index_js.replace('"documentStore"', '"store"'), "not the search index's form"),
+            ("the search index with a document of a page that the site does not have", "site/-verso-search/searchIndex.js",
+             index_js.replace('"/Guide/#g": {"id": 1}', '"/Gone/#g": {"id": 1}'),
+             "the data of -verso-search/searchIndex.js has an address of the page Gone/index.html, which the site does not have"),
+            ("a part of the search index with a document of another site", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
+             'window.docContents[7].resolve({"//example.org/#g": {"contents": "x", "id": "//example.org/#g"}});\n',
+             "a document whose address '//example.org/#g' is not a path of the site with a fragment, or not its id"),
+            ("a part of the search index whose document has another id", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
+             'window.docContents[7].resolve({"/Guide/#g": {"contents": "x", "id": "https://example.org/"}});\n',
+             "a document whose address '/Guide/#g' is not a path of the site with a fragment, or not its id"),
+            ("a part of the search index that is no object", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
+             'window.docContents[7].resolve(["/Guide/#g"]);\n', "not the search index's form"),
+            ("site-xref-file-address: the cross-references' file with an address of another site", "site/xref.json",
+             honest()["site/xref.json"].replace('"/Guide/"', '"https://example.org/"'),
+             "the file xref.json: the address 'https://example.org/'" + no_path),
+            ("the cross-references' file that is no object of domains", "site/xref.json", "[]",
+             "the file xref.json: not the cross-references' form"),
+            ("the search index with a key twice", "site/-verso-search/searchIndex.js",
+             index_js.replace('{"id": 1}', '{"id": 1, "id": 2}'), no_index),
+            ("the search index with the key __proto__", "site/-verso-search/searchIndex.js",
+             index_js.replace('{"id": 1}', '{"__proto__": {}, "id": 1}'), no_index),
+            ("site-data-label: the search index with a label's class behind an escape", "site/-verso-search/searchIndex.js",
+             index_js.replace('"b < c"', '"pilean-\\u0073ource-linked"'), no_index),
+            ("a part of the search index with another call", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
+             'window.docContents[7].reject({"/Guide/": "x"});\n', no_index),
+            ("a part of the search index nested deeper than the reader goes",
+             "site/-verso-search/searchIndex_7.0123456789abcdef.js",
+             "window.docContents[7].resolve(" + "[" * 200_000 + "]" * 200_000 + ");\n", no_index)):
+        case(name, 1, fault, put(key, text))
+    case("a site without the search index that its pages load", 1,
+         "loads -verso-search/searchIndex.js, which is no file of the record in the site",
+         put("site/-verso-search/searchIndex.js", None))
+    case("a part of the search index with another number and version passes", 0, "by the audit's lines", lambda files: files.update(
+        {"site/-verso-search/searchIndex_12.fedcba9876543210.js":
+         'window.docContents[12].resolve({"/Guide/#h": {"id": "/Guide/#h"}});\n'}))
+    case("site-asset-link: a file of the record that is a link", 3, "the site is not a tree that the release reads",
+         lambda files: files.update({"other.css": sheet, "site/book.css": ("link", "other.css")}))
+    case("a page that a browser reads as XML", 1, "the page Guide/p.xhtml: a page that a browser reads as XML",
+         put("site/Guide/p.xhtml", "<p>x</p>"))
+    case("site-record-missing: no record of the site's files", 3, "the record scripts/site-assets.txt cannot be read",
+         put("assets", None))
+    case("site-record-link: a record of the site's files that is a link", 3, "the record scripts/site-assets.txt cannot be read",
+         lambda files: files.update({"assets2": recorded, "assets": ("link", "assets2")}))
+    twice = "the record scripts/site-assets.txt: line 15 is not a line of the record, or stands twice"
+    case("site-record-form: a record with a line of another form", 3, twice, put("assets", recorded + "0" * 64 + "  sheet\n"))
+    case("a record with a line twice", 3, twice, put("assets", recorded + recorded.split("\n")[1] + "\n"))
+    case("a record with a tag twice", 3, twice, put("assets", recorded + recorded.split("\n")[-2] + "\n"))
+    case("a record without a page", 3, "lists no file or no page",
+         put("assets", "".join(x + "\n" for x in recorded.split("\n") if x and "  page " not in x)))
+    pages = [x for x in recorded.split("\n") if "  page " in x]
+    case("site-page-path: a record whose order of the first page is that of another path", 1,
+         in_home + no_page, put("assets", recorded.replace("  page index.html", "  page Guide/index.html")))
+    case("a record whose orders are those of a folder", 1, in_home + no_page,
+         put("assets", recorded.replace("  page index.html", "  page Guide/*").replace("  page *", "  page Guide/*")))
+    case("a record with an order for a folder and for every page passes", 0, "by the audit's lines",
+         put("assets", recorded.replace("  page index.html", "  page *") + pages[0].split("  ")[0] + "  page Guide/*\n"))
+    case("a record with one line of an order twice", 3, "line 16 is not a line of the record, or stands twice",
+         put("assets", recorded + pages[1].replace("  page ", "  page x/") + "\n" + pages[1].replace("  page ", "  page x/") + "\n"))
+    case("a record with a pattern of another form", 3, twice, put("assets", recorded + pages[0].split("  ")[0] + "  page a/b/*\n"))
+    case("a record with a file that is a pattern", 3, twice, put("assets", recorded + "0" * 64 + "  file a/*\n"))
+    case("a record that is not ASCII", 3, "the record scripts/site-assets.txt is not ASCII", put("assets", recorded + "# é\n"))
+    case("the record's lines in another order pass", 0, "by the audit's lines",
+         put("assets", "".join(x + "\n" for x in sorted(recorded.split("\n"), reverse=True) if x)))
+    # the recorder
+    def recorder(name, words, change, more=()):
+        """`site-assets` on the honest site with change(files) applied (and on the folders more
+        beside it) ends with 1 and a line that holds words; every line is a line of a failure."""
+        files = honest()
+        change(files)
+        count[0] += 1
+        d = os.path.join(t, f"figures-{count[0]}")
+        write(d, files)
+        got, lines = site_assets([os.path.join(d, "site")] + [os.path.join(d, x) for x in more])
+        expect(f"site-assets: {name}", got == 1 and any(words in x for x in lines)
+               and all(x.startswith("site-assets: FAIL: ") for x in lines))
+    recorder("site-script-unlisted-loaded: a page that loads a file of no kind of the record",
+             "the page Guide/index.html loads licenses/a.txt, which is no file of the record in the site",
+             edit(guide, "</main>", '<script src="licenses/a.txt"></script></main>'))
+    recorder("a page that loads a file that the site does not have", "loads gone.js, which is no file of the record in the site",
+             edit(guide, "</main>", '<script src="gone.js"></script></main>'))
+    recorder("a style attribute is in no record", "the file Guide/index.html: the tag",
+             edit(guide, "</main>", '<p style="display: none">x</p></main>'))
+    recorder("a tag in characters outside ASCII is in no record", "the file Guide/index.html: the tag",
+             edit(guide, "</main>", '<p onclick="é()">x</p></main>'))
+    recorder("a script file as a tag of the record is in no record", "the file Guide/index.html: the tag",
+             edit(guide, "</main>", '<script onload="x()" src="site.js"></script></main>'))
+    recorder("a tag longer than a line of the record is in no record", "the file Guide/index.html: the tag",
+             edit(guide, "</main>", '<p onclick="' + "x" * MAX_TAG_RECORD + '">x</p></main>'))
+    recorder("a page that loads a part of the search index",
+             "loads -verso-search/searchIndex_7.0123456789abcdef.js, which is no file of the record in the site",
+             edit(guide, "</main>", '<script src="-verso-search/searchIndex_7.0123456789abcdef.js"></script></main>'))
+    recorder("a noscript with a style sheet in it is in no record", "the file Guide/index.html: a noscript that is not in the body",
+             edit(guide, "</main>", '<noscript><link rel="stylesheet" href="book.css"/></noscript></main>'))
+    recorder("a page that a browser reads as XML is in no record", "the file Guide/p.xhtml: a page that a browser reads as XML",
+             put("site/Guide/p.xhtml", "<p>x</p>"))
+    recorder("the cross-references of a page that the site does not have",
+             "the data of xref.json has an address of the page Gone/index.html, which the site does not have",
+             edit("site/xref.json", '"/Guide/"', '"/Gone/"'))
+    recorder("two sites with a file of one path and other bytes", "the file book.css: other bytes than the file of this path",
+             put("second/book.css", sheet + "\n"), ("second",))
+    write(os.path.join(t, "figures-two"), {"site/a/index.html": html_page("<p>x</p>", 0), "site/a/book.css": sheet,
+                                           "site/a/site.js": "", "site/a/-verso-search/searchIndex.js": index_js,
+                                           "site/a/Guide/index.html": html_page("<p>x</p>", 1),
+                                           "site/b/Chapter/index.html": "<!DOCTYPE html>\n<html><head><style>p { }</style>"
+                                           "</head><body><p>x</p></body></html>"})
+    got, lines = site_assets([os.path.join(t, "figures-two", "site", x) for x in "ab"])
+    expect("site-assets: two sites have one record, with the lines of both",
+           got == 0 and [x.split("  page ")[1] for x in lines if "  page " in x] in (["*", "Chapter/index.html"],
+                                                                                    ["Chapter/index.html", "*"])
+           and sum(x.endswith("  style") for x in lines) == 2)
+    expect("site-assets: the pattern of an order is its page, its pages' one top folder, or every page",
+           page_pattern({"a/b.html"}) == "a/b.html" and page_pattern({"a/b.html", "a/e/d.html"}) == "a/*"
+           and page_pattern({"a/b.html", "e/d.html"}) == "*" and page_pattern({"a/b.html", "index.html"}) == "*"
+           and page_allowed({"a/*"}, "a/b/c.html") and not page_allowed({"a/*"}, "ab/c.html") and not page_allowed({"a/*"}, "a")
+           and page_allowed({"x", "*"}, "y") and not page_allowed({"a/b.html"}, "a/b.htmlx") and not page_allowed((), "a"))
+    # the time: inputs that a reader with a repeated part inside a repeated part does not finish
+    case("a page of 300,000 plain tags is read", 0, "by the audit's lines", edit(guide, "</main>", "<b>x</b>" * 150_000 + "</main>"))
+    case("400,000 starts of a tag that is not whole", 1, in_guide + no_plain, edit(guide, "</main>", "<a " * 400_000 + "</main>"))
+    case("a tag of 40 long values that does not end", 1, in_guide + no_plain,
+         edit(guide, "</main>", ("<p" + (' class="' + "a" * MAX_VALUE + '"') * 41) * 20 + "</main>"))
+    case("the hovers' data with 200,000 strings of markup is read", 0, "by the audit's lines",
+         put(docs, json.dumps({str(k): "<code>x</code>" * 5 for k in range(200_000)})))
     files = honest()
     expect("figures: every line of the honest output is of the audit's grammar, and a changed quotation mark is not",
            len(audit_lines("".join(x + "\n" for x in files["audit"]).encode())) == len(files["audit"])
@@ -3621,7 +4634,7 @@ def figures_selftest(t, expect):
     os.makedirs(os.path.join(d, "site"))
     os.symlink(t, os.path.join(d, "site", "l"))
     expect("figures: a symbolic link in the site is refused",
-           raises(NotCompared, lambda: page_figures(os.path.join(d, "site"))))
+           raises(NotCompared, lambda: page_figures(os.path.join(d, "site"), asset_record(recorded.encode()))))
 
     # audit-libs: stand-ins for a sealed build and for the take of phase A's copies
     def libs(name, sealed_files, copies, plant=None, seal=None):
@@ -4466,7 +5479,12 @@ def run(argv):
                 or not re.fullmatch(r"[0-9]{1,3}", opts["--exit"]) or not re.fullmatch(r"[0-9a-f]{64}", opts["--identity"]):
             return usage()
         status, lines = figures(rest[0], int(opts["--exit"]), opts["--stderr"], opts["--identity"], opts["--record"],
-                                opts["--statements"], opts["--site"], AUDIT_LAYOUT)
+                                opts["--statements"], opts["--site"], AUDIT_LAYOUT, os.path.join(HERE, ASSETS_NAME))
+        for line in lines:
+            print(line)
+        return status
+    if cmd == "site-assets" and rest:
+        status, lines = site_assets(rest)
         for line in lines:
             print(line)
         return status

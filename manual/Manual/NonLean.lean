@@ -956,7 +956,9 @@ file := "Build-bundle-and-gate-scripts"
 
   The script builds the IDEiL manual and checks it (the docs gate). It builds the highlighted
   sources of the quoted modules. It elaborates again each page that uses checked roles, if what the
-  page reads changed. Then it builds the manual, runs the role checks and builds the site.
+  page reads changed. Then it builds the manual, runs the role checks and builds the site. It
+  compares the style sheets, the scripts and the loads of the site with the record
+  `scripts/site-assets.txt`.
 
   Why not Lean: Shell, not Lean: it controls lake, shasum and grep over the generated site, and
   must run without a built IDEiL.
@@ -964,7 +966,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `generator_problems`, `example_messages`, `selftest`,
   `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
   `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`,
-  `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`.
+  `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`, `site_record`,
+  `diff_texts`.
 
 : `scripts/figure-audit.sh` (code)
 
@@ -1001,6 +1004,21 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Data, not Lean: it is a record that the build compares with what the audit program
   prints, so it must not be made by the build.
+
+  License: Apache-2.0.
+
+: `scripts/site-assets.txt` (data)
+
+  The record of the style sheets, the scripts and the loads of the manual's site: the SHA-256 of
+  each file that is not a page, a data file, a picture or a text, of each inline script and style,
+  of the fixed text of each data script and of the order of the loads of each kind of page, and the
+  text of each tag with an event handler or of a meta element. It is in the trusted base.
+  `scripts/release-data.py figures` requires that the site of a release has only these.
+  `scripts/docs-build.sh` compares each build of the manual with the record and writes it again
+  with `--site-assets`.
+
+  Why not Lean: Data, not Lean: it is a record that the release compares with what phase A wrote,
+  so it must not be made by the build.
 
   License: Apache-2.0.
 
@@ -1759,11 +1777,14 @@ file := "Build-bundle-and-gate-scripts"
   the audit of PILean for the figures of the manual with the two records of the commit, the
   manifest of figures of the site and the files of the site (`figures`: it reads the output by the
   grammar of the audit, it requires each form in which the renderer shows a label whole and refuses
-  the classes of a label in all other places of all files, it does not read the style sheets and
-  the scripts, and it takes no output as a result of the audit while `AUDIT_LAYOUT` is None,
-  because the audit of the pinned PILean names no layout of figure records), puts together the
-  folders of compiled files that the audit reads from the sealed build and from the copies of phase
-  A (`audit-libs`: no link, one name for each file, only the allowed names, bounded counts and
+  the classes of a label in all other places of all files, it reads each page as plain tags of a
+  list of elements and attributes, it requires each style sheet, script, inline block, font and
+  load of the site to be a line of the record `scripts/site-assets.txt` and each data file of the
+  scripts to have its form, and it takes no output as a result of the audit while `AUDIT_LAYOUT` is
+  None, because the audit of the pinned PILean names no layout of figure records), prints the
+  record of the style sheets and the scripts of a site (`site-assets`), puts together the folders
+  of compiled files that the audit reads from the sealed build and from the copies of phase A
+  (`audit-libs`: no link, one name for each file, only the allowed names, bounded counts and
   sizes), and lints each script of phases B and C: it starts only programs on the list of the
   trusted base (no eval, no program from a variable but checked command arrays; Python's process
   starts read from its syntax tree, also in a here-document quoted as \<\<'PY'), and runs no string
@@ -1797,7 +1818,11 @@ file := "Build-bundle-and-gate-scripts"
   `NotRun`, `NotCompared`, `read_bounded`, `shown`, `claim_tokens`, `references_read`,
   `free_part_fault`, `standing_words_fault`, `audit_body_ok`, `audit_lines`, `audit_read`,
   `record_lines`, `statement_lines`, `manifest_figures`, `page_figures`, `figure_problems`,
-  `figures`, `module_of`, `read_sealed`, `audit_libs`, `figures_selftest`, `raises`.
+  `figures`, `module_of`, `read_sealed`, `audit_libs`, `figures_selftest`, `raises`, `json_object`,
+  `json_constant`, `asset_record`, `page_pattern`, `page_allowed`, `address_page`, `xref_fault`,
+  `index_fault`, `record_lines_of`, `sha256_text`, `accepts`, `site_address`, `href_fault`,
+  `data_script`, `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`,
+  `site_loads_problems`, `site_assets`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -3056,15 +3081,31 @@ file := "Test-suites-and-harness"
   the honest fixture and must give each plant its exit status and its exact line: a forged label on
   a page, on the page of a figure or in the list of figures, a label in a hidden or changed form of
   the renderer, a label in a file that is not a page, a wrong record, an extra figure, an output
-  without its first line, a link among the compiled files. One case states the limit of the
-  comparison: a label that a page draws without the classes of the renderer, or that a style sheet
-  changes, is not found.
+  without its first line, a link among the compiled files, and each route by which a site gets a
+  style or a script that is not in its record: a changed style sheet, script or font, an inline
+  block, a style attribute, an event handler, a frame, a base, a meta tag, an address of a script,
+  a changed order of the loads, data of the scripts with markup or code. It also requires that the
+  pages of `scripts/proved-pages.py` pass and that the record of the tree has their lines. One case
+  states a limit of the comparison: a label that a page says in plain words is not found.
 
   Why not Lean: Shell, not Lean: it runs the trusted Python script of the release on planted files.
 
   License: Apache-2.0. The file defines `rd`, `figures_in`, `fresh`, `want`, `want_start`,
   `summary_with`, `as_frame`, `compiled`, `sealed_in`, `copies_in`, `libs_case`, `libs_new`,
-  `libs_take`, `libs_refused`.
+  `libs_take`, `libs_refused`, `sed_old`, `sed_new`, `swap`, `in_guide`, `in_file`, `with_file`,
+  `figures_recorded`.
+
+: `tests/build/site_asset_sources.sh` (code)
+
+  The comparison of the record `scripts/site-assets.txt` with the files of the pinned Verso. Each
+  line of the record for a file that Verso copies into a site must have the SHA-256 of that file at
+  the revision of `manual/lake-manifest.json`, read from the git objects of the package. A line for
+  a file that the Lean code of Verso writes is named and not compared. A line of neither list
+  fails. It helps the person who reads a change of the record; it is not in the trusted base.
+
+  Why not Lean: Shell, not Lean: it compares digests of files of a git repository.
+
+  License: Apache-2.0. The file defines `from_verso`, `written`, `inline_from_verso`, `compare`.
 
 : `tests/build/par_groups.sh` (code)
 

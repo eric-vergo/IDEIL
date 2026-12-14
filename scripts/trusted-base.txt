@@ -54,6 +54,7 @@ scripts/bundle-app.sh
 scripts/identity.sh
 scripts/build-manifest.py
 scripts/release-data.py
+scripts/site-assets.txt
 scripts/proved-pages.py
 mac/Info.plist
 scripts/product-check.sh
