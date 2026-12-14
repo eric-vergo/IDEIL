@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Update
 import Ideil.UI.View
 import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # The quit rule over every combination
@@ -246,6 +247,35 @@ def inputOnlyChecks (check : Check) : IO Unit := do
         "  the Scratchpad's input: permission denied", "  a.lean: full",
         "Your changes will be lost if you don't save them."] &&
       u2.quitNamed == { tabs := #["/p/a.lean"], input := true }) s!"{u2.dialog?.map (·.body)}"
+
+/-- An unsaved file whose name is the Scratchpad's input's (`the Scratchpad's input`), as a user
+meets it: Ctrl-Q asks as for any tab (`[Save All] [Discard] [Cancel]`, never the input's
+`[Quit] [Cancel]`, which cannot save a file), the dialog and the message line name the file by a
+label that is not the input's, the record names the tab and not the input, Ctrl-S saves before the
+quit; with the input unsaved too, the two rows of the list differ. -/
+def nameLikeInputChecks (check : Check) : IO Unit := do
+  let path := s!"/w/{State.scratchInputName}"
+  let s : State := { docs := #[tabAt path], active := 0, tree := { root := "/w", cwd := "/w" } }
+  let (q, cq) := keys s [.ctrl 'q']
+  let d := q.dialog?.getD default
+  check "quit rule: an unsaved file named as the input: Ctrl-Q asks with Save All, Discard, Cancel"
+    (!cq.contains .quit && d.buttons.map (·.1) == #["Save All", "Discard", "Cancel"])
+    s!"{d.body} {d.buttons.map (·.1)}"
+  check "quit rule: … the dialog and the message line name the file apart from the input"
+    (d.body.any (fun l => (l.splitOn "w/the Scratchpad").length > 1) &&
+      !d.body.any (fun l => l.trimAscii.toString == s!"{State.scratchInputName}." ||
+        l == s!"Unsaved changes in {State.scratchInputName}.") &&
+      (q.message.splitOn "cannot be saved").length == 1) s!"{d.body} / {q.message}"
+  check "quit rule: … the record names the tab, not the input"
+    (q.quitNamed == { tabs := #[path] }) s!"{repr q.quitNamed}"
+  check "quit rule: … Ctrl-S saves, then quits when the save succeeded"
+    ((keys q [.ctrl 's']).2 == #[.saveAll, .quitIfSaved]) s!"{repr (keys q [.ctrl 's']).2}"
+  let both := { s with scratch := { input := "#eval 6 * 7" } }
+  let (q2, _) := keys both [.ctrl 'q']
+  let rows := (q2.dialog?.map (·.body)).getD #[]
+  check "quit rule: … with the input unsaved too, its row and the file's differ"
+    (rows.size == 3 && rows[1]? == some s!"  {State.scratchInputName}" && rows[2]? != rows[1]? &&
+      q2.quitNamed == { tabs := #[path], input := true }) s!"{rows}"
 
 /-- The record is taken when the dialog opens: a copy write that fails afterwards changes neither
 the record nor the dialog (the sequence checked on the pure state). -/
@@ -832,6 +862,7 @@ def run (check : Check) : IO Unit := do
   check s!"quit rule: every unsaved item is saved, kept with a current copy or named and \
     answered ({cases.size} combinations)" (failed == 0) s!"{failed} failed; first: {first}"
   inputOnlyChecks check
+  nameLikeInputChecks check
   recordChecks check
   scrollChecks check
   sizeChecks check
