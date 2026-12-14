@@ -262,7 +262,8 @@ holds a change of this session keeps it.
 
 **The rule for a tab that is unsaved when a copy arrives.** A tab *holds a change*
 (`EditorDoc.holdsChange`) when its lines are not the lines of its file as last loaded or saved, or its
-end-of-line sequence is not the file's, or the lines of its file are not known (the file is gone or can
+final newline or its end-of-line sequence is not the file's (`Document.savedFinalNewline`, `savedCrlf`:
+the three parts make the text a save writes, `Document.encode`), or the lines of its file are not known (the file is gone or can
 no longer be read, so the buffer is the only copy). "Has unsaved changes" is wider: a tab whose file Lean
 reads as a different text (a carriage return that no line feed follows, `Document.leanDiffers`,
 `editor-buffer.md`) has unsaved changes from its load, and holds no change: its buffer is the file's text
@@ -276,8 +277,19 @@ as the editor shows it. Recovery follows "holds a change", in three places:
 - *A start restores a copy into every tab that holds no change* (`State.restoreTab`), and refuses only a
   tab that holds one (this session's own buffer: an edit typed before the copies were read, or a copy
   restored a moment before).
-- *A restore counts when the tab then holds a change.* A copy with the file's lines and sequence
-  restores nothing and is not taken over.
+- *A restore counts when the tab then holds a change.* A copy with the file's lines, final newline and
+  sequence (the file's whole text) restores nothing and is not taken over.
+
+**The final newline of a copy.** A copy holds the tab's text as a save writes it, so a line break typed
+at the end of a file without a final newline ends the copy in a line end that the file lacks. The copy
+goes into the tab's lines where the tab's final newline allows it (`Document.decodeInto`, at a start and
+by File ▸ Restore from Recovery Copy alike): in a tab without a final newline every line end of the copy
+is a line end of the buffer, the last one an empty last line, so the restore is one edit of the lines,
+Undo gives the file back and Redo the copy, as before the quit. Only a copy that does not end in a line
+end, restored over a file that does (the file got its final newline after the copy was written, or the
+file is gone and its tab starts with one), changes the tab's final newline (`State.withFinalNewline`):
+the version tag of the text moves (the engine's text changed), the change is not an undo step, and the
+tab keeps a change to save, whatever Undo does to its lines, until a save or Revert File.
 
 The cases at a start, each with its test:
 
@@ -288,6 +300,8 @@ The cases at a start, each with its test:
 | its end-of-line sequence changed here (with or without a lone carriage return in the file) | keeps its sequence and lines; the copy stays in the earlier session's folder |
 | its lines changed here | keeps them; the copy stays |
 | any of the above, and the copy's sequence is not the file's | where the copy is restored, the tab takes the copy's sequence (`Document.copyCrlf`), which alone is a change to save, also when the lines are the file's |
+| no unsaved changes, the copy is the file with a line end more at its end | the copy becomes its text: an empty last line in a tab without a final newline (Undo gives the file's bytes back) |
+| no unsaved changes, the copy has no line end at its end and the file has one | the copy becomes its text and the tab loses its final newline: a change to save that Undo does not take back |
 | failed to load its file | never given the copy (below) |
 
 A copy that stays where it is, is not lost and not hidden: each instance writes only in its own folder,
@@ -297,6 +311,18 @@ buffer held a second ago); and the next start that finds two copies of the place
 opens the other in a tab of its own (above). The saved lines of a tab that is unsaved from its load are
 recorded at the load, the reload and the save (`EditorDoc.asLoaded`), so "holds a change" compares the
 lines only for such a tab, and only when the line array is not the recorded one.
+
+Rejected for the final newline: taking the copy's final newline as a load reads it, apart from the lines
+(the newline would stand outside the undo history and outside the comparison with the file, so Undo
+would make a tab "clean" over a file that lacks the newline, and a copy that differs only by it would
+restore nothing);
+making a change of the final newline an undo step (the history holds changes of lines, and its theorems
+are about lines; only the rare copy without a final line end over a file with one needs it, and there the
+change to save stays honest); VS Code's model, the final newline as an ordinary empty last line with no
+flag (every view, line count and position of a file of N terminated lines would change); keeping the
+saved bytes, or a digest of them, and comparing the encoded text at each edit (work linear in the
+document at each key; the three recorded parts give the same answer by construction, `encode` being a
+function of them).
 
 Rejected: keeping the guard "the tab has unsaved changes" and clearing the unsaved state of a lone-CR tab
 for the restore (the state is what keeps a mark of the file's text off that tab); writing the copy of an
@@ -845,8 +871,18 @@ Tested:
   the rule for a tab that is unsaved when a copy arrives: a file with a lone carriage return and an
   edit is restored after a kill and saved, the same file without an edit gets no copy and a quit keeps
   nothing, an edit undone drops its copy, a CRLF file's edit comes back as CRLF, and the Restore command
-  reads an earlier session's copy before this session's own), `LeanTests/HotExit.lean` `restoreChecks`
-  (each row of the table of that rule, and a copy whose sequence is not the file's),
+  reads an earlier session's copy before this session's own; a line break typed at the end of a file
+  without a final newline, and in an empty file, restored, undone to the file's bytes and redone),
+  `LeanTests/HotExit.lean` `restoreChecks` (each row of the table of that rule, and a copy whose
+  sequence is not the file's), `LeanTests/LineEndings.lean` "final newline" (every sequence of at most
+  four operations among edits, Undo, Redo, Save and copies restored at a start and by the command, on
+  seven file texts: a tab without unsaved changes holds the text Lean reads from its file and a save of
+  it writes the text that was loaded or saved; each copy of at most eight characters into a tab with
+  and without a final newline; both directions of the final newline, Undo, Redo, Save, copies on and
+  off), `tests/pty/test_verdict_ground.py` `test_restored_line_end_undone_agrees_with_lake` (the real
+  engine and Lake on the bytes on disk after the restore and Undo), the flow `hotexit-newline`
+  (`tests/gui/final_newline_edit.txt`, `final_newline_restore.txt`: the same in the hidden GUI, with the
+  toolchain's `lean` on the file), the theorems of `proofs/IdeilProofs/Core/Document.lean`,
   `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
   `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
   `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,

@@ -51,7 +51,10 @@ does the IO.
 
 - Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N newline-terminated
   lines shows N lines; saving adds it back. A new file defaults to `finalNewline := true`. An existing
-  empty file stays empty.
+  empty file stays empty. The final newline the file had at load or at the last save is
+  `savedFinalNewline`; a tab whose final newline differs from it is dirty, as a changed line or sequence
+  makes it. Only a restored recovery copy changes the final newline after a load
+  (`recovery-and-hot-exit.md`, "Restore"); every other change of the text is a change of the lines.
 - One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
   `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
   counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
@@ -86,10 +89,13 @@ does the IO.
   unsaved changes" (the marks, the close question, the quit question when no recovery copies are kept,
   the disk check, Revert Hunk, the build's and the audit's notes) thereby treats such a tab as what it
   is: a buffer that is not the file. The one function that tells whether a tab is unsaved after a change
-  of its text or of its sequence is `State.dirtyAfter` (an edit, an undo, a redo and Change End of Line
-  Sequence all call it), over `Document.unsaved`. Recovery asks a narrower question, "does the buffer hold
-  a change that the file does not" (`EditorDoc.holdsChange`: the lines or the sequence, not Lean's
-  reading): such a tab gets a recovery copy only then, and takes the copy of an earlier session until
+  of its text, of its final newline or of its sequence is `State.dirtyAfter` (an edit, an undo, a redo,
+  Change End of Line Sequence and a restored recovery copy all call it), over `Document.unsaved`, which
+  compares the lines, the final newline and the sequence with the file's: `encode` is a function of those
+  three, so a tab without unsaved changes writes the text that was loaded or saved and the engine gets
+  that text with `\n` line ends (`proofs/IdeilProofs/Core/Document.lean`). Recovery asks a narrower
+  question, "does the buffer hold a change that the file does not" (`EditorDoc.holdsChange`: the lines,
+  the final newline or the sequence, not Lean's reading): such a tab gets a recovery copy only then, and takes the copy of an earlier session until
   then (`recovery-and-hot-exit.md`, "Restore"). The reason for the unsaved state is on the message line
   when the tab is opened, reloaded or shown (for a read-only tab it says that the line ends stay as they
   are, since no save of that tab can rewrite them), and it stays on the row of the tab's sequence in the

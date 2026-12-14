@@ -721,6 +721,21 @@ as a line end (`Ideil/Core/Document.lean`); the engine is handed the buffer's li
   (`\r\r\n` on disk, which Lean reads as a carriage return and a line end): `Document.encodeDiffers` finds
   that case, and the document then keeps `leanDiffers` and its unsaved changes after the save, with the
   reason in the message line.
+- **Every change after them** (an edit, Undo, Redo, Change End of Line Sequence, a recovery copy restored
+  at a start or by Restore from Recovery Copy). The text a save writes is `Document.encode` of three
+  parts: the buffer's lines, the final newline and the end-of-line sequence. The document keeps the
+  final newline and the sequence of the file at the load and at each save (`Document.savedFinalNewline`,
+  `savedCrlf`) beside the saved lines, and a tab has no unsaved changes only when all three parts are
+  those of the file and Lean reads the file as the buffer's text (`Document.unsaved`, through
+  `State.dirtyAfter`, the one function every such change uses). So a tab without unsaved changes writes
+  the text that was loaded or saved (each line end in the document's one sequence: a file with mixed line
+  ends is written with one, as VS Code writes it), and the engine is handed that text with `\n` line
+  ends (`proofs/IdeilProofs/Core/Document.lean`: `encode_eq_of_unsaved_eq_false`,
+  `engineText_eq_of_unsaved_eq_false`). A recovery copy goes into the buffer's lines where the tab's final
+  newline allows it (`Document.decodeInto`): a line break at the end of a copy of a file without a final
+  newline is an empty last line, which Undo removes. Only a copy that does not end in a line end,
+  restored over a file that does, changes the final newline; that change moves the text's generation, is
+  no undo step, and leaves the tab with unsaved changes until a save or Revert File.
 
 The file is not written by being opened: its bytes and its modification time stay until a save.
 
@@ -752,7 +767,17 @@ file, and `leanDiffers` is set exactly when it would not); the oracle's settled 
 end (`withLineEnds`), and `diskUnits` holds a reload of a file with a lone carriage return to "modified,
 told why, no double tick"; plants `lone-cr-clean`, `lone-cr-clean-again`, `cr-line-saved-clean` and `eol-change-clean` of
 `scripts/verdict-plants.py`; `tests/gui/lone_carriage_return.txt` (the hidden GUI: the notice, the modified
-tab, the save).
+tab, the save). The final newline: `LeanTests/LineEndings.lean` "final newline" (every sequence of at most
+four operations among edits, Undo, Redo, Save and recovery copies, restored at a start and by the command,
+on seven file texts: a tab without unsaved changes holds the text Lean reads from its file and a save of it
+writes the text that was loaded or saved; the copy of a line break at the end of a file without a final
+newline restored, undone to the file's bytes and redone; the other direction, a copy without the file's
+final newline: a new generation, unsaved changes after Undo); `tests/pty/test_verdict_ground.py`
+`test_restored_line_end_undone_agrees_with_lake` (the real engine and the toolchain's `lake build`: after
+the restore and Undo the tab shows the error Lake gives for the bytes on disk, never `✓✓`; Redo and a save
+make both accept the file); `tests/pty/test_hot_exit.py` `test_line_break_at_the_end_of_a_file_without_a_final_newline`
+and `test_line_break_in_an_empty_file`; the hidden GUI flow `hotexit-newline` (`tests/gui/app-flows.sh`); plants
+`final-newline-clean` and `final-newline-same-version` of `scripts/verdict-plants.py`.
 
 ## Before trust: what no mark can rest on
 

@@ -747,9 +747,18 @@ tab when you switch to it, say when the copy was written (`Restored unsaved chan
 IDEiL restores the text as one change. Thus {kbd}[Cmd-Z] shows the file as it is on disk, and
 {kbd}[Cmd-S] saves the restored text.
 
+The restored text includes the line end at its end. If you typed a line break at the end of a file
+that has no final newline, the restored tab shows that line break as an empty last line, and
+{kbd}[Cmd-Z] removes it. A tab without unsaved changes always holds the text of its file: the
+lines, the line end at the end and the end-of-line sequence. Thus its marks are the marks of the
+file on disk.
+
 * If the file changed on disk after the copy was written (another editor, `git checkout`), the tab
   keeps your unsaved text. It says that the file changed on disk. A save then asks if you want to
   {menu}[Overwrite] the newer file, as for any file that changed on disk.
+* If the copy has no line end at its end and the file on disk has one, the tab has no line end at
+  its end. {kbd}[Cmd-Z] does not add the line end again. The tab keeps unsaved changes until you
+  save it or use {cmd}[File: Revert File].
 * If the file is gone, the tab returns with its old path and your text. A save writes the file
   again.
 * IDEiL does not open a copy that it cannot read (it is damaged, or IDEiL did not write it). The

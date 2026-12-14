@@ -274,7 +274,13 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
 
   Load removes one final `\n` and remembers it (`finalNewline`). Thus a file of N lines, each with
   a newline at its end, shows N lines, not N lines and one empty line. Save adds the newline again.
-  An empty file has no final newline, and it stays empty when you save it.
+  An empty file has no final newline, and it stays empty when you save it. The final newline of the
+  file at load or at the last save is `savedFinalNewline`. A document whose final newline is not
+  `savedFinalNewline` has a change to save. A recovery copy goes into the lines of the buffer where
+  the final newline of the tab allows it ({name}`Ideil.Core.Document.decodeInto`): in a tab without
+  a final newline, a line end at the end of the copy is an empty last line, which an undo removes.
+  Only a copy without a line end at its end, in a tab with a final newline, changes the final
+  newline.
 
 : Line endings
 
@@ -300,9 +306,14 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   `leanDiffers` ({name}`Ideil.Core.Document.Decoded.leanDiffers`), and the document has a change
   to save ({name}`Ideil.Core.Document.unsaved`) until a save writes the line ends of the buffer.
   A save also sets `leanDiffers` when it writes a CRLF file in which a line ends in `\r`
-  ({name}`Ideil.Core.Document.encodeDiffers`). Thus a document that has no change to save holds
-  the text that Lean reads from its file. The check marks rely on this
-  ({ref "arch-engine"}[The Engine]).
+  ({name}`Ideil.Core.Document.encodeDiffers`). The text of a save is a function of three parts:
+  the lines, the final newline and the sequence ({name}`Ideil.Core.Document.encode`). A document
+  has no change to save only when the three parts are those of the file at load or at the last
+  save, and Lean reads the file as the text of the buffer ({name}`Ideil.Core.Document.unsaved`).
+  Thus a document that has no change to save holds the text that Lean reads from its file, and a
+  save of it writes the text that was loaded or saved. The check marks rely on this
+  ({ref "arch-engine"}[The Engine]). The theorems of {file}`proofs/IdeilProofs/Core/Document.lean`
+  state it for the final newline and the sequence.
 
 : Changed on disk
 
