@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Document
 
 /-!
-# A document without changes to save holds the text of its file
+# A document without changes holds the text of its file
 
 These are properties of `Ideil.Core.Document`: the rule of the changes to save (`Document.unsaved`),
 the record of a load (`Decoded.doc`) and of a save (`Document.saved`), and the decode of a recovery

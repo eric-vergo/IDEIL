@@ -23,7 +23,12 @@ shortTitle := "Core.Document"
 {ref "arch-ui-state"}[State and Events]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.Core.Document"}[A document without changes to save holds the text of its file]: `decodeInto_false`, `decodeInto_true`, `doc_baseline`, `doc_unsaved`, `encode_eq_of_unsaved_eq_false`, `engineText_eq_of_unsaved_eq_false`, `saved_baseline`, `saved_unsaved`, `unsaved_eq_false_iff`; {ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]: `disk_keep_file`
+{ref "proved-IdeilProofs.Core.Document"}[A document without changes holds the text of its file]:
+`decodeInto_false`, `decodeInto_true`, `doc_baseline`, `doc_unsaved`,
+`encode_eq_of_unsaved_eq_false`, `engineText_eq_of_unsaved_eq_false`, `saved_baseline`,
+`saved_unsaved`, `unsaved_eq_false_iff`;
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
 
 {apiModule Ideil.Core.Document}
 

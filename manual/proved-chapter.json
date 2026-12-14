@@ -332,7 +332,7 @@
    "module": "IdeilProofs.Core.Color",
    "body":
    "These are properties of `Ideil.Core.Color`. The Fix command of the theme designer and the derived\ncolors of the recipe use the lightness search `solveL`. This search answers `ok` only with a color\nthat meets the contrast target on the requested side. The search makes this decision on the\nrounded 8-bit color, thus the answer stays true after the color is written as hex. When the search\nanswers `unreachable`, the color that it names is the extreme of that side (white or black).\nAlso, `Rgb.hex` always writes `#` and six upper-case hex digits.\n\nThe statements are about the Boolean that the code calculates (`meets`). They are not about the\nfloating-point arithmetic behind it. Two properties are not proved: that `contrast` is the WCAG\nratio, and that the search finds the lightness nearest to the background. The properties of the\ngamut mapping are about `Float` comparisons, and they are not proved either.\n\n## Main statements\n\n* `IdeilProofs.Core.Color.solveL_ok_meets`: an `ok` answer meets the target.\n* `IdeilProofs.Core.Color.solveL_ok_colour`: an `ok` answer is the color of the requested hue and\n  chroma at the lightness that it reports. Or it is the extreme of the side, with the lightness at\n  the end of that side (1 or 0).\n* `IdeilProofs.Core.Color.solveL_unreachable`: an `unreachable` answer names the extreme of the\n  side.\n* `IdeilProofs.Core.Color.hex_toList`: a hex color is `#` and six upper-case hex digits."},
-  {"title": "A document without changes to save holds the text of its file",
+  {"title": "A document without changes holds the text of its file",
    "theorems":
    [{"subjects": ["Ideil.Core.Document.unsaved"],
      "statement":
