@@ -79,8 +79,9 @@ def pureChecks (check : Check) : IO Unit := do
   check "tex macros: an exploding macro is rejected"
     (match e with | .error _ => true | .ok _ => false)
     (match e with | .error m => m | .ok _ => "laid out")
-  -- the work done, as CPU time where `ps` reads it: not judged on a loaded machine
-  LeanTests.Support.loadBoundTime check
+  -- the work done, as CPU time where `ps` reads it, which a loaded machine does not lengthen much:
+  -- a bound of its own (`boundCheck`), far above the time measured
+  LeanTests.Support.boundCheck check
     "tex macros: an exploding macro is rejected, in bounded work" cpu
     (LeanTests.Support.Span.ofMs 5000) (strict := true)
 

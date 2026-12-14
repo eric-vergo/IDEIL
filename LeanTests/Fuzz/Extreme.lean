@@ -313,9 +313,9 @@ private def cases : List Case := longCases ++ [
 
 /-- Run every case; the number that failed (each printed as `FAIL: extreme …`). A case's time is
 its CPU time where `ps` reads it (else its wall time), measured and compared through the support
-module (`LeanTests.Support.timedPure`, `loadBoundTime`): above the load limit a bound that fails is
-reported not comparable, so a busy machine does not fail a case that a scan gone quadratic
-would. -/
+module (`LeanTests.Support.timedPure`, `boundCheck`): a busy machine lengthens a process's CPU time
+little, and each limit is far above the time measured, so a failure is the work's, never the
+load's. -/
 def run : IO Nat := do
   let failed ← IO.mkRef 0
   for c in cases do
@@ -338,7 +338,7 @@ def run : IO Nat := do
       | none =>
         failed.modify (· + 1)
         IO.println s!"FAIL: extreme {name}: {detail}"
-    LeanTests.Support.loadBoundTime report c.name cpu (LeanTests.Support.Span.ofMs c.limitMs)
+    LeanTests.Support.boundCheck report c.name cpu (LeanTests.Support.Span.ofMs c.limitMs)
       note!"wall time {wall.msText} ms"
     unless ← over.get do
       let more := match c.knownOpen with

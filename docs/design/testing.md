@@ -611,11 +611,14 @@ the kinds of oracle. The design choices:
   worker that the server reports stopped and the deaf server (`WorkerStop`), Back and the respawn in
   the document pool (`DocumentPool.bridge`, `ExternalProbe.runPool`), the request to a killed file
   worker (`ExternalProbe.run`), the scratchpad's runaways (`Engine.scratchRunawayTests`,
-  `scratchRssCapTests`), a stream's first batch (`SearchScaleTests.drainChecks`), the generator's
-  Cancel (`SiteGenerator.runs`), the end of a process group (`SpawnHygiene.run`), the worker's
-  preamble (`WorkerPreamble.run`), an exploding TeX macro (`TexMacrosTest.pureChecks`, on CPU
-  time) and the fuzz program's extreme inputs (`Fuzz.Extreme.run`, on CPU time, so a loaded machine
-  makes a slow case not comparable instead of failed). A time printed for a reader is measured the
+  `scratchRssCapTests`), the generator's Cancel (`SiteGenerator.runs`), the end of a process group
+  (`SpawnHygiene.run`) and the worker's preamble (`WorkerPreamble.run`). A bound on the CPU time of
+  the test's own work (`timedPure`) is judged with `boundCheck`, as load lengthens a process's CPU
+  time little and the limit is far above the time measured: an exploding TeX macro
+  (`TexMacrosTest.pureChecks`) and the fuzz program's extreme inputs (`Fuzz.Extreme.run`). A wait
+  that its own result says the end of is an ordinary check of that result, not a bound on its time:
+  a stream's first batch (`SearchScaleTests.drainChecks`: `pushStreamedShown` says whether the two
+  drains or its time limit ended it). A time printed for a reader is measured the
   same way and shown as a `SpanText` (`PixelHitPath.perCall`, `PointLayout.timing`,
   `UndoSteps.undoRedoUs`). A wait for a state goes through `waitUntil` (`WebJumpTrust.stepUntil`),
   or keeps a row as a deadline that decides no check (`FuzzMain.main`: the budget of `--long`). The

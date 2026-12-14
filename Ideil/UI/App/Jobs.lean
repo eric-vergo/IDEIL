@@ -298,7 +298,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let first ← IO.mkRef true
       let emit (p : Ideil.Project.Search.Progress) : IO Unit := do
         let e := Event.app (.searchBatch id p.hits p.upTo p.done p.total)
-        if ← first.modifyGet (fun b => (b, false)) then pushStreamedShown e else pushStreamed e
+        if ← first.modifyGet (fun b => (b, false)) then discard <| pushStreamedShown e
+          else pushStreamed e
       let (hits, cut) ←
         Ideil.Project.Search.searchFiles root q (live := live) (emit := some emit) (traceId := id)
       return Event.app (.searchDone id hits cut)
