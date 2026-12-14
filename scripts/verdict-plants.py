@@ -62,6 +62,7 @@ EOL = "Ideil/UI/RunEol.lean"
 STATUS = "Ideil/Engine/Embedded/Status.lean"
 EMBEDDED = "Ideil/Engine/Embedded.lean"
 DOCUMENT = "Ideil/Core/Document.lean"
+REDUCE = "Ideil/UI/Reduce.lean"
 MARKER = ".verdict-plants"
 UNITS = ("LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run,"
          "LineEndings.run")
@@ -281,8 +282,8 @@ PLANTS = {
     "lone-cr-clean-again": ("the rule of the unsaved mark forgets that Lean reads the file as "
                             "another text: after a save that kept the mark, an Undo back to "
                             "earlier lines makes the tab clean over a file that holds other text", [
-                                (DOCUMENT, "  linesDiffer || d.crlf != d.savedCrlf || d.leanDiffers",
-                                 "  linesDiffer || d.crlf != d.savedCrlf")]),
+                                (DOCUMENT, "d.crlf != d.savedCrlf || d.leanDiffers\n",
+                                 "d.crlf != d.savedCrlf\n")]),
     "cr-line-saved-clean": ("a CRLF document one of whose lines ends in a carriage return is "
                             "clean after its save, though Lean reads the written file as another "
                             "text than the engine was handed", [
@@ -296,6 +297,17 @@ PLANTS = {
                               "  { d with doc := { d.doc with crlf, dirty := dirty && "
                               "(crlf != d.doc.savedCrlf || savedLines.all (!sameLines · d.buf.lines)) "
                               "}, savedLines }")]),
+    "final-newline-clean": ("the rule of the unsaved mark forgets the final newline: a recovery copy "
+                            "without the final newline of its file, restored and undone, leaves a clean "
+                            "tab whose text has no final newline over a file that has one, and the "
+                            "double tick stands on a text that is not the saved file's", [
+                                (DOCUMENT, "  linesDiffer || d.finalNewline != d.savedFinalNewline || ",
+                                 "  linesDiffer || ")]),
+    "final-newline-same-version": ("a change of the final newline alone keeps the version tag of the "
+                                   "text: what the engine said of the text with the old final newline "
+                                   "is read as said of the new one", [
+                                       (REDUCE, "  let t := d.withText d.buf\n",
+                                        "  let t := d\n")]),
 }
 
 

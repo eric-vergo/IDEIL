@@ -6,7 +6,8 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict saveappears lineendings lonecr hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict saveappears lineendings lonecr hotexit hotexit-quit hotexit-newline
+#        system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -1396,6 +1397,25 @@ PY
         fi
       fi
       ;;
+    hotexit-newline)  # a line break typed at the end of a Lean file without a final newline, kept by hot exit; the next
+      # start on the folder restores it and Undo gives back the file: a clean tab whose real engine checks the file's
+      # own text (an error, never the double tick), the file's bytes as they were, and the toolchain's `lean` rejects
+      # them too (tests/gui/final_newline_edit.txt, final_newline_restore.txt)
+      w="$(mktemp -d /tmp/ideil-app-newline.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+      printf '%s\n' 'import Lean' 'open Lean' 'theorem t : True := by' '  run_tac' \
+        '    unless (← getFileMap).source.endsWith "\n" do' '      throwError "missing final newline"' '  trivial' \
+        > "$w/src/Proof.lean"
+      printf '%s' '-- end' >> "$w/src/Proof.lean"
+      renv="IDEIL_ENGINE=supervised IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+      # the second start gets the folder, not the file: a new copy of the file would be a change on disk
+      if run final_newline_edit "$w/proj" "$renv" "$w/src/Proof.lean" &&
+          run final_newline_restore "$w/proj" "$renv" "$w/proj"; then
+        if ! cmp -s "$w/src/Proof.lean" "$w/proj/Proof.lean"; then
+          echo "app-flows: FAIL ($f: the file changed: '$(od -An -c "$w/proj/Proof.lean" | tail -2)')"; fail=1
+        elif "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" "$w/proj/Proof.lean" >/dev/null 2>&1; then
+          echo "app-flows: FAIL ($f: lean accepts the file the tab shows an error for)"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
+      fi ;;
     system-quit)  # the system's quit request (the Dock's Quit, a log-out) as the app's own Quit Application Apple event
       # from the test-only c/ideil_selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
       # once the runner sees the flow's state): a clean window quits at once (tests/gui/system_quit_clean.txt), unsaved

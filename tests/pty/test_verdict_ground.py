@@ -64,6 +64,10 @@ change what a tick rests on in ways the editor is not told about, with the real 
   mixed line ends; no final newline; a byte order mark; a NUL), a tab that is not modified shows
   the double tick only when Lake accepts the bytes on disk, and shows errors only when Lake
   rejects them.
+* **A final newline through a recovery copy.** A file without a final newline whose proof needs
+  one: an edit and a line break at its end kept by a quit with recovery on, restored at the next
+  start and undone. The tab is not modified, and its mark after an engine restart is the error Lake
+  gives for the bytes on disk, never the double tick; Redo and a save make both accept the file.
 * **A project module named under a toolchain library's name.** A module of the project under
   `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
   imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
@@ -84,7 +88,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, load_bound  # noqa: E402
+from harness_py import App, copy_text, load_bound, recovery_path  # noqa: E402
 
 TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 OTHER_TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
@@ -1238,6 +1242,48 @@ class VerdictGroundTest(unittest.TestCase):
                         self.assertTrue((last or "").startswith("⊗"), repr(seen))
                 self.assertEqual(self.file_bytes(path), data)
                 self.assertEqual(os.stat(path).st_mtime_ns, t0)
+
+    def test_restored_line_end_undone_agrees_with_lake(self):
+        """A file without a final newline whose proof fails without one (`run_tac` reads the file's
+        text), so Lake rejects the bytes on disk. An edit and a line break typed at its end, kept by
+        a quit with recovery on; the next start restores them. Undo gives back the file: the tab is
+        not modified, and after the engine restarts its mark is the error Lake gives for the bytes
+        on disk, never the double tick; the file keeps its bytes. Redo and a save write the line
+        end, and then the tab and Lake both accept the file."""
+        data = ("import Lean\nopen Lean\ntheorem t : True := by\n  run_tac\n"
+                "    unless (← getFileMap).source.endsWith \"\\n\" do\n"
+                "      throwError \"missing final newline\"\n  trivial\n-- end").encode()
+        (a,), (ok,) = self.eol_project([("A", data)])
+        self.assertFalse(ok, "Lake accepts a file without the final newline its proof asks for")
+        env = {"IDEIL_HOME": os.path.join(self.tmp, "home"), "IDEIL_RECOVERY": "on"}
+        app = self.start([a, self.other], env=env)
+        app.wait_for(r"A\.lean ⊗\d", timeout=180)
+        app.send_keys("<C-End><End>X<Enter>")
+        app.wait_for(r"A\.lean\*")
+        want = data.decode() + "X\n"
+        app.wait_until(lambda x: copy_text(recovery_path(a, env)) == want, "the copy written", 10)
+        app.send_keys("<C-q>")
+        app.wait_exit(15)
+        app.close()
+        app = self.start([a, self.other], env=env)
+        app.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        app.wait_for(r"A\.lean\*")
+        app.send_keys("<C-z>")
+        app.wait_until(lambda x: re.search(r"(?<!\S)A\.lean(?!\*)", x.row(0)) is not None,
+                       "the tab not modified after Undo", 10)
+        app.send_keys("<C-r>")
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick for a file that Lake rejects")
+        self.assertTrue((last or "").startswith("⊗"), "the error of the file: %r" % (seen,))
+        self.assertEqual(self.file_bytes(a), data)
+        self.assertNotEqual(self.build("A"), 0, "Lake accepts the bytes on disk")
+        app.send_keys("<C-y>")
+        app.wait_for(r"A\.lean\*")
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        self.assertEqual(self.file_bytes(a), want.encode())
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
 
 
 if __name__ == "__main__":

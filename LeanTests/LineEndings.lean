@@ -534,9 +534,29 @@ def copyWalkFaults (_ : Unit) : Array String :=
   ["abc", "abc\n", "", "a\r\nb", "a\r\nb\r\n", "a\n\n", "\n"].foldl (init := #[]) fun bad raw =>
     copyWalkFrom raw 4 (plain raw) raw [] bad
 
+/-- 6b. Every copy text of at most eight characters over `a`, `\r` and `\n`, into a tab with and
+without a final newline (`Document.decodeInto`): the text that a save of the result writes with
+`\n` line ends is `toLf` of the copy, and the final newline of the tab changes only for a copy
+that does not end in a line end in a tab with one. It takes `()`, so the program computes it in the
+check that uses it and not when it starts. -/
+def decodeIntoFaults (_ : Unit) : Array String := Id.run do
+  let mut bad := #[]
+  for n in List.range 9 do
+    for raw in textsOf ['a', '\r', '\n'] n do
+      for nl in [false, true] do
+        let (b, nl') := Document.decodeInto raw nl
+        if Document.encode b nl' false != Document.toLf raw ||
+            nl' != (nl && (Document.toLf raw).endsWith "\n") then
+          if bad.size < 5 then bad := bad.push s!"{repr raw} {nl}: {b.lines} {nl'}"
+  return bad
+
 /-- 6. The final newline through a recovery copy: the start's restore and Restore from Recovery
 Copy, both directions of the change, Undo, Redo and Save, with recovery on and off. -/
 def finalNewline (check : Check) : IO Unit := do
+  let bad := decodeIntoFaults ()
+  check "final newline: each copy of at most eight characters over a, CR and LF, into a tab with \
+      and without a final newline: a save writes the copy's text, and the final newline goes only \
+      for a copy without a line end at its end" bad.isEmpty s!"{bad}"
   let bad := copyWalkFaults ()
   check "final newline: after each of at most four operations among edits, Undo, Redo, Save and \
       recovery copies, a tab that is not dirty holds the text Lean reads from its file, and its \
@@ -623,8 +643,8 @@ def finalNewline (check : Check) : IO Unit := do
   let (t4, d4) := Op.save.apply t3 "abc"
   let (t5, _) := cmd t4 .undo
   check "final newline: without a copy, a line break typed at the end of a file without a final \
-      newline: dirty; Undo clean on the file's bytes; Redo dirty; Save writes it and is clean; Undo \
-      after the save is dirty"
+      newline: dirty; Undo clean on the file's bytes; Redo dirty; Save writes it and is clean; \
+      Undo after the save is dirty"
     (t1.doc.dirty && written t1 == "abc\n" && !t2.doc.dirty && written t2 == "abc" &&
       t3.doc.dirty && d4 == "abc\n" && !t4.doc.dirty && t5.doc.dirty && written t5 == "abc")
     s!"{t1.doc.dirty} {t2.doc.dirty} {t3.doc.dirty} {repr d4} {t4.doc.dirty} {t5.doc.dirty}"

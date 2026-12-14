@@ -44,6 +44,7 @@ lonecr
 saveappears
 hotexit
 hotexit-quit
+hotexit-newline
 system-quit
 quit-save-all
 quit-names

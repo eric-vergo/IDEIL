@@ -4,8 +4,9 @@
 file's changes, a new file never saved, the scratchpad's input) has a recovery copy written about a
 second after the last change; after a hard kill (SIGKILL), a quit without a prompt, or a crash of the
 machine, the next start brings every one back in its tab, modified, with a notice. Also a copy whose
-file changed on disk, one whose file is gone, a damaged copy, twenty buffers, and a folder in
-restricted mode.
+file changed on disk, one whose file is gone, a damaged copy, twenty buffers, a folder in
+restricted mode, and a line break typed at the end of a file without a final newline (restored,
+undone back to the file's bytes, redone).
 
 Each test starts the real `ideil` under the pty harness with a scratch settings folder
 (`IDEIL_HOME=<tmp>/home`, so the copies are in `<tmp>/home/recover`) and recovery switched on
@@ -353,6 +354,43 @@ class HotExitTest(unittest.TestCase):
         a.send_keys("<C-z>")
         a.wait_until(lambda x: self.kinds() == [], "the copy removed", 10)
         a.wait_for(r"a\.lean ?\*")
+
+    def line_break_at_the_end(self, data):
+        """`data` (no final newline) in the file; a line break typed at its end, the only change,
+        and a quit that keeps its copy. The next start restores it: modified, the cursor on the empty
+        last line as before the quit. Undo gives the file back: not modified, and a save writes its
+        bytes as they were. Redo gives the copy back, and a save then writes the line end."""
+        with open(self.path, "wb") as f:
+            f.write(data)
+        a = self.start()
+        a.send_keys("<C-End><End><Enter>")
+        a.wait_for(r"a\.lean\*")
+        a.wait_until(lambda x: copy_text(self.copy()) == data.decode() + "\n", "the copy written", 10)
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        b = self.start()
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(r"a\.lean\*  Ln 2, Col 1")
+        b.send_keys("<C-z>")
+        b.wait_for(r"a\.lean  Ln 1, ")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        App.assert_file(self.path, data)
+        b.send_keys("<C-y>")
+        b.wait_for(r"a\.lean\*  Ln 2, Col 1")
+        b.send_keys("<C-s>")
+        b.wait_for(r"a\.lean  Ln 2, Col 1")
+        App.assert_file(self.path, data + b"\n")
+
+    def test_line_break_at_the_end_of_a_file_without_a_final_newline(self):
+        """`abc`, no final newline: the line break at its end is restored, undone and redone
+        (`line_break_at_the_end`)."""
+        self.line_break_at_the_end(b"abc")
+
+    def test_line_break_in_an_empty_file(self):
+        """An empty file: the line break typed in it is restored, undone and redone
+        (`line_break_at_the_end`)."""
+        self.line_break_at_the_end(b"")
 
     def test_restore_command_reads_an_earlier_sessions_copy_first(self):
         """A copy of the file that an earlier session left (here: of another workspace root, so no
