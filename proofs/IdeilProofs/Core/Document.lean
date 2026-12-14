@@ -60,7 +60,7 @@ theorem unsaved_eq_false_iff (d : Document) (linesDiffer : Bool) :
     d.unsaved linesDiffer = false ↔
       linesDiffer = false ∧ d.finalNewline = d.savedFinalNewline ∧ d.crlf = d.savedCrlf ∧
         d.leanDiffers = false := by
-  sorry
+  simp [Document.unsaved, Bool.or_eq_false_iff, bne_eq_false_iff_eq, and_assoc]
 
 /-- A document without changes to save writes the text that was loaded or saved: take its buffer
 `b`, the saved lines `sv`, and a flag `linesDiffer` that is false only when the lines of `b` are
@@ -72,7 +72,8 @@ theorem encode_eq_of_unsaved_eq_false (d : Document) (b sv : Buffer) (linesDiffe
     (hl : linesDiffer = false → b.lines = sv.lines) (h : d.unsaved linesDiffer = false) :
     Document.encode b d.finalNewline d.crlf =
       Document.encode sv d.savedFinalNewline d.savedCrlf := by
-  sorry
+  obtain ⟨h₁, h₂, h₃, -⟩ := (unsaved_eq_false_iff d linesDiffer).mp h
+  simp [Document.encode, hl h₁, h₂, h₃]
 
 /-- The text that the engine gets of a document without changes to save (`Document.encode` with
 `\n` line ends, `EngineBridge.textOf`) is the text of the saved lines with the final newline of the
@@ -82,7 +83,8 @@ Lean reads differently. -/
 theorem engineText_eq_of_unsaved_eq_false (d : Document) (b sv : Buffer) (linesDiffer : Bool)
     (hl : linesDiffer = false → b.lines = sv.lines) (h : d.unsaved linesDiffer = false) :
     Document.encode b d.finalNewline false = Document.encode sv d.savedFinalNewline false := by
-  sorry
+  obtain ⟨h₁, h₂, -, -⟩ := (unsaved_eq_false_iff d linesDiffer).mp h
+  simp [Document.encode, hl h₁, h₂]
 
 /-- A save records what it wrote: after `Document.saved`, the final newline and the sequence of the
 file are those of the document, so the text of the saved lines with them is the text written
@@ -90,37 +92,38 @@ file are those of the document, so the text of the saved lines with them is the 
 theorem saved_baseline (d : Document) (b : Buffer) :
     (d.saved b).savedFinalNewline = d.finalNewline ∧ (d.saved b).savedCrlf = d.crlf ∧
       (d.saved b).finalNewline = d.finalNewline ∧ (d.saved b).crlf = d.crlf := by
-  sorry
+  simp [Document.saved]
 
 /-- After a save, with its lines as written, a document has a change to save exactly when Lean
 reads the written text as a different text than the engine gets (`Document.encodeDiffers`). -/
 theorem saved_unsaved (d : Document) (b : Buffer) :
     (d.saved b).unsaved false = Document.encodeDiffers b d.finalNewline d.crlf := by
-  sorry
+  simp [Document.saved, Document.unsaved]
 
 /-- A load records the final newline and the sequence of the file, which are those of the
 document. -/
 theorem doc_baseline (x : Document.Decoded) (p : System.FilePath) (n : String) :
     (x.doc p n).savedFinalNewline = x.finalNewline ∧ (x.doc p n).finalNewline = x.finalNewline ∧
       (x.doc p n).savedCrlf = x.crlf ∧ (x.doc p n).crlf = x.crlf := by
-  sorry
+  simp [Document.Decoded.doc]
 
 /-- With the lines as loaded, a loaded document has a change to save exactly when Lean reads the
 file as a different text than the buffer (`Decoded.leanDiffers`), and its dirty mark says so. -/
 theorem doc_unsaved (x : Document.Decoded) (p : System.FilePath) (n : String) :
     (x.doc p n).unsaved false = x.leanDiffers ∧ (x.doc p n).dirty = x.leanDiffers := by
-  sorry
+  simp [Document.Decoded.doc, Document.unsaved]
 
 /-- A recovery copy restored into a tab without a final newline leaves it without one: every line
 end of the copy is in the lines, which an edit changes and Undo gives back. -/
 theorem decodeInto_false (t : String) : (Document.decodeInto t false).2 = false := by
-  sorry
+  simp [Document.decodeInto]
 
 /-- A recovery copy restored into a tab with a final newline keeps it when the copy, as the buffer
 reads it (`toLf`), ends in a line end; only a copy without one takes it away. -/
 theorem decodeInto_true (t : String) :
     (Document.decodeInto t true).2 = (Document.toLf t).endsWith "\n" := by
-  sorry
+  simp only [Document.decodeInto, ite_true, Document.parse]
+  split <;> simp_all
 
 /-- The hypotheses of the main statements can be met: a document of a file without a final newline,
 loaded and not changed, has no change to save. -/
