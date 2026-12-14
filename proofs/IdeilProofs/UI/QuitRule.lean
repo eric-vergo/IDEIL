@@ -87,13 +87,67 @@ instance : LawfulBEq Copy where
 /-- The record of the items `is` (`Named.ofItems`, from which each dialog makes its record) names
 the item `i` if and only if `i` is one of `is`. -/
 theorem has_ofItems (is : Array Item) (i : Item) : (Named.ofItems is).has i = true ↔ i ∈ is := by
-  sorry
+  cases i with
+  | tab p =>
+    simp only [Named.ofItems, Named.has]
+    rw [Array.contains_iff_mem, Array.mem_filterMap]
+    constructor
+    · rintro ⟨a, ha, hf⟩
+      cases a with
+      | tab q => simp only [Option.some.injEq] at hf; subst hf; exact ha
+      | input => simp at hf
+    · intro h
+      exact ⟨_, h, rfl⟩
+  | input =>
+    simp only [Named.ofItems, Named.has]
+    exact Array.contains_iff_mem
 
 /-- The record `n` with the items of the entries `es` added (`Named.union`) names the item `i` if
 and only if `n` names it or it is the item of an entry of `es`. -/
 theorem has_union (n : Named) (es : Array Entry) (i : Item) :
     (n.union es).has i = true ↔ n.has i = true ∨ ∃ e ∈ es, e.item = i := by
-  sorry
+  unfold Named.union
+  rw [← Array.foldl_toList]
+  simp only [← Array.mem_toList_iff]
+  generalize es.toList = l
+  induction l generalizing n with
+  | nil => simp
+  | cons e l ih =>
+    rw [List.foldl_cons, ih]
+    rcases e with ⟨item, name, copy, why⟩
+    cases item with
+    | tab p =>
+      cases i with
+      | tab q =>
+        simp only [Named.has, List.mem_cons, exists_eq_or_imp, Item.tab.injEq]
+        split
+        · rename_i hp
+          rw [Array.contains_iff_mem] at hp
+          constructor
+          · rintro (h | h)
+            · exact Or.inl h
+            · exact Or.inr (Or.inr h)
+          · rintro (h | rfl | h)
+            · exact Or.inl h
+            · exact Or.inl (Array.contains_iff_mem.2 hp)
+            · exact Or.inr h
+        · simp only [Array.contains_iff_mem, Array.mem_push]
+          constructor
+          · rintro ((h | rfl) | h)
+            · exact Or.inl h
+            · exact Or.inr (Or.inl rfl)
+            · exact Or.inr (Or.inr h)
+          · rintro (h | rfl | h)
+            · exact Or.inl (Or.inl h)
+            · exact Or.inl (Or.inr rfl)
+            · exact Or.inr h
+      | input =>
+        simp only [Named.has, List.mem_cons, exists_eq_or_imp, reduceCtorEq, false_or]
+        split <;> simp
+    | input =>
+      cases i with
+      | tab q => simp [Named.has]
+      | input => simp [Named.has]
 
 /-! ## The decision -/
 
@@ -101,27 +155,46 @@ theorem has_union (n : Named) (es : Array Entry) (i : Item) :
 `es`, the record `named` does not name its item, and its copy is not current. -/
 theorem mem_mustName (named : Named) (es : Array Entry) (e : Entry) :
     e ∈ mustName named es ↔ e ∈ es ∧ named.has e.item = false ∧ e.copy ≠ .current := by
-  sorry
+  unfold mustName
+  rw [Array.mem_filter]
+  simp [bne_iff_ne]
 
 /-- The quit removes the copy of the item `i` (`removes`) if and only if the record `named` names
 `i` and `i` is the item of one of the entries `es`. No copy of an item that the record does not
 name is removed. -/
 theorem mem_removes (named : Named) (es : Array Entry) (i : Item) :
     i ∈ removes named es ↔ named.has i = true ∧ ∃ e ∈ es, e.item = i := by
-  sorry
+  unfold removes
+  rw [Array.mem_map]
+  constructor
+  · rintro ⟨e, he, rfl⟩
+    rw [Array.mem_filter] at he
+    exact ⟨he.2, e, he.1, rfl⟩
+  · rintro ⟨hi, e, he, rfl⟩
+    exact ⟨e, Array.mem_filter.2 ⟨he, hi⟩, rfl⟩
 
 /-- The quit keeps the copy of the item `i` (`keeps`) if and only if the record `named` does not
 name `i` and `i` is the item of one of the entries `es`. -/
 theorem mem_keeps (named : Named) (es : Array Entry) (i : Item) :
     i ∈ keeps named es ↔ named.has i = false ∧ ∃ e ∈ es, e.item = i := by
-  sorry
+  unfold keeps
+  rw [Array.mem_map]
+  constructor
+  · rintro ⟨e, he, rfl⟩
+    rw [Array.mem_filter] at he
+    exact ⟨by simpa using he.2, e, he.1, rfl⟩
+  · rintro ⟨hi, e, he, rfl⟩
+    exact ⟨e, Array.mem_filter.2 ⟨he, by simpa using hi⟩, rfl⟩
 
 /-- With one record `named`, an item whose copy the quit removes for the entries `es` is not an
 item whose copy it keeps for the entries `es'`, whatever the two lists of entries are (the shell
 reads the entries twice). -/
 theorem not_mem_keeps_of_mem_removes (named : Named) (es es' : Array Entry) (i : Item)
     (h : i ∈ removes named es) : i ∉ keeps named es' := by
-  sorry
+  intro hk
+  rw [mem_removes] at h
+  rw [mem_keeps, h.1] at hk
+  exact Bool.noConfusion hk.1
 
 /-- **Unsaved text is never lost without a word.** When the quit must name no item (`mustName
 named es` is empty), each entry `e` of `es` is named by the record `named` and the quit removes its
@@ -132,21 +205,49 @@ theorem named_or_kept (named : Named) (es : Array Entry) (h : mustName named es 
     (he : e ∈ es) :
     (named.has e.item = true ∧ e.item ∈ removes named es) ∨
       (e.copy = .current ∧ e.item ∈ keeps named es) := by
-  sorry
+  have hnot : e ∉ mustName named es := by rw [h]; exact Array.not_mem_empty e
+  rw [mem_mustName] at hnot
+  cases hh : named.has e.item
+  · refine Or.inr ⟨?_, (mem_keeps named es e.item).2 ⟨hh, e, he, rfl⟩⟩
+    exact Classical.byContradiction fun hc => hnot ⟨he, hh, hc⟩
+  · exact Or.inl ⟨rfl, (mem_removes named es e.item).2 ⟨hh, e, he, rfl⟩⟩
 
 /-! ## The list of a dialog -/
 
 /-- A dialog lists the entries `es` in the order `listed es`: the same entries, each as many
 times as in `es` (a permutation of them). -/
 theorem listed_perm (es : Array Entry) : (listed es).toList.Perm es.toList := by
-  sorry
+  unfold listed
+  rw [Array.toList_append, Array.toList_filter, Array.toList_filter]
+  exact List.filter_append_perm _ _
+
+/-- An entry is listed (`listed es`) if and only if it is one of `es`. -/
+private theorem mem_listed (es : Array Entry) (e : Entry) : e ∈ listed es ↔ e ∈ es := by
+  rw [← Array.mem_toList_iff, ← Array.mem_toList_iff]
+  exact (listed_perm es).mem_iff
+
+/-- In `xs ++ ys`, when every element of `xs` satisfies `P` and no element of `ys` does, an
+element at place `j` that satisfies `P` comes after only elements that satisfy it. -/
+private theorem append_first {α : Type} (xs ys : Array α) (P : α → Prop)
+    (hx : ∀ x ∈ xs, P x) (hy : ∀ y ∈ ys, ¬ P y) (i j : Nat) (hi : i < (xs ++ ys).size)
+    (hj : j < (xs ++ ys).size) (hij : i < j) (hP : P (xs ++ ys)[j]) : P (xs ++ ys)[i] := by
+  rw [Array.getElem_append] at hP ⊢
+  split at hP
+  · split
+    · exact hx _ (Array.getElem_mem _)
+    · omega
+  · exact absurd hP (hy _ (Array.getElem_mem _))
 
 /-- In the order `listed es`, no entry of a tab comes before an entry of the Scratchpad's input:
 when the entry at place `j` is the input's, so is the entry at each earlier place `i`. -/
 theorem listed_input_first (es : Array Entry) (i j : Nat) (hi : i < (listed es).size)
     (hj : j < (listed es).size) (hij : i < j) (hin : (listed es)[j].item = .input) :
     (listed es)[i].item = .input := by
-  sorry
+  have hA : ∀ x ∈ es.filter (·.item == .input), x.item = .input := fun x hx => by
+    simpa using (Array.mem_filter.1 hx).2
+  have hB : ∀ x ∈ es.filter (·.item != .input), ¬ x.item = .input := fun x hx => by
+    simpa using (Array.mem_filter.1 hx).2
+  exact append_first _ _ (·.item = .input) hA hB i j hi hj hij hin
 
 /-! ## The records of the state -/
 
@@ -155,7 +256,8 @@ dialog is open) names the item `i` if and only if `i` is the item of one of the 
 question lists (`State.quitItems`). -/
 theorem quitNamedNow_has (s : State) (unsaved : Bool) (i : Item) :
     (s.quitNamedNow unsaved).has i = true ↔ ∃ x ∈ s.quitItems unsaved, x.1 = i := by
-  sorry
+  unfold State.quitNamedNow
+  rw [has_ofItems, Array.mem_map]
 
 /-- After the dialog of the items without a current copy (`State.uncopiedQuit` with the entries
 `missing`), the record names the item `i` if and only if the record named it before or `i` is the
@@ -163,7 +265,12 @@ item of one of `missing`. -/
 theorem uncopiedQuit_has (s : State) (missing : Array Entry) (i : Item) :
     (s.uncopiedQuit missing).quitNamed.has i = true ↔
       s.quitNamed.has i = true ∨ ∃ e ∈ missing, e.item = i := by
-  sorry
+  have h : (s.uncopiedQuit missing).quitNamed = s.quitNamed.union (listed missing) := by
+    unfold State.uncopiedQuit
+    dsimp only
+    split <;> rfl
+  rw [h, has_union]
+  simp only [mem_listed]
 
 /-! ## The entries of a quit's check -/
 
@@ -176,13 +283,37 @@ theorem composingEntries_mustName (st : State) (es : Array Entry) (named : Named
     (hc : st.composition.text.isEmpty = false) (ht : st.editorTakesText = true)
     (hr : st.cur.readOnly = false) (hn : named.has (.tab (st.quitKey st.cur)) = false) :
     ∃ e ∈ mustName named (composingEntries st es), e.item = .tab (st.quitKey st.cur) := by
-  sorry
+  unfold composingEntries
+  simp only [hc, ht, hr, Bool.not_true, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
+  split
+  · rename_i hany
+    obtain ⟨e0, he0, hbeq⟩ := Array.any_eq_true'.1 hany
+    have h0 : e0.item = .tab (st.quitKey st.cur) := eq_of_beq hbeq
+    refine ⟨{ e0 with copy := .failed, why := composingWhy }, ?_, h0⟩
+    rw [mem_mustName]
+    refine ⟨Array.mem_map.2 ⟨e0, he0, by simp [h0]⟩, by simpa [h0] using hn, by simp⟩
+  · refine ⟨{ item := .tab (st.quitKey st.cur), name := st.labelIn st.unsavedLabels st.cur,
+                copy := .failed, why := composingWhy }, ?_, rfl⟩
+    rw [mem_mustName]
+    exact ⟨Array.mem_push_self, hn, by simp⟩
 
 /-- The entries of a quit's check (`composingEntries st es`) make no copy current: each of them
 whose copy is current is an entry of `es`. -/
 theorem composingEntries_current (st : State) (es : Array Entry) (e : Entry)
     (he : e ∈ composingEntries st es) (hcur : e.copy = .current) : e ∈ es := by
-  sorry
+  unfold composingEntries at he
+  split at he
+  · exact he
+  · dsimp only at he
+    split at he
+    · obtain ⟨a, ha, rfl⟩ := Array.mem_map.1 he
+      split at hcur
+      · simp at hcur
+      · rename_i hb
+        simpa [hb] using ha
+    · rcases Array.mem_push.1 he with h | rfl
+      · exact h
+      · simp at hcur
 
 /-! ## Examples
 
@@ -202,8 +333,11 @@ private def sampleNamed : Named := Named.ofItems #[.tab "/w/b.lean"]
   removes sampleNamed sampleEntries == #[.tab "/w/b.lean"] &&
   keeps sampleNamed sampleEntries == #[.tab "/w/a.lean", .input]
 
--- `listed_input_first`: the input's entry is listed first.
+-- `listed_input_first`: the input's entry is listed first, and two such entries (`i < j`, the
+-- entry at `j` the input's) are both before every tab.
 #guard (listed sampleEntries).map (·.item) == #[.input, .tab "/w/a.lean", .tab "/w/b.lean"]
+#guard (listed (sampleEntries.push { item := .input, name := "again", copy := .none })).map
+    (·.item) == #[.input, .input, .tab "/w/a.lean", .tab "/w/b.lean"]
 
 /-- A state whose input method composes `x` in the editor's untitled tab. -/
 private def composing : State := { (default : State) with composition := { text := "x" } }
@@ -213,5 +347,9 @@ private def composing : State := { (default : State) with composition := { text 
   !composing.cur.readOnly &&
   (mustName {} (composingEntries composing #[])).any
     (·.item == .tab (composing.quitKey composing.cur))
+
+-- `composingEntries_current`: an entry of the check whose copy is current, from the entries given.
+#guard (composingEntries composing sampleEntries).any fun e =>
+  e.copy == .current && sampleEntries.contains e
 
 end IdeilProofs.UI.QuitRule
