@@ -967,7 +967,7 @@ file := "Build-bundle-and-gate-scripts"
   `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
   `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`,
   `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`, `site_record`,
-  `diff_texts`.
+  `diff_texts`, `generate`, `audit_libs`.
 
 : `scripts/figure-audit.sh` (code)
 
