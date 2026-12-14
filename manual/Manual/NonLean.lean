@@ -967,7 +967,7 @@ file := "Build-bundle-and-gate-scripts"
   `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
   `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`,
   `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`, `site_record`,
-  `diff_texts`.
+  `diff_texts`, `generate`, `audit_libs`.
 
 : `scripts/figure-audit.sh` (code)
 
@@ -1662,7 +1662,9 @@ file := "Build-bundle-and-gate-scripts"
 
   The product build obeys no test hook (SECURITY S-12). `static` looks in a product bundle or
   binary for three types of names. These are the name of a hook variable, a symbol of
-  Ideil.Rt.TestBuild, and a symbol that only the C test objects define, read from
+  Ideil.Rt.TestBuild, and a symbol that only the C test objects define. The names of the hook
+  variables come from `Ideil/Rt/TestBuild.lean`, from the getenv calls of the C test objects and
+  from the names that the compiled test objects hold; those names and the symbols are read from
   `scripts/c-symbols.txt` (not from a build folder). It must find none (with a self-test on the
   test build and on a planted object). `--source ROOT` reads the names from the release checkout.
   `names` compares each `IDEIL_*` variable that the sources of the product name with the
@@ -1682,9 +1684,11 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/c-symbols.txt` (data)
 
-  The symbols that each object built from c/ imports and defines, as `nm` prints them. The reach
-  gate (`lake exe ideil-reach check`, `LeanTests/Reach/CObjects.lean`) compares the built objects
-  with this record. Thus a new call out of the C layer fails until it is recorded.
+  The symbols that each object built from c/ imports and defines, as `nm` prints them, and the
+  names of the `IDEIL_` variables that its bytes hold as text. The reach gate
+  (`lake exe ideil-reach check`, `LeanTests/Reach/CObjects.lean`) compares the built objects with
+  this record. Thus a new call out of the C layer, or a new variable name, fails until it is
+  recorded; `scripts/product-check.sh` reads the test hooks' names from it.
   `lake exe ideil-reach c-record` writes the file again.
 
   Why not Lean: Data, not Lean: one line for each symbol, so that the additions of two branches
@@ -1983,9 +1987,10 @@ file := "Build-bundle-and-gate-scripts"
 
   The declarations of LeanTests that read a clock or sleep outside the support module of the timing
   units, each with its reason (a deadline that ends a wait, a time printed for a reader, the
-  present time handed to the shell's loop, a wall-time bound left to move under the timing
-  discipline, the poll step of a wait, a pause before a file's next write, a stand-in that answers
-  late).
+  present time handed to the shell's loop, a time limit that a test sets on a probe or a wait, code
+  of IDEiL that the declaration calls and that reaches a clock, the poll step of a wait, a pause
+  before a file's next write, a stand-in that answers late). No row holds a bound on a measured
+  time: such a bound goes through the timing discipline.
 
   Why not Lean: A list that the clock rule on the built environment (`lake exe ideil-reach clocks`)
   and `scripts/retry_rule.py` read.

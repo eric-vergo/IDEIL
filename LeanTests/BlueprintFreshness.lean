@@ -111,9 +111,21 @@ private def pure1 (check : Check) : IO Unit := do
   check "docModule?: (%doc Contents) as vbp finds it"
     (docModule? "  main\n    (%doc Contents)\n    args" == some "Contents" &&
     docModule? "def main := pure ()\n" == none) ""
-  check "srcDirs / pathPackages / moduleRel"
-    (srcDirs "[[lean_lib]]\nname = \"X\"\nsrcDir = \"blueprint\"\n" == #["blueprint"] &&
-    srcDirs "lean_lib X where\n  srcDir := \"src\"\n" == #["src"] &&
+  check "srcDirs: a lakefile.toml as Lake reads it (a target's below the package's), a \
+      lakefile.lean"
+    (srcDirs "[[lean_lib]]\nname = \"X\"\nsrcDir = \"blueprint\"\n" true == some #["blueprint"] &&
+    srcDirs "srcDir = 'lit'\n" true == some #["lit"] &&
+    srcDirs "srcDir = \"src\"\n[[lean_lib]]\nname = \"A\"\nsrcDir = \"lib\"\n[[lean_exe]]\n\
+      name = \"t\"\nsrcDir = \".\"\n" true == some #["src", "src/lib"] &&
+    srcDirs "doc = \"\"\"\nsrcDir = \"ghost\"\n\"\"\"\n" true == some #[] &&
+    srcDirs "lean_lib X where\n  srcDir := \"src\"\n" false == some #["src"])
+    s!"{srcDirs "srcDir = \"src\"\n[[lean_lib]]\nname = \"A\"\nsrcDir = \"lib\"\n" true}"
+  check "srcDirs: a lakefile.toml that Lake refuses, or a srcDir that is no string: not known"
+    ((srcDirs "srcDir = \"a\"\nsrcDir = \"b\"\n" true).isNone &&
+      (srcDirs "srcDir = 1\n" true).isNone &&
+      (srcDirs "[[lean_lib]]\nname = \"A\"\nsrcDir = [\"x\"]\n" true).isNone) ""
+  check "pathPackages / moduleRel"
+    (
     pathPackages
       "{\"packages\": [{\"type\": \"path\", \"dir\": \"./Noperthedron\"}, {\"type\": \"git\", \
       \"dir\": \"x\"}]}" == #["./Noperthedron"] &&
@@ -141,6 +153,10 @@ private def pure1 (check : Check) : IO Unit := do
     { total := "t", global := "g", top := "p", chapters := #[("Ch1", "1"), ("Ch2", "2")],
       site := (5, 200, 0) }
   check "verdict: no site → missing" (verdict fp none (some rec_) == .missing) ""
+  check "verdict: a lakefile's source folders not known → stale, all, even with the record's total"
+    ((verdict { fp with dirsKnown := false } (some (5, 200, 0)) (some rec_)) matches .stale _ true _
+      && (verdict { fp with dirsKnown := false } (some (5, 200, 0)) none) matches
+        .stale _ true _) ""
   check "verdict: same total and site stamp → fresh"
     (verdict fp (some (5, 200, 0)) (some rec_) == .fresh false) ""
   check "verdict: one chapter changed → stale [that chapter]"
@@ -286,6 +302,20 @@ private def project (check : Check) : IO Unit := do
     let ok ← commit ws info fpC #[]
     let v1 ← BlueprintCache.check ws info #[]
     check "check: after a commit → fresh" (ok && v1 == .fresh false) (verdictText v1)
+    -- a lakefile.toml that Lake refuses: its source folders are not known, so the site is stale
+    -- even right after a commit, and every check rebuilds it
+    let lakefileText ← Ideil.Rt.IO.readFile (root / "lakefile.toml")
+    write (root / "lakefile.toml") (lakefileText ++ "name = \"twice\"\n")
+    let fpU ← compute ws info #[]
+    let okU ← commit ws info fpU #[]
+    let vU ← BlueprintCache.check ws info #[]
+    check "check: a lakefile.toml that Lake refuses → its source folders not known, stale after a \
+        commit" (!fpU.dirsKnown && okU && vU matches .stale _ true _) (verdictText vU)
+    write (root / "lakefile.toml") lakefileText
+    let okK ← commit ws info (← compute ws info #[]) #[]
+    let vK ← BlueprintCache.check ws info #[]
+    check "check: the lakefile.toml restored → fresh after a commit" (okK && vK == .fresh false)
+      (verdictText vK)
     -- the status report's path: one fingerprint, then the verdict on it
     let recW ← load root
     let vW ← checkWith ws info #[] recW (← compute ws info #[] ((recW.map (·.files)).getD #[]))

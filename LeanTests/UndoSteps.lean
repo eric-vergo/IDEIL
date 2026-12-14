@@ -51,20 +51,23 @@ def stepFrames (s : State) (rounds : Nat) :
   return (first, rest)
 
 /-- An undo and a redo of a one-line step on a document of `n` lines, through the history only:
-the time of each, in µs, and whether the redo gave the edited lines back. -/
-def undoRedoUs (n : Nat) : IO (Nat × Nat × Bool) := do
+the time of each, as measured times (`LeanTests.Support.Stamp`), which the bench prints and never
+compares, and whether the redo gave the edited lines back. -/
+def undoRedoUs (n : Nat) :
+    IO (LeanTests.Support.Span × LeanTests.Support.Span × Bool) := do
   let lines := (Array.range n).map fun i => s!"def f{i} : Nat := {i}"
   let b0 := (Buffer.ofLines lines).setCursor ⟨n / 2, 3⟩
   let b1 := b0.insertChar 'x'
   let u := ({} : Undo).recordGrouped b0 (LineDiff.of b0.lines b1.lines) b1.cur .typing 0
-  let t0 ← IO.monoNanosNow
-  let some (u, b) ← IO.lazyPure fun _ => u.undo b1 | return (0, 0, false)
+  let missing := (LeanTests.Support.Span.zero, LeanTests.Support.Span.zero, false)
+  let t0 ← LeanTests.Support.Stamp.now
+  let some (u, b) ← IO.lazyPure fun _ => u.undo b1 | return missing
   let _ := b.lines.size
-  let t1 ← IO.monoNanosNow
-  let some (_, b2) ← IO.lazyPure fun _ => u.redo b | return (0, 0, false)
+  let t1 ← LeanTests.Support.Stamp.now
+  let some (_, b2) ← IO.lazyPure fun _ => u.redo b | return missing
   let _ := b2.lines.size
-  let t2 ← IO.monoNanosNow
-  return ((t1 - t0) / 1000, (t2 - t1) / 1000, sameLines b2.lines b1.lines)
+  let t2 ← LeanTests.Support.Stamp.now
+  return (t0.span t1, t1.span t2, sameLines b2.lines b1.lines)
 
 /-- Prints the median and largest frame of a step's first key and of the other keys, on the
 declarations file (line 250,000) and on the long line (its middle). -/
@@ -79,7 +82,8 @@ def bench : IO Unit := do
   let long := LongLine.longState n ⟨0, n / 2⟩
   let (f, r) ← stepFrames long 12
   let (ud, rd, ok) ← undoRedoUs 500001
-  IO.println s!"undo of a one-line step on 500,001 lines {ud} µs, redo {rd} µs (redone: {ok})"
+  LeanTests.Support.say note!"undo of a one-line step on 500,001 lines {ud.usText} µs, redo \
+    {rd.usText} µs (redone: {ok})"
   LeanTests.Support.say
     note!"undo step, a 2,000,000-character line: first key median {(median f).usText} µs \
     (max {(LargeFileKeys.maxOf f).usText}), other keys median {(median r).usText} µs (max \

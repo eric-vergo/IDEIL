@@ -537,8 +537,10 @@ def quoted_name(line, k):
 
 def read_clock_allow(path=None):
     """The rows of `clock-allow.txt` as {(file, qualified def): reason}: `<file>\t<def>\t<reason>`, the def by its
-    fully qualified name (its namespaces and its name, `lean_qualified`), `#` comments and blank lines skipped; a row
-    without a reason, or one given twice, is refused (raises ValueError)."""
+    fully qualified name (its namespaces and its name, `lean_qualified`), and a fourth column, the record of the
+    sources the def refers to, which the clock rule on the built environment holds to the def (`lake exe ideil-reach
+    clocks`) and this rule does not read; `#` comments and blank lines skipped; a row without a reason, or one given
+    twice, is refused (raises ValueError)."""
     rows = {}
     with open(path or CLOCK_ALLOW, encoding="utf-8") as f:
         for n, line in enumerate(f, 1):
@@ -546,8 +548,8 @@ def read_clock_allow(path=None):
             if not line.strip() or line.startswith("#"):
                 continue
             parts = line.split("\t")
-            if len(parts) != 3 or not parts[2].strip():
-                raise ValueError("clock-allow.txt:%d: want <file>\\t<def>\\t<reason>: %r" % (n, line))
+            if len(parts) not in (3, 4) or not parts[2].strip():
+                raise ValueError("clock-allow.txt:%d: want <file>\\t<def>\\t<reason>\\t<sources>: %r" % (n, line))
             if (parts[0], parts[1]) in rows:
                 raise ValueError("clock-allow.txt:%d: a row given twice: %r" % (n, line))
             rows[(parts[0], parts[1])] = parts[2]

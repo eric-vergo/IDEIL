@@ -9,12 +9,18 @@ import LeanTests.Reach.Rules
 
 The Lean side of the reach gate ends at the `@[extern]` bindings. This module holds the other
 side to a record: for every object built from `c/`, the symbols it imports and the symbols it
-defines (`nm`), compared with `scripts/c-symbols.txt`. An import the record does not have fails,
+defines (`nm`), and the names of `IDEIL_` variables that its bytes hold as text (`envNamesIn`),
+compared with `scripts/c-symbols.txt`. An import the record does not have fails,
 whatever its name, so a start or load function nobody thought to list (`forkpty`, `execvP`,
 `wordexp`, a raw `syscall`, a class looked up by name) is seen as soon as it is linked. Since an
 Objective-C message is mostly sent through a stub named after its selector, the record also
 holds those selectors (a message sent through the plain entry, or to `super`, has its selector
 in a string constant only).
+
+The names of variables are recorded because `scripts/product-check.sh static` reads the names of
+the test hooks from the record (the names that the C test objects hold, in whatever form the
+source gave them: a call of `getenv`, a literal kept in a variable, an Objective-C literal, two
+literals that the compiler joins), and requires that no shipped program holds one.
 
 On top of the record, an import that starts a process, looks a function or class up by name,
 opens a file or lists a folder (`sensitive`) needs an entry with its reason in `Allow.lean`; the
@@ -33,6 +39,8 @@ the record is what catches the rest, as a new line someone has to read.
   (characters put together, a string read from a file) is never seen, and a literal one only
   when it is among `stringTokens`.
 * Instruction bytes kept as data and called through a pointer.
+* A variable's name that the object does not hold as ASCII text: a name built at run time, or one
+  held only in UTF-16 (an Objective-C literal with a character outside ASCII).
 * Code that is not built from `c/`: the toolchain's runtime and the system frameworks the programs
   link.
 
@@ -219,6 +227,8 @@ structure CObject where
   imports : Array String
   /-- The global symbols it defines (`nm -g -U`). -/
   defines : Array String
+  /-- The names of `IDEIL_` variables that its bytes hold as text (`envNamesIn`). -/
+  envNames : Array String := #[]
   /-- The `stringTokens` its string constants hold. -/
   strings : Array String
   /-- The number of supervisor-call instructions in its code. -/
@@ -242,8 +252,31 @@ def toolOutput (cmd : String) (args : Array String) : IO (Except String String) 
     return .ok out.stdout
   catch e => return .error s!"{cmd}: {e}"
 
-/-- Reads one object file as `name`: its imports, definitions, flagged strings and
-supervisor-call instructions (`nm`, `strings`, `otool`). -/
+/-- Whether `b` can continue the name of a variable: an upper-case ASCII letter, a digit or `_`. -/
+def isNameByte (b : UInt8) : Bool :=
+  (b ≥ 65 && b ≤ 90) || (b ≥ 48 && b ≤ 57) || b == 95
+
+/-- The names of `IDEIL_` variables that the bytes `bs` hold as ASCII text, as `grep -aoE
+'IDEIL_[A-Z0-9_]+'` finds them (`scripts/product-check.sh` reads a program's names so): from the
+start, each `IDEIL_` followed by the longest run of upper-case letters, digits and `_` that has at
+least one of them, the search going on after the run; sorted and without repeats. -/
+def envNamesIn (bs : ByteArray) : Array String := Id.run do
+  let pre : Array UInt8 := "IDEIL_".toUTF8.toList.toArray
+  let mut out : Array String := #[]
+  let mut i := 0
+  while i + pre.size < bs.size do
+    if (List.range pre.size).all fun k => bs.get! (i + k) == pre[k]! then
+      let mut j := i + pre.size
+      while j < bs.size && isNameByte (bs.get! j) do j := j + 1
+      if j > i + pre.size then
+        out := out.push (String.fromUTF8! (bs.extract i j))
+      i := j
+    else i := i + 1
+  return (out.qsort (· < ·)).toList.eraseDups.toArray
+
+/-- Reads one object file as `name`: its imports, definitions, flagged strings, the names of
+variables that it holds and its supervisor-call instructions (`nm`, `strings`, `otool`, its
+bytes). -/
 def readObject (file : System.FilePath) (name : String) : IO (Except String CObject) := do
   let lines := fun (s : String) => (s.splitOn "\n").toArray.filter (· != "")
   let .ok u ← toolOutput "/usr/bin/nm" #["-u", file.toString] | return .error s!"nm -u {file}"
@@ -266,8 +299,9 @@ def readObject (file : System.FilePath) (name : String) : IO (Except String CObj
   let strings := stringTokens.filter fun tok => (s.splitOn tok).length > 1
   let svcs := ((lines t).filter fun l =>
     (l.splitOn "\t").any fun w => w == "svc" || w == "syscall" || w == "sysenter").size
+  let envNames := envNamesIn (← IO.FS.readBinFile file)
   return .ok { name, imports := (lines u).qsort (· < ·), defines := defines.qsort (· < ·),
-               strings, svcs, oddSections }
+               envNames, strings, svcs, oddSections }
 
 /-- Reads every object built from `root/c`: a source without an object is a problem. Whether an
 object is current is Lake's to say: the gates build every target before they run this. -/
@@ -288,20 +322,24 @@ def Objects.read (root : System.FilePath) : IO Objects := do
     | .error err => problems := problems.push s!"c/{e.fileName}: {err}"
   return { objs, unread := problems }
 
-/-- The record's lines for the objects: `object`, `U` or `D`, the symbol, tab-separated. -/
+/-- The record's lines for the objects: `object`, `U` or `D` and the symbol, or `E` and the name
+of a variable that the object holds, tab-separated. -/
 def Objects.record (o : Objects) : Array String :=
   o.objs.flatMap fun x =>
-    x.imports.map (s!"{x.name}\tU\t{·}") ++ x.defines.map (s!"{x.name}\tD\t{·}")
+    x.imports.map (s!"{x.name}\tU\t{·}") ++ x.defines.map (s!"{x.name}\tD\t{·}") ++
+      x.envNames.map (s!"{x.name}\tE\t{·}")
 
 /-- The header of the record file. -/
 def recordHeader : String :=
   "# Released under Apache 2.0 license as described in the file LICENSE.\n\
    # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)\n\
-   # The symbols every object built from c/ imports (U) and defines (D), as `nm` prints them: the\n\
-   # record the reach gate compares the built objects with (LeanTests/Reach/CObjects.lean). A new\n\
-   # import or definition fails the gate until this file has it; `lake exe ideil-reach c-record`\n\
-   # rewrites it from the built objects, and the change is read in review like code. Data, not\n\
-   # Lean: one line per symbol, so two branches' additions merge.\n"
+   # The symbols every object built from c/ imports (U) and defines (D), as `nm` prints them, and\n\
+   # the names of IDEIL_ variables that its bytes hold as text (E): the record the reach gate\n\
+   # compares the built objects with (LeanTests/Reach/CObjects.lean), and from which\n\
+   # scripts/product-check.sh reads the test hooks' names that the C test objects hold. A new\n\
+   # import, definition or name fails the gate until this file has it; `lake exe ideil-reach\n\
+   # c-record` rewrites it from the built objects, and the change is read in review like code.\n\
+   # Data, not Lean: one line per symbol, so two branches' additions merge.\n"
 
 /-- The problems of the built objects against the record's `lines` and the lists: a symbol the
 record lacks, a recorded symbol that is gone, a sensitive import or flagged string without a
@@ -319,6 +357,10 @@ def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CE
       | [obj, "U", sym] =>
         out := out.push s!"c: {obj} imports {sym}, which {recordFile} does not record for it \
           (a new call out of the object: add it with `ideil-reach c-record` after reading it)"
+      | [obj, "E", n] =>
+        out := out.push s!"c: {obj} holds the name of the variable {n}, which {recordFile} does \
+          not record for it (a test hook's name or a variable the product reads: add it with \
+          `ideil-reach c-record` after reading it)"
       | [obj, _, sym] =>
         out := out.push s!"c: {obj} defines {sym}, which {recordFile} does not record for it"
       | _ => pure ()

@@ -57,9 +57,10 @@ bound, to `checkNote` or to `waitCheck`, which then sees the outcome or the deta
 a counter that a task increments while the work runs and that the test reads after it, with no
 observer of the task's end); a wait of this module used as a timer (the work in a task,
 `waitUntil`, then the state read: the documented form of a wait for a state, which a slow machine
-fails as an ordinary check, never retried); a second clock or sleep in a declaration that
-`clock-allow.txt` already names (rows are per declaration, so the reading of a row checks that the
-declaration holds no other one and takes no time from what its row names); a test that reads back
+fails as an ordinary check, never retried); what a declaration that `clock-allow.txt` names takes
+from the sources its row records (the row records each source and how many times the declaration
+refers to it, and the rule fails on a change of them, but a time limit that the declaration sets on
+a wait of the product is read in the row's reason, not found); a test that reads back
 its own output or log file; a time that another process reports (a child that prints one) or the
 time of a whole process measured from outside it; a polymorphic function outside `LeanTests`
 compiled from unsafe code; a clock reading that native code keeps in memory and another function

@@ -292,6 +292,11 @@ build` writes:
   with `def main` that does; else IDEiL's detected `BlueprintMain.lean` or `VbpMain.lean`), and every
   module of the transitive closure of its imports that resolves to a file inside the workspace (under
   the root, a `srcDir` of the root lakefile, a `path` package directory or one of its `srcDir`s).
+  A `lakefile.toml`'s folders are read as Lake reads them (`srcDirs` on `Ideil.Lang.Toml.read?`: the
+  package's `srcDir`, and each target's below it); when the reader refuses such a file, its folders are
+  not known (`Fingerprint.dirsKnown`), and the verdict is stale, all of it, at every check: a module in
+  an unknown folder may be an input that the fingerprint does not hold, so the site is rebuilt rather
+  than called fresh. A `lakefile.lean`'s folders are the strings of its lines that start with `srcDir`.
   Modules of git packages are covered by their manifest revision instead of their files. Headers are
   read by a small scanner (`parseImports`);
 - *the Project Stats page's inputs* (`statsInputs`: the README, the licence, every `comparator.json`, every file under `Comparator/` and

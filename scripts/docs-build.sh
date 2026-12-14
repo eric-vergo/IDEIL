@@ -96,6 +96,24 @@ generator_problems() {
   grep -E '^(No destination found|An error was encountered!|[0-9]+ errors were encountered!|error:|ERROR)' "$2" \
     | head -20 || true
 }
+# generate: runs the site's generator once (`lake exe ideil-manual --output _out` in manual/, into a
+# new manual/_out), its output kept in a log of which the last lines are printed; fails when
+# generator_problems finds a problem (a non-zero exit, an error that Verso printed), and then prints
+# the problems and where each unresolved tag is used (Verso names the tag, not the file).
+generate() {
+  local glog code=0 why
+  rm -rf manual/_out
+  glog="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-gen.XXXXXX)" || return 1
+  (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) >"$glog" 2>&1 || code=$?
+  tail -3 "$glog"
+  why="$(generator_problems "$code" "$glog")"; rm -f "$glog"
+  [ -z "$why" ] && return 0
+  echo "$why" | sed 's/^/   /'
+  echo "$why" | sed -n "s/^No destination found for tag '\([^']*\)'.*/\1/p" | sort -u | while read -r t; do
+    grep -rnF -- "\"$t\"" manual/Manual manual/Manual.lean | sed 's/^/   used at /' | head -5
+  done
+  return 1
+}
 # example_messages SITE: prints the pages whose Lean examples show a warning or an error (Verso's
 # `has-info warning` / `has-info error` marks), one per line.
 example_messages() {
@@ -208,6 +226,15 @@ audit_here() {
     { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
   audit_folder "$pl" || { echo "   FAIL: pilean-audit in $pl does not read PILean's library from its own build folder"; return 1; }
 }
+# audit_libs OUT: the copies of the compiled files that PILean's audit reads, made by
+# scripts/figure-audit.sh (its `folders` mode, into OUT/copies), and the folders of the copies, one a
+# line, in the file OUT/folders.txt; fails when the copies fail. The folders go through a file, not a
+# process substitution, which hides the exit status of the copies and needs the shell's /dev/fd: in
+# the sandbox of a release's phase A a program cannot open the shell's `<(...)`, and a stricter
+# sandbox refuses the shell itself.
+audit_libs() {
+  bash scripts/figure-audit.sh folders "$1/copies" >"$1/folders.txt"
+}
 # figure_audit SITE MODE: runs PILean's audit (pilean-audit of the PILean that the root pins, built in
 # .lake/packages/pilean) on the manual's figures: the standings that it establishes again from the
 # compiled files must be those of the site's manifest of figures and of every file that it lists
@@ -253,7 +280,8 @@ figure_audit() {
     rm -rf "$out"; return 0
   fi
   audit_here "$pl" || return 1
-  while IFS= read -r l; do args+=(--lib "$l"); done < <(bash scripts/figure-audit.sh folders "$out/copies")
+  audit_libs "$out" || { echo "   FAIL: scripts/figure-audit.sh folders did not make the copies of the compiled files"; return 1; }
+  while IFS= read -r l; do args+=(--lib "$l"); done <"$out/folders.txt"
   [ "${#args[@]}" -gt 0 ] || { echo "   FAIL: no compiled files to audit (scripts/figure-audit.sh folders)"; return 1; }
   mods="$(python3 -I -c 'import json,sys; print("\n".join(sorted({e["module"] for e in json.load(open(sys.argv[1]))["files"]})))' "$man")"
   for m in $mods; do args+=(--module "$m"); done
@@ -435,6 +463,40 @@ selftest() {
   out="$(IDEIL_SUITE_TOOLCHAIN_DIR="$d/tc" LAKE_CALLS="$d/calls" LAKE_FAIL=1 figure_statements check)" || true
   [ "$(cat "$d/calls")" = "build $imports" ] && echo "$out" | grep -q 'FAIL: lake build of the modules manual/tests/FigureStatements.lean imports' \
     && echo "  ok   a failed build of the imports fails the check before the file is elaborated" || { echo "  FAIL a failed build of the imports: $out"; ok=1; }
+  # the site's generator runs once (generate), and an error that it prints fails the step: a
+  # stand-in lake records its calls
+  mkdir -p "$d/gen/manual" "$d/gen-elan/bin"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>"$GEN_CALLS"' \
+    '[ -n "${GEN_FAIL:-}" ] && echo "An error was encountered!"; exit 0' >"$d/gen-elan/bin/lake"
+  chmod +x "$d/gen-elan/bin/lake"
+  ( cd "$d/gen" && ELAN_HOME="$d/gen-elan" GEN_CALLS="$d/gen-calls" generate >/dev/null ) \
+    && [ "$(cat "$d/gen-calls")" = "exe ideil-manual --output _out" ] \
+    && echo "  ok   the site's generator runs once" || { echo "  FAIL the generator's runs: $(cat "$d/gen-calls" 2>/dev/null)"; ok=1; }
+  rm -f "$d/gen-calls"
+  out="$(cd "$d/gen" && ELAN_HOME="$d/gen-elan" GEN_CALLS="$d/gen-calls" GEN_FAIL=1 generate 2>&1)" && st=0 || st=$?
+  [ "$st" = 1 ] && [ "$(cat "$d/gen-calls")" = "exe ideil-manual --output _out" ] && echo "$out" | grep -q '   An error was encountered!' \
+    && echo "  ok   an error of the generator's one run fails the step" || { echo "  FAIL an error of the generator: $st $out"; ok=1; }
+  # the copies' folders reach the audit through a file (audit_libs), with the status of the copies:
+  # a stand-in scripts/figure-audit.sh prints two folders, and fails when asked
+  mkdir -p "$d/fa/scripts" "$d/fa/plain" "$d/fa/failing" "$d/fa/fdless"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo /x/f1; echo /x/f2; exit "${FA_EXIT:-0}"' >"$d/fa/scripts/figure-audit.sh"
+  ( cd "$d/fa" && audit_libs "$d/fa/plain" ) && [ "$(cat "$d/fa/plain/folders.txt")" = "$(printf '/x/f1\n/x/f2')" ] \
+    && echo "  ok   the folders of the copies reach the audit through a file" || { echo "  FAIL the folders of the copies"; ok=1; }
+  ! ( cd "$d/fa" && FA_EXIT=1 audit_libs "$d/fa/failing" ) && echo "  ok   a failure of the copies fails the audit's step" \
+    || { echo "  FAIL a failure of the copies passed"; ok=1; }
+  # and so in a sandbox that refuses every read of /dev/fd, where a process substitution reads
+  # nothing (stricter than phase A's sandbox, in which a program cannot open the shell's `<(...)`)
+  local fdless='(version 1)(allow default)(deny file-read* (regex #"^/dev/fd/"))' sbx=0
+  in_sandbox || sbx=$?
+  if [ "$sbx" = 1 ]; then
+    [ "$(/usr/bin/sandbox-exec -p "$fdless" /bin/bash -c 'n=0; while read -r _; do n=$((n+1)); done < <(echo a); echo $n' 2>/dev/null)" = 0 ] \
+      && ( cd "$d/fa" && /usr/bin/sandbox-exec -p "$fdless" /bin/bash -c "$(declare -f audit_libs); audit_libs '$d/fa/fdless'" ) \
+      && [ "$(cat "$d/fa/fdless/folders.txt")" = "$(printf '/x/f1\n/x/f2')" ] \
+      && echo "  ok   in a sandbox where a process substitution reads nothing, every folder reaches the audit" \
+      || { echo "  FAIL the folders of the copies in a sandbox without /dev/fd"; ok=1; }
+  else
+    echo "  --   the folders of the copies in a sandbox without /dev/fd: not run (this run is in a sandbox, or has no sandbox-exec)"
+  fi
   rm -rf "$d"
   # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
   bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
@@ -630,20 +692,7 @@ else
   echo "== role checks (manual/tests/RoleChecks.lean)"
   role_checks || { echo "docs-build: FAIL (role checks)"; exit 1; }
   echo "== ideil-manual --output _out"
-  rm -rf manual/_out
-  (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) | tail -3
-  glog="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-gen.XXXXXX)"; code=0
-  (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) >"$glog" 2>&1 || code=$?
-  tail -3 "$glog"
-  why="$(generator_problems "$code" "$glog")"; rm -f "$glog"
-  if [ -n "$why" ]; then
-    echo "$why" | sed 's/^/   /'
-    # where each unresolved tag is used (Verso names the tag, not the file)
-    echo "$why" | sed -n "s/^No destination found for tag '\([^']*\)'.*/\1/p" | sort -u | while read -r t; do
-      grep -rnF -- "\"$t\"" manual/Manual manual/Manual.lean | sed 's/^/   used at /' | head -5
-    done
-    echo "docs-build: FAIL (ideil-manual reported errors; no fingerprint written)"; exit 1
-  fi
+  generate || { echo "docs-build: FAIL (ideil-manual reported errors; no fingerprint written)"; exit 1; }
   echo "$fp" >"$stamp"
   echo "   built in $(( $(date +%s) - t0 )) s"
 fi

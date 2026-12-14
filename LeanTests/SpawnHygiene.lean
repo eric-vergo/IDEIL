@@ -33,7 +33,7 @@ one that is killed, leave no placeholder behind.
 namespace LeanTests.SpawnHygiene
 
 open Ideil.Rt.IO
-open LeanTests.Support (Result count)
+open LeanTests.Support (Result count Span Stamp waitUntil loadBoundTime)
 
 /-- One check; a failure prints `FAIL: <name>` and the detail. -/
 private def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String) : IO Unit :=
@@ -168,24 +168,30 @@ def run (r : IO.Ref Result) : IO Unit := do
   | [g, c] =>
     let pgid ← psField "pgid" c
     let gstat ← psField "stat" g
-    let deadline := (← monoMs) + 3000
-    let mut members ← groupPids g
-    while (members.map (·.size)).getD 0 < 4 && (← monoMs) < deadline do
-      IO.sleep 50
-      members ← groupPids g
+    let seen ← IO.mkRef (← groupPids g)
+    waitUntil (do
+      let m ← groupPids g
+      seen.set m
+      return (m.map (·.size)).getD 0 ≥ 4) 3000 (stepMs := 50)
+    let members ← seen.get
     check r "spawn ownGroup: the child, its children and the stopped placeholder share a group"
       (pgid == some (toString g) && gstat.any (·.startsWith "T") &&
         members.map (·.size) == some 4)
       s!"pgid {pgid} guard {g} stat {gstat} members {members} (none: ps did not answer)"
     p.kill 9
     discard p.wait
-    let t0 ← monoMs
-    let mut left ← groupPids g
-    while left != some #[] && (← monoMs) < t0 + 1000 do
-      IO.sleep 20
-      left ← groupPids g
-    check r "spawn ownGroup: SIGKILL of the parent ends the whole group within 1 s"
-      (left == some #[]) s!"left after {(← monoMs) - t0} ms: {left} (none: ps did not answer)"
+    let t0 ← Stamp.now
+    let rest ← IO.mkRef (← groupPids g)
+    waitUntil (do
+      let l ← groupPids g
+      rest.set l
+      return l == some #[]) 10000 (stepMs := 20)
+    let took ← t0.elapsed
+    let left ← rest.get
+    check r "spawn ownGroup: SIGKILL of the parent ends the whole group"
+      (left == some #[]) s!"left: {left} (none: ps did not answer)"
+    loadBoundTime (check r) "spawn ownGroup: SIGKILL of the parent ends the whole group within 1 s"
+      took (Span.ofMs 1000)
     killGroup g
   | _ =>
     check r "spawn ownGroup: the probe named its placeholder" false s!"{repr line}"

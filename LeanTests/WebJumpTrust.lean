@@ -79,23 +79,26 @@ def state (root : System.FilePath) : State :=
                           outExists := true } }
 
 /-- Step the stub shell with `evs` injected first, then until `done` holds, for at most `waitMs`
-of wall time (each step waits up to 50 ms for input, less while a job runs); the last shell, `none`
-when the shell quit. The bound is on time, not on steps: a step returns early while a job is
-pending, so a count of steps ran out before a job that a loaded machine delayed had answered. A
-wait that runs out says so on stderr, so the check after it names why it failed. -/
+of wall time (`LeanTests.Support.waitUntil`; each step waits up to 50 ms for input, less while a
+job runs); the last shell, `none` when the shell quit. The limit is on time, not on steps: a step
+returns early while a job is pending, so a count of steps ran out before a job that a loaded
+machine delayed had answered. A wait that runs out says so on stderr, so the check after it, which
+reads the state, names why it failed. -/
 def stepUntil (r : Stub.Rec) (sh : Shell) (evs : Array Event) (done : Shell → Bool)
     (waitMs : Nat := 60000) : IO (Option Shell) := do
   r.events.set evs
-  let mut sh := sh
-  let t0 ← IO.monoMsNow
-  let mut steps := 0
-  while (← IO.monoMsNow) < t0 + waitMs do
-    steps := steps + 1
+  let last ← IO.mkRef (some sh)
+  let steps ← IO.mkRef 0
+  LeanTests.Support.waitUntil (stepMs := 0) (limitMs := waitMs) do
+    let some sh := ← last.get | return true
+    steps.modify (· + 1)
     match ← step (Stub.backend r) {} sh 50 with
-    | some sh' => sh := sh'; if done sh then return some sh
-    | none => return none
-  IO.eprintln s!"stepUntil: the condition did not hold within {waitMs} ms ({steps} steps)"
-  return some sh
+    | some sh' => last.set (some sh'); return done sh'
+    | none => last.set none; return true
+  let sh? ← last.get
+  if sh?.any (!done ·) then
+    IO.eprintln s!"stepUntil: the condition did not hold within {waitMs} ms ({← steps.get} steps)"
+  return sh?
 
 /-- The active tab shows file `p` with the cursor on line `ln` (0-based). -/
 def atLine (p : System.FilePath) (ln : Nat) (sh : Shell) : Bool :=

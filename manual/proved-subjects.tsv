@@ -196,6 +196,24 @@ IdeilProofs.UI.Layout.SplitView.layout_inLimits	Ideil.UI.SplitView.layout IdeilP
 IdeilProofs.UI.Layout.SplitView.layout_layout_proportional	Ideil.UI.SplitView.layout Ideil.UI.SplitView.sizes
 IdeilProofs.UI.Layout.SplitView.proportionalOf_proportioned	Ideil.UI.SplitView.proportionalOf IdeilProofs.UI.Layout.SplitView.Proportioned
 IdeilProofs.UI.Library.actions_get_only	Ideil.UI.Library.actions
+IdeilProofs.UI.QuitRule.composingEntries_current	Ideil.UI.composingEntries
+IdeilProofs.UI.QuitRule.composingEntries_mustName	Ideil.UI.composingEntries Ideil.UI.QuitRule.mustName Ideil.UI.State.cur Ideil.UI.State.editorTakesText Ideil.UI.State.quitKey Ideil.UI.QuitRule.Named.has
+IdeilProofs.UI.QuitRule.fitRows_apart	Ideil.UI.QuitRule.fitRows
+IdeilProofs.UI.QuitRule.has_ofItems	Ideil.UI.QuitRule.Named.has Ideil.UI.QuitRule.Named.ofItems
+IdeilProofs.UI.QuitRule.has_union	Ideil.UI.QuitRule.Named.has Ideil.UI.QuitRule.Named.union
+IdeilProofs.UI.QuitRule.listed_input_first	Ideil.UI.QuitRule.listed
+IdeilProofs.UI.QuitRule.listed_perm	Ideil.UI.QuitRule.listed
+IdeilProofs.UI.QuitRule.mem_keeps	Ideil.UI.QuitRule.keeps Ideil.UI.QuitRule.Named.has
+IdeilProofs.UI.QuitRule.mem_mustName	Ideil.UI.QuitRule.mustName Ideil.UI.QuitRule.Named.has
+IdeilProofs.UI.QuitRule.mem_removes	Ideil.UI.QuitRule.removes Ideil.UI.QuitRule.Named.has
+IdeilProofs.UI.QuitRule.named_or_kept	Ideil.UI.QuitRule.keeps Ideil.UI.QuitRule.mustName Ideil.UI.QuitRule.removes Ideil.UI.QuitRule.Named.has
+IdeilProofs.UI.QuitRule.not_mem_keeps_of_mem_removes	Ideil.UI.QuitRule.keeps Ideil.UI.QuitRule.removes
+IdeilProofs.UI.QuitRule.quitCommand_record_dialog	Ideil.UI.State.dialog? Ideil.UI.State.quitAsks Ideil.UI.State.quitCommand Ideil.UI.State.quitDialog Ideil.UI.State.quitNamedNow
+IdeilProofs.UI.QuitRule.quitDialog_inputOnly	Ideil.UI.State.quitDialog Ideil.UI.State.quitItems
+IdeilProofs.UI.QuitRule.quitDialog_of_tab	Ideil.UI.State.listLines Ideil.UI.State.quitDialog Ideil.UI.State.quitItems
+IdeilProofs.UI.QuitRule.quitNamedNow_has	Ideil.UI.State.quitItems Ideil.UI.State.quitNamedNow Ideil.UI.QuitRule.Named.has
+IdeilProofs.UI.QuitRule.rowsApart_spec	Ideil.UI.QuitRule.rowsApart
+IdeilProofs.UI.QuitRule.uncopiedQuit_has	Ideil.UI.State.uncopiedQuit Ideil.UI.QuitRule.Named.has
 IdeilProofs.UI.RowScroll.ofPos_sub_lt	Ideil.UI.RowScroll.ofPos
 IdeilProofs.UI.RowScroll.pos_ofPos	Ideil.UI.RowScroll.ofPos Ideil.UI.RowScroll.pos
 IdeilProofs.UI.RunBlueprintFresh.jsStr_no_break	Ideil.UI.RunBlueprintFresh.jsStr

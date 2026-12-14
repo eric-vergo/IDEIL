@@ -1167,8 +1167,8 @@ children.
 4.8.0. They test these items:
 
 * diagnostics, and goals at a position
-* a killed file worker: the request ends at its deadline, and the document is sent again and
-  checked again
+* a killed file worker: the request answers without a goal, within its deadline (the server
+  answers it at once with the worker's crash), and the document is sent again and checked again
 * the server killed and restarted
 * shutdown.
 

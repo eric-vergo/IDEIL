@@ -1,10 +1,12 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The symbols every object built from c/ imports (U) and defines (D), as `nm` prints them: the
-# record the reach gate compares the built objects with (LeanTests/Reach/CObjects.lean). A new
-# import or definition fails the gate until this file has it; `lake exe ideil-reach c-record`
-# rewrites it from the built objects, and the change is read in review like code. Data, not
-# Lean: one line per symbol, so two branches' additions merge.
+# The symbols every object built from c/ imports (U) and defines (D), as `nm` prints them, and
+# the names of IDEIL_ variables that its bytes hold as text (E): the record the reach gate
+# compares the built objects with (LeanTests/Reach/CObjects.lean), and from which
+# scripts/product-check.sh reads the test hooks' names that the C test objects hold. A new
+# import, definition or name fails the gate until this file has it; `lake exe ideil-reach
+# c-record` rewrites it from the built objects, and the change is read in review like code.
+# Data, not Lean: one line per symbol, so two branches' additions merge.
 ideil_engine_entry.o	U	_main
 ideil_engine_entry.o	D	_ideil_engine_main
 ideil_engine_rt.o	U	___stack_chk_fail
@@ -97,6 +99,7 @@ ideil_gui_bg.o	U	_strcmp
 ideil_gui_bg.o	D	___block_descriptor_32_e24_v16?0"NSNotification"8l
 ideil_gui_bg.o	D	_ideil_gui_background
 ideil_gui_bg.o	D	_ideil_gui_bg_drops
+ideil_gui_bg.o	E	IDEIL_GUI_BACKGROUND
 ideil_gui_cocoa.o	U	_NSApp
 ideil_gui_cocoa.o	U	_NSHomeDirectory
 ideil_gui_cocoa.o	U	_NSZeroPoint
@@ -291,6 +294,7 @@ ideil_gui_frame.o	D	_ideil_gui_compose
 ideil_gui_frame.o	D	_ideil_gui_dpi_scale
 ideil_gui_frame.o	D	_ideil_gui_end
 ideil_gui_frame.o	D	_ideil_gui_unload
+ideil_gui_frame.o	E	IDEIL_GUI_SCALE
 ideil_gui_icons.o	U	__NSConcreteStackBlock
 ideil_gui_icons.o	U	_access
 ideil_gui_icons.o	U	_ideil_ct_set_font
@@ -445,6 +449,7 @@ ideil_gui_inject.o	D	___copy_helper_block_e8_32s40s
 ideil_gui_inject.o	D	___destroy_helper_block_e8_32r
 ideil_gui_inject.o	D	___destroy_helper_block_e8_32s40s
 ideil_gui_inject.o	D	_ideil_gui_inject_start
+ideil_gui_inject.o	E	IDEIL_GUI_INJECT
 ideil_gui_inject2.o	U	_NSApp
 ideil_gui_inject2.o	U	_NSZeroPoint
 ideil_gui_inject2.o	U	_OBJC_CLASS_$_NSEvent
@@ -578,6 +583,7 @@ ideil_gui_inject3.o	D	___copy_helper_block_e8_32s40r
 ideil_gui_inject3.o	D	___destroy_helper_block_e8_32s40r
 ideil_gui_inject3.o	D	_ideil_gui_inject_more
 ideil_gui_inject3.o	D	_ideil_gui_live_mark
+ideil_gui_inject3.o	E	IDEIL_GUI_LIVE_MARK
 ideil_gui_link.o	U	_CAFrameRateRangeMake
 ideil_gui_link.o	U	_CFRunLoopGetCurrent
 ideil_gui_link.o	U	_CFRunLoopPerformBlock
@@ -683,6 +689,8 @@ ideil_gui_live.o	D	_ideil_gui_live_hook
 ideil_gui_live.o	D	_ideil_gui_live_set
 ideil_gui_live.o	D	_ideil_gui_live_taken
 ideil_gui_live.o	D	_ideil_gui_present_only
+ideil_gui_live.o	E	IDEIL_GUI_LIVE
+ideil_gui_live.o	E	IDEIL_GUI_LIVE_LOG
 ideil_gui_livelayer.o	U	_CACurrentMediaTime
 ideil_gui_livelayer.o	U	_CFRelease
 ideil_gui_livelayer.o	U	_CGPointZero
@@ -735,6 +743,7 @@ ideil_gui_livelayer.o	U	_objc_release
 ideil_gui_livelayer.o	D	___block_descriptor_36_e5_v8?0l
 ideil_gui_livelayer.o	D	_ideil_gui_livelayer_present
 ideil_gui_livelayer.o	D	_ideil_gui_livelayer_swapped
+ideil_gui_livelayer.o	E	IDEIL_GUI_LIVE_LOG
 ideil_gui_main.o	U	___stack_chk_fail
 ideil_gui_main.o	U	___stack_chk_guard
 ideil_gui_main.o	U	___stderrp
@@ -771,6 +780,7 @@ ideil_gui_main.o	D	_ideil_gui_entry
 ideil_gui_main.o	D	_ideil_gui_live_register
 ideil_gui_main.o	D	_ideil_gui_live_serve
 ideil_gui_main.o	D	_ideil_gui_on_main
+ideil_gui_main.o	E	IDEIL_GUI_STDERR
 ideil_gui_menu.o	U	_NSApp
 ideil_gui_menu.o	U	_NSSelectorFromString
 ideil_gui_menu.o	U	_OBJC_CLASS_$_NSMenu
@@ -1035,6 +1045,7 @@ ideil_gui_nwin.o	D	_ideil_gui_set_keys
 ideil_gui_nwin.o	D	_ideil_gui_set_title
 ideil_gui_nwin.o	D	_ideil_gui_should_close
 ideil_gui_nwin.o	D	_ideil_gui_window_resize
+ideil_gui_nwin.o	E	IDEIL_GUI_SCALE
 ideil_gui_open.o	U	_NSApp
 ideil_gui_open.o	U	_OBJC_CLASS_$_NSAppleEventManager
 ideil_gui_open.o	U	_OBJC_CLASS_$_NSFileManager
@@ -1131,6 +1142,7 @@ ideil_gui_pace.o	D	_ideil_gui_pace_use_link
 ideil_gui_pace.o	D	_ideil_gui_pace_wait
 ideil_gui_pace.o	D	_ideil_gui_refresh_fixed
 ideil_gui_pace.o	D	_ideil_gui_wake_loop
+ideil_gui_pace.o	E	IDEIL_GUI_REFRESH
 ideil_gui_pxplay.o	U	__NSConcreteStackBlock
 ideil_gui_pxplay.o	U	___memcpy_chk
 ideil_gui_pxplay.o	U	___stack_chk_fail
@@ -1176,6 +1188,7 @@ ideil_gui_raster.o	D	___destroy_helper_block_8_32r40r
 ideil_gui_raster.o	D	_ideil_gui_dpi_bits
 ideil_gui_raster.o	D	_ideil_gui_glyph_raster
 ideil_gui_raster.o	D	_ideil_gui_text_metrics
+ideil_gui_raster.o	E	IDEIL_GUI_SCALE
 ideil_gui_refresh.o	U	_clock_gettime_nsec_np
 ideil_gui_refresh.o	U	_ideil_gui_link_resume
 ideil_gui_refresh.o	U	_ideil_gui_pace_between
@@ -1240,6 +1253,7 @@ ideil_gui_scale.o	D	_ideil_gui_render_w
 ideil_gui_scale.o	D	_ideil_gui_target_begin
 ideil_gui_scale.o	D	_ideil_gui_target_end
 ideil_gui_scale.o	D	_ideil_gui_target_unload
+ideil_gui_scale.o	E	IDEIL_GUI_SCALE
 ideil_gui_testhooks.o	U	_CFRelease
 ideil_gui_testhooks.o	U	_CFStringCreateWithCString
 ideil_gui_testhooks.o	U	___CFConstantStringClassReference
@@ -1249,6 +1263,7 @@ ideil_gui_testhooks.o	U	_ideil_webview_push
 ideil_gui_testhooks.o	U	_lean_alloc_small_object_core
 ideil_gui_testhooks.o	D	_ideil_gui_scripted
 ideil_gui_testhooks.o	D	_ideil_gui_webview_flood
+ideil_gui_testhooks.o	E	IDEIL_GUI_SCRIPT
 ideil_gui_titlebar.o	U	_NSPointInRect
 ideil_gui_titlebar.o	U	_NSWindowDidBecomeKeyNotification
 ideil_gui_titlebar.o	U	_NSWindowDidExitFullScreenNotification
@@ -1324,6 +1339,8 @@ ideil_gui_titlebar.o	D	_ideil_gui_title_inset
 ideil_gui_titlebar.o	D	_ideil_gui_title_nodrag
 ideil_gui_titlebar.o	D	_ideil_gui_title_unify
 ideil_gui_titlebar.o	D	_ideil_gui_window_focused
+ideil_gui_titlebar.o	E	IDEIL_GUI_LIVE_LOG
+ideil_gui_titlebar.o	E	IDEIL_TITLEBAR
 ideil_gui_trace.o	U	___stderrp
 ideil_gui_trace.o	U	_clock_gettime_nsec_np
 ideil_gui_trace.o	U	_fprintf
@@ -1348,6 +1365,7 @@ ideil_gui_trace.o	D	_ideil_gui_trace_presented
 ideil_gui_trace.o	D	_ideil_gui_trace_tag
 ideil_gui_trace.o	D	_ideil_gui_trace_tick
 ideil_gui_trace.o	D	_ideil_gui_trace_wheel
+ideil_gui_trace.o	E	IDEIL_GUI_TRACE
 ideil_gui_watch.o	U	_NSStringFromClass
 ideil_gui_watch.o	U	_OBJC_CLASS_$_NSColor
 ideil_gui_watch.o	U	_OBJC_CLASS_$_NSFont
@@ -1406,6 +1424,8 @@ ideil_gui_watch.o	D	___block_descriptor_40_e8_32w_e5_v8?0l
 ideil_gui_watch.o	D	___copy_helper_block_e8_32w
 ideil_gui_watch.o	D	___destroy_helper_block_e8_32w
 ideil_gui_watch.o	D	_ideil_gui_watch_show
+ideil_gui_watch.o	E	IDEIL_WATCH_CAPTION
+ideil_gui_watch.o	E	IDEIL_WATCH_NORAISE
 ideil_gui_webeval.o	U	_NSLog
 ideil_gui_webeval.o	U	_OBJC_CLASS_$_NSString
 ideil_gui_webeval.o	U	__NSConcreteStackBlock
@@ -1427,6 +1447,7 @@ ideil_gui_webeval.o	D	___block_descriptor_44_e8_32s_e5_v8?0l
 ideil_gui_webeval.o	D	___copy_helper_block_e8_32s
 ideil_gui_webeval.o	D	___destroy_helper_block_e8_32s
 ideil_gui_webeval.o	D	_ideil_gui_webview_eval
+ideil_gui_webeval.o	E	IDEIL_WEB_TRACE
 ideil_gui_webfind.o	U	_NSApp
 ideil_gui_webfind.o	U	_NSLog
 ideil_gui_webfind.o	U	_OBJC_CLASS_$_NSView
@@ -1446,6 +1467,7 @@ ideil_gui_webfind.o	U	_objc_retain
 ideil_gui_webfind.o	D	___block_descriptor_32_e20_v24?08"NSError"16l
 ideil_gui_webfind.o	D	_ideil_webview_find
 ideil_gui_webfind.o	D	_ideil_webview_find_on
+ideil_gui_webfind.o	E	IDEIL_WEB_TRACE
 ideil_gui_webq.o	U	_CFStringGetCString
 ideil_gui_webq.o	U	_CFStringGetLength
 ideil_gui_webq.o	U	_CFStringGetMaximumSizeForEncoding
@@ -1935,6 +1957,8 @@ ideil_gui_webview4.o	D	_ideil_webview_failed
 ideil_gui_webview4.o	D	_ideil_webview_raise_main
 ideil_gui_webview4.o	D	_ideil_webview_refocus
 ideil_gui_webview4.o	D	_ideil_webview_store
+ideil_gui_webview4.o	E	IDEIL_CONFIG
+ideil_gui_webview4.o	E	IDEIL_HOME
 ideil_gui_webview5.o	U	_NSLog
 ideil_gui_webview5.o	U	_NSSelectorFromString
 ideil_gui_webview5.o	U	_NSURLErrorDomain
@@ -1992,6 +2016,7 @@ ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_WKUIDelegate
 ideil_gui_webview5.o	D	___block_descriptor_40_e20_v24?08"NSError"16l
 ideil_gui_webview5.o	D	_ideil_webview_delegate
 ideil_gui_webview5.o	D	_ideil_webview_set_home
+ideil_gui_webview5.o	E	IDEIL_WEB_TRACE
 ideil_gui_wheelinj.o	U	__Block_object_assign
 ideil_gui_wheelinj.o	U	__Block_object_dispose
 ideil_gui_wheelinj.o	U	__NSConcreteStackBlock
@@ -2017,6 +2042,7 @@ ideil_gui_wheelinj.o	U	_usleep
 ideil_gui_wheelinj.o	D	___copy_helper_block_8_32r40r48r56r
 ideil_gui_wheelinj.o	D	___destroy_helper_block_8_32r40r48r56r
 ideil_gui_wheelinj.o	D	_ideil_gui_wheel_inject_start
+ideil_gui_wheelinj.o	E	IDEIL_GUI_INJECT
 ideil_gui_win.o	U	__Block_object_assign
 ideil_gui_win.o	U	__Block_object_dispose
 ideil_gui_win.o	U	__NSConcreteStackBlock
@@ -2050,6 +2076,7 @@ ideil_gui_win.o	D	_ideil_gui_shot
 ideil_gui_win.o	D	_ideil_gui_shot_keep
 ideil_gui_win.o	D	_ideil_gui_shot_take
 ideil_gui_win.o	D	_ideil_gui_size
+ideil_gui_win.o	E	IDEIL_GUI_SCALE
 ideil_gui_words.o	U	_lean_array_push
 ideil_gui_words.o	D	_ideil_gui_push3
 ideil_gui_words.o	D	_ideil_gui_wheel_words
@@ -2488,6 +2515,7 @@ ideil_native_queue.o	D	_ideil_native_room
 ideil_native_queue.o	D	_ideil_native_scroll
 ideil_native_queue.o	D	_ideil_native_set_map
 ideil_native_queue.o	D	_ideil_native_stamps_take
+ideil_native_queue.o	E	IDEIL_GUI_TRACE
 ideil_native_text.o	U	___stderrp
 ideil_native_text.o	U	_clock_gettime_nsec_np
 ideil_native_text.o	U	_fprintf
@@ -2508,6 +2536,7 @@ ideil_native_text.o	D	_ideil_native_refuse
 ideil_native_text.o	D	_ideil_native_refused
 ideil_native_text.o	D	_ideil_native_release
 ideil_native_text.o	D	_ideil_native_text
+ideil_native_text.o	E	IDEIL_GUI_TRACE
 ideil_native_view.o	U	_OBJC_CLASS_$_NSView
 ideil_native_view.o	U	_OBJC_METACLASS_$_NSObject
 ideil_native_view.o	U	_OBJC_METACLASS_$_NSView

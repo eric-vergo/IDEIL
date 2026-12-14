@@ -22,6 +22,9 @@ shortTitle := "UI.App.Files"
 *Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
 {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.QuitRule"}[The quit rule]:
+`composingEntries_current`, `composingEntries_mustName`
+
 {apiModule Ideil.UI.App.Files}
 
 # Types

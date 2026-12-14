@@ -360,9 +360,27 @@ is slow).
   plain ones (`plainFields`: options, arguments, names), and a package with `needs` or `extraDepTargets`. Lake
   then builds other targets with the default ones. A default target with a `srcDir` is not read (its modules
   are not below the package's root), and a package with a `srcDir` gives no answer.
-- A `lakefile.toml` is read line by line: `defaultTargets` and the `[[lean_lib]]` and `[[lean_exe]]` tables,
-  with a `#` in a string kept. A file with a multi-line string (`"""`, `'''`) gives no answer: its lines
-  cannot be told from tables.
+- A `lakefile.toml` is read as Lake reads TOML (`Ideil.Lang.Toml.read?`, which follows the toolchain's
+  `Lake.Toml.loadToml`: its grammar, its CRLF made LF, its rules for keys and tables defined twice): basic,
+  literal and multi-line strings with their escapes, quoted and dotted keys, comments, arrays over lines,
+  inline tables, `[a]` and `[[a]]` headers. `defaultTargets` and each table of the arrays `lean_lib` and
+  `lean_exe` are read from the table that results, in whatever form the file gives them (array tables, an
+  array of inline tables); of a library its `globs` when it has them, else its `roots` (Lake builds a
+  library's `globs`, which are its `roots` by default), of an executable `root`, as Lake decodes them, and a
+  key Lake does not read for that kind of target changes no module. The reader gives no answer for a text Lake
+  refuses, and also for a number other than a plain decimal integer, a float, a date-time, arrays and inline
+  tables nested more than 64 deep (a value inside 64 is read), a key of more than 64 simple keys, more than
+  10,000 keys in the file (`maxDepth`, `maxKeyParts`, `maxKeys`), and a name that is not a plain identifier
+  (`«…»`, a number component): Lake would read such a name its own way. The limits keep the reader's time
+  proportional to the file's length (it runs on a trusted project's lakefile with no time limit of its
+  own): a key's path is numbered once, a table being built finds a key by an index, and the scopes of array
+  tables are persistent maps. Also rejected: keys as lists extended at their end and tables
+  searched pair by pair, which took 11.2 s on a key of 32,000 parts and grew with the square of the number
+  of keys. The rejected alternative: the line reader that cut each line at the first `#`
+  outside a quote and took the text between `=` and the end as the value, removing quotes; it kept the quotes
+  of a literal string (`name = 'A'` gave the library `'A'`, so its modules were called outside the default
+  target), left escapes undecoded, missed quoted keys and an array of inline tables, and refused every file
+  with a multi-line string.
 - Identifiers are compared without their `«»`: `@[«default_target»]` marks a default target, and `«roots»` is
   the field `roots`. The attribute's name counts by its last component (`Lake.DSL.default_target`).
 - A string that can be an argument (after an identifier, a literal or a closing bracket) and the string of a
@@ -376,6 +394,12 @@ this reader must refuse what it cannot tell; treating an unreadable part as abse
 presented as the whole list is what makes the negative statement false).
 
 Tests: `LeanTests.LakefileDefaults` (the forms, text that is not code, files not read, files read
-in part, IDEiL's own lakefiles, what the product says), the fuzz target `lakefile-noise` (comments
-and string literals with brackets and `--` inserted at random never change the answer), and
+in part, IDEiL's own lakefiles, TOML's strings, keys and tables as Lake reads them, the reader's
+limits at and one past each, a library's `globs` over its `roots`, what the product says), the
+extreme inputs of `LeanTests/Fuzz/Extreme.lean` (documents at and over the limits, each within
+1 s of CPU time), the fuzz target `lakefile-noise` (comments and string literals with brackets and
+`--` inserted at random never change the answer), the fuzz target `lakefile-toml` (on random and
+mutated documents, the TOML reader's table is the one that Lake's own reader, run in the test
+process, builds, the default targets read from the text are those read from Lake's table, and the
+reader refuses only what Lake refuses or what it refuses on purpose; 1,111,000 inputs at random seeds and four times the length showed no difference), and
 `tests/pty/test_default_target_note.py` (the message in the running editor).

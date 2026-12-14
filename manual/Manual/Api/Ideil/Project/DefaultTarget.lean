@@ -44,9 +44,7 @@ tag := "api-Ideil.Project.DefaultTarget-defs"
 
 {apiDecl Ideil.Project.DefaultTarget.unquote}
 
-{apiDecl Ideil.Project.DefaultTarget.arrayItems}
-
-{apiDecl Ideil.Project.DefaultTarget.tomlGlob}
+{apiDecl Ideil.Project.DefaultTarget.tomlGlob?}
 
 {apiDecl Ideil.Project.DefaultTarget.Target.pats}
 
@@ -54,11 +52,9 @@ tag := "api-Ideil.Project.DefaultTarget-defs"
 
 {apiDecl Ideil.Project.DefaultTarget.widerPackageFields}
 
-{apiDecl Ideil.Project.DefaultTarget.tomlCode}
+{apiDecl Ideil.Project.DefaultTarget.tomlTarget?}
 
-{apiDecl Ideil.Project.DefaultTarget.joinedLines}
-
-{apiDecl Ideil.Project.DefaultTarget.valueOf?}
+{apiDecl Ideil.Project.DefaultTarget.parseRoot}
 
 {apiDecl Ideil.Project.DefaultTarget.parseToml}
 

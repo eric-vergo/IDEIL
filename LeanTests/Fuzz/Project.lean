@@ -19,6 +19,7 @@ import Ideil.UI.ThemeRecipe
 import Ideil.Project.ThemeFile
 import Ideil.Edit.Diff
 import LeanTests.Fuzz.Harness
+import Ideil.Lang.Toml
 
 /-!
 # Fuzz targets: an opened project's files and its tools' output
@@ -149,14 +150,22 @@ private def gitHunks : Target := .pure "git-hunks"
     let got := Git.parseHunks ("\n".intercalate lines.toList)
     return expect (got == hs) fun _ => s!"{repr got} vs {repr hs}"
 
-/-- A toolchain text never names a directory outside `toolchains/`. -/
+/-- A toolchain text never names a directory outside `toolchains/`; the package name of a short
+`lakefile.toml` is the string `name` of the table that the TOML reader reads, and none without one;
+a `lakefile.lean`'s name has no line break. -/
 private def toolchain : Target := .pure "toolchain"
-  "toolchainDir?: one path component or none; parsePackageName total"
+  "toolchainDir?: one path component or none; parsePackageName: the TOML reader's name"
   (Gen.tokens (chars "./:-+_ \nav4" ++ #["..", "leanprover/lean4:", "v4.35.0", "\x00", "~",
-    "/..", "../", ":..", "--"]) 20) fun b =>
+    "/..", "../", ":..", "--", "name = ", "\"p\"", "'q'", "package "]) 20) fun b =>
     let t := text b
-    let _ := parsePackageName "lakefile.toml" t
-    let _ := parsePackageName "lakefile.lean" t
+    let fromToml := (Ideil.Lang.Toml.read? t).bind fun root =>
+      (Ideil.Lang.Toml.find? root "name").bind (·.str?)
+    let tomlName := parsePackageName "lakefile.toml" t
+    let leanName := parsePackageName "lakefile.lean" t
+    if tomlName != fromToml then
+      some s!"lakefile.toml name {repr tomlName}, the reader's {repr fromToml}"
+    else if leanName.any (·.contains '\n') then some s!"lakefile.lean name {repr leanName}"
+    else
     match toolchainDir? t with
     | some d => expect (isOneComponent d && !d.startsWith "." && !d.contains '\\')
       fun _ => s!"directory {d.quote}"

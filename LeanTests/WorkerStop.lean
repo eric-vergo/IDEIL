@@ -40,6 +40,7 @@ namespace LeanTests.WorkerStop
 
 open Lean Ideil.Engine LeanTests.Support
 open Ideil.Engine.External
+open LeanTests.EngineClient (msBound)
 
 /-- Whether `s` contains `t`. -/
 def has (s t : String) : Bool := (s.splitOn t).length > 1
@@ -130,11 +131,9 @@ def changes (log : System.FilePath) : IO Nat := do
 def notesOf (eng : Engine) (n : Nat := 4) : IO (List String) := do
   return (← (List.range n).mapM fun _ => do return (← eng.status).note?).filterMap id
 
-/-- How long `act` took (ms) and its result. -/
-def timed {α : Type} (act : IO α) : IO (α × Nat) := do
-  let t0 ← IO.monoMsNow
-  let a ← act
-  return (a, (← IO.monoMsNow) - t0)
+/-- `act`'s result and its wall time, as a measured time (`timeOf`), compared only through the
+support module (`loadBoundTime`: not judged on a loaded machine). -/
+def timed {α : Type} (act : IO α) : IO (α × LeanTests.Support.Span) := timeOf act
 
 /-- The checks against `fakeStopPy` (module docstring). -/
 def fake (check : Check) : IO Unit := do
@@ -160,9 +159,11 @@ def fake (check : Check) : IO Unit := do
     let (idle, ms) ← timed (eng.waitIdle 10000)
     let s1 ← eng.status
     let notes := s1.note?.toList ++ (← notesOf eng)
-    check "worker stop: imports that do not build: stopped at once, one note, nothing sent again"
-      (idle && ms < stopProbeMs && s1.stopped && !s1.busy && notes == [alive] &&
-       (← changes log) == 0 && s1.lastError.isNone) s!"{idle} {ms} ms {repr s1} {notes}"
+    check "worker stop: imports that do not build: stopped, one note, nothing sent again"
+      (idle && s1.stopped && !s1.busy && notes == [alive] &&
+       (← changes log) == 0 && s1.lastError.isNone) s!"{idle} {repr s1} {notes}"
+    loadBoundTime check "worker stop: imports that do not build: stopped at once" ms
+      (msBound stopProbeMs) (strict := true)
     let (h, hms) ← timed (eng.hoverAt ⟨0, 2⟩)
     let (g, gms) ← timed (eng.goalsAt ⟨0, 2⟩)
     let (r, rms) ← timed (External.callDoc st "$/lean/goalsPrev"
@@ -170,35 +171,36 @@ def fake (check : Check) : IO Unit := do
     let failed := match r with
       | .failed why => why == stoppedReason
       | _ => false
-    check "worker stop: while stopped, hover, goals and Beam's goals answer at once, send nothing"
-      (h.isNone && g.isNone && failed && hms < 200 && gms < 200 && rms < 200 &&
-       (← changes log) == 0) s!"{hms} {gms} {rms} ms"
+    check "worker stop: while stopped, hover, goals and Beam's goals answer, send nothing"
+      (h.isNone && g.isNone && failed && (← changes log) == 0) ""
+    loadBoundTime check "worker stop: while stopped, hover, goals and Beam's goals answer at once"
+      (LeanTests.Support.Span.largest #[hms, gms, rms]) (msBound 200) (strict := true)
     -- a crash once (a kill): sent again, checked, no note
     let (pC, tC) ← file "Once.lean" "def x := 1 -- CRASHONCE\n"
     eng.openDoc pC tC
-    let (idleC, msC) ← timed (eng.waitIdle 10000)
+    let idleC ← eng.waitIdle 10000
     let sC ← eng.status
     let notesC := sC.note?.toList ++ (← notesOf eng)
     check "worker stop: a worker killed once: sent again and checked, no note, not stopped"
       (idleC && !sC.stopped && !sC.busy && notesC.isEmpty && (← changes log) == 1 &&
        (← st.recoveries.get) == 1)
-      s!"{idleC} {msC} ms {repr sC} {notesC} {← changes log} {← st.recoveries.get}"
+      s!"{idleC} {repr sC} {notesC} {← changes log} {← st.recoveries.get}"
     -- a crash every time: one more try, then stopped with the crash note
     let (pL, tL) ← file "Loop.lean" "def y := 1 -- CRASHLOOP\n"
     eng.openDoc pL tL
-    let (idleL, msL) ← timed (eng.waitIdle 15000)
+    let idleL ← eng.waitIdle 15000
     let sL ← eng.status
     let notesL := sL.note?.toList ++ (← notesOf eng)
     check "worker stop: a worker that crashes every time: sent again once, then stopped, one note"
       (idleL && sL.stopped && notesL == [loopNote] && (← changes log) == 2)
-      s!"{idleL} {msL} ms {repr sL} {notesL} {← changes log}"
+      s!"{idleL} {repr sL} {notesL} {← changes log}"
     -- a late report for the version before an edit is ignored
     let (pT, tT) ← file "Late.lean" "def z := 1\n"
     eng.openDoc pT tT
     discard <| eng.waitIdle 5000
     eng.update 1 "def z := 2 -- LATE\n"
     IO.sleep 300
-    let (idleT, _) ← timed (eng.waitIdle 5000)
+    let idleT ← eng.waitIdle 5000
     let sT ← eng.status
     check "worker stop: a stop report for the version before an edit is ignored"
       (idleT && !sT.stopped && !sT.busy) s!"{repr sT}"
@@ -294,13 +296,16 @@ def deafServer (check : Check) : IO Unit := do
     let f := dir / "Big.lean"
     let (_, openMs) ← timed (eng.openDoc f big)
     let s1 ← eng.status
-    check "deaf server: a frame it never takes is given up at its deadline, the server stopped"
-      (openMs < 4000 && (s1.lastError.any (has · "stopped reading its input")))
-      s!"{openMs} ms {s1.lastError}"
+    check "deaf server: a frame it never takes is given up, the server stopped"
+      (s1.lastError.any (has · "stopped reading its input")) s!"{s1.lastError}"
+    loadBoundTime check "deaf server: a frame it never takes is given up at its deadline" openMs
+      (msBound 4000) (strict := true)
     let (_, hms) ← timed (eng.hoverAt ⟨0, 4⟩)
     let (_, cms) ← timed (eng.closeDoc f)
-    check "deaf server: then a request and closing a document answer at once"
-      (hms < 1500 && cms < 500) s!"{hms} {cms} ms"
+    loadBoundTime check "deaf server: then a request answers at once" hms (msBound 1500)
+      (strict := true)
+    loadBoundTime check "deaf server: then closing a document answers at once" cms (msBound 500)
+      (strict := true)
     let pid1 := (← eng.status).label
     eng.restart
     let s2 ← eng.status
@@ -311,8 +316,8 @@ def deafServer (check : Check) : IO Unit := do
     IO.sleep 300
     let (_, qms) ← timed eng.shutdown
     let _ := t.get
-    check "deaf server: the quit while a write is stuck does not wait for it" (qms < 1000)
-      s!"{qms} ms"
+    loadBoundTime check "deaf server: the quit while a write is stuck does not wait for it" qms
+      (msBound 1000) (strict := true)
   finally
     discard <| (Ideil.Rt.IO.removeAll dir).toBaseIO
 

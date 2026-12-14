@@ -102,12 +102,14 @@ is signed (`build-manifests.md` has the full order), and its `BUILD-INPUTS.json`
   variable the manual's environment page documents, and none is a test hook's. A new raw read of an `IDEIL_` variable
   fails until it is documented as the product's or made a hook.
 - **`product-check.sh static`** (on built binaries or an app): no test hook's variable name in any binary's
-  strings (the names read from `Ideil/Rt/TestBuild.lean` and from the test objects' `getenv` calls), no symbol of
+  strings (the names read from `Ideil/Rt/TestBuild.lean`, from the test objects' `getenv` calls and from the
+  names that the compiled test objects hold, as `scripts/c-symbols.txt` records them), no symbol of
   `Ideil.Rt.TestBuild`, no symbol that only the C test objects define (the archive's symbols less the
   stand-ins'), and every `IDEIL_` name in the binaries' strings documented. For an app it checks the GUI, the
   engine, the shared-runtime worker `ideil-engine-rt`, `libideil_engine.dylib` and, when present, the blueprint
   generator's `libideil_vbp.dylib`. `--selftest` requires it to find the hooks in the test builds and in a
-  planted file, an undocumented name in a planted file, and to pass the product build.
+  planted file, an undocumented name in a planted file, a documented hook's name that a test object holds in a
+  form no `getenv` call of its source shows, and to pass the product build.
 - **`product-check.sh launch`**: one launch of the app's executable under the GUI lock, in a scratch home, on a
   copy of `tests/fixtures/ok.lean`, with every test hook set (a step script that shoots and quits, a shot and a
   timed close, a background instance, injected input, a URL program, a shell, `IDEIL_TRUST=off`). After 8 s it
@@ -184,9 +186,23 @@ elaboration still running on another thread (a long `#eval`) does not hold the p
 
 1. **The environment still decides some things in the product** (the settings folder, the toolchain folder, the
    web content folders, `PATH`), as listed above and in `docs/SECURITY.md` S-12.
-2. **The static check reads names from the sources** (`Ideil/Rt/TestBuild.lean` and the C test objects'
-   `getenv` calls); a hook read in some other form in a test object would not be found by name, though its
-   symbols would be (the archive's symbols are compared).
+2. **The static check reads the hooks' names as text**: the string literals of `Ideil/Rt/TestBuild.lean`
+   (`LeanTests/ProductBuild.lean` checks that `TestBuild.envName` writes each hook's name as such a literal),
+   the C test objects' `getenv("IDEIL_…")` calls, and every `IDEIL_` name that a compiled test object holds as
+   ASCII text (the `E` lines of `scripts/c-symbols.txt`, which the reach gate holds to the built objects). So a
+   name that a test object's source spells in another form (two literals that the compiler joins, an
+   Objective-C literal, a literal kept in a variable) is found; the self-test plants one. Not found: a name that
+   a test object builds at run time or holds only in UTF-16 (an Objective-C literal with a character outside
+   ASCII), which the binaries' check (`grep -aoE`, ASCII text) would not see either; the archive's symbols are
+   compared besides. A product variable that a test object names in a message counts as a hook's name, and the
+   check then fails on the product: a false alarm, not a hook missed. The same holds for the product's own
+   objects: a read of the environment whose name the product builds at run time passes every rule, as no rule
+   lists such reads (no reach rule over the compiled code lists them). The product's
+   Lean code reads the environment with a name that is not a literal at the call in three places, each
+   with literal names in fact: `Supervised.envNat` (each caller passes a literal), `CodeSite`'s
+   `replaySecondsVar` (a constant) and the GUI probe's `$NAME` (`IdeilGui/Probe.lean`, which only a step
+   script reaches, and the product runs none); its C and Objective-C code calls `getenv` with literals
+   only. A new such read is found by review, not by a check.
 3. **The launch check covers one launch with the hooks set**, for 8 s; it shows that those hooks did not take
    effect, not that no other path could.
 4. **"Test mode" is in the native window title**, which the unified title bar hides; it shows in the Window menu,

@@ -56,6 +56,8 @@ tag := "api-Ideil.Project.Workspace-defs"
 
 {apiDecl Ideil.Project.absolutize}
 
+{apiDecl Ideil.Project.lakefileProbeBytes}
+
 {apiDecl Ideil.Project.parsePackageName}
 
 {apiDecl Ideil.Project.elanDirName}
@@ -65,8 +67,6 @@ tag := "api-Ideil.Project.Workspace-defs"
 {apiDecl Ideil.Project.isOneComponent}
 
 {apiDecl Ideil.Project.toolchainDir?}
-
-{apiDecl Ideil.Project.lakefileProbeBytes}
 
 {apiDecl Ideil.Project.toolchainAt}
 
