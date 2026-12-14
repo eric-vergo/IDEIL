@@ -40,6 +40,15 @@ Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colors	solve
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colors	solveL_unreachable
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_fixed
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixOn_fixed
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	decodeInto_false
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	decodeInto_true
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	doc_baseline
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	doc_unsaved
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	encode_eq_of_unsaved_eq_false
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	engineText_eq_of_unsaved_eq_false
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	saved_baseline
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	saved_unsaved
+Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes to save holds the text of its file	unsaved_eq_false_iff
 Ideil.Core.Document	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff

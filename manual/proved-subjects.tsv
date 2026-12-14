@@ -27,6 +27,15 @@ IdeilProofs.Core.Color.hex_toList	Ideil.Core.Color.Rgb.hex
 IdeilProofs.Core.Color.solveL_ok_colour	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch
 IdeilProofs.Core.Color.solveL_ok_meets	Ideil.Core.Color.meets Ideil.Core.Color.solveL
 IdeilProofs.Core.Color.solveL_unreachable	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme
+IdeilProofs.Core.Document.decodeInto_false	Ideil.Core.Document.decodeInto
+IdeilProofs.Core.Document.decodeInto_true	Ideil.Core.Document.decodeInto Ideil.Core.Document.toLf
+IdeilProofs.Core.Document.doc_baseline	Ideil.Core.Document.Decoded.doc
+IdeilProofs.Core.Document.doc_unsaved	Ideil.Core.Document.unsaved Ideil.Core.Document.Decoded.doc
+IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false	Ideil.Core.Document.encode Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false	Ideil.Core.Document.encode Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.saved_baseline	Ideil.Core.Document.saved
+IdeilProofs.Core.Document.saved_unsaved	Ideil.Core.Document.encodeDiffers Ideil.Core.Document.saved Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.unsaved_eq_false_iff	Ideil.Core.Document.unsaved
 IdeilProofs.Core.Invisible.controlShown_safe	Ideil.Core.Invisible.controlShown Ideil.Core.Invisible.isFlagged
 IdeilProofs.Core.Invisible.isFlagged_iff	Ideil.Core.Invisible.isFlagged
 IdeilProofs.Core.Invisible.markerOf_not_flagged	Ideil.Core.Invisible.isFlagged Ideil.Core.Invisible.markerOf

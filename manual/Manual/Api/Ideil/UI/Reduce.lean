@@ -83,6 +83,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.dirtyAfter}
 
+{apiDecl Ideil.UI.State.withFinalNewline}
+
 {apiDecl Ideil.UI.State.edit}
 
 {apiDecl Ideil.UI.State.editText}
