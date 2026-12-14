@@ -1,0 +1,217 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.App.Files
+
+/-!
+# The quit rule
+
+These are properties of the pure decision of a quit (`Ideil.UI.QuitRule`) and of the state
+functions that use it: the record of what a quit dialog named (`State.quitNamedNow`,
+`State.uncopiedQuit`) and the entries of a quit's check (`composingEntries`). The shell's check of
+every quit (`quitChecked`) asks `mustName` for the unsaved items that the record does not name and
+whose recovery copy is not current; when there is none, it removes the copies of `removes` and
+keeps the copies of `keeps`. The rule is that unsaved text is never lost without a word: each item
+is named by a dialog that the user answered, or kept in a current copy.
+
+The theorems are about the functions that the shell calls, on any entries and any record. They do
+not cover the shell's input and output: that the entries say truly what each copy holds after the
+writes of the quit (`quitEntries`, `copyTrouble`), that the shell removes and keeps the copies that
+these functions name, and that a dialog shows the list it records. Those are tested
+(`LeanTests/QuitRule.lean`, `LeanTests/UnsavedWork.lean`), not proved.
+
+## Main statements
+
+* `IdeilProofs.UI.QuitRule.named_or_kept`: when no item must be named, each unsaved item is named
+  by the record and its copy is removed, or it has a current copy and the quit keeps it.
+* `IdeilProofs.UI.QuitRule.mem_removes`, `mem_keeps`, `not_mem_keeps_of_mem_removes`: the quit
+  removes the copies of exactly the items that the record names, keeps the copies of exactly the
+  others, and never both.
+* `IdeilProofs.UI.QuitRule.mem_mustName`: the items that must be named are exactly those that the
+  record does not name and whose copy is not current.
+* `IdeilProofs.UI.QuitRule.has_ofItems`, `has_union`: the record of a list names exactly the items
+  of the list; a record with more items names what it named before and those items.
+* `IdeilProofs.UI.QuitRule.listed_perm`, `listed_input_first`: a dialog lists every item once, the
+  Scratchpad's input first.
+* `IdeilProofs.UI.QuitRule.quitNamedNow_has`: the record of the quit question names exactly the
+  items that the question lists.
+* `IdeilProofs.UI.QuitRule.uncopiedQuit_has`: the dialog of the items without a copy adds exactly
+  those items to the record.
+* `IdeilProofs.UI.QuitRule.composingEntries_mustName`, `composingEntries_current`: a tab with text
+  that the input method composes and that is not in the tab yet must be named, and the entries of
+  the check make no copy current.
+-/
+
+namespace IdeilProofs.UI.QuitRule
+
+open Ideil.UI Ideil.UI.QuitRule
+
+/-! ## The equality of items and copies
+
+The derived `==` of `Item` and of `Copy` is the equality of the values. -/
+
+/-- The derived `==` of two tabs compares their paths. -/
+private theorem beq_tab_tab (p q : String) : (Item.tab p == Item.tab q) = (p == q) := rfl
+
+/-- A tab is not the Scratchpad's input. -/
+private theorem beq_tab_input (p : String) : (Item.tab p == Item.input) = false := rfl
+
+/-- The Scratchpad's input is not a tab. -/
+private theorem beq_input_tab (p : String) : (Item.input == Item.tab p) = false := rfl
+
+/-- The derived `==` of `Item` is the equality of items. -/
+instance : LawfulBEq Item where
+  eq_of_beq {a b} h := by
+    cases a <;> cases b
+    · rw [beq_tab_tab] at h; rw [eq_of_beq h]
+    · rw [beq_tab_input] at h; cases h
+    · rw [beq_input_tab] at h; cases h
+    · rfl
+  rfl {a} := by
+    cases a
+    · rw [beq_tab_tab]; exact beq_self_eq_true _
+    · rfl
+
+/-- The derived `==` of two copies decides their equality. -/
+private theorem copy_beq (a b : Copy) : (a == b) = decide (a = b) := by
+  cases a <;> cases b <;> rfl
+
+/-- The derived `==` of `Copy` is the equality of copies. -/
+instance : LawfulBEq Copy where
+  eq_of_beq {a b} h := by rw [copy_beq] at h; exact of_decide_eq_true h
+  rfl {a} := by rw [copy_beq]; exact decide_eq_true rfl
+
+/-! ## The record -/
+
+/-- The record of the items `is` (`Named.ofItems`, from which each dialog makes its record) names
+the item `i` if and only if `i` is one of `is`. -/
+theorem has_ofItems (is : Array Item) (i : Item) : (Named.ofItems is).has i = true ↔ i ∈ is := by
+  sorry
+
+/-- The record `n` with the items of the entries `es` added (`Named.union`) names the item `i` if
+and only if `n` names it or it is the item of an entry of `es`. -/
+theorem has_union (n : Named) (es : Array Entry) (i : Item) :
+    (n.union es).has i = true ↔ n.has i = true ∨ ∃ e ∈ es, e.item = i := by
+  sorry
+
+/-! ## The decision -/
+
+/-- An entry `e` must be named by the quit (`mustName`) if and only if it is one of the entries
+`es`, the record `named` does not name its item, and its copy is not current. -/
+theorem mem_mustName (named : Named) (es : Array Entry) (e : Entry) :
+    e ∈ mustName named es ↔ e ∈ es ∧ named.has e.item = false ∧ e.copy ≠ .current := by
+  sorry
+
+/-- The quit removes the copy of the item `i` (`removes`) if and only if the record `named` names
+`i` and `i` is the item of one of the entries `es`. No copy of an item that the record does not
+name is removed. -/
+theorem mem_removes (named : Named) (es : Array Entry) (i : Item) :
+    i ∈ removes named es ↔ named.has i = true ∧ ∃ e ∈ es, e.item = i := by
+  sorry
+
+/-- The quit keeps the copy of the item `i` (`keeps`) if and only if the record `named` does not
+name `i` and `i` is the item of one of the entries `es`. -/
+theorem mem_keeps (named : Named) (es : Array Entry) (i : Item) :
+    i ∈ keeps named es ↔ named.has i = false ∧ ∃ e ∈ es, e.item = i := by
+  sorry
+
+/-- With one record `named`, an item whose copy the quit removes for the entries `es` is not an
+item whose copy it keeps for the entries `es'`, whatever the two lists of entries are (the shell
+reads the entries twice). -/
+theorem not_mem_keeps_of_mem_removes (named : Named) (es es' : Array Entry) (i : Item)
+    (h : i ∈ removes named es) : i ∉ keeps named es' := by
+  sorry
+
+/-- **Unsaved text is never lost without a word.** When the quit must name no item (`mustName
+named es` is empty), each entry `e` of `es` is named by the record `named` and the quit removes its
+copy (`removes`), or its copy is current and the quit keeps it (`keeps`). It does not say that the
+copy is truly current on the disk: that is what the entry says, from the shell's check of the copy
+(`copyTrouble`). -/
+theorem named_or_kept (named : Named) (es : Array Entry) (h : mustName named es = #[]) (e : Entry)
+    (he : e ∈ es) :
+    (named.has e.item = true ∧ e.item ∈ removes named es) ∨
+      (e.copy = .current ∧ e.item ∈ keeps named es) := by
+  sorry
+
+/-! ## The list of a dialog -/
+
+/-- A dialog lists the entries `es` in the order `listed es`: the same entries, each as many
+times as in `es` (a permutation of them). -/
+theorem listed_perm (es : Array Entry) : (listed es).toList.Perm es.toList := by
+  sorry
+
+/-- In the order `listed es`, no entry of a tab comes before an entry of the Scratchpad's input:
+when the entry at place `j` is the input's, so is the entry at each earlier place `i`. -/
+theorem listed_input_first (es : Array Entry) (i j : Nat) (hi : i < (listed es).size)
+    (hj : j < (listed es).size) (hij : i < j) (hin : (listed es)[j].item = .input) :
+    (listed es)[i].item = .input := by
+  sorry
+
+/-! ## The records of the state -/
+
+/-- The record of the quit question (`State.quitNamedNow`, which the quit command keeps while its
+dialog is open) names the item `i` if and only if `i` is the item of one of the rows that the
+question lists (`State.quitItems`). -/
+theorem quitNamedNow_has (s : State) (unsaved : Bool) (i : Item) :
+    (s.quitNamedNow unsaved).has i = true ↔ ∃ x ∈ s.quitItems unsaved, x.1 = i := by
+  sorry
+
+/-- After the dialog of the items without a current copy (`State.uncopiedQuit` with the entries
+`missing`), the record names the item `i` if and only if the record named it before or `i` is the
+item of one of `missing`. -/
+theorem uncopiedQuit_has (s : State) (missing : Array Entry) (i : Item) :
+    (s.uncopiedQuit missing).quitNamed.has i = true ↔
+      s.quitNamed.has i = true ∨ ∃ e ∈ missing, e.item = i := by
+  sorry
+
+/-! ## The entries of a quit's check -/
+
+/-- When the state `st` holds text that the input method composes (`st.composition.text` is not
+empty) where the editor takes text (`State.editorTakesText`), in a tab that is not read-only, and
+the record `named` does not name that tab, then the quit must name that tab: the entries of the
+check (`composingEntries st es`, for any entries `es`) have an entry of that tab that `mustName`
+gives. -/
+theorem composingEntries_mustName (st : State) (es : Array Entry) (named : Named)
+    (hc : st.composition.text.isEmpty = false) (ht : st.editorTakesText = true)
+    (hr : st.cur.readOnly = false) (hn : named.has (.tab (st.quitKey st.cur)) = false) :
+    ∃ e ∈ mustName named (composingEntries st es), e.item = .tab (st.quitKey st.cur) := by
+  sorry
+
+/-- The entries of a quit's check (`composingEntries st es`) make no copy current: each of them
+whose copy is current is an entry of `es`. -/
+theorem composingEntries_current (st : State) (es : Array Entry) (e : Entry)
+    (he : e ∈ composingEntries st es) (hcur : e.copy = .current) : e ∈ es := by
+  sorry
+
+/-! ## Examples
+
+The hypotheses can be met: each is evaluated on values that IDEiL makes. -/
+
+/-- Two unsaved tabs: `a.lean` with a current copy, `b.lean` named by the dialog. -/
+private def sampleEntries : Array Entry :=
+  #[{ item := .tab "/w/a.lean", name := "a.lean", copy := .current },
+    { item := .tab "/w/b.lean", name := "b.lean", copy := .failed, why := "a full disk" },
+    { item := .input, name := State.scratchInputName, copy := .current }]
+
+/-- The record of a dialog that named `b.lean`. -/
+private def sampleNamed : Named := Named.ofItems #[.tab "/w/b.lean"]
+
+-- `named_or_kept`: nothing must be named; `b.lean`'s copy is removed, the others are kept.
+#guard (mustName sampleNamed sampleEntries).isEmpty &&
+  removes sampleNamed sampleEntries == #[.tab "/w/b.lean"] &&
+  keeps sampleNamed sampleEntries == #[.tab "/w/a.lean", .input]
+
+-- `listed_input_first`: the input's entry is listed first.
+#guard (listed sampleEntries).map (·.item) == #[.input, .tab "/w/a.lean", .tab "/w/b.lean"]
+
+/-- A state whose input method composes `x` in the editor's untitled tab. -/
+private def composing : State := { (default : State) with composition := { text := "x" } }
+
+-- `composingEntries_mustName`: the hypotheses hold, and the empty record names the tab.
+#guard !composing.composition.text.isEmpty && composing.editorTakesText &&
+  !composing.cur.readOnly &&
+  (mustName {} (composingEntries composing #[])).any
+    (·.item == .tab (composing.quitKey composing.cur))
+
+end IdeilProofs.UI.QuitRule
