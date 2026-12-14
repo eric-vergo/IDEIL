@@ -1685,7 +1685,7 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/c-symbols.txt` (data)
 
   The symbols that each object built from c/ imports and defines, as `nm` prints them, and the
-  names of the IDEIL\_ variables that its bytes hold as text. The reach gate
+  names of the `IDEIL_` variables that its bytes hold as text. The reach gate
   (`lake exe ideil-reach check`, `LeanTests/Reach/CObjects.lean`) compares the built objects with
   this record. Thus a new call out of the C layer, or a new variable name, fails until it is
   recorded; `scripts/product-check.sh` reads the test hooks' names from it.
