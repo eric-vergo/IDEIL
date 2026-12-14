@@ -14,7 +14,8 @@ import LeanTests.Support.Events
 Checks of the pure parts of `Ideil.Engine.Embedded.inputs` and of the stamps of native libraries:
 
 1. a file is the toolchain's by whole path components of its folder (`inToolchainLib`): a folder
-   whose name only begins with the name of the toolchain's library is not it;
+   whose name only begins with the name of the toolchain's library is not it (item 10 checks it
+   on real files);
 2. the files that an import of a module reads (`importParts`): the `.olean` first, the server and
    private parts of a `module` file, the compiled code; for a file that is not a `module` file the
    `.olean` and the compiled code alone;
@@ -43,7 +44,14 @@ Checks of the pure parts of `Ideil.Engine.Embedded.inputs` and of the stamps of 
    and the first document, followed again after it, starts from 2 s as well;
 9. a round that the engine answers after the round stopped waiting (`Config.inputsAnswerMs`)
    counts with its whole time once its answer comes: four such rounds stretch the interval to the
-   ceiling, and no round is asked while the question is out.
+   ceiling, and no round is asked while the question is out;
+10. a file is the toolchain's only when its real path is in the real path of the toolchain's
+    library too (`ToolchainLib`, `inToolchainLib`): a file of the library and the library itself
+    are, also through a link to the whole toolchain; a sibling folder whose name only begins
+    like the library's, a project's build product, a path spelled under the library with `..`
+    components that leads outside it, a file reached through a link in the library to a folder
+    outside it, a file that is not there and every file of a library whose real path cannot be
+    resolved are not.
 -/
 
 namespace LeanTests.EngineInputs
@@ -393,13 +401,6 @@ def checkOverrunCounts (check : Check) : IO Unit := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let lib := "/opt/lean/lib/lean"
-  check "engine inputs: a file is the toolchain's by whole components of its folder"
-    (inToolchainLib lib "/opt/lean/lib/lean/Init/Prelude.olean" &&
-     inToolchainLib lib "/opt/lean/lib/lean" &&
-     !inToolchainLib lib "/opt/lean/lib/lean-x/Lean/Foo.olean" &&
-     !inToolchainLib lib "/opt/lean/lib/leanx/Foo.olean" &&
-     !inToolchainLib lib "/w/.lake/build/lib/lean/Lean/Foo.olean") ""
   let parts := importParts "/w/.lake/build/lib/lean/A/B.olean"
   check "engine inputs: an import of a module reads its .olean, its server and private parts and \
       its compiled code, the .olean first"
@@ -462,14 +463,43 @@ def run (check : Check) : IO Unit := do
 /-- Item 10 of the module docstring: a file is the toolchain's by its real path. -/
 def toolchainRealPaths (check : Check) : IO Unit := withTempDir fun tmp0 => do
   let tmp ← IO.FS.realPath tmp0
-  let lib := tmp / "sys" / "lib" / "lean"
-  IO.FS.createDirAll (lib / "Init")
-  IO.FS.writeFile (lib / "Init" / "Prelude.olean") ""
-  IO.FS.createDirAll (tmp / "x" / "build")
-  IO.FS.writeFile (tmp / "x" / "build" / "M.olean") ""
-  let dotted := lib / ".." / ".." / ".." / "x" / "build" / "M.olean"
+  let libDir := tmp / "sys" / "lib" / "lean"
+  let olean (d : System.FilePath) (rel : String) : IO System.FilePath := do
+    let f := d / rel
+    if let some p := f.parent then IO.FS.createDirAll p
+    IO.FS.writeFile f ""
+    return f
+  let prelude ← olean libDir "Init/Prelude.olean"
+  let sibling ← olean (tmp / "sys" / "lib" / "lean-x") "Lean/Foo.olean"
+  let ownBuild ← olean (tmp / "w" / ".lake" / "build" / "lib" / "lean") "Lean/Foo.olean"
+  let _ ← olean (tmp / "x" / "build") "M.olean"
+  let ln (target link : System.FilePath) : IO Bool := do
+    let o ← IO.Process.output { cmd := "/bin/ln", args := #["-s", target.toString, link.toString] }
+    return o.exitCode == 0
+  let linkedOut ← ln (tmp / "x") (libDir / "ext")
+  let linkedSys ← ln (tmp / "sys") (tmp / "syslink")
+  let lib ← ToolchainLib.of libDir.toString
+  let viaLink ← ToolchainLib.of (tmp / "syslink" / "lib" / "lean").toString
+  let gone ← ToolchainLib.of (tmp / "nowhere" / "lib" / "lean").toString
+  let dotted := libDir / ".." / ".." / ".." / "x" / "build" / "M.olean"
+  check "engine inputs: a file of the toolchain's library and the library itself are the \
+      toolchain's, also through a link to the whole toolchain"
+    (linkedSys && (← inToolchainLib lib prelude) && (← inToolchainLib lib libDir) &&
+      (← inToolchainLib viaLink (tmp / "syslink" / "lib" / "lean" / "Init" / "Prelude.olean")))
+    s!"{lib.real?} {viaLink.real?}"
+  check "engine inputs: a sibling folder named like the library and a project's build product \
+      are not the toolchain's"
+    (!(← inToolchainLib lib sibling) && !(← inToolchainLib lib ownBuild)) ""
   check "engine inputs: a path spelled under the toolchain's library with .. components, whose \
       file is outside it, is not the toolchain's"
-    (!inToolchainLib lib.toString dotted) dotted.toString
+    (!(← inToolchainLib lib dotted)) dotted.toString
+  check "engine inputs: a file reached through a link in the library to a folder outside it is \
+      not the toolchain's"
+    (linkedOut && !(← inToolchainLib lib (libDir / "ext" / "build" / "M.olean"))) ""
+  check "engine inputs: a file that is not there and every file of a library whose real path \
+      cannot be resolved are not the toolchain's"
+    (!(← inToolchainLib lib (libDir / "Init" / "Gone.olean")) && gone.real?.isNone &&
+      !(← inToolchainLib gone (tmp / "nowhere" / "lib" / "lean" / "Init" / "Prelude.olean")))
+    ""
 
 end LeanTests.EngineInputs

@@ -59,7 +59,8 @@ def paste (check : Check) : IO Unit := do
     check s!"paste: {name}: no paste ends early, no ESC or C1 control of the text is sent"
       (fault? t).isNone ((fault? t).getD "")
   let ctrls := (List.range 0x20 ++ [0x7f] ++ (List.range 0x20).map (· + 0x80)).map Char.ofNat
-  let bad := ctrls.filterMap fun c => (fault? s!"a{c}b").map (s!"U+{c.toNat}: " ++ ·)
+  let bad := ctrls.filterMap fun c =>
+    (fault? s!"a{c}b").map (s!"U+{Hex.hexLower c.toNat 4}: " ++ ·)
   check "paste: each C0 control, DEL and each C1 control on its own" bad.isEmpty
     (toString bad)
   let s := withShell s!"{csi}?2004h$ "

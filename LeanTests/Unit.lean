@@ -2500,9 +2500,9 @@ def run (r : IO.Ref Result) : IO Unit := do
     Encode.key .up {} == "\x1b[A".toUTF8)
   -- paste: bracketed round trips through the decoder's end-marker search; plain `\n` → `\r`
   let bp : TermModes := { bracketedPaste := true }
-  check r "encode: bracketed paste wraps the text and strips markers"
+  check r "encode: bracketed paste wraps the text; an end marker in it arrives as text, ESC as ␛"
       (rt (.paste "a\nb ∀") {} bp && rt (.paste "") {} bp &&
-    dec (Encode.paste "x\x1b[201~y" bp) == #[.key (.paste "xy")])
+    dec (Encode.paste "x\x1b[201~y" bp) == #[.key (.paste "x␛[201~y")])
   check r "encode: a plain paste turns newlines into carriage returns"
       (Encode.paste "a\nb\r\nc" {} == "a\rb\rc".toUTF8 &&
     Encode.key (.paste "q\n") {} == "q\r".toUTF8)
