@@ -893,8 +893,9 @@ tell if a task ended. Two functions are not sources, and each has its reason in 
 (`exclusions`). Thus a wait of IDEiL that gives back a `Bool` or an `Option` is a source too. A row
 of {file}`scripts/clock-allow.txt` is for a whole declaration. It records each source that the
 declaration refers to, and the number of the references (`ideil-reach clocks --record` writes the
-record). The rule fails when the record and the declaration are different. Thus a second clock or
-sleep in a declaration that has a row gets a review. The self-test
+record). The rule fails when the record and the declaration are different. Thus a new reference to
+a clock or a sleep in a declaration that has a row gets a review. The record counts references, not
+how many times they run. The self-test
 (`ideil-reach clocks-selftest`) compiles planted modules in a scratch folder, and each plant must
 fail the check. The static rule in {file}`scripts/retry_rule.py` reads the source text. It is a fast
 first line, and it also refuses a clock read in each function that a timing unit reaches.

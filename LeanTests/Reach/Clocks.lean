@@ -44,8 +44,9 @@ check fails on it; so does a row of `native-allow.txt` that names no module of `
 Each row of `clock-allow.txt` records, in its fourth column, the clock and timer sources that its
 declaration refers to and how many times (`refsText`, counted over every constant that the
 declaration holds, `refCounts`). The check fails when the record differs from the declaration, so
-a second clock or sleep added to a declaration that has a row is reported, and so is one taken
-away; `lake exe ideil-reach clocks --record` writes the column after the change is read.
+a new reference to a clock or a sleep in a declaration that has a row is reported, and so is one
+taken away; `lake exe ideil-reach clocks --record` writes the column after the change is read. It
+counts references, not how many times they run.
 
 ## The clock sources
 

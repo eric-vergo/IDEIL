@@ -486,9 +486,11 @@ the kinds of oracle. The design choices:
   * **record**: each row records, in its fourth column, the clock and timer sources that its
     declaration refers to and how many times (`<source>*<count>`, by name, summed over every constant
     the declaration holds: `refCounts`, `refsOf`), and the rule fails when the record and the
-    declaration differ. So a second clock or sleep added to a declaration that has a row, a new call
-    of code that reaches one, or one taken away is reported until the declaration is read again and
-    `lake exe ideil-reach clocks --record` writes the column. A reference is counted where the
+    declaration differ. So a new reference in a declaration that has a row (to a clock or a sleep, or
+    a call of code that reaches one), or one taken away, is reported until the declaration is read
+    again and `lake exe ideil-reach clocks --record` writes the column. The record counts
+    references, not how many times they run: a reference that a change makes run more often (in a
+    loop) is not reported. A reference is counted where the
     declaration's value names the source; a use outside the value (an `implemented_by` target)
     counts one. The alternative of a row per reference was rejected: a row is the unit a reviewer
     reads, and its reason says what the declaration takes from all of its sources.
@@ -540,8 +542,8 @@ the kinds of oracle. The design choices:
   reachability finds (`Timestamp.since`, `getHighResolutionTime`, `getUpTime`, `Sleep.mk` and `wait`),
   a product wait whose result is no number, the native view's event times, a private declaration, an
   instance that Lean names, a race of a spinning task against the work (`IO.hasFinished`,
-  `IO.waitAny`), native code over any type in a listed module; a second clock read in a declaration
-  whose row records one; a stale row of each list. Each must be reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
+  `IO.waitAny`), native code over any type in a listed module; a second reference to a clock in a
+  declaration whose row records one; a stale row of each list. Each must be reported, and a control module (the measuring functions, a bound, a note from a string, `note!`, the
   waits, a `partial def`, an inductive type with data, a `where` helper) must give nothing.
 - **The text rule** (`scripts/retry_rule.py`, `lean_clocks_outside_support`, in its self-test and so in
   every gate) is the fast first line over the source text, with string literals (raw ones too) and
