@@ -19,7 +19,8 @@ stays. For any pasted text:
 * the input decoder of IDEiL reads those bytes back as exactly one paste of the reference text;
 * with bracketed paste off, the bytes are the reference text with each `\r\n` and `\n` as `\r`,
   and they hold no `ESC`;
-* in both modes the bytes hold no C1 control (its UTF-8 form `C2 80` to `C2 9F`).
+* in both modes the bytes hold no C1 control (its UTF-8 form: the byte `0xc2`, then a byte from
+  `0x80` to `0x9f`).
 -/
 
 namespace LeanTests.Support.PasteOracle
@@ -42,7 +43,8 @@ def matchesAt (b pat : ByteArray) : List Nat :=
   (List.range b.size).filter fun i =>
     i + pat.size ≤ b.size && (List.range pat.size).all fun k => b[i + k]! == pat[k]!
 
-/-- True if `b` holds the UTF-8 form of a C1 control: `C2` followed by a byte from `80` to `9F`. -/
+/-- True if `b` holds the UTF-8 form of a C1 control: the byte `0xc2`, then a byte from `0x80` to
+`0x9f`. -/
 def hasC1 (b : ByteArray) : Bool :=
   (List.range b.size).any fun i => b[i]! == 0xc2 && i + 1 < b.size &&
     0x80 ≤ b[i + 1]! && b[i + 1]! ≤ 0x9f

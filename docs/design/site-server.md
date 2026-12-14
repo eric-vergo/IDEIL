@@ -253,9 +253,16 @@ page asks for (`WebScheme`):
 - a redirect of IDEiL's own load of an internet page (no press in the page since) is followed in the
   tab, so `http://` to `https://` keeps working; a page of IDEiL's own servers never leaves its site
   this way;
-- a page's own navigation loads only http, https and `about:` pages, and, from a local file the user
-  opened, other local files (`WebScheme.navOk`); anything else is refused and the tab shows its page
-  again. A `mailto:` link arrives as the page's own navigation; the tab shows its page again and the
+- a page's own navigation (any other navigation of the main frame: the tab's own origin, `file:`,
+  `data:`, `blob:`, `about:`, a scheme of a local application) is let start by the native delegate
+  and reported as `nav`; Lean allows http, https and `about:` pages, and, from a local file the user
+  opened, other local files (`WebScheme.navOk`), and for anything else loads the tab's page again. So
+  a refused navigation is undone, not stopped: until Lean's next frame reads the report, the refused
+  page can load and run its scripts. A `nav` report that comes while 48 or more events wait in the
+  queue (`c/ideil_gui_webq.c`, the share a page's own navigations may fill) is dropped, and then the
+  navigation stays: the tab takes the address of the page that finished loading (`done`). A
+  delegate that cancels such a navigation itself, with the scheme rule in C, would close both, at
+  the price of a second copy of `navOk` outside Lean. A `mailto:` link arrives as the page's own navigation; the tab shows its page again and the
   address is asked for as a link to another site is;
 - Open in Browser opens http, https and `mailto:` addresses only (`WebScheme.outsideOk`).
 

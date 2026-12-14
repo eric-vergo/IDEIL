@@ -76,7 +76,8 @@ HEADER_LINE = re.compile(r"^(?:(?:public\s+)?(?:meta\s+)?import\s|module\s*$|pre
 URL = re.compile(r"https?://")
 # A recursive removal that is not IDEiL's own (`Ideil.Rt.IO.removeAll`, which follows no link).
 REMOVAL = re.compile(r"(?<![\w'])(?:removeDirAll(?:IfExists)?|IO\.FS\.withTempDir)(?![\w'!?])")
-# A spawn of `rm` with a recursive flag (`{ cmd := "rm", args := #["-rf", …] }`).
+# A spawn of `rm` with a recursive flag written as a literal on the same line
+# (`{ cmd := "rm", args := #["-rf", …] }`); a flag built from parts or another program is not matched.
 RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[rR]")
 # A shell `rm` with a recursive flag, and its operands (up to the end of the command).
 SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
@@ -212,9 +213,13 @@ product, the tests, the tools), not only the enforced ones. `removeAll` removes 
 itself wherever it is in the tree (the removed path included) and works through open folder
 descriptors, so a link planted in the tree, or put in the place of a folder while the removal runs,
 never sends it outside. The forms refused: `removeDirAll`, `removeDirAllIfExists`, `IO.FS.withTempDir`
-(its cleanup removes the folder recursively) and a spawn of `rm` with a recursive flag. Checked in
-code only: a docstring or comment may name the call. The tracked Lean files under tests/ are checked
-too. A file that cannot import IDEiL's runtime is listed in REMOVAL_ALLOWED with its reason. In
+(its cleanup removes the folder recursively) and a spawn of `rm` (`cmd := "rm"` or `"/bin/rm"`) with a
+recursive flag written as a literal on the same line (`"-rf"`). It is a match on the text: a flag built
+from parts, a flag on another line or another program that removes a tree (`find … -delete`) is not
+matched; the reach gate (`lake exe ideil-reach check`) fails on such a process start in a declaration
+that its list does not name. Checked in code only: a docstring or comment may name the call. The
+tracked Lean files under tests/ are checked too. A file that cannot import IDEiL's runtime is listed
+in REMOVAL_ALLOWED with its reason. In
 every tracked shell script, no operand of a recursive `rm` ends in `/`, `/.` or `/..`: such an
 operand names what a link at that path points to.
   before: try IO.FS.removeDirAll dir catch _ => pure ()

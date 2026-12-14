@@ -128,8 +128,11 @@ contract, stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses
   the `.olean.server` and `.olean.private` of a `module` file, and the compiled code. It does not
   look at the library of the toolchain itself. The folder of a file decides this, by whole path
   components, not the name of its module ({name}`Ideil.Engine.Embedded.inToolchainLib`): a module
-  of the project under `Lean` or `Std` is an input. It compares by modification time and size, as
-  they were when the header was imported ({name}`Ideil.Engine.InputsState`). The engine process
+  of the project under `Lean` or `Std` is an input. The folder must hold the file both as the path
+  is spelled and as its real path, with its links and `..` parts resolved. A path that leads out of
+  the library is an input, and so is a path whose real path the engine cannot find. It compares by
+  modification time and size, as they were when the header was imported
+  ({name}`Ideil.Engine.InputsState`). The engine process
   makes one `stat` for each file, and makes the list one time for each import. A file written
   while the import ran counts as changed. The native libraries of the project that the process
   loaded are inputs too. The process keeps the stamp of each library from before the load

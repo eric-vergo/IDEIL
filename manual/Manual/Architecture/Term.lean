@@ -380,8 +380,10 @@ modifiers back to the bytes that an xterm sends:
 * cursor keys in normal or application mode
 * the modifier parameter of xterm, `1 + shift + 2·alt + 4·ctrl`
 * an `ESC` prefix for Alt on keys without a parameter form
-* pastes in bracketed-paste markers, when the program asked for them. The encoder removes each end
-  marker in the text, so that a paste cannot end itself early.
+* pastes in bracketed-paste markers, when the program asked for them. In both modes, each `ESC` of
+  the text becomes `␛`, and each C1 control (U+0080 to U+009F) is removed
+  ({name}`Ideil.Term.Encode.pasteText`). Thus the text has no end marker, and a paste cannot end
+  itself early or send an escape sequence to the program.
 
 The GUI handles Cmd chords before the panel sees a key, so the encoder ignores Cmd.
 

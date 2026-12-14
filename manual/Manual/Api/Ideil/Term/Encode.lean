@@ -32,6 +32,10 @@ tag := "api-Ideil.Term.Encode-defs"
 
 {apiDecl Ideil.Term.Encode.ctrlByte}
 
+{apiDecl Ideil.Term.Encode.pasteBlocked}
+
+{apiDecl Ideil.Term.Encode.pasteText}
+
 {apiDecl Ideil.Term.Encode.paste}
 
 {apiDecl Ideil.Term.Encode.key}

@@ -115,8 +115,26 @@ decoded `Key` with its `Mods` back to the bytes an xterm sends, given the emulat
 prefix; with DECCKM, unmodified arrows, Home and End are sent as SS3. A character with Ctrl is its
 control byte when it has one (letters, Space, `[ \ ] ^ / _`); Alt-Esc is `ESC ESC`; Shift-Tab is
 `CSI Z`. `Mods.cmd` is ignored: the GUI handles Cmd chords before the terminal sees them.
-**Bracketed paste removes every `CSI 201~` from the pasted text**, so a paste cannot end itself and
-have the rest read as typed keys; an unbracketed paste turns `\r\n` and `\n` into `\r`.
+**A paste carries no `ESC` and no C1 control.** `Encode.pasteText` turns each `ESC` of the pasted
+text into its control picture `␛` (U+241B) and removes each C1 control (U+0080–U+009F), with
+bracketed paste on and off. Under bracketed paste the text then goes between `CSI 200~` and
+`CSI 201~`, so the final end marker is the only one in the bytes, and a paste cannot end itself and
+have the rest read as typed keys; an unbracketed paste turns `\r\n` and `\n` into `\r`. Weighed and
+not taken:
+
+- removing the end marker `CSI 201~` from the text: one pass of a removal joins `ESC[2`,
+  `ESC[201~`, `01~` into a new end marker, and a removal repeated to a fixed point still leaves every
+  other escape sequence, which a line editor reads as keys;
+- filtering only under bracketed paste: with it off the shell reads every byte of a paste as typed,
+  so an `ESC` of the text starts a key sequence (an Alt chord of the line editor, a cursor key);
+- removing `ESC` without a trace: `␛` shows that the copied text held a control character, and
+  keeps the text's other characters where they were. A C1 control has no picture in Unicode's
+  Control Pictures block, so it is removed.
+
+The other C0 controls stay (Ctrl-C, Ctrl-D, a tab, the line ends): under bracketed paste the line
+editor inserts them as text, and without it a paste is typing, as in other terminals. The oracle
+of these rules is `LeanTests/Support/PasteOracle.lean`, run by the stub unit
+`TerminalUntrustedText.paste` and the fuzz target `paste-controls`.
 
 Some round trips through encoder and decoder lose information, by the nature of the C0 range, and are
 tested as such: Ctrl-H, I, J and M are Backspace, Tab and Enter; `.ctrl '['` is Esc; `.ctrl '_'` is

@@ -1038,7 +1038,11 @@ goes ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`, {name Ideil.UI.WebTab.loading}
 
 * `outsideOk`: http, https and mailto go to the system.
 * `navOk`: what a page can load in the tab itself. This is http, https, `about:`, and from a local
-  file, another local file.
+  file, another local file. The native delegate lets every navigation of the main frame to the
+  origin of the tab, or to a scheme other than http, https, `lean:` and `ideil:`, start, and
+  reports it as `nav`. For an address that `navOk` refuses, Lean loads the page of the tab again.
+  Thus the refused page can load and run until the next frame of Lean. If the event queue already
+  holds 48 events, the queue drops the report, and the navigation stays.
 * `verdict`.
 
 The native delegate reports each navigation to another origin, and each new window, as an `open`.

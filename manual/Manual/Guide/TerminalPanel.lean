@@ -37,6 +37,12 @@ When the terminal has the focus, the keys go to the shell. This includes {kbd}[E
 * the toggle key itself
 * the zoom keys.
 
+A paste goes to the shell as text. If the shell asked for bracketed paste, IDEiL puts the text
+between the two markers. IDEiL shows each `ESC` character of the text as `␛` and removes each C1
+control character (U+0080 to U+009F). This occurs with and without bracketed paste. Thus text that
+you copy, for example from a web page, cannot end the paste early or send a control sequence to the
+shell. The text cannot run a command that you do not see.
+
 The wheel scrolls back through the output. The terminal keeps the last 2000 rows of output above
 the screen. When there are more, it removes the oldest row for each new row. Thus a program that
 prints without end does not increase the memory of IDEiL. The terminal follows the size of the
