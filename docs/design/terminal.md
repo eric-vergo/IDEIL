@@ -115,12 +115,22 @@ decoded `Key` with its `Mods` back to the bytes an xterm sends, given the emulat
 prefix; with DECCKM, unmodified arrows, Home and End are sent as SS3. A character with Ctrl is its
 control byte when it has one (letters, Space, `[ \ ] ^ / _`); Alt-Esc is `ESC ESC`; Shift-Tab is
 `CSI Z`. `Mods.cmd` is ignored: the GUI handles Cmd chords before the terminal sees them.
-**A paste carries no `ESC` and no C1 control.** `Encode.pasteText` turns each `ESC` of the pasted
-text into its control picture `␛` (U+241B) and removes each C1 control (U+0080–U+009F), with
-bracketed paste on and off. Under bracketed paste the text then goes between `CSI 200~` and
-`CSI 201~`, so the final end marker is the only one in the bytes, and a paste cannot end itself and
-have the rest read as typed keys; an unbracketed paste turns `\r\n` and `\n` into `\r`. Weighed and
-not taken:
+**A paste carries no `ESC` and no C1 control, and a bracketed paste no other control but a tab and
+the line ends.** `Encode.pasteChar?` decides each character (`Encode.pasteText`): in both modes an
+`ESC` becomes its control picture `␛` (U+241B) and a C1 control (U+0080–U+009F) is removed. Under
+bracketed paste each other C0 control but a tab, a line feed and a carriage return also becomes its
+picture (U+2400 plus its code: Ctrl-C `␃`, Ctrl-\ `␜`, Ctrl-Z `␚`) and DEL becomes `␡`, which is
+xterm's rule when `allowPasteControls` is off. The pty's line discipline reads every byte the shell
+is sent before the shell does: with `ISIG` on, which the line editors of zsh and bash keep while
+they read a line, Ctrl-C, Ctrl-\ and Ctrl-Z (`VINTR`, `VQUIT`, `VSUSP`) become signals and the
+discipline flushes its input, which can drop the start marker; the rest of the paste then arrives
+as typed keys and a line break runs it (the scenarios `terminal_paste_signals_zsh` and
+`terminal_paste_signals_bash` paste a command after each). The text then goes between `CSI 200~`
+and `CSI 201~`, so the final end marker is the only one in the bytes, and no byte of the paste is a
+signal: a paste cannot end itself and have the rest read as typed keys. An unbracketed paste turns
+`\r\n` and `\n` into `\r` and keeps the other C0 controls: without bracketed paste a paste is
+typing, as in other terminals, and the multi-line warning asks first (below). Weighed and not
+taken:
 
 - removing the end marker `CSI 201~` from the text: one pass of a removal joins `ESC[2`,
   `ESC[201~`, `01~` into a new end marker, and a removal repeated to a fixed point still leaves every
@@ -129,15 +139,20 @@ not taken:
   so an `ESC` of the text starts a key sequence (an Alt chord of the line editor, a cursor key);
 - removing `ESC` without a trace: `␛` shows that the copied text held a control character, and
   keeps the text's other characters where they were. A C1 control has no picture in Unicode's
-  Control Pictures block, so it is removed.
+  Control Pictures block, so it is removed;
+- under bracketed paste, keeping only the controls that a line discipline turns into signals
+  (Ctrl-C, Ctrl-\, Ctrl-Z) as pictures: the discipline's characters are the user's settings
+  (`stty`), and every other C0 control is no text a shell takes either, so xterm's rule, all of
+  them but a tab and the line ends, is the one that does not depend on them.
 
-The other C0 controls stay (Ctrl-C, Ctrl-D, a tab, the line ends): under bracketed paste the line
-editor inserts them as text, and without it a paste is typing, as in other terminals. Without
-bracketed paste the line ends become `\r` by one fold (`Encode.pasteLineEnds`, the same bytes as
-replacing `\r\n` and then `\n`), which adds no character but `\r`; so the proofs package states,
-for any text and both modes, that no character a paste carries from the text is an `ESC` or a C1
-control (`IdeilProofs.Term.Encode`). That the bytes of a bracketed paste then hold one end marker
-rests on UTF-8 encoding no other character with the byte `0x1b`, which the fuzz target tests.
+Without bracketed paste the line ends become `\r` by one fold (`Encode.pasteLineEnds`, the same
+bytes as replacing `\r\n` and then `\n`), which adds no character but `\r`. The proofs package
+(`IdeilProofs.Term.Encode`) states, for any text and any modes the product passes, what each
+character becomes (`pasteText_toList`; a text without controls is sent as it is), that no character
+a paste carries from the text is an `ESC` or a C1 control, and that under bracketed paste none is
+another C0 control but a tab and the line ends or DEL. That the bytes of a bracketed paste then hold
+one end marker and no other control byte rests on UTF-8 encoding no other character with a byte
+below `0x80`, which the fuzz target tests.
 
 **Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) shows
 each control character of a name IDEiL did not write as its picture. A name in a report of fixed

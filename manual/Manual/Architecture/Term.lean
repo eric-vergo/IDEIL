@@ -389,10 +389,14 @@ modifiers back to the bytes that an xterm sends:
 * an `ESC` prefix for Alt on keys without a parameter form
 * pastes in bracketed-paste markers, when the program asked for them. In both modes, each `ESC` of
   the text becomes `␛`, and each C1 control (U+0080 to U+009F) is removed
-  ({name}`Ideil.Term.Encode.pasteText`). Thus the text has no end marker, and a paste cannot end
-  itself early or send an escape sequence to the program. Without bracketed paste, each line break
-  becomes `\r` ({name}`Ideil.Term.Encode.pasteLineEnds`). The chapter of proved properties states
-  that no character of the text is an `ESC` or a C1 control, in both modes.
+  ({name}`Ideil.Term.Encode.pasteChar?`, {name}`Ideil.Term.Encode.pasteText`). In bracketed paste,
+  each other C0 control but a tab and the line breaks becomes its picture, and DEL becomes `␡`.
+  The line discipline of the pty changes Ctrl-C, Ctrl-\ and Ctrl-Z into signals and removes its
+  input. Thus without the pictures, these controls could end the paste. With them, the text has no
+  end marker and no signal, and a paste cannot end itself early or send an escape sequence to the
+  program. Without bracketed paste, each line break becomes `\r`
+  ({name}`Ideil.Term.Encode.pasteLineEnds`). The chapter of proved properties states these rules
+  for each character of the text, in both modes.
 
 The GUI handles Cmd chords before the panel sees a key, so the encoder ignores Cmd.
 

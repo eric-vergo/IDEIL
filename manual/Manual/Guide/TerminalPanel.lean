@@ -39,9 +39,11 @@ When the terminal has the focus, the keys go to the shell. This includes {kbd}[E
 
 A paste goes to the shell as text. If the shell asked for bracketed paste, IDEiL puts the text
 between the two markers. IDEiL shows each `ESC` character of the text as `␛` and removes each C1
-control character (U+0080 to U+009F). This occurs with and without bracketed paste. Thus text that
-you copy, for example from a web page, cannot end the paste early or send a control sequence to the
-shell.
+control character (U+0080 to U+009F). This occurs with and without bracketed paste. In bracketed
+paste, IDEiL also shows each other control character as its picture, for example Ctrl-C as `␃`.
+Only a tab and the line breaks stay. Thus text that you copy, for example from a web page, cannot
+end the paste early, stop the shell or send a control sequence to the shell. If the shell did not
+ask for bracketed paste, the text goes to the shell as typed keys.
 
 The wheel scrolls back through the output. The terminal keeps the last 2000 rows of output above
 the screen. When there are more, it removes the oldest row for each new row. Thus a program that
