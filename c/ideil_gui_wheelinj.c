@@ -21,7 +21,7 @@
 #include "ideil_gui.h"
 /* The window's input path (c/ideil_gui_ninput.m), main
  * thread: the pointer to content point (x, y); one scroll event of offsets (dx, dy). */
-void ideil_gui_wheel_at(double x, double y); void ideil_gui_wheel_one(double dx, double dy);
+void ideil_gui_wheel_at(double x, double y); void ideil_gui_wheel_one(double x, double y, double dx, double dy);
 #define NV 512
 static double g_dx[NV], g_dy[NV];
 /* Parse one `wheel` line into the arrays; the number of deltas (0: not a wheel line). */
@@ -40,7 +40,7 @@ static int parse(const char *line, double *x, double *y, char *unit, double *ms)
 static void deliver(double x, double y, int i, int j) {
   __block int a = i, b = j; __block double px = x, py = y;
   MAIN(ideil_gui_wheel_at(px, py);
-    for (int k = a; k < b; k++) if (g_dx[k] != 0 || g_dy[k] != 0) ideil_gui_wheel_one(g_dx[k], g_dy[k]););
+    for (int k = a; k < b; k++) if (g_dx[k] != 0 || g_dy[k] != 0) ideil_gui_wheel_one(px, py, g_dx[k], g_dy[k]););
 }
 static void *follow(void *arg) {  /* the follower thread: new complete lines, every 20 ms */
   const char *path = arg; long off = 0; char line[8192];

@@ -68,5 +68,5 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_ime_rect(uint32_t x, uint32_t y, uint32_t
 /* The wheel injection (test build, main thread): the pointer to content point (x, y); one scroll event's
  * offsets (lines, or 0.1 x points), as the view's scrollWheel: hands them to the queue. */
 void ideil_gui_wheel_at(double x, double y) { ideil_native_motion(x, y, 0, NSProcessInfo.processInfo.systemUptime); }
-void ideil_gui_wheel_one(double dx, double dy) { ideil_native_scroll(dx, dy, 0, 0, NSProcessInfo.processInfo.systemUptime); }  /* one scroll event, see above */
+void ideil_gui_wheel_one(double x, double y, double dx, double dy) { ideil_native_scroll(x, y, dx, dy, 0, 0, NSProcessInfo.processInfo.systemUptime); }  /* one scroll event, see above */
 #endif
