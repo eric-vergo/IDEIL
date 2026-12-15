@@ -139,11 +139,13 @@ for any text and both modes, that no character a paste carries from the text is 
 control (`IdeilProofs.Term.Encode`). That the bytes of a bracketed paste then hold one end marker
 rests on UTF-8 encoding no other character with the byte `0x1b`, which the fuzz target tests.
 
-**Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) goes
-through `Screen.safeLines` when it holds a name IDEiL did not write: `ideil --blueprint-status`, the
-recovery messages, an internal error's line, and every line of `ideil-engine` on its command line
-except the NDJSON of `--export` (a format for files, whose strings JSON escapes). `safeLines` is
-`safeText` with the line breaks and tabs kept, so a report keeps its lines and tab-separated
+**Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) shows
+each control character of a name IDEiL did not write as its picture. A name in a report of fixed
+lines (`ideil --blueprint-status`, the recovery messages) goes through `Screen.safeText`, so a line
+break in a folder's name shows as `␊` and cannot make a line such as a forged verdict. An internal
+error's line and every line of `ideil-engine` on its command line except the NDJSON of `--export`
+(a format for files, whose strings JSON escapes) go through `Screen.safeLines`, `safeText` with
+the line breaks and tabs kept, so a hover, a goal or an audit keeps its lines and tab-separated
 columns; a variation selector in a Lean message shows as its marker there, as in every other place
 IDEiL shows text. The traces turned on by a variable (`IDEIL_WEB_TRACE`, `IDEIL_INTERP_DEBUG`,
 `IDEIL_SPANS_CHECK`), the test build's scripted runs and the stderr of the worker and of the

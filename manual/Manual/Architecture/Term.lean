@@ -203,10 +203,11 @@ a string through `safeChar`. The GUI applies it to these texts when it draws the
 * the title of a detached web window.
 
 IDEiL also prints some names that it did not write to its standard output and standard error,
-which the terminal of the user reads. {name}`Ideil.Term.Screen.safeLines` maps such text as
-`safeText` does, but it keeps the line breaks and the tabs. These outputs go through it: the report
-of `ideil --blueprint-status`, the messages of the recovery copies, the line of an internal error,
-and each line that `ideil-engine` prints on its command line (but the NDJSON of `--export`).
+which the terminal of the user reads. Each name in the report of `ideil --blueprint-status` and in
+the messages of the recovery copies goes through `safeText`, so a line break in a name shows as
+`␊`. {name}`Ideil.Term.Screen.safeLines` maps a text as `safeText` does, but it keeps the line
+breaks and the tabs. The line of an internal error and each line that `ideil-engine` prints on its
+command line (but the NDJSON of `--export`) go through it.
 
 The metrics of the UI font ({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
 {name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it.
