@@ -180,7 +180,9 @@ each control character of a name IDEiL did not write as its picture. A name in a
 lines (`ideil --blueprint-status`, the recovery messages) goes through `Screen.safeText`, so a line
 break in a folder's name shows as `␊` and cannot make a line such as a forged verdict. An internal
 error's line and every line of `ideil-engine` on its command line except the NDJSON of `--export`
-(a format for files, whose strings JSON escapes) go through `Screen.safeLines`, `safeText` with
+(a format for files, whose strings JSON escapes: Lean's writer escapes the C0 controls, and
+`ideil-engine` writes each DEL and C1 control as its `\u` escape too, `jsonEscapeHigh`) go through
+`Screen.safeLines`, `safeText` with
 the line breaks and tabs kept, so a hover, a goal or an audit keeps its lines and tab-separated
 columns; a variation selector in a Lean message shows as its marker there, as in every other place
 IDEiL shows text. The traces turned on by a variable (`IDEIL_WEB_TRACE`, `IDEIL_INTERP_DEBUG`,

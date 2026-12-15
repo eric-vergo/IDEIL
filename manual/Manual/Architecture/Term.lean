@@ -207,7 +207,9 @@ which the terminal of the user reads. Each name in the report of `ideil --bluepr
 the messages of the recovery copies goes through `safeText`, so a line break in a name shows as
 `␊`. {name}`Ideil.Term.Screen.safeLines` maps a text as `safeText` does, but it keeps the line
 breaks and the tabs. The line of an internal error and each line that `ideil-engine` prints on its
-command line (but the NDJSON of `--export`) go through it.
+command line (but the NDJSON of `--export`) go through it. The NDJSON of `--export` is a format for
+files: JSON escapes its C0 controls, and `ideil-engine` writes each DEL and C1 control as its `\u`
+escape too, so that the terminal gets none of these bytes.
 
 The metrics of the UI font ({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
 {name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it.

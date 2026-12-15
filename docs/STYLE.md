@@ -60,7 +60,7 @@ every checked file.
 | `blank-lines` | style-check | yes, outside string literals and Verso text | at most one blank line in a row |
 | `syntax` | style-check | no | no `$` operator, no `λ`, no `by` alone on a line |
 | `removal` | style-check, in every file (not only the enforced ones) | no | a folder tree is removed only with `Ideil.Rt.IO.removeAll`, which follows no link; no shell `rm -r` operand ends in a slash (`docs/SECURITY.md` S-35) |
-| `raw-print` | style-check, in every file (not only the enforced ones) | no | the engine program (`EngineMain.lean`) prints to its standard output or error only through `printSafe` or `eprintSafe` (`Screen.safeLines`), or the NDJSON of `--export` (`docs/SECURITY.md` S-10) |
+| `raw-print` | style-check, in every file (not only the enforced ones) | no | the engine program (`EngineMain.lean`) prints to its standard output or error only through `printSafe` or `eprintSafe` (`Screen.safeLines`), or the NDJSON of `--export` through `jsonEscapeHigh` (`docs/SECURITY.md` S-10) |
 | `doc` | ideil-doc-check | no | a docstring on every public declaration |
 | naming | ideil-doc-check `--naming` (report, never fails) | no | UpperCamelCase types, lowerCamelCase the rest |
 | comments, docstring content, module-doc sections, visibility | the checklist below | no | explain why; say what, not how; private helpers |

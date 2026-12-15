@@ -85,10 +85,10 @@ SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA
 # handle's `putStr` / `putStrLn`).
 RAW_PRINT = re.compile(r"(?<![\w'])(?:IO\.e?println|IO\.e?print|\.putStrLn|\.putStr)(?![\w'!?])")
 # The engine program, whose lines go to the user's terminal: a print there goes through
-# `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, whose strings JSON
-# escapes. A line that names either is allowed.
+# `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, which goes through
+# `jsonEscapeHigh` (JSON escapes for every control). A line that names either is allowed.
 RAW_PRINT_FILES = {"EngineMain.lean"}
-RAW_PRINT_OK = re.compile(r"Screen\.safeLines|exportNdjson")
+RAW_PRINT_OK = re.compile(r"Screen\.safeLines|jsonEscapeHigh")
 # The files that may still call the toolchain's recursive removal, each with why.
 REMOVAL_ALLOWED = {
     "proofs/ProofsCheck.lean": "the proofs check imports only Lean's own modules (proofs/lakefile.lean), "
@@ -198,8 +198,8 @@ of the line before: `theorem foo : p := by`). Not by --fix-safe.""",
 terminal, nothing is printed to the standard output or error but through `printSafe` or
 `eprintSafe`, which pass the text through `Screen.safeLines` (docs/SECURITY.md S-10, S-14): a
 name in a goal, a message or a path can hold an escape sequence. A line that names
-`Screen.safeLines` (the two helpers) or `exportNdjson` (the NDJSON of `--export`, whose strings
-JSON escapes) is allowed, in every checked file.
+`Screen.safeLines` (the two helpers) or `jsonEscapeHigh` (the NDJSON of `--export`, every control
+of its strings a JSON escape) is allowed.
   before: IO.println s!"{name}: {msg}"
   after:  printSafe s!"{name}: {msg}"
 """,
@@ -1039,7 +1039,7 @@ def selftest():
     expect(got == 2, f"raw-print: {got} violations, expected one for each print")
     helpers = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.println`. -/\n" \
         "def printSafe (s : String) : IO Unit := IO.println (Ideil.Term.Screen.safeLines s)\n" \
-        "def e (env : Nat) : IO Unit := do\n  IO.print (← exportNdjson env)\n" \
+        "def e (nd : String) : IO Unit := do\n  IO.print (jsonEscapeHigh nd)\n" \
         "def q := \"IO.println\"\n"
     got = {v.rule for v in check_text("EngineMain.lean", helpers)}
     expect(not got, f"raw-print on the helpers, the export, a docstring or a string: rules {sorted(got)}")

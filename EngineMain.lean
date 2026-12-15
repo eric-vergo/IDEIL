@@ -238,6 +238,16 @@ def printSafe (s : String) : IO Unit := IO.println (Ideil.Term.Screen.safeLines 
 /-- `printSafe` on standard error. -/
 def eprintSafe (s : String) : IO Unit := IO.eprintln (Ideil.Term.Screen.safeLines s)
 
+/-- `text` with each DEL and C1 control (U+007F to U+009F) written as its JSON escape `\u00XX`,
+for the NDJSON of `--export` on standard output. Lean's JSON writer escapes only the C0 controls,
+and the user's terminal can read a C1 control as the start of an escape sequence (U+009B is
+`CSI`). JSON reads the escape as the same character, and outside its strings a JSON text holds no
+such character, so the text stays the same JSON. -/
+def jsonEscapeHigh (text : String) : String :=
+  text.foldl (init := "") fun acc c =>
+    if 0x7f ≤ c.toNat && c.toNat ≤ 0x9f then acc ++ "\\u00" ++ Ideil.Core.Hex.hexLower c.toNat 2
+    else acc.push c
+
 /-- The parsed command line (everything but `--serve`). -/
 structure Args where
   /-- `--engine`: `embedded`, `supervised` or `external`. -/
@@ -623,7 +633,8 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
     let some r ← eng.elabResult
       | eprintSafe "engine produced no environment"; return ← finish 2
     let env := r.finalEnv
-    IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.judgedConstants env))
+    let nd ← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.judgedConstants env)
+    IO.print (jsonEscapeHigh nd)
     return ← finish 0
   let some v ← eng.verify a.checker 30000
     | eprintSafe "engine produced no environment"; return ← finish 2
