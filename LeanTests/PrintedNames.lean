@@ -15,8 +15,9 @@ pictures and sends nothing to the terminal; the line breaks and tabs of the outp
 
 1. **`ideil --blueprint-status`** (`blueprintStatus`, `BlueprintCache.statusReport`): a project
    folder, a document module and a chapter module whose names hold a screen clear, a cursor
-   position query and a title change (ESC, BEL) give a report with none of those bytes, the
-   pictures in their place, and one line for each item.
+   position query, a title change (ESC, BEL) and, in the folder's name, a line break and a forged
+   verdict give a report with none of those bytes, the pictures in their place, and one line for
+   each item (the break shown as `␊`, so no line of the name's own).
 2. **The recovery code's messages** (`recoveryMessages`, `Recovery.oddFolders`, `loadFor`): a
    folder in the recovery folder whose name is no instance's, and another computer's copy that
    cannot be read, both with escape sequences in their names, are named on standard error with
@@ -49,7 +50,7 @@ private def esc : String := "\x1b"
 /-- Item 1 of the module docstring. -/
 def blueprintStatus (check : Check) : IO Unit := withTempDir fun tmp0 => do
   let tmp ← IO.FS.realPath tmp0
-  let root := tmp / s!"bp{esc}[2Jx"
+  let root := tmp / s!"bp{esc}[2Jx\nverdict   fresh"
   BlueprintFreshness.mkProject root
   let doc := s!"Bo{esc}[6nok"
   let ch := s!"C{esc}]0;t\x07h"
@@ -62,9 +63,9 @@ def blueprintStatus (check : Check) : IO Unit := withTempDir fun tmp0 => do
   let (text, _) ← Ideil.Project.BlueprintCache.statusReport root
   check "printed names: --blueprint-status shows the project's, the document's and a chapter's \
       escape sequences as pictures, with no control byte, one line for each item"
-    (!hasControl text && (text.splitOn "bp␛[2Jx").length > 1 &&
+    (!hasControl text && (text.splitOn "bp␛[2Jx␊verdict   fresh").length > 1 &&
       (text.splitOn "Bo␛[6nok").length > 1 && (text.splitOn "C␛]0;t␇h").length > 1 &&
-      (text.splitOn "\n").length ≥ 7)
+      (text.splitOn "\n").length == 9)
     text.quote
 
 /-- Item 2 of the module docstring. -/
