@@ -23,6 +23,13 @@ shortTitle := "Engine.Embedded"
 
 {apiModule Ideil.Engine.Embedded}
 
+# Types
+%%%
+tag := "api-Ideil.Engine.Embedded-types"
+%%%
+
+{apiDecl Ideil.Engine.Embedded.RunMode}
+
 # Definitions
 %%%
 tag := "api-Ideil.Engine.Embedded-defs"
@@ -35,6 +42,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.setupImports}
 
 {apiDecl Ideil.Engine.Embedded.mkProcessor}
+
+{apiDecl Ideil.Engine.Embedded.Proc.run}
 
 {apiDecl Ideil.Engine.Embedded.importArtsOf}
 
@@ -64,9 +73,19 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.waitIdle}
 
+{apiDecl Ideil.Engine.Embedded.elabResultOfDoc}
+
 {apiDecl Ideil.Engine.Embedded.elabResultOf}
 
 {apiDecl Ideil.Engine.Embedded.elabResult}
+
+{apiDecl Ideil.Engine.Embedded.docDiagnostics}
+
+{apiDecl Ideil.Engine.Embedded.sideRun}
+
+{apiDecl Ideil.Engine.Embedded.supersededReason}
+
+{apiDecl Ideil.Engine.Embedded.judgeDoc}
 
 {apiDecl Ideil.Engine.Embedded.lastCmdState}
 
@@ -105,8 +124,6 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.inputs}
 
 {apiDecl Ideil.Engine.Embedded.cancelDoc}
-
-{apiDecl Ideil.Engine.Embedded.notFreshReason}
 
 {apiDecl Ideil.Engine.Embedded.initProcess}
 

@@ -30,9 +30,9 @@ namespace Ideil.Engine.Embedded
 open Lean Lean.Language Lean.Server
 
 /-- An incremental processor of Lean, as `Language.mkIncrementalProcessor` builds it, that keeps the
-snapshot of its last run in `old`. Its next run takes from that snapshot what it can. A run from that
-snapshot cut back to its header (`Language.Lean.truncateToHeader`, `Embedded.Proc.run`) takes the
-header's import when the header is unchanged and elaborates every command afresh. -/
+snapshot of its last run in `old`. Its next run takes from that snapshot what it can. A run from
+that snapshot cut back to its header (`Language.Lean.truncateToHeader`, `Embedded.Proc.run`) takes
+the header's import when the header is unchanged and elaborates every command afresh. -/
 structure Proc where
   /-- `Language.Lean.process` with the engine's header callback (`Embedded.setupImports`). -/
   process : Option Lean.InitialSnapshot → ProcessingM Lean.InitialSnapshot

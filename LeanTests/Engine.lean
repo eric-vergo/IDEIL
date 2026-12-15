@@ -860,8 +860,9 @@ def supersededCheckTests (r : IO.Ref Result) : IO Unit := do
 theorem; `marker` ends it with the marker (Lean accepts it) or without (Lean reports the command's
 error). -/
 def markerText (marker : Bool) : String :=
-  "import Lean\nopen Lean\nrun_cmd do\n  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\"))" ++
-    ".length > 1 do\n    throwError \"no marker\"\ntheorem t : True := trivial\n" ++
+  "import Lean\nopen Lean\nrun_cmd do\n" ++
+    "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n" ++
+    "    throwError \"no marker\"\ntheorem t : True := trivial\n" ++
     (if marker then "-- MARKER\n" else "-- none\n")
 
 open Ideil.Engine in

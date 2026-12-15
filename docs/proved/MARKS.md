@@ -776,8 +776,8 @@ as a line end (`Ideil/Core/Document.lean`); the engine is handed the buffer's li
   ends. The theorems of `proofs/IdeilProofs/Core/Document.lean` (`encode_eq_of_unsaved_eq_false`,
   `engineText_eq_of_unsaved_eq_false` and the others there) state this of the document's pure functions
   (`Document.unsaved`, `Document.encode`); that the tab's own flag of unsaved changes is `Document.unsaved`
-  of its document after every change is held by tests (`LeanTests/LineEndings.lean`, "final newline"), not
-  by a theorem. A recovery copy goes into the buffer's lines where the tab's final
+  of its document after every change is tested (`LeanTests/LineEndings.lean`, "final newline"), not
+  proved. A recovery copy goes into the buffer's lines where the tab's final
   newline allows it (`Document.decodeInto`): a line break at the end of a copy of a file without a final
   newline is an empty last line, which Undo removes. Only a copy that does not end in a line end,
   restored over a file that does, changes the final newline; that change moves the text's generation, is

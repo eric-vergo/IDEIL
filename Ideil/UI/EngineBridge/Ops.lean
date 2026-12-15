@@ -292,8 +292,8 @@ poll sets its parked level: `poolUpkeep`). The steps are these:
 
 `gen` and `uid` are the `EditorDoc.editGen` of the tab that `text` was taken at, and the tab. With
 `clean` (the tab has no unsaved changes), a text that differs from the one the engine holds came
-from the disk (a reload while the tab was hidden): it goes out as `Engine.refresh`, elaborated afresh
-as an open is, never as an incremental `update`. -/
+from the disk (a reload while the tab was hidden): it goes out as `Engine.refresh`, elaborated
+afresh as an open is, never as an incremental `update`. -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
     (version : Nat := 0) (gen : Option Nat := none) (uid : Nat := 0) (clean : Bool := false) :
     Option Engine.Engine → IO Unit := fun eng? => do

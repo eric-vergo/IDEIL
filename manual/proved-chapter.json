@@ -2980,42 +2980,42 @@
    "module": "IdeilProofs.UI.Wheel",
    "body":
    "These are properties of `Ideil.UI.Wheel` and `Ideil.UI.WheelState`, the one path from a scroll\nevent to the rows that a surface moves:\n\n* The remainder carried after an event is always less than one row, in the two directions.\n* Over any run of events on one surface, the rows moved and the remainder left account for the\n  whole distance of the events. Thus, for all splits of the events, no distance is lost or added,\n  and no distance collects in the remainder.\n* A notch is 50 points.\n\nThe model of the run is the way the reducer calls the wheel (`wheelRun`). For each event, the\nclassifier runs first (`WheelState.accept`), and then the surface takes the event\n(`WheelState.take`). This module does not cover which surface gets an event, or the row heights\nthat the surfaces give.\n\n## Main statements\n\n* `IdeilProofs.UI.Wheel.advance_total`: the rows and the remainder of one step account for its\n  distance.\n* `IdeilProofs.UI.Wheel.advance_remainder_lt`: the carried remainder is less than one row.\n* `IdeilProofs.UI.Wheel.take_total`: the rows and the remainder of one event account for its\n  distance.\n* `IdeilProofs.UI.Wheel.wheelRun_total`: a run of events loses no distance.\n* `IdeilProofs.UI.Wheel.distance_notch`: a notch without Option is 50 points."},
-  {"title": "The saved file's re-check needs a fresh run",
+  {"title": "The saved file's re-check: when it starts",
    "theorems":
    [{"subjects": ["Ideil.UI.EngineBridge.recheckStep"],
      "statement":
-     "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff\n  (owed quiet running saved fresh refreshing refreshed : Bool) :\n  Ideil.UI.EngineBridge.recheckStep owed quiet running saved fresh refreshing refreshed =\n      Ideil.UI.EngineBridge.RecheckStep.check ↔\n    owed = Bool.true ∧\n      quiet = Bool.true ∧\n        running = Bool.false ∧ refreshing = Bool.false ∧ saved = Bool.true ∧ fresh = Bool.true",
+     "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff (owed saved ready running : Bool) :\n  Ideil.UI.EngineBridge.recheckStep owed saved ready running =\n      Ideil.UI.EngineBridge.RecheckStep.check ↔\n    owed = Bool.true ∧ saved = Bool.true ∧ ready = Bool.true ∧ running = Bool.false",
      "name": "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff",
-     "line": 45,
+     "line": 44,
      "kind": "theorem",
      "doc":
-     "The re-check starts (`RecheckStep.check`) exactly when it is owed, the engine is quiet, no\nre-check runs, no fresh run is asked for, the tab has no unsaved changes and the run the engine\nfinished is fresh. The statement does not say that the arguments are what the engine and the tab\nare; `poll` passes them.",
+     "The re-check starts (`RecheckStep.check`) exactly when it is owed, the tab has no unsaved\nchanges, the engine can be asked and no re-check runs. The statement does not say that the\narguments are what the engine and the tab are; `poll` passes them.",
      "axioms": [],
      "about": ["Ideil.UI.EngineBridge.Kernel"]},
     {"subjects": ["Ideil.UI.EngineBridge.recheckStep"],
      "statement":
-     "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refresh_iff\n  (owed quiet running saved fresh refreshing refreshed : Bool) :\n  Ideil.UI.EngineBridge.recheckStep owed quiet running saved fresh refreshing refreshed =\n      Ideil.UI.EngineBridge.RecheckStep.refresh ↔\n    owed = Bool.true ∧\n      quiet = Bool.true ∧\n        running = Bool.false ∧\n          refreshing = Bool.false ∧ saved = Bool.true ∧ fresh = Bool.false ∧ refreshed = Bool.false",
-     "name": "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refresh_iff",
-     "line": 54,
+     "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_supersede_iff (owed saved ready running : Bool) :\n  Ideil.UI.EngineBridge.recheckStep owed saved ready running =\n      Ideil.UI.EngineBridge.RecheckStep.supersede ↔\n    owed = Bool.true ∧ saved = Bool.true ∧ ready = Bool.true ∧ running = Bool.true",
+     "name": "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_supersede_iff",
+     "line": 51,
      "kind": "theorem",
      "doc":
-     "A fresh run is asked for (`RecheckStep.refresh`) exactly when the re-check would start but for\na run that is not fresh, and no fresh run was made for it yet.",
+     "A re-check starts in place of the one in progress (`RecheckStep.supersede`) exactly when it is\nowed, the tab has no unsaved changes, the engine can be asked and a re-check runs.",
      "axioms": [],
      "about": ["Ideil.UI.EngineBridge.Kernel"]},
     {"subjects": ["Ideil.UI.EngineBridge.recheckStep"],
      "statement":
-     "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refreshed\n  (owed quiet running saved fresh refreshing : Bool) :\n  Ideil.UI.EngineBridge.recheckStep owed quiet running saved fresh refreshing Bool.true ≠\n    Ideil.UI.EngineBridge.RecheckStep.refresh",
-     "name": "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refreshed",
-     "line": 63,
+     "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_unsaved (owed ready running : Bool) :\n  Ideil.UI.EngineBridge.recheckStep owed Bool.false ready running =\n    Ideil.UI.EngineBridge.RecheckStep.wait",
+     "name": "IdeilProofs.UI.EngineBridge.Kernel.recheckStep_unsaved",
+     "line": 58,
      "kind": "theorem",
      "doc":
-     "Once a fresh run was made for the owed re-check (`refreshed`), the step never asks for another:\nan engine that does not state a fresh run is not restarted again and again.",
+     "A tab with unsaved changes never starts a re-check: the step waits (`RecheckStep.wait`),\nwhatever else holds.",
      "axioms": [],
      "about": ["Ideil.UI.EngineBridge.Kernel"]}],
    "source": "proofs/IdeilProofs/UI/EngineBridge/Kernel.lean",
    "module": "IdeilProofs.UI.EngineBridge.Kernel",
    "body":
-   "These are properties of `Ideil.UI.EngineBridge.recheckStep`, the decision that the engine bridge's\n`poll` makes for an owed re-check. The re-check says that the saved file was checked (the double\ntick). An engine that elaborates a changed text incrementally takes the results of the commands\nbefore the change from its run before. A command whose result depends on text after it then keeps\na result that the text no longer gives. Thus:\n\n* the re-check starts only on a run that the engine states fresh (`EngineStatus.fresh`), of a tab\n  without unsaved changes, when it is owed, the engine is quiet and no re-check runs;\n* an owed re-check of such a tab on a run that is not fresh asks for a fresh run, one time;\n* after that one fresh run, it gives up rather than ask again.\n\nThat `poll` passes the engine's own statement as `fresh`, and that the engine states it only of a\nrun that a new processor started, is a property of code that runs in `IO` (`Ideil.UI.EngineBridge`,\n`Ideil.Engine.Embedded`). It is not proved here; `LeanTests/Engine.lean` checks the engine's\nstatement and its refusal to judge another run, and `LeanTests/VerdictOracle.lean` the double tick\nagainst a fresh elaboration of the text.\n\n## Main statements\n\n* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff`: the re-check starts exactly when it\n  is owed, the engine is quiet, none runs and none is asked for, the tab is saved and the run fresh.\n* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refresh_iff`: a fresh run is asked for exactly\n  when the re-check would start but for the run, and none was made for it yet.\n* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refreshed`: once a fresh run was made for the\n  re-check, it never asks for another."},
+   "These are properties of `Ideil.UI.EngineBridge.recheckStep`, the decision that the engine bridge's\n`poll` makes for an owed re-check, as a rule over four Booleans. The re-check says that the saved\nfile was checked (the double tick). Thus:\n\n* the re-check starts only for a tab without unsaved changes, when it is owed and the engine can be\n  asked; the engine is then handed exactly the saved text;\n* a re-check owed while another runs starts in its place (`supersede`): it is of a later save;\n* a tab with unsaved changes never starts one.\n\nThese theorems are about the Boolean rule only. That `poll` passes the tab's state and the\nengine's as these arguments, and that the engine judges a fresh elaboration of exactly the text it\nis handed (`Ideil.Engine.Engine.verify`), are properties of code that runs in `IO`\n(`Ideil.UI.EngineBridge`, `Ideil.Engine.Embedded`). They are not proved here:\n`LeanTests/Engine.lean` checks the engine's fresh elaboration, its refusal of a superseded re-check\nand its queued runs, and `LeanTests/VerdictOracle.lean` the double tick against a fresh elaboration\nof the text.\n\n## Main statements\n\n* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff`: the re-check starts exactly when it\n  is owed, the tab is saved, the engine can be asked and no re-check runs.\n* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_supersede_iff`: it starts in place of the one in\n  progress exactly when it would start but for that one.\n* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_unsaved`: a tab with unsaved changes never starts\n  a re-check."},
   {"title": "The split of the editor in cells",
    "theorems":
    [{"subjects": ["Ideil.UI.Layout.place"],

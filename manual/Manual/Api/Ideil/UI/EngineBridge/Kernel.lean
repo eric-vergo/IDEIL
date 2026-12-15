@@ -23,8 +23,8 @@ shortTitle := "UI.EngineBridge.Kernel"
 {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.UI.EngineBridge.Kernel"}[The saved file's re-check needs a fresh run]:
-`recheckStep_check_iff`, `recheckStep_refresh_iff`, `recheckStep_refreshed`
+{ref "proved-IdeilProofs.UI.EngineBridge.Kernel"}[The saved file's re-check: when it starts]:
+`recheckStep_check_iff`, `recheckStep_supersede_iff`, `recheckStep_unsaved`
 
 {apiModule Ideil.UI.EngineBridge.Kernel}
 
@@ -41,8 +41,6 @@ tag := "api-Ideil.UI.EngineBridge.Kernel-defs"
 %%%
 
 {apiDecl Ideil.UI.EngineBridge.recheckStep}
-
-{apiDecl Ideil.UI.EngineBridge.noFreshRunWhy}
 
 {apiDecl Ideil.UI.EngineBridge.startCheck}
 

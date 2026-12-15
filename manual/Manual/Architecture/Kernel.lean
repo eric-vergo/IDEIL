@@ -156,9 +156,9 @@ that text. A later save, or a version of a different text, supersedes a re-check
 verdict is then an error, with the reason {name}`Ideil.Engine.Embedded.supersededReason`, never
 an acceptance. The bridge starts an owed re-check only for a tab without unsaved changes, when the
 engine can be asked ({name}`Ideil.UI.EngineBridge.recheckStep`). Until the re-check answers, the
-check of the tab is `pending`. The theorems of {file}`proofs/IdeilProofs/UI/EngineBridge/Kernel.lean`
-state this rule of the bridge as a rule over four Boolean values. The engine units of
-{file}`LeanTests/Engine.lean` test the fresh elaboration.
+check of the tab is `pending`. The theorems of
+{file}`proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` state this rule of the bridge as a rule over
+four Boolean values. The engine units of {file}`LeanTests/Engine.lean` test the fresh elaboration.
 
 IDEiL names what the export leaves out next to an acceptance
 ({name}`Ideil.Kernel.Verify.Verdict.unjudged`). A file with any such item has no double tick. The

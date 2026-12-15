@@ -58,8 +58,8 @@ def recheckStep (owed saved ready running : Bool) : RecheckStep :=
 /-- The re-check of `text`, the saved text of the shown document, in a background task: the engine
 elaborates it afresh, exports its constants and checks them (`Engine.verify`). The re-check is
 numbered and kept with the engine that it was asked of (`Shared.checkOwner`). A re-check started
-later in its place (`RecheckStep.supersede`), or given up in that time (`dropSilentCheck`), leaves no
-answer when it ends, and frees nothing. -/
+later in its place (`RecheckStep.supersede`), or given up in that time (`dropSilentCheck`), leaves
+no answer when it ends, and frees nothing. -/
 def startCheck (br : Bridge) (eng : Engine.Engine) (text : String) (epoch : Nat := 0) :
     IO Unit := do
   br.sh.checkBusy.set true

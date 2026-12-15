@@ -28,6 +28,8 @@ shortTitle := "Engine.Embedded.Requests"
 tag := "api-Ideil.Engine.Embedded.Requests-types"
 %%%
 
+{apiDecl Ideil.Engine.Embedded.Proc}
+
 {apiDecl Ideil.Engine.Embedded.DocState}
 
 {apiDecl Ideil.Engine.Embedded.ReportState}

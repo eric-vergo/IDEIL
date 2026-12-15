@@ -99,6 +99,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.readerLoop}
 
+{apiDecl Ideil.Engine.Supervised.sendText}
+
 {apiDecl Ideil.Engine.Supervised.shutdown}
 
 {apiDecl Ideil.Engine.Supervised.envNat}

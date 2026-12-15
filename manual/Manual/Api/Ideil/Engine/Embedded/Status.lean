@@ -99,6 +99,12 @@ tag := "api-Ideil.Engine.Embedded.Status-defs"
 
 {apiDecl Ideil.Engine.Embedded.auditKindOf}
 
+{apiDecl Ideil.Engine.Embedded.finalEnvOfDoc}
+
 {apiDecl Ideil.Engine.Embedded.finalEnvOf}
+
+{apiDecl Ideil.Engine.Embedded.auditOfEnv}
+
+{apiDecl Ideil.Engine.Embedded.auditOf}
 
 {apiDecl Ideil.Engine.Embedded.auditDecls}
