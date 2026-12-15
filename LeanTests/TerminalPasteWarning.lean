@@ -27,8 +27,9 @@ Run from the stub suite. A paste into the terminal panel's shell, the way a user
 2. **The question** (`question`): VS Code's message with the count of lines, `Preview:` with the
    first three lines, each cut at 30 characters with `…`, and `…` when more follow; the buttons
    Paste, Paste as one line and Cancel, Paste selected; a check box *Do not ask me again* under
-   the text. Paste sends the text, Paste as one line sends it without its line breaks, Cancel and
-   Esc send nothing. A control character of the text shows in the preview as its picture.
+   the text. Paste sends the text, and leaves the setting as it was when the box is not ticked;
+   Paste as one line sends it without its line breaks; Cancel and Esc send nothing. A control
+   character of the text shows in the preview as its picture.
 3. **Do not ask me again** (`dontAsk`): the box, ticked by keys (Tab to it, Space) or by a click
    (on its cell, or in the GUI's pixel chrome on its drawn box), shows `[x]`; with it ticked,
    Paste and Paste as one line set the setting to `never`, which the config file then holds and
@@ -64,6 +65,13 @@ private def pasteInto (s : State) (text : String) : State × Array String × Arr
 /-- VS Code's question for `n` lines. -/
 private def askText (n : Nat) : String :=
   s!"Are you sure you want to paste {n} lines of text into the terminal?"
+
+/-- The setting as the config file would hold it. -/
+private def savedSetting (s : State) : Option String :=
+  s.uiConfig.toLines.findSome? fun l =>
+    if l.startsWith "enableMultiLinePasteWarning = " then
+      some (l.drop "enableMultiLinePasteWarning = ".length).toString
+    else none
 
 /-- The checks of item 1 of the module docstring. -/
 def rule (check : Check) : IO Unit := do
@@ -122,8 +130,9 @@ def question (check : Check) : IO Unit := do
   let (_, _, cb) := pasteInto plain "a\x1b[2Jb\nc"
   check "question: a control character of the text shows in the preview as its picture"
     (cb[2]? == some "a␛[2Jb") s!"{cb}"
-  let (_, ce) := update q (.key .enter)
-  check "question: Paste sends the text" (sent ce == #["echo one\rtouch x\r"]) s!"{sent ce}"
+  let (se, ce) := update q (.key .enter)
+  check "question: Paste sends the text; without the tick the setting stays"
+    (sent ce == #["echo one\rtouch x\r"] && savedSetting se == none) s!"{sent ce}"
   let (_, c1) := evs q [.key .tab, .key .enter]
   check "question: Paste as one line sends it without its line breaks"
     (sent c1 == #["echo onetouch x"]) s!"{sent c1}"
@@ -137,13 +146,6 @@ def question (check : Check) : IO Unit := do
   check "question: the terminal UI draws the message and an unticked box"
     (rows.any (·.contains (askText 3)) && rows.any (·.contains "[ ] Do not ask me again"))
     s!"{rows}"
-
-/-- The setting as the config file would hold it. -/
-private def savedSetting (s : State) : Option String :=
-  s.uiConfig.toLines.findSome? fun l =>
-    if l.startsWith "enableMultiLinePasteWarning = " then
-      some (l.drop "enableMultiLinePasteWarning = ".length).toString
-    else none
 
 /-- The checks of item 3 of the module docstring. -/
 def dontAsk (check : Check) : IO Unit := do
