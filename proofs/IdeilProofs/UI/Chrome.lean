@@ -116,11 +116,12 @@ theorem declMark_proved {s : State} {line : Nat} {g : String}
 /-- The text of the one line of the sample tab. -/
 private def text : String := "theorem a : True := trivial"
 
-/-- The statuses of the sample tab: one theorem `a`, accomplished, of generation and run `0`. -/
-private def statuses : UIDeclStatuses :=
+/-- The statuses of the sample tab: one accomplished theorem `a` of generation and run `0`,
+with the declaration mark `kernel` and the table's completeness `complete`. -/
+private def statuses (kernel : UIKernelState) (complete : Bool) : UIDeclStatuses :=
   { decls := #[{ name := "a", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨0, 27⟩, sel := ⟨0, 8⟩,
-                 status := .accomplished, constants := #["a"] }],
-    text := #[text], complete := true, gen? := some 0, run? := some 0 }
+                 status := .accomplished, kernel, constants := #["a"] }],
+    text := #[text], complete, gen? := some 0, run? := some 0 }
 
 /-- The row of the board for the tab `1` of `/w/a.lean`: the engine item `e` and con-leche's
 acceptance, of generation and run `0`. -/
@@ -129,15 +130,22 @@ private def rowOf (e : EngineRun) : Board.Row :=
     verdict := { engine := some (e, 0), check := some (.accepted, 0), run := some 0 } }
 
 /-- A state with one Lean tab, `/w/a.lean`, holding `text` and its `statuses`, whose row of the
-board holds the engine item `e` and con-leche's acceptance, of generation and run `0`. -/
-private def oneTab (e : EngineRun) : State :=
+board holds the engine item `e` and con-leche's acceptance, of generation and run `0`. By default
+the declaration is verified in a complete table. -/
+private def oneTab (e : EngineRun) (kernel := UIKernelState.verified) (complete := true) :
+    State :=
   { docs := #[{ doc := { path := "/w/a.lean" }, uid := 1, buf := Ideil.Core.Buffer.ofString text,
-                declStatus := some statuses, declFresh := some 1 }]
+                declStatus := some (statuses kernel complete), declFresh := some 1 }]
     board := Board.ofRows #[rowOf e] }
 
 -- The hypothesis can be met: beside the theorem of a ready tab with con-leche's acceptance the
 -- gutter shows the double tick (evaluated).
 #guard (declMark (oneTab .ready) 0).map (·.2) == some .proved
+
+-- The same acceptance of the file gives only a dash for a declaration without a kernel mark
+-- or a declaration in an incomplete table.
+#guard (declMark (oneTab .ready .notRun) 0).map (·.2) == some .elaborated
+#guard (declMark (oneTab .ready .verified false) 0).map (·.2) == some .elaborated
 
 -- And it fails on the same acceptance where the engine item is not `ready`: an engine item
 -- `uncovered` (not every input watched), and a tab that is not followed, which reads its row's
