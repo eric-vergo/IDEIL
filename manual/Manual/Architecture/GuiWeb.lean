@@ -164,8 +164,8 @@ the terminal.
 
 The native side reports back as web events:
 
-* a finished load, with the URL really shown
-* the title of the page
+* the first content of a load and the end of a load, each with the URL shown
+* the title of the page with the URL of that page
 * its history, that is, if back and forward are possible
 * a failed load, shown as a local error page
 * a link to a different site. The reducer gets them as
@@ -205,8 +205,8 @@ the same gate to the jumps that it passes on.
 
 The events wait in a queue of 64 in plain C ({file}`c/ideil_gui_webq.c`) until the next frame. What
 a page can cause in bulk takes at most 48 places: navigations, links to other sites, refused jumps.
-Thus a page that floods the queue cannot push out the loads, titles, presses and jumps that keep
-the state of the tab true.
+Only the other events, such as loads, titles, presses and jumps, can use the last 16 places.
+When all 64 places are in use, the queue drops each new event.
 
 Lean decides what a `lean:source/<path>:<line>:<col>` link can open
 ({ref "arch-sites-links"}[Between the Code and the Site]):

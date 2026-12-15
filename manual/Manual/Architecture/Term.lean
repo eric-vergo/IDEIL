@@ -395,8 +395,9 @@ modifiers back to the bytes that an xterm sends:
   each other C0 control but a tab and the line breaks becomes its picture, and DEL becomes `␡`.
   The line discipline of the pty changes Ctrl-C, Ctrl-\ and Ctrl-Z into signals and removes its
   input. Thus without the pictures, these controls could end the paste. With them, the text has no
-  end marker and no signal, and a paste cannot end itself early or send an escape sequence to the
-  program. Without bracketed paste, each line break becomes `\r`
+  end marker or escape sequence. With the default signal keys, the paste sends no signal.
+  If you set a different signal key with `stty`, that key can still send a signal in a paste.
+  Without bracketed paste, each line break becomes `\r`
   ({name}`Ideil.Term.Encode.pasteLineEnds`). The chapter of proved properties states these rules
   for each character of the text, in both modes.
 
