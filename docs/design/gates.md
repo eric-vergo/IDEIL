@@ -94,8 +94,8 @@ generated file (the generator is fixed instead). It refuses to run without a sel
 
 Every file written for IDEiL starts with two content lines and nothing else: the licence line
 `Released under Apache 2.0 license as described in the file LICENSE.` and an `Authors:` line. In a Lean
-file they stand alone in a block comment `/- … -/` (four lines in all; the exact text is `HEADER` in
-`scripts/style-check.py`). Other languages carry the same two lines in their comment syntax (`/* */` in C and Objective-C, `#` in
+file they stand alone in a block comment `/- … -/` (four lines in all; the exact blocks are `HEADERS` in
+`scripts/style-check.py`, with the contributor combinations listed in `docs/STYLE.md`). Other languages carry the same two lines in their comment syntax (`/* */` in C and Objective-C, `#` in
 shell and Python, `//` in JavaScript, `<!-- -->` in HTML and the plist, after a shebang, XML prolog or
 doctype). The licence is the unedited Apache License 2.0 text in `LICENSE`; the header names no year
 or holder. Vendored and third-party files keep their own headers untouched. The `header` rule of the

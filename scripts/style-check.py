@@ -45,6 +45,13 @@ HEADER = [
     "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
     "-/",
 ]
+# Exact author lines keep the license and block delimiters fixed for each contributor combination.
+AUTHOR_LINES = (
+    HEADER[2],
+    "Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)",
+    "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)",
+)
+HEADERS = [HEADER[:2] + [authors, HEADER[3]] for authors in AUTHOR_LINES]
 # A header with a copyright line; --fix-safe rewrites it.
 OLD_HEADERS = [[
     "/-",
@@ -136,12 +143,16 @@ RULES = [
 ALWAYS = {"removal", "raw-print"}
 
 EXPLAIN = {
-    "header": """header: the file starts with exactly these four lines (docs/STYLE.md "File header"):
+    "header": """header: the file starts with this four-line block (docs/STYLE.md "File header"):
   /-
   Released under Apache 2.0 license as described in the file LICENSE.
   Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
   -/
-followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
+The authors line may also be exactly one of:
+  Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)
+  Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
+Keep existing credits. Check the authors after --fix-safe inserts a missing header.
+The block is followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
 and the module docstring when there are no imports. Generated files (AbbrevTable, ThemeVsCode,
 Codicon, CaseFold, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
 There is no copyright line. --fix-safe inserts the block when the file has none, and rewrites a
@@ -395,7 +406,7 @@ def header_attempt(lines):
 
 def check_header(path, lines):
     """The header rule; returns (violations, index of the first line after the header)."""
-    if lines[:4] == HEADER:
+    if lines[:4] in HEADERS:
         return [], 4
     if lines[:5] in OLD_HEADERS:
         return [Violation(path, 1, 1, "header", "a header with a copyright line (it must "
@@ -611,7 +622,7 @@ def fix_safe(text):
     lines = new.split("\n")
     if lines[:5] in OLD_HEADERS:
         new = "\n".join(HEADER + lines[5:])
-    elif lines[:4] != HEADER and not header_attempt(lines):
+    elif lines[:4] not in HEADERS and not header_attempt(lines):
         first = next((l for l in lines if l.strip()), "")
         sep = [] if HEADER_LINE.match(first) else [""]
         while lines and lines[0] == "" and len(lines) > 1:
@@ -1034,6 +1045,16 @@ def selftest():
 
     got = check_text("Clean.lean", CLEAN)
     expect(not got, "clean fixture: " + "; ".join(map(str, got)))
+    for authors in AUTHOR_LINES:
+        fixture = CLEAN.replace(HEADER[2], authors)
+        expect(not check_text("Authors.lean", fixture), f"refused {authors}")
+        expect(fix_safe(fixture) == fixture, f"--fix-safe changed {authors}")
+    for authors in ("", "Authors: GPT-6.3 Astra (OpenAI)", AUTHOR_LINES[1] + ", Claude (Anthropic)",
+                    HEADER[2] + ", Other", AUTHOR_LINES[1].replace("6.3", "6"),
+                    AUTHOR_LINES[2] + ", GPT-6.3 Astra (OpenAI)"):
+        fixture = CLEAN.replace(HEADER[2], authors)
+        expect("header" in {v.rule for v in check_text("Authors.lean", fixture)}, f"accepted {authors}")
+        expect(fix_safe(fixture) == fixture, f"--fix-safe rewrote disputed credits: {authors}")
     got = check_text("manual/Page.lean", VERSO)
     expect(not got, "Verso fixture: " + "; ".join(map(str, got)))
     for name, (text, rules) in DIRTY.items():

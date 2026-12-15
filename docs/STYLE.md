@@ -70,7 +70,7 @@ every checked file.
 
 ## File header (`header`)
 
-Every file starts with exactly these four lines, then the imports:
+Every file starts with a four-line block, then the imports.
 
 ```lean
 /-
@@ -80,6 +80,19 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Text
 import Ideil.Core.KeyValue
 ```
+
+Keep the original authors. Credit a model that did substantial work alongside Eric. The
+authors line must match one of these lines exactly.
+
+```text
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
+```
+
+Check the credits when `--fix-safe` inserts a missing header. It cannot infer who wrote the file.
+The same author lines apply to the code that the purity ledger lists, with the comment syntax
+of each language. Keep third-party notices unchanged.
 
 A file without imports has a blank line, then the module docstring. A file using the module system
 (`manual/Manual/Meta.lean`) has `module` on the line after the header, as in Mathlib. The header is
@@ -531,7 +544,7 @@ Where the STE form would lose precision, the precise wording stays. Code blocks,
 | `fun x ↦` preferred | `fun x =>` (2,500 uses) and `↦` both fine | Lean core writes `=>`; converting is churn with no gain for readers. |
 | No empty lines inside declarations (linter) | allowed | IDEiL's long `do` blocks (reducers, effect runners) use blank lines to separate steps. |
 | Imports sorted within groups | order not checked | Order has no meaning to Lean; a sort over 300 files is churn. |
-| Copyright line lists the authors of each file | no copyright line; one fixed header naming licence and authors | One author; the gate checks a literal, which needs no judgement. |
+| Copyright line lists the authors of each file | no copyright line; one fixed header naming licence and authors | The gate compares each block against the exact permitted forms. |
 | `snake_case` theorem names drive most naming | `def`-heavy: lowerCamelCase / UpperCamelCase per Lean 4 | An application names functions and types; the theorem rule applies where there are theorems. |
 | Long-file linter (1,500 lines) | not adopted | Module size is a design question for each module, not a style rule. |
 | Unicode allow-list linter | not adopted | IDEiL's tables are Unicode data (abbreviations, box drawing, icons, terminal glyphs). |
