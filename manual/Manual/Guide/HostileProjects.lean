@@ -59,11 +59,11 @@ starts in your home folder.
 
 A line above the prompt gives the reason and the `cd` command to the folder. A control character in
 the name of the folder shows as its picture, for example `␛`. A character that changes the direction
-of the text, or that you cannot see, shows as its marker. Thus the name of a folder cannot change
-what the terminal shows or send keys to the shell. The `PATH` of the shell has the `lean` and `lake`
-of IDEiL, never those of the project. (A shell prompt that shows the git branch runs `git` in its
-start folder, with the settings of that repository, before you type. Thus IDEiL lets you decide
-when to go into a restricted folder.)
+of the text, or that you cannot see, shows as its marker. Thus the name of a folder cannot clear the
+screen, write a line of its own or send keys to the shell. The `PATH` of the shell has the `lean`
+and `lake` of IDEiL, never those of the project. (A shell prompt that shows the git branch runs
+`git` in its start folder, with the settings of that repository, before you type. Thus IDEiL lets
+you decide when to go into a restricted folder.)
 
 Restricted mode also keeps the reads of IDEiL in the folder:
 
