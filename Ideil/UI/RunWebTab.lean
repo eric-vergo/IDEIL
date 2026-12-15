@@ -355,6 +355,11 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
           message := s!"Cannot load {s.siteShown w.url [w.site]}: WebKit refused it or got no \
             page (⟳ tries again)" },
             #[]) else
+    -- the end of a load that the tab may not show: a navigation of the page's own whose `nav`
+    -- report the event queue dropped when it was full. The tab shows its page again, as `nav`
+    -- does, and the address does not become the tab's.
+    if !arg.isEmpty && !WebScheme.navOk arg w.url && WebTab.pageOf arg != WebTab.pageOf w.url then
+      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         s.message == s!"Opening {s.siteShown w.url [w.site]}" ||

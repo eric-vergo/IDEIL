@@ -13,6 +13,7 @@ import Ideil.Project.ConfigDir
 import Ideil.Project.Tree
 import Ideil.Project.JsonCap
 import Ideil.Lang.Toml
+import Ideil.Term.Screen
 
 /-!
 # Blueprint freshness: the fingerprint and its cache
@@ -764,10 +765,14 @@ def generatorFlags (ws : Workspace) : IO (Array String) := do
 
 /-- `ideil --blueprint-status <folder>`: the fingerprint, the record and the verdict, as text. The
 exit code is 0 for fresh, 1 for stale or missing, and 2 for no blueprint. It only reads, but it
-records an adopted site as `check` does. -/
+records an adopted site as `check` does. The names in the text (the folder, the generator, the
+document and chapter modules, the verdict's reasons) are the project's: the text is printed to the
+user's terminal, so it is made as `Ideil.Term.Screen.safeLines` shows it, each control character
+of a name as its picture. -/
 def statusReport (folder : System.FilePath) : IO (String × UInt32) := do
-  let some ws ← find? folder | return (s!"{folder}: not in a Lake project", 2)
-  let some info ← ws.blueprint? | return (s!"{ws.root}: no Verso blueprint", 2)
+  let shown := Ideil.Term.Screen.safeLines
+  let some ws ← find? folder | return (shown s!"{folder}: not in a Lake project", 2)
+  let some info ← ws.blueprint? | return (shown s!"{ws.root}: no Verso blueprint", 2)
   let flags ← generatorFlags ws
   let rec? ← load ws.root
   let fp ← compute ws info flags ((rec?.map (·.files)).getD #[])
@@ -780,6 +785,6 @@ def statusReport (folder : System.FilePath) : IO (String × UInt32) := do
     s!"record    {(rec?.map (·.total)).getD "none"}  \
       (cache {(d.map toString).getD "off (memory only)"})"] ++
     fp.chapters.map (fun (c, h) => s!"chapter   {c} {h}") ++ #[s!"verdict   {verdictText v}"]
-  return ("\n".intercalate lines.toList, match v with | .fresh _ => 0 | _ => 1)
+  return (shown ("\n".intercalate lines.toList), match v with | .fresh _ => 0 | _ => 1)
 
 end Ideil.Project.BlueprintCache

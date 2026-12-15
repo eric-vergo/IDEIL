@@ -173,7 +173,8 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   let code ← try
       IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
     catch e =>
-      IO.eprintln s!"ideil-gui: stopped by an internal error: {e}"
+      IO.eprintln s!"ideil-gui: stopped by an internal error: \
+        {Ideil.Term.Screen.safeLines (toString e)}"
       pure 1
   -- after an orderly quit on a signal, the shell's conventional status 128 + signal
   let sig ← Ideil.Rt.Signal.pending

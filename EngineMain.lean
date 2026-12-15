@@ -219,9 +219,24 @@ codes:
 * 3: answered, but without the settings of the project. Lake gave no answer for the file: its
   lookup failed, took too long, or named imports that are not built. Two `project:` lines on
   standard error say so.
+
+Every line that the program prints (but the NDJSON of `--export`, which is meant for a file and
+whose strings JSON escapes) goes through `printSafe` or `eprintSafe`: the names, messages, goals
+and texts of the checked file and its project reach the user's terminal with each control
+character as its picture (`Ideil.Term.Screen.safeLines`), and keep their lines and tab-separated
+columns.
 -/
 
 open Ideil.Engine
+
+/-- Prints `s` and a line break on standard output as `Ideil.Term.Screen.safeLines` shows it. The
+names, messages, goals and texts that this program prints come from the checked file and its
+project, and the user's terminal reads them: each control character in them reaches that terminal
+as its picture, while the lines and the tab-separated columns stay. -/
+def printSafe (s : String) : IO Unit := IO.println (Ideil.Term.Screen.safeLines s)
+
+/-- `printSafe` on standard error. -/
+def eprintSafe (s : String) : IO Unit := IO.eprintln (Ideil.Term.Screen.safeLines s)
 
 /-- The parsed command line (everything but `--serve`). -/
 structure Args where
@@ -534,7 +549,7 @@ def fmtAuditDecl (d : AuditDecl) : String :=
 
 /-- Prints each line, or `none` when there are none. -/
 def printLines (ls : Array String) : IO Unit :=
-  if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
+  if ls.isEmpty then printSafe "none" else for l in ls do printSafe l
 
 /-- The sequence of edit, header change and restart. It prints lines that do not depend on the
 engine. -/
@@ -544,9 +559,9 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
     let idle ← eng.waitIdle a.timeoutMs
     let ds ← eng.diagnostics
     let st ← eng.status
-    if a.verbose then IO.eprintln s!"[{st.label}] {name}: {(← IO.monoMsNow) - t0}ms"
-    IO.println s!"{name}: idle={idle} busy={st.busy} diags={ds.size} error={st.lastError.isSome}"
-    for d in ds do IO.println s!"  {fmtDiag d}"
+    if a.verbose then eprintSafe s!"[{st.label}] {name}: {(← IO.monoMsNow) - t0}ms"
+    printSafe s!"{name}: idle={idle} busy={st.busy} diags={ds.size} error={st.lastError.isSome}"
+    for d in ds do printSafe s!"  {fmtDiag d}"
     return idle && st.lastError.isNone
   let mut ok ← step "open"
   eng.update 1 (text ++ "\nexample : 2 + 2 = 5 := by decide\n")
@@ -593,26 +608,26 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   -- no verdict about a file whose project settings are not known: a checker's acceptance of
   -- what was elaborated without them would read as the project's
   if let some w := info.warning? then
-    IO.eprintln s!"project: {w}"
-    IO.eprintln noProjectNote
+    eprintSafe s!"project: {w}"
+    eprintSafe noProjectNote
     return ← finish (if a.check then 3 else 2)
   eng.openDoc file text
   unless ← eng.waitIdle a.timeoutMs do
-    IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
+    eprintSafe s!"engine timeout after {a.timeoutMs} ms"
     return ← finish 2
   let t1 ← IO.monoMsNow
   if a.verbose then
     let n := match ← eng.elabResult with | some r => s!"{r.commands.size}" | none => "?"
-    IO.eprintln s!"elaborated in {t1 - t0} ms, {n} commands"
+    eprintSafe s!"elaborated in {t1 - t0} ms, {n} commands"
   if a.exportOnly then
     let some r ← eng.elabResult
-      | IO.eprintln "engine produced no environment"; return ← finish 2
+      | eprintSafe "engine produced no environment"; return ← finish 2
     let env := r.finalEnv
     IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.judgedConstants env))
     return ← finish 0
   let some v ← eng.verify a.checker 30000
-    | IO.eprintln "engine produced no environment"; return ← finish 2
-  IO.println v.line
+    | eprintSafe "engine produced no environment"; return ← finish 2
+  printSafe v.line
   finish v.exitCode
 
 /-- RSS of `pid` in MB (`ps -o rss=`). The result is `none` when `ps` fails or the process is gone.
@@ -662,7 +677,7 @@ def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
         pure (((← Ideil.Rt.Proc.psSample p).bind (·.2)).map toString |>.getD "-")
       | none => pure "-"
     let pidText := (pid.map toString).getD "-"
-    IO.println
+    printSafe
       s!"t={(← IO.monoMsNow) - t0} pid={pidText} busy={st.busy} cpu={cpu} \
         note={st.note?.getD "-"}"
     (← IO.getStdout).flush
@@ -686,7 +701,7 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
     let (pid, wrss) ← match labelPid? st.label with
       | some p => pure (toString p, match ← rssMb? p with | some m => toString m | none => "-")
       | none => pure ("-", "-")
-    IO.println s!"cycle {i}: parentRss={parent} workerPid={pid} workerRss={wrss}"
+    printSafe s!"cycle {i}: parentRss={parent} workerPid={pid} workerRss={wrss}"
   eng.shutdown
   return if ok then 0 else 2
 
@@ -709,7 +724,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     a.rename?.isSome || a.tokens || a.complete?.isSome || ownOnly || a.codeActions?.isSome ||
     a.scratch?.isSome
   if a.engine == "external" && ownOnly then
-    IO.println "unavailable"
+    printSafe "unavailable"
     return 0
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
@@ -726,10 +741,10 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       Ideil.Project.createEmbedded (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
   if a.verbose then
     if let some ws := info.ws? then
-      IO.eprintln s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
+      eprintSafe s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
   if let some w := info.warning? then
-    IO.eprintln s!"project: {w}"
-    IO.eprintln noProjectNote
+    eprintSafe s!"project: {w}"
+    eprintSafe noProjectNote
   try
     eng.openDoc file text
     if let some n := a.watch? then return ← watch eng a n
@@ -737,15 +752,15 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     let t1 ← IO.monoMsNow
     let st ← eng.status
     -- the one-shot note (the built-in engine taking over from the shared-runtime worker, ...)
-    if let some n := st.note? then IO.eprintln s!"engine note: {n}"
+    if let some n := st.note? then eprintSafe s!"engine note: {n}"
     if a.verbose then
-      IO.eprintln s!"[{st.label}] idle={idle} elapsed={t1 - t0}ms lastError={st.lastError}"
+      eprintSafe s!"[{st.label}] idle={idle} elapsed={t1 - t0}ms lastError={st.lastError}"
     if let some e := st.lastError then
-      IO.eprintln s!"engine error: {e}"
+      eprintSafe s!"engine error: {e}"
       eng.shutdown
       return 2
     unless idle do
-      IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
+      eprintSafe s!"engine timeout after {a.timeoutMs} ms"
       eng.shutdown
       return 2
     -- `--then FILE2` without `--watch` opens FILE2 next in the same engine (a tab
@@ -755,7 +770,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       | some f2, none => do
         eng.openDoc f2 (← IO.FS.readFile f2)
         unless ← eng.waitIdle a.timeoutMs do
-          IO.eprintln s!"engine timeout after {a.timeoutMs} ms (second file)"
+          eprintSafe s!"engine timeout after {a.timeoutMs} ms (second file)"
           eng.shutdown
           return 2
         pure f2
@@ -767,26 +782,26 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       return if ok then 0 else 2
     if a.diags then
       for d in ← eng.diagnostics do
-        IO.println (fmtDiag d)
-    if a.inputs then IO.println (inputsLine (← eng.inputs .all))
+        printSafe (fmtDiag d)
+    if a.inputs then printSafe (inputsLine (← eng.inputs .all))
     if let some pos := a.goals? then
       match ← eng.goalsAt pos with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some g =>
-        if g.goals.isEmpty then IO.println "no goals"
-        else IO.println ("\n---\n".intercalate g.goals.toList)
+        if g.goals.isEmpty then printSafe "no goals"
+        else printSafe ("\n---\n".intercalate g.goals.toList)
       if let some e := (← eng.status).lastError then
-        IO.eprintln s!"engine error: {e}"
+        eprintSafe s!"engine error: {e}"
         eng.shutdown
         return 2
     if let some pos := a.hover? then
       match ← eng.hoverAt pos with
-      | none => IO.println "none"
-      | some h => IO.println (fmtHover h)
+      | none => printSafe "none"
+      | some h => printSafe (fmtHover h)
     if let some pos := a.goals2? then
       match ← eng.goalsStructuredAt pos a.width a.spans with
-      | none => IO.println "none"
-      | some gs => IO.println (fmtStructuredGoals gs a.spans)
+      | none => printSafe "none"
+      | some gs => printSafe (fmtStructuredGoals gs a.spans)
     if let some pos := a.def? then
       let sys ← Ideil.Rt.sysroot
       let dir ← Ideil.Project.fileDir file
@@ -808,38 +823,38 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       printLines ((← eng.referencesAt pos).map fmtRange)
     if let some (pos, new) := a.rename? then
       match ← eng.renameAt pos new with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some es => printLines (es.map fun e => s!"{fmtRange e.range} -> {e.newText}")
     if a.symbols then
       printLines ((← eng.symbols).map fmtSymbol)
     if a.tokens then
       match ← eng.semanticTokens with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some ts =>
-        for t in ts.tokens do IO.println (fmtToken t)
-        IO.println s!"covered={ts.coveredThroughLine} complete={ts.complete}"
+        for t in ts.tokens do printSafe (fmtToken t)
+        printSafe s!"covered={ts.coveredThroughLine} complete={ts.complete}"
     if let some pos := a.complete? then
       match ← eng.completionsAt pos (resolveTop := a.top) with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some cs =>
-        IO.println s!"incomplete={cs.isIncomplete}"
-        for c in cs.items.extract 0 a.top do IO.println (fmtCompletion c)
+        printSafe s!"incomplete={cs.isIncomplete}"
+        for c in cs.items.extract 0 a.top do printSafe (fmtCompletion c)
     if a.declStatus then
       -- generated names can embed the document URI (outside a package): print it as `$URI`
       let uri := toString (← pathToUri file)
       match ← eng.declStatus with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some ds =>
-        for d in ds.decls do IO.println ((fmtDeclStatus d).replace uri "$URI")
-        IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
+        for d in ds.decls do printSafe ((fmtDeclStatus d).replace uri "$URI")
+        printSafe s!"covered={ds.coveredThroughLine} complete={ds.complete}"
     if a.audit then
       let uri := toString (← pathToUri file)
       match ← eng.auditDecls with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
     if let some (pos, g, part, l, c) := a.hoverGoal? then
       match ← eng.hoverGoalTerm pos g part l c a.width with
-      | none => IO.println "none"
+      | none => printSafe "none"
       | some h =>
         let sys ← Ideil.Rt.sysroot
         let dir ← Ideil.Project.fileDir file
@@ -852,28 +867,28 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
             return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
         let subst ←
           withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
-        IO.println (h.kind ++ (h.name?.map (" " ++ ·)).getD "")
-        IO.println h.typeText
-        IO.println "---"
-        if let some d := h.doc? then IO.println d.trimAscii.toString
+        printSafe (h.kind ++ (h.name?.map (" " ++ ·)).getD "")
+        printSafe h.typeText
+        printSafe "---"
+        if let some d := h.doc? then printSafe d.trimAscii.toString
         if let some l := h.defOf? then
           let l ← if l.path.toString.isEmpty || l.path.isAbsolute then pure l
             else pure { l with path := ← Ideil.Project.absolutize l.path }
-          IO.println s!"def {fmtLocation subst l}"
+          printSafe s!"def {fmtLocation subst l}"
     if let some pos := a.codeActions? then
       let cas ← eng.codeActionsAt ⟨pos, pos⟩
-      if cas.isEmpty then IO.println "none"
+      if cas.isEmpty then printSafe "none"
       for ca in cas do
         let un := (ca.unavailable?.map (s!"\tunavailable: " ++ ·)).getD ""
-        IO.println s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
-        for e in ca.edits do IO.println s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
+        printSafe s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
+        for e in ca.edits do printSafe s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
     if let some t := a.scratch? then
       let ds ← eng.evalScratch t
       printLines (ds.map fun d =>
         s!"{fmtPos d.range.start} {d.severity}: {d.message.replace "\n" "⏎"}")
     if feature then
       if let some e := (← eng.status).lastError then
-        IO.eprintln s!"engine error: {e}"
+        eprintSafe s!"engine error: {e}"
         eng.shutdown
         return 2
     eng.shutdown
@@ -881,7 +896,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   catch e =>
     -- a feature the project's server does not answer: its message, not a failure
     let some why := Ideil.Engine.External.Limits.unavailableText? e | throw e
-    IO.println s!"unavailable: {why}"
+    printSafe s!"unavailable: {why}"
     eng.shutdown
     return 0
 
@@ -919,33 +934,33 @@ def autoBlueprint (args : List String) : IO UInt32 := do
       else .error s!"unexpected argument '{x}'"
   let parsed := parse none {} none args
   let .ok (some dir, opts, dump?) := parsed
-    | if let .error e := parsed then IO.eprintln e
-      IO.eprintln usage
+    | if let .error e := parsed then eprintSafe e
+      eprintSafe usage
       return 1
   let (s, entries) ← Ideil.Project.AutoBlueprint.run dir opts
-  IO.println s!"root: {s.root}"
+  printSafe s!"root: {s.root}"
   if s.refused then
-    IO.println s!"message: {s.message}"
+    printSafe s!"message: {s.message}"
     return 3
-  IO.println s!"route: {s.route}"
-  IO.println s!"modules: {s.extracted + s.cached} (extracted {s.extracted}, cached {s.cached}); \
+  printSafe s!"route: {s.route}"
+  printSafe s!"modules: {s.extracted + s.cached} (extracted {s.extracted}, cached {s.cached}); \
     documents {s.documents.size}; skipped {s.skipped.size}; unbuilt {s.unbuilt.size}"
-  IO.println s!"declarations: {s.declarations}; edges: {s.statementEdges + s.proofEdges} \
+  printSafe s!"declarations: {s.declarations}; edges: {s.statementEdges + s.proofEdges} \
     (statement {s.statementEdges}, proof {s.proofEdges}); sorry-here {s.sorryHere}; \
     depends-on-sorry {s.dependsOnSorry}"
-  IO.println s!"data: {(s.dir.map toString).getD "memory"}"
+  printSafe s!"data: {(s.dir.map toString).getD "memory"}"
   if opts.compat then
     let cs := entries.filterMap (·.data.compat)
     let d := cs.foldl (· + ·.declarations.size) 0
     let e := cs.foldl (· + ·.edges.size) 0
-    IO.println s!"compat: declarations {d}; edges {e}"
-  IO.println s!"timing: import {s.importMs} ms; extract {s.extractMs} ms; total {s.totalMs} ms"
-  for (m, why) in s.skipped do IO.println s!"skipped: {m} ({why})"
-  for m in s.unbuilt do IO.println s!"unbuilt: {m}"
+    printSafe s!"compat: declarations {d}; edges {e}"
+  printSafe s!"timing: import {s.importMs} ms; extract {s.extractMs} ms; total {s.totalMs} ms"
+  for (m, why) in s.skipped do printSafe s!"skipped: {m} ({why})"
+  for m in s.unbuilt do printSafe s!"unbuilt: {m}"
   if let some f := dump? then
     Ideil.Rt.IO.writeFile f (Lean.toJson entries).compress
   unless s.ok do
-    IO.println s!"message: {s.message}"
+    printSafe s!"message: {s.message}"
     return 2
   return 0
 
@@ -958,17 +973,17 @@ def codeSite (args : List String) : IO UInt32 := do
   let (dir?, force) := args.foldl (init := (none, false)) fun (d, f) a =>
     if a == "--force" then (d, true) else if d.isNone && !a.startsWith "--" then (some a, f)
     else (d, f)
-  let some dir := dir? | IO.eprintln "usage: ideil-engine --code-site DIR [--force]"; return 1
+  let some dir := dir? | eprintSafe "usage: ideil-engine --code-site DIR [--force]"; return 1
   -- another running generation of the project: say for whom this one waits, then wait
   let r ← Ideil.Project.CodeSite.generate dir force (onBusy := fun o => do
-    IO.eprintln s!"waiting for another generation of this site \
+    eprintSafe s!"waiting for another generation of this site \
       ({(o.map (·.describe)).getD "another process"})"
     pure true)
-  IO.println s!"message: {r.message}"
+  printSafe s!"message: {r.message}"
   let c := r.counts
-  IO.println s!"statements: blueprint {c.manifest}; tex {c.tex}; attribute {c.attr}; \
+  printSafe s!"statements: blueprint {c.manifest}; tex {c.tex}; attribute {c.attr}; \
     docstring {c.docstring}; none {c.missing}"
-  if let some d := r.dir? then IO.println s!"site: {d}"
+  if let some d := r.dir? then printSafe s!"site: {d}"
   return if r.refused then 3 else if r.ok then 0 else 2
 
 /-- `--create-blueprint DIR [--folder NAME]`: the blueprint written from the generated site of the
@@ -980,15 +995,15 @@ def createBlueprint (args : List String) : IO UInt32 := do
   let folder? := match args.dropWhile (· != "--folder") with
     | _ :: n :: _ => some n
     | _ => folder?
-  let some dir := dir? | IO.eprintln "usage: ideil-engine --create-blueprint DIR [--folder NAME]"
+  let some dir := dir? | eprintSafe "usage: ideil-engine --create-blueprint DIR [--folder NAME]"
                          return 1
   unless (← Ideil.Project.Trust.forWorkspace dir).permits Ideil.UI.Effect.blueprint do
-    IO.println s!"message: {Ideil.UI.Trust.refusal .blueprint}"
+    printSafe s!"message: {Ideil.UI.Trust.refusal .blueprint}"
     return 3
   match ← Ideil.Project.Scaffold.create dir folder? with
-  | .created d m => IO.println s!"created: {d}"; IO.println s!"message: {m}"; return 0
-  | .ask d free => IO.println s!"exists: {d}"; IO.println s!"free: {free}"; return 4
-  | .refused m => IO.println s!"message: {m}"; return 2
+  | .created d m => printSafe s!"created: {d}"; printSafe s!"message: {m}"; return 0
+  | .ask d free => printSafe s!"exists: {d}"; printSafe s!"free: {free}"; return 4
+  | .refused m => printSafe s!"message: {m}"; return 2
 
 /-- `ideil-engine --serve …`, the worker of the supervised engine. It never returns, but ends the
 process: exit 0 on `shutdown` or EOF, 1 with the reason on stderr when its start fails (lines of
@@ -999,7 +1014,7 @@ threads run at the user-initiated priority, or at utility after the parent parks
 def serve (args : List String) : IO UInt32 := do
   match Ideil.Engine.Worker.parseArgs {} args with
   | .error e =>
-    IO.eprintln e
+    eprintSafe e
     return 1
   | .ok wa =>
     -- before `hello`: the parent sends the park signals only after it
@@ -1013,14 +1028,14 @@ def serve (args : List String) : IO UInt32 := do
       Ideil.Engine.Worker.serve permit wa (← IO.Process.getPID).toNat
         (fun c => IO.Process.exit c) (extra := autoBlueprintHandler permit wa.plugins)
     catch e =>
-      IO.eprintln s!"worker: {e}"
+      eprintSafe s!"worker: {e}"
       IO.Process.exit 1
     return 0
 
 /-- `--runtime-pins`: the runtime libraries IDEiL was built against, one `<name> <bytes>
 <sha256>` line each (`SharedRuntime.buildPins`). -/
 def runtimePins : IO UInt32 := do
-  for p in Ideil.Engine.SharedRuntime.buildPins do IO.println s!"{p.name} {p.bytes} {p.sha256}"
+  for p in Ideil.Engine.SharedRuntime.buildPins do printSafe s!"{p.name} {p.bytes} {p.sha256}"
   return 0
 
 /-- `--runtime-check [DIR]`: the check by the shared-runtime worker of the runtime libraries of the
@@ -1038,9 +1053,9 @@ def runtimeCheck (dir? : Option String) : IO UInt32 := do
     let (v, hashed) ← Ideil.Engine.SharedRuntime.check dir
     let us := ((← IO.monoNanosNow) - t0) / 1000
     let name := match v with | .ok => "ok" | .missing _ => "missing" | .mismatch .. => "mismatch"
-    IO.println s!"verdict={name} hashed={hashed} ms={us / 1000}.{us % 1000 / 100}"
+    printSafe s!"verdict={name} hashed={hashed} ms={us / 1000}.{us % 1000 / 100}"
     last := v
-  if let some why := last.why? then IO.println why
+  if let some why := last.why? then printSafe why
   return if last == .ok then 0 else 1
 
 /-- `--check-export EXPORT NAMES`: the export `EXPORT` that a different program wrote. It is judged
@@ -1050,7 +1065,7 @@ by the rule of the re-check for the constants that `NAMES` lists (one printed na
 def checkExport (file names : System.FilePath) : IO UInt32 := do
   let want := ((← Ideil.Rt.IO.readFile names).splitOn "\n").toArray.filter (!·.isEmpty)
   let v ← Ideil.Kernel.Verify.checkExport file want
-  IO.println v.line
+  printSafe v.line
   return v.exitCode
 
 /-- The entry of the engine program. `--serve` runs the worker, and anything else runs one query
@@ -1058,14 +1073,14 @@ def checkExport (file names : System.FilePath) : IO UInt32 := do
 `EngineTestMain.lean` (`ideil-engine-hooks`, with the test hooks installed first). -/
 def engineMain (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
-  if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
-  if args == ["--help"] then IO.println usage; return 0
+  if args == ["--version"] then printSafe s!"IDEiL {Ideil.versionLine}"; return 0
+  if args == ["--help"] then printSafe usage; return 0
   if let "--serve" :: rest := args then return ← serve rest
   -- a failure of a folder command is reported like a query's: one line, exit status 2
   let guarded (act : IO UInt32) : IO UInt32 := do
     try act
     catch e =>
-      IO.eprintln s!"engine failure: {e}"
+      eprintSafe s!"engine failure: {e}"
       return 2
   if let "--auto-blueprint" :: rest := args then return ← guarded (autoBlueprint rest)
   if let "--code-site" :: rest := args then return ← guarded (codeSite rest)
@@ -1075,13 +1090,13 @@ def engineMain (args : List String) : IO UInt32 := do
   if let ["--check-export", file, names] := args then return ← guarded (checkExport file names)
   match parseArgs {} args with
   | .error e =>
-    IO.eprintln e
-    IO.eprintln usage
+    eprintSafe e
+    eprintSafe usage
     return 1
   | .ok a =>
-    let some file := a.file? | IO.eprintln usage; return 1
+    let some file := a.file? | eprintSafe usage; return 1
     try
       run a file
     catch e =>
-      IO.eprintln s!"engine failure: {e}"
+      eprintSafe s!"engine failure: {e}"
       return 2
