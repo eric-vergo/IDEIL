@@ -164,6 +164,7 @@ import LeanTests.TabMarkCost
 import LeanTests.TabStripRegressions
 import LeanTests.TargetsFile
 import LeanTests.TermToolchain
+import LeanTests.TerminalPasteWarning
 import LeanTests.TerminalUntrustedText
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
@@ -522,6 +523,9 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.EngineInputs.toolchainRealPaths ck  -- a file is the toolchain's by its real path
   LeanTests.TerminalUntrustedText.paste ck  -- a paste cannot end itself or send an escape
   LeanTests.TerminalUntrustedText.notice ck  -- a folder name in the terminal shows its markers
+  LeanTests.TerminalPasteWarning.rule ck  -- a paste of more lines asks first, as in VS Code
+  LeanTests.TerminalPasteWarning.question ck  -- the question, its preview and its buttons
+  LeanTests.TerminalPasteWarning.dontAsk ck  -- Do not ask me again sets the setting to never
   LeanTests.PrintedNames.blueprintStatus ck  -- names in --blueprint-status as pictures
   LeanTests.PrintedNames.recoveryMessages ck  -- names in the recovery messages as pictures
   LeanTests.PrintedNames.internalError ck  -- an internal error's file name as pictures
