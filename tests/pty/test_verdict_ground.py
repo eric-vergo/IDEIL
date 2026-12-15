@@ -1403,8 +1403,9 @@ class VerdictGroundTest(unittest.TestCase):
         """`A.lean` and `B.lean` are hard links to one file with the marker; A shows the double
         tick. B is shown, the marker deleted and saved: A's file changed on disk while its tab was
         hidden. Shown again at once, A is loaded again and elaborated afresh (`Engine.refresh`): it
-        shows the error Lake gives, never the dash or the double tick of an incremental run that
-        kept the command's earlier result."""
+        shows the error Lake gives, found by that elaboration itself (no re-check waited for), never
+        the dash or the double tick of an incremental run that kept the command's earlier
+        result."""
         self.hard_link_reload(0)
 
     def test_file_reloaded_through_a_hard_link_while_hidden(self):
@@ -1434,8 +1435,10 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
         sys.stderr.write("A shown again: %r\n" % (seen,))
         self.assertNotIn(("✓✓",), [m for _, m in seen], repr(seen))
-        # (the dash would be the mark of an incremental run of the new text)
+        # (the dash would be the mark of an incremental run of the new text, and a re-check waited
+        # for the error that the file's own fresh check finds)
         self.assertNotIn(("–",), [m for _, m in seen], repr(seen))
+        self.assertNotIn(("K⟳",), [m for _, m in seen], repr(seen))
         self.assertTrue((seen[-1][1][0] or "").startswith("⊗"), repr(seen))
 
     def test_audit_judges_the_saved_files_afresh(self):
