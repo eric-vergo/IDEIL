@@ -783,7 +783,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_SHELL_ARGS` | env | none | none | `61_terminal_echo`; `62_terminal_resize_scroll` | none | none |
 | `IDEIL_SPANS_CHECK` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | none |
 | `IDEIL_THEME` | env | `Unit: theme: IDEIL_THEME=light starts with the light theme`; `Unit: theme: IDEIL_THEME=off keeps the built-in theme` | `ThemeDesignerRegressions: theme save names IDEIL_THEME's path` | `62_theme_light` | none | none |
-| `IDEIL_TITLEBAR` | env | none | `VisualPolish: title: the traffic lights' inset moves ≡ ← →`; `VisualPolish: title: the no-drag rectangles are the title row's items and the command center` | n.a. (GUI only) | `reference_chrome_mouse` | none |
+| `IDEIL_TITLEBAR` | env | none | `VisualPolish: title: the traffic lights' inset moves ≡ ← →`; `VisualPolish: title: the no-drag rectangles are the title row's items and the command center` | n.a. (GUI only) | `chrome`; `reference_chrome_mouse` | none |
 | `IDEIL_TOOLCHAIN` | env | none | `TrustFixes: hooks, test build: the toolchain hook names the checker folder`; `TrustFixes: hooks, product: the kernel checker is IDEiL's own toolchain's` | n.a. | n.a. | test hook, the test build only: the folder of the second checker's program; the product runs IDEiL's own toolchain's |
 | `IDEIL_PX_CHROME` | env | none | `PixelChromeBase: status ops: none without pixel geometry` | n.a. (GUI only) | none | `docs/design/pixel-chrome.md` |
 | `IDEIL_VIEWER` | env | none | none | `test_blueprint_viewer.py::test_viewer_jump_back`; `96_blueprint_viewer_tui` | none | none |

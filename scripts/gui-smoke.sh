@@ -381,12 +381,12 @@ done
 ;;
 chrome_panels)  # the infoview and Problems keyboard commands in the same window
 res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
-  GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" \
+  GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off IDEIL_TITLEBAR=native" \
   bash scripts/gui-drive.sh tests/gui/chrome.txt tests/engine/fixtures/status.lean tests/fixtures/ok.lean)" &&
   ! echo "$res" | grep -q "^shot missing" || { echo "$res"; echo "gui-smoke: FAIL (chrome.txt)"; exit 1; }
 ;;
 reference_chrome)  # the tree, tabs and panels in the reference state
-res="$(REFERENCE_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
+res="$(REFERENCE_SHOTS_ENV="IDEIL_TITLEBAR=unified" REFERENCE_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
   bash scripts/reference-shots.sh tests/gui/reference_chrome_mouse.txt "$out")" &&
   ! echo "$res" | grep -q "^shot missing\|no target\|timeout" || { echo "$res"; echo "gui-smoke: FAIL (reference_chrome_mouse.txt)"; exit 1; }
 ;;

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State.Groups
 import Ideil.UI.State.Layout
@@ -74,6 +74,8 @@ and the named targets.
   texts of its pixel chrome. `chrome` gives only the texts of the chrome.
 * `targets`, `target <name>`, `targetrects`: each named target (`Ideil.UI.PxTargets`), the `x y w h`
   of one (`none`), and each target as `name x y w h` (joined by `; `, for the golden masks).
+* `titleinset`: the space in points reserved for traffic lights, or `none` without pixel geometry.
+* `tabbutton <name>`: the icon in the frame at the tab's close target (`dirty`, `close` or `none`).
 * `cursorpt`, `hover`, `window`, `cell`:
   * the point of the text cursor, and the hover point `x y` of the pointer (both in window points,
     `none`);
@@ -385,6 +387,16 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     match s.cur.themeEd.sel with
     | .slot k ch => ThemeEditor.chName k ch
     | .seed sd => s!"seed {sd.key}"
+  | ["titleinset"] => (s.pxGeom.map fun g => toString g.titleInset).getD "none"
+  | ["tabbutton", n] =>
+    match PxTargets.find? s ("tab.close:" ++ n) with
+    | none => "none"
+    | some r =>
+      let icon := scr.chrome.findSome? fun
+        | .icon c x y 16 _ _ => if x == r.x + 2 && y == r.y + 2 then some c else none
+        | _ => none
+      if icon == some PxTabs.cpDirty then "dirty"
+      else if icon == some PxIcons.cpClose then "close" else "none"
   | ["target", n] => match PxTargets.find? s n with
     | some r => s!"{r.x} {r.y} {r.w} {r.h}"
     | none => "none"
