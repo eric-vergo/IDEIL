@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Verify This Build (Ideil.Project.BuildVerify; docs/design/build-manifests.md) on small
 # test apps, through `ideil --verify-build`, the command's printed form:
 #   bash tests/build/verify-build.sh fixture DIR [TERMINAL]
@@ -29,7 +29,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
 
-# fixture DIR [TERMINAL]: the test app (see the header)
+# fixture DIR [TERMINAL [RECORD]]: make and sign the test app with the chosen input record.
+# A stale component flag or a missing field is the only fault. All hashes cover that record.
 fixture() {
   local t="$1" term="${2:-$root/.lake/build/lib/libideil_engine.dylib}"
   local a="$t/IDEiL.app" r="$t/IDEiL.app/Contents/Resources"
@@ -48,9 +49,19 @@ for f in sys.argv[1:]:
     d = open(f, "rb").read()
     print(f"{hashlib.sha256(d).hexdigest()}  {len(d)}  {f}")' Ideil/A.lean b.c)"
   sh="$(printf '%s\n' "$body" | shasum -a 256 | cut -d' ' -f1)"
+  local schema=2 components='"components": {"manual": true, "books": false, "generator": false},'
+  case "${3:-current}" in
+    current) ;;
+    legacy) schema=1; components="" ;;
+    missing) components="" ;;
+    stale) components='"components": {"manual": true, "books": false, "generator": true},' ;;
+    *) return 1 ;;
+  esac
   cat >"$r/BUILD-INPUTS.json" <<J
 {
-  "compiler": {}, "flavour": "test", "schema": "ideil-build-inputs/1",
+  "compiler": {}, "flavour": "test", "schema": "ideil-build-inputs/$schema",
+  $components
+  "manual": {},
   "sdk": {}, "settings": {}, "toolchain": {"name": "leanprover/lean4:v4.36.0"}, "vendored": {},
   "source": {"commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false, "manifest_sha256": "$sh"}
 }
@@ -128,6 +139,23 @@ done
 ok "  and names the toolchain's runtime check" grep -q "engine checks it each time it starts" "$tmp/fresh.out"
 ok "the reference's check agrees" ref "$tmp/fresh"
 [ "$fail" = 0 ] || { sed 's/^/       /' "$tmp/fresh.out"; }
+
+echo "== input schema and declared components"
+for record in legacy missing stale; do
+  d="$tmp/$record"
+  fixture "$d" "" "$record" || { echo "  FAIL cannot make $record app"; exit 1; }
+  run "$d"
+  if [ "$record" = legacy ]; then
+    ok "the editor reads a signed legacy record" test "$(cat "$d.code")" = 0
+    ok "the reference accepts the legacy record" ref "$d"
+    if python3 -I scripts/build-manifest.py check "$d/IDEiL.app" --current >/dev/null 2>&1; then
+      echo "  FAIL the assembly check accepted a legacy record"; fail=1
+    fi
+  else
+    ok "the editor refuses $record components despite matching hashes" says "$d" "components"
+    if ref "$d"; then echo "  FAIL the reference accepted $record components"; fail=1; fi
+  fi
+done
 
 echo "== changed copies"
 R=IDEiL.app/Contents/Resources

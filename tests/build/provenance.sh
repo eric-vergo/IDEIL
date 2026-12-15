@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # The provenance of a bundle (docs/design/build-manifests.md), without building one:
 #   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests, the
 #      worker's links beside the terminal editor);
@@ -66,19 +66,22 @@ ok "clean: srclinks prints the commit" test "$(bash "$c/scripts/identity.sh" src
 ok "clean: every page links blob/<commit>" test "$(grep -rlF "/blob/$head\"" "$tmp/s1" | wc -l | tr -d ' ')" = 2
 ok "clean: no page links blob/main" test -z "$(grep -rlF '/blob/main"' "$tmp/s1")"
 ok "clean: a near miss (blob/mainline) is left alone" grep -qF 'blob/mainline' "$tmp/s1/A/index.html"
-id="$(cd "$c" && bash scripts/identity.sh source "$tmp/src1" --inputs "$tmp/inputs-a.json" --flavour product)"
+id="$(cd "$c" && bash scripts/identity.sh source "$tmp/src1" --inputs "$tmp/inputs-a.json" --flavour product --generator 0 --books 0)"
 ih="$(shasum -a 256 "$tmp/inputs-a.json" | cut -c1-12)"
 ok "clean: the identity names the input manifest ($ih) and no -dirty" \
   bash -c 'case "$1" in *"commit '"${head:0:12}"', "*", inputs $2, "*) exit 0 ;; *) exit 1 ;; esac' _ "$id" "$ih"
 ok "clean: the input manifest says flavour product, not dirty, links at the commit" \
   python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d["source"]; sys.exit(0 if d["flavour"]=="product" and not s["dirty"] and s["manual_source_links"]=="blob/"+sys.argv[2] else 1)' "$tmp/inputs-a.json" "$head"
+ok "clean: the record gives the selected components" \
+  python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))
+sys.exit(0 if d["schema"]=="ideil-build-inputs/2" and d["components"]==dict(generator=False,books=False,manual=False) else 1)' "$tmp/inputs-a.json"
 ok "clean: the source manifest verifies" bash -c 'bash "$1/scripts/identity.sh" verify "$2" >/dev/null' _ "$c" "$tmp/src1"
 echo '-- a change' >>"$c/Ideil/Core/Version.lean"
 site "$tmp/s2"
 ok "a changed tracked file: srclinks keeps main" \
   test "$(bash "$c/scripts/identity.sh" srclinks "$tmp/s2")" = "blob/main (dirty tree)"
 ok "a changed tracked file: the pages still link blob/main" test "$(bash "$c/scripts/identity.sh" links "$tmp/s2")" = blob/main
-id="$(cd "$c" && bash scripts/identity.sh source "$tmp/src2" --inputs "$tmp/inputs-b.json" --flavour test)"
+id="$(cd "$c" && bash scripts/identity.sh source "$tmp/src2" --inputs "$tmp/inputs-b.json" --flavour test --generator 0 --books 0)"
 ok "a changed tracked file: the identity says -dirty" bash -c 'case "$1" in *"-dirty, "*) exit 0 ;; *) exit 1 ;; esac' _ "$id"
 ok "a changed tracked file: the input manifest says dirty, links at main" \
   python3 -I -c 'import json,sys; s=json.load(open(sys.argv[1]))["source"]; sys.exit(0 if s["dirty"] and s["manual_source_links"]=="blob/main" else 1)' "$tmp/inputs-b.json"

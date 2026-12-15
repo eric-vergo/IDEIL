@@ -372,7 +372,7 @@ final_check() {
   local p rc
   p="$("${RD[@]}" final "$1" --seal "$sealed/SEAL" --manifest "$C/phase-a.manifest" --sign "$sign" ${2:+--editor "$2"})"; rc=$?
   if [ $rc != 0 ] || [ -n "$p" ]; then printf '%s\n' "$p" | /usr/bin/sed 's/^/   FAIL: /'; return 1; fi
-  "${PY[@]}" "$here/build-manifest.py" check "$1" ${2:+--extra "ideil=$2"} | /usr/bin/sed 's/^/   /'
+  "${PY[@]}" "$here/build-manifest.py" check "$1" --current ${2:+--extra "ideil=$2"} | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || return 1
   if [ -d "$1/Contents/Resources/docs/html-multi" ]; then
     "${PP[@]}" same "$1/Contents/Resources/docs/html-multi" "$sealed/out/proved-chapter.json" --origin "$origin" \
@@ -1257,6 +1257,7 @@ sign_one "$macos/IDEiL" Contents/MacOS/IDEiL && sign_one "$app" Contents/MacOS/I
 echo "   $(/usr/bin/du -sh "$app" | /usr/bin/cut -f1) $app; $(( $(/bin/date +%s) - t_c )) s"
 
 if [ "$flavour" = test ]; then
+  "${PY[@]}" "$here/build-manifest.py" check "$app" --current --extra "ideil=$out/ideil" || fail "the test manifests"
   if [ "$docs" = 1 ]; then
     "${PP[@]}" same "$res_dir/docs/html-multi" "$chapter" --origin test || fail "the test chapter"
   fi

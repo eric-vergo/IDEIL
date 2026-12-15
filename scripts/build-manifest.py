@@ -34,7 +34,7 @@ it, one under the home directory as `~/...`, and `check` refuses a manifest hold
     build-manifest.py inputs OUT --generator 0|1 --books 0|1 --flavour F --source-hash H --commit C --dirty 0|1 --links REF
                              [--rsp FILE] [--docs-fingerprint FP] [--version V] [--trusted-digest D]
     build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
-    build-manifest.py check APP [--extra NAME=PATH ...] [--same REL=PATH ...]
+    build-manifest.py check APP [--current] [--extra NAME=PATH ...] [--same REL=PATH ...]
     build-manifest.py paths [--toolchain DIR] FILE...
     build-manifest.py beside OUT APP [--make]
     build-manifest.py normal FILE          print the normalised sha256 of one file (exit 1 for a
@@ -43,7 +43,8 @@ it, one under the home directory as `~/...`, and `check` refuses a manifest hold
     build-manifest.py selftest
 
 `check` re-hashes the bundle against BUILD-OUTPUTS.json, checks both manifests' form, that the
-outputs name the inputs' hash, that the Info.plist identity names it too, and (`--same`) that a
+outputs name the inputs' hash, that the component selection matches the bundle
+(only legacy input records can omit it, and `--current` excludes those records), that the Info.plist identity names it too, and (`--same`) that a
 bundle file and a build file have the same normalised hash. A program beside the bundle (`--extra`,
 the terminal editor, outside the bundle's seal) is also checked in the parts its normalised hash
 leaves out (`editor_problems`): its identity slot holds exactly the Info.plist identity and its `#`
@@ -72,7 +73,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.environ.get("IDEIL_REAL_HOME") or os.path.expanduser("~")
 MARKER, SLOT = b"@ideil-identity@", 240
-INPUTS_SCHEMA, OUTPUTS_SCHEMA = "ideil-build-inputs/1", "ideil-build-outputs/1"
+LEGACY_INPUTS = "ideil-build-inputs/1"
+INPUTS_SCHEMA, OUTPUTS_SCHEMA = "ideil-build-inputs/2", "ideil-build-outputs/1"
 # Not hashed in BUILD-OUTPUTS.json: the signature's own files and the manifest itself; the manual is
 # one tree hash.
 SKIP_PREFIXES = ("Contents/_CodeSignature/", "Contents/Resources/docs/html-multi/")
@@ -403,20 +405,28 @@ def components(args):
 
 def component_problems(app, inp):
     """Require the recorded switches to agree with the files that assembly puts in the bundle."""
+    if inp.get("schema") == LEGACY_INPUTS and "components" not in inp:
+        return []
     flags = inp.get("components")
     resources = os.path.join(app, "Contents", "Resources")
     actual = {"manual": os.path.isfile(os.path.join(resources, "docs", "html-multi", "index.html")),
-              "books": os.path.isdir(os.path.join(resources, "books", "reference")),
+              "books": os.path.isfile(os.path.join(resources, "books", "reference", "index.html")),
               "generator": os.path.isfile(os.path.join(app, "Contents", "Frameworks", "libideil_vbp.dylib"))}
     if flags != actual or not all(type(v) is bool for v in flags.values()):
         return [f"{INPUTS_NAME}: expected components {actual}, got {flags!r}"]
-    if actual["manual"] != isinstance(inp.get("manual"), dict) or (actual["books"] and not actual["manual"]):
+    if actual["manual"] != os.path.isdir(os.path.join(resources, "docs", "html-multi")):
+        return [f"{INPUTS_NAME}: manual without an index"]
+    if actual["manual"] != isinstance(inp.get("manual"), dict) or (
+            not actual["manual"] and (actual["books"] or "manual" not in inp or inp["manual"] is not None)):
         return [f"{INPUTS_NAME}: inconsistent manual selection"]
     return []
 
 
 def inputs(args):
     """Write BUILD-INPUTS.json (see the module docstring) to args.out."""
+    if args.books == "1" and not args.docs_fingerprint:
+        print("build-manifest: the books require the manual", file=sys.stderr)
+        return 1
     tc = toolchain_dir()
     toolchain = open(os.path.join(ROOT, "lean-toolchain"), encoding="utf-8").read().strip()
     tc_files = {f: sha256_file(os.path.join(tc, f)) for f in
@@ -560,7 +570,11 @@ def check(args):
         except (OSError, ValueError) as e:
             problems.append(f"{name}: {e}")
             continue
-        if docs[name].get("schema") != schema:
+        if not isinstance(docs[name], dict):
+            problems.append(f"{name}: expected an object")
+            continue
+        legacy = name == INPUTS_NAME and not args.current and docs[name].get("schema") == LEGACY_INPUTS
+        if not legacy and docs[name].get("schema") != schema:
             problems.append(f"{name}: schema is {docs[name].get('schema')!r}, not {schema}")
         problems += [f"{name}: {p}" for p in value_problems(docs[name])]
     if problems:
@@ -604,6 +618,8 @@ def check(args):
         if a is None or a["sha256"] != file_entry(path)["sha256"]:
             problems.append(f"{rel}: its normalised hash is not the one of {mapped(path)}")
     if not problems:
+        if "components" not in inp:
+            print("build-manifest: legacy record without a component selection")
         print(f"build-manifest: {app}: {len(now['files'])} files, the manual "
               f"{'(' + str(now['manual']['files']) + ' files)' if now['manual'] else 'absent'}, "
               f"{len(now['extra'])} extra; inputs {h[:12]} ({inp['flavour']})")
@@ -722,9 +738,9 @@ def selftest(_args):
         expect("all six component selections have distinct input labels", len(hashes) == 6)
         flags = {"generator": False, "books": False, "manual": False}
         expect("missing, stale and non-boolean component selections fail",
-               not component_problems(d, {"components": flags}) and component_problems(d, {}) != []
+               not component_problems(d, {"components": flags, "manual": None}) and component_problems(d, {}) != []
                and component_problems(d, {"components": dict(flags, generator=True)}) != []
-               and component_problems(d, {"components": dict(flags, books=0)}) != [])
+               and component_problems(d, {"components": dict(flags, books=0), "manual": None}) != [])
         tc = os.path.join(d, "tc")
         os.makedirs(os.path.join(tc, "lib", "lean"))
         with open(os.path.join(tc, "lib", "lean", "libx.a"), "wb") as f:
@@ -807,7 +823,7 @@ def selftest(_args):
             f.write("two\n")
         expect("a changed file is caught", outputs_doc(app, {})["files"] != doc["files"])
         expect("an empty inputs manifest fails the check",
-               quiet(check, argparse_ns(app=app, extra=[], same=[])) == 1)
+               quiet(check, argparse_ns(app=app, extra=[], same=[], current=False)) == 1)
         # the worker beside the terminal editor: links into the bundle, a copy of the folder, the
         # editor moved away from the bundle, a copy in the link's place
         out = os.path.join(d, "dist")
@@ -898,6 +914,7 @@ def main(argv):
     p.add_argument("out")
     p.add_argument("--extra", action="append")
     p = sub.add_parser("check")
+    p.add_argument("--current", action="store_true", help="require the current input schema for a new build")
     p.add_argument("app")
     p.add_argument("--extra", action="append")
     p.add_argument("--same", action="append")

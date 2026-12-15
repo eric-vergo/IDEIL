@@ -88,10 +88,13 @@ it shows.
 
 `scripts/build-manifest.py` writes both into `IDEiL.app/Contents/Resources/` as sorted, indented JSON:
 
-- **`BUILD-INPUTS.json`** (`ideil-build-inputs/1`): the version and flavour (`product` or `test`),
+- **`BUILD-INPUTS.json`** (`ideil-build-inputs/2`): the version and flavour (`product` or `test`),
   the effective `components` flags for the manual, books and blueprint generator (a build without
   the manual also omits the books). The generator pins describe the checkout even when the
-  generator is omitted. The record also includes the source
+  generator is omitted. The editor and the reference reader also accept `ideil-build-inputs/1`.
+  Only this schema can omit `components`. In that case the file hashes still apply. Both readers
+  check any component flags against the manual and Reference index pages and the generator library.
+  Assembly uses `check --current` to require the current schema. The record also includes the source
   (commit, tree, dirty flag, the SHA-256 of `src/MANIFEST`'s entry lines, where the manual's Source links point);
   the toolchain (name, `lean --version`, the hashes of its key files, among them the runtime libraries the
   shared-runtime worker loads); the hash of `lake-manifest.json` and the revisions of the Lake packages pinned by
@@ -166,7 +169,7 @@ every problem (up to 200 per group, the rest counted) in the printed form:
 | Group | Rule |
 |---|---|
 | Source | the SHA-256 of `src/MANIFEST`'s entry lines is `source.manifest_sha256`, its first 12 digits are the identity's `source`, every listed file has its hash and size |
-| Build record | the SHA-256 of `BUILD-INPUTS.json` is `inputs_sha256`, its first 12 digits are the identity's `inputs` |
+| Build record | the SHA-256 of `BUILD-INPUTS.json` is `inputs_sha256`, its first 12 digits are the identity's `inputs`, the selected components agree with the app |
 | Programs | every Mach-O file has its recorded hash and size after normalisation |
 | Other files | every other file has its recorded hash and size; none missing, none extra |
 | Manual | the tree hash |

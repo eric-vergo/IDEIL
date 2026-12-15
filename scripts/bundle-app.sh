@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build dist/IDEiL.app (macOS, Apple Silicon): the editor's window as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
@@ -235,7 +235,7 @@ provenance_check() {
     b="$(awk '{ print $2 }' "$out/.sealed" 2>/dev/null)/src"
     [ -d "$b/.lake/build/bin" ] || { echo "   provenance: FAIL (the sealed build this product bundle came from is gone: $b)"; return 1; }
   fi
-  python3 -I scripts/build-manifest.py check "$app" --extra "ideil=$out/ideil" \
+  python3 -I scripts/build-manifest.py check "$app" --current --extra "ideil=$out/ideil" \
     --same "Contents/MacOS/IDEiL=$b/.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=$b/.lake/build/bin/ideil-engine" \
     --same "Contents/MacOS/ideil-engine-rt=$b/.lake/build/bin/ideil-engine-rt" \
     --same "Contents/Frameworks/libideil_engine.dylib=$b/.lake/build/lib/libideil_engine.dylib" \

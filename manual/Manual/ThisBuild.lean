@@ -41,7 +41,9 @@ The line is `<version> (commit <c>, source <s>, inputs <i>, Lean <l>, <date>)`:
   This file records all that went into the build other than the source. These are the product or the
   test build, the Lean toolchain and the vendored libraries. They are also the compilers, the SDK
   and the build settings. The `components` field tells you if the build includes the manual,
-  the books and the blueprint generator.
+  the books and the blueprint generator. Verify This Build compares those settings with the
+  files in the app. Input records in format `ideil-build-inputs/1` can omit this field. In that
+  case, the check still compares the files with the output record.
 * *Lean*: the Lean toolchain that the app was built with (and needs in `~/.elan`).
 * *date*: the day on which the app was assembled (UTC).
 
