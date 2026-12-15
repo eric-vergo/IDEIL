@@ -632,10 +632,10 @@ def auditOf (st : State) (d : DocState) : IO (Option (Array AuditDecl)) := do
   auditOfEnv st env d.dmeta.text
 
 /-- The file's own constants (not internal, with a declaration range) of the fully elaborated
-current version, sorted by line and then by name. Types print at width 120 with the default
-`Core.Context` (root namespace, no `open`s, so names are fully qualified). The function waits up to
-the goal timeout for the elaboration to finish. The result is `none` when it does not finish. -/
-def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
+current version, sorted by line and then by name, with the error count. Types print at width 120
+with the default `Core.Context` (root namespace, no `open`s, so names are fully qualified). The
+function waits up to the goal timeout for the elaboration. On timeout it gives `none`. -/
+def auditDecls (st : State) : IO (Option (Array AuditDecl × Nat)) := do
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
   let deadline := (← IO.monoMsNow) + st.goalTimeoutMs
   let mut env? : Option Environment := none
@@ -647,6 +647,9 @@ def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
     if env?.isSome || (← IO.monoMsNow) ≥ deadline then break
     IO.sleep 20
   let (some env, some d) := (env?, d?) | return none
-  auditOfEnv st env d.dmeta.text
+  let r ← st.report.get
+  unless r.done && r.gen == d.gen do return none
+  let errors := (r.diags.filter (·.severity == .error)).size
+  return (← auditOfEnv st env d.dmeta.text).map (·, errors)
 
 end Ideil.Engine.Embedded

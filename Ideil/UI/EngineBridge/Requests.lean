@@ -193,6 +193,7 @@ its status (`EngineStatus.note?`), because that note belongs to `poll`. -/
 def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
     (lines : Array String) (busy : Bool) (goalWidth : Nat := 120)
     (saved? : Option (IO String) := none) : IO Unit := do
+  let guard? ← if r.kind == .audit then br.sh.guard.get else pure none
   let tag := r.kind.tag
   br.sh.navBusy.modify (·.push tag)
   let docPath := r.path
@@ -260,9 +261,20 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
         | .audit => do
           -- a fresh elaboration of the saved text, never the engine's own run (which may have
           -- taken results from an earlier text); a tab with unsaved changes is not audited
+          let run ← eng.runs
           let ds? ← match saved? with
             | some t => eng.auditDecls (some (← t))
             | none => pure none
+          -- An answer needs the same worker, settings and imported files.
+          let current ← match guard? with
+            | some g => do
+              let (token, gap?) ← settingsReading docPath
+              let inputs ← eng.inputs .all
+              pure (gap?.isNone && (← Guard.settingsGapOf g).isNone &&
+                token == (← Guard.tokenOf g) && (inputs matches .unchanged _) &&
+                run == (← eng.runs))
+            | none => pure false
+          let ds? := if current then ds? else none
           -- `none` (not fully elaborated yet) is not "no declarations"
           pure { audit := some (r.id, ((ds?.map Prod.fst).getD #[]).map uiAuditOf),
                  auditReady := some ds?.isSome, auditErrors := ds?.map Prod.snd }

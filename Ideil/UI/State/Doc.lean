@@ -355,12 +355,12 @@ in part (`TabCheck.partlyJudged`, the check item of the bar). `recheckAccepted` 
 def EditorDoc.judgedAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.judgedAccepted d.editGen d.doc.dirty
 
-/-- True if the declaration statuses of the tab are those of the engine run that verdict `v` names
+/-- True if the tab has complete declaration statuses for the engine run that verdict `v` names
 (`UIDeclStatuses.run?` against `DocVerdict.run`, both known). They are also of the text as it is now
 (`UIDeclStatuses.gen?`). -/
 def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=
   match d.declStatus, v.run with
-  | some ds, some r => ds.gen? == some d.editGen && ds.run? == some r
+  | some ds, some r => ds.complete && ds.gen? == some d.editGen && ds.run? == some r
   | _, _ => false
 
 /-- What a second checker says of declaration `x` of this tab under verdict `v`, as the gutter and a
@@ -385,7 +385,7 @@ def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : U
   | _ =>
     if !d.declCurrent v || !d.judgedAccepted v then .notRun
     else if !x.unjudged.isEmpty then .notJudged
-    else if !x.constants.isEmpty then .verified
+    else if x.kernel == .verified && !x.constants.isEmpty then .verified
     else .notRun
 
 /-- `d` as a tab whose buffer is the text of its file as the editor shows it: after a load, a

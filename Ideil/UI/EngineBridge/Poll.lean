@@ -186,8 +186,8 @@ reload from the disk).
 
 This applies when the kept engine still holds that text (`sameText`: nothing was sent on the
 return). Else the result is `cur` without the verdict label of the re-check (`CheckRun.isVerdict`),
-which then describes a different version. The declaration statuses asked for after the return then
-merge it. Thus a return shows the marks that the document had, without a new check. -/
+which then describes a different version. The kept verdict carries the declaration statuses
+of the run it judged. A return to the same text can show these marks without a new check. -/
 def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   -- a re-check's verdict label comes back only with the result it names (kept by `onDocSwitched`
   -- only when it described the text left, and only for that same text); else the label starts

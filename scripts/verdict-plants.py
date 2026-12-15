@@ -347,7 +347,7 @@ PLANTS = {
          "    if let some ds := checked.bind (·.2.statuses?) |>.filter (fun _ => false) then")]),
     "audit-current-run": ("the audit reads the incremental declarations", [
         (EMBEDDED, "        return (← auditOf st d).map (·, errors)",
-         "        return (← auditDecls st).map (·, errors)")]),
+         "        let _ := errors\n        auditDecls st")]),
 }
 
 

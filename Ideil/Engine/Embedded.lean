@@ -1073,7 +1073,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     declStatus := declStatus st
     auditDecls := fun text? => do
       match text? with
-      | none => return (← auditDecls st).map (·, 0)
+      | none => auditDecls st
       | some text =>
         let some (d, ds?) ← freshDoc text.crlfToLf none | return none
         let ds ← match ds? with

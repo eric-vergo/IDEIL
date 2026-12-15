@@ -67,6 +67,14 @@ def run (check : Check) : IO Unit := do
   -- (without the re-check's acceptance a proof is a dash; with it, the tick)
   let stAcc := LeanTests.Support.saidAt st 0 fun d v =>
     { v with check := some (.accepted, d.editGen) }
+  check "a file verdict without the checked declaration table gives no gutter tick"
+    ((Chrome.declMark stAcc 1).map (·.1) != some "✓✓") ""
+  let judged (complete : Bool) := stAcc.modifyDoc fun d =>
+    { d with declStatus := d.declStatus.map fun xs =>
+        { xs.mergeKernel { accepted := true } with complete } }
+  check "a partial declaration table cannot supply a gutter tick"
+    ((Chrome.declMark (judged false) 1).map (·.1) != some "✓✓") ""
+  let stAcc := judged true
   check "declMark ✓✓ on a1"
     ((Chrome.declMark stAcc 1).map (·.1) == some "✓✓" &&
       (Chrome.declMark st 1).map (·.1) == some "–")

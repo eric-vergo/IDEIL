@@ -21,7 +21,7 @@ import Ideil.UI.Panel
   is compared at once. A file from the scan goes through `AppJob.readFile` → `AppMsg.fileRead`.
 * "Comparator: Audit Challenge vs Solution" (`comparatorAudit`): `comparatorKick` (after each event)
   opens both files. It makes each file active in turn, and asks for its `NavKind.audit` (the answers
-  are cached for each path and text version). Then it fills the Audit tab with `Comparator.compare`,
+  belong to one audit and one text version). It fills the Audit tab with `Comparator.compare`,
   and opens the diff (with Challenge on the left).
 
 ## References
