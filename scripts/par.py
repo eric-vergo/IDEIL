@@ -229,8 +229,8 @@ class EngineSuite:
         self.guard()
         args = [self.exe] if shard else [self.exe, "--list-units"]
         env = dict(self.env, IDEIL_TEST_SHARD=shard) if shard else self.env
-        with tempfile.TemporaryFile() as log:
-            p = subprocess.Popen(args, env=env, stdout=log, start_new_session=True)
+        with tempfile.TemporaryFile() as log, tempfile.TemporaryFile() as err:
+            p = subprocess.Popen(args, env=env, stdout=log, stderr=err, start_new_session=True)
             try:
                 self.reaper.watch(p.pid)
                 while True:
@@ -243,16 +243,23 @@ class EngineSuite:
                 if p.returncode is None:
                     end_group(p.pid)
                     p.wait(timeout=5)
+                err.seek(0)
+                diagnostics = err.read()
+                sys.stderr.buffer.write(diagnostics)
+                sys.stderr.buffer.flush()
                 log.seek(0)
                 text = log.read().decode("utf-8", errors="replace")
                 if shard or p.returncode:
                     print(text.replace("engine-unit:", "shard result:"), end="", flush=True)
             if p.returncode:
                 raise SystemExit(p.returncode)
+            if any(line.startswith((b"FAIL:", b"NOT COMPARABLE:")) for line in diagnostics.splitlines()):
+                raise ValueError("engine diagnostics contradict a successful exit")
             return text.splitlines()
 
     def run(self):
         """Check each ordered set against the compiled inventory, including the timing lane and empty shards."""
+        signal.signal(signal.SIGHUP, self.interrupt)
         signal.signal(signal.SIGINT, self.interrupt)
         signal.signal(signal.SIGTERM, self.interrupt)
         groups = {str(i + 1) + "/8": [] for i in range(8)}
@@ -260,10 +267,14 @@ class EngineSuite:
         rows = self.child(None)
         if len(rows) < 2 or rows[-1] != "units\t%d" % (len(rows) - 1):
             raise ValueError("missing or incomplete engine unit inventory")
+        names = set()
         for i, line in enumerate(rows[:-1]):
             index, kind, name = line.split("\t")
             if index != str(i) or kind not in ("timing", "plain") or not name:
                 raise ValueError("bad unit inventory: " + line)
+            if name in names:
+                raise ValueError("duplicate engine unit name: " + name)
+            names.add(name)
             groups["timing" if kind == "timing" else "%d/8" % (1 + i % 8)].append((index, name))
         total = 0
         for shard, expected in groups.items():

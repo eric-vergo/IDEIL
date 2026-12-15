@@ -234,7 +234,9 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
   assignment by index modulo eight separates the queued imports and keeps every unit's steps
   together. A final process runs the timing units. The executable lists the names, indices and kinds
   from the same `units%` expansion that runs them. Each shard must report its assigned units once,
-  in order, with matching check totals. A missing or inconclusive result fails the split. The
+  in order, with matching check totals. Unit names must be unique. The runner relays diagnostics on
+  stderr and fails on a failure or an inconclusive check even when the child exits successfully.
+  On a hangup, interrupt or termination it ends the active process group and reaps its leader. The
   deadline covers the inventory and every shard together. `IDEIL_TEST_RESERVE_GIB` sets a floor on
   free space on the checkout's volume during the split. Below it the runner ends the active child
   group and fails the stage. The floor defaults to zero.
