@@ -17,11 +17,16 @@ pictures and sends nothing to the terminal; the line breaks and tabs of the outp
    folder, a document module and a chapter module whose names hold a screen clear, a cursor
    position query, a title change (ESC, BEL) and, in the folder's name, a line break and a forged
    verdict give a report with none of those bytes, the pictures in their place, and one line for
-   each item (the break shown as `␊`, so no line of the name's own).
+   each item (the break shown as `␊`, so no line of the name's own). A generator file whose name
+   holds a cursor position query, and a verdict that names a chapter of such a name (a project
+   whose site IDEiL recorded, then a change to the chapter), give the same. The flags of the
+   report are IDEiL's own words (`generatorFlags`), so no name of the project reaches them.
 2. **The recovery code's messages** (`recoveryMessages`, `Recovery.oddFolders`, `loadFor`): a
    folder in the recovery folder whose name is no instance's, and another computer's copy that
    cannot be read, both with escape sequences in their names, are named on standard error with
-   the pictures and without the bytes.
+   the pictures and without the bytes; so is the file that keeps this computer's id
+   (`hostIdFrom`, when the hardware id cannot be read), in a folder with an escape sequence in its
+   name.
 
 3. **An internal error's line on standard error** (`internalError`, `reportFault`): an error whose
    text names a file with escape sequences and a carriage return in its name is printed with the
@@ -67,6 +72,28 @@ def blueprintStatus (check : Check) : IO Unit := withTempDir fun tmp0 => do
       (text.splitOn "Bo␛[6nok").length > 1 && (text.splitOn "C␛]0;t␇h").length > 1 &&
       (text.splitOn "\n").length == 9)
     text.quote
+  -- a generator file and, once the site is recorded, a changed chapter, with escapes in their names
+  let root := tmp / "bp-recorded"
+  BlueprintFreshness.mkProject root
+  IO.FS.removeFile (root / "BlueprintMain.lean")
+  let gen := s!"Gen{esc}[6n.lean"
+  IO.FS.writeFile (root / gen)
+    "import VersoManual\nimport Book\n\ndef main (args : List String) : IO UInt32 :=\n  \
+      Informal.PreviewManifest.blueprintMainWithPreviewData (%doc Book) args\n"
+  IO.FS.writeFile (root / "blueprint" / "Book.lean")
+    s!"import VersoBlueprint\nimport «{ch}»\nimport Ch1\n#doc (Manual) \"Book\" =>\n"
+  IO.FS.writeFile (root / "blueprint" / s!"{ch}.lean") "#doc (Manual) \"Three\" =>\n"
+  IO.FS.createDirAll (root / "_out" / "site" / "html-multi")
+  IO.FS.writeFile (root / "_out" / "site" / "html-multi" / "index.html") "<html>home</html>\n"
+  let (first, _) ← Ideil.Project.BlueprintCache.statusReport root
+  IO.FS.writeFile (root / "blueprint" / s!"{ch}.lean") "#doc (Manual) \"Three\" =>\nMore.\n"
+  let (text, _) ← Ideil.Project.BlueprintCache.statusReport root
+  check "printed names: --blueprint-status shows a generator file's name and a verdict that names \
+      a changed chapter with their escape sequences as pictures, with no control byte"
+    (!hasControl first && !hasControl text && (first.splitOn "fresh (adopted)").length > 1 &&
+      (text.splitOn "generator Gen␛[6n.lean").length > 1 &&
+      (text.splitOn "verdict   stale [C␛]0;t␇h]").length > 1)
+    s!"{first.quote}\n{text.quote}"
 
 /-- Item 2 of the module docstring. -/
 def recoveryMessages (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -95,6 +122,18 @@ def recoveryMessages (check : Check) : IO Unit := withTempDir fun tmp => do
       err.quote
   finally
     Ideil.Project.Recovery.dirOverride.set saved
+  -- the file that keeps this computer's id, named when the hardware id cannot be read
+  let savedId ← Ideil.Project.Recovery.idFileOverride.get
+  let d := tmp / s!"host{esc}[2J{esc}]0;t\x07"
+  IO.FS.createDirAll d
+  Ideil.Project.Recovery.idFileOverride.set (some (d / "id"))
+  try
+    let (err, _) ← IO.FS.withIsolatedStreams (Ideil.Project.Recovery.hostIdFrom "")
+    check "printed names: the file that keeps this computer's id is named with its folder's escape \
+        sequences as pictures, with no control byte"
+      (!hasControl err && (err.splitOn "host␛[2J␛]0;t␇").length > 1) err.quote
+  finally
+    Ideil.Project.Recovery.idFileOverride.set savedId
 
 /-- Item 3 of the module docstring. -/
 def internalError (check : Check) : IO Unit := do
