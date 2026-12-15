@@ -173,7 +173,9 @@ structure EngineStatus where
   run : Nat := 0
   /-- True if the run of version `finished` elaborated exactly that text with a new processor: it
   took no result from an earlier run, the import of the header included (an open, a restart). An
-  `update` makes it false until the next such run. It is false whenever `finished` is `none`.
+  `update` of another text makes it false until the next such run; one that hands again exactly the
+  text of the fresh run before it (a restarted worker's replay of the version) takes its results from
+  a run of that text, and keeps it. It is false whenever `finished` is `none`.
 
   An incremental run takes the results of the commands before the first change from the run
   before it. A command whose result depends on text after it (one that reads the whole file) then

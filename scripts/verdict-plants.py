@@ -320,7 +320,7 @@ PLANTS = {
                             "      if false && (← freshGen.get) != some d.gen then\n")]),
     "fresh-after-update": ("the engine states a fresh run after an update too: the bridge takes an "
                            "incremental run for the elaboration of exactly the saved text", [
-                               (EMBEDDED, "    freshGen.set (if fresh then some gen else none)\n",
+                               (EMBEDDED, "    freshGen.set (if fresh || again then some gen else none)\n",
                                 "    freshGen.set (some gen)\n")]),
 }
 

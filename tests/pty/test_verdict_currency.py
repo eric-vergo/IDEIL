@@ -40,12 +40,12 @@ must be a statement of a running engine about the text the tab holds and the bui
   re-check's answer held: while the re-check of the new run runs, neither the tab nor the theorem's line
   shows a tick; with the answer both do.
 
-* **A re-check's answer against an Undo.** A saved forgery (`K✗`) is saved again and, while that
-  re-check runs, saved once more and edited into a text the checker accepts, so the next re-check is
-  of the edited text; Undo brings the saved forgery back while that re-check runs. The checker is the
-  real one with its answer held back by the test, so the answer about the edited text arrives before
-  the Undo, as the text after the Undo is handed to the engine, or after that: in no order does the
-  forgery show `✓✓`.
+* **A re-check's answer against an Undo.** A saved forgery (`K✗`) is edited into a text the checker
+  accepts and saved, so the re-check is of that saved text (on a fresh run of it); Undo brings the
+  forgery back and it is saved again while that re-check runs. The checker is the real one with its
+  answer held back by the test, so the answer about the accepted text arrives before the Undo, as the
+  text after the Undo is handed to the engine, or after the forgery's save: in no order does the
+  forgery show `✓✓`, and its own re-check rejects it.
 
 * **A file or folder renamed in the Explorer.** Two re-checked tabs; the file of the hidden one, or the
   folder that holds it, is renamed in the Explorer, which stops the worker of the old name. The hidden
@@ -818,13 +818,14 @@ class VerdictCurrencyTest(unittest.TestCase):
         os.close(fd)
 
     def recheck_against_undo(self, order, rounds):
-        """The forgery `K.lean`, saved; per round: saved again (a re-check of it, held), saved once
-        more while that runs (so another re-check is owed), edited into an accepted text (`/-` makes
-        the forgery a comment; the theorem after it stays, so the edited text declares something for
-        the re-check to accept), the first answer let go; the re-check then owed runs on the edited text
-        and is held; Undo, with that answer let go `order` it: "before" (a second earlier), "with"
-        (as the text after the Undo is handed to the engine) or "after" (a second later). Every mark
-        the tab showed."""
+        """The forgery `K.lean`, saved; per round: edited into an accepted text (`/-` makes the
+        forgery a comment; the theorem after it stays, so the edited text declares something for the
+        re-check to accept) and saved, so the re-check of that saved text runs, on a fresh run of it,
+        and is held; Undo brings the forgery back and it is saved again, with the held answer about
+        the accepted text let go `order` it: "before" (a second before the Undo), "with" (as the text
+        after the Undo is handed to the engine) or "after" (a second after the forgery's save). Then
+        the forgery's own re-check (of a fresh run of it) is let go, and the tab shows its rejection.
+        Every mark the tab showed."""
         self.write("lean-toolchain", TOOLCHAIN)
         k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\ntheorem kept : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
@@ -841,14 +842,12 @@ class VerdictCurrencyTest(unittest.TestCase):
         open(os.path.join(ctl, "hold"), "w").close()
         marks = []
         for i in range(rounds):
-            app.send_keys("<C-s>")
-            self.held(ctl)
-            app.send_keys("<C-s>")
             app.send_keys("<C-Home><Down>")
             app.paste("/-")
             time.sleep(0.5)
-            self.release(ctl)
-            self.held(ctl)
+            app.send_keys("<C-s>")
+            # (the saved text is elaborated afresh first, then re-checked)
+            self.held(ctl, secs=120)
             if order == "before":
                 self.release(ctl)
                 time.sleep(1.0)
@@ -862,27 +861,34 @@ class VerdictCurrencyTest(unittest.TestCase):
                 self.release(ctl)
             else:
                 app.send_keys("<C-z>")
+            app.send_keys("<C-s>")
+            if order == "after":
                 time.sleep(1.0)
                 self.release(ctl)
             marks += watch_marks(app, "K.lean", 4)
             self.assertIn("theorem false_holds", app.text(), "the Undo did not bring the forgery back")
+            # the forgery's own re-check, of a fresh run of the saved forgery
+            self.held(ctl, secs=120)
+            self.release(ctl)
+            app.wait_for(r"K\.lean K✗ ", timeout=120)
+            marks += watch_marks(app, "K.lean", 1)
         os.remove(os.path.join(ctl, "hold"))
         return marks
 
     def test_recheck_answer_before_an_undo(self):
-        """The answer about the edited text arrives a second before the Undo."""
+        """The answer about the saved, edited text arrives a second before the Undo."""
         marks = self.recheck_against_undo("before", 1)
         self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark: %r" % marks)
 
     def test_recheck_answer_with_an_undo(self):
-        """The answer about the edited text arrives as the text after the Undo is handed to the
-        engine: the poll that hands it over finds the answer."""
+        """The answer about the saved, edited text arrives as the text after the Undo is handed to
+        the engine: the poll that hands it over finds the answer."""
         marks = self.recheck_against_undo("with", 5)
         self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark of the text before "
                          "the Undo: %r" % marks)
 
     def test_recheck_answer_after_an_undo(self):
-        """The answer about the edited text arrives a second after the Undo."""
+        """The answer about the saved, edited text arrives a second after the forgery's save."""
         marks = self.recheck_against_undo("after", 1)
         self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark: %r" % marks)
 

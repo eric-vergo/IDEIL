@@ -2814,6 +2814,41 @@ def incrementalRun : IO (Bool × Option TabCheck × Option TabCheck × Array Str
     sh ← run.settle sh "the marker typed again and saved"
     return (passed, atRest, sh.st.tabCheck? 0, ← run.bad.get)
 
+/-- `incrementalRun`'s file, the marker deleted and saved, with an `x` typed and undone right after
+the fresh run that the save asked for began: the edit makes the engine's run incremental again, so
+the owed re-check asks for one more fresh run of the saved text (an edit sent clears
+`Local.refreshed`) rather than giving up. The tab's state and its re-check item at rest, and the
+oracle's violations. -/
+def incrementalEditRun : IO (Option TabCheck × Option (CheckRun × Nat) × Array String) :=
+  withScene "RK\n" "beta\n" fun run sh _ => do
+    let mut sh ← run.step sh #[.key .endKey {}]
+    sh ← run.step sh #[.key .backspace {}]
+    sh ← run.settle sh "the marker deleted"
+    sh ← run.step sh #[.app (.command .save)]
+    -- the poll that asks for the fresh run, and the one that starts it
+    sh ← run.step sh
+    sh ← run.step sh
+    sh ← run.step sh #[.key (.char 'x') {}]
+    sh ← run.step sh
+    sh ← run.step sh #[.app (.command .undo)]
+    sh ← run.settle sh "an edit undone after the fresh run began"
+    return (sh.st.tabCheck? 0, (sh.st.verdictOf sh.st.cur).check, ← run.bad.get)
+
+/-- `incrementalRun`'s file, the marker deleted and saved, with an `x` typed in the same step as the
+save: the re-check that the save owes waits while the tab has unsaved changes (it is the re-check of
+the saved file), so the engine is not restarted for a fresh run meanwhile. How many workers the
+stand-in started before the save and at rest after it, and the oracle's violations. -/
+def incrementalDirtyRun : IO (Nat × Nat × Array String) :=
+  withScene "RK\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
+    let mut sh ← run.step sh #[.key .endKey {}]
+    sh ← run.step sh #[.key .backspace {}]
+    sh ← run.settle sh "the marker deleted"
+    let before := (← simA.get).runs
+    sh ← run.step sh #[.app (.command .save), .key (.char 'x') {}]
+    sh ← run.settle sh "a save and an edit at once"
+    return (before, (← simA.get).runs, ← run.bad.get)
+
 /-- The checks of `incrementalRun`: the double tick of a saved file rests on a fresh elaboration of
 it, never on an incremental run that kept an earlier result. -/
 def incremental (check : Check) : IO Unit := do
@@ -2824,6 +2859,14 @@ def incremental (check : Check) : IO Unit := do
     s!"{passed} {repr atRest} {bad.toList.take 2}"
   check "verdict oracle: … and with the marker typed again and saved, the double tick comes back"
     (after matches some (.passed _)) s!"{repr after}"
+  let (r0, r1, dbad) ← incrementalDirtyRun
+  check "verdict oracle: a re-check owed by a save waits while the tab has unsaved changes: the \
+      engine is not restarted for it" (r0 == r1 && dbad.isEmpty) s!"{r0} {r1} {dbad.toList.take 2}"
+  let (m, item, bad) ← incrementalEditRun
+  check "verdict oracle: an edit undone after the fresh run of a save began: the re-check asks for \
+      another fresh run and answers (not 'no fresh elaboration'), and the error stays shown"
+    ((m matches some (.errors _ _)) && !(item matches some (.unavailable _, _)) &&
+      item.isSome && bad.isEmpty) s!"{repr m} {repr item} {bad.toList.take 2}"
 
 /-- The words of the stand-in that cannot list every input of its check (`Sim.uncovered`). -/
 def uncoveredWhy : String := "no build product of Dep on the search path"

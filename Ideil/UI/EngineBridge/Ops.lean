@@ -527,7 +527,7 @@ def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- (and in what the bridge says of the document: no acceptance of the re-check before stands
   -- from here on, `Local.said`)
   br.loc.modify fun l =>
-    { l with checkWanted := true, refreshed := false, lastCheckLabel := some "check: pending",
+    { l with checkWanted := true, lastCheckLabel := some "check: pending",
              lastCheckRun := some .pending,
              said := l.said.record l.sentGen s.cur.editGen none (some .pending) l.said.run }
   return #[{ checkLabel := some "check: pending", checkRun := some .pending }]

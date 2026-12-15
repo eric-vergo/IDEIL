@@ -822,10 +822,15 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     importArts
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
-  -- the generation of the run that a new processor started (`EngineStatus.fresh`): an update
-  -- takes results from the run before it, and clears it
+  -- the generation of the run that a new processor started (`EngineStatus.fresh`): an update of
+  -- another text takes results from the run before it, and clears it
   let freshGen : IO.Ref (Option Nat) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
+    -- an update that hands again exactly the text of the fresh run before it (the supervised
+    -- worker's replay: the open, then the version) takes its results from a run of that text
+    let again ← match ← current.get, ← freshGen.get with
+      | some (_, _, t), some g => pure (!fresh && g == (← st.genCounter.get) && t == text)
+      | _, _ => pure false
     if fresh then
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
@@ -835,7 +840,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     startRun st path version text
     -- (`startRun` takes the run's generation before it returns)
     let gen ← st.genCounter.get
-    freshGen.set (if fresh then some gen else none)
+    freshGen.set (if fresh || again then some gen else none)
   return {
     openDoc := fun path text => run path 0 text (fresh := true)
     update := fun version text => do

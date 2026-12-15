@@ -1417,8 +1417,8 @@ PY
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       fi ;;
     saved-verdict)  # a command that reads the whole file and needs a marker after it: the marker deleted and saved
-      # shows the error once the saved text is elaborated afresh, never the double tick, and the toolchain's `lean`
-      # rejects the file then too; typed again and saved, the double tick (tests/gui/fresh_verdict.txt)
+      # shows the file's error once the saved text is elaborated afresh, and the toolchain's `lean` rejects the file
+      # then too; typed again and saved, no error and the tick (tests/gui/fresh_verdict.txt)
       w="$(mktemp -d /tmp/ideil-app-verdict.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
       printf '%s\n' 'import Lean' 'open Lean' 'run_cmd do' \
         '  unless ((← getFileMap).source.splitOn ("MAR" ++ "KER")).length > 1 do' '    throwError "no marker"' \
