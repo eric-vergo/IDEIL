@@ -22,8 +22,9 @@ shortTitle := "Term.Encode"
 *Layer:* {ref "api-layer-term"}[Term] · *Architecture:* {ref "arch-term"}[The Terminal Layer]
 
 *Proved properties:* {ref "proved-IdeilProofs.Term.Encode"}[Text pasted into the terminal]:
-`pasteLineEnds_clean`, `pasteLineEnds_pasteText_clean`, `pasteText_clean`, `paste_bracketed`,
-`paste_plain`
+`key_paste`, `pasteChar?_clean`, `pasteChar?_clean_bracketed`, `pasteChar?_keep`,
+`pasteLineEnds_clean`, `pasteLineEnds_pasteText_clean`, `pasteText_bracketed_clean`,
+`pasteText_clean`, `pasteText_noControl`, `pasteText_toList`, `paste_bracketed`, `paste_plain`
 
 {apiModule Ideil.Term.Encode}
 
