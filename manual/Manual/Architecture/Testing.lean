@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -272,10 +272,13 @@ IDEiL reads the registry from the code, and nobody keeps it by hand. `ideil-feat
 * A feature has no row.
 * A row names a feature that is gone.
 * A row cites a test that does not exist.
-* A row cites a GUI script that no runner runs. The runners are {file}`scripts/qa.sh`,
+* A row cites a GUI script without a recognized invocation.
+  The runners are {file}`scripts/qa.sh`,
   {file}`scripts/accept.sh`, {file}`scripts/gate.sh`, {file}`scripts/gui-smoke.sh`,
   {file}`scripts/gui-regress.sh`, {file}`tests/gui/app-flows.sh`, the modules of the pty suite, and
-  each script that they name. A script that a person runs by hand gets the mark
+  the scripts that they call. The check reads the commands and the flow lists. It does not
+  execute the tests. Use the suite results to see which tests ran and passed.
+  A script that a person runs by hand gets the mark
   `manual: docs/hand-tests/<file>.md` in the column of real QA.
 
 Thus a new command without a test cannot land without notice. Also, a renamed test cannot leave its

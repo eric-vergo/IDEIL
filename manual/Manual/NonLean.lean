@@ -1104,10 +1104,11 @@ file := "Build-bundle-and-gate-scripts"
   shell scripts with the standard library. The gate must run without a build.
 
   License: Apache-2.0. The file defines `join_string_gaps`, `read`, `load_registry`, `strip_code`,
-  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `shell_commands`, `python_calls`,
-  `command_text`, `run_refs`, `runner_closure`, `run_error`, `selftest_runners`, `selftest`,
-  `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`, `harness_tokens`,
-  `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`.
+  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `launch`, `python_calls`,
+  `shell_lines`, `shell_words`, `registered_lines`, `shell_commands`, `runner_closure`,
+  `run_error`, `selftest_runners`, `selftest`, `split_refs`, `Tests`, `asserting`, `check_cells`,
+  `check_matrix`, `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`,
+  `main`.
 
 : `scripts/feature-coverage.sh` (code)
 

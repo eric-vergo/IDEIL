@@ -157,16 +157,30 @@ a cell is malformed, or a cited test does not exist. "A test exists" means, per 
 a string literal starting with the cited prefix in the cited `LeanTests/<File>.lean`, and the file
 belongs to that layer's executable (a prefix, because many check names are interpolated); or a cited
 `engine:` text in `tests/engine/run.sh`; pty, the scenario file or `def test_x` in the cited Python
-file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` that a runner runs; real QA,
-free text whose paths are checked. "A runner runs it" is exact: the closure of `qa.sh`, `accept.sh`,
-`gate.sh`, `gui-smoke.sh`, `gui-regress.sh`, `tests/gui/app-flows.sh` and every `tests/pty/test_*.py`
-(the pty runner's discovery), adding each `scripts/…` or `tests/…` script one of them names until
-none is new, names the script's path (a `.sh`) or its name (a `.txt` step script) in a command that runs it
-(a comment, a message, or a call of only its self-test, classifier or usage text, `--selftest`, `selftest`,
-`--classify`, `--help`, runs nothing, and a flow named in such a call does not count); otherwise the row's
-real-QA cell marks it `manual: docs/hand-tests/<file>.md`, a hand test that exists and names the
-script. A test that exists and that nothing runs tests nothing; the rule's self-test plants a reached,
-an orphaned and a manual script. Mouse targets and behaviours are not enumerable from the code; their cited tests
+file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` with a registered invocation; real QA,
+free text whose paths are checked.
+
+The GUI column uses static registration. The checker reads `qa.sh`, `accept.sh`, `gate.sh`,
+`gui-smoke.sh`, `gui-regress.sh`, `tests/gui/app-flows.sh`, and the PTY suite's `test_*.py`
+modules. It follows local script invocations under `scripts/` and `tests/` without executing them.
+
+- Shell commands can invoke scripts directly or through Bash, sh or Python. The checker follows
+  simple assignments, calls to local functions, literal Bash command strings, QA stages, gate
+  steps and acceptance jobs. A path in a message, a file check or an unused assignment gives
+  no credit. Calls for help, classification, capability checks and self-tests are excluded.
+- Python registration requires a call through the imported `subprocess` module to `run`, `call`,
+  `Popen`, `check_call` or `check_output`. The argument list must resolve to strings. The checker
+  follows simple module statements and direct local function calls with positional arguments.
+- A step script needs its input position in a GUI driver or a recognized `run` helper. The
+  checker reads the smoke and app lists and the regression runner's main list. The app runner
+  also exposes explicit selections for `docs`, `trust-fsmonitor`, `codesite`, `bundle-books`,
+  `bundle-proved` and `bundle-codesite`. These selections need their own fixtures or built
+  artifacts. The scanner recognizes the smoke loops and the app runner's hot exit and trust
+  script choices. It checks the registered name even when the runner prepares a work copy.
+
+The real-QA cell can mark a hand test with `manual: docs/hand-tests/<file>.md`. That file must
+exist and name the script. The self-test uses temporary runner sources and inert test files.
+Mouse targets and behaviours are not enumerable from the code; their cited tests
 are still validated. Menu rows are covered by a registry-wide wiring check (every menu id runs its
 command by mouse and by key equivalent) and single keys and chords by round-trip checks; whether the
 command's behaviour is tested is the command row's business. `--suggest` prints heuristic rows for
@@ -387,9 +401,11 @@ Where a figure below names no machine or no date, it was not recorded.
   in `docs/STYLE.md` covers them.
 - The purity gate cannot judge whether a comment is right, and does not see functions defined inside
   here-documents or JavaScript strings.
-- The feature matrix checks that cited tests exist and are run, not that they test what the row says;
-  the rows' meaning is reviewed by reading. A runner arm that a list does not name still counts as run
-  (`gen-registry.py --check` holds each listed flow to its arm, not each arm to a listing).
+- The feature matrix checks registrations. It cannot establish that a given run selected a
+  flow, met its conditions, passed its assertions or tested the stated feature. Shell recognition
+  covers the runner conventions above. It does not evaluate general control flow, expansions,
+  working directories or command overrides. Review changes to dispatch and the rows' meaning
+  against the actual suite results.
 - The quick gate's figures and limits are taken from the machine they were measured on; on a much
   slower machine a limit can be reached.
 - The release check searches for patterns; a private matter phrased in words not on its lists is not

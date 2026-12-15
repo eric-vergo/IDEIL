@@ -8,10 +8,11 @@ setting and per behaviour that is not a registry entry, against the test layers.
 `KeyMap.chords`, `UIConfig.toLines`; the `IDEIL_*` variables are grepped from `Ideil/`,
 `IdeilGui/`, `c/`, `Main.lean`, `EngineMain.lean`) and fails when a registered feature has no row,
 a row names a feature that does not exist, a row names a test that does not exist, or a row of the
-gui script column names a test that no runner runs in a command (`scripts/qa.sh`, `scripts/accept.sh`,
+gui script column names a test with no recognized invocation in the runner sources (`scripts/qa.sh`, `scripts/accept.sh`,
 `scripts/gate.sh`, `scripts/gui-smoke.sh`, `scripts/gui-regress.sh`, `tests/gui/app-flows.sh`, the pty
 suite, or a script they run) and that its real-QA cell does not mark `manual: docs/hand-tests/<file>.md`. How the
-matrix is enumerated and checked: `docs/design/gates.md`.
+matrix is enumerated and checked is described in `docs/design/gates.md`. A registration does
+not show that a particular run selected, executed or passed the test.
 
 ## Layers and how to cite a test
 
