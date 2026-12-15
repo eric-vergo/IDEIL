@@ -76,15 +76,23 @@ def pasteText (text : String) : String :=
     if c.toNat == 0x1b then acc.push (Ideil.Core.Invisible.controlShown c)
     else if pasteBlocked c then acc else acc.push c
 
+/-- `text` with each `\r\n` and each `\n` as `\r`, which is what Enter sends: a `\n` right after a
+`\r` is dropped, and any other `\n` becomes `\r`. No other character changes, and none is added
+but `\r`. -/
+def pasteLineEnds (text : String) : String :=
+  (text.foldl (init := ("", false)) fun (acc, afterCR) c =>
+    if c == '\n' then (if afterCR then acc else acc.push '\r', false)
+    else (acc.push c, c == '\r')).1
+
 /-- Text pasted into the terminal, made safe first (`pasteText`) in both modes: no `ESC` and no C1
 control of the text reaches the program on the pty. Under bracketed paste, the text is put between
 `CSI 200~` and `CSI 201~`. Since the text holds no `ESC`, the final `CSI 201~` is the only end
 marker in the bytes: the paste cannot end early, and no part of it is read as typed keys. If there
-is no bracketed paste, each `\r\n` and each `\n` becomes `\r`, which is what Enter sends. -/
+is no bracketed paste, each `\r\n` and each `\n` becomes `\r` (`pasteLineEnds`). -/
 def paste (text : String) (modes : TermModes) : ByteArray :=
   let text := pasteText text
   if modes.bracketedPaste then bytes s!"{csi}200~{text}{csi}201~"
-  else bytes ((text.replace "\r\n" "\r").replace "\n" "\r")
+  else bytes (pasteLineEnds text)
 
 /-- The bytes for key `k` with modifiers `m`. The result is empty when the key has no encoding. -/
 def key (k : Key) (m : Mods) (modes : TermModes := {}) : ByteArray :=

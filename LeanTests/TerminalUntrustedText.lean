@@ -54,7 +54,9 @@ private def withShell (out : String) : State :=
 def paste (check : Check) : IO Unit := do
   let cases := [("a nested end marker", nested), ("an end marker", s!"before{csi}201~after\n"),
     ("a start marker", s!"x{csi}200~y"), ("a lone ESC at the end", "abc\x1b"),
-    ("CSI as a C1 control", "a\u009b201~b"), ("the empty text", "")]
+    ("CSI as a C1 control", "a\u009b201~b"), ("the empty text", ""),
+    ("line ends of every kind", "a\r\n\nb\r\r\nc\n\rd\r"),
+    ("NEL between CR and LF", "a\r\u0085\nb")]
   for (name, t) in cases do
     check s!"paste: {name}: no paste ends early, no ESC or C1 control of the text is sent"
       (fault? t).isNone ((fault? t).getD "")
