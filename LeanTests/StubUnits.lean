@@ -114,6 +114,7 @@ import LeanTests.PixelHitPath
 import LeanTests.PixelScroll
 import LeanTests.PlaceholderMenuRegressions
 import LeanTests.PointLayout
+import LeanTests.PrintedNames
 import LeanTests.ProcSample
 import LeanTests.ProductBuild
 import LeanTests.ProjectSettings
@@ -521,6 +522,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.EngineInputs.toolchainRealPaths ck  -- a file is the toolchain's by its real path
   LeanTests.TerminalUntrustedText.paste ck  -- a paste cannot end itself or send an escape
   LeanTests.TerminalUntrustedText.notice ck  -- a folder name in the terminal shows its markers
+  LeanTests.PrintedNames.blueprintStatus ck  -- names in --blueprint-status as pictures
+  LeanTests.PrintedNames.recoveryMessages ck  -- names in the recovery messages as pictures
   LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 

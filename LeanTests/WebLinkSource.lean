@@ -288,6 +288,17 @@ def addresses (check : Check) : IO Unit := do
     ev "fail" "vnc://127.0.0.1:1\tunsupported URL"]
   check "… and its failure does not become the tab's address"
     ((r.webTab? 1).any fun w => w.url == "https://example.org/a" && !w.failed) ""
+  -- the same navigation whose report was dropped (a full event queue): only its load's end comes
+  for u in ["data:text/html,<b>x</b>", "file:///tmp/a.html", "blob:https://example.org/1"] do
+    let (r, _) := evs s [ev "done" u]
+    let w := (r.webTab? 1).get!
+    check s!"a refused address whose navigation was not reported ({u}): its load's end loads the \
+        tab's page again and does not become its address"
+      (w.url == "https://example.org/a" && w.loadSeq > (s.webTab? 1).get!.loadSeq &&
+        r.message.startsWith "The page tried to load a ") s!"{w.url} {r.message}"
+  let (r, _) := evs s [ev "done" "https://example.org/b"]
+  check "the load's end of a page the tab may show becomes the tab's address"
+    ((r.webTab? 1).any (·.url == "https://example.org/b")) ""
   let f := withTab "file:///tmp/a.html"
   let (r, _) := evs f [ev "nav" "file:///tmp/b.html", ev "done" "file:///tmp/b.html"]
   check "a local file the user opened may follow a link to another local file"

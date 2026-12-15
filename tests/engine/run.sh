@@ -372,6 +372,22 @@ if lane misc; then  # audit, comparator, unavailable modes, scenarios, failures
 for m in --diags --watch --then --export --serve --header-cycles --check --hover-goal; do
   expect_line "usage names $m" "(^|[^-a-z])$m " "$out/usage.out"
 done
+# a message of the checked file that holds control sequences (ESC, BEL, the C1 control CSI) reaches
+# the terminal with each control as its picture: no control byte on standard output or error
+printf '%s\n' '#print "a\x1b[2Jb\x07c\u009bd"' >"$out/printed-controls.lean"
+for e in embedded supervised; do
+  o="$out/printed-controls.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$out/printed-controls.lean" >"$o" 2>"$o.err"; rc=$?
+  # the bytes as hexadecimal on one line: a C0 control but a line break or tab, DEL, or C1 (c2 8x, c2 9x)
+  hexes=" $(LC_ALL=C od -An -v -tx1 "$o" "$o.err" | tr -s ' \n' '  ') "
+  if [ $rc -eq 0 ] && grep -qF 'a␛[2Jb␇c' "$o" \
+      && ! printf '%s' "$hexes" | grep -Eq ' (0[1-8]|0[b-f]|1[0-9a-f]|7f) | c2 [89][0-9a-f] '; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL printed controls: a message's control sequences shown as pictures [$e] (exit $rc)"
+    LC_ALL=C od -c "$o" | head -5 | sed 's/^/    /'
+  fi
+done
 # Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue

@@ -1,0 +1,94 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.BlueprintFreshness
+import LeanTests.SharedSettingsFolder
+
+/-!
+# Names that IDEiL prints to the user's own terminal
+
+Run from the stub suite. IDEiL prints some text that it did not write to standard output or
+standard error, which the user's own terminal reads. Each such name is printed as a cell shows it
+(`Ideil.Term.Screen.safeLines`), so a name with an escape sequence in it shows the sequence's
+pictures and sends nothing to the terminal; the line breaks and tabs of the output stay.
+
+1. **`ideil --blueprint-status`** (`blueprintStatus`, `BlueprintCache.statusReport`): a project
+   folder, a document module and a chapter module whose names hold a screen clear, a cursor
+   position query and a title change (ESC, BEL) give a report with none of those bytes, the
+   pictures in their place, and one line for each item.
+2. **The recovery code's messages** (`recoveryMessages`, `Recovery.oddFolders`, `loadFor`): a
+   folder in the recovery folder whose name is no instance's, and another computer's copy that
+   cannot be read, both with escape sequences in their names, are named on standard error with
+   the pictures and without the bytes.
+
+The messages that `ideil-engine` prints on its command line are checked by `tests/engine/run.sh`
+(lane `misc`).
+-/
+
+namespace LeanTests.PrintedNames
+
+open LeanTests.Support (Check withTempDir)
+
+/-- True if `s` holds a byte of a C0 control other than a line break or a tab, DEL, or a C1
+control (as UTF-8, `0xc2` then `0x80` to `0x9f`). -/
+def hasControl (s : String) : Bool :=
+  let b := s.toUTF8
+  (List.range b.size).any fun i =>
+    let x := b[i]!
+    (x < 0x20 && x != 0x0a && x != 0x09) || x == 0x7f ||
+      (x == 0xc2 && i + 1 < b.size && 0x80 ≤ b[i + 1]! && b[i + 1]! ≤ 0x9f)
+
+/-- A screen clear, a cursor position query and a title change that ends with BEL. -/
+private def esc : String := "\x1b"
+
+/-- Item 1 of the module docstring. -/
+def blueprintStatus (check : Check) : IO Unit := withTempDir fun tmp0 => do
+  let tmp ← IO.FS.realPath tmp0
+  let root := tmp / s!"bp{esc}[2Jx"
+  BlueprintFreshness.mkProject root
+  let doc := s!"Bo{esc}[6nok"
+  let ch := s!"C{esc}]0;t\x07h"
+  IO.FS.writeFile (root / "BlueprintMain.lean")
+    s!"import VersoManual\nimport Book\n\ndef main (args : List String) : IO UInt32 :=\n  \
+      Informal.PreviewManifest.blueprintMainWithPreviewData (%doc {doc}) args\n"
+  IO.FS.writeFile (root / "blueprint" / s!"{doc}.lean")
+    s!"import VersoBlueprint\nimport «{ch}»\nimport Ch1\n#doc (Manual) \"Book\" =>\n"
+  IO.FS.writeFile (root / "blueprint" / s!"{ch}.lean") "#doc (Manual) \"Three\" =>\n"
+  let (text, _) ← Ideil.Project.BlueprintCache.statusReport root
+  check "printed names: --blueprint-status shows the project's, the document's and a chapter's \
+      escape sequences as pictures, with no control byte, one line for each item"
+    (!hasControl text && (text.splitOn "bp␛[2Jx").length > 1 &&
+      (text.splitOn "Bo␛[6nok").length > 1 && (text.splitOn "C␛]0;t␇h").length > 1 &&
+      (text.splitOn "\n").length ≥ 7)
+    text.quote
+
+/-- Item 2 of the module docstring. -/
+def recoveryMessages (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    SharedSettingsFolder.startOn SharedSettingsFolder.hostB
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    let root ← Ideil.Project.ConfigDir.canonical proj.toString
+    let file := proj / "f.lean"
+    IO.FS.writeFile file "def f := 1\n"
+    let canon ← Ideil.Project.Recovery.canonicalOf file
+    let odd := s!"odd{esc}[2J{esc}]0;t\x07"
+    let _ ← SharedSettingsFolder.plant (rdir / odd) canon root "-- odd folder\n" 100
+    let bad := rdir / s!"inst-{SharedSettingsFolder.hostA}-7-1-0000abcd" /
+      s!"0000000000000000-y{esc}[6n.lean"
+    IO.FS.createDirAll (rdir / s!"inst-{SharedSettingsFolder.hostA}-7-1-0000abcd")
+    IO.FS.writeFile bad "damaged"
+    let (err, _) ← IO.FS.withIsolatedStreams (Ideil.Project.Recovery.loadFor root)
+    check "printed names: the recovery code names an odd folder and another computer's unread \
+        copy with their escape sequences as pictures, with no control byte"
+      (!hasControl err && (err.splitOn "odd␛[2J␛]0;t␇").length > 1 &&
+        (err.splitOn "y␛[6n.lean").length > 1)
+      err.quote
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
+end LeanTests.PrintedNames
