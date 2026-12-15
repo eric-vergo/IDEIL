@@ -736,7 +736,9 @@ it writes a copy at least every three seconds. IDEiL writes copies of these:
 
 A tab can have unsaved changes although you did not change it: its file has a carriage return
 that Lean does not read as a line end ({ref "line-endings"}[Line Endings]). Such a tab gets a copy
-only after you change its text or its end-of-line sequence. A start restores a copy of an earlier
+only after you change its text or its end-of-line sequence. Undo counts as a change if it takes
+the text away from what you saved with Save or Save All. This applies in either editor group.
+A start restores a copy of an earlier
 session into such a tab as into a tab without unsaved changes.
 
 If IDEiL quits or crashes, or the machine loses power or restarts, the next start of IDEiL on that

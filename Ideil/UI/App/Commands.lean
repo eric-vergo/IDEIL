@@ -161,7 +161,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         try
           match ← d.doc.save d.buf with
           | .saved doc =>
-            odocs := odocs.set! i { d with doc, overwriteArmed := false }
+            odocs := odocs.set! i (EditorDoc.asLoaded { d with doc, overwriteArmed := false })
             saved := saved + 1
             dropRecoveryOf doc.path
           | .changedOnDisk _ => failed := failed.push (d.tabName, "changed on disk")
@@ -177,7 +177,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       try
         match ← d.doc.save d.buf with
         | .saved doc =>
-          docs := docs.set! i { d with doc, overwriteArmed := false }
+          docs := docs.set! i (EditorDoc.asLoaded { d with doc, overwriteArmed := false })
           saved := saved + 1
           dropRecoveryOf doc.path
         | .changedOnDisk _ => failed := failed.push (d.tabName, "changed on disk")
