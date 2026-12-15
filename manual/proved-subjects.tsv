@@ -189,6 +189,9 @@ IdeilProofs.UI.BackupText.decode_valid	Ideil.UI.Backup.decode Ideil.UI.Backup.va
 IdeilProofs.UI.Chrome.declMark_proved	Ideil.UI.Chrome.declMark Ideil.UI.Chrome.declShown Ideil.UI.DocVerdict.confirmsStatuses Ideil.UI.EditorDoc.declCurrent Ideil.UI.EditorDoc.judgedAccepted Ideil.UI.State.cur Ideil.UI.State.follows Ideil.UI.State.verdictOf
 IdeilProofs.UI.Composition.push?_none_due	Ideil.UI.Composition.push?
 IdeilProofs.UI.Composition.push?_unchanged	Ideil.UI.Composition.push?
+IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff	Ideil.UI.EngineBridge.recheckStep
+IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refresh_iff	Ideil.UI.EngineBridge.recheckStep
+IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refreshed	Ideil.UI.EngineBridge.recheckStep
 IdeilProofs.UI.Layout.Cells.place_split_columns	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_gutter	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_text_disjoint	Ideil.UI.Layout.place Ideil.UI.Rect.contains
