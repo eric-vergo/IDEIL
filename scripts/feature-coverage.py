@@ -303,25 +303,38 @@ def python_calls(text):
             if isinstance(stmt, ast.Assign):
                 for target in stmt.targets:
                     if isinstance(target, ast.Name):
-                        names[target.id] = value(stmt.value)
+                        # Named lists can change through aliases. Accept only inline argv lists.
+                        names[target.id] = None if isinstance(stmt.value, ast.List) else value(stmt.value)
                         functions.pop(target.id, None)
     yield from walk(tree.body, {}, {}, set())
 
 
 def shell_lines(text):
     """Join continuations and omit comments, here documents and literal false branches."""
+    import shlex
     end = None
+    continued = ""
     skip = False
     for line in text.replace("\\\n", "").splitlines():
         if end:
             if line.strip() == end:
                 end = None
             continue
+        if continued:
+            line = continued + "\n" + line
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         doc = re.search(r"""(?<!<)<<-?\s*['"]?(\w+)""", line)
         if doc:
             end = doc[1]
+        try:
+            shlex.split(line, comments=True)
+        except ValueError:
+            continued = line
+            continue
+        if continued:
+            continued = ""
+            continue
         if re.match(r"\s*(?:if|while) false(?:\s*;|\s*$)", line):
             skip = True
         if skip:
@@ -335,6 +348,10 @@ def shell_words(line):
     import shlex
     # A common runner captures GUI output with name="$(ENV=... bash ...)".
     line = re.sub(r'(^|;\s*(?:do )?)\s*\w+="\$\((.*?)\)"(?=\s|;|$)', r'\1\2', line)
+    # shlex otherwise makes quoted separators and literal dollars indistinguishable
+    # from operators and expansions. Decline ambiguous commands.
+    if re.search(r"""(["'])[;&|]+\1|\\[;&$]|(?:^|[ =])'[^']*\$[^']*'""", line):
+        return
     lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
     try:
@@ -403,6 +420,30 @@ def shell_commands(path, text, root=ROOT):
         else:
             lines.append(line)
 
+    # Require each adapter to bind its first argument to the driver's input slot.
+    # Check the prefix in order so a reassignment or early return also breaks the contract.
+    helper = [line.strip() for line in functions.get("run", []) if line.strip() and not line.lstrip().startswith("#")]
+    bound = False
+    if path == "tests/gui/app-flows.sh" and len(helper) >= 4:
+        bound = (helper[:3] == [
+            'local name="$1" work="$2" env="$3"; shift 3',
+            'local t0 r code n script="tests/gui/$name.txt"; t0=$(date +%s)',
+            'if [ -f "$work.run/$name.txt" ]; then script="$work.run/$name.txt"; '
+            'elif [ -f "$work/$name.txt" ]; then script="$work/$name.txt"; fi']
+            and re.fullmatch(r'r="\$\((?:GUI_DRIVE_\w+="[^"]*" +)+bash scripts/gui-drive\.sh '
+                             r'"\$script" "\$@"\)"; code=\$\?', helper[3]))
+    elif path == "scripts/gui-regress.sh" and len(helper) >= 2:
+        bound = (helper[0] == "local res code"
+                 and re.fullmatch(r'res="\$\((?:GUI_DRIVE_\w+="[^"]*" +)+bash scripts/gui-drive\.sh '
+                                  r'"tests/gui/\$1" "tests/fixtures/\$2"\)"; code=\$\?', helper[1]))
+    elif path == "tests/gui/golden.sh" and len(helper) >= 3:
+        bound = (helper[:2] == [
+            'local name="$1" script="$root/tests/gui/$1" log="$2" base="$3"; shift 3',
+            '[ "$bg" = watch ] && script="$(bash "$root/scripts/watch.sh" pace "$script")"']
+            and re.fullmatch(r'\(cd "\$base" && env (?:IDEIL_\w+=[^ ]+ +)+IDEIL_GUI_SCRIPT="\$script" +'
+                             r'IDEIL_GUI_SHOT_DIR="\$out" +IDEIL_GUI_SCALE=2 +\$\{GOLDEN_ENV:-\} +'
+                             r'"\$root/\.lake/build/bin/ideil-gui" "\$@" >"\$log" 2>&1\) &', helper[2]))
+
     def scan(lines, env, active):
         """Follow a function at the call site with its positional parameters."""
         choices = {}
@@ -464,8 +505,7 @@ def shell_commands(path, text, root=ROOT):
         elif cmd == "run" and cmd in functions and len(argv) >= 2 and path in (
                 "tests/gui/app-flows.sh", "scripts/gui-regress.sh", "tests/gui/golden.sh"):
             suffix = ".txt" if path == "tests/gui/app-flows.sh" else ""
-            helper = "\n".join(functions[cmd])
-            if ("bash scripts/gui-drive.sh " in helper or 'IDEIL_GUI_SCRIPT="$script"' in helper):
+            if bound:
                 yield "tests/gui/" + argv[1] + suffix
         elif cmd in functions and cmd not in active:
             local = dict(env)
@@ -572,6 +612,11 @@ def selftest_runners():
         spaced = script.removesuffix(".sh") + " with spaces.sh"
         put(spaced, "exit 1\n")
         probes = [
+            ("quoted separator", 'echo ";" bash tests/gui/orphan.sh', "", False),
+            ("quoted expansion", "p=tests/gui/orphan.sh\nbash '$p'", "", False),
+            ("multiline output", 'echo "demo\nbash tests/gui/orphan.sh\n"', "", False),
+            ("changed arguments", "", 'args=["bash","tests/gui/orphan.sh"]\n'
+                                      'args.append("--selftest")\nsubprocess.run(args)', False),
             ("shell assignment", "old_test=tests/gui/orphan.sh", "", False),
             ("Python message", "", 'print("tests/gui/orphan.sh")', False),
             ("Python comment", "", '# subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
@@ -616,6 +661,19 @@ def selftest_runners():
         put("tests/gui/smoke-flows.list", "other\n")
         if "tests/gui/flow_word.txt" in runner_closure(d):
             bad.append("unregistered arm")
+    # Mutate the real launchers in memory. No runner or fixture is executed.
+    for path, original, replacement, step in [
+            ("tests/gui/app-flows.sh", 'bash scripts/gui-drive.sh "$script"', 'echo "$script"', "chrome_targets"),
+            ("tests/gui/app-flows.sh", 'name="$1" work="$2"', 'name="$2" work="$2"', "chrome_targets"),
+            ("scripts/gui-regress.sh", 'bash scripts/gui-drive.sh "tests/gui/$1"',
+             "bash scripts/gui-drive.sh tests/gui/dialog_shot.txt", "glyphs_cjk"),
+            ("tests/gui/golden.sh", 'IDEIL_GUI_SCRIPT="$script"', 'IDEIL_GUI_SCRIPT="$log"', "golden_empty_mouse"),
+            ("tests/gui/golden.sh", '"$root/.lake/build/bin/ideil-gui"', 'echo', "golden_empty_mouse")]:
+        source = read(os.path.join(ROOT, path))
+        target = "tests/gui/" + step + ".txt"
+        if (target not in shell_commands(path, source)
+                or target in shell_commands(path, source.replace(original, replacement))):
+            bad.append(f"{path}: check the binding of {step} to its driver")
     return bad
 
 

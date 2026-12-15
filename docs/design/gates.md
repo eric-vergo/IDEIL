@@ -167,16 +167,21 @@ modules. It follows local script invocations under `scripts/` and `tests/` witho
 - Shell commands can invoke scripts directly or through Bash, sh or Python. The checker follows
   simple assignments, calls to local functions, literal Bash command strings, QA stages, gate
   steps and acceptance jobs. A path in a message, a file check or an unused assignment gives
-  no credit. Calls for help, classification, capability checks and self-tests are excluded.
+  no credit. The scanner declines multiline quoted commands, literal variable references and
+  quoted shell separators. Calls for help, classification, capability checks and self-tests
+  are excluded.
 - Python registration requires a call through the imported `subprocess` module to `run`, `call`,
   `Popen`, `check_call` or `check_output`. The argument list must resolve to strings. The checker
   follows simple module statements and direct local function calls with positional arguments.
+  Use an inline argument list. Named mutable lists can change before a call.
 - A step script needs its input position in a GUI driver or a recognized `run` helper. The
   checker reads the smoke and app lists and the regression runner's main list. The app runner
   also exposes explicit selections for `docs`, `trust-fsmonitor`, `codesite`, `bundle-books`,
   `bundle-proved` and `bundle-codesite`. These selections need their own fixtures or built
   artifacts. The scanner recognizes the smoke loops and the app runner's hot exit and trust
   script choices. It checks the registered name even when the runner prepares a work copy.
+  The three `run` helpers must bind the script parameter to the expected driver input in
+  order. A change to their launch syntax requires a review of the matching rule.
 
 The real-QA cell can mark a hand test with `manual: docs/hand-tests/<file>.md`. That file must
 exist and name the script. The self-test uses temporary runner sources and inert test files.
