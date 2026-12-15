@@ -309,10 +309,17 @@ class VerdictGroundTest(unittest.TestCase):
         for i in range(7):
             app.wait_until(lambda x: marks(x, [names[i]])[0] in ("✓✓", "⊗2"),
                            "tab %d to be checked" % i, timeout=180)
+            if names[i] == "Bad.lean":
+                # The error count can arrive before the re-check. Hiding the tab then
+                # leaves it unconfirmed until its next visit.
+                toggle = "<F1>View: Toggle Status Bar Visibility<Enter>"
+                app.send_keys(toggle)
+                app.wait_for("check: skipped: the file uses sorry", timeout=60)
+                app.send_keys(toggle)
+                app.wait_for(r"Bad\.lean ⊗2")
             now = app.engine_workers()
             workers.append([p for p in now if p not in sum(workers, [])])
             app.send_keys(NEXT_TAB)
-            time.sleep(0.4)
         want = self.marks_with_shown(0)
         app.wait_until(lambda x: marks(x, names) == want, "every tab to show its mark", timeout=60)
         return app, names, workers

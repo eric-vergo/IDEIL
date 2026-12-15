@@ -274,6 +274,40 @@ class VerdictCurrencyTest(unittest.TestCase):
                                 "the theorem shows a tick under settings not read in full")
             time.sleep(0.05)
 
+    def test_hidden_error_while_the_recheck_is_in_flight(self):
+        """Leave the error tab before its verdict and after it. A hidden pending result loses
+        confirmation. On return a new check can judge the independent declaration."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        bad = self.write("Bad.lean", "theorem bad : True := trivial\n"
+                         "theorem bad : 1 = 1 := rfl\ntheorem good : True := trivial\n")
+        other = self.write("Other.md", "Notes\n")
+        tc, ctl = self.held_checker()
+        hooked = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                              ".lake", "build", "bin", "ideil-engine-hooks")
+        if not os.access(hooked, os.X_OK):
+            self.fail("no ideil-engine-hooks (lake build ideil-engine-hooks)")
+        open(os.path.join(ctl, "hold"), "w").close()
+        app = self.open([bad, other], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked,
+                                          "IDEIL_STATUS_BAR": "off"})
+        self.held(ctl, 60)
+        app.wait_for(r"Bad\.lean ⊗1")
+        self.assertNotIn("✓✓", app.text())
+        app.send_keys(NEXT_TAB)
+        app.wait_for("Notes")
+        app.wait_for(r"Bad\.lean \?")
+        self.release(ctl)
+        app.send_keys(NEXT_TAB)
+        self.held(ctl, 60)
+        app.wait_for(r"Bad\.lean ⊗1")
+        self.assertNotIn("✓✓", app.text())
+        os.remove(os.path.join(ctl, "hold"))
+        self.release(ctl)
+        app.wait_for(r"✓✓\s*3\s+theorem good", timeout=60)
+        self.assertEqual(tab_mark(app, "Bad.lean"), "⊗1")
+        app.send_keys(NEXT_TAB)
+        app.wait_for("Notes")
+        self.assertEqual(tab_mark(app, "Bad.lean"), "⊗1")
+
     def test_no_tick_while_the_recheck_of_a_new_run_is_in_flight(self):
         """An import rebuilt outside the editor, the file still true, the re-check's answer held: the
         engine starts again, finishes, and its re-check runs. While it runs neither the tab nor the
