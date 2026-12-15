@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State
 import Ideil.Term.Input
@@ -209,7 +209,9 @@ def State.closeDialogFor (name : String) : Dialog :=
 /-- The dialog of a save that found the file changed on disk: `[Overwrite] [Revert] [Cancel]`, with
 Cancel selected. Ctrl-S overwrites. -/
 def State.overwriteDialog (name : String) : Dialog :=
-  { title := "File Changed on Disk", body := #[s!"{name} changed on disk since it was opened."],
+  { title := "File Changed on Disk",
+    body := #[s!"{name} changed on disk since it was opened.",
+      "Revert drops local edits and reloads the file."],
     buttons := #[("Overwrite", .overwrite), ("Revert", .revert), ("Cancel", .cancel)], sel := 2,
     keys := #[(.ctrl 's', 0)] }
 
@@ -1205,8 +1207,8 @@ def markSaved (s : State) (doc : Document) : State :=
 /-- The message when a save finds the file changed on disk (with the keys as the shell writes them).
 -/
 def changedOnDiskMessage (s : State := {}) : String :=
-  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it; \
-    {s.keyOf .quit}, then reopen, reloads"
+  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it. \
+    Revert drops local edits."
 
 end State
 

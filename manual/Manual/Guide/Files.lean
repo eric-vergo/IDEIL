@@ -513,7 +513,10 @@ modification time, size and place on the disk. These cases are possible:
   It is also a file that another program made where there was none. Examples are a tab opened on a
   path with no file, and a file that was deleted and made again. {menu}[Overwrite] replaces exactly
   the file that the question was about. If a file changed once more in the meantime, the save asks
-  about it again. {cmd}[File: Save All] skips such a file and names it.
+  about it again. {menu}[Cancel] keeps both versions. To keep a copy of your edits, cancel,
+  copy the text to a new tab and save it with a different name. {menu}[Revert] discards your
+  local edits and reads the file from disk. Recovery can bring your edits back if you quit
+  with the conflict unresolved. {cmd}[File: Save All] skips such a file and names it.
 * IDEiL never writes to a path that has a folder, a broken symbolic link or a file that IDEiL
   cannot write (read-only). The save says why.
 
