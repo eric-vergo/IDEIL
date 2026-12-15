@@ -133,6 +133,12 @@ engine; the supervised engine's worker runs the embedded engine).
   elaboration finds is shown, and the tab's own conditions (no errors, no warnings) are of the fresh run. An
   edit makes the incremental run's diagnostics the ones shown again; an open, a restart or a refresh forgets
   them.
+- **The re-check answers with the declaration table it judged.** The verdict and the complete table
+  arrive together. The bridge takes both at the same operation epoch. No later incremental reply
+  can replace the table under that verdict. Matching by name or line number would let a command
+  that reads later text introduce another constant of that name, even one of another type. Taking
+  the entire fresh table keeps the ranges and nested declarations with their own constants. It
+  also leaves a valid declaration its tick when another command has an error.
 - **A later save supersedes the re-check in progress**: the bridge starts the new one in its place
   (`RecheckStep.supersede`), the engine cancels the earlier elaboration (`supersede`, a ticket), and the
   earlier `verify` answers an error that says so (`supersededReason`), never an acceptance. An update of
@@ -440,7 +446,12 @@ being written; it is not the generated site's headline (`site-kernel-replay.md`)
   suffix of generated instance names) with an equal **printed** type (`typeText`, compared verbatim); no
   solution declaration may use `sorry`; none may use an axiom beyond `propext`, `Classical.choice` and
   `Quot.sound` (`Comparator.stdAxioms`). Solution-only declarations are listed as helpers and checked for
-  `sorry` and extra axioms. The answers are cached per path and text version.
+  `sorry` and extra axioms. Both answers must come from this audit. A tab identity, text generation, final
+  newline and end-of-line sequence identify each input from request to comparison. A hash of the
+  buffer lines alone misses a change of final newline or a reload of the same lines. An edit, a
+  reload or a different worker can invalidate an outstanding answer. The error count comes from
+  the same elaboration as the declarations. Before returning that answer the bridge asks the
+  engine about its imports and checks its run number and the settings of its project.
 - **The verdict**: "✓ Printed statements match: N declarations, 0 sorry, axioms of T: …" or "✗ Solution
   differs: …", one row per declaration in the Audit tab (Enter jumps to the solution's line). The word is
   "printed" because two different terms can print alike.

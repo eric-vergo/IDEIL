@@ -180,6 +180,10 @@ passes. The JSON is the derived instance, so renaming a constructor or parameter
 format. Semantic tokens travel flattened as `WireTokens` (`[line, col, len, kindIdx]*`, about five
 times smaller than objects).
 
+A re-check response carries the verdict and the complete declaration table from the same elaboration
+(`Engine.Checked`). A saved-text audit response carries the declarations and the error count from
+the audit elaboration. The editor builds the saved text inside the task that sends the request.
+
 Each push carries `seq`, the number of mutations the worker had applied when it read the state. The
 worker reads `seq`, then the state, then `seq` again, and pushes nothing that round if a mutation
 slipped in between; the parent drops pushes older than its own last mutation. Without this a stale

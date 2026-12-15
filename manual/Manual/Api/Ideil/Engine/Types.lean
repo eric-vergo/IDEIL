@@ -90,6 +90,8 @@ tag := "api-Ideil.Engine.Types-types"
 
 {apiDecl Ideil.Engine.DeclStatuses}
 
+{apiDecl Ideil.Engine.Checked}
+
 {apiDecl Ideil.Engine.AuditDecl}
 
 {apiDecl Ideil.Engine.GoalPart}

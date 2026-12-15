@@ -200,7 +200,9 @@ usual movement works.
   file from quick open.
 
   The Comparator audit opens a challenge and a solution, and asks the engine for the declarations
-  of each file. It then checks these items ({name}`Ideil.UI.Comparator.compare`):
+  of each file. Each answer includes the error count from the same elaboration. Both answers
+  must be for this audit. The tab, text generation, final newline and line endings must still
+  agree with the request. The audit checks these items ({name}`Ideil.UI.Comparator.compare`):
 
   * Each challenge declaration is in the solution, under the same name and with the same type.
   * No solution declaration uses `sorry`.

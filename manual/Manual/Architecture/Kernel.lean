@@ -152,7 +152,10 @@ the header, so the import is shared and each command is elaborated again. If the
 already such an elaboration of that text, the engine examines that run. The own run of the engine
 continues to give the goals, the diagnostics and the marks of the gutter. When the fresh
 elaboration is complete, its diagnostics are the diagnostics of the engine while the engine holds
-that text. A later save, or a version of a different text, supersedes a re-check in progress: its
+that text. The verdict comes with the complete list of declarations of the fresh elaboration.
+The bridge uses the ranges and constants of that list for the marks in the gutter. A command
+can read text later in the file and introduce a different constant of the same name.
+A later save, or a version of a different text, supersedes a re-check in progress: its
 verdict is then an error, with the reason {name}`Ideil.Engine.Embedded.supersededReason`, never
 an acceptance. The bridge starts an owed re-check only for a tab without unsaved changes, when the
 engine can be asked ({name}`Ideil.UI.EngineBridge.recheckStep`). Until the re-check answers, the

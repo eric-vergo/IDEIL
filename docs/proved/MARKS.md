@@ -608,7 +608,10 @@ the real engines' production of "finished"; the end-to-end tests above do, for t
 by `Ideil/UI/RunMouse.lean` `declStatusText`. The declaration's state comes from the engine
 (`Ideil/Engine/Embedded/Status.lean` `classify`), its re-check verdict from the bridge's merge of the re-check
 **of the current operation epoch only** (`Ideil/UI/EngineBridge/Kernel.lean` `kernelFacts`,
-`mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`).
+`mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`). The verdict carries the complete declaration
+table from the fresh elaboration that supplied the export. These ranges, statuses and constants replace
+the incremental ones together. An incremental answer for the same text cannot substitute another
+declaration with the same name. Absent or incomplete statuses cannot give an acceptance.
 
 **The tab and the gutter agree about an acceptance, in this sense:** a tick beside a declaration is shown
 only while the document's rule of the judged part holds (the rule of the tick, or the acceptance of what the
@@ -835,6 +838,7 @@ the audit of a fresh elaboration of the text handed, a refresh, a superseded re-
 an import), `tests/pty/test_verdict_ground.py` `test_saved_file_verdict_rests_on_a_fresh_elaboration`,
 `test_fresh_check_of_a_file_that_imports_a_library`, `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`,
 `test_file_reloaded_through_a_hard_link_while_hidden`,
+`test_checked_declaration_belongs_to_the_saved_run`, `test_repeat_audit_after_final_newline_change`,
 `test_audit_judges_the_saved_files_afresh`, `test_embedded_engine_switch_after_a_restart`,
 `test_embedded_engine_switch_after_a_save` and `test_edit_feedback_during_the_recheck` (the real engine and
 Lake), the hidden GUI flow `saved-verdict`, and the plants `recheck-while-dirty`, `verify-current-run`,
