@@ -17,8 +17,10 @@ The conventions are those of xterm with the default `modifyCursorKeys`. The modi
 get an `ESC` prefix. The encoder ignores `Mods.cmd`, because the GUI handles Cmd chords before the
 terminal sees them.
 
-Pasted text is not IDEiL's text: it reaches the program with no `ESC` and no C1 control in it
-(`pasteText`), so it cannot end a bracketed paste or send an escape sequence.
+Pasted text is not IDEiL's text: it reaches the program with no `ESC` and no C1 control in it,
+and under bracketed paste with no other C0 control but a tab and the line ends and no DEL
+(`pasteChar?`, `pasteText`), so it cannot end a bracketed paste, send an escape sequence or make
+the line discipline send a signal.
 -/
 
 namespace Ideil.Term
@@ -61,20 +63,30 @@ private def tildeKey (n : Nat) (m : Mods) : ByteArray :=
   let p := modParam m
   if p > 1 then bytes s!"{csi}{n};{p}~" else bytes s!"{csi}{n}~"
 
-/-- True if `c` is a control that pasted text never brings to the program on the pty: `ESC`
-(U+001B), which begins every escape sequence (the end marker `CSI 201~` of a bracketed paste among
-them), or a C1 control (U+0080 to U+009F), which a terminal can read as an escape sequence of its
-own (U+009B is `CSI`). -/
-def pasteBlocked (c : Char) : Bool :=
-  c.toNat == 0x1b || (0x80 ≤ c.toNat && c.toNat ≤ 0x9f)
+/-- What a paste sends for the character `c` of the pasted text, under bracketed paste when
+`bracketed` (`none`: nothing). In both modes a C1 control (U+0080 to U+009F), which a terminal can
+read as an escape sequence of its own (U+009B is `CSI`), is removed, and `ESC` (U+001B), which
+begins every escape sequence (the end marker `CSI 201~` of a bracketed paste among them), becomes
+its control picture `␛` (`Ideil.Core.Invisible.controlShown`). Under bracketed paste each other C0
+control but a tab, a line feed and a carriage return also becomes its picture (U+2400 plus its
+code), and DEL becomes `␡`: the pty's line discipline turns Ctrl-C, Ctrl-\ and Ctrl-Z into signals
+and drops its input, which would end the paste early, and a pasted text is text there (xterm's rule
+when `allowPasteControls` is off). Without bracketed paste a paste is typing, and those controls
+stay. Every other character, every character that is not a control among them, stays as it is. -/
+def pasteChar? (bracketed : Bool) (c : Char) : Option Char :=
+  if 0x80 ≤ c.toNat && c.toNat ≤ 0x9f then none
+  else if c.toNat == 0x1b then some (Ideil.Core.Invisible.controlShown c)
+  else if bracketed && ((c.toNat < 0x20 && c != '\t' && c != '\n' && c != '\r') || c.toNat == 0x7f)
+  then some (Ideil.Core.Invisible.controlShown c)
+  else some c
 
-/-- Pasted text as the program on the pty gets it: each `ESC` becomes its control picture `␛`
-(U+241B, `Ideil.Core.Invisible.controlShown`), and each C1 control is removed. Every other
-character stays as it is. So the result holds no `pasteBlocked` character, whatever `text` is. -/
-def pasteText (text : String) : String :=
+/-- Pasted text as the program on the pty gets it, under bracketed paste when `bracketed`: each
+character as `pasteChar?` gives it, in order. -/
+def pasteText (text : String) (bracketed : Bool := false) : String :=
   text.foldl (init := "") fun acc c =>
-    if c.toNat == 0x1b then acc.push (Ideil.Core.Invisible.controlShown c)
-    else if pasteBlocked c then acc else acc.push c
+    match pasteChar? bracketed c with
+    | some d => acc.push d
+    | none => acc
 
 /-- `text` with each `\r\n` and each `\n` as `\r`, which is what Enter sends: a `\n` right after a
 `\r` is dropped, and any other `\n` becomes `\r`. No other character changes, and none is added
@@ -85,14 +97,15 @@ def pasteLineEnds (text : String) : String :=
     else (acc.push c, c == '\r')).1
 
 /-- Text pasted into the terminal, made safe first (`pasteText`) in both modes: no `ESC` and no C1
-control of the text reaches the program on the pty. Under bracketed paste, the text is put between
-`CSI 200~` and `CSI 201~`. Since the text holds no `ESC`, the final `CSI 201~` is the only end
-marker in the bytes: the paste cannot end early, and no part of it is read as typed keys. If there
-is no bracketed paste, each `\r\n` and each `\n` becomes `\r` (`pasteLineEnds`). -/
+control of the text reaches the program on the pty. Under bracketed paste, the text
+(`pasteText text true`) is put between `CSI 200~` and `CSI 201~`. Since the text holds no `ESC`,
+the final `CSI 201~` is the only end marker in the bytes, and since it holds no C0 control but a
+tab and the line ends, no byte of it is a signal of the line discipline: the paste cannot end
+early, and no part of it is read as typed keys. If there is no bracketed paste, each `\r\n` and
+each `\n` of `pasteText text` becomes `\r` (`pasteLineEnds`). -/
 def paste (text : String) (modes : TermModes) : ByteArray :=
-  let text := pasteText text
-  if modes.bracketedPaste then bytes s!"{csi}200~{text}{csi}201~"
-  else bytes (pasteLineEnds text)
+  if modes.bracketedPaste then bytes s!"{csi}200~{pasteText text true}{csi}201~"
+  else bytes (pasteLineEnds (pasteText text))
 
 /-- The bytes for key `k` with modifiers `m`. The result is empty when the key has no encoding. -/
 def key (k : Key) (m : Mods) (modes : TermModes := {}) : ByteArray :=
