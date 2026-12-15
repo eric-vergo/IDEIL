@@ -1,0 +1,36 @@
+# A paste into Homebrew's bash 5 with bracketed paste off (`enable-bracketed-paste off`), where a
+# pasted control character is a key: Ctrl-O (operate-and-get-next) runs the line without a line
+# break.
+# IDEiL asks first, naming the control characters, for a text of one line and for one whose second
+# line is blank, and sends nothing until Paste; the preview shows the control as its picture.
+# At 80x24 the panel is rows 14 (header) .. 21 (body: 15..21, 7 rows).
+env IDEIL_SHELL=/opt/homebrew/bin/bash
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+write $TMP/inputrc set enable-bracketed-paste off\n
+env INPUTRC=$TMP/inputrc
+write $TMP/.bashrc PS1='$ '\n
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 14 \[Terminal\]
+expect_row 15 \$
+paste touch ~/after-ctrl-o\x0f
+sleep 1500
+assert_no_file $TMP/after-ctrl-o
+expect Are you sure you want to paste text with control characters
+expect touch ~/after-ctrl-o␏
+key Esc
+expect_not Are you sure you want to paste
+sleep 1000
+assert_no_file $TMP/after-ctrl-o
+paste touch ~/after-blank-line\x0f\n
+sleep 1500
+assert_no_file $TMP/after-blank-line
+expect Are you sure you want to paste 2 lines of text with control characters
+key Esc
+expect_not Are you sure you want to paste
+paste printf ok > ~/after-paste\x0f
+expect Are you sure you want to paste text with control characters
+key Enter
+assert_file $TMP/after-paste ok

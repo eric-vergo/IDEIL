@@ -23,13 +23,18 @@ Run from the stub suite. A paste into the terminal panel's shell, the way a user
    bracketed paste and for a blank second line; `never` never asks. The file's `true` and `on`
    read as `auto`, `false` and `off` as `never` (VS Code's old values), and an unknown value as
    `auto`. A carriage return alone also starts a line, since without bracketed paste it is
-   Enter.
+   Enter. Without bracketed paste, a text that holds a control character other than a tab (a C0
+   control or DEL; Ctrl-O runs the line in zsh and bash) also asks, on one line too and with a
+   blank second line, with `auto` and `always`; under bracketed paste, where it goes as its
+   picture, it goes at once; `never` sends it at once.
 2. **The question** (`question`): VS Code's message with the count of lines, `Preview:` with the
    first three lines, each cut at 30 characters with `…`, and `…` when more follow; the buttons
    Paste, Paste as one line and Cancel, Paste selected; a check box *Do not ask me again* under
    the text. Paste sends the text, and leaves the setting as it was when the box is not ticked;
    Paste as one line sends it without its line breaks; Cancel and Esc send nothing. A control
-   character of the text shows in the preview as its picture.
+   character of the text shows in the preview as its picture. For a text with a control
+   character, the question names that reason on a line of its own, and a text of one line offers
+   Paste and Cancel only; Paste sends the control as typed.
 3. **Do not ask me again** (`dontAsk`): the box, ticked by keys (Tab to it, Space) or by a click
    (on its cell, or in the GUI's pixel chrome on its drawn box), shows `[x]`; with it ticked,
    Paste and Paste as one line set the setting to `never`, which the config file then holds and
@@ -65,6 +70,17 @@ private def pasteInto (s : State) (text : String) : State × Array String × Arr
 /-- VS Code's question for `n` lines. -/
 private def askText (n : Nat) : String :=
   s!"Are you sure you want to paste {n} lines of text into the terminal?"
+
+/-- The question for a text of `n` lines that holds a control character. -/
+private def ctrlAskText (n : Nat) : String :=
+  if n == 1 then "Are you sure you want to paste text with control characters into the terminal?"
+  else s!"Are you sure you want to paste {n} lines of text with control characters into the \
+    terminal?"
+
+/-- The line under the question for a text that holds a control character. -/
+private def ctrlNote : String :=
+  "Without bracketed paste, the shell reads each control character as a key, which can run a \
+    command."
 
 /-- The setting as the config file would hold it. -/
 private def savedSetting (s : State) : Option String :=
@@ -112,6 +128,23 @@ def rule (check : Check) : IO Unit := do
     (ss.size == 1) != atOnce
   check "rule: true and on read as auto, false and off as never, an unknown value as auto"
     bad.isEmpty s!"{bad}"
+  -- a control character without bracketed paste: Ctrl-O runs the line in zsh and bash
+  let ctrls := ["touch x\x0f", "touch x\x0f\n", "a\x7fb", "a\x1bb", "a\x03b"]
+  let asked := ctrls.map fun t => let (_, ss, qq) := pasteInto plain t; (ss, qq[0]?)
+  check "rule: without bracketed paste a control character but a tab asks first, also on one line \
+      and with a blank second line, and sends nothing"
+    (asked == [(#[], some (ctrlAskText 1)), (#[], some (ctrlAskText 2)),
+      (#[], some (ctrlAskText 1)), (#[], some (ctrlAskText 1)), (#[], some (ctrlAskText 1))])
+    s!"{asked}"
+  let (_, tabS, tabQ) := pasteInto plain "a\tb"
+  let (_, bctl, bctlQ) := pasteInto br "touch x\x0f"
+  let (_, actl, actlQ) := pasteInto always "touch x\x0f"
+  let (_, nctl, nctlQ) := pasteInto never "touch x\x0f"
+  check "rule: a tab goes at once; under bracketed paste a control goes at once as its picture, \
+      with always too; never sends at once"
+    (tabS == #["a\tb"] && tabQ.isEmpty && bctl == #["\x1b[200~touch x␏\x1b[201~"] &&
+      bctlQ.isEmpty && actl == #["\x1b[200~touch x␏\x1b[201~"] && actlQ.isEmpty &&
+      nctl == #["touch x\x0f"] && nctlQ.isEmpty) s!"{tabS} {bctl} {actl} {nctl}"
 
 /-- The checks of item 2 of the module docstring. -/
 def question (check : Check) : IO Unit := do
@@ -123,6 +156,18 @@ def question (check : Check) : IO Unit := do
     (body == #[askText 3, "Preview:", "echo one", "touch x", ""] &&
       labels == #["Paste", "Paste as one line", "Cancel"] && (q.dialog?.map (·.sel)) == some 0)
     s!"{body} {labels}"
+  let (cq, _, cb) := pasteInto plain "touch x\x0f"
+  let cl := (cq.dialog?.map fun d => d.buttons.map (·.1)).getD #[]
+  let (mq, _, mb) := pasteInto plain "echo one\x0f\ntouch x"
+  let ml := (mq.dialog?.map fun d => d.buttons.map (·.1)).getD #[]
+  check "question: a control character is the reason the question names; the preview shows it as \
+      its picture; one line offers Paste and Cancel, more lines also Paste as one line"
+    (cb == #[ctrlAskText 1, ctrlNote, "Preview:", "touch x␏"] && cl == #["Paste", "Cancel"] &&
+      mb == #[ctrlAskText 2, ctrlNote, "Preview:", "echo one␏", "touch x"] &&
+      ml == #["Paste", "Paste as one line", "Cancel"]) s!"{cb} {cl} {mb} {ml}"
+  let (_, cs) := update cq (.key .enter)
+  check "question: Paste sends a control character as typed" (sent cs == #["touch x\x0f"])
+    s!"{sent cs}"
   let long := "0123456789012345678901234567890123456789\nb\nc\nd\ne"
   let (_, _, lb) := pasteInto plain long
   check "question: three lines in the preview, each cut at 30 characters, and … when more follow"

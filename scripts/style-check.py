@@ -1043,6 +1043,13 @@ def selftest():
         "def q := \"IO.println\"\n"
     got = {v.rule for v in check_text("EngineMain.lean", helpers)}
     expect(not got, f"raw-print on the helpers, the export, a docstring or a string: rules {sorted(got)}")
+    gaps = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n" \
+        "def a (s : String) : IO Unit := IO.println s  -- printed as jsonEscapeHigh would\n" \
+        "open IO in\ndef b (s : String) : IO Unit := println s\n" \
+        "def c (s : String) : IO Unit := do\n  (← IO.getStdout).write s.toUTF8\n"
+    got = len([v for v in check_text("EngineMain.lean", gaps) if v.rule == "raw-print"])
+    expect(got == 3, f"raw-print: {got} of a comment naming the escape, a bare println after "
+                     f"`open IO` and a handle's write caught, expected 3")
     named = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.FS.removeDirAll`. -/\ndef x := 1\n"
     got = {v.rule for v in check_text("Named.lean", named)}
     expect(not got, f"removal named in a docstring: rules {sorted(got)}")

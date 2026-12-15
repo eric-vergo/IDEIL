@@ -399,13 +399,14 @@ else
   fail=$((fail+1)); echo "FAIL printed controls: a failure line on standard error names a file with its picture (exit $rc)"
   LC_ALL=C od -c "$o.err" | head -5 | sed 's/^/    /'
 fi
-# --export prints NDJSON to standard output: a string that holds DEL and C1 controls (CSI, NEL) is
-# written with JSON's \u escapes, so the terminal gets none of those bytes and a JSON reader the same text
-printf '%s\n' 'def printedExport : String := "a\x7fb\u009b2Jc\u0085d"' >"$out/printed-export.lean"
+# --export prints NDJSON to standard output: a string that holds DEL and C1 controls (the first and the
+# last, CSI, NEL) is written with JSON's \u escapes, so the terminal gets none of those bytes and a JSON
+# reader the same text
+printf '%s\n' 'def printedExport : String := "a\x7fb\u009b2Jc\u0085d\u0080e\u009ff"' >"$out/printed-export.lean"
 o="$out/printed-export.ndjson"
 "$bin" --export "$out/printed-export.lean" >"$o" 2>"$o.err"; rc=$?
 hexes=" $(LC_ALL=C od -An -v -tx1 "$o" | tr -s ' \n' '  ') "
-if [ $rc -eq 0 ] && grep -qF 'a\u007fb\u009b2Jc\u0085d' "$o" \
+if [ $rc -eq 0 ] && grep -qF 'a\u007fb\u009b2Jc\u0085d\u0080e\u009ff' "$o" \
     && ! printf '%s' "$hexes" | grep -Eq ' 7f | c2 [89][0-9a-f] '; then
   pass=$((pass+1))
 else
