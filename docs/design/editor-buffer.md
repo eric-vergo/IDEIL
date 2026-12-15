@@ -205,10 +205,13 @@ start and nothing is added; otherwise its own change goes in front, so the step 
 splits and joins (any edit that changes the line count), selection replacements, word deletions and
 abbreviation replacements are `other`. A cursor movement closes the group.
 
-**Budgets.** `limit` (1,000 steps) and `lineBudget` (2,000,000 lines held by the steps of `past`
-together, `UndoStep.lines`); `keepWithin` keeps the longest prefix of the newest steps within both,
-and always the newest one. Because a step holds only the lines its edit replaced, the history keeps
-its 1,000 steps on any file under ordinary editing.
+**Budgets.** The two stacks together hold at most `max limit 1` steps (1,000 by default).
+Each stack has its own `lineBudget` (2,000,000 lines, measured by `UndoStep.lines`). On a push
+or a group extension, `keepWithin` keeps the longest prefix within both limits. If even the first
+step exceeds the line budget, the stack keeps that step alone. Discarding it would break immediate
+undo or redo. Splitting it would undo only part of a single edit. Undo and redo trim the receiving
+stack because an inverse change can hold many more lines than the original. Trimming never changes
+a buffer or its saved text.
 
 **Undo and redo** rebuild the line array from the step's changes (`UndoStep.restore`), which costs what
 an edit that changes the line count costs; the buffer's line array is not shared with the history, so
@@ -357,7 +360,7 @@ Proved (in `proofs/`):
 - `proofs/IdeilProofs/Core/Undo.lean`: `IdeilProofs.Core.Undo.undo_record` (undo after `record` gives
   back the buffer before the edit, given a `LineDiff` that describes the edit), `undo_recordGrouped`
   (undo after a grouped edit gives back the group's start), `redo_undo`, `undo_redo`, `redo_record`,
-  `undo_eq_none_iff`, the budget lemmas `keepWithin_prefix` and `keepWithin_length_le`, and
+  `undo_eq_none_iff`, the budget lemmas `keepWithin_prefix`, `keepWithin_lines` and `keepWithin_length_le`, and
   `bounded_record`, `bounded_recordGrouped`, `bounded_undo`, `bounded_redo` (the number of steps in
   `past` and `future` together stays within `limit`; the line budget is not part of `Bounded`);
   `apply_inverse` and `apply_back` for `LineChange`.

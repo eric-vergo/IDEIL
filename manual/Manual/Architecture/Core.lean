@@ -204,10 +204,13 @@ The history does not share the line array of the buffer. Undo and redo build the
 the change, at the cost of an edit that changes the line count. Two limits keep the history
 bounded:
 
-* at most `limit` steps (1000 by default)
-* at most `lineBudget` lines held in all of the steps (two million).
+* The two stacks together keep at most `max limit 1` steps (1000 by default).
+* Each stack has a separate `lineBudget` (two million lines by default).
 
-The history always keeps the newest step. A file of 500,001 lines keeps 1000 steps of typing.
+After an edit, Undo or Redo, the stack that receives a step keeps the newest complete steps
+that fit. If the newest step alone exceeds the line budget, the stack keeps only that step.
+This rule also applies when an edit extends a group. Thus you can undo a large deletion or
+redo a large paste. A file of 500,001 lines keeps 1000 steps of typing.
 
 The lines of a buffer are one array. An edit of an array that an earlier state still holds copies
 the array. Thus an edit costs time that is linear in the number of lines. In a file of 500,001
@@ -222,7 +225,7 @@ The theorems say these facts:
   one (`IdeilProofs.Core.LineDiff.of_valid`).
 * Redo and undo cancel.
 * The undo of a grouped edit goes back to the start of the group.
-* The history stays in its limit.
+* The total number of steps stays in its limit. The trim keeps the line budget or one step.
 
 Each step also records the position of the cursor *after* the edit that it precedes. Undo restores
 the text before the edit. Redo then puts the cursor after the edit that it does again, not at the

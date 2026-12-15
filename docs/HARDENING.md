@@ -96,8 +96,9 @@ terminal; formulas past LeAnTeX's limits.
 | a child that does not answer | timeouts: git 5 s (`Ideil/Project/Git.lean`), Lake's lookups 30 s (`Ideil/Project/Setup.lean`), the second checker 30 s (`Ideil/Kernel/Verify.lean`) | — |
 | a build | it runs in a process group that ends with the editor however the editor ends (S-19 of `SECURITY.md`) | `tests/pty/test_child_fds.py` |
 
-Other bounds that keep a long session in shape: the undo history keeps at most 2,000,000 lines
-(`Ideil/Core/Undo.lean` `lineBudget`), the terminal's scrollback 2000 rows at every moment, the image store 64 MiB.
+Undo and redo each have a budget of 2,000,000 lines (`Ideil/Core/Undo.lean` `lineBudget`).
+If the newest step exceeds the budget, its stack keeps that step alone. This permits a complete
+undo or redo of a large edit. The terminal keeps 2000 scrollback rows and the image store 64 MiB.
 
 ## 5. Known limits
 

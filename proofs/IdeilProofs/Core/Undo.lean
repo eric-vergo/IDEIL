@@ -1,7 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic),
-  GPT-6.3 Astra (OpenAI)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Undo
 import IdeilProofs.Core.LineDiff
@@ -42,6 +41,7 @@ editor records.
 * `IdeilProofs.Core.Undo.keepWithin_prefix`: the trim keeps the newest steps, in their order.
 * `IdeilProofs.Core.Undo.keepWithin_length_le`: the history after the trim has at most
   `max limit 1` steps.
+* `IdeilProofs.Core.Undo.keepWithin_lines`: the lines fit the budget or only one step remains.
 * `IdeilProofs.Core.Undo.bounded_record`, `bounded_recordGrouped`, `bounded_undo`,
   `bounded_redo`: the steps to undo and the steps to redo are at most `max limit 1` together.
 -/
@@ -191,8 +191,11 @@ theorem keepWithin_length_le (l b : Nat) (xs : List UndoStep) :
   | nil => simp [keepWithin]
   | cons x rest =>
     simp only [keepWithin, List.length_cons]
-    have := keepWithin_go_length_le (l - 1) (b - min b x.lines) rest
-    omega
+    split
+    · have := keepWithin_go_length_le (l - 1) (b - x.lines) rest
+      omega
+    · simp
+      omega
 
 /-- The trimming loop keeps a prefix of what it is given. -/
 private theorem go_prefix (n b : Nat) (xs : List UndoStep) : keepWithin.go n b xs <+: xs := by
@@ -214,13 +217,38 @@ theorem keepWithin_prefix (l b : Nat) (xs : List UndoStep) : keepWithin l b xs <
   | nil => exact List.nil_prefix
   | cons x rest =>
     simp only [keepWithin]
-    exact List.prefix_cons_inj x |>.mpr (go_prefix _ _ rest)
+    apply (List.prefix_cons_inj x).mpr
+    split
+    · exact go_prefix _ _ rest
+    · exact List.nil_prefix
+
+/-- The additional steps fit the remaining budget. -/
+private theorem go_lines (n b : Nat) (xs : List UndoStep) :
+    ((keepWithin.go n b xs).map UndoStep.lines).sum ≤ b := by
+  induction n generalizing b xs with
+  | zero => simp [keepWithin.go]
+  | succ n ih =>
+    cases xs with
+    | nil => simp [keepWithin.go]
+    | cons y ys =>
+      simp only [keepWithin.go]
+      split
+      · simp only [List.map_cons, List.sum_cons]
+        have := ih (b - y.lines) ys
+        omega
+      · simp
 
 /-- The retained steps fit the line budget, or only the newest step remains. -/
 theorem keepWithin_lines (l b : Nat) (x : UndoStep) (xs : List UndoStep) :
     ((keepWithin l b (x :: xs)).map UndoStep.lines).sum ≤ b ∨
       keepWithin l b (x :: xs) = [x] := by
-  sorry
+  simp only [keepWithin]
+  split
+  · left
+    simp only [List.map_cons, List.sum_cons]
+    have := go_lines (l - 1) (b - x.lines) xs
+    omega
+  · exact Or.inr rfl
 
 /-! ## Undo and redo -/
 
@@ -256,7 +284,7 @@ theorem undo_recordGrouped (u u₀ : Undo) (before cur b₀ : Buffer) (d : Ideil
   · rename_i st rest hp
     simp only [Option.some.injEq, Prod.mk.injEq] at hu
     obtain ⟨-, rfl⟩ := hu
-    simp only [Undo.recordGrouped, hc, ↓reduceIte, hp, Undo.undo]
+    simp only [Undo.recordGrouped, hc, ↓reduceIte, hp, keepWithin, Undo.undo]
     apply exists_some
     obtain ⟨h1, h2, h3, h4⟩ := h
     simp only [UndoStep.restore, Buffer.mk.injEq, and_true]
@@ -286,7 +314,7 @@ theorem redo_undo (u u' : Undo) (cur b : Buffer) (h : u.undo cur = some (u', b))
   · rename_i st rest heq
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    simp only [Undo.redo]
+    simp only [keepWithin, Undo.redo]
     have := restore_reverse st cur (cur.setCursor st.after).cursor
       (cur.setCursor st.after).goalCol st.after
     have hb : (st.reverse cur (cur.setCursor st.after).cursor (cur.setCursor st.after).goalCol
@@ -305,7 +333,7 @@ theorem undo_redo (u u' : Undo) (cur b : Buffer) (h : u.redo cur = some (u', b))
   · rename_i st rest heq
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    simp only [Undo.undo]
+    simp only [keepWithin, Undo.undo]
     apply exists_some
     have := restore_reverse st cur cur.cursor cur.goalCol (st.restore cur).cur
     simp only [UndoStep.restore, UndoStep.reverse] at this ⊢
@@ -347,7 +375,9 @@ theorem bounded_recordGrouped (u : Undo) (h : Bounded u) (before : Buffer)
   · split
     · rename_i hp
       simp only [Bounded, hp] at h ⊢
-      simp only [List.length_cons, List.length_nil] at h ⊢
+      simp only [List.length_nil, Nat.add_zero]
+      apply Nat.le_trans (keepWithin_prefix _ _ _).length_le
+      simp only [List.length_cons] at h ⊢
       omega
     · exact bounded_record u before d after
   · exact bounded_record u before d after
@@ -363,6 +393,10 @@ theorem bounded_undo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     simp only [Option.some.injEq, Prod.mk.injEq] at hu
     obtain ⟨rfl, rfl⟩ := hu
     simp only [Bounded, hp, List.length_cons] at h ⊢
+    have le (xs : List UndoStep) : (keepWithin u.limit u.lineBudget xs).length ≤ xs.length :=
+      (keepWithin_prefix _ _ _).length_le
+    apply Nat.le_trans (Nat.add_le_add (Nat.le_refl _) (le _))
+    simp only [List.length_cons]
     omega
 
 /-- If the history is in its limit, then a redo keeps it in its limit. The redo moves one step from
@@ -376,6 +410,10 @@ theorem bounded_redo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     simp only [Option.some.injEq, Prod.mk.injEq] at hu
     obtain ⟨rfl, rfl⟩ := hu
     simp only [Bounded, hf, List.length_cons] at h ⊢
+    have le (xs : List UndoStep) : (keepWithin u.limit u.lineBudget xs).length ≤ xs.length :=
+      (keepWithin_prefix _ _ _).length_le
+    apply Nat.le_trans (Nat.add_le_add (le _) (Nat.le_refl _))
+    simp only [List.length_cons]
     omega
 
 -- The statements are not vacuous: the default history is bounded; the diff the editor passes
