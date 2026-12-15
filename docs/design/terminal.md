@@ -165,11 +165,10 @@ not ask), and `PasteWarning.dialog` its question, words, preview (three lines, 3
 `…`), buttons (Paste selected, Paste as one line, Cancel) and check box (*Do not ask me again*,
 which sets `never` when the answer is a paste). The text waits in the terminal's state
 (`TerminalState.pastePending?`), not in the dialog, so the dialog stays small whatever the size of
-the paste. Weighed and taken differently from VS Code:
+the paste. IDEiL's own choices within that rule:
 
-- a carriage return alone starts a line, as `\r\n` and `\n` do: without bracketed paste it is
-  Enter, and VS Code, which breaks lines at `\r?\n` only, sends `a\rb` without asking. Paste as one
-  line removes it too;
+- a carriage return alone starts a line, as `\r\n` and `\n` do, since without bracketed paste it
+  is Enter; Paste as one line removes it too;
 - the preview shows each line as `Screen.safeText` does, a control character as its picture, so a
   hidden control of the clipboard shows before the paste;
 - the shared dialog gained the check box (`Dialog.check?`) rather than a fourth button, as VS Code

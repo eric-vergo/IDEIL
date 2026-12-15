@@ -29,9 +29,9 @@ without its line breaks, `oneLine`) and Cancel, and its check box *Do not ask me
 setting to `never` when the answer is a paste (`State.dialogRun`).
 
 The lines of the text are those that the shell would see: IDEiL breaks them at `\r\n`, `\n` and
-also at a carriage return alone, which is Enter too without bracketed paste (VS Code breaks them at
-`\r\n` and `\n` only). The preview shows each line as a safe text (`Screen.safeText`), so a
-control character of the clipboard shows as its picture.
+also at a carriage return alone, which is Enter too without bracketed paste. The preview shows
+each line as a safe text (`Screen.safeText`), so a control character of the clipboard shows as its
+picture.
 -/
 
 namespace Ideil.UI
