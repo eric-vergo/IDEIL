@@ -7,16 +7,8 @@ resize 140 40
 wait 8000
 expect titleinset = 0
 expect infoview = false
-key F9
-expect infoview = true
-key F9
-expect infoview = false
 key s-S-Enter
 expect infoview = true
-key F10
-expect panel ~ problems
-key F10
-expect panel = hidden
 key s-S-m
 expect panel ~ problems
 wait 1500

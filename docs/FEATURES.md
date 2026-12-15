@@ -408,17 +408,17 @@ and the command row says whether the behaviour is tested.
 | `F8` | `nextDiag` | `Unit: keymap: every binding is found again by its key`; `Unit: diagnostics: F8 visits the diagnostics in order` | none | `34_diag_next_prev` | none | none |
 | `Ctrl-E` | `nextDiag` | `Unit: keymap: every binding is found again by its key`; `Unit: diagnostics: Ctrl-E acts as F8` | none | `34_diag_next_prev`; `test_project.py::test_build_streams_and_jumps` | none | none |
 | `Shift-F8` | `prevDiag` | `Unit: keymap: every binding is found again by its key`; `Unit: diagnostics: Shift-F8 visits them in reverse order` | none | `34_diag_next_prev` | none | none |
-| `F10` | `problems` | `Unit: keymap: every binding is found again by its key`; `Unit: problems: a second F10 hides the panel` | none | `33_problems_panel`; `73_chrome_tui` | `chrome` | none |
+| `F10` | `problems` | `Unit: keymap: every binding is found again by its key`; `Unit: problems: a second F10 hides the panel` | none | `33_problems_panel`; `73_chrome_tui` | n.a. (unbound in the macOS GUI) | none |
 | `Shift-F10` | `contextMenu` | `Unit: keymap: every binding is found again by its key`; `Unit: context menu: Shift-F10 is bound to the menu command` | none | `51_context_menu`; `terminal_app_shift_f10` | none | none |
-| `Ctrl-Shift-M` | `problems` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | none | none |
+| `Ctrl-Shift-M` | `problems` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | `chrome` | none |
 | `F7` | `build` | `Unit: keymap: every binding is found again by its key`; `Unit: build: F7 requests a build` | none | `test_project.py::test_build_streams_and_jumps` | none | none |
 | `Ctrl-Shift-B` | `build` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | none | none |
 | `Ctrl-B` | `toggleSidebar` | `Unit: keymap: every binding is found again by its key`; `Unit: hidden at 80 columns` | none | `37_sidebar_tree`; `38_sidebar_80x24_hidden`; `94_tui_menus` | `ctrl_b_one_tab`; `qa_smoke` | none |
 | `F6` | `focusNext` | `Unit: keymap: every binding is found again by its key`; `Unit: F6 focus, Down, Enter opens` | `SplitEditor: F6 visits both groups: G2 → infoview → G1 → G2` | `10_focus_cycle`; `35_infoview_sections` | none | none |
 | `Shift-F6` | `focusPrev` | `Unit: keymap: every binding is found again by its key` | `FeatureGaps: focus: Shift-F6 undoes F6` | `config_panes` | none | none |
-| `F9` | `toggleInfoview` | `Unit: keymap: every binding is found again by its key`; `Unit: auto-show does not come back` | none | `05_goals_pane`; `35_infoview_sections` | `chrome`; `infoview_click` | none |
+| `F9` | `toggleInfoview` | `Unit: keymap: every binding is found again by its key`; `Unit: auto-show does not come back` | none | `05_goals_pane`; `35_infoview_sections` | n.a. (unbound in the macOS GUI) | none |
 | `Ctrl-J` | `togglePanel` | none | `TabStripRegressions: Cmd-J shows the panel on its tab, again hides it` | none | none | none |
-| `Ctrl-Shift-Enter` | `toggleInfoview` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | none | none |
+| `Ctrl-Shift-Enter` | `toggleInfoview` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | `chrome`; `infoview_click` | none |
 | `F12` | `gotoDefinition` | `Unit: keymap: every binding is found again by its key`; `Unit: F12 asks for the definition` | none | `40_goto_definition`; `45_nav_external` | none | none |
 | `Ctrl-]` | `gotoDefinition` | `Unit: keymap: every binding is found again by its key` | none | `40_goto_definition` | none | none |
 | `Alt-Left` | `back` | `Unit: keymap: every binding is found again by its key`; `Unit: back` | none | `40_goto_definition`; `44_outline` | none | none |

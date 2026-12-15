@@ -6,11 +6,8 @@ wait 2000
 resize 100 30
 wait 500
 expect infoview = false
-key F9
-expect infoview = true
-key F9
-expect infoview = false
 key s-S-Enter
+expect infoview = true
 key Down
 key End
 expect 30000 goals ~ ⊢ q
