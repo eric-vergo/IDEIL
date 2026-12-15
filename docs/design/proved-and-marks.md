@@ -213,9 +213,12 @@ toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroo
 `Embedded.inToolchainLib`, so `lib/lean-x` is not it), both as the search path spells it and as its real
 path (links and `..` resolved; the library's real path is resolved once per list, a file's only when its
 spelling is under the library, so a project's files cost no system call; a path whose real path cannot be
-found is not the toolchain's; measured: the real paths of all 2591 `.olean` files of Lean 4.36's library
-take about 42 ms in all, 16 µs each, against 2 ms for the spelling test alone, run in the interpreter at a
-load of 15 on 24 cores; this is paid once per import, on the engine's thread), never by its module's name: a project may name its own
+found is not the toolchain's; the cost is one system call per file of the library and depends on the
+machine's load: the real paths of all 2591 `.olean` files of Lean 4.36's library took about 42 ms in all,
+16 µs each, run in the interpreter at a load of 15 on 24 cores, and about 54 µs each in another measurement
+at a load of 12 to 14, against 2 ms for the spelling test alone; this is paid once per import, on the
+engine's thread; resolving the real path once per folder of the library instead of once per file is not
+done), never by its module's name: a project may name its own
 modules under `Lean.` or `Std.`, and `LeanSearchClient` is an ordinary package Mathlib depends on, built
 under `.lake/packages`. Weighed and not taken: keeping a list of toolchain roots as a shortcut before the
 path test (it skipped exactly those project modules, and a change of them kept the double tick; the path test
