@@ -67,39 +67,27 @@ and `closed`). The terminal reads them (`Project.Viewer`). The viewer exits when
 The jump of a `lean:` link goes out only after a press in the page (`focus`), as in a web tab
 (`Ideil.UI.WebGate`). It carries the page shown, and the page to which a navigation goes after it
 (`jump\t1\t<link>\t<page>\t<next>`). The terminal decides if a link of those pages can act
-(`Ideil.UI.WebSource`). -/
+(`Ideil.UI.WebSource`). A navigation of the page's own to an address that a web tab refuses
+(`Ideil.UI.WebScheme.navOk`) loads the page again, at its report, its commit or its end, as in a
+web tab. `Ideil.UI.RunWebTab.viewerStep` decides each event. -/
 def viewerMain (url : String) : IO UInt32 := do
   Native.rlWvPump 0  -- NSApp, a regular app
   Native.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
     "Window\tClose Window\t1w\tperformClose:", "Window\tMinimize\t1m\tperformMiniaturize:"]
   Native.rlWvDetach 1 "Blueprint" url
   let out ← IO.getStdout
-  let mut gate : Ideil.UI.WebGate := {}
-  -- the page shown (`done`) and the page a navigation is going to (`nav`, until `done`)
-  let mut page := url
-  let mut navTo := ""
+  let mut st : Ideil.UI.RunWebTab.ViewerState := { page := url }
   repeat
     Native.rlWvPump 50
     let mut closed := false
     for l in ← Native.rlWvPoll do
-      let (k, arg) := match l.splitOn "\t" with
-        | k :: _ :: rest => (k, "\t".intercalate rest)
-        | ws => (ws.headD "", "")
-      let now ← IO.monoMsNow
-      if k == "focus" then gate := gate.press now
-      if k == "done" then page := arg; navTo := ""
-      if k == "nav" && Ideil.UI.WebTab.pageOf arg != Ideil.UI.WebTab.pageOf page then navTo := arg
-      let mut line? : Option String := if k == "closed" then some l else none
-      if k == "jump" then
-        if Ideil.UI.WebGate.pageLink arg then
-          let (v, g) := gate.admit .jump now
-          gate := g
-          if v == .allow then line? := some s!"jump\t1\t{arg}\t{page}\t{navTo}"
-        else line? := some l
+      let (st', line?, reload?, ends) := Ideil.UI.RunWebTab.viewerStep st l (← IO.monoMsNow)
+      st := st'
       if let some line := line? then
         out.putStrLn line
         out.flush
-      if k == "closed" then closed := true
+      if let some p := reload? then Native.rlWvLoad 1 p
+      if ends then closed := true
     if closed then break
   return 0
 
@@ -173,7 +161,8 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   let code ← try
       IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
     catch e =>
-      IO.eprintln s!"ideil-gui: stopped by an internal error: {e}"
+      IO.eprintln s!"ideil-gui: stopped by an internal error: \
+        {Ideil.Term.Screen.safeLines (toString e)}"
       pure 1
   -- after an orderly quit on a signal, the shell's conventional status 128 + signal
   let sig ← Ideil.Rt.Signal.pending

@@ -624,6 +624,7 @@ behaviour	With the status bar hidden a Lean tab never shows all good for what th
 behaviour	Mathematics in Lean is pinned to one commit	library
 behaviour	A project's own TeX macros in the formulas	math-macros
 setting	fileIcons	file-icons
+setting	enableMultiLinePasteWarning	config-file
 behaviour	Drawn file icons	file-icons
 behaviour	Every display that says something was checked says what was checked and no more	marks
 behaviour	Informal text beside a Lean statement is shown with its source	marks-informal
@@ -688,3 +689,7 @@ behaviour	The site server answers a file from its metadata	arch-project-serve
 behaviour	Stopping a site server (Stop Trusting, a replaced site, the quit)	arch-project-serve
 behaviour	The terminal panel keeps at most 2000 rows of scrollback	terminal-panel
 behaviour	A tab without unsaved changes holds the text Lean reads from its file	line-endings
+behaviour	A paste into the terminal panel reaches the shell as text	terminal-panel
+behaviour	A paste of more than one line into the terminal panel	terminal-panel
+behaviour	A page's own navigation to an address a tab may not show	web-tabs
+behaviour	The lines IDEiL prints to its standard output and error	arch-term-ansi

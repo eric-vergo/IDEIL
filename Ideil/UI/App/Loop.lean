@@ -82,9 +82,11 @@ def EngineUpdate.tag (u : EngineUpdate) : String :=
 
 /-- An exception when the loop handles `what`. One line on stderr and the status line tell about it,
 and the loop continues with `sh`. One bad message must never stop the app, and it must not be
-hidden. -/
+hidden. The error's text can name a file of the project, and the user's terminal reads stderr, so
+it is printed as `Ideil.Term.Screen.safeLines` shows it. -/
 def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
-  IO.eprintln s!"ideil: internal error while handling {what} (the editor goes on): {e}"
+  IO.eprintln s!"ideil: internal error while handling {what} (the editor goes on): \
+    {Ideil.Term.Screen.safeLines (toString e)}"
   let line := (toString e |>.splitOn "\n").headD ""
   return { sh with
     st := { sh.st with message := s!"Internal error ({what}): {line}" }, needFrame := true }

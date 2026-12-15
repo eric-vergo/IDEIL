@@ -11,6 +11,7 @@ import Ideil.Project.ConfigDir
 import Ideil.Project.CacheDir
 import Ideil.Rt.TestHooks
 import Ideil.UI.BackupText
+import Ideil.Term.Screen
 
 /-!
 # Where crash-recovery copies live
@@ -343,7 +344,8 @@ def idStepLocked (f dir : System.FilePath) : IO Unit := do
   try
     writeId f (← randomHostId) (exclusive := st == .missing)
     if st == .damaged then
-      IO.eprintln s!"ideil: {f} held no computer id; a new one is written there"
+      IO.eprintln s!"ideil: {Ideil.Term.Screen.safeText f.toString} held no computer id; a new one \
+        is written there"
   catch _ => pure ()
 
 /-- The id kept in the file `f` (`goodHostId`), or, when it holds none, a new random one
@@ -421,12 +423,12 @@ def hostIdFrom (uuid : String) : IO String := do
   match kept with
   | .ok t =>
     IO.eprintln s!"ideil: this computer's hardware id cannot be read; its recovery folders carry \
-      the id kept in {(← idFile).getD ""}"
+      the id kept in {Ideil.Term.Screen.safeText ((← idFile).getD "").toString}"
     return t
   | .error why =>
     IO.eprintln s!"ideil: this computer's hardware id cannot be read and no id can be kept \
-      ({why}); this process's recovery folders carry an id of their own, which other processes \
-      treat as another computer's"
+      ({Ideil.Term.Screen.safeText why}); this process's recovery folders carry an id of their \
+      own, which other processes treat as another computer's"
     randomHostId
 
 /-- The value of the test build's `hostId` hook that stands for a hardware UUID that cannot be
@@ -905,7 +907,8 @@ initialize oddLogged : IO.Ref (Array String) ← IO.mkRef #[]
 name an IDEiL never writes, such as `inst-1_2-3-abcd` or `old`) and that hold a copy (an
 `isCopyName` that is a regular file). A start offers their copies as it offers the copies directly
 in `d`, so a folder that holds copies is never passed over. Each such name, with or without copies,
-is named once in the log (standard error). A link is not followed. -/
+is named once in the log (standard error), each control character of the name as its picture
+(`Ideil.Term.Screen.safeText`). A link is not followed. -/
 def oddFolders (d : System.FilePath) (names : Array String) : IO (Array System.FilePath) := do
   let mut out := #[]
   for n in names do
@@ -915,7 +918,7 @@ def oddFolders (d : System.FilePath) (names : Array String) : IO (Array System.F
     unless (← oddLogged.get).contains n do
       oddLogged.modify (·.push n)
       IO.eprintln s!"ideil: the recovery folder holds a folder whose name is no IDEiL instance's: \
-        {n} (its copies are offered as copies of no instance)"
+        {Ideil.Term.Screen.safeText n} (its copies are offered as copies of no instance)"
     let inner ← try Ideil.Rt.IO.listDir (d / n) catch _ => continue
     let holds ← inner.anyM fun m => do
       unless isCopyName m do return false
@@ -1245,7 +1248,7 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
         | .error why =>
           if foreign then
             IO.eprintln s!"ideil: another computer's recovery copy cannot be read and is left \
-              where it is: {markName d p}: {why}"
+              where it is: {Ideil.Term.Screen.safeText s!"{markName d p}: {why}"}"
             continue
           if let some o ← ours? p then setAside o
           refused := refused.push s!"{markName d p}: {why}"

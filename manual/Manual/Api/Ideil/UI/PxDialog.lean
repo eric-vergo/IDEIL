@@ -40,6 +40,10 @@ tag := "api-Ideil.UI.PxDialog-defs"
 
 {apiDecl Ideil.UI.PxDialog.font}
 
+{apiDecl Ideil.UI.PxDialog.checkBox}
+
+{apiDecl Ideil.UI.PxDialog.checkRowH}
+
 {apiDecl Ideil.UI.PxDialog.shadowOps}
 
 {apiDecl Ideil.UI.PxDialog.lineH}

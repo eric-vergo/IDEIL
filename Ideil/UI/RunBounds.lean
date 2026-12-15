@@ -56,6 +56,10 @@ def uiConfig (s : State) : UIConfig :=
     -- smooth scrolling: written once toggled away from what the file said (default off)
     smoothScrolling := if s.smoothScroll == s.configSaved.smoothScrolling.getD false
       then s.configSaved.smoothScrolling else some s.smoothScroll
+    -- the paste warning: written once changed from what the file said (default auto)
+    enableMultiLinePasteWarning :=
+      if s.pasteWarning == s.configSaved.enableMultiLinePasteWarning.getD .auto
+      then s.configSaved.enableMultiLinePasteWarning else some s.pasteWarning
     -- the status bar: written once toggled away from what the launch began with (the file's
     -- value, else the default)
     statusBarVisible := if s.prefs.statusBar == s.statusBarStart
@@ -107,6 +111,7 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
              bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true },
              mathPreview := raw.mathPreview.getD mathPreviewDefault,
              smoothScroll := raw.smoothScrolling.getD false,
+             pasteWarning := raw.enableMultiLinePasteWarning.getD .auto,
              themeFollow := s.followOfConfig raw }
 
 /-- True if the status bar shows at start-up. This is the `statusBarVisible` of the settings file,
@@ -151,10 +156,11 @@ def withChrome (s : State) (env : Option String) : State :=
 
 /-- The settings of `c` that a user switches, without the pane sizes, which follow the window. These
 are the side bar, the infoview, the automatic rebuild of the blueprint and the math preview. Also
-smooth scroll, the macOS appearance rule and the status bar. -/
+smooth scroll, the macOS appearance rule, the status bar and the paste warning's `never`. -/
 def switched (c : UIConfig) : List (Option Bool) :=
   [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling,
-    c.autoDetectColorScheme, c.statusBarVisible]
+    c.autoDetectColorScheme, c.statusBarVisible,
+    c.enableMultiLinePasteWarning.map (· == .never)]
 
 /-- The milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000

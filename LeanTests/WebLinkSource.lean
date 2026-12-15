@@ -28,10 +28,15 @@ Run from `LeanTests/Gui.lean`'s `main`, through the reducer.
    (the manual, a blueprint) and are refused, with the reason, from an internet page or a file; a
    page whose navigation to another page is under way counts as both pages.
 4. **Addresses** (`addresses`): Open in Browser and a page's link outside open only http, https and
-   mailto; a page's navigation to another scheme is refused and the tab shows its page again; a
+   mailto; a page's navigation to another scheme is refused and the tab shows its page again, also
+   when only the commit or the end of its load is reported, and its title is not taken; a
    redirect of IDEiL's own load of an internet page is followed in the tab; a page of a served site
    cannot leave it without a press; the terminal viewer's links carry their pages and its `Lean`
    button shows no token.
+5. **The terminal editor's viewer window** (`viewer`, `RunWebTab.viewerStep`): it refuses what a
+   web tab refuses, at a navigation's report, its commit or its load's end, by loading its page
+   again, and that address never becomes its page; a page a tab may show is followed; a jump goes
+   out only after a press and names the page shown; the close of its window ends it.
 -/
 
 namespace LeanTests.WebLinkSource
@@ -288,6 +293,38 @@ def addresses (check : Check) : IO Unit := do
     ev "fail" "vnc://127.0.0.1:1\tunsupported URL"]
   check "… and its failure does not become the tab's address"
     ((r.webTab? 1).any fun w => w.url == "https://example.org/a" && !w.failed) ""
+  -- the same navigation whose report was dropped (a full event queue): only its load's end comes
+  for u in ["data:text/html,<b>x</b>", "file:///tmp/a.html", "blob:https://example.org/1"] do
+    let (r, _) := evs s [ev "done" u]
+    let w := (r.webTab? 1).get!
+    check s!"a refused address whose navigation was not reported ({u}): its load's end loads the \
+        tab's page again and does not become its address"
+      (w.url == "https://example.org/a" && w.loadSeq > (s.webTab? 1).get!.loadSeq &&
+        r.message.startsWith "The page tried to load a ") s!"{w.url} {r.message}"
+  -- the native side reports the commit of each main-frame load (its first content), checked as
+  -- its end is
+  for u in ["data:text/html,<b>x</b>", "file:///tmp/a.html", "blob:https://example.org/1"] do
+    let (r, _) := evs s [ev "commit" u]
+    let w := (r.webTab? 1).get!
+    check s!"a refused address whose navigation was not reported ({u}): its commit loads the \
+        tab's page again and does not become its address"
+      (w.url == "https://example.org/a" && w.loadSeq > (s.webTab? 1).get!.loadSeq &&
+        r.message.startsWith "The page tried to load a ") s!"{w.url} {r.message}"
+  let (r, _) := evs s [ev "commit" "https://example.org/b", ev "commit" "about:blank"]
+  check "the commit of a page the tab may show, or of an empty page, changes nothing"
+    ((r.webTab? 1).any fun w => w.url == "https://example.org/a" &&
+      w.loadSeq == (s.webTab? 1).get!.loadSeq) ""
+  -- a refused page's title comes after its load's end, while the tab loads its own page again
+  let t0 := (s.webTab? 1).get!.title
+  let (r, _) := evs s [ev "commit" "data:text/html,x", ev "done" "data:text/html,x",
+    ev "title" "Sign in to your bank"]
+  let (r2, _) := evs r [ev "done" "https://example.org/a", ev "title" "Own page"]
+  check "a refused page's title does not become the tab's; the title of its own page then does"
+    ((r.webTab? 1).any (·.title == t0) && (r2.webTab? 1).any (·.title == "Own page"))
+    s!"{(r.webTab? 1).map (·.title)} {(r2.webTab? 1).map (·.title)}"
+  let (r, _) := evs s [ev "done" "https://example.org/b"]
+  check "the load's end of a page the tab may show becomes the tab's address"
+    ((r.webTab? 1).any (·.url == "https://example.org/b")) ""
   let f := withTab "file:///tmp/a.html"
   let (r, _) := evs f [ev "nav" "file:///tmp/b.html", ev "done" "file:///tmp/b.html"]
   check "a local file the user opened may follow a link to another local file"
@@ -325,11 +362,45 @@ def addresses (check : Check) : IO Unit := do
     (((tr3.message ++ tr4.message).splitOn "0123456789abcdef").length == 1 &&
       tr4.message == RunWebJump.noDeclMsg) s!"{tr3.message} | {tr4.message}"
 
+/-- Part 5: the terminal editor's viewer window (`RunWebTab.viewerStep`). -/
+def viewer (check : Check) : IO Unit := do
+  let page := "http://127.0.0.1:8000/bp/Chapter-One/"
+  let st0 : RunWebTab.ViewerState := { page }
+  let step (st : RunWebTab.ViewerState) (k a : String) :=
+    RunWebTab.viewerStep st s!"{k}\t1\t{a}" 10_000
+  for u in ["data:text/html,<b>x</b>", "file:///tmp/a.html", "blob:http://127.0.0.1:8000/1",
+      "x-app:open"] do
+    for k in ["nav", "commit", "done"] do
+      let (st, line?, reload?, ends) := step st0 k u
+      check s!"viewer: a refused address ({u}) at its {k} loads the page again and does not \
+          become its page"
+        (reload? == some page && st.page == page && st.navTo.isEmpty && line?.isNone && !ends)
+        s!"{reload?} {st.page} {st.navTo}"
+  let other := "http://127.0.0.1:8000/bp/Chapter-Two/"
+  let (s1, _, r1, _) := step st0 "nav" other
+  let (s2, _, r2, _) := step s1 "commit" other
+  let (s3, _, r3, _) := step s2 "done" other
+  let (_, _, r4, _) := step s3 "commit" "about:blank"
+  check "viewer: a page a tab may show, or an empty page, is not refused; its load's end becomes \
+      the page"
+    (r1.isNone && r2.isNone && r3.isNone && r4.isNone && s1.navTo == other && s3.page == other &&
+      s3.navTo.isEmpty) s!"{s3.page}"
+  let (sj, _, _, _) := step st0 "nav" "x-app:open"
+  let (sj, _, _, _) := step sj "focus" "page"
+  let (_, lj, _, _) := step sj "jump" "lean:decl/Nat.add"
+  let (_, ln, _, _) := step st0 "jump" "lean:decl/Nat.add"
+  check "viewer: after a press, a jump names the page shown and no refused page; without one, \
+      nothing goes out"
+    (lj == some s!"jump\t1\tlean:decl/Nat.add\t{page}\t" && ln.isNone) s!"{lj}"
+  let (_, lc, _, ec) := step st0 "closed" ""
+  check "viewer: its window's close goes out and ends it" (lc == some "closed\t1\t" && ec) ""
+
 /-- Every check of this file. -/
 def run (check : Check) : IO Unit := do
   model check
   scratch check
   jumps check
   addresses check
+  viewer check
 
 end LeanTests.WebLinkSource

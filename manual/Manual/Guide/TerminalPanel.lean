@@ -37,6 +37,39 @@ When the terminal has the focus, the keys go to the shell. This includes {kbd}[E
 * the toggle key itself
 * the zoom keys.
 
+A paste goes to the shell as text. If the shell asked for bracketed paste, IDEiL puts the text
+between the two markers. IDEiL shows each `ESC` character of the text as `␛` and removes each C1
+control character (U+0080 to U+009F). This occurs with and without bracketed paste. In bracketed
+paste, IDEiL also shows each other control character as its picture, for example Ctrl-C as `␃`.
+Only a tab and the line breaks stay. Thus text that you copy, for example from a web page, cannot
+end the paste early, stop the shell or send a control sequence to the shell. If the shell did not
+ask for bracketed paste, the text goes to the shell as typed keys.
+
+Without bracketed paste, each line break of a paste is {kbd}[Enter], and the shell runs the line
+before it. Thus, as VS Code does, IDEiL asks before it pastes more than one line:
+"Are you sure you want to paste 3 lines of text into the terminal?". Below the question, IDEiL shows
+the first three lines of the text. IDEiL cuts each line after 30 characters, and it shows each
+control character as its picture. These are the answers:
+
+* {menu}[Paste] sends the text.
+* {menu}[Paste as one line] sends the text without its line breaks.
+* {menu}[Cancel] or {kbd}[Esc] sends nothing.
+
+If you tick {menu}[Do not ask me again] and paste, IDEiL does not ask again. The setting
+`enableMultiLinePasteWarning` (see {ref "config-file"}[The Settings File]) is then `never`.
+
+IDEiL does not ask in these cases:
+
+* The text has one line.
+* The shell asked for bracketed paste. The shell then gets the line breaks as text, and you can
+  examine the lines before you push {kbd}[Enter].
+* The text has two lines, and the second line is blank. This is a command that you copied with its
+  line break. IDEiL then sends the first line without the line break, so the command does not run
+  until you push {kbd}[Enter].
+
+IDEiL counts a carriage return alone as a line break too, because the shell reads it as
+{kbd}[Enter].
+
 The wheel scrolls back through the output. The terminal keeps the last 2000 rows of output above
 the screen. When there are more, it removes the oldest row for each new row. Thus a program that
 prints without end does not increase the memory of IDEiL. The terminal follows the size of the

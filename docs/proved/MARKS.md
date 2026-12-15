@@ -40,8 +40,9 @@ Words used below:
   Lake's record of its build (`M.trace`) beside them (item 3 of "What is not detected"). The native libraries of the project that the engine's process loaded
   (Lake's plugins and the `dynlibs`, which the engine is given with the project's setup) are inputs too:
   each keeps the stamp it had before its load (`Embedded/Plugins.lean` `loadedLibs`). A file is the
-  toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroot, by whole path components:
-  `inToolchainLib`), never by the name of its module: a project's own module named under `Lean.`, `Std.`,
+  toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroot, by whole path components,
+  both as the path is spelled and as its real path with its links and `..` components resolved: `inToolchainLib`;
+  a path whose real path cannot be found is not the toolchain's), never by the name of its module: a project's own module named under `Lean.`, `Std.`,
   `Lake.` or `LeanSearchClient.` is an input like any other (`listInputs`, `listLookedFor`). The external
   engine does not list its inputs (`untracked`) and counts as confirmed except right after a build IDEiL ran.
 - **every input watched**: the answer that confirmed the inputs covered all of them, and the scan of the

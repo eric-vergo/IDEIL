@@ -944,7 +944,10 @@ IDEiL)"). A pressed `mailto:` link, also one with a target, opens in your mail a
 ("Opening mailto:… in the browser"), and the tab shows its page again. A `mailto:` navigation of a
 page script without a press does nothing. If a page tries to load a different kind of address in
 the tab, IDEiL refuses it, and the tab shows its page again ("The page tried to load a data: address
-in the tab; only http and https pages load there").
+in the tab; only http and https pages load there"). IDEiL does this after the load starts: when the
+load starts, when the first content of the page arrives, or at the latest when the load ends. Thus
+the other page can show for a moment, and its scripts can run in that moment. The title of the
+other page does not become the title of the tab.
 
 The pages that IDEiL serves itself (this manual, the books, blueprint sites) run only their own
 scripts. These are the scripts in their files and the inline scripts of the head of a page. An

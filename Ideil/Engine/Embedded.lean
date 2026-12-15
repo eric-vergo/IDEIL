@@ -574,10 +574,40 @@ def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
 def nowNs : IO Nat :=
   return (← Std.Time.Timestamp.now).toNanosecondsSinceUnixEpoch.val.toNat
 
-/-- True if the file `p` is in the library of the toolchain, the folder `sysLib` or below it, by
-whole path components: `<sysroot>/lib/lean-x/F` is not in `<sysroot>/lib/lean`. -/
-def inToolchainLib (sysLib : String) (p : System.FilePath) : Bool :=
-  Ideil.Core.Path.within sysLib p.toString
+/-- The real path of `p` (its symbolic links and `..` components resolved), or `none` when it
+cannot be resolved (a file that is not there, a folder that cannot be read). -/
+private def realPath? (p : System.FilePath) : IO (Option System.FilePath) :=
+  try return some (← IO.FS.realPath p) catch _ => return none
+
+/-- The library of the toolchain as `inToolchainLib` compares a file with it: the folder as the
+search path spells it, and its real path (its symbolic links and `..` components resolved). -/
+structure ToolchainLib where
+  /-- The folder as the search path spells it (`<sysroot>/lib/lean`). -/
+  spelled : String
+  /-- Its real path, or `none` when it cannot be resolved. -/
+  real? : Option String
+
+/-- The library of the toolchain at `sysLib` (`<sysroot>/lib/lean`), with its real path resolved
+one time. -/
+def ToolchainLib.of (sysLib : String) : IO ToolchainLib := do
+  return { spelled := sysLib, real? := (← realPath? sysLib).map (·.toString) }
+
+/-- True if the file `p` is in the library of the toolchain `lib` or below it. Both tests must
+pass, each by whole path components (`<sysroot>/lib/lean-x/F` is not in `<sysroot>/lib/lean`):
+
+* `p` as it is spelled is under the folder as the search path spells it. Only such a path is
+  examined further, so the files of a project cost no system call here;
+* the real path of `p`, with its symbolic links and `..` components resolved, is under the real
+  path of the folder. So a spelling such as `<sysroot>/lib/lean/../../../x/M.olean`, or a link in
+  the folder to a folder outside it, does not make a file the toolchain's.
+
+The answer is `false` when a real path cannot be resolved (a file that is not there, a folder that
+cannot be read): such a file is listed and looked at again, never left out. -/
+def inToolchainLib (lib : ToolchainLib) (p : System.FilePath) : IO Bool := do
+  if !Ideil.Core.Path.within lib.spelled p.toString then return false
+  let some real := lib.real? | return false
+  let some rp ← realPath? p | return false
+  return Ideil.Core.Path.within real rp.toString
 
 /-- True if the build product `f` is of the part `InputsScope.packages` for the document whose
 path is spelled in each of the ways `docs` (as written, as its real path): `f` is under
@@ -646,12 +676,11 @@ is under that `.lake/packages` folder in neither spelling: a document of a packa
 `A/.lake/packages/dep`, a link to a folder outside it, keeps the build products of its own package
 in the part `own`. -/
 def packagesTest (doc : System.FilePath) : IO (System.FilePath → Bool) := do
-  let real ← try IO.FS.realPath doc catch _ => pure doc
-  return inPackagesOfAny #[doc, real]
+  return inPackagesOfAny #[doc, (← realPath? doc).getD doc]
 
 /-- What a header whose imports did not load looked for, outside the library of the toolchain
-(`sysLib`). A file is the toolchain's by the folder it is in (`inToolchainLib`), never by the name
-of its module: a project may name its own modules under `Lean` or `Std`.
+(`lib`). A file is the toolchain's by the folder it is in, spelled and real (`inToolchainLib`),
+never by the name of its module: a project may name its own modules under `Lean` or `Std`.
 
 * for each module that the header names, its `.olean` as the search path finds it now. It has its
   time and size when it exists, or else it is an absent file;
@@ -661,7 +690,7 @@ of its module: a project may name its own modules under `Lean` or `Std`.
 
 Each absent file counts as changed when it comes into existence. Thus, the next question about the
 inputs finds a build that finishes after the failed import. -/
-def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importAt : Nat) :
+def listLookedFor (d : DocState) (msgs : List String) (lib : ToolchainLib) (importAt : Nat) :
     IO InputsBase := do
   let sp ← Lean.searchPathRef.get
   let inPkgs ← packagesTest d.path
@@ -673,7 +702,7 @@ def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importA
   for m in named do
     match ← sp.findWithExt "olean" m with
     | some path =>
-      if inToolchainLib sysLib path then continue
+      if ← inToolchainLib lib path then continue
       match ← fileStamp path with
       | some (mtimeNs, size) =>
         if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
@@ -682,10 +711,10 @@ def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importA
       | none => files := files.push (absent (toString m) path)
     | none =>
       for e in sp do
-        if !inToolchainLib sysLib e then
+        if !(← inToolchainLib lib e) then
           files := files.push (absent (toString m) (Lean.modToFilePath e m "olean"))
   for (m, path) in missingObjects msgs do
-    if !inToolchainLib sysLib path && (← fileStamp path).isNone then
+    if !(← inToolchainLib lib path) && (← fileStamp path).isNone then
       files := files.push (absent m path)
   return { importAt, files, tainted? }
 
@@ -713,12 +742,12 @@ def libChangedWhy (p : System.FilePath) : String :=
 toolchain. For each module, these are the files that its import reads (`importParts`: the
 `.olean`, the private and server parts of a `module` file, the compiled code, `.ir` only when
 `.ir.sig` is there) as the search path finds them now, each with its modification time and size,
-or as absent. A file is the toolchain's
-by the folder that it is in (the `lib/lean` of the sysroot, `inToolchainLib`), never by the name
-of its module: a project may name its own modules under `Lean`, `Std` or the name of a package
-that it depends on. A file modified at or after `importAt` (the start of the import) taints the
-list, because it is possible that the import read either version. A header whose imports did not
-load lists what it looked for (`listLookedFor`).
+or as absent. A file is the toolchain's by the folder that it is in (the `lib/lean` of the
+sysroot, spelled and real: `inToolchainLib`), never by the name of its module: a project may name
+its own modules under `Lean`, `Std` or the name of a package that it depends on. A file modified
+at or after `importAt` (the start of the import) taints the list, because it is possible that the
+import read either version. A header whose imports did not load lists what it looked for
+(`listLookedFor`).
 
 A module of `arts` (Lake's artifact cache, `State.importArts`) was imported from the files that
 Lake names, so those are listed, each present (a file of the cache is named by its content, so it
@@ -737,11 +766,11 @@ of the cache, to the record of its build (`noTraceWhy`). -/
 def listInputs (d : DocState) (importAt : Nat) (arts : NameMap ImportArtifacts := {}) :
     IO InputsBase := do
   let some parsed := d.snap.result? | return { importAt, gap? := some headerNotReadWhy }
-  let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
+  let lib ← ToolchainLib.of ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
   let processed := parsed.processedSnap.get
   let some hps := processed.result? | do
     let msgs ← processed.diagnostics.msgLog.toList.mapM (·.data.toString)
-    listLookedFor d msgs sysLib importAt
+    listLookedFor d msgs lib importAt
   let mut files : Array InputFile := #[]
   let mut tainted? : Option String := none
   let mut gap? : Option String := none
@@ -768,7 +797,7 @@ def listInputs (d : DocState) (importAt : Nat) (arts : NameMap ImportArtifacts :
     let some path := path? | do
       if gap?.isNone then gap? := some (notFoundWhy m)
       continue
-    if inToolchainLib sysLib path then continue
+    if ← inToolchainLib lib path then continue
     -- (the `.olean` the import read records whether the module is a `module` file)
     let parts := importParts path ((header.moduleData[i]?.map (·.isModule)).getD true)
     let inPackages := inPkgs path

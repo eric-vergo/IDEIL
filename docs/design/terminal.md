@@ -115,8 +115,81 @@ decoded `Key` with its `Mods` back to the bytes an xterm sends, given the emulat
 prefix; with DECCKM, unmodified arrows, Home and End are sent as SS3. A character with Ctrl is its
 control byte when it has one (letters, Space, `[ \ ] ^ / _`); Alt-Esc is `ESC ESC`; Shift-Tab is
 `CSI Z`. `Mods.cmd` is ignored: the GUI handles Cmd chords before the terminal sees them.
-**Bracketed paste removes every `CSI 201~` from the pasted text**, so a paste cannot end itself and
-have the rest read as typed keys; an unbracketed paste turns `\r\n` and `\n` into `\r`.
+**A paste carries no `ESC` and no C1 control, and a bracketed paste no other control but a tab and
+the line ends.** `Encode.pasteChar?` decides each character (`Encode.pasteText`): in both modes an
+`ESC` becomes its control picture `␛` (U+241B) and a C1 control (U+0080–U+009F) is removed. Under
+bracketed paste each other C0 control but a tab, a line feed and a carriage return also becomes its
+picture (U+2400 plus its code: Ctrl-C `␃`, Ctrl-\ `␜`, Ctrl-Z `␚`) and DEL becomes `␡`, which is
+xterm's rule when `allowPasteControls` is off. The pty's line discipline reads every byte the shell
+is sent before the shell does: with `ISIG` on, which the line editors of zsh and bash keep while
+they read a line, Ctrl-C, Ctrl-\ and Ctrl-Z (`VINTR`, `VQUIT`, `VSUSP`) become signals and the
+discipline flushes its input, which can drop the start marker; the rest of the paste then arrives
+as typed keys and a line break runs it (the scenarios `terminal_paste_signals_zsh` and
+`terminal_paste_signals_bash` paste a command after each). The text then goes between `CSI 200~`
+and `CSI 201~`, so the final end marker is the only one in the bytes, and no byte of the paste is a
+signal: a paste cannot end itself and have the rest read as typed keys. An unbracketed paste turns
+`\r\n` and `\n` into `\r` and keeps the other C0 controls: without bracketed paste a paste is
+typing, as in other terminals, and the multi-line warning asks first (below). Weighed and not
+taken:
+
+- removing the end marker `CSI 201~` from the text: one pass of a removal joins `ESC[2`,
+  `ESC[201~`, `01~` into a new end marker, and a removal repeated to a fixed point still leaves every
+  other escape sequence, which a line editor reads as keys;
+- filtering only under bracketed paste: with it off the shell reads every byte of a paste as typed,
+  so an `ESC` of the text starts a key sequence (an Alt chord of the line editor, a cursor key);
+- removing `ESC` without a trace: `␛` shows that the copied text held a control character, and
+  keeps the text's other characters where they were. A C1 control has no picture in Unicode's
+  Control Pictures block, so it is removed;
+- under bracketed paste, keeping only the controls that a line discipline turns into signals
+  (Ctrl-C, Ctrl-\, Ctrl-Z) as pictures: the discipline's characters are the user's settings
+  (`stty`), and every other C0 control is no text a shell takes either, so xterm's rule, all of
+  them but a tab and the line ends, is the one that does not depend on them.
+
+Without bracketed paste the line ends become `\r` by one fold (`Encode.pasteLineEnds`, the same
+bytes as replacing `\r\n` and then `\n`), which adds no character but `\r`. The proofs package
+(`IdeilProofs.Term.Encode`) states, for any text and any modes the product passes, what each
+character becomes (`pasteText_toList`; a text without controls is sent as it is), that no character
+a paste carries from the text is an `ESC` or a C1 control, and that under bracketed paste none is
+another C0 control but a tab and the line ends or DEL. That the bytes of a bracketed paste then hold
+one end marker and no other control byte rests on UTF-8 encoding no other character with a byte
+below `0x80`, which the fuzz target tests.
+
+**A paste of more than one line without bracketed paste asks first.** Without bracketed paste a
+pasted line break is Enter, so a text copied with a command on its second line runs that command.
+IDEiL follows VS Code (`shouldPasteTerminalText` in `terminalClipboard.ts`, the setting
+`terminal.integrated.enableMultiLinePasteWarning`; IDEiL's config key is
+`enableMultiLinePasteWarning`): `Ideil.UI.PasteWarning.decide` is its rule (`auto`, the default,
+asks unless the shell turned bracketed paste on and sends the first line alone, without its line
+end, for two lines whose second is blank; `always` asks for every text of more lines; `never` does
+not ask), and `PasteWarning.dialog` its question, words, preview (three lines, 30 characters each,
+`…`), buttons (Paste selected, Paste as one line, Cancel) and check box (*Do not ask me again*,
+which sets `never` when the answer is a paste). The text waits in the terminal's state
+(`TerminalState.pastePending?`), not in the dialog, so the dialog stays small whatever the size of
+the paste. IDEiL's own choices within that rule:
+
+- a carriage return alone starts a line, as `\r\n` and `\n` do, since without bracketed paste it
+  is Enter; Paste as one line removes it too;
+- the preview shows each line as `Screen.safeText` does, a control character as its picture, so a
+  hidden control of the clipboard shows before the paste;
+- the shared dialog gained the check box (`Dialog.check?`) rather than a fourth button, as VS Code
+  has a check box: Tab reaches it after the buttons, Space or Enter ticks it, and a click on it or
+  its label does.
+
+**Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) shows
+each control character of a name IDEiL did not write as its picture. A name in a report of fixed
+lines (`ideil --blueprint-status`, the recovery messages) goes through `Screen.safeText`, so a line
+break in a folder's name shows as `␊` and cannot make a line such as a forged verdict. An internal
+error's line and every line of `ideil-engine` on its command line except the NDJSON of `--export`
+(a format for files, whose strings JSON escapes: Lean's writer escapes the C0 controls, and
+`ideil-engine` writes each DEL and C1 control as its `\u` escape too, `jsonEscapeHigh`) go through
+`Screen.safeLines`, `safeText` with
+the line breaks and tabs kept, so a hover, a goal or an audit keeps its lines and tab-separated
+columns; a variation selector in a Lean message shows as its marker there, as in every other place
+IDEiL shows text. The traces turned on by a variable (`IDEIL_WEB_TRACE`, `IDEIL_INTERP_DEBUG`,
+`IDEIL_SPANS_CHECK`), the test build's scripted runs and the stderr of the worker and of the
+blueprint extraction, which IDEiL reads through a pipe, are not filtered. The oracle
+of these rules is `LeanTests/Support/PasteOracle.lean`, run by the stub unit
+`TerminalUntrustedText.paste` and the fuzz target `paste-controls`.
 
 Some round trips through encoder and decoder lose information, by the nature of the C0 range, and are
 tested as such: Ctrl-H, I, J and M are Backspace, Tab and Enter; `.ctrl '['` is Esc; `.ctrl '_'` is
@@ -214,8 +287,14 @@ The shell side (`Ideil/UI/App/Terminal.lean`, shared by both front ends through 
 - `LeanTests/MenuTerminalRegressions.lean`, `LeanTests/TermToolchain.lean` (the shell's `PATH` and
   start folder by trust level), `LeanTests/GuiFeatures.lean` (the panel in the stub GUI).
 - Terminal scenarios in `tests/scenarios/` (the files named `*terminal*`): echo, resize and scrollback,
-  focus and keys, kill and new shell.
-- Nothing here is proved in `proofs/`.
+  focus and keys, kill and new shell, the pastes (`terminal_paste_controls`, the signals of
+  `terminal_paste_signals_zsh` and `terminal_paste_signals_bash`, and the question of
+  `terminal_paste_lines_warning`).
+- `LeanTests/TerminalUntrustedText.lean` and `LeanTests/TerminalPasteWarning.lean`: what a paste
+  sends, and the rule, question and setting of the multi-line paste warning, through the reducer.
+- Proved in `proofs/` (`IdeilProofs.Term.Encode`): what each character of a paste becomes, and
+  that a paste's text holds no `ESC` and no C1 control in either mode and no other C0 control but
+  a tab and the line ends, and no DEL, under bracketed paste. The emulator is not proved.
 
 ## Known limits
 

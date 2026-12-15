@@ -253,10 +253,26 @@ page asks for (`WebScheme`):
 - a redirect of IDEiL's own load of an internet page (no press in the page since) is followed in the
   tab, so `http://` to `https://` keeps working; a page of IDEiL's own servers never leaves its site
   this way;
-- a page's own navigation loads only http, https and `about:` pages, and, from a local file the user
-  opened, other local files (`WebScheme.navOk`); anything else is refused and the tab shows its page
-  again. A `mailto:` link arrives as the page's own navigation; the tab shows its page again and the
-  address is asked for as a link to another site is;
+- a page's own navigation (any other navigation of the main frame: the tab's own origin, `file:`,
+  `data:`, `blob:`, `about:`, a scheme of a local application) is let start by the native delegate
+  and reported as `nav`; Lean allows http, https and `about:` pages, and, from a local file the user
+  opened, other local files (`WebScheme.navOk`), and for anything else loads the tab's page again. So
+  a refused navigation is undone, not stopped: until Lean's next frame reads the report, the refused
+  page can load and run its scripts. A `nav` report that comes while 48 or more events wait in the
+  queue (`c/ideil_gui_webq.c`, the share a page's own navigations may fill) is dropped. The
+  delegate also reports the commit of each load of the main frame (`commit`, its first content)
+  and its end (`done`), which have the queue's last 16 places with the other events Lean needs, and
+  Lean holds each to the same rule (`RunWebTab.refusedLoad`), so the tab shows its page again at
+  the first of them it reads, and the refused address never becomes the tab's. Only a navigation
+  whose report, commit and load's end all find the queue full stays. The refused page's title comes
+  after its load's end, when the tab already loads its own page again: a title while the tab loads
+  is not taken (`WebTab.loading`). A load that fails after its commit goes to the same error page
+  as one that fails before it. The terminal editor's viewer window (`ideil-gui --viewer`) has the
+  same delegate and applies the same rule to its events (`RunWebTab.viewerStep`). Weighed and not
+  taken: a delegate that cancels such a navigation itself, with the scheme
+  rule in C (no time to load or run at all, at the price of a second copy of `navOk` outside Lean,
+  and new Objective-C). A `mailto:` link arrives as the page's own navigation; the tab shows its
+  page again and the address is asked for as a link to another site is;
 - Open in Browser opens http, https and `mailto:` addresses only (`WebScheme.outsideOk`).
 
 The system opener is `/usr/bin/open` with the address as its argument (`openUrl`,

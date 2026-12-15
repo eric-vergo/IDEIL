@@ -29,6 +29,7 @@ tag := "api-Ideil.Engine.Embedded-types"
 %%%
 
 {apiDecl Ideil.Engine.Embedded.RunMode}
+{apiDecl Ideil.Engine.Embedded.ToolchainLib}
 
 # Definitions
 %%%
@@ -92,6 +93,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.evalScratch}
 
 {apiDecl Ideil.Engine.Embedded.nowNs}
+
+{apiDecl Ideil.Engine.Embedded.ToolchainLib.of}
 
 {apiDecl Ideil.Engine.Embedded.inToolchainLib}
 

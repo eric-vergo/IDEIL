@@ -1,0 +1,20 @@
+# A paste into the integrated terminal that holds control characters (Ideil.Term.Encode.pasteText).
+# zsh's line editor turns bracketed paste on. The pasted text has an ESC with a cursor key after it
+# and the C1 control CSI (U+009B) with a screen clear after it: the shell gets ␛ for the ESC and
+# nothing for the C1 control, so the line shows the text, no key acts, and Enter runs the line as
+# it is shown. At 80x24 the panel is rows 14 (header) .. 21 (body: 15..21, 7 rows).
+env IDEIL_SHELL=/bin/zsh
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+env ZDOTDIR=$TMP
+write $TMP/.zshrc PS1='$ '\nsetopt no_prompt_sp\nPROMPT_EOL_MARK=\n
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 14 \[Terminal\]
+expect_row 15 ^\$$
+paste echo 'one\e[Dtwo\u009b2Jthree'
+expect_row 15 ^\$ echo 'one␛\[Dtwo2Jthree'$
+key Enter
+expect_row 16 ^one␛\[Dtwo2Jthree$
+expect_row 17 ^\$$

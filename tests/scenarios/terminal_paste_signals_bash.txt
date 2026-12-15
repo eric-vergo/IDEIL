@@ -1,0 +1,30 @@
+# A bracketed paste into bash in the terminal panel (Homebrew's bash 5, whose readline turns
+# bracketed paste on; macOS's own bash 3.2 does not) whose text holds Ctrl-C, Ctrl-\ and Ctrl-Z, each
+# with a command after it. The pty's line discipline turns those three bytes into signals and drops
+# its input, which ends the paste early, so IDEiL shows each as its control picture (␃ ␜ ␚) and
+# no byte of the text is a signal: nothing after the control runs, and the line shows the picture.
+# At 80x24 the panel is rows 14 (header) .. 21 (body: 15..21, 7 rows).
+env IDEIL_SHELL=/opt/homebrew/bin/bash
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+env INPUTRC=/dev/null
+write $TMP/.bashrc PS1='$ '\n
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 14 \[Terminal\]
+expect_row 15 ^\$
+paste echo one\x03\rtouch ~/after-ctrl-c\r
+sleep 1500
+assert_no_file $TMP/after-ctrl-c
+expect echo one␃
+key C-c
+paste echo two\x1c\rtouch ~/after-ctrl-backslash\r
+sleep 1500
+assert_no_file $TMP/after-ctrl-backslash
+expect echo two␜
+key C-c
+paste echo three\x1a\rtouch ~/after-ctrl-z\r
+sleep 1500
+assert_no_file $TMP/after-ctrl-z
+expect echo three␚

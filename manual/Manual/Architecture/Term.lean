@@ -202,6 +202,15 @@ a string through `safeChar`. The GUI applies it to these texts when it draws the
 * the title of the window
 * the title of a detached web window.
 
+IDEiL also prints some names that it did not write to its standard output and standard error,
+which the terminal of the user reads. Each name in the report of `ideil --blueprint-status` and in
+the messages of the recovery copies goes through `safeText`, so a line break in a name shows as
+`␊`. {name}`Ideil.Term.Screen.safeLines` maps a text as `safeText` does, but it keeps the line
+breaks and the tabs. The line of an internal error and each line that `ideil-engine` prints on its
+command line (but the NDJSON of `--export`) go through it. The NDJSON of `--export` is a format for
+files: JSON escapes its C0 controls, and `ideil-engine` writes each DEL and C1 control as its `\u`
+escape too, so that the terminal gets none of these bytes.
+
 The metrics of the UI font ({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
 {name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it.
 Thus a measured width stays equal to the drawn width. The shell writes the frame string with one
@@ -380,8 +389,16 @@ modifiers back to the bytes that an xterm sends:
 * cursor keys in normal or application mode
 * the modifier parameter of xterm, `1 + shift + 2·alt + 4·ctrl`
 * an `ESC` prefix for Alt on keys without a parameter form
-* pastes in bracketed-paste markers, when the program asked for them. The encoder removes each end
-  marker in the text, so that a paste cannot end itself early.
+* pastes in bracketed-paste markers, when the program asked for them. In both modes, each `ESC` of
+  the text becomes `␛`, and each C1 control (U+0080 to U+009F) is removed
+  ({name}`Ideil.Term.Encode.pasteChar?`, {name}`Ideil.Term.Encode.pasteText`). In bracketed paste,
+  each other C0 control but a tab and the line breaks becomes its picture, and DEL becomes `␡`.
+  The line discipline of the pty changes Ctrl-C, Ctrl-\ and Ctrl-Z into signals and removes its
+  input. Thus without the pictures, these controls could end the paste. With them, the text has no
+  end marker and no signal, and a paste cannot end itself early or send an escape sequence to the
+  program. Without bracketed paste, each line break becomes `\r`
+  ({name}`Ideil.Term.Encode.pasteLineEnds`). The chapter of proved properties states these rules
+  for each character of the text, in both modes.
 
 The GUI handles Cmd chords before the panel sees a key, so the encoder ignores Cmd.
 

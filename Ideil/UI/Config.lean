@@ -24,7 +24,10 @@ reads and writes the file). It keeps these values:
 * if the status bar is shown (`statusBarVisible`, the `workbench.statusBar.visible` of VS Code).
   It is off when the file does not say, so a file written before the key existed also hides it;
 * which file icons the GUI draws (`fileIcons = drawn | glyph`, and `drawn` when the file does
-  not say).
+  not say);
+* when a paste into the terminal panel asks first (`enableMultiLinePasteWarning = auto | always |
+  never`, the `terminal.integrated.enableMultiLinePasteWarning` of VS Code, `auto` when the file
+  does not say).
 
 The file has one `key = value` on each line. IDEiL skips unknown keys and bad values, so an old
 or hand-edited file never stops the editor at start.
@@ -48,6 +51,37 @@ window.
 -/
 
 namespace Ideil.UI
+
+/-- When a paste of more than one line into the terminal panel asks first: the values of VS Code's
+`terminal.integrated.enableMultiLinePasteWarning` (`PasteWarning.decide` holds the rule). -/
+inductive MultiLinePaste where
+  /-- Asks unless the shell turned bracketed paste on; a text of two lines whose second line is
+  blank sends its first line alone. The default. -/
+  | auto
+  /-- Asks for every text of more than one line. -/
+  | always
+  /-- Never asks. -/
+  | never
+deriving Repr, BEq, Inhabited, DecidableEq
+
+namespace MultiLinePaste
+
+/-- The value as the config file writes it. -/
+def name : MultiLinePaste → String
+  | .auto => "auto"
+  | .always => "always"
+  | .never => "never"
+
+/-- The value that the config file's text `v` names (`none`: no value). As VS Code reads its old
+values, `true` and `on` read as `auto`, and `false` and `off` as `never`. -/
+def ofName? (v : String) : Option MultiLinePaste :=
+  match v with
+  | "auto" | "true" | "on" => some .auto
+  | "always" => some .always
+  | "never" | "false" | "off" => some .never
+  | _ => none
+
+end MultiLinePaste
 
 /-- The pane sizes of the GUI in points (`none`: not known). -/
 structure PanePts where
@@ -149,6 +183,11 @@ structure UIConfig where
   colors of Seti. The `workbench.iconTheme` of VS Code selects a theme in the same way. It is
   written back as it was read. -/
   fileIcons : Option String := none
+  /-- When a paste of more than one line into the terminal panel asks first
+  (`enableMultiLinePasteWarning`, the `terminal.integrated.enableMultiLinePasteWarning` of VS
+  Code). `none` means `auto`, the default. It is written after the setting changed, which *Do not
+  ask me again* in the question does. -/
+  enableMultiLinePasteWarning : Option MultiLinePaste := none
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -173,6 +212,8 @@ def toLines (c : UIConfig) : Array String :=
   (c.preferredLightColorTheme.map fun n => #[s!"preferredLightColorTheme = {n}"]).getD #[] ++
   (c.statusBarVisible.map fun b => #[s!"statusBarVisible = {boolStr b}"]).getD #[] ++
   (c.fileIcons.map fun v => #[s!"fileIcons = {v}"]).getD #[] ++
+  (c.enableMultiLinePasteWarning.map fun v => #[s!"enableMultiLinePasteWarning = {v.name}"]).getD
+    #[] ++
   c.panePts.toLines
 
 /-- The text of the file. -/
@@ -207,6 +248,9 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
       | "statusBarVisible" =>
         { c with statusBarVisible := (parseBool? v).orElse fun _ => c.statusBarVisible }
       | "fileIcons" => if v == "drawn" || v == "glyph" then { c with fileIcons := some v } else c
+      | "enableMultiLinePasteWarning" =>
+        { c with enableMultiLinePasteWarning :=
+            (MultiLinePaste.ofName? v).orElse fun _ => c.enableMultiLinePasteWarning }
       | "autoDetectColorScheme" =>
         { c with autoDetectColorScheme := (parseBool? v).orElse fun _ => c.autoDetectColorScheme }
       -- a theme's name: one line, at most 200 characters (an unknown name is ignored on use)

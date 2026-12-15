@@ -107,7 +107,8 @@ def main (args : List String) : IO UInt32 := do
   let code ← try run (paths.toArray.map System.FilePath.mk) hooks startMsg root?
     catch e =>
       -- the terminal is restored by `run`'s own `finally`; then exit explicitly (below)
-      IO.eprintln s!"ideil: stopped by an internal error: {e}"
+      IO.eprintln s!"ideil: stopped by an internal error: \
+        {Ideil.Term.Screen.safeLines (toString e)}"
       pure 1
   -- after an orderly quit on a signal, the shell's conventional status 128 + signal
   let sig ← Ideil.Rt.Signal.pending

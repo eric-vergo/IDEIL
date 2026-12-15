@@ -155,6 +155,59 @@ def navRefusedMsg (url : String) : String :=
   s!"The page tried to load {if sch.isEmpty then "an" else "a " ++ sch ++ ":"} address in the \
     tab; only http and https pages load there"
 
+/-- True if a load of `arg` that the native side reported as committed or finished is one that a tab
+showing `url` may not show: an address that does not load in a tab (`WebScheme.navOk`) on another
+page. The tab then loads its page again (`State.webTabMsg`). -/
+def refusedLoad (arg url : String) : Bool :=
+  !arg.isEmpty && !WebScheme.navOk arg url && WebTab.pageOf arg != WebTab.pageOf url
+
+/-- The state of the terminal editor's viewer window (`IdeilGui.Entry.viewerMain`) between two of
+its events: the press gate, the page shown and the page a navigation goes to (`""`: none). -/
+structure ViewerState where
+  /-- The press gate of its page (`WebGate`). -/
+  gate : WebGate := {}
+  /-- The page shown: the address it opened with, then each load's end that it took. -/
+  page : String
+  /-- The page that a navigation goes to, until its load ends (`""`: none). -/
+  navTo : String := ""
+deriving Inhabited
+
+/-- What the viewer window does for one event `kind\tid\targ` of its web view at time `now`: its
+next state, the line it prints for the terminal editor (`jump`, `closed`), the page it loads again
+(`none`: none) and whether its window closed. A press in the page (`focus`) arms the gate; a
+`lean:` link goes out only after one (`WebGate.admit`), with the page shown and the page a
+navigation goes to. The viewer refuses what a web tab refuses (`State.webTabMsg`): a navigation of
+the page's own (`nav`), the commit of a load (`commit`) or its end (`done`) to an address that does
+not load in a tab (`WebScheme.navOk`, `refusedLoad`) loads its page again, and that address never
+becomes its page. -/
+def viewerStep (st : ViewerState) (line : String) (now : Nat) :
+    ViewerState × Option String × Option String × Bool :=
+  let (k, arg) := match line.splitOn "\t" with
+    | k :: _ :: rest => (k, "\t".intercalate rest)
+    | ws => (ws.headD "", "")
+  match k with
+  | "focus" => ({ st with gate := st.gate.press now }, none, none, false)
+  | "nav" =>
+    if !WebScheme.navOk arg st.page && WebTab.pageOf arg != WebTab.pageOf st.page then
+      ({ st with navTo := "" }, none, some st.page, false)
+    else if WebTab.pageOf arg != WebTab.pageOf st.page then
+      ({ st with navTo := arg }, none, none, false)
+    else (st, none, none, false)
+  | "commit" =>
+    if refusedLoad arg st.page then ({ st with navTo := "" }, none, some st.page, false)
+    else (st, none, none, false)
+  | "done" =>
+    if refusedLoad arg st.page then ({ st with navTo := "" }, none, some st.page, false)
+    else ({ st with page := arg, navTo := "" }, none, none, false)
+  | "jump" =>
+    if WebGate.pageLink arg then
+      let (v, g) := st.gate.admit .jump now
+      ({ st with gate := g },
+        if v == .allow then some s!"jump\t1\t{arg}\t{st.page}\t{st.navTo}" else none, none, false)
+    else (st, some line, none, false)
+  | "closed" => (st, some line, none, true)
+  | _ => (st, none, none, false)
+
 /-- The document of a new web tab. -/
 def docOf (w : WebTab) : EditorDoc :=
   { doc := { path := pathOf w.id, displayName := labelOf w, existed := true },
@@ -355,13 +408,25 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
           message := s!"Cannot load {s.siteShown w.url [w.site]}: WebKit refused it or got no \
             page (⟳ tries again)" },
             #[]) else
+    -- the end of a load that the tab may not show: a navigation of the page's own whose `nav`
+    -- report the event queue dropped when it was full. The tab shows its page again, as `nav`
+    -- does, and the address does not become the tab's.
+    if RunWebTab.refusedLoad arg w.url then
+      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         s.message == s!"Opening {s.siteShown w.url [w.site]}" ||
         (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
     (s.setWebTab { w with url := arg, failed := false, loading := false, navTo := "" }, #[])
+  -- the commit of a load (its first content arrived), checked as its end is: a page the tab may
+  -- not show is refused before the rest of it loads
+  | "commit", some w =>
+    if RunWebTab.refusedLoad arg w.url then
+      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[]) else (s, #[])
+  -- the title comes after a load's end; while the tab loads its own page (`loading`), a title is
+  -- that of a page it refused, which does not become the tab's
   | "title", some w =>
-    if arg.trimAscii.isEmpty || w.failed then
+    if arg.trimAscii.isEmpty || w.failed || w.loading then
       (s, #[]) else (s.setWebTab { w with title := arg }, #[])
   -- back / forward history after a load; a link to another site
   | "hist", some w =>

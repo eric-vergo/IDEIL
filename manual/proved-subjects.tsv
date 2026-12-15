@@ -182,6 +182,18 @@ IdeilProofs.Project.Tree.walkEntry_list	Ideil.Project.ConfigDir.realPath? Ideil.
 IdeilProofs.Project.Workspace.parseToolchain_no_dot	Ideil.Project.parseToolchain
 IdeilProofs.Project.Workspace.toolchainDir_one_component	Ideil.Project.toolchainDir?
 IdeilProofs.Term.ColorQuery.reply_color_bounds	Ideil.Term.ColorQuery.entries Ideil.Term.ColorQuery.maxBody Ideil.Term.ColorQuery.reply
+IdeilProofs.Term.Encode.key_paste	Ideil.Term.Encode.key Ideil.Term.Encode.paste
+IdeilProofs.Term.Encode.pasteChar?_clean	Ideil.Term.Encode.pasteChar? IdeilProofs.Term.Encode.Clean
+IdeilProofs.Term.Encode.pasteChar?_clean_bracketed	Ideil.Term.Encode.pasteChar? IdeilProofs.Term.Encode.CleanBracketed
+IdeilProofs.Term.Encode.pasteChar?_keep	Ideil.Term.Encode.pasteChar? IdeilProofs.Term.Encode.IsControl
+IdeilProofs.Term.Encode.pasteLineEnds_clean	Ideil.Term.Encode.pasteLineEnds IdeilProofs.Term.Encode.Clean
+IdeilProofs.Term.Encode.pasteLineEnds_pasteText_clean	Ideil.Term.Encode.pasteLineEnds Ideil.Term.Encode.pasteText IdeilProofs.Term.Encode.Clean
+IdeilProofs.Term.Encode.pasteText_bracketed_clean	Ideil.Term.Encode.pasteText IdeilProofs.Term.Encode.CleanBracketed
+IdeilProofs.Term.Encode.pasteText_clean	Ideil.Term.Encode.pasteText IdeilProofs.Term.Encode.Clean
+IdeilProofs.Term.Encode.pasteText_noControl	Ideil.Term.Encode.pasteText IdeilProofs.Term.Encode.IsControl
+IdeilProofs.Term.Encode.pasteText_toList	Ideil.Term.Encode.pasteChar? Ideil.Term.Encode.pasteText
+IdeilProofs.Term.Encode.paste_bracketed	Ideil.Term.Encode.paste Ideil.Term.Encode.pasteText
+IdeilProofs.Term.Encode.paste_plain	Ideil.Term.Encode.paste Ideil.Term.Encode.pasteLineEnds Ideil.Term.Encode.pasteText
 IdeilProofs.Term.Screen.safeChar_blank	Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.safeChar_safe	Ideil.Core.Invisible.isFlagged Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.translate_zero	Ideil.Term.ChromeOp.outside Ideil.Term.ChromeOp.translate

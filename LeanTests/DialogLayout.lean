@@ -97,6 +97,8 @@ def dialogs (s : State) : IO (Array (String × State)) := do
     ("Library Update, no Trash", s.openDialog (Library.updateDialog mil "v4.36.0" false)),
     ("Library Remove, Trash", s.openDialog (Library.removeDialog mil true)),
     ("Library Remove, no Trash", s.openDialog (Library.removeDialog mil false)),
+    ("terminal paste", s.openDialog (PasteWarning.dialog (PasteWarning.lines
+      "echo one\nprintf '%s' a-rather-long-argument-past-thirty-characters\nls\nexit\n"))),
     ("Verify running", s.openDialog (s.verifyRunningDialog prog)),
     ("Verify matches", s.openDialog (s.verifyResultDialog (report false))),
     ("Verify differs", s.openDialog (s.verifyResultDialog (report true)))]

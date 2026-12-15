@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
+import Ideil.UI.PasteWarning
 import Ideil.UI.TexMath
 import Ideil.UI.HoverItems
 import Ideil.UI.QuickPick
@@ -704,6 +705,11 @@ structure State where
   Smooth Scrolling). With pixel chrome, a wheel notch eases to the target over 125 ms. In the
   editor, a key or a jump that scrolls also eases. It is off unless switched on. -/
   smoothScroll : Bool := false
+  /-- The `enableMultiLinePasteWarning` setting (the
+  `terminal.integrated.enableMultiLinePasteWarning` of VS Code): when a paste of more than one line
+  into the terminal panel asks first (`PasteWarning`). It is `auto` unless the config file or *Do
+  not ask me again* set it. -/
+  pasteWarning : MultiLinePaste := .auto
   /-- The eases in progress (`SmoothScroll.SmoothState`). -/
   smooth : SmoothScroll.SmoothState := {}
   -- Verify This Build (`Ideil/UI/RunVerify.lean`)

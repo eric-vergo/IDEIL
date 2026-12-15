@@ -598,6 +598,14 @@ It then shows the same marker as in the editor and the terminal. A space other t
 `␣`. A text without such characters does not change. -/
 def safeText (text : String) : String := text.map safeTextChar
 
+/-- `text` as IDEiL prints it to its standard output or standard error, which the terminal of the
+user reads: each character as `safeTextChar` shows it, except a line break (`\n`) and a tab,
+which stay. Thus a name or a message that IDEiL did not write sends no control character to that
+terminal (no escape sequence, no carriage return, no C1 control) and does not change the direction
+of a line, and the output keeps its lines and its tab-separated columns. -/
+def safeLines (text : String) : String :=
+  text.map fun c => if c == '\n' || c == '\t' then c else safeTextChar c
+
 /-- Writes `text` at (r, c) with `style`, clipped to `maxCols` cells and the edge of the screen.
 
 * Characters go through `safeChar`. A C0 control or DEL shows as its control picture, and a tab as a

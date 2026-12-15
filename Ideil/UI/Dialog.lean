@@ -18,17 +18,23 @@ blank frame cells and a rounded `Deco.box` (`View.decorations`). These actions o
 
 * the confirmations (quit with unsaved tabs, close a dirty tab, overwrite a file that changed on
   disk, Replace in Files);
-* the `Delete…` of the file tree (`DialogAction.deletePath`).
+* the `Delete…` of the file tree (`DialogAction.deletePath`);
+* a paste of more than one line into the terminal panel (`DialogAction.terminalPaste`,
+  `PasteWarning`).
+
+A dialog can also have a check box on its own row above the buttons (`check?`, the *Do not ask me
+again* of the terminal's paste question).
 
 The keys are in `State.dialogKey` (`Ideil/UI/RunDialog.lean`):
 
-* Left, Right and Tab move `sel`;
-* Enter runs the selected button, and Esc runs the cancel button;
+* Left, Right and Tab move `sel` over the buttons and then the check box;
+* Enter runs the selected button, and Esc runs the cancel button; Enter and Space on the check box
+  tick or clear it;
 * each key in `keys` runs its button (the one-key answers of the confirmations: Ctrl-Q discards,
   Ctrl-S saves all, Ctrl-W closes, …).
 
-A left press of the mouse on a button runs it. A press elsewhere does nothing, because the dialog
-is modal. The GUI pointer is a hand over the buttons.
+A left press of the mouse on a button runs it, and one on the check box ticks or clears it. A press
+elsewhere does nothing, because the dialog is modal. The GUI pointer is a hand over the buttons.
 
 This file is pure geometry and drawing. It has no `State`.
 -/
@@ -84,6 +90,11 @@ inductive DialogAction where
   /-- Makes the moves of the Comparator migration that the dialog showed, in the project at `root`
   (`AppJob.comparatorMigrate` with `apply`, Blueprint: Migrate Comparator Layout…). -/
   | migrateComparator (root : System.FilePath)
+  /-- Sends the text that waits in the terminal panel (`TerminalState.pastePending?`) to its shell
+  as a paste, without its line breaks when `oneLine` (`State.termPaste`): the answer to the
+  question about a paste of more than one line (`PasteWarning`). With the check box ticked, the
+  setting `enableMultiLinePasteWarning` becomes `never` first. -/
+  | terminalPaste (oneLine : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/
@@ -117,6 +128,9 @@ structure Dialog where
   /-- A line of its own above the buttons, never scrolled away (`""`: none): that the list scrolls
   and how (`State.fitListHint`), or that the box is too small to show the list (`offered`). -/
   hint : String := ""
+  /-- A check box on its own row above the buttons, below the `hint`: its label and whether it is
+  ticked (`none`: no box). When the box has the selection, `sel` is `buttons.size`. -/
+  check? : Option (String × Bool) := none
 deriving Repr, BEq, Inhabited
 
 namespace Dialog
@@ -132,16 +146,26 @@ def buttonsWidth (d : Dialog) : Nat :=
 /-- The rows of the `hint` line: 1 when the dialog has one, else 0. -/
 def hintRows (d : Dialog) : Nat := if d.hint.isEmpty then 0 else 1
 
-/-- The box. It is wide enough for the title, the widest body line, the `hint` and the buttons, with
-2 cells of padding on each side and the frame. Its width is at most `cols - 2`. It has
-`body.size + 3` rows (frame, body, buttons, frame) and one more for the `hint`, at most the rows
-above the status bar, centered in them. -/
+/-- The rows of the check box: 1 when the dialog has one (`check?`), else 0. -/
+def checkRows (d : Dialog) : Nat := if d.check?.isSome then 1 else 0
+
+/-- The check box as the terminal draws it: `[x] label` or `[ ] label` (`""`: no box). -/
+def checkText (d : Dialog) : String :=
+  match d.check? with
+  | some (l, on) => s!"[{if on then "x" else " "}] {l}"
+  | none => ""
+
+/-- The box. It is wide enough for the title, the widest body line, the `hint`, the check box and
+the buttons, with 2 cells of padding on each side and the frame. Its width is at most `cols - 2`.
+It has `body.size + 3` rows (frame, body, buttons, frame) and one more for each of the `hint` and
+the check box, at most the rows above the status bar, centered in them. -/
 def rect (d : Dialog) (cols rows : Nat) : Rect :=
-  let inner := max (max (max (listWidth d.title.toList + 2) d.buttonsWidth)
-    (d.body.foldl (fun m l => max m (listWidth l.toList)) 0)) (listWidth d.hint.toList)
+  let inner := max (max (max (max (listWidth d.title.toList + 2) d.buttonsWidth)
+    (d.body.foldl (fun m l => max m (listWidth l.toList)) 0)) (listWidth d.hint.toList))
+    (listWidth d.checkText.toList)
   let w := min (max (inner + 4) 20) (cols - min cols 2)
   let rows := rows - min rows 1
-  let h := min (d.body.size + 3 + d.hintRows) rows
+  let h := min (d.body.size + 3 + d.hintRows + d.checkRows) rows
   ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
 
 /-- The body lines that are the rows of the list (`listLead`, `listSize`): the index of the first
@@ -157,9 +181,9 @@ def fitList (d : Dialog) (w : Nat) : Option (Array String) :=
   | some (s, k) => QuitRule.fitRows QuitRule.widthOf w (d.body.extract s (s + k))
   | none => some #[]
 
-/-- The rows the box `rc` has for the body: its height less the frame, the buttons and the
-`hint`. -/
-def bodyRows (d : Dialog) (rc : Rect) : Nat := rc.h - min rc.h (3 + d.hintRows)
+/-- The rows the box `rc` has for the body: its height less the frame, the buttons, the `hint` and
+the check box. -/
+def bodyRows (d : Dialog) (rc : Rect) : Nat := rc.h - min rc.h (3 + d.hintRows + d.checkRows)
 
 /-- How far the dialog body of the terminal scrolls (`scroll`). This is the number of body lines
 below the rows that the box has for them (`rect`, `bodyRows`), and 0 when the body fits. -/
@@ -206,20 +230,38 @@ def buttonAt (d : Dialog) (rc : Rect) (col row : Nat) : Option Nat :=
   if row != buttonRow rc then none else
   (d.buttonCells rc).findSome? fun (i, x, w) => if x ≤ col && col < x + w then some i else none
 
+/-- The row of the check box: the one above the buttons. -/
+def checkRow (rc : Rect) : Nat := rc.y + rc.h - 3
+
+/-- True if the cell is on the check box or its label (`checkText`). -/
+def checkAt (d : Dialog) (rc : Rect) (col row : Nat) : Bool :=
+  d.check?.isSome && rc.h ≥ 4 && row == checkRow rc && rc.x + 2 ≤ col &&
+    col < rc.x + 2 + min (rc.w - min rc.w 4) (listWidth d.checkText.toList)
+
+/-- True if the check box has the selection. -/
+def onCheck (d : Dialog) : Bool := d.check?.isSome && d.sel == d.buttons.size
+
+/-- The check box ticked if it was clear, and clear if it was ticked. -/
+def toggleCheck (d : Dialog) : Dialog :=
+  { d with check? := d.check?.map fun (l, on) => (l, !on) }
+
+/-- True if the dialog has a check box and it is ticked. -/
+def checked (d : Dialog) : Bool := d.check?.any (·.2)
+
 /-- The index of the cancel button (the last `cancel`, else the last button). -/
 def cancelIdx (d : Dialog) : Nat :=
   match d.buttons.findIdx? (·.2 == .cancel) with
   | some i => i
   | none => d.buttons.size - min d.buttons.size 1
 
-/-- Moves the selection by `delta`, with wraparound. -/
+/-- Moves the selection by `delta` over the buttons and then the check box, with wraparound. -/
 def moveSel (d : Dialog) (delta : Int) : Dialog :=
-  let n := d.buttons.size
+  let n := d.buttons.size + d.checkRows
   if n == 0 then d else
   { d with
     sel := Int.toNat (((Int.ofNat d.sel + delta) % Int.ofNat n + Int.ofNat n) % Int.ofNat n) }
 
-/-- The action of the selected button. -/
+/-- The action of the selected button (`cancel` when the check box has the selection). -/
 def selected (d : Dialog) : DialogAction := (d.buttons[d.sel]?.map (·.2)).getD .cancel
 
 /-- The button that a key runs: one of `keys`, else none. -/
@@ -232,6 +274,8 @@ def keyButton? (d : Dialog) (k : Key) : Option Nat :=
 * the title on the top edge;
 * the body;
 * the `hint` on its own row above the buttons;
+* the check box (`checkText`) on the row between the `hint` and the buttons, in `popupSel` when it
+  has the selection;
 * the buttons (the selected one in `popupSel`, the others in `accent`).
 
 In the terminal, a body that is taller than the box shows its lines from `scroll` on. The last row
@@ -275,8 +319,11 @@ def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Scr
       else some (fit ln)
     if let some ln := ln? then
       scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) ln th.popup (rc.w - 4)
-  if d.hintRows == 1 && rc.h ≥ 4 then
-    scr := scr.putStr (rc.y + rc.h - 3) (rc.x + 2) (fit d.hint) th.popup (rc.w - 4)
+  if d.hintRows == 1 && rc.h ≥ 4 + d.checkRows then
+    scr := scr.putStr (rc.y + rc.h - 3 - d.checkRows) (rc.x + 2) (fit d.hint) th.popup (rc.w - 4)
+  if d.checkRows == 1 && rc.h ≥ 4 then
+    let st := if d.onCheck then th.popupSel else th.popup
+    scr := scr.putStr (checkRow rc) (rc.x + 2) (fit d.checkText) st (rc.w - 4)
   let ls := d.buttonLabels
   for (i, x, w) in d.buttonCells rc do
     let st : Style :=

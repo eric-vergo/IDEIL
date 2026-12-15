@@ -44,6 +44,10 @@ tag := "api-Ideil.UI.RunTerminal-defs"
 
 {apiDecl Ideil.UI.State.killTerminal}
 
+{apiDecl Ideil.UI.State.termSend}
+
+{apiDecl Ideil.UI.State.termPaste}
+
 {apiDecl Ideil.UI.State.termKey}
 
 {apiDecl Ideil.UI.State.termMsg}

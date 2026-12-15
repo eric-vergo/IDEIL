@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Term.Vt
 import Ideil.Term.Input
 import LeanTests.Fuzz.Harness
+import LeanTests.Support.PasteOracle
 
 /-!
 # Fuzz targets: the terminal
@@ -27,6 +28,9 @@ input decoder reads the keyboard and pastes; both get their bytes in reads of an
   wrapped in a string control sequence (OSC, DCS, SOS, PM, APC; ended by BEL, ST, CAN or SUB), in
   reads of any size with short silences between, arrives as typed and nothing of the sequence
   does.
+* `paste-controls`: any text pasted into the terminal panel (markers whole and in pieces, `ESC`,
+  every C0 control, DEL, every C1 control) gives bytes with one end marker, the last bytes, and
+  no `ESC` and no C1 control of the text, in either mode (`LeanTests.Support.PasteOracle`).
 -/
 
 namespace LeanTests.Fuzz.Term
@@ -321,7 +325,24 @@ private def inputAnswers : Target := .pure "input-answers"
       fun _ => expect (chars2 == text typed && evs2.size == typed.size) fun _ =>
         s!"string sequence: typed {repr (text typed)}, got {repr evs2}"]
 
+/-- Pasted text: the markers whole and in pieces, `CSI` as a C1 control, line ends, other text,
+and each C0 control, DEL and each C1 control on its own. -/
+private def pasteToks : Array String :=
+  #["\x1b[200~", "\x1b[201~", "\x1b[2", "01~", "00~", "\x1b[", "[", "2", "0", "1", "~",
+    "\u009b", "\u009b201~", "\r\n", "a", "é", "😀", "␛", " "] ++
+  ((List.range 0x20 ++ [0x7f] ++ (List.range 0x20).map (· + 0x80)).map
+    fun n => String.singleton (Char.ofNat n)).toArray
+
+/-- The bytes the terminal sends for any pasted text, against the paste's oracle. -/
+private def pasteControls : Target := .pure "paste-controls"
+  "the terminal's paste: one end marker, the last bytes; no ESC and no C1 control of the text"
+  (do
+    let b ← Gen.tokens pasteToks 60
+    if (← Gen.below 4) == 0 then Gen.mutate b else pure b)
+  fun b => LeanTests.Support.PasteOracle.fault? (text b)
+
 /-- This module's targets. -/
-def targets : List Target := [vtChunks, vtShape, inputChunks, colorReply, inputAnswers]
+def targets : List Target := [vtChunks, vtShape, inputChunks, colorReply, inputAnswers,
+  pasteControls]
 
 end LeanTests.Fuzz.Term

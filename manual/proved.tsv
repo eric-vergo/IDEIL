@@ -155,6 +155,18 @@ Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntr
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Term.ColorQuery	IdeilProofs.Term.ColorQuery	The color answers of the terminal	reply_color_bounds
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	key_paste
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteChar?_clean
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteChar?_clean_bracketed
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteChar?_keep
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteLineEnds_clean
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteLineEnds_pasteText_clean
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteText_bracketed_clean
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteText_clean
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteText_noControl
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	pasteText_toList
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	paste_bracketed
+Ideil.Term.Encode	IdeilProofs.Term.Encode	Text pasted into the terminal	paste_plain
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_blank
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_safe
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	translate_zero
