@@ -18,6 +18,9 @@ or to its emulator:
    `ESC[201~`, `01~`: a removal of the inner marker joins the outer parts into a new one), an end
    marker, a start marker, a lone `ESC` and `CSI` as a C1 control (U+009B) end no paste early and
    send no `ESC` and no C1 control; so does each C0 control, DEL and each C1 control on its own.
+   Under bracketed paste, Ctrl-C, Ctrl-\, Ctrl-Z, every other C0 control but a tab, a line feed and
+   a carriage return, and DEL arrive as their pictures, which no line discipline turns into a
+   signal; without it they arrive as typed.
    Cmd-V in the terminal, after the shell turned bracketed paste on, sends the nested text as one
    paste whose end marker is the last bytes, and the command that follows the marker in the text
    is not typed.
@@ -65,6 +68,13 @@ def paste (check : Check) : IO Unit := do
     (fault? s!"a{c}b").map (s!"U+{Hex.hexLower c.toNat 4}: " ++ ·)
   check "paste: each C0 control, DEL and each C1 control on its own" bad.isEmpty
     (toString bad)
+  let sigs := "a\x03b\x1cc\x1ad\x7fe\tf\ng\rh"
+  check "paste: under bracketed paste Ctrl-C, Ctrl-\\, Ctrl-Z and DEL arrive as their pictures, a \
+      tab and the line ends as they are; without bracketed paste all arrive as typed"
+    (Encode.paste sigs { bracketedPaste := true } ==
+        "\x1b[200~a␃b␜c␚d␡e\tf\ng\rh\x1b[201~".toUTF8 &&
+      Encode.paste sigs {} == "a\x03b\x1cc\x1ad\x7fe\tf\rg\rh".toUTF8)
+    (String.fromUTF8! (Encode.paste sigs { bracketedPaste := true })).quote
   let s := withShell s!"{csi}?2004h$ "
   let (_, cv) := update s (.key (.ctrl 'v') { ctrl := true, cmd := true })
   let sent := sentToShell (update s (.key (.paste nested))).2
