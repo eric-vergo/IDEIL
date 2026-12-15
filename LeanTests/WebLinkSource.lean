@@ -28,7 +28,8 @@ Run from `LeanTests/Gui.lean`'s `main`, through the reducer.
    (the manual, a blueprint) and are refused, with the reason, from an internet page or a file; a
    page whose navigation to another page is under way counts as both pages.
 4. **Addresses** (`addresses`): Open in Browser and a page's link outside open only http, https and
-   mailto; a page's navigation to another scheme is refused and the tab shows its page again; a
+   mailto; a page's navigation to another scheme is refused and the tab shows its page again, also
+   when only the commit or the end of its load is reported, and its title is not taken; a
    redirect of IDEiL's own load of an internet page is followed in the tab; a page of a served site
    cannot leave it without a press; the terminal viewer's links carry their pages and its `Lean`
    button shows no token.
@@ -296,6 +297,27 @@ def addresses (check : Check) : IO Unit := do
         tab's page again and does not become its address"
       (w.url == "https://example.org/a" && w.loadSeq > (s.webTab? 1).get!.loadSeq &&
         r.message.startsWith "The page tried to load a ") s!"{w.url} {r.message}"
+  -- the native side reports the commit of each main-frame load (its first content), checked as
+  -- its end is
+  for u in ["data:text/html,<b>x</b>", "file:///tmp/a.html", "blob:https://example.org/1"] do
+    let (r, _) := evs s [ev "commit" u]
+    let w := (r.webTab? 1).get!
+    check s!"a refused address whose navigation was not reported ({u}): its commit loads the \
+        tab's page again and does not become its address"
+      (w.url == "https://example.org/a" && w.loadSeq > (s.webTab? 1).get!.loadSeq &&
+        r.message.startsWith "The page tried to load a ") s!"{w.url} {r.message}"
+  let (r, _) := evs s [ev "commit" "https://example.org/b", ev "commit" "about:blank"]
+  check "the commit of a page the tab may show, or of an empty page, changes nothing"
+    ((r.webTab? 1).any fun w => w.url == "https://example.org/a" &&
+      w.loadSeq == (s.webTab? 1).get!.loadSeq) ""
+  -- a refused page's title comes after its load's end, while the tab loads its own page again
+  let t0 := (s.webTab? 1).get!.title
+  let (r, _) := evs s [ev "commit" "data:text/html,x", ev "done" "data:text/html,x",
+    ev "title" "Sign in to your bank"]
+  let (r2, _) := evs r [ev "done" "https://example.org/a", ev "title" "Own page"]
+  check "a refused page's title does not become the tab's; the title of its own page then does"
+    ((r.webTab? 1).any (·.title == t0) && (r2.webTab? 1).any (·.title == "Own page"))
+    s!"{(r.webTab? 1).map (·.title)} {(r2.webTab? 1).map (·.title)}"
   let (r, _) := evs s [ev "done" "https://example.org/b"]
   check "the load's end of a page the tab may show becomes the tab's address"
     ((r.webTab? 1).any (·.url == "https://example.org/b")) ""
