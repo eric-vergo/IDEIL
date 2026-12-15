@@ -124,7 +124,13 @@ runIn() { (cd "$1" && IDEIL_CONFIG=off "$bin" --verify-build "$2") >"$3.out" 2>&
 # ref DIR: the reference's check of DIR/IDEiL.app (0 when it passes)
 ref() { python3 -I scripts/build-manifest.py check "$1/IDEiL.app" --extra "ideil=$1/ideil" >/dev/null 2>&1; }
 # variant NAME: a copy of the fresh test app (APFS clone)
-variant() { cp -c -R "$tmp/fresh" "$tmp/$1"; }
+variant() {
+  if [ -e "$tmp/$1" ] || [ -L "$tmp/$1" ]; then
+    echo "  FAIL duplicate fixture name: $1" >&2
+    exit 1
+  fi
+  cp -c -R "$tmp/fresh" "$tmp/$1" || { echo "  FAIL cannot copy fixture: $1" >&2; exit 1; }
+}
 # says DIR TEXT: DIR's report holds TEXT (a fixed string) and it exited 1
 says() { [ "$(cat "$1.code")" = 1 ] && grep -qF -- "$2" "$1.out"; }
 
@@ -142,7 +148,7 @@ ok "the reference's check agrees" ref "$tmp/fresh"
 
 echo "== input schema and declared components"
 for record in legacy missing stale; do
-  d="$tmp/$record"
+  d="$tmp/record-$record"
   fixture "$d" "" "$record" || { echo "  FAIL cannot make $record app"; exit 1; }
   run "$d"
   if [ "$record" = legacy ]; then
@@ -178,6 +184,7 @@ variant manual; flip "$tmp/manual/$R/docs/html-multi/x/y.css" 0; run "$tmp/manua
 ok "a changed page of the manual is reported" says "$tmp/manual" "Contents/Resources/docs/html-multi: differs"
 variant missing; rm "$tmp/missing/$R/other.css"; run "$tmp/missing"
 ok "a missing file is reported" says "$tmp/missing" "Contents/Resources/other.css: missing from the app"
+ok "the missing file leaves the build record valid" grep -qE "^Build record +matches " "$tmp/missing.out"
 variant extra; printf 'new\n' >"$tmp/extra/$R/added.txt"; run "$tmp/extra"
 ok "an extra file is reported" says "$tmp/extra" "Contents/Resources/added.txt: not in BUILD-OUTPUTS.json"
 variant link; ln -s /etc/hosts "$tmp/link/$R/hosts"; run "$tmp/link"
