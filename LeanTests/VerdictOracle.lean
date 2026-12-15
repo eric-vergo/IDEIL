@@ -1923,7 +1923,8 @@ def trust (check : Check) : IO Unit := do
 /-- A re-checked tab hidden, its file written again on disk with the very same text (a checkout of
 the same commit, a copy over it), then shown again: its mark once it is shown and at rest, its
 mark after a save, and the oracle's violations. The reload is a new generation of the tab's text,
-so its first mark rests on a new statement of its engine and no re-check of it has run. -/
+handed to its engine afresh (`Engine.refresh`), so its first mark at rest rests on a new statement
+of its engine and on a new re-check of that generation, as after an open. -/
 def reloadedSameRun : IO (Option TabCheck × Option TabCheck × Array String) :=
   withScene "alpha\n" "beta\n" fun run sh dir => do
     let a := dir / "src" / "A.lean"
@@ -1941,12 +1942,14 @@ def reloadedSameRun : IO (Option TabCheck × Option TabCheck × Array String) :=
     sh ← run.tillPassed sh "A saved" 0
     return (shown, sh.st.tabCheck? 0, ← run.bad.get)
 
-/-- The checks of `reloadedSameRun`: a reload is a new generation, whatever its text. -/
+/-- The checks of `reloadedSameRun`: a reload is a new generation, whatever its text, re-checked as
+after an open. -/
 def reloadedSame (check : Check) : IO Unit := do
   let (shown, saved, bad) ← reloadedSameRun
-  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text shows no \
-      double tick when it is shown again, only the dash: its re-check is of a generation before"
-    ((shown matches some (.elaborated _)) && bad.isEmpty) s!"{repr shown} {bad.toList.take 2}"
+  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text is re-checked \
+      when it is shown again, as after an open: the double tick of that new re-check, never one of \
+      the generation before"
+    ((shown matches some (.passed _)) && bad.isEmpty) s!"{repr shown} {bad.toList.take 2}"
   check "verdict oracle: the tick returns after the re-check (a save)"
     (saved matches some (.passed _)) s!"{repr saved}"
 
