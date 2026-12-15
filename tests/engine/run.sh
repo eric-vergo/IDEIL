@@ -388,6 +388,17 @@ for e in embedded supervised; do
     LC_ALL=C od -c "$o" | head -5 | sed 's/^/    /'
   fi
 done
+# the same on standard error: the failure line for a file that is not there names it with its picture
+o="$out/printed-controls.missing"
+"$bin" --engine embedded --diags "$out/missing-$(printf '\033')[2J.lean" >"$o" 2>"$o.err"; rc=$?
+hexes=" $(LC_ALL=C od -An -v -tx1 "$o.err" | tr -s ' \n' '  ') "
+if [ $rc -ne 0 ] && grep -qF 'missing-␛[2J.lean' "$o.err" \
+    && ! printf '%s' "$hexes" | grep -Eq ' (0[1-8]|0[b-f]|1[0-9a-f]|7f) | c2 [89][0-9a-f] '; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL printed controls: a failure line on standard error names a file with its picture (exit $rc)"
+  LC_ALL=C od -c "$o.err" | head -5 | sed 's/^/    /'
+fi
 # Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue
