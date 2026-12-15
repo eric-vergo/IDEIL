@@ -628,7 +628,10 @@ def specificationDefs : Array (String × String) := #[
   ("IdeilProofs.UI.ThemeRecipe.inkStyle",
     "the style setInk stores, as an expression: setInk_eq proves setInk is setOverride with it"),
   ("IdeilProofs.UI.WebPolicy.Bounded",
-    "the web gate's bound on recent opens: the gate's theorems say each step keeps it")]
+    "the web gate's bound on recent opens: the gate's theorems say each step keeps it"),
+  ("IdeilProofs.Term.Encode.Clean",
+    "a character that is not ESC and not a C1 control: the paste's theorems say every character \
+    of its text is one")]
 
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
