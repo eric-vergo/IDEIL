@@ -145,9 +145,9 @@ edit, the engine elaborates incrementally: it keeps the results of the commands 
 change. A command whose result depends on text after it (a command that reads the whole file) then
 keeps a result that the saved text does not give. The engine states with each finished run if the
 run is fresh ({name}`Ideil.Engine.EngineStatus.fresh`: after an open and a restart, not after an
-update of another text). {name}`Ideil.Engine.Engine.verify` refuses any other run: the verdict is an error with the
-reason {name}`Ideil.Engine.Embedded.notFreshReason`, never an acceptance. The bridge starts an owed
-re-check only for a tab without unsaved changes, on a fresh run
+update of another text). {name}`Ideil.Engine.Engine.verify` refuses any other run: the verdict is
+an error with the reason {name}`Ideil.Engine.Embedded.notFreshReason`, never an acceptance. The
+bridge starts an owed re-check only for a tab without unsaved changes, on a fresh run
 ({name}`Ideil.UI.EngineBridge.recheckStep`). On a run that is not fresh, it first restarts the
 engine (Lake is not asked again), one time for each owed re-check. Until the re-check of the fresh
 run answers, the check of the tab is `pending`. The theorems of

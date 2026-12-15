@@ -809,8 +809,8 @@ def freshRunTests (r : IO.Ref Result) : IO Unit := do
   eng.restart
   let idle2 ← eng.waitIdle 60000
   let s2 ← eng.status
-  check r "fresh run: an open is fresh, an update of another text is not, a restart of that text is \
-      again"
+  check r "fresh run: an open is fresh, an update of another text is not, a restart of that text \
+      is again"
     (idle && idle1 && idle2 && s0.fresh && s0.finished == some 0 && !s1.fresh &&
       s1.finished == some 2 && s2.fresh && s2.finished == some 2)
     s!"{repr s0} {repr s1} {repr s2}"
