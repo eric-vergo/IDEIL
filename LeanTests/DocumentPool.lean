@@ -314,7 +314,8 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
 def keptSnap (path : System.FilePath) (diags : Array Diagnostic) (ep : Nat := 0)
     (statuses? : Option DeclStatuses := none) : EngineBridge.Local :=
   { path, kind := .supervised, version := 1, lastDiags := diags, label := "supervised idle",
-    wasBusy := false, lastVerdict? := some (ep, { outcome := .accepted, accepted := 1, statuses? }) }
+    wasBusy := false,
+    lastVerdict? := some (ep, { outcome := .accepted, accepted := 1, statuses? }) }
 
 /-- The import error a worker shows when an import is not built (an error on the first line). -/
 def importError : Diagnostic :=

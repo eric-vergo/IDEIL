@@ -439,7 +439,7 @@ The bridge also does the work that runs next to the engine:
 
 * *Re-checks* ({ref "arch-kernel"}[Kernel Checks]). An idle poll starts a background export and a
   re-check by con-leche after a save. It also does this one time after an open or an engine restart,
-  when the file has no errors. IDEiL merges its verdict purely into the declaration statuses. It
+  even if some declarations have errors. IDEiL merges its verdict into the declaration statuses. It
   asks again if a worker was replaced during the check.
 * *Builds*. F7 starts `lake build` in the root of the workspace. Its output becomes the data of the
   Build panel while it changes. When a build finishes and the open file had an import error, the

@@ -124,10 +124,14 @@ engine; the supervised engine's worker runs the embedded engine).
   finished (`judgeDoc`: export, con-leche, what the export leaves out).
 - **The current run is judged as it is when it is already such an elaboration**: an open, a restart or a
   refresh of exactly that text, finished, with no text handed since (`freshGen`). That is the check after an
-  open, and a save of an unedited file: no second elaboration.
+  open, and a save of an unedited file: no second elaboration. The bridge asks once even if the run has
+  errors. A declaration can be independent of the errors. It gets a tick only for its own acceptance with
+  its dependencies, while the tab continues to show the errors. If the run is no longer fresh but the
+  saved text is current, the re-check elaborates it from the start. This can execute commands in the
+  file again, under the same trust rules as the first run.
 - **The incremental run is not touched.** It goes on serving goals, diagnostics, the gutter and the
-  declaration statuses while the fresh elaboration runs; nothing is cleared or held. The tab shows `K⟳`
-  until the re-check answers, and the double tick comes only from that answer.
+  declaration statuses while the fresh elaboration runs; nothing is cleared or held. A tab without errors or warnings
+  shows `K⟳` until the re-check answers, and the double tick comes only from that answer.
 - **The fresh elaboration's diagnostics are the engine's diagnostics of that text**, once it has finished and
   while the engine's current version is that text (`Engine.diagnostics`): so an error that only the fresh
   elaboration finds is shown, and the tab's own conditions (no errors, no warnings) are of the fresh run. An

@@ -1618,9 +1618,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- 4b. the re-check: embedded and supervised (through `verify`)
     if finished && err.isNone && loc.kind != .external then
       if !loc.openCheckDone then
-        let clean := !loc.lastDiags.any (·.severity == .error)
+        -- An error elsewhere in the file need not affect the declaration being judged.
         loc := { loc with openCheckDone := true,
-                          checkWanted := loc.checkWanted || (clean && cfg.checker != .off) }
+                          checkWanted := loc.checkWanted || cfg.checker != .off }
     -- a re-check lost to a worker respawn runs again (twice at most)
     if ← br.sh.checkLost.swap false then
       if loc.kernelRetries < 2 then

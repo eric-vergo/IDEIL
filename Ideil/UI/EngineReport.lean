@@ -180,11 +180,10 @@ def isVerdict : CheckRun → Bool
   | _ => false
 
 /-- When the verified re-check runs, for the reasons that a mark gives. It runs after each save,
-and one time after the file opens or its engine starts again, when the file has no errors. Each
+and once after the file opens or its engine starts again, even for a file with errors. Each
 time, its tab is shown and its engine is at rest. -/
 def recheckWhen : String :=
-  "the re-check runs after a save, and after an open or an engine restart when the file has no \
-    errors, with its tab shown"
+  "the re-check runs after a save, open or engine restart, with the saved tab shown"
 
 /-- When the verified re-check runs again for a text for which it has a verdict of a different
 version. -/

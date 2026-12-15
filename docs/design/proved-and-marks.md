@@ -404,19 +404,19 @@ file is gone keeps its text as unsaved changes ("NAME: file deleted on disk (Sav
 nothing says of it that a saved version was checked; one whose file changed and can no longer be read (not
 UTF-8, too large, no longer a regular file) keeps its text as unsaved changes at a new generation and says so
 once ("NAME: the file on disk can no longer be read (WHY); the tab keeps its text", `RunDisk.failedDoc`,
-`RunDisk.failedText`), and its next save asks before overwriting. The re-check runs after a save from IDEiL and after an open or a new run of the engine,
-so a reloaded file ends at the dash until it is saved here or its engine starts again. A generation is a
+`RunDisk.failedText`), and its next save asks before overwriting. An active reload asks for a fresh check, as does the return to a reloaded
+hidden tab. A generation is a
 version in time, not a content: a hidden tab reloaded with the very text its engine holds is handed to the
 engine like any other new text (`sendHidden`), and its tick returns only after a new re-check.
 
 ### The re-check is asked for
 
 The re-check (`check`, `Config.checker`, default `con-leche`) is asked for by Ctrl-S, once after a file
-opens without errors, and again after every new run of its engine that ends without errors (a restart, an
-import built again, a replaced worker: `Local.openCheckDone` is cleared with the verdicts of the run before);
-it starts on the first poll where the engine is quiet (not busy, no error, nothing
-pending) and no other check runs (`checkWanted`, `startCheck`). It exports the environment the engine holds
-then, from memory, not from disk. A check lost to a replaced supervised worker is not a verdict: it runs
+opens, and again after each new run of its engine. Restarting, rebuilding an import or replacing a worker
+clears `Local.openCheckDone` with the verdicts of the previous run. Errors stay on the tab while the
+checker examines the other declarations. The bridge
+starts the check when the engine holds the saved text and can answer (`checkWanted`, `startCheck`).
+It judges a fresh elaboration of that text. A check lost to a replaced supervised worker is not a verdict: it runs
 again on the new worker, twice at most (`Shared.checkLost`). The
 declaration statuses of a finished text stay wanted while another request for statuses is in flight
 (`Local.declWanted`: a request of the tab shown before, a progressive one), and an answer dropped because

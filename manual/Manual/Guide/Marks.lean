@@ -54,7 +54,7 @@ tag := "marks-kinds"
   * IDEiL exports the declarations of the file, with all that they use. con-leche checks the export
     (`check: con-leche ✓`). con-leche is a checker of the Lean toolchain, written in Lean. This
     re-check runs after each save. It also runs one time after a file opens or after its engine
-    starts again, if the file has no errors. Each time, the tab must be shown. The re-check
+    starts again. Each time, the tab must be shown and its changes saved. The re-check
     examines only a check of the saved text from the start of the file that uses no result of an
     earlier check. After an edit, the engine checks the file again only from the first change. A
     command before the change that reads the whole file can keep an earlier result. Thus, after a
@@ -149,8 +149,9 @@ tag := "marks-editor"
     not a tick.
 * * `✓✓` beside a theorem or a definition
   * A second checker accepted it in this version, with all that it uses. This is the re-check,
-    which runs after each save. It also runs when the check of a file ends without errors after the
-    file opened or its engine started again. This is the only tick. IDEiL shows it only while the
+    which runs after each save and once after an open or engine restart. An error elsewhere in
+    the file leaves the tab marked with its errors. An independent declaration can still earn
+    this tick. This is the only tick. IDEiL shows it only while the
     engine says that it finished this text. Where the gutter is narrow, IDEiL draws it as a single
     tick. A definition without problems that no second checker examined has no mark. Each
     constant that the declaration introduced went into the export. A declaration with a constant

@@ -135,8 +135,8 @@ the export, is a {name}`Ideil.Kernel.Verify.Verdict`. The verdict holds these it
 * the time used for the export and for the check.
 
 The editor runs the re-check on a background task after each save. It also runs it one time after
-you open a file without errors. {name}`Ideil.Kernel.Verify.Verdict.label` becomes the check item of
-the status bar. The engine gives the re-check what it elaborated through
+you open a file or restart its engine. {name}`Ideil.Kernel.Verify.Verdict.label` becomes the check
+item of the status bar. The engine gives the re-check what it elaborated through
 {name}`Ideil.Engine.Engine.elabResult`, and runs it through {name}`Ideil.Engine.Engine.verify`.
 Only an engine that holds the environment can do this: the embedded engine, and the worker of the
 supervised engine. The external engine gives no second check.
