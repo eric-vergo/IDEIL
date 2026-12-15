@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic),
+  GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Undo
 import IdeilProofs.Core.LineDiff
@@ -214,6 +215,12 @@ theorem keepWithin_prefix (l b : Nat) (xs : List UndoStep) : keepWithin l b xs <
   | cons x rest =>
     simp only [keepWithin]
     exact List.prefix_cons_inj x |>.mpr (go_prefix _ _ rest)
+
+/-- The retained steps fit the line budget, or only the newest step remains. -/
+theorem keepWithin_lines (l b : Nat) (x : UndoStep) (xs : List UndoStep) :
+    ((keepWithin l b (x :: xs)).map UndoStep.lines).sum ≤ b ∨
+      keepWithin l b (x :: xs) = [x] := by
+  sorry
 
 /-! ## Undo and redo -/
 
