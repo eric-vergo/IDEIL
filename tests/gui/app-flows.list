@@ -45,6 +45,7 @@ saveappears
 hotexit
 hotexit-quit
 hotexit-newline
+saved-verdict
 system-quit
 quit-save-all
 quit-names

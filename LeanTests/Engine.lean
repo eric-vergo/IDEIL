@@ -787,6 +787,33 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
 
 open Ideil.Engine in
+/-- The embedded engine states a fresh run (`EngineStatus.fresh`) only of a run that a new
+processor started: after an open and after a restart, not after an update. Its re-check judges only
+such a run: after an update the verdict is an error that says why (`notFreshReason`), never an
+acceptance; con-leche does not run. -/
+def freshRunTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 5000
+  eng.openDoc "/tmp/ideil-fresh-run.lean" "theorem t : True := trivial\n"
+  -- (a wait that ended at its limit fails every check after it)
+  let idle ← eng.waitIdle 60000
+  let s0 ← eng.status
+  eng.update 1 "theorem t : True := trivial\ntheorem u : True := trivial\n"
+  let idle1 ← eng.waitIdle 60000
+  let s1 ← eng.status
+  let v1 ← eng.verify .conLeche 30000
+  eng.restart
+  let idle2 ← eng.waitIdle 60000
+  let s2 ← eng.status
+  check r "fresh run: an open is fresh, an update is not, a restart of that text is again"
+    (idle && idle1 && idle2 && s0.fresh && s0.finished == some 0 && !s1.fresh &&
+      s1.finished == some 1 && s2.fresh && s2.finished == some 1)
+    s!"{repr s0} {repr s1} {repr s2}"
+  check r "fresh run: the re-check of a run that an update made is an error that says why"
+    (v1.any fun v => v.outcome == .error && v.reason == notFreshReason)
+    s!"{repr (v1.map (·.reason))}"
+  eng.shutdown
+
+open Ideil.Engine in
 /-- Imports in one process run one at a time: a tab switch (`openDoc`) while the previous
 document still imports starts its own import only after that one ended. Lean's initializer flag
 is process-global and `importModules` clears it when it ends, so an overlapping import failed
@@ -1391,6 +1418,7 @@ def main (args : List String) : IO UInt32 := withScratch <| units% do
   embeddedScratchGuardTests r
   importSerialTests r
   goalWidthTests r
+  freshRunTests r
   LeanTests.EngineClient.run ck  -- the engine client
   LeanTests.SpawnClass.run ck  -- the classes of builds and workers
   LeanTests.LakeReuse.run ck  -- the Lake lookup reused in a project

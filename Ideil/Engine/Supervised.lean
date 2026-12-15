@@ -161,10 +161,11 @@ structure State where
   busy : IO.Ref Bool
   /-- The version that the current worker stated as finished (`EngineStatus.finished` of its latest
   current push). It is kept only when it is the version that the worker was last given. It is kept
-  with the generation of the worker that stated it (`Conn.gen`). Each mutation, start, kill and end
+  with the generation of the worker that stated it (`Conn.gen`), and with the worker's statement, in
+  the same push, that the run was fresh (`EngineStatus.fresh`). Each mutation, start, kill and end
   of a worker clears it. `status` reports a finished check only from this value, and only for the
   generation of the present worker. -/
-  finished : IO.Ref (Option (Nat × Nat))
+  finished : IO.Ref (Option (Nat × Nat × Bool))
   /-- The worker's `progressLine`, from its latest current push. -/
   progressLine : IO.Ref (Option Nat)
   /-- The worker's own `lastError` (from `Notify.status`). -/
@@ -303,7 +304,8 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     -- (with the worker that made it: a statement of a worker since replaced is never read as
     -- the present one's, `status`)
     st.finished.set
-      (if s.finished.isSome && s.finished == version? then s.finished.map (·, c.gen) else none)
+      (if s.finished.isSome && s.finished == version? then s.finished.map (·, c.gen, s.fresh)
+       else none)
   | .notify (.diagnostics seq ds) => do
     if seq < (← c.seq.get) then return
     st.diags.set ds
@@ -694,7 +696,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     st.rssMb.set (some mb)
     let now ← IO.monoMsNow
     let idle := (← c.hasDoc.get) && !(← st.busy.get) &&
-      (← st.finished.get).any (·.2 == c.gen)
+      (← st.finished.get).any (·.2.1 == c.gen)
     let inFlight ← st.client.inFlight
     -- wall and CPU time since the last poll (same worker only)
     let (wallMs, cpuMs) := match prev? with
@@ -876,13 +878,13 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       -- worker only (one a worker since replaced left behind is not the present run's)
       let run ← st.client.genCounter.get
       -- finished: the live worker's own statement for the version it was last given
-      let finished ← if alive && lastError.isNone then
-          pure (((← st.finished.get).filter (·.2 == run)).map (·.1))
+      let stated ← if alive && lastError.isNone then
+          pure ((← st.finished.get).filter (·.2.1 == run))
         else pure none
       return { busy := (alive && (← st.busy.get)) || ending,
                progressLine := ← st.progressLine.get,
                lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",
-               note?, finished, run }
+               note?, finished := stated.map (·.1), run, fresh := stated.any (·.2.2) }
     runs := st.client.genCounter.get
     inputs := fun scope => do
       match ← call st (.inputs scope) q with

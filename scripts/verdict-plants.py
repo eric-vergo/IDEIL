@@ -13,8 +13,8 @@ checks of the marks are run on it:
   11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
   the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
-  engine suite's `lookup` lane, with the inputs the real engines list), run on the copy without a
-  plant too;
+  engine suite's `lookup` lane, with the inputs the real engines list; the engine unit of fresh
+  runs, `freshRunTests` of `ideil-engine-test`), run on the copy without a plant too;
 * with `--pty`, the terminal tests of `tests/pty/test_verdict_ground.py` as well.
 
     python3 -I scripts/verdict-plants.py list
@@ -63,6 +63,7 @@ STATUS = "Ideil/Engine/Embedded/Status.lean"
 EMBEDDED = "Ideil/Engine/Embedded.lean"
 DOCUMENT = "Ideil/Core/Document.lean"
 REDUCE = "Ideil/UI/Reduce.lean"
+KERNEL = "Ideil/UI/EngineBridge/Kernel.lean"
 MARKER = ".verdict-plants"
 UNITS = ("LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run,"
          "LineEndings.run")
@@ -308,6 +309,19 @@ PLANTS = {
                                    "is read as said of the new one", [
                                        (REDUCE, "  let t := d.withText d.buf\n",
                                         "  let t := d\n")]),
+    "recheck-incremental": ("the re-check of the saved file runs on whatever run the engine finished: "
+                            "an incremental run keeps the result a command had in the run before, "
+                            "and the double tick stands on a text that a fresh elaboration rejects", [
+                                (KERNEL, "  else if fresh then .check\n",
+                                 "  else if true then .check\n")]),
+    "verify-any-run": ("the engine's re-check judges a run that an update made: its export is of an "
+                       "incremental run that kept an earlier result", [
+                           (EMBEDDED, "      if (← freshGen.get) != some d.gen then\n",
+                            "      if false && (← freshGen.get) != some d.gen then\n")]),
+    "fresh-after-update": ("the engine states a fresh run after an update too: the bridge takes an "
+                           "incremental run for the elaboration of exactly the saved text", [
+                               (EMBEDDED, "    freshGen.set (if fresh then some gen else none)\n",
+                                "    freshGen.set (some gen)\n")]),
 }
 
 
@@ -315,7 +329,11 @@ PLANTS = {
 # `FAIL` lines count as failed checks (a plant in the engine: no stand-in engine runs that code)
 LOOKUP_LANE = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine ideil-engine-lib "
                "ideil-engine-rt >/dev/null && ENGINE_LANE=lookup bash tests/engine/run.sh"]
+FRESH_UNIT = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine-test >/dev/null && "
+              "IDEIL_TEST_UNITS=freshRunTests .lake/build/bin/ideil-engine-test"]
 LANES = {
+    "verify-any-run": FRESH_UNIT,
+    "fresh-after-update": FRESH_UNIT,
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
     "toolchain-names": LOOKUP_LANE,

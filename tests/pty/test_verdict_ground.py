@@ -66,8 +66,14 @@ change what a tick rests on in ways the editor is not told about, with the real 
   rejects them.
 * **A final newline through a recovery copy.** A file without a final newline whose proof needs
   one: an edit and a line break at its end kept by a quit with recovery on, restored at the next
-  start and undone. The tab is not modified, and its mark after an engine restart is the error Lake
-  gives for the bytes on disk, never the double tick; Redo and a save make both accept the file.
+  start and undone. The tab is not modified, and its mark, at once and after an engine restart, is
+  the error Lake gives for the bytes on disk, never the double tick; Redo and a save make both
+  accept the file.
+* **A command that reads the whole file.** A `run_cmd` that fails unless a marker follows it:
+  the marker deleted and saved, the engine's incremental run keeps the command's earlier result,
+  and the tab shows no double tick on any reading and then the error Lake gives for the bytes on
+  disk (the re-check waits for a fresh elaboration of the saved text); typed again, no double tick
+  until it is saved. The same with an import of a library of the project, with the times printed.
 * **A project module named under a toolchain library's name.** A module of the project under
   `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
   imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
@@ -1247,9 +1253,10 @@ class VerdictGroundTest(unittest.TestCase):
         """A file without a final newline whose proof fails without one (`run_tac` reads the file's
         text), so Lake rejects the bytes on disk. An edit and a line break typed at its end, kept by
         a quit with recovery on; the next start restores them. Undo gives back the file: the tab is
-        not modified, and after the engine restarts its mark is the error Lake gives for the bytes
-        on disk, never the double tick; the file keeps its bytes. Redo and a save write the line
-        end, and then the tab and Lake both accept the file."""
+        not modified, and its mark is the error Lake gives for the bytes on disk, never the double
+        tick, at once (the re-check waits for a fresh run of the saved text) and again after an
+        engine restart; the file keeps its bytes. Redo and a save write the line end, and then the
+        tab and Lake both accept the file."""
         data = ("import Lean\nopen Lean\ntheorem t : True := by\n  run_tac\n"
                 "    unless (← getFileMap).source.endsWith \"\\n\" do\n"
                 "      throwError \"missing final newline\"\n  trivial\n-- end").encode()
@@ -1271,6 +1278,9 @@ class VerdictGroundTest(unittest.TestCase):
         app.send_keys("<C-z>")
         app.wait_until(lambda x: re.search(r"(?<!\S)A\.lean(?!\*)", x.row(0)) is not None,
                        "the tab not modified after Undo", 10)
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick after Undo for a file that Lake rejects")
+        self.assertTrue((last or "").startswith("⊗"), "the error after Undo: %r" % (seen,))
         app.send_keys("<C-r>")
         last, seen = self.settled(app, "A.lean")
         self.assertNotIn("✓✓", seen, "a double tick for a file that Lake rejects")
@@ -1284,6 +1294,98 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertEqual(self.file_bytes(a), want.encode())
         app.wait_for(r"A\.lean ✓✓", timeout=120)
         self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
+
+    def marker_project(self, imports=""):
+        """A project whose library `A` holds a command that reads the whole file and fails unless a
+        marker follows it (`MARKER` on the last line), then a theorem; with `imports`, `A` also
+        imports the library `Lib` (built first). The path of `A.lean`; Lake accepts it."""
+        head = "import Lean\n" + ("import Lib\n" if imports else "")
+        data = (head + "open Lean\nrun_cmd do\n"
+                "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n"
+                "    throwError \"no marker\"\ntheorem t : True := trivial\n-- MARKER\n").encode()
+        if imports:
+            self.write("Lib.lean", imports)
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["C", "Lib", "A"]))
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        a = os.path.join(self.proj, "A.lean")
+        with open(a, "wb") as f:
+            f.write(data)
+        self.assertEqual(self.build("A"), 0, "Lake rejects the file with its marker")
+        return a
+
+    def saved_marks(self, app, name, secs):
+        """Every mark of tab `name` read during `secs` seconds (every 50 ms)."""
+        seen = []
+        end = time.time() + secs
+        while time.time() < end:
+            m = marks(app, [name])[0]
+            if not seen or seen[-1] != m:
+                seen.append(m)
+            time.sleep(0.05)
+        return seen
+
+    def test_saved_file_verdict_rests_on_a_fresh_elaboration(self):
+        """A command that reads the whole file and needs a marker after it, then a theorem: the tab
+        shows the double tick. The marker deleted: the engine's incremental run keeps the command's
+        earlier result, and the tab, modified, shows no double tick. Saved: no double tick on any
+        reading; once the saved text was elaborated afresh the tab shows the error that Lake gives
+        for the bytes on disk. The marker typed again: still no double tick while unsaved. Saved:
+        the double tick, and Lake accepts the file. The time from each save to the tab's final mark
+        is printed."""
+        a = self.marker_project()
+        app = self.start([a, self.other])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        app.wait_for(r"A\.lean\*")
+        seen = self.saved_marks(app, "A.lean", 4)
+        self.assertNotIn("✓✓", seen, "a double tick on a modified tab")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        last, seen = self.settled(app, "A.lean")
+        print("save without the marker: %r after %.1f s" % (last, time.time() - t0))
+        self.assertNotIn("✓✓", seen, "a double tick for a saved file that Lake rejects")
+        self.assertTrue((last or "").startswith("⊗"), "the error of the saved file: %r" % (seen,))
+        self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
+        app.send_keys("MARKER")
+        app.wait_for(r"A\.lean\*")
+        seen = self.saved_marks(app, "A.lean", 4)
+        self.assertNotIn("✓✓", seen, "a double tick on a modified tab")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        print("save with the marker: double tick after %.1f s" % (time.time() - t0))
+        self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
+
+    def test_fresh_check_of_a_file_that_imports_a_library(self):
+        """The same file importing a library of the project (`Lib`): the marker deleted and saved
+        shows the error and no double tick, typed again and saved shows the double tick; the time
+        from each save to the tab's final mark is printed (the cost of the fresh elaboration of a
+        file with an import beyond the toolchain's)."""
+        lib = "".join("theorem lib%d : %d = %d := rfl\n" % (i, i, i) for i in range(400))
+        a = self.marker_project(imports=lib)
+        app = self.start([a, self.other])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        app.wait_for(r"A\.lean\*")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        last, seen = self.settled(app, "A.lean")
+        print("with an import, save without the marker: %r after %.1f s (load %.1f)"
+              % (last, time.time() - t0, os.getloadavg()[0]))
+        self.assertNotIn("✓✓", seen)
+        self.assertTrue((last or "").startswith("⊗"), repr(seen))
+        app.send_keys("MARKER")
+        app.wait_for(r"A\.lean\*")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        print("with an import, save with the marker: double tick after %.1f s (load %.1f)"
+              % (time.time() - t0, os.getloadavg()[0]))
+        self.assertEqual(self.build("A"), 0)
 
 
 if __name__ == "__main__":

@@ -509,7 +509,9 @@ def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   br.loc.modify fun l => { l with pending := true, lastEditMs := now }
 
 /-- Called after each successful Ctrl-S. The check starts on the next idle `poll` (it is possible
-that the saved text still waits for the debounce). -/
+that the saved text still waits for the debounce), on a fresh run of the saved text: when the run
+the engine finished took results from an earlier run, `poll` first asks for a fresh one
+(`recheckStep`). Until the re-check of that run answers, the tab's check is pending. -/
 def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- the file the tab names is read from the disk again: the save went to it
   discard <| rekey br s.doc.path
@@ -525,7 +527,7 @@ def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- (and in what the bridge says of the document: no acceptance of the re-check before stands
   -- from here on, `Local.said`)
   br.loc.modify fun l =>
-    { l with checkWanted := true, lastCheckLabel := some "check: pending",
+    { l with checkWanted := true, refreshed := false, lastCheckLabel := some "check: pending",
              lastCheckRun := some .pending,
              said := l.said.record l.sentGen s.cur.editGen none (some .pending) l.said.run }
   return #[{ checkLabel := some "check: pending", checkRun := some .pending }]

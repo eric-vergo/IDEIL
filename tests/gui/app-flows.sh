@@ -7,7 +7,7 @@
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome saveconflict saveappears lineendings lonecr hotexit hotexit-quit hotexit-newline
-#        system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        saved-verdict system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -1416,6 +1416,25 @@ PY
           echo "app-flows: FAIL ($f: lean accepts the file the tab shows an error for)"; fail=1
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       fi ;;
+    saved-verdict)  # a command that reads the whole file and needs a marker after it: the marker deleted and saved
+      # shows the error once the saved text is elaborated afresh, never the double tick, and the toolchain's `lean`
+      # rejects the file then too; typed again and saved, the double tick (tests/gui/fresh_verdict.txt)
+      w="$(mktemp -d /tmp/ideil-app-verdict.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+      printf '%s\n' 'import Lean' 'open Lean' 'run_cmd do' \
+        '  unless ((← getFileMap).source.splitOn ("MAR" ++ "KER")).length > 1 do' '    throwError "no marker"' \
+        'theorem t : True := trivial' '-- MARKER' > "$w/src/Proof.lean"
+      # a side check: the file on disk right after the save without the marker, read once the flow says so
+      seen() { for _ in $(seq 1 1200); do grep -qF "$1" "$w/proj.run/gui.log" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
+      ( seen "expect ok: diags = 1" && cp "$w/proj/Proof.lean" "$w/without-marker.lean" ) &
+      side=$!
+      if run fresh_verdict "$w/proj" "IDEIL_ENGINE=supervised" "$w/src/Proof.lean"; then
+        wait "$side"
+        if [ ! -f "$w/without-marker.lean" ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" "$w/without-marker.lean" >/dev/null 2>&1; then
+          echo "app-flows: FAIL ($f: lean accepts the saved file the tab showed an error for)"; fail=1
+        elif ! "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" "$w/proj/Proof.lean" >/dev/null 2>&1; then
+          echo "app-flows: FAIL ($f: lean rejects the saved file the tab showed the double tick for)"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
+      else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     system-quit)  # the system's quit request (the Dock's Quit, a log-out) as the app's own Quit Application Apple event
       # from the test-only c/ideil_selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
       # once the runner sees the flow's state): a clean window quits at once (tests/gui/system_quit_clean.txt), unsaved

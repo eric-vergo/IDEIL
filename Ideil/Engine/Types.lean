@@ -171,6 +171,15 @@ structure EngineStatus where
   earlier status and then find a different number. The reader then knows that all that the engine
   said before came from a process that is gone (the imports were loaded again after it). -/
   run : Nat := 0
+  /-- True if the run of version `finished` elaborated exactly that text with a new processor: it
+  took no result from an earlier run, the import of the header included (an open, a restart). An
+  `update` makes it false until the next such run. It is false whenever `finished` is `none`.
+
+  An incremental run takes the results of the commands before the first change from the run
+  before it. A command whose result depends on text after it (one that reads the whole file) then
+  keeps a result that the text no longer gives. Thus the re-check, which says that the saved file
+  was checked, judges only a fresh run (`Engine.verify`). -/
+  fresh : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- The state that tells if the build products that the current check of an engine was calculated
@@ -724,7 +733,9 @@ structure Engine where
   auditDecls : IO (Option (Array AuditDecl)) := pure none
   /-- Exports the constants of the file and runs `checker` on them (`Ideil.Kernel.Verify.check`).
   The result is `none` when the engine is busy, and for the external engine. It runs for a long
-  time, one at a time. -/
+  time, one at a time. It judges only a fresh run of the current version (`EngineStatus.fresh`):
+  for a run that took results from an earlier run, the verdict is an error that says so, never an
+  acceptance. -/
   verify : Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
     IO (Option Ideil.Kernel.Verify.Verdict) := fun _ _ => pure none
   /-- The hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of

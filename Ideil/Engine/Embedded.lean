@@ -755,6 +755,11 @@ def cancelDoc (d : DocState) : IO Unit := do
   let _ ← IO.asTask (prio := .dedicated) do
     for t in (toSnapshotTree d.snap).children do t.cancelRec
 
+/-- The reason in the re-check's verdict (an error, never an acceptance) for a run that took
+results from an earlier run (`EngineStatus.fresh` false): the re-check judges only a fresh run. -/
+def notFreshReason : String :=
+  "the elaboration took results from an earlier run; the re-check judges only a fresh elaboration"
+
 private builtin_initialize initDone : IO.Ref Bool ← IO.mkRef false
 
 /-- One-time process setup: search path and initializer execution. -/
@@ -817,6 +822,9 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     importArts
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
+  -- the generation of the run that a new processor started (`EngineStatus.fresh`): an update
+  -- takes results from the run before it, and clears it
+  let freshGen : IO.Ref (Option Nat) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
     if fresh then
       -- a fresh processor does not know the old snapshots: cancel them
@@ -825,6 +833,9 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
       st.processor.set (← mkProcessor mod options plugins importArts noteImport)
     current.set (some (path, version, text))
     startRun st path version text
+    -- (`startRun` takes the run's generation before it returns)
+    let gen ← st.genCounter.get
+    freshGen.set (if fresh then some gen else none)
   return {
     openDoc := fun path text => run path 0 text (fresh := true)
     update := fun version text => do
@@ -835,13 +846,14 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
       let r ← st.report.get
       let lastError ← st.lastError.get
       -- finished: the reporter of the current document's generation said so, and nothing failed
-      let finished ← match ← st.doc.get, ← current.get with
+      let (finished, fresh) ← match ← st.doc.get, ← current.get with
         | some d, some (_, version, _) =>
-          pure (if r.finished && r.gen == d.gen && lastError.isNone && !(← down.get) then
-            some version else none)
-        | _, _ => pure none
+          if r.finished && r.gen == d.gen && lastError.isNone && !(← down.get) then
+            pure (some version, (← freshGen.get) == some d.gen)
+          else pure (none, false)
+        | _, _ => pure (none, false)
       return { busy := !r.done, progressLine := r.progressLine, lastError, label := "embedded",
-               finished }
+               finished, fresh }
     inputs := inputs st
     diagnostics := return sortDiagnostics (← st.report.get).diags
     goalsAt := goalsAt st
@@ -866,9 +878,11 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     declStatus := declStatus st
     auditDecls := auditDecls st
-    -- the on-save re-check on the in-process environment
+    -- the on-save re-check on the in-process environment, of a fresh run only
     verify := fun checker timeoutMs => do
       let some d ← st.doc.get | return none
+      if (← freshGen.get) != some d.gen then
+        return some { outcome := .error, checker, reason := notFreshReason }
       let some r ← elabResultOf st d | return none
       let v ← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs
       -- what the export left out of this same version (no acceptance without knowing it)
