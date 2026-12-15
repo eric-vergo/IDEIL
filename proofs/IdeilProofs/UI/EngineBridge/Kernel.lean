@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.EngineBridge.Kernel
 
 /-!
-# The re-check of the saved file runs on a fresh run
+# The saved file's re-check needs a fresh run
 
 These are properties of `Ideil.UI.EngineBridge.recheckStep`, the decision that the engine bridge's
 `poll` makes for an owed re-check. The re-check says that the saved file was checked (the double

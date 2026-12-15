@@ -166,9 +166,9 @@ Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives fo
 Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives for the input method	push?_unchanged
 Ideil.UI.Diff	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.Draw.Frame	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_empty
-Ideil.UI.EngineBridge.Kernel	IdeilProofs.UI.EngineBridge.Kernel	The re-check of the saved file runs on a fresh run	recheckStep_check_iff
-Ideil.UI.EngineBridge.Kernel	IdeilProofs.UI.EngineBridge.Kernel	The re-check of the saved file runs on a fresh run	recheckStep_refresh_iff
-Ideil.UI.EngineBridge.Kernel	IdeilProofs.UI.EngineBridge.Kernel	The re-check of the saved file runs on a fresh run	recheckStep_refreshed
+Ideil.UI.EngineBridge.Kernel	IdeilProofs.UI.EngineBridge.Kernel	The saved file's re-check needs a fresh run	recheckStep_check_iff
+Ideil.UI.EngineBridge.Kernel	IdeilProofs.UI.EngineBridge.Kernel	The saved file's re-check needs a fresh run	recheckStep_refresh_iff
+Ideil.UI.EngineBridge.Kernel	IdeilProofs.UI.EngineBridge.Kernel	The saved file's re-check needs a fresh run	recheckStep_refreshed
 Ideil.UI.EngineReport	IdeilProofs.UI.Chrome	The double tick beside a declaration	declMark_proved
 Ideil.UI.EngineReport	IdeilProofs.UI.State.TabCheck	The double tick of a tab	engine_of_finishedAt
 Ideil.UI.EngineReport	IdeilProofs.UI.State.TabCheck	The double tick of a tab	notFollowed_engine

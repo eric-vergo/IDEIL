@@ -8,7 +8,9 @@ import Ideil.Kernel.Types
 import Ideil.Kernel.Verify
 import Ideil.Kernel.BuildHash
 import Ideil.Engine.Types
+import Ideil.Engine.Embedded
 import Ideil.Engine.Embedded.Status
+import Ideil.UI.EngineBridge.Kernel
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean

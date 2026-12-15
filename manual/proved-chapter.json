@@ -2980,7 +2980,7 @@
    "module": "IdeilProofs.UI.Wheel",
    "body":
    "These are properties of `Ideil.UI.Wheel` and `Ideil.UI.WheelState`, the one path from a scroll\nevent to the rows that a surface moves:\n\n* The remainder carried after an event is always less than one row, in the two directions.\n* Over any run of events on one surface, the rows moved and the remainder left account for the\n  whole distance of the events. Thus, for all splits of the events, no distance is lost or added,\n  and no distance collects in the remainder.\n* A notch is 50 points.\n\nThe model of the run is the way the reducer calls the wheel (`wheelRun`). For each event, the\nclassifier runs first (`WheelState.accept`), and then the surface takes the event\n(`WheelState.take`). This module does not cover which surface gets an event, or the row heights\nthat the surfaces give.\n\n## Main statements\n\n* `IdeilProofs.UI.Wheel.advance_total`: the rows and the remainder of one step account for its\n  distance.\n* `IdeilProofs.UI.Wheel.advance_remainder_lt`: the carried remainder is less than one row.\n* `IdeilProofs.UI.Wheel.take_total`: the rows and the remainder of one event account for its\n  distance.\n* `IdeilProofs.UI.Wheel.wheelRun_total`: a run of events loses no distance.\n* `IdeilProofs.UI.Wheel.distance_notch`: a notch without Option is 50 points."},
-  {"title": "The re-check of the saved file runs on a fresh run",
+  {"title": "The saved file's re-check needs a fresh run",
    "theorems":
    [{"subjects": ["Ideil.UI.EngineBridge.recheckStep"],
      "statement":
