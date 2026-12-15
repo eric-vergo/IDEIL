@@ -3987,6 +3987,16 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "quick fix: the GUI status line shows Cmd-. for one fix"
       ({ s with isGui := true }.fixesStatus == "1 fix (Cmd-.)")
   check r "no actions, no status part" (((statusText (st0 #[])).splitOn "fix").length == 1)
+  let path := "/project/a-long-folder/with-a-long-name/actions.lean"
+  let sc := s.modifyDoc fun d => { d with doc := { d.doc with path, displayName := path } }
+  let sc := { sc with engineLabel := "embedded idle",
+                      checkLabel := "check: con-leche partial 39 (400 ms)" }
+  for cols in [80, 100, 120, 180] do
+    let bar := statusText { sc with cols }
+    check r s!"the action hint and check qualification at {cols}: {bar}"
+      (bar.length ≤ cols && bar.contains "check: con-leche partial" &&
+       (cols < 100 || bar.contains "1 fix (Alt-Enter)") &&
+       (cols < 180 || bar.contains path && bar.contains "(400 ms)"))
   -- debounce: a fresh (line, generation) is asked once, 300 ms after the cursor rested on it
   let s1 := { (st0 #[]) with nowMs := 1000 }
   let s1 := s1.modifyDoc fun d => { d with codeActions := none }

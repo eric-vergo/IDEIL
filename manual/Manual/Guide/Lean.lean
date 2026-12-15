@@ -239,7 +239,8 @@ tag := "code-actions"
 Lean gives *code actions* for some messages. Examples are the replacement that a `Try this:`
 suggestion proposes (from `exact?`, `simp?`, `decide`, and other tactics), a missing case, and
 others. When the line of the cursor has code actions, a light bulb comes into view in the gutter.
-When the status bar is shown, it says `2 fixes`.
+The status bar shows the number of fixes and the shortcut. If space is tight, IDEiL shortens the
+path and drops the check time. On narrower bars the check result takes priority over the shortcut.
 
 {kbd}[Cmd-.] opens {cmd}[Quick Fix…]. {kbd}[Option-Enter], a click on the light bulb or a click on
 the status item also opens it. It shows the actions, with the preferred action first. Actions that

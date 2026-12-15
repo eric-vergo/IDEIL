@@ -193,25 +193,30 @@ where
     let engShort := match engFull.splitOn " (pid " with
       | a :: _ :: _ => a
       | _ => engFull
-    let fullRight := s!"| {engFull} | {checkShown s}"
-    let eng := if "IDEiL  ".length + s.doc.displayName.length + dirty.length + mid.length +
-        fullRight.length ≤ s.cols then engFull else engShort
-    let right := s!"| {eng} | {checkShown s}"
-    -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
-    -- would overflow; the full text goes to the message line when it arrives
-    let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then
-      right
-      else s!"| {eng} | {compactCheck (checkShown s)}"
-    let fixed := "IDEiL  ".length + dirty.length + mid.length + right.length
-    -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
+    let shown := checkShown s
+    let fullRight := s!"| {engFull} | {shown}"
+    let fixedWidth := "IDEiL  ".length + dirty.length + mid.length
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+    let minName := min (base.length + 1) 16
+    let fixes := s.fixesStatus
+    let fixPart := if fixes.isEmpty then "" else s!" | {fixes}"
+    -- Reserve the shortcut when the file name and the qualified verdict can still fit.
+    -- In a narrower bar the check takes precedence, even over the shortcut.
+    let compact := s!"| {engShort} | {compactCheck shown}"
+    let reserve := if fixedWidth + nameW?.getD minName + compact.length + fixPart.length ≤ s.cols
+      then fixPart.length else 0
+    let eng := if fixedWidth + s.doc.displayName.length + fullRight.length + reserve ≤ s.cols
+      then engFull else engShort
+    let right := s!"| {eng} | {shown}"
+    -- Keep details such as elapsed time when there is room beside the path's tail.
+    let right := if fixedWidth + right.length + 16 + reserve ≤ s.cols then right else compact
+    let fixed := fixedWidth + right.length + reserve
     -- the chrome bar passes the file label's slot (`nameW?`), so the name does not
     -- change with the engine text
     let name :=
-      shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) (min (base.length + 1) 16)))
+      shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) minName))
     let base := s!"IDEiL  {name}{dirty}{mid}{right}"
     -- ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
-    let fixPart := if s.fixesStatus.isEmpty then "" else s!" | {s.fixesStatus}"
     let base := if !fixPart.isEmpty && base.length + fixPart.length ≤ s.cols then base ++
       fixPart else base
     -- ` | ⑂ main` only when the whole status fits with it (it is dropped first)
