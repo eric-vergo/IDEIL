@@ -36,13 +36,15 @@ structure Progress where
   /-- The line being elaborated. -/
   line : IO.Ref (Option Nat)
 
-/-- The stub engine of `GoalTiming` (goals `⊢ line <n>`) with its status read from `pr`. -/
+/-- The stub engine of `GoalTiming` (goals `⊢ line <n>`) with its status read from `pr`. It opened
+the file, so the run it states finished is fresh (`EngineStatus.fresh`), as an IDEiL engine states
+it after an open: the re-check that the first finished run asks for runs on it, with no restart. -/
 def progressEngine (st : Stub) (pr : Progress) : Ideil.Engine.Engine :=
   { stubEngine st with
     status := do
       let b ← pr.busy.get
       return { busy := b, progressLine := ← pr.line.get, lastError := none, label := "stub",
-               finished := if b then none else some 0 } }
+               finished := if b then none else some 0, fresh := !b } }
 
 /-- A bridge of `kind` on `GoalTiming.path` with the progress engine, after its first poll. -/
 def progressBridge (st : Stub) (pr : Progress) (kind : EngineKind := .supervised) : IO Bridge := do
