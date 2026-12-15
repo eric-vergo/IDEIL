@@ -1421,8 +1421,10 @@ class VerdictGroundTest(unittest.TestCase):
         app.send_keys(NEXT_TAB)
         seen = self.watch_marks(app, ["A.lean"], 25)
         self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
+        sys.stderr.write("A shown again: %r\n" % (seen,))
         self.assertNotIn(("✓✓",), [m for _, m in seen], repr(seen))
-        self.assertNotIn(("–",), [m for _, m in seen[-3:]], repr(seen))
+        # (the dash would be the mark of an incremental run of the new text)
+        self.assertNotIn(("–",), [m for _, m in seen], repr(seen))
         self.assertTrue((seen[-1][1][0] or "").startswith("⊗"), repr(seen))
 
     def test_audit_judges_the_saved_files_afresh(self):
