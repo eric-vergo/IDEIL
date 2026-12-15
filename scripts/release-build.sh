@@ -843,7 +843,7 @@ PY
   local fapp="$T/fca" fsealed="$T/fcs" fck="$T/rk2" ftree=0123456789abcdef0123456789abcdef01234567
   /bin/mkdir -p "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out" "$T/stub" "$fck/scripts" "$fck/manual"
   /bin/cp "$root/manual/proved-chapter.json" "$fsealed/out/proved-chapter.json" && /bin/cp "$root/manual/proved-chapter.json" "$fck/manual/" \
-    && /bin/cp "$here/proved-pages.py" "$here/release-data.py" "$fck/scripts/" \
+    && /bin/cp "$here/proved-pages.py" "$here/release-data.py" "$here/build-manifest.py" "$fck/scripts/" \
     && "${RD[@]}" plist "$root/mac/Info.plist" "$fapp/Contents/Info.plist" --version 0.1.0 --identity "$fid" \
     && "${PP[@]}" install "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out/proved-chapter.json" --origin release --tree "$ftree" --identity "$fid" >/dev/null \
     && printf 'import sys\nsys.exit(0)\n' >"$T/stub/release-data.py" && /bin/cp "$T/stub/release-data.py" "$T/stub/build-manifest.py" \
