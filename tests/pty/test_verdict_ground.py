@@ -465,8 +465,9 @@ class VerdictGroundTest(unittest.TestCase):
 
     def test_hidden_tab_written_again_with_the_same_text(self):
         """A re-checked tab hidden, its file written again with the very same text (a new
-        modification time): shown again, it has no double tick at any reading until it is saved;
-        after the save's re-check it has it again."""
+        modification time): shown again, it is re-checked as after an open. It has no double tick
+        at any reading before that re-check runs (`K⟳`), and the double tick after it; a save keeps
+        it."""
         self.write("lean-toolchain", TOOLCHAIN)
         self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["B", "C"]\n[[lean_lib]]\n'
                    'name = "B"\n[[lean_lib]]\nname = "C"\n')
@@ -483,9 +484,13 @@ class VerdictGroundTest(unittest.TestCase):
         # the disk poll (2 s) and the pool's upkeep hand the reload to the kept engine
         time.sleep(4.5)
         app.send_keys(NEXT_TAB)
-        for _, st in watch(app, ["B.lean"], 8.0):
-            self.assertNotEqual(st, ("✓✓",), "the reloaded tab shows the tick of the generation before")
-        self.assertEqual(marks(app, ["B.lean"]), ("–",), app.row(0).rstrip())
+        timed = watch(app, ["B.lean"], 30.0)
+        sys.stderr.write("the reloaded tab shown: %r\n" % (timed,))
+        seen = [st for _, st in timed]
+        rechecked = seen.index(("K⟳",)) if ("K⟳",) in seen else len(seen)
+        self.assertNotIn(("✓✓",), seen[:rechecked],
+                         "the reloaded tab shows the tick of the generation before: %r" % seen)
+        self.assertEqual(seen[-1], ("✓✓",), "no re-check of the reloaded text: %r" % seen)
         app.send_keys("<C-s>")
         app.wait_for(r"B\.lean ✓✓", timeout=60)
 

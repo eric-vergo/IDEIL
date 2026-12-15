@@ -1946,9 +1946,9 @@ def reloadedSameRun : IO (Option TabCheck × Option TabCheck × Array String) :=
 after an open. -/
 def reloadedSame (check : Check) : IO Unit := do
   let (shown, saved, bad) ← reloadedSameRun
-  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text is re-checked \
-      when it is shown again, as after an open: the double tick of that new re-check, never one of \
-      the generation before"
+  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text is \
+      re-checked when it is shown again, as after an open: the double tick of that new re-check, \
+      never one of the generation before"
     ((shown matches some (.passed _)) && bad.isEmpty) s!"{repr shown} {bad.toList.take 2}"
   check "verdict oracle: the tick returns after the re-check (a save)"
     (saved matches some (.passed _)) s!"{repr saved}"
