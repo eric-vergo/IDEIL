@@ -496,8 +496,9 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertIn("1 = 2", app.text())
 
     def test_file_changed_on_disk_while_shown(self):
-        """The shown tab's file is rewritten: the new text is checked; then, with unsaved edits,
-        another change on disk is told and the tab never shows the double tick."""
+        """The shown tab's file is rewritten: the new text is checked from the start of the file and
+        re-checked, as after an open; then, with unsaved edits, another change on disk is told and the
+        tab never shows the double tick."""
         app, (_c, a) = self.checked_tabs(["C.lean", "A.lean"])
         with open(a, "w") as f:
             f.write("theorem t1 : 1 = 2 := rfl\n")
@@ -506,8 +507,8 @@ class VerdictCurrencyTest(unittest.TestCase):
         with open(a, "w") as f:
             f.write("theorem t1 : 2 = 2 := rfl\n")
         marks = watch_marks(app, "A.lean", 8)
-        self.assertNotIn("✓✓", marks, "a reloaded file read as re-checked without a save: %r" % marks)
-        self.assertEqual(marks[-1], "–", "the reloaded clean text should end elaborated-only: %r" % marks)
+        self.assertEqual(marks[-1], "✓✓", "the reloaded clean text should end re-checked: %r" % marks)
+        self.assertIn("2 = 2", app.text())
         # unsaved edits, then the file changes again: the tab keeps its text and says so
         app.send_keys("<C-End>")
         app.paste("\n")
@@ -820,12 +821,12 @@ class VerdictCurrencyTest(unittest.TestCase):
     def recheck_against_undo(self, order, rounds):
         """The forgery `K.lean`, saved; per round: edited into an accepted text (`/-` makes the
         forgery a comment; the theorem after it stays, so the edited text declares something for the
-        re-check to accept) and saved, so the re-check of that saved text runs, on a fresh run of it,
-        and is held; Undo brings the forgery back and it is saved again, with the held answer about
-        the accepted text let go `order` it: "before" (a second before the Undo), "with" (as the text
-        after the Undo is handed to the engine) or "after" (a second after the forgery's save). Then
-        the forgery's own re-check (of a fresh run of it) is let go, and the tab shows its rejection.
-        Every mark the tab showed."""
+        re-check to accept) and saved, so the re-check of that saved text runs, on a fresh
+        elaboration of it, and is held; Undo brings the forgery back and it is saved again, with the
+        held answer about the accepted text let go `order` it: "before" (a second before the Undo),
+        "with" (as the text after the Undo is handed to the engine) or "after" (a second after the
+        forgery's save, whose own re-check started in place of the held one). Then the forgery's own
+        re-check is let go, and the tab shows its rejection. Every mark the tab showed."""
         self.write("lean-toolchain", TOOLCHAIN)
         k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\ntheorem kept : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
@@ -867,10 +868,15 @@ class VerdictCurrencyTest(unittest.TestCase):
                 self.release(ctl)
             marks += watch_marks(app, "K.lean", 4)
             self.assertIn("theorem false_holds", app.text(), "the Undo did not bring the forgery back")
-            # the forgery's own re-check, of a fresh run of the saved forgery
-            self.held(ctl, secs=120)
-            self.release(ctl)
-            app.wait_for(r"K\.lean K✗ ", timeout=120)
+            # the forgery's own re-check, of a fresh elaboration of the saved forgery: it starts at its
+            # save, in place of the one held (`RecheckStep.supersede`), so it may have been let go with
+            # that one; else it holds its own answer
+            end = time.time() + 120
+            while tab_mark(app, "K.lean") != "K✗":
+                if os.path.exists(os.path.join(ctl, "waiting")):
+                    self.release(ctl)
+                self.assertLess(time.time(), end, "the forgery's re-check never answered")
+                time.sleep(0.05)
             marks += watch_marks(app, "K.lean", 1)
         os.remove(os.path.join(ctl, "hold"))
         return marks

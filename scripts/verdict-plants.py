@@ -326,7 +326,9 @@ PLANTS = {
     "superseded-counts": ("a re-check that a later one superseded gives its verdict anyway: an "
                           "elaboration cancelled part way, or of a text no longer to check, decides", [
                               (EMBEDDED, "      if (← sideTicket.get) != ticket then return some superseded\n      if let some ds",
-                               "      if false then return some superseded\n      if let some ds")]),
+                               "      if false then return some superseded\n      if let some ds"),
+                              (EMBEDDED, "      let v ← judgeDoc st d checker timeoutMs\n      if (← sideTicket.get) != ticket then return some superseded\n",
+                               "      let v ← judgeDoc st d checker timeoutMs\n")]),
     "processor-read-late": ("a queued run reads the engine's processor when it starts, behind an "
                             "import, not when it is queued: an open or a restart queued after it "
                             "takes its snapshots into the new processor", [
