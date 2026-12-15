@@ -568,47 +568,46 @@ def selftest_runners():
             if got != ok:
                 bad.append(f"{path} with {qa or 'no mark'}: {'passes' if got else 'fails'}, want {'pass' if ok else 'fail'}")
         # Only the command and GUI input slots are evidence. Never execute a planted file.
-        script = "tests/gui/probe.sh"
-        spaced = "tests/gui/probe with spaces.sh"
-        put(script, "exit 1\n")
+        script = "tests/gui/orphan.sh"
+        spaced = script.removesuffix(".sh") + " with spaces.sh"
         put(spaced, "exit 1\n")
         probes = [
-            ("shell assignment", "old_test=tests/gui/probe.sh", "", False),
-            ("Python message", "", 'print("tests/gui/probe.sh")', False),
-            ("Python comment", "", '# subprocess.run(["bash", "tests/gui/probe.sh"])', False),
-            ("Python argument", "", 'subprocess.run(["echo", "tests/gui/probe.sh"])', False),
-            ("Python classifier", "", 'subprocess.run(["bash", "tests/gui/probe.sh", "--selftest"])', False),
-            ("Python syntax", "", 'subprocess.run(["bash", "tests/gui/probe.sh"]', False),
-            ("Python helper", "", 'def invoke(p): subprocess.run(["bash", p])\ninvoke("tests/gui/probe.sh")', True),
-            ("unused helper", "", 'def invoke(): subprocess.run(["bash", "tests/gui/probe.sh"])', False),
-            ("dead branch", "", 'if False: subprocess.run(["bash", "tests/gui/probe.sh"])', False),
-            ("shell helper", 'invoke() { bash "$1"; }\np=tests/gui/probe.sh\ninvoke "$p"', "", True),
-            ("unused function", 'invoke() {\n  bash tests/gui/probe.sh\n}', "", False),
-            ("quoted text", 'printf "%s" "bash tests/gui/probe.sh"', "", False),
-            ("input document", "cat <<'END'\nbash tests/gui/probe.sh\nEND", "", False),
-            ("false branch", "if false; then bash tests/gui/probe.sh; fi", "", False),
-            ("short circuit", "false && bash tests/gui/probe.sh", "", False),
-            ("unreachable", "exit 0\nbash tests/gui/probe.sh", "", False),
-            ("unset", 'p=tests/gui/probe.sh\nunset p\nbash "$p"', "", False),
-            ("shell argument", "bash scripts/inner.sh tests/gui/probe.sh", "", False),
-            ("other directory", "bash elsewhere/tests/gui/probe.sh", "", False),
-            ("path suffix", "bash tests/gui/probe.sh.old", "", False),
-            ("relative path", "bash ./tests/gui/probe.sh # --help", "", True),
-            ("file predicate", "test -f tests/gui/probe.sh", "", False),
+            ("shell assignment", "old_test=tests/gui/orphan.sh", "", False),
+            ("Python message", "", 'print("tests/gui/orphan.sh")', False),
+            ("Python comment", "", '# subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
+            ("Python argument", "", 'subprocess.run(["echo", "tests/gui/orphan.sh"])', False),
+            ("Python classifier", "", 'subprocess.run(["bash", "tests/gui/orphan.sh", "--selftest"])', False),
+            ("Python syntax", "", 'subprocess.run(["bash", "tests/gui/orphan.sh"]', False),
+            ("Python helper", "", 'def invoke(p): subprocess.run(["bash", p])\ninvoke("tests/gui/orphan.sh")', True),
+            ("unused helper", "", 'def invoke(): subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
+            ("dead branch", "", 'if False: subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
+            ("shell helper", 'invoke() { bash "$1"; }\np=tests/gui/orphan.sh\ninvoke "$p"', "", True),
+            ("unused function", 'invoke() {\n  bash tests/gui/orphan.sh\n}', "", False),
+            ("quoted text", 'printf "%s" "bash tests/gui/orphan.sh"', "", False),
+            ("input document", "cat <<'END'\nbash tests/gui/orphan.sh\nEND", "", False),
+            ("false branch", "if false; then bash tests/gui/orphan.sh; fi", "", False),
+            ("short circuit", "false && bash tests/gui/orphan.sh", "", False),
+            ("unreachable", "exit 0\nbash tests/gui/orphan.sh", "", False),
+            ("unset", 'p=tests/gui/orphan.sh\nunset p\nbash "$p"', "", False),
+            ("shell argument", "bash scripts/inner.sh tests/gui/orphan.sh", "", False),
+            ("other directory", "bash elsewhere/tests/gui/orphan.sh", "", False),
+            ("path suffix", f"bash {script}.old", "", False),
+            ("relative path", "bash ./tests/gui/orphan.sh # --help", "", True),
+            ("file predicate", "test -f tests/gui/orphan.sh", "", False),
         ]
         for label, shell, python, expected in probes:
             put("scripts/qa.sh", shell + "\n")
-            put("tests/pty/test_probe.py", "import subprocess\n" + python + "\n")
+            put("tests/pty/test_b.py", "import subprocess\n" + python + "\n")
             if (script in runner_closure(d)) != expected:
                 bad.append(label)
-        put("scripts/qa.sh", 'bash "tests/gui/probe with spaces.sh"\n')
+        put("scripts/qa.sh", f'bash "{spaced}"\n')
         if spaced not in runner_closure(d):
             bad.append("quoted shell path")
         put("scripts/qa.sh", "")
-        put("tests/pty/test_probe.py", 'import subprocess\nsubprocess.run(["bash", "tests/gui/probe with spaces.sh"])')
+        put("tests/pty/test_b.py", f'import subprocess\nsubprocess.run(["bash", "{spaced}"])')
         if spaced not in runner_closure(d):
             bad.append("Python path with spaces")
-        put("scripts/accept.sh", 'job probe "bash tests/gui/probe.sh"\n')
+        put("scripts/accept.sh", 'job probe "bash tests/gui/orphan.sh"\n')
         put("scripts/gui-smoke.sh", 'flow() {\ncase "$1" in\nexample)\n'
                                     'bash scripts/gui-drive.sh tests/gui/flow_word.txt\n;;\nesac\n}\nflow "$one"\n')
         put("tests/gui/smoke-flows.list", "example\n")
