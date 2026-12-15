@@ -2790,10 +2790,11 @@ def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
 `truthWith`): `A.lean` holds `RK` and is shown with the double tick. The marker is deleted: the
 engine's incremental run keeps the command's result from its fresh run, and finds the text clean.
 The text is saved; then the marker is typed again and saved. Whether the double tick showed on any
-step after the first save, the tab's state at rest after it, the tab's state at rest after the
-second save, and the oracle's violations (every state is held to it: the double tick needs a fresh
-elaboration of the text to find it clean). -/
-def incrementalRun : IO (Bool × Option TabCheck × Option TabCheck × Array String) :=
+step after the first save, the tab's state and its re-check item at rest after it, the tab's state
+at rest after the second save, and the oracle's violations (every state is held to it: the double
+tick needs a fresh elaboration of the text to find it clean). -/
+def incrementalRun :
+    IO (Bool × Option TabCheck × Option (CheckRun × Nat) × Option TabCheck × Array String) :=
   withScene "RK\n" "beta\n" fun run sh _ => do
     let mut sh ← run.step sh #[.key .endKey {}]
     sh ← run.step sh #[.key .backspace {}]
@@ -2808,30 +2809,47 @@ def incrementalRun : IO (Bool × Option TabCheck × Option TabCheck × Array Str
     sh ← run.settle sh "the save without the marker"
     if sh.st.tabCheck? 0 matches some (.passed _) then passed := true
     let atRest := sh.st.tabCheck? 0
+    let item := (sh.st.verdictOf sh.st.cur).check
     sh ← run.step sh #[.key (.char 'K') {}]
     sh ← run.step sh #[.app (.command .save)]
     sh ← run.tillPassed sh "the marker typed again and saved"
     sh ← run.settle sh "the marker typed again and saved"
-    return (passed, atRest, sh.st.tabCheck? 0, ← run.bad.get)
+    return (passed, atRest, item, sh.st.tabCheck? 0, ← run.bad.get)
 
-/-- `incrementalRun`'s file, the marker deleted and saved, with an `x` typed and undone right after
-the fresh run that the save asked for began: the edit makes the engine's run incremental again, so
-the owed re-check asks for one more fresh run of the saved text (an edit sent clears
-`Local.refreshed`) rather than giving up. The tab's state and its re-check item at rest, and the
-oracle's violations. -/
+/-- True if re-check item `item` is an answer of the re-check: not absent, not pending, not running,
+and not "no re-check on this route". -/
+def answered : Option (CheckRun × Nat) → Bool
+  | some (.pending, _) | some (.running, _) | some (.unavailable _, _) | some (.none, _) | none =>
+    false
+  | some _ => true
+
+/-- `incrementalRun`'s file, the marker deleted and saved; the fresh run that the save asks for is
+held unfinished, and meanwhile an `x` is typed, sent to the engine and undone: the edits make the
+engine's run incremental again, so the owed re-check asks for one more fresh run of the saved text
+(an edit sent clears `Local.refreshed`) rather than giving up. The tab's state and its re-check
+item at rest, and the oracle's violations. -/
 def incrementalEditRun : IO (Option TabCheck × Option (CheckRun × Nat) × Array String) :=
   withScene "RK\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
     let mut sh ← run.step sh #[.key .endKey {}]
     sh ← run.step sh #[.key .backspace {}]
     sh ← run.settle sh "the marker deleted"
     sh ← run.step sh #[.app (.command .save)]
-    -- the poll that asks for the fresh run, and the one that starts it
-    sh ← run.step sh
-    sh ← run.step sh
-    sh ← run.step sh #[.key (.char 'x') {}]
-    sh ← run.step sh
-    sh ← run.step sh #[.app (.command .undo)]
-    sh ← run.settle sh "an edit undone after the fresh run began"
+    -- until the bridge asks for the fresh run; it is held unfinished once the engine restarted
+    let (sh0, _) ← run.till sh "the fresh run asked for" fun _ =>
+      return (← run.br.loc.get).refreshWanted
+    simA.modify ({ · with holdFinish := true })
+    let (sh1, _) ← run.till sh0 "the engine restarted for it" fun _ =>
+      return (← run.br.loc.get).refreshed
+    sh ← run.step sh1 #[.key (.char 'x') {}]
+    -- until the engine holds the edit, then until it holds the text undone
+    let (sh2, _) ← run.till sh "an edit during the fresh run" fun _ =>
+      return (← simA.get).held.toList.contains 'x'
+    sh ← run.step sh2 #[.app (.command .undo)]
+    let (sh3, _) ← run.till sh "the edit undone" fun _ =>
+      return !(← simA.get).held.toList.contains 'x'
+    simA.modify ({ · with holdFinish := false })
+    sh ← run.settle sh3 "an edit undone during the fresh run"
     return (sh.st.tabCheck? 0, (sh.st.verdictOf sh.st.cur).check, ← run.bad.get)
 
 /-- `incrementalRun`'s file, the marker deleted and saved, with an `x` typed in the same step as the
@@ -2852,11 +2870,13 @@ def incrementalDirtyRun : IO (Nat × Nat × Array String) :=
 /-- The checks of `incrementalRun`: the double tick of a saved file rests on a fresh elaboration of
 it, never on an incremental run that kept an earlier result. -/
 def incremental (check : Check) : IO Unit := do
-  let (passed, atRest, after, bad) ← incrementalRun
+  let (passed, atRest, item, after, bad) ← incrementalRun
   check "verdict oracle: a saved file whose command needs a marker deleted after it: no double \
       tick on any step after the save, and its error at rest (a fresh run of the saved text)"
     (!passed && (atRest matches some (.errors _ _)) && bad.isEmpty)
     s!"{passed} {repr atRest} {bad.toList.take 2}"
+  check "verdict oracle: … and the re-check owed by the save answered on the fresh run that found \
+      the error (not left pending)" (answered item) s!"{repr item}"
   check "verdict oracle: … and with the marker typed again and saved, the double tick comes back"
     (after matches some (.passed _)) s!"{repr after}"
   let (r0, r1, dbad) ← incrementalDirtyRun
@@ -2865,8 +2885,8 @@ def incremental (check : Check) : IO Unit := do
   let (m, item, bad) ← incrementalEditRun
   check "verdict oracle: an edit undone after the fresh run of a save began: the re-check asks for \
       another fresh run and answers (not 'no fresh elaboration'), and the error stays shown"
-    ((m matches some (.errors _ _)) && !(item matches some (.unavailable _, _)) &&
-      item.isSome && bad.isEmpty) s!"{repr m} {repr item} {bad.toList.take 2}"
+    ((m matches some (.errors _ _)) && answered item && bad.isEmpty)
+    s!"{repr m} {repr item} {bad.toList.take 2}"
 
 /-- The words of the stand-in that cannot list every input of its check (`Sim.uncovered`). -/
 def uncoveredWhy : String := "no build product of Dep on the search path"
