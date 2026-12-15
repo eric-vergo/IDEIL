@@ -9,11 +9,12 @@
  * - a main-frame navigation (a link, a form, a script, a refresh, a redirect) to an http(s) origin other than
  *   the tab's own (the origin of the last page IDEiL loaded), and every new window, is pushed as `open <url>`:
  *   Lean decides (Ideil.UI.WebScheme: the browser for http, https, mailto; refused otherwise);
- * - other main-frame navigations are pushed as `nav <url>`, which the event queue may drop when a page floods
- *   it; `commit <url>` when the load's first content arrives and `done <url>` when it finishes (never dropped:
- *   Lean checks the page at each), then `hist <b><f>` (1 / 0: back / forward history exists) and `title <t>`;
- *   a load that fails before or after its commit goes to ideil_webview_failed unless a newer load superseded
- *   it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
+ * - other main-frame navigations are pushed as `nav <url>`, which the event queue drops when 48 lines wait;
+ *   `commit <url>` when the load's first content arrives and `done <url>` when it finishes, which it drops only
+ *   when all 64 places are taken (the last 16 are the other events', c/ideil_gui_webq.c): Lean checks the page
+ *   at each; then `hist <b><f>` (1 / 0: back / forward history exists) and `title <url>\t<t>` (the page it was
+ *   read from); a load that fails before or after its commit goes to ideil_webview_failed unless a newer load
+ *   superseded it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #import <objc/runtime.h>
@@ -60,10 +61,11 @@ static BOOL userNav(WKNavigationAction *a) {
   h(WKNavigationActionPolicyAllow);
 }
 - (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n {  /* done, hist, title */
-  long i = ideil_webview_id(v); ideil_webview_push(@"done", i, v.URL.absoluteString);
+  long i = ideil_webview_id(v); NSString *u = v.URL.absoluteString ?: @""; ideil_webview_push(@"done", i, u);
   ideil_webview_push(@"hist", i, [NSString stringWithFormat:@"%d%d", v.canGoBack ? 1 : 0, v.canGoForward ? 1 : 0]);
   [v evaluateJavaScript:@"document.title" completionHandler:^(id t, NSError *e) {  /* once the DOM has it */
-    if ([t isKindOfClass:NSString.class] && [t length]) ideil_webview_push(@"title", i, t); }];
+    if ([t isKindOfClass:NSString.class] && [t length])
+      ideil_webview_push(@"title", i, [NSString stringWithFormat:@"%@\t%@", u, t]); }];
 }
 /* Whether a failed load was only replaced by another one: cancelled (NSURLErrorCancelled, a newer load or
  * a policy cancel) or "Frame load interrupted" (WebKitErrorDomain 102: a reload overtaken by a navigation). */
@@ -76,11 +78,9 @@ static BOOL superseded(NSError *e) {
   if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web provisional fail %@ %ld", e.domain, (long)e.code);
   if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e);
 }
-/* didFailNavigation: a load that failed after its commit, as a provisional one. */
-- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e {
-  if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e); }
-/* didCommitNavigation: `commit <url>`, which Lean checks as it checks `done`. */
-- (void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)n {
+- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e {  /* after commit */
+  if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e); }  /* as a provisional failure */
+- (void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)n {  /* `commit`, checked as `done` is */
   ideil_webview_push(@"commit", ideil_webview_id(v), v.URL.absoluteString); }
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {

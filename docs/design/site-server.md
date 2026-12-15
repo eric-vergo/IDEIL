@@ -264,9 +264,12 @@ page asks for (`WebScheme`):
   and its end (`done`), which have the queue's last 16 places with the other events Lean needs, and
   Lean holds each to the same rule (`RunWebTab.refusedLoad`), so the tab shows its page again at
   the first of them it reads, and the refused address never becomes the tab's. Only a navigation
-  whose report, commit and load's end all find the queue full stays. The refused page's title comes
-  after its load's end, when the tab already loads its own page again: a title while the tab loads
-  is not taken (`WebTab.loading`). A load that fails after its commit goes to the same error page
+  whose report, commit and load's end all find the queue full stays, and so does one whose report
+  and commit the full queue dropped while its load never ends (a page that keeps loading), until
+  it ends or the tab loads another page. The refused page's title comes after its load's end, when
+  the tab already loads its own page again, or even after that load ended: a `title` names the
+  page it was read from (`title <url>\t<t>`), and it is taken only for the tab's own page and not
+  while the tab loads (`WebTab.loading`). A load that fails after its commit goes to the same error page
   as one that fails before it. The terminal editor's viewer window (`ideil-gui --viewer`) has the
   same delegate and applies the same rule to its events (`RunWebTab.viewerStep`). Weighed and not
   taken: a delegate that cancels such a navigation itself, with the scheme

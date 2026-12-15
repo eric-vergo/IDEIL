@@ -1053,7 +1053,8 @@ goes ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`, {name Ideil.UI.WebTab.loading}
   reports. Lean applies the same rule to each ({name}`Ideil.UI.RunWebTab.refusedLoad`), and loads
   the page of the tab again at the first of them. The refused address never becomes the address of
   the tab. The title of the refused page comes after its load ends, while the tab loads its own
-  page again. Lean ignores a title while the tab loads. The delegate reports a load that fails
+  page again, or later. Each title names the page that it comes from. Lean takes a title only for
+  the page of the tab, and not while the tab loads. The delegate reports a load that fails
   after its first content as it reports a load that fails before it.
 * `verdict`.
 
