@@ -17,7 +17,7 @@ tests read) and `vendor/`. That is `Ideil/`, `IdeilGui/`, `LeanTests/`, the root
 ```
 bash scripts/style-check.sh                      # report: counts per rule and group
 bash scripts/style-check.sh --list Ideil/Core/   # every violation: file:line:col: rule: message
-bash scripts/style-check.sh --list --package NAME --doc  # one group of directories, with docstrings
+bash scripts/style-check.sh --list --group NAME --doc  # one group of directories, with docstrings
 bash scripts/style-check.sh --enforce Ideil/Core/        # exit 1 on any violation there
 bash scripts/style-check.sh --fix-safe Ideil/Core/       # the mechanical fixes only
 bash scripts/style-check.sh --explain ticket     # a rule, with before/after examples
@@ -26,8 +26,8 @@ lake exe ideil-doc-check --naming                # names off the convention (rep
 ```
 
 A selector is a file, a directory ending in `/` (everything below it), a glob (`*` stays within
-one path segment, `**` crosses them) or `--package NAME` (a fixed group of directories, `manual`
-among them; the `PACKAGES` table of `scripts/style-check.py` names them). `--doc` runs `lake exe
+one path segment, `**` crosses them) or `--group NAME` (a fixed group of directories, `manual`
+among them; the `GROUPS` table of `scripts/style-check.py` names them). `--doc` runs `lake exe
 ideil-doc-check --tsv` and merges its rows, so it needs a build (`lake build`, and for `LeanTests/`
 the test executables).
 
