@@ -4,6 +4,13 @@
 
     python3 -I scripts/par.py [-j N] [--serial] --logs DIR [--title T] [--first A,B,...] [--print-logs] JOBFILE
 
+    python3 -I scripts/par.py --engine ENGINE_TEST [--seconds N]
+
+--engine runs the engine suite in eight serial shards and its timing lane, within one deadline.
+Every unit in the executable's inventory must appear in its shard exactly once. IDEIL_TEST_RESERVE_GIB
+sets the minimum free disk space during that run (default 0). The exit status is nonzero on a missing,
+failed or inconclusive result, a missed deadline or an exhausted disk reserve.
+
 JOBFILE: one job per line, `name<TAB>bash command` (blank lines and `#` lines skipped). The jobs start
 in file order, except that the jobs named by `--first` start before all others, in that order (the
 longest first: the wall time is then close to the longest job's); each runs as `bash -c <command>` in its own process
@@ -41,11 +48,14 @@ Python, not Lean: a small process pool for the shell test runners (bash 3.2 on m
 
 import argparse
 import fcntl
+import math
 import os
 import select
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -185,6 +195,115 @@ def read_jobs(path):
     return jobs
 
 
+class EngineSuite:
+    """Run the engine units in serial shards with the same deadline and process-group cleanup for each child."""
+
+    def __init__(self, exe, seconds):
+        """Use a single suite deadline. Empty the selector environment even for a retry from QA."""
+        self.exe = exe
+        self.stop = time.monotonic() + seconds
+        self.reserve = float(os.environ.get("IDEIL_TEST_RESERVE_GIB", "0"))
+        if self.reserve < 0 or not math.isfinite(self.reserve):
+            raise ValueError("invalid disk reserve")
+        self.env = dict(os.environ, IDEIL_TEST_UNIT_TIMES="1")
+        for key in ("SHARD", "CLAIMS", "COSTS", "RERUN", "UNITS"):
+            self.env.pop("IDEIL_TEST_" + key, None)
+        self.reaper = Reaper()
+        self.interrupted = False
+
+    def interrupt(self, _sig, _frame):
+        """Defer interruption until the child's group can be stopped and reaped."""
+        self.interrupted = True
+
+    def guard(self):
+        """Refuse to start or continue with an interrupt, expired deadline or depleted disk reserve."""
+        if self.interrupted:
+            raise RuntimeError("interrupted")
+        if time.monotonic() >= self.stop:
+            raise RuntimeError("engine suite deadline exceeded")
+        if self.reserve and shutil.disk_usage(".").free < self.reserve * (1 << 30):
+            raise RuntimeError("below disk reserve of %g GiB" % self.reserve)
+
+    def child(self, shard):
+        """Capture a single listing or shard. Keep stderr separate so diagnostics cannot corrupt unit rows."""
+        self.guard()
+        args = [self.exe] if shard else [self.exe, "--list-units"]
+        env = dict(self.env, IDEIL_TEST_SHARD=shard) if shard else self.env
+        with tempfile.TemporaryFile() as log:
+            p = subprocess.Popen(args, env=env, stdout=log, start_new_session=True)
+            try:
+                self.reaper.watch(p.pid)
+                while True:
+                    self.guard()
+                    done = self.reaper.reap(0.2)
+                    if done:
+                        p.returncode = os.waitstatus_to_exitcode(done[1])
+                        break
+            finally:
+                if p.returncode is None:
+                    end_group(p.pid)
+                    p.wait(timeout=5)
+                log.seek(0)
+                text = log.read().decode("utf-8", errors="replace")
+                if shard or p.returncode:
+                    print(text.replace("engine-unit:", "shard result:"), end="", flush=True)
+            if p.returncode:
+                raise SystemExit(p.returncode)
+            return text.splitlines()
+
+    def run(self):
+        """Check each ordered set against the compiled inventory, including the timing lane and empty shards."""
+        signal.signal(signal.SIGINT, self.interrupt)
+        signal.signal(signal.SIGTERM, self.interrupt)
+        groups = {str(i + 1) + "/8": [] for i in range(8)}
+        groups["timing"] = []
+        rows = self.child(None)
+        if len(rows) < 2 or rows[-1] != "units\t%d" % (len(rows) - 1):
+            raise ValueError("missing or incomplete engine unit inventory")
+        for i, line in enumerate(rows[:-1]):
+            index, kind, name = line.split("\t")
+            if index != str(i) or kind not in ("timing", "plain") or not name:
+                raise ValueError("bad unit inventory: " + line)
+            groups["timing" if kind == "timing" else "%d/8" % (1 + i % 8)].append((index, name))
+        total = 0
+        for shard, expected in groups.items():
+            print("engine shard", shard, flush=True)
+            lines = self.child(shard)
+            seen, count = [], 0
+            for line in lines:
+                if line.startswith("unit\t"):
+                    _, index, name, elapsed, checks = line.split("\t")
+                    if not elapsed.isdecimal() or not checks.isdecimal() or not int(checks):
+                        raise ValueError("bad unit row: " + line)
+                    seen.append((index, name))
+                    count += int(checks)
+            if seen != expected:
+                raise ValueError("shard %s: expected %r, saw %r" % (shard, expected, seen))
+            summaries = [line for line in lines if line.startswith("engine-unit:")]
+            if summaries != ["engine-unit: %d passed, 0 failed" % count]:
+                raise ValueError("shard %s: incomplete or inconsistent results" % shard)
+            total += count
+        self.guard()
+        if not total:
+            raise ValueError("no engine checks")
+        print("engine suite: %d units" % (len(rows) - 1))
+        print("engine-unit: %d passed, 0 failed" % total)
+        return 0
+
+
+def engine(argv):
+    """Run just the engine suite with a single bounded budget under qa.sh or gate.sh."""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", required=True)
+    ap.add_argument("--seconds", type=int, default=710)
+    args = ap.parse_args(argv)
+    try:
+        return EngineSuite(args.engine, args.seconds).run()
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
+        print("FAIL: engine suite:", e, file=sys.stderr)
+        return 1
+
+
 def main(argv):
     """Run the job file; returns the exit status."""
     ap = argparse.ArgumentParser()
@@ -307,4 +426,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit((engine if sys.argv[1:2] == ["--engine"] else main)(sys.argv[1:]))

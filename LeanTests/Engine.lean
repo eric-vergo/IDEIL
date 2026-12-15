@@ -1465,7 +1465,8 @@ def selected? (args : List String) : IO (Option UInt32) := do
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure. Each
 line `f … ck` / `f … r` of the whole suite is a test unit (`LeanTests/Support/Units.lean`):
 `IDEIL_TEST_UNITS` picks units by name and `IDEIL_TEST_UNIT_TIMES` prints each one's time, so a
-run that nears its stage's bound names the unit that took it.
+run that nears its stage's bound names the unit that took it. `--list-units` prints the indices,
+kinds and names used by the serial shards without running any checks.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
 `--scratch` only the scratchpad's checks; `--spawn-class` only the scheduling classes'
 (`LeanTests.SpawnClass`); `--document-pool` only the document pool's checks
@@ -1489,7 +1490,13 @@ which program runs for a project and the bounded reads before trust (`LeanTests.
 (`LeanTests.AutoBlueprint`); `--workspace-symbols ROOT …` the workspace symbol index of a built
 project and `--workspace-symbols-server FILE …` the server's `workspace/symbol`, `--fuzzy-score
 FILE` the port of VS Code's fuzzy score (`LeanTests.WorkspaceSymbolsEngine`). -/
-def main (args : List String) : IO UInt32 := withScratch <| units% do
+def main (args : List String) : IO UInt32 := withScratch <| units% [names] do
+  if args == ["--list-units"] then
+    for name in names, i in [0:names.size] do
+      let kind := if LeanTests.Support.isTimingUnit name then "timing" else "plain"
+      IO.println s!"{i}\t{kind}\t{name}"
+    IO.println s!"units\t{names.size}"
+    return 0
   if let some code ← selected? args then return code
   Lean.initSearchPath (← Lean.findSysroot)
   LeanTests.enableInits

@@ -226,6 +226,18 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
   auto-blueprint fixtures, the engine suite, the provenance clone), starts fewer stages while the load
   average is above the core count, and starts the timing stages late (`--late`), once every other stage
   has started and few still run.
+- **Serial engine shards.** By default `engine-unit` runs the whole executable in one process.
+  `qa.sh --low-memory` admits one heavy stage at a time and runs the engine suite with
+  `python3 -I scripts/par.py --engine .lake/build/bin/ideil-engine-test` (also available to
+  `scripts/gate.sh --test` under home isolation). Repeated Lean imports in the same process can retain memory
+  across units. Each of eight serial shards releases its process before the next starts. Static
+  assignment by index modulo eight separates the queued imports and keeps every unit's steps
+  together. A final process runs the timing units. The executable lists the names, indices and kinds
+  from the same `units%` expansion that runs them. Each shard must report its assigned units once,
+  in order, with matching check totals. A missing or inconclusive result fails the split. The
+  deadline covers the inventory and every shard together. `IDEIL_TEST_RESERVE_GIB` sets a floor on
+  free space on the checkout's volume during the split. Below it the runner ends the active child
+  group and fails the stage. The floor defaults to zero.
 - **Shards that claim units.** The stub suite's `main` is written `units% do`
   (`LeanTests/Support/Units.lean`): every top-level line that calls a test module with the check
   callback is a numbered unit, so a new module adds one line and nothing else. The gate runs four

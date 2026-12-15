@@ -803,6 +803,13 @@ tag := "arch-testing-gate-run"
   a finished or timed-out stage continues to run. The stage `par-selftest`
   ({file}`tests/build/par_groups.sh`) checks this.
 
+The engine suite runs in one process by default. With `qa.sh --low-memory`, only one heavy stage
+runs at a time. The engine suite runs eight shards in order, then its timing units. Each process
+releases the memory of its imports before the next starts. `par.py --engine` checks each shard
+against the inventory from `ideil-engine-test --list-units` and checks its totals. Missing,
+duplicate or inconclusive results fail the stage. `IDEIL_TEST_RESERVE_GIB` sets the minimum free
+space in GiB on the checkout's volume during this stage (zero by default).
+
 The alarm of a terminal scenario is the larger of 90 s and three times its longest `timeout` step.
 
 The units of the stub suite are the lines of `LeanTests.StubUnits.all`, written `units% do`

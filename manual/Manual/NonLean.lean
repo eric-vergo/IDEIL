@@ -1374,13 +1374,15 @@ file := "Build-bundle-and-gate-scripts"
 
   The script runs a list of shell jobs on N workers, with one log for each job, and reports them in
   list order. Under load, it runs fewer jobs at the same time. It runs at most a few heavy jobs
-  together, and late jobs last. The process group of each job ends with the job.
+  together, and late jobs last. The process group of each job ends with the job. The engine suite
+  can run in serial shards checked against its unit inventory.
 
   Why not Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on
   macOS has no `wait -n`).
 
   License: Apache-2.0. The file defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
-  `heavy_cap`, `load_avg`, `end_group`, `Reaper`, `allowed_jobs`, `read_jobs`, `main`.
+  `heavy_cap`, `load_avg`, `end_group`, `Reaper`, `allowed_jobs`, `read_jobs`, `EngineSuite`,
+  `engine`, `main`.
 
 : `scripts/trace-stats.py` (code)
 
@@ -3116,7 +3118,8 @@ file := "Test-suites-and-harness"
 
   `scripts/par.py` ends the process group of each job with the job. When the job returns, its
   background child is gone. The grandchild of a wrapper that `timeout --foreground` killed is also
-  gone. A process outside the groups of the jobs does not change.
+  gone. A process outside the groups of the jobs does not change. Stand-in engine shards check
+  coverage, totals, the deadline and the disk reserve.
 
   Why not Lean: Shell, not Lean: it controls a Python runner with shell jobs and watches their
   processes.

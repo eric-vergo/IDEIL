@@ -8,6 +8,7 @@
 # by pid, and killed by pid at the end.
 #   bash tests/build/par_groups.sh
 # Exit status: 0 when every case holds, 1 otherwise.
+# The split engine runner checks the inventory, check counts, deadline and free space on stand-in shards.
 # Shell, not Lean: it drives a Python runner with shell jobs and watches their processes.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -58,6 +59,57 @@ if [ -n "$TO" ]; then
 else
   echo "  skip timeout / gtimeout not found: the orphan case"
 fi
+# Each engine unit prints its index and check count. The timing selector runs separately.
+cat > "$d/engine" <<'ENGINE'
+#!/bin/bash
+set -eu
+if [ "${1-}" = --list-units ]; then
+  if [ "$plant" = truncated ]; then exit 0; fi
+  printf '0\tplain\tFirst\n1\ttiming\tSecond.timing\nunits\t2\n'
+  exit 0
+fi
+[ -z "${IDEIL_TEST_CLAIMS+x}${IDEIL_TEST_COSTS+x}${IDEIL_TEST_RERUN+x}${IDEIL_TEST_UNITS+x}" ]
+[ "$IDEIL_TEST_UNIT_TIMES" = 1 ]
+n=0
+case "$IDEIL_TEST_SHARD" in
+  1/8)
+    if [ "$plant" = empty ]; then printf 'unit\t0\tFirst\t1\t0\nengine-unit: 0 passed, 0 failed\n'; exit 0; fi
+    printf 'unit\t0\tFirst\t2\t2\n'; n=2
+    case "$plant" in
+      twice) printf 'unit\t0\tFirst\t2\t2\n'; n=4 ;;
+      mismatch) n=3 ;;
+      fail) exit 1 ;;
+      hung) sleep 300 & echo $! >"$0.child"; wait ;;
+    esac ;;
+  timing)
+    case "$plant" in
+      skipped) ;;
+      wrong) printf 'unit\t1\tOther\t1\t1\n'; n=1 ;;
+      inconclusive) printf 'unit\t1\tSecond.timing\t1\t1\nengine-unit: 0 passed, 0 failed, 1 not comparable\n'; exit 0 ;;
+      *) printf 'unit\t1\tSecond.timing\t1\t1\n'; n=1 ;;
+    esac ;;
+esac
+printf 'engine-unit: %d passed, 0 failed\n' "$n"
+ENGINE
+chmod +x "$d/engine"
+for plant in complete truncated empty twice mismatch fail hung skipped wrong inconclusive; do
+  limit=10; [ "$plant" = hung ] && limit=2
+  env plant="$plant" IDEIL_TEST_RESERVE_GIB=0 IDEIL_TEST_CLAIMS="$d" IDEIL_TEST_COSTS=x IDEIL_TEST_RERUN=1 IDEIL_TEST_UNITS=x \
+    python3 -I "$root/scripts/par.py" --engine "$d/engine" --seconds "$limit" > "$d/$plant" 2>&1
+  rc=$?
+  if [ "$plant" = complete ]; then
+    report "engine split covers ordinary and timing units" test "$rc" = 0
+    report "engine split checks both totals" grep -q '^engine-unit: 3 passed, 0 failed$' "$d/$plant"
+  else
+    report "engine split rejects $plant" test "$rc" = 1
+  fi
+done
+report "the engine timeout reached the stand-in" test -s "$d/engine.child"
+alive "$d/engine.child" && { echo "  FAIL the timed-out engine's child still runs"; ok=1; } \
+  || echo "  ok   the timed-out engine's child is gone"
+env plant=complete IDEIL_TEST_RESERVE_GIB=999999999 python3 -I "$root/scripts/par.py" --engine "$d/engine" > "$d/space" 2>&1
+report "a depleted reserve fails the suite" test "$?" = 1
+report "the engine split enforces the disk reserve" grep -q 'disk reserve' "$d/space"
 alive "$d/outside.pid" && echo "  ok   a process outside the jobs' groups is untouched" \
   || { echo "  FAIL a process outside the jobs' groups was killed"; ok=1; }
 [ "$ok" = 0 ] && echo "par_groups: PASS" || { echo "par_groups: FAIL"; cat "$d/out"; }
