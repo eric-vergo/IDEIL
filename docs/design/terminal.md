@@ -174,6 +174,19 @@ the paste. IDEiL's own choices within that rule:
 - the shared dialog gained the check box (`Dialog.check?`) rather than a fourth button, as VS Code
   has a check box: Tab reaches it after the buttons, Space or Enter ticks it, and a click on it or
   its label does.
+- a text that holds a control character other than a tab and the line breaks (a C0 control or
+  DEL, `PasteWarning.hasControl`) also asks without bracketed paste, on one line too and with a
+  blank second line: the shell reads such a character as a key, and Ctrl-O runs the line in zsh
+  (accept-line-and-down-history) and in bash 5 (operate-and-get-next) with no line break. The
+  question names that reason (`controlMessage`, `controlNote`), and a text of one line offers Paste
+  and Cancel only. `never` turns this question off with the other. Weighed and not taken: sending
+  such a text with its controls removed or as pictures, which changes what the user pasted
+  without saying so, and asking only for the controls a shell is known to bind, a list that
+  depends on the shell and on the user's key bindings;
+- the line discipline turns a character into a signal by the terminal's special characters
+  (`stty`): under bracketed paste no byte of the paste is a signal with the default ones
+  (`intr ^C`, `quit ^\`, `susp ^Z`), but a printing character the user made a signal key
+  (`stty intr %`) still ends a paste that holds it, as in other terminals.
 
 **Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) shows
 each control character of a name IDEiL did not write as its picture. A name in a report of fixed

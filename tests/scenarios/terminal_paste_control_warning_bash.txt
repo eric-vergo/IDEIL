@@ -18,7 +18,8 @@ expect_row 15 \$
 paste touch ~/after-ctrl-o\x0f
 sleep 1500
 assert_no_file $TMP/after-ctrl-o
-expect Are you sure you want to paste text with control characters
+expect Are you sure you want to paste control characters into the terminal\?
+expect The shell reads each control character as a key
 expect touch ~/after-ctrl-o␏
 key Esc
 expect_not Are you sure you want to paste
@@ -27,10 +28,11 @@ assert_no_file $TMP/after-ctrl-o
 paste touch ~/after-blank-line\x0f\n
 sleep 1500
 assert_no_file $TMP/after-blank-line
-expect Are you sure you want to paste 2 lines of text with control characters
+expect Are you sure you want to paste 2 lines of text into the terminal\?
+expect The shell reads each control character as a key
 key Esc
 expect_not Are you sure you want to paste
 paste printf ok > ~/after-paste\x0f
-expect Are you sure you want to paste text with control characters
+expect Are you sure you want to paste control characters into the terminal\?
 key Enter
 assert_file $TMP/after-paste ok

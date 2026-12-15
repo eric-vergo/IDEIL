@@ -39,6 +39,10 @@ tag := "api-Ideil.UI.PasteWarning-defs"
 
 {apiDecl Ideil.UI.PasteWarning.isTrimmed}
 
+{apiDecl Ideil.UI.PasteWarning.isKeyControl}
+
+{apiDecl Ideil.UI.PasteWarning.hasControl}
+
 {apiDecl Ideil.UI.PasteWarning.decide}
 
 {apiDecl Ideil.UI.PasteWarning.oneLine}
@@ -48,6 +52,10 @@ tag := "api-Ideil.UI.PasteWarning-defs"
 {apiDecl Ideil.UI.PasteWarning.previewWidth}
 
 {apiDecl Ideil.UI.PasteWarning.message}
+
+{apiDecl Ideil.UI.PasteWarning.controlMessage}
+
+{apiDecl Ideil.UI.PasteWarning.controlNote}
 
 {apiDecl Ideil.UI.PasteWarning.dontAskLabel}
 

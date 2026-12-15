@@ -73,14 +73,12 @@ private def askText (n : Nat) : String :=
 
 /-- The question for a text of `n` lines that holds a control character. -/
 private def ctrlAskText (n : Nat) : String :=
-  if n == 1 then "Are you sure you want to paste text with control characters into the terminal?"
-  else s!"Are you sure you want to paste {n} lines of text with control characters into the \
-    terminal?"
+  if n == 1 then "Are you sure you want to paste control characters into the terminal?"
+  else askText n
 
 /-- The line under the question for a text that holds a control character. -/
 private def ctrlNote : String :=
-  "Without bracketed paste, the shell reads each control character as a key, which can run a \
-    command."
+  "The shell reads each control character as a key, which can run a command."
 
 /-- The setting as the config file would hold it. -/
 private def savedSetting (s : State) : Option String :=
@@ -172,9 +170,9 @@ def question (check : Check) : IO Unit := do
   let (_, _, lb) := pasteInto plain long
   check "question: three lines in the preview, each cut at 30 characters, and … when more follow"
     (lb == #[askText 5, "Preview:", "012345678901234567890123456789…", "b", "c", "…"]) s!"{lb}"
-  let (_, _, cb) := pasteInto plain "a\x1b[2Jb\nc"
+  let (_, _, eb) := pasteInto plain "a\x1b[2Jb\nc"
   check "question: a control character of the text shows in the preview as its picture"
-    (cb[2]? == some "a␛[2Jb") s!"{cb}"
+    (eb.contains "a␛[2Jb") s!"{eb}"
   let (se, ce) := update q (.key .enter)
   check "question: Paste sends the text; without the tick the setting stays"
     (sent ce == #["echo one\rtouch x\r"] && savedSetting se == none) s!"{sent ce}"

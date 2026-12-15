@@ -42,8 +42,11 @@ between the two markers. IDEiL shows each `ESC` character of the text as `␛` a
 control character (U+0080 to U+009F). This occurs with and without bracketed paste. In bracketed
 paste, IDEiL also shows each other control character as its picture, for example Ctrl-C as `␃`.
 Only a tab and the line breaks stay. Thus text that you copy, for example from a web page, cannot
-end the paste early, stop the shell or send a control sequence to the shell. If the shell did not
-ask for bracketed paste, the text goes to the shell as typed keys.
+end the paste early, stop the shell or send a control sequence to the shell. This is true for the
+usual signal keys of the terminal, `Ctrl-C`, `Ctrl-\` and `Ctrl-Z`. If you made a
+different character a signal key with `stty`, for example `stty intr %`, that character still
+stops the shell in a paste. If the shell did not ask for bracketed paste, the text goes to the
+shell as typed keys.
 
 Without bracketed paste, each line break of a paste is {kbd}[Enter], and the shell runs the line
 before it. Thus, as VS Code does, IDEiL asks before it pastes more than one line:
@@ -58,14 +61,22 @@ control character as its picture. These are the answers:
 If you tick {menu}[Do not ask me again] and paste, IDEiL does not ask again. The setting
 `enableMultiLinePasteWarning` (see {ref "config-file"}[The Settings File]) is then `never`.
 
+IDEiL also asks before it pastes a text that holds a control character, other than a tab and the
+line breaks. An example is {kbd}[Ctrl-O], which runs the line in zsh and in bash. Then the question
+is "Are you sure you want to paste control characters into the terminal?", and a line below it
+gives the reason: "The shell reads each control character as a key, which can run a command." For
+a text of more lines, the question names the lines, and the same line gives the reason. The
+preview shows each control character as its picture. For a text of one line, the answers are
+{menu}[Paste] and {menu}[Cancel].
+
 IDEiL does not ask in these cases:
 
-* The text has one line.
+* The text has one line and no control character.
 * The shell asked for bracketed paste. The shell then gets the line breaks as text, and you can
   examine the lines before you push {kbd}[Enter].
-* The text has two lines, and the second line is blank. This is a command that you copied with its
-  line break. IDEiL then sends the first line without the line break, so the command does not run
-  until you push {kbd}[Enter].
+* The text has two lines, the second line is blank, and the text has no other control character.
+  This is a command that you copied with its line break. IDEiL then sends the first line without
+  the line break, so the command does not run until you push {kbd}[Enter].
 
 IDEiL counts a carriage return alone as a line break too, because the shell reads it as
 {kbd}[Enter].
