@@ -70,6 +70,7 @@ meta def trackedPaths (listing : String) : Std.HashSet String := Id.run do
     if path.isEmpty then continue
     let mut parent := ""
     for part in path.splitOn "/" do
+      unless parent.isEmpty do paths := paths.insert (parent ++ "/")
       parent := if parent.isEmpty then part else parent ++ "/" ++ part
       paths := paths.insert parent
   return paths
@@ -92,8 +93,7 @@ private meta def checkFile {m : Type → Type} [Monad m] (path : String) (tracks
   if path.isEmpty then return some "an empty path"
   if path.startsWith "/" || path.startsWith "~" || (path.splitOn "/").contains ".." then
     return some s!"`{path}` is not a path relative to the repository root"
-  let p := if path.endsWith "/" then (path.dropEnd 1).toString else path
-  unless ← tracks p do
+  unless ← tracks path do
     return some s!"`{path}` is not tracked by git in this repository (renamed, deleted, or not \
       yet added?)"
   return none

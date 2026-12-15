@@ -16,6 +16,7 @@ below, containing its text, and no other error. The `#guard`s check the pure par
 document at the end uses each element with a name that does not exist, as a rename would leave it:
 
 expect: `c/ideil_no_such_file.c` is not tracked by git
+expect: `Ideil.lean/` is not tracked by git
 expect: `c/*.c` is not tracked by git
 expect: `manual/../Ideil.lean` is not a path relative to the repository root
 expect: `IDEIL_NO_SUCH_VARIABLE` is not an environment variable of the registry
@@ -48,7 +49,8 @@ where
 -- Git separates literal paths with NUL. Only full directory components count.
 #guard Id.run do
   let paths := trackedPaths "a b/c/λ\n*.lean\x00a b/d?\x00"
-  return paths.size == 4 && paths.contains "a b" && paths.contains "a b/c" &&
+  return paths.size == 6 && paths.contains "a b/c/" && !paths.contains "a b/d?/" &&
+    paths.contains "a b" && paths.contains "a b/c" &&
     paths.contains "a b/c/λ\n*.lean" && paths.contains "a b/d?" &&
     !paths.contains "a" && !paths.contains "*.lean" && !paths.contains ""
 
@@ -111,6 +113,8 @@ def staleOnRealData : Lean.Meta.MetaM Unit := do
 {file}`tests/fixtures/web-site/`
 
 {file}`c/ideil_no_such_file.c`
+
+{file}`Ideil.lean/`
 
 {file}`c/*.c`
 

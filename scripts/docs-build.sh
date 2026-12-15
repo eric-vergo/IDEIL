@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest] [--figure-statements]
@@ -631,8 +631,15 @@ highlight() {
 # role_checks: elaborates manual/tests/RoleChecks.lean (in manual/, with the manual's build) and
 # passes when its errors are exactly one for each of its `expect:` lines, each containing that text
 role_checks() {
-  local out
-  out="$(cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" env lean tests/RoleChecks.lean 2>&1)"
+  local out trace count
+  trace="$(mktemp "${TMPDIR:-/tmp}"/ideil-role-trace.XXXXXX)" || return 1
+  out="$(cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" env /usr/bin/env GIT_TRACE="$trace" lean tests/RoleChecks.lean 2>&1)"
+  count="$(grep -c 'built-in: git ls-files' "$trace")"
+  rm -f "$trace"
+  if [ "$count" != 1 ]; then
+    echo "   FAIL: expected one git ls-files for the file roles, got $count"
+    return 1
+  fi
   python3 -I - "$out" manual/tests/RoleChecks.lean <<'PY'
 import re, sys
 out, fixture = sys.argv[1], sys.argv[2]
