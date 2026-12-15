@@ -155,6 +155,12 @@ def navRefusedMsg (url : String) : String :=
   s!"The page tried to load {if sch.isEmpty then "an" else "a " ++ sch ++ ":"} address in the \
     tab; only http and https pages load there"
 
+/-- True if a load of `arg` that the native side reported as committed or finished is one that a tab
+showing `url` may not show: an address that does not load in a tab (`WebScheme.navOk`) on another
+page. The tab then loads its page again (`State.webTabMsg`). -/
+def refusedLoad (arg url : String) : Bool :=
+  !arg.isEmpty && !WebScheme.navOk arg url && WebTab.pageOf arg != WebTab.pageOf url
+
 /-- The document of a new web tab. -/
 def docOf (w : WebTab) : EditorDoc :=
   { doc := { path := pathOf w.id, displayName := labelOf w, existed := true },
@@ -358,15 +364,22 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     -- the end of a load that the tab may not show: a navigation of the page's own whose `nav`
     -- report the event queue dropped when it was full. The tab shows its page again, as `nav`
     -- does, and the address does not become the tab's.
-    if !arg.isEmpty && !WebScheme.navOk arg w.url && WebTab.pageOf arg != WebTab.pageOf w.url then
+    if RunWebTab.refusedLoad arg w.url then
       ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         s.message == s!"Opening {s.siteShown w.url [w.site]}" ||
         (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
     (s.setWebTab { w with url := arg, failed := false, loading := false, navTo := "" }, #[])
+  -- the commit of a load (its first content arrived), checked as its end is: a page the tab may
+  -- not show is refused before the rest of it loads
+  | "commit", some w =>
+    if RunWebTab.refusedLoad arg w.url then
+      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[]) else (s, #[])
+  -- the title comes after a load's end; while the tab loads its own page (`loading`), a title is
+  -- that of a page it refused, which does not become the tab's
   | "title", some w =>
-    if arg.trimAscii.isEmpty || w.failed then
+    if arg.trimAscii.isEmpty || w.failed || w.loading then
       (s, #[]) else (s.setWebTab { w with title := arg }, #[])
   -- back / forward history after a load; a link to another site
   | "hist", some w =>

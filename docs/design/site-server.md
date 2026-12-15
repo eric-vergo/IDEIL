@@ -259,11 +259,15 @@ page asks for (`WebScheme`):
   opened, other local files (`WebScheme.navOk`), and for anything else loads the tab's page again. So
   a refused navigation is undone, not stopped: until Lean's next frame reads the report, the refused
   page can load and run its scripts. A `nav` report that comes while 48 or more events wait in the
-  queue (`c/ideil_gui_webq.c`, the share a page's own navigations may fill) is dropped; the end of
-  that navigation's load (`done`, which has the queue's last 16 places with the other events Lean
-  needs) is held to the same rule, so the tab shows its page again then, and the refused address
-  never becomes the tab's. Only a navigation whose report and load's end both find the queue full
-  stays. Weighed and not taken: a delegate that cancels such a navigation itself, with the scheme
+  queue (`c/ideil_gui_webq.c`, the share a page's own navigations may fill) is dropped. The
+  delegate also reports the commit of each load of the main frame (`commit`, its first content)
+  and its end (`done`), which have the queue's last 16 places with the other events Lean needs, and
+  Lean holds each to the same rule (`RunWebTab.refusedLoad`), so the tab shows its page again at
+  the first of them it reads, and the refused address never becomes the tab's. Only a navigation
+  whose report, commit and load's end all find the queue full stays. The refused page's title comes
+  after its load's end, when the tab already loads its own page again: a title while the tab loads
+  is not taken (`WebTab.loading`). A load that fails after its commit goes to the same error page
+  as one that fails before it. Weighed and not taken: a delegate that cancels such a navigation itself, with the scheme
   rule in C (no time to load or run at all, at the price of a second copy of `navOk` outside Lean,
   and new Objective-C). A `mailto:` link arrives as the page's own navigation; the tab shows its
   page again and the address is asked for as a link to another site is;

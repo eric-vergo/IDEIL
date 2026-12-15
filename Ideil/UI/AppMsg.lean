@@ -134,7 +134,7 @@ inductive AppMsg where
   /-- An event of web tab `id` or of the shell. The events of a web tab come from
   `Backend.webViewPoll` as `kind\tid\targ` lines. Their kinds are these:
 
-  * `nav`, `done`, `title`;
+  * `nav`, `commit` (the first content of a load), `done`, `title`;
   * `fail` with a URL;
   * `jump` (the `Lean` button, or a `lean:` or `ideil:` link);
   * `focus`, `dock`, `closed`.

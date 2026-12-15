@@ -3,9 +3,9 @@
  * The web tabs' event queue: "kind\tid\targ" lines pushed by the web views (c/ideil_gui_webview*.m, any
  * thread) and drained in order by Lean each frame (ideil_gui_webview_poll). At most 64 lines; what a page can
  * cause in bulk (nav, open, blocked: its own navigations) takes at most 48 of them, so a page that floods the
- * queue cannot push out the events Lean needs to follow it (done, hist, title, a press, a jump): those keep
- * the last 16 places. A line that does not fit is dropped. C: plain memory with a lock; the strings arrive as
- * CoreFoundation strings (an NSString is one), read with CoreFoundation's C API. */
+ * queue cannot push out the events Lean needs to follow it (commit, done, hist, title, a press, a jump):
+ * those keep the last 16 places. A line that does not fit is dropped. C: plain memory with a lock; the
+ * strings arrive as CoreFoundation strings (an NSString is one), read with CoreFoundation's C API. */
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #include <pthread.h>

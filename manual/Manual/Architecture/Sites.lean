@@ -1042,9 +1042,13 @@ goes ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`, {name Ideil.UI.WebTab.loading}
   origin of the tab, or to a scheme other than http, https, `lean:` and `ideil:`, start, and
   reports it as `nav`. For an address that `navOk` refuses, Lean loads the page of the tab again.
   Thus the refused page can load and run until the next frame of Lean. If the event queue already
-  holds 48 events, the queue drops the report. Lean then applies the same rule when the load ends
-  (`done`), and loads the page of the tab again at that time. The refused address never becomes
-  the address of the tab.
+  holds 48 events, the queue drops the report. The delegate also reports when the first content of
+  each load arrives (`commit`) and when the load ends (`done`). The queue keeps room for these
+  reports. Lean applies the same rule to each ({name}`Ideil.UI.RunWebTab.refusedLoad`), and loads
+  the page of the tab again at the first of them. The refused address never becomes the address of
+  the tab. The title of the refused page comes after its load ends, while the tab loads its own
+  page again. Lean ignores a title while the tab loads. The delegate reports a load that fails
+  after its first content as it reports a load that fails before it.
 * `verdict`.
 
 The native delegate reports each navigation to another origin, and each new window, as an `open`.
