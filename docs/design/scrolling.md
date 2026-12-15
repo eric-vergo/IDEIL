@@ -20,8 +20,8 @@ and `Ideil/UI/ListSlider.lean` (sliders in points), `Ideil/UI/Layout/Px.lean` (`
 
 ## The problem
 
-1. Every OS scroll event must reach the surface under the pointer with its own size: several events
-   inside one frame must not be merged into one, and no event may be dropped.
+1. Each queued scroll event must reach the surface at its own point with its own size and
+   modifiers. Excess events must leave the queued events intact.
 2. A mouse notch and a trackpad's precise delta scroll different distances, and the distance must
    not depend on the surface's row height: a notch moves the editor, a list and a picker the same
    number of points. A stream of small deltas must travel exactly its sum, at any frame rate.
@@ -40,9 +40,12 @@ and `Ideil/UI/ListSlider.lean` (sliders in points), `Ideil/UI/Layout/Px.lean` (`
 
 **From the OS to the reducer.** The native view's `scrollWheel:` gives one delta pair per OS event; for
 a precise (trackpad) event the delta is the event's points times 0.1, for a mouse notch one line. The
-view's queue (`c/ideil_native_queue.c`, `ideil_native_scroll`) keeps every event with its own offsets
-in a queue of 128 entries; when the queue is full the event is added to the last entry, so no distance is
-dropped. Each frame the queue is emitted as packed words, one group per axis the event moved
+view's queue (`c/ideil_native_queue.c`, `ideil_native_scroll`) keeps the first 128 events between
+drains. Each entry holds its offsets, the event point in the view and the mouse modifier bits.
+The queue counts further arrivals for the trace and drops each excess event whole. This bounds
+memory and work per drain. Adding the excess to the last entry can scroll the wrong pane or apply
+Option to the wrong distance. Even at one point it can change the notch classifier.
+Each frame the queue is emitted as packed words, one group per axis the event moved
 (`IdeilGui.Mouse`), and the decoder makes one `Ideil.Term.Mouse` per OS event: the event's larger axis
 is its kind (`wheelUp`, `wheelDown`, `wheelLeft`, `wheelRight`) with its size in `Mouse.amount`
 (hundredths of a scroll step: a notch 100, a precise delta of p points 10 × p), the other axis in
@@ -410,6 +413,8 @@ Proved (in `proofs/`):
 
 Tested:
 
+- `LeanTests/NativeView.lean` checks two notches with an Option change before any motion, both
+  axes in one event, the order of a click, wheel and motion, and overflow at a different point.
 - `LeanTests/Wheel.lean`: distances, the classifier (including a trackpad table), the remainder, the
   surfaces, the terminal's rows.
 - `LeanTests/PixelScroll.lean`: the editor's distances, the frame at each whole-point offset of a row,

@@ -725,9 +725,11 @@ file := "GUI-shims-C"
   The event queue of the native view. It packs each event of the view into the key and mouse words
   of IdeilGui.Keys and IdeilGui.Mouse, with the key map from Lean (GLFW's key numbering) and the
   words of `c/ideil_gui_words.c`, and stamps the arrival of each event on the clock of the frame
-  trace. A key press says whether its word is in the queue, and its word leaves 4 words of room
-  (its taken word and a composition's end); the queue tells its free words; the newest word can be
-  taken back out (to move a key word after the input method's words). A close resets it.
+  trace. The first 128 wheel events between drains each keep their point and modifiers for both
+  axes. The queue counts further arrivals and drops those events whole. A key press says whether
+  its word is in the queue, and its word leaves 4 words of room (its taken word and a composition's
+  end); the queue tells its free words; the newest word can be taken back out (to move a key word
+  after the input method's words). A close resets it.
 
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
