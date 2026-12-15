@@ -202,6 +202,12 @@ a string through `safeChar`. The GUI applies it to these texts when it draws the
 * the title of the window
 * the title of a detached web window.
 
+IDEiL also prints some names that it did not write to its standard output and standard error,
+which the terminal of the user reads. {name}`Ideil.Term.Screen.safeLines` maps such text as
+`safeText` does, but it keeps the line breaks and the tabs. These outputs go through it: the report
+of `ideil --blueprint-status`, the messages of the recovery copies, the line of an internal error,
+and each line that `ideil-engine` prints on its command line (but the NDJSON of `--export`).
+
 The metrics of the UI font ({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
 {name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it.
 Thus a measured width stays equal to the drawn width. The shell writes the frame string with one
@@ -383,7 +389,9 @@ modifiers back to the bytes that an xterm sends:
 * pastes in bracketed-paste markers, when the program asked for them. In both modes, each `ESC` of
   the text becomes `␛`, and each C1 control (U+0080 to U+009F) is removed
   ({name}`Ideil.Term.Encode.pasteText`). Thus the text has no end marker, and a paste cannot end
-  itself early or send an escape sequence to the program.
+  itself early or send an escape sequence to the program. Without bracketed paste, each line break
+  becomes `\r` ({name}`Ideil.Term.Encode.pasteLineEnds`). The chapter of proved properties states
+  that no character of the text is an `ESC` or a C1 control, in both modes.
 
 The GUI handles Cmd chords before the panel sees a key, so the encoder ignores Cmd.
 

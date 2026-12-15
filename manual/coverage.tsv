@@ -685,3 +685,5 @@ behaviour	Stopping a site server (Stop Trusting, a replaced site, the quit)	arch
 behaviour	The terminal panel keeps at most 2000 rows of scrollback	terminal-panel
 behaviour	A tab without unsaved changes holds the text Lean reads from its file	line-endings
 behaviour	A paste into the terminal panel reaches the shell as text	terminal-panel
+behaviour	A page's own navigation to an address a tab may not show	web-tabs
+behaviour	The lines IDEiL prints to its standard output and error	arch-term-ansi

@@ -132,7 +132,22 @@ not taken:
   Control Pictures block, so it is removed.
 
 The other C0 controls stay (Ctrl-C, Ctrl-D, a tab, the line ends): under bracketed paste the line
-editor inserts them as text, and without it a paste is typing, as in other terminals. The oracle
+editor inserts them as text, and without it a paste is typing, as in other terminals. Without
+bracketed paste the line ends become `\r` by one fold (`Encode.pasteLineEnds`, the same bytes as
+replacing `\r\n` and then `\n`), which adds no character but `\r`; so the proofs package states,
+for any text and both modes, that no character a paste carries from the text is an `ESC` or a C1
+control (`IdeilProofs.Term.Encode`). That the bytes of a bracketed paste then hold one end marker
+rests on UTF-8 encoding no other character with the byte `0x1b`, which the fuzz target tests.
+
+**Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) goes
+through `Screen.safeLines` when it holds a name IDEiL did not write: `ideil --blueprint-status`, the
+recovery messages, an internal error's line, and every line of `ideil-engine` on its command line
+except the NDJSON of `--export` (a format for files, whose strings JSON escapes). `safeLines` is
+`safeText` with the line breaks and tabs kept, so a report keeps its lines and tab-separated
+columns; a variation selector in a Lean message shows as its marker there, as in every other place
+IDEiL shows text. The traces turned on by a variable (`IDEIL_WEB_TRACE`, `IDEIL_INTERP_DEBUG`,
+`IDEIL_SPANS_CHECK`), the test build's scripted runs and the stderr of the worker and of the
+blueprint extraction, which IDEiL reads through a pipe, are not filtered. The oracle
 of these rules is `LeanTests/Support/PasteOracle.lean`, run by the stub unit
 `TerminalUntrustedText.paste` and the fuzz target `paste-controls`.
 

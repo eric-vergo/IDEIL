@@ -259,11 +259,14 @@ page asks for (`WebScheme`):
   opened, other local files (`WebScheme.navOk`), and for anything else loads the tab's page again. So
   a refused navigation is undone, not stopped: until Lean's next frame reads the report, the refused
   page can load and run its scripts. A `nav` report that comes while 48 or more events wait in the
-  queue (`c/ideil_gui_webq.c`, the share a page's own navigations may fill) is dropped, and then the
-  navigation stays: the tab takes the address of the page that finished loading (`done`). A
-  delegate that cancels such a navigation itself, with the scheme rule in C, would close both, at
-  the price of a second copy of `navOk` outside Lean. A `mailto:` link arrives as the page's own navigation; the tab shows its page again and the
-  address is asked for as a link to another site is;
+  queue (`c/ideil_gui_webq.c`, the share a page's own navigations may fill) is dropped; the end of
+  that navigation's load (`done`, which has the queue's last 16 places with the other events Lean
+  needs) is held to the same rule, so the tab shows its page again then, and the refused address
+  never becomes the tab's. Only a navigation whose report and load's end both find the queue full
+  stays. Weighed and not taken: a delegate that cancels such a navigation itself, with the scheme
+  rule in C (no time to load or run at all, at the price of a second copy of `navOk` outside Lean,
+  and new Objective-C). A `mailto:` link arrives as the page's own navigation; the tab shows its
+  page again and the address is asked for as a link to another site is;
 - Open in Browser opens http, https and `mailto:` addresses only (`WebScheme.outsideOk`).
 
 The system opener is `/usr/bin/open` with the address as its argument (`openUrl`,
