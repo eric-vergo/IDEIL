@@ -157,6 +157,28 @@ Alternatives considered:
 - **Showing the double tick only after Restart Engine by hand**: correct, but every save would end at the
   dash. Rejected.
 
+The other ways a mark of the saved file could rest on state that a fresh elaboration of the saved bytes would
+not give, and why each gives none:
+
+- **Open, restart, a worker replaced** (a crash, the watchdog, a new worker for the pool): the run begins with a
+  new processor; the supervised replay hands the same text again and keeps the run fresh.
+- **A tab switch** (`switchOp`): the document's pooled engine, or the same engine pointed again, gets an
+  `update` of a changed text, which makes its run not fresh, so an owed re-check goes through `recheckStep`.
+  A verdict kept across the switch is of the same text version, and every verdict comes from a fresh run.
+- **A hidden tab** edited or reloaded from the disk: its engine gets updates; its re-check waits until it is
+  shown and goes through the same step.
+- **Session restore and a recovery copy**: the file is opened (a fresh run); a restored copy is an edit of
+  the tab, so no re-check runs until it is saved, and then through the step.
+- **Cached verdicts**: a verdict counts only at the text version (`editGen`) it was taken at and while the
+  tab has no unsaved changes (`recheckAccepted`), and the engine gives none of a run that is not fresh.
+- **Imports rebuilt after the load**: not this route; the rule of the confirmed inputs (`docs/proved/MARKS.md`)
+  takes the mark back and the engine opens the file again.
+- **The external engine** has no re-check, so its tabs show no double tick; **`ideil-engine --check`** opens
+  the file (a fresh run); **the generated sites** take their marks from a build of the project, not from an
+  editor's engine.
+- **The Comparator audit** reads the current run's constants, which may come from an incremental run (Known
+  limits).
+
 ### The re-check
 
 `Ideil.Kernel.Verify.check` takes the environment after the last command and:
@@ -558,3 +580,5 @@ The theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` are about the b
    con-leche records no pin and then takes no verdict at all.
 10. **The audit compares printed types**, so different terms that print alike pass; definition bodies are not
     compared; one challenge/solution pair per directory is found.
+11. **The audit reads the engine's current run**, which may be an incremental run of an edited text: its
+    "printed statements match" is said of that run, not of a fresh elaboration of the saved files.
