@@ -933,29 +933,52 @@ class VerdictGroundTest(unittest.TestCase):
         """The embedded engine."""
         self.artifact_cache("embedded")
 
+    def stop_for_recheck(self, app, name):
+        """Edits the shown tab `name` and saves it, then stops (does not kill) the worker that runs
+        its re-check: the save asks for a fresh elaboration of the saved text, which a new worker
+        runs; that worker is stopped once the tab has shown its run (`⟳`) and then the re-check
+        (`K⟳`). A re-check that answered before the stop is tried again with another edit (three
+        times at most). The stopped worker's PID."""
+        for _ in range(3):
+            old = set(app.engine_workers())
+            app.send_keys("<C-End>")
+            app.send_keys("-- a")
+            time.sleep(1.5)
+            app.send_keys("<C-s>")
+            app.wait_until(lambda x: set(x.engine_workers()) - old,
+                           "a new worker for the fresh run of the saved text", timeout=60)
+            new = sorted(set(app.engine_workers()) - old)
+            self.assertEqual(len(new), 1, "one new worker: %r" % new)
+            busy = False
+            deadline = time.time() + 60
+            while time.time() < deadline:
+                m = marks(app, [name])[0]
+                if m == "⟳":
+                    busy = True
+                elif busy and m == "K⟳":
+                    os.kill(new[0], signal.SIGSTOP)
+                    return new[0]
+                elif m == "✓✓":
+                    break
+                time.sleep(0.01)
+        self.fail("the re-check of %s answered before its worker could be stopped" % name)
+
     def test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab(self):
-        """`First.lean` is edited and saved, and its worker is stopped (not killed) while its re-check
-        is asked for: its tab says that its engine does not answer. `Second.lean` is shown, edited and
-        saved: its own re-check is not held up by the stopped worker's, and it holds the double
+        """`First.lean` is edited and saved, and the worker that runs its re-check (the new worker
+        of the fresh elaboration that the save asks for) is stopped (not killed) while the re-check
+        is asked for: its tab says that its engine does not answer. `Second.lean` is shown, edited
+        and saved: its own re-check is not held up by the stopped worker's, and it holds the double
         tick within the bound of a re-check (the time from the save is printed)."""
         self.write("lean-toolchain", TOOLCHAIN)
         first = self.write("First.lean", "theorem t1 : 1 + 1 = 2 := rfl\n")
         second = self.write("Second.lean", "theorem t2 : 2 + 1 = 3 := rfl\n")
         app = self.start([first, second])
         app.wait_for(r"First\.lean ✓✓", timeout=180)
-        before = app.engine_workers()
         app.send_keys(NEXT_TAB)
         app.wait_for(r"Second\.lean ✓✓", timeout=120)
         app.send_keys(NEXT_TAB)
         app.wait_for(r"First\.lean ✓✓", timeout=60)
-        pid = before[0] if len(before) == 1 else None
-        self.assertIsNotNone(pid, "one worker for the first tab: %r" % before)
-        app.send_keys("<C-End>")
-        app.send_keys("-- a")
-        time.sleep(1.5)
-        app.send_keys("<C-s>")
-        time.sleep(0.05)
-        os.kill(pid, signal.SIGSTOP)
+        pid = self.stop_for_recheck(app, "First.lean")
         try:
             app.wait_until(lambda x: marks(x, ["First.lean"]) == ("?",),
                            "the first tab to say that its engine does not answer", timeout=30)

@@ -34,12 +34,14 @@ open LargeFileKeys (bigLines medianTime median)
 /-- The frame budget a starting frame keeps (ns): 8 ms. -/
 def budgetNs : Span := .ofMs 8
 
-/-- An engine that records the length of every text it is sent; idle, no messages. -/
+/-- An engine that records the length of every text it is sent; idle, no messages. It states its
+finished run fresh (`EngineStatus.fresh`), as an engine that opened the file does, so the re-check
+that its first finished run asks for restarts nothing. -/
 def recorder (sent : IO.Ref (Array Nat)) : Ideil.Engine.Engine where
   openDoc _ t := sent.modify (·.push t.length)
   update _ t := sent.modify (·.push t.length)
   status := pure { busy := false, progressLine := none, lastError := none, label := "stub",
-                   finished := some 0 }
+                   finished := some 0, fresh := true }
   diagnostics := pure #[]
   goalsAt _ := pure none
   waitIdle _ := pure true
