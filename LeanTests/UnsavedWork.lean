@@ -355,8 +355,13 @@ def copyVersionChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   try
     let path := (tmp / "a.lean").toString
     let a := { diskTab path "one" true with uid := 1, editGen := 1 }
-    let put (sh : Shell) (d : EditorDoc) : IO Shell :=
-      syncRecovery { sh with st := stateWith #[d], recoverDue := some 0 } 0
+    let tr ← Stub.new 60 12
+    -- Start the write this step. Keep the next step free to queue a replacement or remove it.
+    let put (sh : Shell) (d : EditorDoc) : IO Shell := do
+      let some next ← stepKeys tr { sh with st := stateWith #[d], recoverDue := some 0,
+                                            recoveryMs := 0 }
+        | throw (IO.userError "quit during a recovery step")
+      return next
     let written (label text : String) : IO Unit := do
       waitRecoveryWrites
       let copies ← copyKinds rdir
@@ -380,7 +385,7 @@ def copyVersionChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let sh ← put sh (RunEol.withEol f false)
     written "recovery: queued writes finish with the newest bytes" "four\n"
     let sh ← put sh a
-    let _ ← clearRecovery { sh with st := stateWith #[diskTab path "one"] }
+    let _ ← put sh (diskTab path "one")
     waitRecoveryWrites
     check "recovery: no late write after the copy was dropped" (← copyKinds rdir).isEmpty ""
   finally
