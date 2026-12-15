@@ -207,8 +207,11 @@ link planted at a copy's name is replaced by the rename, never followed.
 
 The copies are written `recoveryMs` (1 s) after the last change of an unsaved buffer, and at most
 `recoveryMaxMs` (3 s) after the first change not copied yet while changes keep coming, so continuous
-typing is copied too; a copy is written again only when what it is written from changed
-(`WantedCopy.sig`: the tab's text version and place, or the Scratchpad's input). The main thread only
+typing is copied too. Each scheduled tab copy records its source in `WantedCopy.sig`. The shell compares
+the tab identity, buffer generation, line ending sequence, final newline, group, index, root and path
+directly. Changing the sequence alone need not change the buffer generation. Another tab at the same
+path can have the same generation. A Scratchpad copy uses a digest of its input and root. A failed
+write can be retried even if its source is unchanged. The main thread only
 notes which buffers changed and hands them to a task: every write is a task of one chain
 (`recoveryWrites`), each starting when the one before it ended, so copies land in order; every
 removal of a copy and the read of File ▸ Restore from Recovery Copy wait for the chain, so a write

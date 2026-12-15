@@ -157,7 +157,9 @@ The shell also does the file work that the reducer cannot do:
 * the recovery copies of each unsaved buffer (`wantedCopies`): the tab of a file, a tab that was
   never saved, and the input of the scratchpad. IDEiL writes a copy one second after the last
   change, and at most three seconds after the first change that is not yet copied. It writes a copy
-  only when the source of the copy changed. The copies are in the settings folder
+  again when its source changes or a write fails. For a tab the source includes its identity,
+  buffer generation, both line ending settings and its place in the workspace. Changing the line
+  ending sequence alone is enough to replace the copy. The copies are in the settings folder
   ({ref "arch-project-modules"}[{api}`Ideil.Project.Recovery`]).
 * the disk check. It reads the metadata of the open files and gives the results to the pure rule
   of the reducer ({ref "arch-ui-editing-disk"}[Files Changed on Disk]).

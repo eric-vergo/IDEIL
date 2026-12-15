@@ -101,6 +101,17 @@ structure TermConn where
   /-- The last `Pty.busy` sent to the reducer (a command runs in the shell, so a quit asks). -/
   busy : Bool := false
 
+/-- The source of a recovery write. A tab's line endings can change independently of its
+buffer generation, and another tab at the same path can have the same generation. -/
+inductive CopyVersion where
+  /-- The tab, its buffer generation, both encoding flags and its place in the workspace. -/
+  | tab (uid gen : Nat) (crlf finalNewline : Bool) (group index : Nat) (root path : String)
+  /-- A digest of the Scratchpad input and its root. -/
+  | scratch (digest : UInt64)
+  /-- A write outside the shell's schedule. It cannot confirm a scheduled copy. -/
+  | direct
+deriving BEq
+
 /-- Loop state shared by the terminal and the GUI shell. -/
 structure Shell where
   /-- The editor state. -/
@@ -154,7 +165,7 @@ structure Shell where
   recoverWritten : Array System.FilePath := #[]
   /-- What each copy of `recoverWritten` was last written from (`Files.WantedCopy.sig`): a copy
   is written again only when that changed. -/
-  recoverSigs : Array (System.FilePath × UInt64) := #[]
+  recoverSigs : Array (System.FilePath × CopyVersion) := #[]
   /-- The unsaved buffers as of the last tick (`Files.unsavedKey`): a change (a tab saved, closed,
   reverted, the scratchpad's input edited) schedules the copies. -/
   recoverKey : UInt64 := 0

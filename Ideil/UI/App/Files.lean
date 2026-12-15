@@ -97,7 +97,7 @@ structure WantedCopy where
   /-- The text's source. -/
   src : CopySource
   /-- What the copy is written from. -/
-  sig : UInt64
+  sig : CopyVersion
   /-- The unsaved item the copy keeps, for the quit (`QuitRule.Item`). -/
   item : QuitRule.Item
 
@@ -121,7 +121,7 @@ def CopyResult.why : CopyResult → String
 /-- How the last finished write of each copy ended, by the path of the copy: what it was written
 from (`WantedCopy.sig`) and the result. The tasks that write the copies set it, and the quit reads
 it (`uncopied`). -/
-initialize copyOutcomes : IO.Ref (Std.HashMap String (UInt64 × CopyResult)) ← IO.mkRef {}
+initialize copyOutcomes : IO.Ref (Std.HashMap String (CopyVersion × CopyResult)) ← IO.mkRef {}
 
 /-- The results of the copy writes that ended after the shell last looked (`noteCopyResults`). Each
 has the name of the tab (`""`: the input of the scratchpad) and the result, in the order that the
@@ -205,7 +205,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
 /-- Writes the recovery copy `p` of tab `d` (its header `head`) in a task (`writeCopyLater`). -/
 def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) (head : Backup := { kind := .file }) :
     IO Unit :=
-  writeCopyLater { path := p, head, src := .buffer d.buf d.doc.crlf d.doc.finalNewline, sig := 0,
+  writeCopyLater { path := p, head, src := .buffer d.buf d.doc.crlf d.doc.finalNewline,
+                   sig := .direct,
                    item := .tab p.toString }
 
 /-- The copies of earlier sessions that the user was told about or loaded (`openMessage`, File ▸
@@ -622,7 +623,8 @@ def copyPlan (st : State) : IO CopyPlan := do
         continue
       let c := d.buf.cur
       let src := CopySource.buffer d.buf d.doc.crlf d.doc.finalNewline
-      let sig := hash (d.editGen, group, index, root, d.doc.path.toString)
+      let sig := CopyVersion.tab d.uid d.editGen d.doc.crlf d.doc.finalNewline group index
+        root d.doc.path.toString
       let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col }
       if d.isUntitled then
         let tab := d.doc.path.toString
@@ -648,7 +650,7 @@ def copyPlan (st : State) : IO CopyPlan := do
   unless input.isEmpty do
     let w : WantedCopy := { path := dir / Ideil.Project.Recovery.scratchName root,
                             head := { kind := .scratch, root }, src := .text input,
-                            sig := hash (input, root), item := .input }
+                            sig := .scratch (hash (input, root)), item := .input }
     out := { out with wanted := out.wanted.push (w, "") }
   return out
 
@@ -658,7 +660,7 @@ def wantedCopies (st : State) : IO (Array WantedCopy) := do
 
 /-- True if the last finished write of the copy of `w` wrote what `w` holds now, and read it back.
 -/
-def copyCurrent (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) : Bool :=
+def copyCurrent (outs : Std.HashMap String (CopyVersion × CopyResult)) (w : WantedCopy) : Bool :=
   outs[w.path.toString]? == some (w.sig, .written)
 
 /-- Each unsaved item of `st` at a quit (`QuitRule.Entry`), with what its recovery copy holds.
@@ -931,7 +933,7 @@ def quitChecked (sh : Shell) : IO (Shell × Bool) := do
     waitRecoveryWrites
     let writer := (← Ideil.Project.Recovery.self).name
     -- the write's own failure, when the last write of this text failed (then that is the reason)
-    let writeFailed (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) :
+    let writeFailed (outs : Std.HashMap String (CopyVersion × CopyResult)) (w : WantedCopy) :
         Option String :=
       match outs[w.path.toString]? with
       | some (sig, r) => if sig == w.sig && r != .written then some r.why else none
