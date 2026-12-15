@@ -199,10 +199,11 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
   let p : Pos := ⟨3, 4⟩
   let reqs : List Req := [
     .openDoc "/tmp/a b/ö.lean" "theorem t : 1 = 1 := rfl\n-- \"quoted\" \t tab\n",
-    .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .shutdown, .hoverAt p,
+    .update 7 "x\r\ny", .refresh 8 "y\n", .goalsAt p, .waitIdle 60000, .shutdown, .hoverAt p,
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
-    .auditDecls, .verify .conLeche 30000, .verify .off 5,
+    .auditDecls none, .auditDecls (some "theorem t : True := trivial\n"),
+    .verify "theorem t : True := trivial\n" .conLeche 30000, .verify "" .off 5,
     .evalScratch "#eval two + two\n#check Nat.add_comm"]
   for q in reqs do
     check r s!"Req round trip: {repr q}" (roundTrip q) (encodeLine q)
@@ -787,38 +788,129 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
 
 open Ideil.Engine in
-/-- The embedded engine states a fresh run (`EngineStatus.fresh`) only of a run that a new
-processor started: after an open and after a restart, and after an update that hands the same text
-again; not after an update of another text. Its re-check judges only
-such a run: after an update the verdict is an error that says why (`notFreshReason`), never an
-acceptance; con-leche does not run. -/
-def freshRunTests (r : IO.Ref Result) : IO Unit := do
-  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 5000
-  eng.openDoc "/tmp/ideil-fresh-run.lean" "theorem t : True := trivial\n"
+/-- A proof whose tactic is `rfl` when a marker follows it in the file and `sorry` when none does
+(`marker`), as a stale tactic result would hide: the theorem uses `sorry` exactly when the marker is
+missing. -/
+def sorryFallbackText (marker : Bool) : String :=
+  "import Lean\nopen Lean Elab Tactic\ntheorem foo : 1 = 1 := by\n  run_tac do\n" ++
+    "    if ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 then\n" ++
+    "      evalTactic (← `(tactic| rfl))\n    else\n      evalTactic (← `(tactic| sorry))\n" ++
+    (if marker then "-- MARKER\n" else "-- none\n")
+
+open Ideil.Engine in
+/-- The re-check of a text judges a fresh elaboration of exactly that text (`Engine.verify`), never
+the engine's incremental run of it: the file is opened with the marker, and the text without it is
+handed as an update, whose incremental run keeps the proof's earlier result (no `sorry`). The
+re-check of that text finds the `sorry` (con-leche declines), and from then on the engine's
+diagnostics of that text are the fresh elaboration's (the `sorry` warning). The audit of that text
+(`auditDecls (some text)`) is of a fresh elaboration too. A refresh (`Engine.refresh`) elaborates
+its text afresh at once. -/
+def freshCheckTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
+  let path := "/tmp/ideil-fresh-check.lean"
+  let warnings (ds : Array Diagnostic) := (ds.filter (·.severity == .warning)).size
+  eng.openDoc path (sorryFallbackText true)
   -- (a wait that ended at its limit fails every check after it)
-  let idle ← eng.waitIdle 60000
-  let s0 ← eng.status
-  -- the same text again (a restarted worker's replay of the version): still fresh
-  eng.update 1 "theorem t : True := trivial\n"
-  let idleA ← eng.waitIdle 60000
-  let sA ← eng.status
-  eng.update 2 "theorem t : True := trivial\ntheorem u : True := trivial\n"
+  let idle0 ← eng.waitIdle 60000
+  eng.update 1 (sorryFallbackText false)
   let idle1 ← eng.waitIdle 60000
-  let s1 ← eng.status
-  let v1 ← eng.verify .conLeche 30000
-  eng.restart
-  let idle2 ← eng.waitIdle 60000
-  let s2 ← eng.status
-  check r "fresh run: an open is fresh, an update of another text is not, a restart of that text \
-      is again"
-    (idle && idle1 && idle2 && s0.fresh && s0.finished == some 0 && !s1.fresh &&
-      s1.finished == some 2 && s2.fresh && s2.finished == some 2)
-    s!"{repr s0} {repr s1} {repr s2}"
-  check r "fresh run: an update that hands the text of the fresh run again keeps it fresh"
-    (idleA && sA.fresh && sA.finished == some 1) s!"{repr sA}"
-  check r "fresh run: the re-check of a run that an update made is an error that says why"
-    (v1.any fun v => v.outcome == .error && v.reason == notFreshReason)
-    s!"{repr (v1.map (·.reason))}"
+  let w1 := warnings (← eng.diagnostics)
+  let v ← eng.verify (sorryFallbackText false) .conLeche 60000
+  let w2 := warnings (← eng.diagnostics)
+  check r "fresh check: the incremental run of the edited text keeps the proof's earlier result"
+    (idle0 && idle1 && w1 == 0) s!"{w1}"
+  check r "fresh check: the re-check of that text judges a fresh elaboration of it, which uses \
+      sorry: never an acceptance"
+    (v.any fun v => v.outcome == .declined) s!"{repr (v.map fun v => (v.outcome, v.reason))}"
+  check r "fresh check: … and the engine's diagnostics of that text are then the fresh \
+      elaboration's" (w2 == 1) s!"{w2}"
+  let a ← eng.auditDecls (some (sorryFallbackText false))
+  check r "fresh check: the audit of that text lists the theorem with its sorry"
+    (a.any fun ds => ds.any fun d => d.name == `foo && d.hasSorry) s!"{repr a}"
+  eng.openDoc path (sorryFallbackText true)
+  let idle3 ← eng.waitIdle 60000
+  eng.refresh 1 (sorryFallbackText false)
+  let idle4 ← eng.waitIdle 60000
+  let w4 := warnings (← eng.diagnostics)
+  check r "fresh check: a refresh elaborates its text afresh" (idle3 && idle4 && w4 == 1) s!"{w4}"
+  eng.shutdown
+
+open Ideil.Engine in
+/-- A re-check that a later one supersedes gives an error that says so, never an acceptance: the
+first text sleeps in a command, and the second re-check is asked for while the first elaborates. -/
+def supersededCheckTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
+  let slow := "import Lean\nopen Lean\nrun_cmd do\n  IO.sleep 3000\ntheorem t : True := trivial\n"
+  let quick := "theorem t : True := trivial\n"
+  eng.openDoc "/tmp/ideil-superseded-check.lean" quick
+  let idle ← eng.waitIdle 60000
+  let first ← IO.asTask (prio := .dedicated) (eng.verify slow .conLeche 60000)
+  -- (the first re-check's elaboration sleeps for 3 s: the second is asked for meanwhile)
+  IO.sleep 500
+  let second ← eng.verify quick .conLeche 60000
+  let first ← IO.ofExcept (← IO.wait first)
+  check r "fresh check: a re-check that a later one superseded is an error that says so"
+    (idle && first.any fun v => v.outcome == .error && v.reason == Embedded.supersededReason)
+    s!"{repr (first.map fun v => (v.outcome, v.reason))}"
+  check r "fresh check: … and the later re-check decides"
+    (second.any (·.outcome == .accepted)) s!"{repr (second.map fun v => (v.outcome, v.reason))}"
+  eng.shutdown
+
+/-- A file whose command reads the whole file and fails unless a marker follows it, then a
+theorem; `marker` ends it with the marker (Lean accepts it) or without (Lean reports the command's
+error). -/
+def markerText (marker : Bool) : String :=
+  "import Lean\nopen Lean\nrun_cmd do\n  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\"))" ++
+    ".length > 1 do\n    throwError \"no marker\"\ntheorem t : True := trivial\n" ++
+    (if marker then "-- MARKER\n" else "-- none\n")
+
+open Ideil.Engine in
+/-- The errors the embedded engine reports for its current version once it is idle, after
+`steps` (each call queued at once, so the later ones wait behind the first's import). -/
+def queuedErrors (eng : Engine) (steps : IO Unit) : IO (Bool × Nat) := do
+  steps
+  let idle ← eng.waitIdle 60000
+  let ds ← eng.diagnostics
+  return (idle, (ds.filter (·.severity == .error)).size)
+
+open Ideil.Engine in
+/-- An update queued behind an import, then an open of another file: the other file's run starts
+from a new processor and takes nothing from the queued update's text. `B` (no marker) must report
+its command's error in each of six rounds, whatever the moment of the update during the import. -/
+def queuedSwitchTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
+  let a := "/tmp/ideil-queued-a.lean"
+  let b := "/tmp/ideil-queued-b.lean"
+  let mut bad : Array String := #[]
+  for i in [0:6] do
+    let (idle, errs) ← queuedErrors eng do
+      eng.openDoc a (markerText true)
+      IO.sleep (i * 20).toUInt32
+      eng.update 1 (markerText true ++ "-- x\n")
+      eng.openDoc b (markerText false)
+    if !idle || errs != 1 then bad := bad.push s!"round {i}: idle {idle}, {errs} errors"
+  check r "queued runs: an open of another file behind an update queued during an import takes \
+      nothing from the update's text" bad.isEmpty s!"{bad}"
+  eng.shutdown
+
+open Ideil.Engine in
+/-- Two updates queued behind an import, then a restart: the restart's run starts from a new
+processor and takes nothing from the queued updates' texts. The last text (no marker) must report
+its command's error in each of six rounds. -/
+def queuedRestartTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
+  let a := "/tmp/ideil-queued-restart.lean"
+  let mut bad : Array String := #[]
+  for i in [0:6] do
+    let (idle, errs) ← queuedErrors eng do
+      eng.openDoc a (markerText true)
+      IO.sleep (i * 20).toUInt32
+      eng.update 1 (markerText true ++ "-- x\n")
+      eng.update 2 (markerText false)
+      eng.restart
+    if !idle || errs != 1 then bad := bad.push s!"round {i}: idle {idle}, {errs} errors"
+  check r "queued runs: a restart behind two updates queued during an import takes nothing from \
+      their texts" bad.isEmpty s!"{bad}"
   eng.shutdown
 
 open Ideil.Engine in
@@ -1426,7 +1518,10 @@ def main (args : List String) : IO UInt32 := withScratch <| units% do
   embeddedScratchGuardTests r
   importSerialTests r
   goalWidthTests r
-  freshRunTests r
+  freshCheckTests r
+  supersededCheckTests r
+  queuedSwitchTests r
+  queuedRestartTests r
   LeanTests.EngineClient.run ck  -- the engine client
   LeanTests.SpawnClass.run ck  -- the classes of builds and workers
   LeanTests.LakeReuse.run ck  -- the Lake lookup reused in a project

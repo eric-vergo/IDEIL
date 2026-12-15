@@ -184,12 +184,15 @@ goes to `navAnswers` with the op epoch that it was asked at. `poll` reads `lines
 UI thread when it starts the request:
 
 * `lines` is the text that the engine holds (`Local.sentLines`);
-* `busy` tells if the engine elaborated at that time.
+* `busy` tells if the engine elaborated at that time;
+* `saved?` is the text of the tab when it has no unsaved changes: the audit judges a fresh
+  elaboration of exactly it (`Engine.auditDecls`).
 
 The task reads no state of the UI thread. It asks the engine nothing that takes the one-shot note of
 its status (`EngineStatus.note?`), because that note belongs to `poll`. -/
 def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
-    (lines : Array String) (busy : Bool) (goalWidth : Nat := 120) : IO Unit := do
+    (lines : Array String) (busy : Bool) (goalWidth : Nat := 120)
+    (saved? : Option String := none) : IO Unit := do
   let tag := r.kind.tag
   br.sh.navBusy.modify (·.push tag)
   let docPath := r.path
@@ -255,7 +258,11 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           pure { renameEdits := some (r.id, es.map (·.map fun e =>
             { start := uiPos e.range.start, stop := uiPos e.range.stop, newText := e.newText })) }
         | .audit => do
-          let ds? ← eng.auditDecls
+          -- a fresh elaboration of the saved text, never the engine's own run (which may have
+          -- taken results from an earlier text); a tab with unsaved changes is not audited
+          let ds? ← match saved? with
+            | some t => eng.auditDecls (some t)
+            | none => pure none
           -- `none` (not fully elaborated yet) is not "no declarations"
           pure { audit := some (r.id, (ds?.getD #[]).map uiAuditOf),
                  auditReady := some ds?.isSome }

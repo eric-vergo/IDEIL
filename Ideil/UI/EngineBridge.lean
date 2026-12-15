@@ -98,6 +98,7 @@ def hooks (br : Bridge) : Hooks where
   pollGoals := fun s => pollGoals br s
   pollSymbols := pollWsTick br
   onDocChanged := onDocChanged br
+  onDocReloaded := onDocReloaded br
   onSaved := onSaved br
   onRestart := onRestart br
   onBuild := onBuild br

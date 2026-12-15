@@ -45,6 +45,9 @@ structure Hooks where
   pollSymbols : State → IO (Array EngineUpdate) := fun _ => pure #[]
   /-- Called after a tick's keys were processed if the buffer text changed. -/
   onDocChanged : State → IO Unit := fun _ => pure ()
+  /-- Called when the active tab's text was loaded again from its file (another program changed
+  it). The engine elaborates that text afresh, as an open does (`Engine.refresh`). -/
+  onDocReloaded : State → IO Unit := onDocChanged
   /-- Called after a successful save. Returns updates to merge (e.g. a pending
   check label). -/
   onSaved : State → IO (Array EngineUpdate) := fun _ => pure #[]

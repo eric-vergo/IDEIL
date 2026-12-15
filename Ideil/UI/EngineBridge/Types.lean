@@ -130,12 +130,9 @@ structure Local where
   armed : Bool := true
   /-- When the scheduled restart runs (ms, `none`: none scheduled). -/
   restartAt : Option Nat := none
-  /-- True if the scheduled restart is the fresh run that an owed re-check waits for
-  (`recheckStep`): the restart keeps the re-check owed, and asks Lake nothing again. -/
-  refreshWanted : Bool := false
-  /-- True if a fresh run was made for the owed re-check since it became owed and since the last
-  edit was sent (`recheckStep`): a run that is still not fresh then gets no second one. -/
-  refreshed : Bool := false
+  /-- True if the text waiting to be sent was loaded again from the file (`onDocReloaded`): it goes
+  out as `Engine.refresh` when the tab has no unsaved changes. -/
+  reloaded : Bool := false
   /-- The id of the last goals request. -/
   goalsReq : Nat := 0
   /-- (position, op epoch, width) of the last goals request (the position is the pinned

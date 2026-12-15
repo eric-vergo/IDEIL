@@ -5,68 +5,65 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.EngineBridge.Kernel
 
 /-!
-# The saved file's re-check needs a fresh run
+# The saved file's re-check: when it starts
 
 These are properties of `Ideil.UI.EngineBridge.recheckStep`, the decision that the engine bridge's
-`poll` makes for an owed re-check. The re-check says that the saved file was checked (the double
-tick). An engine that elaborates a changed text incrementally takes the results of the commands
-before the change from its run before. A command whose result depends on text after it then keeps
-a result that the text no longer gives. Thus:
+`poll` makes for an owed re-check, as a rule over four Booleans. The re-check says that the saved
+file was checked (the double tick). Thus:
 
-* the re-check starts only on a run that the engine states fresh (`EngineStatus.fresh`), of a tab
-  without unsaved changes, when it is owed, the engine is quiet and no re-check runs;
-* an owed re-check of such a tab on a run that is not fresh asks for a fresh run, one time;
-* after that one fresh run, it gives up rather than ask again.
+* the re-check starts only for a tab without unsaved changes, when it is owed and the engine can be
+  asked; the engine is then handed exactly the saved text;
+* a re-check owed while another runs starts in its place (`supersede`): it is of a later save;
+* a tab with unsaved changes never starts one.
 
-That `poll` passes the engine's own statement as `fresh`, and that the engine states it only of a
-run that a new processor started, is a property of code that runs in `IO` (`Ideil.UI.EngineBridge`,
-`Ideil.Engine.Embedded`). It is not proved here; `LeanTests/Engine.lean` checks the engine's
-statement and its refusal to judge another run, and `LeanTests/VerdictOracle.lean` the double tick
-against a fresh elaboration of the text.
+These theorems are about the Boolean rule only. That `poll` passes the tab's state and the
+engine's as these arguments, and that the engine judges a fresh elaboration of exactly the text it
+is handed (`Ideil.Engine.Engine.verify`), are properties of code that runs in `IO`
+(`Ideil.UI.EngineBridge`, `Ideil.Engine.Embedded`). They are not proved here:
+`LeanTests/Engine.lean` checks the engine's fresh elaboration, its refusal of a superseded re-check
+and its queued runs, and `LeanTests/VerdictOracle.lean` the double tick against a fresh elaboration
+of the text.
 
 ## Main statements
 
 * `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff`: the re-check starts exactly when it
-  is owed, the engine is quiet, none runs and none is asked for, the tab is saved and the run fresh.
-* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refresh_iff`: a fresh run is asked for exactly
-  when the re-check would start but for the run, and none was made for it yet.
-* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_refreshed`: once a fresh run was made for the
-  re-check, it never asks for another.
+  is owed, the tab is saved, the engine can be asked and no re-check runs.
+* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_supersede_iff`: it starts in place of the one in
+  progress exactly when it would start but for that one.
+* `IdeilProofs.UI.EngineBridge.Kernel.recheckStep_unsaved`: a tab with unsaved changes never starts
+  a re-check.
 -/
 
 namespace IdeilProofs.UI.EngineBridge.Kernel
 
 open Ideil.UI.EngineBridge
 
-/-- The re-check starts (`RecheckStep.check`) exactly when it is owed, the engine is quiet, no
-re-check runs, no fresh run is asked for, the tab has no unsaved changes and the run the engine
-finished is fresh. The statement does not say that the arguments are what the engine and the tab
-are; `poll` passes them. -/
-theorem recheckStep_check_iff (owed quiet running saved fresh refreshing refreshed : Bool) :
-    recheckStep owed quiet running saved fresh refreshing refreshed = .check ↔
-      owed = true ∧ quiet = true ∧ running = false ∧ refreshing = false ∧ saved = true ∧
-        fresh = true := by
-  cases owed <;> cases quiet <;> cases running <;> cases saved <;> cases fresh <;>
-    cases refreshing <;> cases refreshed <;> decide
+/-- The re-check starts (`RecheckStep.check`) exactly when it is owed, the tab has no unsaved
+changes, the engine can be asked and no re-check runs. The statement does not say that the
+arguments are what the engine and the tab are; `poll` passes them. -/
+theorem recheckStep_check_iff (owed saved ready running : Bool) :
+    recheckStep owed saved ready running = .check ↔
+      owed = true ∧ saved = true ∧ ready = true ∧ running = false := by
+  cases owed <;> cases saved <;> cases ready <;> cases running <;> decide
 
-/-- A fresh run is asked for (`RecheckStep.refresh`) exactly when the re-check would start but for
-a run that is not fresh, and no fresh run was made for it yet. -/
-theorem recheckStep_refresh_iff (owed quiet running saved fresh refreshing refreshed : Bool) :
-    recheckStep owed quiet running saved fresh refreshing refreshed = .refresh ↔
-      owed = true ∧ quiet = true ∧ running = false ∧ refreshing = false ∧ saved = true ∧
-        fresh = false ∧ refreshed = false := by
-  cases owed <;> cases quiet <;> cases running <;> cases saved <;> cases fresh <;>
-    cases refreshing <;> cases refreshed <;> decide
+/-- A re-check starts in place of the one in progress (`RecheckStep.supersede`) exactly when it is
+owed, the tab has no unsaved changes, the engine can be asked and a re-check runs. -/
+theorem recheckStep_supersede_iff (owed saved ready running : Bool) :
+    recheckStep owed saved ready running = .supersede ↔
+      owed = true ∧ saved = true ∧ ready = true ∧ running = true := by
+  cases owed <;> cases saved <;> cases ready <;> cases running <;> decide
 
-/-- Once a fresh run was made for the owed re-check (`refreshed`), the step never asks for another:
-an engine that does not state a fresh run is not restarted again and again. -/
-theorem recheckStep_refreshed (owed quiet running saved fresh refreshing : Bool) :
-    recheckStep owed quiet running saved fresh refreshing true ≠ .refresh := by
-  cases owed <;> cases quiet <;> cases running <;> cases saved <;> cases fresh <;>
-    cases refreshing <;> decide
+/-- A tab with unsaved changes never starts a re-check: the step waits (`RecheckStep.wait`),
+whatever else holds. -/
+theorem recheckStep_unsaved (owed ready running : Bool) :
+    recheckStep owed false ready running = .wait := by
+  cases owed <;> cases ready <;> cases running <;> decide
 
-/-- The hypotheses of `recheckStep_check_iff` can be met: an owed re-check of a saved tab on a quiet
-engine that states a fresh run starts. -/
-example : recheckStep true true false true true false false = .check := by decide
+/-- The hypotheses of `recheckStep_check_iff` can be met: an owed re-check of a saved tab whose
+engine can be asked, with none running, starts. -/
+example : recheckStep true true true false = .check := by decide
+
+/-- The hypotheses of `recheckStep_supersede_iff` can be met. -/
+example : recheckStep true true true true = .supersede := by decide
 
 end IdeilProofs.UI.EngineBridge.Kernel

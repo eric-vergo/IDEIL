@@ -13,7 +13,8 @@ The serialized engine mutations, and the hooks that schedule them:
 
 * `runOp`: at most one op in flight, on a dedicated task;
 * `openOp`, `switchOp`, `new`;
-* the document hooks `onOpen`, `onDocSwitched`, `onDocChanged`, `onSaved`, `onRestart` and `onQuit`.
+* the document hooks `onOpen`, `onDocSwitched`, `onDocChanged`, `onDocReloaded`, `onSaved`,
+  `onRestart` and `onQuit`.
   They record what `poll` must do, or start an op. Only `onQuit` waits, at most 3 s, for the op in
   flight.
 
@@ -289,9 +290,12 @@ poll sets its parked level: `poolUpkeep`). The steps are these:
 * Else the old engine is shut down and a new one is created. `Lean.initSearchPath` is global to the
   process, so one embedded engine follows the tab.
 
-`gen` and `uid` are the `EditorDoc.editGen` of the tab that `text` was taken at, and the tab. -/
+`gen` and `uid` are the `EditorDoc.editGen` of the tab that `text` was taken at, and the tab. With
+`clean` (the tab has no unsaved changes), a text that differs from the one the engine holds came
+from the disk (a reload while the tab was hidden): it goes out as `Engine.refresh`, elaborated afresh
+as an open is, never as an incremental `update`. -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
-    (version : Nat := 0) (gen : Option Nat := none) (uid : Nat := 0) :
+    (version : Nat := 0) (gen : Option Nat := none) (uid : Nat := 0) (clean : Bool := false) :
     Option Engine.Engine → IO Unit := fun eng? => do
   let root ← poolRoot path
   let abs ← Project.absolutize path
@@ -328,14 +332,16 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
             { st with docs := if st.docs.contains d then st.docs else st.docs.push d })
         else if m.state.text != text then
           -- the engine holds another text than the tab (an edit not sent before the tab was
-          -- left, a reload from the disk): the tab's text goes out
-          m.engine.update version text
+          -- left, a reload from the disk): the tab's text goes out, afresh when it is the file's
+          if clean then m.engine.refresh version text else m.engine.update version text
           noteActive br text gen uid
         else noteActive br text gen uid
         return
   match eng?, ← br.sh.engineTag.get with
   | some e, some (k, r) =>
-    if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then e.update 0 text
+    if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then
+      -- (a refresh of the text the engine elaborated afresh before redoes nothing)
+      if clean then e.refresh 0 text else e.update 0 text
     else if k == kind && r == root then
       e.openDoc abs text
       br.sh.engineDoc.set (some abs)
@@ -508,10 +514,18 @@ def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with pending := true, lastEditMs := now }
 
-/-- Called after each successful Ctrl-S. The check starts on the next idle `poll` (it is possible
-that the saved text still waits for the debounce), on a fresh run of the saved text: when the run
-the engine finished took results from an earlier run, `poll` first asks for a fresh one
-(`recheckStep`). Until the re-check of that run answers, the tab's check is pending. -/
+/-- `Hooks.onDocReloaded`: as `onDocChanged`, and the text is the file's (it was loaded again from
+the disk). `poll` sends it as `Engine.refresh` when the tab still has no unsaved changes: the engine
+elaborates it afresh, so no mark of the tab comes from an incremental run that took results from the
+text before. The check after an open runs again on that run. -/
+def onDocReloaded (br : Bridge) (_s : State) : IO Unit := do
+  let now ← IO.monoMsNow
+  br.loc.modify fun l => { l with pending := true, lastEditMs := now, reloaded := true }
+
+/-- Called after each successful Ctrl-S. The re-check starts at the next `poll` at which the engine
+holds the saved text (it may still wait for the debounce): the engine elaborates that text afresh
+beside its own run and judges that elaboration (`recheckStep`, `Engine.verify`). Until the re-check
+answers, the tab's check is pending. -/
 def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- the file the tab names is read from the disk again: the save went to it
   discard <| rekey br s.doc.path

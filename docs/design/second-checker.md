@@ -108,76 +108,93 @@ whose result depends only on the text before it, and not for one that reads furt
 the file map (`getFileMap`), a macro or elaborator that looks at the source, a tactic that does. Such a
 command keeps the result it had for the text before the edit. Found with a file whose `run_cmd` fails unless
 a marker follows it: the marker deleted and the file saved, the incremental run kept "no error", the re-check
-accepted the environment of that run, and the tab showed the double tick while `lean` rejected the saved file
-(an engine restart showed the error). The same route opened after a recovery copy was restored and undone,
-with a command that needs a final newline.
+accepted the environment of that run, and the tab showed the double tick while `lean` rejected the saved file.
 
-The design:
+The design: **the fresh elaboration runs beside the incremental run**, in the same process (the embedded
+engine; the supervised engine's worker runs the embedded engine).
 
-- **The engine states a fresh run.** `EngineStatus.fresh` is true when the run of the version it finished
-  began with a new processor and was handed no other text since: after `openDoc` and `restart`, never
-  after an `update` of another text (`Embedded.create` keeps the generation of the run a new processor
-  started; an update that hands the same text again, as a restarted worker's replay of the version does,
-  takes its results from a run of that very text and keeps it). The supervised
-  engine keeps the worker's statement with its `finished`, from the same push, so the two never come from
-  different pushes.
-- **The engine judges only a fresh run.** `Engine.verify` on any other run returns an error verdict with the
-  reason `notFreshReason`, without running con-leche: never an acceptance, whatever the bridge asks.
-- **The bridge asks for one.** `recheckStep` decides an owed re-check: it waits while the tab has unsaved
-  changes (it is the re-check of the saved file) and while the engine is not quiet; on a run the engine states
-  fresh it starts the re-check; on another it schedules a restart of the engine that keeps the re-check owed,
-  asks Lake nothing again, and sets the check item to `pending`; after that one restart, a run that is still
-  not fresh gets `check: n/a (no fresh elaboration of the saved text)` rather than another restart. The
-  theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` state the three cases.
-- **What the user sees.** After a save of a text the engine elaborated incrementally, the gutter's marks are
-  forgotten and the engine elaborates the whole file again (the restart's usual display), then the re-check
-  runs; the tab shows `K⟳` until it answers. A file opened and not edited, or restarted, is re-checked at
-  once (its run is fresh). The fresh run's diagnostics replace the incremental run's, so an error that only the
-  fresh run finds is shown. Edit-time marks still come from incremental runs.
+- **The engine is handed the saved text.** `Engine.verify text` is the re-check of `text`: the bridge hands
+  the text of the tab, which has no unsaved changes and whose text the engine holds (`recheckStep`).
+- **A fresh elaboration of exactly that text, sharing the import.** `Embedded.sideRun` runs Lean's processor
+  of the current document from the current run's snapshot cut back to its header
+  (`Language.Lean.truncateToHeader`). This is the mechanism of `lean --incr-header-load`: the processor takes
+  the header's processed snapshot (the imported environment, which is immutable and shared) when the header
+  is unchanged, and elaborates every command afresh, taking nothing from an earlier run of a command (the cut
+  snapshot holds no command). A changed header imports again. The run is judged once every one of its tasks
+  finished (`judgeDoc`: export, con-leche, what the export leaves out).
+- **The current run is judged as it is when it is already such an elaboration**: an open, a restart or a
+  refresh of exactly that text, finished, with no text handed since (`freshGen`). That is the check after an
+  open, and a save of an unedited file: no second elaboration.
+- **The incremental run is not touched.** It goes on serving goals, diagnostics, the gutter and the
+  declaration statuses while the fresh elaboration runs; nothing is cleared or held. The tab shows `K⟳`
+  until the re-check answers, and the double tick comes only from that answer.
+- **The fresh elaboration's diagnostics are the engine's diagnostics of that text**, once it has finished and
+  while the engine's current version is that text (`Engine.diagnostics`): so an error that only the fresh
+  elaboration finds is shown, and the tab's own conditions (no errors, no warnings) are of the fresh run. An
+  edit makes the incremental run's diagnostics the ones shown again; an open, a restart or a refresh forgets
+  them.
+- **A later save supersedes the re-check in progress**: the bridge starts the new one in its place
+  (`RecheckStep.supersede`), the engine cancels the earlier elaboration (`supersede`, a ticket), and the
+  earlier `verify` answers an error that says so (`supersededReason`), never an acceptance. An update of
+  another text supersedes it too (its answer would be dropped: the bridge takes an answer only at the epoch
+  it was asked at). The bridge also takes an answer only from the re-check in flight (`Shared.checkOwner`).
+- **A file reloaded from the disk is elaborated afresh** (`Engine.refresh`): the active tab's reload
+  (`Hooks.onDocReloaded`) and a hidden tab's, when it is shown again with a text its engine does not hold
+  (`switchOp` with `clean`), go out as a refresh (a run of the processor from the snapshot cut back to its
+  header), and the check after an open runs again on that run. So no mark of a reloaded clean tab comes from
+  an incremental run that took results from the text before.
+- **The Comparator audit reads a fresh elaboration of the saved text too** (`Engine.auditDecls (some text)`),
+  and refuses a file with unsaved changes (`auditUnsavedText`).
+- **Each queued run takes the processor when it is queued** (`startRun`): a run that read the processor when
+  it started, behind an import, put the snapshots of the text queued before an open or a restart into the new
+  processor, and the run of the new text was then labelled fresh while it had taken another text's results.
+  The fresh elaboration uses the processor of the run it is cut from (`DocState.proc`).
 
-The cost is one elaboration of the whole file, the import of its header included, per save that follows an
-edit (Measurements): on the measuring machine, from the save to the tab's final mark, about 1 s more for a
-small file and about 5 to 9 s more for a file that imports all of Mathlib. The supervised engine's restart is
-a new worker process.
+The worker protocol changed with it (`Ideil/Engine/Protocol.lean`): `Req.verify` carries the text,
+`Req.auditDecls` an optional text, and the mutation `Req.refresh` is new; `EngineStatus` no longer carries a
+statement of a fresh run.
+
+The cost of the fresh elaboration is the elaboration of the file's commands once more after each save that
+follows an edit, beside the incremental run; the import is shared (Measurements).
 
 Alternatives considered:
 
-- **A fresh processor inside the running worker** (a new request of the worker protocol) instead of a new
-  worker: it spares the process start, and the import is the same work. Rejected for now: the restart exists
-  on every engine, needs no new request, and the measured cost is dominated by the import and the
-  elaboration; it is the first refinement if the process start shows.
+- **A restart of the engine for each owed re-check** (a new processor, as an open): correct, and the design
+  before this one. Rejected: the import is done again, and the restart clears the gutter, the goals and the
+  diagnostics until the whole file is elaborated again, so every save of a long file shows nothing for that
+  time (about 8 s after a save of a file of 30 commands of 200 ms, against 0.6 s for an incremental re-check).
+- **A second worker process for the fresh elaboration**: it isolates the elaboration, and imports again in
+  that process (twice the import's memory and time). Rejected for the shared import.
+- **`Elab.IO.processCommands` from the header's command state**: it shares the import too, but it is not
+  Lean's language processor: no snapshot tree, no info trees for what the export leaves out, other message
+  handling. Rejected for the processor that `lean --incr-header-load` itself uses.
 - **Re-elaborating only the commands that read the file**: which commands depend on later text is not
   decidable from outside (any elaborator, macro, tactic or plugin can read the source). Rejected.
-- **Keeping the header's snapshot and re-elaborating every command**: Lean's processor reuses by position; to
-  force a re-elaboration it must be handed a text that differs after the header, which is not the saved text.
-  Rejected.
 - **A separate `ideil-engine --check FILE` on the saved bytes**: it reads exactly the bytes on disk, but needs
-  the project's options from Lake for each save, and its findings would differ from the diagnostics of the
-  tab's own engine, so the tab would show two engines' results. Rejected for the tab's own engine run fresh.
-- **Showing the double tick only after Restart Engine by hand**: correct, but every save would end at the
-  dash. Rejected.
+  the project's options from Lake for each save, imports again, and its findings would differ from the
+  diagnostics of the tab's own engine. Rejected.
 
 The other ways a mark of the saved file could rest on state that a fresh elaboration of the saved bytes would
 not give, and why each gives none:
 
-- **Open, restart, a worker replaced** (a crash, the watchdog, a new worker for the pool): the run begins with a
-  new processor; the supervised replay hands the same text again and keeps the run fresh.
-- **A tab switch** (`switchOp`): the document's pooled engine, or the same engine pointed again, gets an
-  `update` of a changed text, which makes its run not fresh, so an owed re-check goes through `recheckStep`.
-  A verdict kept across the switch is of the same text version, and every verdict comes from a fresh run.
-- **A hidden tab** edited or reloaded from the disk: its engine gets updates; its re-check waits until it is
-  shown and goes through the same step.
+- **Open, restart, refresh, a worker replaced** (a crash, the watchdog, a new worker for the pool): the run
+  takes nothing from an earlier run of a command; the supervised replay hands the same text again.
+- **Queued runs**: each takes the processor it was queued with (above); the engine units `queuedSwitchTests`
+  and `queuedRestartTests` hold an update queued behind an import, then an open of another file or a
+  restart.
+- **A tab switch** (`switchOp`): a verdict kept across the switch is of the same text version, and every
+  verdict comes from a fresh elaboration of the text it names; a clean tab whose text its engine does not hold
+  is refreshed.
+- **A hidden tab** edited or reloaded from the disk: its re-check runs when it is shown, through the same step.
 - **Session restore and a recovery copy**: the file is opened (a fresh run); a restored copy is an edit of
-  the tab, so no re-check runs until it is saved, and then through the step.
+  the tab, so no re-check runs until it is saved.
 - **Cached verdicts**: a verdict counts only at the text version (`editGen`) it was taken at and while the
-  tab has no unsaved changes (`recheckAccepted`), and the engine gives none of a run that is not fresh.
-- **Imports rebuilt after the load**: not this route; the rule of the confirmed inputs (`docs/proved/MARKS.md`)
-  takes the mark back and the engine opens the file again.
+  tab has no unsaved changes (`recheckAccepted`).
+- **Imports rebuilt after the load**: the rule of the confirmed inputs (`docs/proved/MARKS.md`) takes the mark
+  back and the engine opens the file again.
 - **The external engine** has no re-check, so its tabs show no double tick; **`ideil-engine --check`** opens
-  the file (a fresh run); **the generated sites** take their marks from a build of the project, not from an
-  editor's engine.
-- **The Comparator audit** reads the current run's constants, which may come from an incremental run (Known
-  limits).
+  the file (a fresh run, judged as it is); **the generated sites** take their marks from a build of the
+  project, not from an editor's engine.
 
 ### The re-check
 
@@ -580,5 +597,3 @@ The theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` are about the b
    con-leche records no pin and then takes no verdict at all.
 10. **The audit compares printed types**, so different terms that print alike pass; definition bodies are not
     compared; one challenge/solution pair per directory is found.
-11. **The audit reads the engine's current run**, which may be an incremental run of an edited text: its
-    "printed statements match" is said of that run, not of a fresh elaboration of the saved files.

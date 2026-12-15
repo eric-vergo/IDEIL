@@ -583,10 +583,9 @@ def auditKindOf (env : Environment) (n : Name) (ci : ConstantInfo) : DeclKind :=
   | .inductInfo _ => if isStructure env n then .structure else .inductive
   | _ => .other
 
-/-- The final environment of `d` after its generation is fully reported, or else `none`. -/
-def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
-  let r ← st.report.get
-  unless r.done && r.gen == d.gen do return none
+/-- The final environment of the run `d` whose snapshot tasks are all finished, or else `none` (no
+header). -/
+def finalEnvOfDoc (d : DocState) : IO (Option Environment) := do
   let some parsed := d.snap.result? | return none
   let some hps := parsed.processedSnap.get.result? | return none
   let mut cur := hps.firstCmdSnap.get
@@ -596,23 +595,16 @@ def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
     | none => break
   return some cur.elabSnap.resultSnap.get.cmdState.env
 
-/-- The file's own constants (not internal, with a declaration range) of the fully elaborated
-current version, sorted by line and then by name. Types print at width 120 with the default
-`Core.Context` (root namespace, no `open`s, so names are fully qualified). The function waits up to
-the goal timeout for the elaboration to finish. The result is `none` when it does not finish. -/
-def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
-  let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
-  let deadline := (← IO.monoMsNow) + st.goalTimeoutMs
-  let mut env? : Option Environment := none
-  let mut d? : Option DocState := none
-  repeat
-    let some d ← st.doc.get | return none
-    d? := some d
-    env? ← finalEnvOf st d
-    if env?.isSome || (← IO.monoMsNow) ≥ deadline then break
-    IO.sleep 20
-  let (some env, some d) := (env?, d?) | return none
-  let text := d.dmeta.text
+/-- The final environment of `d` after its generation is fully reported, or else `none`. -/
+def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
+  let r ← st.report.get
+  unless r.done && r.gen == d.gen do return none
+  finalEnvOfDoc d
+
+/-- The file's own constants (not internal, with a declaration range) of environment `env`, the
+final environment of a run of `text`, sorted by line and then by name (`auditDecls`). -/
+def auditOfEnv (st : State) (env : Environment) (text : FileMap) :
+    IO (Option (Array AuditDecl)) := do
   let names := sortNames ((env.constants.foldStage2 (fun acc n _ => acc.push n) #[]).filter
     (isUserConst env))
   let ctx : Core.Context := { fileName := "<ideil-audit>", fileMap := text }
@@ -633,5 +625,28 @@ def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
   catch e =>
     st.lastError.set (some s!"auditDecls: {e}")
     return none
+
+/-- `auditOfEnv` of the finished run `d` (every snapshot task finished). -/
+def auditOf (st : State) (d : DocState) : IO (Option (Array AuditDecl)) := do
+  let some env ← finalEnvOfDoc d | return none
+  auditOfEnv st env d.dmeta.text
+
+/-- The file's own constants (not internal, with a declaration range) of the fully elaborated
+current version, sorted by line and then by name. Types print at width 120 with the default
+`Core.Context` (root namespace, no `open`s, so names are fully qualified). The function waits up to
+the goal timeout for the elaboration to finish. The result is `none` when it does not finish. -/
+def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
+  let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
+  let deadline := (← IO.monoMsNow) + st.goalTimeoutMs
+  let mut env? : Option Environment := none
+  let mut d? : Option DocState := none
+  repeat
+    let some d ← st.doc.get | return none
+    d? := some d
+    env? ← finalEnvOf st d
+    if env?.isSome || (← IO.monoMsNow) ≥ deadline then break
+    IO.sleep 20
+  let (some env, some d) := (env?, d?) | return none
+  auditOfEnv st env d.dmeta.text
 
 end Ideil.Engine.Embedded

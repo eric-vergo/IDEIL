@@ -24,9 +24,9 @@ gone.
 `Guard.wrap` returns the engine with each operation that changes what it holds sent through the
 guard first:
 
-* `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` drop the statements of the documents
-  that they touch. They do this before the engine sees the call, and they move the serial number of
-  the guard;
+* `openDoc`, `update`, `refresh`, `restart`, `closeDoc` and `shutdown` drop the statements of the
+  documents that they touch. They do this before the engine sees the call, and they move the serial
+  number of the guard;
 * `Guard.say` records a statement only for the document that the engine is pointed at. The serial
   must also be the serial that the bridge read before it examined the status of the engine.
 
@@ -117,10 +117,10 @@ private def touch (g : IO.Ref Guard) (f : Guard → Guard) : IO Unit := do
   let rev ← g.modifyGet fun x => let y := f x; (y.rev, { y with serial := y.serial + 1 })
   rev.modify (· + 1)
 
-/-- Engine `e` with its record. Each `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` of
-the returned engine first drops the statements of the documents that it touches. It also moves the
-serial number. Then it calls `e`. For an engine that holds one document at a time (`single`), it
-drops all statements. The arguments are these:
+/-- Engine `e` with its record. Each `openDoc`, `update`, `refresh`, `restart`, `closeDoc` and
+`shutdown` of the returned engine first drops the statements of the documents that it touches. It
+also moves the serial number. Then it calls `e`. For an engine that holds one document at a time
+(`single`), it drops all statements. The arguments are these:
 
 * `token`: what the engine was created for (`tokenOf`);
 * `settingsGap?`: why the scan of the settings behind `token` was not complete (`settingsGapOf`);
@@ -144,6 +144,9 @@ def wrap (single : Bool) (rev : IO.Ref Nat) (token : UInt64) (e : Engine.Engine)
     update := fun v t => do
       touch g fun x => { x with said := drop x x.current }
       e.update v t
+    refresh := fun v t => do
+      touch g fun x => { x with said := drop x x.current }
+      e.refresh v t
     restart := do
       touch g fun x => { x with said := #[] }
       e.restart

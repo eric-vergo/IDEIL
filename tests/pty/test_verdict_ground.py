@@ -1411,5 +1411,160 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertEqual(self.build("A"), 0)
 
 
+    def watch_marks(self, app, names, secs):
+        """The marks of the tabs `names` read during `secs` seconds (every 30 ms), each change with
+        the time it was seen."""
+        seen, t0 = [], time.time()
+        while time.time() - t0 < secs:
+            st = marks(app, names)
+            if not seen or seen[-1][1] != st:
+                seen.append((round(time.time() - t0, 2), st))
+            time.sleep(0.03)
+        return seen
+
+    def test_file_reloaded_through_a_hard_link_is_elaborated_afresh(self):
+        """`A.lean` and `B.lean` are hard links to one file with the marker; A shows the double
+        tick. B is shown, the marker deleted and saved: A's file changed on disk while its tab was
+        hidden. Shown again, A is loaded again and elaborated afresh (`Engine.refresh`): it shows
+        the error Lake gives, never the dash or the double tick of an incremental run that kept the
+        command's earlier result."""
+        a = self.marker_project()
+        b = os.path.join(self.proj, "B.lean")
+        os.link(a, b)
+        app = self.start([a, b])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        time.sleep(0.4)
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        app.wait_until(lambda x: (marks(x, ["B.lean"])[0] or "").startswith("⊗"),
+                       "the saved B to show its error", timeout=120)
+        app.send_keys(NEXT_TAB)
+        seen = self.watch_marks(app, ["A.lean"], 25)
+        self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
+        self.assertNotIn(("✓✓",), [m for _, m in seen], repr(seen))
+        self.assertNotIn(("–",), [m for _, m in seen[-3:]], repr(seen))
+        self.assertTrue((seen[-1][1][0] or "").startswith("⊗"), repr(seen))
+
+    def test_audit_judges_the_saved_files_afresh(self):
+        """The Comparator audit after the solution changed on disk (reloaded): its proof's tactic is
+        `rfl` when a marker follows it and `sorry` when none does, and the new file has no marker.
+        The audit judges a fresh elaboration of the saved file: it reports the `sorry`, and never
+        "Printed statements match"."""
+        sol = ("import Lean\nopen Lean Elab Tactic\ntheorem foo : 1 = 1 := by\n  run_tac do\n"
+               "    if ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 then\n"
+               "      evalTactic (← `(tactic| rfl))\n    else\n"
+               "      evalTactic (← `(tactic| sorry))\n")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["Challenge", "Solution"]))
+        self.write("Challenge.lean", "theorem foo : 1 = 1 := sorry\n")
+        solution = self.write("Solution.lean", sol + "-- MARKER\n")
+        challenge = os.path.join(self.proj, "Challenge.lean")
+        self.assertEqual(self.build("Solution"), 0)
+        app = self.start([solution, challenge], cols=200)
+        app.wait_for(r"Solution\.lean ✓✓", timeout=180)
+        with open(solution, "w") as f:
+            f.write(sol + "-- none\n")
+        app.wait_for(r"Reloaded from disk", timeout=20)
+        app.send_keys("<F1>Comparator: Audit<Enter>")
+        app.wait_until(lambda x: "sorry" in x.text() and ("differs" in x.text()
+                                                           or "incomplete" in x.text()),
+                       "the audit's verdict", timeout=180)
+        lines = [l.strip() for l in app.text().splitlines() if "Printed statements match" in l]
+        self.assertEqual(lines, [], "the audit passed a solution whose saved file uses sorry")
+        r = subprocess.run([self.lake, "build", "Solution"], cwd=self.proj, capture_output=True,
+                           text=True)
+        self.assertIn("sorry", r.stdout + r.stderr)
+
+    def embedded_race(self, trigger):
+        """`A` (the marker) and `B` (none) in one project, the embedded engine. An edit of `A` is
+        sent while its engine imports again (`trigger`: a restart, or the fresh elaboration of a
+        save), then `B` is shown: B's run starts from a new processor and takes nothing from A's
+        queued text. B never shows the double tick (Lake rejects it); three rounds."""
+        body = ("import Lean\nopen Lean\nrun_cmd do\n"
+                "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n"
+                "    throwError \"no marker\"\ntheorem t : True := trivial\n")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["A", "B"]))
+        a = self.write("A.lean", body + "-- MARKER\n")
+        b = self.write("B.lean", body + "-- none\n")
+        self.assertEqual(self.build("A"), 0)
+        self.assertNotEqual(self.build("B"), 0)
+        for wait in (0.25, 0.3, 0.35):
+            app = self.start([a, b], env={"IDEIL_ENGINE": "embedded"})
+            app.wait_for(r"A\.lean ✓✓", timeout=180)
+            app.send_keys("<C-End><End>")
+            if trigger == "restart":
+                app.send_keys("<C-r>")
+                time.sleep(0.05)
+                app.send_keys("-")
+            else:
+                app.send_keys("-")
+                time.sleep(0.4)
+                app.send_keys("<C-s>")
+                app.wait_for(r"Saved")
+                time.sleep(0.12)
+                app.send_keys("-")
+            time.sleep(wait)
+            app.send_keys(NEXT_TAB)
+            seen = self.watch_marks(app, ["A.lean", "B.lean"], 20)
+            self.assertNotIn("✓✓", [m[1] for _, m in seen], repr(seen))
+            self.assertTrue((seen[-1][1][1] or "").startswith("⊗"), repr(seen))
+            app.close()
+            self.app = None
+
+    def test_embedded_engine_switch_after_a_restart(self):
+        """`embedded_race` with a restart."""
+        self.embedded_race("restart")
+
+    def test_embedded_engine_switch_after_a_save(self):
+        """`embedded_race` with a save."""
+        self.embedded_race("save")
+
+    def test_edit_feedback_during_the_recheck(self):
+        """A file whose whole elaboration takes about 6 s (30 commands of 200 ms). A save of an
+        edit, then an error typed 0.3 s later: the error's mark comes from the engine's own run,
+        not after the re-check's fresh elaboration of the saved text. The times are printed: from
+        the save to the double tick, and from the error typed to its mark, with and without a
+        save just before."""
+        cmds = "".join("run_cmd do\n  IO.sleep 200\n" for _ in range(30))
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\n'
+                   'name = "C"\n')
+        a = self.write("A.lean", "import Lean\nopen Lean\n" + cmds + "theorem t : True := trivial\n")
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.start([a, self.other])
+        app.wait_for(r"A\.lean ✓✓", timeout=300)
+        app.send_keys("<C-End><End><Enter>-- y")
+        time.sleep(1.0)
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"A\.lean ✓✓", timeout=300)
+        tick = time.time() - t0
+        app.send_keys("<C-End><End><Enter>-- z")
+        time.sleep(1.0)
+        app.send_keys("<C-s>")
+        time.sleep(0.3)
+        t0 = time.time()
+        app.send_keys("<Enter>theorem bad : 1 = 2 := rfl")
+        app.wait_for(r"A\.lean\* ⊗\d", timeout=300)
+        during = time.time() - t0
+        app.send_keys("<C-z>")
+        app.wait_until(lambda x: not re.search(r"A\.lean\* ⊗", x.row(0)), "the error gone", 120)
+        time.sleep(2.0)
+        t0 = time.time()
+        app.send_keys("<Enter>theorem bad2 : 1 = 3 := rfl")
+        app.wait_for(r"A\.lean\* ⊗\d", timeout=300)
+        alone = time.time() - t0
+        sys.stderr.write("save to double tick %.1f s; error typed after a save shown after %.1f s, "
+                         "without a save %.1f s (load %.1f)\n"
+                         % (tick, during, alone, os.getloadavg()[0]))
+        load_bound(self, during <= 3.0, "an error typed during a re-check took %.1f s to show"
+                   % during)
+
 if __name__ == "__main__":
     unittest.main()

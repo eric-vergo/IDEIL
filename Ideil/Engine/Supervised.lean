@@ -161,11 +161,10 @@ structure State where
   busy : IO.Ref Bool
   /-- The version that the current worker stated as finished (`EngineStatus.finished` of its latest
   current push). It is kept only when it is the version that the worker was last given. It is kept
-  with the generation of the worker that stated it (`Conn.gen`), and with the worker's statement, in
-  the same push, that the run was fresh (`EngineStatus.fresh`). Each mutation, start, kill and end
+  with the generation of the worker that stated it (`Conn.gen`). Each mutation, start, kill and end
   of a worker clears it. `status` reports a finished check only from this value, and only for the
   generation of the present worker. -/
-  finished : IO.Ref (Option (Nat × Nat × Bool))
+  finished : IO.Ref (Option (Nat × Nat))
   /-- The worker's `progressLine`, from its latest current push. -/
   progressLine : IO.Ref (Option Nat)
   /-- The worker's own `lastError` (from `Notify.status`). -/
@@ -304,8 +303,7 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     -- (with the worker that made it: a statement of a worker since replaced is never read as
     -- the present one's, `status`)
     st.finished.set
-      (if s.finished.isSome && s.finished == version? then s.finished.map (·, c.gen, s.fresh)
-       else none)
+      (if s.finished.isSome && s.finished == version? then s.finished.map (·, c.gen) else none)
   | .notify (.diagnostics seq ds) => do
     if seq < (← c.seq.get) then return
     st.diags.set ds
@@ -503,6 +501,29 @@ partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
 
 end
 
+/-- Sends the worker the full text as version `version` through `req` (`Req.update` or
+`Req.refresh`), under the mutation lock. A changed import header replaces the worker when the
+engine does that (`respawnOnHeader`; the new worker opens the text); else the worker's baseline is
+measured again. -/
+def sendText (st : State) (req : Nat → String → Req) (version : Nat) (text : String) : IO Unit :=
+  st.mutLock.atomically (m := IO) do
+    let some (path, _, _) ← st.current.get
+      | throw <| .userError "Engine.update before openDoc"
+    st.current.set (some (path, version, text))
+    let key := importKey text
+    if st.respawnOnHeader && key != (← st.headerKey.get) then
+      st.headerKey.set key
+      respawn st
+    else
+      -- an import in the same worker: its baseline is measured again
+      if key != (← st.headerKey.get) then
+        st.headerKey.set key
+        if let some c ← st.conn.get then
+          c.baseline.set none
+          c.idleRef.set none
+      mutate st (req version text)
+      st.updateSentMs.set (some (← IO.monoMsNow))
+
 /-- The orderly shutdown (`Client.stop`): the `shutdown` request, then the kill. -/
 def shutdown (st : State) : IO Unit := do
   st.stopped.set true
@@ -696,7 +717,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     st.rssMb.set (some mb)
     let now ← IO.monoMsNow
     let idle := (← c.hasDoc.get) && !(← st.busy.get) &&
-      (← st.finished.get).any (·.2.1 == c.gen)
+      (← st.finished.get).any (·.2 == c.gen)
     let inFlight ← st.client.inFlight
     -- wall and CPU time since the last poll (same worker only)
     let (wallMs, cpuMs) := match prev? with
@@ -829,23 +850,8 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         | none => pure false
       -- a second document would import again inside the same worker: start a new one
       if fresh then replay st else respawn st
-    update := fun version text => st.mutLock.atomically (m := IO) do
-      let some (path, _, _) ← st.current.get
-        | throw <| .userError "Engine.update before openDoc"
-      st.current.set (some (path, version, text))
-      let key := importKey text
-      if st.respawnOnHeader && key != (← st.headerKey.get) then
-        st.headerKey.set key
-        respawn st
-      else
-        -- an import in the same worker: its baseline is measured again
-        if key != (← st.headerKey.get) then
-          st.headerKey.set key
-          if let some c ← st.conn.get then
-            c.baseline.set none
-            c.idleRef.set none
-        mutate st (.update version text)
-        st.updateSentMs.set (some (← IO.monoMsNow))
+    update := fun version text => sendText st .update version text
+    refresh := fun version text => sendText st .refresh version text
     status := do
       let (pid, alive) ← match ← st.conn.get with
         | some c => pure (s!" (pid {← c.pid.get})", ← c.alive.get)
@@ -878,13 +884,13 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       -- worker only (one a worker since replaced left behind is not the present run's)
       let run ← st.client.genCounter.get
       -- finished: the live worker's own statement for the version it was last given
-      let stated ← if alive && lastError.isNone then
-          pure ((← st.finished.get).filter (·.2.1 == run))
+      let finished ← if alive && lastError.isNone then
+          pure (((← st.finished.get).filter (·.2 == run)).map (·.1))
         else pure none
       return { busy := (alive && (← st.busy.get)) || ending,
                progressLine := ← st.progressLine.get,
                lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",
-               note?, finished := stated.map (·.1), run, fresh := stated.any (·.2.2) }
+               note?, finished, run }
     runs := st.client.genCounter.get
     inputs := fun scope => do
       match ← call st (.inputs scope) q with
@@ -952,13 +958,14 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st .declStatus q with
       | some (.declStatus d) => return d
       | _ => return none
-    auditDecls := do
-      match ← call st .auditDecls q with
+    auditDecls := fun text? => do
+      -- an audit of a text elaborates it afresh first, as the re-check does
+      match ← call st (.auditDecls text?) (if text?.isSome then q + kernelTimeout else q) with
       | some (.audit a) => return a
       | _ => return none
-    verify := fun checker timeoutMs => do
-      -- the export runs before the checker's own timeout starts
-      match ← call st (.verify checker timeoutMs) (timeoutMs + kernelTimeout) with
+    verify := fun text checker timeoutMs => do
+      -- the fresh elaboration and the export run before the checker's own timeout starts
+      match ← call st (.verify text checker timeoutMs) (timeoutMs + kernelTimeout) with
       | some (.verdict v) => return v
       | _ => return none
     hoverGoalTerm := fun pos g part line col width => do

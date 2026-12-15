@@ -610,7 +610,7 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
     let env := r.finalEnv
     IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.judgedConstants env))
     return ← finish 0
-  let some v ← eng.verify a.checker 30000
+  let some v ← eng.verify text a.checker 30000
     | IO.eprintln "engine produced no environment"; return ← finish 2
   IO.println v.line
   finish v.exitCode
@@ -834,7 +834,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
         IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
     if a.audit then
       let uri := toString (← pathToUri file)
-      match ← eng.auditDecls with
+      match ← eng.auditDecls none with
       | none => IO.println "none"
       | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
     if let some (pos, g, part, l, c) := a.hoverGoal? then

@@ -29,6 +29,16 @@ namespace Ideil.Engine.Embedded
 
 open Lean Lean.Language Lean.Server
 
+/-- An incremental processor of Lean, as `Language.mkIncrementalProcessor` builds it, that keeps the
+snapshot of its last run in `old`. Its next run takes from that snapshot what it can. A run from that
+snapshot cut back to its header (`Language.Lean.truncateToHeader`, `Embedded.Proc.run`) takes the
+header's import when the header is unchanged and elaborates every command afresh. -/
+structure Proc where
+  /-- `Language.Lean.process` with the engine's header callback (`Embedded.setupImports`). -/
+  process : Option Lean.InitialSnapshot → ProcessingM Lean.InitialSnapshot
+  /-- The snapshot of the last run, `none` before the first. -/
+  old : IO.Ref (Option Lean.InitialSnapshot)
+
 /-- One version of the document as the processor elaborates it. -/
 structure DocState where
   /-- The document's path. -/
@@ -39,6 +49,9 @@ structure DocState where
   snap : Lean.InitialSnapshot
   /-- The generation counter. The reporters of older generations stop the publication of results. -/
   gen : Nat
+  /-- The processor that made the run (its file's module and options): a fresh elaboration beside
+  the run uses it (`Embedded.sideRun`), never the processor of a later open or restart. -/
+  proc : Proc
 
 /-- What the reporter of the current generation has found so far. -/
 structure ReportState where
@@ -154,8 +167,9 @@ structure Inflight where
 /-- The state of the embedded engine. The thread of the caller, the processor task, the reporter and
 the request tasks share it. Each shared write is a set of an `IO.Ref`. -/
 structure State where
-  /-- The incremental processor. `openDoc` and `restart` replace it with a new one. -/
-  processor : IO.Ref (Parser.InputContext → BaseIO Lean.InitialSnapshot)
+  /-- The incremental processor. `openDoc` and `restart` replace it with a new one. A run takes the
+  processor when it is queued (`Embedded.startRun`), never when it starts. -/
+  processor : IO.Ref Proc
   /-- The latest version given to the processor. It is `none` before the first version. -/
   doc : IO.Ref (Option DocState)
   /-- The reporter's results for the current generation. -/

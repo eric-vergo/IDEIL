@@ -145,6 +145,12 @@ def auditUnavailable? (s : State) : Option String :=
     some "Comparator: Audit needs the embedded or supervised engine (the engine is off)"
   else none
 
+/-- Why the audit of the tab `name` does not run: it has unsaved changes, and the audit judges a
+fresh elaboration of the saved file. -/
+def auditUnsavedText (name : String) : String :=
+  s!"Comparator: {name} has unsaved changes; the audit checks the saved file again from its \
+    start: save it first"
+
 /-- File `p` exists, as far as the state knows. The state uses an open tab loaded from disk (or
 edited), and otherwise the workspace scan. The value is `none` when neither can tell. -/
 def knownFile? (s : State) (p : System.FilePath) : Option Bool :=
@@ -284,6 +290,9 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
     if s.readOnly then
       return s.comparatorFinish
         { r with diffOnly? := some s!"Comparator: {s.cur.tabName} is read-only (no engine)" } none
+    -- the audit judges a fresh elaboration of the saved file (`Engine.auditDecls`)
+    if s.doc.dirty then
+      return s.comparatorFinish { r with diffOnly? := some (auditUnsavedText s.cur.tabName) } none
     -- ask only once the engine is idle on this tab (no progress bar)
     if r.req?.isNone && s.cur.progressLine.isSome then
       if over then return (giveUp s #[], #[])

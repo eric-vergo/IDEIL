@@ -13,8 +13,8 @@ checks of the marks are run on it:
   11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
   the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
-  engine suite's `lookup` lane, with the inputs the real engines list; the engine unit of fresh
-  runs, `freshRunTests` of `ideil-engine-test`), run on the copy without a plant too;
+  engine suite's `lookup` lane, with the inputs the real engines list; the engine units of the
+  fresh re-check and the queued runs of `ideil-engine-test`), run on the copy without a plant too;
 * with `--pty`, the terminal tests of `tests/pty/test_verdict_ground.py` as well.
 
     python3 -I scripts/verdict-plants.py list
@@ -309,19 +309,38 @@ PLANTS = {
                                    "is read as said of the new one", [
                                        (REDUCE, "  let t := d.withText d.buf\n",
                                         "  let t := d\n")]),
-    "recheck-incremental": ("the re-check of the saved file runs on whatever run the engine finished: "
-                            "an incremental run keeps the result a command had in the run before, "
-                            "and the double tick stands on a text that a fresh elaboration rejects", [
-                                (KERNEL, "  else if fresh then .check\n",
-                                 "  else if true then .check\n")]),
-    "verify-any-run": ("the engine's re-check judges a run that an update made: its export is of an "
-                       "incremental run that kept an earlier result", [
-                           (EMBEDDED, "      if (← freshGen.get) != some d.gen then\n",
-                            "      if false && (← freshGen.get) != some d.gen then\n")]),
-    "fresh-after-update": ("the engine states a fresh run after an update too: the bridge takes an "
-                           "incremental run for the elaboration of exactly the saved text", [
-                               (EMBEDDED, "    freshGen.set (if fresh || again then some gen else none)\n",
-                                "    freshGen.set (some gen)\n")]),
+    "recheck-while-dirty": ("the re-check of the saved file starts for a tab with unsaved changes: the "
+                            "engine is asked about a text that is not the file's", [
+                                (KERNEL, "  if !owed || !saved || !ready then .wait\n",
+                                 "  if !owed || !ready then .wait\n")]),
+    "verify-current-run": ("the engine's re-check judges its current run whatever it is: an incremental "
+                           "run kept the result a command had in the run before, and the verdict is "
+                           "not of a fresh elaboration of the saved text", [
+                               (EMBEDDED, "    if (← freshGen.get) == some d.gen && d.dmeta.text.source == text && r.done &&\n",
+                                "    if r.done &&\n")]),
+    "side-run-keeps-commands": ("the fresh elaboration beside the current run starts from the current "
+                                "run's snapshot as it is, not cut back to its header: it takes the "
+                                "commands' earlier results", [
+                                    (EMBEDDED, "  let old := Language.Lean.truncateToHeader d.snap\n",
+                                     "  let old := d.snap\n")]),
+    "superseded-counts": ("a re-check that a later one superseded gives its verdict anyway: an "
+                          "elaboration cancelled part way, or of a text no longer to check, decides", [
+                              (EMBEDDED, "      if (← sideTicket.get) != ticket then return some superseded\n      if let some ds",
+                               "      if false then return some superseded\n      if let some ds")]),
+    "processor-read-late": ("a queued run reads the engine's processor when it starts, behind an "
+                            "import, not when it is queued: an open or a restart queued after it "
+                            "takes its snapshots into the new processor", [
+                                (EMBEDDED, "      let snap ← proc.run dm.mkInputContext cut\n",
+                                 "      let snap ← (← st.processor.get).run dm.mkInputContext cut\n")]),
+    "reload-incremental": ("a file loaded again from the disk goes to the engine as an incremental "
+                           "update: its marks come from a run that took results from the text "
+                           "before", [
+                               (POLL, "          if fresh then eng.refresh v text else eng.update v text\n",
+                                "          eng.update v text\n")]),
+    "audit-current-run": ("the Comparator audit reads the engine's current run, which may have taken "
+                          "results from an earlier text", [
+                              (EMBEDDED, "        let some (d, _) ← freshDoc text.crlfToLf none | return none\n        auditOf st d\n",
+                               "        auditDecls st\n")]),
 }
 
 
@@ -330,10 +349,19 @@ PLANTS = {
 LOOKUP_LANE = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine ideil-engine-lib "
                "ideil-engine-rt >/dev/null && ENGINE_LANE=lookup bash tests/engine/run.sh"]
 FRESH_UNIT = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine-test >/dev/null && "
-              "IDEIL_TEST_UNITS=freshRunTests .lake/build/bin/ideil-engine-test"]
+              "IDEIL_TEST_UNITS=freshCheckTests,supersededCheckTests,queuedSwitchTests,"
+              "queuedRestartTests .lake/build/bin/ideil-engine-test"]
+# the terminal test of a file reloaded through a hard link, with the real engine and Lake
+RELOAD_PTY = ["bash", "-c", "source scripts/env.sh && lake build ideil ideil-engine >/dev/null && "
+              "python3 -m unittest discover -s tests/pty -p test_verdict_ground.py -k "
+              "test_file_reloaded_through_a_hard_link_is_elaborated_afresh 2>&1"]
 LANES = {
-    "verify-any-run": FRESH_UNIT,
-    "fresh-after-update": FRESH_UNIT,
+    "reload-incremental": RELOAD_PTY,
+    "verify-current-run": FRESH_UNIT,
+    "side-run-keeps-commands": FRESH_UNIT,
+    "superseded-counts": FRESH_UNIT,
+    "processor-read-late": FRESH_UNIT,
+    "audit-current-run": FRESH_UNIT,
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
     "toolchain-names": LOOKUP_LANE,

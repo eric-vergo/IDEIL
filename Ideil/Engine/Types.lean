@@ -171,17 +171,6 @@ structure EngineStatus where
   earlier status and then find a different number. The reader then knows that all that the engine
   said before came from a process that is gone (the imports were loaded again after it). -/
   run : Nat := 0
-  /-- True if the run of version `finished` elaborated exactly that text with a new processor: it
-  took no result from an earlier run, the import of the header included (an open, a restart). An
-  `update` of another text makes it false until the next such run; one that hands again exactly the
-  text of the fresh run before it (a restarted worker's replay of the version) takes its results
-  from a run of that text, and keeps it. It is false whenever `finished` is `none`.
-
-  An incremental run takes the results of the commands before the first change from the run
-  before it. A command whose result depends on text after it (one that reads the whole file) then
-  keeps a result that the text no longer gives. Thus the re-check, which says that the saved file
-  was checked, judges only a fresh run (`Engine.verify`). -/
-  fresh : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- The state that tells if the build products that the current check of an engine was calculated
@@ -668,11 +657,18 @@ structure Engine where
   openDoc : System.FilePath → String → IO Unit
   /-- Replaces the full text. `version` must increase. It does not block. -/
   update : (version : Nat) → (text : String) → IO Unit
+  /-- Replaces the full text as `update` does, and elaborates every command of it afresh: nothing is
+  taken from an earlier run of a command (the header's import is kept when the header is unchanged).
+  The editor sends a text that came from the disk (a file reloaded) this way, as an open does. An
+  engine without the feature updates. It does not block. -/
+  refresh : (version : Nat) → (text : String) → IO Unit := update
   /-- The current status (busy, progress, last error, label, one-time note). It does not block,
   because it only reads state. -/
   status : IO EngineStatus
   /-- The latest known diagnostics for the newest version that has diagnostics, sorted by range and
-  then by message. It does not block. When `busy`, the list can be partial. -/
+  then by message. It does not block. When `busy`, the list can be partial. When the engine has
+  finished a fresh elaboration of exactly the current version's text (`verify`), they are that
+  elaboration's. -/
   diagnostics : IO (Array Diagnostic)
   /-- The goals at `pos` in the current version. It blocks up to the goal timeout of the engine
   (default 5 s). The result is `none` when nothing is there or the timeout occurred. -/
@@ -729,17 +725,22 @@ structure Engine where
   /-- Embedded and supervised. The status of each declaration of the current version. It never waits
   for the elaboration (commands that are not finished are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none
-  /-- Embedded and supervised. The file's own constants for the Comparator audit, after the
-  current version is fully elaborated. It waits up to the goal timeout, and the result is `none` if
-  the elaboration does not finish. -/
-  auditDecls : IO (Option (Array AuditDecl)) := pure none
-  /-- Exports the constants of the file and runs `checker` on them (`Ideil.Kernel.Verify.check`).
-  The result is `none` when the engine is busy, and for the external engine. It runs for a long
-  time, one at a time. It judges only a fresh run of the current version (`EngineStatus.fresh`):
-  for a run that took results from an earlier run, the verdict is an error that says so, never an
-  acceptance. -/
-  verify : Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
-    IO (Option Ideil.Kernel.Verify.Verdict) := fun _ _ => pure none
+  /-- Embedded and supervised. The file's own constants for the Comparator audit. With `text`, they
+  are those of a fresh elaboration of exactly `text` as the current document's file (as `verify`
+  elaborates it); without, those of the current version. It waits up to the goal timeout for the
+  current version, and the result is `none` if that elaboration does not finish. -/
+  auditDecls : (text : Option String) → IO (Option (Array AuditDecl)) := fun _ => pure none
+  /-- The re-check of `text`, the saved text of the current document's file: an elaboration of
+  exactly `text` that takes nothing from an earlier run of a command, then its constants exported
+  and `checker` run on them (`Ideil.Kernel.Verify.check`). When the current version's run is such
+  an elaboration of `text` (an open or a restart, not edited since) and has finished, that run is
+  judged. Else the engine elaborates `text` beside its current run, with the header's import shared
+  when the header is unchanged; the current run goes on serving the editor meanwhile. A later
+  `verify`, or a version of another text, supersedes a re-check in progress: its verdict is then an
+  error that says so, never an acceptance. The result is `none` for the external engine. It runs
+  for a long time. -/
+  verify : (text : String) → Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
+    IO (Option Ideil.Kernel.Verify.Verdict) := fun _ _ _ => pure none
   /-- The hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of
   `goalsStructuredAt pos width` (with the same `width` and the same goal order). The result is
   `none` for blank, `other` or keyword text, an old index, or an engine without the feature

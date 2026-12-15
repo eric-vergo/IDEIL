@@ -35,8 +35,11 @@ elaborates but that the independent check rejects, a `U` a use of the import tha
 inputs' version is odd, an `R` a command that reads the whole file and fails unless a `K` is in it.
 A stand-in's run is fresh after an open or a restart; a text handed to it later is run
 incrementally and keeps the result of `R` from the last fresh run, as Lean's server takes the
-results of the commands before a change from the run before (`Sim.seen`). The weak marks are held
-to what the engine's run found; the double tick to what a fresh elaboration of the text finds.
+results of the commands before a change from the run before (`Sim.seen`). Its re-check judges a
+fresh elaboration of exactly the text the bridge hands it (`Engine.verify`), and once one has
+finished, its diagnostics are that elaboration's while it holds that text (`Sim.shown`). The weak
+marks are held to what the engine found; the double tick to what a fresh elaboration of the text
+finds.
 The stand-in's re-check answers as con-leche does (`checkerAnswer`: an exit
 code, its output and its standard error) and the product's own rule makes the verdict of it
 (`Ideil.Kernel.Verify.judge`): besides a rejection (`F`), a `Z` is an answer of exit 0 that accepted
@@ -237,12 +240,15 @@ structure Sim where
   answer (`silent`, `holdInputs`): none may come back on them before it answers again. -/
   seenOff : Array Nat := #[]
   /-- The run of the text it holds is fresh: it began with an open or a restart, and no text was
-  handed to it since (`Engine.EngineStatus.fresh`). -/
+  handed to it since. -/
   fresh : Bool := false
   /-- The text of its last fresh run. An incremental run keeps the result of the command `R` from
   that run, as Lean's server takes the results of the commands before a change from the run before
   it (`truthWith`). -/
   freshText : String := ""
+  /-- The text of the last fresh elaboration its re-check finished (`verify`): its diagnostics are
+  that elaboration's while it holds that text. -/
+  checked : Option String := none
 deriving Inhabited
 
 /-- What the stand-in's run of the text it holds finds: the text's own worth on a fresh run, and
@@ -251,6 +257,11 @@ held it too. -/
 def Sim.seen (s : Sim) : Truth :=
   let basis := if !s.fresh && s.freshText.toList.contains 'R' then s.freshText else s.held
   truthWith s.held basis s.loaded
+
+/-- What the stand-in's diagnostics say of the text it holds: a finished fresh elaboration's
+(`Sim.checked`) of exactly that text, else its run's (`Sim.seen`). -/
+def Sim.shown (s : Sim) : Truth :=
+  if s.checked == some s.held then truth s.held s.loaded else s.seen
 
 /-- Whether the stand-in gives no answer about its inputs now. -/
 def Sim.mute (s : Sim) : Bool := s.silent || s.holdInputs
@@ -303,7 +314,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     sim.modify fun s => if s.incarnation != me then s else
       { s with held := t, version := 0, alive := true, loaded, wait,
                finished := none, deadReads := 0, runs := s.runs + 1, silent := false,
-               fresh := true, freshText := t }
+               fresh := true, freshText := t, checked := none }
   update v t := do
     waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
@@ -316,7 +327,8 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     let loaded ← w.inputs.get
     sim.modify fun s => if s.incarnation != me then s else
       { s with alive := true, loaded, wait, finished := none, deadReads := 0,
-               runs := s.runs + 1, silent := false, fresh := true, freshText := s.held }
+               runs := s.runs + 1, silent := false, fresh := true, freshText := s.held,
+               checked := none }
   status := do
     sim.modifyGet fun s =>
       -- (an engine another one took the place of answers as one that ended)
@@ -332,7 +344,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         -- was handed since; nothing moves)
         if s.finished.isSome then
           ({ busy := false, progressLine := none, lastError := none, label := "sim",
-             finished := some s.version, run := s.runs, fresh := s.fresh }, s)
+             finished := some s.version, run := s.runs }, s)
         else
           ({ busy := true, progressLine := none, lastError := none, label := "sim",
              run := s.runs }, s)
@@ -342,13 +354,13 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
           { s with wait := s.wait - 1, note := none })
       else
         ({ busy := false, progressLine := none, lastError := none, label := "sim",
-           note? := s.note, finished := some s.version, run := s.runs, fresh := s.fresh },
+           note? := s.note, finished := some s.version, run := s.runs },
           { s with finished := some (s.held, s.loaded), note := none })
   runs := return (← sim.get).runs
   diagnostics := do
     let s ← sim.get
     if s.incarnation != me || !s.alive || s.finished.isNone then return #[]
-    let t := s.seen
+    let t := s.shown
     return (if t.error then #[diag .error] else #[]) ++
       (if t.warning then #[diag .warning] else #[])
   declStatus := do
@@ -370,15 +382,15 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   goalsAt _ := pure none
   waitIdle _ := pure true
   shutdown := sim.modify fun s => if s.incarnation != me then s else { s with alive := false }
-  verify _ _ := do
+  verify text _ _ := do
     IO.sleep 2
     waitSilent sim me
     let answer ← sim.modifyGet fun s =>
-      match s.alive && s.incarnation == me, s.finished with
-      | true, some (text, loaded) =>
-        -- (what the engine's run found, an incremental run's own too: this stand-in judges any
-        -- run it holds, so that only the bridge keeps the re-check to fresh runs)
-        let t := if text == s.held then s.seen else truth text loaded
+      match s.alive && s.incarnation == me with
+      | true =>
+        -- a fresh elaboration of exactly the text handed, with the inputs the engine loaded
+        let loaded := s.loaded
+        let t := truth text loaded
         let ok := t.accepted && !t.error
         -- the stand-in checker's answer, judged by the product's own rule
         let (code, out, err) := checkerAnswer text
@@ -388,8 +400,9 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         -- (what the real engine says the export left out: the declaration itself, for a `J`)
         let v := if t.judged then { v with judgedDecls := 1 }
           else { v with unjudged := #[{ kind := .unsafeDecl, name := "standIn", line := 0 }] }
-        (some v, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1 })
-      | _, _ => (none, s)
+        (some v, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1,
+                          checked := some text })
+      | false => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer
   inputs := fun _ => do
@@ -2823,49 +2836,48 @@ def answered : Option (CheckRun × Nat) → Bool
     false
   | some _ => true
 
-/-- `incrementalRun`'s file, the marker deleted and saved; the fresh run that the save asks for is
-held unfinished, and meanwhile an `x` is typed, sent to the engine and undone: the edits make the
-engine's run incremental again, so the owed re-check asks for one more fresh run of the saved text
-(an edit sent clears `Local.refreshed`) rather than giving up. The tab's state and its re-check
+/-- A file the independent check accepts (`RK`), shown with the double tick; an `x` typed after it
+and saved, with the stand-in's answers held, so the re-check of `RKx` (which a fresh elaboration
+finds clean) is still on its way; then the marker deleted and saved (`Rx`: an error). The re-check
+of the second save supersedes the first, whose answer never counts. The tab's state and its re-check
 item at rest, and the oracle's violations. -/
-def incrementalEditRun : IO (Option TabCheck × Option (CheckRun × Nat) × Array String) :=
+def supersededRun : IO (Option TabCheck × Option (CheckRun × Nat) × Array String) :=
   withScene "RK\n" "beta\n" fun run sh _ => do
     let (simA, _) ← sceneSims
     let mut sh ← run.step sh #[.key .endKey {}]
-    sh ← run.step sh #[.key .backspace {}]
-    sh ← run.settle sh "the marker deleted"
+    simA.modify ({ · with holdAnswer := true })
+    sh ← run.step sh #[.key (.char 'x') {}]
+    sh ← run.settle sh "an edit"
+    let asked := (← simA.get).verifies
     sh ← run.step sh #[.app (.command .save)]
-    -- until the bridge asks for the fresh run; it is held unfinished once the engine restarted
-    let (sh0, _) ← run.till sh "the fresh run asked for" fun _ =>
-      return (← run.br.loc.get).refreshWanted
-    simA.modify ({ · with holdFinish := true })
-    let (sh1, _) ← run.till sh0 "the engine restarted for it" fun _ =>
-      return (← run.br.loc.get).refreshed
-    sh ← run.step sh1 #[.key (.char 'x') {}]
-    -- until the engine holds the edit, then until it holds the text undone
-    let (sh2, _) ← run.till sh "an edit during the fresh run" fun _ =>
-      return (← simA.get).held.toList.contains 'x'
-    sh ← run.step sh2 #[.app (.command .undo)]
-    let (sh3, _) ← run.till sh "the edit undone" fun _ =>
-      return !(← simA.get).held.toList.contains 'x'
-    simA.modify ({ · with holdFinish := false })
-    sh ← run.settle sh3 "an edit undone during the fresh run"
+    -- until the stand-in was asked for the re-check of the first save
+    let (sh1, _) ← run.till sh "the first save's re-check asked" fun _ =>
+      return (← simA.get).verifies > asked
+    sh ← run.step sh1 #[.key .left {}, .key .backspace {}]
+    -- (not at rest: the first re-check's answer is held) until the engine holds the edit
+    let (sh1', _) ← run.till sh "the marker deleted" fun _ =>
+      return !(← simA.get).held.toList.contains 'K'
+    sh ← run.step sh1' #[.app (.command .save)]
+    let (sh2, _) ← run.till sh "the second save's re-check asked" fun _ =>
+      return (← simA.get).verifies > asked + 1
+    simA.modify ({ · with holdAnswer := false })
+    sh ← run.settle sh2 "both re-checks answered"
     return (sh.st.tabCheck? 0, (sh.st.verdictOf sh.st.cur).check, ← run.bad.get)
 
 /-- `incrementalRun`'s file, the marker deleted and saved, with an `x` typed in the same step as the
 save: the re-check that the save owes waits while the tab has unsaved changes (it is the re-check of
-the saved file), so the engine is not restarted for a fresh run meanwhile. How many workers the
-stand-in started before the save and at rest after it, and the oracle's violations. -/
+the saved file), so the engine is not asked for one meanwhile. How many re-checks the stand-in was
+asked for before the save and at rest after it, and the oracle's violations. -/
 def incrementalDirtyRun : IO (Nat × Nat × Array String) :=
   withScene "RK\n" "beta\n" fun run sh _ => do
     let (simA, _) ← sceneSims
     let mut sh ← run.step sh #[.key .endKey {}]
     sh ← run.step sh #[.key .backspace {}]
     sh ← run.settle sh "the marker deleted"
-    let before := (← simA.get).runs
+    let before := (← simA.get).verifies
     sh ← run.step sh #[.app (.command .save), .key (.char 'x') {}]
     sh ← run.settle sh "a save and an edit at once"
-    return (before, (← simA.get).runs, ← run.bad.get)
+    return (before, (← simA.get).verifies, ← run.bad.get)
 
 /-- The checks of `incrementalRun`: the double tick of a saved file rests on a fresh elaboration of
 it, never on an incremental run that kept an earlier result. -/
@@ -2881,10 +2893,10 @@ def incremental (check : Check) : IO Unit := do
     (after matches some (.passed _)) s!"{repr after}"
   let (r0, r1, dbad) ← incrementalDirtyRun
   check "verdict oracle: a re-check owed by a save waits while the tab has unsaved changes: the \
-      engine is not restarted for it" (r0 == r1 && dbad.isEmpty) s!"{r0} {r1} {dbad.toList.take 2}"
-  let (m, item, bad) ← incrementalEditRun
-  check "verdict oracle: an edit undone after the fresh run of a save began: the re-check asks for \
-      another fresh run and answers (not 'no fresh elaboration'), and the error stays shown"
+      engine is not asked for it" (r0 == r1 && dbad.isEmpty) s!"{r0} {r1} {dbad.toList.take 2}"
+  let (m, item, bad) ← supersededRun
+  check "verdict oracle: a save while the re-check of the save before is on its way: that answer \
+      never counts, the later save's re-check answers, and its error is shown"
     ((m matches some (.errors _ _)) && answered item && bad.isEmpty)
     s!"{repr m} {repr item} {bad.toList.take 2}"
 

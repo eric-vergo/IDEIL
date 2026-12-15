@@ -588,8 +588,10 @@ Some projects use a challenge style: `Challenge.lean` states theorems with `sorr
 The audit uses the pair next to the active file, or the first pair in the project.
 
 The verdict and one row for each declaration come into view in the *Audit* tab of the panel. A diff
-of the two files also opens. The audit reads the two files from disk first, so it never compares
-stale text. The two files must have no errors. If a file has errors, the verdict says "Audit
+of the two files also opens. The audit reads the two files from disk first. For each file, the
+engine checks the saved text again from the start of the file, and takes no result of an earlier
+check of the file. The audit then compares the declarations of that check. If a file has unsaved
+changes, the audit stops and tells you to save it. The two files must have no errors. If a file has errors, the verdict says "Audit
 incomplete" with the reason. IDEiL uses the answers of a file again only until a different file is
 saved.
 

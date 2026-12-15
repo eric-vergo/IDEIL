@@ -311,7 +311,7 @@ private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
 /-- Creates the engine of `kind` for `path`, with knowledge of Lake projects. It throws
 `Trust.refusal .engine` before anything runs when `engineAllowed` says no. The engine asks the same
 gate (`engineGate`) before each later start of its worker or server, and before each restart. It
-also asks it before each text that it must elaborate (`openDoc`, `update`).
+also asks it before each text that it must elaborate (`openDoc`, `update`, `refresh`).
 
 `.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded). The
 embedded engine runs in the process of the editor itself. Thus, before anything is elaborated, it
@@ -332,6 +332,7 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
       discard <| engineGate p
       eng.openDoc p t
     update := fun v t => do discard <| engineGate path; eng.update v t
+    refresh := fun v t => do discard <| engineGate path; eng.refresh v t
     restart := do discard <| engineGate path; eng.restart }, info)
 
 /-- What is different when the embedded engine stands in for the supervised engine, in the words of

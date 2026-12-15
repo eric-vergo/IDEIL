@@ -9,8 +9,8 @@ import Ideil.UI.EngineBridge.Types
 
 This module has these parts:
 
-* the background re-check, `startCheck`: it exports the constants of the file and runs con-leche on
-  them;
+* the step of an owed re-check, `recheckStep`, and the background re-check, `startCheck`: the engine
+  elaborates the saved text afresh, exports its constants and runs con-leche on them;
 * the merge of its verdict into the declaration statuses (`kernelFacts`, `mergeKernel`,
   `demoteDependentSorry`);
 * their UI mirrors (`uiDeclStatusesOf`, `uiAuditOf`);
@@ -31,44 +31,37 @@ namespace EngineBridge
 
 /-- What `poll` does with an owed re-check (`Local.checkWanted`, `recheckStep`). -/
 inductive RecheckStep where
-  /-- Nothing for now: no re-check is owed, the engine is not quiet, a re-check or a fresh run is
-  under way, or the tab has unsaved changes. -/
+  /-- Nothing for now: no re-check is owed, the tab has unsaved changes, or the engine is not ready
+  to be asked (an op in flight, an edit waiting to be sent, an error). -/
   | wait
-  /-- The re-check runs on the run that the engine finished (`startCheck`). -/
+  /-- The re-check of the saved text starts (`startCheck`). -/
   | check
-  /-- The engine first elaborates the text again with a new processor (`Engine.restart`). The
-  re-check stays owed. -/
-  | refresh
-  /-- A fresh run was made for this re-check, and the engine still states no fresh run: the
-  re-check does not run, and the tab is told so. -/
-  | unavailable
+  /-- The re-check of the saved text starts in place of the one in progress, which was of an
+  earlier save: the engine supersedes it, and its answer is never taken. -/
+  | supersede
 deriving Repr, BEq, DecidableEq, Inhabited
 
-/-- The step of an owed re-check (`owed`), when `quiet` (no op, no edit waiting, no error, not
-busy) tells that the engine finished the text the tab holds:
+/-- The step of an owed re-check (`owed`):
 
-* the re-check runs only on a run that the engine states fresh (`fresh`,
-  `Engine.EngineStatus.fresh`): an elaboration of exactly that text that took nothing from an
-  earlier run. So what it says of the saved file rests on the saved text alone;
-* it runs only for a tab without unsaved changes (`saved`): it is the re-check of the saved file;
-* on a run that is not fresh it asks for one (`refresh`), one time for each owed re-check
-  (`refreshed`: one was made since the re-check became owed or since the last edit was sent);
-  after that it gives up (`unavailable`) rather than restart the engine again and again;
-* nothing happens while a re-check runs (`running`) or a fresh run is asked for (`refreshing`). -/
-def recheckStep (owed quiet running saved fresh refreshing refreshed : Bool) : RecheckStep :=
-  if !owed || !quiet || running || refreshing || !saved then .wait
-  else if fresh then .check
-  else if refreshed then .unavailable
-  else .refresh
+* it runs only for a tab without unsaved changes (`saved`): it is the re-check of the saved file,
+  and the engine is handed exactly the saved text (`Engine.verify`), which it elaborates afresh;
+* it runs only when the engine can be asked (`ready`: no op in flight, no edit waiting to be sent,
+  no error), whether or not the engine's own run of the text is still busy: the fresh elaboration
+  runs beside that run;
+* while a re-check runs (`running`), an owed one is of a later save: it supersedes the one in
+  progress (`supersede`). -/
+def recheckStep (owed saved ready running : Bool) : RecheckStep :=
+  if !owed || !saved || !ready then .wait
+  else if running then .supersede
+  else .check
 
-/-- Why the re-check did not run (`RecheckStep.unavailable`): the engine stated no fresh run after
-one was asked for. -/
-def noFreshRunWhy : String := "no fresh elaboration of the saved text"
-
-/-- Exports and checks the current environment of the engine in a background task. The re-check is
-numbered and kept with the engine that it was asked of (`Shared.checkOwner`). A re-check that was
-given up in that time (`dropSilentCheck`) leaves no answer when it ends, and frees nothing. -/
-def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
+/-- The re-check of `text`, the saved text of the shown document, in a background task: the engine
+elaborates it afresh, exports its constants and checks them (`Engine.verify`). The re-check is
+numbered and kept with the engine that it was asked of (`Shared.checkOwner`). A re-check started
+later in its place (`RecheckStep.supersede`), or given up in that time (`dropSilentCheck`), leaves no
+answer when it ends, and frees nothing. -/
+def startCheck (br : Bridge) (eng : Engine.Engine) (text : String) (epoch : Nat := 0) :
+    IO Unit := do
   br.sh.checkBusy.set true
   -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
   let kind := (← br.loc.get).kind
@@ -81,7 +74,7 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
   let _ ← IO.asTask (prio := .dedicated) do
     try
       -- through the engine (in the worker for the supervised engine)
-      let label ← match ← eng.verify br.cfg.checker br.cfg.checkTimeoutMs with
+      let label ← match ← eng.verify text br.cfg.checker br.cfg.checkTimeoutMs with
         | some v =>
           if ← mine then br.sh.verdictAnswer.set (some (epoch, v))
           pure (some (v.label, checkRunOf v))

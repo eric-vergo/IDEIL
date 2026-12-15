@@ -1053,7 +1053,7 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let now ← IO.monoMsNow
   let sh := { sh with st, needFrame := sh.needFrame || !reloaded.isEmpty || !notices.isEmpty,
                       diskCheckAt := now, diskCheckFor := (st.active, st.doc.path.toString) }
-  if changedActive then hooks.onDocChanged sh.st
+  if changedActive then hooks.onDocReloaded sh.st
   return sh
 
 /-- The predicate "tab `d` shows `path`": the normalized spellings agree, or the real paths agree
