@@ -81,12 +81,14 @@ REMOVAL = re.compile(r"(?<![\w'])(?:removeDirAll(?:IfExists)?|IO\.FS\.withTempDi
 RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[rR]")
 # A shell `rm` with a recursive flag, and its operands (up to the end of the command).
 SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
-# A print to the standard output or error (`IO.println`, `IO.eprintln`, `IO.print`, `IO.eprint`, a
-# handle's `putStr` / `putStrLn`).
-RAW_PRINT = re.compile(r"(?<![\w'])(?:IO\.e?println|IO\.e?print|\.putStrLn|\.putStr)(?![\w'!?])")
+# A print to the standard output or error: `println`, `eprintln`, `print`, `eprint` (with `IO.` or
+# bare, as after `open IO`) and a handle's `putStr`, `putStrLn` and `write`.
+RAW_PRINT = re.compile(r"(?<![\w'])(?:(?:IO\.)?e?println|(?:IO\.)?e?print|\.putStrLn|\.putStr|\.write)"
+                       r"(?![\w'!?])")
 # The engine program, whose lines go to the user's terminal: a print there goes through
 # `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, which goes through
-# `jsonEscapeHigh` (JSON escapes for every control). A line that names either is allowed.
+# `jsonEscapeHigh` (JSON escapes for every control). A line whose code names either is allowed (a
+# comment that names one does not count).
 RAW_PRINT_FILES = {"EngineMain.lean"}
 RAW_PRINT_OK = re.compile(r"Screen\.safeLines|jsonEscapeHigh")
 # The files that may still call the toolchain's recursive removal, each with why.
@@ -197,11 +199,17 @@ of the line before: `theorem foo : p := by`). Not by --fix-safe.""",
     "raw-print": """raw-print: in the engine program (`EngineMain.lean`), whose lines go to the user's
 terminal, nothing is printed to the standard output or error but through `printSafe` or
 `eprintSafe`, which pass the text through `Screen.safeLines` (docs/SECURITY.md S-10, S-14): a
-name in a goal, a message or a path can hold an escape sequence. A line that names
-`Screen.safeLines` (the two helpers) or `jsonEscapeHigh` (the NDJSON of `--export`, every control
-of its strings a JSON escape) is allowed.
+name in a goal, a message or a path can hold an escape sequence. A print is `println`, `eprintln`,
+`print` or `eprint` (with `IO.` or bare, as after `open IO`) or a handle's `putStr`, `putStrLn`
+or `write`. A line whose code names `Screen.safeLines` (the two helpers) or `jsonEscapeHigh` (the
+NDJSON of `--export`, every control of its strings a JSON escape) is allowed; a comment that
+names one does not count.
   before: IO.println s!"{name}: {msg}"
   after:  printSafe s!"{name}: {msg}"
+Not found by this rule: a print through a function of another module (the engine program's own
+lines are checked, not what it calls), a print under another name (a local alias of `println`,
+a stream kept in a variable and written by a helper), a child process that writes to the
+inherited terminal, and a print that a macro or `#eval` makes.
 """,
     "doc": """doc: every public declaration has a docstring (docs/STYLE.md "Docstrings"). Checked by
 `lake exe ideil-doc-check` on the built environment, not by this script; `--doc` merges its rows.
@@ -482,7 +490,8 @@ def check_text(path, text):
                     out.append(Violation(path, ln + 1, m.start() + 1, "removal",
                                          "a recursive removal outside IDEiL's runtime: use "
                                          "`Ideil.Rt.IO.removeAll`, which follows no link", False))
-        if path in RAW_PRINT_FILES and not RAW_PRINT_OK.search(body):
+        if path in RAW_PRINT_FILES and \
+                not any(cls[off + m.start()] == CODE for m in RAW_PRINT_OK.finditer(body)):
             for m in RAW_PRINT.finditer(body):
                 if cls[off + m.start()] == CODE:
                     out.append(Violation(path, ln + 1, m.start() + 1, "raw-print",
