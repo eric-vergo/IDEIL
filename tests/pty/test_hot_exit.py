@@ -338,6 +338,27 @@ class HotExitTest(unittest.TestCase):
         """Save All records the other group's saved lines for Undo and recovery."""
         self.undo_saved_hunk(True, other_group=True)
 
+    def test_changed_endings_replace_an_existing_copy(self):
+        """A file edited and copied in LF, then changed to CRLF alone, survives a hard kill
+        with its new bytes before a normal quit could check and repair its copy."""
+        Path(self.path).write_bytes(b"abc\nxyz\n")
+        a = self.start()
+        a.send_keys("X")
+        a.wait_until(lambda x: copy_text(self.copy()) == "Xabc\nxyz\n", "first copy")
+        a.send_keys("<F1>Change End of Line Sequence<Enter>")
+        a.wait_for("Select End of Line Sequence")
+        a.send_keys("<Down><Enter>")
+        a.wait_for("End of line: CRLF")
+        expected = "Xabc\r\nxyz\r\n"
+        a.wait_until(lambda x: copy_text(self.copy()) == expected, "copy with the new line ends")
+        self.kill(a)
+        self.assertEqual(copy_text(self.copy()), expected)
+        b = self.start()
+        b.wait_for("Xabc")
+        b.send_keys("<C-s>")
+        b.wait_for("Saved")
+        App.assert_file(self.path, expected.encode())
+
     def test_crlf_tab_keeps_crlf_through_its_copy(self):
         """A CRLF file with an unsaved edit: its recovery copy holds the text as a save writes it,
         CRLF for every line; the app killed and started again restores a CRLF tab, and its save
