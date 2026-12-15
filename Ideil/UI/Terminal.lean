@@ -64,6 +64,9 @@ structure TerminalState where
   selecting : Bool := false
   /-- True if a command runs in the shell (`AppMsg.ptyBusy`). -/
   busy : Bool := false
+  /-- The text of a paste that waits for the answer to the question about a paste of more than
+  one line (`PasteWarning`, `DialogAction.terminalPaste`); `none` when no paste waits. -/
+  pastePending? : Option String := none
 
 instance : Inhabited TerminalState := ⟨{}⟩
 

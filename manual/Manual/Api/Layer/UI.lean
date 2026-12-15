@@ -70,6 +70,7 @@ import Manual.Api.Ideil.UI.Paint.Probe
 import Manual.Api.Ideil.UI.Paint.Types
 import Manual.Api.Ideil.UI.Panel
 import Manual.Api.Ideil.UI.PanelRows
+import Manual.Api.Ideil.UI.PasteWarning
 import Manual.Api.Ideil.UI.PickKind
 import Manual.Api.Ideil.UI.PxChrome
 import Manual.Api.Ideil.UI.PxCrumbs
@@ -332,6 +333,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Paint.Types"}[`Ideil.UI.Paint.Types`] — Paint provenance: the types
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
 * {ref "api-Ideil.UI.PanelRows"}[`Ideil.UI.PanelRows`] — The shown rows of the panel lists
+* {ref "api-Ideil.UI.PasteWarning"}[`Ideil.UI.PasteWarning`] — The multi-line paste warning of the
+  terminal panel
 * {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds
   (Open Folder, Open File, a color theme to import or export)
 * {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the chrome
@@ -678,6 +681,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Panel}
 
 {include 1 Manual.Api.Ideil.UI.PanelRows}
+
+{include 1 Manual.Api.Ideil.UI.PasteWarning}
 
 {include 1 Manual.Api.Ideil.UI.PickKind}
 

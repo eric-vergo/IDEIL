@@ -3074,8 +3074,10 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "Cmd-C is the IDE's copy" (inputs cC).isEmpty
   check r "Cmd-V asks for the clipboard"
     ((ev s (.key (.ctrl 'v') { ctrl := true, cmd := true })).2.contains .requestPaste)
-  check r "a paste goes to the shell" (inputs (ev s (.key (.paste "ls\n") {})).2 ==
-    #[input "ls\r"])
+  check r "a paste goes to the shell" (inputs (ev s (.key (.paste "ls -l") {})).2 ==
+    #[input "ls -l"])
+  check r "a paste of a line and a blank line goes to the shell without the line end"
+    (inputs (ev s (.key (.paste "ls\n") {})).2 == #[input "ls"])
   -- header drag: the panel grows, the pty follows
   let (sD, cD) := evs s [.mouse { kind := .press, button := .left, col := 70, row := 14 },
     .mouse { kind := .drag, button := .left, col := 70, row := 10 },

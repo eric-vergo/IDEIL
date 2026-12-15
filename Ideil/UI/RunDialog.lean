@@ -6,6 +6,7 @@ import Ideil.UI.RunSearch
 import Ideil.UI.PxDialog  -- `scrollMax`: how far a tall dialog's body scrolls
 import Ideil.UI.PxDialog
 import Ideil.UI.Search
+import Ideil.UI.RunTerminal  -- `termPaste`: the answer to the terminal's paste question
 
 /-!
 # Dialogs, the key reference and the popups by mouse
@@ -44,6 +45,9 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     let s0 :=
       match s.search.phase with
       | .confirm => s0.setSearch fun st => { st with phase := .idle } | _ => s0
+    -- a paste that waited for the terminal's question is dropped
+    let s0 := if s0.term.pastePending?.isSome then
+      s0.setTerm { s0.term with pastePending? := none } else s0
     -- Verify This Build's Cancel (or Esc) ends the running check (`RunVerify`)
     if s.verify.active && (s.dialog?.map (·.title)) == some VerifyBuild.title then
       ({ s0 with verify := { s0.verify with active := false } }.withMessage
@@ -88,6 +92,11 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .migrateComparator r =>
     (s0.withMessage "Moving the Comparator challenge into Comparator/Main/…",
       #[.io (.comparatorMigrate r true)])
+  -- the terminal's paste question: a paste with Do not ask me again ticked sets `never`, as VS
+  -- Code does (`confirmed && checkboxChecked`)
+  | .terminalPaste oneLine =>
+    let s0 := if (s.dialog?.any (·.checked)) then { s0 with pasteWarning := .never } else s0
+    s0.termPaste oneLine
 
 /-- The line a dialog's list (`Dialog.listLead`) gets when the list does not fit (`Dialog.hint`):
 how to see the rest (Page Down and the wheel in the terminal, the wheel in the GUI). -/
@@ -115,8 +124,9 @@ def fitListHint (s : State) : State :=
 
 /-- The keys when a dialog is open. The dialog is modal, so it takes all other keys.
 
-* Left, Right and Tab (Shift-Tab) move the selection.
-* Enter runs the selected button, and Esc runs the cancel button.
+* Left, Right and Tab (Shift-Tab) move the selection, over the buttons and then the check box.
+* Enter runs the selected button, and Esc runs the cancel button. Enter and Space on the check box
+  tick or clear it (`Dialog.toggleCheck`).
 * The dialog's own keys run their buttons.
 * Page Up and Page Down scroll a terminal body that is taller than the box (`Dialog.cellScrollMax`).
 * In a terminal too small to show a dialog's list or its buttons (`Dialog.tooSmall`), Enter and
@@ -145,13 +155,13 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
     let page := max 1 (d.bodyRows (d.rect s.cols s.rows))
     let t := if k == .pageDown then min mx (d.scroll + page) else d.scroll - min d.scroll page
     put { d with scroll := t }
-  | .enter | .char ' ' => s.dialogRun run d.selected
+  | .enter | .char ' ' => if d.onCheck then put d.toggleCheck else s.dialogRun run d.selected
   | .esc => s.dialogRun run .cancel
   | _ => (s, #[])
 
 /-- The mouse when a dialog is open:
 
-* A left press on a button runs it.
+* A left press on a button runs it, and one on the check box (`Dialog.checkAt`) ticks or clears it.
 * The wheel scrolls a body taller than the box by its lines (`PxDialog.scrollMax` in the GUI,
   `Dialog.cellScrollMax` in the terminal).
 * Motion inside moves the selection to the button under the pointer.
@@ -173,6 +183,7 @@ def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m 
       match d.buttonAt rc m.col m.row with
       | some i => some (s.dialogRun run ((d.buttons[i]?.map (·.2)).getD .cancel))
       | none =>
+        if d.checkAt rc m.col m.row then some (s.openDialog d0.toggleCheck, #[]) else
         if let .confirmClose i := s.mode then
           let l := layout s
           if l.tabBar.contains m.col m.row && s.tabAt l.tabBar.x m.col == some (i, true) then

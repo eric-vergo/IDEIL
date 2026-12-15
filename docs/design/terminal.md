@@ -154,6 +154,28 @@ another C0 control but a tab and the line ends or DEL. That the bytes of a brack
 one end marker and no other control byte rests on UTF-8 encoding no other character with a byte
 below `0x80`, which the fuzz target tests.
 
+**A paste of more than one line without bracketed paste asks first.** Without bracketed paste a
+pasted line break is Enter, so a text copied with a command on its second line runs that command.
+IDEiL follows VS Code (`shouldPasteTerminalText` in `terminalClipboard.ts`, the setting
+`terminal.integrated.enableMultiLinePasteWarning`; IDEiL's config key is
+`enableMultiLinePasteWarning`): `Ideil.UI.PasteWarning.decide` is its rule (`auto`, the default,
+asks unless the shell turned bracketed paste on and sends the first line alone, without its line
+end, for two lines whose second is blank; `always` asks for every text of more lines; `never` does
+not ask), and `PasteWarning.dialog` its question, words, preview (three lines, 30 characters each,
+`…`), buttons (Paste selected, Paste as one line, Cancel) and check box (*Do not ask me again*,
+which sets `never` when the answer is a paste). The text waits in the terminal's state
+(`TerminalState.pastePending?`), not in the dialog, so the dialog stays small whatever the size of
+the paste. Weighed and taken differently from VS Code:
+
+- a carriage return alone starts a line, as `\r\n` and `\n` do: without bracketed paste it is
+  Enter, and VS Code, which breaks lines at `\r?\n` only, sends `a\rb` without asking. Paste as one
+  line removes it too;
+- the preview shows each line as `Screen.safeText` does, a control character as its picture, so a
+  hidden control of the clipboard shows before the paste;
+- the shared dialog gained the check box (`Dialog.check?`) rather than a fourth button, as VS Code
+  has a check box: Tab reaches it after the buttons, Space or Enter ticks it, and a click on it or
+  its label does.
+
 **Text that IDEiL prints to its own standard output and error** (the user's terminal reads it) shows
 each control character of a name IDEiL did not write as its picture. A name in a report of fixed
 lines (`ideil --blueprint-status`, the recovery messages) goes through `Screen.safeText`, so a line
@@ -264,8 +286,14 @@ The shell side (`Ideil/UI/App/Terminal.lean`, shared by both front ends through 
 - `LeanTests/MenuTerminalRegressions.lean`, `LeanTests/TermToolchain.lean` (the shell's `PATH` and
   start folder by trust level), `LeanTests/GuiFeatures.lean` (the panel in the stub GUI).
 - Terminal scenarios in `tests/scenarios/` (the files named `*terminal*`): echo, resize and scrollback,
-  focus and keys, kill and new shell.
-- Nothing here is proved in `proofs/`.
+  focus and keys, kill and new shell, the pastes (`terminal_paste_controls`, the signals of
+  `terminal_paste_signals_zsh` and `terminal_paste_signals_bash`, and the question of
+  `terminal_paste_lines_warning`).
+- `LeanTests/TerminalUntrustedText.lean` and `LeanTests/TerminalPasteWarning.lean`: what a paste
+  sends, and the rule, question and setting of the multi-line paste warning, through the reducer.
+- Proved in `proofs/` (`IdeilProofs.Term.Encode`): what each character of a paste becomes, and
+  that a paste's text holds no `ESC` and no C1 control in either mode and no other C0 control but
+  a tab and the line ends, and no DEL, under bracketed paste. The emulator is not proved.
 
 ## Known limits
 

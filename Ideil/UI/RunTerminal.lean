@@ -101,16 +101,46 @@ def killTerminal (s : State) : State × Array Cmd :=
     (s.withMessage "Shell killed", #[.io (.ptyKill s.term.id)])
   else s.say "No shell is running"
 
+/-- The bytes of key `k` with `m` to a live shell: the view goes back to the bottom, the selection
+ends, and the bytes go to the pty (nothing for a key without bytes). -/
+def termSend (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
+  let t := s.term
+  let b := Terminal.keyBytes t k m
+  let s := s.setTerm { Terminal.clearSel t with scroll := 0 }
+  (s, if b.isEmpty then #[] else #[.io (.ptyInput t.id ⟨b⟩)])
+
+/-- The answer to the question about a paste of more than one line (`DialogAction.terminalPaste`):
+the text that waits (`TerminalState.pastePending?`) goes to the shell as a paste, without its line
+breaks when `oneLine` (`PasteWarning.oneLine`). Nothing goes when no text waits or the shell is no
+longer live. -/
+def termPaste (s : State) (oneLine : Bool) : State × Array Cmd :=
+  let t := s.term
+  let s := s.setTerm { t with pastePending? := none }
+  match t.pastePending? with
+  | some text =>
+    if t.alive || t.spawnRequested then
+      s.termSend (.paste (if oneLine then PasteWarning.oneLine text else text)) {}
+    else (s, #[])
+  | none => (s, #[])
+
 /-- A key for the shell when `termCaptures` (`none` for the pass-through set). When the shell is
-live, the view goes back to the bottom, and the bytes go to the pty. When the shell ended, Enter
-starts a new shell, and other keys do nothing. -/
+live, the key goes to it (`termSend`). A paste first follows the rule of the multi-line paste
+warning (`PasteWarning.decide` with the setting `pasteWarning` and the shell's bracketed paste): it
+goes to the shell, as given or as its first line, or it waits in `TerminalState.pastePending?` for
+the answer to the question (`PasteWarning.dialog`). When the shell ended, Enter starts a new shell,
+and other keys do nothing. -/
 def termKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if !s.termCaptures || s.termPassThrough k m then none else
   let t := s.term
   if t.alive || t.spawnRequested then
-    let b := Terminal.keyBytes t k m
-    let s := s.setTerm { Terminal.clearSel t with scroll := 0 }
-    some (s, if b.isEmpty then #[] else #[.io (.ptyInput t.id ⟨b⟩)])
+    match k with
+    | .paste text =>
+      match PasteWarning.decide s.pasteWarning t.vt.modes.bracketedPaste text with
+      | .send text => some (s.termSend (.paste text) m)
+      | .ask ls =>
+        some ((s.setTerm { t with pastePending? := some text }).openDialog (PasteWarning.dialog ls),
+          #[])
+    | _ => some (s.termSend k m)
   else if k == .enter then some s.spawnTerminal
   else some (s, #[])
 

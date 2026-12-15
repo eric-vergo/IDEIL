@@ -28,6 +28,8 @@ shortTitle := "UI.Config"
 tag := "api-Ideil.UI.Config-types"
 %%%
 
+{apiDecl Ideil.UI.MultiLinePaste}
+
 {apiDecl Ideil.UI.PanePts}
 
 {apiDecl Ideil.UI.UIConfig}
@@ -36,6 +38,10 @@ tag := "api-Ideil.UI.Config-types"
 %%%
 tag := "api-Ideil.UI.Config-defs"
 %%%
+
+{apiDecl Ideil.UI.MultiLinePaste.name}
+
+{apiDecl Ideil.UI.MultiLinePaste.ofName?}
 
 {apiDecl Ideil.UI.PanePts.keys}
 

@@ -7,6 +7,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Mouse
 import LeanTests.QuitRule
+import LeanTests.PixelChrome
 
 /-!
 # The multi-line paste warning of the terminal panel
@@ -28,9 +29,10 @@ Run from the stub suite. A paste into the terminal panel's shell, the way a user
    Paste, Paste as one line and Cancel, Paste selected; a check box *Do not ask me again* under
    the text. Paste sends the text, Paste as one line sends it without its line breaks, Cancel and
    Esc send nothing. A control character of the text shows in the preview as its picture.
-3. **Do not ask me again** (`dontAsk`): the box, ticked by keys (Tab to it, Space) or by a click,
-   shows `[x]`; with it ticked, Paste and Paste as one line set the setting to `never`, which the
-   config file then holds and which the next paste follows. Cancel leaves the setting as it was.
+3. **Do not ask me again** (`dontAsk`): the box, ticked by keys (Tab to it, Space) or by a click
+   (on its cell, or in the GUI's pixel chrome on its drawn box), shows `[x]`; with it ticked,
+   Paste and Paste as one line set the setting to `never`, which the config file then holds and
+   which the next paste follows. Cancel leaves the setting as it was.
 -/
 
 namespace LeanTests.TerminalPasteWarning
@@ -154,7 +156,8 @@ def dontAsk (check : Check) : IO Unit := do
     let rows := LeanTests.QuitRuleChecks.screenRows qk
     let (sk, ck) := evs qk [.key .tab, .key .enter]
     let (_, again, aq) := pasteInto sk text
-    check s!"do not ask: {ui}: ticked by keys, Paste sends and sets never, the next paste follows it"
+    check s!"do not ask: {ui}: ticked by keys, Paste sends and sets never, the next paste \
+        follows it"
       (rows.any (·.contains "[x] Do not ask me again") && sent ck == #["echo one\rtouch x\r"] &&
         savedSetting sk == some "never" && again == #["echo one\rtouch x\r"] && aq.isEmpty)
       s!"{sent ck} {savedSetting sk} {again} {aq}"
@@ -167,5 +170,19 @@ def dontAsk (check : Check) : IO Unit := do
     check s!"do not ask: {ui}: ticked, then Cancel: the setting stays"
       ((sent cc).isEmpty && savedSetting sc == none && (pasteInto sc text).2.1.isEmpty)
       s!"{savedSetting sc}"
+  -- the GUI with pixel chrome: the point of the drawn box stands for its cell; a press ticks it
+  let px := PixelChrome.guiDocs 1280 800 #["/w/a.lean"]
+  let pq := px.openDialog (PasteWarning.dialog (PasteWarning.lines text))
+  let ticked : Option State := do
+    let G ← PxDialog.geo? pq
+    let r ← G.check?
+    let (c, row) ← PxDialog.cellAt? pq (r.x + 4) (r.y + r.h / 2)
+    return (evs pq [.mouse { kind := .press, button := .left, col := c, row }]).1
+  let label := (PxDialog.dialogOps pq).any fun op =>
+    match op with
+    | .text _ _ t _ _ _ => t == "Do not ask me again"
+    | _ => false
+  check "do not ask: GUI pixels: the box is drawn with its label, and a press on it ticks it"
+    (label && (ticked.bind (·.dialog?)).any (·.checked)) ""
 
 end LeanTests.TerminalPasteWarning
