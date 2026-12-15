@@ -372,9 +372,9 @@ if lane misc; then  # audit, comparator, unavailable modes, scenarios, failures
 for m in --diags --watch --then --export --serve --header-cycles --check --hover-goal; do
   expect_line "usage names $m" "(^|[^-a-z])$m " "$out/usage.out"
 done
-# a message of the checked file that holds control sequences (ESC, BEL, the C1 control CSI) reaches
+# a message of the checked file that holds control sequences (ESC, BEL, the C1 control CSI, CR) reaches
 # the terminal with each control as its picture: no control byte on standard output or error
-printf '%s\n' '#print "a\x1b[2Jb\x07c\u009bd"' >"$out/printed-controls.lean"
+printf '%s\n' '#print "a\x1b[2Jb\x07c\u009bd\re"' >"$out/printed-controls.lean"
 for e in embedded supervised; do
   o="$out/printed-controls.$e"
   "$bin" --engine "$e" --timeout 60000 --diags "$out/printed-controls.lean" >"$o" 2>"$o.err"; rc=$?
