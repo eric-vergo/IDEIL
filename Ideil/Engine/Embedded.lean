@@ -471,6 +471,11 @@ def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
 def nowNs : IO Nat :=
   return (← Std.Time.Timestamp.now).toNanosecondsSinceUnixEpoch.val.toNat
 
+/-- The real path of `p` (its symbolic links and `..` components resolved), or `none` when it
+cannot be resolved (a file that is not there, a folder that cannot be read). -/
+private def realPath? (p : System.FilePath) : IO (Option System.FilePath) :=
+  try return some (← IO.FS.realPath p) catch _ => return none
+
 /-- The library of the toolchain as `inToolchainLib` compares a file with it: the folder as the
 search path spells it, and its real path (its symbolic links and `..` components resolved). -/
 structure ToolchainLib where
@@ -482,8 +487,7 @@ structure ToolchainLib where
 /-- The library of the toolchain at `sysLib` (`<sysroot>/lib/lean`), with its real path resolved
 one time. -/
 def ToolchainLib.of (sysLib : String) : IO ToolchainLib := do
-  let real? ← try pure (some (← IO.FS.realPath sysLib).toString) catch _ => pure none
-  return { spelled := sysLib, real? }
+  return { spelled := sysLib, real? := (← realPath? sysLib).map (·.toString) }
 
 /-- True if the file `p` is in the library of the toolchain `lib` or below it. Both tests must
 pass, each by whole path components (`<sysroot>/lib/lean-x/F` is not in `<sysroot>/lib/lean`):
@@ -499,7 +503,8 @@ cannot be read): such a file is listed and looked at again, never left out. -/
 def inToolchainLib (lib : ToolchainLib) (p : System.FilePath) : IO Bool := do
   if !Ideil.Core.Path.within lib.spelled p.toString then return false
   let some real := lib.real? | return false
-  try return Ideil.Core.Path.within real (← IO.FS.realPath p).toString catch _ => return false
+  let some rp ← realPath? p | return false
+  return Ideil.Core.Path.within real rp.toString
 
 /-- True if the build product `f` is of the part `InputsScope.packages` for the document whose
 path is spelled in each of the ways `docs` (as written, as its real path): `f` is under
@@ -568,8 +573,7 @@ is under that `.lake/packages` folder in neither spelling: a document of a packa
 `A/.lake/packages/dep`, a link to a folder outside it, keeps the build products of its own package
 in the part `own`. -/
 def packagesTest (doc : System.FilePath) : IO (System.FilePath → Bool) := do
-  let real ← try IO.FS.realPath doc catch _ => pure doc
-  return inPackagesOfAny #[doc, real]
+  return inPackagesOfAny #[doc, (← realPath? doc).getD doc]
 
 /-- What a header whose imports did not load looked for, outside the library of the toolchain
 (`lib`). A file is the toolchain's by the folder it is in, spelled and real (`inToolchainLib`),
