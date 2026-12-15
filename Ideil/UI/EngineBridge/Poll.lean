@@ -300,10 +300,10 @@ def openEngineDocs (br : Bridge) (s : State) : IO (Array String × Array String)
 /-- The kept engines of the open tabs, other than the focused tab (`focus`, its key), whose text
 generation is not that of their engine. For example, a tab was loaded again from the disk when it
 was hidden (after a git checkout in a terminal). Or an edit was not sent before the tab was left.
-Each such engine gets the text of the tab as an `update`, in one op: as `Engine.refresh` when the tab
-has no unsaved changes, because that text came from the disk, and its check after an open runs again
-when the tab is shown. The version is the version after that of the view state of its tab. The view
-state forgets its verdict of the re-check and its declaration statuses.
+Each such engine gets the text of the tab as an `update`, in one op: as `Engine.refresh` when the
+tab has no unsaved changes, because that text came from the disk, and its check after an open runs
+again when the tab is shown. The version is the version after that of the view state of its tab.
+The view state forgets its verdict of the re-check and its declaration statuses.
 
 A generation is a version in time, not a content. Thus a reload whose text is the text that the
 engine holds is also given to the engine. When the tab is followed again, what it shows rests on a
