@@ -750,7 +750,8 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
   let note := if inputs.components?.isNone then ", components not recorded" else ""
   gs := gs.modify 1 fun g =>
     { g with
-      detail := s!"inputs {h12 ih}, the {inputs.flavour} build of {h12 inputs.commit}{dirty}{note}" }
+      detail := s!"inputs {h12 ih}, the {inputs.flavour} build of \
+        {h12 inputs.commit}{dirty}{note}" }
   gs := gs.modify 2 fun g => { g with detail := files counts[2]! }
   gs := gs.modify 3 fun g => { g with detail := files counts[3]! }
   -- the manual

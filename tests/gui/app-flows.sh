@@ -281,7 +281,7 @@ PY
         printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
           >"$w/docs/index.html" &&
         printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
-        >"$w/docs/framer/index.html" &&
+          >"$w/docs/framer/index.html" &&
         /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json \
           --origin test --identity "$fixture_id" >/dev/null
       }; then
