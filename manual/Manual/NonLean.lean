@@ -1257,15 +1257,15 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/build-manifest.py` (code)
 
-  The build manifests of a bundle. BUILD-INPUTS.json lists the flavour, the source, the toolchain,
-  the Lake packages pinned by git, vendored dependencies, compilers, SDK and settings.
-  BUILD-OUTPUTS.json lists the hash of each file, and the tree hash of the manual. In Mach-O files,
-  the hash is of the normalized file, with the signature cut off and the identity slot reset. A
-  universal, 32-bit or malformed Mach-O file, and a file with bytes after its signature, is
-  refused. The script also reads the flags and the entitlements of a signature. The script compares
-  the manifests with a bundle. It also makes sure that no binary holds a `/Users`/ path except the
-  paths of the toolchain itself, and writes and checks the relative links to the worker of the
-  bundle beside the terminal editor.
+  The build manifests of a bundle. BUILD-INPUTS.json lists the flavour, the selected components,
+  the source, the toolchain, the Lake packages pinned by git, vendored dependencies, compilers, SDK
+  and settings. BUILD-OUTPUTS.json lists the hash of each file, and the tree hash of the manual. In
+  Mach-O files, the hash is of the normalized file, with the signature cut off and the identity
+  slot reset. A universal, 32-bit or malformed Mach-O file, and a file with bytes after its
+  signature, is refused. The script also reads the flags and the entitlements of a signature. The
+  script compares the manifests with a bundle. It also makes sure that no binary holds a `/Users`/
+  path except the paths of the toolchain itself, and writes and checks the relative links to the
+  worker of the bundle beside the terminal editor.
 
   Why not Lean: Python, not Lean: it runs when `scripts/bundle-app.sh` assembles the bundle, before
   a binary of the build can run. It reads git, the compilers and the bytes of the binaries.
@@ -1273,10 +1273,11 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `sha256_bytes`, `sha256_file`, `mapped`, `run`,
   `tree_hash`, `macho_load_commands`, `signature_info`, `flag_names`, `reset_slot`, `normal_macho`,
   `stamped_slot`, `editor_problems`, `codesign_problem`, `file_entry`, `file_entry_bytes`,
-  `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `inputs`, `write_json`,
-  `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
-  `report`, `beside_problems`, `beside`, `user_strings`, `allowed_strings`, `paths`, `selftest`,
-  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`, `compile_sdk`, `build_settings`.
+  `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `components`,
+  `component_problems`, `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`,
+  `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `beside_problems`, `beside`,
+  `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`,
+  `raises`, `main`, `compile_sdk`, `build_settings`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -1841,16 +1842,17 @@ file := "Build-bundle-and-gate-scripts"
   nothing loaded. It also compares every file and folder of a chapter with the pages the verdict
   gives. The first page of a release says that the app makes no claim of its own about the pages,
   names the source tree of the release, and gives the reader's own check: this script's comparison
-  of the app's chapter with the committed chapter file, and the proofs check of that file. The
-  pages of each group are the same as those of the chapter published for the same source tree.
+  of the app's chapter with the committed chapter file, and the proofs check of that file. Every
+  page has a build footer. Except for this footer, the pages of each group match the chapter
+  published for the same source tree.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
 
   License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
-  `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
-  `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`, `neutral`,
-  `authors_box`, `anchors_of`, `anchors`, `case_twins`.
+  `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `build_footer`, `pages_of`,
+  `write_tree`, `_rd`, `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`,
+  `app_identity`, `run`, `usage`, `neutral`, `authors_box`, `anchors_of`, `anchors`, `case_twins`.
 
 : `scripts/phase-a.sb` (code)
 

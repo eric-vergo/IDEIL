@@ -72,7 +72,8 @@ instead (`manual/Manual/Api/Program/`: the usage text, the module docstring and 
 - three levels of pages (`htmlDepth := 3`): the API reference's module pages sit below its layer pages,
   while the User Guide's and the Architecture's chapters keep their sections on one page
   (`htmlSplit := .never`);
-- **the build footer** on every page: `IDEiL` and the build identity between two HTML comment markers,
+- **the build footer** on every page. The Proved Properties renderer writes its own footer
+  from the same identity (`scripts/proved-pages.py`). Verso pages use `IDEiL` and the build identity between two HTML comment markers,
   which read "development build" in the source tree and which `scripts/bundle-app.sh` fills in with the
   bundle's identity (`scripts/identity.sh html`), with a link to the "This Build" page;
 - **source links**: `IDEIL_MANUAL_SOURCE_URL` is the address of the source in a repository browser. The

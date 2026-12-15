@@ -169,7 +169,7 @@ print that digest before any other script runs, then `python3 -I -S scripts/prov
 "<app>/Contents/Resources/docs/html-multi" manual/proved-chapter.json --origin release --tree <tree>` compares every file of the app's chapter
 with the pages that file gives, and `bash scripts/proofs-check.sh` checks that file against a new
 sealed build (the steps and what each needs: [Check the proved chapter
-yourself](#check-the-proved-chapter-yourself)). The pages of each group are byte for byte those of the chapter published for the same
+yourself](#check-the-proved-chapter-yourself)). Except for the build footer, the pages of each group are byte for byte those of the chapter published for the same
 source tree; the first page differs in its first paragraph, which names who wrote the pages. The
 chapter's first page says all this. Every other page of the manual is documentation, not a checked claim (a page can show a link named
 "Proved Properties" that goes elsewhere, or a check mark in its own content). Only the release carries

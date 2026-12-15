@@ -60,9 +60,10 @@ each program prints `IDEiL <versionLine>`: the identity, or `0.0.1 (development 
 
 The same line is written, from one computed value, into the three binaries (`IDEiL`, `ideil-engine`, and the
 terminal editor `ideil` written beside the app), `Info.plist` (`IDEiLBuildIdentity`), `Credits.html` (the About
-panel), the footer of every manual page and the "This Build" page (between `ideil-identity` comment markers in
-the bundle's copy, so the manual's build cache is not invalidated by a commit), and the first line of
-`Contents/Resources/src/MANIFEST`. `bundle-app.sh --test` fails unless all of them carry the same line.
+panel), the footer of every manual page and the "This Build" page, and the first line of
+`Contents/Resources/src/MANIFEST`. The Proved Properties renderer writes its own footer.
+Other pages use `ideil-identity` comment markers in the bundle's copy, so a commit leaves the
+manual's build cache intact. `bundle-app.sh --test` fails unless all of them carry the same line.
 
 ### The source in the app
 

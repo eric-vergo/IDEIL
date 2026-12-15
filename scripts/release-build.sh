@@ -839,11 +839,13 @@ PY
   # a stand-in bundle whose chapter the verdict gives, with the comparisons before it stood in for
   # (they have their own cases above) and a release checkout that holds the verdict's chapter file;
   # with the checkout's own proved-pages.py the final check passes, with a stand-in that fails it fails
+  local fid='0.1.0 (commit 0123456789ab, source abcdef012345, inputs 111111111111, Lean 4.36.0, 2026-01-01)'
   local fapp="$T/fca" fsealed="$T/fcs" fck="$T/rk2" ftree=0123456789abcdef0123456789abcdef01234567
   /bin/mkdir -p "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out" "$T/stub" "$fck/scripts" "$fck/manual"
   /bin/cp "$root/manual/proved-chapter.json" "$fsealed/out/proved-chapter.json" && /bin/cp "$root/manual/proved-chapter.json" "$fck/manual/" \
-    && /bin/cp "$here/proved-pages.py" "$fck/scripts/" \
-    && "${PP[@]}" install "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out/proved-chapter.json" --origin release --tree "$ftree" >/dev/null \
+    && /bin/cp "$here/proved-pages.py" "$here/release-data.py" "$fck/scripts/" \
+    && "${RD[@]}" plist "$root/mac/Info.plist" "$fapp/Contents/Info.plist" --version 0.1.0 --identity "$fid" \
+    && "${PP[@]}" install "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out/proved-chapter.json" --origin release --tree "$ftree" --identity "$fid" >/dev/null \
     && printf 'import sys\nsys.exit(0)\n' >"$T/stub/release-data.py" && /bin/cp "$T/stub/release-data.py" "$T/stub/build-manifest.py" \
     || { echo "selftest: no stand-in bundle for the final check"; bad=1; }
   out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$fsealed"; C="$fsealed"; sign=-; origin=release; ck="$fck"
@@ -1211,7 +1213,8 @@ if [ "$nobooks" = 0 ]; then /bin/mkdir -p "$res_dir/books" && /bin/cp -R "$data/
 if [ "$docs" = 1 ]; then
   # the Proved Properties chapter: phase A's chapter folder removed from the bundle's copy (whatever
   # it holds, in any letter case), every page written from the verdict (no script, nothing loaded)
-  "${PP[@]}" install "$res_dir/docs/html-multi" "$chapter" --origin "$origin" ${ptree[@]+"${ptree[@]}"} | /usr/bin/sed 's/^/   /'
+  "${PP[@]}" install "$res_dir/docs/html-multi" "$chapter" --origin "$origin" ${ptree[@]+"${ptree[@]}"} \
+    --identity "$id" | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || fail "the Proved Properties chapter"
 fi
 # the identity and the Source links, only in the files the phase-A manifest lists
@@ -1254,6 +1257,9 @@ sign_one "$macos/IDEiL" Contents/MacOS/IDEiL && sign_one "$app" Contents/MacOS/I
 echo "   $(/usr/bin/du -sh "$app" | /usr/bin/cut -f1) $app; $(( $(/bin/date +%s) - t_c )) s"
 
 if [ "$flavour" = test ]; then
+  if [ "$docs" = 1 ]; then
+    "${PP[@]}" same "$res_dir/docs/html-multi" "$chapter" --origin test || fail "the test chapter"
+  fi
   echo "release-build: OK $app (the test build: built in phase A's own copy of this checkout, not covered by the claim)"
   exit 0
 fi

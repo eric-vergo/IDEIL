@@ -26,7 +26,7 @@ always match the app, its manual and its source to each other:
   app
 * the About panel ({menu}[IDEiL ▸ About IDEiL]) and the key `IDEiLBuildIdentity` of the
   `Info.plist` of the app
-* the foot of each page of this manual
+* the foot of each page of this manual, including each page of Proved Properties
 * the first line of `Contents/Resources/src/MANIFEST`, the list of the source files that the app
   includes ({ref "own-source"}[Reading IDEiL's Own Source]).
 
