@@ -884,6 +884,12 @@ of the terminal editor, one job for each line.
 Each line is an event, `kind<TAB>id<TAB>arg`. `jump` is for a Lean link, and the terminal editor
 then opens the declaration. `closed` is sent when the window closes.
 
+The viewer uses the navigation delegate of the web tabs, and it applies their rule to the events
+of its page ({name}`Ideil.UI.RunWebTab.viewerStep`). A `lean:` link goes out only after a press in
+the page. A navigation of the page's own to an address that a web tab refuses
+({name}`Ideil.UI.WebScheme.navOk`) loads the page again, at the report of the navigation, of its
+first content or of its end. The refused address never becomes the page of the viewer.
+
 {name}`Ideil.Project.Viewer.available` decides if a window can be shown at all. All these conditions
 must be true:
 

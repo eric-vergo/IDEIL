@@ -267,7 +267,9 @@ page asks for (`WebScheme`):
   whose report, commit and load's end all find the queue full stays. The refused page's title comes
   after its load's end, when the tab already loads its own page again: a title while the tab loads
   is not taken (`WebTab.loading`). A load that fails after its commit goes to the same error page
-  as one that fails before it. Weighed and not taken: a delegate that cancels such a navigation itself, with the scheme
+  as one that fails before it. The terminal editor's viewer window (`ideil-gui --viewer`) has the
+  same delegate and applies the same rule to its events (`RunWebTab.viewerStep`). Weighed and not
+  taken: a delegate that cancels such a navigation itself, with the scheme
   rule in C (no time to load or run at all, at the price of a second copy of `navOk` outside Lean,
   and new Objective-C). A `mailto:` link arrives as the page's own navigation; the tab shows its
   page again and the address is asked for as a link to another site is;

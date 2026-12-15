@@ -33,6 +33,10 @@ Run from `LeanTests/Gui.lean`'s `main`, through the reducer.
    redirect of IDEiL's own load of an internet page is followed in the tab; a page of a served site
    cannot leave it without a press; the terminal viewer's links carry their pages and its `Lean`
    button shows no token.
+5. **The terminal editor's viewer window** (`viewer`, `RunWebTab.viewerStep`): it refuses what a
+   web tab refuses, at a navigation's report, its commit or its load's end, by loading its page
+   again, and that address never becomes its page; a page a tab may show is followed; a jump goes
+   out only after a press and names the page shown; the close of its window ends it.
 -/
 
 namespace LeanTests.WebLinkSource
@@ -358,11 +362,45 @@ def addresses (check : Check) : IO Unit := do
     (((tr3.message ++ tr4.message).splitOn "0123456789abcdef").length == 1 &&
       tr4.message == RunWebJump.noDeclMsg) s!"{tr3.message} | {tr4.message}"
 
+/-- Part 5: the terminal editor's viewer window (`RunWebTab.viewerStep`). -/
+def viewer (check : Check) : IO Unit := do
+  let page := "http://127.0.0.1:8000/bp/Chapter-One/"
+  let st0 : RunWebTab.ViewerState := { page }
+  let step (st : RunWebTab.ViewerState) (k a : String) :=
+    RunWebTab.viewerStep st s!"{k}\t1\t{a}" 10_000
+  for u in ["data:text/html,<b>x</b>", "file:///tmp/a.html", "blob:http://127.0.0.1:8000/1",
+      "x-app:open"] do
+    for k in ["nav", "commit", "done"] do
+      let (st, line?, reload?, ends) := step st0 k u
+      check s!"viewer: a refused address ({u}) at its {k} loads the page again and does not \
+          become its page"
+        (reload? == some page && st.page == page && st.navTo.isEmpty && line?.isNone && !ends)
+        s!"{reload?} {st.page} {st.navTo}"
+  let other := "http://127.0.0.1:8000/bp/Chapter-Two/"
+  let (s1, _, r1, _) := step st0 "nav" other
+  let (s2, _, r2, _) := step s1 "commit" other
+  let (s3, _, r3, _) := step s2 "done" other
+  let (_, _, r4, _) := step s3 "commit" "about:blank"
+  check "viewer: a page a tab may show, or an empty page, is not refused; its load's end becomes \
+      the page"
+    (r1.isNone && r2.isNone && r3.isNone && r4.isNone && s1.navTo == other && s3.page == other &&
+      s3.navTo.isEmpty) s!"{s3.page}"
+  let (sj, _, _, _) := step st0 "nav" "x-app:open"
+  let (sj, _, _, _) := step sj "focus" "page"
+  let (_, lj, _, _) := step sj "jump" "lean:decl/Nat.add"
+  let (_, ln, _, _) := step st0 "jump" "lean:decl/Nat.add"
+  check "viewer: after a press, a jump names the page shown and no refused page; without one, \
+      nothing goes out"
+    (lj == some s!"jump\t1\tlean:decl/Nat.add\t{page}\t" && ln.isNone) s!"{lj}"
+  let (_, lc, _, ec) := step st0 "closed" ""
+  check "viewer: its window's close goes out and ends it" (lc == some "closed\t1\t" && ec) ""
+
 /-- Every check of this file. -/
 def run (check : Check) : IO Unit := do
   model check
   scratch check
   jumps check
   addresses check
+  viewer check
 
 end LeanTests.WebLinkSource
