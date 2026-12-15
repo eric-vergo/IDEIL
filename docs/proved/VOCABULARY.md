@@ -88,7 +88,8 @@ run.
   stand-in checkers, which are not compared.
 - **How it can be wrong.** A bug in con-leche's build, which its theorem does not cover; an exporter that does
   not export what the environment holds; anything that controls the engine's process (the project's own
-  metaprograms run in that process, item 1). con-leche declines (exit 2) a file that uses `sorryAx` or an axiom
+  metaprograms run in that process, item 1); an elaboration that depends on more than the saved text and its
+  inputs (a metaprogram that reads another file or the clock), which a fresh run repeats as it is. con-leche declines (exit 2) a file that uses `sorryAx` or an axiom
   outside its own basis (an `axiom` the file declares, the one `native_decide` adds); a decline is "not
   re-checked", never a pass and never a failure (`Ideil/UI/EngineReport.lean` `CheckRun.declined`,
   `CheckRun.qualifier?`); so is a missing answer (`CheckRun.noAnswer`).
@@ -97,7 +98,11 @@ run.
   engine started again (Restart Engine, an import built again, a worker the engine replaced; with the
   embedded engine, which follows the shown tab, also each time the tab is shown again)
   (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"; `Local.openCheckDone`), when the engine is next quiet, on the
-  environment the engine holds then (exported from memory, not read from disk). Its answer is a verdict only
+  environment the engine holds then (exported from memory, not read from disk). That environment must be of a
+  **fresh run**: an elaboration of exactly the saved text by a new processor that took no result from an
+  earlier run (`EngineStatus.fresh`); on an incremental run the bridge first restarts the engine, and the
+  engine refuses to judge any other run (`Engine.verify`, `notFreshReason`; `MARKS.md`, "The re-check judges
+  a fresh elaboration of the saved text"). Its answer is a verdict only
   at the operation epoch and the text generation its question started at, with no operation in flight
   (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch; `Local.checkRunGen?`). An unsaved buffer is
   never "accepted by a second checker" (`State.kernelOf`: no acceptance while `dirty`).

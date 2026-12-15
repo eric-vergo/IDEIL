@@ -17,7 +17,8 @@ type, supervised by the editor; projects on other Lean versions are checked by t
 save, a second checker (con-leche, a Lean kernel reimplementation shipped with the toolchain) checks the file's
 declarations and everything they use again, in a separate process, from an export of the engine's environment (an
 `unsafe` declaration, a `partial` definition's body and an `example` are not in the export and are shown as not
-judged);
+judged). That environment is of a fresh elaboration of exactly the saved text, one that took no result from an
+earlier run of the engine (`MARKS.md`, "The re-check judges a fresh elaboration of the saved text");
 its acceptance is the only source of a positive mark in the editor. The checker program must be the one IDEiL's
 build recorded: it is read once, compared with the recorded size and SHA-256, and those bytes are run from a
 private folder.
