@@ -2051,7 +2051,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it prepares a copy of a project, and controls the built app from
   outside through gui-drive.sh.
 
-  License: Apache-2.0.
+  License: Apache-2.0. The file defines `collect_shots`.
 
 : `scripts/watch.sh` (code)
 
