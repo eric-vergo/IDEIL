@@ -47,6 +47,11 @@ Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/
   (at most one blank line in a row), `syntax` (`$`, `λ`, `by` alone on a line, in code only) and
   `removal` (a folder tree is removed only with `Ideil.Rt.IO.removeAll`, in code only; the files that
   cannot import IDEiL's runtime are listed with their reasons in `REMOVAL_ALLOWED`).
+  In `EngineMain.lean`, `raw-print` checks each output call. The two wrappers and the export
+  must print a direct call to `Screen.safeLines` or `jsonEscapeHigh` on a single name at the end
+  of the line. A helper name elsewhere on the line says nothing about the printed argument.
+  This narrow convention keeps the check independent of a build. It does not resolve aliases
+  or detect shadowing.
   The one piece of real work is a scanner that classifies every character as code, string literal,
   comment, docstring, module docstring or Verso text (nested block comments, escapes and string gaps,
   raw strings, character literals such as `'"'`, the holes of `s!` / `m!` / `f!` strings, everything

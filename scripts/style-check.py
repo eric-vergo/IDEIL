@@ -81,15 +81,16 @@ REMOVAL = re.compile(r"(?<![\w'])(?:removeDirAll(?:IfExists)?|IO\.FS\.withTempDi
 RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[rR]")
 # A shell `rm` with a recursive flag, and its operands (up to the end of the command).
 SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
-# A print to the standard output or error: `println`, `eprintln`, `print`, `eprint` (with `IO.` or
-# bare, as after `open IO`) and a handle's `putStr`, `putStrLn` and `write`.
-RAW_PRINT = re.compile(r"(?:(?<![\w'])(?:IO\.)?e?print(?:ln)?|\.(?:putStr(?:Ln)?|write))(?![\w'!?])")
-# The engine program, whose lines go to the user's terminal: a print there goes through
-# `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, which goes through
-# `jsonEscapeHigh` (JSON escapes for every control). A line whose code names either is allowed (a
-# comment that names one does not count).
+# Lean identifier characters include symbols from the letter-like and mathematical alphabets.
+IDENT_CHAR = re.compile(r"[\w'!?₀-ₜᵢ-ᵪ\u1f00-\u1ffe\u2100-\u214f\U0001d49c-\U0001d59f]")
+# Count open namespaces and handle methods too. Require the entire printed argument to be a
+# direct call on one name, as in the two wrappers and the NDJSON export in EngineMain.
 RAW_PRINT_FILES = {"EngineMain.lean"}
-RAW_PRINT_OK = re.compile(r"Screen\.safeLines|jsonEscapeHigh")
+RAW_PRINT = re.compile(rf"(?<!{IDENT_CHAR.pattern})(?:IO\.)?(?:e?print(?:ln)?|putStr(?:Ln)?|write)"
+                       rf"(?!{IDENT_CHAR.pattern})")
+RAW_PRINT_OK = re.compile(r"(?:IO\.)?e?print(?:ln)?\s*\(\s*"
+                          r"(?:(?:Ideil\.Term\.)?Screen\.safeLines|jsonEscapeHigh)"
+                          rf"\s+{IDENT_CHAR.pattern}+\s*\)\s*(?:--.*)?$")
 # The files that may still call the toolchain's recursive removal, each with why.
 REMOVAL_ALLOWED = {
     "proofs/ProofsCheck.lean": "the proofs check imports only Lean's own modules (proofs/lakefile.lean), "
@@ -200,9 +201,10 @@ terminal, nothing is printed to the standard output or error but through `printS
 `eprintSafe`, which pass the text through `Screen.safeLines` (docs/SECURITY.md S-10, S-14): a
 name in a goal, a message or a path can hold an escape sequence. A print is `println`, `eprintln`,
 `print` or `eprint` (with `IO.` or bare, as after `open IO`) or a handle's `putStr`, `putStrLn`
-or `write`. A line whose code names `Screen.safeLines` (the two helpers) or `jsonEscapeHigh` (the
-NDJSON of `--export`, every control of its strings a JSON escape) is allowed; a comment that
-names one does not count.
+or `write`. Use a direct call such as `IO.println (Ideil.Term.Screen.safeLines s)` in the two
+helpers or `IO.print (jsonEscapeHigh nd)` for the NDJSON export. The rule requires one name as
+the helper argument and the closing parenthesis at the end of the line before any line comment.
+This is a text check. It cannot check which definition a name denotes.
   before: IO.println s!"{name}: {msg}"
   after:  printSafe s!"{name}: {msg}"
 Not found by this rule: a print through a function of another module (the engine program's own
@@ -259,7 +261,6 @@ EXPLAIN["all"] = "\n\n".join(EXPLAIN[k] for k in EXPLAIN)
 
 # Character classes of the scanner.
 CODE, STRING, COMMENT, DOC, MODDOC, PROSE = range(6)
-IDENT_CHAR = re.compile(r"[\w'!?₀-ₜᵢ-ᵪ]")
 CHAR_LIT = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'")
 RAW_START = re.compile(r"r(#*)\"")
 CODE_STOP = re.compile(r"--|/-|\"|'|r#*\"|[{}]")
@@ -489,10 +490,9 @@ def check_text(path, text):
                     out.append(Violation(path, ln + 1, m.start() + 1, "removal",
                                          "a recursive removal outside IDEiL's runtime: use "
                                          "`Ideil.Rt.IO.removeAll`, which follows no link", False))
-        if path in RAW_PRINT_FILES and \
-                not any(cls[off + m.start()] == CODE for m in RAW_PRINT_OK.finditer(body)):
+        if path in RAW_PRINT_FILES:
             for m in RAW_PRINT.finditer(body):
-                if cls[off + m.start()] == CODE:
+                if cls[off + m.start()] == CODE and not RAW_PRINT_OK.match(body, m.start()):
                     out.append(Violation(path, ln + 1, m.start() + 1, "raw-print",
                                          "a print in the engine program: use `printSafe` or "
                                          "`eprintSafe` (`Screen.safeLines`)", False))
@@ -1060,6 +1060,21 @@ def selftest():
     got = len([v for v in check_text("EngineMain.lean", gaps) if v.rule == "raw-print"])
     expect(got == 5, f"raw-print: {got} of a comment naming the escape, a bare println after "
                      f"`open IO` and three handle calls caught, expected 5")
+    # A nearby helper name or a different print's safe argument cannot bless raw text.
+    for expr in ("IO.println jsonEscapeHighScore", "IO.println jsonEscapeHigh",
+                 "IO.print (jsonEscapeHigh' s)", "IO.print (jsonEscapeHighα s)",
+                 "IO.print (jsonEscapeHigh℀ s)", "IO.print (αjsonEscapeHigh s)",
+                 "IO.println (MyScreen.safeLines s)", "IO.eprintln (Screen.safeLines₁ s)",
+                 "IO.println (s ++ jsonEscapeHigh s)", "IO.print (jsonEscapeHigh s ++ s)",
+                 "IO.print (jsonEscapeHigh s) *> IO.println s",
+                 "IO.println s *> IO.print (jsonEscapeHigh s)", "IO.«println» s",
+                 "IO.println s /- Screen.safeLines s -/", "putStrLn h s"):
+        got = [v for v in check_text("EngineMain.lean", expr) if v.rule == "raw-print"]
+        expect(bool(got), f"raw-print missed {expr}")
+    for expr in ("IO.println (Screen.safeLines α')", "IO.print (jsonEscapeHigh x₁)",
+                 "IO.println℀ s", "println' s", "h.write? s", "αprintln s"):
+        got = [v for v in check_text("EngineMain.lean", expr) if v.rule == "raw-print"]
+        expect(not got, f"raw-print on {expr}")
     named = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.FS.removeDirAll`. -/\ndef x := 1\n"
     got = {v.rule for v in check_text("Named.lean", named)}
     expect(not got, f"removal named in a docstring: rules {sorted(got)}")
