@@ -44,6 +44,10 @@ tag := "api-Ideil.UI.Dialog-defs"
 
 {apiDecl Ideil.UI.Dialog.hintRows}
 
+{apiDecl Ideil.UI.Dialog.checkRows}
+
+{apiDecl Ideil.UI.Dialog.checkText}
+
 {apiDecl Ideil.UI.Dialog.rect}
 
 {apiDecl Ideil.UI.Dialog.listSpan}
@@ -65,6 +69,16 @@ tag := "api-Ideil.UI.Dialog-defs"
 {apiDecl Ideil.UI.Dialog.buttonRow}
 
 {apiDecl Ideil.UI.Dialog.buttonAt}
+
+{apiDecl Ideil.UI.Dialog.checkRow}
+
+{apiDecl Ideil.UI.Dialog.checkAt}
+
+{apiDecl Ideil.UI.Dialog.onCheck}
+
+{apiDecl Ideil.UI.Dialog.toggleCheck}
+
+{apiDecl Ideil.UI.Dialog.checked}
 
 {apiDecl Ideil.UI.Dialog.cancelIdx}
 

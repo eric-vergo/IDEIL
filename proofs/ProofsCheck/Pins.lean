@@ -24,14 +24,14 @@ def metaFiles : Array (String × String) := #[
   ("Ideil/Project/AutoBlueprintCore.lean",
     "9b82fe4261a4d44d9cca5ce9358d2bbc49e8e69ad5cd8faf510d85e2b705df7b"),
   ("Ideil/Engine/Embedded.lean",
-    "f53c10ecbdf3378d0fd21254c571c72f7fb5895b5913704f3f95942f559c32a0"),
+    "499111fddc49c9670e1846b435964878d855a52e3173192408bb425896c4b06c"),
   ("Ideil/Kernel/CheckerPins.lean",
     "3995c62e9524795bef56080698e8d1809965575679c3fded9fb4def0c70d204a"),
   ("Ideil/Kernel/BuildHash.lean",
     "67fd6aa0ad5ae9c5ab1cd4e21c9e86a1f83f589319c21eb8165539e6e19512c1"),
   ("Ideil/Engine/RuntimePins.lean",
     "7c5b435f08426c2838832a7ed1bb069f7a7a238ed0856ad116b33cb4ce187907"),
-  ("EngineMain.lean", "cec07c2a37b73d0ea5028a853cab649eea9365012fc769450ebeda02000c9376")]
+  ("EngineMain.lean", "b3261746a543bec6c1e511a0e89e92c15e11f2e12c6543b4ce452e7a43fb3c7d")]
 
 /-- How often each word of `ProofsCheck.countedWords` occurs in the code of each walked source
 file that is not pinned whole, as (path, word, count); a word not listed for a file must not

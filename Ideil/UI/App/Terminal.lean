@@ -117,10 +117,17 @@ def termCommand : IO (String × Array String) := do
 def shellWord (p : String) : String := "'" ++ p.replace "'" "'\\''" ++ "'"
 
 /-- The line the terminal panel shows above a shell that was started outside its restricted
-folder `cwd`: why, and how to go there. -/
+folder `cwd`: why, and how to go there. The line goes to the terminal's emulator, and the folder's
+name is not IDEiL's text: each character of the name is written as a cell shows it
+(`Ideil.Term.Screen.safeChar`: a control as its picture, such as `␛` for `ESC`, a C1 control as
+U+FFFD, a bidirectional or invisible character as its marker). So a name cannot send an escape
+sequence to the emulator (a query that it answers to the shell, a clear of the screen, a line of
+its own) or change the direction of the line. For a name that holds such a character, the `cd`
+shown holds the markers too: it is shown to be read, and it is never sent to the shell. -/
 def restrictedShellNotice (cwd : System.FilePath) : String :=
-  s!"IDEiL: {cwd} is in restricted mode, so this shell starts in your home folder (a prompt \
-    there could run the folder's git settings). To go there: cd {shellWord cwd.toString}\r\n"
+  let name := cwd.toString.map Ideil.Term.Screen.safeChar
+  s!"IDEiL: {name} is in restricted mode, so this shell starts in your home folder (a prompt \
+    there could run the folder's git settings). To go there: cd {shellWord name}\r\n"
 
 /-- Where a shell asked for in `cwd` starts, and the notice to show above it:
 

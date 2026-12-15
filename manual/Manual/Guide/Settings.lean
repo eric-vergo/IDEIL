@@ -85,6 +85,13 @@ infoWidthPt = 280
   * `on` or `off`. This sets if IDEiL asks about files with unsaved changes when you quit
     ({ref "quitting"}[Quitting]). The default is off. Then IDEiL keeps the files as recovery
     copies and restores them at the next start.
+* * `enableMultiLinePasteWarning`
+  * `auto`, `always` or `never`. This sets if a paste of more than one line into the
+    {ref "terminal-panel"}[terminal panel] asks first, as
+    `terminal.integrated.enableMultiLinePasteWarning` in VS Code. The default is `auto`: IDEiL
+    asks only if the shell did not ask for bracketed paste. With `always`, IDEiL always asks. With
+    `never`, IDEiL never asks. {menu}[Do not ask me again] in the question sets `never`. IDEiL
+    reads `on` and `true` as `auto`, and `off` and `false` as `never`.
 * * `webFrame`
   * IDEiL reads and writes this key back unchanged. IDEiL does not use it.
 :::

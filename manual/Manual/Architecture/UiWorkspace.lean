@@ -352,9 +352,10 @@ tag := "arch-ui-workspace-modules"
   The merge of the project search, and the declaration finder. Find and Replace in Files. The sorry
   scanner. The tracker.
 
-: {api}`Ideil.UI.Terminal`, {api}`Ideil.UI.RunTerminal`
+: {api}`Ideil.UI.Terminal`, {api}`Ideil.UI.RunTerminal`, {api}`Ideil.UI.PasteWarning`
 
-  The state and drawing of the terminal panel. Its keys, output and resizing.
+  The state and drawing of the terminal panel. Its keys, output and resizing. The rule of the
+  question before a paste of more than one line, as VS Code asks it.
 
 : {api}`Ideil.UI.Diff`, {api}`Ideil.UI.RunDiff`
 

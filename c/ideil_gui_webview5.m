@@ -1,14 +1,19 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The web tabs' navigation delegate (shared by every tab); it only reports, Lean decides (Ideil.UI.WebGate):
- * - lean: / ideil: links are cancelled and pushed as `jump <url>` when WebKit says the user followed them
- *   (`userNav`), else as `blocked <url>` (a page script's navigation; Lean counts it);
+ * The web tabs' navigation delegate (shared by every tab). It decides two things itself, by scheme and origin
+ * only: it cancels every lean: / ideil: navigation and every main-frame navigation to another http(s) origin
+ * or into a new window, and lets every other navigation load. Lean decides the rest from what it reports
+ * (Ideil.UI.WebGate, Ideil.UI.WebScheme), and refuses a page it allowed to load by loading the tab's page again:
+ * - lean: / ideil: links are pushed as `jump <url>` when WebKit says the user followed them (`userNav`), else
+ *   as `blocked <url>` (a page script's navigation; Lean counts it);
  * - a main-frame navigation (a link, a form, a script, a refresh, a redirect) to an http(s) origin other than
- *   the tab's own (the origin of the last page IDEiL loaded), and every new window, is cancelled and pushed as
- *   `open <url>`: Lean decides (Ideil.UI.WebScheme: the browser for http, https, mailto; refused otherwise);
- * - other main-frame navigations are pushed as `nav <url>`; `done <url>` when a load finishes, then `hist
- *   <b><f>` (1 / 0: back / forward history exists) and `title <t>`; a failed provisional load goes to
- *   ideil_webview_failed unless a newer load superseded it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
+ *   the tab's own (the origin of the last page IDEiL loaded), and every new window, is pushed as `open <url>`:
+ *   Lean decides (Ideil.UI.WebScheme: the browser for http, https, mailto; refused otherwise);
+ * - other main-frame navigations are pushed as `nav <url>`, which the event queue may drop when a page floods
+ *   it; `commit <url>` when the load's first content arrives and `done <url>` when it finishes (never dropped:
+ *   Lean checks the page at each), then `hist <b><f>` (1 / 0: back / forward history exists) and `title <t>`;
+ *   a load that fails before or after its commit goes to ideil_webview_failed unless a newer load superseded
+ *   it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #import <objc/runtime.h>
@@ -71,6 +76,12 @@ static BOOL superseded(NSError *e) {
   if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web provisional fail %@ %ld", e.domain, (long)e.code);
   if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e);
 }
+/* didFailNavigation: a load that failed after its commit, as a provisional one. */
+- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e {
+  if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e); }
+/* didCommitNavigation: `commit <url>`, which Lean checks as it checks `done`. */
+- (void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)n {
+  ideil_webview_push(@"commit", ideil_webview_id(v), v.URL.absoluteString); }
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {
   NSString *s = a.request.URL.scheme.lowercaseString;  /* a lean: / ideil: window: as a link in place */

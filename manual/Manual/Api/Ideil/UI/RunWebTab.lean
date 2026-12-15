@@ -31,6 +31,8 @@ tag := "api-Ideil.UI.RunWebTab-types"
 
 {apiDecl Ideil.UI.RunWebTab.Action}
 
+{apiDecl Ideil.UI.RunWebTab.ViewerState}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunWebTab-defs"
@@ -59,6 +61,10 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 {apiDecl Ideil.UI.RunWebTab.notOutsideMsg}
 
 {apiDecl Ideil.UI.RunWebTab.navRefusedMsg}
+
+{apiDecl Ideil.UI.RunWebTab.refusedLoad}
+
+{apiDecl Ideil.UI.RunWebTab.viewerStep}
 
 {apiDecl Ideil.UI.RunWebTab.docOf}
 

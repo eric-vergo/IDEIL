@@ -5,7 +5,7 @@
 
     bash scripts/style-check.sh                       report: counts per rule and group; fails
                                                       only on a violation under scripts/style-enforced.txt,
-                                                      or on a `removal` violation in any file
+                                                      or on a `removal` or `raw-print` violation in any file
     bash scripts/style-check.sh --list [SEL...]       every violation as file:line:col: rule: message
     bash scripts/style-check.sh --enforce [SEL...]    the same, exit 1 on any (default SEL: the
                                                       entries of scripts/style-enforced.txt)
@@ -76,10 +76,19 @@ HEADER_LINE = re.compile(r"^(?:(?:public\s+)?(?:meta\s+)?import\s|module\s*$|pre
 URL = re.compile(r"https?://")
 # A recursive removal that is not IDEiL's own (`Ideil.Rt.IO.removeAll`, which follows no link).
 REMOVAL = re.compile(r"(?<![\w'])(?:removeDirAll(?:IfExists)?|IO\.FS\.withTempDir)(?![\w'!?])")
-# A spawn of `rm` with a recursive flag (`{ cmd := "rm", args := #["-rf", …] }`).
+# A spawn of `rm` with a recursive flag written as a literal on the same line
+# (`{ cmd := "rm", args := #["-rf", …] }`); a flag built from parts or another program is not matched.
 RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[rR]")
 # A shell `rm` with a recursive flag, and its operands (up to the end of the command).
 SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
+# A print to the standard output or error (`IO.println`, `IO.eprintln`, `IO.print`, `IO.eprint`, a
+# handle's `putStr` / `putStrLn`).
+RAW_PRINT = re.compile(r"(?<![\w'])(?:IO\.e?println|IO\.e?print|\.putStrLn|\.putStr)(?![\w'!?])")
+# The engine program, whose lines go to the user's terminal: a print there goes through
+# `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, which goes through
+# `jsonEscapeHigh` (JSON escapes for every control). A line that names either is allowed.
+RAW_PRINT_FILES = {"EngineMain.lean"}
+RAW_PRINT_OK = re.compile(r"Screen\.safeLines|jsonEscapeHigh")
 # The files that may still call the toolchain's recursive removal, each with why.
 REMOVAL_ALLOWED = {
     "proofs/ProofsCheck.lean": "the proofs check imports only Lean's own modules (proofs/lakefile.lean), "
@@ -118,10 +127,11 @@ GROUPS = [
 RULES = [
     ("header", True), ("module-doc", False), ("line-length", False), ("ticket", False),
     ("trailing-ws", True), ("tab", True), ("final-newline", True), ("crlf", True),
-    ("blank-lines", True), ("syntax", False), ("removal", False), ("doc", False),
+    ("blank-lines", True), ("syntax", False), ("removal", False), ("raw-print", False),
+    ("doc", False),
 ]
 # Rules that fail the gate in every checked file, not only under scripts/style-enforced.txt.
-ALWAYS = {"removal"}
+ALWAYS = {"removal", "raw-print"}
 
 EXPLAIN = {
     "header": """header: the file starts with exactly these four lines (docs/STYLE.md "File header"):
@@ -184,6 +194,15 @@ text (after `#doc`) is exempt: a code block there may hold blank lines on purpos
     "syntax": """syntax: three spellings Mathlib and Lean core no longer write, checked in code only:
 `$` as an operator (write `<|`), `λ` (write `fun`), and `by` alone on a line (put it at the end
 of the line before: `theorem foo : p := by`). Not by --fix-safe.""",
+    "raw-print": """raw-print: in the engine program (`EngineMain.lean`), whose lines go to the user's
+terminal, nothing is printed to the standard output or error but through `printSafe` or
+`eprintSafe`, which pass the text through `Screen.safeLines` (docs/SECURITY.md S-10, S-14): a
+name in a goal, a message or a path can hold an escape sequence. A line that names
+`Screen.safeLines` (the two helpers) or `jsonEscapeHigh` (the NDJSON of `--export`, every control
+of its strings a JSON escape) is allowed.
+  before: IO.println s!"{name}: {msg}"
+  after:  printSafe s!"{name}: {msg}"
+""",
     "doc": """doc: every public declaration has a docstring (docs/STYLE.md "Docstrings"). Checked by
 `lake exe ideil-doc-check` on the built environment, not by this script; `--doc` merges its rows.
 Public: written in the source and not `private`. Exempt: theorems, instances, `deriving` output,
@@ -212,9 +231,13 @@ product, the tests, the tools), not only the enforced ones. `removeAll` removes 
 itself wherever it is in the tree (the removed path included) and works through open folder
 descriptors, so a link planted in the tree, or put in the place of a folder while the removal runs,
 never sends it outside. The forms refused: `removeDirAll`, `removeDirAllIfExists`, `IO.FS.withTempDir`
-(its cleanup removes the folder recursively) and a spawn of `rm` with a recursive flag. Checked in
-code only: a docstring or comment may name the call. The tracked Lean files under tests/ are checked
-too. A file that cannot import IDEiL's runtime is listed in REMOVAL_ALLOWED with its reason. In
+(its cleanup removes the folder recursively) and a spawn of `rm` (`cmd := "rm"` or `"/bin/rm"`) with a
+recursive flag written as a literal on the same line (`"-rf"`). It is a match on the text: a flag built
+from parts, a flag on another line or another program that removes a tree (`find … -delete`) is not
+matched; the reach gate (`lake exe ideil-reach check`) fails on such a process start in a declaration
+that its list does not name. Checked in code only: a docstring or comment may name the call. The
+tracked Lean files under tests/ are checked too. A file that cannot import IDEiL's runtime is listed
+in REMOVAL_ALLOWED with its reason. In
 every tracked shell script, no operand of a recursive `rm` ends in `/`, `/.` or `/..`: such an
 operand names what a link at that path points to.
   before: try IO.FS.removeDirAll dir catch _ => pure ()
@@ -459,6 +482,13 @@ def check_text(path, text):
                     out.append(Violation(path, ln + 1, m.start() + 1, "removal",
                                          "a recursive removal outside IDEiL's runtime: use "
                                          "`Ideil.Rt.IO.removeAll`, which follows no link", False))
+        if path in RAW_PRINT_FILES and not RAW_PRINT_OK.search(body):
+            for m in RAW_PRINT.finditer(body):
+                if cls[off + m.start()] == CODE:
+                    out.append(Violation(path, ln + 1, m.start() + 1, "raw-print",
+                                         "a print in the engine program: use `printSafe` or "
+                                         "`eprintSafe` (`Screen.safeLines`)", False))
+                    break
         for pat, why in SYNTAX:
             for m in pat.finditer(body):
                 at = m.start() + len(m.group()) - len(m.group().lstrip())
@@ -954,6 +984,9 @@ DIRTY = {
                       {"removal"}),
     "removal-open": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\nopen IO.FS in\n"
                      "def x (d : System.FilePath) : IO Unit := do\n  removeDirAll d\n", {"removal"}),
+    # checked as `EngineMain.lean`, the engine program
+    "EngineMain": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x (n : String) : IO Unit := do\n"
+                   "  IO.println s!\"{n}\"\n  (← IO.getStderr).putStrLn n\n", {"raw-print"}),
 }
 # Fixtures --fix-safe must make clean, and one it must leave alone (the string's value).
 FIXABLE = ["header", "header-old", "trailing-ws", "tab", "final-newline", "final-blank", "crlf", "blank-lines"]
@@ -1000,6 +1033,16 @@ def selftest():
         expect(got == rules, f"{name}: rules {sorted(got)}, expected {sorted(rules)}")
     got = {v.rule for v in check_text("proofs/ProofsCheck.lean", DIRTY["removal"][0])}
     expect(not got, f"removal in an allowed file: rules {sorted(got)}")
+    got = {v.rule for v in check_text("Other.lean", DIRTY["EngineMain"][0])}
+    expect(not got, f"a print outside the engine program: rules {sorted(got)}")
+    got = len([v for v in check_text("EngineMain.lean", DIRTY["EngineMain"][0]) if v.rule == "raw-print"])
+    expect(got == 2, f"raw-print: {got} violations, expected one for each print")
+    helpers = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.println`. -/\n" \
+        "def printSafe (s : String) : IO Unit := IO.println (Ideil.Term.Screen.safeLines s)\n" \
+        "def e (nd : String) : IO Unit := do\n  IO.print (jsonEscapeHigh nd)\n" \
+        "def q := \"IO.println\"\n"
+    got = {v.rule for v in check_text("EngineMain.lean", helpers)}
+    expect(not got, f"raw-print on the helpers, the export, a docstring or a string: rules {sorted(got)}")
     named = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.FS.removeDirAll`. -/\ndef x := 1\n"
     got = {v.rule for v in check_text("Named.lean", named)}
     expect(not got, f"removal named in a docstring: rules {sorted(got)}")

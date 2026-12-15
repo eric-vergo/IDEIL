@@ -884,6 +884,12 @@ of the terminal editor, one job for each line.
 Each line is an event, `kind<TAB>id<TAB>arg`. `jump` is for a Lean link, and the terminal editor
 then opens the declaration. `closed` is sent when the window closes.
 
+The viewer uses the navigation delegate of the web tabs, and it applies their rule to the events
+of its page ({name}`Ideil.UI.RunWebTab.viewerStep`). A `lean:` link goes out only after a press in
+the page. A navigation of the page's own to an address that a web tab refuses
+({name}`Ideil.UI.WebScheme.navOk`) loads the page again, at the report of the navigation, of its
+first content or of its end. The refused address never becomes the page of the viewer.
+
 {name}`Ideil.Project.Viewer.available` decides if a window can be shown at all. All these conditions
 must be true:
 
@@ -1038,7 +1044,17 @@ goes ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`, {name Ideil.UI.WebTab.loading}
 
 * `outsideOk`: http, https and mailto go to the system.
 * `navOk`: what a page can load in the tab itself. This is http, https, `about:`, and from a local
-  file, another local file.
+  file, another local file. The native delegate lets every navigation of the main frame to the
+  origin of the tab, or to a scheme other than http, https, `lean:` and `ideil:`, start, and
+  reports it as `nav`. For an address that `navOk` refuses, Lean loads the page of the tab again.
+  Thus the refused page can load and run until the next frame of Lean. If the event queue already
+  holds 48 events, the queue drops the report. The delegate also reports when the first content of
+  each load arrives (`commit`) and when the load ends (`done`). The queue keeps room for these
+  reports. Lean applies the same rule to each ({name}`Ideil.UI.RunWebTab.refusedLoad`), and loads
+  the page of the tab again at the first of them. The refused address never becomes the address of
+  the tab. The title of the refused page comes after its load ends, while the tab loads its own
+  page again. Lean ignores a title while the tab loads. The delegate reports a load that fails
+  after its first content as it reports a load that fails before it.
 * `verdict`.
 
 The native delegate reports each navigation to another origin, and each new window, as an `open`.

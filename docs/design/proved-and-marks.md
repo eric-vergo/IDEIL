@@ -210,12 +210,23 @@ loaded (Lake's plugins and the `dynlibs`) are inputs too: their stamps are taken
 engine loaded it"), not `changed`: a process loads a library one time, so a restart of the embedded engine in
 the same process would run the old code again, and `changed` would restart it for ever. A file is the
 toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroot, by whole path components:
-`Embedded.inToolchainLib`, so `lib/lean-x` is not it), never by its module's name: a project may name its own
+`Embedded.inToolchainLib`, so `lib/lean-x` is not it), both as the search path spells it and as its real
+path (links and `..` resolved; the library's real path is resolved once per list, a file's only when its
+spelling is under the library, so a project's files cost no system call; a path whose real path cannot be
+found is not the toolchain's; the cost is one system call per file of the library and depends on the
+machine's load: the real paths of all 2591 `.olean` files of Lean 4.36's library took about 42 ms in all,
+16 µs each, run in the interpreter at a load of 15 on 24 cores, and about 54 µs each in another measurement
+at a load of 12 to 14, against 2 ms for the spelling test alone; this is paid once per import, on the
+engine's thread; resolving the real path once per folder of the library instead of once per file is not
+done), never by its module's name: a project may name its own
 modules under `Lean.` or `Std.`, and `LeanSearchClient` is an ordinary package Mathlib depends on, built
 under `.lake/packages`. Weighed and not taken: keeping a list of toolchain roots as a shortcut before the
 path test (it skipped exactly those project modules, and a change of them kept the double tick; the path test
 alone costs one search-path lookup per imported module, once per import, and `Lean.findOLean` caches the root
-of each package); a hard-coded list of extensions found by looking at a build folder (the parts are taken
+of each package); the spelling alone (a path dependency written as `<sysroot>/lib/lean/../../../x` is
+spelled under the library, and its build products would drop out of the inputs); refusing
+a spelling with `..` components instead of resolving it (a link in the library to a folder outside would
+still count as the toolchain's); a hard-coded list of extensions found by looking at a build folder (the parts are taken
 from what the import reads, so a file Lake writes and Lean does not read, `.ilean` or `.trace`, is not an
 input). The cost: a file that imports all of Mathlib lists 45 585 files for its 9 135 modules (Mathlib
 and its packages are `module` files: 5 parts each), and one round of a `stat` of each took 135 to 164 ms

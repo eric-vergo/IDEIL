@@ -367,7 +367,13 @@ trusted folder (the shell's folder and its Lake workspace both trusted) elan's s
 and `lake` follow the project, resolved only when the user runs a command (`Ideil/UI/App/Terminal.lean`,
 `docs/SECURITY.md` S-26). A prompt that shows the git branch would run git with the repository's
 settings before the user types anything, which is why the restricted shell does not start in the
-folder.
+folder. The line goes to the terminal's emulator before the shell's first prompt, and the folder's
+name in it is written as a cell shows it (`Screen.safeChar`: a control as its picture, such as `␛`,
+a C1 control as U+FFFD, a bidirectional or invisible character as its marker), so a name cannot
+clear the screen, write a line of its own or make the emulator answer a query to the shell; the `cd`
+it shows then holds the markers too, and is for reading. Weighed and not taken: the notice outside
+the emulator (a message in the status line goes as soon as another one comes, and the place above
+the prompt is where the user who opens the panel looks).
 
 ### What git may run
 

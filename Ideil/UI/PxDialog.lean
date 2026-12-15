@@ -19,6 +19,9 @@ import Ideil.UI.Codicon
 * The title is bold 13, and the body is 13.
 * The buttons are at the bottom right (26 high, at least 80 wide, 8 apart). The selected button has
   `button.background` with the focus border. The other buttons are secondary buttons.
+* A check box (`Dialog.check?`) is a row of its own above the buttons: a box of `checkBox` points
+  with the input border, a check mark when ticked, the focus border when it has the selection, and
+  its label.
 
 Each button stands for its cell (`Dialog.buttonCells`).
 
@@ -58,6 +61,12 @@ open Ideil.Term
 
 /-- The text size of the dialog and the toast (points). -/
 def font : Nat := 13
+
+/-- The side of a dialog's check box, in points. -/
+def checkBox : Nat := 16
+
+/-- The height of the row of a dialog's check box, in points. -/
+def checkRowH : Nat := 26
 
 /-- A soft shadow (`ChromeOp.shadow`). By default this is `--vscode-shadow-xl` of VS Code 1.145
 (`0 0 20px` black at 15 %). For `blur` 12, it is `--vscode-shadow-lg` (`0 0 12px`, 14 %). -/
@@ -185,12 +194,14 @@ structure Geo where
   top : Nat := 0
   /-- How many lines are shown. -/
   shown : Nat := 0
+  /-- The row of the check box and its label, in points (`none`: no check box). -/
+  check? : Option PxRect := none
 deriving Inhabited
 
 /-- The geometry of the open dialog in points, or `none` without a dialog or pixel geometry. The box
 grows with the wrapped body, up to the height of the window less `margin` above and below. A body
 that is taller than that shows the lines from `Dialog.scroll` (clamped) that fit. The `Dialog.hint`
-takes one more line below the body, which no scroll moves. -/
+takes one more line below the body, which no scroll moves, and the check box one more below it. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let d ← s.dialog?
   let p ← l.px
@@ -202,9 +213,11 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let maxH := H - min H (2 * margin)
   -- the hint's line (`Dialog.hint`), below the body, never scrolled
   let hintH := if d.hint.isEmpty then 0 else lineH
-  let shown := min lines.size (max 1 ((maxH - min maxH (chromeH + hintH)) / lineH))
+  -- the check box's row (`Dialog.check?`), below the hint
+  let checkH := if d.check?.isSome then checkRowH else 0
+  let shown := min lines.size (max 1 ((maxH - min maxH (chromeH + hintH + checkH)) / lineH))
   let top := min d.scroll (lines.size - shown)
-  let h := chromeH + shown * lineH + hintH
+  let h := chromeH + shown * lineH + hintH + checkH
   let x := (W - min W w) / 2
   let y := max (min margin ((H - min H h) / 2)) ((H - min H h) / 3)
   let ws := d.buttons.map fun (l, _) => max 80 (m.widthPt font 400 l + 24)
@@ -214,8 +227,12 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   for i in [0:ws.size] do
     bs := bs.push (i, (⟨bx, y + h - 20 - 26, ws[i]!, 26⟩ : PxRect))
     bx := bx + ws[i]! + 8
+  let tx := x + 20 + 32 + 12
+  let check? := d.check?.map fun (l, _) =>
+    (⟨tx, y + 20 + 18 + shown * lineH + hintH, checkBox + 6 + m.widthPt font 400 l, checkRowH⟩ :
+      PxRect)
   return { d, cells := d.rect s.cols s.rows, box := ⟨x, y, w, h⟩, buttons := bs, lines, top,
-           shown }
+           shown, check? }
 
 /-- How far the body of the open dialog scrolls: the lines that do not fit. This is 0 without pixel
 geometry, in the terminal, or when the body fits. -/
@@ -236,7 +253,7 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .widget th.tabActiveBg) 12)
   out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .widgetBorder th.borderLine) 1 12)
   let warn := G.d.buttons.any fun (_, a) =>
-    a == .discard || (match a with | .deletePath .. => true | _ => false)
+    a == .discard || (match a with | .deletePath .. | .terminalPaste .. => true | _ => false)
   if m.icons then
     out :=
       out.push (.icon (if warn then Codicon.warning else Codicon.cp "info") (b.x + 20) (b.y + 20) 32
@@ -254,6 +271,23 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if !G.d.hint.isEmpty then
     out := out.push (.text tx (b.y + 20 + 18 + G.shown * lineH)
       (m.ellipsize font 400 G.d.hint tw) font (s.theme.fgOr .popup th.editor.fg))
+  -- the check box: the box, a check mark when ticked, the focus border when selected, the label
+  if let (some r, some (l, on)) := (G.check?, G.d.check?) then
+    let by_ := r.y + (checkRowH - min checkRowH checkBox) / 2
+    out := out.push (.rect r.x by_ checkBox checkBox (s.theme.bgOr .widget th.tabActiveBg) 3)
+    out := out.push (.stroke r.x by_ checkBox checkBox
+      (if G.d.onCheck then s.theme.fgOr .focusBorder th.accent.fg
+       else s.theme.fgOr .inputBorder (s.theme.fgOr .buttonBorder th.borderLine)) 1 3)
+    if on then
+      if m.icons then
+        out := out.push (.icon (Codicon.cp "check") r.x by_ checkBox
+          (s.theme.fgOr .popup th.editor.fg))
+      else
+        out := out.push (.text (r.x + 3) (by_ + (checkBox - min checkBox (m.lineBox font)) / 2)
+          "✓" font (s.theme.fgOr .popup th.editor.fg))
+    let ly := r.y + (checkRowH - min checkRowH (m.lineBox font)) / 2
+    out := out.push (.text (r.x + checkBox + 6) ly
+      (m.ellipsize font 400 l (tw - min tw (checkBox + 6))) font (s.theme.fgOr .popup th.editor.fg))
   -- a body taller than the box: a slider at the right edge (VS Code's overlay slider)
   if G.lines.size > G.shown then
     let trackY := b.y + 20 + 18
@@ -288,8 +322,8 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font tfg)
   return out
 
-/-- The cell that a point stands for when a dialog is open: the cell of a button. Otherwise, there
-is no cell. -/
+/-- The cell that a point stands for when a dialog is open: the cell of a button, or the first cell
+of the check box (`Dialog.checkAt`). Otherwise, there is no cell. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
     Option (Nat × Nat) := do
   let G ← G?
@@ -298,7 +332,9 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo :=
   | some (i, _) =>
     let (_, cx, _) ← (G.d.buttonCells rc).find? (·.1 == i)
     return (cx, Dialog.buttonRow rc)
-  | none => return (s.cols, s.rows)
+  | none =>
+    if G.check?.any (·.contains x y) then return (rc.x + 2, Dialog.checkRow rc)
+    return (s.cols, s.rows)
 
 /-! ### The message toast -/
 

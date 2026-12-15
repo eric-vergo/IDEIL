@@ -114,6 +114,7 @@ import LeanTests.PixelHitPath
 import LeanTests.PixelScroll
 import LeanTests.PlaceholderMenuRegressions
 import LeanTests.PointLayout
+import LeanTests.PrintedNames
 import LeanTests.ProcSample
 import LeanTests.ProductBuild
 import LeanTests.ProjectSettings
@@ -163,6 +164,8 @@ import LeanTests.TabMarkCost
 import LeanTests.TabStripRegressions
 import LeanTests.TargetsFile
 import LeanTests.TermToolchain
+import LeanTests.TerminalPasteWarning
+import LeanTests.TerminalUntrustedText
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
 import LeanTests.TexMacros
@@ -517,6 +520,15 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
   LeanTests.ProjectSettings.run ck  -- a project's settings reach into the packages it has on disk
   LeanTests.EngineInputs.run ck  -- the inputs an engine lists for its check
+  LeanTests.EngineInputs.toolchainRealPaths ck  -- a file is the toolchain's by its real path
+  LeanTests.TerminalUntrustedText.paste ck  -- a paste cannot end itself or send an escape
+  LeanTests.TerminalUntrustedText.notice ck  -- a folder name in the terminal shows its markers
+  LeanTests.TerminalPasteWarning.rule ck  -- a paste of more lines asks first, as in VS Code
+  LeanTests.TerminalPasteWarning.question ck  -- the question, its preview and its buttons
+  LeanTests.TerminalPasteWarning.dontAsk ck  -- Do not ask me again sets the setting to never
+  LeanTests.PrintedNames.blueprintStatus ck  -- names in --blueprint-status as pictures
+  LeanTests.PrintedNames.recoveryMessages ck  -- names in the recovery messages as pictures
+  LeanTests.PrintedNames.internalError ck  -- an internal error's file name as pictures
   LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 

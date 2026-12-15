@@ -2500,9 +2500,9 @@ def run (r : IO.Ref Result) : IO Unit := do
     Encode.key .up {} == "\x1b[A".toUTF8)
   -- paste: bracketed round trips through the decoder's end-marker search; plain `\n` → `\r`
   let bp : TermModes := { bracketedPaste := true }
-  check r "encode: bracketed paste wraps the text and strips markers"
+  check r "encode: bracketed paste wraps the text; an end marker in it arrives as text, ESC as ␛"
       (rt (.paste "a\nb ∀") {} bp && rt (.paste "") {} bp &&
-    dec (Encode.paste "x\x1b[201~y" bp) == #[.key (.paste "xy")])
+    dec (Encode.paste "x\x1b[201~y" bp) == #[.key (.paste "x␛[201~y")])
   check r "encode: a plain paste turns newlines into carriage returns"
       (Encode.paste "a\nb\r\nc" {} == "a\rb\rc".toUTF8 &&
     Encode.key (.paste "q\n") {} == "q\r".toUTF8)
@@ -3074,8 +3074,10 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "Cmd-C is the IDE's copy" (inputs cC).isEmpty
   check r "Cmd-V asks for the clipboard"
     ((ev s (.key (.ctrl 'v') { ctrl := true, cmd := true })).2.contains .requestPaste)
-  check r "a paste goes to the shell" (inputs (ev s (.key (.paste "ls\n") {})).2 ==
-    #[input "ls\r"])
+  check r "a paste goes to the shell" (inputs (ev s (.key (.paste "ls -l") {})).2 ==
+    #[input "ls -l"])
+  check r "a paste of a line and a blank line goes to the shell without the line end"
+    (inputs (ev s (.key (.paste "ls\n") {})).2 == #[input "ls"])
   -- header drag: the panel grows, the pty follows
   let (sD, cD) := evs s [.mouse { kind := .press, button := .left, col := 70, row := 14 },
     .mouse { kind := .drag, button := .left, col := 70, row := 10 },

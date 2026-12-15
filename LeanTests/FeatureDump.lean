@@ -75,6 +75,7 @@ def main : IO Unit := do
   let full : UIConfig := { full with blueprintAutoRebuild := some true }
   let full : UIConfig := { full with mathPreview := some true, askToSaveOnQuit := some true }
   let full : UIConfig := { full with statusBarVisible := some true, fileIcons := some "drawn" }
+  let full : UIConfig := { full with enableMultiLinePasteWarning := some .never }
   let full : UIConfig :=
     { full with panePts := { sidebar := some 1, info := some 1, panel := some 1, split := some 1 } }
   for l in full.toLines do

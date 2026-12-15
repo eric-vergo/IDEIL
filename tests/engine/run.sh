@@ -372,6 +372,46 @@ if lane misc; then  # audit, comparator, unavailable modes, scenarios, failures
 for m in --diags --watch --then --export --serve --header-cycles --check --hover-goal; do
   expect_line "usage names $m" "(^|[^-a-z])$m " "$out/usage.out"
 done
+# a message of the checked file that holds control sequences (ESC, BEL, the C1 control CSI, CR) reaches
+# the terminal with each control as its picture: no control byte on standard output or error
+printf '%s\n' '#print "a\x1b[2Jb\x07c\u009bd\re"' >"$out/printed-controls.lean"
+for e in embedded supervised; do
+  o="$out/printed-controls.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$out/printed-controls.lean" >"$o" 2>"$o.err"; rc=$?
+  # the bytes as hexadecimal on one line: a C0 control but a line break or tab, DEL, or C1 (c2 8x, c2 9x)
+  hexes=" $(LC_ALL=C od -An -v -tx1 "$o" "$o.err" | tr -s ' \n' '  ') "
+  if [ $rc -eq 0 ] && grep -qF 'a␛[2Jb␇c' "$o" \
+      && ! printf '%s' "$hexes" | grep -Eq ' (0[1-8]|0[b-f]|1[0-9a-f]|7f) | c2 [89][0-9a-f] '; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL printed controls: a message's control sequences shown as pictures [$e] (exit $rc)"
+    LC_ALL=C od -c "$o" | head -5 | sed 's/^/    /'
+  fi
+done
+# the same on standard error: the failure line for a file that is not there names it with its picture
+o="$out/printed-controls.missing"
+"$bin" --engine embedded --diags "$out/missing-$(printf '\033')[2J.lean" >"$o" 2>"$o.err"; rc=$?
+hexes=" $(LC_ALL=C od -An -v -tx1 "$o.err" | tr -s ' \n' '  ') "
+if [ $rc -ne 0 ] && grep -qF 'missing-␛[2J.lean' "$o.err" \
+    && ! printf '%s' "$hexes" | grep -Eq ' (0[1-8]|0[b-f]|1[0-9a-f]|7f) | c2 [89][0-9a-f] '; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL printed controls: a failure line on standard error names a file with its picture (exit $rc)"
+  LC_ALL=C od -c "$o.err" | head -5 | sed 's/^/    /'
+fi
+# --export prints NDJSON to standard output: a string that holds DEL and C1 controls (CSI, NEL) is
+# written with JSON's \u escapes, so the terminal gets none of those bytes and a JSON reader the same text
+printf '%s\n' 'def printedExport : String := "a\x7fb\u009b2Jc\u0085d"' >"$out/printed-export.lean"
+o="$out/printed-export.ndjson"
+"$bin" --export "$out/printed-export.lean" >"$o" 2>"$o.err"; rc=$?
+hexes=" $(LC_ALL=C od -An -v -tx1 "$o" | tr -s ' \n' '  ') "
+if [ $rc -eq 0 ] && grep -qF 'a\u007fb\u009b2Jc\u0085d' "$o" \
+    && ! printf '%s' "$hexes" | grep -Eq ' 7f | c2 [89][0-9a-f] '; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL printed controls: --export writes DEL and C1 controls as JSON escapes (exit $rc)"
+  grep -F 'printedExport' "$o" | head -3 | LC_ALL=C od -c | head -5 | sed 's/^/    /'
+fi
 # Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue
