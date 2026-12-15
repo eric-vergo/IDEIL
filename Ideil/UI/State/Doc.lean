@@ -132,6 +132,8 @@ structure EngineUpdate where
   /-- With `audit`: `false` when the engine had no answer (the file was not fully
   elaborated), so an empty list is not "no declarations". -/
   auditReady : Option Bool := none
+  /-- Error count of the elaboration that produced the audit answer. -/
+  auditErrors : Option Nat := none
   /-- The answer to `NavKind.goalHover` (request id, hover). -/
   goalHover : Option (Nat × Option UIGoalTermHover) := none
   /-- The answer to `NavKind.codeActions` (request id, actions). -/
@@ -213,6 +215,8 @@ structure EditorDoc where
   audit : Option (Nat × Array UIAuditDecl) := none
   /-- True if the last audit answer came from a fully elaborated file. -/
   auditReady : Bool := true
+  /-- Errors of the elaboration of the last audit answer. -/
+  auditErrors : Nat := 0
   /-- The buffer lines as last loaded or saved. The first edit (or undo) after a clean state
   records them, and a load or a save that leaves the document with a change to save records them
   at once (`EditorDoc.asLoaded`). An edit, undo or redo that comes back to them clears `dirty`,
@@ -394,8 +398,8 @@ def EditorDoc.asLoaded (d : EditorDoc) : EditorDoc :=
 
 /-- True if `d` holds a change of the user or of a recovery copy, which its file does not hold:
 its lines are not the saved lines, or its final newline or its end-of-line sequence is not that of
-its file. These three parts make the text of the file (`Document.encode`), so the value is true
-exactly when a save would write another text than the text loaded or saved. A document that is
+its file. Different parts can give the same text on a save. For example, an empty last line can
+give the same text as a final newline (`Document.encode`). A document that is
 unsaved only because Lean reads its file as a different text (`Document.leanDiffers`) holds no
 such change: its buffer is the text of its file as the editor shows it. Saved lines that are not
 known count as a change, as does a document that is unsaved for any other reason.

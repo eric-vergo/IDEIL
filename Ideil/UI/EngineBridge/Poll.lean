@@ -1109,7 +1109,6 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     discard <| br.sh.declAnswer.swap none
     discard <| br.sh.semAnswer.swap none
     discard <| br.sh.checkAnswer.swap none
-    discard <| br.sh.verdictAnswer.swap none
     discard <| br.sh.checkLost.swap false
     -- the hidden tabs' engines are still asked about their inputs
     let (locI, inputUps) ← takeInputs br s loc now
@@ -1642,7 +1641,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out := { out with checkLabel := some "check: running", checkRun := some .running }
       let ep ← br.sh.opEpoch.get
       loc := { loc with checkRunEpoch? := some ep, checkRunGen? := loc.sentGen }
-      startCheck br eng (stateText s) ep
+      startCheck br eng (stateTextLater s) ep
     | .wait => pure ()
   if let some (epoch, lines, toks?) ← br.sh.semAnswer.swap none then
     -- an answer from before the latest op (edit, restart, switch) is dropped
@@ -1650,7 +1649,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if let some toks := toks? then
         out := { out with semTokens := some (semLinesOf toks lines) }
   let answer? ← if answerDue then br.sh.checkAnswer.swap none else pure none
-  if let some (p, ep, label, run) := answer? then
+  let mut declChanged := false
+  if let some (p, ep, label, run, checked?) := answer? then
     -- a check of the previous tab's document finishing after a switch is dropped; one of an
     -- older version of this document (an edit, a restart or a return since it started) is not
     -- its verdict: the item says the check is still to come (a save asked for it again) or that
@@ -1663,14 +1663,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if ep == (← br.sh.opEpoch.get) && !loc.pending && !opBusy && !switching &&
           loc.checkRunGen? == loc.sentGen then
         out := { out with checkLabel := some label, checkRun := some run }
+        -- A verdict and the declaration ranges it judges travel in a single answer.
+        loc := { loc with lastVerdict? := checked?.map (ep, ·) }
+        declChanged := true
       else if loc.checkWanted then
         out := { out with checkLabel := some "check: pending", checkRun := some .pending }
       else out := { out with checkLabel := some "check: -", checkRun := some .none }
   -- declaration statuses and the re-check's verdict, merged and re-sent when either changes
-  let mut declChanged := false
-  if let some v ← br.sh.verdictAnswer.swap none then
-    loc := { loc with lastVerdict? := some v }
-    declChanged := true
   let curEpoch ← br.sh.opEpoch.get
   if let some (epoch, lines, ds?) ← br.sh.declAnswer.swap none then
     -- the statuses are the present run's, of the text the engine holds, only when no op has ended
@@ -1695,9 +1694,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     loc := { loc with kernelRunning }
     declChanged := true
   if declChanged && !switching then
+    -- Even a late incremental answer with identical names and ranges can describe a
+    -- different environment. Use the whole table from the judgement whenever it is present.
+    let checked := loc.lastVerdict?.filter (·.1 == curEpoch)
+    if let some ds := checked.bind (·.2.statuses?) then
+      loc := { loc with lastDecl? := some (curEpoch, loc.sentLines, ds),
+                        lastDeclGen? := loc.sentGen, lastDeclRun? := some curEpoch }
     if let some (epoch, lines, ds) := loc.lastDecl? then
       if epoch == curEpoch then
-        let merged := mergeKernel ds loc.lastVerdict? epoch kernelRunning
+        let verdict := checked.bind fun (ep, v) =>
+          if v.statuses?.any (·.complete) then some (ep, v.toVerdict) else none
+        let merged := mergeKernel ds verdict epoch kernelRunning
         out :=
           { out with declStatus :=
                        some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines
@@ -1796,7 +1803,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }
             startNav br eng r (← br.sh.opEpoch.get) loc.sentLines busy (goalWidth := gwidth)
-              (saved? := if s.doc.dirty then none else some (stateText s))
+              (saved? := if r.kind == .audit && !s.doc.dirty then
+                some (stateTextLater s) else none)
   -- 6b. the references request kept while the file was checked starts once it is (dropped when
   -- the tab changed)
   if let some r := loc.refsWaiting then
@@ -1810,6 +1818,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- rename edits are positions in the text they were computed for
     if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending) then
       navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
+    else if let some (id, _) := u.audit then
+      if epoch != (← br.sh.opEpoch.get) || loc.pending || opBusy || switching then
+        navOut := navOut.push { path := u.path, audit := some (id, #[]), auditReady := some false }
+      else navOut := navOut.push u
     else navOut := navOut.push u
   -- the label this document shows, kept with it for a return (`restoreDoc`)
   if let some c := out.checkLabel then
@@ -1948,7 +1960,7 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
   if !silent then
     if ← sh.checkBusy.get then return some "a re-check runs"
     if ← sh.declBusy.get then return some "the declaration statuses are being asked for"
-  if (← sh.checkAnswer.get).isSome || (← sh.verdictAnswer.get).isSome then
+  if (← sh.checkAnswer.get).isSome then
     return some "a re-check's answer waits"
   if (← sh.declAnswer.get).isSome then return some "declaration statuses wait"
   if ← sh.checkLost.get then return some "a lost check is to run again"

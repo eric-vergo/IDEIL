@@ -388,7 +388,6 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     wsAnswers := ← IO.mkRef #[]
     declBusy := ← IO.mkRef false
     declAnswer := ← IO.mkRef none
-    verdictAnswer := ← IO.mkRef none
     supervisedFailed := ← IO.mkRef none
     blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none
     bpSeq := ← IO.mkRef 0, bpStarting := ← IO.mkRef false, bpRun := ← IO.mkRef none,

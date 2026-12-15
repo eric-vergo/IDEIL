@@ -302,6 +302,16 @@ def World.rand (w : World) (n : Nat) : IO Nat := do
 def diag (sev : Ideil.Engine.Severity) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 1⟩⟩, severity := sev, message := "stand-in" }
 
+/-- The stand-in declaration of a run of `text` with truth `t`. -/
+def simStatuses (text : String) (version : Nat) (t : Truth) : Ideil.Engine.DeclStatuses :=
+    let line := ((text.splitOn "\n").headD "").length
+    let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
+    { decls := #[{ name := "standIn", constants := #[`standIn], kind := .theorem, range,
+                     selection := range, unjudged := if t.judged then #[] else #[.unsafeDecl],
+                     status := if t.error then .error else if t.warning then .warning
+                       else .accomplished }],
+        version := version, coveredThroughLine := 1, complete := true }
+
 /-- The stand-in engine over `sim`: it finishes a text a few status reads after it was given it,
 answers a re-check from `truth`, says whether the inputs it loaded are the current ones, and,
 once dead, reports "not busy, no error" three times before it reports the exit. `me`: its number
@@ -371,14 +381,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     let s ← sim.get
     if s.incarnation != me || !s.alive || s.finished.isNone then return none
     let t := s.seen
-    let line := ((s.held.splitOn "\n").headD "").length
-    let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
-    return some
-      { decls := #[{ name := "standIn", constants := #[`standIn], kind := .theorem, range,
-                     selection := range, unjudged := if t.judged then #[] else #[.unsafeDecl],
-                     status := if t.error then .error else if t.warning then .warning
-                       else .accomplished }],
-        version := s.version, coveredThroughLine := 1, complete := true }
+    return some (simStatuses s.held s.version t)
   goalsAt _ := pure none
   waitIdle _ := pure true
   shutdown := sim.modify fun s => if s.incarnation != me then s else { s with alive := false }
@@ -400,8 +403,10 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         -- (what the real engine says the export left out: the declaration itself, for a `J`)
         let v := if t.judged then { v with judgedDecls := 1 }
           else { v with unjudged := #[{ kind := .unsafeDecl, name := "standIn", line := 0 }] }
-        (some v, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1,
-                          checked := some text })
+        let checked : Ideil.Engine.Checked :=
+          { toVerdict := v, statuses? := some (simStatuses text s.version t) }
+        (some checked, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1,
+                                checked := some text })
       | false => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer

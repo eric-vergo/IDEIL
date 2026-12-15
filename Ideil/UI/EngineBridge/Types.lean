@@ -229,7 +229,7 @@ structure Local where
   statuses of a finished text are always fetched. -/
   declWanted : Bool := false
   /-- Last checker verdict, with its op epoch. -/
-  lastVerdict? : Option (Nat × Kernel.Verify.Verdict) := none
+  lastVerdict? : Option (Nat × Engine.Checked) := none
   /-- Op epoch of the check last started. -/
   checkRunEpoch? : Option Nat := none
   /-- The text generation the engine held (`sentGen`) when the check last started: its answer is
@@ -435,7 +435,8 @@ structure Shared where
   /-- The label of the last finished check, taken by `poll`. It has the path of the document that it
   checked and the op epoch that it ran at. A check that finishes after a tab switch is dropped. A
   check of an older epoch is not the verdict of the current version. -/
-  checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun))
+  checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun ×
+    Option Engine.Checked))
   /-- Set when the supervised worker was replaced when a check ran (the request failed). `poll` runs
   the check again on the new worker. -/
   checkLost : IO.Ref Bool
@@ -461,8 +462,6 @@ structure Shared where
   declBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the statuses. -/
   declAnswer : IO.Ref (Option (Nat × Array String × Option Engine.DeclStatuses))
-  /-- Last finished checker verdict, with the op epoch it ran at (`checkAnswer` is its label). -/
-  verdictAnswer : IO.Ref (Option (Nat × Kernel.Verify.Verdict))
   /-- The supervised engine did not start (`some msg` until `poll` shows it, then `some none`).
   Later tabs that ask for it get the embedded engine (`effKind`). -/
   supervisedFailed : IO.Ref (Option (Option String))

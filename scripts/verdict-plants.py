@@ -342,10 +342,12 @@ PLANTS = {
                                 "          m.engine.update version text\n"),
                                (POLL, "      if fresh then e.refresh v text else e.update v text\n",
                                 "      e.update v text\n")]),
-    "audit-current-run": ("the Comparator audit reads the engine's current run, which may have taken "
-                          "results from an earlier text", [
-                              (EMBEDDED, "        let some (d, _) ← freshDoc text.crlfToLf none | return none\n        auditOf st d\n",
-                               "        auditDecls st\n")]),
+    "incremental-gutter": ("the bridge applies the fresh verdict to the incremental declarations", [
+        (POLL, "    if let some ds := checked.bind (·.2.statuses?) then",
+         "    if let some ds := checked.bind (·.2.statuses?) |>.filter (fun _ => false) then")]),
+    "audit-current-run": ("the audit reads the incremental declarations", [
+        (EMBEDDED, "        return (← auditOf st d).map (·, errors)",
+         "        return (← auditDecls st).map (·, errors)")]),
 }
 
 
@@ -361,6 +363,8 @@ RELOAD_PTY = ["bash", "-c", "source scripts/env.sh && lake build ideil ideil-eng
               "python3 -m unittest discover -s tests/pty -p test_verdict_ground.py -k "
               "test_file_reloaded_through_a_hard_link 2>&1"]
 LANES = {
+    "incremental-gutter": [*RELOAD_PTY[:2], RELOAD_PTY[2].replace(
+        "test_file_reloaded_through_a_hard_link", "test_checked_declaration_belongs_to_the_saved_run")],
     "reload-incremental": RELOAD_PTY,
     "verify-current-run": FRESH_UNIT,
     "side-run-keeps-commands": FRESH_UNIT,

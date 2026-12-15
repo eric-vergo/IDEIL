@@ -581,6 +581,13 @@ structure DeclStatuses where
   complete : Bool
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
+/-- A checker verdict and the declaration statuses of the elaboration it judged.
+The statuses are absent when the elaboration did not finish. -/
+structure Checked extends Ideil.Kernel.Verify.Verdict where
+  /-- The source ranges and constants from the same snapshots as the export. -/
+  statuses? : Option DeclStatuses := none
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
 /-- One constant of the file for the Comparator audit (`Engine.auditDecls`). -/
 structure AuditDecl where
   /-- Fully qualified. -/
@@ -725,11 +732,12 @@ structure Engine where
   /-- Embedded and supervised. The status of each declaration of the current version. It never waits
   for the elaboration (commands that are not finished are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none
-  /-- Embedded and supervised. The file's own constants for the Comparator audit. With `text`, they
+  /-- Embedded and supervised. The file's constants and error count for the audit. With `text`, they
   are those of a fresh elaboration of exactly `text` as the current document's file (as `verify`
   elaborates it); without, those of the current version. It waits up to the goal timeout for the
   current version, and the result is `none` if that elaboration does not finish. -/
-  auditDecls : (text : Option String) → IO (Option (Array AuditDecl)) := fun _ => pure none
+  auditDecls : (text : Option String) →
+    IO (Option (Array AuditDecl × Nat)) := fun _ => pure none
   /-- The re-check of `text`, the saved text of the current document's file: an elaboration of
   exactly `text` that takes nothing from an earlier run of a command, then its constants exported
   and `checker` run on them (`Ideil.Kernel.Verify.check`). When the current version's run is such
@@ -740,7 +748,7 @@ structure Engine where
   error that says so, never an acceptance. The result is `none` for the external engine. It runs
   for a long time. -/
   verify : (text : String) → Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
-    IO (Option Ideil.Kernel.Verify.Verdict) := fun _ _ _ => pure none
+    IO (Option Checked) := fun _ _ _ => pure none
   /-- The hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of
   `goalsStructuredAt pos width` (with the same `width` and the same goal order). The result is
   `none` for blank, `other` or keyword text, an old index, or an engine without the feature

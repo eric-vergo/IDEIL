@@ -3880,10 +3880,26 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sa9, c9) := { sa8 with focus := .panel, panel := sa8.panel.select 3 4 5 }.updateKey .enter
   check r s!"Enter on a row jumps into the Solution {sa9.doc.path} {repr c9}"
     (sa9.doc.path == "/p/Solution.lean")
-  -- a second audit with unchanged texts uses the cache (no engine request)
+  -- Each audit needs two new answers, even when the text has not changed.
   let (sb1, _) := Command.comparatorAudit.run { sa8 with active := 1 }
   let (sb2, _) := sb1.update (.tick 6)
-  check r "cached answers finish at once" (sb2.comparator?.isNone && sb2.message.startsWith "✓")
+  check r "a repeated audit asks again without a retained answer"
+    (sb2.comparator?.isSome && sb2.auditCache.isEmpty && sb2.panel.auditRows.isEmpty &&
+      sb2.navReqId != sa8.navReqId)
+  let reload := sa2.modifyDoc fun d => d.withText d.buf
+  let late := reload.applyEngineUpdate
+    { path := some "/p/Solution.lean", audit := some (id1, solOk) }
+  let (again, _) := late.update (.tick 7)
+  check r "a late answer after an identical reload does not count"
+    (again.auditCache.isEmpty && again.navReqId != id1)
+  let changed := { sa7 with docs := sa7.docs.modify 1 fun d => d.withText d.buf }
+  let (next, _) := changed.update (.tick 8)
+  check r "a reload while the other tab answers prevents a verdict"
+    (next.comparator?.isSome && !next.message.startsWith "✓")
+  let dirty := { sa7 with docs := sa7.docs.modify 1 fun d => RunEol.withEol d (!d.doc.crlf) }
+  let (stop, _) := dirty.update (.tick 9)
+  check r "an unsaved change of line endings prevents an audit pass"
+    (stop.comparator?.isNone && stop.message.contains "save it first")
   -- the external engine: the message, and the diff still opens
   let refusal := "Comparator: Audit needs a project on Lean 4.36.0"
   let (se1, _) := Command.comparatorAudit.run

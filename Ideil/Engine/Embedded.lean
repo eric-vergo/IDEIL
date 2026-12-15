@@ -504,16 +504,19 @@ def supersededReason : String :=
 export leaves out of it (`scopeOf`; on a state with its own cache of command data, so the current
 run's cache stays). -/
 def judgeDoc (st : State) (d : DocState) (checker : Kernel.Verify.Checker) (timeoutMs : Nat) :
-    IO Kernel.Verify.Verdict := do
+    IO Checked := do
   let some r ← elabResultOfDoc d
     | return { outcome := .error, checker, reason := "the elaboration of the saved text failed" }
   let v ← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs
   -- what the export left out of this same version (no acceptance without knowing it)
-  match ← scopeOf { st with statusCache := ← IO.mkRef {} } d with
-  | some (judgedDecls, unjudged) => return { v with judgedDecls, unjudged }
-  | none =>
-    return { v with outcome := .error,
-                    reason := "what the re-check leaves out of the file is not known" }
+  let localState := { st with statusCache := ← IO.mkRef {} }
+  let (decls, coveredThroughLine, complete) ← declsOfDoc localState d
+  let missing : Checked :=
+    { outcome := .error, checker, reason := "the scope of the re-check is not known" }
+  unless complete do return missing
+  let some (judgedDecls, unjudged) ← scopeOf localState d | return missing
+  let statuses := { decls, coveredThroughLine, complete, version := d.dmeta.version : DeclStatuses }
+  return { toVerdict := { v with judgedDecls, unjudged }, statuses? := some statuses }
 
 /-! ### Scratchpad
 
@@ -1070,17 +1073,21 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     declStatus := declStatus st
     auditDecls := fun text? => do
       match text? with
-      | none => auditDecls st
+      | none => return (← auditDecls st).map (·, 0)
       | some text =>
-        let some (d, _) ← freshDoc text.crlfToLf none | return none
-        auditOf st d
+        let some (d, ds?) ← freshDoc text.crlfToLf none | return none
+        let ds ← match ds? with
+          | some ds => pure ds
+          | none => docDiagnostics st d
+        let errors := (ds.filter (·.severity == .error)).size
+        return (← auditOf st d).map (·, errors)
     -- the re-check of the saved text: a fresh elaboration of exactly it, judged
     verify := fun text checker timeoutMs => do
       let text := text.crlfToLf
       supersede
       let ticket ← sideTicket.get
       let some (d, ds?) ← freshDoc text (some ticket) | return none
-      let superseded : Kernel.Verify.Verdict :=
+      let superseded : Checked :=
         { outcome := .error, checker, reason := supersededReason }
       if (← sideTicket.get) != ticket then return some superseded
       if let some ds := ds? then sideResult.set (some (d.path, text, ds))

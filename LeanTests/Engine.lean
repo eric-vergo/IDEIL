@@ -231,7 +231,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
   let audit : AuditDecl := { name := `Foo.«bad name», kind := .«theorem», line := 4,
                              typeText := "∀ n, n = n", hasSorry := true,
                              axioms := #[``sorryAx, ``propext] }
-  let verdict : Ideil.Kernel.Verify.Verdict :=
+  let verdict : Checked :=
     { outcome := .declined, code := some 4294967295, reason := "use of sorryAx", ms := 3,
       exportBytes := 1024, exportMs := 1, checker := .conLeche, failingDecl? := some `Foo.bad }
   let resps : List Resp := [
@@ -253,8 +253,8 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
       (some { goals := #[goal], isTermGoal := true, termRange? := some (rg 1 1 1 5),
               accomplished := true }),
     .declStatus none, .declStatus (some ds), .error "boom",
-    .audit none, .audit (some #[]),
-      .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
+    .audit none, .audit (some (#[], 0)),
+      .audit (some (#[audit, { audit with hasSorry := false, axioms := #[] }], 1)),
     .verdict none,
       .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
     .verdict (some verdict),
@@ -826,7 +826,7 @@ def freshCheckTests (r : IO.Ref Result) : IO Unit := do
       elaboration's" (w2 == 1) s!"{w2}"
   let a ← eng.auditDecls (some (sorryFallbackText false))
   check r "fresh check: the audit of that text lists the theorem with its sorry"
-    (a.any fun ds => ds.any fun d => d.name == `foo && d.hasSorry) s!"{repr a}"
+    (a.any fun ds => ds.1.any fun d => d.name == `foo && d.hasSorry) s!"{repr a}"
   eng.openDoc path (sorryFallbackText true)
   let idle3 ← eng.waitIdle 60000
   eng.refresh 1 (sorryFallbackText false)

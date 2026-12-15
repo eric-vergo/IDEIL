@@ -192,7 +192,7 @@ The task reads no state of the UI thread. It asks the engine nothing that takes 
 its status (`EngineStatus.note?`), because that note belongs to `poll`. -/
 def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
     (lines : Array String) (busy : Bool) (goalWidth : Nat := 120)
-    (saved? : Option String := none) : IO Unit := do
+    (saved? : Option (IO String) := none) : IO Unit := do
   let tag := r.kind.tag
   br.sh.navBusy.modify (·.push tag)
   let docPath := r.path
@@ -261,11 +261,11 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           -- a fresh elaboration of the saved text, never the engine's own run (which may have
           -- taken results from an earlier text); a tab with unsaved changes is not audited
           let ds? ← match saved? with
-            | some t => eng.auditDecls (some t)
+            | some t => eng.auditDecls (some (← t))
             | none => pure none
           -- `none` (not fully elaborated yet) is not "no declarations"
-          pure { audit := some (r.id, (ds?.getD #[]).map uiAuditOf),
-                 auditReady := some ds?.isSome }
+          pure { audit := some (r.id, ((ds?.map Prod.fst).getD #[]).map uiAuditOf),
+                 auditReady := some ds?.isSome, auditErrors := ds?.map Prod.snd }
         -- the same width as the goals request
         | .goalHover g part line col _ => do
           let h? ← eng.hoverGoalTerm ep g (uiGoalPartOf part) line col goalWidth

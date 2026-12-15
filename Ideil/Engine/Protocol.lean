@@ -179,9 +179,9 @@ inductive Resp where
   /-- The request threw (the exception's text), or was not a query where one was expected. -/
   | error (message : String)
   /-- `auditDecls`' answer. -/
-  | audit (a : Option (Array AuditDecl))
+  | audit (a : Option (Array AuditDecl × Nat))
   /-- `verify`'s answer. -/
-  | verdict (v : Option Ideil.Kernel.Verify.Verdict)
+  | verdict (v : Option Checked)
   /-- `hoverGoalTerm`'s answer. -/
   | goalHover (h : Option GoalTermHover)
   /-- `codeActionsAt`'s answer. -/

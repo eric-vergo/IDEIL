@@ -60,7 +60,7 @@ elaborates it afresh, exports its constants and checks them (`Engine.verify`). T
 numbered and kept with the engine that it was asked of (`Shared.checkOwner`). A re-check started
 later in its place (`RecheckStep.supersede`), or given up in that time (`dropSilentCheck`), leaves
 no answer when it ends, and frees nothing. -/
-def startCheck (br : Bridge) (eng : Engine.Engine) (text : String) (epoch : Nat := 0) :
+def startCheck (br : Bridge) (eng : Engine.Engine) (text : IO String) (epoch : Nat := 0) :
     IO Unit := do
   br.sh.checkBusy.set true
   -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
@@ -74,21 +74,22 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (text : String) (epoch : Nat 
   let _ ← IO.asTask (prio := .dedicated) do
     try
       -- through the engine (in the worker for the supervised engine)
-      let label ← match ← eng.verify text br.cfg.checker br.cfg.checkTimeoutMs with
+      let label ← match ← eng.verify (← text) br.cfg.checker br.cfg.checkTimeoutMs with
         | some v =>
-          if ← mine then br.sh.verdictAnswer.set (some (epoch, v))
-          pure (some (v.label, checkRunOf v))
+          if v.outcome == .accepted && !v.statuses?.any (·.complete) then
+            pure (some ("check: error", CheckRun.failed "no declaration statuses", none))
+          else pure (some (v.toVerdict.label, checkRunOf v.toVerdict, some v))
         -- no answer from a supervised worker means it was replaced: `poll` re-runs it
         | none =>
           if kind == .supervised then pure none
-          else pure (some (s!"check: n/a ({kindName})", CheckRun.unavailable kindName))
+          else pure (some (s!"check: n/a ({kindName})", CheckRun.unavailable kindName, none))
       if ← mine then
         match label with
-        | some (l, run) => br.sh.checkAnswer.set (some (path, epoch, l, run))
+        | some (l, run, v) => br.sh.checkAnswer.set (some (path, epoch, l, run, v))
         | none => br.sh.checkLost.set true
     catch _ =>
       if ← mine then
-        br.sh.checkAnswer.set (some (path, epoch, "check: error", .failed "error"))
+        br.sh.checkAnswer.set (some (path, epoch, "check: error", .failed "error", none))
     finally
       -- (taken off only by itself: a re-check started since in its place stays in flight)
       let was ← br.sh.checkOwner.modifyGet fun o =>
