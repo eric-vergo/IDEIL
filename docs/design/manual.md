@@ -111,6 +111,12 @@ its elements read. A page that quotes a module with no JSON yet fails, leaving t
 build, which builds it and the manual once more. The same stamp-and-retouch rule covers what `{file}`, `{env}`
 and `{cfun}` read (the registries, the list of tracked paths, the C sources).
 
+**File roles share a module snapshot.** The first file role reads `git ls-files -z`. NUL separators
+preserve spaces, tabs and newlines in file names. A hash set holds each name and its parent directories
+for literal lookups. A nonpersistent Lean environment extension keeps the set local to the module.
+This also works when the editor elaborates a single page. No generated list needs to survive a build
+or be kept in sync with Git. A Git failure stops the check.
+
 **The ratchet** (`scripts/docs-ratchet.py`) counts the plain backtick spans of the hand-written pages that
 could have been a checked form, and fails when a chapter listed in `manual/ratchet.tsv` has more of a kind
 than its committed count; counts only go down.

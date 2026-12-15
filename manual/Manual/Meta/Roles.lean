@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 module
 public import VersoManual
@@ -31,8 +31,8 @@ variable or C function makes the docs build fail, and no stale name stays on the
 ## Implementation notes
 
 The checks read the repository at elaboration time. `repoRoot` finds it from the working directory
-(`manual/` under `scripts/docs-build.sh`, the root of the repository in an editor). `{file}` asks
-`git ls-files` with a literal pathspec. Thus a path counts only after it is committed or staged.
+(`manual/` under `scripts/docs-build.sh`, the root of the repository in an editor). `{file}` reads
+`git ls-files -z` once per module that uses the role. A path must be committed or staged.
 Lake elaborates a page again only when its source or imports change. Thus `scripts/docs-build.sh`
 keeps a stamp of what these roles read (the registries, the tracked paths, the C sources). When the
 stamp changes, it makes Lake elaborate again the pages that use these roles.
@@ -62,26 +62,63 @@ ends. -/
 meta def roleArg (args : Array Lean.Syntax) : DocElabM String := do
   return (inlineToString (← Lean.getEnv) (mkNullNode args)).trimAscii.toString
 
-/-- True if git tracks `path` in the repository at `root`. The path can be a tracked file, or a
-directory with tracked files under it. The pathspec is literal (`:(literal)`), thus `*` and `?`
-are not patterns. If git cannot run there, the function gives an error. -/
-meta def gitTracks (root : System.FilePath) (path : String) : IO Bool := do
+/-- Index the NUL-separated output of `git ls-files -z`. Include each parent directory as
+a complete path so a lookup cannot match a partial name. -/
+meta def trackedPaths (listing : String) : Std.HashSet String := Id.run do
+  let mut paths := {}
+  for path in listing.splitOn "\x00" do
+    if path.isEmpty then continue
+    let mut parent := ""
+    for part in path.splitOn "/" do
+      parent := if parent.isEmpty then part else parent ++ "/" ++ part
+      paths := paths.insert parent
+  return paths
+
+/-- Read the index with literal file names, including tabs and newlines. Propagate Git errors. -/
+private meta def readTrackedPaths (root : System.FilePath) : IO (Std.HashSet String) := do
   let out ← IO.Process.output
-    { cmd := "git", args := #["-C", root.toString, "ls-files", "--", s!":(literal){path}"] }
+    { cmd := "git", args := #["-C", root.toString, "ls-files", "-z"] }
   unless out.exitCode == 0 do
     throw <| IO.userError s!"git ls-files failed in {root}: {out.stderr.trimAscii}"
-  return !out.stdout.trimAscii.isEmpty
+  return trackedPaths out.stdout
 
-/-- Why `path` cannot be a `{file}`, or `none` when it is a tracked path of the repository. -/
-meta def fileProblem (root : System.FilePath) (path : String) : IO (Option String) := do
+/-- Check a file or directory against the current Git index without retaining a snapshot. -/
+meta def gitTracks (root : System.FilePath) (path : String) : IO Bool := do
+  return (← readTrackedPaths root).contains path
+
+/-- Validate the relative path before asking whether Git tracks it. -/
+private meta def checkFile {m : Type → Type} [Monad m] (path : String) (tracks : String → m Bool) :
+    m (Option String) := do
   if path.isEmpty then return some "an empty path"
   if path.startsWith "/" || path.startsWith "~" || (path.splitOn "/").contains ".." then
     return some s!"`{path}` is not a path relative to the repository root"
   let p := if path.endsWith "/" then (path.dropEnd 1).toString else path
-  unless ← gitTracks root p do
+  unless ← tracks p do
     return some s!"`{path}` is not tracked by git in this repository (renamed, deleted, or not \
       yet added?)"
   return none
+
+/-- Why `path` cannot be a `{file}`, or `none` when Git currently tracks it. -/
+meta def fileProblem (root : System.FilePath) (path : String) : IO (Option String) :=
+  checkFile path (gitTracks root)
+
+/-- A module's snapshot. Lean does not export it to importers or share it across builds. -/
+private meta initialize trackedExt :
+    Lean.EnvExtension (Option (Except IO.Error (Std.HashSet String))) ←
+  Lean.registerEnvExtension (pure none)
+
+/-- Get the tracked names on the first file role in this module. -/
+private meta def moduleTracks (path : String) : DocElabM Bool := do
+  let result ← match trackedExt.getState (← Lean.getEnv) with
+    | some result => pure result
+    | none => do
+      let root ← repoRoot
+      let result ← (readTrackedPaths root).toBaseIO
+      Lean.modifyEnv fun env => trackedExt.setState env (some result)
+      pure result
+  match result with
+  | .ok paths => return paths.contains path
+  | .error err => throwError "{err}"
 
 /-- A path of the repository that git tracks: `{file}` with the path in backticks. The role makes
 sure that git tracks the path. A Lean, C or Objective-C file links to its source. -/
@@ -89,7 +126,7 @@ sure that git tracks the path. A Lean, C or Objective-C file links to its source
 meta def file : RoleExpanderOf Unit
   | (), args => do
     let path ← roleArg args
-    if let some why ← fileProblem (← repoRoot) path then throwError "{why}"
+    if let some why ← checkFile path moduleTracks then throwError "{why}"
     if opensAsSource path then
       ``(Inline.other (Inline.srcLink $(quote path) 1) #[Inline.code $(quote path)])
     else
