@@ -733,8 +733,8 @@ front, the active tab changes, on Refresh and before a diff or an audit.
 
 | The file | The tab | Its mark |
 |---|---|---|
-| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation); the new text is handed to its kept engine, whose record then says nothing of it | `Δ` until it is shown, then checked (T7) |
-| changed, no unsaved changes, **shown** | reloaded, sent to the engine | `⟳`, then what the check finds; the dash `–` when clean (the re-check runs on a save from IDEiL and after a new run of the engine, not on a reload) |
+| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation); the new text is handed to its kept engine, whose record then says nothing of it | `Δ` until it is shown, then checked from the start of the file (`Engine.refresh`) and re-checked when clean, as after an open (T7) |
+| changed, no unsaved changes, **shown** | reloaded, sent to the engine as a refresh: elaborated afresh from the start of the file (`Engine.refresh`) | `⟳`, then what that check finds; when clean, the re-check runs as after an open, and `✓✓` exactly when it accepts |
 | changed, the tab has unsaved changes | keeps its text; notice "NAME: file changed on disk (Revert File to reload)" once | whatever an unsaved text has: never `✓✓` |
 | deleted or moved away | keeps its text **as unsaved changes** (`RunDisk.goneDoc`); notice "NAME: file deleted on disk (Save writes it again)" | the dash (or its problems): never `✓✓` |
 | replaced by another file (a rename over it), a `git checkout` of several open files | as "changed", each tab by itself | as above |
@@ -952,15 +952,12 @@ Two of them bound what every tick means, so they come first:
     from before until the next look at the disk (scheduled every two seconds). A file that changed and can no
     longer be read (not UTF-8, too large) keeps the tab's text as unsaved changes at a new generation: the tick
     leaves at that look, and the message line says why once.
-11. **A reloaded file is not re-checked by the second checker**: the re-check runs after a save from IDEiL,
-    and after an open or a new run of the engine when the file has no errors, each time with its tab shown;
-    so a file changed outside and reloaded ends at the dash until it is saved here or its engine starts
-    again.
+11. **A reloaded file is re-checked only when its fresh check has no errors**, as after an open: a file changed
+    outside with errors ends at its errors, and a clean one at the tick once the re-check of that text accepts.
 12. **An earlier acceptance of identical text is not reused.** After an Undo back to text the checker accepted,
     the tab shows the dash until the next save; a file written again on disk with the very text its tab holds
-    is a reload, a new generation, whether its tab is shown or hidden: the tab shows the dash, and the tick
-    returns after the re-check (a save, or a new run of its engine). A generation is a version in time, not a
-    content.
+    is a reload, a new generation, whether its tab is shown or hidden: the tick returns only after a re-check
+    of that generation. A generation is a version in time, not a content.
 13. **A declaration's `sorry` after an error elsewhere in the file** is shown without a mark
     (`demoteDependentSorry`, a heuristic: an error elaborates to `sorryAx`); the tab shows the file's errors
     either way.
