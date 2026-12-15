@@ -346,11 +346,14 @@ def shell_lines(text):
 def shell_words(line):
     """Split simple commands at unquoted shell operators. Ignore unsupported quoting."""
     import shlex
+    # Preserve escaped operators as data even when shlex removes their backslashes.
+    # NUL cannot be part of a real path. Other commands on the line remain visible.
+    line = re.sub(r"\\[;&|]", "\0", line)
     # A common runner captures GUI output with name="$(ENV=... bash ...)".
     line = re.sub(r'(^|;\s*(?:do )?)\s*\w+="\$\((.*?)\)"(?=\s|;|$)', r'\1\2', line)
     # shlex otherwise makes quoted separators and literal dollars indistinguishable
     # from operators and expansions. Decline ambiguous commands.
-    if re.search(r"""(["'])[;&|]+\1|\\[;&$]|(?:^|[ =])'[^']*\$[^']*'""", line):
+    if re.search(r"""(["'])[;&|]+\1|\\\$|(?:^|[ =])'[^']*\$[^']*'""", line):
         return
     lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
@@ -640,6 +643,10 @@ def selftest_runners():
             ("relative path", "bash ./tests/gui/orphan.sh # --help", "", True),
             ("file predicate", "test -f tests/gui/orphan.sh", "", False),
         ]
+        for separator in ("|", "||", "&", "&&", ";", ";;"):
+            escaped = "".join("\\" + c for c in separator)
+            probes.append(("escaped " + separator, f"echo {escaped} bash {script}", "", False))
+        probes.append(("real separator", f"echo example | bash {script}", "", True))
         for label, shell, python, expected in probes:
             put("scripts/qa.sh", shell + "\n")
             put("tests/pty/test_b.py", "import subprocess\n" + python + "\n")
