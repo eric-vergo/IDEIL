@@ -50,7 +50,10 @@ and the Lake lookup are in `engine-pool-and-lake.md`; the Lean features built on
 `waitIdle`, `restart`, `shutdown`); every later field defaults to "unsupported". The contract, stated in
 `Ideil/Engine/Types.lean`:
 
-- `openDoc` and `update` hand the text over and return; elaboration runs in background tasks.
+- `openDoc`, `update` and `refresh` hand the text over and return; elaboration runs in background tasks.
+  `refresh` elaborates every command of its text afresh (a file loaded again from the disk).
+- `verify text` judges a fresh elaboration of exactly `text`, made beside the current run with the
+  header's import shared (`docs/design/second-checker.md`, "Which run the re-check judges").
 - `status` and `diagnostics` only read state and never wait.
 - `EngineStatus.finished` is the version whose check the running engine *states* as finished; `busy =
   false` alone means nothing. The editor shows a file as checked only on that statement.

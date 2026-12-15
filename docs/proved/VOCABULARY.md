@@ -97,12 +97,14 @@ run.
   and whenever a file's check ends without errors for the first time after the file was opened or after its
   engine started again (Restart Engine, an import built again, a worker the engine replaced; with the
   embedded engine, which follows the shown tab, also each time the tab is shown again)
-  (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"; `Local.openCheckDone`), when the engine is next quiet, on the
-  environment the engine holds then (exported from memory, not read from disk). That environment must be of a
-  **fresh run**: an elaboration of exactly the saved text by a new processor that took no result from an
-  earlier run (`EngineStatus.fresh`); on an incremental run the bridge first restarts the engine, and the
-  engine refuses to judge any other run (`Engine.verify`, `notFreshReason`; `MARKS.md`, "The re-check judges
-  a fresh elaboration of the saved text"). Its answer is a verdict only
+  (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"; `Local.openCheckDone`), once the engine holds the
+  saved text and can be asked, on an environment in the engine's memory (exported from memory, not read from
+  disk). That environment is of a **fresh elaboration** of exactly the saved text, which the bridge hands the
+  engine: one that takes no
+  result from an earlier run of a command, made beside the engine's own run with the header's import shared
+  (`Engine.verify`, `Embedded.sideRun`), or the engine's run itself when it is already one (an open, a
+  restart, a refresh); a re-check superseded by a later save answers an error, never an acceptance
+  (`MARKS.md`, "The re-check judges a fresh elaboration of the saved text"). Its answer is a verdict only
   at the operation epoch and the text generation its question started at, with no operation in flight
   (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch; `Local.checkRunGen?`). An unsaved buffer is
   never "accepted by a second checker" (`State.kernelOf`: no acceptance while `dirty`).

@@ -385,24 +385,29 @@ tab, `Ideil/UI/State/Doc.lean`):
 it incrementally: it takes the results of the commands before the first change from its run before. A
 command whose result depends on text after it (one that reads the whole file, as a `run_cmd` that reads the
 file map can) then keeps a result that the saved text does not give, and an incremental run's "no errors"
-is no statement about the saved text alone. So the acceptance in item 4 is of a **fresh run**: an
-elaboration of exactly the saved text by a new processor that took nothing from an earlier run, the import
-of the header included.
+is no statement about the saved text alone. So the acceptance in item 4 is of a **fresh elaboration**: one
+of exactly the saved text that takes nothing from an earlier run of a command.
 
-- The engine states it with the run it finished (`EngineStatus.fresh`: after an open and a restart, never
-  after an update of another text; the supervised worker's statement travels with its `finished`, in the
-  same push, and a restarted worker's replay of the version hands the same text again), and its
-  re-check refuses any other run (`Engine.verify`: an error that says why, `notFreshReason`, never an
-  acceptance).
-- The bridge starts an owed re-check only for a tab without unsaved changes and only on a run its engine
-  states fresh (`recheckStep`; `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean`: it starts exactly then,
-  asks for one fresh run otherwise, and never asks twice). On a run that is not fresh it first restarts the
-  engine (Lake is not asked again), and the re-check item is `pending` meanwhile: the tab shows `K⟳`, never
-  `✓✓`. A re-check owed while the tab has unsaved changes waits for the save, or for an Undo back to the
-  saved text.
-- The fresh run's diagnostics replace those of the incremental run: when it finds an error the incremental
-  run did not, the tab shows it. Edit-time marks (errors, warnings, the dash, the gutter's marks of an
-  unsaved text) still come from incremental runs; none of them says that the saved file was checked.
+- The bridge hands the engine the saved text: it starts an owed re-check only for a tab without unsaved
+  changes, when the engine holds its text and can be asked (no op in flight, no edit waiting, no error), and
+  hands that text (`recheckStep`, `startCheck`; `Engine.verify text`). A re-check owed while the tab has
+  unsaved changes waits for the save, or for an Undo back to the saved text. A later save supersedes a
+  re-check in progress: the new one starts in its place, and the earlier one's answer is never taken.
+- The engine elaborates that text afresh beside its own run (`Embedded.sideRun`): Lean's processor of the
+  document from the current run's snapshot cut back to its header (`Language.Lean.truncateToHeader`), so
+  the import is shared and every command is elaborated again. When its current run is already such an
+  elaboration of that text (an open, a restart or a refresh, finished, with nothing handed since), that
+  run is judged as it is. A re-check that a later one or a version of another text superseded answers an
+  error that says so (`supersededReason`), never an acceptance.
+- The engine's own run is not touched: goals, diagnostics, the gutter and the declaration statuses go on
+  coming from it while the fresh elaboration runs, and the tab shows `K⟳` until the re-check answers, never
+  `✓✓`. Once the fresh elaboration finished, its diagnostics are the engine's diagnostics while it holds
+  that text, so an error only it finds is shown; the bridge reads them before it takes the re-check's
+  answer. Edit-time marks (errors, warnings, the dash, the gutter's marks of an unsaved text) still come
+  from the engine's own run; none of them says that the saved file was checked.
+- A file loaded again from the disk (another program changed it; a hard link saved through another tab) is
+  elaborated afresh as an open is (`Engine.refresh`), when its tab has no unsaved changes: the active tab at
+  once (`Hooks.onDocReloaded`), a hidden one when it is shown again with a text its engine does not hold.
 
 Every display of the acceptance is decided by this rule and by no other computation: the tab's double tick
 (T13; `State.tabCheck?` calls its two halves, `EditorDoc.checked` and `DocVerdict.checkAccepts`), the tick
@@ -451,6 +456,21 @@ Each comes with evaluated examples each way: a ready document shows the tick, an
 one and one that is not followed (`seen`) do not. What the theorems do not reach: that the engine
 item `ready` is true of the world (that is the construction above and its tests), and the marks
 that are not ticks.
+
+Twelve more theorems are about what the rule of the tick rests on, and say less than the rule:
+
+- nine, in `proofs/IdeilProofs/Core/Document.lean`, are about a document's pure functions: a document
+  whose `Document.unsaved` is false encodes to the text that was loaded or saved, and the engine is handed
+  that text. That the tab's flag of unsaved changes is `Document.unsaved` of its document after every change
+  (an edit, Undo, Redo, a save, a restored recovery copy) is held by the tests of `LeanTests/LineEndings.lean`
+  ("final newline") and the plants `final-newline-clean` and `final-newline-same-version`;
+- three, in `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean`, are about `recheckStep` as a rule over four
+  Booleans: the re-check starts exactly for an owed re-check of a saved tab whose engine can be asked, in
+  place of one in progress when one runs, and never for a tab with unsaved changes. That `poll` passes the
+  tab's and the engine's state as its arguments, and that the engine judges a fresh elaboration of exactly
+  the text it is handed, are held by the engine units (`LeanTests/Engine.lean` `freshCheckTests`,
+  `supersededCheckTests`, `queuedSwitchTests`, `queuedRestartTests`), the verdict oracle and the terminal
+  tests (above).
 
 **The rule of the judged part.** con-leche's export leaves out `unsafe` constants, `partial` definitions
 (the helper `X._unsafe_rec` that holds a `partial def`'s body) and adds nothing for an `example`; the file's
@@ -753,8 +773,11 @@ as a line end (`Ideil/Core/Document.lean`); the engine is handed the buffer's li
   `State.dirtyAfter`, the one function every such change uses). So a tab without unsaved changes writes
   the text that was loaded or saved (each line end in the document's one sequence: a file with mixed line
   ends is written with one, as VS Code writes it), and the engine is handed that text with `\n` line
-  ends (`proofs/IdeilProofs/Core/Document.lean`: `encode_eq_of_unsaved_eq_false`,
-  `engineText_eq_of_unsaved_eq_false`). A recovery copy goes into the buffer's lines where the tab's final
+  ends. The theorems of `proofs/IdeilProofs/Core/Document.lean` (`encode_eq_of_unsaved_eq_false`,
+  `engineText_eq_of_unsaved_eq_false` and the others there) state this of the document's pure functions
+  (`Document.unsaved`, `Document.encode`); that the tab's own flag of unsaved changes is `Document.unsaved`
+  of its document after every change is held by tests (`LeanTests/LineEndings.lean`, "final newline"), not
+  by a theorem. A recovery copy goes into the buffer's lines where the tab's final
   newline allows it (`Document.decodeInto`): a line break at the end of a copy of a file without a final
   newline is an empty last line, which Undo removes. Only a copy that does not end in a line end,
   restored over a file that does, changes the final newline; that change moves the text's generation, is
@@ -802,12 +825,18 @@ make both accept the file); `tests/pty/test_hot_exit.py` `test_line_break_at_the
 and `test_line_break_in_an_empty_file`; the hidden GUI flow `hotexit-newline` (`tests/gui/app-flows.sh`); plants
 `final-newline-clean` and `final-newline-same-version` of `scripts/verdict-plants.py`. The fresh elaboration
 behind the re-check ("The rule of the tick"): `LeanTests/VerdictOracle.lean` (a stand-in whose incremental
-runs keep the result of a command that reads the file; the double tick held to a fresh elaboration of the
-text; the directed case `incremental`), `LeanTests/Engine.lean` `freshRunTests` (the embedded engine's
-statement and its refusal), `tests/pty/test_verdict_ground.py`
-`test_saved_file_verdict_rests_on_a_fresh_elaboration` and `test_fresh_check_of_a_file_that_imports_a_library`
-(the real engine and Lake), the hidden GUI flow `saved-verdict`, and the plants `recheck-incremental`,
-`verify-any-run` and `fresh-after-update`.
+runs keep the result of a command that reads the file and whose re-check elaborates the text it is handed
+afresh; the double tick held to a fresh elaboration of the text; the directed cases `incremental`, a save
+with unsaved changes and a superseded re-check), `LeanTests/Engine.lean` `freshCheckTests`,
+`supersededCheckTests`, `queuedSwitchTests` and `queuedRestartTests` (the embedded engine: the re-check and
+the audit of a fresh elaboration of the text handed, a refresh, a superseded re-check, and runs queued behind
+an import), `tests/pty/test_verdict_ground.py` `test_saved_file_verdict_rests_on_a_fresh_elaboration`,
+`test_fresh_check_of_a_file_that_imports_a_library`, `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`,
+`test_audit_judges_the_saved_files_afresh`, `test_embedded_engine_switch_after_a_restart`,
+`test_embedded_engine_switch_after_a_save` and `test_edit_feedback_during_the_recheck` (the real engine and
+Lake), the hidden GUI flow `saved-verdict`, and the plants `recheck-while-dirty`, `verify-current-run`,
+`side-run-keeps-commands`, `superseded-counts`, `processor-read-late`, `reload-incremental` and
+`audit-current-run`.
 
 ## Before trust: what no mark can rest on
 

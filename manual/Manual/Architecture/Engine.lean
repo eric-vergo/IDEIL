@@ -98,13 +98,16 @@ by a different one while it runs (Restart, a change of engine). It can also wrap
 contract, stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses it responsive:
 
 * *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document.
-  {name}`Ideil.Engine.Engine.update` replaces all of its text under an increasing version. The
+  {name}`Ideil.Engine.Engine.update` replaces all of its text under an increasing version.
+  {name}`Ideil.Engine.Engine.refresh` does the same and checks each command again (a file loaded
+  again from the disk). The
   editor keeps one supervised engine, and thus one worker, for each open tab
   ({ref "arch-engine-pool"}[A Worker per Open Document]). A tab switch makes the engine of that tab
   the active engine, and does not elaborate the file again. The embedded engine (one for each
   process) and the external server of a project are shared, and follow the document that is shown.
-* *Mutations never block on elaboration.* `openDoc` and `update` give the text and return.
-  Elaboration runs in background tasks. These two functions only read state and never wait:
+* *Mutations never block on elaboration.* `openDoc`, `update` and `refresh` give the text and
+  return. Elaboration runs in background tasks. These two functions only read state and never
+  wait:
   * {name}`Ideil.Engine.Engine.status`: busy, how far elaboration got, the last error, a label for
     the status bar, a one-shot note.
   * {name}`Ideil.Engine.Engine.diagnostics`: the latest diagnostics, which can be partial while the

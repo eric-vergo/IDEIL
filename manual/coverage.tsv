@@ -330,6 +330,8 @@ behaviour	Recovery copies that survive a power cut	recovery
 behaviour	Automatic restore at start	recovery
 behaviour	A restored recovery copy keeps the whole text of its tab	recovery
 behaviour	The double tick of a saved file rests on a fresh elaboration	marks
+behaviour	A file loaded again from the disk	changed-on-disk
+behaviour	The Comparator audit judges a fresh elaboration	comparator
 behaviour	Quit without a save prompt	quitting
 behaviour	Stderr logs	environment
 behaviour	A child's line over 16 MiB	arch-rt-proc

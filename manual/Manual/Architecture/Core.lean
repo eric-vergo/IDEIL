@@ -313,7 +313,9 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   Thus a document that has no change to save holds the text that Lean reads from its file, and a
   save of it writes the text that was loaded or saved. The check marks rely on this
   ({ref "arch-engine"}[The Engine]). The theorems of {file}`proofs/IdeilProofs/Core/Document.lean`
-  state it for the final newline and the sequence.
+  state it for the functions of the document, with the final newline and the sequence. The tests
+  of {file}`LeanTests/LineEndings.lean` test that the flag of unsaved changes of a tab is
+  {name}`Ideil.Core.Document.unsaved` of its document after each change.
 
 : Changed on disk
 

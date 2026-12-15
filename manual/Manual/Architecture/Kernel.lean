@@ -141,19 +141,24 @@ the status bar. The engine gives the re-check what it elaborated through
 Only an engine that holds the environment can do this: the embedded engine, and the worker of the
 supervised engine. The external engine gives no second check.
 
-The re-check examines only a *fresh run*: an elaboration of exactly the saved text by a new
-processor, which uses no result of an earlier run, the import of the header included. After an
-edit, the engine elaborates incrementally: it keeps the results of the commands before the first
-change. A command whose result depends on text after it (a command that reads the whole file) then
-keeps a result that the saved text does not give. The engine states with each finished run if the
-run is fresh ({name}`Ideil.Engine.EngineStatus.fresh`: after an open and a restart, not after an
-update of another text). {name}`Ideil.Engine.Engine.verify` refuses any other run: the verdict is
-an error with the reason {name}`Ideil.Engine.Embedded.notFreshReason`, never an acceptance. The
-bridge starts an owed re-check only for a tab without unsaved changes, on a fresh run
-({name}`Ideil.UI.EngineBridge.recheckStep`). On a run that is not fresh, it first restarts the
-engine (Lake is not asked again), one time for each owed re-check. Until the re-check of the fresh
-run answers, the check of the tab is `pending`. The theorems of
-{file}`proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` state this rule.
+The re-check examines only a *fresh elaboration* of exactly the saved text: one that uses no
+result of an earlier elaboration of a command. After an edit, the engine elaborates
+incrementally: it keeps the results of the commands before the first change. A command whose
+result depends on text after it (a command that reads the whole file) then keeps a result that
+the saved text does not give. Thus the bridge gives the engine the saved text
+({name}`Ideil.Engine.Engine.verify`), and the engine elaborates that text again beside its own
+run ({name}`Ideil.Engine.Embedded.sideRun`). It starts from the snapshot of its run cut back to
+the header, so the import is shared and each command is elaborated again. If the current run is
+already such an elaboration of that text, the engine examines that run. The own run of the engine
+continues to give the goals, the diagnostics and the marks of the gutter. When the fresh
+elaboration is complete, its diagnostics are the diagnostics of the engine while the engine holds
+that text. A later save, or a version of a different text, supersedes a re-check in progress: its
+verdict is then an error, with the reason {name}`Ideil.Engine.Embedded.supersededReason`, never
+an acceptance. The bridge starts an owed re-check only for a tab without unsaved changes, when the
+engine can be asked ({name}`Ideil.UI.EngineBridge.recheckStep`). Until the re-check answers, the
+check of the tab is `pending`. The theorems of {file}`proofs/IdeilProofs/UI/EngineBridge/Kernel.lean`
+state this rule of the bridge as a rule over four Boolean values. The engine units of
+{file}`LeanTests/Engine.lean` test the fresh elaboration.
 
 IDEiL names what the export leaves out next to an acceptance
 ({name}`Ideil.Kernel.Verify.Verdict.unjudged`). A file with any such item has no double tick. The

@@ -145,7 +145,11 @@ build. The suites run under a scratch home folder and do not read or write your 
 - **The program as a whole is not verified.** Most of IDEiL (the drawing, the engine's use of Lean,
   the C and Objective-C layer, everything that talks to the system) has tests and no theorem.
   [`docs/SECURITY.md`](docs/SECURITY.md) says row by row which behaviour has a test and which also
-  has a theorem.
+  has a theorem. For example, the theorems about the saved file's text and its re-check are about
+  pure functions: a document's `Document.unsaved` and `Document.encode`, and the bridge's
+  `recheckStep` as a rule over four Booleans. That a tab's flag of unsaved changes is that function
+  of its document, and that the engine elaborates the saved text afresh for the re-check, are held
+  by tests (`docs/proved/MARKS.md`, "What is proved of the ticks").
 
 IDEiL also shows marks about *your* Lean files. The manual's page *What IDEiL's Marks Mean and Do
 Not Mean* defines them:

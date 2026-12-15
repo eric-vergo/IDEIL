@@ -698,11 +698,10 @@ seconds. It also looks at once in these cases:
 These cases apply:
 
 * IDEiL reloads a tab without unsaved changes. The new text appears, the cursor stays where it
-  can, Lean checks the file again, and IDEiL drops the undo history of the old text. IDEiL also
+  can, and IDEiL drops the undo history of the old text. Lean checks the new text from the start
+  of the file, as when you open it: no mark comes from a result of the old text. IDEiL also
   reloads a tab that is not shown. Its mark then says `Δ`, changed since its last check, and Lean
-  checks the file when you show the tab. A reloaded file gets the double tick again when you save
-  it from IDEiL, or when its engine starts again ({cmd}[Lean: Restart Engine]). The re-check runs
-  after a save, and after an open or a restart of the engine.
+  checks the file from its start when you show the tab. Then the re-check runs, as after an open.
 * A tab whose file was deleted keeps its text, now as unsaved changes. IDEiL says
   `file deleted on disk (Save writes it again)` once.
 * A tab with unsaved changes keeps them. IDEiL says
@@ -750,8 +749,11 @@ IDEiL restores the text as one change. Thus {kbd}[Cmd-Z] shows the file as it is
 The restored text includes the line end at its end. If you typed a line break at the end of a file
 that has no final newline, the restored tab shows that line break as an empty last line, and
 {kbd}[Cmd-Z] removes it. A tab without unsaved changes always holds the text of its file: the
-lines, the line end at the end and the end-of-line sequence. Thus its marks are the marks of the
-file on disk.
+lines, the line end at the end and the end-of-line sequence. Thus its double tick is a verdict on
+the file on disk: the re-check checks that text again from the start of the file. The other marks
+of the tab come from the usual check of Lean, which can keep a result of an earlier text after an
+edit ({ref "changed-on-disk"}[When a File Changes on Disk] tells what happens when another program
+changes the file).
 
 * If the file changed on disk after the copy was written (another editor, `git checkout`), the tab
   keeps your unsaved text. It says that the file changed on disk. A save then asks if you want to

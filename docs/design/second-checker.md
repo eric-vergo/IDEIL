@@ -155,7 +155,9 @@ The worker protocol changed with it (`Ideil/Engine/Protocol.lean`): `Req.verify`
 statement of a fresh run.
 
 The cost of the fresh elaboration is the elaboration of the file's commands once more after each save that
-follows an edit, beside the incremental run; the import is shared (Measurements).
+follows an edit, beside the incremental run; the import is shared. Measured: the double tick about as long
+after a save as the file's commands take to elaborate, a few MB more of the worker's memory, and no delay of
+the marks of an edit made meanwhile (Measurements).
 
 Alternatives considered:
 
@@ -508,15 +510,19 @@ Where a figure below names no machine, it was not recorded.
   half of its bytes, exit 3 and a parse error; a missing file, exit 1 and "uncaught exception: no such file or
   directory" (`tests/kernel/run.sh`).
 - The staged copy and the proofs gate: above.
-- **The fresh run behind the re-check** (December 2026, an Apple M2 Ultra shared with other builds, one-minute
-  load 11.6 to 15.3; the test build, the supervised engine; one run of each; the seconds from the save to the
-  tab's final mark). A small file (`import Lean`, a `run_cmd` that needs a marker after it, a theorem): the
-  marker deleted and saved, 1.2 s to `⊗1` (before the fresh run was asked for: 0.5 s to a false `✓✓`); the
-  marker typed again and saved, 1.6 s to `✓✓` (before: 0.5 s). The same file with `import Mathlib` (Mathlib
-  `fc4f59e5`, its build on disk): 9.8 s to `⊗1` (before: 0.9 s to a false `✓✓`) and 6.4 s to `✓✓` (before:
-  1.0 s); its first open took 44.5 s to `✓✓` (before: 42.7 s), so the fresh run after a save does not repeat
-  the first open's cost. `tests/pty/test_verdict_ground.py` `test_fresh_check_of_a_file_that_imports_a_library`
-  prints the same two times for a file that imports a library of the project.
+- **The fresh elaboration beside the incremental run** (December 2026, an Apple M2 Ultra shared with other
+  builds, one-minute load 13.8 to 15.9; the test build, the supervised engine; one run of each; times from the
+  key to the tab's mark, memory the worker's resident size from `ps`, sampled every 100 ms). A file of 30
+  commands that each sleep 200 ms (about 6 s to elaborate): a save of an edit to the double tick 6.7 s (the
+  design that restarted the engine for the fresh run took 8.1 s, and showed nothing of the file meanwhile;
+  with an incremental re-check only, 0.6 s); the worker's memory 1298 MB at rest and 1303 MB at most during
+  the re-check; an error typed 0.3 s after a save showed after 0.4 s, as with no save before it (0.4 s; with
+  the restart, 8.1 s). A file that imports all of Mathlib (Mathlib `fc4f59e5`, its build on disk) and proves
+  one theorem: a save of an edit to the double tick 0.9 s (the restart: 6.4 s to 9.8 s, its import again);
+  the worker's memory 5551 MB at rest and 5555 MB at most during the re-check (the import is shared); an
+  error typed after a save showed after 0.7 s, as with no save before it. The probe is the terminal test
+  `test_edit_feedback_during_the_recheck` (it prints the same times for the 30-command file) and a scratch
+  probe with the memory samples.
 
 ## What is tested
 
@@ -539,15 +545,21 @@ Where a figure below names no machine, it was not recorded.
 - `LeanTests/VerdictOracle.lean`: the stand-in engines' re-check answers as con-leche does (an acceptance, a
   rejection, accepted 0, a short count, exit 3, exit 1 with an exception), judged by `judge`; none but the first
   gives a tick. Its stand-ins also run incrementally after an update (a command `R` keeps the result of the last
-  fresh run) and state their fresh runs; the double tick is held to a fresh elaboration of the text, in every
-  random run and in the directed case `incremental`.
-- The fresh run behind the re-check: `LeanTests/Engine.lean` `freshRunTests` (the embedded engine states a fresh
-  run after an open and a restart and not after an update, and refuses to judge a run an update made);
-  `tests/pty/test_verdict_ground.py` `test_saved_file_verdict_rests_on_a_fresh_elaboration` and
-  `test_fresh_check_of_a_file_that_imports_a_library` (the real engine and Lake: a `run_cmd` that needs a marker
-  after it, the marker deleted and saved, never the double tick and then the error, with the times printed);
-  the hidden GUI flow `saved-verdict` (`tests/gui/fresh_verdict.txt`); the plants `recheck-incremental`,
-  `verify-any-run` and `fresh-after-update` of `scripts/verdict-plants.py`; the theorems of
+  fresh run), and their re-check elaborates the text it is handed afresh; the double tick is held to a fresh
+  elaboration of the text, in every random run and in the directed cases `incremental`, a save with unsaved
+  changes and a superseded re-check.
+- The fresh elaboration behind the re-check: `LeanTests/Engine.lean` `freshCheckTests` (the re-check and the
+  audit of an edited text judge a fresh elaboration, which finds the `sorry` the incremental run hid; the
+  diagnostics are then the fresh elaboration's; a refresh), `supersededCheckTests` (a superseded re-check is
+  an error that says so) and `queuedSwitchTests`, `queuedRestartTests` (runs queued behind an import, then an
+  open of another file or a restart: six rounds each); `tests/pty/test_verdict_ground.py`
+  `test_saved_file_verdict_rests_on_a_fresh_elaboration`, `test_fresh_check_of_a_file_that_imports_a_library`,
+  `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`, `test_audit_judges_the_saved_files_afresh`,
+  `test_embedded_engine_switch_after_a_restart`, `test_embedded_engine_switch_after_a_save` and
+  `test_edit_feedback_during_the_recheck` (the real engine and Lake, with the times printed); the hidden GUI flow
+  `saved-verdict` (`tests/gui/fresh_verdict.txt`); the plants `recheck-while-dirty`, `verify-current-run`,
+  `side-run-keeps-commands`, `superseded-counts`, `processor-read-late`, `reload-incremental` and
+  `audit-current-run` of `scripts/verdict-plants.py`; the theorems of
   `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` about `recheckStep`.
 - `LeanTests/Unit.lean`, `LeanTests/CheckedWords.lean`, `LeanTests/TabCheckStates.lean`: the diff, the audit,
   the merge of the verdict into the declarations, the labels and the words of every state.
@@ -568,7 +580,8 @@ Where a figure below names no machine, it was not recorded.
   `test_file_with_only_judged_declarations_keeps_its_tick`); the pictures of the not-judged row of part 2 of `docs/proved/MATRIX.md`.
 
 The theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` are about the bridge's step of an owed re-check
-(`recheckStep`); none is about the export or the checker's run. What is trusted when it accepts is listed above.
+(`recheckStep`) as a rule over four Booleans; none is about the export, the fresh elaboration or the checker's
+run, which the tests above hold. What is trusted when it accepts is listed above.
 
 ## Known limits
 
