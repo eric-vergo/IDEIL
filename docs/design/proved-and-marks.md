@@ -783,7 +783,7 @@ checked, the rest matches").
   file, a link given another target and a renamed file are judged without anything the bridge keeps. Its
   operations include the project's `lean-toolchain` and lakefile rewritten, a link given the other of two
   checkouts, and several tab switches with no rest between them. Planted runs (the disk check switched off)
-  must be caught; forced orders of events cover the answer-against-Undo, finished-between-polls and
+  must be caught; forced orders of events cover the answer-against-an-edit, finished-between-polls and
   restarted-before-its-statuses cases; a tab's lines replaced without its generation moving must lose its
   mark (`silentText`).
 - `lake exe ideil-reach check`, the class `verdict`: on the built programs, `Guard.wrap`, `Guard.say`,

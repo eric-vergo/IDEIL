@@ -55,8 +55,12 @@ tag := "marks-kinds"
     (`check: con-leche ✓`). con-leche is a checker of the Lean toolchain, written in Lean. This
     re-check runs after each save. It also runs one time after a file opens or after its engine
     starts again, if the file has no errors. Each time, the tab must be shown and its engine must be
-    at rest. The re-check is an acceptance only when con-leche says that it accepted each
-    declaration that IDEiL wrote into the export.
+    at rest. The re-check examines only a check of the saved text from the start of the file that
+    uses no result of an earlier check. After an edit, the engine checks only the part of the file
+    that changed, and a command that reads the whole file can keep an earlier result. Thus, after a
+    save, IDEiL first checks the whole saved text again when necessary. Until that check and the
+    re-check end, the tab shows `K⟳`, not `✓✓`. The re-check is an acceptance only when con-leche
+    says that it accepted each declaration that IDEiL wrote into the export.
   * The exporter, which runs in the engine. The build of con-leche: its compiler, its runtime and
     its arithmetic library, which its own theorem does not cover. On a generated site, the
     checkers are the `con-leche` and the `con-ron` of the toolchain of the project. These are the

@@ -139,6 +139,20 @@ the status bar. The engine gives the re-check what it elaborated through
 Only an engine that holds the environment can do this: the embedded engine, and the worker of the
 supervised engine. The external engine gives no second check.
 
+The re-check examines only a *fresh run*: an elaboration of exactly the saved text by a new
+processor, which uses no result of an earlier run, the import of the header included. After an
+edit, the engine elaborates incrementally: it keeps the results of the commands before the first
+change. A command whose result depends on text after it (a command that reads the whole file) then
+keeps a result that the saved text does not give. The engine states with each finished run if the
+run is fresh ({name}`Ideil.Engine.EngineStatus.fresh`: after an open and a restart, not after an
+update of another text). {name}`Ideil.Engine.Engine.verify` refuses any other run: the verdict is an error with the
+reason {name}`Ideil.Engine.Embedded.notFreshReason`, never an acceptance. The bridge starts an owed
+re-check only for a tab without unsaved changes, on a fresh run
+({name}`Ideil.UI.EngineBridge.recheckStep`). On a run that is not fresh, it first restarts the
+engine (Lake is not asked again), one time for each owed re-check. Until the re-check of the fresh
+run answers, the check of the tab is `pending`. The theorems of
+{file}`proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` state this rule.
+
 IDEiL names what the export leaves out next to an acceptance
 ({name}`Ideil.Kernel.Verify.Verdict.unjudged`). A file with any such item has no double tick. The
 engine lists the items from the same document version ({name}`Ideil.Engine.Embedded.scopeOf`):

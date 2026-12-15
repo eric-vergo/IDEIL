@@ -381,6 +381,29 @@ tab, `Ideil/UI/State/Doc.lean`):
    value, and reads `pending` or `running` while a re-check is asked for or runs, so no re-check of this
    text is pending or in flight behind an acceptance.
 
+**The re-check judges a fresh elaboration of the saved text.** An engine handed a changed text elaborates
+it incrementally: it takes the results of the commands before the first change from its run before. A
+command whose result depends on text after it (one that reads the whole file, as a `run_cmd` that reads the
+file map can) then keeps a result that the saved text does not give, and an incremental run's "no errors"
+is no statement about the saved text alone. So the acceptance in item 4 is of a **fresh run**: an
+elaboration of exactly the saved text by a new processor that took nothing from an earlier run, the import
+of the header included.
+
+- The engine states it with the run it finished (`EngineStatus.fresh`: after an open and a restart, never
+  after an update of another text; the supervised worker's statement travels with its `finished`, in the
+  same push, and a restarted worker's replay of the version hands the same text again), and its
+  re-check refuses any other run (`Engine.verify`: an error that says why, `notFreshReason`, never an
+  acceptance).
+- The bridge starts an owed re-check only for a tab without unsaved changes and only on a run its engine
+  states fresh (`recheckStep`; `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean`: it starts exactly then,
+  asks for one fresh run otherwise, and never asks twice). On a run that is not fresh it first restarts the
+  engine (Lake is not asked again), and the re-check item is `pending` meanwhile: the tab shows `K⟳`, never
+  `✓✓`. A re-check owed while the tab has unsaved changes waits for the save, or for an Undo back to the
+  saved text.
+- The fresh run's diagnostics replace those of the incremental run: when it finds an error the incremental
+  run did not, the tab shows it. Edit-time marks (errors, warnings, the dash, the gutter's marks of an
+  unsaved text) still come from incremental runs; none of them says that the saved file was checked.
+
 Every display of the acceptance is decided by this rule and by no other computation: the tab's double tick
 (T13; `State.tabCheck?` calls its two halves, `EditorDoc.checked` and `DocVerdict.checkAccepts`), the tick
 beside a declaration and the words of a press on it, the status bar's `check: … ✓` label, and the hovers
@@ -777,7 +800,14 @@ final newline: a new generation, unsaved changes after Undo); `tests/pty/test_ve
 the restore and Undo the tab shows the error Lake gives for the bytes on disk, never `✓✓`; Redo and a save
 make both accept the file); `tests/pty/test_hot_exit.py` `test_line_break_at_the_end_of_a_file_without_a_final_newline`
 and `test_line_break_in_an_empty_file`; the hidden GUI flow `hotexit-newline` (`tests/gui/app-flows.sh`); plants
-`final-newline-clean` and `final-newline-same-version` of `scripts/verdict-plants.py`.
+`final-newline-clean` and `final-newline-same-version` of `scripts/verdict-plants.py`. The fresh elaboration
+behind the re-check ("The rule of the tick"): `LeanTests/VerdictOracle.lean` (a stand-in whose incremental
+runs keep the result of a command that reads the file; the double tick held to a fresh elaboration of the
+text; the directed case `incremental`), `LeanTests/Engine.lean` `freshRunTests` (the embedded engine's
+statement and its refusal), `tests/pty/test_verdict_ground.py`
+`test_saved_file_verdict_rests_on_a_fresh_elaboration` and `test_fresh_check_of_a_file_that_imports_a_library`
+(the real engine and Lake), the hidden GUI flow `saved-verdict`, and the plants `recheck-incremental`,
+`verify-any-run` and `fresh-after-update`.
 
 ## Before trust: what no mark can rest on
 

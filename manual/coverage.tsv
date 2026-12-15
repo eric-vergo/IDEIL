@@ -329,6 +329,7 @@ behaviour	Crash-recovery copies without a settings folder	recovery
 behaviour	Recovery copies that survive a power cut	recovery
 behaviour	Automatic restore at start	recovery
 behaviour	A restored recovery copy keeps the whole text of its tab	recovery
+behaviour	The double tick of a saved file rests on a fresh elaboration	marks
 behaviour	Quit without a save prompt	quitting
 behaviour	Stderr logs	environment
 behaviour	A child's line over 16 MiB	arch-rt-proc

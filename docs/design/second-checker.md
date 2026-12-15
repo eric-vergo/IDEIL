@@ -99,6 +99,64 @@ process boundary (`Engine.verify`). The external engine offers no re-check (`che
 own toolchain, `check: n/a (Lean v4.34.1)` for a project on that toolchain;
 `Ideil/Engine/External/Limits.lean`).
 
+### Which run the re-check judges: a fresh elaboration of the saved text
+
+The re-check is what the double tick says of the saved file, so it must judge an elaboration of exactly the
+saved text. An engine handed a changed text elaborates it incrementally (Lean's language processor): the
+results of the commands before the first change are taken from the run before. That is sound for a command
+whose result depends only on the text before it, and not for one that reads further: a `run_cmd` that reads
+the file map (`getFileMap`), a macro or elaborator that looks at the source, a tactic that does. Such a
+command keeps the result it had for the text before the edit. Found with a file whose `run_cmd` fails unless
+a marker follows it: the marker deleted and the file saved, the incremental run kept "no error", the re-check
+accepted the environment of that run, and the tab showed the double tick while `lean` rejected the saved file
+(an engine restart showed the error). The same route opened after a recovery copy was restored and undone,
+with a command that needs a final newline.
+
+The design:
+
+- **The engine states a fresh run.** `EngineStatus.fresh` is true when the run of the version it finished
+  began with a new processor and was handed no other text since: after `openDoc` and `restart`, never
+  after an `update` of another text (`Embedded.create` keeps the generation of the run a new processor
+  started; an update that hands the same text again, as a restarted worker's replay of the version does,
+  takes its results from a run of that very text and keeps it). The supervised
+  engine keeps the worker's statement with its `finished`, from the same push, so the two never come from
+  different pushes.
+- **The engine judges only a fresh run.** `Engine.verify` on any other run returns an error verdict with the
+  reason `notFreshReason`, without running con-leche: never an acceptance, whatever the bridge asks.
+- **The bridge asks for one.** `recheckStep` decides an owed re-check: it waits while the tab has unsaved
+  changes (it is the re-check of the saved file) and while the engine is not quiet; on a run the engine states
+  fresh it starts the re-check; on another it schedules a restart of the engine that keeps the re-check owed,
+  asks Lake nothing again, and sets the check item to `pending`; after that one restart, a run that is still
+  not fresh gets `check: n/a (no fresh elaboration of the saved text)` rather than another restart. The
+  theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` state the three cases.
+- **What the user sees.** After a save of a text the engine elaborated incrementally, the gutter's marks are
+  forgotten and the engine elaborates the whole file again (the restart's usual display), then the re-check
+  runs; the tab shows `K⟳` until it answers. A file opened and not edited, or restarted, is re-checked at
+  once (its run is fresh). The fresh run's diagnostics replace the incremental run's, so an error that only the
+  fresh run finds is shown. Edit-time marks still come from incremental runs.
+
+The cost is one elaboration of the whole file, the import of its header included, per save that follows an
+edit (Measurements): on the measuring machine, from the save to the tab's final mark, about 1 s more for a
+small file and about 5 to 9 s more for a file that imports all of Mathlib. The supervised engine's restart is
+a new worker process.
+
+Alternatives considered:
+
+- **A fresh processor inside the running worker** (a new request of the worker protocol) instead of a new
+  worker: it spares the process start, and the import is the same work. Rejected for now: the restart exists
+  on every engine, needs no new request, and the measured cost is dominated by the import and the
+  elaboration; it is the first refinement if the process start shows.
+- **Re-elaborating only the commands that read the file**: which commands depend on later text is not
+  decidable from outside (any elaborator, macro, tactic or plugin can read the source). Rejected.
+- **Keeping the header's snapshot and re-elaborating every command**: Lean's processor reuses by position; to
+  force a re-elaboration it must be handed a text that differs after the header, which is not the saved text.
+  Rejected.
+- **A separate `ideil-engine --check FILE` on the saved bytes**: it reads exactly the bytes on disk, but needs
+  the project's options from Lake for each save, and its findings would differ from the diagnostics of the
+  tab's own engine, so the tab would show two engines' results. Rejected for the tab's own engine run fresh.
+- **Showing the double tick only after Restart Engine by hand**: correct, but every save would end at the
+  dash. Rejected.
+
 ### The re-check
 
 `Ideil.Kernel.Verify.check` takes the environment after the last command and:
@@ -411,6 +469,15 @@ Where a figure below names no machine, it was not recorded.
   half of its bytes, exit 3 and a parse error; a missing file, exit 1 and "uncaught exception: no such file or
   directory" (`tests/kernel/run.sh`).
 - The staged copy and the proofs gate: above.
+- **The fresh run behind the re-check** (December 2026, an Apple M2 Ultra shared with other builds, one-minute
+  load 11.6 to 15.3; the test build, the supervised engine; one run of each; the seconds from the save to the
+  tab's final mark). A small file (`import Lean`, a `run_cmd` that needs a marker after it, a theorem): the
+  marker deleted and saved, 1.2 s to `⊗1` (before the fresh run was asked for: 0.5 s to a false `✓✓`); the
+  marker typed again and saved, 1.6 s to `✓✓` (before: 0.5 s). The same file with `import Mathlib` (Mathlib
+  `fc4f59e5`, its build on disk): 9.8 s to `⊗1` (before: 0.9 s to a false `✓✓`) and 6.4 s to `✓✓` (before:
+  1.0 s); its first open took 44.5 s to `✓✓` (before: 42.7 s), so the fresh run after a save does not repeat
+  the first open's cost. `tests/pty/test_verdict_ground.py` `test_fresh_check_of_a_file_that_imports_a_library`
+  prints the same two times for a file that imports a library of the project.
 
 ## What is tested
 
@@ -432,7 +499,17 @@ Where a figure below names no machine, it was not recorded.
   an import is rejected by the re-check (`K✗`), with no tick anywhere.
 - `LeanTests/VerdictOracle.lean`: the stand-in engines' re-check answers as con-leche does (an acceptance, a
   rejection, accepted 0, a short count, exit 3, exit 1 with an exception), judged by `judge`; none but the first
-  gives a tick.
+  gives a tick. Its stand-ins also run incrementally after an update (a command `R` keeps the result of the last
+  fresh run) and state their fresh runs; the double tick is held to a fresh elaboration of the text, in every
+  random run and in the directed case `incremental`.
+- The fresh run behind the re-check: `LeanTests/Engine.lean` `freshRunTests` (the embedded engine states a fresh
+  run after an open and a restart and not after an update, and refuses to judge a run an update made);
+  `tests/pty/test_verdict_ground.py` `test_saved_file_verdict_rests_on_a_fresh_elaboration` and
+  `test_fresh_check_of_a_file_that_imports_a_library` (the real engine and Lake: a `run_cmd` that needs a marker
+  after it, the marker deleted and saved, never the double tick and then the error, with the times printed);
+  the hidden GUI flow `saved-verdict` (`tests/gui/fresh_verdict.txt`); the plants `recheck-incremental`,
+  `verify-any-run` and `fresh-after-update` of `scripts/verdict-plants.py`; the theorems of
+  `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` about `recheckStep`.
 - `LeanTests/Unit.lean`, `LeanTests/CheckedWords.lean`, `LeanTests/TabCheckStates.lean`: the diff, the audit,
   the merge of the verdict into the declarations, the labels and the words of every state.
 - `scripts/verdict-plants.py`: the plants `accept-without-count`, `short-count`, `no-answer-rejects` and
@@ -451,7 +528,8 @@ Where a figure below names no machine, it was not recorded.
   `test_example_takes_the_tick_from_the_tab`, `test_partial_definition_gets_no_tick`,
   `test_file_with_only_judged_declarations_keeps_its_tick`); the pictures of the not-judged row of part 2 of `docs/proved/MATRIX.md`.
 
-No theorem of `proofs/` is about the re-check's code. What is trusted when it accepts is listed above.
+The theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` are about the bridge's step of an owed re-check
+(`recheckStep`); none is about the export or the checker's run. What is trusted when it accepts is listed above.
 
 ## Known limits
 
