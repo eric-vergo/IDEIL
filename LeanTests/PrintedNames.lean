@@ -22,6 +22,10 @@ pictures and sends nothing to the terminal; the line breaks and tabs of the outp
    cannot be read, both with escape sequences in their names, are named on standard error with
    the pictures and without the bytes.
 
+3. **An internal error's line on standard error** (`internalError`, `reportFault`): an error whose
+   text names a file with escape sequences in its name is printed with the pictures and without
+   the bytes, and the status line names it too.
+
 The messages that `ideil-engine` prints on its command line are checked by `tests/engine/run.sh`
 (lane `misc`).
 -/
@@ -90,5 +94,17 @@ def recoveryMessages (check : Check) : IO Unit := withTempDir fun tmp => do
       err.quote
   finally
     Ideil.Project.Recovery.dirOverride.set saved
+
+/-- Item 3 of the module docstring. -/
+def internalError (check : Check) : IO Unit := do
+  let st := Ideil.UI.State.ofDoc { buf := Ideil.Core.Buffer.ofString "x" } 80 24
+  let sh : Ideil.UI.Shell := { st }
+  let e := IO.userError s!"cannot read /w/proj{esc}[2J{esc}]0;t\x07/A.lean"
+  let (err, sh') ← IO.FS.withIsolatedStreams (Ideil.UI.reportFault sh "a test" e)
+  check "printed names: an internal error's line names a file with its escape sequences as \
+      pictures, with no control byte, and the status line says it"
+    (!hasControl err && (err.splitOn "proj␛[2J␛]0;t␇/A.lean").length > 1 &&
+      sh'.st.message.startsWith "Internal error (a test)")
+    err.quote
 
 end LeanTests.PrintedNames

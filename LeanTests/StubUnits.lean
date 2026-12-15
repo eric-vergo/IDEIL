@@ -524,6 +524,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.TerminalUntrustedText.notice ck  -- a folder name in the terminal shows its markers
   LeanTests.PrintedNames.blueprintStatus ck  -- names in --blueprint-status as pictures
   LeanTests.PrintedNames.recoveryMessages ck  -- names in the recovery messages as pictures
+  LeanTests.PrintedNames.internalError ck  -- an internal error's file name as pictures
   LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 
