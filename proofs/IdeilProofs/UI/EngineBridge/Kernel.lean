@@ -46,7 +46,8 @@ theorem recheckStep_check_iff (owed quiet running saved fresh refreshing refresh
     recheckStep owed quiet running saved fresh refreshing refreshed = .check ↔
       owed = true ∧ quiet = true ∧ running = false ∧ refreshing = false ∧ saved = true ∧
         fresh = true := by
-  sorry
+  cases owed <;> cases quiet <;> cases running <;> cases saved <;> cases fresh <;>
+    cases refreshing <;> cases refreshed <;> decide
 
 /-- A fresh run is asked for (`RecheckStep.refresh`) exactly when the re-check would start but for
 a run that is not fresh, and no fresh run was made for it yet. -/
@@ -54,13 +55,15 @@ theorem recheckStep_refresh_iff (owed quiet running saved fresh refreshing refre
     recheckStep owed quiet running saved fresh refreshing refreshed = .refresh ↔
       owed = true ∧ quiet = true ∧ running = false ∧ refreshing = false ∧ saved = true ∧
         fresh = false ∧ refreshed = false := by
-  sorry
+  cases owed <;> cases quiet <;> cases running <;> cases saved <;> cases fresh <;>
+    cases refreshing <;> cases refreshed <;> decide
 
 /-- Once a fresh run was made for the owed re-check (`refreshed`), the step never asks for another:
 an engine that does not state a fresh run is not restarted again and again. -/
 theorem recheckStep_refreshed (owed quiet running saved fresh refreshing : Bool) :
     recheckStep owed quiet running saved fresh refreshing true ≠ .refresh := by
-  sorry
+  cases owed <;> cases quiet <;> cases running <;> cases saved <;> cases fresh <;>
+    cases refreshing <;> decide
 
 /-- The hypotheses of `recheckStep_check_iff` can be met: an owed re-check of a saved tab on a quiet
 engine that states a fresh run starts. -/
