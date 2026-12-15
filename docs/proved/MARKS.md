@@ -407,7 +407,8 @@ of exactly the saved text that takes nothing from an earlier run of a command.
   from the engine's own run; none of them says that the saved file was checked.
 - A file loaded again from the disk (another program changed it; a hard link saved through another tab) is
   elaborated afresh as an open is (`Engine.refresh`), when its tab has no unsaved changes: the active tab at
-  once (`Hooks.onDocReloaded`), a hidden one when it is shown again with a text its engine does not hold.
+  once (`Hooks.onDocReloaded`), a hidden one when its kept engine is handed the new text (`sendHidden`) or
+  when it is shown again with a text its engine does not hold.
 
 Every display of the acceptance is decided by this rule and by no other computation: the tab's double tick
 (T13; `State.tabCheck?` calls its two halves, `EditorDoc.checked` and `DocVerdict.checkAccepts`), the tick
@@ -832,6 +833,7 @@ with unsaved changes and a superseded re-check), `LeanTests/Engine.lean` `freshC
 the audit of a fresh elaboration of the text handed, a refresh, a superseded re-check, and runs queued behind
 an import), `tests/pty/test_verdict_ground.py` `test_saved_file_verdict_rests_on_a_fresh_elaboration`,
 `test_fresh_check_of_a_file_that_imports_a_library`, `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`,
+`test_file_reloaded_through_a_hard_link_while_hidden`,
 `test_audit_judges_the_saved_files_afresh`, `test_embedded_engine_switch_after_a_restart`,
 `test_embedded_engine_switch_after_a_save` and `test_edit_feedback_during_the_recheck` (the real engine and
 Lake), the hidden GUI flow `saved-verdict`, and the plants `recheck-while-dirty`, `verify-current-run`,

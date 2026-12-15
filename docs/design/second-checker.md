@@ -139,9 +139,10 @@ engine; the supervised engine's worker runs the embedded engine).
   another text supersedes it too (its answer would be dropped: the bridge takes an answer only at the epoch
   it was asked at). The bridge also takes an answer only from the re-check in flight (`Shared.checkOwner`).
 - **A file reloaded from the disk is elaborated afresh** (`Engine.refresh`): the active tab's reload
-  (`Hooks.onDocReloaded`) and a hidden tab's, when it is shown again with a text its engine does not hold
-  (`switchOp` with `clean`), go out as a refresh (a run of the processor from the snapshot cut back to its
-  header), and the check after an open runs again on that run. So no mark of a reloaded clean tab comes from
+  (`Hooks.onDocReloaded`), a hidden tab's new text sent to its kept engine (`sendHidden`), and a hidden tab
+  shown again with a text its engine does not hold (`switchOp` with `clean`) go out as a refresh (a run of
+  the processor from the snapshot cut back to its header), and the check after an open runs again on that
+  run. So no mark of a reloaded clean tab comes from
   an incremental run that took results from the text before.
 - **The Comparator audit reads a fresh elaboration of the saved text too** (`Engine.auditDecls (some text)`),
   and refuses a file with unsaved changes (`auditUnsavedText`).
@@ -554,7 +555,8 @@ Where a figure below names no machine, it was not recorded.
   an error that says so) and `queuedSwitchTests`, `queuedRestartTests` (runs queued behind an import, then an
   open of another file or a restart: six rounds each); `tests/pty/test_verdict_ground.py`
   `test_saved_file_verdict_rests_on_a_fresh_elaboration`, `test_fresh_check_of_a_file_that_imports_a_library`,
-  `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`, `test_audit_judges_the_saved_files_afresh`,
+  `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`, `test_file_reloaded_through_a_hard_link_while_hidden`,
+  `test_audit_judges_the_saved_files_afresh`,
   `test_embedded_engine_switch_after_a_restart`, `test_embedded_engine_switch_after_a_save` and
   `test_edit_feedback_during_the_recheck` (the real engine and Lake, with the times printed); the hidden GUI flow
   `saved-verdict` (`tests/gui/fresh_verdict.txt`); the plants `recheck-while-dirty`, `verify-current-run`,

@@ -300,9 +300,10 @@ def openEngineDocs (br : Bridge) (s : State) : IO (Array String × Array String)
 /-- The kept engines of the open tabs, other than the focused tab (`focus`, its key), whose text
 generation is not that of their engine. For example, a tab was loaded again from the disk when it
 was hidden (after a git checkout in a terminal). Or an edit was not sent before the tab was left.
-Each such engine gets the text of the tab as an `update`, in one op. The version is the version
-after that of the view state of its tab. The view state forgets its verdict of the re-check and its
-declaration statuses.
+Each such engine gets the text of the tab as an `update`, in one op: as `Engine.refresh` when the tab
+has no unsaved changes, because that text came from the disk, and its check after an open runs again
+when the tab is shown. The version is the version after that of the view state of its tab. The view
+state forgets its verdict of the re-check and its declaration statuses.
 
 A generation is a version in time, not a content. Thus a reload whose text is the text that the
 engine holds is also given to the engine. When the tab is followed again, what it shows rests on a
@@ -311,7 +312,7 @@ before. The op does not change the op epoch (`runOp` with `onActive := false`), 
 the active document changed. The `EditorDoc.editGen` of a tab is compared first, so an unchanged tab
 costs nothing. -/
 def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
-  let mut sends : Array (String × Engine.Engine × Nat × String × Nat) := #[]
+  let mut sends : Array (String × Engine.Engine × Nat × String × Nat × Bool) := #[]
   for d in s.allDocs do
     if !needsEngine d then continue
     let k := (← docKey br d.doc.path).toString
@@ -323,15 +324,18 @@ def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
     let text := textOf d.buf d.doc.finalNewline
     let some sn := m.state.snap | continue
     let v := sn.version + 1
-    sends := sends.push (k, m.engine, v, text, d.editGen)
+    -- a clean tab's new text is its file's (a reload): elaborated afresh, checked as after an open
+    let fresh := !d.doc.dirty
+    sends := sends.push (k, m.engine, v, text, d.editGen, fresh)
     br.sh.pool.modify (·.modifyState k fun st =>
       { st with snap := some { sn with version := v, lastVerdict? := none, lastCheckLabel := none,
-                                       lastCheckRun := none, lastDecl? := none } })
+                                       lastCheckRun := none, lastDecl? := none,
+                                       openCheckDone := sn.openCheckDone && !fresh } })
   if sends.isEmpty then return
   -- not an op on the active document: its epoch, and with it its re-check verdict, stays
   runOp br (onActive := false) fun _ => do
-    for (k, e, v, text, gen) in sends do
-      e.update v text
+    for (k, e, v, text, gen, fresh) in sends do
+      if fresh then e.refresh v text else e.update v text
       br.sh.pool.modify (·.modifyState k fun st => { st with text, gen := some gen })
 
 /-- The pool against the open tabs, at most every `upkeepMs`:

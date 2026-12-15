@@ -335,11 +335,13 @@ PLANTS = {
                                 (EMBEDDED, "      let snap ← proc.run dm.mkInputContext cut\n",
                                  "      let snap ← (← st.processor.get).run dm.mkInputContext cut\n")]),
     "reload-incremental": ("a file loaded again from the disk while its tab was hidden goes to its "
-                           "engine as an incremental update when the tab is shown again: its marks "
-                           "come from a run that took results from the text before", [
+                           "engine as an incremental update (while hidden, or when the tab is shown "
+                           "again): its marks come from a run that took results from the text before", [
                                (OPS,
                                 "          if clean then m.engine.refresh version text else m.engine.update version text\n",
-                                "          m.engine.update version text\n")]),
+                                "          m.engine.update version text\n"),
+                               (POLL, "      if fresh then e.refresh v text else e.update v text\n",
+                                "      e.update v text\n")]),
     "audit-current-run": ("the Comparator audit reads the engine's current run, which may have taken "
                           "results from an earlier text", [
                               (EMBEDDED, "        let some (d, _) ← freshDoc text.crlfToLf none | return none\n        auditOf st d\n",
@@ -357,7 +359,7 @@ FRESH_UNIT = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine-te
 # the terminal test of a file reloaded through a hard link, with the real engine and Lake
 RELOAD_PTY = ["bash", "-c", "source scripts/env.sh && lake build ideil ideil-engine >/dev/null && "
               "python3 -m unittest discover -s tests/pty -p test_verdict_ground.py -k "
-              "test_file_reloaded_through_a_hard_link_is_elaborated_afresh 2>&1"]
+              "test_file_reloaded_through_a_hard_link 2>&1"]
 LANES = {
     "reload-incremental": RELOAD_PTY,
     "verify-current-run": FRESH_UNIT,

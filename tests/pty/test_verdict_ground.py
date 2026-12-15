@@ -1402,9 +1402,19 @@ class VerdictGroundTest(unittest.TestCase):
     def test_file_reloaded_through_a_hard_link_is_elaborated_afresh(self):
         """`A.lean` and `B.lean` are hard links to one file with the marker; A shows the double
         tick. B is shown, the marker deleted and saved: A's file changed on disk while its tab was
-        hidden. Shown again, A is loaded again and elaborated afresh (`Engine.refresh`): it shows
-        the error Lake gives, never the dash or the double tick of an incremental run that kept the
-        command's earlier result."""
+        hidden. Shown again at once, A is loaded again and elaborated afresh (`Engine.refresh`): it
+        shows the error Lake gives, never the dash or the double tick of an incremental run that
+        kept the command's earlier result."""
+        self.hard_link_reload(0)
+
+    def test_file_reloaded_through_a_hard_link_while_hidden(self):
+        """`test_file_reloaded_through_a_hard_link_is_elaborated_afresh`, with A shown again only
+        after the look at the disk (every two seconds) reloaded its hidden tab, whose kept engine
+        then got the new text (`sendHidden`): elaborated afresh there too."""
+        self.hard_link_reload(5)
+
+    def hard_link_reload(self, wait):
+        """The hard-link case: A shown again `wait` seconds after B's save shows its error."""
         a = self.marker_project()
         b = os.path.join(self.proj, "B.lean")
         os.link(a, b)
@@ -1418,6 +1428,7 @@ class VerdictGroundTest(unittest.TestCase):
         app.wait_for(r"Saved")
         app.wait_until(lambda x: (marks(x, ["B.lean"])[0] or "").startswith("⊗"),
                        "the saved B to show its error", timeout=120)
+        time.sleep(wait)
         app.send_keys(NEXT_TAB)
         seen = self.watch_marks(app, ["A.lean"], 25)
         self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
