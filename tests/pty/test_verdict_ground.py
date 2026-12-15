@@ -1477,6 +1477,49 @@ class VerdictGroundTest(unittest.TestCase):
                            text=True)
         self.assertIn("sorry", r.stdout + r.stderr)
 
+    def test_checked_declaration_belongs_to_the_saved_run(self):
+        """An earlier command can declare the same name with another type after a later edit.
+        The duplicate has an error, while the independent theorem is still checked."""
+        text = ("import Lean\nopen Lean Elab Command\nrun_cmd do\n"
+                "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n"
+                "    let n := mkIdent `foo\n"
+                "    elabCommand (← `(theorem $n : True := trivial))\n"
+                "theorem foo : 1 = 1 := rfl\ntheorem bar : True := trivial\n-- MARKER\n")
+        paths, accepted = self.eol_project([("Proof", text.encode())])
+        self.assertEqual(accepted, [True])
+        app = self.start(paths + [self.other])
+        app.wait_for(r"Proof\.lean ✓✓", timeout=180)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        time.sleep(0.5)
+        app.send_keys("<C-s>")
+        app.wait_for(r"Proof\.lean ⊗1", timeout=180)
+        app.wait_for(r"✓✓\s*8\s+theorem bar", timeout=60)
+        self.assertNotRegex(app.text(), r"✓✓\s*7\s*E?theorem foo")
+        app.wait_for(r"✗\s*7\s*Etheorem foo", timeout=20)
+        self.assertNotEqual(self.build("Proof"), 0)
+
+    def test_repeat_audit_after_final_newline_change(self):
+        """A new audit must see a removed final newline even with all buffer lines unchanged."""
+        sol = ("import Lean\nopen Lean Elab Tactic\ntheorem foo : 1 = 1 := by\n  run_tac do\n"
+               "    if (← getFileMap).source.endsWith \"\\n\" then\n"
+               "      evalTactic (← `(tactic| rfl))\n    else\n"
+               "      evalTactic (← `(tactic| sorry))\n-- end\n")
+        paths, accepted = self.eol_project([("Solution", sol.encode()),
+                                            ("Challenge", b"theorem foo : 1 = 1 := sorry\n")])
+        self.assertTrue(all(accepted))
+        app = self.start(paths, cols=200)
+        app.wait_for(r"Solution\.lean ✓✓", timeout=180)
+        app.send_keys("<F1>Comparator: Audit<Enter>")
+        app.wait_for("Printed statements match", timeout=180)
+        app.send_keys("<F1>Close Tab<Enter>")
+        app.wait_until(lambda x: "⇄" not in x.row(0), "diff closed", timeout=20)
+        with open(paths[0], "w") as f:
+            f.write(sol[:-1])
+        app.wait_for("Reloaded from disk", timeout=20)
+        app.send_keys("<F1>Comparator: Audit<Enter>")
+        app.wait_for(r"Challenge\.lean ⇄ Solution\.lean", timeout=180)
+        self.assertIn("Solution differs: 1 sorry", app.text())
+
     def embedded_race(self, trigger):
         """`A` (the marker) and `B` (none) in one project, the embedded engine. An edit of `A` is
         sent while its engine imports again (`trigger`: a restart, or the fresh elaboration of a
