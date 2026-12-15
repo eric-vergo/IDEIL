@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """Style gate for IDEiL's Lean files: the text rules of docs/STYLE.md (called by style-check.sh).
 
     bash scripts/style-check.sh                       report: counts per rule and group; fails
@@ -83,8 +83,7 @@ RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[
 SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
 # A print to the standard output or error: `println`, `eprintln`, `print`, `eprint` (with `IO.` or
 # bare, as after `open IO`) and a handle's `putStr`, `putStrLn` and `write`.
-RAW_PRINT = re.compile(r"(?<![\w'])(?:(?:IO\.)?e?println|(?:IO\.)?e?print|\.putStrLn|\.putStr|\.write)"
-                       r"(?![\w'!?])")
+RAW_PRINT = re.compile(r"(?:(?<![\w'])(?:IO\.)?e?print(?:ln)?|\.(?:putStr(?:Ln)?|write))(?![\w'!?])")
 # The engine program, whose lines go to the user's terminal: a print there goes through
 # `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, which goes through
 # `jsonEscapeHigh` (JSON escapes for every control). A line whose code names either is allowed (a
@@ -1055,10 +1054,12 @@ def selftest():
     gaps = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n" \
         "def a (s : String) : IO Unit := IO.println s  -- printed as jsonEscapeHigh would\n" \
         "open IO in\ndef b (s : String) : IO Unit := println s\n" \
-        "def c (s : String) : IO Unit := do\n  (← IO.getStdout).write s.toUTF8\n"
+        "def c (s : String) : IO Unit := do\n  (← IO.getStdout).write s.toUTF8\n" \
+        "def d (s : String) : IO Unit := do\n  let h ← IO.getStdout\n  h.write s.toUTF8\n" \
+        "def e (s : String) : IO Unit := do\n  let h ← IO.getStderr\n  h.putStrLn s\n"
     got = len([v for v in check_text("EngineMain.lean", gaps) if v.rule == "raw-print"])
-    expect(got == 3, f"raw-print: {got} of a comment naming the escape, a bare println after "
-                     f"`open IO` and a handle's write caught, expected 3")
+    expect(got == 5, f"raw-print: {got} of a comment naming the escape, a bare println after "
+                     f"`open IO` and three handle calls caught, expected 5")
     named = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.FS.removeDirAll`. -/\ndef x := 1\n"
     got = {v.rule for v in check_text("Named.lean", named)}
     expect(not got, f"removal named in a docstring: rules {sorted(got)}")
