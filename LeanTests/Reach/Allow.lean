@@ -135,6 +135,8 @@ def classes : Array Class := #[
         "the `#eval` display: one term in the state after a command of the document"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.interpDiags, .inner,
         "the `#eval` display's messages for a finished run"⟩,
+      ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.docDiagnostics, .inner,
+        "the messages of a finished run of the document, with the `#eval` display"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.evalScratch, .inner,
         "the Scratchpad's commands after the document's last command; a field of the engine"⟩,
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.runExactAt, .inner,
@@ -190,6 +192,12 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditDecls, .inner,
         "the axioms and types of a finished file's declarations, pretty-printed (reads a snapshot \
         of the built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditOf, .inner,
+        "the axioms and types of a finished run's declarations, pretty-printed (reads a snapshot \
+        of the built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditOfEnv, .inner,
+        "the axioms and types of an environment's own declarations, pretty-printed (an \
+        environment of a run of the built-in engine)"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.signatureOf, .inner,
         "a declaration's signature, pretty-printed in the imported environment of the extraction"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.hoversOf, .inner,
@@ -215,6 +223,12 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.startRun, .inner,
         "the messages of the document an engine was given, pretty-printed (reads a snapshot of \
         the built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.docDiagnostics, .inner,
+        "the messages of a finished run of the document, pretty-printed (reads a snapshot of the \
+        built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.judgeDoc, .inner,
+        "what the re-check of a finished run judges and leaves out (reads a snapshot of the \
+        built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.convertMessages, .inner,
         "Lean's messages as IDEiL's diagnostics, pretty-printed (reads a snapshot of the built-in \
         engine)"⟩,
