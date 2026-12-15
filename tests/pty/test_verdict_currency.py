@@ -825,8 +825,9 @@ class VerdictCurrencyTest(unittest.TestCase):
         elaboration of it, and is held; Undo brings the forgery back and it is saved again, with the
         held answer about the accepted text let go `order` it: "before" (a second before the Undo),
         "with" (as the text after the Undo is handed to the engine) or "after" (a second after the
-        forgery's save, whose own re-check started in place of the held one). Then the forgery's own
-        re-check is let go, and the tab shows its rejection. Every mark the tab showed."""
+        forgery's save, whose own re-check started in place of the re-check kept waiting). Then the
+        forgery's own re-check is let go, and the tab shows its rejection. Every mark the tab
+        showed."""
         self.write("lean-toolchain", TOOLCHAIN)
         k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\ntheorem kept : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
@@ -869,8 +870,8 @@ class VerdictCurrencyTest(unittest.TestCase):
             marks += watch_marks(app, "K.lean", 4)
             self.assertIn("theorem false_holds", app.text(), "the Undo did not bring the forgery back")
             # the forgery's own re-check, of a fresh elaboration of the saved forgery: it starts at its
-            # save, in place of the one held (`RecheckStep.supersede`), so it may have been let go with
-            # that one; else it holds its own answer
+            # save, in place of the one kept waiting (`RecheckStep.supersede`), so it may have been let
+            # go with that one; else it holds its own answer
             end = time.time() + 120
             while tab_mark(app, "K.lean") != "K✗":
                 if os.path.exists(os.path.join(ctl, "waiting")):
