@@ -15,8 +15,10 @@ through a pseudo-terminal (harness_py.py); Lean has no pty test stack here.
 """
 
 import os
+from pathlib import Path
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -278,6 +280,63 @@ class HotExitTest(unittest.TestCase):
         time.sleep(2)
         kids = [c for _, c in b.descendants() if c in ("ideil-engine", "lean", "lake", "git")]
         self.assertEqual(kids, [], "nothing of the folder's ran")
+
+    def undo_saved_hunk(self, save_all, other_group=False):
+        """Revert imports a literal CR. Saving keeps the tab dirty for Lean, but Undo changes
+        the saved lines and must survive quit, with exactly the original CRLF bytes."""
+        self.path = os.path.join(self.proj, "A.txt")
+        path = Path(self.path)
+        path.write_bytes(b"abc\r")
+        for args in (["init", "-q"], ["add", "A.txt"], ["commit", "-qm", "fixture"]):
+            subprocess.run(["git", "-c", "user.name=Tester", "-c", "user.email=test@example.org",
+                            "-c", "core.autocrlf=false", "-c", "commit.gpgSign=false",
+                            "-c", "core.hooksPath=/dev/null", *args], cwd=self.proj, check=True)
+        path.write_bytes(b"xyz\r\n")
+        os.makedirs(self.home)
+        Path(self.home, "trust").write_text(self.proj + "\n")
+        a = self.start(env={"IDEIL_GIT": "on"})
+
+        def click(label):
+            """Press and release over the gutter mark or its menu item."""
+            a.wait_for(label)
+            row = next(i for i in range(a.rows) if label in a.row(i))
+            col = a.row(row).index(label)
+            a.proc.send(("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (col + 1, row + 1, col + 1, row + 1)).encode())
+
+        click("▎")
+        click("Revert hunk")
+        a.wait_for("abc␍")
+        if other_group:
+            a.send_keys("<F1>View: Split Editor Right<Enter>")
+            a.wait_for(r"untitled-1\.lean")
+        a.send_keys("<F1>File: Save All<Enter>" if save_all else "<C-s>")
+        a.wait_for("Saved 1 file" if save_all else "Saved .*A.txt")
+        self.assertEqual(path.read_bytes(), b"abc\r\r\n")
+        if other_group:
+            a.send_keys("<F1>View: Focus Other Editor Group<Enter>")
+        a.send_keys("<C-z>")
+        a.wait_for("xyz")
+        a.send_keys("<C-q>")
+        a.wait_exit()
+        self.assertEqual(path.read_bytes(), b"abc\r\r\n")
+        self.assertEqual(copy_text(self.copy()), "xyz\r\n")
+        b = self.start()
+        b.wait_for("xyz")
+        b.send_keys("<C-s>")
+        b.wait_for("Saved .*A.txt")
+        self.assertEqual(path.read_bytes(), b"xyz\r\n")
+
+    def test_undo_after_save_hunk(self):
+        """Save, Undo, quit and reopen a reverted hunk with a literal CR."""
+        self.undo_saved_hunk(False)
+
+    def test_undo_after_save_all_hunk(self):
+        """Save All records the focused group's saved lines for Undo and recovery."""
+        self.undo_saved_hunk(True)
+
+    def test_undo_after_save_all_other_group(self):
+        """Save All records the other group's saved lines for Undo and recovery."""
+        self.undo_saved_hunk(True, other_group=True)
 
     def test_crlf_tab_keeps_crlf_through_its_copy(self):
         """A CRLF file with an unsaved edit: its recovery copy holds the text as a save writes it,
