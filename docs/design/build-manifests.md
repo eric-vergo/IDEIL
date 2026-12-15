@@ -87,7 +87,10 @@ it shows.
 
 `scripts/build-manifest.py` writes both into `IDEiL.app/Contents/Resources/` as sorted, indented JSON:
 
-- **`BUILD-INPUTS.json`** (`ideil-build-inputs/1`): the version and flavour (`product` or `test`); the source
+- **`BUILD-INPUTS.json`** (`ideil-build-inputs/1`): the version and flavour (`product` or `test`),
+  the effective `components` flags for the manual, books and blueprint generator (a build without
+  the manual also omits the books). The generator pins describe the checkout even when the
+  generator is omitted. The record also includes the source
   (commit, tree, dirty flag, the SHA-256 of `src/MANIFEST`'s entry lines, where the manual's Source links point);
   the toolchain (name, `lean --version`, the hashes of its key files, among them the runtime libraries the
   shared-runtime worker loads); the hash of `lake-manifest.json` and the revisions of the Lake packages pinned by

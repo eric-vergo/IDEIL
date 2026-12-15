@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Cut a release, or assemble a bundle: the product's programs from a sealed build, the bundle's data
 # from the repository's untrusted steps run in a sandbox, put together by trusted scripts only and
 # verified as the very last step (docs/design/proofs-package.md, "The release in three phases").
@@ -1197,7 +1197,7 @@ if [ "$docs" = 1 ]; then
   fp=(--docs "$fpv")
 fi
 id="$(IDEIL_SUITE_TOOLCHAIN_DIR="$tc" /bin/bash scripts/identity.sh source "$res_dir/src" --inputs "$res_dir/BUILD-INPUTS.json" \
-  --flavour "$flavour" --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" --version "$version" --trusted-digest "$trusted" \
+  --generator "$gen" --books "$((1 - nobooks))" --flavour "$flavour" --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" --version "$version" --trusted-digest "$trusted" \
   ${fp[@]+"${fp[@]}"})" || fail "the identity"
 "${RD[@]}" identity "$id" >/dev/null || fail "the identity is not of the release's form"
 echo "   $id"

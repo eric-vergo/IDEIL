@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -40,7 +40,8 @@ The line is `<version> (commit <c>, source <s>, inputs <i>, Lean <l>, <date>)`:
 * *inputs*: the first twelve digits of the SHA-256 hash of `Contents/Resources/BUILD-INPUTS.json`.
   This file records all that went into the build other than the source. These are the product or the
   test build, the Lean toolchain and the vendored libraries. They are also the compilers, the SDK
-  and the build settings.
+  and the build settings. The `components` field tells you if the build includes the manual,
+  the books and the blueprint generator.
 * *Lean*: the Lean toolchain that the app was built with (and needs in `~/.elan`).
 * *date*: the day on which the app was assembled (UTC).
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """The build manifests of an IDEiL bundle: what went into the build, and what came out of it.
 
 `scripts/bundle-app.sh` writes both into `IDEiL.app/Contents/Resources/` (decision file
 docs/design/build-manifests.md):
 
-  * BUILD-INPUTS.json: the flavour (product or test), the source (commit, tree, dirty flag, the
+  * BUILD-INPUTS.json: the flavour (product or test), the selected components, the source (commit, tree, dirty flag, the
     hash of src/MANIFEST's entry lines, where the manual's Source links point), the Lean toolchain
     with the hashes of its key files (among them the runtime libraries the shared-runtime worker
     loads, `RUNTIME_LIBS`), the Lake packages pinned by git (their revisions: LeAnTeX), the
@@ -31,7 +31,7 @@ docs/design/build-manifests.md):
 No value names the builder's home or account: a path under the repository is written relative to
 it, one under the home directory as `~/...`, and `check` refuses a manifest holding `/Users/`.
 
-    build-manifest.py inputs OUT --flavour F --source-hash H --commit C --dirty 0|1 --links REF
+    build-manifest.py inputs OUT --generator 0|1 --books 0|1 --flavour F --source-hash H --commit C --dirty 0|1 --links REF
                              [--rsp FILE] [--docs-fingerprint FP] [--version V] [--trusted-digest D]
     build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
     build-manifest.py check APP [--extra NAME=PATH ...] [--same REL=PATH ...]
@@ -396,6 +396,25 @@ def generator_packages():
                          for p in m.get("packages", []) if p.get("type") == "git"}}
 
 
+def components(args):
+    """The optional components selected for assembly, after the builder applies its defaults."""
+    return {"generator": args.generator == "1", "books": args.books == "1", "manual": bool(args.docs_fingerprint)}
+
+
+def component_problems(app, inp):
+    """Require the recorded switches to agree with the files that assembly puts in the bundle."""
+    flags = inp.get("components")
+    resources = os.path.join(app, "Contents", "Resources")
+    actual = {"manual": os.path.isfile(os.path.join(resources, "docs", "html-multi", "index.html")),
+              "books": os.path.isdir(os.path.join(resources, "books", "reference")),
+              "generator": os.path.isfile(os.path.join(app, "Contents", "Frameworks", "libideil_vbp.dylib"))}
+    if flags != actual or not all(type(v) is bool for v in flags.values()):
+        return [f"{INPUTS_NAME}: expected components {actual}, got {flags!r}"]
+    if actual["manual"] != isinstance(inp.get("manual"), dict) or (actual["books"] and not actual["manual"]):
+        return [f"{INPUTS_NAME}: inconsistent manual selection"]
+    return []
+
+
 def inputs(args):
     """Write BUILD-INPUTS.json (see the module docstring) to args.out."""
     tc = toolchain_dir()
@@ -422,6 +441,7 @@ def inputs(args):
                                              open(os.path.join(ROOT, "Ideil/Core/Version.lean"),
                                                   encoding="utf-8").read()).group(1),
         "flavour": args.flavour,
+        "components": components(args),
         "source": {"commit": args.commit, "tree": run(["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null",
                                                            "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_REPLACE_OBJECTS=1",
                                                            "GIT_GRAFT_FILE=/dev/null", "/usr/bin/git", "-c",
@@ -551,6 +571,7 @@ def check(args):
             problems.append(f"{INPUTS_NAME}: no {key}")
     if inp.get("flavour") not in ("product", "test"):
         problems.append(f"{INPUTS_NAME}: flavour {inp.get('flavour')!r}")
+    problems += component_problems(app, inp)
     h = sha256_file(os.path.join(app, INPUTS_NAME))
     if outp.get("inputs_sha256") != h:
         problems.append(f"{OUTPUTS_NAME}: inputs_sha256 is not the hash of {INPUTS_NAME}")
@@ -691,6 +712,19 @@ def selftest(_args):
         print(("  ok   " if cond else "  FAIL ") + name)
         ok = ok and cond
     with tempfile.TemporaryDirectory(prefix="manifest-selftest-") as d:
+        record = os.path.join(d, "options.json")
+        hashes = set()
+        for gen in ("0", "1"):
+            for docs, books in ((None, "0"), ("a" * 64, "0"), ("a" * 64, "1")):
+                args = argparse_ns(generator=gen, books=books, docs_fingerprint=docs)
+                write_json(record, {"components": components(args)})
+                hashes.add(sha256_file(record)[:12])
+        expect("all six component selections have distinct input labels", len(hashes) == 6)
+        flags = {"generator": False, "books": False, "manual": False}
+        expect("missing, stale and non-boolean component selections fail",
+               not component_problems(d, {"components": flags}) and component_problems(d, {}) != []
+               and component_problems(d, {"components": dict(flags, generator=True)}) != []
+               and component_problems(d, {"components": dict(flags, books=0)}) != [])
         tc = os.path.join(d, "tc")
         os.makedirs(os.path.join(tc, "lib", "lean"))
         with open(os.path.join(tc, "lib", "lean", "libx.a"), "wb") as f:
@@ -854,6 +888,8 @@ def main(argv):
     p.add_argument("--dirty", required=True, choices=("0", "1"))
     p.add_argument("--links", required=True)
     p.add_argument("--rsp")
+    p.add_argument("--generator", required=True, choices=("0", "1"))
+    p.add_argument("--books", required=True, choices=("0", "1"))
     p.add_argument("--docs-fingerprint")
     p.add_argument("--version")
     p.add_argument("--trusted-digest")
