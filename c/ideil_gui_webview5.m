@@ -78,9 +78,10 @@ static BOOL superseded(NSError *e) {
   if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web provisional fail %@ %ld", e.domain, (long)e.code);
   if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e);
 }
-- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e {  /* after commit */
-  if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e); }  /* as a provisional failure */
-- (void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)n {  /* `commit`, checked as `done` is */
+/* didFailNavigation: a load that failed after its commit, as a provisional one. */
+- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e {
+  if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e); }  /* didCommitNavigation: `commit` */
+- (void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)n {  /* Lean checks it as it checks `done` */
   ideil_webview_push(@"commit", ideil_webview_id(v), v.URL.absoluteString); }
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {

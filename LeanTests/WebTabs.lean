@@ -84,7 +84,7 @@ private def stubPart (check : Check) : IO Unit := do
   let some sh ← step b {} sh | check "step 2" false ""; return
   check "stub: nothing again while nothing moved" (← webLines).isEmpty ""
   -- events: done / title; a load bumps loadSeq → webview load
-  r.wvRef.set #["done\t1\thttp://127.0.0.1:9/A/", "title\t1\tChapter A"]
+  r.wvRef.set #["done\t1\thttp://127.0.0.1:9/A/", "title\t1\thttp://127.0.0.1:9/A/\tChapter A"]
   let some sh ← step b {} sh | check "step 3" false ""; return
   check "done/title: url followed, tab named" ((sh.st.curWeb?.map (·.url)) == some "http://127.0.0.1:9/A/" && sh.st.cur.tabName == "Chapter A") ""
   check "a page change is no reload (no webview line)" (← webLines).isEmpty ""
