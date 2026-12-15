@@ -1498,6 +1498,41 @@ class VerdictGroundTest(unittest.TestCase):
         app.wait_for(r"✗\s*7\s*Etheorem foo", timeout=20)
         self.assertNotEqual(self.build("Proof"), 0)
 
+    def checked_neighbor(self, engine):
+        """A saved error leaves its neighbor eligible on open, return, restart and save."""
+        path = self.write("Proof.lean", "theorem foo : True := trivial\n"
+                         "theorem foo : 1 = 1 := rfl\ntheorem bar : True := trivial\n")
+        other = self.write("Other.lean", "-- other\n")
+        app = self.start([path, other], {"IDEIL_ENGINE": engine, "IDEIL_EMBEDDED_MAX_IMPORTS": "12"})
+
+        def marks():
+            """The file and the duplicate stay in error while the independent theorem is checked."""
+            app.wait_for(r"Proof\.lean ⊗1", timeout=60)
+            app.wait_for(r"✓✓\s*3\s+theorem bar", timeout=60)
+            app.wait_for(r"✗\s*2\s*Etheorem foo", timeout=20)
+            self.assertNotRegex(app.text(), r"✓✓\s*2\s*E?theorem foo")
+            self.assertNotIn("Proof.lean ✓✓", app.row(0))
+
+        marks()
+        app.send_keys(NEXT_TAB)
+        app.wait_for("-- other")
+        app.send_keys(NEXT_TAB)
+        marks()
+        app.send_keys("<C-r>")
+        app.wait_for_not(r"✓✓\s*3\s+theorem bar")
+        marks()
+        app.send_keys("<C-s>")
+        app.wait_for("Saved .*Proof.lean")
+        marks()
+
+    def test_supervised_checked_neighbor(self):
+        """A supervised worker checks a theorem even with a duplicate declaration in its file."""
+        self.checked_neighbor("supervised")
+
+    def test_embedded_checked_neighbor(self):
+        """An embedded engine checks a theorem even with a duplicate declaration in its file."""
+        self.checked_neighbor("embedded")
+
     def test_repeat_audit_after_final_newline_change(self):
         """A new audit must see a removed final newline even with all buffer lines unchanged."""
         sol = ("import Lean\nopen Lean Elab Tactic\ntheorem foo : 1 = 1 := by\n  run_tac do\n"
