@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Tree
 import Ideil.Project.Search
@@ -172,6 +172,10 @@ def rules (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let (names, more) ← Ideil.Rt.IO.listDirMax (tmp / "wide") 10
   check "listDirMax: at most the names asked for, and whether there were more"
     (names.size == 10 && more) s!"{names.size} {more}"
+  let (_, missing) ← Ideil.Project.Tree.walkCapped (tmp / "absent")
+  check "an unreadable root cannot give complete coverage" missing ""
+  let (_, short) ← Ideil.Project.Tree.walkWith (tmp / "wide") { depthCap := 0 }
+  check "the depth limit reports incomplete coverage" short ""
   let (shallow, _) ← Ideil.Project.Tree.walkWith w { depthCap := 0 }
   check "walkWith: the depth cap keeps out deeper folders"
     (!shallow.contains "Sub/B.lean" && shallow.contains "A.lean") s!"{shallow}"
