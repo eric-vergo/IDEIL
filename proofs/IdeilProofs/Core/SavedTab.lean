@@ -47,18 +47,6 @@ def reference (key : TabKey) (r : Record) : Event → Record
       else r
   | _ => r
 
-/-- The saved bytes, live buffer, EOF view and comparison agree after every event trace.
-Only a settled, successful, byte-clean tab meets the publication prerequisite. -/
-def SavedTextLaw : Prop :=
-  ∀ (key : TabKey) (text : String) (hide : Bool) (events : List Event),
-    let t := events.foldl step (load key text hide)
-    let r := events.foldl (reference key) { text }
-    t.key = key ∧ t.file.saved.baseline.text = r.text ∧
-      t.file.current.lines = t.buf.lines ∧ t.file.current.finalNewline = t.finalNewline ∧
-      FileState.Valid t.file ∧ (t.byteDirty = false ↔ t.file.current.payload = .ok r.text) ∧
-      (settledClean (some t) = true ↔
-        r.writing = none ∧ r.failed = false ∧ t.file.current.payload = .ok r.text)
-
 private def Tracks (key : TabKey) (t : SavedTab) (r : Record) : Prop :=
   t.key = key ∧ t.serial = r.count ∧
     t.pending.map (fun x => x.image.baseline.text) = r.writing ∧ t.failed = r.failed ∧
@@ -118,8 +106,17 @@ private theorem trace (key : TabKey) (events : List Event) (t : SavedTab) (r : R
 /-- No read acknowledgment means no permission to start a saved-file check. -/
 theorem absent : settledClean none = false := rfl
 
-/-- Every prefix of a tab history compares its live buffer against the exact last publication. -/
-theorem savedText : SavedTextLaw := by
+/-- The saved bytes, live buffer, EOF view and comparison agree after every event trace. Only a
+settled, successful, byte-clean tab meets the publication prerequisite. -/
+theorem savedText :
+    ∀ (key : TabKey) (text : String) (hide : Bool) (events : List Event),
+      let t := events.foldl step (load key text hide)
+      let r := events.foldl (reference key) { text }
+      t.key = key ∧ t.file.saved.baseline.text = r.text ∧
+        t.file.current.lines = t.buf.lines ∧ t.file.current.finalNewline = t.finalNewline ∧
+        FileState.Valid t.file ∧ (t.byteDirty = false ↔ t.file.current.payload = .ok r.text) ∧
+        (settledClean (some t) = true ↔
+          r.writing = none ∧ r.failed = false ∧ t.file.current.payload = .ok r.text) := by
   intro key text hide events
   have initial : Tracks key (load key text hide) { text } :=
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, (FileState.loadValid text hide).1⟩

@@ -26,45 +26,6 @@ def Valid (s : FileState) : Prop :=
       s.current.separators.values == r.separators.values) ∧
     s.differences = FileState.count s.current.lines s.reference s.current.lines.size
 
-/-- The cached clean result is equivalent to producing the exact acknowledged bytes safely. -/
-def ComparisonLaw : Prop :=
-  ∀ s : FileState, Valid s →
-    (s.dirty = false ↔ s.current.payload = .ok s.saved.baseline.text)
-
-/-- A load starts clean with the exact bytes read. -/
-def LoadLaw : Prop :=
-  ∀ (text : String) (hide : Bool), let s := FileState.load text hide
-    Valid s ∧ s.saved.baseline.text = text ∧ s.dirty = false
-
-/-- A single line replacement keeps the saved file and the comparison invariant. -/
-def LineLaw : Prop :=
-  ∀ (s : FileState) (i : Nat) (line : String), Valid s →
-    let t := s.replaceLine i line
-    Valid t ∧ t.saved = s.saved ∧ t.current.lines = s.current.lines.setIfInBounds i line
-
-/-- The live layout has the requested preference. All other fields stay the same. -/
-def PreferenceUpdate : Prop :=
-  ∀ (s : FileState) (crlf : Bool), (s.prefer crlf).current = { s.current with crlf }
-
-/-- A preference change keeps the comparison and the saved image. -/
-def PreferenceLaw : Prop :=
-  ∀ (s : FileState) (crlf : Bool), Valid s →
-    Valid (s.prefer crlf) ∧ (s.prefer crlf).saved = s.saved ∧ (s.prefer crlf).dirty = s.dirty
-
-/-- Rebuilding for any new layout keeps the saved file. -/
-def RebuildLaw : Prop :=
-  ∀ (s : FileState) (x : Layout), Valid s →
-    Valid (s.rebuild x) ∧ (s.rebuild x).saved = s.saved ∧ (s.rebuild x).current = x
-
-/-- Failure preserves the whole state. Acknowledgment of a prepared image records the
-frozen layout and payload and keeps the current layout, including later changes. -/
-def AcknowledgeLaw : Prop :=
-  ∀ s : FileState, s.acknowledge none = s ∧
-    ∀ (x : Layout) (image : FileImage), FileImage.prepare x = .ok image →
-      let t := s.acknowledge (some image)
-      Valid t ∧ t.saved.layout = x ∧ x.payload = .ok t.saved.baseline.text ∧
-        t.current = s.current
-
 open Ideil.Core.Document.FileState
 
 private theorem count_self (a : Array String) (n : Nat) : count a a n = 0 := by
@@ -106,8 +67,11 @@ private theorem update_count (a b : Array String) (i : Nat) (line : String) (n :
     simp only [hd, show (i < n + 1) ↔ (i < n) by omega]
     omega
 
-/-- Replacing a line updates only its contribution and leaves the saved file unchanged. -/
-theorem line : LineLaw := by
+/-- A single line replacement keeps the saved file and the comparison invariant. -/
+theorem line :
+    ∀ (s : FileState) (i : Nat) (line : String), Valid s →
+      let t := s.replaceLine i line
+      Valid t ∧ t.saved = s.saved ∧ t.current.lines = s.current.lines.setIfInBounds i line := by
   intro s i text h
   dsimp [replaceLine]
   split
@@ -130,16 +94,21 @@ theorem line : LineLaw := by
   · rename_i hi
     exact ⟨h, rfl, by simp [Array.setIfInBounds, hi]⟩
 
-/-- The live layout differs only in the preference, which takes the requested value. -/
-theorem preference_update : PreferenceUpdate :=
+/-- The live layout has the requested preference. All other fields stay the same. -/
+theorem preference_update :
+    ∀ (s : FileState) (crlf : Bool), (s.prefer crlf).current = { s.current with crlf } :=
   fun _ _ => rfl
 
-/-- Changing the preference preserves the saved image and comparison. -/
-theorem preference : PreferenceLaw :=
+/-- A preference change keeps the comparison and the saved image. -/
+theorem preference :
+    ∀ (s : FileState) (crlf : Bool), Valid s →
+      Valid (s.prefer crlf) ∧ (s.prefer crlf).saved = s.saved ∧ (s.prefer crlf).dirty = s.dirty :=
   fun _ _ h => ⟨h, rfl, rfl⟩
 
-/-- A loaded file is clean and retains the exact input. -/
-theorem loadValid : LoadLaw := by
+/-- A load starts clean with the exact bytes read. -/
+theorem loadValid :
+    ∀ (text : String) (hide : Bool), let s := FileState.load text hide
+      Valid s ∧ s.saved.baseline.text = text ∧ s.dirty = false := by
   intro text hide
   have ht := (Document.roundTrip text hide).2.2
   obtain ⟨hl, hf, he⟩ := Document.reload _ _ ht
@@ -159,12 +128,20 @@ private theorem rebuilt (s : FileState) (x : Layout)
     exact ⟨h, trivial, trivial, trivial⟩
   · exact ⟨h, rfl, rfl, rfl⟩
 
-/-- A structural edit keeps the saved file and installs the given layout. -/
-theorem rebuildValid : RebuildLaw :=
+/-- Rebuilding for any new layout keeps the saved file. -/
+theorem rebuildValid :
+    ∀ (s : FileState) (x : Layout), Valid s →
+      Valid (s.rebuild x) ∧ (s.rebuild x).saved = s.saved ∧ (s.rebuild x).current = x :=
   fun s x h => ⟨rebuilt s x h.1, rfl, rfl⟩
 
-/-- Only a successful write records the frozen layout and payload. Later edits survive it. -/
-theorem acknowledged : AcknowledgeLaw := by
+/-- Failure preserves the whole state. Acknowledgment of a prepared image records the frozen layout
+and payload and keeps the current layout, including later changes. -/
+theorem acknowledged :
+    ∀ s : FileState, s.acknowledge none = s ∧
+      ∀ (x : Layout) (image : FileImage), FileImage.prepare x = .ok image →
+        let t := s.acknowledge (some image)
+        Valid t ∧ t.saved.layout = x ∧ x.payload = .ok t.saved.baseline.text ∧
+          t.current = s.current := by
   intro s
   refine ⟨rfl, ?_⟩
   intro x image h
@@ -188,8 +165,10 @@ private theorem same_payload (x y : Layout) (hl : x.lines = y.lines)
   subst es
   rfl
 
-/-- The cached comparison is clean exactly when the live payload equals the saved text. -/
-theorem comparison : ComparisonLaw := by
+/-- The cached clean result is equivalent to producing the exact acknowledged bytes safely. -/
+theorem comparison :
+    ∀ s : FileState, Valid s →
+      (s.dirty = false ↔ s.current.payload = .ok s.saved.baseline.text) := by
   intro s h
   obtain ⟨_, hr, he, hd⟩ := h
   simp [FileState.dirty, hd, count_zero, hr, he]

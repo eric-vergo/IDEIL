@@ -20,27 +20,9 @@ namespace IdeilProofs.Core.Separators
 
 open Ideil.Core
 
-/-- The specification of a change at the exact cut, including a cut between identical lines. -/
-def SpliceLaw : Prop :=
-  ∀ (s ins : Separators) (i n : Nat),
-    (s.splice i n ins).values.toList =
-      s.values.toList.take i ++ ins.values.toList ++ s.values.toList.drop (i + n)
-
-/-- The specification of undo at a valid cut. -/
-def InverseLaw : Prop :=
-  ∀ (s ins : Separators) (i n : Nat), i + n ≤ s.size →
-    ((s.splice i n ins).splice i ins.size (s.removed i n)).values = s.values
-
 /-- Physical equality ignores the storage of uniform sequences. -/
 def Same (x y : Endings) : Prop :=
   x.tags.values = y.tags.values ∧ x.finalNewline = y.finalNewline ∧ x.crlf = y.crlf
-
-/-- Every accepted transaction has an executable inverse, including one produced by undo. -/
-def TransactionLaw : Prop :=
-  ∀ (x y : Endings) (cs back : List EndChange),
-    x.run cs = some (y, back) →
-      ∃ z redo, y.run back = some (z, redo) ∧ Same z x ∧
-        ∃ w undo, z.run redo = some (w, undo) ∧ Same w y
 
 /-- Expanding a sequence keeps its size. -/
 theorem length_values (s : Separators) : s.values.toList.length = s.size := by
@@ -70,8 +52,11 @@ theorem slice_values (s : Separators) (i j : Nat) :
   congr 1
   omega
 
-/-- A splice keeps the exact prefix and suffix around the inserted boundaries. -/
-theorem splice_values : SpliceLaw := by
+/-- The specification of a change at the exact cut, including a cut between identical lines. -/
+theorem splice_values :
+    ∀ (s ins : Separators) (i n : Nat),
+      (s.splice i n ins).values.toList =
+        s.values.toList.take i ++ ins.values.toList ++ s.values.toList.drop (i + n) := by
   intro s ins i n
   unfold Separators.splice
   split
@@ -84,8 +69,10 @@ theorem splice_values : SpliceLaw := by
       exact Nat.le_refl _)]
   simp
 
-/-- Replacing the inserted span with the removed one restores all physical line ends. -/
-theorem splice_inverse : InverseLaw := by
+/-- The specification of undo at a valid cut. -/
+theorem splice_inverse :
+    ∀ (s ins : Separators) (i n : Nat), i + n ≤ s.size →
+      ((s.splice i n ins).splice i ins.size (s.removed i n)).values = s.values := by
   intro s ins i n h
   apply Array.toList_inj.mp
   rw [splice_values, splice_values]
@@ -165,8 +152,12 @@ private theorem inverse (x y : Endings) (cs back : List EndChange)
     exact ⟨z, redo, hu, hz⟩
   · contradiction
 
-/-- After undo the physical state equals the initial state. Redo restores the edited state. -/
-theorem transaction : TransactionLaw := by
+/-- Every accepted transaction has an executable inverse, including one produced by undo. -/
+theorem transaction :
+    ∀ (x y : Endings) (cs back : List EndChange),
+      x.run cs = some (y, back) →
+        ∃ z redo, y.run back = some (z, redo) ∧ Same z x ∧
+          ∃ w undo, z.run redo = some (w, undo) ∧ Same w y := by
   intro x y cs back h
   obtain ⟨z, redo, hu, hz⟩ := inverse x y cs back h
   exact ⟨z, redo, hu, hz, inverse y z back redo hu⟩

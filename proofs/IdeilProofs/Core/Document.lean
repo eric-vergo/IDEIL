@@ -43,52 +43,6 @@ namespace IdeilProofs.Core.Document
 
 open Ideil.Core
 
-/-- Given the original lines from text undo, reversing a layout edit recovers each physical
-boundary and both flags. Replaying with the edited lines restores the edited layout. -/
-def EditLaw : Prop :=
-  ∀ (x y : Document.Layout) (lines : Array String) (cs back : List EndChange),
-    x.editEnds lines cs = some (y, back) →
-      y.lines = lines ∧ y.aligned = true ∧
-        ∃ z redo, y.editEnds x.lines back = some (z, redo) ∧
-          z.lines = x.lines ∧ Separators.Same z.endings x.endings ∧
-          ∃ w undo, z.editEnds lines redo = some (w, undo) ∧
-            w.lines = lines ∧ Separators.Same w.endings y.endings
-
-/-- Either layout gives the original text and the exact boundary count. -/
-def RoundTrip : Prop :=
-  ∀ (text : String) (hideFinal : Bool),
-    let x := Document.decodeLayout text hideFinal
-    0 < x.lines.size ∧
-      x.separators.size = x.lines.size - 1 + x.finalNewline.toNat ∧
-      x.payload = .ok text
-
-/-- Every accepted payload preserves visible lines, EOF and physical boundaries on reload. -/
-def ReloadLaw : Prop :=
-  ∀ (x : Document.Layout) (text : String), x.payload = .ok text →
-    let y := Document.decodeLayout text x.finalNewline
-    y.lines = x.lines ∧ y.finalNewline = x.finalNewline ∧
-      y.separators.values = x.separators.values
-
-/-- An accepted repair preserves visible lines and changes only the LF in each collision. -/
-def RepairLaw : Prop :=
-  ∀ (x : Document.Layout) (text : String), x.repair.payload = .ok text →
-    let y := Document.decodeLayout text x.finalNewline
-    let es := x.separators.values
-    y.lines = x.lines ∧ y.finalNewline = x.finalNewline ∧
-      ∀ i : Nat, y.separators.values[i]? = es[i]?.map fun e =>
-        if i > 0 ∧ e = .lf ∧ es[i - 1]? = some .cr ∧ x.lines[i]? = some "" then .crlf else e
-
-/-- Clean implies exact acknowledged bytes. Checker agreement is a separate hypothesis. -/
-def CleanLaw : Prop :=
-  ∀ (b : Document.Baseline) (x : Document.Layout), b.dirty x = false →
-    x.payload = .ok b.text ∧
-      (b.inputAgrees x = true → x.engineText = b.text.crlfToLf)
-
-/-- A failed write keeps the baseline. A successful one records the supplied payload. -/
-def WriteLaw : Prop :=
-  ∀ (b : Document.Baseline) (text : String),
-    b.afterWrite none = b ∧ (b.afterWrite (some text)).text = text
-
 /-- The rule of the changes to save, part by part: a document has none exactly when its lines are
 the saved lines (`linesDiffer` false), its final newline and its end-of-line sequence are those of
 its file, and Lean reads its file as the text of the buffer (`leanDiffers` false). -/
@@ -248,8 +202,12 @@ private theorem sameLines_eq (a b : Array String) (h : sameLines a b = true) : a
   have z := h.2 ⟨i, hi⟩ (List.mem_finRange _)
   simpa [getElem!_pos, hi, hj] using z
 
-/-- Every accepted payload gives back the same visible lines, EOF and boundaries. -/
-theorem reload : ReloadLaw := by
+/-- Every accepted payload preserves visible lines, EOF and physical boundaries on reload. -/
+theorem reload :
+    ∀ (x : Document.Layout) (text : String), x.payload = .ok text →
+      let y := Document.decodeLayout text x.finalNewline
+      y.lines = x.lines ∧ y.finalNewline = x.finalNewline ∧
+        y.separators.values = x.separators.values := by
   intro x text h
   unfold Document.Layout.payload at h
   split at h
@@ -263,8 +221,14 @@ theorem reload : ReloadLaw := by
     exact ⟨(sameLines_eq _ _ he.1.1).symm, he.1.2.symm, he.2.symm⟩
   · split at h <;> contradiction
 
-/-- Accepted repairs preserve all lines and change just the LF of each CR and LF collision. -/
-theorem repair : RepairLaw := by
+/-- An accepted repair preserves visible lines and changes only the LF in each collision. -/
+theorem repair :
+    ∀ (x : Document.Layout) (text : String), x.repair.payload = .ok text →
+      let y := Document.decodeLayout text x.finalNewline
+      let es := x.separators.values
+      y.lines = x.lines ∧ y.finalNewline = x.finalNewline ∧
+        ∀ i : Nat, y.separators.values[i]? = es[i]?.map fun e =>
+          if i > 0 ∧ e = .lf ∧ es[i - 1]? = some .cr ∧ x.lines[i]? = some "" then .crlf else e := by
   intro x text h
   obtain ⟨hl, hf, he⟩ := reload x.repair text h
   refine ⟨hl, hf, fun i => ?_⟩
@@ -272,8 +236,11 @@ theorem repair : RepairLaw := by
   rw [he]
   simp [Document.Layout.repair, Separators.values, Document.Layout.collision, and_assoc]
 
-/-- A clean comparison gives the acknowledged text. Input agreement gives normalized equality. -/
-theorem clean : CleanLaw := by
+/-- Clean implies exact acknowledged bytes. Checker agreement is a separate hypothesis. -/
+theorem clean :
+    ∀ (b : Document.Baseline) (x : Document.Layout), b.dirty x = false →
+      x.payload = .ok b.text ∧
+        (b.inputAgrees x = true → x.engineText = b.text.crlfToLf) := by
   intro b x h
   unfold Document.Baseline.dirty at h
   split at h
@@ -282,8 +249,10 @@ theorem clean : CleanLaw := by
     exact ⟨h ▸ he, fun hi => eq_of_beq hi⟩
   · contradiction
 
-/-- Only a successful write changes the acknowledged text. -/
-theorem write : WriteLaw := by
+/-- A failed write keeps the baseline. A successful one records the supplied payload. -/
+theorem write :
+    ∀ (b : Document.Baseline) (text : String),
+      b.afterWrite none = b ∧ (b.afterWrite (some text)).text = text := by
   intro b text
   exact ⟨rfl, rfl⟩
 
@@ -325,8 +294,13 @@ private theorem scan_text (text : String) (hideFinal : Bool) :
     simp [Separators.render] at hr
     simp [← hs, hr, ht]
 
-/-- Both EOF conventions give a nonempty buffer, exact boundary count and original file text. -/
-theorem roundTrip : RoundTrip := by
+/-- Either layout gives the original text and the exact boundary count. -/
+theorem roundTrip :
+    ∀ (text : String) (hideFinal : Bool),
+      let x := Document.decodeLayout text hideFinal
+      0 < x.lines.size ∧
+        x.separators.size = x.lines.size - 1 + x.finalNewline.toNat ∧
+        x.payload = .ok text := by
   intro text hide
   obtain ⟨hp, hc, ht⟩ := scan_text text hide
   refine ⟨hp, hc, ?_⟩
@@ -371,8 +345,16 @@ private theorem aligned_of_same (x : Document.Layout) (e : Endings)
     rfl
   simpa only [Document.Layout.aligned, withEnds, ht, hs.2.1, Document.Layout.endings] using ha
 
-/-- With the corresponding text changes, undo and redo restore both layouts. -/
-theorem edit : EditLaw := by
+/-- Given the original lines from text undo, reversing a layout edit recovers each physical boundary
+and both flags. Replaying with the edited lines restores the edited layout. -/
+theorem edit :
+    ∀ (x y : Document.Layout) (lines : Array String) (cs back : List EndChange),
+      x.editEnds lines cs = some (y, back) →
+        y.lines = lines ∧ y.aligned = true ∧
+          ∃ z redo, y.editEnds x.lines back = some (z, redo) ∧
+            z.lines = x.lines ∧ Separators.Same z.endings x.endings ∧
+            ∃ w undo, z.editEnds lines redo = some (w, undo) ∧
+              w.lines = lines ∧ Separators.Same w.endings y.endings := by
   intro x y lines cs back h
   cases hx : x.aligned with
   | false => simp [Document.Layout.editEnds, hx, guard] at h; contradiction
