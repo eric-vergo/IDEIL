@@ -116,6 +116,8 @@ Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	open
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	sliceOpensBlock_eq
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	valid_backspace
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	valid_insertNewline
+Ideil.Engine.Types	IdeilProofs.UI.Chrome	The double tick beside a declaration	recoveryVerified_requires_acceptance
+Ideil.Kernel.Types	IdeilProofs.UI.Chrome	The double tick beside a declaration	recoveryVerified_requires_acceptance
 Ideil.Project.BlueprintAnchors	IdeilProofs.Project.BlueprintAnchors	Source links of blueprint pages	sourceRelOk_join
 Ideil.Project.ConfigDir	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
 Ideil.Project.ConfigDir	IdeilProofs.Project.Recovery	Recovery copy places	root_some
