@@ -30,6 +30,9 @@ open tabs. Thus the Comparator audit and the diff view never certify stale text.
   `<name>: file changed on disk (Revert File to reload)`, one time for each disk change.
   `File: Revert File` reloads it, and removes the changes. Its next save asks (Overwrite, Revert or
   Cancel).
+* A tab whose file IDEiL renamed has not read the file under its new path. IDEiL reads it when the
+  tab is shown (`reread`). The same bytes as the saved image of the tab acknowledge the file, so a
+  new check can start. Other bytes are a change on disk as above.
 * A reload can fail (the new file is not UTF-8, is too large, is a folder, and other causes). Then
   the tab keeps its text, which counts as modified, with the notice
   `<name>: the file on disk can no longer be read (<reason>); the tab keeps its text`, one time
@@ -89,6 +92,21 @@ def decide (d : EditorDoc) (now : Found) (force : Bool := false) : DiskAction :=
     else if known then .keep
     else if d.doc.dirty then (if d.diskNoticed == some id.mtime then .keep else .notice)
     else .reload
+
+/-- What a read of the file at the new path of tab `d` gives, when the read found the text `raw`:
+
+* the same bytes as the saved image of the tab: the tab with that image acknowledged. Its text, its
+  unsaved changes and its undo history stay;
+* other bytes: an external change. An unmodified tab reloads (`none`). A modified tab keeps its text
+  and records no file, so its next save asks, and it shows the notice of `noticeText`. -/
+def reread (d : EditorDoc) (now : Found) (raw : String) : Option (EditorDoc × Bool) :=
+  match d.savedTab.bind (·.reread raw) with
+  | some t => some ({ d.installTab t with unreadPath := false }, false)
+  | none =>
+    if !d.doc.dirty then none else
+    let seen := match now with | .file id | .other id => some id.mtime | .absent => none
+    some ({ d with unreadPath := false, diskNoticed := seen, doc := d.doc.withRecorded .absent },
+      true)
 
 /-- The status notice for a modified tab `d` whose file changed on disk. -/
 def noticeText (d : EditorDoc) : String :=

@@ -1013,6 +1013,7 @@ def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
 * It loads again the unmodified tabs whose file changed.
 * It shows the notice one time for a modified tab.
 * It keeps the text of a tab whose file is gone as unsaved changes.
+* It reads the file of a shown tab again after a rename (`RunDisk.reread`), in both groups.
 * With `force`, it loads the active tab again even when it is modified (Revert File).
 
 A reloaded active tab goes to the engine immediately, so an audit that follows sees the new text. A
@@ -1028,13 +1029,26 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let mut notices : Array String := #[]
   let mut reloaded : Array String := #[]
   -- with `all` the other editor group's tabs too (a second pass on the swapped state)
-  for pass in [0:(if all && st.isSplit then 2 else 1)] do
+  let otherUnread := st.other?.any fun g => g.docs[g.active]?.any (·.unreadPath)
+  for pass in [0:(if st.isSplit && (all || otherUnread) then 2 else 1)] do
    if pass == 1 then st := st.swapped
    for i in [0:st.docs.size] do
     unless all || i == st.active do continue
     let d := st.docs[i]!
     let now ← try Ideil.Rt.IO.observe d.doc.path catch _ => pure .absent
-    match RunDisk.decide d now (force && i == st.active && pass == 0) with
+    let mut action := RunDisk.decide d now (force && i == st.active && pass == 0)
+    if action == .keep && d.unreadPath && i == st.active then
+      -- the first read under a new name: the same bytes acknowledge the file, others are a change
+      try
+        if let .read _ _ raw ← Document.loadExact d.doc.path then
+          match RunDisk.reread d now raw with
+          | some (d', changed) =>
+            st := { st with docs := st.docs.set! i d' }
+            if changed then notices := notices.push (RunDisk.noticeText d')
+          | none => action := .reload
+        else action := .reload
+      catch _ => action := .reload
+    match action with
     | .keep => pure ()
     | .notice =>
       notices := notices.push (RunDisk.noticeText d)

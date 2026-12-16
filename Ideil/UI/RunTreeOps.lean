@@ -355,7 +355,7 @@ def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.File
 
 * a created entry: it is listed and revealed, and a file opens;
 * a renamed entry: its tabs get the new path with `EditorDoc.withPath`, so no tab keeps what an
-  engine said of the old name;
+  engine said of the old name, and the disk check reads the file again under its new name;
 * a deleted entry: its tabs close. -/
 def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
@@ -374,10 +374,7 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       if !pathUnder src a then d else
       let np : System.FilePath := if a == src then
         dst else dst / ((a.toString.drop (src.toString.length + 1)).toString)
-      let moved := d.withPath np (Document.relativeName cwd np)
-      match d.savedTab with
-      | none => moved
-      | some t => moved.installTab (t.renamed moved.fileKey)
+      d.withPath np (Document.relativeName cwd np)
     let (s, c) := s.treeRelist (src.parent.getD src) none
     let (s, c2) := if dst.parent == src.parent then
       (s, #[]) else s.treeRelist (dst.parent.getD dst) none

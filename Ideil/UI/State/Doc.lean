@@ -158,6 +158,9 @@ structure EditorDoc where
   looseEnds : Option Endings := none
   /-- Fresh on reload, loss of a file or a change of destination. -/
   incarnation : Nat := 0
+  /-- The tab names its file under a new path, and IDEiL has not read the file there. The disk check
+  reads it when the tab is shown (`RunDisk.reread`). -/
+  unreadPath : Bool := false
   /-- The file behind the tab: its path, the name that is shown, if it is dirty, and what was read
   from disk. -/
   doc : Document := { path := "untitled.lean" }
@@ -341,13 +344,13 @@ def EditorDoc.installTab (d : EditorDoc) (t : Document.SavedTab) : EditorDoc :=
 def EditorDoc.readText (d : EditorDoc) (raw : String) : EditorDoc :=
   let t := Document.SavedTab.load d.fileKey raw true
   let differs := !t.file.saved.baseline.inputAgrees t.file.current
-  installTab { d with doc := { d.doc with leanDiffers := differs } } t
+  installTab { d with unreadPath := false, doc := { d.doc with leanDiffers := differs } } t
 
 /-- Preserve the live text and its physical boundaries when the destination changes. -/
 def EditorDoc.detachFile (d : EditorDoc) : EditorDoc :=
   { d with
     savedTab := none, looseEnds := some d.layout.endings, savedLines := none,
-    incarnation := d.incarnation + 1 }
+    unreadPath := false, incarnation := d.incarnation + 1 }
 
 /-- Allocate a tab identity. A copied tab does not inherit a pending write. -/
 def EditorDoc.withUid (d : EditorDoc) (uid : Nat) : EditorDoc :=
@@ -367,10 +370,18 @@ folder above it, and the first save of an untitled tab.
 What an engine said of the file under its old name is not said of this one. The row of the board is
 under the old path. Thus the tab has no verdict (`State.verdictOf`) until an engine reports on the
 file under its new name. The declaration statuses also go, so no mark, tick or dash of the engine of
-the old name stays. The text and its version tag do not change. -/
+the old name stays. The text and its version tag do not change.
+
+The saved image stays as the reference of the tab for unsaved changes. It acknowledges nothing about
+the file at `path` (`SavedTab.renamed`), so no check can start until a read of that file gives the
+same bytes (`unreadPath`), or a save writes it. -/
 def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : String) :
     EditorDoc :=
-  let d := if path = d.doc.path then d else d.detachFile
+  let d := if path = d.doc.path then d else
+    let moved := { d.detachFile with doc := { d.doc with path } }
+    match d.savedTab with
+    | none => moved
+    | some t => { moved.installTab (t.renamed moved.fileKey) with unreadPath := true }
   { d with doc := { d.doc with path, displayName },
            declStatus := none, declFresh := none, progressLine := none }
 

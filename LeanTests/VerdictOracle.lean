@@ -1842,12 +1842,12 @@ def Run.showNext (run : Run) (sh : Shell) (what : String) : IO Shell := do
   let sh ← run.step sh #[.app (.command .nextTab)]
   run.settle sh what
 
-/-- An Explorer rename with two re-checked tabs, the first shown: of the hidden tab's file
-(`what = 0`), of the folder that holds both files (`1`), of the shown tab's file (`2`). `B.lean`
-holds a `U`: an error once the inputs' version is odd. The shown file needs a fresh read or
-publication under its new name before a second checker can accept it. After that, then after the
-inputs changed, then with the hidden tab shown: the marks of both tabs at each of the three
-moments, and the oracle's violations. -/
+/-- An Explorer rename with two re-checked tabs, the first shown: of the hidden tab's file (`what =
+0`), of the folder that holds both files (`1`), of the shown tab's file (`2`). `B.lean` holds a `U`:
+an error once the inputs' version is odd. The shown file needs a fresh read under its new name
+before a second checker can accept it, and the disk check makes it. After that, then after the
+inputs changed, then with the hidden tab shown: the marks of both tabs at each of the three moments,
+and the oracle's violations. -/
 def renamedRun (what : Nat) :
     IO (Array (Option TabCheck × Option TabCheck) × Array String) :=
   withScene "alpha\n" "Ubeta\n" fun run sh dir => do
@@ -1862,14 +1862,7 @@ def renamedRun (what : Nat) :
     sh ← run.settle sh "a rename"
     if what != 0 then
       let expected := if what == 1 then to / "A.lean" else to
-      unless sh.st.doc.path == expected && sh.st.cur.checkSource?.isNone &&
-          (sh.st.tabCheck? 0 matches some (.elaborated _)) &&
-          (Chrome.declMark sh.st 0).map (·.2) != some .proved do
-        run.bad.modify (·.push s!"before acknowledgment at {expected}: {repr (marks sh)}")
-      let cmd : Command := if what == 1 then .revertFile else .save
-      sh ← run.step sh #[.app (.command cmd)]
-      sh ← run.settle sh "a renamed file acknowledged"
-      sh ← run.tillPassed sh "a renamed file acknowledged"
+      sh ← run.tillPassed sh "a renamed file read again"
       unless sh.st.cur.checkSource?.any (·.key.destination == expected) &&
           (← IO.FS.readFile expected) == "alpha\n" do
         run.bad.modify (·.push s!"no matching acknowledgment at {expected}")
@@ -2677,6 +2670,91 @@ def passedAll (s : State) : State :=
     LeanTests.Support.saidAt s i fun d _ =>
       { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
 
+/-- The first read of a file under the name that a rename gave it, by the loop's own function
+(`afterTick`), without an engine: the shown tab's at once, in both editor groups, a hidden tab's
+when it is shown. The same bytes acknowledge the file, with the tab's unsaved changes kept; other
+bytes are a change on disk. A change of the line ends of a renamed mixed file is a change to save,
+before that read and after it. -/
+def renameReads (check : Check) : IO Unit :=
+  withTempDir fun dir => do
+    let r ← Stub.new 100 30
+    let pf := platformOf (Stub.backend r)
+    let src := dir / "src"
+    let dst := dir / "moved"
+    let quiet (st : State) : IO Shell := do
+      let sh : Shell := { st, diskCheckAt := ← IO.monoMsNow }
+      return { sh with diskCheckFor := (st.active, st.doc.path.toString) }
+    -- the two files in a folder, their tabs (the first shown), the folder renamed, `change` made
+    -- on disk before the product looks, then one step of the loop
+    let scene (a b : String) (prepare : State → State) (change : IO Unit) (split : Bool := false) :
+        IO (State × Shell) := do
+      if ← dst.pathExists then IO.FS.removeDirAll dst
+      IO.FS.createDirAll src
+      IO.FS.writeBinFile (src / "A.lean") a.toUTF8
+      IO.FS.writeBinFile (src / "B.lean") b.toUTF8
+      let da ← load (src / "A.lean")
+      let db ← load (src / "B.lean")
+      let s0 : State := { docs := if split then #[da] else #[da, db], active := 0, cols := 100,
+                          rows := 30, tree := { root := dir }, prefs := { statusBar := false },
+                          other? := if split then some { docs := #[db], active := 0 } else none }
+      let s0 := prepare s0.withUids
+      IO.FS.rename src dst
+      let some (s1, _) := s0.treeMsg (.pathRenamed src dst true) | throw <| .userError "no rename"
+      let held := { (← quiet s0) with st := s1 }
+      change
+      return (s1, ← afterTick {} pf held)
+    let settled (d : EditorDoc) : Bool := d.checkSource?.isSome
+    let (before, sh) ← scene "alpha\n" "beta\n" id (pure ())
+    let shown ← afterTick {} pf { sh with st := { sh.st with active := 1 } }
+    check "rename: a tab has no acknowledged file before the read under the new name; the shown \
+        tab is read at once, the hidden one when it is shown"
+      (before.docs.all (!settled ·) && settled sh.st.docs[0]! && !settled sh.st.docs[1]! &&
+        settled shown.st.docs[1]! && sh.st.docs[0]!.doc.path == dst / "A.lean")
+      s!"{before.docs.map settled} {sh.st.docs.map settled} {shown.st.docs.map settled}"
+    let (_, sh) ← scene "alpha\n" "beta\n" id (pure ()) (split := true)
+    check "rename: the shown tab of the other editor group is read at once too"
+      (settled sh.st.docs[0]! && (sh.st.other?.any fun g => g.docs.all settled))
+      ""
+    let write (text : String) := IO.FS.writeBinFile (dst / "A.lean") text.toUTF8
+    let (_, sh) ← scene "alpha\n" "beta\n" id (write "other\n")
+    check "rename: other bytes under the new name are a change on disk: an unmodified tab reloads"
+      (sh.st.docs[0]!.buf.lines == #["other"] && !sh.st.docs[0]!.doc.dirty &&
+        settled sh.st.docs[0]!) s!"{sh.st.docs[0]!.buf.lines}"
+    let typed (s : State) : State := (update s (.key (.char 'x') {})).1
+    let (_, sh) ← scene "alpha\n" "beta\n" typed (write "other\n")
+    let d := sh.st.docs[0]!
+    let asked := match ← d.publish with
+      | .conflict .. => true
+      | _ => false
+    check "rename: other bytes under the new name leave a modified tab's text, with the notice, \
+        and its save asks"
+      (d.buf.lines == #["xalpha"] && d.doc.dirty && !settled d && asked &&
+        (sh.st.message.splitOn "file changed on disk").length == 2 &&
+        (← IO.FS.readFile (dst / "A.lean")) == "other\n") s!"{d.buf.lines} {sh.st.message}"
+    let (_, sh) ← scene "alpha\n" "beta\n" typed (pure ())
+    let d := sh.st.docs[0]!
+    let undone := sh.st.doUndo.1
+    check "rename: the same bytes keep a modified tab's change and its undo, and the undone text \
+        has an acknowledged file"
+      (d.buf.lines == #["xalpha"] && d.doc.dirty && !settled d && !undone.doc.dirty &&
+        settled undone.docs[0]!) s!"{d.buf.lines} {undone.doc.dirty}"
+    -- mixed line ends: LF and CRLF
+    let toLf (s : State) : State := (RunEol.setEol s false).1
+    let (before, sh) ← scene "a\nb\r\nc\n" "beta\n" id (pure ())
+    let (e0, e1) := (toLf before, toLf sh.st)
+    check "rename: Change End of Line Sequence in a renamed file with mixed line ends is a change \
+        to save, before the file is read again and after it, and its undo ends it"
+      (!before.doc.dirty && e0.doc.dirty && e1.doc.dirty && !e0.doUndo.1.doc.dirty &&
+        !e1.doUndo.1.doc.dirty && docDiskText e0.cur == "a\nb\nc\n")
+      s!"{e0.doc.dirty} {e1.doc.dirty}"
+    let loose := sh.st.modifyDoc (·.detachFile)
+    let gone := toLf loose
+    check "a tab whose file is no longer acknowledged counts a change of its mixed line ends as \
+        a change to save, also after another edit is undone"
+      (!loose.doc.dirty && gone.doc.dirty &&
+        (update gone (.key (.char 'x') {})).1.doUndo.1.doc.dirty)
+      s!"{loose.doc.dirty} {gone.doc.dirty}"
+
 /-- The per-tick function the terminal's loop and the GUI's share (`afterTick`), without an
 engine: three re-checked tabs, then another program rewrites the file of a hidden one and of the
 shown one and deletes that of a third. After one tick the hidden tab is "changed since its last
@@ -3044,6 +3122,7 @@ def run (check : Check) : IO Unit := do
   silentText check
   incremental check
   diskUnits check
+  renameReads check
   forced check
   forcedFast check
   forcedRestart check

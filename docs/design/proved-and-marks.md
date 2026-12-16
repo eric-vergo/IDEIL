@@ -541,7 +541,12 @@ Alternatives weighed and not taken:
   that cache, held once for all tabs and replaced as a whole.
 - **Key the board by the engine's identity of the file instead of the tab's path.** The reducer would need
   the real path of every tab, which only the disk gives. A tab's path is what a rename changes, so a row
-  under the old path is no row of the renamed tab without anyone doing anything.
+  under the old path is no row of the renamed tab without anyone doing anything. The saved image of the tab stays only as
+  the reference for unsaved changes (`SavedTab.renamed`): it acknowledges nothing at the new path. The disk
+  check reads the file there when the tab is shown (`RunDisk.reread`). The same bytes acknowledge the image, so
+  a new check can earn a mark; other bytes are a change on disk (a clean tab reloads, a modified tab keeps its
+  text, says so, and its next save asks). Rejected: carrying the acknowledgment over the rename, because the
+  bytes at the new path were not read.
 - **Compare generations only.** A generation is a tab's own counter: two tabs of one file, or a tab opened
   again, reach the same number with other text. The statement names the tab and carries the lines.
 - **Ask the hidden engines about their inputs** (every round, or in turn under a budget of tracked files,

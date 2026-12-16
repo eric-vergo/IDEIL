@@ -76,6 +76,13 @@ about the bytes now at the destination. Only a new read or publication can autho
 def renamed (t : SavedTab) (key : TabKey) : SavedTab :=
   { t with key, pending := none, failed := true }
 
+/-- The tab after a read of its file gave `text`, when that is exactly the saved image and no write
+is outstanding: the read acknowledges the image for the file that the tab names now. Any other text
+is an external change, and the value is `none`. -/
+def reread (t : SavedTab) (text : String) : Option SavedTab :=
+  if t.pending.isNone && text == t.file.saved.baseline.text then some { t with failed := false }
+  else none
+
 /-- Byte comparison against the last acknowledged image, even during a write. -/
 def byteDirty (t : SavedTab) : Bool := t.file.dirty
 

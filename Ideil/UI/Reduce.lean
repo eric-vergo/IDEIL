@@ -250,6 +250,12 @@ private def changedLayout (d : EditorDoc) (b : Buffer) (x : Document.Layout)
     t.installTab next
   | none =>
     let (dirty, savedLines) := dirtyAfter d b diff x.crlf x.finalNewline
+    -- the saved lines and one sequence do not describe mixed boundaries: a change of them is a
+    -- change to save, and only a save or a read ends it
+    let old := d.layout
+    let mixed := physical &&
+      old.separators.values.any (· != (if old.crlf then .crlf else .lf))
+    let (dirty, savedLines) := if mixed then (true, none) else (dirty, savedLines)
     { t with
       doc := { d.doc with crlf := x.crlf, finalNewline := x.finalNewline, dirty }
       savedLines, looseEnds := some x.endings }
@@ -296,7 +302,8 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other)
       if n == m then [] else
         [⟨start, n - m, .uniform (if old.crlf then .crlf else .lf) (m - n),
           old.finalNewline, old.crlf⟩]
-  let some (x, back) := old.editEnds b.lines cuts | return s.say "Edit rejected: invalid line boundaries"
+  let some (x, back) := old.editEnds b.lines cuts |
+    return s.say "Edit rejected: invalid line boundaries"
   let physical := !cuts.isEmpty && (x.crlf != old.crlf || x.finalNewline != old.finalNewline ||
     x.separators.values != old.separators.values)
   let diff := LineDiff.of s.buf.lines b.lines
@@ -440,8 +447,8 @@ def recordNav (s : State) : State :=
   | none => s
 
 /-- The notice of a tab whose file has a carriage return that no line feed follows
-(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and how to make the saved text agree
-with Lean on a writable tab. -/
+(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and how to make the saved text
+agree with Lean on a writable tab. -/
 def loneCrMessage (name : String) (readOnly : Bool := false) : String :=
   s!"{name}: a carriage return without a line feed is shown as a line end, but Lean does not read \
     it as one. " ++

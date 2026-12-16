@@ -32,7 +32,7 @@ private def published (d : EditorDoc) (t : SavedTab) (id : FileId) : Publication
     savedCrlf := saved.layout.crlf, leanDiffers := !saved.baseline.inputAgrees t.file.current }
   .saved (installTab { d with
     doc, overwriteArmed := false, conflictFound := none,
-    restored := none, reloadFailed := none, diskNoticed := none } t)
+    restored := none, reloadFailed := none, diskNoticed := none, unreadPath := false } t)
 
 /-- Write an exact snapshot with conflict checks. A missing baseline starts a fresh tab only
 after success. Check the visible buffer before writing to reject an unpaired edit. -/
@@ -41,7 +41,8 @@ def publish (d : EditorDoc) (recorded : Recorded := d.doc.recorded) : IO Publica
     let x := d.layout
     if x.lines != d.buf.lines || x.finalNewline != d.doc.finalNewline || x.crlf != d.doc.crlf then
       return .failed d (IO.userError "The buffer and its line endings are out of sync")
-    let invalid := IO.userError "Cannot preserve these line endings. Convert the line endings first."
+    let invalid := IO.userError
+      "Cannot preserve these line endings. Convert the line endings first."
     let key := d.fileKey
     if let some t := d.savedTab then
       let .ok request := t.freeze | return .failed d invalid
