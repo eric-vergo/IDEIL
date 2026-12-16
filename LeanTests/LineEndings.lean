@@ -9,6 +9,7 @@ import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
 import Ideil.UI.EngineBridge
+import LeanTests.SavedTab
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Mouse
@@ -840,6 +841,8 @@ def finalNewline (check : Check) : IO Unit := do
 
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
+  check "tab publication preserves intervening edits and rejects stale replies"
+    (LeanTests.SavedTab.publication ()) "saved text or publication state differs"
   let faults := boundaryFaults ()
   check "line ends survive exact cuts and both final newline layouts"
     faults.isEmpty (reprStr faults)
