@@ -69,7 +69,7 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
           runIO (ConfigDir.realPath? p.toString) w₁ = .ok (some real) w₂ ∧
           insideReal rootReal real = true ∧ underGit rootReal real = false ∧
           (r = .file ∨ r = .linkDir real))) := by
-  unfold walkEntry at h
+  unfold walkEntry inspectEntry at h
   simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
   rcases hl : runIO (Ideil.Rt.IO.lstat p) w with ⟨st, w1⟩ | ⟨e, w1⟩
   · rw [hl] at h

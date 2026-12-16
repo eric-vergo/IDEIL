@@ -270,6 +270,15 @@ theorem quitNamedNow_has (s : State) (unsaved : Bool) (i : Item) :
   unfold State.quitNamedNow
   rw [has_ofItems, Array.mem_map]
 
+/-- Opening a dialog keeps the quit record and shows that dialog, also when it ends a pending
+request of the search panel. -/
+private theorem openDialog_quit (s : State) (d : Dialog) :
+    (s.openDialog d).quitNamed = s.quitNamed ∧ (s.openDialog d).dialog? = some d := by
+  unfold State.openDialog
+  dsimp only
+  repeat' split
+  all_goals exact ⟨rfl, rfl⟩
+
 /-- After the dialog of the items without a current copy (`State.uncopiedQuit` with the entries
 `missing`), the record names the item `i` if and only if the record named it before or `i` is the
 item of one of `missing`. -/
@@ -279,7 +288,7 @@ theorem uncopiedQuit_has (s : State) (missing : Array Entry) (i : Item) :
   have h : (s.uncopiedQuit missing).quitNamed = s.quitNamed.union (listed missing) := by
     unfold State.uncopiedQuit
     dsimp only
-    split <;> rfl
+    split <;> rw [(openDialog_quit _ _).1]
   rw [h, has_union]
   simp only [mem_listed]
 
@@ -354,7 +363,7 @@ theorem quitCommand_record_dialog (s : State)
   intro s₁ u
   unfold State.quitCommand
   simp only [h, ↓reduceIte]
-  exact ⟨rfl, rfl⟩
+  exact openDialog_quit _ _
 
 /-! ## The entries of a quit's check -/
 

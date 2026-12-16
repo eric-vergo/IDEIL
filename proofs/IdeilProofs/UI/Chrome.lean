@@ -135,8 +135,8 @@ board holds the engine item `e` and con-leche's acceptance, of generation and ru
 the declaration is verified in a complete table. -/
 private def oneTab (e : EngineRun) (kernel := UIKernelState.verified) (complete := true) :
     State :=
-  { docs := #[{ doc := { path := "/w/a.lean" }, uid := 1, buf := Ideil.Core.Buffer.ofString text,
-                declStatus := some (statuses kernel complete), declFresh := some 1 }]
+  let read := ({ doc := { path := "/w/a.lean" }, uid := 1 } : EditorDoc).readText text
+  { docs := #[{ read with declStatus := some (statuses kernel complete), declFresh := some 1 }]
     board := Board.ofRows #[rowOf e] }
 
 -- The hypothesis can be met: beside the theorem of a ready tab with con-leche's acceptance the

@@ -86,7 +86,7 @@ inductive WalkEntry where
   deriving BEq, Repr, Inhabited
 
 /-- Report failed metadata and link lookups separately from known exclusions. -/
-private def inspectEntry (rootReal : String) (p : System.FilePath) (failed : IO Unit) :
+def inspectEntry (rootReal : String) (p : System.FilePath) (failed : IO Unit) :
     IO WalkEntry := do
   match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
   | none => failed; pure .skip

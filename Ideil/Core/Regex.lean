@@ -610,8 +610,8 @@ private def exec (r : Regex) (cs : Array Char) (start budget : Nat) :
   return (found, steps)
 
 /-- Keep the first `limit` results. With `through`, count subsequent matches in the same VM run. -/
-private def collect (r : Regex) (cs : Array Char) (limit budget : Nat) (through : Bool)
-    (project : Array Nat → α) : Array α × Nat × Bool := Id.run do
+private def collect {α : Type} (r : Regex) (cs : Array Char) (limit budget : Nat)
+    (through : Bool) (project : Array Nat → α) : Array α × Nat × Bool := Id.run do
   if !containsRun cs r.lit r.caseSensitive then return (#[], 0, false)
   let mut out : Array α := #[]
   let mut count := 0
