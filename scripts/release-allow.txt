@@ -66,6 +66,8 @@ dangling docs/THIRD-PARTY.md ^docs/html-multi
 dangling docs/design/mac-bundle.md ^docs/html-multi
 dangling scripts/bundle-app.sh ^docs/html-multi
 dangling LeanTests/BuildVerify.lean ^docs/html-multi
+# A tracked page whose name has a blank and letters outside ASCII (the role must accept it).
+dangling manual/tests/RoleChecks.lean ^tests/fixtures/web-site/It$
 # Files a run writes (ignored by git): screenshots, the harness's port and log, recorded durations,
 # a generated fixture.
 dangling .gitignore /shots/$

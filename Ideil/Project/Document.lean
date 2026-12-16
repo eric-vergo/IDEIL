@@ -111,7 +111,7 @@ private def writeText (d : Document) (text : Unit → String) (recorded : Record
 Hold the lock through the acknowledgment of a tab. -/
 initialize publicationLock : Std.Mutex Unit ← Std.Mutex.new ()
 
-/-- Publish a prepared image without a previously acknowledged tab. Check the destination and
+/-- Publish a prepared image for a tab with no acknowledgment. Check the destination and
 the recorded file just as for a pending save. Only success establishes a baseline. -/
 def saveImage (d : Document) (key : TabKey) (image : FileImage)
     (recorded : Recorded := d.recorded) (create : Bool := true) : IO (Except Found FileId) := do

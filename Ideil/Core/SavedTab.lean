@@ -43,7 +43,7 @@ structure Frozen where
 /-- The file-related part of a tab. Keep administrative protections separate. -/
 structure SavedTab where
   private mk ::
-  /-- Identity used to reject unrelated replies. -/
+  /-- The identity that tells this tab's replies from unrelated ones. -/
   key : TabKey
   /-- Live editor buffer. -/
   buf : Buffer
