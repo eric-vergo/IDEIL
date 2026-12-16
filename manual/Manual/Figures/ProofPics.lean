@@ -44,8 +44,9 @@ def texText (s : String) : String :=
   String.ofList <| s.toList.flatMap fun c =>
     if ['#', '_', '%', '&', '$', '{', '}'].contains c then ['\\', c] else [c]
 
-/-- The plain text `s` as LaTeX in the code face. -/
-def texCode (s : String) : String := "\\texttt{" ++ texText s ++ "}"
+/-- The plain text `s` as LaTeX in the sans-serif face, which stands for code in these pictures:
+PILean's figures have no monospaced face. -/
+def texCode (s : String) : String := "\\textsf{" ++ texText s ++ "}"
 
 /-- The LaTeX text `s` in the ink `i` with its anchor `a` at `p`, without a box. -/
 def textAt (s : String) (p : Pt) (a : Picture.Anchor := .mid) (i : Ink := .ink) : Elem Rat :=
@@ -182,8 +183,9 @@ def wheelPoints (e : Ideil.Term.Mouse) : Rat :=
   ((({} : WheelState).distance e).natAbs : Rat) / (Wheel.unitsPerPt : Rat)
 
 /-- Bars of the distance of each named wheel event of `es` by `WheelState.distance`, in points, one
-row for each event: a notch's bar in the third accent, the others in the first, with the dashed line
-at 50 points. -/
+row for each event: a notch's bar in the third accent, the others in the first, with a mark at 50
+points above each row and below the last. The marks stand between the rows and the axis beside them,
+so no bar covers one. -/
 def wheelPicture (es : Array (String × Ideil.Term.Mouse)) : Picture Rat :=
   let pts := es.toList.map fun (n, e) => (n, wheelPoints e)
   let top : Rat := pts.foldl (fun a (_, p) => max a p) 50
@@ -195,8 +197,10 @@ def wheelPicture (es : Array (String × Ideil.Term.Mouse)) : Picture Rat :=
   let names := pts.zipIdx.flatMap fun ((n, p), i) =>
     [textRight (decimal p) (len p + 1 / 5, low i + 3 / 10),
      textLeft n (-(1 / 5), low i + 3 / 10)]
-  { elems := bars ++ [segment at(0, 1 / 5) (.pt (0, bottom)) |>.faint,
-      segment (.pt (len 50, 1 / 5)) (.pt (len 50, bottom)) |>.accent 1 |>.dashed] ++ names ++
+  let marks := (List.range (pts.length + 1)).map fun (i : Nat) =>
+    let y : Rat := -((i : Rat) * 4 / 5)
+    segment (.pt (len 50, y + 2 / 25)) (.pt (len 50, y - 2 / 25)) |>.accent 1 |>.thick
+  { elems := bars ++ [segment at(-1 / 10, 1 / 5) (.pt (-1 / 10, bottom)) |>.faint] ++ marks ++ names ++
       [textAt "50 pt" (len 50, 3 / 10) .south (.accent 1)]
     title := "The distance of mouse-wheel events"
     description := "Bars of the distance that each wheel event scrolls, in points: " ++

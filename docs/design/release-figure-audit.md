@@ -220,7 +220,7 @@ lines and from the forms found:
 
 ```
 figures: by the audit's lines: 25 figures: 7 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 18 illustrations, which have no theorem
-figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt <SHA-256>
+figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 619 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt <SHA-256>
 figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line
 ```
 
@@ -473,13 +473,13 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
 
 ## What is tested
 
-1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): 375 cases on an honest
+1. `/usr/bin/python3 -I -S scripts/release-data.py selftest` (`figures_selftest`): cases on an honest
    output, records, manifest and site that the self-test writes in the renderer's forms, one changed copy for
    each rule of `figures`, `site-assets` and `audit-libs`, each with its status and words (the site has a
    record of its own, which the self-test writes with `site-assets`); the limits with lowered values;
    the long pages of "Time and memory". It runs in `bash scripts/release-build.sh --selftest`, with the tool
    check of the script.
-2. `bash tests/build/release_figures.sh`: 241 cases through the command line as a release runs it, on the
+2. `bash tests/build/release_figures.sh`: 250 cases through the command line as a release runs it, on the
    tracked fixture: the pinned state, the one value, the honest fixture's three lines, each plant's status
    and exact line, the stated limit of the page comparison, the chapter that `scripts/proved-pages.py`
    writes, the fixture's record as `site-assets` prints it, `audit-libs` on stand-in folders, the roots of
@@ -504,7 +504,7 @@ At the pin, one machine (M2 Ultra) with other work running.
 | `figure-audit.sh folders` (the copies, APFS clones) | 23 s to 26 s |
 | `release-data.py take` of the copies (2,229,613,002 bytes in 2,508 entries) | 5.3 s |
 | `release-data.py audit-libs` on a sealed build and them | 8.4 s |
-| `release-data.py figures` on the manual's site (605 pages, 1,136 files, 166 MB), with the reading of every page as tags and of the scripts' data | 8.9 s |
+| `release-data.py figures` on the manual's site (619 pages, 1,147 files, 122 MB), with the reading of every page as tags and of the scripts' data | 8.9 s |
 | `release-data.py site-assets` on that site | 5.2 s |
 
 ## When the PILean pin moves

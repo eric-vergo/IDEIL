@@ -2728,7 +2728,7 @@ ELEMENTS = {name: frozenset(attrs.split()) for name, attrs in (
     ("dl", "class"), ("dt", ""), ("em", ""), ("figcaption", "class id"), ("figure", "class data-lean-decl id"),
     ("footer", "class"), ("h1", "id"), ("h2", "class id"), ("h3", "class id"), ("head", ""), ("header", ""),
     ("html", "lang"), ("img", "alt class decoding height loading src title width"),
-    ("input", "checked class data-parent-idx id type"), ("kbd", "class"), ("label", "class for id"), ("li", "class"),
+    ("input", "aria-controls aria-label aria-labelledby checked class data-parent-idx id type"), ("kbd", "class"), ("label", "class for id"), ("li", "class"),
     ("link", "href rel"), ("main", ""), ("meta", ""), ("nav", "class id"), ("noscript", ""), ("ol", "class start"),
     ("p", "class id"), ("pre", "class"), ("script", "defer src type"),
     ("section", "class data-inherited-from data-lean-decl id"),
@@ -2767,7 +2767,7 @@ SVG_TAG = re.compile(r'<(/?)([a-z][a-z:]{0,20})((?: [A-Za-z][A-Za-z:-]{0,30}="[^
 SVG_ATTR = re.compile(r' ([A-Za-z][A-Za-z:-]{0,30})=')
 SVG_ELEMENTS = frozenset(("svg", "g", "path", "text", "title", "desc", "metadata", "pilean:source"))
 SVG_ATTRS = frozenset("xmlns version width height viewBox xmlns:pilean fill fill-opacity d stroke stroke-width "
-                      "stroke-linejoin stroke-linecap stroke-dasharray x y font-size text-anchor font-family font-weight "
+                      "stroke-linejoin stroke-linecap stroke-miterlimit stroke-dasharray x y font-size text-anchor font-family font-weight "
                       "module decl file line column fingerprint record checker standing theorems".split())
 
 

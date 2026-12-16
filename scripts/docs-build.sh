@@ -213,7 +213,8 @@ audit_folder() {
   env -i HOME="$HOME" PATH=/usr/bin:/bin "$1/.lake/build/bin/pilean-audit" 2>/dev/null |
     grep -qxF "pilean: the library built in \"$here\""
 }
-# audit_here PL: builds pilean-audit in PL (the root's PILean package folder) and makes sure that
+# audit_here PL: builds pilean-audit in PL (the root's PILean package folder; Lake runs in the root's
+# workspace, which has PILean's LeAnTeX) and makes sure that
 # it is built for this folder. A build folder that was copied from another checkout (a worktree's
 # clone, the tree of a release's sandboxed step) holds an audit that reads PILean's library and
 # sources in that other checkout, and Lake finds nothing to build, as the sources are the same:
@@ -221,14 +222,14 @@ audit_folder() {
 # module and the program again in this folder. Fails when the audit is not this folder's after that.
 audit_here() {
   local pl="$1"
-  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
-    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean/pilean-audit >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean/pilean-audit"; return 1; }
   audit_folder "$pl" && return 0
   echo "   pilean-audit was built in another folder: building it again in $pl"
   find "$pl/.lake/build/lib/lean/PILean/Trust" "$pl/.lake/build/ir/PILean/Trust" -maxdepth 1 -type f \
     -name 'AuditSources.*' -delete 2>/dev/null
-  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
-    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean/pilean-audit >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean/pilean-audit"; return 1; }
   audit_folder "$pl" || { echo "   FAIL: pilean-audit in $pl does not read PILean's library from its own build folder"; return 1; }
 }
 # standing_words: the words that scripts/release-data.py compares a figure's page with (the labels,
@@ -237,7 +238,7 @@ audit_here() {
 standing_words() {
   local pl=.lake/packages/pilean t st=0
   t="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-standing-words.XXXXXX)" || return 1
-  if ! (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-info) >"$t/log" 2>&1 ||
+  if ! "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean/pilean-info >"$t/log" 2>&1 ||
       ! "$pl/.lake/build/bin/pilean-info" --standing-words >"$t/words.json" 2>>"$t/log"; then
     echo "   FAIL: pilean-info --standing-words of $pl:"; tail -5 "$t/log" | sed 's/^/     /'; st=1
   else

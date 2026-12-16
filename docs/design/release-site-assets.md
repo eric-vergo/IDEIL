@@ -9,8 +9,8 @@ still does not look at.
 
 Read at: Verso `4bcda3e76c851d9035cf4c59f62fff3e32834695`, SubVerso
 `a8378f20849c32687244f802c72311fc550df371`, PILean `85e1f0da95885574e6c6c178327ac5b917e2ecb6` (the
-revisions of `manual/lake-manifest.json`); the manual's site as `scripts/docs-build.sh` builds it (605
-pages, 1,136 files, 166 MB); Lean 4.36.0; macOS on an M2 Ultra.
+revisions of `manual/lake-manifest.json`); the manual's site as `scripts/docs-build.sh` builds it (619
+pages, 1,147 files, 122 MB); Lean 4.36.0; macOS on an M2 Ultra.
 
 ## The state
 
@@ -28,8 +28,8 @@ packages' sources.
 
 | What the site has | Number | Where it comes from |
 |---|---|---|
-| Style sheet files (`.css`) | @CSS@ | Verso: files of its `static-web/` and `vendored-js/` (KaTeX, Tippy, highlighted code, tables, the search box, the variables) copied byte for byte, and three that its Lean code puts together from its sources and from the genre's settings (`book.css`, `-verso-data/verso-docstring.css`, `-verso-search/domain-display.css`). PILean: the five files of `verso/manual/static/`, byte for byte. IDEiL's manual: its theme `-verso-data/ideil-manual.css`, written by `manual/Manual/Style.lean`, which every page loads last, so a rule of the theme wins over a rule of a package with the same weight |
-| Script files (`.js`) | @JS@ | Verso's, files of `static-web/` and `vendored-js/` byte for byte, and the manual's two (`manual/static/ideil-source-links.js`, the Source links; `manual/static/ideil-book-links.js`, the links to the books on a local server) |
+| Style sheet files (`.css`) | 17, all on every page | Verso: files of its `static-web/` and `vendored-js/` (KaTeX, Tippy, highlighted code, tables, the search box, the variables) copied byte for byte, and three that its Lean code puts together from its sources and from the genre's settings (`book.css`, `-verso-data/verso-docstring.css`, `-verso-search/domain-display.css`). PILean: the five files of `verso/manual/static/`, byte for byte. IDEiL's manual: its theme `-verso-data/ideil-manual.css`, written by `manual/Manual/Style.lean`, which every page loads last, so a rule of the theme wins over a rule of a package with the same weight |
+| Script files (`.js`) | 23 | Verso's, files of `static-web/` and `vendored-js/` byte for byte, and the manual's two (`manual/static/ideil-source-links.js`, the Source links; `manual/static/ideil-book-links.js`, the links to the books on a local server) |
 | Inline `<script>` and `<style>` blocks | 0 | Verso's small script that adds the last `/` to an address is off (`trailingSlashRedirect := false`): the server redirects (`docs/design/site-server.md`), and keeps the query, which the page `find/` reads |
 | `style=` attributes | 0 | |
 | Event-handler attributes | 0 | |
@@ -37,12 +37,12 @@ packages' sources.
 | `<base>` | 1 on every page | Verso: `./` and one `../` for each folder between the page and the site's root, so every relative address of a page is an address from the root |
 | `<meta>` | 3 on every page | Verso (`charset`, `viewport`); IDEiL's manual (`ideil-source-url`). No `http-equiv` |
 | Fonts | 60 | KaTeX's, from Verso's `vendored-js/katex/fonts/`, loaded by `katex.css` with `url()`. No other style sheet has a `url()`, and none has an `@import` |
-| SVG files | 50 | PILean's figures. Their elements: `svg`, `g`, `path`, `text`, `title`, `desc`, `metadata`, `pilean:source`. No `style`, no `script`, no address. No page has an inline `<svg>` |
+| SVG files | 43 | PILean's figures. Their elements: `svg`, `g`, `path`, `text`, `title`, `desc`, `metadata`, `pilean:source`. No `style`, no `script`, no address. No page has an inline `<svg>` |
 | `<object>`, `<embed>`, `<iframe>`, `<frame>`, `<template>`, `<form>`, `<math>` | 0 | |
-| `data:`, `blob:`, `javascript:` addresses | 0 | The schemes of the pages' addresses: `https` (1,822 links) and `ideil` (9,449 links to a source place); every `src` is relative |
+| `data:`, `blob:`, `javascript:` addresses | 0 | The schemes of the pages' addresses: `https` (1,864 links) and `ideil` (9,797 links to a source place); every `src` is relative |
 | Service workers, `@import`, `importScripts`, `eval` of text of a page | 0 | No script of the site registers a worker. elasticlunr holds `Function(` in a guard for its own module loader |
 | Data that a script reads | 4 kinds | `-verso-docs.json` (the hovers' texts as HTML, read by the hovers' script); `xref.json` (the cross-references, read by the search box and by the page `find/`); the search index (above); the site's manifest of figures is read by no script |
-| Other files | 47 PNG, 14 PDF, 69 `.txt`, 2 `.md`, 2 `.map`, 2 `.d.ts`, 3 `.json` (`jsconfig.json`, and the two data files above) | pictures, the figures as PDF, licence texts and the screenshots' lists; the source maps and type files of the search box |
+| Other files | 40 PNG, 7 PDF, 70 `.txt`, 2 `.md`, 2 `.map`, 1 `.d.ts`, 263 `.json` (`jsconfig.json`; the search index with its 256 parts and its configuration; the other data files above) | pictures, the figures as PDF, licence texts and the screenshots' lists; the source maps and type files of the search box |
 
 Two builds of different commits of the manual (other chapters, other text) have the same bytes in every
 style sheet, every script and every font. They change when a pin moves
@@ -77,7 +77,7 @@ the manual's theme).
 line of the record that stands for a file of the pinned Verso or PILean, it requires the record's digest to be
 the digest of that file at the manifest's revision (read from the package's git objects, not from its working
 copy); for each of the manual's two scripts, the digest of the tracked file; and it fails on a `file` line that
-it does not know. At these pins that covers @COVER@ of the record's @LINES@ lines. The other lines (the four
+it does not know. At these pins that covers 100 of the record's 117 lines. The other lines (the four
 style sheets that Lean code writes, the pages' orders, the tags, the chapter of the release) are read as text.
 `scripts/docs-build.sh` requires this comparison after every build of the manual. Only a standalone
 check can skip an absent package. The comparison checks the full commit, reads the exact paths and
@@ -85,8 +85,9 @@ modes in one literal tree listing, then requests each blob by object ID from one
 path must name an ordinary nonexecutable file (mode `100644`). Bounded reads check the size, object
 ID and framing of each reply. This keeps Git starts independent of the number of files.
 
-The record at these pins: @RECORD@, each order with the pages that may have it (`*`:
-every page; `search/index.html`; `find/index.html`; `Proved-Properties/*`, the release's chapter).
+The record at these pins: 105 files (60 of them fonts), no inline script and no inline style, 7 tags, and 5 orders of a
+page's loads, each with the pages that may have it (`*`: every page; `search/index.html`; `find/index.html`;
+`Proved-Properties/index.html` and `Proved-Properties/*`, the release's chapter).
 
 ### The alternatives, and what each costs
 
@@ -279,7 +280,7 @@ After this comparison, a hostile phase A can still do these things, and no step 
    `style`, `title` and `noscript`). A file is taken for what its suffix says; a browser that guesses the
    kind of a file from its bytes (a text shown as a page) reads other content.
 5. **Leave the site.** A link with the scheme `https` or `http` leads to a page that nobody compared; the
-   manual has 1,822 such links on its pages, and more in the hovers' texts. A link without a scheme stays
+   manual has 1,864 such links on its pages, and more in the hovers' texts. A link without a scheme stays
    in the compared site: one from the server's root, to another host, or above the site's root fails.
 6. The limits of the figure comparison that are not this note's subject (`release-figure-audit.md`,
    "Known limits"): a crafted compiled file can make the audit print a false line; the pictures, the text
@@ -326,9 +327,9 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
 ## What is tested
 
 1. `release-data.py selftest` (`figures_selftest`): a site in the forms above with a record that the
-   self-test writes with `site-assets`, one changed copy for each rule (153 cases of the rules of this
-   note), the recorder on changed sites, and the long inputs.
-2. `tests/build/release_figures.sh`: 100 cases of the rules of this note through the command line, on the
+   self-test writes with `site-assets`, one changed copy for each rule of this
+   note, the recorder on changed sites, and the long inputs.
+2. `tests/build/release_figures.sh`: cases of the rules of this note through the command line, on the
    tracked fixture `tests/fixtures/release-figures` and its record, each with its exact line; the pages
    that `scripts/proved-pages.py` writes, put into the fixture, pass; `scripts/site-assets.txt` has the
    lines of those pages; `site-assets` prints the fixture's tracked record.
@@ -338,12 +339,12 @@ Each row has a plant in `release-data.py selftest` (`figures_selftest`) and in
    against `scripts/site-assets.txt` (a build of a scratch copy with one more sentence and one more
    figure had the record's lines, with no change of a file of the trusted base); the record is an input
    of the manual's fingerprint, so a changed record is compared again.
-5. A mutation check of the rules (not a gate stage): 116 changes that each remove or weaken one rule of
+5. A mutation check of the rules (not a gate stage, and not repeated for the rules of the JSON data): 116 changes that each remove or weaken one rule of
    `markup_fault`, `site_file_fault`, `svg_fault`, `href_fault`, `site_address`,
    `xref_fault`, `index_fault`, `address_page`, `page_allowed`, `asset_record`, `site_loads_problems`
    and `site_assets`; each makes a case of 1 or 2 fail.
 
-Measured on the manual's site (605 pages, 1,136 files, 166 MB; one machine with other work running):
+Measured on the manual's site (619 pages, 1,147 files, 122 MB; one machine with other work running):
 `figures` 8.9 s (2.6 s without these rules), `site-assets` 5.2 s.
 
 Not tested by a gate: a run by a whole release; a browser (the rules are about the
