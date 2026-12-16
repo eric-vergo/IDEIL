@@ -142,6 +142,20 @@ def wheel (s : State) (n : Nat) : State :=
 /-- Page through a prompt with a selected button, then with focus on the check box. -/
 private def paging (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 640 420 #["/w/a.lean"]
+  -- The quit list keeps both ways to scroll in view, even at the smallest window size.
+  let many := PixelChrome.guiDocs 640 420 ((Array.range 30).map fun i => s!"/w/file{i}.lean")
+  let docs := many.docs.map fun doc => { doc with doc := { doc.doc with dirty := true } }
+  let quit := (Command.quit.run { many with docs }).1.fitListHint
+  let paged := (LeanTests.Support.keys quit [.pageDown]).1
+  check "Dialog paging moves the quit list" (paged.dialog?.any (·.scroll > 0)) ""
+  let hint := "Scroll with Page Down or the wheel."
+  for state in [quit, paged] do
+    check "Dialog paging shows the full keyboard and wheel hint above the buttons"
+      ((PxDialog.geo? state).any fun g => g.d.hint == hint && (PxDialog.dialogOps state).any fun
+        | .text x y t font _ weight =>
+          t == hint && y == g.box.y + 20 + 18 + g.shown * PxDialog.lineH &&
+            x + state.uiMetrics.widthPt font weight t ≤ g.box.x + g.box.w - 20
+        | _ => false) s!"{state.dialog?.map (·.hint)}"
   let d : Dialog :=
     { title := "Replace in Files", buttons := #[("Cancel", .cancel), ("Replace", .replaceAll)],
       sel := 1, check? := some ("Confirm", false), hint := "Review the files.",
