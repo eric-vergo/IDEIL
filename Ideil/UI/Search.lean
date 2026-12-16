@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.SearchHit
 import Ideil.UI.Find
@@ -119,6 +119,25 @@ def mentionsWord (line name : String) : Bool := Id.run do
     let after := parts[i + 1]!.toList.head?
     if !(before.any Ideil.Core.isIdentChar) && !(after.any Ideil.Core.isIdentChar) then return true
   return false
+
+/-- The count of a search in one document and a bounded preview. -/
+structure Counted where
+  /-- The first matches in document order. -/
+  hits : Array SearchHit
+  /-- The number of matches found, including those after the preview. -/
+  count : Nat
+  /-- The number of lines on which the regex budget ran out. -/
+  cutLines : Nat
+
+/-- Count all matches of a valid query. Keep at most `cap` rows, even for a single long line.
+The count is a lower bound if `cutLines` is positive. -/
+def countInLines (path : System.FilePath) (lines : Array String) (q : SearchQuery)
+    (cap : Nat := cap) (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) :
+    Counted :=
+  let (ms, count, cutLines) := Find.countLines lines q cap compiled
+  let hits := ms.map fun (a, b) =>
+    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" : SearchHit }
+  { hits, count, cutLines }
 
 /-- The matches of `q` in `lines` (the search of the find bar, `Find.searchCut`), at most `cap`.
 Also `true` if the cap cut them. Also `true` if the step budget of a regular expression stopped a

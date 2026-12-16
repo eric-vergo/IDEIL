@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.CaseFold
 import Ideil.Core.Hex
@@ -609,24 +609,37 @@ private def exec (r : Regex) (cs : Array Char) (start budget : Nat) :
     else if clist.isEmpty then break
   return (found, steps)
 
-/-- All the matches in `cs` that do not overlap (capture slots), from left to right. After an empty
-match, the search moves on by one column. The flag tells that the step limit cut the line short. -/
-def scan (r : Regex) (cs : Array Char) (limit : Nat := 100000) (budget : Nat := stepBudget) :
-    Array (Array Nat) × Bool := Id.run do
-  if !containsRun cs r.lit r.caseSensitive then return (#[], false)
-  let mut out : Array (Array Nat) := #[]
+/-- Keep the first `limit` results. With `through`, count subsequent matches in the same VM run. -/
+private def collect (r : Regex) (cs : Array Char) (limit budget : Nat) (through : Bool)
+    (project : Array Nat → α) : Array α × Nat × Bool := Id.run do
+  if !containsRun cs r.lit r.caseSensitive then return (#[], 0, false)
+  let mut out : Array α := #[]
+  let mut count := 0
   let mut pos := 0
   let mut left := budget
-  while pos ≤ cs.size && out.size < limit do
+  while pos ≤ cs.size && (through || count < limit) do
     let (m, used) := exec r cs pos left
-    if used > left then return (out, true)
+    if used > left then return (out, count, true)
     left := left - used
     let some caps := m | break
-    out := out.push caps
+    if count < limit then out := out.push (project caps)
+    count := count + 1
     let s := caps[0]! - 1
     let e := caps[1]! - 1
     pos := if e == s then e + 1 else e
-  return (out, false)
+  return (out, count, false)
+
+/-- All the matches in `cs` that do not overlap (capture slots), from left to right. After an empty
+match, the search moves on by one column. The flag tells that the step limit cut the line short. -/
+def scan (r : Regex) (cs : Array Char) (limit : Nat := 100000) (budget : Nat := stepBudget) :
+    Array (Array Nat) × Bool :=
+  let (ms, _, short) := r.collect cs limit budget false id
+  (ms, short)
+
+/-- The first `limit` column pairs, the count including later matches, and whether the step
+budget stopped the line early. When it did, the count is a lower bound. -/
+def countMatches (r : Regex) (line : String) (limit : Nat) : Array (Nat × Nat) × Nat × Bool :=
+  r.collect line.toList.toArray limit stepBudget true fun caps => (caps[0]! - 1, caps[1]! - 1)
 
 /-- The `(start, stop)` columns of each match in `line`, and a flag. The flag is true if the step
 limit stopped the search before the end of the line. In that case, it is possible that later matches

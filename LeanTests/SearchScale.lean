@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.Support.TempDir
 import LeanTests.Support.Check
@@ -211,6 +211,25 @@ def reducerChecks (check : Check) : IO Unit := do
       check s!"the cut row ({ui})"
         ((List.range s5.rows).any fun r => (scr.rowText r).contains "Results cut at 20,000") ""
 
+/-- Preview limits affect storage only. The VM budget also affects coverage. -/
+def countChecks (check : Check) : IO Unit := do
+  let long := String.ofList (List.replicate 100001 'a')
+  for regex in [false, true] do
+    let q : SearchQuery := { text := "a", regex }
+    let got := Search.countInLines "/a" #[long, "a"] q 1
+    check s!"count past a dense line with one preview row (regex {regex})"
+      (got.count == 100002 && got.hits.size == 1 && got.cutLines == 0) s!"{got.count}"
+    for cap in [0, 2, 3, 4] do
+      let found := Search.countInLines "/a" #["αaa", "a"] q cap
+      check s!"preview boundary {cap} (regex {regex})"
+        (found.count == 3 && found.hits.size == min 3 cap && found.cutLines == 0 &&
+          (cap == 0 || found.hits[0]?.any (·.pos.col == 1))) s!"{found.count}"
+  let cut := Search.countInLines "/a" #["a", long, "a"] { text := "a*x|a", regex := true } 0
+  check "a later line exhausts its budget after preview fills and scanning continues"
+    (cut.hits.isEmpty && cut.cutLines == 1 && cut.count ≥ 2) s!"{cut.count}"
+  let empty := Search.countInLines "/a" #["αx"] { text := "a*", regex := true } 1
+  check "empty matches advance to and include the end" (empty.count == 3) s!"{empty.count}"
+
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
 def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
@@ -269,6 +288,7 @@ def run (check : Check) : IO Unit := do
   goToFileChecks check
   pureChecks check
   reducerChecks check
+  countChecks check
   jobChecks check
   drainChecks check
 
