@@ -148,8 +148,10 @@ lazy quantifiers, and capture groups.
   beyond this limit. Detail rows identify an incomplete search and name conflicting versions.
   The reducer checks the workspace and tab identities, generations and permissions before accepting
   a batch, accepting the final count or changing any buffer. When a result opens in a clean new
-  tab, the job refreshes the preview. The list and selection remain available for navigation.
-  The previous preview cannot authorize a replacement.
+  tab or takes the place of a split group's only blank tab, the job refreshes the preview.
+  The list and selection remain available for navigation. The refresh closes any pending
+  replacement question. Each answer applies once to its own dialog, search generation, inputs
+  and result rows, even when another search has the same count.
 - **Cancelling**: `Project.Search.latest` holds the newest search id; the job checks it before each file
   and stops an older search early; an answer whose id is not the running one is dropped.
 - **Search as you type**: the Find in Files box searches `Search.typeDelayMs` (300 ms, VS Code's

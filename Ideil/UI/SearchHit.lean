@@ -44,6 +44,8 @@ structure SearchBuffer where
   tab : SearchTab
   /-- Text for the search job. -/
   lines : Array String
+  /-- This is the clean blank tab that a split group can replace in place. -/
+  blank : Bool := false
   deriving Repr, Inhabited
 
 /-- Counts for a finished search, independent of the preview size. -/

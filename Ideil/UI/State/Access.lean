@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State.Cmd
 import Ideil.UI.State.Record
@@ -40,7 +40,14 @@ turns it off for a run). -/
 def mathPreviewDefault : Bool := true
 
 /-- Shows a dialog (`Overlay.prompt`). -/
-def openDialog (s : State) (d : Dialog) : State := { s with overlay := some (.prompt d) }
+def openDialog (s : State) (d : Dialog) : State :=
+  let s := { s with overlay := some (.prompt d) }
+  match s.panel.search.request? with
+  | none => s
+  | some req =>
+    if d.buttons.any (·.2 == .replaceAll req.token) then s else
+    let search := { s.panel.search with request? := none, phase := .idle }
+    { s with panel := { s.panel with search } }
 
 /-- The open dialog, if any. -/
 def dialog? (s : State) : Option Dialog :=

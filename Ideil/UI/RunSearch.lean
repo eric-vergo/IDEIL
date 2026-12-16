@@ -47,9 +47,18 @@ namespace State
 /-- The state of the Search tab. -/
 def search (s : State) : SearchState := s.panel.search
 
-/-- `s` with `f` applied to the state of the Search tab. -/
+/-- Apply `f` to the Search tab. A change cancels an existing replacement question.
+Leave a dialog for another operation open. -/
 def setSearch (s : State) (f : SearchState → SearchState) : State :=
-  { s with panel := { s.panel with search := f s.panel.search } }
+  let st := f s.panel.search
+  let put (s : State) (st : SearchState) := { s with panel := { s.panel with search := st } }
+  match s.search.request? with
+  | none => put s st
+  | some req =>
+    let own := s.dialog?.any fun d => d.buttons.any (·.2 == .replaceAll req.token)
+    let s := if own then { s with overlay := none } else s
+    let phase := if st.phase == .confirm then .idle else st.phase
+    put s { st with request? := none, phase }
 
 /-- Candidate text documents in the focused group. The job resolves aliases before filtering.
 Each entry gives the absolute path, the buffer lines and the tab index. -/
@@ -68,7 +77,7 @@ def searchBuffers (s : State) (root : System.FilePath) : Array SearchBuffer :=
     let tab : SearchTab :=
       { path, group := g.activeGroup, index := i, uid := d.uid, gen := d.editGen,
         untitled := d.isUntitled, readOnly := d.readOnly }
-    ({ tab, lines } : SearchBuffer)
+    ({ tab, lines, blank := d.isBlank } : SearchBuffer)
   if !s.isSplit then capture s else
     let left := if s.activeGroup == 0 then s else s.swapped
     capture left ++ capture left.swapped
@@ -185,8 +194,15 @@ private def refreshAfterOpen (s : State) : State × Array Cmd := Id.run do
   if !h.tabs.isEmpty || st.root != s.tree.rootOrCwd || s.doc.dirty ||
       s.cur.isUntitled || Path.absOf s.doc.path s.tree.cwd != h.path then return s.discardSearch
   let buffers := s.searchBuffers st.root
-  if buffers.size != st.buffers.size + 1 ||
-      !(st.buffers.all fun b => buffers.any (·.tab == b.tab)) then return s.discardSearch
+  let inSlot (b : SearchBuffer) := b.tab.group == s.activeGroup && b.tab.index == s.active
+  let some added := buffers.find? inSlot | return s.discardSearch
+  if added.tab.path != h.path || added.tab.untitled then return s.discardSearch
+  let keep := st.buffers.filter fun b => !inSlot b
+  if keep.map (·.tab) != (buffers.filter fun b => !inSlot b).map (·.tab) then
+    return s.discardSearch
+  if let some old := st.buffers.find? inSlot then
+    unless s.isSplit && s.docs.size == 1 && old.blank && old.tab.untitled && !old.tab.readOnly do
+      return s.discardSearch
   let id := st.nextId
   let s := s.setSearch fun st =>
     { st with buffers, running := some id, nextId := id + 1, summary? := none,
@@ -432,8 +448,16 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
       fb := fb + 1
   return ({ s with active }, cmds, nb, fb)
 
-/-- Replaces in the open documents (one undo step each), and sends the rest to the shell. -/
-def doReplace (s : State) : State × Array Cmd := Id.run do
+/-- Accept only the active dialog and its exact request. Consume its token before editing the
+open documents and sending disk matches to the shell. Without a token no edit is possible. -/
+def doReplace (s : State) (token : Nat := 0) : State × Array Cmd := Id.run do
+  let some request := s.search.request? | return (s, #[])
+  if request.token != token || s.search.phase != .confirm ||
+      !s.dialog?.any (fun d => d.buttons.any (·.2 == .replaceAll token)) then return (s, #[])
+  let current := s.search.request token == some request
+  let s := s.setSearch fun st => { st with request? := none, phase := .idle }
+  let s := { s with mode := .normal, message := "" }
+  if !current then return s.say "Search changed. Confirm the replacement again."
   if let some e := s.replaceProblem? then return s.say e
   let r := s.search.replacement
   let (bufs, disk) := s.replacePlan
@@ -486,11 +510,12 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
       | .error e => ({ (s.setSearch fun st => { st with phase := .idle }) with message := e }, #[])
       | .ok (body, n) =>
         -- a dialog with `[Replace N] [Cancel]` (Enter confirms, Esc cancels, as the input did)
-        let s := s.setSearch fun st => { st with phase := .confirm }
+        let (s, token) := s.nextJob
+        let s := s.setSearch fun st => { st with phase := .confirm, request? := st.request token }
         (s.openDialog { title := "Replace in Files", body,
-                        buttons := #[(s!"Replace {n}", .replaceAll), ("Cancel", .cancel)] }, #[])
-    | .confirm =>
-      (s.setSearch fun st => { st with phase := .idle }).doReplace
+                        buttons := #[(s!"Replace {n}", .replaceAll token),
+                                     ("Cancel", .cancel)] }, #[])
+    | .confirm => (s, #[])
 
 /-- The answers of the search and replace jobs, or `none` for other messages. Stale ids are removed.
 -/

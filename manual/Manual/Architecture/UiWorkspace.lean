@@ -149,6 +149,9 @@ disk refer to one file, the list shows both names. The replacement plan excludes
 
 The reducer checks the job id, workspace, tab identities, generations and permissions. It accepts
 preview rows while the job runs. The final report gives the count, gaps and conflicting versions.
+Opening a result in a new tab or an empty split keeps the selection during a fresh search.
+Each replacement question has its own token. The reducer accepts it once, only for the search
+generation, inputs and results that produced the dialog. A refresh closes the question.
 Replace in Files requires complete coverage and all matches in the preview. It excludes conflicts
 and read-only copies. It changes writable buffers through the editor and sends disk hits to the
 shell. After that, the search runs again.

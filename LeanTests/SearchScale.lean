@@ -383,9 +383,15 @@ def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
     let reply := AppMsg.searchDone (s.search.running.getD 0) r.hits r.summary
     return ((s.searchMsg reply).getD (s, #[])).1
   let search (s : State) := finish (s.startSearch "x").1
+  let accept (s : State) (text : String) :=
+    ({ s with pickAccepted? := some text, overlay := none } : State).replaceInFilesCmd
+  let confirm (s : State) := (accept (accept (s.openSearchQuery true) "x").1 "z").1
+  let selected (s : State) := (s.dialog?.map (·.selected)).getD .cancel
+  let press (s : State) (action : DialogAction) := s.dialogRun (fun _ t => (t, #[])) action
   let same ← search (base #[doc a 1, doc b 2])
   let (body, count) := same.replaceConfirmText.toOption.getD (#[], 0)
-  let replaced := (same.setSearch fun st => { st with replacement := "z" }).doReplace.1
+  let asked := confirm same
+  let replaced := (press asked (selected asked)).1
   check "agreeing aliases in one group count once and both tabs change"
     (Search.label same.search == "Search (1)" && count == 1 &&
       body.any (·.contains "1 match in 1 file") &&
@@ -403,8 +409,6 @@ def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
   check "disk aliases remain visible without authorizing duplicate writes"
     (disk.search.hits.size == 2 && disk.replacePlan.2.isEmpty &&
       disk.conflictText.contains "same file" && disk.replaceConfirmText.toOption.isNone) ""
-  let accept (s : State) (text : String) :=
-    ({ s with pickAccepted? := some text, overlay := none } : State).replaceInFilesCmd
   let empty := (accept (same.openSearchQuery true) "").1
   let (later, cmds) := accept empty "z"
   check "empty find text cannot confirm a prior search"
@@ -428,6 +432,60 @@ def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
       (fresh.searchJump 2).2.contains (.openFile (root / "c") false (some ⟨0, 0⟩))) ""
   let edited := fresh.modifyDoc fun d => { d with editGen := d.editGen + 1 }
   check "an edit invalidates the refreshed replacement" edited.replaceConfirmText.toOption.isNone ""
+
+  let blank : EditorDoc := { uid := 3, untitled := true }
+  let first ← search (base #[blank])
+  let prompt := confirm first
+  let action := selected prompt
+  let nested := prompt.openDialog { title := "Other", buttons := #[("Cancel", .cancel)] }
+  let (still, cmds) := press nested action
+  check "a late replacement cannot close another dialog"
+    (cmds.isEmpty && still.search.request?.isNone &&
+      still.dialog?.map (·.title) == some "Other") ""
+  let st := prompt.search
+  for stale in [{ st with replacement := "w" }, { st with wholeWord := !st.wholeWord },
+      { st with hits := st.hits.reverse }, { st with nextId := st.nextId + 1 }] do
+    let (rejected, cmds) := press { prompt with panel := { prompt.panel with search := stale } }
+      action
+    check "confirmation rejects changed inputs or rows under the original dialog"
+      (cmds.isEmpty && rejected.dialog?.isNone && rejected.search.request?.isNone) ""
+  let cancelled := (press prompt .cancel).1
+  let repeatAsk := confirm cancelled
+  check "cancelled actions cannot accept another question about the same search"
+    (action != selected repeatAsk && (press repeatAsk action).2.isEmpty &&
+      (press repeatAsk action).1.dialog?.isSome) ""
+  for text in ["xxxx", "x"] do
+    let opened := (prompt.openPath a).1.openDoc (doc a 5 text)
+    let active := opened.searchTypeTick.1
+    let refreshed ← finish active
+    check "refreshing closes the dialog even when the count stays the same"
+      (active.search.running.isSome && active.dialog?.isNone && refreshed.dialog?.isNone &&
+        refreshed.replaceConfirmText.toOption.map (·.2) == some (text.length + 2)) text
+    for candidate in [opened, active, refreshed] do
+      let (after, cmds) := press candidate action
+      check "a stale confirmation cannot replace before, during or after a refresh"
+        (cmds.isEmpty && after.buf.getLine 0 == text && after.dialog?.isNone) text
+    let again := confirm refreshed
+    let (kept, cmds) := press again action
+    let (applied, writes) := press kept (selected again)
+    check "only the new question can authorize a refreshed replacement"
+      (cmds.isEmpty && kept.dialog?.isSome && kept.buf.getLine 0 == text &&
+        applied.buf.getLine 0 == text.replace "x" "z" && !writes.isEmpty &&
+        (press applied (selected again)).2.isEmpty) text
+  let split ← search { base #[blank] with other? := some { docs := #[doc b 2] } }
+  let opened := (split.searchJump 0).1.openDoc (doc a 4)
+  let refreshing := opened.searchTypeTick.1
+  let done ← finish refreshing
+  check "opening a result in a blank split keeps both groups navigable"
+    (refreshing.search.running.isSome && refreshing.search.hits.size == 3 &&
+      done.search.hits.size == 3 && done.panel.searchSel == 0 &&
+      (done.searchJump 1).1.activeGroup == 1 && (done.searchJump 0).1.doc.path == a) ""
+  let protectedTab := done.modifyDoc fun d => { d with readOnly := true }
+  let removed := { done with other? := none }
+  for changed in [protectedTab, removed] do
+    check "a permission change or removed tab invalidates search"
+      (changed.searchTypeTick.1.search.hits.isEmpty &&
+        changed.replaceConfirmText.toOption.isNone) ""
 
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/

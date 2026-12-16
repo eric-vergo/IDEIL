@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunSearch
 import Ideil.UI.PxDialog  -- `scrollMax`: how far a tall dialog's body scrolls
@@ -74,7 +74,7 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .saveAsReplace p found => (s0, #[.saveAs p (.ofFound found)])
   -- the revert keeps the tab
   | .revert => (s0.setOverwriteArmed false |>.clearCloseAfterSave, #[.checkDisk false true])
-  | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
+  | .replaceAll token => s.doReplace token
   | .run c => run c s0
   -- the shell deletes, `treeMsg` answers
   -- the shell removes the records, `trustRevokedMsg` answers

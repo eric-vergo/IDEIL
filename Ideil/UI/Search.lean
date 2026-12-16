@@ -44,6 +44,26 @@ inductive SearchPhase where
   | confirm
 deriving Repr, BEq, Inhabited
 
+/-- The exact search inputs and rows for which the replacement dialog asks permission. -/
+structure ReplaceRequest where
+  /-- Unique for each dialog, including repeated requests on one search. -/
+  token : Nat
+  /-- Search generation at the time of the question. -/
+  generation : Nat
+  /-- Workspace directory. -/
+  root : System.FilePath
+  /-- Query and matching options. -/
+  query : SearchQuery
+  /-- Replacement text. -/
+  replacement : String
+  /-- Tab identities and generations. -/
+  tabs : Array SearchTab
+  /-- The report used for the question. -/
+  summary : SearchSummary
+  /-- The rows that determine the edits. -/
+  hits : Array SearchHit
+  deriving Repr, BEq, Inhabited
+
 /-- The search of the project: the last query and replacement, its hits and the job in flight. Also
 the phase of the prompts and the options of the Search tab. -/
 structure SearchState where
@@ -89,11 +109,20 @@ structure SearchState where
   regex : Bool := false
   /-- New preview rows that accumulate while a result opens in the editor. -/
   refresh? : Option (Array SearchHit) := none
+  /-- Only this request can authorize the current replacement dialog. -/
+  request? : Option ReplaceRequest := none
 deriving Repr, Inhabited
 
 /-- The query of the search with the options of the tab. -/
 def SearchState.toQuery (st : SearchState) : SearchQuery :=
   { text := st.query, matchCase := st.matchCase, wholeWord := st.wholeWord, regex := st.regex }
+
+/-- Capture the report and plan for comparison at confirmation. -/
+def SearchState.request (st : SearchState) (token : Nat) : Option ReplaceRequest := do
+  let summary ← st.summary?
+  return { token, generation := st.nextId, root := st.root, query := st.toQuery,
+           replacement := st.replacement, tabs := st.buffers.map (·.tab),
+           summary, hits := st.hits }
 
 namespace Search
 

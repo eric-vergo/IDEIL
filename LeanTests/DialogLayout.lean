@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.PixelChrome
 import LeanTests.TrustPrompt
@@ -70,7 +70,7 @@ def dialogs (s : State) : IO (Array (String × State)) := do
     { title := "Replace in Files",
       body := #["Replace 12 occurrences of 'theorem foo_bar_baz' with 'lemma foo_bar_baz' in 7 \
         files across the workspace? This cannot be undone."],
-      buttons := #[("Replace 12", .replaceAll), ("Cancel", .cancel)] }
+      buttons := #[("Replace 12", .replaceAll 1), ("Cancel", .cancel)] }
   return #[
     ("quit", s.openDialog (s.quitDialog)),
     ("quit, no recovery copy", (s.uncopiedQuit
@@ -157,7 +157,7 @@ private def paging (check : Check) : IO Unit := do
             x + state.uiMetrics.widthPt font weight t ≤ g.box.x + g.box.w - 20
         | _ => false) s!"{state.dialog?.map (·.hint)}"
   let d : Dialog :=
-    { title := "Replace in Files", buttons := #[("Cancel", .cancel), ("Replace", .replaceAll)],
+    { title := "Replace in Files", buttons := #[("Cancel", .cancel), ("Replace", .replaceAll 1)],
       sel := 1, check? := some ("Confirm", false), hint := "Review the files.",
       body := (Array.range 100).map fun i => s!"File {i}" }
   let some g := PxDialog.geo? (s.openDialog d) | check "Dialog paging has geometry" false ""; return
