@@ -6,43 +6,26 @@ import Ideil.Core.Document
 import IdeilProofs.Core.Separators
 
 /-!
-# A document without changes holds the text of its file
+# Exact layouts and uniform document projections
 
-These are properties of `Ideil.Core.Document`: the rule of the changes to save (`Document.unsaved`),
-the record of a load (`Decoded.doc`) and of a save (`Document.saved`), and the decode of a recovery
-copy into a tab (`Document.decodeInto`).
-
-The text of a file is `Document.encode` of three parts: the lines of the buffer, the final newline
-and the end-of-line sequence. A document records the final newline and the sequence of its file at
-the load and at each save (`savedFinalNewline`, `savedCrlf`); the editor records the lines
-(`EditorDoc.savedLines`). The double tick of a tab says that the text of the saved file was
-checked, so it rests on this property: a document that has no change to save writes, and gives the
-engine, the text that was loaded or saved.
-
-* When the rule says that a document has no change to save, its lines are the saved lines (as the
-  caller tells it), its final newline and its sequence are those of the file, and Lean reads the
-  file as the text of the buffer.
-* Then the text that a save writes is the text of the saved lines with the file's final newline and
-  sequence, and the text that the engine gets (`encode` with `\n` line ends) is that text with `\n`
-  line ends.
-* A save records the final newline and the sequence that it wrote. A load records those of the file.
-* The decode of a recovery copy keeps the final newline of the tab, except for a copy that does not
-  end in a line end in a tab whose file ends in one.
-
-The lines are compared by the caller (`State.dirtyAfter`, with `sameLines`, whose pointer test the
-compiler replaces), so they enter here as a hypothesis. That `encode` of `decodeInto` gives back the
-copy, and that a load and a save hold the lines of the file, needs facts about `String.splitOn` and
-the byte scan of `Buffer.splitLines` that core Lean does not supply. `LeanTests/LineEndings.lean`
-checks them for every short text and every short sequence of edits, saves and restored copies.
+The exact layout has one physical end per boundary. Its baseline comes from a separate
+acknowledgment. The uniform document API compares lines and two flags. Its equalities compare
+uniform projections, which can differ from a mixed file. Neither set of statements covers
+editor transitions, IO success or the freshness of a checker result.
 
 ## Main statements
 
 * `IdeilProofs.Core.Document.roundTrip` gives the original text and the exact boundary count for
   either choice of the final newline layout.
+* `IdeilProofs.Core.Document.reload` gives every line and boundary after an accepted save.
+* `IdeilProofs.Core.Document.repair` specifies each boundary of an accepted explicit repair.
+* `IdeilProofs.Core.Document.write` gives the baseline after success or failure.
+* `IdeilProofs.Core.Document.clean` gives exact payload equality. The normalized checker
+  equality requires a separate input comparison.
 
 * `IdeilProofs.Core.Document.unsaved_eq_false_iff`: the rule of the changes to save, part by part.
 * `IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false`: a document without changes to save
-  writes the text that was loaded or saved.
+  has the same uniform projection as its saved lines.
 * `IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false`: and the engine gets that text with
   `\n` line ends.
 * `IdeilProofs.Core.Document.saved_baseline`, `saved_unsaved`: a save records what it wrote, and the
@@ -101,7 +84,7 @@ theorem unsaved_eq_false_iff (d : Document) (linesDiffer : Bool) :
         d.leanDiffers = false := by
   simp [Document.unsaved, Bool.or_eq_false_iff, bne_eq_false_iff_eq, and_assoc]
 
-/-- A document without changes to save writes the text that was loaded or saved: take its buffer
+/-- A clean uniform projection equals the projection of the saved lines. Take the buffer
 `b`, the saved lines `sv`, and a flag `linesDiffer` that is false only when the lines of `b` are
 those of `sv` (as `State.dirtyAfter` computes it). When `Document.unsaved` is false, the text of a
 save of `b` (`Document.encode` with the document's final newline and sequence) is the text of `sv`
@@ -253,5 +236,117 @@ private theorem read_holds (text : String) :
     rw [hp]
     exact ⟨finish_holds s hs .cr, rfl⟩
   · exact ⟨h, by simp_all⟩
+
+/-- A true comparison implies equality of every line. -/
+private theorem sameLines_eq (a b : Array String) (h : sameLines a b = true) : a = b := by
+  simp only [sameLines, withPtrEq, Bool.and_eq_true, beq_iff_eq, Nat.all_eq_finRange_all,
+    List.all_eq_true] at h
+  apply Array.ext h.1
+  intro i hi hj
+  have z := h.2 ⟨i, hi⟩ (List.mem_finRange _)
+  simpa [getElem!_pos, hi, hj] using z
+
+/-- Every accepted payload gives back the same visible lines, EOF and boundaries. -/
+theorem reload : ReloadLaw := by
+  intro x text h
+  unfold Document.Layout.payload at h
+  split at h
+  · contradiction
+  dsimp only at h
+  split at h
+  · rename_i he
+    injection h with ht
+    rw [ht] at he
+    simp only [Document.Layout.agrees, Bool.and_eq_true, beq_iff_eq] at he
+    exact ⟨(sameLines_eq _ _ he.1.1).symm, he.1.2.symm, he.2.symm⟩
+  · split at h <;> contradiction
+
+/-- Accepted repairs preserve all lines and change just the LF of each CR and LF collision. -/
+theorem repair : RepairLaw := by
+  intro x text h
+  obtain ⟨hl, hf, he⟩ := reload x.repair text h
+  refine ⟨hl, hf, fun i => ?_⟩
+  change (Document.decodeLayout text x.repair.finalNewline).separators.values[i]? = _
+  rw [he]
+  simp [Document.Layout.repair, Separators.values, Document.Layout.collision, and_assoc]
+
+/-- A clean comparison gives the acknowledged text. Input agreement gives normalized equality. -/
+theorem clean : CleanLaw := by
+  intro b x h
+  unfold Document.Baseline.dirty at h
+  split at h
+  · rename_i text he
+    simp at h
+    exact ⟨h ▸ he, fun hi => eq_of_beq hi⟩
+  · contradiction
+
+/-- Only a successful write changes the acknowledged text. -/
+theorem write : WriteLaw := by
+  intro b text
+  exact ⟨rfl, rfl⟩
+
+/-- Choosing the EOF convention of a decoded text gives the same layout. -/
+private theorem layout_idem (text : String) (hide : Bool) :
+    Document.decodeLayout text (Document.decodeLayout text hide).finalNewline =
+      Document.decodeLayout text hide := by
+  unfold Document.decodeLayout
+  dsimp only
+  cases hide <;> cases (LineScan.read text).lines.isEmpty <;>
+    cases (LineScan.read text).tail.isEmpty <;> rfl
+
+/-- A scan has exactly the required boundaries, and its interleaving gives the original text. -/
+private theorem scan_text (text : String) (hideFinal : Bool) :
+    let x := Document.decodeLayout text hideFinal
+    0 < x.lines.size ∧ x.separators.size = x.lines.size - 1 + x.finalNewline.toNat ∧
+      Separators.render "" x.lines.toList x.separators.values.toList = text := by
+  obtain ⟨⟨hs, ht⟩, hp⟩ := read_holds text
+  simp only [Document.decodeLayout]
+  generalize LineScan.read text = s at *
+  simp only [hp, Bool.false_eq_true, ite_false, String.append_empty] at ht
+  have eq : s.lines.toList.length = s.ends.values.toList.length := by
+    rw [Array.length_toList, length_values, hs]
+  cases hx : (hideFinal && !s.lines.isEmpty && s.tail.isEmpty) with
+  | true =>
+    have h := hx
+    obtain ⟨⟨_, hn⟩, he⟩ := Bool.and_eq_true_iff.mp h |>.imp_left Bool.and_eq_true_iff.mp
+    simp [Array.isEmpty] at hn
+    have hpos : 0 < s.lines.size := Nat.pos_of_ne_zero (by simpa using hn)
+    simp at he
+    rw [he, String.append_empty] at ht
+    have hc : s.ends.size = s.lines.size - 1 + true.toNat := by
+      simp only [Bool.toNat_true]
+      omega
+    simp [ht, hc]
+    omega
+  | false =>
+    have hr := render_more _ _ eq "" s.tail []
+    simp [Separators.render] at hr
+    simp [← hs, hr, ht]
+
+/-- Both EOF conventions give a nonempty buffer, exact boundary count and original file text. -/
+theorem roundTrip : RoundTrip := by
+  intro text hide
+  obtain ⟨hp, hc, ht⟩ := scan_text text hide
+  refine ⟨hp, hc, ?_⟩
+  have ha : (Document.decodeLayout text hide).aligned = true := by
+    simp [Document.Layout.aligned, Array.isEmpty, hc]
+    intro h
+    rw [h] at hp
+    contradiction
+  simp [Document.Layout.payload, ha, ht, layout_idem, Document.Layout.agrees,
+    sameLines, withPtrEq, Nat.all_eq_finRange_all]
+
+/-- Removing the middle character can bring a lone CR and LF together. -/
+private def collision : Document.Layout :=
+  { lines := #["a", "", "c"], finalNewline := false, crlf := false,
+    separators := .explicit #[.cr, .lf] }
+
+/-- The colliding LF becomes CRLF. The CR stays in place. -/
+example : collision.repair.separators.values = #[.cr, .crlf] := by decide
+
+/-- A loaded file always satisfies the clean hypothesis for its own acknowledged text. -/
+example (text : String) (hide : Bool) :
+    (Document.Baseline.mk text).dirty (Document.decodeLayout text hide) = false := by
+  simp [Document.Baseline.dirty, (roundTrip text hide).2.2]
 
 end IdeilProofs.Core.Document
