@@ -278,16 +278,42 @@ namespace Layout
 def aligned (x : Layout) : Bool :=
   !x.lines.isEmpty && x.separators.size == x.lines.size - 1 + x.finalNewline.toNat
 
+/-- The physical state of this layout. -/
+def endings (x : Layout) : Endings := ⟨x.separators, x.finalNewline, x.crlf⟩
+
+/-- Applies the boundary changes in text edit order. The resulting lines must have the
+corresponding number of boundaries. The returned changes pair with the inverse text edit. -/
+def editEnds (x : Layout) (lines : Array String) (changes : List EndChange) :
+    Option (Layout × List EndChange) := do
+  guard x.aligned
+  let (e, back) ← x.endings.run changes
+  let y : Layout := ⟨lines, e.finalNewline, e.crlf, e.tags⟩
+  guard y.aligned
+  return (y, back)
+
+private def change (x : Layout) (start count : Nat) (ins : Separators) : EndChange :=
+  ⟨start, count, ins, x.finalNewline, x.crlf⟩
+
+private def preferred (x : Layout) : Separator := if x.crlf then .crlf else .lf
+
+/-- The boundary change for a selection from line `start` into line `stop`.
+The boundary after the suffix stays in place, including a hidden final newline. -/
+def selection (x : Layout) (start stop : Nat) (ins : Separators) : Option EndChange :=
+  if x.aligned && start ≤ stop && stop < x.lines.size then
+    some (x.change start (stop - start) ins)
+  else none
+
+private def result (x : Layout) (c : EndChange) : Separators :=
+  x.separators.splice c.start c.count c.ins
+
 /-- Changes the boundaries in a visible selection. A cut cannot consume a hidden final newline.
 The caller applies the corresponding change to the lines in the same transaction. -/
 def cut (x : Layout) (start stop : Nat) (ins : Separators) : Option Separators :=
-  if x.aligned && start ≤ stop && stop < x.lines.size then
-    some (x.separators.splice start (stop - start) ins)
-  else none
+  (x.selection start stop ins).map x.result
 
 /-- Splits a visible line using the insertion preference. -/
 def split (x : Layout) (line : Nat) : Option Separators :=
-  x.cut line line (.uniform (if x.crlf then .crlf else .lf) 1)
+  x.cut line line (.uniform x.preferred 1)
 
 /-- Joins a visible line with its successor. -/
 def join (x : Layout) (line : Nat) : Option Separators :=
@@ -297,14 +323,44 @@ def join (x : Layout) (line : Nat) : Option Separators :=
 def replace (x : Layout) (start stop : Nat) (text : String) : Option Separators :=
   x.cut start stop (LineScan.read text).ends
 
-/-- Duplicates visible lines in `[start, stop)`. An empty range has no effect.
-At an unterminated end of file the new connection uses the insertion preference. -/
-def duplicate (x : Layout) (start stop : Nat) : Option Separators :=
+/-- Copies lines in `[start, stop)`. At an unterminated end of file the new connection
+uses the insertion preference. -/
+def copyBlock (x : Layout) (start stop : Nat) : Option EndChange :=
   let s := x.separators
   if !x.aligned || start > stop || stop > x.lines.size then none
-  else if start = stop then some s
-  else if stop ≤ s.size then some (s.splice stop 0 (s.slice start stop))
-  else (x.split s.size).map (·.append (s.slice start s.size))
+  else if start = stop then some (x.change (min stop s.size) 0 (.uniform .lf 0))
+  else if stop ≤ s.size then some (x.change stop 0 (s.slice start stop))
+  else some (x.change s.size 0 ((Separators.uniform x.preferred 1).append (s.slice start s.size)))
+
+/-- Duplicates visible lines in `[start, stop)`. An empty range has no effect. -/
+def duplicate (x : Layout) (start stop : Nat) : Option Separators :=
+  (x.copyBlock start stop).map x.result
+
+/-- Deletes whole lines in `[start, stop)`. An unterminated last line takes the preceding
+boundary. Deleting all lines leaves one empty line without a final newline. -/
+def eraseBlock (x : Layout) (start stop : Nat) : Option EndChange :=
+  let n := x.separators.size
+  if !x.aligned || start > stop || stop > x.lines.size then none
+  else if start = 0 && stop = x.lines.size then
+    some ⟨0, n, .uniform .lf 0, false, x.crlf⟩
+  else some (x.change (min stop n - (stop - start)) (stop - start) (.uniform .lf 0))
+
+/-- Exchanges two nonempty adjacent blocks. At an unterminated end of file, the line
+that leaves the last position takes the boundary of the line that enters that position. -/
+def swapBlocks (x : Layout) (start pivot stop : Nat) : Option EndChange :=
+  let s := x.separators
+  if !x.aligned || start ≥ pivot || pivot ≥ stop || stop > x.lines.size then none
+  else
+    let right := s.slice pivot stop
+    let ins := if stop ≤ s.size then right.append (s.slice start pivot)
+      else (right.append (s.slice (pivot - 1) pivot)).append (s.slice start (pivot - 1))
+    some (x.change start (min stop s.size - start) ins)
+
+/-- Sets the hidden final newline. An existing boundary keeps its physical value. -/
+def setFinal (x : Layout) (on : Bool) : Option EndChange :=
+  if !x.aligned then none
+  else if on = x.finalNewline then some (x.change x.separators.size 0 (.uniform .lf 0))
+  else some ⟨x.lines.size - 1, x.finalNewline.toNat, .uniform x.preferred on.toNat, on, x.crlf⟩
 
 /-- Why a layout has no safe file payload. -/
 inductive Failure where

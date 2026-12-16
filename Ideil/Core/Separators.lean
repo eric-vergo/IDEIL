@@ -76,6 +76,45 @@ def removed (s : Separators) (start count : Nat) : Separators :=
 
 end Separators
 
+/-- Physical file state, independent of line contents and of the saved baseline. -/
+structure Endings where
+  /-- The boundaries in file order. -/
+  tags : Separators
+  /-- Whether the last boundary terminates the last visible line. -/
+  finalNewline : Bool
+  /-- Whether Enter inserts CRLF. -/
+  crlf : Bool
+deriving Repr
+
+/-- The physical half of one text edit. The coordinates refer to the input of this edit. -/
+structure EndChange where
+  /-- Index of the first boundary to replace. -/
+  start : Nat
+  /-- Number of boundaries to remove. -/
+  count : Nat
+  /-- The replacement boundaries. -/
+  ins : Separators
+  /-- The resulting final newline flag. -/
+  finalNewline : Bool
+  /-- The resulting insertion preference. -/
+  crlf : Bool
+deriving Repr
+
+/-- Applies each change in order. The returned changes undo them in reverse order.
+A cut outside the current boundaries or a missing final boundary rejects the transaction.
+The caller checks the visible line count against the paired text edit. -/
+def Endings.run (x : Endings) (changes : List EndChange) (back : List EndChange := []) :
+    Option (Endings × List EndChange) :=
+  match changes with
+  | [] => some (x, back)
+  | c :: cs =>
+    if c.start + c.count ≤ x.tags.size ∧
+        c.finalNewline.toNat ≤ x.tags.size - c.count + c.ins.size then
+      let y : Endings := ⟨x.tags.splice c.start c.count c.ins, c.finalNewline, c.crlf⟩
+      let undo : EndChange := ⟨c.start, c.ins.size, x.tags.removed c.start c.count, x.finalNewline, x.crlf⟩
+      y.run cs (undo :: back)
+    else none
+
 /-- State of the line scanner. A final CR waits for the next character. -/
 structure LineScan where
   /-- The lines with complete boundaries. -/
