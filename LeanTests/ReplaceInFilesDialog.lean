@@ -309,7 +309,7 @@ def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   let hit : SearchHit := { path := root / "a.lean", pos := ⟨0, 14⟩, len := q.length, text := line }
   let st := s.setSearch
     ({ · with query := q, replacement := "r\x07r", hits := #[hit], root := root,
-              summary? := some { count := 1 } })
+              buffers := s.searchBuffers root, summary? := some { count := 1 } })
   let body := match st.replaceConfirmText with
     | .ok (b, _) => b
     | .error e => #[e]
