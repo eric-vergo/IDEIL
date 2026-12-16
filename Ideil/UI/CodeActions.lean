@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Reduce
 import Ideil.UI.RunPanel
@@ -207,9 +207,7 @@ def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
       if ca.edits.isEmpty then s.say CodeActions.noneMessage else
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
       let stop := CodeActions.endOfFirstEdit? ca.edits
-      let (s, cs) := s.edit (fun b =>
-        let b' := applyTextEdits b ca.edits
-        b'.setCursor (b'.clamp (stop.getD b'.cur))) .other
+      let (s, cs) := s.editRanges ca.edits stop
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup, codeActions := none }
       (s.withMessage s!"Applied: {ca.title}", cs)
 

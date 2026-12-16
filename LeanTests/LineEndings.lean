@@ -559,11 +559,12 @@ def leanReading (check : Check) : IO Unit := do
         skipped.map (·.why) == #["a carriage return without a line feed"])
       s!"{hits.size} {files} {n} {skipped.map (·.why)}"
   -- the notices
-  let g := gui "-- note\rtheorem t : 1 = 2 := by decide\n"
+  let raw := "-- note\rtheorem t : 1 = 2 := by decide\n"
+  let g := (gui raw).modifyDoc (·.readText raw)
   let two := { g with docs := #[(gui "a\n").cur, g.cur], active := 0 }
   let (shown, _) := cmd two .nextTab
-  check "lean reading: a tab whose file has a lone CR is dirty, and says why when it is shown"
-    (g.doc.dirty && shown.active == 1 &&
+  check "lean reading: a byte-clean tab warns that Lean reads its lone CR differently"
+    (!g.doc.dirty && shown.active == 1 &&
       shown.message == State.loneCrMessage "sample.lean" &&
       (shown.message.splitOn "a carriage return without a line feed is shown as a line end, but \
         Lean does not read it as one").length == 2 &&
@@ -573,7 +574,7 @@ def leanReading (check : Check) : IO Unit := do
   let ro := { two with docs := two.docs.modify 1 fun d => { d with readOnly := true } }
   let (roShown, _) := cmd ro .nextTab
   check "lean reading: a read-only tab whose file has a lone CR says why, and names no save"
-    (roShown.readOnly && roShown.doc.dirty &&
+    (roShown.readOnly && !roShown.doc.dirty &&
       (roShown.message.splitOn "Lean does not read it as one").length == 2 &&
       (roShown.message.splitOn "read-only").length == 2 &&
       (roShown.message.splitOn "save rewrites").length == 1) roShown.message
@@ -583,8 +584,8 @@ def leanReading (check : Check) : IO Unit := do
   let picked := match (RunEol.openPick g).overlay with
     | some (.quickPick q) => (q.filtered[q.sel]?.bind fun (i, _) => q.items[i]?).map (·.label)
     | _ => none
-  check "lean reading: the pick of the sequences says why a tab whose file has a lone CR is \
-      unsaved, on the row of its sequence, which stays selected"
+  check "lean reading: the pick of the sequences says why Lean reads a lone CR differently \
+      on the row of its sequence, which stays selected"
     (reasonOf (gui "a\n") == "current" &&
       (reasonOf g).startsWith "current" &&
       ((reasonOf g).splitOn "a carriage return without a line feed").length == 2 &&
@@ -593,17 +594,16 @@ def leanReading (check : Check) : IO Unit := do
   let (e1, _) := keys g [.char 'x']
   let (e2, _) := cmd e1 .undo
   let (e3, _) := cmd (cmd g (.setEol true)).1 (.setEol false)
-  check "lean reading: Undo back to the loaded lines, and the sequence chosen again, leave it dirty"
-    (sameLines e2.buf.lines g.buf.lines && e2.doc.dirty && e3.doc.dirty) ""
+  check "lean reading: Undo restores lone CR bytes, explicit conversion changes them"
+    (sameLines e2.buf.lines g.buf.lines && !e2.doc.dirty && e3.doc.dirty) ""
   let b : Backup :=
     { kind := .file, path := g.doc.path.toString,
       text := "-- note\ntheorem t : 1 = 2 := by decide\n" }
   let fresh := (gui "a\n").restoreFresh
     { backup := b, copy := "", disk := some "-- note\rtheorem t : 1 = 2 := by decide\n",
       diskMtime := some (1, 0) }
-  check "lean reading: the tab of a start that restores a copy over a file with a lone CR has a \
-      change to save, though the copy has the lines of the tab"
-    (fresh.doc.dirty && fresh.doc.leanDiffers && fresh.buf.lines.size == 2) s!"{fresh.buf.lines}"
+  check "lean reading: the disk baseline stays clean despite a lone CR before recovery"
+    (!fresh.doc.dirty && fresh.doc.leanDiffers && fresh.buf.lines.size == 2) s!"{fresh.buf.lines}"
 
 /-- 5. A recovery copy restored by the command, and the lines of git. -/
 def recoveryAndGit (check : Check) : IO Unit := do
@@ -790,9 +790,8 @@ def finalNewline (check : Check) : IO Unit := do
     (ok && c.doc.dirty && written c == "abc" && c.cur.editGen != full.cur.editGen)
     s!"{ok} {c.doc.dirty} {repr (written c)}"
   let (cu, _) := cmd c .undo
-  check "final newline: that change of the final newline is not an undo step; the tab keeps a \
-      change to save"
-    (cu.doc.dirty && written cu == "abc" && cu.message == "Nothing to undo") cu.message
+  check "final newline: Undo restores the hidden newline and clears the modification mark"
+    (!cu.doc.dirty && written cu == "abc\n") cu.message
   let (cs, disk) := Op.save.apply c "abc\n"
   let (ce, _) := keys cs [.char 'y']
   let (ceu, _) := cmd ce .undo
@@ -810,9 +809,9 @@ def finalNewline (check : Check) : IO Unit := do
     s!"{ok} {lc.doc.dirty} {repr (written lc)} {lc.cur.holdsChange}"
   let (cx, ok) := restoreAtStart full "abc\n" "abcX"
   let (cxu, _) := cmd cx .undo
-  check "final newline: a copy with an edit and without the final newline: Undo gives the lines \
-      back, and the tab still has a change to save, so its marks are of an unsaved text"
-    (ok && cxu.doc.dirty && cxu.buf.lines == #["abc"] && written cxu == "abc")
+  check "final newline: a copy with an edit and without the final newline: Undo restores the lines \
+      and the final newline in one step"
+    (ok && !cxu.doc.dirty && cxu.buf.lines == #["abc"] && written cxu == "abc\n")
     s!"{ok} {cxu.doc.dirty} {cxu.buf.lines}"
   -- Restore from Recovery Copy
   let p := (plain "a\nb").doc.path

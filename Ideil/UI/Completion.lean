@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
-import Ideil.Core.Buffer
+import Ideil.Core.Document
 import Ideil.Core.Text
 import Ideil.UI.Fuzzy
 
@@ -159,7 +159,7 @@ def accept (c : CompletionState) (b : Buffer) : Option Buffer :=
     let start := match it.replace? with
       | some (a, _) => if a.line == cur.line && a.col ≤ cur.col then a else c.prefixStart
       | none => c.prefixStart
-    (b.deleteRange start cur).insertText (it.insertText?.getD it.label)
+    (b.deleteRange start cur).insertText (Document.toLf (it.insertText?.getD it.label))
 
 /-- The row texts of the box: the label on the left, and the detail on the right when the width
 permits. It returns `(text, labelLength)` for each visible row. -/

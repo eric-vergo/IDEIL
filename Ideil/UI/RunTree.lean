@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.RunEol  -- a restored recovery copy gives the tab its end-of-line sequence
@@ -263,25 +263,17 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     s.say s!"{name} could not be read ({e}), so its tab cannot be saved; its recovery copy \
       is kept"
   | some text, none =>
-    -- the copy is a file (anyone can write it): its line breaks, whatever they are, end lines,
-    -- as a paste's do; no line keeps a carriage return. The tab takes the copy's end-of-line
-    -- sequence, as a start that restores the copy does (`restoreTab`)
-    let (nb, nl) := Document.decodeInto text s.doc.finalNewline
-    let crlf := Document.copyCrlf text s.doc.crlf
-    if Ideil.Core.sameLines nb.lines s.buf.lines && crlf == s.doc.crlf &&
-        nl == s.doc.finalNewline then
+    let x := Document.decodeLayout text s.doc.finalNewline
+    let x := { x with crlf := Document.copyCrlf text s.doc.crlf }
+    if x.agrees s.cur.layout && x.crlf == s.doc.crlf then
       s.say s!"The recovery copy of {name} matches the buffer"
     else if s.readOnly then s.say State.readOnlyMessage
     else
-      let cur := s.buf.cur
-      let nlChanged := nl != s.doc.finalNewline
-      let s := s.modifyDoc fun d => State.withFinalNewline (RunEol.withEol d crlf) nl
-      let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
+      let nb := Buffer.ofLines x.lines
+      let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp s.buf.cur)) .other
+        (some [replaceEnds s.cur x])
       (s'.withMessage s!"Restored {name} from its recovery copy \
-        ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
-        -- a change of the final newline alone changes the engine's text, and is no edit of the
-        -- lines
-        if cs.isEmpty && nlChanged then #[.docChanged] else cs)
+        ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)", cs)
 
 /-- `Event.app`: a directory listing for the tree, or the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=

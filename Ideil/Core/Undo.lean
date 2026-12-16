@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (O
 -/
 import Ideil.Core.Buffer
 import Ideil.Core.LineDiff
+import Ideil.Core.Separators
 
 /-!
 # Undo and redo
@@ -94,12 +95,16 @@ structure UndoStep where
   goalCol : Nat
   /-- The cursor right after the step's edits. -/
   after : Pos
+  /-- Inverse physical boundary edits paired with this text group, newest first. -/
+  ends : List EndChange := []
 deriving Inhabited
 
 namespace UndoStep
 
 /-- The lines the step holds (its weight against the history's line budget). -/
-def lines (st : UndoStep) : Nat := st.changes.foldl (fun n c => n + c.mid.size) 0
+def lines (st : UndoStep) : Nat :=
+  let text := st.changes.foldl (fun n c => n + c.mid.size) 0
+  st.ends.foldl (fun n c => n + c.ins.size) text
 
 /-- The buffer the step gives back from `cur`, the buffer after it. -/
 def restore (st : UndoStep) (cur : Buffer) : Buffer :=
@@ -240,6 +245,18 @@ def redo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=
     let back := st.reverse current current.cursor current.goalCol b.cur
     some ({ u with past := keepWithin u.limit u.lineBudget (back :: u.past),
                    future := rest, group := none }, b)
+
+/-- Attach the physical inverse to the newest complete group and charge its retained slices
+to the same budget. Undo records the inverse on the future stack. -/
+def pair (u : Undo) (changes : List EndChange) (future : Bool := false) : Undo :=
+  if changes.isEmpty then u else
+  let stack := if future then u.future else u.past
+  match stack with
+  | [] => u
+  | st :: rest =>
+    let st := { st with ends := changes ++ st.ends }
+    let kept := keepWithin u.limit u.lineBudget (st :: rest)
+    if future then { u with future := kept } else { u with past := kept }
 
 end Undo
 

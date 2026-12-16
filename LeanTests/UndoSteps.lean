@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
+import LeanTests.PhysicalHistory
 import LeanTests.LargeFileChrome
 import LeanTests.LongLine
 import LeanTests.Support.Events
@@ -222,7 +223,7 @@ private def historyBudget : Bool := Id.run do
   let again := (keys back [.ctrl 'y', .ctrl 'y']).1
   let second := (again.switchTab 1).1
   return paste.undo.past.length == 2 && back.buf.lines == #[""] &&
-    back.undo.future.map UndoStep.lines == [3] &&
+    back.undo.future.map UndoStep.lines == [5] &&
     Document.encode again.buf again.doc.finalNewline again.doc.crlf == "α\r\nβ\r\n🎵\r\n" &&
     again.doc.dirty && second.doc.dirty && second.buf.lines == #["未保存"] &&
     (keys second [.ctrl 'z']).1.buf.lines == #[""]
@@ -254,6 +255,8 @@ private def historyLimits : Bool := Id.run do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : LeanTests.Support.Check) : IO Unit := do
+  let failures := LeanTests.PhysicalHistory.faults ()
+  check "paired text and physical line history" failures.isEmpty (reprStr failures)
   check "undo steps: paste and redo respect the line budget in each tab" historyBudget ""
   check "undo steps: a grouped edit stays whole within the line budget exception" historyLimits ""
   let bad := (List.range 300).filterMap (runSeed LineDiff.of)

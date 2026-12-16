@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
@@ -399,8 +399,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
         if s.message.startsWith "Rename is " then (s, #[]) else s.say "Nothing to rename" else
       let cur := s.buf.cur
       let old := match es[0]? with | some e => s.buf.textRange e.start e.stop | none => ""
-      let (s', cs) :=
-        s.edit (fun b => let b' := applyTextEdits b es; b'.setCursor (b'.clamp cur)) .other
+      let (s', cs) := s.editRanges es (some cur)
       let n := es.size
       -- never claims the project: the other files still using the old name are counted
       let base := s!"Renamed {n} occurrence{if n == 1 then "" else "s"} in this file only"
@@ -523,11 +522,18 @@ def hoverLinkRun (s : State) (h : HoverState) : State × Array Cmd :=
   | none =>
     ({ (s.setCursorAt h.anchor).navRequest .definition with focus := .editor }.ensureVisible, #[])
 
+private def acceptEdit (s : State) (c : CompletionState) (b : Buffer) : State × Array Cmd :=
+  let text := c.selected?.map fun it => it.insertText?.getD it.label
+  let ends := (LineScan.read (text.getD "")).ends
+  let cuts := if ends.size == 0 then [] else
+    (s.cur.layout.selection s.buf.cur.line s.buf.cur.line ends).toList
+  { s with completion? := none }.edit (fun _ => b) .other (some cuts)
+
 /-- Accepts completion row `k` (it first selects the item of the row), as Tab does. -/
 def completionAcceptRow (s : State) (c : CompletionState) (k : Nat) : State × Array Cmd :=
   let c := { c with sel := min k (c.filtered.size - min c.filtered.size 1), navigated := true }
   match c.accept s.buf with
-  | some b => { s with completion? := none }.edit (fun _ => b) .other
+  | some b => acceptEdit s c b
   | none => ({ s with completion? := none }, #[])
 
 /-- The mouse on the popups. The value is `none` in other places. This is hooked before
@@ -683,10 +689,7 @@ def navPopupKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :
         | _, _ => false
       if k == .enter && !c.navigated && exact then none else
       match c.accept s.buf with
-      | some b =>
-        let s := { s with completion? := none }
-        let (s', cs) := s.edit (fun _ => b) .other
-        some (s', cs)
+      | some b => some (acceptEdit s c b)
       | none => none
     | _ => none
   | none =>

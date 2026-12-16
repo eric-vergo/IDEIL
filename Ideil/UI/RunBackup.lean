@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Session
 import Ideil.UI.BackupText
@@ -114,7 +114,7 @@ def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
     | some t =>
       let x := Document.decode t
       ({ buf := x.buf, doc := { x.doc b.path displayName with mtime := it.diskMtime } } :
-        EditorDoc).asLoaded.withLang
+        EditorDoc).readText t |>.withLang
     | none =>
       ({ doc := { path := b.path, displayName, existed := it.diskMtime.isSome } } :
         EditorDoc).withLang
@@ -150,13 +150,11 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
     | none =>
       let s := if s.isSplit && b.group != s.activeGroup then (s.focusGroup b.group).1 else s
       s.insertTabAt b.index (s.restoreFresh it)
-  -- the copy in the lines where the tab's final newline allows it, so Undo gives the file back
-  let (nb, nl) := Document.decodeInto b.text s.doc.finalNewline
-  -- the copy's end-of-line sequence, when its text has a line end to tell it
-  let crlf := Document.copyCrlf b.text s.doc.crlf
-  let s := s.modifyDoc fun d => withFinalNewline (RunEol.withEol d crlf) nl
+  let x := Document.decodeLayout b.text s.doc.finalNewline
+  let x := { x with crlf := Document.copyCrlf b.text s.doc.crlf }
+  let nb := Buffer.ofLines x.lines
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
-  -- the lines, the final newline and the sequence: the whole text of the copy against the file's
+    (some [replaceEnds s.cur x])
   if !s.cur.holdsChange then (s, false) else
   -- a file changed on disk since: the notice says so already, the disk check need not again
   let noticed := if b.kind == .file && it.diskMtime != b.mtime then it.diskMtime else none
