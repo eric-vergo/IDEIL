@@ -24,25 +24,17 @@ is on disk now (`RestoreItem`):
 * Otherwise, a tab opens at the place (group, index) of the copy. It shows the file as it is on
   disk, or an empty tab of that path when the file is gone. An untitled copy opens an untitled tab
   of its name.
-* The text comes in as one edit that can be undone. Thus the tab is modified, and Undo brings back
-  the text of the file. The final newline of the tab stays when the copy allows it
-  (`Document.decodeInto`): a line end at the end of a copy of a file that has no final newline is
-  an empty last line of the buffer, which Undo removes. Only a copy that does not end in a line end,
-  restored into a tab whose file ends in one, changes the final newline. That change is not an undo
-  step, so the tab keeps a change to save after Undo until a save or Revert File.
+* One undo step restores the lines, boundaries, hidden newline and insertion preference together.
+  A copy without view metadata uses the tab's EOF convention when its text permits it.
 * The notice of the tab (`EditorDoc.restored`, `restoreNotice`) tells when the copy was written. It
   also tells if the file changed on disk after that, or is gone.
 * If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
   time of the file when the copy was made. Thus a save asks before it overwrites the newer file, as
   VS Code reports the conflict on save. If the file is gone, a save writes it again.
-* A tab that already shows the file or name and holds a change (`EditorDoc.holdsChange`: lines
-  that are not the saved lines, or an end-of-line sequence that is not that of the file) keeps it,
-  because it is this session's own buffer. A tab that is unsaved only because Lean reads its file
-  as a different text (a carriage return that no line feed follows) holds no change, and takes the
-  copy.
-* A copy whose text is the text of the file (the lines, the final newline and the end-of-line
-  sequence; `EditorDoc.holdsChange`) restores nothing. A copy whose sequence is not that of the file
-  gives the tab that sequence, which is a change to save.
+* An open tab with changes of its own keeps them. A tab with the saved bytes can take a copy,
+  even when Lean reads a lone carriage return differently from the editor.
+* The bytes of a restored file are compared against the actual disk read. The copy does not
+  establish a saved baseline.
 * The copy of the scratchpad fills its input line when that line is empty.
 
 The restored copies go to the shell (`restoredCopies`), which manages them from then on. A save, a
@@ -150,8 +142,8 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
     | none =>
       let s := if s.isSplit && b.group != s.activeGroup then (s.focusGroup b.group).1 else s
       s.insertTabAt b.index (s.restoreFresh it)
-  let x := Document.decodeLayout b.text s.doc.finalNewline
-  let x := { x with crlf := Document.copyCrlf b.text s.doc.crlf }
+  let x := Document.decodeLayout b.text ((b.view.map (·.1)).getD s.doc.finalNewline)
+  let x := { x with crlf := (b.view.map (·.2)).getD (Document.copyCrlf b.text s.doc.crlf) }
   let nb := Buffer.ofLines x.lines
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
     (some [replaceEnds s.cur x])

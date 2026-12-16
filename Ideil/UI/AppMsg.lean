@@ -319,6 +319,8 @@ inductive AppMsg where
   -/
   | verifyDone (run : Nat) (r : VerifyBuild.Report)
 
+  /-- The exact recovery copy, including its display convention. -/
+  | recoveryImage (path : System.FilePath) (backup : Backup)
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

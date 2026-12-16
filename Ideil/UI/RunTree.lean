@@ -245,16 +245,11 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 
 /-! ### Shell answers -/
 
-/-- "File: Restore from Recovery Copy" got its answer. The buffer of the tab of `p` (when it is the
-active tab) becomes the text of the recovery copy. Line breaks of any kind end lines, and the tab
-takes the end-of-line sequence of the copy (`Document.copyCrlf`). The copy goes into the lines where
-the final newline of the tab allows it (`Document.decodeInto`, as a start that restores the copy
-does), so the change is one edit that can be undone, and the tab is dirty; only a copy that does not
-end in a line end, in a tab with a final newline, also changes the final newline. A copy whose text
-is the text of the tab (the lines, the final newline and the sequence) matches the buffer. IDEiL
-never restores into a tab that did not load its file, because that tab cannot be saved. Then the
-copy stays where it is. -/
-def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
+/-- Restore the copy in one edit, including physical separators. When the copy has no view
+metadata, retain the tab's EOF convention where possible and infer the insertion preference
+from the copy. Never replace a failed read or a read-only buffer. -/
+def restoreRecovery (s : State) (p : System.FilePath) (t : Option String)
+    (view : Option (Bool × Bool) := none) : State × Array Cmd :=
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
   match t, s.doc.loadError with
@@ -263,8 +258,8 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     s.say s!"{name} could not be read ({e}), so its tab cannot be saved; its recovery copy \
       is kept"
   | some text, none =>
-    let x := Document.decodeLayout text s.doc.finalNewline
-    let x := { x with crlf := Document.copyCrlf text s.doc.crlf }
+    let x := Document.decodeLayout text ((view.map (·.1)).getD s.doc.finalNewline)
+    let x := { x with crlf := (view.map (·.2)).getD (Document.copyCrlf text s.doc.crlf) }
     if x.agrees s.cur.layout && x.crlf == s.doc.crlf then
       s.say s!"The recovery copy of {name} matches the buffer"
     else if s.readOnly then s.say State.readOnlyMessage
@@ -283,6 +278,7 @@ def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
     ({ s with scan := some ps, scanPending := false,
               scanTruncated := ps.size ≥ 20000 }.updateQuickFiles, #[])
   | .recoveryLoaded p t => s.restoreRecovery p t
+  | .recoveryImage p b => s.restoreRecovery p (some b.text) b.view
   | _ => (s, #[])
 
 /-- F5 in the sidebar: lists each expanded directory again. -/

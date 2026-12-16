@@ -9,6 +9,7 @@ import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
 import Ideil.UI.EngineBridge
+import LeanTests.PhysicalCopies
 import LeanTests.ExactDocument
 import LeanTests.ExactPublication
 import LeanTests.SavedTab
@@ -18,49 +19,15 @@ import LeanTests.Support.Mouse
 import LeanTests.Support.TempDir
 
 /-!
-# One end-of-line sequence per document
+# File bytes and editor line endings
 
-A document has one end-of-line sequence, LF or CRLF, as in VS Code (`Ideil.Core.Document`,
-`Ideil.UI.RunEol`). The checks:
+The uniform conversion wrappers and their simulation tests exercise `Document.decode`,
+`Document.encode` and `Document.saved`. The editor keeps a separate physical layout. Its dirty
+flag compares file bytes. A lone carriage return can leave these bytes unchanged while making
+Lean read different text. The editor checks this condition separately.
 
-1. **Files on disk** (`Document.load`, `Document.save`): a file whose line ends are mostly CRLF but
-   whose first line ends in LF loads with no `\r` in its lines, as a CRLF document, and an unchanged
-   save writes CRLF for every line; an LF file, a CRLF file and a file without a final newline are
-   saved byte for byte; a load leaves the file, its bytes and its time, as it was.
-2. **The status item and the command**: the bar shows `CRLF` for a CRLF tab; a press on it opens the
-   pick of the two sequences with the tab's marked `current` and selected; LF chosen makes the tab
-   dirty and the bar show `LF`; CRLF chosen again makes it clean; the palette lists Change End of
-   Line Sequence; a read-only tab refuses the change.
-3. **Edits in a CRLF tab**: a typed character, a line break, Undo and Redo keep the sequence, and
-   Undo back to the saved text makes the tab clean; a file with mixed line ends opens clean.
-4. **What Lean reads** (`Document.leanDiffers`). Lean reads a file, and a text that it is handed,
-   with `String.crlfToLf`. The property: a document that has no change to save holds the text that
-   Lean reads from its file, that is, `crlfToLf` of the text the engine gets
-   (`EngineBridge.textOf`) is `crlfToLf` of the file text.
-   * Each file text of at most nine characters over `a`, `\r` and `\n` (`Document.decode`): the
-     conversions are the one implementation (`toLf`, `detectCrlf`), the buffer is VS Code's (each
-     `\r\n` and each other `\r` a line end), and the mark `leanDiffers` is set exactly when Lean
-     reads the file as a different text than the engine gets; without the mark, the engine's text
-     is `crlfToLf` of the file text, and the lines are Lean's lines (`Document.leanLines`).
-   * Each buffer of at most three lines over `a` and `\r`, with each final newline and sequence
-     (`Document.encode`, `Document.saved`): the mark after a save is set exactly when Lean reads
-     the written text as a different text than the engine gets.
-   * Each sequence of operations (a typed character, a line break, Undo, Redo, LF, CRLF, a paste
-     with a `\r`, an edit that puts a `\r` at the end of a line, Save) through the reducer: at
-     most five on a tab of a CRLF file, at most four on a tab of an LF file and of a file with a
-     lone `\r`, and at most three on a tab of six other file texts. After each operation, a tab
-     that is not dirty holds the text Lean reads from its file. One sequence of five on the CRLF
-     file is also a check of its own: a `\r` put at a line end, Save, Undo, LF, CRLF leaves the
-     lines and the sequence of the file as saved, and the tab still has a change to save.
-   * Files on disk: a file with a lone `\r` loads with a change to save and keeps its bytes and
-     its time; its save writes the line end; a CRLF document one of whose lines ends in `\r` keeps
-     a change to save after its save, and says why.
-   * The notices: the open message, a tab switch and a save name the reason; the tab of a start
-     that restores a recovery copy over such a file has a change to save; Replace in Files does
-     not write such a file.
-5. **A recovery copy restored by the command** gives the tab the end-of-line sequence of the copy,
-   as a start that restores the copy does; the hunks of git count lines as Lean does
-   (`Document.leanLines`).
+The command tests exercise the status item, conversion, notices and recovery. The disk tests
+cover checked writes, exact publication and mixed separators in recovery copies.
 -/
 
 namespace LineEndings
@@ -842,6 +809,10 @@ def finalNewline (check : Check) : IO Unit := do
 
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
+  check "recovery copy preserves mixed bytes and editor EOF view"
+    (← LeanTests.PhysicalCopies.roundTrip) ""
+  check "recovery headers accept absent flags and reject malformed views"
+    (LeanTests.PhysicalCopies.header ()) ""
   check "tab publication preserves intervening edits and rejects stale replies"
     (LeanTests.SavedTab.publication ()) "saved text or publication state differs"
   let published ← LeanTests.ExactPublication.run

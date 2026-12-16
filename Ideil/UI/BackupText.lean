@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.KeyValue
 import Ideil.Core.Path
@@ -42,6 +42,7 @@ bytes = 1234
   was no file). Thus IDEiL sees a file that changed on disk after that time.
 * `tab`: the editor group (0 left, 1 right) and the index of the tab in it.
 * `cursor`: line and column.
+* Optional `view`: the hidden final newline flag and the CRLF insertion preference (0 or 1).
 * `bytes`: the length of the text in bytes.
 
 **Read a copy back.** A copy is untrusted input. A crash of the machine can damage it, or a person
@@ -99,6 +100,8 @@ structure Backup where
   line : Nat := 0
   /-- The codepoint column of the cursor (0-based). -/
   col : Nat := 0
+  /-- The hidden final newline flag and insertion preference, if recorded. -/
+  view : Option (Bool × Bool) := none
   /-- The text, as a save writes it. -/
   text : String := ""
 deriving Repr, BEq, Inhabited
@@ -194,7 +197,10 @@ def headerLines (b : Backup) : Array String :=
   #[s!"root = {b.root}"] ++ (if b.writer.isEmpty then #[] else #[s!"writer = {b.writer}"]) ++
   #[s!"time = {b.time}",
     s!"mtime = {(b.mtime.map fun (s, n) => s!"{s} {n}").getD "none"}",
-    s!"tab = {b.group} {b.index}", s!"cursor = {b.line} {b.col}"]
+    s!"tab = {b.group} {b.index}", s!"cursor = {b.line} {b.col}"] ++
+  (match b.view with
+   | some (hidden, crlf) => #[s!"view = {hidden.toNat} {crlf.toNat}"]
+   | none => #[])
 
 /-- The header with the `bytes` line for a text of `n` bytes, and the blank line after it. -/
 def headerFor (b : Backup) (n : Nat) : String :=
@@ -238,6 +244,8 @@ structure Head where
   tab : Option (Nat × Nat) := none
   /-- `cursor`. -/
   cursor : Option (Nat × Nat) := none
+  /-- `view`. -/
+  view : Option (Bool × Bool) := none
   /-- `bytes`. -/
   bytes : Option Nat := none
 
@@ -261,6 +269,10 @@ def readLine (h : Head) (l : String) : Except String Head := do
       fun x => { h with mtime := some x }
   | "tab" => once h.tab (pair? v) fun x => { h with tab := some x }
   | "cursor" => once h.cursor (pair? v) fun x => { h with cursor := some x }
+  | "view" =>
+    let some (hidden, crlf) := pair? v | throw "a bad `view`"
+    unless hidden ≤ 1 && crlf ≤ 1 do throw "a bad `view`"
+    once h.view (some (hidden == 1, crlf == 1)) fun x => { h with view := some x }
   | "bytes" => once h.bytes (num? v) fun x => { h with bytes := some x }
   | _ => return h  -- a key of a later IDEiL
 
@@ -278,11 +290,13 @@ def decode (raw : ByteArray) : Except String Backup := do
   if body.size != n then throw s!"{body.size} bytes of text, the header says {n}"
   if n > maxTextBytes then throw "a text larger than a recovery copy can be"
   let some text := String.fromUTF8? body | throw "a text that is not UTF-8"
+  if h.view.any (·.1) && !(text.endsWith "\n" || text.endsWith "\r") then
+    throw "a hidden line end without a final newline"
   let (group, index) := h.tab.getD (0, 0)
   let (line, col) := h.cursor.getD (0, 0)
   let b : Backup := { kind, path := h.path.getD "", root := h.root.getD "",
                       writer := h.writer.getD "", time := h.time.getD 0,
-                      mtime := h.mtime.getD none, group, index, line, col, text }
+                      mtime := h.mtime.getD none, group, index, line, col, view := h.view, text }
   match kind with
   | .file => unless goodAbsPath b.path do throw "a `path` that is not an absolute path"
   | .untitled => unless goodTabName b.path do throw "a `path` that is not a tab name"

@@ -211,14 +211,14 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       | some rp => pure (if ← Ideil.Rt.IO.fileExists rp then #[rp] else #[])
       | none => pure #[]
     let cands := (← Ideil.Project.Recovery.leftovers p) ++ own
-    let mut text := none
+    let mut answer := AppMsg.recoveryLoaded p none
     for rp in cands do
       if let .ok (some b) ← Ideil.Project.Recovery.readCopy rp then
-        text := some b.text
+        answer := .recoveryImage p b
         unless own.contains rp do
           toldCopies.modify fun cs => if cs.contains rp then cs else cs.push rp
         break
-    let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
+    let t : Task (Except IO.Error Event) := .pure (.ok (Event.app answer))
     sh := { sh with jobs := sh.jobs.push t }
   -- write the theme file
   | .saveTheme sp =>

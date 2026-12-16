@@ -66,9 +66,10 @@ about each other unsaved item (`quitEntries`, `quitChecked`). The message line t
 write one time, and `State.backupsOn` is false until a write succeeds (`noteCopyResults`). The
 message line names a tab that can have no copy one time (`warnUncopiable`). -/
 
-/-- The bytes that a save of tab `d` writes. -/
+/-- Render the physical text for inspection. Publication separately checks round-trip safety. -/
 def docDiskText (d : EditorDoc) : String :=
-  Document.encode d.buf d.doc.finalNewline d.doc.crlf
+  let x := d.layout
+  Separators.render "" x.lines.toList x.separators.values.toList
 
 /-- Above this many lines a tab's text for the terminal's crash handler is serialized in a task,
 not in the frame. -/
@@ -89,8 +90,16 @@ copy), or a text. -/
 inductive CopySource where
   /-- A tab's lines, its line endings and final newline. -/
   | buffer (buf : Buffer) (crlf finalNewline : Bool)
+  /-- A tab with exact physical boundaries. -/
+  | layout (x : Document.Layout)
   /-- A text (the scratchpad's input). -/
   | text (t : String)
+
+/-- Validate a recovery image before it can qualify as a durable copy. -/
+def CopySource.payload : CopySource → Option String
+  | .layout x => x.payload.toOption
+  | .buffer buf crlf nl => some (Document.encode buf nl crlf)
+  | .text t => some t
 
 /-- A copy that must exist now. It has the place where it is kept and its header (the text comes
 from `src`). It also has what it is written from (`sig`: the text version and place of the tab, or
@@ -189,10 +198,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
     (if head.kind == .scratch then State.scratchInputName else name))
   let act : IO Unit := do
     let r ← try
-        let text ← match src with
-          | .buffer buf crlf nl =>
-            IO.lazyPure fun _ => Document.encode buf nl crlf
-          | .text t => pure t
+        let some text ← IO.lazyPure fun _ => src.payload
+          | throw (IO.userError "Cannot preserve the line endings in the recovery copy")
         if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
         let writer := (← Ideil.Project.Recovery.self).name
@@ -211,9 +218,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
 /-- Writes the recovery copy `p` of tab `d` (its header `head`) in a task (`writeCopyLater`). -/
 def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) (head : Backup := { kind := .file }) :
     IO Unit :=
-  writeCopyLater { path := p, head, src := .buffer d.buf d.doc.crlf d.doc.finalNewline,
-                   sig := .direct,
-                   item := .tab p.toString }
+  writeCopyLater { path := p, src := .layout d.layout, sig := .direct, item := .tab p.toString,
+                   head := { head with view := some (d.doc.finalNewline, d.doc.crlf) } }
 
 /-- The copies of earlier sessions that the user was told about or loaded (`openMessage`, File ▸
 Restore from Recovery Copy): a save of their file removes them (`dropRecoveryOf`). No other copy of
@@ -238,7 +244,7 @@ def dropRecoveryOf (p : System.FilePath) : IO Unit := do
 
 /-- The bytes that a save writes. -/
 def diskText (s : State) : String :=
-  Document.encode s.buf s.doc.finalNewline s.doc.crlf
+  docDiskText s.cur
 
 /-- How many folders up from an image `imageVerdict` looks for a `manifest.json`. -/
 def manifestLevels : Nat := 8
@@ -628,10 +634,11 @@ def copyPlan (st : State) : IO CopyPlan := do
                           item }
         continue
       let c := d.buf.cur
-      let src := CopySource.buffer d.buf d.doc.crlf d.doc.finalNewline
+      let src := CopySource.layout d.layout
       let sig := CopyVersion.tab d.uid d.editGen d.doc.crlf d.doc.finalNewline group index
         root d.doc.path.toString
-      let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col }
+      let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col,
+                             view := some (d.doc.finalNewline, d.doc.crlf) }
       if d.isUntitled then
         let tab := d.doc.path.toString
         if !Backup.goodTabName tab then
@@ -843,9 +850,7 @@ def keepCopies (sh : Shell) : IO Shell := do
 
 /-- The text that the copy `w` must hold now: its tab's text as a save writes it, or the input. -/
 def wantedText (w : WantedCopy) : String :=
-  match w.src with
-  | .buffer buf crlf nl => Document.encode buf nl crlf
-  | .text t => t
+  w.src.payload.getD ""
 
 /-- Why the copy of `w` on disk does not hold what it must (`none`: it does). The copy is read
 again (through this instance's folder held open, without following a link) and compared with the
@@ -880,7 +885,9 @@ def copyTrouble (w : WantedCopy) (writer : String) : IO (Option String) := do
   | .ok b =>
     if b.writer != writer then
       return some "its recovery copy names another IDEiL instance as its writer"
-    if b.text != wantedText w then return some "its recovery copy holds another text"
+    let some expected := w.src.payload | return some "its line endings cannot be preserved"
+    if b.view != w.head.view then return some "its recovery copy has a different line ending view"
+    if b.text != expected then return some "its recovery copy holds another text"
     return none
 
 /-- The words a quit dialog gives a tab whose input method's composition was not committed into it
