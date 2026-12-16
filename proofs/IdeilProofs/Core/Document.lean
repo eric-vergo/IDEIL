@@ -40,6 +40,17 @@ namespace IdeilProofs.Core.Document
 
 open Ideil.Core
 
+/-- Given the original lines from text undo, reversing a layout edit recovers each physical
+boundary and both flags. Replaying with the edited lines restores the edited layout. -/
+def EditLaw : Prop :=
+  ∀ (x y : Document.Layout) (lines : Array String) (cs back : List EndChange),
+    x.editEnds lines cs = some (y, back) →
+      y.lines = lines ∧ y.aligned = true ∧
+        ∃ z redo, y.editEnds x.lines back = some (z, redo) ∧
+          z.lines = x.lines ∧ Separators.Same z.endings x.endings ∧
+          ∃ w undo, z.editEnds lines redo = some (w, undo) ∧
+            w.lines = lines ∧ Separators.Same w.endings y.endings
+
 /-- Either layout gives the original text and the exact boundary count. -/
 def RoundTrip : Prop :=
   ∀ (text : String) (hideFinal : Bool),
