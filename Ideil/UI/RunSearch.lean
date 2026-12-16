@@ -19,13 +19,10 @@ QuickPick input. The input is pre-filled with a one-line selection, or otherwise
 find query. Then the command emits `AppJob.searchFiles` with a new id, and shows the Search tab of
 the panel (`Searching…` until the first hit).
 
-* The job gives its hits in batches when it runs (`AppMsg.searchBatch`, `Search.addBatch`). The list
-  and the count of the tab grow. The buffer hits of the open documents take the place of their disk
-  hits.
-* `searchMsg` takes the batches and `AppMsg.searchDone` for the running id only, and removes the
-  answers of an older search. At the end, it merges in the open buffers as they are then
-  (`Search.merge`).
-* The list has at most `Search.cap` hits (20,000, the `search.maxResults` of VS Code).
+* The job scans snapshots of both groups and the disk files in path order. Its batches
+  (`AppMsg.searchBatch`) hold preview rows. `AppMsg.searchDone` gives the count and the coverage.
+* `searchMsg` accepts only the running id and the same tabs and generations.
+* The list has at most `Search.cap` hits. The count includes later matches.
 
 `replaceInFiles` (the palette, and Ctrl-Shift-H in the GUI) always asks for the query (pre-filled
 and selected), then for the replacement, then confirms in a dialog:
@@ -54,25 +51,25 @@ def search (s : State) : SearchState := s.panel.search
 def setSearch (s : State) (f : SearchState → SearchState) : State :=
   { s with panel := { s.panel with search := f s.panel.search } }
 
-/-- The open documents inside `root`, as (absolute path, buffer lines, tab index). -/
+/-- Searchable documents in the focused group, including untitled buffers.
+Each entry gives the absolute path, the buffer lines and the tab index. -/
 def openSearchDocs (s : State) (root : System.FilePath) :
     Array (System.FilePath × Array String × Nat) :=
   s.docs.zipIdx.filterMap fun (d, i) =>
     let abs := Path.absOf d.doc.path s.tree.cwd
-    if d.doc.loadError.isNone && Path.isStrictlyUnder abs root then
+    if d.kind == .text && d.doc.loadError.isNone &&
+        (d.isUntitled || Path.isStrictlyUnder abs root) then
       some (abs, d.buf.lines, i) else none
 
 /-- Capture references to text in physical group order. Untitled buffers have no workspace
 location, so they participate even when their display path is outside the root. -/
 def searchBuffers (s : State) (root : System.FilePath) : Array SearchBuffer :=
-  let capture (g : State) := g.docs.zipIdx.filterMap fun (d, i) =>
-    let path := Path.absOf d.doc.path s.tree.cwd
-    if d.kind != .text || d.doc.loadError.isSome ||
-        (!d.isUntitled && !Path.isStrictlyUnder path root) then none else
+  let capture (g : State) := (g.openSearchDocs root).map fun (path, lines, i) =>
+    let d := g.docs[i]!
     let tab : SearchTab :=
       { path, group := g.activeGroup, index := i, uid := d.uid, gen := d.editGen,
         untitled := d.isUntitled, readOnly := d.readOnly }
-    some ({ tab, lines := d.buf.lines } : SearchBuffer)
+    ({ tab, lines } : SearchBuffer)
   if !s.isSplit then capture s else
     let left := if s.activeGroup == 0 then s else s.swapped
     capture left ++ capture left.swapped
@@ -103,11 +100,12 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
   if q.isEmpty then s.say "Nothing to search for" else
   let sq := { s.search.toQuery with text := q }
   if let some e := sq.error? then
+    let stop : Array Cmd := if s.search.running.isSome then #[.io .searchCancel] else #[]
     ((s.setSearch fun st =>
       { st with query := q, hits := #[], truncated := false, running := none,
                 buffers := #[], summary? := none, notices := #["Invalid regular expression"] }
       ).showSearchTab
-      |> fun s => s.withMessage s!"Invalid regular expression: {e}", #[]) else
+      |> fun s => s.withMessage s!"Invalid regular expression: {e}", stop) else
   let id := s.search.nextId
   let root := s.tree.rootOrCwd
   let buffers := s.searchBuffers root
@@ -404,8 +402,7 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   let r := s.search.replacement
   let (bufs, disk) := s.replacePlan
   let ro := s.readOnlyPlan
-  -- the other editor group's open files first, in their buffers; a file that the focused group
-  -- also holds is replaced in both tabs and counted one time, with the focused group's matches
+  -- Count agreeing tabs once. Conflicting versions never enter either plan.
   let only := s.otherOnlyPlan
   let shared := s.otherPlan.filter fun (i, _) => !only.any (·.1 == i)
   let (s, nb0, fb0) := if only.isEmpty then (s, 0, 0) else

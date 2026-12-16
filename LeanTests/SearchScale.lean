@@ -346,6 +346,23 @@ def sourceChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   check "an untitled display name never masks a disk file"
     (tempReport.count == 20004 && tempReport.hits.size == Search.cap) ""
 
+  let ro := { left with uid := 3, readOnly := true }
+  let protectedState := ({ base with other? := some { docs := #[ro] } } : State)
+  let protectedSearch := (protectedState.startSearch "x").1
+  let protect ← Ideil.Project.Search.searchReport root "x"
+    (buffers := protectedSearch.search.buffers)
+  let answer := AppMsg.searchDone id protect.hits protect.summary
+  let result := ((protectedSearch.searchMsg answer).getD (protectedSearch, #[])).1
+  check "a read-only copy protects an agreeing writable tab"
+    (result.readOnlyPlan.size == 1 && result.replacePlan.1.isEmpty &&
+      (result.replaceConfirmText.toOption.map (·.2)) == some 1) ""
+  let incomplete := AppMsg.searchDone id protect.hits
+    { protect.summary with gaps := #["Unreadable file"] }
+  let result := ((protectedSearch.searchMsg incomplete).getD (protectedSearch, #[])).1
+  check "a coverage gap blocks confirmation and direct application"
+    (result.replaceConfirmText.toOption.isNone && result.doReplace.2.isEmpty &&
+      (Search.label result.search).contains "incomplete") ""
+
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
 def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do

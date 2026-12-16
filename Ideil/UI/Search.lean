@@ -10,9 +10,9 @@ import Ideil.Lang.LeanDecl
 /-!
 # Search and replace in the whole project: the pure side
 
-The search runs on the job thread of the shell (`Ideil/Project/Search.lean`, job
-`AppJob.searchFiles`) over the files on disk. Its answer (`AppMsg.searchDone`) is merged here with
-the open buffers (`Search.merge`). The unsaved text of an open file wins over its disk copy.
+The job searches editor snapshots and disk files. Each match identifies the tabs that hold
+the same version. The preview has at most `Search.cap` hits. The report counts later matches
+and records gaps in coverage and conflicts between versions.
 
 The match is the match of the find bar (`Find.search` on a `SearchQuery`). It is literal or a
 regular expression, single line, smart case, and whole word on request. The Search tab of the panel
@@ -60,7 +60,7 @@ structure SearchState where
   notices : Array String := #[]
   /-- The report of the finished job. -/
   summary? : Option SearchSummary := none
-  /-- True if the cap cut the search (the tab reads `Search (20000+)`). -/
+  /-- True when the preview cannot show all matches. -/
   truncated : Bool := false
   /-- The open documents of the running search. Their disk hits are removed, and the hits of their
   buffers come from `pendingOpen`. -/
@@ -265,7 +265,7 @@ def details (st : SearchState) : Array String := Id.run do
   if st.truncated then
     rows := rows.push s!"Showing {grouped st.hits.size} of {grouped r.count} matches found"
   for (tab, n) in r.conflicts do
-    let name := Path.relToOr tab.path st.root
+    let name := Ideil.Term.Screen.safeText (Path.relToOr tab.path st.root)
     rows := rows.push s!"Conflict: {tab.side} {name} ({n} matches, replacement blocked)"
   return rows
 
@@ -300,14 +300,15 @@ def noticeCount (st : SearchState) : Nat :=
 def notice (st : SearchState) (i : Nat) : String :=
   st.notices.getD (i - st.hits.size) cutText
 
-/-- The tab label: `Search (12)` or `Search (20000+)`. When the search runs, it shows the count of
-the hits so far (`Search` before the first hit). -/
+/-- Show the total after the job finishes. Mark incomplete coverage or conflicting versions.
+While the job runs, show the number of rows already received. -/
 def label (st : SearchState) : String :=
   if st.running.isSome && st.hits.isEmpty then "Search"
   else if let some r := st.summary? then
     let status := if !r.gaps.isEmpty then "+ incomplete"
       else if !r.conflicts.isEmpty then " conflicts" else ""
     s!"Search ({r.count}{status})"
+  else if !st.notices.isEmpty then "Search"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
 
 /-! ### Where a file declares a name -/

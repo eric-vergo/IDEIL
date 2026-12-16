@@ -291,6 +291,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- find / replace in files on a job thread, its hits handed on in batches while it runs; a newer
   -- search stops the older one
   | .searchFiles id root q =>
+    if sh.st.panel.search.running != some id then return sh
     let buffers := sh.st.panel.search.buffers
     Ideil.Project.Search.latest.set id
     let t ← IO.asTask (prio := .dedicated) do
