@@ -49,7 +49,7 @@ def looksBinary (b : ByteArray) : Bool := Id.run do
 
 /-- Text to search, a file outside the text rules, or a failed read. -/
 private inductive Input where
-  | text (lines : Array String)
+  | text (lines : Array String) (identity : Option (Nat × Nat))
   | oversized
   | binary
   | invalidText
@@ -65,13 +65,13 @@ private def readText (p : System.FilePath) (maxBytes : Nat) : IO Input := do
       if looksBinary b then return .binary
       if Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return .invalidText
       let some raw := String.fromUTF8? b | return .invalidText
-      return .text (Document.decode raw).buf.lines
+      return .text (Document.decode raw).buf.lines (some (st.dev, st.ino))
     | _ => return .unreadable
   catch _ => return .unreadable
 
 /-- The buffer lines of a text file, or `none` (too big, binary, not UTF-8, unreadable). -/
 def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String)) := do
-  let .text lines ← readText p maxBytes | return none
+  let .text lines _ ← readText p maxBytes | return none
   return some lines
 
 /-- What a search gives when it runs (the `emit` of `searchFiles`). It is the hits of the files up
@@ -139,6 +139,8 @@ structure Report where
   coverage : Coverage := {}
   /-- Conflicting tabs and counts, including versions without matches. -/
   conflicts : Array (SearchTab × Nat) := #[]
+  /-- Matching paths with the same device and inode. -/
+  aliases : Array (System.FilePath × System.FilePath) := #[]
 
 /-- One disk path or one distinct editor version in the ordered search. -/
 private structure Source where
@@ -154,19 +156,34 @@ private def fileKey (p : System.FilePath) : IO String := do
   return "path:" ++ (← ConfigDir.canonicalPath p)
 
 /-- Compare versions before matching so that even an empty version can block replacement. -/
-private def editorSources (buffers : Array SearchBuffer) :
+private def editorSources (root : System.FilePath) (files : Array String)
+    (buffers : Array SearchBuffer) (live : IO Bool) :
     IO (Array Source × Std.HashSet String) := do
   let mut groups : Std.HashMap String (Array SearchBuffer) := {}
   let mut masks : Std.HashSet String := {}
+  let mut eligible : Std.HashSet String := {}
+  let realRoot ← ConfigDir.canonicalPath root
   for b in buffers do
     let t := b.tab
     let key ← if t.untitled then pure s!"tab:{t.uid}:{t.group}:{t.index}" else fileKey t.path
-    if !t.untitled then
+    if t.untitled then eligible := eligible.insert key
+    else
+      let real ← ConfigDir.canonicalPath t.path
+      if Tree.insideReal realRoot real && !Tree.underGit realRoot real then
+        eligible := eligible.insert key
       masks := masks.insert key
       masks := masks.insert ("name:" ++ t.path.toString)
     groups := groups.insert key ((groups.getD key #[]).push b)
+  -- Only a workspace candidate can bring an otherwise out-of-scope identity into the search.
+  if eligible.size < groups.size then
+    for rel in files do
+      if !(← live) then break
+      let key ← fileKey (root / rel)
+      if groups.contains key then eligible := eligible.insert key
+      if eligible.size == groups.size then break
   let mut sources := #[]
-  for (_, tabs) in groups do
+  for (key, tabs) in groups do
+    unless eligible.contains key do continue
     let some first := tabs[0]? | continue
     if tabs.all (sameLines first.lines ·.lines) then
       sources := sources.push
@@ -194,7 +211,7 @@ def Report.summary (r : Report) : SearchSummary := Id.run do
   if c.treeGap then gaps := gaps.push "Some workspace entries could not be listed"
   if c.unreadable > 0 then gaps := gaps.push s!"Unreadable files: {c.unreadable}"
   if c.cutLines > 0 then gaps := gaps.push s!"Regex step limit on {c.cutLines} lines"
-  return { count := r.count, gaps, conflicts := r.conflicts }
+  return { count := r.count, gaps, conflicts := r.conflicts, aliases := r.aliases }
 
 /-- Count matches under `root`. Test the absolute path with `masked` before reading the file.
 Stream at most `cap` rows in total, including the rows left in the answer. Check `coverage.complete`
@@ -209,11 +226,13 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
   if let .invalid := pattern then return { coverage := { invalid := true } }
   if !(← live) then return { coverage := { cancelled := true } }
   let (files, treeGap) ← Ideil.Project.Tree.walkCapped root
-  let (editors, masks) ← editorSources buffers
+  let (editors, masks) ← editorSources root files buffers live
   let sources := (editors ++ files.map fun (rel : String) =>
     { path := root / rel : Source }).qsort sourceLt
   let total := sources.size
   let mut conflicts := #[]
+  let mut aliases := #[]
+  let mut seen : Std.HashMap (Nat × Nat) System.FilePath := {}
   let mut coverage : Coverage := { treeGap }
   let mut counts := #[]
   let mut out : Array SearchHit := #[]
@@ -236,15 +255,19 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
       coverage := { coverage with masked := coverage.masked + 1 }
       continue
     let input ← match src.lines? with
-      | some lines => pure (Input.text lines)
+      | some lines => pure (Input.text lines none)
       | none => readText p maxBytes
     match input with
     | .oversized => coverage := { coverage with oversized := coverage.oversized + 1 }
     | .binary => coverage := { coverage with binary := coverage.binary + 1 }
     | .invalidText => coverage := { coverage with invalidText := coverage.invalidText + 1 }
     | .unreadable => coverage := { coverage with unreadable := coverage.unreadable + 1 }
-    | .text lines =>
+    | .text lines identity =>
       let found := Search.countPrepared p lines pattern (cap - count)
+      if let some key := identity then
+        if found.count > 0 then
+          if let some first := seen[key]? then aliases := aliases.push (first, p)
+          else seen := seen.insert key p
       if src.conflict then
         for tab in src.tabs do conflicts := conflicts.push (tab, found.count)
       for h in found.hits do
@@ -264,7 +287,7 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
           lastAt := now
   if !(← live) then coverage := { coverage with cancelled := true }
   if let some id := traceId then trace id "done" done total count
-  return { hits := out, counts, count, coverage, conflicts }
+  return { hits := out, counts, count, coverage, conflicts, aliases }
 
 /-- The first `cap` hits of `q` under `root` in path order. The flag reports a cut preview or
 incomplete coverage. A cancelled job has no answer and reports no cut. Use `searchReport` to

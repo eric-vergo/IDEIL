@@ -54,6 +54,8 @@ structure SearchSummary where
   gaps : Array String := #[]
   /-- Versions that disagree, including versions with zero matches. -/
   conflicts : Array (SearchTab × Nat) := #[]
+  /-- Disk paths with matches that share a file and cannot be changed independently. -/
+  aliases : Array (System.FilePath × System.FilePath) := #[]
   deriving Repr, BEq, Inhabited
 
 /-- A match of the search query. It has these values:

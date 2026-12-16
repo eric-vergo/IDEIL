@@ -52,7 +52,7 @@ structure SearchState where
   /-- The last replacement text. -/
   replacement : String := ""
   /-- Sorted by path, then by position, and at most `Search.cap`. When the search runs, these are
-  the hits of the files searched so far (`addBatch`). -/
+  the rows received so far, or the visible preview during a refresh. -/
   hits : Array SearchHit := #[]
   /-- The text snapshots of both editor groups in physical order. -/
   buffers : Array SearchBuffer := #[]
@@ -62,11 +62,9 @@ structure SearchState where
   summary? : Option SearchSummary := none
   /-- True when the preview cannot show all matches. -/
   truncated : Bool := false
-  /-- The open documents of the running search. Their disk hits are removed, and the hits of their
-  buffers come from `pendingOpen`. -/
+  /-- Paths to mask for callers of the disk-only batch helper `Search.addBatch`. -/
   openPaths : Array System.FilePath := #[]
-  /-- The hits of the open documents (sorted) that the running search has not reached yet. Each
-  joins the list when a batch passes its path. -/
+  /-- Buffer hits for `Search.addBatch`. The workspace job sends merged rows directly. -/
   pendingOpen : Array SearchHit := #[]
   /-- The files searched so far, of `filesTotal` (the figures of the last batch). -/
   filesDone : Nat := 0
@@ -89,6 +87,8 @@ structure SearchState where
   wholeWord : Bool := false
   /-- True if the `.*` of the Search tab (regular expression) is on. -/
   regex : Bool := false
+  /-- New preview rows that accumulate while a result opens in the editor. -/
+  refresh? : Option (Array SearchHit) := none
 deriving Repr, Inhabited
 
 /-- The query of the search with the options of the tab. -/
@@ -264,6 +264,9 @@ def details (st : SearchState) : Array String := Id.run do
   let mut rows := r.gaps.map ("Incomplete: " ++ ·)
   if st.truncated then
     rows := rows.push s!"Showing {grouped st.hits.size} of {grouped r.count} matches found"
+  for (p, q) in r.aliases do
+    let name (f : System.FilePath) := Ideil.Term.Screen.safeText (Path.relToOr f st.root)
+    rows := rows.push s!"Same file: {name p} and {name q} (replacement blocked)"
   for (tab, n) in r.conflicts do
     let name := Ideil.Term.Screen.safeText (Path.relToOr tab.path st.root)
     rows := rows.push s!"Conflict: {tab.side} {name} ({n} matches, replacement blocked)"
@@ -303,7 +306,8 @@ def notice (st : SearchState) (i : Nat) : String :=
 /-- Show the total after the job finishes. Mark incomplete coverage or conflicting versions.
 While the job runs, show the number of rows already received. -/
 def label (st : SearchState) : String :=
-  if st.running.isSome && st.hits.isEmpty then "Search"
+  if st.refresh?.isSome then "Search (refreshing)"
+  else if st.running.isSome && st.hits.isEmpty then "Search"
   else if let some r := st.summary? then
     let status := if !r.gaps.isEmpty then "+ incomplete"
       else if !r.conflicts.isEmpty then " conflicts" else ""

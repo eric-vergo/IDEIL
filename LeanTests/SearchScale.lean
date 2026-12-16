@@ -363,6 +363,72 @@ def sourceChecks (check : Check) : IO Unit := withRtTempDir fun root => do
     (result.replaceConfirmText.toOption.isNone && result.doReplace.2.isEmpty &&
       (Search.label result.search).contains "incomplete") ""
 
+/-- Exercise the reducer, the job and confirmation with aliases of the same file. -/
+def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let root := tmp / "workspace"
+  IO.FS.createDirAll root
+  let a := root / "a"
+  let b := root / "b"
+  let external := tmp / "external"
+  IO.FS.writeFile a "x"
+  for path in [b, external] do
+    let rc ← IO.Process.output { cmd := "/bin/ln", args := #[a.toString, path.toString] }
+    unless rc.exitCode == 0 do throw (IO.userError rc.stderr)
+  let doc (path : System.FilePath) (uid : Nat) (text : String := "x") : EditorDoc :=
+    { uid, doc := { path, existed := true }, buf := Buffer.ofString text }
+  let base (docs : Array EditorDoc) : State :=
+    { docs, cols := 120, rows := 32, tree := FileTree.ofRoot root.toString "/" }
+  let finish (s : State) : IO State := do
+    let r ← Ideil.Project.Search.searchReport root "x" (buffers := s.search.buffers)
+    let reply := AppMsg.searchDone (s.search.running.getD 0) r.hits r.summary
+    return ((s.searchMsg reply).getD (s, #[])).1
+  let search (s : State) := finish (s.startSearch "x").1
+  let same ← search (base #[doc a 1, doc b 2])
+  let (body, count) := same.replaceConfirmText.toOption.getD (#[], 0)
+  let replaced := (same.setSearch fun st => { st with replacement := "z" }).doReplace.1
+  check "agreeing aliases in one group count once and both tabs change"
+    (Search.label same.search == "Search (1)" && count == 1 &&
+      body.any (·.contains "1 match in 1 file") &&
+      replaced.message == "Replaced 1 match in 1 file" &&
+      replaced.docs.all (·.buf.getLine 0 == "z")) s!"{body} {replaced.message}"
+  let ext := { doc external 3 "none" with readOnly := true }
+  let conflict ← search { base #[doc a 1] with other? := some { docs := #[ext] } }
+  check "an outside read-only alias with no matches blocks the inside tab"
+    (conflict.replaceConfirmText.toOption.isNone && conflict.conflictText.contains "Right" &&
+      conflict.conflictText.contains "external" && conflict.replacePlan.1.isEmpty) ""
+  let only ← search (base #[ext, doc (tmp / "unrelated") 4])
+  check "an outside alias masks disk but an unrelated tab stays outside the search"
+    (only.search.hits.isEmpty && Search.label only.search == "Search (0)") ""
+  let disk ← search (base #[doc (tmp / "unrelated") 4])
+  check "disk aliases remain visible without authorizing duplicate writes"
+    (disk.search.hits.size == 2 && disk.replacePlan.2.isEmpty &&
+      disk.conflictText.contains "same file" && disk.replaceConfirmText.toOption.isNone) ""
+  let accept (s : State) (text : String) :=
+    ({ s with pickAccepted? := some text, overlay := none } : State).replaceInFilesCmd
+  let empty := (accept (same.openSearchQuery true) "").1
+  let (later, cmds) := accept empty "z"
+  check "empty find text cannot confirm a prior search"
+    (empty.overlay.isNone && later.search.phase == .idle && cmds.isEmpty &&
+      later.replaceConfirmText.toOption.isNone && later.doReplace.2.isEmpty) ""
+  let erase := (accept (accept (same.openSearchQuery true) "x").1 "").1
+  check "empty replacement text remains valid" (erase.search.phase == .confirm) ""
+  IO.FS.removeFile b
+  IO.FS.writeFile b "x"
+  IO.FS.writeFile (root / "c") "x"
+  let current ← search (base #[doc a 1])
+  let jumped := (current.searchJump 1).1
+  let (refresh, cmds) := (jumped.openDoc (doc b 2)).searchTypeTick
+  check "opening a result keeps the preview but blocks replacement until the refresh ends"
+    (refresh.search.hits.size == 3 && refresh.panel.searchSel == 1 &&
+      refresh.replaceConfirmText.toOption.isNone &&
+      cmds.any (fun | .io (.searchFiles ..) => true | _ => false)) ""
+  let fresh ← finish refresh
+  check "a refresh preserves selection and allows navigation to the next row"
+    (fresh.panel.searchSel == 1 && fresh.search.hits[1]!.tabs.size == 1 &&
+      (fresh.searchJump 2).2.contains (.openFile (root / "c") false (some ⟨0, 0⟩))) ""
+  let edited := fresh.modifyDoc fun d => { d with editGen := d.editGen + 1 }
+  check "an edit invalidates the refreshed replacement" edited.replaceConfirmText.toOption.isNone ""
+
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
 def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
@@ -422,6 +488,7 @@ def run (check : Check) : IO Unit := do
   pureChecks check
   reducerChecks check
   countChecks check
+  identityChecks check
   sourceChecks check
   coverageChecks check
   jobChecks check

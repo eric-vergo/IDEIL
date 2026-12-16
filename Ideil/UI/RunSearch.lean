@@ -51,14 +51,13 @@ def search (s : State) : SearchState := s.panel.search
 def setSearch (s : State) (f : SearchState → SearchState) : State :=
   { s with panel := { s.panel with search := f s.panel.search } }
 
-/-- Searchable documents in the focused group, including untitled buffers.
+/-- Candidate text documents in the focused group. The job resolves aliases before filtering.
 Each entry gives the absolute path, the buffer lines and the tab index. -/
-def openSearchDocs (s : State) (root : System.FilePath) :
+def openSearchDocs (s : State) (_root : System.FilePath) :
     Array (System.FilePath × Array String × Nat) :=
   s.docs.zipIdx.filterMap fun (d, i) =>
     let abs := Path.absOf d.doc.path s.tree.cwd
-    if d.kind == .text && d.doc.loadError.isNone &&
-        (d.isUntitled || Path.isStrictlyUnder abs root) then
+    if d.kind == .text && d.doc.loadError.isNone then
       some (abs, d.buf.lines, i) else none
 
 /-- Capture references to text in physical group order. Untitled buffers have no workspace
@@ -83,7 +82,8 @@ def searchCurrent (s : State) : Bool :=
 def discardSearch (s : State) : State × Array Cmd :=
   let cmds : Array Cmd := if s.search.running.isSome then #[.io .searchCancel] else #[]
   let s := s.setSearch fun st =>
-    { st with hits := #[], running := none, truncated := false, buffers := #[], summary? := none,
+    { st with hits := #[], refresh? := none, running := none, truncated := false,
+              buffers := #[], summary? := none,
               notices := #["Files changed. Search again."] }
   (s, cmds)
 
@@ -97,12 +97,18 @@ def showSearchTab (s : State) : State :=
 /-- Starts a search for `q` with the options of the Search tab. IDEiL will remove the answer of the
 previous search. IDEiL reports an invalid regular expression, and does not search for it. -/
 def startSearch (s : State) (q : String) : State × Array Cmd :=
-  if q.isEmpty then s.say "Nothing to search for" else
+  if q.isEmpty then
+    let (s, cmds) := s.discardSearch
+    let s := s.setSearch fun st =>
+      { st with query := "", phase := .idle, notices := #[], replacement := "" }
+    (s.withMessage "Nothing to search for", cmds)
+  else
   let sq := { s.search.toQuery with text := q }
   if let some e := sq.error? then
     let stop : Array Cmd := if s.search.running.isSome then #[.io .searchCancel] else #[]
     ((s.setSearch fun st =>
-      { st with query := q, hits := #[], truncated := false, running := none,
+      { st with query := q, hits := #[], refresh? := none,
+                truncated := false, running := none,
                 buffers := #[], summary? := none, notices := #["Invalid regular expression"] }
       ).showSearchTab
       |> fun s => s.withMessage s!"Invalid regular expression: {e}", stop) else
@@ -110,7 +116,8 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
   let root := s.tree.rootOrCwd
   let buffers := s.searchBuffers root
   let s := s.setSearch fun st =>
-    { st with query := q, hits := #[], truncated := false, running := some id, nextId := id + 1,
+    { st with query := q, hits := #[], refresh? := none,
+              truncated := false, running := some id, nextId := id + 1,
               root, buffers, summary? := none, notices := #[], openPaths := #[], pendingOpen := #[],
               filesDone := 0, filesTotal := 0 }
   let pn := s.panel.dropView .search
@@ -170,6 +177,22 @@ def findQueryBox? (s : State) : Option String :=
     | _, _ => none
   | _ => none
 
+/-- A result opened in a new tab leaves the other rows available. Keep the selection and
+focus while a fresh job checks the new snapshot. No replacement uses the old rows. -/
+private def refreshAfterOpen (s : State) : State × Array Cmd := Id.run do
+  let st := s.search
+  let some h := st.hits[s.panel.searchSel]? | return s.discardSearch
+  if !h.tabs.isEmpty || st.root != s.tree.rootOrCwd || s.doc.dirty ||
+      s.cur.isUntitled || Path.absOf s.doc.path s.tree.cwd != h.path then return s.discardSearch
+  let buffers := s.searchBuffers st.root
+  if buffers.size != st.buffers.size + 1 ||
+      !(st.buffers.all fun b => buffers.any (·.tab == b.tab)) then return s.discardSearch
+  let id := st.nextId
+  let s := s.setSearch fun st =>
+    { st with buffers, running := some id, nextId := id + 1, summary? := none,
+              refresh? := some #[], notices := #[], truncated := false }
+  return (s, #[.io (.searchFiles id st.root st.toQuery)])
+
 /-- Search as you type (the `search.searchOnType` of VS Code). This runs on each tick and after each
 key:
 
@@ -179,7 +202,7 @@ key:
 * The focus stays in the box. -/
 def searchTypeTick (s : State) : State × Array Cmd :=
   if (s.search.running.isSome || s.search.summary?.isSome) && !s.searchCurrent then
-    s.discardSearch else
+    s.refreshAfterOpen else
   match s.findQueryBox? with
   | none => ({ s with searchTyped? := none }, #[])
   | some cur =>
@@ -187,7 +210,8 @@ def searchTypeTick (s : State) : State × Array Cmd :=
       let stop : Array Cmd := if s.search.running.isSome then #[.io .searchCancel] else #[]
       ({ s with searchTyped? := none }.setSearch fun st =>
         if st.query.isEmpty && st.running.isNone then st else
-        { st with query := "", hits := #[], truncated := false, running := none, openPaths := #[],
+        { st with query := "", hits := #[], refresh? := none,
+                  truncated := false, running := none, openPaths := #[],
                   pendingOpen := #[], filesDone := 0, filesTotal := 0, buffers := #[],
                   summary? := none, notices := #[] }, stop)
     else
@@ -216,9 +240,12 @@ whole file. Disk hits have no tab identity. -/
 def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit := Id.run do
   let mut indexed : Array (Array SearchHit) := Array.replicate s.docs.size #[]
   let mut disk := #[]
+  let mut blocked : Std.HashSet String := {}
+  if let some r := s.search.summary? then
+    for (a, b) in r.aliases do blocked := (blocked.insert a.toString).insert b.toString
   for h in s.search.hits do
     if h.conflict || h.tabs.any (·.readOnly) then continue
-    if h.tabs.isEmpty then disk := disk.push h
+    if h.tabs.isEmpty && !blocked.contains h.path.toString then disk := disk.push h
     for t in h.tabs do
       if t.group == s.activeGroup then indexed := indexed.modify t.index (·.push h)
   return (indexed.zipIdx.filterMap fun (hs, i) =>
@@ -227,6 +254,10 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
 /-- The buffer hits of the other editor group (its tab indices). -/
 def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
   if s.isSplit then s.swapped.replacePlan.1 else #[]
+
+/-- Only the first tab of each source in this group contributes to the count. -/
+private def countsTab (group index : Nat) (hits : Array SearchHit) : Bool :=
+  (hits[0]!.tabs.find? (·.group == group)).any (·.index == index)
 
 /-- Count a version shared by two groups once, in the focused group. -/
 def otherOnlyPlan (s : State) : Array (Nat × Array SearchHit) :=
@@ -333,12 +364,15 @@ def replaceProblem? (s : State) : Option String := do
 
 /-- A conflicting copy is excluded even if the other version has no matches. -/
 def conflictText (s : State) : String :=
-  let conflicts := (s.search.summary?.map (·.conflicts)).getD #[]
+  let r := s.search.summary?.getD { count := 0 }
+  let conflicts := r.conflicts
   let showVersion (v : SearchTab × Nat) :=
     s!"{v.1.side} {shownName s.search.root v.1.path} ({v.2})"
-  if conflicts.isEmpty then "" else
-    "Not replaced (different versions): " ++
-      ", ".intercalate (conflicts.toList.map showVersion)
+  let versions := if conflicts.isEmpty then [] else
+    ["Not replaced (different versions): " ++ ", ".intercalate (conflicts.toList.map showVersion)]
+  let paths := r.aliases.toList.map fun (a, b) =>
+    s!"Not replaced (same file): {shownName s.search.root a} and {shownName s.search.root b}"
+  "; ".intercalate (versions ++ paths)
 
 /-- The confirmation prompt: its lines and the matches that the replace changes, or the reason
 that there is nothing to replace.
@@ -352,7 +386,8 @@ def replaceConfirmText (s : State) : Except String (Array String × Nat) :=
   if let some e := s.replaceProblem? then .error e else
   let (bufs, disk) := s.replacePlan
   -- a file open in both groups counts one time (`otherOnlyPlan`)
-  let bufs := bufs ++ s.otherOnlyPlan
+  let mine := bufs.filter fun (i, hs) => countsTab s.activeGroup i hs
+  let bufs := mine ++ s.otherOnlyPlan.filter fun (i, hs) => countsTab (1 - s.activeGroup) i hs
   let ro := s.readOnlyPlan
   let k := ro.foldl (· + ·.missed) 0
   let n := bufs.foldl (· + ·.2.size) 0 + disk.size
@@ -392,8 +427,9 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
     -- not shown, which no `Cmd.docChanged` reaches)
     s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
     if i == active then cmds := cmds ++ cs
-    nb := nb + k
-    fb := fb + 1
+    if countsTab s.activeGroup i hs then
+      nb := nb + k
+      fb := fb + 1
   return ({ s with active }, cmds, nb, fb)
 
 /-- Replaces in the open documents (one undo step each), and sends the rest to the shell. -/
@@ -435,6 +471,7 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
     let s := { s with pickAccepted? := none }
     match s.search.phase with
     | .askQuery _ =>
+      if t.isEmpty then s.startSearch t else
       -- the same query with a finished search: keep its hits, no new search
       let (s, cs) := if t == s.search.query && s.search.summary?.isSome && s.searchCurrent
         then (s, #[]) else s.startSearch t
@@ -442,7 +479,8 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
       let title := s!"Replace {shownQuery t} in files with (Enter continues, Esc cancels)"
       ((s.openQuickPick (.input title fun _ => some .replaceInFiles)
           (query := s.search.replacement)).withInputRow "[Replace]", cs)
-    | .askReplacement | .idle =>
+    | .idle => (s, #[])
+    | .askReplacement =>
       let s := s.setSearch fun st => { st with replacement := t }
       match s.replaceConfirmText with
       | .error e => ({ (s.setSearch fun st => { st with phase := .idle }) with message := e }, #[])
@@ -462,17 +500,20 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     some (if s.message == msg then s.withMessage (State.mentionsText msg name n) else s, #[])
   | .searchBatch id hits _ done total =>
     if s.search.running != some id then some (s, #[]) else
-    if !s.searchCurrent then some s.discardSearch else
+    if !s.searchCurrent then some s.refreshAfterOpen else
     some (s.setSearch fun st =>
-      { st with hits := st.hits ++ hits, filesDone := done, filesTotal := total }, #[])
+      let st := { st with filesDone := done, filesTotal := total }
+      match st.refresh? with
+      | some rows => { st with refresh? := some (rows ++ hits) }
+      | none => { st with hits := st.hits ++ hits }, #[])
   | .searchDone id hits summary =>
     if s.search.running != some id then some (s, #[]) else
-    if !s.searchCurrent then some s.discardSearch else
-    let hs := s.search.hits ++ hits
+    if !s.searchCurrent then some s.refreshAfterOpen else
+    let hs := s.search.refresh?.getD s.search.hits ++ hits
     let n := summary.count
     let s := s.setSearch fun st =>
       let st := { st with hits := hs, truncated := n > hs.size, running := none,
-                          summary? := some summary }
+                          summary? := some summary, refresh? := none }
       { st with notices := Search.details st }
     let sel := min s.panel.searchSel (hs.size + Search.noticeCount s.search - 1)
     let s := { s with panel := { s.panel with searchSel := sel } }
