@@ -544,6 +544,7 @@ terminal UI with the real supervised engine and checker:
 | after Stop Trusting every tab of the folder, the hidden one too, shows `⊘` and no worker runs | `test_stop_trusting_marks_every_tab_of_the_folder` |
 | a worker the engine replaced by itself (a runaway Scratchpad evaluation over its memory limit): no tick on the tab or beside the theorem until the new worker's check and re-check | `test_worker_replaced_by_the_engine` |
 | a file with an `unsafe` declaration: no tick beside it, `K∅` on the tab, the other declarations keep their ticks | `test_unsafe_declaration_gets_no_tick` |
+| a lone `example : 1 = 1 := rfl` adds no constant for the re-check, so the tab and gutter show `–` | `test_example_alone_has_no_constant_to_judge` |
 | a file of an `example` and judged declarations: the tab takes no double tick, the judged declarations keep theirs | `test_example_takes_the_tick_from_the_tab` |
 | a `partial` definition gets no tick, the tab `K∅` | `test_partial_definition_gets_no_tick` |
 | a file of judged declarations only (a structurally recursive definition among them, whose compiler copy is left out but is no item) keeps the double tick and the ticks | `test_file_with_only_judged_declarations_keeps_its_tick` |

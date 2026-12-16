@@ -186,7 +186,10 @@ a screenshot of each state, what each kind of check trusts
   identified by modification time and size, not by content.
   [`docs/proved/MARKS.md`](docs/proved/MARKS.md) lists every such bound.
 - The second checker does not see `unsafe` declarations, the bodies of `partial` definitions or
-  `example`s; a file with one shows `K∅` instead of `✓✓`. Code that `@[implemented_by]` or
+  `example`s. A file containing only `example : 1 = 1 := rfl` adds no constant to check, so its
+  active terminal tab shows a dash (`–`). Add a theorem and save the file. If con-leche accepts
+  the theorem and there are no errors or warnings, the tab shows `K∅` because the example
+  remains outside the check. Code that `@[implemented_by]` or
   `@[extern]` replaces is judged by its definition in Lean's logic, not by the code that runs.
 - A blueprint site's marks are its generator's. The two-checker rule holds for sites built with
   IDEiL's bundled generator or the verso-blueprint fork at the pinned revision or later; for any

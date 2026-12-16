@@ -1,5 +1,5 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """A tab's double tick has ground under every name of its file and every state of its project.
 
 With the status bar hidden each Lean tab shows its file's check state after its name. These tests
@@ -1026,6 +1026,18 @@ class VerdictGroundTest(unittest.TestCase):
         """An `unsafe` definition beside a theorem: `K∅` on the tab, `∅` beside it, no tick."""
         self.unjudged_file("U.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nunsafe def ug : Nat := 5\n",
                            "unsafe def ug")
+
+    def test_example_alone_has_no_constant_to_judge(self):
+        """A lone example adds no constant. Confirm both dashes and the reason for no re-check."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write("Single.lean", "example : 1 = 1 := rfl\n")
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(r"Single\.lean –", timeout=120)
+        self.assertTrue(gutter(app, "example : 1").startswith("–"), app.text())
+        app.send_keys("<F1>View: Toggle Status Bar Visibility<Enter>")
+        want = "check: n/a (the file declares no constant for the re-check to check)"
+        app.wait_until(lambda x: want in x.row(33), want, 30)
 
     def test_example_takes_the_tick_from_the_tab(self):
         """An `example` beside a theorem: `K∅` on the tab, `∅` beside it, the theorem's tick."""
