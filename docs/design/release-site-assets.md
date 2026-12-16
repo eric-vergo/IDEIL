@@ -82,7 +82,11 @@ copy), and it fails on a `file` line that it does not know. At these pins that c
 119 lines: all 60 fonts, 5 of the 8 style sheets, 14 of the 16 code scripts, the 5 source maps and type
 files, and 2 of the 6 inline scripts. The other lines (5 files and 13 inline blocks that Lean code writes,
 the data scripts' texts, the pages' orders, the tags, the chapter of the release) are read as text.
-`scripts/docs-build.sh` runs it after every build of the manual.
+`scripts/docs-build.sh` requires this comparison after every build of the manual. Only a standalone
+check can skip an absent package. The comparison checks the full commit, reads the exact paths and
+modes in one literal tree listing, then requests each blob by object ID from one Git process. Each
+path must name an ordinary nonexecutable file (mode `100644`). Bounded reads check the size, object
+ID and framing of each reply. This keeps Git starts independent of the number of files.
 
 The record at these pins: 89 files, 6 inline scripts, 9 inline styles (8 of the manual, 1 of the release's
 chapter), 3 texts of data scripts, 4 orders of a page's loads, each with the pages that may have it (`*`:
