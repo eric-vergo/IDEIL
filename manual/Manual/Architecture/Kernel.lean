@@ -95,7 +95,8 @@ open Ideil.Kernel.Verify in
 #eval do
   let ok := "con-leche: accepted 24 declarations\n"
   let fuel := "con-leche: fuel exhausted: whnfCore"
-  let dec := "con-leche: not implemented yet: use of the sorryAx axiom in value of bad"
+  let dec := "con-leche: not implemented yet: " ++
+    "use of the sorryAx axiom in value of bad"
   IO.println (judge 24 2 (some 0) ok "").label
   IO.println (judge 24 2 (some 0) "" "").label
   IO.println (judge 24 2 (some 3) "" fuel).label
