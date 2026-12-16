@@ -3353,13 +3353,13 @@ file := "Test-suites-and-harness"
   whether it acquired a drawable; a failure there is never a skip. Then, when the run is
   comparable, the frames are scheduled on tick, and the link stops when nothing moves. It measures
   scheduling, not what the screen shows: a hidden window acquires no drawable. It runs in the
-  `pace` stage of `scripts/qa.sh` and in the locked tail of `scripts/accept.sh`; its self-test runs
-  the classifier on made-up runs.
+  `pace` stage of `scripts/qa.sh` and in the locked tail of `scripts/accept.sh`; its self-test
+  covers classification and the private traces retained on failure.
 
   Why not Lean: Shell, not Lean: it runs the built app as a black box through the feel runner and
   reads its trace.
 
-  License: Apache-2.0. The file defines `classify`, `selftest`, `load`.
+  License: Apache-2.0. The file defines `classify`, `trace_done`, `selftest`, `load`.
 
 : `tests/gui/native_view.sh` (code)
 
