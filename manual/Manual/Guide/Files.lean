@@ -591,12 +591,12 @@ and {menu}[Cancel].
 
 A quit dialog names every unsaved item. For more than one item, it gives their number and shows
 each item on a line of its own ("Unsaved changes in these 6 items:"). The Scratchpad's input is
-always first. If the list is too long for the dialog, a line above the buttons says "The list
-scrolls: use the wheel." (in the terminal: "The list scrolls: Page Down."). That line stays in view
-when the list scrolls. Use the mouse wheel, or {kbd}[Page Down] in the terminal. If the terminal is
-too small to show the list, or too narrow to show all the buttons, the dialog says "Too small to
-list the items: enlarge the window". It then shows only {menu}[Cancel], and {kbd}[Enter] and
-{kbd}[Esc] cancel. Make the terminal larger, and quit again.
+always first. If the list is too long for the dialog, a line above the buttons says "Scroll with
+Page Down or the wheel." In the terminal, it says "The list scrolls: Page Down." That line stays
+in view when the list scrolls. If the terminal is too small to show the list, or too narrow to
+show all the buttons, the dialog says "Too small to list the items: enlarge the window". It then
+shows only {menu}[Cancel], and {kbd}[Enter] and {kbd}[Esc] cancel. Make the terminal larger, and
+quit again.
 
 The dialog gives each tab the name of its file. If two unsaved tabs have the same file name, the
 dialog adds the folders that make the names different, as VS Code does in its tabs. Example:

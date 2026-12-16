@@ -380,7 +380,7 @@ The list scrolls: Page Down.
 The no-recovery-copy dialog lists each item with why (`  a.lean: its recovery copy was removed, and
 writing it again failed (…)`), the dialog of copies that could not be removed lists each name. When
 the list does not fit, a line of its own above the buttons says `The list scrolls: Page Down.` in
-the terminal and `The list scrolls: use the wheel.` in the GUI (`Dialog.hint`, `State.fitListHint`,
+the terminal and `Scroll with Page Down or the wheel.` in the GUI (`Dialog.hint`, `State.fitListHint`,
 after each event, so a resize keeps it true); no scroll moves that line, and the box makes room for
 it at every size it can show. The GUI also draws a slider. When the terminal leaves no row for the
 list at all, a box too narrow for its buttons row, or a box too narrow to draw the rows of the list

@@ -99,9 +99,9 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     s0.termPaste oneLine
 
 /-- The line a dialog's list (`Dialog.listLead`) gets when the list does not fit (`Dialog.hint`):
-how to see the rest (Page Down and the wheel in the terminal, the wheel in the GUI). -/
+how to see the rest with Page Down. The GUI also names the wheel. -/
 def listHint (gui : Bool) : String :=
-  if gui then "The list scrolls: use the wheel." else "The list scrolls: Page Down."
+  if gui then "Scroll with Page Down or the wheel." else "The list scrolls: Page Down."
 
 /-- The open dialog with `listHint` as its `Dialog.hint` when it lists items (`Dialog.listLead`)
 and its body does not fit the box (`PxDialog.scrollMax` in the GUI, `Dialog.cellScrollMax` in the
