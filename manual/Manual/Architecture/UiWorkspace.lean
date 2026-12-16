@@ -144,6 +144,8 @@ The search gives {name Ideil.UI.AppJob.searchFiles}`AppJob.searchFiles` with a n
 Search tab. {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the full exchange as an example. The
 job searches one list of files and editor versions in path order. It compares the text of open
 copies before it searches. It counts equal copies once. A different version can have no matches.
+The job checks file identities before it excludes tabs outside the workspace. If two names on
+disk refer to one file, the list shows both names. The replacement plan excludes both paths.
 
 The reducer checks the job id, workspace, tab identities, generations and permissions. It accepts
 preview rows while the job runs. The final report gives the count, gaps and conflicting versions.
@@ -323,7 +325,7 @@ Each pure part has unit checks:
 
 * the order, hiding and expansion of the tree across lists
 * the git parsers on recorded output
-* the search merge and the sorry scanner
+* search coverage, tab identity, replacement counts and the sorry scanner
 * the image header probe on real files
 * the Markdown blocks and their layout
 * the verdicts of the audit

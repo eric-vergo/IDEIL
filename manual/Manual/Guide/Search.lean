@@ -219,6 +219,7 @@ The search uses the text in both editor groups, including unsaved changes and un
 An untitled tab and a file on disk can have the same name. IDEiL searches both.
 If two tabs show the same file and text, IDEiL counts the matches once.
 If the text differs, the list names both groups, even if one version has no matches.
+When you open a result in a new tab, you can use the list while IDEiL updates the results.
 
 For other files, IDEiL reads the disk. It skips `.lake`, `.git`, `node_modules`, files larger than
 2 MB, binary files and files that are not UTF-8. It follows a symbolic link only if its target
@@ -252,7 +253,9 @@ asks for the replacement. Then it asks for confirmation in a dialog:
 *Replace* first. *Cancel* (or {kbd}[Esc]) closes the dialog and changes no file. The replacement can
 use `$1`, `$&` and `$$` when `.*` is on.
 
+An empty query cancels the replacement. An empty replacement deletes the matches.
 If the search is incomplete or the preview omits matches, IDEiL does not start the replacement.
+If two paths on disk refer to the same file, IDEiL lists both paths and skips both for replacement.
 For a complete search with more than 20,000 matches, use a more specific query.
 If two tabs have different text for one file, IDEiL excludes that file from the replacement.
 The dialog names both versions. You can replace the matches in the other files.

@@ -140,13 +140,16 @@ lazy quantifiers, and capture groups.
   first hit is on screen before the search goes on. The reducer appends batches in path order.
   The job owns one sorted list of disk paths and editor versions. The reducer takes references to
   both groups in physical order. The job compares versions before matching and masks disk paths
-  by name and file identity. An untitled tab has its own identity. Equal versions share a result
+  by name and file identity. A tab outside the root participates only when its file is a workspace
+  source. This includes hard links. An untitled tab has its own identity. Equal versions share a result
   with both tab identities. Different versions get separate results, including a detail row for
   each version even if it has no matches. Checking only matching lines would miss this conflict.
 - **The preview** has at most 20,000 matches (`Search.cap`). The final report includes the count
   beyond this limit. Detail rows identify an incomplete search and name conflicting versions.
   The reducer checks the workspace and tab identities, generations and permissions before accepting
-  a batch, accepting the final count or changing any buffer.
+  a batch, accepting the final count or changing any buffer. When a result opens in a clean new
+  tab, the job refreshes the preview. The list and selection remain available for navigation.
+  The previous preview cannot authorize a replacement.
 - **Cancelling**: `Project.Search.latest` holds the newest search id; the job checks it before each file
   and stops an older search early; an answer whose id is not the running one is dropped.
 - **Search as you type**: the Find in Files box searches `Search.typeDelayMs` (300 ms, VS Code's
@@ -155,7 +158,11 @@ lazy quantifiers, and capture groups.
   most one runs; an empty box cancels the running search (`AppJob.searchCancel`) and clears the list;
   Enter searches at once. Replace in Files' steps never search by themselves.
 - **Replace in Files** uses the matches and tab identities from the job. It needs a complete
-  search and all its matches in the preview. The dialog excludes conflicting versions and names
+  search and all its matches in the preview. An empty query clears the plan. An empty replacement
+  deletes matches. Agreeing tabs contribute one count, even in the same group. Disk paths with
+  the same file identity stay visible as separate paths. The job identifies these pairs from
+  the opened descriptors. The plan excludes them to avoid writing the file twice.
+  The dialog excludes conflicting versions and names
   them separately. A read-only copy protects the file in both groups. The dialog includes the
   read-only matches in its count, names them and deducts them from the button count.
   The message after the replace names each file not wholly replaced (`NotReplaced`: the matches
@@ -346,7 +353,7 @@ Where a figure below names no machine or no date, it was not recorded.
 - Folding is simple: `ß` and `ẞ` match each other but not `ss`; no Turkic folding (`İ` and `ı` match
   only themselves); no normalisation (a composed letter does not match its decomposed form).
 - Find in Files searches at most 20,000 files and 12 folder levels, does not apply the ignore files, and
-  says nothing when its walk is cut at a limit.
+  reports incomplete coverage when a limit stops the walk.
 - Find in Files has no include or exclude boxes; the Search tab's toggles search again at once rather
   than after the typing delay.
 - A half-typed regular expression reports `Invalid regular expression` while it is typed.
