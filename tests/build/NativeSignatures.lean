@@ -7,34 +7,55 @@ import Lean
 /-!
 # Native signatures
 
-Run with the pinned Lean after the reach targets build. Only read generated C for modules
-with source bindings. Compile the product and test implementations separately with a forced
+Run with the pinned Lean after the reach targets build. Read native declarations from generated
+C for tracked modules. Compile the product and test implementations separately with a forced
 header. Check the exported names as well because a prototype does not require a definition.
 -/
 
 open System
 
-/-- Collect the declarations of IDEiL imports from the module that binds each one. -/
-private def declarations (ir : FilePath) : IO (Array (String × String)) := do
-  let files ← IO.Process.run { cmd := "git", args := #["grep", "-l", "-F",
-    "extern \"ideil_", "--", ":(top,glob)*.lean", "Ideil/*.lean",
-    "IdeilGui/*.lean", "LeanTests/*.lean"] }
+/-- Read generated prototypes, including copies in callers. All copies must agree. -/
+private def prototypes (files : Array String) : IO (Array (String × String)) := do
+  if files.isEmpty then throw <| IO.userError "missing generated C"
+  let text ← IO.Process.run { cmd := "grep", args := #["-hE",
+    "^[[:alnum:]_*]+ ideil_[[:alnum:]_]+\\("] ++ files }
   let mut result := #[]
-  for file in files.splitOn "\n" do
-    -- The strings in Plants describe synthetic modules for the reach tests.
-    if file.isEmpty || file == "LeanTests/Reach/Plants.lean" then continue
-    let source ← IO.FS.readFile file
-    let lines := (← IO.FS.readFile (ir / (FilePath.mk file).withExtension "c")).splitOn "\n"
-    let prototypes := lines.filter fun line =>
-      (line.startsWith "lean_object* ideil_" || line.startsWith "size_t ideil_") &&
-        line.endsWith ");"
-    for binding in (source.splitOn "extern \"ideil_").drop 1 do
-      let name := "ideil_" ++ (binding.takeWhile (· != '"')).toString
-      let [decl] := prototypes.filter (·.contains s!" {name}(")
-        | throw <| IO.userError s!"{file}: expected one generated declaration for {name}"
-      -- An empty parameter list permits extra arguments in older C dialects.
-      result := result.push (name, decl.replace "();" "(void);")
+  for line in text.splitOn "\n" do
+    if line.isEmpty then continue
+    let [ret, name] := ((line.takeWhile (· != '(')).toString.splitOn " ")
+      | throw <| IO.userError line
+    unless (ret == "lean_object*" || ret == "size_t") && line.endsWith ");" do
+      throw <| IO.userError s!"unexpected native declaration: {line}"
+    -- An empty parameter list permits extra arguments in older C dialects.
+    let decl := line.replace "();" "(void);"
+    if let some (_, other) := result.find? (·.1 == name) then
+      unless decl == other do throw <| IO.userError s!"conflicting declarations: {decl} {other}"
+    else
+      result := result.push (name, decl)
   if result.isEmpty then throw <| IO.userError "no native bindings"
+  return result
+
+/-- Use tracked paths to exclude orphaned build outputs. Lean source spelling is immaterial. -/
+private def writeHeader (dir ir : FilePath) (files : List String) : IO (Array String) := do
+  let mut generated := #[]
+  for file in files do
+    if file.isEmpty || file == "lakefile.lean" then continue
+    let path := ir / (FilePath.mk file).withExtension "c"
+    if ← path.pathExists then generated := generated.push path.toString
+  let imports ← prototypes generated
+  IO.FS.writeFile (dir / "imports.h") ("#include <lean/lean.h>\n" ++
+    String.intercalate "\n" (imports.toList.map Prod.snd) ++ "\n")
+  return imports.map Prod.fst
+
+/-- Every wrapper marked for export must have a generated declaration, even if unused. -/
+private def exports (text : String) (names : Array String) : Except String (Array String) := do
+  let mut result := #[]
+  for definition in (text.splitOn "LEAN_EXPORT").drop 1 do
+    let words := (definition.takeWhile (· != '(')).toString.splitToList Char.isWhitespace
+    let [_, name] := words.filter (!·.isEmpty)
+      | throw s!"unknown export: {definition.take 100}"
+    unless names.contains name do throw s!"no generated declaration for {name}"
+    result := result.push name
   return result
 
 /-- Compile one native file and return its external definitions or the compiler diagnostics. -/
@@ -47,6 +68,27 @@ private def compile (dir src : FilePath) (flags : Array String) :
   if out.exitCode != 0 then return .error out.stderr
   let names ← IO.Process.run { cmd := "nm", args := #["-gjU", obj] }
   return .ok ((names.splitOn "\n").map fun s => (s.dropPrefix "_").toString)
+
+/-- Compile an import with two spaces after the attribute name. Its unused native argument
+must still cause a conflict, and omitting its generated declaration must fail coverage. -/
+private def formatting (dir : FilePath) : IO Unit := do
+  let source := dir / "Binding.lean"
+  let ir := dir / "Binding.c"
+  IO.FS.writeFile source
+    "@[extern  \"ideil_binding\"] opaque binding (path : @& String) : IO Bool\n"
+  let _ ← IO.Process.run {
+    cmd := ((← IO.appDir) / "lean").toString,
+    args := #["-j1", s!"--root={dir}", "-c", ir.toString, source.toString] }
+  let names ← writeHeader dir dir ["Binding.lean"]
+  unless names == #["ideil_binding"] do throw <| IO.userError "missed formatted binding"
+  let wrapper := "LEAN_EXPORT lean_obj_res ideil_binding(b_lean_obj_arg p, lean_obj_arg w) \
+    { return lean_io_result_mk_ok(lean_box(0)); }"
+  let .error "no generated declaration for ideil_binding" := exports wrapper #[]
+    | throw <| IO.userError "missed unbound export"
+  let src := dir / "binding_wrapper.c"
+  IO.FS.writeFile src wrapper
+  let .error msg ← compile dir src #[] | throw <| IO.userError "missed extra native argument"
+  unless msg.contains "conflicting types for 'ideil_binding'" do throw <| IO.userError msg
 
 /-- Check type errors by diagnostic and a removed definition by its missing object symbol. -/
 private def mutations (dir : FilePath) (file text : String) (flags : Array String) : IO Unit := do
@@ -70,10 +112,10 @@ private def mutations (dir : FilePath) (file text : String) (flags : Array Strin
 
 /-- Compare generated prototypes with each implementation in the Lake object tables. -/
 private def check (dir build : FilePath) : IO Unit := do
-  let imports ← declarations (build / "ir")
-  let names := imports.map Prod.fst
-  IO.FS.writeFile (dir / "imports.h") ("#include <lean/lean.h>\n" ++
-    String.intercalate "\n" (imports.toList.map Prod.snd) ++ "\n")
+  formatting dir
+  let files ← IO.Process.run { cmd := "git", args := #["ls-files", "--",
+    ":(top,glob)*.lean", "Ideil/*.lean", "IdeilGui/*.lean", "LeanTests/*.lean"] }
+  let names ← writeHeader dir (build / "ir") (files.splitOn "\n")
   let mut group := ""
   let mut found := #[]
   let mut tested := 0
@@ -83,7 +125,7 @@ private def check (dir build : FilePath) : IO Unit := do
     let some (file : String) := (row.splitOn "\"")[1]? | throw <| IO.userError row
     let src := FilePath.mk "c" / file
     let text ← IO.FS.readFile src
-    if !text.contains "LEAN_EXPORT " || file == "ideil_engine_entry.c" then continue
+    if !text.contains "LEAN_EXPORT" || file == "ideil_engine_entry.c" then continue
     let flags ← match group with
       | "leanInc" => pure #[]
       | "leanDepr" => pure #["-Wno-deprecated-declarations"]
@@ -93,11 +135,10 @@ private def check (dir build : FilePath) : IO Unit := do
     let symbols ← IO.ofExcept (← compile dir src flags)
     let obj := build / "c" / (FilePath.mk file).withExtension "o"
     let built ← IO.Process.run { cmd := "nm", args := #["-gjU", obj.toString] }
-    for name in symbols do
-      if names.contains name then
-        unless (built.splitOn "\n").contains ("_" ++ name) do
-          throw <| IO.userError s!"missing {name} in {obj}"
-        found := found.push name
+    for name in ← IO.ofExcept (exports text names) do
+      unless symbols.contains name && (built.splitOn "\n").contains ("_" ++ name) do
+        throw <| IO.userError s!"missing {name} in temporary or built {obj}"
+      found := found.push name
     mutations dir file text flags
     if file == "ideil_sys.c" || file == "ideil_gui_nohooks.c" then tested := tested + 1
   unless tested == 2 do throw <| IO.userError "missing mutation inputs"

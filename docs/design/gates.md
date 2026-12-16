@@ -241,8 +241,11 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
 `dmg-build`, the self-tests of the gate's own tools, and `crashdump` last.
 
 - **Native signatures.** After the product and test builds, the reach stage runs
-  `tests/build/NativeSignatures.lean`. The compiler sees the generated declarations of the Lean
-  bindings as prototypes when it compiles each C and Objective-C wrapper in a temporary folder.
+  `tests/build/NativeSignatures.lean`. It reads declarations from generated C for tracked
+  modules, so spaces and comments in Lean attributes do not affect the inventory. Copies of a
+  declaration in callers must agree. Each wrapper marked with `LEAN_EXPORT` must have a binding,
+  except for the separate engine entry point. The compiler sees these declarations as
+  prototypes when it compiles each C and Objective-C wrapper in a temporary folder.
   A zero-argument declaration uses `(void)` because an empty parameter list permits extra
   arguments in older C dialects. The check reads exported names from both the temporary objects
   and the build objects. It requires both implementations of the WebView test hooks. The link
