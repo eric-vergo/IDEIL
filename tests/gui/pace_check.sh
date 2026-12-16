@@ -177,10 +177,22 @@ EOF
   mkdir -p "$d/run/timer" || { rm -rf "$d"; return 1; }
   echo frame >"$d/run/wheel-stream.trace"
   echo control >"$d/run/timer/wheel-stream.trace"
-  ( trap 'trace_done "$?" "$d/run" 1' EXIT
-    classify "$d/late.json" "$d/timer.json" 1 1 24 ) >"$d/result" 2>&1
+  # A fresh shell owns the home. A subshell shares its parent's PID and cannot release it.
+  {
+    declare -f trace_done classify
+    cat <<'EOF'
+source "$1/scripts/home-isolate.sh" || exit 2
+printf '%s\n' "$HOME" >"$2/home"
+trap 'trace_done "$?" "$2/run" 1; ideil_home_done' EXIT
+classify "$2/late.json" "$2/timer.json" 1 1 24
+EOF
+  } | env -u IDEIL_REAL_HOME -u _IDEIL_HOME_MADE IDEIL_HOME_ROOT="$d" bash -s "$root" "$d" >"$d/result" 2>&1
   [ "$?" = 1 ] && grep -Fq "retained private traces in $d/run" "$d/result" &&
     grep -qx frame "$d/run/wheel-stream.trace" && grep -qx control "$d/run/timer/wheel-stream.trace" || bad=1
+  case "$(cat "$d/home")" in
+    "$d"/ideil-home.*) [ ! -e "$(cat "$d/home")" ] || bad=1 ;;
+    *) bad=1 ;;
+  esac
   trace_done 1 "$d/run" 0
   trace_done 0 "$d/run" 0
   [ -d "$d/run" ] || bad=1
