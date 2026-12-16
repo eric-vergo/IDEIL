@@ -37,7 +37,7 @@ def Same (x y : Endings) : Prop :=
 
 /-- Every accepted transaction has an executable inverse, including one produced by undo. -/
 def TransactionLaw : Prop :=
-  ∀ (x y : Endings) (cs back : List EndChange), x.finalNewline.toNat ≤ x.tags.size →
+  ∀ (x y : Endings) (cs back : List EndChange),
     x.run cs = some (y, back) →
       ∃ z redo, y.run back = some (z, redo) ∧ Same z x ∧
         ∃ w undo, z.run redo = some (w, undo) ∧ Same w y

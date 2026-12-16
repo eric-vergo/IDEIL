@@ -212,6 +212,10 @@ private def blockCycles (_ : Unit) : Bool := Id.run do
 /-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
 def boundaryFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
+  let invalid : Endings := ⟨.uniform .lf 0, true, false⟩
+  if (invalid.run []).isSome ||
+      (invalid.run [⟨0, 0, .uniform .lf 0, false, false⟩]).isSome then
+    bad := bad.push "missing initial boundary"
   if !constructors then bad := bad.push "constructors"
   let x := Document.decodeLayout "x\nx\r\nx\r" true
   if !blockCycles () then bad := bad.push "block undo and redo"
