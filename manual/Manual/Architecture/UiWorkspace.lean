@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -142,12 +142,14 @@ Go to Symbol in Workspace asks its request in the same way, after
 
 The search gives {name Ideil.UI.AppJob.searchFiles}`AppJob.searchFiles` with a new id, and shows the
 Search tab. {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the full exchange as an example. The
-shell searches the files on disk. The reducer takes only the answer of the running id, and merges
-the open buffers into it ({name}`Ideil.UI.Search.merge`).
+job searches one list of files and editor versions in path order. It compares the text of open
+copies before it searches. It counts equal copies once. A different version can have no matches.
 
-The unsaved text of an open file wins over its copy on disk. Thus the results always describe what
-the user sees. Replace in Files changes the open documents through the editor, as one undo step
-each. It sends the shell the hits in files that are not open. After that, the search runs again.
+The reducer checks the job id, workspace, tab identities, generations and permissions. It accepts
+preview rows while the job runs. The final report gives the count, gaps and conflicting versions.
+Replace in Files requires complete coverage and all matches in the preview. It excludes conflicts
+and read-only copies. It changes writable buffers through the editor and sends disk hits to the
+shell. After that, the search runs again.
 
 The sorry tracker works in the same way, with its own scanner ({name}`Ideil.UI.Sorries.scanLines`).
 A hit is the full word `sorry` outside comments and string literals. Thus `sorry_lemma` and

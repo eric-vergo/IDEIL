@@ -137,12 +137,16 @@ lazy quantifiers, and capture groups.
   most every 10 ms, through a shell inbox (`Ideil.UI.streamed`, `pushStreamed`) that `drainJobs` reads
   after it has collected finished jobs, so a job's batches always come before its own answer. The first
   batch waits, at most 100 ms, until the loop has drawn the frame after it (`pushStreamedShown`), so the
-  first hit is on screen before the search goes on. The reducer appends batches in path order
-  (`Search.addBatch`) with no re-sort. Open documents are searched in their buffers when the search
-  starts; their hits wait (`SearchState.pendingOpen`) and replace their file's disk hits when a batch
-  passes their path. The end merges with the buffers as they are then (`Search.merge`).
-- **The cap** is VS Code's `search.maxResults` default, 20,000 (`Search.cap`), with a last row
-  `Results cut at 20,000: refine the query to see the rest`; the tab reads `Search (20000+)`.
+  first hit is on screen before the search goes on. The reducer appends batches in path order.
+  The job owns one sorted list of disk paths and editor versions. The reducer takes references to
+  both groups in physical order. The job compares versions before matching and masks disk paths
+  by name and file identity. An untitled tab has its own identity. Equal versions share a result
+  with both tab identities. Different versions get separate results, including a detail row for
+  each version even if it has no matches. Checking only matching lines would miss this conflict.
+- **The preview** has at most 20,000 matches (`Search.cap`). The final report includes the count
+  beyond this limit. Detail rows identify an incomplete search and name conflicting versions.
+  The reducer checks the workspace and tab identities, generations and permissions before accepting
+  a batch, accepting the final count or changing any buffer.
 - **Cancelling**: `Project.Search.latest` holds the newest search id; the job checks it before each file
   and stops an older search early; an answer whose id is not the running one is dropped.
 - **Search as you type**: the Find in Files box searches `Search.typeDelayMs` (300 ms, VS Code's
@@ -150,23 +154,18 @@ lazy quantifiers, and capture groups.
   with the reducer's clock and the `Debounce` rule; no timer). A newer search stops the older one, so at
   most one runs; an empty box cancels the running search (`AppJob.searchCancel`) and clears the list;
   Enter searches at once. Replace in Files' steps never search by themselves.
-- **Replace in Files** asks for the query, then the replacement, then confirms in a dialog with the
-  number of matches and files (counted from the open buffers, searched again, plus the last search's
-  hits in files that are not open). Open writable documents are changed through `State.edit`, one undo
-  step per document; the other files go to the job. A search still running refuses the confirmation.
-- **Every match of the confirmation is accounted for.** The dialog's first line counts every match of
-  the plan, also those in tabs open read-only (`State.readOnlyPlan`), so it agrees with the Search
-  tab; a second line names the read-only files, and the button counts what is replaced. The
-  alternative, a count of the replaceable matches only, was rejected: the dialog then disagreed with
-  the list the user just read, and nothing said where the difference went. The message after the
-  replace names each file not wholly replaced (`NotReplaced`: the matches missed, of those planned,
-  and the reason), partly replaced files first, at most three, then `and N more (K matches)`; so the
+- **Replace in Files** uses the matches and tab identities from the job. It needs a complete
+  search and all its matches in the preview. The dialog excludes conflicting versions and names
+  them separately. A read-only copy protects the file in both groups. The dialog includes the
+  read-only matches in its count, names them and deducts them from the button count.
+  The message after the replace names each file not wholly replaced (`NotReplaced`: the matches
+  missed, of those planned, and the reason), partly replaced files first, at most three, then
+  `and N more (K matches)`. Thus the
   replaced matches and the named ones add up to the dialog's count. A file deleted after the search
   is `no longer there`, also when it goes after the writer's own look (`replaceKnown` gives
   `.conflict .absent`), and the write is told not to create (`writeChecked … (create := false)`), so a
   replace never brings a deleted file back; a symbolic link to nothing put in its place is `a link to
-  nothing`. A file open and writable in both editor groups is one file: the count takes the focused
-  group's tab (`State.otherOnlyPlan`), and both tabs get the replaced text. Names in the message are the path in the folder, cut in
+  nothing`. Agreeing writable copies count once and both tabs get the replaced text. Names in the message are the path in the folder, cut in
   the middle past `State.nameMax` (48) characters, with control characters as their pictures
   (`Screen.safeText`), so the terminal and the GUI toast show the same bounded text. The query and
   the replacement in the replacement prompt, the confirmation and the no-match message take the same
