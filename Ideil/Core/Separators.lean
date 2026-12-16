@@ -100,21 +100,26 @@ structure EndChange where
   crlf : Bool
 deriving Repr
 
+/-- Applies one cut and returns its inverse. Both states must have a boundary for a
+hidden final newline. The removed span must fit in the input. -/
+def Endings.step (x : Endings) (c : EndChange) : Option (Endings × EndChange) :=
+  if x.finalNewline.toNat ≤ x.tags.size ∧ c.start + c.count ≤ x.tags.size ∧
+      c.finalNewline.toNat ≤ x.tags.size - c.count + c.ins.size then
+    let y : Endings := ⟨x.tags.splice c.start c.count c.ins, c.finalNewline, c.crlf⟩
+    let undo : EndChange :=
+      ⟨c.start, c.ins.size, x.tags.removed c.start c.count, x.finalNewline, x.crlf⟩
+    some (y, undo)
+  else none
+
 /-- Applies each change in order. The returned changes undo them in reverse order.
 A cut outside the current boundaries or a missing final boundary rejects the transaction.
 The caller checks the visible line count against the paired text edit. -/
-def Endings.run (x : Endings) (changes : List EndChange) (back : List EndChange := []) :
+def Endings.run (x : Endings) (changes : List EndChange) :
     Option (Endings × List EndChange) :=
-  match changes with
-  | [] => some (x, back)
-  | c :: cs =>
-    if c.start + c.count ≤ x.tags.size ∧
-        c.finalNewline.toNat ≤ x.tags.size - c.count + c.ins.size then
-      let y : Endings := ⟨x.tags.splice c.start c.count c.ins, c.finalNewline, c.crlf⟩
-      let undo : EndChange :=
-        ⟨c.start, c.ins.size, x.tags.removed c.start c.count, x.finalNewline, x.crlf⟩
-      y.run cs (undo :: back)
-    else none
+  if x.finalNewline.toNat ≤ x.tags.size then
+    changes.foldlM (fun (y, back) c =>
+      (y.step c).map fun (z, undo) => (z, undo :: back)) (x, [])
+  else none
 
 /-- State of the line scanner. A final CR waits for the next character. -/
 structure LineScan where
