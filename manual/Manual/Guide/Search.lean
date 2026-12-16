@@ -218,7 +218,7 @@ Find in Files shows the matches of `omega` in groups, one for each file.
 The search uses the text in both editor groups, including unsaved changes and untitled tabs.
 An untitled tab and a file on disk can have the same name. IDEiL searches both.
 If two tabs show the same file and text, IDEiL counts the matches once.
-If the text differs, the results identify each version by group, including a version with no matches.
+If the text differs, the list names both groups, even if one version has no matches.
 
 For other files, IDEiL reads the disk. It skips `.lake`, `.git`, `node_modules`, files larger than
 2 MB, binary files and files that are not UTF-8. It follows a symbolic link only if its target
