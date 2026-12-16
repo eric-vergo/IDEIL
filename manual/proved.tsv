@@ -40,14 +40,30 @@ Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colors	solve
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colors	solveL_unreachable
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_fixed
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixOn_fixed
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	clean
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	doc_baseline
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	doc_unsaved
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	edit
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	encode_eq_of_unsaved_eq_false
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	engineText_eq_of_unsaved_eq_false
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	reload
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	repair
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	roundTrip
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	saved_baseline
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	saved_unsaved
 Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	unsaved_eq_false_iff
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	write
+Ideil.Core.Document	IdeilProofs.Core.FileState	The saved file and the live comparison	acknowledged
+Ideil.Core.Document	IdeilProofs.Core.FileState	The saved file and the live comparison	comparison
 Ideil.Core.Document	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
+Ideil.Core.Document	IdeilProofs.Core.SavedTab	The tab's modification state and the last publication	savedText
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	acknowledged
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	comparison
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	line
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	loadValid
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	preference
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	preference_update
+Ideil.Core.FileState	IdeilProofs.Core.FileState	The saved file and the live comparison	rebuildValid
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	markerOf_not_flagged
@@ -67,9 +83,16 @@ Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file 
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_writes_iff
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.Core.SavedTab	IdeilProofs.Core.SavedTab	The tab's modification state and the last publication	absent
+Ideil.Core.SavedTab	IdeilProofs.Core.SavedTab	The tab's modification state and the last publication	savedText
+Ideil.Core.Separators	IdeilProofs.Core.Document	Exact layouts and uniform document projections	reload
+Ideil.Core.Separators	IdeilProofs.Core.Document	Exact layouts and uniform document projections	repair
+Ideil.Core.Separators	IdeilProofs.Core.Document	Exact layouts and uniform document projections	roundTrip
 Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	append_values
 Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	length_values
 Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	slice_values
+Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	splice_inverse
+Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	splice_values
+Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	transaction
 Ideil.Core.Text	IdeilProofs.Core.Text	The cut of a line at a column	dropCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	The cut of a line at a column	posOfColWith_none_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	The cut of a line at a column	posOfCol_eq

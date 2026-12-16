@@ -314,6 +314,8 @@ def classes : Array Class := #[
         in)"⟩,
       ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.readTfmDirs, .inner,
         "LeAnTeX: font metric files; nothing in IDEiL calls it"⟩,
+      ⟨`LeAnTeX.Text.NewComputerModern, `LeAnTeX.Text.readFontFiles, .inner,
+        "LeAnTeX: its text font read from a file; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Text.NewComputerModern, `LeAnTeX.Text.loadNewComputerModern, .inner,
         "LeAnTeX: its text font read from a file; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Backend.Setup, `LeAnTeX.Backend.Fonts.load, .inner,
@@ -654,6 +656,59 @@ def specificationDefs : Array (String × String) := #[
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Core.Document.clean",
+    "Baseline.dirty is the comparison written out on the whole text, for the statement; a tab \
+    keeps the same answer in FileState.dirty, which FileState.comparison states against the \
+    text"),
+  ("IdeilProofs.Core.Document.edit",
+    "Same is the stated equality of two sequences of line ends, whatever their representation, \
+    which no program needs to compute; the edits of line ends that the theorem is about are \
+    what an edit, an undo and a redo run"),
+  ("IdeilProofs.Core.Document.repair",
+    "Layout.repair, the explicit repair of lines that would read back as other lines, which the \
+    editor does not offer yet: a save of such lines stops with a message"),
+  ("IdeilProofs.Core.Document.saved_baseline",
+    "Document.saved, the record of a save with one sequence of line ends: a model that the \
+    tests use. The programs save with EditorDoc.publish, which SavedTab.savedText is about"),
+  ("IdeilProofs.Core.Document.saved_unsaved",
+    "Document.saved, the record of a save with one sequence of line ends: a model that the \
+    tests use. The programs save with EditorDoc.publish, which SavedTab.savedText is about"),
+  ("IdeilProofs.Core.Document.write",
+    "Baseline.afterWrite is the rule of the saved text after a write, written for the \
+    statement; a tab follows it in FileState.acknowledge, which FileState.acknowledged is \
+    about"),
+  ("IdeilProofs.Core.FileState.acknowledged",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.comparison",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.line",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.loadValid",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.preference",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.rebuildValid",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.SavedTab.savedText",
+    "reference is the independent account of the reads and writes that the statement compares a \
+    tab with, and Valid the stated invariant of its comparison; SavedTab.step, which the \
+    theorem is about, is what a tab runs"),
+  ("IdeilProofs.Core.Separators.transaction",
+    "Same is the stated equality of two sequences of line ends, whatever their representation, \
+    which no program needs to compute; the edits of line ends that the theorem is about are \
+    what an edit, an undo and a redo run"),
   ("IdeilProofs.Project.Serve.respond_reads_inside",
     "Reply.file? names, for the statement, the file whose span an answer's body sends; the server \
     reads the same body field by its own match in sendReply. respond and fileAnswer, which the \
