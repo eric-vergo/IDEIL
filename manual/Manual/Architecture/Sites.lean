@@ -526,7 +526,7 @@ when, decides what the page can show with confidence, and what it costs a build:
   imports. The fork compares each theorem, and the definitions that its type uses, with the solution
   in the environment. It uses the rule of `lake comparator` for the same statement.
 
-  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 9). It also
+  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 11). It also
   has its own page under `Comparator/<Name>/`, and a row on the `Comparator` index page. All of them
   come from the same statistics. A compiled challenge counts as current when each theorem has a name
   range in the challenge that still spells its name in the source. Lake decides the rebuilds.
@@ -1241,7 +1241,7 @@ tag := "arch-sites-modules"
 
   * schema exactly 9, the schema of the included generator
     ({name}`Ideil.UI.SiteMarks.twoCheckerSchema`)
-  * not known. A site of an earlier revision of the fork, of schema 8 or 7, is not known.
+  * not known. A site of an earlier revision of the fork, of schema 10 or less, is not known.
 
 : {api}`Ideil.Project.OwnSource`
 

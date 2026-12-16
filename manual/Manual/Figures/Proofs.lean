@@ -22,11 +22,12 @@ import IdeilProofs.UI.TrustPolicy
 # Figures of the proved properties
 
 A concrete instance of a theorem of the proofs package (`proofs/`), drawn by calling the function
-the theorem is about, so the picture is that function's output. Each figure is a picture of PILean
-with rational coordinates (`PILean.Picture Rat`) made by a drawing function of
-`Manual.Figures.ProofPics` from named data (`splitFigure := splitPicture splitStart splitSizes`,
-`backspaceFigure := editRow …`), and comes with a theorem of this module, named `<figure>_spec`, of
-the shape `fig = builder data ∧ figure_pins% fig ∧ data = value ∧ P data`:
+the theorem is about, so the picture is that function's output (in `backspaceFigure`, the theorem
+states this of the value that is drawn). Each figure is a picture of PILean with rational
+coordinates (`PILean.Picture Rat`) made by a drawing function of `Manual.Figures.ProofPics` from
+named data (`splitFigure := splitPicture splitStart splitSizes`, `backspaceFigure := editRow …`),
+and comes with a theorem of this module, named `<figure>_spec`, of the shape `fig = builder data ∧
+figure_pins% fig ∧ data = value ∧ P data`:
 
 * the first conjunct, proved by `rfl`, says which values the figure draws;
 * `figure_pins% fig` states the value, as the kernel checked it, of each definition outside Lean's
@@ -56,7 +57,8 @@ shows.
 * `wheelFigure` — the distance of mouse-wheel events (`WheelState.distance`): every notch without
   Option is 50 points (`distance_notch`); the theorem also states the distance of each of the
   figure's events, which is all that it says of the trackpad events and of Option;
-* `backspaceFigure` — a character typed and taken back with the editor's Backspace
+* `backspaceFigure` — a character typed and taken back with the editor's Backspace; the last
+  buffer is written out, and the theorem states that it is what the Backspace gives
   (`Buffer.insertChar`, `Indent.backspace`): the same lines and cursor (`insertChar_backspace` of
   `IdeilProofs.Edit.Indent`);
 * `deleteRangeFigure` — an insertion and the deletion of the range it filled
@@ -197,29 +199,38 @@ figure_proves wheelFigure wheelFigure_spec
 /-- A buffer of two lines with the cursor at the end of the first. -/
 def buf : Buffer := { lines := #["def x := 1", "#eval x"], cursor := ⟨0, 10⟩ }
 
+/-- The buffer that the Backspace of the editor gives after a `2` was typed into `buf`, written out:
+`backspaceFigure_spec` states that its lines and its cursor are those of
+`Indent.backspace (buf.insertChar '2')`. The figure draws this value, because PILean's checks of a
+picture need a value that the kernel computes, and `Indent.backspace` reads the line through a
+slice of its string, which the kernel does not. -/
+def afterBackspace : Buffer := { lines := #["def x := 1", "#eval x"], cursor := ⟨0, 10⟩ }
+
 /-- A character typed at the cursor (`Buffer.insertChar`) and deleted with the Backspace of the
 editor (`Indent.backspace`, the function that the key runs): the lines and the cursor are as
 before. -/
 @[figure]
 def backspaceFigure : Picture Rat :=
   editRow #[("before", buf), ("insertChar '2'", buf.insertChar '2'),
-    ("backspace", Ideil.Edit.Indent.backspace (buf.insertChar '2'))] #["type 2", "Backspace"]
+    ("backspace", afterBackspace)] #["type 2", "Backspace"]
 
 open IdeilProofs.Edit.Indent in
-/-- The figure draws `buf`, `buf` after typing `2` and that buffer after the Backspace of the
-editor (`Indent.backspace`), and the last has the lines and the cursor of `buf`
-(`insertChar_backspace`).
+/-- The figure draws `buf`, `buf` after typing `2` and a buffer with the lines and the cursor that
+the Backspace of the editor (`Indent.backspace`) then gives, and these are the lines and the cursor
+of `buf` (`insertChar_backspace`).
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
 theorem backspaceFigure_spec : backspaceFigure =
       editRow #[("before", buf), ("insertChar '2'", buf.insertChar '2'),
-        ("backspace", Ideil.Edit.Indent.backspace (buf.insertChar '2'))]
-        #["type 2", "Backspace"] ∧
+        ("backspace", afterBackspace)] #["type 2", "Backspace"] ∧
     figure_pins% backspaceFigure ∧
     buf = { lines := #["def x := 1", "#eval x"], cursor := ⟨0, 10⟩ } ∧
+    (afterBackspace.lines = (Ideil.Edit.Indent.backspace (buf.insertChar '2')).lines ∧
+      afterBackspace.cur = (Ideil.Edit.Indent.backspace (buf.insertChar '2')).cur) ∧
     (Ideil.Edit.Indent.backspace (buf.insertChar '2')).lines = buf.lines ∧
       (Ideil.Edit.Indent.backspace (buf.insertChar '2')).cur = buf.cur :=
-  ⟨rfl, by figure_pins, rfl, insertChar_backspace buf '2' (by decide) (Or.inl (by decide))⟩
+  have h := insertChar_backspace buf '2' (by decide) (Or.inl (by decide))
+  ⟨rfl, by figure_pins, rfl, ⟨h.1.symm, h.2.symm⟩, h⟩
 figure_proves backspaceFigure backspaceFigure_spec
 
 /-- Text inserted without a line break (`Buffer.insertInline`) and the range it filled deleted

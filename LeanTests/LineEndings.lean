@@ -681,29 +681,9 @@ def copyWalkFaults (_ : Unit) : Array String :=
   ["abc", "abc\n", "", "a\r\nb", "a\r\nb\r\n", "a\n\n", "\n"].foldl (init := #[]) fun bad raw =>
     copyWalkFrom raw 4 (plain raw) raw [] bad
 
-/-- 6b. Every copy text of at most eight characters over `a`, `\r` and `\n`, into a tab with and
-without a final newline (`Document.decodeInto`): the text that a save of the result writes with
-`\n` line ends is `toLf` of the copy, and the final newline of the tab changes only for a copy
-that does not end in a line end in a tab with one. It takes `()`, so the program computes it in the
-check that uses it and not when it starts. -/
-def decodeIntoFaults (_ : Unit) : Array String := Id.run do
-  let mut bad := #[]
-  for n in List.range 9 do
-    for raw in textsOf ['a', '\r', '\n'] n do
-      for nl in [false, true] do
-        let (b, nl') := Document.decodeInto raw nl
-        if Document.encode b nl' false != Document.toLf raw ||
-            nl' != (nl && (Document.toLf raw).endsWith "\n") then
-          if bad.size < 5 then bad := bad.push s!"{repr raw} {nl}: {b.lines} {nl'}"
-  return bad
-
 /-- 6. The final newline through a recovery copy: the start's restore and Restore from Recovery
 Copy, both directions of the change, Undo, Redo and Save, with recovery on and off. -/
 def finalNewline (check : Check) : IO Unit := do
-  let bad := decodeIntoFaults ()
-  check "final newline: each copy of at most eight characters over a, CR and LF, into a tab with \
-      and without a final newline: a save writes the copy's text, and the final newline goes only \
-      for a copy without a line end at its end" bad.isEmpty s!"{bad}"
   let bad := copyWalkFaults ()
   check "final newline: after each of at most four operations among edits, Undo, Redo, Save and \
       recovery copies, a tab that is not dirty holds the text Lean reads from its file, and its \
@@ -818,7 +798,8 @@ def run (check : Check) : IO Unit := do
   check "tab publication preserves intervening edits and rejects stale replies"
     (LeanTests.SavedTab.publication ()) "saved text or publication state differs"
   let published ← LeanTests.ExactPublication.run
-  check "shell saves and project replacement preserve exact bytes" published.isEmpty (reprStr published)
+  check "shell saves and project replacement preserve exact bytes" published.isEmpty
+    (reprStr published)
   let exactFaults ← LeanTests.ExactDocument.run
   check "checked saves preserve exact bytes and reject stale writes"
     exactFaults.isEmpty (reprStr exactFaults)

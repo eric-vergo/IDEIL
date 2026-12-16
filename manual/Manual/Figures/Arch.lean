@@ -410,7 +410,7 @@ def trustPicture : Pic :=
             centred (if ok then "runs" else "refused") cx (y + 3) (rowH - 6)
               (if ok then pal.good else pal.bad) sizes.small 1.3]
         Shape.group (#[
-          .path (Path.polyline #[⟨tx, y⟩, ⟨width - m, y⟩]) none
+          .path (Outline.polyline #[⟨tx, y⟩, ⟨width - m, y⟩]) none
             (some { ink := pal.rule, width := 0.75 }),
           label n (tx + 8) (y + 16) (if e.runsFolderCode then pal.ink else pal.muted) sizes.small
             .start (if e.runsFolderCode then 1.3 else 1)] ++ cells)

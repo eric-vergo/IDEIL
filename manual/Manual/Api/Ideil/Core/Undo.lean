@@ -81,3 +81,5 @@ tag := "api-Ideil.Core.Undo-defs"
 {apiDecl Ideil.Core.Undo.undo}
 
 {apiDecl Ideil.Core.Undo.redo}
+
+{apiDecl Ideil.Core.Undo.pair}

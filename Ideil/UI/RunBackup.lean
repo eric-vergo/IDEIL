@@ -95,7 +95,7 @@ untitled tab of the name of the copy. When the file is gone, the tab is empty, w
 
 A file that is on disk but is no longer text (`disk` none, `diskMtime` some) gives an empty tab.
 That tab knows that the file exists, and has no modification time of it. Thus a save always asks
-before it overwrites the file (`Document.save` reports it changed on disk: Overwrite, Revert or
+before it overwrites the file (`EditorDoc.publish` reports a conflict: Overwrite, Revert or
 Cancel). -/
 def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
   let b := it.backup

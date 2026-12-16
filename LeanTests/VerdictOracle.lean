@@ -2688,7 +2688,7 @@ def renameReads (check : Check) : IO Unit :=
     -- on disk before the product looks, then one step of the loop
     let scene (a b : String) (prepare : State → State) (change : IO Unit) (split : Bool := false) :
         IO (State × Shell) := do
-      if ← dst.pathExists then IO.FS.removeDirAll dst
+      if ← dst.pathExists then Ideil.Rt.IO.removeAll dst
       IO.FS.createDirAll src
       IO.FS.writeBinFile (src / "A.lean") a.toUTF8
       IO.FS.writeBinFile (src / "B.lean") b.toUTF8

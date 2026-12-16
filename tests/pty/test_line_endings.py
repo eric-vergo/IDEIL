@@ -119,8 +119,7 @@ class LineEndingsTest(unittest.TestCase):
         App.assert_file(p, b"x-- one\n-- two\r\n-- three\r\n")
         a.send_keys("<End><Enter>y<C-s>")
         a.wait_for(r"Ln 2, Col 2")
-        a.wait_until(lambda x: self.read(p) == b"x-- one\r\ny\n-- two\r\n-- three\r\n"
-                     or self.read(p) == b"x-- one\ny\r\n-- two\r\n-- three\r\n", "the new line saved", 10)
+        a.wait_until(lambda x: self.read(p) == b"x-- one\r\ny\n-- two\r\n-- three\r\n", "the new line saved", 10)
         kept = self.read(p)
         self.palette(a, "Change End of Line Sequence")
         a.wait_for(r"Select End of Line Sequence")

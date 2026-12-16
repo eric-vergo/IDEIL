@@ -42,6 +42,8 @@ tag := "api-Ideil.UI.State.Doc-types"
 
 {apiDecl Ideil.UI.EditorDoc}
 
+{apiDecl Ideil.UI.CheckSource}
+
 {apiDecl Ideil.UI.EditorGroup}
 
 # Definitions
@@ -49,11 +51,25 @@ tag := "api-Ideil.UI.State.Doc-types"
 tag := "api-Ideil.UI.State.Doc-defs"
 %%%
 
+{apiDecl Ideil.UI.EditorDoc.fileKey}
+
+{apiDecl Ideil.UI.EditorDoc.layout}
+
+{apiDecl Ideil.UI.EditorDoc.installTab}
+
+{apiDecl Ideil.UI.EditorDoc.readText}
+
+{apiDecl Ideil.UI.EditorDoc.detachFile}
+
+{apiDecl Ideil.UI.EditorDoc.withUid}
+
 {apiDecl Ideil.UI.EditorDoc.withText}
 
 {apiDecl Ideil.UI.EditorDoc.withPath}
 
 {apiDecl Ideil.UI.EditorDoc.checked}
+
+{apiDecl Ideil.UI.EditorDoc.checkSource?}
 
 {apiDecl Ideil.UI.EditorDoc.recheckAccepted}
 

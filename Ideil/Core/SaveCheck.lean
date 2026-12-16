@@ -7,10 +7,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Can a save write?
 
 This module holds the pure decision that each write of a user file goes through
-(`Ideil.Rt.IO.writeChecked`, which `Document.save` calls). The inputs are what is at the path now
-(`Found`), and what the tab recorded of its file (`Recorded`). The tab records this at load and at
-each save. `SaveStep.decide` tells if the save creates the file, replaces the file that it knows,
-asks first, or refuses.
+(`Ideil.Rt.IO.writeChecked`, which `Document.savePending` and `Document.saveImage` call). The inputs
+are what is at the path now (`Found`), and what the tab recorded of its file (`Recorded`). The tab
+records this at load and at each save. `SaveStep.decide` tells if the save creates the file,
+replaces the file that it knows, asks first, or refuses.
 
 * Nothing at the path: the save **creates** the file, exclusively. If something comes into the path
   before then, the create fails. A regular file is then a conflict that the save asks about, and all

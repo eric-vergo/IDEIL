@@ -283,16 +283,11 @@ as the editor shows it. Recovery follows "holds a change", in three places:
 - *A restore counts when the tab then holds a change.* A copy with the file's lines, final newline and
   sequence (the file's whole text) restores nothing and is not taken over.
 
-**The final newline of a copy.** A copy holds the tab's text as a save writes it, so a line break typed
-at the end of a file without a final newline ends the copy in a line end that the file lacks. The copy
-goes into the tab's lines where the tab's final newline allows it (`Document.decodeInto`, at a start and
-by File ▸ Restore from Recovery Copy alike): in a tab without a final newline every line end of the copy
-is a line end of the buffer, the last one an empty last line, so the restore is one edit of the lines,
-Undo gives the file back and Redo the copy, as before the quit. Only a copy that does not end in a line
-end, restored over a file that does (the file got its final newline after the copy was written, or the
-file is gone and its tab starts with one), changes the tab's final newline (`State.withFinalNewline`):
-the version tag of the text moves (the engine's text changed), the change is not an undo step, and the
-tab keeps a change to save, whatever Undo does to its lines, until a save or Revert File.
+**The final newline of a copy.** A copy holds the exact bytes of the tab and, beside them, whether the tab hid
+a final newline and which sequence it wrote for new lines (`view`). A start and File ▸ Restore from Recovery Copy
+decode the copy with these two values (`Document.decodeLayout`), so the tab gets the lines, the line ends and the
+final newline that it had. A copy without them is decoded as the tab shows its file. The restore is one edit of
+the lines and their line ends: Undo gives the file back, and Redo the copy.
 
 The cases at a start, each with its test:
 
@@ -603,7 +598,7 @@ message comes once.
 
 `Document.load` reads through `Rt.IO.readUser` (`workspace-trust.md`): a directory, a FIFO, a device,
 a link loop or a file over 256 MiB, and a file that is not UTF-8, load as an empty buffer with a load
-error, and `Document.save` refuses to write such a buffer. `save` also refuses a path that names no
+error, and no save writes such a buffer. A save also refuses a path that names no
 file (`isFilePath`: a special tab's `<…>` name, a web tab's `web:<n>`).
 
 **What a tab records.** At load and after each save a document records what was at its path

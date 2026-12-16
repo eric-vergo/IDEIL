@@ -319,9 +319,9 @@ rules:
 {name}`Ideil.Project.ConfigDir.canonicalPath` gives the canonical form of a path that can be missing
 at that time. {name}`Ideil.Project.Search.replaceOnDiskReport` checks the real path of each file
 against the real path of the workspace before it reads the file. It checks again immediately before
-it writes. It writes through {name}`Ideil.Core.Document.save` (the checked write), which it tells
-not to create a file. Thus a file deleted after the search stays deleted, with the reason
-`no longer there`. It gives back each file in which it did not replace all the matches
+it writes. It writes through {name}`Ideil.Core.Document.saveImage` (the checked write), which it
+tells not to create a file. Thus a file deleted after the search stays deleted, with the reason `no
+longer there`. It gives back each file in which it did not replace all the matches
 ({name}`Ideil.UI.NotReplaced`: the count and the reason). The message of the replace names these
 files ({name}`Ideil.UI.State.notChangedText`).
 
@@ -373,8 +373,8 @@ first 8 KiB. It also skips a file that is not valid UTF-8. The preview has a hit
 It reports incomplete coverage for a walk limit, a failed read or lookup, or an invalid pattern.
 It also reports cancellation and lines that exhaust the regular expression step budget.
 
-A replace loads each file with {name}`Ideil.Core.Document.load` and writes it with `save`. Thus
-CRLF line endings and the final newline stay after a replace in the full project. The same module
+A replace loads each file with {name}`Ideil.Core.Document.load` and writes it with `saveImage`. Thus
+each line end and the final newline stay after a replace in the full project. The same module
 finds declarations by name for Go to Symbol, and finds the `sorry`s of a project for the sorry
 tracker.
 

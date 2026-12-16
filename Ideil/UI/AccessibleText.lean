@@ -8,6 +8,9 @@ import Ideil.UI.Update
 /-!
 # Source text for accessibility
 
+No program of the product uses this module yet, and no window gives its text to macOS: IDEiL makes
+no claim of support for a screen reader. The tests hold the positions and the edits.
+
 The snapshot shares the buffer lines. Only a query forces the UTF-16 index. Each logical line
 includes its following LF, if present. A storage newline has no position in the editor. Character
 navigation can use the platform's composed character ranges. A source position must always be on

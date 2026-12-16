@@ -55,6 +55,8 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.olderRecordFormats}
 
+{apiDecl Ideil.UI.ImageSource.richRecordFormats}
+
 {apiDecl Ideil.UI.ImageSource.bytesAt}
 
 {apiDecl Ideil.UI.ImageSource.crc32}
@@ -68,6 +70,8 @@ tag := "api-Ideil.UI.ImageSource-defs"
 {apiDecl Ideil.UI.ImageSource.theoremsOf?}
 
 {apiDecl Ideil.UI.ImageSource.listSpecial}
+
+{apiDecl Ideil.UI.ImageSource.listEscaped}
 
 {apiDecl Ideil.UI.ImageSource.nameShape}
 
@@ -120,6 +124,8 @@ tag := "api-Ideil.UI.ImageSource-defs"
 {apiDecl Ideil.UI.ImageSource.claimLead}
 
 {apiDecl Ideil.UI.ImageSource.linkedLabel}
+
+{apiDecl Ideil.UI.ImageSource.linkedFloatingLabel}
 
 {apiDecl Ideil.UI.ImageSource.partialLabel}
 

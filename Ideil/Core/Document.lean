@@ -11,32 +11,32 @@ import Ideil.Core.SaveCheck
 # Documents
 
 What IDEiL knows about the file of a buffer, and the pure conversions between file text and buffer
-text. `Ideil.Project.Document` loads and saves files (`Document.load`, `Document.save`).
+text. `Ideil.Project.Document` loads and saves files (`Document.load`, `Document.savePending`,
+`Document.saveImage`).
 
 When IDEiL loads a file, it removes one final `\n` and records it in `finalNewline`. Thus, a file of
 N lines, each with a newline at its end, shows N lines. A save adds the newline again. See
 `docs/design/editor-buffer.md`.
 
-The editor uses a uniform sequence for a save. Its change test compares lines, the final newline
-and that sequence. It cannot distinguish mixed sequences with the same majority. The separate
-`Layout` records every boundary. Its `payload` checks that a read preserves the visible lines,
-the final newline and each physical boundary. `Baseline` compares this payload with an independent
-read or successful write. These operations do not change the editor state.
+The tab of a file keeps every line end: `Layout` records each boundary beside the lines, and its
+`payload` makes the text of a save. It checks that a read of this text preserves the visible lines,
+the final newline and each physical boundary. `Baseline` compares the payload with an independent
+read or successful write (`Ideil.Core.SavedTab`).
+
+The second form of a text is uniform: one sequence for every line end (`encode`). The engine gets it
+with `\n`. The change test of a tab without a saved image compares lines, the final newline and
+the sequence (`unsaved`). It cannot distinguish mixed sequences with the same majority.
 
 The record carries these rules:
 
-* One end-of-line sequence per document, as VS Code has (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
+* One sequence for new line ends (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
   takes the sequence that most line ends of the file use (`detectCrlf`; a lone `\r` counts with
-  CRLF, and a file without a line end is LF), and changes every line end (`\r\n`, `\n` and a lone
-  `\r`) to `\n` in the buffer (`toLf`). A save writes each line end as that sequence (`encode`).
-  Thus a file with mixed line ends is saved with one sequence, and a lone `\r` becomes a line end.
-  The user changes the sequence with Change End of Line Sequence. A load never writes the file.
+  CRLF, and a file without a line end is LF). Change End of Line Sequence converts every line end.
+  A load never writes the file.
 * Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
   is not. `leanDiffers` is true when Lean reads the file as a different text than the text of the
-  buffer: after a load of a file that has such a `\r` (`decode`), and after a save of a CRLF
-  document one of whose lines ends in `\r` (`encodeDiffers`). Such a document has a change to save
-  (`unsaved`). Thus the buffer of a document that has no change to save is the text that Lean reads
-  from its file.
+  buffer: after a load or a save of a file that has such a `\r`. No check of the buffer's text then
+  counts for the file (`Ideil.UI.EditorDoc.checkSource?`).
 * `mtime` and `node` are what IDEiL saw of the file at load or at the last save (`recorded`). That
   is its modification time, device, inode and size, or no file at all (`mtime` none). `save` writes
   only when the path holds that file, or nothing (`Ideil.Core.SaveStep.decide`). If a different file
@@ -169,22 +169,6 @@ def decode (text : String) : Decoded :=
 def copyCrlf (text : String) (current : Bool) : Bool :=
   let c := eolCounts text
   if c == {} then current else c.majorityCrlf
-
-/-- A copy of a file text (a recovery copy) as the lines and the final newline of a tab whose final
-newline is `finalNewline`. The final newline of the tab stays when the text allows it, so the copy
-is all in the lines, which an edit changes and Undo gives back:
-
-* a tab without a final newline takes each line end of the text as a line end of its buffer, the
-  last one too (a text that ends in a line end gives a last line that is empty);
-* a tab with a final newline takes the text as a load does (`parse`) when the text ends in a line
-  end;
-* only a text that does not end in a line end, in a tab with a final newline, changes the final
-  newline (to `false`).
-
-In each case, `encode` of the value with `\n` line ends is `toLf text`. -/
-def decodeInto (text : String) (finalNewline : Bool) : Buffer × Bool :=
-  let t := toLf text
-  if finalNewline then parse t else (Buffer.ofString t, false)
 
 /-- The lines of a file text as Lean and git count them: `\n` and `\r\n` end a line, and a `\r`
 that no `\n` follows stays in its line (`String.crlfToLf`, `parse`). They are the lines of the

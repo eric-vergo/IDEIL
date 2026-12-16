@@ -47,6 +47,8 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 
 {apiDecl Ideil.UI.ImageManifest.currentFormat}
 
+{apiDecl Ideil.UI.ImageManifest.richFormat}
+
 {apiDecl Ideil.UI.ImageManifest.formatNames}
 
 {apiDecl Ideil.UI.ImageManifest.keyedFormats}
@@ -70,6 +72,10 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 {apiDecl Ideil.UI.ImageManifest.keyStillsOk}
 
 {apiDecl Ideil.UI.ImageManifest.pairsOk}
+
+{apiDecl Ideil.UI.ImageManifest.maxWarnings}
+
+{apiDecl Ideil.UI.ImageManifest.warningsOk}
 
 {apiDecl Ideil.UI.ImageManifest.Entry.ofFields}
 

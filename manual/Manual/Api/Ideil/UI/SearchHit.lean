@@ -28,8 +28,21 @@ shortTitle := "UI.SearchHit"
 tag := "api-Ideil.UI.SearchHit-types"
 %%%
 
+{apiDecl Ideil.UI.SearchTab}
+
+{apiDecl Ideil.UI.SearchBuffer}
+
+{apiDecl Ideil.UI.SearchSummary}
+
 {apiDecl Ideil.UI.SearchHit}
 
 {apiDecl Ideil.UI.NotReplaced}
 
 {apiDecl Ideil.UI.SorryHit}
+
+# Definitions
+%%%
+tag := "api-Ideil.UI.SearchHit-defs"
+%%%
+
+{apiDecl Ideil.UI.SearchTab.side}

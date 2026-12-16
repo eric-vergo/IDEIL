@@ -78,6 +78,8 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.chapterPolicy}
 
+{apiDecl Ideil.Project.Serve.chapterSheet}
+
 {apiDecl Ideil.Project.Serve.chapterAnswer}
 
 {apiDecl Ideil.Project.Serve.lowerByte}
@@ -137,6 +139,8 @@ tag := "api-Ideil.Project.Serve-defs"
 {apiDecl Ideil.Project.Serve.fileAnswer}
 
 {apiDecl Ideil.Project.Serve.redirect}
+
+{apiDecl Ideil.Project.Serve.redirectQuery}
 
 {apiDecl Ideil.Project.Serve.mountOf}
 

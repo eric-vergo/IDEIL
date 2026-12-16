@@ -9,7 +9,7 @@ import Std.Sync.Mutex
 /-!
 # Documents on disk: load and save
 
-`Document.load` and `Document.save` read and write the file behind a buffer through `Ideil.Rt.IO`.
+`Document.load` and the saves below read and write the file behind a buffer through `Ideil.Rt.IO`.
 They use the rules of `Ideil.Core.Document`:
 
 * the final newline and the end-of-line sequence (one per document, `Document.decode`);
@@ -17,8 +17,10 @@ They use the rules of `Ideil.Core.Document`:
   also refuses to overwrite a file that came into view at a path that the tab knew as empty;
 * the load error, which refuses each save.
 
-`loadExact` also preserves the original UTF-8 text. A tab with physical boundaries can register
-a frozen image and use `savePending` to write that image without normalizing any boundary.
+`loadExact` also preserves the original UTF-8 text. A tab registers a frozen image and `savePending`
+writes that image, with every line end as it was. `saveImage` writes the first image of a tab
+without one, and the file of Replace in Files. `save` writes the uniform text of a buffer. No
+program of the product calls it: the tests write files with it through the same checked write.
 
 Each save writes through `Ideil.Rt.IO.writeChecked`. The names stay in the `Ideil.Core.Document`
 namespace, so `d.save b` works on a document. The module is a project service because it does IO,
@@ -133,9 +135,10 @@ def savePending (d : Document) (tab : SavedTab) (key : TabKey) (serial : Nat)
     throw (IO.userError s!"{d.displayName} has a different pending write")
   writeText d (fun _ => request.image.baseline.text) recorded create
 
-/-- Writes the buffer through `Ideil.Rt.IO.writeChecked`, against `recorded`. By default, `recorded`
-is what `d` recorded at the load or the last save (`Document.recorded`). An answer of Overwrite
-gives the file that the conflict found (`Recorded.ofFound`). These rules apply:
+/-- Writes the uniform text of the buffer (`encode`) through `Ideil.Rt.IO.writeChecked`, against
+`recorded`. The programs of the product write with `savePending` and `saveImage`. By default,
+`recorded` is what `d` recorded at the load or the last save (`Document.recorded`). An answer of
+Overwrite gives the file that the conflict found (`Recorded.ofFound`). These rules apply:
 
 * when nothing is at the path, the file is created (with `create := false`, it is
   `changedOnDisk .absent` instead, and nothing is written);

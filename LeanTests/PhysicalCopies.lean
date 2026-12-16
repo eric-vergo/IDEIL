@@ -18,7 +18,8 @@ namespace LeanTests.PhysicalCopies
 open Ideil.Core Ideil.UI
 
 /-- Read mixed bytes, paste a newline (the tab's preferred line end) and write the pending recovery
-copy. Read the copy back through the project reader and restore both its bytes and its editor view. -/
+copy. Read the copy back through the project reader and restore both its bytes and its editor
+view. -/
 def roundTrip : IO Bool := Support.withTempDir fun dir => do
   let path := dir / "sample.lean"
   let original := "a\rb\r\nc"

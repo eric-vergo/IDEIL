@@ -62,7 +62,8 @@ def Pic.toImage (p : Pic) (pal : Palette) (scale : Float := 1) : Image :=
 /-- A rounded box. -/
 def box (x y w h : Float) (fill : Option Rgba) (line : Option Rgba) (r : Float := sizes.radius)
     (width : Float := sizes.stroke) (dash : Array Float := #[]) : Shape :=
-  .path (Path.roundedRect x y w h r) (fill.map .solid) (line.map fun c => { ink := c, width, dash })
+  .path (Outline.roundedRect x y w h r) (fill.map .solid)
+    (line.map fun c => { ink := c, width, dash })
 
 /-- A line of text at its baseline point. -/
 def label (s : String) (x y : Float) (ink : Rgba) (size : Float := sizes.text)
@@ -84,7 +85,7 @@ def arrowHead (from_ tip : Point) (ink : Rgba) (len : Float := 8) (half : Float 
   let b : Point := ⟨tip.x - u.x * len, tip.y - u.y * len⟩
   let l : Point := ⟨b.x - u.y * half, b.y + u.x * half⟩
   let r : Point := ⟨b.x + u.y * half, b.y - u.x * half⟩
-  .path (((Path.empty.moveTo tip).lineTo l).lineTo r).close (some (.solid ink))
+  .path (((Outline.empty.moveTo tip).lineTo l).lineTo r).close (some (.solid ink))
 
 /-- A line through `ps` with an arrowhead at its end. -/
 def arrow (ps : Array Point) (ink : Rgba) (width : Float := sizes.stroke)
@@ -96,7 +97,7 @@ def arrow (ps : Array Point) (ink : Rgba) (width : Float := sizes.stroke)
   let n := d.norm
   let stop : Point := if n == 0 then tip else ⟨tip.x - d.x / n * 6, tip.y - d.y / n * 6⟩
   .group #[
-    .path (Path.polyline (ps.pop.push stop)) none (some { ink, width, dash, join := "round" }),
+    .path (Outline.polyline (ps.pop.push stop)) none (some { ink, width, dash, join := "round" }),
     arrowHead prev tip ink]
 
 /-- A numbered callout: a gold disc with the number, ringed in the page's colour so it stands out
@@ -115,7 +116,7 @@ def glyphIcon (ch : Char) (c : Point) (size : Float) (ink : Rgba) : Option Shape
   let k := size / 2
   let p (x y : Float) : Point := ⟨c.x + x * k, c.y + y * k⟩
   let line : Line := { ink, width := max 1.4 (size / 8), cap := "round", join := "round" }
-  let stroke (ps : Array Point) : Shape := .path (Path.polyline ps) none (some line)
+  let stroke (ps : Array Point) : Shape := .path (Outline.polyline ps) none (some line)
   match ch with
   | '✓' => some (stroke #[p (-0.62) 0.02, p (-0.18) 0.48, p 0.66 (-0.5)])
   | '✗' =>
@@ -129,8 +130,8 @@ def glyphIcon (ch : Char) (c : Point) (size : Float) (ink : Rgba) : Option Shape
     let tip := arc[arc.size - 1]!
     some (.group #[stroke arc, arrowHead arc[arc.size - 2]! tip ink (size / 3) (size / 5)])
   | '⚠' => some (.group #[
-      .path ((((Path.empty.moveTo (p 0 (-0.66))).lineTo (p 0.7 0.56)).lineTo (p (-0.7) 0.56)).close)
-        none (some line),
+      .path ((((Outline.empty.moveTo (p 0 (-0.66))).lineTo (p 0.7 0.56)).lineTo
+        (p (-0.7) 0.56)).close) none (some line),
       stroke #[p 0 (-0.2), p 0 0.18], .path (circle (p 0 0.38) (size / 14)) (some (.solid ink))])
   | _ => none
 
@@ -155,7 +156,7 @@ def markShape (mark : String) (cx y : Float) (ink : Rgba) (size : Float := sizes
 /-- The rectangle `(x, y, w, h)` with every hole of `holes` cut out (each hole drawn the other way
 round, so the non-zero rule leaves it empty). -/
 def veilPath (x y w h : Float) (holes : Array (Float × Float × Float × Float)) : Path :=
-  let outer := ((((Path.empty.moveTo ⟨x, y⟩).lineTo ⟨x + w, y⟩).lineTo ⟨x + w, y + h⟩).lineTo
+  let outer := ((((Outline.empty.moveTo ⟨x, y⟩).lineTo ⟨x + w, y⟩).lineTo ⟨x + w, y + h⟩).lineTo
     ⟨x, y + h⟩).close
   holes.foldl (init := outer) fun p (hx, hy, hw, hh) =>
     ((((p.moveTo ⟨hx, hy⟩).lineTo ⟨hx, hy + hh⟩).lineTo ⟨hx + hw, hy + hh⟩).lineTo

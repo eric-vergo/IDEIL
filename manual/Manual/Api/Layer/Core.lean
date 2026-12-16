@@ -10,6 +10,7 @@ import Manual.Api.Ideil.Core.CharClass
 import Manual.Api.Ideil.Core.Color
 import Manual.Api.Ideil.Core.CssColor
 import Manual.Api.Ideil.Core.Document
+import Manual.Api.Ideil.Core.FileState
 import Manual.Api.Ideil.Core.Hex
 import Manual.Api.Ideil.Core.Ident
 import Manual.Api.Ideil.Core.Invisible
@@ -21,6 +22,8 @@ import Manual.Api.Ideil.Core.Path
 import Manual.Api.Ideil.Core.PathFill
 import Manual.Api.Ideil.Core.Regex
 import Manual.Api.Ideil.Core.SaveCheck
+import Manual.Api.Ideil.Core.SavedTab
+import Manual.Api.Ideil.Core.Separators
 import Manual.Api.Ideil.Core.Text
 import Manual.Api.Ideil.Core.Undo
 import Manual.Api.Ideil.Core.Url
@@ -49,6 +52,7 @@ module's docstring:
 * {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Color science
 * {ref "api-Ideil.Core.CssColor"}[`Ideil.Core.CssColor`] — CSS colors
 * {ref "api-Ideil.Core.Document"}[`Ideil.Core.Document`] — Documents
+* {ref "api-Ideil.Core.FileState"}[`Ideil.Core.FileState`] — Saved and live file layouts
 * {ref "api-Ideil.Core.Hex"}[`Ideil.Core.Hex`] — Hexadecimal digits
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
 * {ref "api-Ideil.Core.Invisible"}[`Ideil.Core.Invisible`] — Bidirectional and invisible characters
@@ -61,6 +65,8 @@ module's docstring:
 * {ref "api-Ideil.Core.PathFill"}[`Ideil.Core.PathFill`] — Fill of SVG paths
 * {ref "api-Ideil.Core.Regex"}[`Ideil.Core.Regex`] — Regular expressions without backtracking
 * {ref "api-Ideil.Core.SaveCheck"}[`Ideil.Core.SaveCheck`] — Can a save write?
+* {ref "api-Ideil.Core.SavedTab"}[`Ideil.Core.SavedTab`] — A tab with a successful read
+* {ref "api-Ideil.Core.Separators"}[`Ideil.Core.Separators`] — Physical line ends
 * {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`] — Small string helpers
 * {ref "api-Ideil.Core.Undo"}[`Ideil.Core.Undo`] — Undo and redo
 * {ref "api-Ideil.Core.Url"}[`Ideil.Core.Url`] — URL text
@@ -77,6 +83,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.CssColor}
 
 {include 1 Manual.Api.Ideil.Core.Document}
+
+{include 1 Manual.Api.Ideil.Core.FileState}
 
 {include 1 Manual.Api.Ideil.Core.Hex}
 
@@ -99,6 +107,10 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.Regex}
 
 {include 1 Manual.Api.Ideil.Core.SaveCheck}
+
+{include 1 Manual.Api.Ideil.Core.SavedTab}
+
+{include 1 Manual.Api.Ideil.Core.Separators}
 
 {include 1 Manual.Api.Ideil.Core.Text}
 

@@ -13,6 +13,10 @@ acknowledgment. The uniform document API compares lines and two flags. Its equal
 uniform projections, which can differ from a mixed file. Neither set of statements covers
 editor transitions, IO success or the freshness of a checker result.
 
+The tab of a file uses the exact layout. The uniform document (`Document.encode`, `unsaved`,
+`saved`) is the rule of a tab without a saved image and the text that the engine gets. No program
+writes a file with `Document.saved`: its two statements are about a model that the tests use.
+
 ## Main statements
 
 * `IdeilProofs.Core.Document.roundTrip` gives the original text and the exact boundary count for
@@ -33,8 +37,6 @@ editor transitions, IO success or the freshness of a checker result.
   document has a change to save after it exactly when Lean reads the written text differently.
 * `IdeilProofs.Core.Document.doc_baseline`, `doc_unsaved`: a load records the file's final newline
   and sequence, and has a change to save exactly when Lean reads the file differently.
-* `IdeilProofs.Core.Document.decodeInto_false`, `decodeInto_true`: the final newline that a
-  recovery copy gives a tab.
 -/
 
 namespace IdeilProofs.Core.Document
@@ -146,18 +148,6 @@ file as a different text than the buffer (`Decoded.leanDiffers`), and its dirty 
 theorem doc_unsaved (x : Document.Decoded) (p : System.FilePath) (n : String) :
     (x.doc p n).unsaved false = x.leanDiffers ∧ (x.doc p n).dirty = x.leanDiffers := by
   simp [Document.Decoded.doc, Document.unsaved]
-
-/-- A recovery copy restored into a tab without a final newline leaves it without one: every line
-end of the copy is in the lines, which an edit changes and Undo gives back. -/
-theorem decodeInto_false (t : String) : (Document.decodeInto t false).2 = false := by
-  simp [Document.decodeInto]
-
-/-- A recovery copy restored into a tab with a final newline keeps it when the copy, as the buffer
-reads it (`toLf`), ends in a line end; only a copy without one takes it away. -/
-theorem decodeInto_true (t : String) :
-    (Document.decodeInto t true).2 = (Document.toLf t).endsWith "\n" := by
-  simp only [Document.decodeInto, ite_true, Document.parse]
-  split <;> simp_all
 
 /-- The hypotheses of the main statements can be met: a document of a file without a final newline,
 loaded and not changed, has no change to save. -/

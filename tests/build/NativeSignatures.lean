@@ -149,6 +149,11 @@ private def check (dir build : FilePath) : IO Unit := do
       throw <| IO.userError s!"expected {expected} definitions of {name}, got {found.count name}"
   IO.println s!"Native signatures: {names.size} imports, {found.size} definitions"
 
-/-- Check the native objects and generated C in the build directory. -/
-def main (args : List String) : IO Unit :=
-  IO.FS.withTempDir fun dir => check dir (args.headD ".lake/build")
+/-- Check the native objects and generated C in the build directory. The scratch folder holds only
+the files that the check writes into it, and they are removed one by one. -/
+def main (args : List String) : IO Unit := do
+  let dir ← IO.FS.createTempDir
+  try check dir (args.headD ".lake/build")
+  finally
+    for f in ← dir.readDir do IO.FS.removeFile f.path
+    IO.FS.removeDir dir

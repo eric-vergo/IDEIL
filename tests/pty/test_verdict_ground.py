@@ -1220,7 +1220,7 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertEqual(self.file_bytes(a), data)
         self.assertEqual(os.stat(a).st_mtime_ns, t0, "opening the file wrote it")
         app.send_keys("<C-s>")
-        app.wait_for(r"Saved")
+        app.wait_for(r"check: skipped \(saved line endings change the checker input\)")
         self.assertEqual(self.file_bytes(a), data)
         last, seen = self.settled(app, "A.lean")
         self.assertNotIn("✓✓", seen, "a double tick for a saved file that Lake rejects")

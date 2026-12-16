@@ -21,7 +21,7 @@ Where the parts live:
   `Proofs.lean`, `ProofPics.lean`, `Legend.lean`, `Style.lean`) and the chapter
   `manual/Manual/ProvedPictures.lean`; the audit of their labels in `scripts/docs-build.sh` (`figure_audit`).
 
-PILean is pinned in `lakefile.lean` (`require pilean … @ "3a9dc3c0…"`) and, for the manual's Verso adapter, at the
+PILean is pinned in `lakefile.lean` (`require pilean … @ "85e1f0da…"`) and, for the manual's Verso adapter, at the
 same revision in `manual/lakefile.lean` (`pilean-verso-manual`); `docs/THIRD-PARTY.md`, "PILean (build time
 only)". What a PILean figure's theorem does and does not establish is set out in
 `docs/proved/FIGURES.md`; the words IDEiL uses about proofs are in `docs/proved/VOCABULARY.md`.
@@ -412,7 +412,7 @@ The figures and the theorems they instantiate:
 | `splitFigure` | a split view laid out at three sizes | `layout_contentSize`, `layout_inLimits` (`proofs/IdeilProofs/UI/Layout/SplitView.lean`) |
 | `cellsFigure` | the window's rectangles for a split editor | `place_split_text_disjoint` (`proofs/IdeilProofs/UI/Layout/Cells.lean`) for the left text area; for the right text area and the border, a part proved in the figure's theorem for its sizes |
 | `wheelFigure` | the distance of mouse-wheel events | `distance_notch` (`proofs/IdeilProofs/UI/Wheel.lean`) for the notches without Option; the points of all seven events stated in the figure's theorem (the trackpad and Option rows are examples with no general theorem) |
-| `backspaceFigure` | a character typed and taken back with the editor's Backspace, `Indent.backspace`, the function the key runs | `insertChar_backspace` (`proofs/IdeilProofs/Edit/Indent.lean`) |
+| `backspaceFigure` | a character typed and taken back with the editor's Backspace, `Indent.backspace`, the function the key runs; the last buffer is written out, and the theorem states that its lines and cursor are the function's, because the kernel cannot compute the function's reading of a string slice and PILean's checks of a picture need a computed value | `insertChar_backspace` (`proofs/IdeilProofs/Edit/Indent.lean`) |
 | `deleteRangeFigure` | an insertion and the deletion of the range it filled | `insertInline_deleteRange` (`proofs/IdeilProofs/Core/Buffer.lean`) |
 | `permitsFigure` | what each trust permits | `permits_unchecked` (`proofs/IdeilProofs/UI/TrustPolicy.lean`); that trusted permits what restricted permits and more, a part proved in the figure's theorem for its effects |
 | `coversFigure` | which paths a trust record covers | `coversOne_iff` (`proofs/IdeilProofs/UI/TrustPolicy.lean`) |

@@ -1234,7 +1234,7 @@ def markSaved (s : State) (doc : Document) : State :=
   let s := (s.setDoc doc).modifyDoc (·.asLoaded)
   let s := { s.setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" ++
-      (if doc.leanDiffers then "; " ++ crLineMessage s.cur.tabName else "") }
+      (match leanDiffersNotice s.cur with | some why => "; " ++ why | none => "") }
   -- saving lakefile / manifest / toolchain changes the engine's search path
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
     { s with projectConfigNoticed := true,

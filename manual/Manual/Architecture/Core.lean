@@ -273,8 +273,8 @@ tag := "arch-core-document"
 %%%
 
 {name}`Ideil.Core.Document` holds what the editor must remember about a file in addition to its
-text. {name}`Ideil.Core.Document.load` and {name}`Ideil.Core.Document.save` apply four rules. They
-are defined under the same names in {api}`Ideil.Project.Document`, which does the IO.
+text. {name}`Ideil.Core.Document.load` and the saves apply these rules. They
+are defined in {api}`Ideil.Project.Document`, which does the IO.
 
 : The final newline
 
@@ -282,11 +282,8 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
   a newline at its end, shows N lines, not N lines and one empty line. Save adds the newline again.
   An empty file has no final newline, and it stays empty when you save it. The final newline of the
   file at load or at the last save is `savedFinalNewline`. A document whose final newline is not
-  `savedFinalNewline` has a change to save. A recovery copy goes into the lines of the buffer where
-  the final newline of the tab allows it ({name}`Ideil.Core.Document.decodeInto`): in a tab without
-  a final newline, a line end at the end of the copy is an empty last line, which an undo removes.
-  Only a copy without a line end at its end, in a tab with a final newline, changes the final
-  newline.
+  `savedFinalNewline` has a change to save. A recovery copy also holds the final newline of its
+  tab, and the restore is one undo step.
 
 : Line endings
 

@@ -4381,8 +4381,9 @@ def figures_selftest(t, expect):
 
     def floated_but(key, old, new):
         """floated, then the file key with old replaced by new."""
+        # change: applies both to files
         def change(files):
-            """Apply both."""
+            """Apply both to files."""
             floated(files)
             edit(key, old, new)(files)
         return change

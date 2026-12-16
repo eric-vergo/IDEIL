@@ -30,6 +30,10 @@ tag := "api-Ideil.Project.Search-types"
 
 {apiDecl Ideil.Project.Search.Progress}
 
+{apiDecl Ideil.Project.Search.Coverage}
+
+{apiDecl Ideil.Project.Search.Report}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Search-defs"
@@ -46,6 +50,12 @@ tag := "api-Ideil.Project.Search-defs"
 {apiDecl Ideil.Project.Search.traceLine}
 
 {apiDecl Ideil.Project.Search.trace}
+
+{apiDecl Ideil.Project.Search.Coverage.complete}
+
+{apiDecl Ideil.Project.Search.Report.summary}
+
+{apiDecl Ideil.Project.Search.searchReport}
 
 {apiDecl Ideil.Project.Search.searchFiles}
 

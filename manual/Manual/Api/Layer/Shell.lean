@@ -10,6 +10,7 @@ import Manual.Api.Ideil.UI.App.Files
 import Manual.Api.Ideil.UI.App.ImageStore
 import Manual.Api.Ideil.UI.App.Jobs
 import Manual.Api.Ideil.UI.App.Loop
+import Manual.Api.Ideil.UI.App.Publish
 import Manual.Api.Ideil.UI.App.Shell
 import Manual.Api.Ideil.UI.App.Terminal
 import Manual.Api.Ideil.UI.EngineBridge
@@ -48,6 +49,7 @@ the title of each module's docstring:
 * {ref "api-Ideil.UI.App.ImageStore"}[`Ideil.UI.App.ImageStore`] — The bytes of the open image tabs
 * {ref "api-Ideil.UI.App.Jobs"}[`Ideil.UI.App.Jobs`] — Shell jobs
 * {ref "api-Ideil.UI.App.Loop"}[`Ideil.UI.App.Loop`] — Shell loop
+* {ref "api-Ideil.UI.App.Publish"}[`Ideil.UI.App.Publish`] — Exact publication of an editor tab
 * {ref "api-Ideil.UI.App.Shell"}[`Ideil.UI.App.Shell`] — Shell types
 * {ref "api-Ideil.UI.App.Terminal"}[`Ideil.UI.App.Terminal`] — Terminal panel shell
 * {ref "api-Ideil.UI.EngineBridge"}[`Ideil.UI.EngineBridge`] — Engine bridge
@@ -81,6 +83,8 @@ the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.App.Jobs}
 
 {include 1 Manual.Api.Ideil.UI.App.Loop}
+
+{include 1 Manual.Api.Ideil.UI.App.Publish}
 
 {include 1 Manual.Api.Ideil.UI.App.Shell}
 

@@ -37,6 +37,8 @@ tag := "api-Ideil.UI.Find-types"
 
 {apiDecl Ideil.UI.FindState}
 
+{apiDecl Ideil.UI.Find.CountPattern}
+
 {apiDecl Ideil.UI.Find.Found}
 
 # Definitions
@@ -61,6 +63,12 @@ tag := "api-Ideil.UI.Find-defs"
 {apiDecl Ideil.UI.Find.literalAt?}
 
 {apiDecl Ideil.UI.Find.literalInLine}
+
+{apiDecl Ideil.UI.Find.prepareCount}
+
+{apiDecl Ideil.UI.Find.CountPattern.count}
+
+{apiDecl Ideil.UI.Find.countLines}
 
 {apiDecl Ideil.UI.Find.literalReplaceLine}
 

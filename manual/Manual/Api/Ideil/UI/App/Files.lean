@@ -49,6 +49,8 @@ tag := "api-Ideil.UI.App.Files-types"
 tag := "api-Ideil.UI.App.Files-defs"
 %%%
 
+{apiDecl Ideil.UI.readEditorDoc}
+
 {apiDecl Ideil.UI.docDiskText}
 
 {apiDecl Ideil.UI.recoveryTaskLines}
@@ -56,6 +58,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 {apiDecl Ideil.UI.recoveryWrites}
 
 {apiDecl Ideil.UI.waitRecoveryWrites}
+
+{apiDecl Ideil.UI.CopySource.payload}
 
 {apiDecl Ideil.UI.CopyResult.why}
 

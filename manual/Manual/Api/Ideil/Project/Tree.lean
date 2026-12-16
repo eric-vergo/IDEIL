@@ -48,6 +48,8 @@ tag := "api-Ideil.Project.Tree-defs"
 
 {apiDecl Ideil.Project.Tree.underGit}
 
+{apiDecl Ideil.Project.Tree.inspectEntry}
+
 {apiDecl Ideil.Project.Tree.walkEntry}
 
 {apiDecl Ideil.Project.Tree.walkEntryWith}

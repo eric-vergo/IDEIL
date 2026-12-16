@@ -128,10 +128,9 @@ lazy quantifiers, and capture groups.
   or without valid UTF-8 is excluded. The report counts these exclusions separately.
   Lines are the editor's (`Document` parsing), so columns match an opened
   buffer. `replaceOnDisk` loads each file with `Document.load`, replaces, and saves with
-  `Document.save`, so the end-of-line sequence and the final newline stay as they were (a file with mixed
-  line ends is written with one sequence, as a tab saves it); a hit whose line no longer reads the hit's
+  `Document.saveImage`, so each line keeps its line end and the final newline stays as it was; a hit whose line no longer reads the hit's
   text is skipped, and so is a file that Lean reads as another text than its buffer (a carriage return
-  that no line feed follows, `Document.leanDiffers`): its save would rewrite lines without a hit, so it is
+  that no line feed follows, `Document.leanDiffers`): Lean and the editor count its lines differently, so it is
   left to its tab and reported with the reason.
 - **Streaming**: the job hands its hits on in batches, the first as soon as a file has a hit, then at
   most every 10 ms, through a shell inbox (`Ideil.UI.streamed`, `pushStreamed`) that `drainJobs` reads

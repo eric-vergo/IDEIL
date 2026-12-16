@@ -587,8 +587,8 @@ tag := "arch-ui-views-modules"
 
 : {api}`Ideil.UI.AccessibleText`
 
-  The text of the editor for VoiceOver and for other programs that use the accessibility functions
-  of macOS: the lines, the selection and the positions in UTF-16 units.
+  The text of a tab, its selection and its positions in UTF-16 units, as the accessibility functions
+  of macOS count them. No window gives this text to macOS yet. Only tests use the module.
 
 : {api}`Ideil.UI.EngineWorkers`
 

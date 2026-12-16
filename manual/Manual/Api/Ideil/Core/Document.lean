@@ -43,6 +43,12 @@ tag := "api-Ideil.Core.Document-types"
 
 {apiDecl Ideil.Core.Document.Decoded}
 
+{apiDecl Ideil.Core.Document.Layout}
+
+{apiDecl Ideil.Core.Document.Layout.Failure}
+
+{apiDecl Ideil.Core.Document.Baseline}
+
 # Definitions
 %%%
 tag := "api-Ideil.Core.Document-defs"
@@ -87,3 +93,47 @@ tag := "api-Ideil.Core.Document-defs"
 {apiDecl Ideil.Core.Document.withFile}
 
 {apiDecl Ideil.Core.Document.relativeName}
+
+{apiDecl Ideil.Core.Document.decodeLayout}
+
+{apiDecl Ideil.Core.Document.Layout.aligned}
+
+{apiDecl Ideil.Core.Document.Layout.endings}
+
+{apiDecl Ideil.Core.Document.Layout.editEnds}
+
+{apiDecl Ideil.Core.Document.Layout.selection}
+
+{apiDecl Ideil.Core.Document.Layout.cut}
+
+{apiDecl Ideil.Core.Document.Layout.split}
+
+{apiDecl Ideil.Core.Document.Layout.join}
+
+{apiDecl Ideil.Core.Document.Layout.replace}
+
+{apiDecl Ideil.Core.Document.Layout.copyBlock}
+
+{apiDecl Ideil.Core.Document.Layout.duplicate}
+
+{apiDecl Ideil.Core.Document.Layout.eraseBlock}
+
+{apiDecl Ideil.Core.Document.Layout.swapBlocks}
+
+{apiDecl Ideil.Core.Document.Layout.setFinal}
+
+{apiDecl Ideil.Core.Document.Layout.collision}
+
+{apiDecl Ideil.Core.Document.Layout.repair}
+
+{apiDecl Ideil.Core.Document.Layout.agrees}
+
+{apiDecl Ideil.Core.Document.Layout.payload}
+
+{apiDecl Ideil.Core.Document.Layout.engineText}
+
+{apiDecl Ideil.Core.Document.Baseline.afterWrite}
+
+{apiDecl Ideil.Core.Document.Baseline.dirty}
+
+{apiDecl Ideil.Core.Document.Baseline.inputAgrees}

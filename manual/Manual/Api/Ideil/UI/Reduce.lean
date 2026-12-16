@@ -83,11 +83,19 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.dirtyAfter}
 
+{apiDecl Ideil.UI.State.changeEnds}
+
 {apiDecl Ideil.UI.State.withFinalNewline}
+
+{apiDecl Ideil.UI.State.replaceEnds}
 
 {apiDecl Ideil.UI.State.edit}
 
+{apiDecl Ideil.UI.State.insertedEnds}
+
 {apiDecl Ideil.UI.State.editText}
+
+{apiDecl Ideil.UI.State.editRanges}
 
 {apiDecl Ideil.UI.State.editDelete}
 

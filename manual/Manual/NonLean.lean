@@ -1574,20 +1574,22 @@ file := "Build-bundle-and-gate-scripts"
 
   Phase C uses only trusted scripts and system tools: the proofs stage, the check of the Proved
   Properties chapter against the verdict and its first page written from the verdict
-  (`scripts/proved-pages.py`), the assembly from the sealed programs and the checked data, the
-  signature with the hardened runtime, and `ideil --verify-build` on a copy in the sandbox. The
-  last step that touches the artifacts is the final check: each program against the normalized
-  digest in the seal and its signature flags and entitlements, the data against the manifest of
-  phase A, the chapter against the verdict (also with the reader's command that the chapter's first
-  page gives), and the same check in the disk image. It keeps the manifest of phase A with its
-  logs, prints the --final-check command and runs it once after its clean-up. The --final-check
-  command runs only in a checkout that has the commit checked out, with the trusted files and
-  `manual/proved-chapter.json` of the commit. With --log FILE first, the whole output also goes
-  into a new file (made exclusively: anything at that path, a link, a FIFO or a folder, is refused
-  and not opened), and the exit status stays that of the run. --trusted-digest COMMIT prints the
-  digest of the trusted base, the first step of a reader; with the commit checked out it also
-  requires the trusted files of the work tree to be the commit's. Every git call runs with no
-  replace objects and no grafts. It pushes and installs nothing.
+  (`scripts/proved-pages.py`), the audit of the manual's figures by the sealed audit program of
+  PILean on the compiled files of the two builds (a release whose audit fails is not assembled),
+  the assembly from the sealed programs and the checked data, the signature with the hardened
+  runtime, and `ideil --verify-build` on a copy in the sandbox. The last step that touches the
+  artifacts is the final check: each program against the normalized digest in the seal and its
+  signature flags and entitlements, the data against the manifest of phase A, the chapter against
+  the verdict (also with the reader's command that the chapter's first page gives), and the same
+  check in the disk image. It keeps the manifest of phase A with its logs, prints the --final-check
+  command and runs it once after its clean-up. The --final-check command runs only in a checkout
+  that has the commit checked out, with the trusted files and `manual/proved-chapter.json` of the
+  commit. With --log FILE first, the whole output also goes into a new file (made exclusively:
+  anything at that path, a link, a FIFO or a folder, is refused and not opened), and the exit
+  status stays that of the run. --trusted-digest COMMIT prints the digest of the trusted base, the
+  first step of a reader; with the commit checked out it also requires the trusted files of the
+  work tree to be the commit's. Every git call runs with no replace objects and no grafts. It
+  pushes and installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
@@ -1595,7 +1597,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `clean_start`, `trusted_base`, `usage`, `fail`, `step`,
   `clean_git`, `size_hash`, `sha`, `normal`, `seal_line`, `pa_run`, `take`, `final_check`,
   `finish`, `sign_one`, `selftest`, `scratch_git`, `repo_git`, `blob_id`, `checkout_is`,
-  `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`.
+  `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`, `audit_args`, `figures_same`,
+  `figures_stage`.
 
 : `scripts/release-check.sh` (code)
 
@@ -1793,32 +1796,33 @@ file := "Build-bundle-and-gate-scripts"
   chapter (the identity, the Source links), checks the version (and that the sealed build compiled
   the same), the toolchain name and the identity, writes Info.plist from a fixed key set, removes
   the release's trees through folder descriptors without following a link, compares the output of
-  the audit of PILean for the figures of the manual with the two records of the commit, the manifest
-  of figures of the site and the files of the site (`figures`: it reads the output by the grammar of
-  the audit, it requires each form in which the renderer shows a label whole and refuses the classes
-  of a label in all other places of all files, it reads each page as plain tags of a list of
-  elements and attributes, it requires each style sheet, script, font and load of the site to be a
-  line of the record `scripts/site-assets.txt` and each data file of the scripts to have its form,
-  and it takes an output only with the layout of figure records that `AUDIT_LAYOUT` gives), writes
-  the words of PILean for a label of the audit of the release into the pages of the figures
-  (`mark-audited`), compares its words with those of the pinned PILean (`standing-words`), prints
-  the record of the style sheets and the scripts of a site (`site-assets`), puts together the
-  folders of compiled files that the audit reads from the sealed build and from the copies of phase
-  A (`audit-libs`: no link, one name for each file, only the allowed names, bounded counts and
-  sizes), and lints each script of phases B and C: it starts only programs on the list of the
-  trusted base (no eval, no program from a variable but checked command arrays; Python's process
-  starts read from its syntax tree, also in a here-document quoted as \<\<'PY'), and runs no string
-  as code in the forms the lint reads (no trap string, no shell or python3 with -c, also through a
-  wrapper or in a Python list, python3 only with -I and -S, no awk program that runs a command or
-  calls a function outside a closed list, no source of a computed path, no unquoted here-document
-  with a command substitution, no set -a, no unset of a function, closed compiler options, no Python
-  alias of os or subprocess and no exec or eval). It reads every command word after quote removal
-  and in each case arm, refuses the builtins that run code (eval, let, enable, mapfile and others),
-  holds assignments in front of a command and env's to a closed set of names, the variables used in
-  arithmetic to values that are digits, git to the configuration values, subcommands and options the
-  scripts use, and the variables a trusted path starts from to fixed assignments. The lint refuses
-  the forms it knows; it is a pattern check, not a parser of bash or Python, and its self-test lists
-  forms known to pass it. What a release runs is fixed by the trusted-base digest and by review.
+  the audit of PILean for the figures of the manual with the two records of the commit, the
+  manifest of figures of the site and the files of the site (`figures`: it reads the output by the
+  grammar of the audit, it requires each form in which the renderer shows a label whole and refuses
+  the classes of a label in all other places of all files, it reads each page as plain tags of a
+  list of elements and attributes, it refuses an inline script or style, it requires each style
+  sheet, script, font and load of the site to be a line of the record `scripts/site-assets.txt` and
+  each data file of the scripts to have its form, and it takes an output only with the layout of
+  figure records that `AUDIT_LAYOUT` gives), writes the words of PILean for a label of the audit of
+  the release into the pages of the figures (`mark-audited`), compares its words with those of the
+  pinned PILean (`standing-words`), prints the record of the style sheets and the scripts of a site
+  (`site-assets`), puts together the folders of compiled files that the audit reads from the sealed
+  build and from the copies of phase A (`audit-libs`: no link, one name for each file, only the
+  allowed names, bounded counts and sizes), and lints each script of phases B and C: it starts only
+  programs on the list of the trusted base (no eval, no program from a variable but checked command
+  arrays; Python's process starts read from its syntax tree, also in a here-document quoted as
+  \<\<'PY'), and runs no string as code in the forms the lint reads (no trap string, no shell or
+  python3 with -c, also through a wrapper or in a Python list, python3 only with -I and -S, no awk
+  program that runs a command or calls a function outside a closed list, no source of a computed
+  path, no unquoted here-document with a command substitution, no set -a, no unset of a function,
+  closed compiler options, no Python alias of os or subprocess and no exec or eval). It reads every
+  command word after quote removal and in each case arm, refuses the builtins that run code (eval,
+  let, enable, mapfile and others), holds assignments in front of a command and env's to a closed
+  set of names, the variables used in arithmetic to values that are digits, git to the
+  configuration values, subcommands and options the scripts use, and the variables a trusted path
+  starts from to fixed assignments. The lint refuses the forms it knows; it is a pattern check, not
+  a parser of bash or Python, and its self-test lists forms known to pass it. What a release runs
+  is fixed by the trusted-base digest and by review.
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1840,8 +1844,9 @@ file := "Build-bundle-and-gate-scripts"
   `figures`, `module_of`, `read_sealed`, `audit_libs`, `figures_selftest`, `raises`, `json_object`,
   `json_constant`, `asset_record`, `page_pattern`, `page_allowed`, `address_page`, `xref_fault`,
   `index_fault`, `record_lines_of`, `sha256_text`, `accepts`, `site_address`, `href_fault`,
-  `data_script`, `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`,
-  `site_loads_problems`, `site_assets`.
+  `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`, `site_loads_problems`,
+  `site_assets`, `config_fault`, `sources_fault`, `audited_text`, `mark_audited`, `words_problems`,
+  `figure_modules`, `figure_pins`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -1853,12 +1858,12 @@ file := "Build-bundle-and-gate-scripts"
   its own, each statement in its own box under a caption only the script writes, the authors' texts
   in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
   captions prefixed), anchors as Verso gives them (checked against the built manual), no script,
-  nothing loaded. It also compares every file and folder of a chapter with the pages the verdict
-  gives. The first page of a release says that the app makes no claim of its own about the pages,
-  names the source tree of the release, and gives the reader's own check: this script's comparison
-  of the app's chapter with the committed chapter file, and the proofs check of that file. Every
-  page has a build footer. Except for this footer, the pages of each group match the chapter
-  published for the same source tree.
+  one style sheet of its own. It also compares every file and folder of a chapter with the pages
+  the verdict gives. The first page of a release says that the app makes no claim of its own about
+  the pages, names the source tree of the release, and gives the reader's own check: this script's
+  comparison of the app's chapter with the committed chapter file, and the proofs check of that
+  file. Every page has a build footer. Except for this footer, the pages of each group match the
+  chapter published for the same source tree.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
@@ -2133,9 +2138,9 @@ file := "Build-bundle-and-gate-scripts"
   named like one. Every program there runs with a clean environment: the dependencies'
   configuration against their pins, the checker built first, Lake's answer for the source file of
   each checked module, the source scan, the build of the theorems, the program roots and the
-  product programs, the check of their link inputs, the verdict, and a seal manifest with the
-  SHA-256 of each built file and the normalized SHA-256 of each product file; then the directory is
-  read-only.
+  product programs, the check of their link inputs, the audit program of PILean with its pinned
+  identity, the verdict, and a seal manifest with the SHA-256 of each built file and the normalized
+  SHA-256 of each product file; then the directory is read-only.
 
   It tells its caller the directory and the digest only in a result file that the caller made, and
   prefixes each line of a log that it shows. It also verifies a sealed directory for the release
@@ -2151,7 +2156,7 @@ file := "Build-bundle-and-gate-scripts"
   `pins_checked`, `resolve`, `rsp_args`, `sdk_place_ok`, `link_sdk`, `link_check`, `write_seal`,
   `build`, `sealed_ok`, `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`,
   `main`, `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`,
-  `sdk_version`, `sdk_id`.
+  `sdk_version`, `sdk_id`, `figure_audit_identity`, `figure_audit`.
 
 
 # GUI shims (C, CoreFoundation)
@@ -3110,21 +3115,22 @@ file := "Test-suites-and-harness"
   `tests/fixtures/release-figures` and on one changed copy for each plant. The script must pass the
   honest fixture and must give each plant its exit status and its exact line. A copy with the one
   value `AUDIT_LAYOUT = None` must take no output as a result of the audit. The plants: a forged
-  label on a page, on the page of a figure or in the list of figures, a label in a hidden or changed
-  form of the renderer, a label in a file that is not a page, a wrong record, an extra figure, an
-  output without its first line, a link among the compiled files, and each route by which a site
-  gets a style or a script that is not in its record: a changed style sheet, script or font, an
-  inline block, a style attribute, an event handler, a frame, a base, a meta tag, an address of a
-  script, a changed order of the loads, data of the scripts with markup or code. It also requires
-  that the pages of `scripts/proved-pages.py` pass and that the record of the tree has their lines.
-  One case states a limit of the comparison: a label that a page says in plain words is not found.
+  label on a page, on the page of a figure or in the list of figures, a label in a hidden or
+  changed form of the renderer, a label in a file that is not a page, a wrong record, an extra
+  figure, an output without its first line, a link among the compiled files, and each route by
+  which a site gets a style or a script that is not in its record: a changed style sheet, script or
+  font, an inline block, a style attribute, an event handler, a frame, a base, a meta tag, an
+  address of a script, a changed order of the loads, data of the scripts with markup or code. It
+  also requires that the pages of `scripts/proved-pages.py` pass and that the record of the tree
+  has their lines. One case states a limit of the comparison: a label that a page says in plain
+  words is not found.
 
   Why not Lean: Shell, not Lean: it runs the trusted Python script of the release on planted files.
 
   License: Apache-2.0. The file defines `rd`, `figures_in`, `fresh`, `want`, `want_start`,
   `summary_with`, `as_frame`, `compiled`, `sealed_in`, `copies_in`, `libs_case`, `libs_new`,
   `libs_take`, `libs_refused`, `sed_old`, `sed_new`, `swap`, `in_guide`, `in_file`, `with_file`,
-  `figures_recorded`.
+  `figures_recorded`, `marked_in`.
 
 : `tests/build/notice_check.sh` (code)
 
@@ -3137,15 +3143,15 @@ file := "Test-suites-and-harness"
 : `tests/build/site_asset_sources.sh` (code)
 
   The comparison of the record `scripts/site-assets.txt` with the files of the pinned Verso and
-  PILean and with the scripts of `manual/static/`. Each line of the record for a file that a package
-  copies into a site must have the SHA-256 of that file at the revision of
-  `manual/lake-manifest.json`, read from the git objects of the package. A line for a file that Lean
-  code writes is named and not compared. A line of no list fails. It helps the person who reads a
-  change of the record; it is not in the trusted base.
+  PILean and with the scripts of `manual/static`/. Each line of the record for a file that a
+  package copies into a site must have the SHA-256 of that file at the revision of
+  `manual/lake-manifest.json`, read from the git objects of the package. A line for a file that
+  Lean code writes is named and not compared. A line of no list fails. It helps the person who
+  reads a change of the record; it is not in the trusted base.
 
   Why not Lean: Shell, not Lean: it compares digests of files of a git repository.
 
-  License: Apache-2.0. The file defines `from_packages`, `from_tree`, `written`, `compare`.
+  License: Apache-2.0. The file defines `written`, `compare`, `from_packages`, `from_tree`.
 
 : `tests/build/par_groups.sh` (code)
 

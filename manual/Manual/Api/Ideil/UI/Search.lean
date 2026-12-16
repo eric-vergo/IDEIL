@@ -30,7 +30,11 @@ tag := "api-Ideil.UI.Search-types"
 
 {apiDecl Ideil.UI.SearchPhase}
 
+{apiDecl Ideil.UI.ReplaceRequest}
+
 {apiDecl Ideil.UI.SearchState}
+
+{apiDecl Ideil.UI.Search.Counted}
 
 # Definitions
 %%%
@@ -38,6 +42,8 @@ tag := "api-Ideil.UI.Search-defs"
 %%%
 
 {apiDecl Ideil.UI.SearchState.toQuery}
+
+{apiDecl Ideil.UI.SearchState.request}
 
 {apiDecl Ideil.UI.Search.cap}
 
@@ -48,6 +54,10 @@ tag := "api-Ideil.UI.Search-defs"
 {apiDecl Ideil.UI.Search.cutText}
 
 {apiDecl Ideil.UI.Search.mentionsWord}
+
+{apiDecl Ideil.UI.Search.countPrepared}
+
+{apiDecl Ideil.UI.Search.countInLines}
 
 {apiDecl Ideil.UI.Search.inLinesCut}
 
@@ -71,7 +81,15 @@ tag := "api-Ideil.UI.Search-defs"
 
 {apiDecl Ideil.UI.Search.previewAfter}
 
+{apiDecl Ideil.UI.Search.sourceLabel}
+
+{apiDecl Ideil.UI.Search.details}
+
 {apiDecl Ideil.UI.Search.row}
+
+{apiDecl Ideil.UI.Search.noticeCount}
+
+{apiDecl Ideil.UI.Search.notice}
 
 {apiDecl Ideil.UI.Search.label}
 
