@@ -537,8 +537,8 @@ blueprint site generator. The `leantex` entries in `lake-manifest.json` and
   installed Lean toolchain's shared runtime (`generator/`, `scripts/generator-build.sh`;
   `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
-- Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`) of verso-blueprint, Verso and SubVerso. The same manifest
+- Source: the `eric-vergo` forks of verso-blueprint, Verso and SubVerso. The revisions are in
+  `generator/lake-manifest.json` and in `BUILD-INPUTS.json` under `generator`. The Lake manifest
   pins LeAnTeX, PILean, verso-slides, Illuminate, MD4Lean and the other workspace dependencies
   (ProofWidgets, lean-vir, plausible and Cli). MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.

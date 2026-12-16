@@ -37,9 +37,11 @@
 #      writes the fingerprint; the build fails, with no fingerprint written, when the generator
 #      exits non-zero or reports an error (an unresolved `{ref}`: "No destination found …",
 #      "An error was encountered!");
-#   4. checks the site: the landing page, each part, the logo, the dark
-#      theme (theme-toggle.js, the dark rules in book.css), that no page loads a script or a
-#      stylesheet from the network, that every screenshot a page shows is in the site, and that no
+#   4. checks the site: the landing page, each part, the logo, the
+#      copies of licence texts and links to them, the Lean and manual package notices against
+#      their pinned sources, the dark theme (theme-toggle.js, the dark rules in book.css), that no
+#      page loads scripts or stylesheets from the network, that the site has every screenshot
+#      a page shows, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
 #      build log and only marks them on the page, so an unused variable would pass unseen), and
 #      that every figure's page shows its code as highlighted source, not signatures, that every
@@ -711,6 +713,53 @@ for f in -verso-data/pilean-figures/manifest.json Figures/index.html index.html 
          theme-toggle.js book.css Licences/index.html licenses/README.md licenses/IDEiL-Apache-2.0.txt; do
   [ -s "$site/$f" ] || { echo "   FAIL: $f missing"; fail=1; }
 done
+# Check even a cached site. Read the licence texts at the manual's exact git revisions,
+# since the adapter and the library can come from separate revisions of PILean.
+python3 -I - "$site" <<'PY' || fail=1
+import hashlib, json, re, subprocess, sys
+from pathlib import Path
+
+site = Path(sys.argv[1])
+page = (site / "Licences/index.html").read_text()
+texts = Path("vendor/licenses")
+if "LeAnTeX" not in page:
+    sys.exit("FAIL: the Licenses page omits LeAnTeX")
+for text in texts.glob("*.txt"):
+    if text.read_bytes() != (site / "licenses" / text.name).read_bytes():
+        sys.exit(f"FAIL: the site copy of {text} differs")
+    if f'href="licenses/{text.name}"' not in page:
+        sys.exit(f"FAIL: the Licenses page omits {text.name}")
+
+pins = Path("scripts/toolchain-pins.txt").read_text().splitlines()
+if "toolchain " + Path("lean-toolchain").read_text().strip() not in pins:
+    sys.exit("FAIL: the licence pins are for another Lean toolchain")
+for source, copy in [("LICENSE", "Lean-4-Apache-2.0.txt"),
+                     ("LICENSES", "Lean-4-bundled-LICENSES.txt")]:
+    digest = hashlib.sha256((texts / copy).read_bytes()).hexdigest()
+    if f"{digest}  {source}" not in pins:
+        sys.exit(f"FAIL: {copy} differs from the pinned Lean {source}")
+
+packages = json.loads(Path("manual/lake-manifest.json").read_text())["packages"]
+revs = {p["name"].strip("«»"): p["rev"] for p in packages if p["type"] == "git"}
+for name, source, copy in [
+        ("leantex", "LICENSE", "IDEiL-Apache-2.0.txt"),
+        ("leantex", "LICENSE-KaTeX", "KaTeX-MIT.txt"),
+        ("pilean", "LICENSE", "PILean-Apache-2.0.txt"),
+        ("pilean-verso-manual", "LICENSE", "PILean-Apache-2.0.txt"),
+        ("verso", "LICENSE", "Verso-Apache-2.0.txt"),
+        ("subverso", "LICENSE", "SubVerso-Apache-2.0.txt")]:
+    rev = revs.get(name, "")
+    if not re.fullmatch("[0-9a-f]{40}", rev):
+        sys.exit(f"FAIL: no manual revision for {name}")
+    package = Path("manual/.lake/packages") / name
+    try:
+        data = subprocess.check_output(["git", "--no-replace-objects", "-C", str(package),
+                                        "cat-file", "blob", f"{rev}:{source}"])
+    except subprocess.CalledProcessError:
+        sys.exit(f"FAIL: cannot read {source} in {package} at {rev}")
+    if (texts / copy).read_bytes() != data:
+        sys.exit(f"FAIL: {copy} differs from {name} at {rev} ({source})")
+PY
 grep -q 'data-theme="dark"' "$site/book.css" || { echo "   FAIL: book.css has no dark theme (verso fork without the Manual dark theme?)"; fail=1; }
 grep -q 'ideil-hero' "$site/index.html" || { echo "   FAIL: the landing page has no banner"; fail=1; }
 ext="$(grep -rhoE '<(script|link)[^>]*(src|href)="https?://[^"]*"' "$site" --include='*.html' | sort -u || true)"

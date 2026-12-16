@@ -5,6 +5,10 @@ contains, as files. `scripts/bundle-app.sh` copies this folder to `IDEiL.app/Con
 and the manual's site carries it as `licenses/` (`manual/Main.lean`), where the manual's *Licenses*
 page links each file. `bundle-app.sh --test` checks that both copies are complete and that every
 file here is still identical to its source when that source is in this repository.
+`scripts/docs-build.sh` checks the Lean texts against `scripts/toolchain-pins.txt` and compares
+the LeAnTeX, PILean, Verso and SubVerso licences with the git revisions in
+`manual/lake-manifest.json`. The bundle test also compares both Lean texts with the installed
+toolchain that `lean-toolchain` selects.
 `docs/THIRD-PARTY.md` says what each component is, where it comes from and what it is used for; this
 folder only holds the texts. The texts are reproduced unchanged; a short heading line says where an
 excerpt comes from when the text is a notice taken out of a source file.

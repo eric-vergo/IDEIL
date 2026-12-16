@@ -184,7 +184,16 @@ Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
 KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
-  for n in "Lean 4" mimalloc libuv GMP GLFW PILean Codicons \
+  # Compare with the installed toolchain even on a build without a manual. A common stale
+  # notice in vendor, the bundle and the site would pass the copy checks above.
+  cmp -s vendor/licenses/Lean-4-Apache-2.0.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSE" \
+    || echo "Lean-4-Apache-2.0.txt differs from the pinned toolchain's LICENSE"
+  cmp -s vendor/licenses/Lean-4-bundled-LICENSES.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSES" \
+    || echo "Lean-4-bundled-LICENSES.txt differs from the pinned toolchain's LICENSES"
+  if [ "$2" = 1 ]; then
+    grep -qF LeAnTeX "$r/docs/html-multi/Licences/index.html" || echo "the manual omits LeAnTeX"
+  fi
+  for n in "Lean 4" mimalloc libuv GMP GLFW PILean LeAnTeX Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
@@ -283,6 +292,7 @@ generator_problems() {
     || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
   for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
       Illuminate-Apache-2.0.txt=illuminate/LICENSE MD4Lean-MIT.txt=MD4Lean/LICENSE md4c-MIT.txt=MD4Lean/md4c/LICENSE.md \
+      IDEiL-Apache-2.0.txt=leantex/LICENSE KaTeX-MIT.txt=leantex/LICENSE-KaTeX \
       PILean-Apache-2.0.txt=pilean/LICENSE \
       reveal.js-MIT.txt=verso-slides/vendor/reveal.js/LICENSE highlight.js-BSD-3-Clause.txt=verso-slides/vendor/highlight.js/LICENSE \
       Source-Sans-Pro-OFL-1.1.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE \
