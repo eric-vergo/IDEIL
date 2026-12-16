@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.TrustPrompt
 import Ideil.Kernel.Verify
@@ -302,20 +302,27 @@ def separateChecks (check : Check) : IO Unit := do
       recoveryVerified { whole with hasHole := true, hasRecovery := false } part ds roots d)
     label
   let mixed := EngineBridge.checkedResult { checked with hasHole := true } |>.1
-  let render (cols : Nat) (gui : Bool) :=
+  let doc : EditorDoc :=
+    { doc := { path := "/w/a.lean", displayName := "/w/a.lean", existed := true }, uid := 1 }
+  let render (cols : Nat) (gui : Bool) (tab : EditorDoc) :=
     let row : Board.Row :=
       { path := "/w/a.lean", uid := 1,
         verdict := { engine := some (.ready, 0), check := some (run, 0) } }
     let s : State :=
-      { docs := #[{ doc := { path := "/w/a.lean", displayName := "/w/a.lean" }, uid := 1 }]
+      { docs := #[tab]
         board := Board.ofRows #[row], checkLabel := mixed, checkRun := run, cols, isGui := gui
         engineLabel := "supervised idle (pid 1234)", prefs := { chrome := { statusItems := gui } } }
     statusText s
+  let saved := doc.readText "theorem good : True := trivial\nexample : True := by sorry\n"
+  check "separate check: no claim of a partial acceptance without a saved input"
+    ([true, false].all fun gui => [80, 200].all fun cols =>
+      !(render cols gui doc).contains "check: partial")
+    s!"{render 200 true doc} | {render 200 false doc}"
   check "separate check: narrow and wide GUI and terminal bars retain partial and its cause"
     ([true, false].all fun gui =>
-      (render 80 gui).contains "check: partial (error recovery and sorry)" &&
-      (render 200 gui).contains mixed)
-    s!"{render 80 true} | {render 80 false}"
+      (render 80 gui saved).contains "check: partial (error recovery and sorry)" &&
+      (render 200 gui saved).contains mixed)
+    s!"{render 80 true saved} | {render 80 false saved}"
   check "separate check: no second check on rejection, a disabled checker or unknown cause"
     (![Ideil.Kernel.Verify.Outcome.rejected, .accepted, .timeout, .noAnswer, .unavailable,
         .error].any (fun o => { whole with outcome := o }.canCheckPart) &&

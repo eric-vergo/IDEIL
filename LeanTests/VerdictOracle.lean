@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Trust
 import Ideil.UI.EngineBridge
@@ -1844,7 +1844,8 @@ def Run.showNext (run : Run) (sh : Shell) (what : String) : IO Shell := do
 
 /-- An Explorer rename with two re-checked tabs, the first shown: of the hidden tab's file
 (`what = 0`), of the folder that holds both files (`1`), of the shown tab's file (`2`). `B.lean`
-holds a `U`: an error once the inputs' version is odd. After the rename at rest, then after the
+holds a `U`: an error once the inputs' version is odd. The shown file needs a fresh read or
+publication under its new name before a second checker can accept it. After that, then after the
 inputs changed, then with the hidden tab shown: the marks of both tabs at each of the three
 moments, and the oracle's violations. -/
 def renamedRun (what : Nat) :
@@ -1859,6 +1860,19 @@ def renamedRun (what : Nat) :
     let mut sh ← run.rename sh from_ to
     discard <| run.assert sh .step "a rename"
     sh ← run.settle sh "a rename"
+    if what != 0 then
+      let expected := if what == 1 then to / "A.lean" else to
+      unless sh.st.doc.path == expected && sh.st.cur.checkSource?.isNone &&
+          (sh.st.tabCheck? 0 matches some (.elaborated _)) &&
+          (Chrome.declMark sh.st 0).map (·.2) != some .proved do
+        run.bad.modify (·.push s!"before acknowledgment at {expected}: {repr (marks sh)}")
+      let cmd : Command := if what == 1 then .revertFile else .save
+      sh ← run.step sh #[.app (.command cmd)]
+      sh ← run.settle sh "a renamed file acknowledged"
+      sh ← run.tillPassed sh "a renamed file acknowledged"
+      unless sh.st.cur.checkSource?.any (·.key.destination == expected) &&
+          (← IO.FS.readFile expected) == "alpha\n" do
+        run.bad.modify (·.push s!"no matching acknowledgment at {expected}")
     let m1 := marks sh
     run.w.inputs.modify (· + 1)
     sh ← run.settle sh "a rename, then an import"
@@ -2743,9 +2757,7 @@ def diskUnits (check : Check) : IO Unit :=
           sh2.st.docs[1]!.editGen == sh.st.docs[1]!.editGen)
         s!"{repr (sh.st.tabCheck? 1)} {sh.st.message}"
       -- the shown, re-checked tab's file rewritten with a carriage return that no line feed
-      -- follows: the editor shows a line end there and Lean reads none, so the reloaded tab has a
-      -- change to save, says why, and takes no double tick whatever its engine and the re-check
-      -- say of its text
+      -- follows. The bytes agree, but the displayed line break differs from Lean's input.
       IO.FS.writeFile b "beta\n"
       let s3 := passedAll { sh.st with docs := #[← load a, ← load b], active := 1 }
       check "verdict oracle: the shown re-checked tab has the double tick (the control of the \
@@ -2754,9 +2766,13 @@ def diskUnits (check : Check) : IO Unit :=
       let sh ← afterTick {} pf { sh with st := s3, diskPollMs := 0 }
       let s4 := passedAll sh.st
       check "verdict oracle: a file reloaded with a carriage return that no line feed follows is \
-          a tab with a change to save, which says why and takes no double tick"
-        (s4.docs[1]!.buf.lines == #["beta", "gamma"] && s4.docs[1]!.doc.dirty &&
-          s4.docs[1]!.doc.leanDiffers && !(s4.tabCheck? 1 matches some (.passed _)) &&
+          clean, explains the input mismatch and takes no double tick"
+        (s4.docs[1]!.buf.lines == #["beta", "gamma"] && !s4.docs[1]!.doc.dirty &&
+          s4.docs[1]!.savedTab.any (fun t => !t.byteDirty &&
+            t.file.saved.baseline.text == "beta\rgamma\n" &&
+            !t.file.saved.baseline.inputAgrees t.file.current) &&
+          s4.docs[1]!.doc.leanDiffers && s4.docs[1]!.checkSource?.isNone &&
+          !(s4.tabCheck? 1 matches some (.passed _)) &&
           (sh.st.message.splitOn "B.lean: a carriage return without a line feed").length == 2)
         s!"{s4.docs[1]!.buf.lines} {repr (s4.tabCheck? 1)} {sh.st.message}"
       -- the same lines with CRLF line ends are the text that Lean reads: no change to save
@@ -2767,7 +2783,8 @@ def diskUnits (check : Check) : IO Unit :=
       check "verdict oracle: a file reloaded with CRLF line ends holds the text Lean reads: the \
           tab has no change to save"
         (sh.st.docs[1]!.buf.lines == #["beta", "gamma"] && !sh.st.docs[1]!.doc.dirty &&
-          sh.st.docs[1]!.doc.crlf && !sh.st.docs[1]!.doc.leanDiffers)
+          sh.st.docs[1]!.doc.crlf && !sh.st.docs[1]!.doc.leanDiffers &&
+          ((passedAll sh.st).tabCheck? 1 matches some (.passed _)))
         s!"{sh.st.docs[1]!.buf.lines} {sh.st.docs[1]!.doc.dirty}"
     finally Ideil.Project.Trust.override.set old
 

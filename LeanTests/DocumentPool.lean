@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Engine.Pool
 import Ideil.Project.Document
@@ -219,8 +219,7 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile a "#eval IO.sleep 3000\ndef a : Nat := 1\nexample : a = 2 := rfl\n"
   IO.FS.writeFile b "def b : Nat := 2\nexample : b = 3 := rfl\n"
   let load (f : System.FilePath) : IO EditorDoc := do
-    let (doc, buf) ← Ideil.Core.Document.load f
-    return ({ doc, buf } : EditorDoc).withLang
+    return (← readEditorDoc f).withLang
   let da ← load a
   let db ← load b
   let sA : State := { docs := #[da, db], active := 0, cols := 120, rows := 30,
@@ -365,15 +364,15 @@ def buildMarks (check : Check) : IO Unit := withTempDir fun tmp => do
 /-- Back on a kept document whose check had finished: the declaration statuses asked for after
 the return carry its kernel marks and positions, even when the incremental reply puts the same
 name elsewhere. A verdict without its declaration table cannot supply those marks. -/
-def kernelReturn (check : Check) (judged : Bool) : IO Unit := withTempDir fun tmp => do
+def kernelReturn (check : Check) (judged : Bool) (stale : Bool := false) : IO Unit :=
+    withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let a := tmp / "A.lean"
   let b := tmp / "B.md"
   IO.FS.writeFile a "theorem t : True := trivial\n"
   IO.FS.writeFile b "notes\n"
   let load (f : System.FilePath) : IO EditorDoc := do
-    let (doc, buf) ← Ideil.Core.Document.load f
-    return ({ doc, buf } : EditorDoc).withLang
+    return (← readEditorDoc f).withLang
   let sA : State := { docs := #[← load a, ← load b], active := 0, cols := 120, rows := 30,
                       tree := { root := tmp } }
   let sB : State := { sA with active := 1 }
@@ -390,9 +389,13 @@ def kernelReturn (check : Check) (judged : Bool) : IO Unit := withTempDir fun tm
     { d with selection := ⟨⟨0, 4⟩, ⟨0, 5⟩⟩ } }
   let statuses? := if judged then some ds else none
   let eng : Engine := { nullEngine with declStatus := pure (some incremental) }
+  let source := sA.cur.checkSource?.map fun src =>
+    if stale then { src with serial := src.serial + 1 } else src
+  let snap := { keptSnap a #[] 0 statuses? with
+    sentGen := some sA.cur.editGen, sentLines := sA.buf.lines, checkSource? := source }
   LeanTests.Support.keptEngine br a.toString eng (some a) fun guard =>
     { kind := .supervised, root := none, text := EngineBridge.stateText sA,
-      gen := some sA.docs[0]!.editGen, snap := some (keptSnap a #[] 0 statuses?), guard }
+      gen := some sA.docs[0]!.editGen, snap := some snap, guard }
   try
     hk.onOpen sB
     discard <| hk.poll sB
@@ -406,7 +409,10 @@ def kernelReturn (check : Check) (judged : Bool) : IO Unit := withTempDir fun tm
           kernels := d.decls.map (·.kernel)
           columns := d.decls.map (·.sel.col)
       IO.sleep 20
-    if judged then
+    if stale then
+      check "return: the same text at another publication has no cached kernel mark"
+        (source.isSome && kernels == #[.notRun] && columns == #[4]) s!"{repr kernels}, {columns}"
+    else if judged then
       check "return: the kept document's kernel marks are back in its declaration statuses"
         (kernels == #[.verified]) s!"{repr kernels}"
       check "return: the mark stays at the checked selection after the incremental answer"
@@ -426,6 +432,7 @@ def run (check : Check) : IO Unit := do
   try
     kernelReturn check true
     kernelReturn check false
+    kernelReturn check true (stale := true)
     bridge check
   finally Ideil.Project.Trust.override.set old
 
