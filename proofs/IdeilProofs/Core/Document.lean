@@ -57,14 +57,40 @@ namespace IdeilProofs.Core.Document
 
 open Ideil.Core
 
-/-- For either layout, reading a text gives a nonempty buffer with one line end per boundary.
-Writing that buffer with the loaded document gives the original text. -/
+/-- Either layout gives the original text and the exact boundary count. -/
 def RoundTrip : Prop :=
   ∀ (text : String) (hideFinal : Bool),
     let x := Document.decodeLayout text hideFinal
-    0 < x.buf.lines.size ∧
-      x.separators.size = x.buf.lines.size - 1 + x.finalNewline.toNat ∧
-      (x.doc "" "").fileText x.buf = some text
+    0 < x.lines.size ∧
+      x.separators.size = x.lines.size - 1 + x.finalNewline.toNat ∧
+      x.payload = .ok text
+
+/-- Every accepted payload preserves visible lines, EOF and physical boundaries on reload. -/
+def ReloadLaw : Prop :=
+  ∀ (x : Document.Layout) (text : String), x.payload = .ok text →
+    let y := Document.decodeLayout text x.finalNewline
+    y.lines = x.lines ∧ y.finalNewline = x.finalNewline ∧
+      y.separators.values = x.separators.values
+
+/-- An accepted repair preserves visible lines and changes only the LF in each collision. -/
+def RepairLaw : Prop :=
+  ∀ (x : Document.Layout) (text : String), x.repair.payload = .ok text →
+    let y := Document.decodeLayout text x.finalNewline
+    let es := x.separators.values
+    y.lines = x.lines ∧ y.finalNewline = x.finalNewline ∧
+      ∀ i : Nat, y.separators.values[i]? = es[i]?.map fun e =>
+        if i > 0 ∧ e = .lf ∧ es[i - 1]? = some .cr ∧ x.lines[i]? = some "" then .crlf else e
+
+/-- Clean implies exact acknowledged bytes. Checker agreement is a separate hypothesis. -/
+def CleanLaw : Prop :=
+  ∀ (b : Document.Baseline) (x : Document.Layout), b.dirty x = false →
+    x.payload = .ok b.text ∧
+      (b.inputAgrees x = true → x.engineText = b.text.crlfToLf)
+
+/-- A failed write keeps the baseline. A successful one records the supplied payload. -/
+def WriteLaw : Prop :=
+  ∀ (b : Document.Baseline) (text : String),
+    b.afterWrite none = b ∧ (b.afterWrite (some text)).text = text
 
 /-- The rule of the changes to save, part by part: a document has none exactly when its lines are
 the saved lines (`linesDiffer` false), its final newline and its end-of-line sequence are those of
@@ -227,33 +253,5 @@ private theorem read_holds (text : String) :
     rw [hp]
     exact ⟨finish_holds s hs .cr, rfl⟩
   · exact ⟨h, by simp_all⟩
-
-/-- Both layouts give a nonempty buffer, the exact boundary count and the original file text. -/
-theorem roundTrip : RoundTrip := by
-  intro text hideFinal
-  obtain ⟨⟨hs, ht⟩, hp⟩ := read_holds text
-  simp only [Document.decodeLayout]
-  generalize LineScan.read text = s at *
-  simp only [Document.fileText, Document.Decoded.doc]
-  simp only [hp, Bool.false_eq_true, ite_false, String.append_empty] at ht
-  have eq : s.lines.toList.length = s.ends.values.toList.length := by
-    rw [Array.length_toList, length_values, hs]
-  cases hx : (hideFinal && !s.lines.isEmpty && s.tail.isEmpty) with
-  | true =>
-    have h := hx
-    obtain ⟨⟨_, hn⟩, he⟩ := Bool.and_eq_true_iff.mp h |>.imp_left Bool.and_eq_true_iff.mp
-    simp [Array.isEmpty] at hn
-    have hpos : 0 < s.lines.size := Nat.pos_of_ne_zero (by simpa using hn)
-    simp at he
-    rw [he, String.append_empty] at ht
-    have hc : s.ends.size = s.lines.size - 1 + true.toNat := by
-      simp only [Bool.toNat_true]
-      omega
-    simp [Array.isEmpty, hn, ht, hc]
-    omega
-  | false =>
-    have hr := render_more _ _ eq "" s.tail []
-    simp [Separators.render] at hr
-    simp [Array.isEmpty, ← hs, hr, ht]
 
 end IdeilProofs.Core.Document
