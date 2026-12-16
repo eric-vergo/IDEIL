@@ -41,6 +41,7 @@ editor records.
 * `IdeilProofs.Core.Undo.keepWithin_prefix`: the trim keeps the newest steps, in their order.
 * `IdeilProofs.Core.Undo.keepWithin_length_le`: the history after the trim has at most
   `max limit 1` steps.
+* `IdeilProofs.Core.Undo.keepWithin_share`: a tail within both limits needs no trim.
 * `IdeilProofs.Core.Undo.keepWithin_lines`: the lines fit the budget or only one step remains.
 * `IdeilProofs.Core.Undo.bounded_record`, `bounded_recordGrouped`, `bounded_undo`,
   `bounded_redo`: the steps to undo and the steps to redo are at most `max limit 1` together.
@@ -187,7 +188,31 @@ theorem keepWithin_go_length_le (n b : Nat) (xs : List UndoStep) :
 /-- Sharing the tail has the same result as trimming it, even with a zero limit. -/
 theorem keepWithin_share (n b : Nat) (xs : List UndoStep) :
     keepWithin.fits n b xs = true → keepWithin.go n b xs = xs := by
-  sorry
+  induction n generalizing b xs with
+  | zero => cases xs <;> simp [keepWithin.fits, keepWithin.go]
+  | succ n ih =>
+    cases xs with
+    | nil => simp [keepWithin.go]
+    | cons y ys =>
+      simp only [keepWithin.fits, keepWithin.go]
+      split
+      · intro h
+        rw [ih _ _ h]
+      · simp
+
+/-- Sharing does not change the retained prefix. -/
+private theorem trim_cons (l b : Nat) (x : UndoStep) (xs : List UndoStep) :
+    keepWithin l b (x :: xs) =
+      x :: (if x.lines ≤ b then keepWithin.go (l - 1) (b - x.lines) xs else []) := by
+  simp only [keepWithin]
+  split
+  · rw [ite_eq_right (by omega)]
+  · rename_i h
+    rw [ite_eq_left (Nat.le_of_not_gt h)]
+    split
+    · rename_i fits
+      rw [keepWithin_share _ _ _ fits]
+    · rfl
 
 /-- For each line budget, `keepWithin` keeps at most `max limit 1` steps. -/
 theorem keepWithin_length_le (l b : Nat) (xs : List UndoStep) :
@@ -195,7 +220,7 @@ theorem keepWithin_length_le (l b : Nat) (xs : List UndoStep) :
   cases xs with
   | nil => simp [keepWithin]
   | cons x rest =>
-    simp only [keepWithin, List.length_cons]
+    simp only [trim_cons, List.length_cons]
     split
     · have := keepWithin_go_length_le (l - 1) (b - x.lines) rest
       omega
@@ -221,7 +246,7 @@ theorem keepWithin_prefix (l b : Nat) (xs : List UndoStep) : keepWithin l b xs <
   cases xs with
   | nil => exact List.nil_prefix
   | cons x rest =>
-    simp only [keepWithin]
+    simp only [trim_cons]
     apply (List.prefix_cons_inj x).mpr
     split
     · exact go_prefix _ _ rest
@@ -247,7 +272,7 @@ private theorem go_lines (n b : Nat) (xs : List UndoStep) :
 theorem keepWithin_lines (l b : Nat) (x : UndoStep) (xs : List UndoStep) :
     ((keepWithin l b (x :: xs)).map UndoStep.lines).sum ≤ b ∨
       keepWithin l b (x :: xs) = [x] := by
-  simp only [keepWithin]
+  simp only [trim_cons]
   split
   · left
     simp only [List.map_cons, List.sum_cons]

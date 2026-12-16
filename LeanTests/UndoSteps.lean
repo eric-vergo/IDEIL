@@ -235,6 +235,9 @@ private def historyLimits : Bool := Id.run do
   let first := ({ lineBudget := 2 } : Undo).record b d b.cur
   let typed := first.recordGrouped b d ⟨0, 1⟩ .typing 0
   let next := b.insertChar 'α'
+  let extend := fun (u : Undo) => u.recordGrouped next d ⟨0, 2⟩ .typing 1
+  let limited := extend { typed with limit := 1 }
+  let light := extend { typed with lineBudget := 1 }
   let grouped := typed.recordGrouped next ⟨0, 0⟩ ⟨0, 2⟩ .typing 1
   let some (u, original) := grouped.undo (next.insertChar 'β') | return false
   let some (redo, restored) := u.redo original | return false
@@ -242,6 +245,8 @@ private def historyLimits : Bool := Id.run do
   let emptyStep := first.record b ⟨0, 2⟩ b.cur
   let large := ({ emptyStep with lineBudget := 1 } : Undo).record b ⟨0, 0⟩ b.cur
   return typed.past.map UndoStep.lines == [1, 1] && narrow.map UndoStep.lines == [1] &&
+    (extend typed).past.map UndoStep.lines == [1, 1] &&
+    limited.past.map UndoStep.lines == [1] && light.past.map UndoStep.lines == [1] &&
     (keepWithin 0 0 typed.past).map UndoStep.lines == [1] &&
     large.past.map UndoStep.lines == [2] && grouped.past.map UndoStep.lines == [3] &&
     original.lines == #["a", "b"] && restored.lines == #["αβa", "b"] &&

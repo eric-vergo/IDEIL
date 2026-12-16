@@ -223,7 +223,8 @@ The theorems say these facts:
 * An undo after an edit gives back exactly the buffer before the edit. This is true for a
   `LineDiff` that describes the edit, and {name Ideil.Core.LineDiff.of}`LineDiff.of` always gives
   one (`IdeilProofs.Core.LineDiff.of_valid`).
-* Redo and undo cancel.
+* An immediate Redo after Undo gives back the same lines. An immediate Undo after Redo
+  gives back the same buffer. These results do not restore steps that the line budget removed.
 * The undo of a grouped edit goes back to the start of the group.
 * The total number of steps stays in its limit. The trim keeps the line budget or one step.
 

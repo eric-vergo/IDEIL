@@ -213,6 +213,13 @@ undo or redo. Splitting it would undo only part of a single edit. Undo and redo 
 stack because an inverse change can hold many more lines than the original. Trimming never changes
 a buffer or its saved text.
 
+A grouped key usually changes only the cursor of the step. The limits can change independently
+of the steps, so the editor checks both limits before sharing the tail. The check reads step
+weights in one pass and allocates no list. Only a tail that does not fit needs a second pass to
+copy its retained prefix. In a native probe of 10,000 grouped records with 1, 100 and 1,000 steps
+(median of three runs), sharing took 0.98, 6.51 and 58.57 ms. Rebuilding the list on each key
+took 0.98, 13.18 and 154.43 ms on the same probe.
+
 **Undo and redo** rebuild the line array from the step's changes (`UndoStep.restore`), which costs what
 an edit that changes the line count costs; the buffer's line array is not shared with the history, so
 the next edit can update it in place.

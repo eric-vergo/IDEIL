@@ -572,8 +572,8 @@ Tested:
   supervised, a deleted runaway `#eval`, a stack overflow under supervised), `tests/pty/test_engine_ui.py`
   (`SupervisedEngineUI`, including a killed worker that recovers), `tests/pty/test_interp.py`,
   `tests/pty/test_kernel.py`, `tests/pty/test_stress.py` (a 60 s key and resize monkey on a small file;
-  RSS must stay within three times its start; the undo history's own bounded growth, at most 1000 steps
-  and 2,000,000 lines, is not a leak), scenarios `tests/scenarios/46_supervised_default.txt`,
+  RSS must stay within three times its start; the history keeps up to 1000 steps across undo and redo.
+  Each stack keeps up to 2,000,000 lines or its newest step alone if that step exceeds the budget), scenarios `tests/scenarios/46_supervised_default.txt`,
   `47_supervised_worker_crash.txt`, `embedded_stack_overflow_survives.txt`, and the GUI flows
   `tests/gui/worker_kill_check.txt`, `tests/gui/worker_kill_goals.txt`.
 
