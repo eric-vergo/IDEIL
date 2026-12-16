@@ -585,6 +585,11 @@ tag := "arch-ui-views-modules"
   candidate window, and the text before the caret for the input method
   ({ref "arch-gui-marked-text"}[Marked Text]).
 
+: {api}`Ideil.UI.AccessibleText`
+
+  The text of the editor for VoiceOver and for other programs that use the accessibility functions
+  of macOS: the lines, the selection and the positions in UTF-16 units.
+
 : {api}`Ideil.UI.EngineWorkers`
 
   The engine workers kept for the open documents. The engine item of the status bar lists them in

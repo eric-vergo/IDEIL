@@ -1349,20 +1349,20 @@ PY
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     lonecr)  # a file Lean reads differently than the editor shows it (tests/gui/lone_carriage_return.txt): a file
-      # with a carriage return that no line feed follows opens modified with its notice and is as it was until
-      # File > Save, which writes the line end
+      # with a carriage return that no line feed follows opens with its notice and keeps it through File > Save;
+      # LF chosen in the pick of the status bar and a save write the line end
       w="$(mktemp -d /tmp/ideil-app-lonecr.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
       printf 'theorem t : 1 = 1 := by\r  rfl\n' > "$w/src/cr.lean"
       log="$w/proj.run/gui.log"; mkdir -p "$w/proj.run"; : > "$log"
       # seen <text>: wait (bounded) until the flow's log has the line
       seen() { for _ in $(seq 1 400); do grep -qF "$1" "$log" 2>/dev/null && return 0; sleep 0.05; done; return 1; }
-      ( seen "expect ok: message ~ The tab has unsaved changes" && cat "$w/proj/cr.lean" > "$w/before-save" ) &
+      ( seen "expect ok: message ~ Saved" && cat "$w/proj/cr.lean" > "$w/kept" ) &
       side=$!
       if run lone_carriage_return "$w/proj" "IDEIL_ENGINE=off" "$w/src/cr.lean"; then
         wait "$side"
-        if [ "$(od -An -c "$w/before-save" 2>/dev/null | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\r  rfl\n' | od -An -c | tr -s ' ')" ] \
+        if [ "$(od -An -c "$w/kept" 2>/dev/null | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\r  rfl\n' | od -An -c | tr -s ' ')" ] \
             || [ "$(od -An -c "$w/proj/cr.lean" | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\n  rfl\n' | od -An -c | tr -s ' ')" ]; then
-          echo "app-flows: FAIL ($f: before the save '$(od -An -c "$w/before-save" 2>/dev/null)', at the end '$(od -An -c "$w/proj/cr.lean")')"; fail=1
+          echo "app-flows: FAIL ($f: after the first save '$(od -An -c "$w/kept" 2>/dev/null)', at the end '$(od -An -c "$w/proj/cr.lean")')"; fail=1
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three

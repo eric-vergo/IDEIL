@@ -9,6 +9,8 @@ import Ideil.Term.Screen
 import Ideil.Core.Buffer
 import Ideil.Core.Undo
 import Ideil.Core.Document
+import Ideil.Core.SavedTab
+import Ideil.UI.State.Doc
 import Ideil.Project.Document
 import Ideil.Core.Path
 import Ideil.Core.Text
@@ -288,38 +290,49 @@ are defined under the same names in {api}`Ideil.Project.Document`, which does th
 
 : Line endings
 
-  A document has one end-of-line sequence, LF or CRLF (`crlf`), as VS Code has. Load counts the
+  The editor shows each `\n`, `\r\n` and lone `\r` as one line break, so the cursor columns and the
+  search see no `\r`. The tab keeps the kind of each line end beside the lines
+  ({name}`Ideil.Core.Separators`, {name}`Ideil.Core.Document.Layout`). An edit changes the lines and
+  their line ends together, as one undo step. A save writes each line with its own line end
+  ({name}`Ideil.Core.Document.Layout.payload`). Thus a save does not change the line ends that the
+  user did not edit. An edit that a command makes can put a `\r` in a line. A save stops with a
+  message when the file that it writes would have other lines than the editor shows.
+
+  A document also has one sequence for new line ends, LF or CRLF (`crlf`). Load counts the
   line ends of the file ({name}`Ideil.Core.Document.eolCounts`). The sequence is CRLF when `\r\n`
   and a lone `\r` together are more than half of the line ends, and LF in all other cases. A
-  file with no line end is LF. Load changes each `\r\n` and each lone `\r` to `\n`
-  ({name}`Ideil.Core.Document.toLf`). Thus the text of a file comes into the buffer with no `\r`,
-  and the cursor columns and the search see a CRLF line end as one line break. A paste and a
-  restored recovery copy use the same function. An edit that a command makes can put a `\r` in a
-  line, and the line then keeps it. Save writes each `\n` as the sequence of the
-  document. Thus a save writes a file with mixed line ends with one sequence. The sequence that
-  the file had at load or at the last save is `savedCrlf`. A document whose sequence is not
-  `savedCrlf` has a change to save. Load never writes the file.
+  file with no line end is LF. A new line gets this sequence, and so does a paste, a completion and
+  a code action. Change End of Line Sequence converts each line end. Load never writes the file.
+
+: The saved file and the live text
+
+  {name}`Ideil.Core.Document.SavedTab` holds the bytes of the last read or save of the tab
+  ({name}`Ideil.Core.Document.FileImage`) and the live lines with their line ends
+  ({name}`Ideil.Core.Document.FileState`). The tab has a change to save only when a save would write
+  other bytes than these. The comparison of an edit in one line costs the same for each length of
+  the file. A save freezes the text before the write, and the answer of the write names the save, so
+  an edit during the write stays a change. After a rename in the Explorer, the saved bytes are only
+  a reference: IDEiL reads the file under its new name before it takes them as the file
+  ({name}`Ideil.Core.Document.SavedTab.reread`). The theorems of
+  {file}`proofs/IdeilProofs/Core/SavedTab.lean` state these rules for each sequence of events.
 
 : The text that Lean reads
 
   Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
   is not. The engine gets the text of the buffer with `\n` line ends, and reads it the same way.
-  When the file has no lone `\r`, {name}`Ideil.Core.Document.toLf` gives `String.crlfToLf` of the
-  file text, so the engine gets the text that Lean reads from the file. When the file has a lone
-  `\r`, the buffer has a line end there, and Lean reads a different text. Load then sets
-  `leanDiffers` ({name}`Ideil.Core.Document.Decoded.leanDiffers`), and the document has a change
-  to save ({name}`Ideil.Core.Document.unsaved`) until a save writes the line ends of the buffer.
-  A save also sets `leanDiffers` when it writes a CRLF file in which a line ends in `\r`
-  ({name}`Ideil.Core.Document.encodeDiffers`). The text of a save is a function of three parts:
-  the lines, the final newline and the sequence ({name}`Ideil.Core.Document.encode`). A document
-  has no change to save only when the three parts are those of the file at load or at the last
-  save, and Lean reads the file as the text of the buffer ({name}`Ideil.Core.Document.unsaved`).
-  Thus a document that has no change to save holds the text that Lean reads from its file, and a
-  save of it writes the text that was loaded or saved. The check marks rely on this
-  ({ref "arch-engine"}[The Engine]). The theorems of {file}`proofs/IdeilProofs/Core/Document.lean`
-  state it for the functions of the document, with the final newline and the sequence. The tests
-  of {file}`LeanTests/LineEndings.lean` test that the flag of unsaved changes of a tab is
-  {name}`Ideil.Core.Document.unsaved` of its document after each change.
+  When the file has no lone `\r`, the engine thus gets the text that Lean reads from the file. When
+  the file has a lone `\r`, the buffer has a line end there, and Lean reads a different text. A read
+  and a save then set `leanDiffers` ({name}`Ideil.Core.Document.Baseline.inputAgrees`). The tab has
+  no change to save, but it cannot take the double tick
+  ({name}`Ideil.UI.EditorDoc.checkSource?`, {ref "arch-engine"}[The Engine]), and the message line
+  gives the reason. Change End of Line Sequence and a save make the two texts agree.
+
+  A tab with no saved bytes (a new file, a file that is gone) has the rule of the pure document
+  functions. The text of a save is a function of the lines, the final newline and the sequence
+  ({name}`Ideil.Core.Document.encode`), and the tab has a change to save when one of them changes
+  ({name}`Ideil.Core.Document.unsaved`). The theorems of
+  {file}`proofs/IdeilProofs/Core/Document.lean` state that rule. The tests of
+  {file}`LeanTests/LineEndings.lean` test the two rules on the tabs of the product.
 
 : Changed on disk
 
@@ -349,21 +362,20 @@ the buffer of a file text: it counts the line ends one time
 ({name}`Ideil.Core.Document.EolCounts.majorityCrlf`, which {name}`Ideil.Core.Document.detectCrlf`
 also uses), the text with `\n` line ends ({name}`Ideil.Core.Document.toLfWith`, which
 {name}`Ideil.Core.Document.toLf` also uses) and the lines ({name}`Ideil.Core.Document.parse`).
-{name}`Ideil.Core.Document.encode` makes the file text of a buffer. Each write of the text of a
-document uses it: a save, a recovery copy and the text for the crash handler. The engine gets
-the same text with LF line ends. A paste and a restored recovery copy change their line ends
-with {name}`Ideil.Core.Document.toLf`. Thus you can do tests on the functions that the product
-uses, without a file. This file has two `\r\n` line ends and one `\n`, so it is a CRLF file, and
-a save writes CRLF for each line:
+{name}`Ideil.Core.Document.encode` makes a text with one sequence of line ends from a buffer. The
+engine gets this text with LF. {name}`Ideil.Core.Document.decodeLayout` and
+{name}`Ideil.Core.Document.Layout.payload` change a file text into lines with their line ends and
+back. Thus you can do tests on the functions that the product uses, without a file. This file has
+two `\r\n` line ends and one `\n`, so a new line gets CRLF, and a save writes the bytes of the file:
 
 ```lean (name := coreDocEx)
 open Ideil.Core in
 #eval
   let raw := "a\r\nb\nc\r\n"
   let x := Document.decode raw
-  let back := Document.encode x.buf x.finalNewline x.crlf
+  let back := (Document.decodeLayout raw).payload
   (x.buf.lines, x.finalNewline, x.crlf, x.leanDiffers,
-    back == "a\r\nb\r\nc\r\n")
+    back.toOption == some raw)
 ```
 
 ```leanOutput coreDocEx
@@ -572,6 +584,11 @@ tag := "arch-core-modules"
 : {api}`Ideil.Core.Document`
 
   The document record. The pure halves of the final-newline and end-of-line rules.
+
+: {api}`Ideil.Core.Separators`, {api}`Ideil.Core.FileState`, {api}`Ideil.Core.SavedTab`
+
+  The line ends of a file, one tag for each line or one for the whole file. The saved bytes of a tab
+  against its live text. The reads, saves and renames of a tab, as events.
 
 : {api}`Ideil.Core.SaveCheck`
 

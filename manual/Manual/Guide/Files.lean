@@ -431,8 +431,10 @@ IDEiL keeps if the file ends with a newline. Lean files are indented with spaces
 tag := "line-endings"
 %%%
 
-Each file has one end-of-line sequence: LF (`\n`) or CRLF (`\r\n`). VS Code does the same. The
-status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar shows its items.
+IDEiL keeps the line ends of a file. A file can have LF (`\n`), CRLF (`\r\n`) or both, and a save
+writes each line end that you did not edit as it was in the file. The status bar shows the
+sequence of the active tab as `LF` or `CRLF`, when the bar shows its items. This is the sequence
+that IDEiL writes for a new line.
 
 * When IDEiL opens a file, it counts the line ends of the file. If more than half of the line ends
   are CRLF, the sequence is CRLF. If not, the sequence is LF. A file with no line end, and a new
@@ -441,58 +443,47 @@ status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar 
   with CRLF. Lean does not read a lone `\r` as a line end: see *A file with a lone CR* below.
 * The editor shows each line end as one line break. The cursor columns and the search do not
   see a `\r`.
-* A save writes the sequence of the tab for each line.
+* {kbd}[Return], a paste, a completion and a code action write new line ends with the sequence of
+  the tab.
 
-*A save can change line ends that you did not edit.* If a file has mixed line ends, the first
-save writes all of them with one sequence. For example, a file with two CRLF line ends and one LF
-line end gets CRLF for all three. A lone `\r` becomes the sequence of the file. Your version
-control shows these changes. If you open a file and close it without a save, IDEiL does not
-change the file. Replace in Files saves the files that it changes in the same way.
+VS Code writes all the line ends of a file with one sequence when it saves the file. IDEiL does not
+do this, because your version control then shows changes in lines that you did not edit.
 
-To change the sequence of a tab, click `LF` or `CRLF` in the status bar, or use
-{cmd}[Change End of Line Sequence] in the Command Palette. Select `LF` or `CRLF` in the list. The
-tab then has a change to save. The lines do not change. The next save writes the new sequence for
-each line. If you select the sequence of the file again, the tab has no change to save (if you did
-not edit it).
-
-The change of the sequence is not an undo step. {kbd}[Cmd-Z] does not undo it, and
-{kbd}[Shift-Cmd-Z] does not do it again. The change also does not change the undo history of the
-lines. To go back, select the other sequence again.
+To write all the line ends of a tab with one sequence, click `LF` or `CRLF` in the status bar, or
+use {cmd}[Change End of Line Sequence] in the Command Palette. Select `LF` or `CRLF` in the list.
+IDEiL changes each line end of the tab, also when the tab already shows that sequence. The text of
+the lines does not change. If a line end changed, the tab has a change to save. This change is one
+undo step: {kbd}[Cmd-Z] gives the line ends of before.
 
 *A file with a lone CR.* Lean reads `\r\n` as a line end, as the editor does. Lean does not read
 a lone `\r` as a line end. In white space, Lean gives the error
 `isolated carriage returns are not allowed`. In a comment, the comment continues after the `\r`.
 Thus the text that the editor shows for such a file is not the text that Lean reads from the
-disk: a proof can be correct in the editor and wrong in the file, or the other way around. For
-this reason, IDEiL opens such a file as a tab with unsaved changes, although you did not edit it.
-The message line gives the reason, each time you go to the tab:
+disk: a proof can be correct in the editor and wrong in the file, or the other way around. The
+message line tells you this each time you go to the tab:
 
 `NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as
-one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a
-save rewrites these line ends`
+one. Saving preserves these line ends. Use Change End of Line Sequence, then save, to make the
+displayed text agree with Lean.`
 
-For a read-only tab, the message says instead that the tab counts as modified and is read-only, so
-the line ends stay as they are. The reason also stays in the list of
-{cmd}[Change End of Line Sequence], on the row of the sequence of the tab, after `current`.
+For a read-only tab, the message says instead that the checks of the displayed text do not cover the
+saved file. The reason also stays in the list of {cmd}[Change End of Line Sequence], on the row of
+the sequence of the tab, after `current`.
 
 * The marks of the tab are the marks of the text that the editor shows. The tab cannot show the
-  double tick `✓✓` before a save ({ref "marks"}[What the Marks Mean]).
-* IDEiL does not change the file before you save. If you close the tab, IDEiL asks about the
-  unsaved changes. *Discard* leaves the file as it was.
-* A save writes each line end with the sequence of the tab. After the save, Lean reads from the
-  file the text that the editor shows, and the tab has no unsaved changes. An Undo back to the
-  first text does not remove the unsaved changes: only a save does.
-* IDEiL writes a recovery copy of such a tab only after you change its text or its sequence
-  ({ref "recovery"}[Recovery of Unsaved Changes]). Before that, the tab holds only the text of the
-  file. A quit that keeps the recovery copies thus does not ask about this tab.
+  double tick `✓✓` while its file has a lone CR ({ref "marks"}[What the Marks Mean]).
+* To get the double tick, use {cmd}[Change End of Line Sequence] and save. After this, Lean reads
+  from the file the text that the editor shows.
 * Replace in Files does not change such a file on disk. It lists the file with the reason
-  `a carriage return without a line feed`. Open the file and save it first.
+  `a carriage return without a line feed`. Open the file, change its line ends and save it first.
+* {menu}[Revert hunk] does not change such a file. The message line gives the reason: git does not
+  count a lone CR as a line end, so its line numbers are different.
 * The same rule applies to a CR before a CRLF (`\r\r\n`), a CR at the end of the file and a CR
   after an LF.
 * Go to Definition, the references, the workspace symbols, the messages of a build and the
   changed lines of git give positions in the file on disk. Lean and git count the lines of that
-  file. In a tab with unsaved changes, and thus in this tab before its save, a position after a
-  changed line can be on a different line.
+  file. In a tab with unsaved changes, and in a tab whose file has a lone CR, a position can be on
+  a different line.
 
 A line of the buffer itself can end in a CR character (a command can put one there). If the
 sequence of the tab is CRLF, Lean reads the saved file differently from the text that the editor

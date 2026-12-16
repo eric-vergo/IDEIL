@@ -1163,6 +1163,18 @@ class VerdictGroundTest(unittest.TestCase):
             accepted.append(self.build(name) == 0)
         return paths, accepted
 
+    def line_ends_to_lf(self, app):
+        """Change End of Line Sequence to LF from the command palette, then a save."""
+        app.send_keys("<F1>")
+        time.sleep(0.5)
+        app.send_keys("Change End of Line Sequence")
+        time.sleep(0.5)
+        app.send_keys("<Enter>")
+        app.wait_for(r"Select End of Line Sequence")
+        app.send_keys("<Enter>")
+        app.wait_for(r"End of line: LF")
+        app.send_keys("<C-s>")
+
     def settled(self, app, name, secs=90):
         """The mark of the shown tab `name` once it is a final one (not the neutral mark, a check
         or a re-check in progress) and stayed the same for 3 s; every mark read on the way."""
@@ -1189,8 +1201,9 @@ class VerdictGroundTest(unittest.TestCase):
 
     def test_lone_carriage_return_that_lake_rejects(self):
         """`by\\r  rfl`: Lake rejects the file on disk (an isolated carriage return), and the
-        editor's text, with a line end there, is a correct proof. The tab opens modified with the
-        notice and never shows the double tick; the file keeps its bytes and time. A save writes
+        editor's text, with a line end there, is a correct proof. The tab opens with the notice and
+        never shows the double tick; the file keeps its bytes and time. A save keeps the carriage
+        return, and the tab still takes no double tick. Change End of Line Sequence and a save write
         the line end, and then Lake accepts the file and the tab takes the double tick."""
         data = b"theorem t : 1 = 1 := by\r  rfl\n"
         (a,), (ok,) = self.eol_project([("A", data)])
@@ -1199,7 +1212,6 @@ class VerdictGroundTest(unittest.TestCase):
         app = self.start([self.other, a])
         app.wait_for(r"C\.lean ✓✓", timeout=180)
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"A\.lean\*", timeout=30)
         app.wait_for(r"A\.lean: a carriage return without a line feed is shown as a line end")
         last, seen = self.settled(app, "A.lean")
         self.assertNotIn("✓✓", seen, "a double tick for a file that Lake rejects")
@@ -1209,6 +1221,11 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertEqual(os.stat(a).st_mtime_ns, t0, "opening the file wrote it")
         app.send_keys("<C-s>")
         app.wait_for(r"Saved")
+        self.assertEqual(self.file_bytes(a), data)
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick for a saved file that Lake rejects")
+        self.line_ends_to_lf(app)
+        app.wait_until(lambda x: self.file_bytes(a) != data, "the line ends saved", 15)
         self.assertEqual(self.file_bytes(a), b"theorem t : 1 = 1 := by\n  rfl\n")
         app.wait_for(r"A\.lean ✓✓", timeout=120)
         self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
@@ -1216,38 +1233,38 @@ class VerdictGroundTest(unittest.TestCase):
     def test_lone_carriage_return_that_lake_accepts(self):
         """`-- note\\rtheorem …` with a false theorem: for Lean the whole file is one comment, and
         Lake accepts it; the editor's text has the false theorem on its own line. The tab opens
-        modified with the notice and shows the error of its text, never the double tick. After a
-        save the file holds the false theorem, and the tab and Lake both reject it."""
+        with the notice and shows the error of its text, never the double tick. After Change End of
+        Line Sequence and a save the file holds the false theorem, and the tab and Lake both reject
+        it."""
         data = b"-- note\rtheorem t : 1 = 2 := by decide\n"
         (a,), (ok,) = self.eol_project([("A", data)])
         self.assertTrue(ok, "Lake rejects a file whose carriage return is in a comment")
         app = self.start([self.other, a])
         app.wait_for(r"C\.lean ✓✓", timeout=180)
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"A\.lean\*", timeout=30)
         app.wait_for(r"A\.lean: a carriage return without a line feed is shown as a line end")
         last, seen = self.settled(app, "A.lean")
         self.assertNotIn("✓✓", seen)
         self.assertTrue((last or "").startswith("⊗"), "the error of the shown text: %r" % (seen,))
         self.assertEqual(self.file_bytes(a), data)
-        app.send_keys("<C-s>")
-        app.wait_for(r"Saved")
+        self.line_ends_to_lf(app)
+        app.wait_until(lambda x: self.file_bytes(a) != data, "the line ends saved", 15)
         self.assertEqual(self.file_bytes(a), b"-- note\ntheorem t : 1 = 2 := by decide\n")
         app.wait_for(r"A\.lean ⊗\d", timeout=120)
         self.assertNotEqual(self.build("A"), 0)
 
     def test_tab_and_lake_agree_for_each_kind_of_line_end(self):
-        """One file for each kind of line end and of other unusual bytes. A tab the load made
-        modified (a carriage return that no line feed follows) shows the notice and no double
-        tick. A tab that is not modified shows the double tick exactly when Lake accepts the
-        bytes on disk. No file is written by being opened."""
+        """One file for each kind of line end and of other unusual bytes. No tab has
+        unsaved changes after the load. A tab whose file has a carriage return that no line feed
+        follows shows the notice and no double tick. Any other tab shows the double tick exactly
+        when Lake accepts the bytes on disk. No file is written by being opened."""
         thm = b"theorem t : 1 = 1 := rfl"
         files = [("CrEnd", thm + b"\r"), ("CrCrLf", thm + b"\r\r\n"), ("LfCr", thm + b"\n\r"),
                  ("CrLf", thm + b"\r\ntheorem u : 2 = 2 := rfl\r\n"),
                  ("Mixed", thm + b"\r\ntheorem u : 2 = 2 := rfl\ntheorem v : 3 = 3 := rfl\n"),
                  ("NoFinal", thm), ("Bom", b"\xef\xbb\xbf" + thm + b"\n"),
                  ("Nul", thm + b"\n\x00\n")]
-        modified = {"CrEnd", "CrCrLf", "LfCr"}
+        differs = {"CrEnd", "CrCrLf", "LfCr"}
         paths, accepted = self.eol_project(files)
         times = [os.stat(p).st_mtime_ns for p in paths]
         app = self.start([self.other] + paths, cols=200)
@@ -1260,8 +1277,8 @@ class VerdictGroundTest(unittest.TestCase):
             print("%s: Lake %s the bytes on disk; the tab is %s and shows %r"
                   % (name, "accepts" if ok else "rejects", "modified" if star else "not modified", last))
             with self.subTest(file=name, lake=ok, mark=last):
-                self.assertEqual(star, name in modified, "modified: %r" % app.row(0).rstrip())
-                if star:
+                self.assertFalse(star, "modified: %r" % app.row(0).rstrip())
+                if name in differs:
                     self.assertNotIn("✓✓", seen)
                     self.assertRegex(app.text(), "carriage return without a line feed")
                 else:

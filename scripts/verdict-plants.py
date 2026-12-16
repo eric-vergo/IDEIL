@@ -63,6 +63,8 @@ STATUS = "Ideil/Engine/Embedded/Status.lean"
 EMBEDDED = "Ideil/Engine/Embedded.lean"
 DOCUMENT = "Ideil/Core/Document.lean"
 REDUCE = "Ideil/UI/Reduce.lean"
+PUBLISH = "Ideil/UI/App/Publish.lean"
+SAVEDTAB = "Ideil/Core/SavedTab.lean"
 KERNEL = "Ideil/UI/EngineBridge/Kernel.lean"
 MARKER = ".verdict-plants"
 UNITS = ("LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run,"
@@ -275,21 +277,23 @@ PLANTS = {
                              "a.epoch, inputsGap? := some why }",
                              "      | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch, "
                              "inputsGap? := none }")]),
-    "lone-cr-clean": ("a file with a carriage return that no line feed follows loads as a tab "
-                      "without a change to save: the double tick stands on a file that Lean reads "
-                      "as another text than the one that was checked", [
-                          (DOCUMENT, "leanDiffers := c.cr != 0 }",
-                           "leanDiffers := c.cr != 0 && false }")]),
-    "lone-cr-clean-again": ("the rule of the unsaved mark forgets that Lean reads the file as "
-                            "another text: after a save that kept the mark, an Undo back to "
-                            "earlier lines makes the tab clean over a file that holds other text", [
-                                (DOCUMENT, "d.crlf != d.savedCrlf || d.leanDiffers\n",
-                                 "d.crlf != d.savedCrlf\n")]),
-    "cr-line-saved-clean": ("a CRLF document one of whose lines ends in a carriage return is "
-                            "clean after its save, though Lean reads the written file as another "
-                            "text than the engine was handed", [
-                                (DOCUMENT, "leanDiffers := differs, dirty := differs }",
-                                 "leanDiffers := differs && false, dirty := differs && false }")]),
+    "lone-cr-clean": ("a read of a file with a carriage return that no line feed follows forgets that "
+                      "Lean reads it as another text: the double tick stands on a file whose text "
+                      "is not the one that was checked", [
+                          (DOC, "  let differs := !t.file.saved.baseline.inputAgrees t.file.current\n",
+                           "  let differs := !t.file.saved.baseline.inputAgrees t.file.current && false\n")]),
+    "lone-cr-checked": ("the rule of the checked file forgets that Lean reads the file as another text "
+                        "than the one shown", [
+                            (DOC, "!d.doc.dirty && !d.doc.leanDiffers && d.doc.loadError.isNone",
+                             "!d.doc.dirty && d.doc.loadError.isNone")]),
+    "cr-kept-saved-clean": ("a save that keeps a lone carriage return makes the file count as the text "
+                            "that was checked", [
+                                (PUBLISH, "leanDiffers := !saved.baseline.inputAgrees t.file.current }",
+                                 "leanDiffers := false }")]),
+    "renamed-acknowledged": ("a rename carries the acknowledged image to the new path: a mark can stand "
+                             "on a file that nobody read there", [
+                                 (SAVEDTAB, "{ t with key, pending := none, failed := true }",
+                                  "{ t with key, pending := none }")]),
     "eol-change-clean": ("a conversion to the saved preference declares the tab clean even "
                          "when it changed some physical boundaries", [
                              (EOL, "  State.changeEnds d ⟨0, x.separators.size, tags, x.finalNewline, crlf⟩",

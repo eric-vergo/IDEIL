@@ -298,8 +298,7 @@ The cases at a start, each with its test:
 
 | The tab when the copy arrives | What happens |
 |---|---|
-| no unsaved changes | the copy becomes its text (one undoable edit) |
-| unsaved only because of a lone carriage return in the file, nothing changed here | the same: the copy becomes its text; Undo shows the file's lines, and the tab stays unsaved for the file's reason |
+| no unsaved changes (with or without a lone carriage return in the file) | the copy becomes its text (one undoable edit) |
 | its end-of-line sequence changed here (with or without a lone carriage return in the file) | keeps its sequence and lines; the copy stays in the earlier session's folder |
 | its lines changed here | keeps them; the copy stays |
 | any of the above, and the copy's sequence is not the file's | where the copy is restored, the tab takes the copy's sequence (`Document.copyCrlf`), which alone is a change to save, also when the lines are the file's |

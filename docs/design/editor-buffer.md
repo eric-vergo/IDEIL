@@ -55,18 +55,19 @@ does the IO.
   `savedFinalNewline`; a tab whose final newline differs from it is dirty, as a changed line or sequence
   makes it. Only a restored recovery copy changes the final newline after a load
   (`recovery-and-hot-exit.md`, "Restore"); every other change of the text is a change of the lines.
-- One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
-  `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
-  counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
-  `\r` into `\n` (`Document.toLf`), as a paste and a restored recovery copy do, so no text that comes
-  into the buffer from a file, the clipboard or a copy leaves a `\r` in a line, and a column or a search
-  of such text never counts one. A line of the buffer can still hold a `\r`: an edit made by a command can
-  put one there, and nothing removes it; `encodeDiffers` (below) covers the one case where that changes
-  what Lean reads. Saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
-  one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
-  whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
-  change is not an undo step. The uniform encoder (`Document.encode`) joins lines with one sequence.
-  The engine gets this projection with LF.
+- A document keeps the kind of each of its line ends ("Physical boundaries" below), and has one sequence for
+  new ones (`crlf`, `Document.detectCrlf`): CRLF when `\r\n` and lone `\r` together are more than half of the
+  file's line ends (VS Code's rule, the lone CR counted with CRLF), LF otherwise and for a file without one. No
+  text that comes into the buffer from a file, the clipboard or a copy leaves a `\r` in a line, and a column or a
+  search of such text never counts one. A line of the buffer can still hold a `\r`: an edit made by a command can
+  put one there, and nothing removes it; `encodeDiffers` covers the case where that changes what Lean reads, and
+  a save refuses lines that would read back as other lines. Enter writes the sequence, and so do the edits that
+  carry their own text, a paste, a completion and a code action (`State.insertedEnds`): a terminal sends the line
+  breaks of a paste as carriage returns, which must not get into the file. The status item `LF`/`CRLF` and Change
+  End of Line Sequence convert every line end and set the sequence, in one undo step (`RunEol.withEol`). The
+  uniform encoder (`Document.encode`) joins lines with one sequence. The engine gets this projection with LF.
+  Rejected: one sequence for the whole file, written on every save, as VS Code does: the first save of a mixed
+  file then changes lines that the user did not touch.
 - **Physical boundaries.** `Document.decodeLayout` and `Document.Layout.payload` form a separate,
   lossless pair. The scanner delays a CR until it knows whether LF follows. It records one tag
   per complete line and keeps the unterminated tail separate. A trailing boundary can be the
@@ -94,50 +95,31 @@ does the IO.
   `IdeilProofs.Core.Separators.splice_inverse` proves the inverse with the removed span.
   `IdeilProofs.Core.Document.roundTrip` proves the file text and boundary count for either
   layout. These laws concern the pure operations. They do not cover the editor or the IO paths.
-- **A document without unsaved changes holds the text Lean reads from its file.** Lean reads a file, and a
+- **What Lean reads from the file.** Lean reads a file, and a
   text it is handed, with `String.crlfToLf`: a `\r\n` is a line end and a lone `\r` is not (an error in
-  white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For
-  a file without a lone `\r`, `toLfWith` returns `String.crlfToLf` of the file text itself (or the text,
-  when it holds no `\r`), so the engine's text is Lean's reading of the file by the code path, not by an
-  argument about two normalizations. For a file with a lone `\r` the two differ, and `decode` says so
-  (`Decoded.leanDiffers`, the count of lone `\r` not zero): the document is made with unsaved changes
-  (`Decoded.doc`, the one constructor of a loaded document), keeps them through Undo and a change of
-  sequence (`Document.unsaved`, the one rule of the unsaved mark), says why (`State.loneCrMessage`: on
-  the open, on a reload, each time the tab is shown), and loses them only by a save. A save writes
-  `encode`; Lean reads that as the engine's text unless the document is CRLF and a line of the buffer
-  itself ends in `\r` (`\r\r\n`, which `crlfToLf` turns into `\r\n`); `encodeDiffers` finds exactly that
-  case and `Document.saved` keeps the unsaved changes then (`State.crLineMessage`). Every reader of "has
-  unsaved changes" (the marks, the close question, the quit question when no recovery copies are kept,
-  the disk check, Revert Hunk, the build's and the audit's notes) thereby treats such a tab as what it
-  is: a buffer that is not the file. The one function that tells whether a tab is unsaved after a change
-  of its text, of its final newline or of its sequence is `State.dirtyAfter` (an edit, an undo, a redo,
-  Change End of Line Sequence and a restored recovery copy all call it), over `Document.unsaved`, which
-  compares the lines, the final newline and the sequence with the file's: `encode` is a function of those
-  three, so a tab without unsaved changes writes the text that was loaded or saved and the engine gets
-  that text with `\n` line ends (`proofs/IdeilProofs/Core/Document.lean`). Recovery asks a narrower
-  question, "does the buffer hold a change that the file does not" (`EditorDoc.holdsChange`: the lines,
-  the final newline or the sequence, not Lean's reading): such a tab gets a recovery copy only then, and takes the copy of an earlier session until
-  then (`recovery-and-hot-exit.md`, "Restore"). The reason for the unsaved state is on the message line
-  when the tab is opened, reloaded or shown (for a read-only tab it says that the line ends stay as they
-  are, since no save of that tab can rewrite them), and it stays on the row of the tab's sequence in the
-  pick of Change End of Line Sequence (`RunEol.currentDetail`). `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
+  white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For a file
+  with a lone `\r` the two differ. The tab then has no unsaved changes (its bytes are the file's), and it carries
+  `Document.leanDiffers` (`Baseline.inputAgrees` of the last read or save): it says why (`State.loneCrMessage`:
+  on the open, on a reload, each time the tab is shown; for a read-only tab without the advice to save; on the
+  row of the tab's sequence in the pick of Change End of Line Sequence, `RunEol.currentDetail`), and no check of
+  the shown text counts for the file (`EditorDoc.checkSource?`), so the tab never takes the double tick. A save
+  keeps the carriage return; Change End of Line Sequence and a save make the two texts agree.
+  `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
 
-  The alternatives. (1) *Keep the tab clean and add a second state "differs from the disk as Lean reads
-  it" to the verdict*: every reader of the unsaved mark listed above would need the second state too, and
-  one that forgot it would again present the file as what was checked; the marks' machinery would gain a
-  route that is not derived from an engine's record. (2) *Keep a lone `\r` in the line, as a character*:
-  the buffer would be Lean's reading for a lone `\r` inside a line, but not for `\r\r\n` (the engines
-  normalize the text they are handed once more, so a line that ends in `\r` loses it), so the same mark
-  on the document would still be needed; and it departs from VS Code, whose behaviour the editor follows
-  for line ends. (3) *Hand the engine the file's text with its sequence*: a change of sequence would then
-  be a change of the engine's text, with a new check for no change of meaning. Chosen: the load-time mark
-  and one rule for the unsaved state. The cost: such a file asks about unsaved changes when its tab is
-  closed, although the user typed nothing; a read-only tab of such a file stays marked modified.
+  The alternatives. (1) *Open such a file with unsaved changes*, so that every reader of the unsaved mark treats
+  the tab as a buffer that is not the file: the tab then asks about changes that the user did not make, a
+  read-only tab stays modified for ever, and a save that keeps the bytes cannot end the state. (2) *Keep a lone
+  `\r` in the line, as a character*: the buffer would be Lean's reading for a lone `\r` inside a line, but not for
+  `\r\r\n` (the engines normalize the text they are handed once more, so a line that ends in `\r` loses it); and
+  it departs from VS Code's display. (3) *Hand the engine the file's text with its line ends*: a change of a
+  line end would then be a change of the engine's text, with a new check for no change of meaning. Chosen: the
+  comparison of bytes for unsaved changes, and the comparison of Lean's readings for the double tick, each in one
+  function.
 
   Positions computed from the file on disk (the `.ilean` references and symbols, a definition in another
   file, a build's messages, git's hunks) count lines as Lean does. They are exact in a tab without
   unsaved changes, whose lines are Lean's (`Document.leanLines` gives the same split for a text of git);
-  in a tab the load made modified they are the saved file's, as in every modified tab, and no map between
+  in a tab whose file has a lone carriage return they are the saved file's, as in every modified tab, and no map between
   the two line counts is kept (it would be stale after the first edit, and each jump would have to know
   whether its position came from the disk or from the buffer). Find in Files reads files with `decode`,
   so its positions are the buffer's in every case; Replace in Files does not write a file with
