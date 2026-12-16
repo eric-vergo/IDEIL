@@ -2823,7 +2823,8 @@ file := "Test-suites-and-harness"
   Why not Lean: C supplies controlled readdir and closedir calls to the system wrapper without test
   hooks in the product.
 
-  License: Apache-2.0. The file defines `read_name`, `close_dir`, `check_read`, `main`.
+  License: Apache-2.0. The file defines `record_error`, `read_name`, `close_dir`, `check_read`,
+  `main`.
 
 : `tests/build/dmg_layout_test.py` (code)
 

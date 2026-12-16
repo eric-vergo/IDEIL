@@ -8,6 +8,20 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stddef.h>
+#include <lean/lean.h>
+
+/* The declarations generated for the two externs in Ideil/Rt/IO.lean. */
+lean_object *ideil_sys_list_dir(lean_object *);
+lean_object *ideil_sys_list_dir_max(lean_object *, uint32_t);
+static int decoded;
+
+/* Record the number passed to the runtime even if closedir changed errno. */
+static lean_object *record_error(int code, lean_object *path) {
+  decoded = code;
+  return lean_decode_io_error(code, path);
+}
+
+#define lean_decode_io_error record_error
 static int reads, closes, fail;
 
 /* The first call gives a name. The second gives either an error or end of input. */
@@ -36,11 +50,11 @@ lean_object *initialize_Init(uint8_t builtin);
 /* Each call closes the directory once. Only a complete read or an explicit limit can succeed. */
 static int check_read(uint32_t limit, int inject) {
   fail = inject;
-  reads = closes = 0;
+  reads = closes = decoded = 0;
   lean_object *path = lean_mk_string(".");
-  lean_object *result = ideil_sys_list_dir_max(path, limit, lean_box(0));
-  int ok = closes == 1 && reads == limit &&
-           (inject ? lean_io_result_is_error(result) :
+  lean_object *result = limit ? ideil_sys_list_dir_max(path, limit) : ideil_sys_list_dir(path);
+  int ok = closes == 1 && reads == (limit ? limit : 2) &&
+           (inject ? lean_io_result_is_error(result) && decoded == EIO :
                      lean_io_result_is_ok(result) && lean_array_size(lean_io_result_get_value(result)) == 1);
   lean_dec(result);
   lean_dec(path);
@@ -54,5 +68,5 @@ int main(void) {
   if (lean_io_result_is_error(init)) return 1;
   lean_dec(init);
   lean_io_mark_end_initialization();
-  return check_read(1, 0) && check_read(2, 0) && check_read(2, 1) ? 0 : 1;
+  return check_read(0, 0) && check_read(0, 1) && check_read(1, 0) && check_read(2, 0) && check_read(2, 1) ? 0 : 1;
 }
