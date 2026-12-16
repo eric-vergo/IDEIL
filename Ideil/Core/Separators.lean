@@ -111,7 +111,8 @@ def Endings.run (x : Endings) (changes : List EndChange) (back : List EndChange 
     if c.start + c.count ≤ x.tags.size ∧
         c.finalNewline.toNat ≤ x.tags.size - c.count + c.ins.size then
       let y : Endings := ⟨x.tags.splice c.start c.count c.ins, c.finalNewline, c.crlf⟩
-      let undo : EndChange := ⟨c.start, c.ins.size, x.tags.removed c.start c.count, x.finalNewline, x.crlf⟩
+      let undo : EndChange :=
+        ⟨c.start, c.ins.size, x.tags.removed c.start c.count, x.finalNewline, x.crlf⟩
       y.run cs (undo :: back)
     else none
 

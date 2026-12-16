@@ -18,6 +18,7 @@ editor transitions, IO success or the freshness of a checker result.
 * `IdeilProofs.Core.Document.roundTrip` gives the original text and the exact boundary count for
   either choice of the final newline layout.
 * `IdeilProofs.Core.Document.reload` gives every line and boundary after an accepted save.
+* `IdeilProofs.Core.Document.edit` restores each layout given the corresponding text arrays.
 * `IdeilProofs.Core.Document.repair` specifies each boundary of an accepted explicit repair.
 * `IdeilProofs.Core.Document.write` gives the baseline after success or failure.
 * `IdeilProofs.Core.Document.clean` gives exact payload equality. The normalized checker
@@ -359,5 +360,58 @@ example : collision.repair.separators.values = #[.cr, .crlf] := by decide
 example (text : String) (hide : Bool) :
     (Document.Baseline.mk text).dirty (Document.decodeLayout text hide) = false := by
   simp [Document.Baseline.dirty, (roundTrip text hide).2.2]
+
+private def withEnds (lines : Array String) (e : Endings) : Document.Layout :=
+  ⟨lines, e.finalNewline, e.crlf, e.tags⟩
+
+private theorem applied (x : Document.Layout) (lines : Array String) (cs back : List EndChange)
+    (e : Endings) (hx : x.aligned = true) (he : x.endings.run cs = some (e, back)) :
+    x.editEnds lines cs = some (withEnds lines e, back) ↔
+      (withEnds lines e).aligned = true := by
+  simp [Document.Layout.editEnds, hx, he, guard, withEnds]
+  split <;> simp_all
+  exact nofun
+
+private theorem aligned_of_same (x : Document.Layout) (e : Endings)
+    (ha : x.aligned = true) (hs : Separators.Same e x.endings) :
+    (withEnds x.lines e).aligned = true := by
+  have ht : e.tags.size = x.separators.size := by
+    rw [← Separators.length_values, hs.1, Separators.length_values]
+    rfl
+  simpa only [Document.Layout.aligned, withEnds, ht, hs.2.1, Document.Layout.endings] using ha
+
+/-- With the corresponding text changes, undo and redo restore both layouts. -/
+theorem edit : EditLaw := by
+  intro x y lines cs back h
+  cases hx : x.aligned with
+  | false => simp [Document.Layout.editEnds, hx, guard] at h; contradiction
+  | true =>
+    cases hr : x.endings.run cs with
+    | none => simp [Document.Layout.editEnds, hx, guard, hr] at h
+    | some p =>
+      obtain ⟨e, rev⟩ := p
+      have hy : (withEnds lines e).aligned = true := by
+        apply Classical.byContradiction
+        intro hb
+        unfold withEnds at hb
+        simp [Document.Layout.editEnds, hx, hr, guard, hb] at h
+        contradiction
+      rw [(applied x lines cs rev e hx hr).mpr hy] at h
+      obtain ⟨rfl, rfl⟩ := Option.some.inj h
+      have hb : x.endings.finalNewline.toNat ≤ x.endings.tags.size := by
+        simp [Document.Layout.aligned] at hx
+        simp [Document.Layout.endings, hx.2]
+      obtain ⟨z, redo, hu, hz, w, undo, hd, hw⟩ := Separators.transaction _ _ _ _ hb hr
+      have ha := aligned_of_same x z hx hz
+      refine ⟨rfl, hy, _, redo, (applied _ _ _ _ z hy hu).mpr ha, rfl, hz, _, undo,
+        (applied _ _ _ _ w ha hd).mpr ?_, rfl, hw⟩
+      exact aligned_of_same (withEnds lines e) w hy hw
+
+/-- Deleting a complete line from a repeated pair with different boundaries succeeds. -/
+example :
+    let x : Document.Layout := ⟨#["a", "a"], true, false, .explicit #[.lf, .cr]⟩
+    ∃ y back, x.editEnds #["a"] [⟨0, 1, .uniform .lf 0, true, false⟩] = some (y, back) ∧
+      y.separators.values = #[.cr] := by
+  exact ⟨_, _, rfl, rfl⟩
 
 end IdeilProofs.Core.Document
