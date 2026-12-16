@@ -21,7 +21,8 @@ docs/design/build-manifests.md):
     empty in a bundle, whose programs come from a build with a clean environment; `SDKROOT` is
     not among them: the system's python3 gets one from the tool that starts it, which is not the
     builder's setting), the host (for information), and for a release the digest of the trusted base
-    (`--trusted-digest`, scripts/release-build.sh). The build identity names its hash
+    (`--trusted-digest`, scripts/release-build.sh) and, with the manual, of the output of PILean's
+    audit of the manual's figures (`--figure-audit`). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
   * BUILD-OUTPUTS.json: the sha256 and size of every file of the bundle (and of the terminal editor
     built with it), the manual as one tree hash; a Mach-O file is hashed normalised (`normal_macho`:
@@ -32,7 +33,7 @@ No value names the builder's home or account: a path under the repository is wri
 it, one under the home directory as `~/...`, and `check` refuses a manifest holding `/Users/`.
 
     build-manifest.py inputs OUT --generator 0|1 --books 0|1 --flavour F --source-hash H --commit C --dirty 0|1 --links REF
-                             [--rsp FILE] [--docs-fingerprint FP] [--version V] [--trusted-digest D]
+                             [--rsp FILE] [--docs-fingerprint FP] [--version V] [--trusted-digest D] [--figure-audit SHA256]
     build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
     build-manifest.py check APP [--current] [--extra NAME=PATH ...] [--same REL=PATH ...]
     build-manifest.py paths [--toolchain DIR] FILE...
@@ -482,6 +483,11 @@ def inputs(args):
             print("build-manifest: inputs: the trusted digest is not 64 hexadecimal digits", file=sys.stderr)
             return 1
         doc["trusted_base_sha256"] = args.trusted_digest
+    if args.figure_audit:
+        if not re.fullmatch(r"[0-9a-f]{64}", args.figure_audit):
+            print("build-manifest: inputs: the digest of the figures' audit is not 64 hexadecimal digits", file=sys.stderr)
+            return 1
+        doc["figure_audit_sha256"] = args.figure_audit
     problems = value_problems(doc)
     if problems:
         print("\n".join(f"build-manifest: inputs: {p}" for p in problems), file=sys.stderr)
@@ -909,6 +915,7 @@ def main(argv):
     p.add_argument("--docs-fingerprint")
     p.add_argument("--version")
     p.add_argument("--trusted-digest")
+    p.add_argument("--figure-audit")
     p = sub.add_parser("outputs")
     p.add_argument("app")
     p.add_argument("out")

@@ -70,6 +70,8 @@ main() {
       --dependency-pins)
         (cd "$root" && for f in .lake/packages/*/lakefile.lean .lake/packages/*/lakefile.toml \
             .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && /usr/bin/shasum -a 256 "$f"; done) | /usr/bin/sort -k2
+        # the line of PILean's audit program is kept as it is: this script runs no program of a package
+        /usr/bin/grep '^audit-identity ' "$root/scripts/dependency-pins.txt"
         exit 0 ;;
       -h|--help) /usr/bin/sed -n '4,44p' "$0"; exit 0 ;;
       *) echo "usage: $0 [--update] [--keep] [--render SITE --identity ID --tree TREE] | --dependency-pins" >&2; exit 2 ;;

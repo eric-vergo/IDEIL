@@ -64,7 +64,9 @@
 # tool (`ideil-art`: the icon set, logo.png, file-icons.bin, the disk image's pictures), the manual
 # (scripts/docs-build.sh and its fingerprint), the Reference (scripts/books-build.sh), the generator
 # (scripts/generator-build.sh: libideil_vbp.dylib and its fonts), and for the test flavour the test
-# programs. Their outputs are data files in phase A's output folder. When the steps have ended, no
+# programs. Their outputs are data files in phase A's output folder; the manual's step also copies
+# the compiled files that PILean's audit of the figures reads (scripts/figure-audit.sh folders) into
+# a folder beside it. When the steps have ended, no
 # process may be left that carries the phase's token in its environment or has its current folder
 # or program under phase A's trees (ps -E, lsof); then this script writes the phase-A manifest
 # (the SHA-256 of each output file, and the normalised SHA-256 of a Mach-O file) into phase C's
@@ -77,9 +79,16 @@
 # product's own self-check): the proofs stage on the sealed directory (rl_proofs_stage: the
 # generated files against the committed ones, the self-test, con-leche's check), the bundle
 # assembled from the sealed binaries (each copy checked against SEAL) and from a private copy of
-# phase A's data (checked against the phase-A manifest), the manual's Proved Properties chapter
+# phase A's data (checked against the phase-A manifest). With the manual, before the assembly:
+# PILean's audit of the figures (`figures_stage`, docs/design/release-figure-audit.md): the sealed
+# build's `pilean-audit` on the sealed build's compiled files and, for the modules that only the
+# manual has, phase A's; its output compared with the commit's records, the site's manifest of figures
+# and the pages. A release whose audit fails or does not run is not assembled, and no option ships
+# it. Then, in the assembly, the manual's Proved Properties chapter
 # (phase A's chapter folder removed, every page written from the verdict by proved-pages.py
-# install), the identity stamped (never into the chapter), the terminal editor with the worker's
+# install), the identity stamped (never into the chapter), PILean's lead and text for a label that
+# the audit gave written into the own page of each figure with a theorem (release-data.py
+# mark-audited), the terminal editor with the worker's
 # relative links into the bundle beside it (scripts/build-manifest.py beside), product-check.sh
 # static (from scripts/c-symbols.txt), the output manifest, the signature; `ideil --verify-build`
 # on a copy of the bundle in a scratch folder under the sandbox (it cannot write the artifacts);
@@ -87,7 +96,8 @@
 # against the seal digest kept in memory, every Mach-O file of the bundle and the editor beside it
 # against SEAL's normalised digest (the generator against the phase-A manifest's; any other Mach-O
 # file is a fault), the copied data against the phase-A manifest, BUILD-OUTPUTS.json against the
-# bundle, every file of the chapter against the pages the verdict gives (proved-pages.py same); the
+# bundle, every file of the chapter against the pages the verdict gives (proved-pages.py same), the
+# manual's figures against the kept output of the audit (release-data.py figures --pilean); the
 # disk image built (scripts/dmg-build.sh with the checked picture), attached read-only
 # and checked the same way; only then the image's SHA-256 is printed. In release mode the chapter
 # is also checked with the reader's own command, as the chapter's first page gives it (from the
@@ -104,7 +114,8 @@
 # file of the trusted base and manual/proved-chapter.json as the commit has them): SEALED's manifest has
 # DIGEST and says PASS for COMMIT, every program is the checked one, the copied data are as the
 # phase-A MANIFEST lists, and the chapter is the verdict's for COMMIT's source tree. The release
-# keeps that manifest in its logs folder (<logs>/phase-a.manifest), prints the whole command at its
+# keeps that manifest in its logs folder (<logs>/phase-a.manifest) and beside it the audit's output
+# (<logs>/figure-audit.txt, whose digest the bundle's BUILD-INPUTS.json holds), prints the whole command at its
 # end, and runs it itself on the image and on the bundle after its clean-up.
 # --selftest: the checks of this script on scratch files (the normalised comparison across a
 # re-signature, the Mach-O inventory, the sandbox's denials (writes, reads, services, signals,
@@ -385,7 +396,64 @@ final_check() {
       [ "${PIPESTATUS[0]}" = 0 ] || return 1
     fi
   fi
+  if [ -d "$1/Contents/Resources/docs/html-multi" ]; then
+    figures_same "$1/Contents/Resources" | /usr/bin/sed 's/^/   /'
+    [ "${PIPESTATUS[0]}" = 0 ] || return 1
+  fi
   echo "   every program as SEAL lists it (normalised) and signed as SIGNING states, the data as the phase-A manifest lists it"
+}
+
+# audit_args SITE: the arguments of release-data.py figures and mark-audited for the manual at SITE, in
+# fargs: the audit's output kept in phase C's private folder, the identity that SEAL records, the
+# records of the release checkout and the PILean that its manifests pin. An audit that the release
+# takes ended with 0 and wrote nothing to its standard error (figures_stage requires it).
+audit_args() {
+  local id rev
+  id="$(/usr/bin/awk '$1 == "audit-identity" { print $2 }' "$sealed/SEAL")"
+  rev="$("${RD[@]}" figure-pins "$ck/lake-manifest.json" "$ck/manual/lake-manifest.json")" || { echo "$rev"; return 1; }
+  : >"$C/no-errors" || return 1
+  fargs=("$C/figure-audit.txt" --exit 0 --stderr "$C/no-errors" --identity "$id" --record "$ck/manual/figure-audit.txt"
+    --statements "$ck/manual/figure-statements.txt" --site "$1" --pilean "$rev")
+}
+
+# figures_same RESOURCES: the manual's figures in the bundle's folder RESOURCES against the audit's
+# output that the release kept: its digest is the one BUILD-INPUTS.json holds, and every label is
+# the audit's, under PILean's lead for a label that the release's audit gave.
+figures_same() {
+  local want
+  want="$(/usr/bin/awk -F'"' '$2 == "figure_audit_sha256" { print $4 }' "$1/BUILD-INPUTS.json")"
+  [ -f "$C/figure-audit.txt" ] && [ -n "$want" ] && [ "$(sha "$C/figure-audit.txt")" = "$want" ] \
+    || { echo "FAIL: the kept output of the figures' audit is not the one that BUILD-INPUTS.json names"; return 1; }
+  audit_args "$1/docs/html-multi" && "${RD[@]}" figures "${fargs[@]}"
+}
+
+# figures_stage: PILean's audit of the manual's figures, in phase C (docs/design/release-figure-audit.md):
+# the folders of compiled files (release-data.py audit-libs: the sealed build's, and phase A's for the
+# modules that the sealed build did not compile), the sealed audit program on them and on the site's
+# manifest of figures, and the comparison of its output with the commit's records and phase A's pages.
+# The output goes into phase C's private folder and the logs; audit_sum gets its digest. Any other
+# end than a pass fails the release, with the last line of the comparison.
+figures_stage() {
+  local w="$C/audit" d line out rc site="$data/html-multi" libs=()
+  audit_args "$site" || fail "figures: the pins of PILean: ${rev:-}"
+  out="$("${RD[@]}" audit-libs "$sealed" "$w/a" "$w/a.manifest" "$w/libs" "$w/libs.manifest")"; rc=$?
+  while IFS= read -r line; do
+    case "$line" in "lib "*) libs+=("$w/libs/${line#lib }") ;; *) echo "   $line" ;; esac
+  done <<<"$out"
+  [ $rc = 0 ] && [ "${#libs[@]}" -gt 0 ] || fail "figures: the folders for the audit"
+  d="$site/-verso-data/pilean-figures/manifest.json"
+  "${RD[@]}" figure-modules "$d" >"$w/modules" || fail "figures: the site's manifest of figures"
+  /bin/bash "$ck/scripts/sealed-build.sh" figure-audit "$sealed" "$w" "$d" "$w/modules" "${libs[@]}" || fail "figures: the audit did not start"
+  rc="$(/bin/cat "$w/audit.exit")"
+  /bin/cp "$w/audit.txt" "$C/figure-audit.txt" && /bin/cp "$w/audit.txt" "$R/logs/figure-audit.txt" || fail "the copy of the audit's output"
+  audit_sum="$(sha "$C/figure-audit.txt")"
+  echo "   figures: the audit ran in this build: pilean-audit ${fargs[6]} of PILean ${fargs[14]} (sealed file $(seal_line file .lake/packages/pilean/.lake/build/bin/pilean-audit)); a self-check with the PILean that this commit pins: the publisher's check, not a reader's"
+  # the pages as phase A's build wrote them: the same comparison without the lead of the audit
+  out="$("${RD[@]}" figures "$w/audit.txt" --exit "$rc" --stderr "$w/audit.err" "${fargs[@]:5:8}")"; rc=$?
+  printf '%s\n' "$out" | /usr/bin/sed 's/^/   /'
+  echo "   figures: the audit's output: $R/logs/figure-audit.txt $audit_sum"
+  [ $rc = 0 ] || fail "$(printf '%s\n' "$out" | /usr/bin/tail -n 1)"
+  "${RD[@]}" remove "$C" audit | /usr/bin/sed 's/^/   /'
 }
 
 # finish: the EXIT trap: removes the big trees of the work folder by its own rule (the folder
@@ -403,6 +471,7 @@ finish() {
     && [ -f "$R/.sealed-build" ] || return 0
   "${RD[@]}" remove "$R" a | /usr/bin/sed 's/^/release-build: clean-up: /'
   "${RD[@]}" remove "$R/c" data | /usr/bin/sed 's/^/release-build: clean-up: /'
+  [ ! -e "$R/c/audit" ] || "${RD[@]}" remove "$R/c" audit | /usr/bin/sed 's/^/release-build: clean-up: /'
   "${RD[@]}" remove "$R" v | /usr/bin/sed 's/^/release-build: clean-up: /'
 }
 
@@ -848,10 +917,18 @@ PY
     && "${PP[@]}" install "$fapp/Contents/Resources/docs/html-multi" "$fsealed/out/proved-chapter.json" --origin release --tree "$ftree" --identity "$fid" >/dev/null \
     && printf 'import sys\nsys.exit(0)\n' >"$T/stub/release-data.py" && /bin/cp "$T/stub/release-data.py" "$T/stub/build-manifest.py" \
     || { echo "selftest: no stand-in bundle for the final check"; bad=1; }
+  # the kept output of the figures' audit and its digest in the bundle, which figures_same compares
+  printf 'audit-identity %064d\n' 0 >"$fsealed/SEAL"; echo "an audit's output" >"$fsealed/figure-audit.txt"
+  printf '{\n  "figure_audit_sha256": "%s"\n}\n' "$(sha "$fsealed/figure-audit.txt")" >"$fapp/Contents/Resources/BUILD-INPUTS.json"
   out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$fsealed"; C="$fsealed"; sign=-; origin=release; ck="$fck"
     tree="$ftree"; ptree=(--tree "$ftree"); final_check "$fapp") 2>&1)" \
     && case "$out" in *"the reader check: "*) ;; *) false ;; esac \
     || { echo "selftest: the final check of a stand-in bundle with the verdict's chapter failed: $out"; bad=1; }
+  echo "another output" >"$fsealed/figure-audit.txt"
+  out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$fsealed"; C="$fsealed"; sign=-; origin=release; ck="$fck"
+    tree="$ftree"; ptree=(--tree "$ftree"); final_check "$fapp") 2>&1)" \
+    && { echo "selftest: the final check passed with another output of the figures' audit: $out"; bad=1; }
+  case "$out" in *"the kept output of the figures' audit is not the one that BUILD-INPUTS.json names"*) ;; *) echo "selftest: the changed output of the figures' audit was not named: $out"; bad=1 ;; esac
   printf 'import sys\nprint("planted failure")\nsys.exit(1)\n' >"$fck/scripts/proved-pages.py"
   out="$( (RD=("${PY[@]}" "$T/stub/release-data.py"); here="$T/stub"; sealed="$fsealed"; C="$fsealed"; sign=-; origin=release; ck="$fck"
     tree="$ftree"; ptree=(--tree "$ftree"); final_check "$fapp") 2>&1)" \
@@ -913,7 +990,11 @@ recheck_release() {
   sealed="$2"; C="$(cd "$(/usr/bin/dirname "$5")" && pwd -P)"; sign="$IDEIL_SIGN"; ck="$root"; origin=release
   tree="$(checkout_is "$root" "$4")" || { echo "$tree"; return 1; }
   ptree=(--tree "$tree")
-  [ "$(/usr/bin/basename "$5")" = phase-a.manifest ] || { T="$(rl_private_dir "$(rl_user_tmp)" ideil-final)"; /bin/cp "$5" "$T/phase-a.manifest"; C="$T"; }
+  # a private copy of the kept manifest and of the audit's output beside it
+  T="$(rl_private_dir "$(rl_user_tmp)" ideil-final)" || { echo "release-build: FAIL (no private folder)"; return 1; }
+  /bin/cp "$5" "$T/phase-a.manifest" || return 1
+  [ ! -f "$C/figure-audit.txt" ] || /bin/cp "$C/figure-audit.txt" "$T/figure-audit.txt" || return 1
+  C="$T"
   /bin/bash "$here/sealed-build.sh" verify "$sealed" --commit "$4" --digest "$3" "${bundle_programs[@]#*=}" \
     .lake/build/bin/ideil-product | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "release-build: FAIL (the sealed build)"; return 1; }
@@ -935,7 +1016,7 @@ recheck_release() {
 # together with `exit`, so bash has read all of it, the exit included, before any step runs: an
 # edit of the file while it runs changes nothing.
 main() {
-dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc_opt=""; commit_only=0
+audit_sum=""; dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc_opt=""; commit_only=0
 mode=release; flavour=product; out=""; dmg=0; docs=1; nobooks=0; gen=1; seed=""; pa_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -1102,10 +1183,17 @@ pa_run art 'set -e; source scripts/env.sh >/dev/null
   .lake/build/bin/ideil-art dmg "$OUT/dmg" --version "$VERSION" --arch arm64' || fail "phase A: the art"
 if [ "$docs" = 1 ]; then
   pa_run docs 'set -e; bash scripts/docs-build.sh --fingerprint >"$OUT/docs-fingerprint"
-    bash scripts/docs-build.sh --audit-record-in-sandbox; cp -R manual/_out/html-multi "$OUT/html-multi"' || fail "phase A: the manual"
+    bash scripts/docs-build.sh --audit-record-in-sandbox; cp -R manual/_out/html-multi "$OUT/html-multi"
+    bash scripts/figure-audit.sh folders "$OUT/../audit-libs"' || fail "phase A: the manual"
   # said here, by this script: the step ran in the sandbox, where PILean's audit of the figures
   # cannot run, with the option that makes it compare the figures with the commit's record
-  echo "   figures: audit not run in this build; compared with manual/figure-audit.txt $(sha "$ck/manual/figure-audit.txt")"
+  if [ "$flavour" = product ] && [ "$pa_only" = 0 ]; then
+    echo "   figures: compared with manual/figure-audit.txt $(sha "$ck/manual/figure-audit.txt"); the audit runs in phase C"
+  else
+    echo "   figures: audit not run in this build; compared with manual/figure-audit.txt $(sha "$ck/manual/figure-audit.txt")"
+  fi
+else
+  echo "   figures: none in this build (no manual)"
 fi
 if [ "$nobooks" = 0 ]; then
   pa_run books 'set -e; bash scripts/books-build.sh reference; mkdir -p "$OUT/books"
@@ -1133,6 +1221,12 @@ left="$(IFS=:; rl_left_processes "$token" "$A" $([ "$mode" = bundle ] && echo "$
 "${RD[@]}" take "$A/out" "$C/data" "$C/phase-a.manifest" | /usr/bin/sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || fail "phase A's output is not a tree the release takes"
 pa_sum="$(sha "$C/phase-a.manifest")"
+if [ "$docs" = 1 ] && [ "$flavour" = product ]; then
+  # the compiled files for the figures' audit, a take of their own with a manifest of their own
+  /bin/mkdir "$C/audit" || fail "mkdir"
+  "${RD[@]}" take "$A/audit-libs" "$C/audit/a" "$C/audit/a.manifest" | /usr/bin/sed 's/^/   the files for the audit: /'
+  [ "${PIPESTATUS[0]}" = 0 ] || fail "phase A's copies for the figures' audit are not a tree the release takes"
+fi
 # a copy kept with the logs, which the clean-up leaves: `--final-check` reads it after the release
 /bin/cp "$C/phase-a.manifest" "$R/logs/phase-a.manifest" || fail "the copy of the phase-A manifest"
 echo "   phase A: manifest $pa_sum; no process left that the exit check sees; $(( $(/bin/date +%s) - t_a )) s"
@@ -1176,6 +1270,10 @@ if [ "$flavour" = product ]; then
   /bin/bash "$ck/scripts/sealed-build.sh" verify "$sealed" --commit "$commit" --digest "$seal_digest" ${allow[@]+"${allow[@]}"} \
     "${bundle_programs[@]#*=}" .lake/build/bin/ideil-product | /usr/bin/sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || fail "the sealed build is not the one to bundle"
+  if [ "$docs" = 1 ]; then
+    step "phase C: the figures (PILean's audit, built in the sealed directory, on this build's compiled files)"
+    figures_stage
+  fi
   binroot="$sealed/src"
   chapter="$sealed/out/proved-chapter.json"; origin=release; [ "$mode" = release ] || origin=bundle
 else
@@ -1200,6 +1298,7 @@ if [ "$docs" = 1 ]; then
 fi
 id="$(IDEIL_SUITE_TOOLCHAIN_DIR="$tc" /bin/bash scripts/identity.sh source "$res_dir/src" --inputs "$res_dir/BUILD-INPUTS.json" \
   --generator "$gen" --books "$((1 - nobooks))" --flavour "$flavour" --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" --version "$version" --trusted-digest "$trusted" \
+  ${audit_sum:+--figure-audit "$audit_sum"} \
   ${fp[@]+"${fp[@]}"})" || fail "the identity"
 "${RD[@]}" identity "$id" >/dev/null || fail "the identity is not of the release's form"
 echo "   $id"
@@ -1226,6 +1325,12 @@ if [ "$docs" = 1 ]; then
   links="$("${RD[@]}" srclinks "$res_dir/docs/html-multi" "$ref" --manifest "$C/phase-a.manifest" --prefix html-multi/)" \
     || fail "the manual's Source links: $links"
   echo "   the manual's Source links: $links"
+  if [ "$flavour" = product ]; then
+    # the comparison again on the bundle's manual, then the lead and the text of PILean for a label
+    # that the release's audit gave, in the own page of each figure with a theorem
+    audit_args "$res_dir/docs/html-multi" && "${RD[@]}" mark-audited "${fargs[@]}" | /usr/bin/sed 's/^/   /'
+    [ "${PIPESTATUS[0]}" = 0 ] || fail "the labels of the figures in the bundle's manual"
+  fi
 fi
 /bin/bash scripts/identity.sh stamp "$macos/IDEiL" "$id" || fail "the stamp"
 take .lake/build/bin/ideil-engine "$macos/ideil-engine" || fail "the engine"

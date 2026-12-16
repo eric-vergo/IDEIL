@@ -1,84 +1,55 @@
 # The figure audit in a release
 
-A release is to run PILean's audit program (`pilean-audit`) itself, in its trusted phase, on the compiled
-files of the build that it ships, and to compare the audit's result with the commit's records, with the
-site's manifest of figures and with the pages of the bundled manual. This note states what of that is in
-the tree, what is designed and not built, and why.
+A release runs PILean's audit program (`pilean-audit`) itself, in its trusted phase, on the compiled
+files of the build that it ships, and compares the audit's result with the commit's records, with the
+site's manifest of figures and with the pages of the bundled manual. A release whose audit fails or cannot
+run is not assembled. This note states what each part does and why.
 
-Read at: PILean `3a9dc3c03732ea40804145aa5b6160b773f49007` (the revision that IDEiL's manifests pin;
-https://github.com/eric-vergo/PILean) and PILean's `main` at `b8351d1fd0737e7b6d6dc3e7dbb820fb1d7489fe`
-for the form of the newer audit's first line; Lean 4.36.0; macOS on an M2 Ultra.
+Read at: PILean `85e1f0da95885574e6c6c178327ac5b917e2ecb6` (the revision that IDEiL's manifests pin;
+https://github.com/eric-vergo/PILean), LeAnTeX `dc3e47008bddeac29c3dcaf9d9ecf6baccf9189f`; Lean 4.36.0; macOS
+on an M2 Ultra.
 
-## What is built, and what is not
-
-**Built** (and run by the gates, not by a release):
+## The parts
 
 - `scripts/release-data.py figures`: the comparison of an audit's output with the records, the manifest and
-  the pages ("The comparison" below), and of every style sheet, script, inline block, font and load of
-  the site with the record `scripts/site-assets.txt` of the trusted base
-  (`docs/design/release-site-assets.md`).
+  the pages ("The comparison" below), and of every style sheet, script, font and load of the site with the
+  record `scripts/site-assets.txt` of the trusted base (`docs/design/release-site-assets.md`).
 - `scripts/release-data.py audit-libs`: the folders of compiled files that the audit reads, put together
   from a sealed build and from the take of phase A's copies ("The folders" below).
+- `scripts/release-data.py mark-audited`: the lead and the text of a label that the release's audit gave,
+  written into the figures' own pages ("The label of a release" below).
+- `scripts/sealed-build.sh`: the audit program built in the sealed directory, its identity in `SEAL`, and
+  the run (`figure-audit`); `scripts/release-build.sh`: the step of phase C ("The build step" below).
+- `scripts/release-data.py standing-words`, run by `scripts/docs-build.sh`: the words that the comparison
+  requires are those that the pinned PILean prints (`pilean-info --standing-words`).
 - Their plants: `release-data.py selftest` (`figures_selftest`) and `tests/build/release_figures.sh` on the
   fixture `tests/fixtures/release-figures`.
 
-**Not built.** A release does not build `pilean-audit`, does not run it, and calls neither command. The
-sealed build has no step for the audit, `SEAL` has no line for it, `scripts/trusted-base.txt` and
-`scripts/dependency-pins.txt` have no line for it, phase A writes no copies of compiled files, the release
-keeps no audit output and `BUILD-INPUTS.json` has no digest of one. Everything under "The design of the
-build step" is a design.
+The gates and the manual's build outside a release run the audit too (`scripts/docs-build.sh`); in the
+sandbox of phase A, where the audit cannot start, that build compares the site's manifest and the pages with
+the tracked record `manual/figure-audit.txt` (`--audit-record-in-sandbox`). A wrong record stops a release:
+its own audit's lines must equal the record.
 
-**What a release does today**, unchanged: its manual is built in phase A's sandbox, where the audit cannot
-start; `scripts/docs-build.sh --audit-record-in-sandbox` compares the site's manifest of figures and the
-figure blocks of the pages with the tracked record `manual/figure-audit.txt`, and the release prints
-
-```
-   figures: audit not run in this build; compared with manual/figure-audit.txt <SHA-256>
-```
-
-A wrong record then gives wrong labels in a release (`docs/proved/FIGURES.md`, "The labels and the audit").
-
-**Why the build step waits.** PILean's document says of the audit at the pinned revision
-(`pilean:docs/TRUST.md` at `main`, "The minimum audit"): "An audit whose first line names no layout of
-records is older than layout 2. It has known faults: it can print `ok` and `established` for a figure
-whose theorem the kernel never checked (two theorems of one recorded name; two figures that are written
-alike). An audit by such a PILean establishes nothing." The pinned program's first line names no layout
-(measured: `pilean-audit: identity "5a4a…", of 147 source files and the version of Lean`). A release line
-that rested on it would say more than PILean does. So the step is built on a PILean whose audit names its
-layout, after the pin moves; the parts that do not depend on PILean's revision are built first.
-
-## The pinned state of the comparison
+## The pinned layout
 
 `scripts/release-data.py` holds one value, `AUDIT_LAYOUT`: the layout of figure records that the audit of
-the pinned PILean names in its first line. It is `None`: the audit of the pinned PILean names none. While
-it is `None`, `figures` reads no file and ends with status 3 and
-
-```
-figures: FAIL: this revision pins no layout of the audit's figure records (AUDIT_LAYOUT of scripts/release-data.py): the audit of the pinned PILean names none in its first line, and PILean's document says that such an audit establishes nothing. No output is taken as an audit's result
-figures: the audit did not run; this build says nothing about the figures
-```
-
-So no caller can get an audit pass at this pin, by any output. `tests/build/release_figures.sh` holds this
-on the script as it is (the honest fixture ends with status 3 and these lines), and `figures_selftest`
-holds it on the function (`layout=None`).
-
-When the pin moves, that one line becomes `AUDIT_LAYOUT = 2` (the layout that PILean's `main` prints:
-`…and the version of Lean; it reads figure records of layout 2`). The comparison then requires that first
-line: an output whose first line names no layout, or another one, fails. The build test makes exactly this
-change in a scratch copy (it requires that the copy differs from the script in one line) and runs every
-other case on the copy, so the comparison is tested as it is after the move. The self-test calls the
-functions with the layout 2.
+the pinned PILean names in its first line (`…and the version of Lean; it reads figure records of layout 2`).
+The comparison requires that first line: an output whose first line names no layout, or another one, fails
+(PILean's document says that an audit whose first line names no layout establishes nothing). With the value
+`None`, for a PILean whose audit names none, `figures` reads no file and ends with status 3, so no output can
+pass. `tests/build/release_figures.sh` and `figures_selftest` hold both states.
 
 ## The comparison (`figures`)
 
 ```
 /usr/bin/python3 -I -S scripts/release-data.py figures AUDIT-OUT --exit N --stderr FILE --identity ID \
-    --record manual/figure-audit.txt --statements manual/figure-statements.txt --site SITE
+    --record manual/figure-audit.txt --statements manual/figure-statements.txt --site SITE [--pilean REVISION]
 ```
 
 `AUDIT-OUT` is the audit's standard output, `N` the exit status of its program, `FILE` its standard error,
 `ID` the audit's identity as the sealed build records it (64 hexadecimal digits), `SITE` the manual's
-`html-multi` folder. The command reads no environment variable and starts no process.
+`html-multi` folder. With `--pilean`, the pages are those that a release marked ("The label of a release"),
+and `REVISION` is the audit's PILean. The command reads no environment variable and starts no process.
 
 **The audit's output is hostile text.** It comes from a process that read phase A's compiled files, and
 the audit's own document says that a crafted file can take control of that process. The command reads at
@@ -95,6 +66,8 @@ holds that for the quoted fields.
 
 **The audit ran** only when all of this holds (else status 3, "the audit did not run"):
 
+- there is one line `leantex`, after the line `pilean`: the LeAnTeX of the audit, which PILean trusts as
+  its typesetter;
 - the standard error is empty; the exit status is 0 or 1;
 - the first line, and no other, is the audit's first line, with the sealed identity and the pinned layout;
 - the last line, and no other, is a summary; each of its counts is the number of lines of that tag above
@@ -104,8 +77,8 @@ holds that for the quoted fields.
   sandbox denied when the confined process tried it) and no line `unconfined`; there is no line `trusted`,
   no line `trusted libraries` and no line `nothing established`; the run is a self-check (`--self-check`:
   the PILean is the one that the commit pins, and the kept output must say so in PILean's words);
-- the audit classified a figure; every line `figure` has a standing of the list `linked`, `partial`,
-  `conditional`, `illustration` (another word fails: a later PILean's new standing is added to the list
+- the audit classified a figure; every line `figure` has a standing of the list `linked`,
+  `linked-floating`, `partial`, `conditional`, `illustration`, compared as a whole word (another word fails: a later PILean's new standing is added to the list
   with the pin move), no trusted library, and theorems exactly when its standing rests on one; no figure
   has two lines `figure` or two lines `ok`; a line `ok` has the standing of the line `figure` above it;
   a line `established` is that of the line `ok` above it, and a line `axioms` that of a theorem of that
@@ -170,7 +143,7 @@ character for character, with the values that the audit gives:
 
 Everything else is refused where it could show a label with the renderer's look:
 
-- The class of a label (`pilean-source-linked`, `-partial`, `-conditional`, `-unchecked`), the classes of a
+- The class of a label (`pilean-source-linked`, `-linked-floating`, `-partial`, `-conditional`, `-unchecked`), the classes of a
   source line (`pilean-figure-source`, `pilean-source-key`), the class of a visible standing
   (`pilean-standing-linked` and the others) and an attribute of an own page (`data-pilean-page`,
   `-standing`, `-theorems`) may stand only inside those forms: in any letter case, also when written with
@@ -201,8 +174,8 @@ the alternatives and the attacks):
 - every file of the site is a page, a file with the record's SHA-256 (a style sheet, a script, a font), a
   data file of the scripts in its form (the search index, the cross-references, the hovers' texts, the
   manifest of figures), or a picture or a text by its suffix; a file of another kind fails;
-- every page is read as a sequence of plain tags with the elements and attributes of a fixed list; every
-  inline script and style is a block of the record; a tag with an event handler, a `<meta>` and a
+- every page is read as a sequence of plain tags with the elements and attributes of a fixed list; no
+  page has an inline script or style; a tag with an event handler, a `<meta>` and a
   `<link>` that is no style sheet's is a tag of the record; there is one `<base>`, of the page's depth;
   the addresses of scripts, style sheets and pictures are files of the site; a link has no scheme but
   `https`, `http` and `ideil`, and without a scheme it stays in the site; `noscript` is the whole
@@ -247,7 +220,7 @@ lines and from the forms found:
 
 ```
 figures: by the audit's lines: 25 figures: 7 with a theorem, each given the label linked, with Lean's kernel accepting again what the label rests on; 18 illustrations, which have no theorem
-figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script, inline block and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt <SHA-256>
+figures: the audit's lines are those of manual/figure-audit.txt <SHA-256>, of the site's manifest of figures, and of the renderer's forms on the pages (25 blocks, 7 in Figures of Proved Statements, 25 figure pages, 25 entries of the list of figures, in 605 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt <SHA-256>
 figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line
 ```
 
@@ -282,8 +255,26 @@ figures: the audit's result could not be compared; this build says nothing about
 ```
 
 The command prints only what it read itself. The lines that name the PILean revision, the sealed file of
-the audit program, the kept copy of the output and its digest belong to the release script's step, which
-is not built ("The words of the release's step").
+the audit program, the kept copy of the output and its digest belong to the release script's step ("The
+words of the release's step").
+
+## The label of a release (`mark-audited`)
+
+PILean's renderer writes the lead "Claimed by the build:" in front of every label, because a page that a
+build writes holds only that build's claim. In a release the audit ran after the pages were written, on
+compiled files that the release chose. So, when the comparison has passed on the pages as the build wrote
+them, the release writes PILean's words for this case (`PILean.Trust.auditedLead`,
+`PILean.Trust.auditedText`) into the own page of each figure with a theorem: the lead
+
+> Checked by the publisher's audit, if the build's compiled files are well formed:
+
+in the place of "Claimed by the build:", and under the label, with the same weight, the text that names the
+audit's identity and PILean's revision, the condition of a malformed compiled file, what the audit does not
+check, and that a reader's own audit is the independent one. Then `figures --pilean` runs on the result, and
+requires that form on those pages, and the build's form everywhere else. An illustration has no theorem and
+keeps "Claimed by the build:"; a figure's block and its entry in the list of figures keep the renderer's
+words and link to the own page. The published site and a build of the manual have the build's lead: no
+release's audit stands behind them.
 
 ## The folders (`audit-libs`)
 
@@ -297,7 +288,7 @@ holds in memory (`sealed-build.sh verify`) and has made `TAKEN` with `release-da
 
 - **From the sealed build:** every compiled file (`.olean`, `.olean.server`, `.olean.private`, `.ir`) that
   `SEAL` lists under `lib/lean` of the root's build folder, of the proofs package's and of each package's
-  but PILean's own (the audit reads PILean's library from its own build). Each is opened part by part
+  but PILean's and LeAnTeX's (the audit reads those libraries from its own build). Each is opened part by part
   without following a link, must be a regular file with one name, and is compared with `SEAL`'s digest as
   it is copied into `DEST/s<i>/lib/lean` (the root, the proofs package, then the packages by name). A
   module that two of these folders hold stays once when its files are the same bytes (the programs' roots
@@ -310,7 +301,8 @@ holds in memory (`sealed-build.sh verify`) and has made `TAKEN` with `release-da
   these, and how many differ in bytes from the sealed file. Refused: a file that is not a compiled file; a
   folder of another name; a module under a root of the libraries that the audit reads from its own folders,
   in any letter case (the top modules of the pinned toolchain's `lib/lean`: `Init`, `Std`, `Lean`, `Lake`,
-  `LakeMain`, `Leanc`, `LeanChecker`, `LeanExport`, `LeanIR`; and `PILean`, `PILeanTest`; the build test
+  `LakeMain`, `Leanc`, `LeanChecker`, `LeanExport`, `LeanIR`; and those of PILean and LeAnTeX, which the
+  audit reads from its own packages; the build test
   compares the list with `scripts/toolchain-pins.txt`); a module or a root whose name differs only in
   letter case from one of the sealed build (on the file system of a release the two are one name); a
   module in two of phase A's folders.
@@ -348,7 +340,7 @@ imports); 8.4 s. The pinned audit, built in the checkout's package folder and no
 accepted those folders (`figures=25 ok=25 established=7 … self-check=yes exit=0`), and its lines `figure`,
 `ok`, `established`, `statement` and `axioms` were the same bytes as on the copies alone.
 
-## The design of the build step (not built)
+## The build step
 
 The three phases keep their order and their rules (`docs/design/proofs-package.md`, "The release in three
 phases").
@@ -377,7 +369,8 @@ with `HOME`, `TMPDIR` and `PATH` only, with `--self-check` and a wall-clock boun
 `BUILD-INPUTS.json`. In the final verification `figures` runs again on the manual inside the bundle and
 inside the attached disk image. A product bundle of a checkout (`--bundle`) runs the same step. A build
 without the manual prints `figures: none in this build (no manual)`; the test flavour and `--phase-a-only`
-have no sealed build and keep today's line with its reason.
+have no step for the audit and print `figures: audit not run in this build; compared with
+manual/figure-audit.txt <SHA-256>`.
 
 **A release whose audit fails or cannot run is not assembled.** There is no option that ships it.
 
@@ -391,7 +384,7 @@ pins: the publisher's check, not a reader's`; after them, `figures: the audit's 
 shows)` or `release-build: FAIL (figures: the audit did not run; this build says nothing about the
 figures)`.
 
-**What a release will claim**, and no more:
+**What a release claims**, and no more:
 
 > PILean's audit program, compiled in the sealed directory from the PILean revision that the commit pins, by
 > the pinned Lean, ran outside phase A's sandbox on two sets of compiled files: IDEiL's own library and the
@@ -410,10 +403,8 @@ figures)`.
 > so it is the publisher's check; a reader's own audit with a PILean of the reader's choice stays the
 > independent one.
 
-The labels on the manual's pages keep PILean's words.
-
-**What will join the trusted base:** PILean's library at the pinned revision (the audit's logic is in
-`PILean/Trust/`), pinned by the revision in the manifests and by the audit's identity; the audit program,
+**What is in the trusted base for this:** PILean's library, with LeAnTeX, its typesetter, at the pinned revisions (the audit's logic is in
+`PILean/Trust/`), pinned by the revisions in the manifests and by the audit's identity; the audit program,
 by its digest in `SEAL`; `/usr/bin/sandbox-exec` and `/bin/ps`, which the audit starts and which are on the
 tool list already. Not trusted, and why that is enough: `scripts/figure-audit.sh` and
 `scripts/docs-build.sh` (phase A); `manual/figure-audit.txt` (a wrong record makes the release fail,
@@ -422,7 +413,7 @@ because the audit's lines must equal it); the manual's own PILean checkout (the 
 ## What phase A can and cannot do
 
 Phase A is hostile repository content: the manual's Lean code, the packages that the manual pins, the
-scripts of phase A, and every file that they write. With the build step, it **cannot** change the audit
+scripts of phase A, and every file that they write. It **cannot** change the audit
 program, PILean's rules, the Lean that runs them, IDEiL's and the proofs package's compiled files, the
 record, the lines that the release prints, or the result for well-formed compiled files. It **can** make a
 release fail; write a malformed compiled file that takes control of the audit's confined process, which can
@@ -431,22 +422,22 @@ comparison does not read; put another picture into a file than the figure's valu
 on a page through notation that differs from the kernel's term.
 
 The attacks, and what holds each. "Built" names the plant in the tree (`tests/build/release_figures.sh`,
-with the same case in `figures_selftest`); the others are plants of the build step, which is not built.
+with the same case in `figures_selftest`).
 
 | # | Attack | Refused how | Plant |
 |---|---|---|---|
-| 1 | A well-formed compiled file with a false theorem, a proof that does not check, an extra axiom, or a made-up link | the audit classifies again and sends the closure to the kernel; `not established` or `difference`, exit 1; `figures` gives status 1, and reads the `axioms` lines itself | built: `figures-not-established`, `figures-extra-axiom`. Not built: a fixture project against the real audit |
-| 2 | A malformed compiled file | the audit refuses a cut file and a file of another Lean, and its first process refuses after a crash of the confined one (measured at the pin); `figures` takes a refusal as "did not run". A file crafted to take control without a crash is not refused: the condition of the claim | built: `figures-refused`. Not built: the plants on real compiled files |
-| 3 | A swapped audit program | the sealed directory, `SEAL`, the program's own check of its sources, the pinned identity | built: `figures-identity` (an output with another identity). Not built: the rest |
-| 4 | Lakefile tricks in the sealed tree | pinned lakefiles; the link inputs | not built |
+| 1 | A well-formed compiled file with a false theorem, a proof that does not check, an extra axiom, or a made-up link | the audit classifies again and sends the closure to the kernel; `not established` or `difference`, exit 1; `figures` gives status 1, and reads the `axioms` lines itself | built: `figures-not-established`, `figures-extra-axiom`. |
+| 2 | A malformed compiled file | the audit refuses a cut file and a file of another Lean, and its first process refuses after a crash of the confined one (measured at the pin); `figures` takes a refusal as "did not run". A file crafted to take control without a crash is not refused: the condition of the claim | built: `figures-refused`. |
+| 3 | A swapped audit program | the sealed directory, `SEAL`, the program's own check of its sources, the pinned identity | built: `figures-identity` (an output with another identity).; the sealed build refuses a program whose identity is not that of `scripts/dependency-pins.txt` |
+| 4 | Lakefile tricks in the sealed tree | pinned lakefiles; the link inputs of the audit program are checked as the product's are | the plants of `sealed-build.sh rules-selftest` |
 | 5 | Links and odd paths among the taken files | the take refuses them; `audit-libs` walks the take again with the same rules and against its manifest, and opens the sealed files without following a link | built: `figures-libs-link`, `figures-libs-hardlink`, `figures-libs-changed`, `figures-libs-added`, `figures-libs-name`, `figures-libs-folder`, `figures-libs-base`, `figures-libs-audit-own`, `figures-libs-two-folders`, `figures-libs-sealed-link`, `figures-libs-sealed-hardlink`, `figures-libs-sealed-folder-link`, `figures-libs-sealed-changed`; `figures-site-link` for the site; `figures-libs-base-…`, `figures-libs-case-root`, `figures-libs-case-module`, `figures-libs-manifest-entry`, `figures-libs-seal-link`, `figures-libs-src-link`, `figures-libs-manifest-exists`; `figures-output-link`, `figures-record-link`, `figures-record-fifo` for the inputs of `figures` |
-| 6 | The audit's record written by phase A | the comparison reads the record of the release checkout, which phase A cannot write | not built (the caller passes the path) |
-| 7 | Environment variables | `env -i` for the run; `release-data.py` reads no variable | built: `figures-stderr` (a loader that cannot start prints to the standard error), `figures-exit-signal`. Not built: the run's environment |
-| 8 | Resource exhaustion | the take's limits, the audit's own bounds; `figures` reads at most 64 MiB of output, 32 MiB a file of the site and 16 MiB a record, keeps at most 200 problems and 100,000 forms, and reads in time that grows with the length ("Time and memory") | built: the limits of `audit-libs` and of the site, and the long pages (self-test). Not built: the run's bound |
-| 9 | Stale records and stale results | a record that differs from the audit's lines stops the release | built: `figures-record-label`, `figures-record-missing`, `figures-record-extra`, `figures-record-twice`, `figures-record-empty`, `figures-record-none`, `figures-statements-theorem`, `figures-statements-missing`. Not built: the kept output's digest |
+| 6 | The audit's record written by phase A | the comparison reads the record of the release checkout, which phase A cannot write | `audit_args` of `scripts/release-build.sh` names the paths of the release checkout |
+| 7 | Environment variables | `env -i` for the run; `release-data.py` reads no variable | built: `figures-stderr` (a loader that cannot start prints to the standard error), `figures-exit-signal`. |
+| 8 | Resource exhaustion | the take's limits, the audit's own bounds; `figures` reads at most 64 MiB of output, 32 MiB a file of the site and 16 MiB a record, keeps at most 200 problems and 100,000 forms, and reads in time that grows with the length ("Time and memory") | built: the limits of `audit-libs` and of the site, and the long pages (self-test).; the run has a wall-clock bound (`figure_audit` of `scripts/sealed-build.sh`) |
+| 9 | Stale records and stale results | a record that differs from the audit's lines stops the release | built: `figures-record-label`, `figures-record-missing`, `figures-record-extra`, `figures-record-twice`, `figures-record-empty`, `figures-record-none`, `figures-statements-theorem`, `figures-statements-missing`.; the final verification compares the kept output with the digest in `BUILD-INPUTS.json` |
 | 10 | A manifest that names fewer modules, so figures are not audited | the manifest's entries then have no figure in the build: `not registered`, exit 1; a page that shows a figure without an `ok` line fails | built: `figures-fewer-modules`, `figures-page-unknown`, `figures-manifest-extra`, `figures-manifest-standing`, `figures-manifest-empty`, `figures-manifest-none` |
-| 11 | The manual built with another PILean than the audit | the two manifests must pin one revision | not built; `figures-other-layout` holds the part that an output shows |
-| 12 | A forged label on a page | a label of the renderer's markup that the audit does not give fails, in a figure block, on a figure's own page (its attributes and its visible section) and in the list of figures; each of these forms is required whole, and the renderer's classes and attributes of a label are refused in any other place of any file of the site; every style sheet, script, inline block and font is the record's, and a page has no other way to a style or a script (`docs/design/release-site-assets.md`, whose table has the attacks on the style sheets and the scripts with their plants `site-…`). Not found: a label in plain words or in a picture, and a fault of a recorded script ("The limit that remains") | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-unknown`, `figures-page-theorem`, `figures-page-tag-name`, `figures-page-label-words`, `figures-page-hidden-source`, `figures-page-comment-source`, `figures-page-hidden-name`, `figures-page-comment`, `figures-page-end-tag`, `figures-page-hidden`, `figures-page-style`, `figures-page-frame`, `figures-page-nested`, `figures-page-open-tag-in-comment`, `figures-page-srcdoc`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-capitals`, `figures-page-not-a-block`, `figures-page-note`, `figures-page-named-…`, `figures-file-…`, `figures-file-wide`, `figures-page-own`, `figures-page-own-visible`, `figures-page-own-both`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-own-moved`, `figures-list-label`, `figures-list-words`; the limit: the case "a label in plain words with a class of no rule passes" |
+| 11 | The manual built with another PILean than the audit | the two manifests must pin one revision | `release-data.py figure-pins` (self-test); `figures-other-layout` holds the part that an output shows |
+| 12 | A forged label on a page | a label of the renderer's markup that the audit does not give fails, in a figure block, on a figure's own page (its attributes and its visible section) and in the list of figures; each of these forms is required whole, and the renderer's classes and attributes of a label are refused in any other place of any file of the site; every style sheet, script and font is the record's, and a page has no other way to a style or a script (`docs/design/release-site-assets.md`, whose table has the attacks on the style sheets and the scripts with their plants `site-…`). Not found: a label in plain words or in a picture, and a fault of a recorded script ("The limit that remains") | built: `figures-page-label`, `figures-page-eighth`, `figures-page-twice`, `figures-page-number`, `figures-page-unlabelled`, `figures-page-unknown`, `figures-page-theorem`, `figures-page-tag-name`, `figures-page-label-words`, `figures-page-hidden-source`, `figures-page-comment-source`, `figures-page-hidden-name`, `figures-page-comment`, `figures-page-end-tag`, `figures-page-hidden`, `figures-page-style`, `figures-page-frame`, `figures-page-nested`, `figures-page-open-tag-in-comment`, `figures-page-srcdoc`, `figures-page-form-quotes`, `figures-page-form-reference`, `figures-page-form-capitals`, `figures-page-not-a-block`, `figures-page-note`, `figures-page-named-…`, `figures-file-…`, `figures-file-wide`, `figures-page-own`, `figures-page-own-visible`, `figures-page-own-both`, `figures-page-own-theorems`, `figures-page-own-missing`, `figures-page-own-second`, `figures-page-own-moved`, `figures-list-label`, `figures-list-words`; the limit: the case "a label in plain words with a class of no rule passes" |
 | 13 | Text of the project that reads as a line of the audit | the audit quotes every such text; the comparison takes a tag only at the start of a line and a name only inside its quotation marks | built: `figures-quoted-name`, the case "a quoted field that holds the text of an ok line", `figures-unknown-line`, `figures-bytes-after`, `figures-ok-twice` |
 | 14 | A process of phase A that outlives it | the sandbox, the exit check, the final verification | exists (`rl_left_processes`) |
 
@@ -498,9 +489,8 @@ Also built, for an output that is no result: `figures-first-line-missing`, `figu
    and 116 changes of the rules for the site's style sheets and scripts, that each remove or weaken one
    rule; each makes a case of 1 or 2 fail. It is not a gate stage: the plants that it led to are in 1 and 2.
 
-Not tested here, because the build step is not built: the audit program built in a sealed directory, a run
-of the audit by the release, the files of a sandboxed phase A mixed with a sealed build's (the one probe
-under "The folders" used a developer's build folders), `--final-check` with an audit output.
+Not tested by a gate: a run of the audit by a whole release (the gates run the audit on a developer's build
+folders, and the release's step runs in a release); a compiled file that was crafted to take control.
 
 ## Cost, as measured
 
@@ -519,19 +509,14 @@ At the pin, one machine (M2 Ultra) with other work running.
 
 ## When the PILean pin moves
 
-- `AUDIT_LAYOUT` gets the layout that the new pin's audit prints; `tests/build/release_figures.sh` and the
-  self-test then hold that the script takes the honest fixture, and the fixture's first line is the new
-  pin's.
-- The list of standings gets a new standing of the new PILean; until then that word fails the comparison.
-- The audit's tags and the forms of its lines `figure`, `ok`, `established`, `axioms` and `summary` are
-  read again against the new `PILean/Trust/AuditOutput.lean`; the forms of the renderer's figure block and
-  of a figure's own page against the new adapter. Between the pin and `main` as read for this note, only
-  the first line differs.
-- `manual/figure-audit.txt` and `manual/figure-statements.txt` are written again and read.
-- `scripts/site-assets.txt` is written again (`bash scripts/docs-build.sh --site-assets`) and read: the
-  adapter's style blocks are lines of it.
-- Then the build step: the sealed build's audit target, the second take, the step of phase C, the final
-  verification, the documents that state what a release does with the figures.
+- `AUDIT_LAYOUT` gets the layout that the new pin's audit prints, and the fixture's first line the new pin's.
+- The list of standings and the words of the labels get those of the new PILean (`standing-words` names a
+  word that differs).
+- The audit's tags and the forms of its lines are read again against the new `PILean/Trust/AuditOutput.lean`;
+  the forms of the renderer's figure block and of a figure's own page against the new adapter.
+- `manual/figure-audit.txt` and `manual/figure-statements.txt` are written again and read; so are
+  `scripts/site-assets.txt` (`bash scripts/docs-build.sh --site-assets`) and the line `audit-identity` of
+  `scripts/dependency-pins.txt` (`bash scripts/proofs-check.sh --dependency-pins`).
 
 ## Known limits
 

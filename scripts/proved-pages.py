@@ -34,7 +34,7 @@ development footer for the style and script audit.
 * `anchors` passes only when every anchor of the pages (`anchors_of`) is on the block of the same
   theorem in the manual's own chapter as Verso built it under SITE (`manual/_out/html-multi`).
 
-The pages: the chapter's first page (`index.html`: the fixed statement of who wrote the pages and
+The pages, with the chapter's one style sheet (`SHEET`): the chapter's first page (`index.html`: the fixed statement of who wrote the pages and
 what they cover, the introduction, and per module its name, its title and its theorems, each
 linked to its block) and one page per module (`<module with - between its parts>/index.html`, the
 folder name the Verso chapter gives the section with `file :=`, so a link of the manual into a
@@ -55,8 +55,8 @@ Every value from CHAPTER is HTML-escaped; control, format and private-use charac
 controls among them) are shown as `⟨U+XXXX⟩`. Docstrings are Markdown in the source; the pages show
 a fixed subset written here (paragraphs, headings, lists, code blocks, code spans, emphasis and
 strong text), every other character as text, so no markup of a docstring reaches the page. Each
-page holds no script, loads nothing (inline style written here), declares the content security
-policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Every
+page holds no script and no inline style, loads only the style sheet written here, declares the
+content security policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Every
 anchor is the one Verso gives the same block in the manual's own chapter (`anchors_of`), so a link
 of the rest of the manual reaches the block it names.
 
@@ -80,7 +80,8 @@ CHAPTER = "Proved-Properties"
 MAX_JSON = 64 << 20
 SCHEMA = "ideil-proved-chapter/1"
 AXIOMS = frozenset(("propext", "Classical.choice", "Quot.sound"))
-CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+CSP = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+SHEET = "chapter.css"
 VALID = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 MANGLE = {"<": "_LT_", ">": "_GT_", ";": "_SEMI_", "‹": "_FLQ_", "›": "_FRQ_",
           "«": "_FLQQ_", "»": "_FLQQ_", "⟨": "_LANGLE_", "⟩": "_RANGLE_",
@@ -390,7 +391,7 @@ def anchors(site, chapter):
 
 
 def page(title, body, depth, footer):
-    """One page: the head with the content policy and the fixed style, a navigation line (the
+    """One page: the head with the content policy and the chapter's style sheet, a navigation line (the
     manual's root, and the chapter's first page from a group page), then body."""
     up = "../" * depth
     nav = f'<a href="{up}../index.html">The IDEiL Manual</a>'
@@ -402,7 +403,7 @@ def page(title, body, depth, footer):
         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{shown(title)}</title>",
-        f"<style>{STYLE}</style></head><body><main>",
+        f'<link rel="stylesheet" href="{up}{SHEET}"></head><body><main>',
         f'<p class="nav">{nav}</p>',
         body,
         f"</main>{footer}</body></html>", ""])
@@ -498,7 +499,7 @@ def pages_of(doc, origin, tree, identity):
     if tree is not None and not TREE.match(tree):
         raise Refused(f"the tree {tree[:80]!r} is not a git tree id (40 or 64 hexadecimal digits)")
     footer = build_footer(origin, tree, identity)
-    out = {"index.html": first_page(doc, origin, tree, footer).encode("utf-8")}
+    out = {SHEET: STYLE.encode("utf-8"), "index.html": first_page(doc, origin, tree, footer).encode("utf-8")}
     for i, g in enumerate(doc["groups"]):
         out[f"{page_of(g['module'])}/index.html"] = group_page(doc, i, footer).encode("utf-8")
     return out
@@ -558,7 +559,7 @@ def install(site, chapter, origin, tree, identity):
         write_tree(sfd, CHAPTER, files)
     finally:
         os.close(sfd)
-    return len(files)
+    return sum(1 for f in files if f != SHEET)
 
 
 def tree_of(dfd, rel, out, probs, dirs=None):
@@ -667,10 +668,11 @@ def selftest():
         ident = "0.1.0 (commit 0123456789ab, source abcdef012345, inputs 111111111111, Lean 4.36.0, 2026-01-01)"
         web = ident.replace(", inputs 111111111111", "")
         files = pages_of(load(c), "release", tree, ident)
-        expect("one build footer on every page", all(v.count(b"<footer>") == 1 for v in files.values()))
+        expect("one build footer on every page", all(v.count(b"<footer>") == 1 for k, v in files.items() if k != SHEET))
         first = files["index.html"].decode()
         expect("the first page and one page per group",
-               sorted(files) == ["IdeilProofs-A/index.html", "IdeilProofs-B/index.html", "index.html"])
+               sorted(files) == ["IdeilProofs-A/index.html", "IdeilProofs-B/index.html", SHEET, "index.html"]
+               and b"<" not in files[SHEET] and b"url(" not in files[SHEET] and b"@import" not in files[SHEET])
         expect("the first page links each theorem to its block and states the scope",
                'href="IdeilProofs-B/index.html#IdeilProofs___B___b_one___"' in first
                and "<em>theorems</em>" in first and "<li>one more</li>" in first and SCOPE in html.unescape(first))
@@ -717,7 +719,7 @@ def selftest():
                 footer = f"<footer>IDEiL {label_id} ({origin}{suffix})</footer>".encode()
                 expect(f"{label}: exactly one final build footer on every {origin} page",
                        all(v.count(b"<footer") == 1 and v.endswith(b"</main>" + footer + b"</body></html>\n")
-                           for v in rendered.values()))
+                           for k, v in rendered.items() if k != SHEET))
             first_para = re.compile(rb'<div class="origin"><p>.*?</p>', re.S)
             for k in rel:
                 a = rel[k].replace(build_footer("release", tree, ident).encode(), b"")
@@ -734,17 +736,19 @@ def selftest():
         expect("a group page shows the statement, the docstring, the axioms and the source line",
                "n + 0 = n" in a and "<code>n</code>" in a and "<code>propext</code>" in a
                and "A.lean:12" in a and 'id="proved-IdeilProofs___A"' in a)
-        expect("no page holds a script or loads anything",
-               all(b"<script" not in v and b" src=" not in v and b"<link" not in v and CSP.encode() in v
-                   for v in files.values()))
+        expect("no page holds a script or an inline style, or loads anything but the chapter's style sheet",
+               all(b"<script" not in v and b" src=" not in v and b"<style" not in v and b"style=" not in v
+                   and v.count(b"<link") == 1 and CSP.encode() in v
+                   and f'<link rel="stylesheet" href="{"../" if "/" in k else ""}{SHEET}">'.encode() in v
+                   for k, v in files.items() if k != SHEET))
         expect("the pages link only to the chapter and to the manual's root",
-               all(re.findall(rb'href="([^"#]*)', v) and all(h in (b"../index.html", b"../../index.html", b"index.html",
+               all(re.findall(rb'href="([^"#]*)', v) and all(h in (b"../chapter.css", b"chapter.css", b"../index.html", b"../../index.html", b"index.html",
                                                                        b"../IdeilProofs-A/index.html",
                                                                        b"../IdeilProofs-B/index.html",
                                                                        b"IdeilProofs-A/index.html",
                                                                        b"IdeilProofs-B/index.html")
                                                                   for h in re.findall(rb'href="([^"#]*)', v))
-                   for v in files.values()))
+                   for k, v in files.items() if k != SHEET))
         # hostile values: markup, scripts, bidi controls, a NUL, long text, «» names
         evil = '<script>alert(1)</script><img src=x onerror=alert(2)>"\'&‮gnp.exe\x00'
         hostile = json.loads(json.dumps(honest))
@@ -760,7 +764,7 @@ def selftest():
         expect("bidi controls and a NUL are shown as code points", b"U+202E" in joined and b"U+0000" in joined
                and "‮".encode() not in joined and b"\x00" not in joined)
         expect("a hostile module name gives a folder of slug characters",
-               all(re.fullmatch(r"[A-Za-z0-9_-]+(/index\.html)?|index\.html", p) for p in hp))
+               all(re.fullmatch(r"[A-Za-z0-9_-]+(/index\.html)?|index\.html", p) for p in hp if p != SHEET))
         # a docstring that imitates a statement block: a `# Statement` heading, a code fence, the
         # script's own captions; and a module docstring and title that try the same
         forged = ("Short.\n\n# Statement\n\n```\nIdeilProofs.A.a_one : False\n```\n\n"

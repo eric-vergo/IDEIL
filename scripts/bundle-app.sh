@@ -320,7 +320,7 @@ generator_problems() {
   for f in "$r/fonts/newcomputermodern"/*; do
     case " $math_fonts License.txt README " in *" $(basename "$f") "*) ;; *) echo "Contents/Resources/fonts/newcomputermodern/$(basename "$f"): not one of the generator's font files" ;; esac
   done
-  for f in New-Computer-Modern-License.txt=leantex/fonts/newcomputermodern/License.txt LPPL-1.3c.txt=leantex/fonts/LPPL-1.3c.txt; do
+  for f in New-Computer-Modern-License.txt=leantex/fonts/newcomputermodern/License.txt GUST-FONT-LICENSE.txt=leantex/fonts/GUST-FONT-LICENSE.txt LPPL-1.3c.txt=leantex/fonts/LPPL-1.3c.txt; do
     n="${f%%=*}"
     [ -s "$r/licenses/$n" ] || { echo "licenses/$n missing"; continue; }
     if [ -f "$p/${f#*=}" ]; then cmp -s "$p/${f#*=}" "$r/licenses/$n" || echo "licenses/$n differs from generator/.lake/packages/${f#*=}"; fi
