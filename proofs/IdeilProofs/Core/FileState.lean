@@ -136,7 +136,8 @@ theorem loadValid : LoadLaw := by
   have ht := (Document.roundTrip text hide).2.2
   obtain ⟨hl, hf, he⟩ := Document.reload _ _ ht
   dsimp [load, Valid]
-  exact ⟨⟨ht, hl.symm, by simp [hf, he], (count_self _ _).symm⟩, rfl, by simp [FileState.dirty]⟩
+  exact ⟨⟨ht, hl.symm, by simp [hf, he], (count_self _ _).symm⟩, rfl,
+    by simp [FileState.dirty]⟩
 
 private theorem rebuilt (s : FileState) (x : Layout)
     (h : s.saved.layout.payload = .ok s.saved.baseline.text) :

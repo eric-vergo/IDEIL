@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import IdeilGui.Loop
+import Ideil.Core.FileState
 import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
@@ -209,9 +210,59 @@ private def blockCycles (_ : Unit) : Bool := Id.run do
     (x.editEnds x.lines [⟨4, 0, .uniform .lf 0, false, false⟩]).isNone &&
     (x.editEnds x.lines [⟨0, 1, .uniform .lf 0, false, false⟩]).isNone
 
+private def savedCycles (_ : Unit) : Bool := Id.run do
+  let original := "x\rx\nx\r\n"
+  let s := Document.FileState.load original true
+  let b : Buffer := { lines := s.current.lines, cursor := ⟨1, 1⟩ }
+  let typed := b.insertChar 'λ'
+  let t := s.replaceLine 1 (typed.getLine 1)
+  if !t.dirty || !sameLines typed.lines t.current.lines || t.saved.baseline.text != original then
+    return false
+  let restored := t.replaceLine 1 (typed.backspace.getLine 1)
+  if restored.dirty || (restored.prefer (!s.current.crlf)).dirty then return false
+  let .ok image := Document.FileImage.prepare t.current | return false
+  let later := (t.replaceLine 2 "later").replaceLine 0 "other"
+  let failed := later.acknowledge none
+  let written := later.acknowledge (some image)
+  if failed.saved.baseline.text != original || !failed.dirty || !written.dirty ||
+      !written.current.agrees later.current || !written.saved.layout.agrees t.current ||
+      written.saved.baseline.text != "x\rxλ\nx\r\n" then return false
+  let partialUndo := written.replaceLine 0 "x"
+  let undo := partialUndo.replaceLine 2 "x"
+  if !partialUndo.dirty || undo.dirty || !(undo.replaceLine 2 "later").dirty then return false
+  let fusion := s.replaceLine 1 ""
+  if !fusion.dirty || !(Document.FileImage.prepare fusion.current matches .error .fusion) then
+    return false
+  let crlf := Document.FileState.load "a\r\n" true
+  let ambiguous := { crlf.current with lines := #["a\r"], separators := .uniform .lf 1 }
+  if !(crlf.rebuild ambiguous).dirty ||
+      !(Document.FileImage.prepare ambiguous matches .error .embedded) then return false
+  let expanded := { crlf.current with separators := .explicit #[.crlf] }
+  if (crlf.rebuild expanded).dirty then return false
+  let shifted := Document.decodeLayout "x\nx\rx\r\n" true
+  let moved := s.rebuild shifted
+  if !moved.dirty || (moved.rebuild s.current).dirty then return false
+  let exposed := s.rebuild (Document.decodeLayout original false)
+  let malformed := { s.current with separators := .uniform .lf 0 }
+  return !exposed.dirty && (exposed.replaceLine 3 "a").dirty && (s.rebuild malformed).dirty &&
+    !(s.replaceLine s.current.lines.size "ignored").dirty &&
+    !(Document.FileState.load "" false |>.prefer true).dirty
+
+private def cacheAgrees (raw : String) (hide : Bool) : Bool := Id.run do
+  let s := Document.FileState.load raw hide
+  if s.dirty || (s.rebuild (Document.decodeLayout raw (!hide))).dirty then return false
+  for i in [:s.current.lines.size] do
+    let t := s.replaceLine i ""
+    let u := t.replaceLine i "a"
+    let v := u.replaceLine i s.current.lines[i]!
+    if t.dirty != s.saved.baseline.dirty t.current ||
+        u.dirty != s.saved.baseline.dirty u.current || v.dirty then return false
+  return true
+
 /-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
 def boundaryFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
+  if !savedCycles () then bad := bad.push "saved file transitions"
   let invalid : Endings := ⟨.uniform .lf 0, true, false⟩
   let clear : EndChange := ⟨0, 0, .uniform .lf 0, false, false⟩
   if (invalid.run []).isSome then bad := bad.push "missing initial boundary"
@@ -274,6 +325,7 @@ def boundaryFaults (_ : Unit) : Array String := Id.run do
   for n in List.range 10 do
     for raw in textsOf ['a', '\r', '\n'] n do
       for hideFinal in [true, false] do
+        if n ≤ 5 && !cacheAgrees raw hideFinal then return bad.push s!"comparison {repr raw}"
         let a := Document.decodeLayout raw hideFinal
         if a.payload.toOption != some raw then return bad.push s!"round trip {repr raw}"
   return bad
