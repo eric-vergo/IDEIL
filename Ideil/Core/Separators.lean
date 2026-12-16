@@ -14,8 +14,11 @@ namespace Ideil.Core
 
 /-- One physical line end, including a carriage return without a line feed. -/
 inductive Separator where
+  /-- A line feed. -/
   | lf
+  /-- A carriage return followed by a line feed. -/
   | crlf
+  /-- A lone carriage return. -/
   | cr
 deriving Repr, DecidableEq, Inhabited
 
@@ -27,7 +30,9 @@ def Separator.text : Separator → String
 
 /-- All physical line ends in file order. A uniform sequence takes constant space. -/
 inductive Separators where
+  /-- A run of identical boundaries. -/
   | uniform (kind : Separator) (count : Nat)
+  /-- One tag per boundary, in file order. -/
   | explicit (values : Array Separator)
 deriving Repr, DecidableEq, Inhabited
 
@@ -59,7 +64,8 @@ def slice (s : Separators) (start stop : Nat) : Separators :=
   | .uniform e n => .uniform e (min stop n - start)
   | .explicit a => .explicit (a.extract start stop)
 
-/-- Replaces `count` boundaries from `start` by `ins`. An inline edit shares the sequence. -/
+/-- Replaces `count` boundaries from `start` by `ins`. Cuts clip to the sequence.
+Use the layout operations to check visible line coordinates. -/
 def splice (s : Separators) (start count : Nat) (ins : Separators) : Separators :=
   if count = 0 ∧ ins.size = 0 then s
   else ((s.slice 0 start).append ins).append (s.slice (start + count) s.size)
@@ -67,20 +73,6 @@ def splice (s : Separators) (start count : Nat) (ins : Separators) : Separators 
 /-- The replacement to apply at the same start, over the inserted boundaries, to undo a cut. -/
 def removed (s : Separators) (start count : Nat) : Separators :=
   s.slice start (start + count)
-
-/-- Splits a line with the insertion preference. -/
-def split (s : Separators) (line : Nat) (crlf : Bool) : Separators :=
-  s.splice line 0 (.uniform (if crlf then .crlf else .lf) 1)
-
-/-- Joins a line to the next one. The caller checks that the next line exists. -/
-def join (s : Separators) (line : Nat) : Separators :=
-  s.splice line 1 (.uniform .lf 0)
-
-/-- Duplicates lines `[start, stop)` after themselves. At an unterminated end of file the
-new connection uses the insertion preference. -/
-def duplicate (s : Separators) (start stop : Nat) (crlf : Bool) : Separators :=
-  if stop ≤ s.size then s.splice stop 0 (s.slice start stop)
-  else (s.split s.size crlf).append (s.slice start s.size)
 
 end Separators
 
@@ -111,11 +103,6 @@ def LineScan.step (s : LineScan) (c : Char) : LineScan :=
 def LineScan.read (text : String) : LineScan :=
   let s := text.foldl LineScan.step {}
   if s.pending then s.finish .cr else s
-
-/-- Replaces the boundaries from line `start` up to line `stop` with the literal line ends in
-`text`. A trailing boundary in the replacement is part of the inserted span. -/
-def Separators.replace (s : Separators) (start stop : Nat) (text : String) : Separators :=
-  s.splice start (stop - start) (LineScan.read text).ends
 
 /-- Concatenates lines and their boundaries onto `acc`. Only a final unterminated line can
 lack a boundary in a valid input. -/
