@@ -28,7 +28,7 @@ def window (tabs lines : Nat) : State :=
   let text := Buffer.ofLines ((Array.range lines).map fun i => s!"theorem t{i} : True := trivial")
   let docs := (Array.range tabs).map fun i =>
     ({ doc := { path := s!"/w/T{i}.lean", displayName := s!"T{i}.lean" }, buf := text } : EditorDoc)
-  let s : State := { docs, cols := 200, rows := 40 }
+  let s : State := LeanTests.Support.acknowledged { docs, cols := 200, rows := 40 }
   let s := { s with prefs := { s.prefs with statusBar := false } }
   (List.range tabs).foldl (init := s) fun s i =>
     LeanTests.TabCheckStates.withVerdict s i .ready .accepted

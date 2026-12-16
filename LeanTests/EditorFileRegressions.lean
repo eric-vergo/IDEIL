@@ -56,7 +56,7 @@ def run (check : Check) : IO Unit := do
   let b2 := Buffer.ofString (src.replace "  rfl" "  rfl -- x")
   check "edit inside a documented decl clears its mark"
     ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
-  let st : State := { State.ofDoc { buf := b } 100 30 with }
+  let st : State := LeanTests.Support.acknowledged (State.ofDoc { buf := b } 100 30)
   -- (the engine stated this text finished, and the statuses are of that run and text: the tick
   -- needs them)
   let st := { st with docs := st.docs.modify 0 fun d =>
