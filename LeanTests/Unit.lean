@@ -1757,6 +1757,11 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- (the label keeps its tick only for a document the engine finished and the re-check accepted)
   let s5 := LeanTests.Support.saidActive s5 fun d _ =>
     { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
+  check r "status: no tick in the check label for a tab with no acknowledged file"
+    (((statusText s5).splitOn "con-leche ✓").length == 1)
+  let s5 := s5.modifyDoc fun d => d.readText d.buf.toString
+  let s5 := LeanTests.Support.saidActive s5 fun d _ =>
+    { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
   let t5 := statusText s5
   check r "status: the check label fits the width"
     (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)
@@ -4317,10 +4322,16 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "decl marks: no tick from the statuses' own verified state while the document's \
       re-check item is not an acceptance of this text"
     (((frame sV1).get 2 gx).ch == '–')
-  -- and the re-check accepted this text, the statuses those of this run
-  let sV := LeanTests.Support.saidActive (sV1.modifyDoc fun d =>
+  -- and the re-check accepted this text, the statuses those of this run: a tick once the tab holds
+  -- an acknowledged read of its file
+  let accept (t : State) := LeanTests.Support.saidActive (t.modifyDoc fun d =>
     { d with declStatus := d.declStatus.map ({ · with gen? := some d.editGen, run? := some 4 }) })
-    fun d v => { v with check := some (.accepted, d.editGen), run := some 4 }
+    fun d v => { v with
+      engine := some (.ready, d.editGen), check := some (.accepted, d.editGen), run := some 4 }
+  check r "decl marks: no tick on an acceptance for a tab with no acknowledged file"
+    (((frame (accept sV1)).get 2 gx).ch == '–')
+  let sV := accept (sV1.modifyDoc fun d =>
+    { d.readText d.buf.toString with declStatus := d.declStatus, declFresh := d.declFresh })
   check r "decl marks: ✓✓ when verified and two cells are free"
     (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
       ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
