@@ -809,6 +809,8 @@ def finalNewline (check : Check) : IO Unit := do
 
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
+  check "a rename keeps the byte comparison and invalidates pending writes and check permission"
+    (← LeanTests.PhysicalCopies.rename) ""
   check "recovery copy preserves mixed bytes and editor EOF view"
     (← LeanTests.PhysicalCopies.roundTrip) ""
   check "recovery headers accept absent flags and reject malformed views"

@@ -55,7 +55,7 @@ structure SavedTab where
   serial : Nat
   /-- The sole outstanding request. -/
   pending : Option Frozen
-  /-- Whether the most recent completed write failed. -/
+  /-- Whether a failure or change of file identity requires a successful read or write. -/
   failed : Bool
 
 namespace SavedTab
@@ -70,6 +70,11 @@ the original identity. Its copy cannot start a check on the strength of that wri
 def withUid (t : SavedTab) (uid : Nat) : SavedTab :=
   { t with
     key := { t.key with uid }, pending := none, failed := t.failed || t.pending.isSome }
+
+/-- A successful rename carries the old comparison to the new identity. It proves nothing
+about the bytes now at the destination. Only a new read or publication can authorize a check. -/
+def renamed (t : SavedTab) (key : TabKey) : SavedTab :=
+  { t with key, pending := none, failed := true }
 
 /-- Byte comparison against the last acknowledged image, even during a write. -/
 def byteDirty (t : SavedTab) : Bool := t.file.dirty

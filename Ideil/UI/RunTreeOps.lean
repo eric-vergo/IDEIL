@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunTree
 import Ideil.UI.Chrome
@@ -374,7 +374,10 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       if !pathUnder src a then d else
       let np : System.FilePath := if a == src then
         dst else dst / ((a.toString.drop (src.toString.length + 1)).toString)
-      d.withPath np (Document.relativeName cwd np)
+      let moved := d.withPath np (Document.relativeName cwd np)
+      match d.savedTab with
+      | none => moved
+      | some t => moved.installTab (t.renamed moved.fileKey)
     let (s, c) := s.treeRelist (src.parent.getD src) none
     let (s, c2) := if dst.parent == src.parent then
       (s, #[]) else s.treeRelist (dst.parent.getD dst) none

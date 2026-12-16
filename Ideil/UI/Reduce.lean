@@ -220,23 +220,9 @@ namespace State
 /-- The message for an edit on a read-only tab. -/
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
-/-- `dirty` and `savedLines` after the buffer of `d` becomes `b`, its end-of-line sequence becomes
-`crlf` and its final newline becomes `finalNewline` (by default, the sequence and the final newline
-stay). The document is dirty when its lines differ from the saved lines, or it has one of the other
-changes to save of `Document.unsaved` (a final newline or an end-of-line sequence that is not that
-of its file, a file that Lean reads as a different text). Thus a document that is not dirty holds
-the text that was loaded or saved: the lines, the final newline and the sequence make it
-(`Document.encode`). This is the one function that tells if a tab has a change to save after a
-change of its text, of its final newline or of its sequence: an edit, an undo, a redo, Change End
-of Line Sequence (`RunEol.withEol`) and the restore of a recovery copy (`withFinalNewline`) use it.
-
-The current lines of a clean document are its saved text. They are recorded here, so the load and
-save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
-document clean again. Unchanged lines share pointers, so the comparison is cheap. The shell removes
-the recovery copy of a tab that is clean again on its next `syncRecovery` (`App.lean`).
-
-With `diff?`, the change from `d.buf` to `b`, the changed lines are compared with the saved lines
-first. The usual edit is different from the saved text there, and then no other line is compared. -/
+/-- Compare the lines and document flags of a buffer without an exact saved image. A diff
+can detect a change early. The full comparison still checks the unchanged prefix and suffix.
+Tabs with an acknowledged image use `Document.SavedTab.step` instead. -/
 def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none)
     (crlf : Bool := d.doc.crlf) (finalNewline : Bool := d.doc.finalNewline) :
     Bool × Option (Array String) :=
