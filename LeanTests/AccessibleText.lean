@@ -102,15 +102,61 @@ private def composition (check : Check) : IO Unit := do
     (((view canceled).bind value) == some "𝔸e!" &&
       ((view committed).bind value) == some "𝔸é!") ""
 
+private def effects (check : Check) : IO Unit := do
+  let s := ((source "abc").setFind { focused := false, query := "x" }).findRefresh
+  let some v := view s | throw (IO.userError "missing clean buffer")
+  let some (edited, cmds) := v.replace? s 7 "x" | throw (IO.userError "paste refused")
+  let (normal, expected) := s.update (.key (.paste "x"))
+  check "accessible replacement publishes the new title and dispatches paste effects once"
+    (cmds == expected && cmds.contains (.setTitle edited.title) && s.title != edited.title &&
+      edited.buf.toString == normal.buf.toString && edited.cur.editGen == normal.cur.editGen &&
+      edited.cur.editGen == s.cur.editGen + 1 && edited.doUndo.1.buf.toString == "abc" &&
+      edited.find?.map (·.hits) == normal.find?.map (·.hits) &&
+      edited.find?.any (·.hits.size == 1)) ""
+  let transient := { s.setOverwriteArmed true with
+    centerJump := true, message := "old",
+    hover? := some { lines := #["old"], anchor := ⟨0, 0⟩ } }
+  let some (moved, _) := v.select? transient 7 ⟨2, 0⟩ | throw (IO.userError "move refused")
+  check "selection dismisses hover, message, jump and overwrite state"
+    (moved.hover?.isNone && moved.message.isEmpty && !moved.centerJump &&
+      !moved.overwriteArmed && moved.buf.cur == ⟨0, 2⟩) ""
+  let substitute := s.setBuf (Buffer.ofString "Z")
+  let reloaded := s.modifyDoc fun d => RunDisk.reloadDoc d d.doc (Buffer.ofString "Z")
+  check "undo and reload advance the revision"
+    (edited.doUndo.1.cur.editGen > edited.cur.editGen && reloaded.cur.editGen > s.cur.editGen) ""
+  for changed in [substitute, reloaded, edited.doUndo.1] do
+    check "neither setter accepts a replaced buffer at the same caret"
+      ((v.select? changed 7 ⟨1, 2⟩).isNone && (v.replace? changed 7 "x").isNone) ""
+
+private def viewport (check : Check) : IO Unit := do
+  let long := String.ofList (List.replicate 140 'b')
+  let s := { (source long).setScroll 0 1 with isGui := true }
+  let l := layout s
+  let t := l.text
+  let screen := render s s.cols s.rows
+  check "both scroll indicators obscure the edge characters"
+    ((screen.get t.y t.x).ch == '«' && (screen.get t.y (t.x + t.w - 1)).ch == '»' &&
+      visibleSource s l == #[(⟨0, 2⟩, ⟨0, t.w⟩)]) ""
+  let mid := String.ofList (List.replicate (t.w - 4) 'b')
+  let wide := s.setBuf (Buffer.ofString ("x界" ++ mid ++ "界!"))
+  let frame := render wide wide.cols wide.rows
+  check "a wide character under either scroll indicator is outside the exposed range"
+    ((frame.get t.y t.x).ch == '«' && (frame.get t.y (t.x + t.w - 1)).ch == '»' &&
+      visibleSource wide l == #[(⟨0, 2⟩, ⟨0, 2 + mid.length⟩)]) ""
+  let rows := (source "hidden\nA\tβxyz\nend").setScroll 1 1
+  let box := layout rows
+  let shown := visibleSource rows { box with text := { box.text with w := 4, h := 1 } }
+  check "scroll excludes rows and columns outside the viewport"
+    (shown == #[(⟨1, 2⟩, ⟨1, 4⟩)]) (reprStr shown)
+  check "two marker cells leave no exposed source"
+    ((visibleSource rows { box with text := { box.text with w := 2, h := 1 } }).isEmpty) ""
+
 /-- Exercise UTF-16 requests, keyboard focus, marked text, selection, editing and undo. -/
 def run (check : Check) : IO Unit := do
   ranges check
   editing check
   composition check
-  let s := (source "hidden\nA\tβxyz\nend").setScroll 1 1
-  let l := layout s
-  let shown := visibleSource s { l with text := { l.text with w := 2, h := 1 } }
-  check "scroll excludes rows and columns outside the viewport"
-    (shown == #[(⟨1, 1⟩, ⟨1, 3⟩)]) (reprStr shown)
+  effects check
+  viewport check
 
 end AccessibleText
