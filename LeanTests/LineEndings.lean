@@ -168,40 +168,67 @@ def textsOf (cs : List Char) : Nat → List String
   | 0 => [""]
   | n + 1 => (textsOf cs n).flatMap fun t => cs.map fun c => t.push c
 
+/-- Constructor calls and patterns for the uniform document API. -/
+private def constructors : Bool :=
+  let d : Document := ⟨"x", "x", true, true, true, false, false, false, false, none, none, none⟩
+  let a := Document.mk "x" "x" true true true false false false false none none none
+  let b : Document.Decoded := ⟨{}, true, false, false⟩
+  let c := Document.Decoded.mk {} true false false
+  let e : Document.Decoded :=
+    { buf := { lines := #["x", "y"] }, finalNewline := true, crlf := false, leanDiffers := false }
+  let ⟨_, _, nl, _, _, _, _, _, _, _, _, _⟩ := d
+  let ⟨_, finalNewline, crlf, _⟩ := b
+  nl == a.finalNewline && finalNewline == c.finalNewline && crlf == c.crlf &&
+    Document.encode e.buf e.finalNewline e.crlf == "x\ny\n"
+
 /-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
 def boundaryFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
-  let x := Document.decode "x\nx\r\nx\r"
-  let d := x.doc "x" "x"
+  if !constructors then bad := bad.push "constructors"
+  let x := Document.decodeLayout "x\nx\r\nx\r" true
   let s := x.separators
-  let file := fun (ends : Separators) (lines : Array String) =>
-    { d with separators := some ends }.fileText { lines }
-  if file s x.buf.lines != some "x\nx\r\nx\r" then bad := bad.push "mixed file"
-  if file s #["x", "x"] != none || file s #["x", "x", "x", "x"] != none then
+  let file := fun (ends : Option Separators) (lines : Array String) =>
+    ends.bind fun separators => { x with separators, lines }.payload.toOption
+  if file (some s) x.lines != some "x\nx\r\nx\r" then bad := bad.push "mixed file"
+  if file (some s) #["x", "x"] != none || file (some s) #["x", "x", "x", "x"] != none then
     bad := bad.push "inconsistent boundary count"
-  if file (s.split 1 false) #["x", "", "x", "x"] != some "x\n\nx\r\nx\r" then
+  if file ({ x with crlf := false }.split 1) #["x", "", "x", "x"] != some "x\n\nx\r\nx\r" then
     bad := bad.push "enter with LF"
-  if file (s.join 0) #["xx", "x"] != some "xx\r\nx\r" then bad := bad.push "join"
-  if file (s.duplicate 1 2 true) #["x", "x", "x", "x"] != some "x\nx\r\nx\r\nx\r" then
+  if file (x.join 0) #["xx", "x"] != some "xx\r\nx\r" then bad := bad.push "join"
+  if file (x.duplicate 1 2) #["x", "x", "x", "x"] != some "x\nx\r\nx\r\nx\r" then
     bad := bad.push "duplicate"
-  let y := Document.decode "a\r\nb\nc"
-  let z := y.separators.duplicate 1 3 true
-  if { y.doc "y" "y" with separators := some z }.fileText { lines := #["a", "b", "c", "b", "c"] }
-      != some "a\r\nb\nc\r\nb\nc" then bad := bad.push "duplicate at EOF"
-  let r := s.replace 0 2 "x\r\nx\n"
-  if file r x.buf.lines != some "x\r\nx\nx\r" then bad := bad.push "same majority"
-  if file (r.splice 0 2 (s.removed 0 2)) x.buf.lines != some "x\nx\r\nx\r" then
+  let y := { Document.decodeLayout "a\r\nb\nc" true with crlf := true }
+  if (x.split 3).isSome || (x.join 2).isSome || (x.replace 1 3 "").isSome ||
+      (y.replace 2 1 "x").isSome || (y.duplicate 3 3) != some y.separators ||
+      (y.duplicate 1 4).isSome || (y.duplicate 2 1).isSome || (y.split 5).isSome then
+    bad := bad.push "invalid cut or empty duplicate"
+  let z := (y.duplicate 1 3).bind fun separators =>
+    { y with separators, lines := #["a", "b", "c", "b", "c"] }.payload.toOption
+  if z != some "a\r\nb\nc\r\nb\nc" then bad := bad.push "duplicate at EOF"
+  let r := x.replace 0 2 "x\r\nx\n"
+  if file r x.lines != some "x\r\nx\nx\r" then bad := bad.push "same majority"
+  if file (r.map (·.splice 0 2 (s.removed 0 2))) x.lines != some "x\nx\r\nx\r" then
     bad := bad.push "inverse"
-  if file (s.replace 1 2 "λ\rβ\n") #["x", "λ", "β", "x"] != some "x\nλ\rβ\nx\r" then
+  if file (x.replace 1 2 "λ\rβ\n") #["x", "λ", "β", "x"] != some "x\nλ\rβ\nx\r" then
     bad := bad.push "literal span"
-  if file s #["x\r", "x\r", "x"] != some "x\r\nx\r\r\nx\r" then
+  if !({ x with lines := #["x\r", "x\r", "x"] }.payload matches .error .embedded) then
     bad := bad.push "literal carriage return"
+  let a := Document.decodeLayout "a\rb\nc\r\nd\re\n" true
+  let cut := { a with lines := #["a", "", "c", "d", ""] }
+  if !(cut.payload matches .error .fusion) ||
+      cut.repair.payload.toOption != some "a\r\r\nc\r\nd\r\r\n" then
+    bad := bad.push "collision"
+  let b : Document.Baseline := ⟨"x\nx\r\nx\r"⟩
+  let changed := Document.decodeLayout "x\r\nx\nx\r" true
+  if b.dirty x || b.inputAgrees x || !b.dirty changed || !(b.afterWrite none).dirty changed ||
+      (b.afterWrite (some "x\r\nx\nx\r")).dirty changed ||
+      b.dirty (Document.decodeLayout b.text false) then
+    bad := bad.push "baseline"
   for n in List.range 10 do
     for raw in textsOf ['a', '\r', '\n'] n do
       for hideFinal in [true, false] do
         let a := Document.decodeLayout raw hideFinal
-        if (a.doc "x" "x").fileText a.buf != some raw then
-          return bad.push s!"round trip {repr raw}"
+        if a.payload.toOption != some raw then return bad.push s!"round trip {repr raw}"
   return bad
 
 /-- The text the engine gets of buffer `b`, as Lean reads it. -/

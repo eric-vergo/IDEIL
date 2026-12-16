@@ -67,13 +67,25 @@ does the IO.
   whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
   change is not an undo step. The uniform encoder (`Document.encode`) joins lines with one sequence.
   The engine gets this projection with LF.
-- **Physical boundaries.** `Document.decodeLayout` and `Document.fileText` form a separate,
+- **Physical boundaries.** `Document.decodeLayout` and `Document.Layout.payload` form a separate,
   lossless pair. The scanner delays a CR until it knows whether LF follows. It records one tag
   per complete line and keeps the unterminated tail separate. A trailing boundary can be the
   hidden final newline or followed by an empty visible line. Both layouts write identical bytes.
   The exact encoder refuses a boundary count different from the number of visible lines minus one
   plus the final newline flag. A uniform run needs one tag and one count. Mixed files use an array.
-  `Document.crlf` gives the preference for a split, independent of existing boundaries.
+  `Layout.crlf` gives the preference for a split, independent of existing boundaries.
+  `Layout.cut` rejects reversed or out-of-range selections and keeps the hidden final newline.
+  A literal CR or LF within a visible line can change the layout on reload. Removing text can
+  also leave a CR and an LF on either side of an empty line. Those bytes would form one CRLF.
+  The encoder checks the reloaded layout and refuses these changes. The explicit `Layout.repair`
+  edit adds one CR before each such LF. This preserves the empty line with two ends, CR and CRLF.
+  It changes one boundary per collision, the minimum possible when preserving every line.
+  The proposal must pass the same reload check. The encoder never applies it automatically.
+- **Acknowledged bytes.** `Document.Baseline` takes the actual text of a read or successful
+  write. Failure keeps the baseline. The whole-file comparison `Baseline.dirty` compares exact
+  text independently of insertion preference or equivalent EOF layouts. A lone CR can leave this
+  comparison clean while `Baseline.inputAgrees` is false. The latter compares the normalized LF
+  projection with the normalized file text. Neither operation supplies a checker verdict.
 - **Change coordinates.** `Separators.splice` replaces the physical ends from the first line of
   a range up to but excluding its last line. A split adds a boundary, a join removes one and a
   literal replacement supplies all its own boundaries. The original suffix keeps its boundary.
