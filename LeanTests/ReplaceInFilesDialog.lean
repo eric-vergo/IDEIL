@@ -377,6 +377,22 @@ def conflictChecks (check : Check) : IO Unit := withRtTempDir fun root => do
     (sh.st.buf.getLine 0 == "needle" && sh.st.swapped.buf.getLine 0 == "no match" &&
       (← IO.FS.readFile a) == "disk needle" && (← IO.FS.readFile b) == "pin") sh.st.message
 
+/-- A disk match opens the real file without replacing an untitled tab of the same name. -/
+def untitledChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let path := root / "untitled-1.lean"
+  IO.FS.writeFile path "disk needle"
+  let temp : EditorDoc :=
+    { uid := 42, untitled := true, doc := { path, dirty := true }, buf := Buffer.ofString "mine" }
+  let s : State :=
+    { docs := #[temp], cols := 120, rows := 30, tree := FileTree.ofRoot root.toString "/" }
+  let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
+  let sh ← shellDrive sh (typing "needle" ++ #[.key .enter {}])
+  let sh ← shellDrive sh #[.key .enter {}]
+  check "Enter on a disk hit preserves an untitled tab with that name"
+    (!sh.st.cur.isUntitled && sh.st.buf.getLine 0 == "disk needle" && sh.st.buf.cur.col == 5 &&
+      sh.st.docs.any fun d => d.uid == 42 && d.isUntitled && d.buf.getLine 0 == "mine")
+    sh.st.message
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   textChecks check
@@ -385,6 +401,7 @@ def run (check : Check) : IO Unit := do
   goneChecks check
   partStaleChecks check
   readOnlyTabChecks check
+  untitledChecks check
   conflictChecks check
   bothGroupsChecks check
   checksFor check false

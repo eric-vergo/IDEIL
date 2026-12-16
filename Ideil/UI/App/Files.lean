@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Document
 import Ideil.Project.Recovery
@@ -1058,7 +1058,7 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   if changedActive then hooks.onDocReloaded sh.st
   return sh
 
-/-- The predicate "tab `d` shows `path`": the normalized spellings agree, or the real paths agree
+/-- A saved file tab shows `path` if the normalized spellings agree or the real paths agree
 (`/tmp/x` and `/private/tmp/x`, a folder through a symbolic link). The real paths are computed one
 time here (IO), so the predicate of the reducer stays pure. -/
 def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) :
@@ -1068,8 +1068,10 @@ def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) :
   let rp ← realOr abs
   let mut aliases : Array System.FilePath := #[]
   for d in st.allDocs do
+    if d.isUntitled then continue
     let a := Path.absOf d.doc.path cwd
     if a != abs && (← realOr a) == rp then aliases := aliases.push d.doc.path
-  return fun d => Path.absOf d.doc.path cwd == abs || aliases.contains d.doc.path
+  return fun d => !d.isUntitled &&
+    (Path.absOf d.doc.path cwd == abs || aliases.contains d.doc.path)
 
 end Ideil.UI

@@ -522,8 +522,9 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
             message := msg }, c ++ cmds)
       | none => s.say "Search result changed. Search again."
     | none =>
-      let (target, cmds) := s.pushNav.jumpToLoc ⟨h.path, h.pos⟩
-      (target.withMessage msg, cmds)
+      -- The shell resolves aliases and ignores an untitled tab with the same display path.
+      ({ s.pushNav.withMessage msg with focus := .editor, centerJump := true },
+        #[.openFile h.path false (some h.pos)])
 
 /-- Jumps to Audit row `i` (in the Solution). -/
 def auditJump (s : State) (i : Nat) : State × Array Cmd :=
