@@ -16,6 +16,7 @@ import LeanTests.BuildVerify
 import LeanTests.CellLayout
 import LeanTests.CellPagesPixel
 import LeanTests.CheckedWords
+import LeanTests.CheckerSource
 import LeanTests.ChromePolish
 import LeanTests.CodeSiteStatements
 import LeanTests.CodeSiteUi
@@ -517,6 +518,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.ProcSample.liveness ck  -- the process probe and the removals that rest on it
   EditDiff.run ck  -- the editor against a model of its text (differential)
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
+  LeanTests.CheckerSource.run ck
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
   LeanTests.FileIconsDrawn.run ck  -- drawn file icons: the mapping, the op, the setting, the store
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict

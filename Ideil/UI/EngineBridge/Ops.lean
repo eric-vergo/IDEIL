@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.EngineBridge.Types
 import Ideil.UI.State.Access
@@ -493,7 +493,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
     wasBusy := true, label := "", recheckWhy := "", recheckWhySent := none,
-    checkWanted := false,
+    checkWanted := false, checkSource? := none,
     -- the check badge belongs to the previous document: re-sent (`check: -`) by the next
     -- `poll`, then the new tab's check runs
     restartAt := none, relookup := false, checkLabelSent := false,
@@ -535,12 +535,21 @@ def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let tc := (← br.loc.get).toolchain
     return #[{ checkLabel := some (Engine.External.Limits.checkLabel tc),
                checkRun := some (externalCheckRun tc) }]
+  if s.cur.checkSource?.isNone then
+    br.loc.modify fun l =>
+      { l with checkWanted := false, checkSource? := none, lastVerdict? := none,
+               lastCheckRun := some .none, lastCheckLabel := none,
+               said := l.said.record l.sentGen s.cur.editGen none (some .none) l.said.run }
+    let why := if s.doc.leanDiffers then "saved line endings change the checker input"
+      else "saved input not confirmed"
+    return #[{ checkLabel := some s!"check: skipped ({why})", checkRun := some .none }]
   -- kept with the document too, so a return before the check ran shows it pending, not the
   -- verdict of the version before the save
   -- (and in what the bridge says of the document: no acceptance of the re-check before stands
   -- from here on, `Local.said`)
   br.loc.modify fun l =>
-    { l with checkWanted := true, lastCheckLabel := some "check: pending",
+    { l with checkWanted := true, checkSource? := none, lastVerdict? := none,
+             lastCheckLabel := some "check: pending",
              lastCheckRun := some .pending,
              said := l.said.record l.sentGen s.cur.editGen none (some .pending) l.said.run }
   return #[{ checkLabel := some "check: pending", checkRun := some .pending }]

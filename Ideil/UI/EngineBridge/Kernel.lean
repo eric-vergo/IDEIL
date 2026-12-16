@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.EngineBridge.Types
 
@@ -122,11 +122,11 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (text : IO String) (epoch : N
           else pure (some (s!"check: n/a ({kindName})", CheckRun.unavailable kindName, none))
       if ← mine then
         match label with
-        | some (l, run, v) => br.sh.checkAnswer.set (some (path, epoch, l, run, v))
+        | some (l, run, v) => br.sh.checkAnswer.set (some (path, epoch, me, l, run, v))
         | none => br.sh.checkLost.set true
     catch _ =>
       if ← mine then
-        br.sh.checkAnswer.set (some (path, epoch, "check: error", .failed "error", none))
+        br.sh.checkAnswer.set (some (path, epoch, me, "check: error", .failed "error", none))
     finally
       -- (taken off only by itself: a re-check started since in its place stays in flight)
       let was ← br.sh.checkOwner.modifyGet fun o =>

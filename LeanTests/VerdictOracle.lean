@@ -814,8 +814,7 @@ def keep (w : World) (sim : IO.Ref Sim) (path : System.FilePath) : IO Unit := do
 
 /-- The tab of `f`, loaded from the disk. -/
 def load (f : System.FilePath) : IO EditorDoc := do
-  let (doc, buf) ← Document.load f
-  return ({ doc, buf } : EditorDoc).withLang
+  return (← readEditorDoc f).withLang
 
 /-- The Explorer's rename of `src` (a file or a folder) to `dst`, as the shell does it: the entry
 renamed on disk, then the reducer told (`AppMsg.pathRenamed`), which re-points the tabs. The

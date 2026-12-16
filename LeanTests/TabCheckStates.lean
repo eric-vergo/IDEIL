@@ -33,7 +33,7 @@ def base : State :=
   let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.md"]
   let s := { s with prefs := { s.prefs with statusBar := false } }
   let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
-  { s with cols, rows }
+  { s with cols, rows, docs := s.docs.map fun d => d.readText d.buf.toString }
 
 /-- An error diagnostic. -/
 def errDiag : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .error, message := "e" }
@@ -393,7 +393,7 @@ def texts (check : Check) : IO Unit := do
       text := (List.range b.lineCount).toArray.map b.getLine, version := 1,
       coveredThroughLine := 3, complete := true }
   let dsts := dsts.mergeKernel { accepted := true }
-  let g0 : State := { State.ofDoc { buf := b } 100 30 with }
+  let g0 : State := { State.ofDoc (({} : EditorDoc).readText src) 100 30 with }
   -- (the statuses those of the engine's run on this text, the re-check's acceptance of this text)
   let g0 := { g0 with docs := g0.docs.modify 0 fun d =>
     { d with declStatus := some { dsts with gen? := some d.editGen, run? := some 1 },

@@ -32,7 +32,7 @@ private def published (d : EditorDoc) (t : SavedTab) (id : FileId) : Publication
     savedCrlf := saved.layout.crlf, leanDiffers := !saved.baseline.inputAgrees t.file.current }
   .saved (installTab { d with
     doc, overwriteArmed := false, conflictFound := none,
-    restored := none, reloadFailed := none } t)
+    restored := none, reloadFailed := none, diskNoticed := none } t)
 
 /-- Write an exact snapshot with conflict checks. A missing baseline starts a fresh tab only
 after success. Check the visible buffer before writing to reject an unpaired edit. -/

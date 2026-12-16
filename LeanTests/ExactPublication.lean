@@ -36,13 +36,14 @@ private def both (root : System.FilePath) : IO Bool := do
 
 private def conflict (p : System.FilePath) : IO Bool := do
   let d ← edited p "a\r\nb\n"
+  let d := { d with diskNoticed := some (1, 2) }
   IO.FS.writeFile p "external"
   let sh ← runCmds {} {} { st := State.ofDoc d } #[.save]
   let some t := sh.st.cur.savedTab | return false
   if !t.failed || t.pending.isSome || t.file.saved.baseline.text != "a\r\nb\n" ||
       !sh.st.dirty || (← IO.FS.readFile p) != "external" then return false
   let done ← runCmds {} {} sh #[.save]
-  return ← matchesFile done.st.cur "Xa\r\nb\n"
+  return done.st.cur.checkSource?.isSome && (← matchesFile done.st.cur "Xa\r\nb\n")
 
 private def first (root : System.FilePath) : IO Bool := do
   let named ← edited (root / "source") "a\r\nb\n"

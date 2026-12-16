@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.EngineBridge.Build
 import Ideil.UI.EngineBridge.Ops
@@ -178,6 +178,16 @@ def restoreDoc (cur snap : Local) : Local :=
     lastCheckLabel := snap.lastCheckLabel,
     lastCheckRun := snap.lastCheckRun, restartAt := snap.restartAt }
 
+/-- Equality of engine strings alone does not identify a saved file. A different physical
+layout, publication or lifetime also invalidates a result. -/
+def sameSource (source current : Option CheckSource) : Bool :=
+  source.isSome && source == current
+
+/-- The request number also distinguishes two checks started in one engine epoch. -/
+def Local.acceptAnswer (l : Local) (d : EditorDoc) (request latest : Nat) : Bool :=
+  request == latest && sameSource l.checkSource? d.checkSource? &&
+    l.checkRunGen? == l.sentGen && l.sentGen == some d.editGen && sameLines l.sentLines d.buf.lines
+
 /-- `cur` with the verdict of the re-check of `snap`, moved to op epoch `epoch`, the epoch of the
 switch that showed the document again. `snap` is the `Local` of the same document when its tab was
 left. The verdict is kept only when it described the text of that moment and was not taken back
@@ -195,8 +205,9 @@ def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   let keepCheck := sameText && snap.lastVerdict?.isSome
   let cur := if !keepCheck && cur.lastCheckRun.any CheckRun.isVerdict then
       { cur with lastCheckLabel := none, lastCheckRun := none } else cur
-  if !sameText then cur else
-  { cur with lastVerdict? := snap.lastVerdict?.map fun (_, v) => (epoch, v) }
+  if !sameText then { cur with lastVerdict? := none, checkSource? := none } else
+  { cur with checkSource? := snap.checkSource?,
+             lastVerdict? := snap.lastVerdict?.map fun (_, v) => (epoch, v) }
 
 /-- True if the worker of a document must start again after a build of its workspace finished. This
 is true when its last check failed at the imports (an error on the first line), or its project
@@ -325,7 +336,7 @@ def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
     let some sn := m.state.snap | continue
     let v := sn.version + 1
     -- a clean tab's new text is its file's (a reload): elaborated afresh, checked as after an open
-    let fresh := !d.doc.dirty
+    let fresh := d.checkSource?.isSome
     sends := sends.push (k, m.engine, v, text, d.editGen, fresh)
     br.sh.pool.modify (·.modifyState k fun st =>
       { st with snap := some { sn with version := v, lastVerdict? := none, lastCheckLabel := none,
@@ -1141,6 +1152,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       (if d?.isSome || bp?.isSome || board?.isSome then
         #[{ build := d?, blueprint := bp?, message := msg?, board := board? }] else #[])
   let mut out : EngineUpdate := {}
+  let source := s.cur.checkSource?
+  if loc.checkSource?.isSome && loc.checkSource? != source then
+    loc := { loc with checkSource? := none, lastVerdict? := none,
+                      lastCheckLabel := none, lastCheckRun := none }
+    out := { out with checkLabel := some "check: -", checkRun := some .none }
   -- the engines' answers about their inputs, first: a changed import restarts the engine in
   -- this same poll (step 1), so the document is never reported ready in between
   let (locI, inputUps) ← takeInputs br s loc now
@@ -1207,13 +1223,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     match kept?.bind (·.state.snap) with
     | some snap =>
       -- the kept engine holds the text it had: the switch sends nothing (`switchOp`)
-      let sameText := kept?.any (·.state.text == text)
+      let sameText := kept?.any (·.state.text == text) &&
+        sameSource snap.checkSource? source && snap.sentGen == gen
       loc := { restoreKernel (restoreDoc loc snap) snap (epoch + 1) sameText with
                 switchWanted := false, pending := false, version := snap.version + 1,
                 switchEpoch := epoch + 1, sentLines := s.buf.lines, sentGen := gen }
       -- a file reloaded while its tab was hidden is elaborated afresh (`switchOp`): its check
       -- after an open runs again on that run
-      if !sameText && !s.doc.dirty then loc := { loc with openCheckDone := false }
+      if !sameText && source.isSome then loc := { loc with openCheckDone := false }
     | none =>
       loc :=
         { loc with switchWanted := false, pending := false, version := 0, switchEpoch := epoch + 1,
@@ -1227,7 +1244,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- it has, below)
     out := { out with declStatus := some forgotStatuses }
     runOp br (switchOp br loc.kind loc.path text (version := loc.version) (gen := gen)
-      (uid := uid) (clean := !s.doc.dirty))
+      (uid := uid) (clean := source.isSome))
   loc ← poolUpkeep br s loc now
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   -- 1. scheduled or forced restart
@@ -1342,7 +1359,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         let gen := some s.cur.editGen
         -- the file's text, loaded again from the disk: elaborated afresh, and checked again as
         -- after an open (`onDocReloaded`)
-        let fresh := loc.reloaded && !s.doc.dirty
+        let fresh := loc.reloaded && source.isSome
         loc := { loc with pending := false, version := v, sentLines := s.buf.lines,
                           sentGen := gen, reloaded := false,
                           openCheckDone := loc.openCheckDone && !fresh }
@@ -1571,7 +1588,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     (if stated && !busy && !stopped && !switching then eng? else none)
   -- a re-check's answer waiting now is taken in this poll, after the diagnostics are read (below):
   -- the engine's diagnostics of the text are then its fresh elaboration's
-  let answerDue := (← br.sh.checkAnswer.get).isSome
+  let answer? ← br.sh.checkAnswer.swap none
+  let answerDue := answer?.isSome
   -- 4. diagnostics: on every idle transition, then on change
   if let some eng := (if switching then none else eng?) then
     let finished := (loc.wasBusy || missed) && !busy
@@ -1635,12 +1653,15 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if ready && loc.checkWanted then dropSilentCheck br loc
     -- the re-check of the saved file: the engine is handed exactly the saved text (the tab has no
     -- unsaved changes and the engine holds its text) and elaborates it afresh (`recheckStep`)
-    match recheckStep loc.checkWanted (!s.doc.dirty) ready (← br.sh.checkBusy.get) with
+    let eligible := source.isSome && loc.sentGen == some s.cur.editGen &&
+      sameLines loc.sentLines s.buf.lines
+    match recheckStep loc.checkWanted eligible ready (← br.sh.checkBusy.get) with
     | .check | .supersede =>
       loc := { loc with checkWanted := false }
       out := { out with checkLabel := some "check: running", checkRun := some .running }
       let ep ← br.sh.opEpoch.get
-      loc := { loc with checkRunEpoch? := some ep, checkRunGen? := loc.sentGen }
+      loc := { loc with checkRunEpoch? := some ep, checkRunGen? := loc.sentGen,
+                         checkSource? := source, lastVerdict? := none }
       startCheck br eng (stateTextLater s) ep
     | .wait => pure ()
   if let some (epoch, lines, toks?) ← br.sh.semAnswer.swap none then
@@ -1648,9 +1669,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if epoch == (← br.sh.opEpoch.get) && !switching then
       if let some toks := toks? then
         out := { out with semTokens := some (semLinesOf toks lines) }
-  let answer? ← if answerDue then br.sh.checkAnswer.swap none else pure none
   let mut declChanged := false
-  if let some (p, ep, label, run, checked?) := answer? then
+  if let some (p, ep, request, label, run, checked?) := answer? then
     -- a check of the previous tab's document finishing after a switch is dropped; one of an
     -- older version of this document (an edit, a restart or a return since it started) is not
     -- its verdict: the item says the check is still to come (a save asked for it again) or that
@@ -1659,9 +1679,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- (an op in flight has moved `sentGen` to the text on its way, and the epoch moves only at its
     -- end), no edit waits to be sent, and the generation the report will name (`sentGen`) is the
     -- one the check started at
-    if p == loc.path then
+    let latest ← br.sh.checkCount.get
+    if p == loc.path && request == latest then
       if ep == (← br.sh.opEpoch.get) && !loc.pending && !opBusy && !switching &&
-          loc.checkRunGen? == loc.sentGen then
+          loc.acceptAnswer s.cur request latest then
         out := { out with checkLabel := some label, checkRun := some run }
         -- A verdict and the declaration ranges it judges travel in a single answer.
         loc := { loc with lastVerdict? := checked?.map (ep, ·) }
@@ -1696,7 +1717,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if declChanged && !switching then
     -- Even a late incremental answer with identical names and ranges can describe a
     -- different environment. Use the whole table from the judgement whenever it is present.
-    let checked := loc.lastVerdict?.filter (·.1 == curEpoch)
+    let checked := loc.lastVerdict?.filter fun (epoch, _) =>
+      epoch == curEpoch && sameSource loc.checkSource? source
     if let some ds := checked.bind (·.2.statuses?) then
       loc := { loc with lastDecl? := some (curEpoch, loc.sentLines, ds),
                         lastDeclGen? := loc.sentGen, lastDeclRun? := some curEpoch }
@@ -1804,8 +1826,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         else if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }
+            let audit := r.kind == .audit && source.isSome && loc.sentGen == some s.cur.editGen &&
+              sameLines loc.sentLines s.buf.lines
+            if audit then loc := { loc with auditSource? := source.map (r.id, ·) }
             startNav br eng r (← br.sh.opEpoch.get) loc.sentLines busy (goalWidth := gwidth)
-              (saved? := if r.kind == .audit && !s.doc.dirty then
+              (saved? := if audit then
                 some (stateTextLater s) else none)
   -- 6b. the references request kept while the file was checked starts once it is (dropped when
   -- the tab changed)
@@ -1821,7 +1846,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending) then
       navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
     else if let some (id, _) := u.audit then
-      if epoch != (← br.sh.opEpoch.get) || loc.pending || opBusy || switching then
+      if epoch != (← br.sh.opEpoch.get) || loc.pending || opBusy || switching ||
+          source.isNone || loc.auditSource? != source.map (id, ·) then
         navOut := navOut.push { path := u.path, audit := some (id, #[]), auditReady := some false }
       else navOut := navOut.push u
     else navOut := navOut.push u
@@ -1977,7 +2003,7 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
     let halted := loc.stopped || loc.shownError.isSome
     if !halted && !silent then
       -- (a re-check owed while the tab has unsaved changes waits for its save: `recheckStep`)
-      if loc.checkWanted && !s.doc.dirty then return some "a re-check is wanted"
+      if loc.checkWanted && s.cur.checkSource?.isSome then return some "a re-check is wanted"
       if loc.declWanted then return some "the declaration statuses are wanted"
     if !halted && !silent && loc.inputsEpoch? != some epoch then
       return some "the inputs are not confirmed"

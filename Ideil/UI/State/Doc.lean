@@ -339,7 +339,9 @@ def EditorDoc.installTab (d : EditorDoc) (t : Document.SavedTab) : EditorDoc :=
 
 /-- Establish a baseline only from a successful read of the exact text. -/
 def EditorDoc.readText (d : EditorDoc) (raw : String) : EditorDoc :=
-  d.installTab (.load d.fileKey raw true)
+  let t := Document.SavedTab.load d.fileKey raw true
+  let differs := !t.file.saved.baseline.inputAgrees t.file.current
+  installTab { d with doc := { d.doc with leanDiffers := differs } } t
 
 /-- Preserve the live text and its physical boundaries when the destination changes. -/
 def EditorDoc.detachFile (d : EditorDoc) : EditorDoc :=
@@ -378,6 +380,28 @@ running engine. The engine stated that it finished the text of this tab as it is
 def EditorDoc.checked (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.finishedAt d.editGen
 
+/-- The publication and live edit a saved-file check describes. -/
+structure CheckSource where
+  /-- The tab, destination and incarnation of the read. -/
+  key : Document.TabKey
+  /-- The last completed write in this incarnation. -/
+  serial : Nat
+  /-- The edit handed to the engine. -/
+  gen : Nat
+deriving BEq
+
+/-- A new check needs an acknowledged image and the same input on disk and in the engine.
+Reads and publications cache the result of `Baseline.inputAgrees` in `leanDiffers`. A clean
+layout has the same bytes, and showing the last boundary leaves the LF projection unchanged.
+A live engine verdict for this source is an independent requirement. -/
+def EditorDoc.checkSource? (d : EditorDoc) : Option CheckSource := do
+  let t ← d.savedTab
+  guard (Document.SavedTab.settledClean d.savedTab && t.key == d.fileKey &&
+    !d.doc.dirty && !d.doc.leanDiffers && d.doc.loadError.isNone && d.reloadFailed.isNone &&
+    d.conflictFound.isNone && !d.overwriteArmed && !d.untitled && d.diskNoticed.isNone &&
+    d.doc.finalNewline == t.finalNewline && sameLines d.buf.lines t.buf.lines)
+  return ⟨t.key, t.serial, d.editGen⟩
+
 /-- True if the acceptance of a second checker can be shown for this tab under verdict `v`. This is
 the rule of the tick (`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a
 check in progress. It is the one predicate behind these items:
@@ -387,7 +411,7 @@ check in progress. It is the one predicate behind these items:
 * the check item of the status bar (`checkShown`);
 * their hovers. -/
 def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
-  d.progressLine.isNone && v.recheckAccepted d.editGen d.doc.dirty
+  d.progressLine.isNone && v.recheckAccepted d.editGen d.checkSource?.isNone
 
 /-- True if the acceptance by the re-check of what it judged can be shown for this tab under verdict
 `v`. This is the rule of the judged part (`DocVerdict.judgedAccepted`) for the text as it is now,
@@ -395,7 +419,7 @@ with no line of a check in progress. It is behind the tick next to a declaration
 (`EditorDoc.declKernel`). It is also behind the words and counts of a file that the re-check judged
 in part (`TabCheck.partlyJudged`, the check item of the bar). `recheckAccepted` implies it. -/
 def EditorDoc.judgedAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
-  d.progressLine.isNone && v.judgedAccepted d.editGen d.doc.dirty
+  d.progressLine.isNone && v.judgedAccepted d.editGen d.checkSource?.isNone
 
 /-- True if the tab has complete declaration statuses for the engine run that verdict `v` names
 (`UIDeclStatuses.run?` against `DocVerdict.run`, both known). They are also of the text as it is now

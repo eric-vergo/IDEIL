@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Build
@@ -228,6 +228,10 @@ structure Local where
   is set at the end of a busy stretch, and kept when a different request is in flight. Thus the
   statuses of a finished text are always fetched. -/
   declWanted : Bool := false
+  /-- The saved input and request of the most recent audit. -/
+  auditSource? : Option (Nat × CheckSource) := none
+  /-- Publication and generation of the request or the verdict kept on a switch. -/
+  checkSource? : Option CheckSource := none
   /-- Last checker verdict, with its op epoch. -/
   lastVerdict? : Option (Nat × Engine.Checked) := none
   /-- Op epoch of the check last started. -/
@@ -435,7 +439,7 @@ structure Shared where
   /-- The label of the last finished check, taken by `poll`. It has the path of the document that it
   checked and the op epoch that it ran at. A check that finishes after a tab switch is dropped. A
   check of an older epoch is not the verdict of the current version. -/
-  checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun ×
+  checkAnswer : IO.Ref (Option (System.FilePath × Nat × Nat × String × CheckRun ×
     Option Engine.Checked))
   /-- Set when the supervised worker was replaced when a check ran (the request failed). `poll` runs
   the check again on the new worker. -/

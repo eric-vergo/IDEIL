@@ -121,15 +121,15 @@ private def rowOf (name : String) (uid : Nat) (e : EngineRun) : Board.Row :=
 /-- A state with one Lean tab, `/w/a.lean`, whose row of the board holds the engine item `e` and
 con-leche's acceptance. -/
 private def oneTab (e : EngineRun) : State :=
-  { docs := #[{ doc := { path := "/w/a.lean" }, uid := 1 }]
+  { docs := #[({ doc := { path := "/w/a.lean" }, uid := 1 } : EditorDoc).readText ""]
     board := Board.ofRows #[rowOf "a.lean" 1 e] }
 
 /-- `oneTab .ready` with a second tab, `/w/b.lean`, that is not followed, whose row of the board
 says the same. -/
 private def twoTabs : State :=
   { oneTab .ready with
-    docs := #[{ doc := { path := "/w/a.lean" }, uid := 1 },
-      { doc := { path := "/w/b.lean" }, uid := 2 }]
+    docs := #[({ doc := { path := "/w/a.lean" }, uid := 1 } : EditorDoc).readText "",
+      ({ doc := { path := "/w/b.lean" }, uid := 2 } : EditorDoc).readText ""]
     board := Board.ofRows #[rowOf "a.lean" 1 .ready, rowOf "b.lean" 2 .ready] }
 
 -- The hypothesis can be met: the tab of a ready engine item with con-leche's acceptance shows the

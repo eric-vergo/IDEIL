@@ -9,7 +9,7 @@ statement, settings compared by time alone, and so on (`PLANTS`). The copy is th
 checks of the marks are run on it:
 
 * the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run`,
-  `LeanTests.ProjectSettings.run` and `LineEndings.run` (one short random run of the oracle, seed
+  `LeanTests.ProjectSettings.run`, `LeanTests.CheckerSource.run` and `LineEndings.run` (oracle seed
   11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
   the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
@@ -66,7 +66,7 @@ REDUCE = "Ideil/UI/Reduce.lean"
 KERNEL = "Ideil/UI/EngineBridge/Kernel.lean"
 MARKER = ".verdict-plants"
 UNITS = ("LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run,"
-         "LineEndings.run")
+         "LeanTests.CheckerSource.run,LineEndings.run")
 
 MERGED = ("    | some b => { s with board := b }",
           "    | some b => { s with board := Board.ofRows (s.board.toRows ++ b.toRows) }")
@@ -290,14 +290,11 @@ PLANTS = {
                             "text than the engine was handed", [
                                 (DOCUMENT, "leanDiffers := differs, dirty := differs }",
                                  "leanDiffers := differs && false, dirty := differs && false }")]),
-    "eol-change-clean": ("Change End of Line Sequence tells by a rule of its own whether the tab is "
-                         "unsaved, the lines and the sequence alone: after a save that kept the mark "
-                         "and an Undo, the file's sequence chosen again makes the tab clean over a "
-                         "file that Lean reads as another text", [
-                             (EOL, "  { d with doc := { d.doc with crlf, dirty }, savedLines }",
-                              "  { d with doc := { d.doc with crlf, dirty := dirty && "
-                              "(crlf != d.doc.savedCrlf || savedLines.all (!sameLines · d.buf.lines)) "
-                              "}, savedLines }")]),
+    "eol-change-clean": ("a conversion to the saved preference declares the tab clean even "
+                         "when it changed some physical boundaries", [
+                             (EOL, "  State.changeEnds d ⟨0, x.separators.size, tags, x.finalNewline, crlf⟩",
+                              "  let t := State.changeEnds d ⟨0, x.separators.size, tags, x.finalNewline, crlf⟩\n"
+                              "  { t with doc := { t.doc with dirty := t.doc.dirty && crlf != d.doc.savedCrlf } }")]),
     "final-newline-clean": ("the rule of the unsaved mark forgets the final newline: a recovery copy "
                             "without the final newline of its file, restored and undone, leaves a clean "
                             "tab whose text has no final newline over a file that has one, and the "
@@ -307,8 +304,8 @@ PLANTS = {
     "final-newline-same-version": ("a change of the final newline alone keeps the version tag of the "
                                    "text: what the engine said of the text with the old final newline "
                                    "is read as said of the new one", [
-                                       (REDUCE, "  let t := d.withText d.buf\n",
-                                        "  let t := d\n")]),
+                                       (REDUCE, "  | some c => changeEnds d c\n",
+                                        "  | some c => { changeEnds d c with editGen := d.editGen }\n")]),
     "recheck-while-dirty": ("the re-check of the saved file starts for a tab with unsaved changes: the "
                             "engine is asked about a text that is not the file's", [
                                 (KERNEL, "  if !owed || !saved || !ready then .wait\n",
