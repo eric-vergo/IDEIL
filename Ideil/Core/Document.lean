@@ -1,8 +1,9 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Buffer
+import Ideil.Core.Separators
 import Ideil.Core.SaveCheck
 
 /-!
@@ -67,6 +68,10 @@ structure Document where
   /-- True if the end-of-line sequence is `\r\n` (CRLF), false for `\n` (LF). A load takes the
   sequence that most line ends of the file use (`detectCrlf`); a new file has LF. -/
   crlf : Bool := false
+  /-- Physical line ends in file order. A new buffer uses the insertion preference. -/
+  separators : Option Separators := none
+  /-- The physical line ends at load or at the last successful save. -/
+  savedSeparators : Option Separators := none
   /-- The end-of-line sequence of the file at load or at the last save (`crlf` then). A document
   whose `crlf` differs from it has a change to save, as a changed line is. -/
   savedCrlf : Bool := false
@@ -156,13 +161,21 @@ structure Decoded where
   is `String.crlfToLf` of the file text, which is the text that Lean reads. -/
   leanDiffers : Bool
 
-/-- File text as a buffer, with its final newline (`parse`), its end-of-line sequence
-(`detectCrlf`) and the mark of a text that Lean reads differently (`Decoded.leanDiffers`). The line
-ends are counted one time (`eolCounts`). -/
-def decode (text : String) : Decoded :=
+  /-- One physical line end per boundary, including the optional final one. -/
+  separators : Separators := .uniform .lf 0
+
+/-- Reads all line ends. With `hideFinal` false the last boundary leaves a visible empty line.
+The two layouts give the same file text. -/
+def decodeLayout (text : String) (hideFinal : Bool) : Decoded :=
+  let s := LineScan.read text
+  let finalNewline := hideFinal && !s.lines.isEmpty && s.tail.isEmpty
+  let lines := if finalNewline then s.lines else s.lines.push s.tail
   let c := eolCounts text
-  let (buf, finalNewline) := parse (toLfWith c text)
-  { buf, finalNewline, crlf := c.majorityCrlf, leanDiffers := c.cr != 0 }
+  { buf := { lines }, finalNewline, crlf := c.majorityCrlf, leanDiffers := c.cr != 0,
+    separators := s.ends }
+
+/-- Reads a file with its last line end recorded separately from its visible lines. -/
+def decode (text : String) : Decoded := decodeLayout text true
 
 /-- The end-of-line sequence that a tab with the sequence `current` takes from a copy of its text
 (a recovery copy): that of `text` (`detectCrlf`) when it has a line end, and `current` if not. -/
@@ -197,6 +210,7 @@ that of the file. The document has a change to save when Lean reads the file as 
 def Decoded.doc (x : Decoded) (path : System.FilePath) (displayName : String) : Document :=
   { path, displayName, finalNewline := x.finalNewline, savedFinalNewline := x.finalNewline,
     existed := true, crlf := x.crlf, savedCrlf := x.crlf, leanDiffers := x.leanDiffers,
+    separators := some x.separators, savedSeparators := some x.separators,
     dirty := x.leanDiffers }
 
 /-- The file text of buffer `b` with its final newline and end-of-line sequence: the lines of `b`
@@ -209,6 +223,17 @@ def encode (b : Buffer) (finalNewline crlf : Bool) : String :=
   let eol := if crlf then "\r\n" else "\n"
   let s := eol.intercalate b.lines.toList
   if finalNewline then s ++ eol else s
+
+/-- The exact file text. An inconsistent boundary count gives no payload. A document without
+an explicit sequence uses the uniform convention. -/
+def fileText (d : Document) (b : Buffer) : Option String :=
+  if b.lines.isEmpty then none
+  else match d.separators with
+    | none => some (encode b d.finalNewline d.crlf)
+    | some es =>
+      if es.size = b.lines.size - 1 + d.finalNewline.toNat then
+        some (Separators.render "" b.lines.toList es.values.toList)
+      else none
 
 /-- True if Lean reads `encode b finalNewline crlf` as a different text than
 `encode b finalNewline false`, the text with `\n` line ends that the engine gets. That is a CRLF
