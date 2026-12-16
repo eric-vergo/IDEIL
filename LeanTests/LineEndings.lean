@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (O
 -/
 import IdeilGui.Loop
 import Ideil.Core.FileState
+import Ideil.Edit.Indent
 import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
@@ -210,6 +211,17 @@ private def blockCycles (_ : Unit) : Bool := Id.run do
     (x.editEnds x.lines [⟨4, 0, .uniform .lf 0, false, false⟩]).isNone &&
     (x.editEnds x.lines [⟨0, 1, .uniform .lf 0, false, false⟩]).isNone
 
+private def enterAfterPreference (raw : String) (crlf : Bool) (expected : String) : Bool :=
+  Id.run do
+    let s := Document.FileState.load raw true
+    let p := s.prefer crlf
+    let b : Buffer := { lines := p.current.lines, cursor := ⟨0, 2⟩ }
+    let edited := Ideil.Edit.Indent.insertNewline b
+    let some separators := p.current.split b.cur.line | return false
+    let x := { p.current with lines := edited.lines, separators }
+    return !p.dirty && p.current.agrees s.current && (p.rebuild x).dirty &&
+      x.payload.toOption == some expected
+
 private def savedCycles (_ : Unit) : Bool := Id.run do
   let original := "x\rx\nx\r\n"
   let s := Document.FileState.load original true
@@ -262,6 +274,9 @@ private def cacheAgrees (raw : String) (hide : Bool) : Bool := Id.run do
 /-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
 def boundaryFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
+  if !enterAfterPreference "by\nend" true "by\r\n  \nend" ||
+      !enterAfterPreference "by\r\nend" false "by\n  \r\nend" then
+    bad := bad.push "Enter after preference change"
   if !savedCycles () then bad := bad.push "saved file transitions"
   let invalid : Endings := ⟨.uniform .lf 0, true, false⟩
   let clear : EndChange := ⟨0, 0, .uniform .lf 0, false, false⟩
