@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Rt.IO
 import Ideil.Project.Document
@@ -11,11 +11,11 @@ import Ideil.UI.Sorries
 /-!
 # Project-wide search and replace: the file system side
 
-`searchFiles` walks the workspace (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and the
-hidden suffixes). It runs the search of the find bar (`Search.inLines`) over each text file. It
+`searchFiles` walks the workspace with `Tree.walkCapped`. It skips `.lake`, `.git`, `node_modules`
+and hidden suffixes. It runs `Search.countInLines` on each text file. It
 skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a file that is not
-valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at `cap` hits (the
-20,000 of VS Code), and early when `live` says that a newer search started.
+valid UTF-8. It gives its hits in batches when it runs (`Progress`). It keeps at most `cap` rows.
+`searchReport` counts later matches, unless `live` says that a newer search started.
 
 `replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
 end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
@@ -47,16 +47,32 @@ def looksBinary (b : ByteArray) : Bool := Id.run do
     if b[i]! == 0 then return true
   return false
 
+/-- Text to search, a file outside the text rules, or a failed read. -/
+private inductive Input where
+  | text (lines : Array String)
+  | oversized
+  | binary
+  | invalidText
+  | unreadable
+
+/-- Apply the size limit to the open descriptor and check the bytes before decoding lines. -/
+private def readText (p : System.FilePath) (maxBytes : Nat) : IO Input := do
+  try
+    match ← Ideil.Rt.IO.readUser p maxBytes with
+    | .refused (.tooLarge ..) => return .oversized
+    | .ok b st =>
+      if b.size != st.size then return .unreadable
+      if looksBinary b then return .binary
+      if Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return .invalidText
+      let some raw := String.fromUTF8? b | return .invalidText
+      return .text (Document.decode raw).buf.lines
+    | _ => return .unreadable
+  catch _ => return .unreadable
+
 /-- The buffer lines of a text file, or `none` (too big, binary, not UTF-8, unreadable). -/
 def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String)) := do
-  try
-    let st ← Ideil.Rt.IO.stat p
-    if st.size > maxBytes then return none
-    let b ← Ideil.Rt.IO.readBytes p
-    if looksBinary b || Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return none
-    let some raw := String.fromUTF8? b | return none
-    return some (Document.decode raw).buf.lines
-  catch _ => return none
+  let .text lines ← readText p maxBytes | return none
+  return some lines
 
 /-- What a search gives when it runs (the `emit` of `searchFiles`). It is the hits of the files up
 to `upTo` that it did not give before, and the number of files that it searched. -/
@@ -85,9 +101,104 @@ def traceLine (id : Nat) (ev : String) (t done total hits : Nat) : String :=
 def trace (id : Nat) (ev : String) (done total hits : Nat) : IO Unit := do
   if traceOn then IO.eprintln (traceLine id ev (← IO.monoNanosNow) done total hits)
 
-/-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`. The flag says that
-the result is not complete. This occurs when the cap was reached, or when the step budget of a
-regular expression stopped a line early. The search then continues with the next files.
+/-- The coverage of a disk search. Known text exclusions and masked paths are outside its scope. -/
+structure Coverage where
+  /-- A query error prevented the search. -/
+  invalid : Bool := false
+  /-- A newer search stopped this one. -/
+  cancelled : Bool := false
+  /-- A limit or a failed lookup prevented a full tree walk. -/
+  treeGap : Bool := false
+  /-- The number of paths that failed to read. -/
+  unreadable : Nat := 0
+  /-- The number of lines that exhausted the regex step budget. -/
+  cutLines : Nat := 0
+  /-- Files above the byte limit. -/
+  oversized : Nat := 0
+  /-- Files with a NUL byte in the first 8 KiB. -/
+  binary : Nat := 0
+  /-- Files without valid UTF-8 text. -/
+  invalidText : Nat := 0
+  /-- Files whose matches come from another source, such as an open buffer. -/
+  masked : Nat := 0
+  deriving Repr
+
+/-- True if the search finished and counted every match in its disk scope. -/
+def Coverage.complete (c : Coverage) : Bool :=
+  !c.invalid && !c.cancelled && !c.treeGap && c.unreadable == 0 && c.cutLines == 0
+
+/-- Disk counts include matches after the preview and all rows already sent to the caller. -/
+structure Report where
+  /-- The preview rows that the search did not send in a batch. -/
+  hits : Array SearchHit := #[]
+  /-- The count for each text file searched, in path order, including files with no matches. -/
+  counts : Array (System.FilePath × Nat) := #[]
+  /-- The sum of the file counts. This is a lower bound if coverage is incomplete. -/
+  count : Nat := 0
+  /-- Why a count can be incomplete, and which files the rules exclude. -/
+  coverage : Coverage := {}
+
+/-- Count matches under `root`. Test the absolute path with `masked` before reading the file.
+Stream at most `cap` rows in total, including the rows left in the answer. Check `coverage.complete`
+before using the count as a total. -/
+def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.cap)
+    (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
+    (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10)
+    (traceId : Option Nat := none) (masked : System.FilePath → Bool := fun _ => false) :
+    IO Report := do
+  if q.text.isEmpty then return {}
+  let compiled := q.compiled?
+  if let some (.error _) := compiled then return { coverage := { invalid := true } }
+  if !(← live) then return { coverage := { cancelled := true } }
+  let (files, treeGap) ← Ideil.Project.Tree.walkCapped root
+  let files := files.qsort (· < ·)
+  let total := files.size
+  let mut coverage : Coverage := { treeGap }
+  let mut counts := #[]
+  let mut out : Array SearchHit := #[]
+  let mut count := 0
+  let mut done := 0
+  let mut sent := false
+  let mut lastAt ← IO.monoMsNow
+  let mut tenth := false
+  for rel in files do
+    if !(← live) then
+      coverage := { coverage with cancelled := true }
+      break
+    let p := root / rel
+    done := done + 1
+    if !tenth && done * 10 ≥ total then
+      tenth := true
+      if let some id := traceId then trace id "tenth" done total count
+    if masked p then
+      coverage := { coverage with masked := coverage.masked + 1 }
+      continue
+    match ← readText p maxBytes with
+    | .oversized => coverage := { coverage with oversized := coverage.oversized + 1 }
+    | .binary => coverage := { coverage with binary := coverage.binary + 1 }
+    | .invalidText => coverage := { coverage with invalidText := coverage.invalidText + 1 }
+    | .unreadable => coverage := { coverage with unreadable := coverage.unreadable + 1 }
+    | .text lines =>
+      let found := Search.countInLines p lines q (cap - count) compiled
+      out := out ++ found.hits
+      counts := counts.push (p, found.count)
+      count := count + found.count
+      coverage := { coverage with cutLines := coverage.cutLines + found.cutLines }
+      if let some f := emit then
+        let now ← IO.monoMsNow
+        if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
+          if let some id := traceId then trace id "batch" done total count
+          f { hits := Search.sortHits out, upTo := p, done, total }
+          out := #[]
+          sent := true
+          lastAt := now
+  if !(← live) then coverage := { coverage with cancelled := true }
+  if let some id := traceId then trace id "done" done total count
+  return { hits := Search.sortHits out, counts, count, coverage }
+
+/-- The first `cap` hits of `q` under `root` in path order. The flag reports a cut preview or
+incomplete coverage. A cancelled job has no answer and reports no cut. Use `searchReport` to
+distinguish cancellation, incomplete coverage and a full preview.
 
 With `emit`, the search gives the hits when it runs. It gives the first as soon as a file has
 any, then at most every `everyMs`. The answer then holds only the hits that it did not give.
@@ -96,44 +207,9 @@ def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.
     (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
     (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10) (traceId : Nat := 0) :
     IO (Array SearchHit × Bool) := do
-  if q.text.isEmpty || q.error?.isSome then return (#[], false)
-  let files ← Ideil.Project.Tree.walk root
-  let files := files.qsort (· < ·)
-  let compiled := q.compiled?  -- once per query, not per file
-  let total := files.size
-  let mut out : Array SearchHit := #[]  -- not handed on yet
-  let mut count := 0  -- every hit so far
-  let mut short := false
-  let mut done := 0
-  let mut sent := false
-  let mut lastAt ← IO.monoMsNow
-  let mut tenth := false
-  for rel in files do
-    if !(← live) then break
-    let p := root / rel
-    done := done + 1
-    if !tenth && done * 10 ≥ total then
-      tenth := true
-      trace traceId "tenth" done total count
-    let some lines ← textLines? p maxBytes | continue
-    let (hs, cut, s) := Search.inLinesCut p lines q (cap - count) compiled
-    out := out ++ hs
-    count := count + hs.size
-    short := short || s
-    -- at the cap the next file is searched with limit 0: any match there sets `cut`
-    if cut then
-      trace traceId "done" done total count
-      return (Search.sortHits out, true)
-    if let some f := emit then
-      let now ← IO.monoMsNow
-      if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
-        trace traceId "batch" done total count
-        f { hits := Search.sortHits out, upTo := p, done, total }
-        out := #[]
-        sent := true
-        lastAt := now
-  trace traceId "done" done total count
-  return (Search.sortHits out, short)
+  let report ← searchReport root q cap maxBytes live emit everyMs (some traceId)
+  if report.coverage.cancelled then return (#[], false)
+  return (report.hits, report.count > cap || !report.coverage.complete)
 
 /-- How many `.lean` files under `root` other than `exclude` mention `name` as a
 whole identifier (`Search.mentionsWord`, on the text on disk). -/

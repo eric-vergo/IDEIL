@@ -230,6 +230,52 @@ def countChecks (check : Check) : IO Unit := do
   let empty := Search.countInLines "/a" #["αx"] { text := "a*", regex := true } 1
   check "empty matches advance to and include the end" (empty.count == 3) s!"{empty.count}"
 
+/-- The search counts beyond the preview. Exclusions, cancellation and failures are distinct. -/
+def coverageChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let first := root / "a.txt"
+  let next := root / "b.txt"
+  let last := root / "c.txt"
+  Ideil.Rt.IO.writeFile first "aaaa"
+  Ideil.Rt.IO.writeFile next "aa"
+  Ideil.Rt.IO.writeFile last "a"
+  let sent ← IO.mkRef (#[] : Array SearchHit)
+  let r ← Ideil.Project.Search.searchReport root "a" 2 (masked := (· == first))
+    (emit := some fun p => sent.modify (· ++ p.hits)) (everyMs := 0)
+  let rows := (← sent.get) ++ r.hits
+  check "a masked file cannot use up the preview or the count"
+    (r.coverage.complete && r.coverage.masked == 1 && r.count == 3 && rows.size == 2 &&
+      rows.all (·.path == next) && r.counts == #[(next, 2), (last, 1)]) s!"{repr r.coverage}"
+  for cap in [6, 7, 8] do
+    let got ← Ideil.Project.Search.searchReport root "a" cap
+    check s!"disk preview limit {cap} is independent of coverage"
+      (got.coverage.complete && got.count == 7 && got.hits.size == min 7 cap) s!"{got.count}"
+  let live ← IO.mkRef true
+  let stopped ← Ideil.Project.Search.searchReport root "a" 1 (live := live.get)
+    (emit := some fun _ => live.set false)
+  check "cancellation after the first batch leaves an incomplete count"
+    (stopped.count == 4 && stopped.coverage.cancelled && !stopped.coverage.complete)
+    s!"{repr stopped.coverage}"
+  Ideil.Rt.IO.writeBytes (root / "binary") ⟨#[0]⟩
+  Ideil.Rt.IO.writeBytes (root / "invalid") ⟨#[255]⟩
+  let excluded ← Ideil.Project.Search.searchReport root "a" 1 2
+  let c := excluded.coverage
+  check "the size limit includes equality and excludes large, binary and invalid text"
+    (c.complete && excluded.count == 3 && c.oversized == 1 && c.binary == 1 &&
+      c.invalidText == 1) s!"{repr c}"
+  let failed ← Ideil.Project.Search.searchReport root "a" 1
+    (emit := some fun _ => Ideil.Rt.IO.remove last)
+  check "a vanished file after preview overflow prevents a complete result"
+    (!failed.coverage.complete && failed.coverage.unreadable == 1 && failed.count == 6)
+    s!"{repr failed.coverage}"
+  let missing ← Ideil.Project.Search.searchReport (root / "absent") "a"
+  check "an incomplete tree walk is not an empty result"
+    (missing.coverage.treeGap && !missing.coverage.complete) s!"{repr missing.coverage}"
+  Ideil.Rt.IO.writeFile last (String.ofList (List.replicate 10000 'a'))
+  let short ← Ideil.Project.Search.searchReport root { text := "a*x|a", regex := true } 1
+  check "the report includes regex budget failures beyond the preview"
+    (!short.coverage.complete && short.coverage.cutLines == 1 && short.hits.size == 1)
+    s!"{repr short.coverage}"
+
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
 def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
@@ -289,6 +335,7 @@ def run (check : Check) : IO Unit := do
   pureChecks check
   reducerChecks check
   countChecks check
+  coverageChecks check
   jobChecks check
   drainChecks check
 
