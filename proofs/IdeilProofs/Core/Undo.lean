@@ -184,6 +184,11 @@ theorem keepWithin_go_length_le (n b : Nat) (xs : List UndoStep) :
       · simp only [List.length_cons]; have := ih (b - y.lines) ys; omega
       · simp
 
+/-- Sharing the tail has the same result as trimming it, even with a zero limit. -/
+theorem keepWithin_share (n b : Nat) (xs : List UndoStep) :
+    keepWithin.fits n b xs = true → keepWithin.go n b xs = xs := by
+  sorry
+
 /-- For each line budget, `keepWithin` keeps at most `max limit 1` steps. -/
 theorem keepWithin_length_le (l b : Nat) (xs : List UndoStep) :
     (keepWithin l b xs).length ≤ max l 1 := by

@@ -133,8 +133,19 @@ deriving Inhabited
 /-- The longest prefix of `xs` within both limits. Always keep the first step if present. -/
 def keepWithin (limit budget : Nat) : List UndoStep → List UndoStep
   | [] => []
-  | x :: rest => x :: if x.lines ≤ budget then go (limit - 1) (budget - x.lines) rest else []
+  | x :: rest =>
+    let w := x.lines
+    x :: if w > budget then []
+         else if fits (limit - 1) (budget - w) rest then rest
+         else go (limit - 1) (budget - w) rest
 where
+  /-- Check both limits in one pass. A group extension normally shares the complete tail. -/
+  fits : Nat → Nat → List UndoStep → Bool
+    | _, _, [] => true
+    | 0, _, _ :: _ => false
+    | n + 1, b, y :: ys =>
+      let w := y.lines
+      if w ≤ b then fits n (b - w) ys else false
   /-- The rest: at most `n` more steps in `b` lines. -/
   go : Nat → Nat → List UndoStep → List UndoStep
     | 0, _, _ => []
