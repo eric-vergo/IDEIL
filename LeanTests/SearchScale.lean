@@ -213,6 +213,14 @@ def reducerChecks (check : Check) : IO Unit := do
 
 /-- Preview limits affect storage only. The VM budget also affects coverage. -/
 def countChecks (check : Check) : IO Unit := do
+  let regexPattern := Find.prepareCount { text := "a+", regex := true }
+  check "regex search prepares only the compiled pattern"
+    (match regexPattern with | .regex _ => true | _ => false) ""
+  let literal := Find.prepareCount { text := "σ", wholeWord := true }
+  let left := Search.countPrepared "/left" #["Σ σx"] literal 1
+  let right := Search.countPrepared "/right" #["ς σ"] literal 0
+  check "reuse a folded whole-word literal across files with different preview limits"
+    (left.count == 1 && left.hits.size == 1 && right.count == 2 && right.hits.isEmpty) ""
   let long := String.ofList (List.replicate 100001 'a')
   for regex in [false, true] do
     let q : SearchQuery := { text := "a", regex }

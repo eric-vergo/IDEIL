@@ -129,15 +129,20 @@ structure Counted where
   /-- The number of lines on which the regex budget ran out. -/
   cutLines : Nat
 
+/-- Count a document with a prepared pattern and keep at most `cap` preview rows. -/
+def countPrepared (path : System.FilePath) (lines : Array String) (pattern : Find.CountPattern)
+    (cap : Nat := cap) : Counted :=
+  let (ms, count, cutLines) := pattern.count lines cap
+  let hits := ms.map fun (a, b) =>
+    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" : SearchHit }
+  { hits, count, cutLines }
+
 /-- Count all matches of a valid query. Keep at most `cap` rows, even for a single long line.
 The count is a lower bound if `cutLines` is positive. -/
 def countInLines (path : System.FilePath) (lines : Array String) (q : SearchQuery)
     (cap : Nat := cap) (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) :
     Counted :=
-  let (ms, count, cutLines) := Find.countLines lines q cap compiled
-  let hits := ms.map fun (a, b) =>
-    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" : SearchHit }
-  { hits, count, cutLines }
+  countPrepared path lines (Find.prepareCount q compiled) cap
 
 /-- The matches of `q` in `lines` (the search of the find bar, `Find.searchCut`), at most `cap`.
 Also `true` if the cap cut them. Also `true` if the step budget of a regular expression stopped a

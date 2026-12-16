@@ -12,7 +12,7 @@ import Ideil.UI.Sorries
 # Project-wide search and replace: the file system side
 
 `searchFiles` walks the workspace with `Tree.walkCapped`. It skips `.lake`, `.git`, `node_modules`
-and hidden suffixes. It runs `Search.countInLines` on each text file. It
+and hidden suffixes. It runs `Search.countPrepared` on each text file. It
 skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a file that is not
 valid UTF-8. It gives its hits in batches when it runs (`Progress`). It keeps at most `cap` rows.
 `searchReport` counts later matches, unless `live` says that a newer search started.
@@ -147,8 +147,8 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
     (traceId : Option Nat := none) (masked : System.FilePath → Bool := fun _ => false) :
     IO Report := do
   if q.text.isEmpty then return {}
-  let compiled := q.compiled?
-  if let some (.error _) := compiled then return { coverage := { invalid := true } }
+  let pattern := Find.prepareCount q
+  if let .invalid := pattern then return { coverage := { invalid := true } }
   if !(← live) then return { coverage := { cancelled := true } }
   let (files, treeGap) ← Ideil.Project.Tree.walkCapped root
   let files := files.qsort (· < ·)
@@ -179,7 +179,7 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
     | .invalidText => coverage := { coverage with invalidText := coverage.invalidText + 1 }
     | .unreadable => coverage := { coverage with unreadable := coverage.unreadable + 1 }
     | .text lines =>
-      let found := Search.countInLines p lines q (cap - count) compiled
+      let found := Search.countPrepared p lines pattern (cap - count)
       out := out ++ found.hits
       counts := counts.push (p, found.count)
       count := count + found.count

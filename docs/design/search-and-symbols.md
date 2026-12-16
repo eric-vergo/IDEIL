@@ -118,7 +118,8 @@ lazy quantifiers, and capture groups.
 - **The disk side** (`Ideil/Project/Search.lean`, on a job thread): `searchFiles` walks the workspace
   with `Tree.walkCapped` (20,000 files, 200,000 entries, 12 levels). The walk skips `.lake`, `.git`,
   `node_modules` and hidden suffixes. The ignore files of quick open do not apply. `searchReport`
-  checks the path mask before reading, counts in path order with `Search.countInLines`, and keeps
+  prepares one matcher for the query (`Find.prepareCount`). Only literals need a normalized array.
+  It checks the mask before reading, counts in path order with `Search.countPrepared`, and keeps
   only the preview and one count per text file. Stopping at the preview limit loses the total.
   Collecting every match before taking the preview retains a row for every hit on dense lines.
   The literal and regex loops count beyond the preview without storing later positions.
