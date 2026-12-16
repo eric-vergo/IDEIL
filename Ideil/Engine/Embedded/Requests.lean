@@ -116,6 +116,8 @@ structure InputsBase where
 structure RawDecl where
   /-- The name as written (`DeclStatus.name`), macro scopes erased. -/
   name : String
+  /-- The original identifier, with macro scopes, for resolving a failed declaration. -/
+  id? : Option Name := none
   /-- What kind of command it is. -/
   kind : DeclKind
   /-- The whole declaration command. -/
@@ -135,6 +137,8 @@ structure CmdData where
   /-- Constants a declaration elaborated for the command named that did not stay in the
   environment, with the start of the syntax that named them. -/
   discarded : Array (Name × Option Pos) := #[]
+  /-- Constants Lean identified at a duplicate declaration identifier. Never export roots. -/
+  conflicts : Array Name := #[]
   /-- True if the information tree of Lean for the command is there and records the command itself
   (`Ideil.Engine.Embedded.foundOf`). When it does not, what the command elaborated is not known. -/
   seen : Bool := true

@@ -505,25 +505,25 @@ unambiguous, complete and axiom-free declaration can supply roots. For each loca
 keep the reverse dependency edges from both type and body. Removing a constant removes its
 whole declaration and all users, including indirect ones. Imports are part of the export's
 dependency closure, never local roots. Unattributed local helpers fail closed. -/
-def independentRoots (env : Environment) (ds : DeclStatuses) : Array Name := Id.run do
+def independentRoots (env : Environment) (ds : DeclStatuses) (conflicts : NameSet) :
+    Array Name := Id.run do
   unless ds.complete do return #[]
-  let mut seen : Std.HashSet String := {}
-  let mut duplicate : Std.HashSet String := {}
-  let mut owned : NameSet := {}
-  let mut shared : NameSet := {}
+  -- Public and private declarations compete for the same user name. Preserve namespace,
+  -- structure and macro scopes. The constants handed to the checker retain their exact names.
+  let mut seen : NameSet := {}
+  let mut duplicate := conflicts
   for d in ds.decls do
-    if seen.contains d.name then duplicate := duplicate.insert d.name
-    seen := seen.insert d.name
     for n in d.constants do
-      if owned.contains n then shared := shared.insert n
-      owned := owned.insert n
+      let id := privateToUserName n
+      if seen.contains id then duplicate := duplicate.insert id
+      seen := seen.insert id
   let mut users : NameMap (List Name) := {}
   let mut roots : NameSet := {}
   for d in ds.decls do
-    unless d.canCheckPart && !duplicate.contains d.name do continue
+    unless d.canCheckPart do continue
     let some first := d.constants[0]? | continue
     let eligible := d.constants.all fun n =>
-      !shared.contains n && (env.getModuleIdxFor? n).isNone &&
+      !duplicate.contains (privateToUserName n) && (env.getModuleIdxFor? n).isNone &&
         (env.find? n).any fun ci => !Kernel.Verify.notJudged ci && !ci.isAxiom
     unless eligible do continue
     for n in d.constants do
@@ -559,11 +559,11 @@ def judgeDoc (st : State) (d : DocState) (checker : Kernel.Verify.Checker) (time
   let missing : Checked :=
     { outcome := .error, checker, reason := "the scope of the re-check is not known" }
   unless complete do return missing
-  let some (judgedDecls, unjudged) ← scopeOf localState d | return missing
+  let some (judgedDecls, unjudged, conflicts) ← scopeOf localState d | return missing
   let statuses := { decls, coveredThroughLine, complete, version := d.dmeta.version : DeclStatuses }
   let mut part? := none
   if v.canCheckPart && v.ms < timeoutMs then
-    let roots := independentRoots r.finalEnv statuses
+    let roots := independentRoots r.finalEnv statuses conflicts
     unless roots.isEmpty do
       let part ← Kernel.Verify.checkRoots checker r.finalEnv roots (timeoutMs - v.ms)
       part? := some (part, roots)

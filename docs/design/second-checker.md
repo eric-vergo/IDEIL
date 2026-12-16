@@ -135,7 +135,12 @@ engine; the supervised engine's worker runs the embedded engine).
   placeholders from error recovery, non-synthetic holes, or both. Unknown origins, other declines,
   rejections and failures do not lead to another export.
   `independentRoots` starts with elaborated, unambiguous, axiom-free declarations with constants and
-  no omitted parts. It removes local users of every excluded constant by following reverse edges
+  no omitted parts. Its ambiguity check compares the qualified names of actual constants
+  after removing Lean's private prefix. A failed declaration can only exclude a name, using
+  the conflict recorded by Lean or the original identifier in its command namespace, respecting
+  `_root_` and macro scopes. Display strings, diagnostic text and opened namespaces play no role.
+  The checker receives the original constant names, including private prefixes.
+  It removes local users of every excluded constant by following reverse edges
   from both types and bodies. All constants of one declaration stand or fall together. It excludes local
   helpers outside eligible declarations. The separate export uses the same final environment,
   census, dependency closure, checker identity check and remaining checker timeout. A partial label

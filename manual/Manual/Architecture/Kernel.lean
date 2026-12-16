@@ -180,6 +180,9 @@ engine lists the items from the same document version ({name}`Ideil.Engine.Embed
 When con-leche declines the file for a local placeholder, the engine can also check a separate
 export of {name}`Ideil.Engine.Embedded.independentRoots`. It excludes declarations with errors,
 holes, axioms, ambiguous ownership or omitted parts, and removes their local users transitively.
+Two declarations written as `p` in different namespaces can both be checked. An attempt to
+redeclare `One.p` as `p` inside `namespace One` excludes that declaration and its users from
+the separate check. The checker receives the original qualified names, including private prefixes.
 The exporter includes the full dependency closure. Both results and the fresh status table
 travel in one {name}`Ideil.Engine.Checked`. {name}`Ideil.Engine.recoveryVerified` decides which
 rows the separate acceptance covers. The original file verdict remains a decline.

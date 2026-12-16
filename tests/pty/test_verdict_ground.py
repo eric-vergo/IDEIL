@@ -1568,6 +1568,88 @@ class VerdictGroundTest(unittest.TestCase):
         """Embedded checks distinguish error recovery and source holes on the saved file."""
         self.separate_check("embedded")
 
+    def declaration_identities(self, engine):
+        """Selection depends on Lean names. Opened namespaces do not change declaration names,
+        and qualified or root-qualified duplicates exclude the original and its users."""
+        sources = [
+            ("namespace One\ntheorem p : True := trivial\nend One\n"
+             "open One\nnamespace Two\ntheorem p : True := trivial\nend Two\n"
+             "theorem u : True := One.p\ntheorem v : True := Two.p\n"),
+            ("namespace One\nprivate theorem p : True := trivial\nend One\n"
+             "namespace Two\nprivate theorem p : True := trivial\nend Two\n"
+             "theorem u : True := One.p\ntheorem v : True := Two.p\n"),
+            ("namespace One\ntheorem p : True := trivial\nend One\n"
+             "theorem One.p : True := trivial\n"),
+            ("theorem One.p : True := trivial\nnamespace One\n"
+             "theorem p : True := trivial\nend One\n"),
+            ("namespace One\nprivate theorem p : True := trivial\nend One\n"
+             "namespace Two.Inner\ntheorem _root_.One.p : True := trivial\nend Two.Inner\n"),
+            ("namespace Two.Inner\ntheorem _root_.One.p : True := trivial\nend Two.Inner\n"
+             "namespace One\nprivate theorem p : True := trivial\nend One\n"),
+        ]
+        prefix = "theorem hole : True := sorry\ntheorem good : True := trivial\n"
+        users = "theorem u : True := One.p\ntheorem v : True := u\n"
+        paths = [self.write("Names%d.lean" % i, prefix + src + (users if i >= 2 else ""))
+                 for i, src in enumerate(sources)]
+        # This diagnostic deliberately quotes Lean's duplicate wording. It identifies no conflict.
+        alias = ("import Lean\n" + prefix + "namespace One\ntheorem p : True := trivial\nend One\n"
+                 "namespace Alias\nexport One (p)\nend Alias\nnamespace Two.Inner\nopen Alias\n"
+                 "theorem p : True := trivial\nend Two.Inner\ntheorem u : True := Alias.p\n"
+                 "theorem v : True := Two.Inner.p\n"
+                 'run_cmd Lean.logError "`One.p` has already been declared"\n')
+        paths.append(self.write("Names6.lean", alias))
+        simultaneous = ("mutual\n  theorem One.p : True := trivial\n"
+                        "  theorem Two.p : True := trivial\nend\n"
+                        "theorem u : True := One.p\ntheorem v : True := Two.p\n")
+        paths.append(self.write("Names7.lean", prefix + simultaneous))
+        home = os.path.join(self.tmp, "settings")
+        cfg = self.write("settings/config", "statusBarVisible = on\n", self.tmp)
+        self.write("settings/trust", self.proj + "\n", self.tmp)
+        app = self.start(paths, {"IDEIL_ENGINE": engine, "IDEIL_EMBEDDED_MAX_IMPORTS": "12",
+                                 "IDEIL_STATUS_BAR": "on", "IDEIL_HOME": home, "IDEIL_CONFIG": cfg},
+                         cols=200)
+        for i in range(len(paths)):
+            if i:
+                app.send_keys(NEXT_TAB)
+            app.wait_for(r"Names%d\.lean  \[%d/%d\]" % (i, i + 1, len(paths)), timeout=30)
+            want = 5 if i < 2 or i >= 6 else 1
+            app.wait_for(r"check: partial · %d declarations? accepted · file declined" % want,
+                         timeout=60)
+            app.wait_for(r"✓✓\s*%d\s+theorem good" % (3 if i == 6 else 2), timeout=15)
+            self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), want, app.text())
+            if want == 5:
+                for name in ["u", "v"]:
+                    self.assertRegex(app.text(), r"✓✓\s*\d+\s+theorem " + name)
+            else:
+                self.assertRegex(app.text(), r"✗\s*\d+\s*E")
+                self.assertNotRegex(app.text(), r"✓✓\s*\d+\s+(private )?theorem [puv]")
+
+            if i == 2:
+                # Rename only the duplicate. On Undo even the earlier declaration loses the
+                # separate acceptance of the repaired version, as do both transitive users.
+                app.send_keys("<C-Home>" + "<Down>" * 5 + "<Home>" + "<Right>" * 13 + "x")
+                app.wait_for(r"theorem One\.px : True")
+                app.wait_for_not(r"✓✓\s*\d+")
+                app.send_keys("<C-s>")
+                app.wait_for("check: partial · 5 declarations accepted", timeout=60)
+                app.wait_for(r"✓✓\s*8\s+theorem v")
+                self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), 5, app.text())
+                app.send_keys("<C-z>")
+                app.wait_for(r"theorem One\.p : True")
+                app.wait_for_not(r"✓✓\s*\d+")
+                app.send_keys("<C-s>")
+                app.wait_for("check: partial · 1 declaration accepted", timeout=60)
+                app.wait_for(r"✓✓\s*2\s+theorem good")
+                self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), 1, app.text())
+
+    def test_supervised_declaration_identities(self):
+        """Supervised partial checks use the actual namespace and reject qualified duplicates."""
+        self.declaration_identities("supervised")
+
+    def test_embedded_declaration_identities(self):
+        """Embedded partial checks use the actual namespace and reject qualified duplicates."""
+        self.declaration_identities("embedded")
+
     def checked_neighbor(self, engine):
         """A saved error leaves its neighbor eligible on open, return, restart and save."""
         path = self.write("Proof.lean", "theorem foo : True := trivial\n"

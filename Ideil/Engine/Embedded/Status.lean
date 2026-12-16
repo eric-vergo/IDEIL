@@ -167,7 +167,8 @@ partial def declsOfStx (text : FileMap) (stx : Syntax) (at? : Option Range := no
           (d[1][0].getId.eraseMacroScopes.toString, d[1][0])
         else (d[0].isIdOrAtom?.getD "<unknown>", d[0])
       let selection := (stxRange text sel).getD range
-      #[{ name, kind := declKindOf d.getKind, range, selection }]
+      let id? := if sel.isIdent then some sel.getId else none
+      #[{ name, id?, kind := declKindOf d.getKind, range, selection }]
   else #[]
 
 /-! ### Classification -/
@@ -263,6 +264,8 @@ structure Found where
   /-- Constants a declaration (not an example) named as its own that are not in the command's
   environment, with the syntax that named them. -/
   discarded : Array (Name × Syntax) := #[]
+  /-- Existing constants named at declaration identifiers by Lean's duplicate check. -/
+  conflicts : Array Name := #[]
   deriving Inhabited
 
 /-- The walk of `t` below a command (`foundOf`). `inDecl` is true in a declaration command, and
@@ -284,7 +287,12 @@ partial def walkInfo (env : Environment) (t : InfoTree) (inDecl inExample : Bool
       | .ofTermInfo ti =>
         match ti.expr.constName? with
         | some n =>
-          if ti.isBinder && inDecl && !inExample && !env.contains n then
+          -- `Lean.Elab.checkNotAlreadyDeclared` attaches the conflicting constant to the
+          -- declaration identifier, including on declarations made by a command elaborator.
+          if !ti.isBinder && ti.elaborator.isAnonymous && inDecl &&
+              ti.stx.isOfKind ``Lean.Parser.Command.declId && env.contains n then
+            ({ acc with conflicts := acc.conflicts.push n }, inDecl, inExample)
+          else if ti.isBinder && inDecl && !inExample && !env.contains n then
             ({ acc with discarded := acc.discarded.push (n, ti.stx) }, inDecl, inExample)
           else (acc, inDecl, inExample)
         | none => (acc, inDecl, inExample)
@@ -357,7 +365,8 @@ def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
   -- (a constant whose range cannot be read is still left out: it is kept without a position)
   let unjudged ← try (·.1) <$> actU.toIO ctx { env }
     catch _ => pure (left.map fun (n, k) => (n, none, k))
-  return { visible, silent, consts, unjudged, at?, found := found', discarded, seen }
+  return { visible, silent, consts, unjudged, at?, found := found', discarded,
+           conflicts := found.conflicts, seen }
 
 /-- Cached per `(gen, command index)`. -/
 def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := do
@@ -521,9 +530,20 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
     st.lastError.set (some s!"declStatus: {e}")
     return none
 
-/-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls, unjudged)`
+/-- The user name before visibility is applied, as in `Lean.Elab.mkDeclName`. A leading
+`_root_` cancels the namespace. Open declarations and aliases do not affect a new name.
+This is only an exclusion key when Lean kept no constant. -/
+def intendedName (ns id : Name) : Name :=
+  let view := extractMacroScopes id
+  if (`_root_).isPrefixOf view.name then
+    { view with name := view.name.replacePrefix `_root_ .anonymous }.review
+  else ns ++ id
+
+/-- What the re-check of the fully elaborated version of `d` judges, as three parts
 (`Verdict.judgedDecls`, `Verdict.unjudged`). These are the declarations whose constants all go into
 the export, and the items that the re-check does not include. Both are in the order of the file.
+The third part excludes names claimed by unsuccessful declarations from a separate export.
+It does not supply any constant for export.
 
 An item is an entry of `statusesOf` with an excluded part (the most severe kind gives the name,
 `worstUnjudged`). The items are these:
@@ -535,7 +555,8 @@ An item is an entry of `statusesOf` with an excluded part (the most severe kind 
 * a command that was not seen.
 
 The result is `none` when a command is not finished. -/
-def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify.Unjudged)) := do
+def scopeOf (st : State) (d : DocState) :
+    IO (Option (Nat × Array Kernel.Verify.Unjudged × NameSet)) := do
   let text := d.dmeta.text
   let some parsed := d.snap.result? | return none
   unless ← IO.hasFinished parsed.processedSnap.task do return none
@@ -544,6 +565,8 @@ def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify
   let mut cur := hps.firstCmdSnap.get
   let mut prevEnv := hps.cmdState.env
   let mut idx := 0
+  let mut ns := hps.cmdState.scopes.head!.currNamespace
+  let mut conflicts : NameSet := {}
   let mut judged := 0
   let mut items : Array Kernel.Verify.Unjudged := #[]
   repeat
@@ -551,9 +574,15 @@ def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify
     let raws := declsOfStx text cur.stx
     let env := cur.elabSnap.resultSnap.get.cmdState.env
     let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.stx cur.elabSnap)
+    let xs := statusesOf raws (some data)
+    for n in data.conflicts do conflicts := conflicts.insert (privateToUserName n)
+    -- The source declarations precede any extra items in the unsorted table.
+    for r in raws, x in xs do
+      if x.status == .error || x.constants.isEmpty then
+        if let some id := r.id? then conflicts := conflicts.insert (intendedName ns id)
+    ns := cur.elabSnap.resultSnap.get.cmdState.scopes.head!.currNamespace
     -- one command's entries, few: in the order of their lines
-    let xs := (statusesOf raws (some data)).insertionSort
-      (·.selection.start.line < ·.selection.start.line)
+    let xs := xs.insertionSort (·.selection.start.line < ·.selection.start.line)
     for x in xs do
       if !x.unjudged.isEmpty then
         items := items.push { kind := worstUnjudged x.unjudged, name := x.name,
@@ -566,7 +595,7 @@ def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify
       unless ← IO.hasFinished n.task do return none
       cur := n.get
       idx := idx + 1
-  return some (judged, items)
+  return some (judged, items, conflicts)
 
 /-! ### Audit -/
 
