@@ -506,8 +506,9 @@ the window does not react.
 
 In the app, a dialog wraps its text to its width. A word that is too long for a line is broken
 between its characters. The dialog grows with the text, up to the height of the window less 20
-points above and below. A longer text scrolls with the wheel and shows a slider. Tables in a
-dialog (the groups of Verify This Build) keep their columns.
+points above and below. A longer text shows a slider. Use the wheel to scroll, or press
+{kbd}[Page Up] or {kbd}[Page Down] to move one page at a time. The selected button or check box
+stays selected. Tables in a dialog (the groups of Verify This Build) keep their columns.
 
 # Overlays
 %%%

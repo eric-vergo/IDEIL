@@ -76,7 +76,8 @@ uint32_t ideil_native_mods(NSEventModifierFlags f) {
   double dx = e.scrollingDeltaX, dy = e.scrollingDeltaY;
   if (e.hasPreciseScrollingDeltas) { dx *= 0.1; dy *= 0.1; }
   if (dx == 0 && dy == 0) return;
-  ideil_native_scroll(dx, dy, ideil_native_mods(e.modifierFlags), (int)(e.phase | e.momentumPhase << 8), e.timestamp);
+  NSPoint p = [self at:e];
+  ideil_native_scroll(p.x, p.y, dx, dy, ideil_native_mods(e.modifierFlags), (int)(e.phase | e.momentumPhase << 8), e.timestamp);
 }
 @end
 /* A new view of w x h points (retained for the caller: CFBridgingRelease it or make it a window's content). */

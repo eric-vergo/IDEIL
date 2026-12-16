@@ -13,7 +13,8 @@
 #include "ideil_native.h"
 enum { KN = 65536, EN = 256, WN = 128 };  /* the rings: key words, button edges, scroll events */
 static uint32_t g_k[KN]; static unsigned g_kh = 0, g_kt = 0; static uint16_t g_map[128];
-typedef struct { uint32_t hdr; double x, y; } Edge; typedef struct { double x, y; } Scroll;
+typedef struct { uint32_t hdr; double x, y; } Edge;
+typedef struct { double x, y, dx, dy; uint32_t mods; } Scroll;
 static Edge g_e[EN]; static unsigned g_ne = 0; static Scroll g_w[WN]; static unsigned g_nw = 0;
 static double g_px, g_py, g_lx, g_ly; static uint32_t g_down, g_m; static int g_moved;  /* pointer, at last drain, buttons, mods */
 static uint64_t g_first; static unsigned g_n, g_nwh;  /* the first arrival, the events, the scroll events */
@@ -22,7 +23,7 @@ void ideil_native_set_map(const uint8_t *b, size_t n) {
   for (size_t i = 0; i < 128; i++) g_map[i] = 2 * i + 1 < n ? (uint16_t)(b[2 * i] | b[2 * i + 1] << 8) : 0;
 }
 /* An event arrived (`wheel`: a scroll event): the first since the last drain is stamped; `mods` is the
- * modifier state from now on (the drags', wheels' and motion's bits at the drain). */
+ * modifier state from now on (the drags' and motion's bits at the drain). */
 void ideil_native_note(double ts, int wheel, uint32_t mods) {
   g_m = mods;
   if (!g_n) g_first = ideil_native_trace_ns(ts);  /* uptime -> the trace clock (c/ideil_native_clock.c) */
@@ -54,11 +55,11 @@ void ideil_native_button(int b, int down, double x, double y, uint32_t m, double
   g_down = down ? g_down | 1u << b : g_down & ~(1u << b);
 }
 void ideil_native_motion(double x, double y, uint32_t m, double ts) { ideil_native_note(ts, 0, m); g_px = x; g_py = y; }  /* the pointer moved here */
-/* A scroll event's offsets (lines, or 0.1 x points for precise deltas); a full queue adds
- * to its last entry. `phase` goes only to the trace's `fwh` line (IDEIL_GUI_TRACE=1). */
-void ideil_native_scroll(double dx, double dy, uint32_t m, int phase, double ts) {
+/* A scroll event's offsets (lines, or 0.1 x points for precise deltas); a full queue drops
+ * the whole event. `phase` goes only to the trace's `fwh` line (IDEIL_GUI_TRACE=1). */
+void ideil_native_scroll(double x, double y, double dx, double dy, uint32_t m, int phase, double ts) {
   ideil_native_note(ts, 1, m);
-  if (g_nw < WN) g_w[g_nw++] = (Scroll){dx, dy}; else { g_w[WN - 1].x += dx; g_w[WN - 1].y += dy; }
+  if (g_nw < WN) g_w[g_nw++] = (Scroll){x, y, dx, dy, mousemods(m)};
   const char *t = getenv("IDEIL_GUI_TRACE");
   if (t && t[0] == '1' && !t[1]) fprintf(stderr, "fwh v=1 t=%llu dx=%.4f dy=%.4f ph=%d\n",
     (unsigned long long)clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), dx, dy, phase);
@@ -77,7 +78,8 @@ lean_object *ideil_native_drain_mouse(lean_object *a, double k) {
   int moved = g_px != g_lx || g_py != g_ly;
   for (unsigned i = 0; i < g_ne; i++) { a = ideil_gui_push3(a, g_e[i].hdr, px(g_e[i].x, k), px(g_e[i].y, k)); seen |= 1u << ((g_e[i].hdr >> 3) & 3); }
   for (uint32_t b = 0; b < 3; b++) if (!(seen >> b & 1) && (g_down >> b & 1) && moved) a = ideil_gui_push3(a, 2 | b << 3 | m, x, y);
-  for (unsigned i = 0; i < g_nw; i++) a = ideil_gui_wheel_words(a, g_w[i].x, g_w[i].y, m, x, y);
+  for (unsigned i = 0; i < g_nw; i++) {
+    Scroll w = g_w[i]; a = ideil_gui_wheel_words(a, w.dx, w.dy, w.mods, px(w.x, k), px(w.y, k)); }
   if (moved) a = ideil_gui_push3(a, 5 | 3u << 3 | m, x, y);
   g_ne = g_nw = 0; g_lx = g_px; g_ly = g_py; g_moved = moved;
   return a;

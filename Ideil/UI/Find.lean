@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Buffer
 import Ideil.Core.LineDiff
@@ -222,16 +222,15 @@ def literalAt? (line : String) (p : String.Pos.Raw) (c : Char) (prev : Option Ch
     if !(edgeL && edgeR) then return none
   return some q
 
-/-- The matches of the literal `qa` in `line` (the characters of `qa` through `norm`, `qa` not
-empty). The function appends them to `out` as positions on line `li`, at most `limit` in `out`, and
-returns if `limit` cut them. It reads the line in place, one character at a time from its UTF-8
-bytes (`literalAt?`), so a line costs no allocation. Columns are codepoints, and matches do not
-overlap. -/
-def literalInLine (line : String) (li : Nat) (qa : Array Char) (norm : Char → Char)
-    (word : Bool) (limit : Nat) (out : Array (Pos × Pos)) : Array (Pos × Pos) × Bool := Id.run do
+/-- Append at most the available rows. Count new matches until the first overflow, or to the
+end of the line when `through` is true. -/
+private def literalCount (line : String) (li : Nat) (qa : Array Char) (norm : Char → Char)
+    (word : Bool) (limit : Nat) (out : Array (Pos × Pos)) (through : Bool) :
+    Array (Pos × Pos) × Nat := Id.run do
   let qn := qa.size
   let stop := line.utf8ByteSize
   let mut out := out
+  let mut count := 0
   let mut p : String.Pos.Raw := 0
   let mut col := 0
   -- the character before `p` as written (word edges)
@@ -239,8 +238,10 @@ def literalInLine (line : String) (li : Nat) (qa : Array Char) (norm : Char → 
   while p.byteIdx < stop do
     let c := String.Pos.Raw.get line p
     if let some q := literalAt? line p c prev qa norm word then
-      if out.size ≥ limit then return (out, true)
-      out := out.push (⟨li, col⟩, ⟨li, col + qn⟩)
+      count := count + 1
+      if out.size ≥ limit then
+        if !through then return (out, count)
+      else out := out.push (⟨li, col⟩, ⟨li, col + qn⟩)
       prev := some (String.Pos.Raw.get line (String.Pos.Raw.prev line q))
       p := q
       col := col + qn
@@ -248,7 +249,73 @@ def literalInLine (line : String) (li : Nat) (qa : Array Char) (norm : Char → 
     prev := some c
     p := String.Pos.Raw.next line p
     col := col + 1
-  return (out, false)
+  return (out, count)
+
+/-- The matches of the literal `qa` in `line` (the characters of `qa` through `norm`, `qa` not
+empty). The function appends them to `out` as positions on line `li`, at most `limit` in `out`, and
+returns if `limit` cut them. It reads the line in place, one character at a time from its UTF-8
+bytes (`literalAt?`), so a line costs no allocation. Columns are codepoints, and matches do not
+overlap. -/
+def literalInLine (line : String) (li : Nat) (qa : Array Char) (norm : Char → Char)
+    (word : Bool) (limit : Nat) (out : Array (Pos × Pos)) : Array (Pos × Pos) × Bool :=
+  let size := out.size
+  let (ms, n) := literalCount line li qa norm word limit out false
+  (ms, size + n > ms.size)
+
+/-- The pattern to reuse when counting matches across files. -/
+inductive CountPattern where
+  /-- An empty query has no matches. -/
+  | empty
+  /-- An invalid pattern cannot give a count. -/
+  | invalid
+  /-- A literal in the same case as the characters that `norm` produces. -/
+  | literal (qa : Array Char) (norm : Char → Char) (word : Bool)
+  /-- The compiled regular expression. -/
+  | regex (r : Ideil.Core.Regex)
+
+/-- Prepare only the matcher that the query selects. Reuse it for every document. -/
+def prepareCount (q : SearchQuery)
+    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : CountPattern :=
+  if q.text.isEmpty then .empty
+  else if q.regex then
+    match compiled with
+    | some (.ok r) => .regex r
+    | _ => .invalid
+  else
+    let norm : Char → Char := if q.caseOn then id else Ideil.Core.foldCase
+    let qa := (q.text.toList.map norm).toArray
+    .literal qa norm q.wholeWord
+
+/-- Return the first `limit` positions, the total count and the number of lines cut short.
+An invalid pattern leaves every line unsearched. -/
+def CountPattern.count (pattern : CountPattern) (lines : Array String) (limit : Nat) :
+    Array (Pos × Pos) × Nat × Nat := Id.run do
+  let mut out := #[]
+  let mut count := 0
+  let mut cut := 0
+  match pattern with
+  | .empty => return (#[], 0, 0)
+  | .invalid => return (#[], 0, lines.size)
+  | .regex r =>
+    for li in [0:lines.size] do
+      let (ms, n, short) := r.countMatches lines[li]! (limit - out.size)
+      if short then cut := cut + 1
+      for (a, b) in ms do out := out.push (⟨li, a⟩, ⟨li, b⟩)
+      count := count + n
+  | .literal qa norm word =>
+    if qa.isEmpty then return (#[], 0, 0)
+    for li in [0:lines.size] do
+      let (ms, n) := literalCount lines[li]! li qa norm word limit out true
+      out := ms
+      count := count + n
+  return (out, count, cut)
+
+/-- The first `limit` matches, the count across all lines, and the number of lines that exhausted
+the regex step budget. Supply a valid query and its compiled pattern. -/
+def countLines (lines : Array String) (q : SearchQuery) (limit : Nat)
+    (compiled : Option (Except String Ideil.Core.Regex)) :
+    Array (Pos × Pos) × Nat × Nat :=
+  (prepareCount q compiled).count lines limit
 
 /-- `line` with each match of the literal `qa` (as `literalInLine` finds them) replaced by `r`, and
 the number of matches. The function copies the text between the matches by byte ranges. -/

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """Checker that keeps docs/FEATURES.md (the feature by test-layer matrix) complete and honest.
 
 Run by scripts/feature-coverage.sh (which builds `ideil-features` first and pipes its dump in) and
@@ -26,16 +26,10 @@ variables grepped from the sources. Checks:
   3. a cell is a `; `-separated list of backticked refs, or `none`, `n.a.` / `n.a. (why)`,
      `pending (who)`; anything else is a format error.
 
-A cited gui script is *run by a runner* when the closure of the runners names it (`runner_closure`): starting
-from scripts/qa.sh, scripts/accept.sh, scripts/gate.sh (their fixed lists), scripts/gui-smoke.sh and
-scripts/gui-regress.sh (whose flows smoke-flows.list and app-flows.list name, gen-registry.py --check holding each
-listed flow to its arm), tests/gui/app-flows.sh and every tests/pty/test_*.py (the pty runner's discovery), each
-`scripts/…` and `tests/…` script one of them names in a command (`.sh`, `.py`) is added, until none is new. Only
-command text counts (`command_text`): a shell file without its comments and its `echo` / `printf` messages, a
-Python file's string constants that its calls pass (directly or through a name assigned a constant), never a
-comment or a docstring. A `.sh` reference is run when it is in that closure, a `.txt` step script when its name
-is in the closure's command text. Otherwise the row passes only
-when its real-QA cell marks the script manual: `manual: docs/hand-tests/<file>.md`, a hand test that exists and
+The GUI check follows recognized script invocations and registered flow arguments from the
+runner roots and the pty suite. It never executes the source or infers an edge from a bare
+mention. See docs/design/gates.md for the supported forms and limits. The row can also cite
+a manual check in its real-QA cell: `manual: docs/hand-tests/<file>.md`, a hand test that exists and
 names the script.
 
 Prints the counts (rows, covered, none, pending, per layer) and exits 1 on any error. `--suggest`
@@ -232,107 +226,325 @@ def unit_name_error(kind, ids, name, keys_of):
 # The runners a gui script must be reachable from (paths under ROOT), and the folders whose scripts the closure may add.
 RUNNER_ROOTS = ["scripts/qa.sh", "scripts/accept.sh", "scripts/gate.sh", "scripts/gui-smoke.sh", "scripts/gui-regress.sh",
                 "tests/gui/app-flows.sh"]
-SCRIPT_REF = re.compile(r"(?<![\w./-])((?:scripts|tests)/[\w./-]+\.(?:sh|py))")
-# the arguments after a script's path that run only its self-test, its classifier or its usage text, not the test
-NOT_A_RUN = re.compile(r"""['"]?\s+['"]?(?:--?selftest|--self-test|--classify|--help|-h)(?![\w-])""")
+# Only script positions in recognized invocations can contribute edges.
+NOT_A_RUN = {"--selftest", "selftest", "-selftest", "--self-test", "--classify", "--help", "-h", "--can-run"}
 
 
-def run_refs(text):
-    """The script paths that `text` (command text) runs: each `SCRIPT_REF` match, less those whose next
-    argument is a self-test, a classifier or a usage flag (`NOT_A_RUN`)."""
-    return [m.group(1) for m in SCRIPT_REF.finditer(text) if not NOT_A_RUN.match(text, m.end())]
-
-
-def shell_commands(text):
-    """A shell file's text with what is not a command taken out: each comment (from a `#` outside quotes at a
-    word's start to the line's end) and the arguments of `echo` and `printf` (a message, not a command)."""
-    out = []
-    for line in text.split("\n"):
-        q, cut = None, len(line)
-        for i, ch in enumerate(line):
-            if q:
-                if ch == q and (q == "'" or line[i - 1] != "\\"):
-                    q = None
-            elif ch in "'\"":
-                q = ch
-            elif ch == "#" and (i == 0 or line[i - 1] in " \t;(|&"):
-                cut = i
-                break
-        out.append(re.sub(r"(^|[;&|({]\s*|\b(?:then|do|else)\s+)(?:echo|printf)\b[^;&|\n]*", r"\1", line[:cut]))
-    return "\n".join(out)
+def launch(argv):
+    """Yield normalized local script arguments of one literal process invocation."""
+    if not argv or NOT_A_RUN.intersection(argv):
+        return
+    if argv[0] in ("bash", "sh", "python3", "python"):
+        suffix = ".py" if argv[0].startswith("python") else ".sh"
+        argv = argv[1:]
+        if suffix == ".py" and argv[:1] == ["-I"]:
+            argv = argv[1:]
+        if argv[:1] == ["--"]:
+            argv = argv[1:]
+        if not argv or not argv[0].endswith(suffix):
+            return
+    script = os.path.normpath(argv[0])
+    if script == "gui-drive":
+        script = "scripts/gui-drive.sh"
+    if not script.startswith(("tests/", "scripts/")) or not script.endswith((".sh", ".py")):
+        return
+    yield script
+    if (script in ("scripts/gui-drive.sh", "scripts/reference-shots.sh")
+            and len(argv) > 1 and argv[1].endswith(".txt")):
+        yield os.path.normpath(argv[1])
 
 
 def python_calls(text):
-    """The string constants a Python file's executed calls pass: each string literal inside a call's arguments,
-    and each module- or function-level string constant assigned to a name that a call's arguments use. Comments,
-    docstrings and other strings are left out. A file that does not parse gives its text without comments."""
+    """Follow literal subprocess argv in module statements and called local functions."""
     import ast
     try:
         tree = ast.parse(text)
     except SyntaxError:
-        return re.sub(r"#.*", "", text)
-    consts = {}
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
-            for t in n.targets:
-                if isinstance(t, ast.Name):
-                    consts.setdefault(t.id, []).append(n.value.value)
-    found = []
-    for n in ast.walk(tree):
-        if not isinstance(n, ast.Call):
+        return
+
+    def walk(body, names, functions, active):
+        """Resolve simple assignments in order, with a private environment per call."""
+        def value(node):
+            """Return a literal string, an argv list, or None for an unknown expression."""
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return node.value
+            if isinstance(node, ast.Name):
+                return names.get(node.id)
+            if isinstance(node, (ast.List, ast.Tuple)):
+                return [value(x) for x in node.elts]
+            return None
+
+        for stmt in body:
+            if isinstance(stmt, (ast.Return, ast.Raise)):
+                break
+            if isinstance(stmt, ast.Import):
+                for alias in stmt.names:
+                    names[alias.asname or alias.name] = ast.Import if alias.name == "subprocess" else None
+            if isinstance(stmt, ast.FunctionDef):
+                names.pop(stmt.name, None)
+                functions[stmt.name] = stmt
+            if not isinstance(stmt, (ast.Expr, ast.Assign)):
+                continue
+            call = stmt.value
+            if isinstance(call, ast.Call):
+                args = [value(x) for x in call.args]
+                if isinstance(call.func, ast.Name) and call.func.id in functions:
+                    fn = functions[call.func.id]
+                    if fn not in active and len(args) == len(fn.args.args):
+                        env = dict(names)
+                        env.update((p.arg, v) for p, v in zip(fn.args.args, args))
+                        yield from walk(fn.body, env, dict(functions), active | {fn})
+                elif (isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name)
+                      and names.get(call.func.value.id) is ast.Import and call.func.attr in
+                      ("run", "call", "Popen", "check_call", "check_output") and len(args) == 1
+                      and not any(k.arg in (None, "shell", "executable") for k in call.keywords)
+                      and isinstance(args[0], list) and all(isinstance(x, str) for x in args[0])):
+                    yield from launch(args[0])
+            if isinstance(stmt, ast.Assign):
+                for target in stmt.targets:
+                    if isinstance(target, ast.Name):
+                        # Named lists can change through aliases. Accept only inline argv lists.
+                        names[target.id] = None if isinstance(stmt.value, ast.List) else value(stmt.value)
+                        functions.pop(target.id, None)
+    yield from walk(tree.body, {}, {}, set())
+
+
+def shell_lines(text):
+    """Join continuations and omit comments, here documents and literal false branches."""
+    import shlex
+    end = None
+    continued = ""
+    skip = False
+    for line in text.replace("\\\n", "").splitlines():
+        if end:
+            if line.strip() == end:
+                end = None
             continue
-        for a in list(n.args) + [k.value for k in n.keywords]:
-            for m in ast.walk(a):
-                if isinstance(m, ast.Constant) and isinstance(m.value, str):
-                    found.append(m.value)
-                elif isinstance(m, ast.Name) and m.id in consts:
-                    found += consts[m.id]
-    return "\n".join(found)
+        if continued:
+            line = continued + "\n" + line
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        doc = re.search(r"""(?<!<)<<-?\s*['"]?(\w+)""", line)
+        if doc:
+            end = doc[1]
+        try:
+            shlex.split(line, comments=True)
+        except ValueError:
+            continued = line
+            continue
+        if continued:
+            continued = ""
+            continue
+        if re.match(r"\s*(?:if|while) false(?:\s*;|\s*$)", line):
+            skip = True
+        if skip:
+            skip = not re.search(r"\b(?:fi|done)\b", line)
+            continue
+        yield line
 
 
-def command_text(path, text):
-    """The part of a runner file's text that runs things (`shell_commands` for a shell script,
-    `python_calls` for Python, the text itself otherwise): a mention in a comment, a docstring or a
-    message never makes a script run."""
-    if path.endswith(".py"):
-        return python_calls(text)
-    if path.endswith(".sh"):
-        return shell_commands(text)
-    return text
+def shell_words(line):
+    """Split simple commands at unquoted shell operators. Ignore unsupported quoting."""
+    import shlex
+    # Preserve escaped operators as data even when shlex removes their backslashes.
+    # NUL cannot be part of a real path. Other commands on the line remain visible.
+    line = re.sub(r"\\[;&|]", "\0", line)
+    # A common runner captures GUI output with name="$(ENV=... bash ...)".
+    line = re.sub(r'(^|;\s*(?:do )?)\s*\w+="\$\((.*?)\)"(?=\s|;|$)', r'\1\2', line)
+    # shlex otherwise makes quoted separators and literal dollars indistinguishable
+    # from operators and expansions. Decline ambiguous commands.
+    if re.search(r"""(["'])[;&|]+\1|\\\$|(?:^|[ =])'[^']*\$[^']*'""", line):
+        return
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:
+        return
+    cmd = []
+    disabled = False
+    for token in words + [";"]:
+        if re.fullmatch(r"[;&|]+", token):
+            if cmd and not disabled:
+                yield cmd
+            disabled = (cmd == ["false"] and token == "&&") or (cmd == ["true"] and token == "||")
+            cmd = []
+        else:
+            cmd.append(token)
+
+
+def registered_lines(root, path, text):
+    """Restrict the three flow dispatchers to their lists and named, optional app flows."""
+    smoke = path == "scripts/gui-smoke.sh"
+    app = path == "tests/gui/app-flows.sh"
+    if not (smoke or app or path == "scripts/gui-regress.sh"):
+        yield from shell_lines(text)
+        return
+    if smoke or app:
+        listing = "app-flows.list" if app else "smoke-flows.list"
+        file = os.path.join(root, "tests/gui", listing)
+        flows = set(shell_lines(read(file))) if os.path.isfile(file) else set()
+        if app:
+            # Explicit app-flows.sh selections for the built books, bundles and acceptance.
+            flows.update(("docs", "bundle-books", "bundle-proved", "bundle-codesite",
+                          "trust-fsmonitor", "codesite"))
+    else:
+        values = re.search(r'^all="([\w ]+)"', text, re.M)
+        flows = set(values[1].split()) if values else set()
+    arm = r"^    ([a-z0-9|-]+)\)" if app else r"^([a-z0-9_|*-]+)\)"
+    enabled = True
+    for line in shell_lines(text):
+        match = re.match(arm, line)
+        if match:
+            enabled = bool(flows.intersection(match[1].split("|")))
+        if line == ("  esac" if app else "esac"):
+            enabled = True
+        if enabled:
+            yield line
+
+
+def shell_commands(path, text, root=ROOT):
+    """Recognize runner registrations, literal commands, and invoked shell helpers."""
+    functions = {}
+    body = []
+    stack = [("", body)]
+    for line in registered_lines(root, path, text):
+        fn = re.match(r"^(\s*)(?:function +)?([\w-]+)(?:\s*\(\s*\))?\s*\{(.*)", line)
+        if fn and (re.search(r"\(\s*\)", line) or line.lstrip().startswith("function ")):
+            indent, name, line = fn.groups()
+            functions[name] = []
+            stack.append((indent, functions[name]))
+        indent, lines = stack[-1]
+        if len(stack) > 1 and (re.match(r"^" + indent + r"\}\s*(?:#.*)?$", line)
+                               or ((fn or line.strip().endswith(("); }", "done; }")))
+                                   and re.search(r";\s*\}\s*(?:#.*)?$", line))):
+            lines.append(line[:line.rfind("}")])
+            stack.pop()
+        else:
+            lines.append(line)
+
+    # Require each adapter to bind its first argument to the driver's input slot.
+    # Check the prefix in order so a reassignment or early return also breaks the contract.
+    helper = [line.strip() for line in functions.get("run", []) if line.strip() and not line.lstrip().startswith("#")]
+    bound = False
+    if path == "tests/gui/app-flows.sh" and len(helper) >= 4:
+        bound = (helper[:3] == [
+            'local name="$1" work="$2" env="$3"; shift 3',
+            'local t0 r code n script="tests/gui/$name.txt"; t0=$(date +%s)',
+            'if [ -f "$work.run/$name.txt" ]; then script="$work.run/$name.txt"; '
+            'elif [ -f "$work/$name.txt" ]; then script="$work/$name.txt"; fi']
+            and re.fullmatch(r'r="\$\((?:GUI_DRIVE_\w+="[^"]*" +)+bash scripts/gui-drive\.sh '
+                             r'"\$script" "\$@"\)"; code=\$\?', helper[3]))
+    elif path == "scripts/gui-regress.sh" and len(helper) >= 2:
+        bound = (helper[0] == "local res code"
+                 and re.fullmatch(r'res="\$\((?:GUI_DRIVE_\w+="[^"]*" +)+bash scripts/gui-drive\.sh '
+                                  r'"tests/gui/\$1" "tests/fixtures/\$2"\)"; code=\$\?', helper[1]))
+    elif path == "tests/gui/golden.sh" and len(helper) >= 3:
+        bound = (helper[:2] == [
+            'local name="$1" script="$root/tests/gui/$1" log="$2" base="$3"; shift 3',
+            '[ "$bg" = watch ] && script="$(bash "$root/scripts/watch.sh" pace "$script")"']
+            and re.fullmatch(r'\(cd "\$base" && env (?:IDEIL_\w+=[^ ]+ +)+IDEIL_GUI_SCRIPT="\$script" +'
+                             r'IDEIL_GUI_SHOT_DIR="\$out" +IDEIL_GUI_SCALE=2 +\$\{GOLDEN_ENV:-\} +'
+                             r'"\$root/\.lake/build/bin/ideil-gui" "\$@" >"\$log" 2>&1\) &', helper[2]))
+
+    def scan(lines, env, active):
+        """Follow a function at the call site with its positional parameters."""
+        choices = {}
+        for line in lines:
+            if re.fullmatch(r"(?:exit|return)(?: +[0-9]+)?(?: +#.*)?", line):
+                return
+            if path == "tests/gui/app-flows.sh":
+                # Each hostile fixture selects an input by gate. Hot exit selects by flow.
+                for name in re.findall(r"\) hflow=(\w+) ;;", line):
+                    choices.setdefault("hflow", []).append(name)
+                if line.startswith("      edit="):
+                    choices["edit"] = re.findall(r"\bedit=(\w+)", line)
+            if path == "scripts/gui-smoke.sh":
+                loop = re.search(r"for (t|wflow|nflow|f14) in ([\w/. ]+); do", line)
+                if loop:
+                    choices[loop[1]] = loop[2].split()
+            for words in shell_words(line):
+                while words and words[0] in ("if", "then", "else", "elif", "do", "!"):
+                    words = words[1:]
+                if words[:1] == ["local"]:
+                    for arg in words[1:]:
+                        k, _, v = arg.partition("=")
+                        if v.startswith("$"):
+                            env[k] = env.get(v[1:], v)
+                    continue
+                while words and re.match(r"^\w+=", words[0]):
+                    key, val = words.pop(0).split("=", 1)
+                    if not words:
+                        env[key] = env.get(val[1:], val) if val.startswith("$") else val
+                if not words:
+                    continue
+                if words[0] == "unset":
+                    for key in words[1:]:
+                        env.pop(key, None)
+                    continue
+                argv = [re.sub(r"\$(\w+)", lambda m: env.get(m[1], m[0]), w) for w in words]
+                cmd = argv[0]
+                slot = 3 if cmd == "hostile_run" else 2
+                var = re.fullmatch(r"(?:tests/gui/)?\$(\w+)(?:\.txt)?", words[slot]) if len(words) > slot else None
+                if var and var[1] in choices and cmd in ("hostile_run", "bash"):
+                    for val in choices[var[1]]:
+                        branch = list(argv)
+                        branch[slot] = words[slot].replace("$" + var[1], val)
+                        yield from dispatch(branch, env, active)
+                else:
+                    yield from dispatch(argv, env, active)
+
+    def dispatch(argv, env, active):
+        """Apply the argument convention of a known runner or a local helper."""
+        cmd = argv[0]
+        if cmd in ("job", "tjob") and path == "scripts/accept.sh" and len(argv) == 3:
+            yield from scan([argv[2]], dict(env), active)
+        elif cmd in ("stage", "tstage") and path == "scripts/qa.sh" and len(argv) > 3:
+            yield from dispatch(argv[3:], env, active)
+        elif cmd == "step" and path == "scripts/gate.sh" and len(argv) > 2:
+            yield from dispatch(argv[2:], env, active)
+        elif argv[:2] == ["bash", "-c"] and len(argv) >= 3:
+            yield from scan([argv[2]], dict(env), active)
+        elif cmd == "run" and cmd in functions and len(argv) >= 2 and path in (
+                "tests/gui/app-flows.sh", "scripts/gui-regress.sh", "tests/gui/golden.sh"):
+            suffix = ".txt" if path == "tests/gui/app-flows.sh" else ""
+            if bound:
+                yield "tests/gui/" + argv[1] + suffix
+        elif cmd in functions and cmd not in active:
+            local = dict(env)
+            local.update((str(i), v) for i, v in enumerate(argv[1:], 1))
+            yield from scan(functions[cmd], local, active | {cmd})
+        else:
+            yield from launch(argv)
+    yield from scan(body, {}, set())
 
 
 def runner_closure(root=ROOT):
-    """The set of runner files (relative paths) and their joined command text (`command_text`): RUNNER_ROOTS,
-    every tests/pty/test_*.py, and each script under scripts/ or tests/ that one of them runs in a command
-    (`run_refs`: not a call of its self-test alone), transitively."""
+    """Collect reachable local scripts and GUI inputs without executing runner source."""
     todo = [r for r in RUNNER_ROOTS if os.path.isfile(os.path.join(root, r))]
     pty = os.path.join(root, "tests", "pty")
     if os.path.isdir(pty):
         todo += sorted("tests/pty/" + n for n in os.listdir(pty) if n.startswith("test_") and n.endswith(".py"))
-    seen, texts = set(), []
+    seen = set()
     while todo:
         f = todo.pop()
         if f in seen:
             continue
         seen.add(f)
-        t = command_text(f, read(os.path.join(root, f)))
-        # a command that runs a script only for its self-test names no flow either: its rest of line goes
-        texts.append(re.sub(SCRIPT_REF.pattern + NOT_A_RUN.pattern + r"[^\n;&|]*", "", t))
-        for ref in run_refs(t):
-            ref = os.path.normpath(ref)
-            if ref not in seen and os.path.isfile(os.path.join(root, ref)):
+        if not f.endswith((".sh", ".py")):
+            continue
+        text = read(os.path.join(root, f))
+        refs = python_calls(text) if f.endswith(".py") else shell_commands(f, text, root)
+        for ref in refs:
+            if (ref.startswith(("scripts/", "tests/")) and ".." not in ref.split("/")
+                    and os.path.isfile(os.path.join(root, ref))):
                 todo.append(ref)
-    return seen, "\n".join(texts)
+    return seen
 
 
 def run_error(root, closure, ref, path, real_qa):
-    """None when the gui script `ref` (found at `path`, relative) is run by a runner (`closure`: the files and
-    their text) or marked manual in the row's real-QA cell; else the error text."""
-    files, text = closure
-    if path.endswith(".sh"):
-        if path in files:
-            return None
-    elif re.search(r"(?<![\w-])" + re.escape(ref) + r"(?![\w-])", text):
+    """Return an error unless the relative path is registered or has a cited hand test."""
+    if path in closure:
         return None
     for doc in re.findall(r"manual: (docs/hand-tests/[\w./-]+\.md)", real_qa or ""):
         full = os.path.join(root, doc)
@@ -354,7 +566,6 @@ def selftest_runners():
             os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
             with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
                 f.write(text)
-        put("scripts/qa.sh", "bash scripts/inner.sh\n")
         put("scripts/inner.sh", "bash tests/gui/reached.sh; gui-drive tests/gui/flow_reached.txt\n")
         put("tests/gui/reached.sh", "true\n")
         put("tests/gui/orphan.sh", "true\n")
@@ -362,7 +573,8 @@ def selftest_runners():
         put("tests/gui/flow_orphan.txt", "expect x = y\n")
         put("tests/gui/flow_word.txt", "expect x = y\n")
         put("tests/gui/selftest_py.py", "pass\n")
-        put("tests/pty/test_a.py", "run('tests/gui/from_pty.sh')\n")
+        put("tests/pty/test_a.py", "import subprocess\ndef run(p): subprocess.run(['bash', p])\n"
+                                   "run('tests/gui/from_pty.sh')\n")
         put("tests/gui/from_pty.sh", "true\n")
         put("docs/hand-tests/display.md", "Run tests/gui/orphan.sh by hand and look.\n")
         # mentions that run nothing: a comment and a message in a runner, a comment and a docstring in a pty test
@@ -374,7 +586,7 @@ def selftest_runners():
                              # a step script's name given to a runner's self-test runs nothing
                              "bash tests/gui/flows_selftest.sh --selftest flow_word\n")
         put("tests/pty/test_b.py", '"""Mentions tests/gui/in_docstring.sh."""\n# run tests/gui/in_pycomment.sh\n'
-                                   'S = "tests/gui/by_name.sh"\nsubprocess.run(["bash", S])\n'
+                                   'import subprocess\nS = "tests/gui/by_name.sh"\nsubprocess.run(["bash", S])\n'
                                    'x = "tests/gui/unused_string.sh"\n')
         for n in ("in_comment", "in_comment2", "in_echo", "quoted", "in_docstring", "in_pycomment", "by_name",
                   "unused_string", "selftest_only", "classify_only"):
@@ -398,6 +610,77 @@ def selftest_runners():
             got = run_error(d, c, ref, path, qa) is None
             if got != ok:
                 bad.append(f"{path} with {qa or 'no mark'}: {'passes' if got else 'fails'}, want {'pass' if ok else 'fail'}")
+        # Only the command and GUI input slots are evidence. Never execute a planted file.
+        script = "tests/gui/orphan.sh"
+        spaced = script.removesuffix(".sh") + " with spaces.sh"
+        put(spaced, "exit 1\n")
+        probes = [
+            ("quoted separator", 'echo ";" bash tests/gui/orphan.sh', "", False),
+            ("quoted expansion", "p=tests/gui/orphan.sh\nbash '$p'", "", False),
+            ("multiline output", 'echo "demo\nbash tests/gui/orphan.sh\n"', "", False),
+            ("changed arguments", "", 'args=["bash","tests/gui/orphan.sh"]\n'
+                                      'args.append("--selftest")\nsubprocess.run(args)', False),
+            ("shell assignment", "old_test=tests/gui/orphan.sh", "", False),
+            ("Python message", "", 'print("tests/gui/orphan.sh")', False),
+            ("Python comment", "", '# subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
+            ("Python argument", "", 'subprocess.run(["echo", "tests/gui/orphan.sh"])', False),
+            ("Python classifier", "", 'subprocess.run(["bash", "tests/gui/orphan.sh", "--selftest"])', False),
+            ("Python syntax", "", 'subprocess.run(["bash", "tests/gui/orphan.sh"]', False),
+            ("Python helper", "", 'def invoke(p): subprocess.run(["bash", p])\ninvoke("tests/gui/orphan.sh")', True),
+            ("unused helper", "", 'def invoke(): subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
+            ("dead branch", "", 'if False: subprocess.run(["bash", "tests/gui/orphan.sh"])', False),
+            ("shell helper", 'invoke() { bash "$1"; }\np=tests/gui/orphan.sh\ninvoke "$p"', "", True),
+            ("unused function", 'invoke() {\n  bash tests/gui/orphan.sh\n}', "", False),
+            ("quoted text", 'printf "%s" "bash tests/gui/orphan.sh"', "", False),
+            ("input document", "cat <<'END'\nbash tests/gui/orphan.sh\nEND", "", False),
+            ("false branch", "if false; then bash tests/gui/orphan.sh; fi", "", False),
+            ("short circuit", "false && bash tests/gui/orphan.sh", "", False),
+            ("unreachable", "exit 0\nbash tests/gui/orphan.sh", "", False),
+            ("unset", 'p=tests/gui/orphan.sh\nunset p\nbash "$p"', "", False),
+            ("shell argument", "bash scripts/inner.sh tests/gui/orphan.sh", "", False),
+            ("other directory", "bash elsewhere/tests/gui/orphan.sh", "", False),
+            ("path suffix", f"bash {script}.old", "", False),
+            ("relative path", "bash ./tests/gui/orphan.sh # --help", "", True),
+            ("file predicate", "test -f tests/gui/orphan.sh", "", False),
+        ]
+        for separator in ("|", "||", "&", "&&", ";", ";;"):
+            escaped = "".join("\\" + c for c in separator)
+            probes.append(("escaped " + separator, f"echo {escaped} bash {script}", "", False))
+        probes.append(("real separator", f"echo example | bash {script}", "", True))
+        for label, shell, python, expected in probes:
+            put("scripts/qa.sh", shell + "\n")
+            put("tests/pty/test_b.py", "import subprocess\n" + python + "\n")
+            if (script in runner_closure(d)) != expected:
+                bad.append(label)
+        put("scripts/qa.sh", f'bash "{spaced}"\n')
+        if spaced not in runner_closure(d):
+            bad.append("quoted shell path")
+        put("scripts/qa.sh", "")
+        put("tests/pty/test_b.py", f'import subprocess\nsubprocess.run(["bash", "{spaced}"])')
+        if spaced not in runner_closure(d):
+            bad.append("Python path with spaces")
+        put("scripts/accept.sh", 'job probe "bash tests/gui/orphan.sh"\n')
+        put("scripts/gui-smoke.sh", 'flow() {\ncase "$1" in\nexample)\n'
+                                    'bash scripts/gui-drive.sh tests/gui/flow_word.txt\n;;\nesac\n}\nflow "$one"\n')
+        put("tests/gui/smoke-flows.list", "example\n")
+        if not {script, "tests/gui/flow_word.txt"} <= runner_closure(d):
+            bad.append("acceptance job or registered smoke arm")
+        put("tests/gui/smoke-flows.list", "other\n")
+        if "tests/gui/flow_word.txt" in runner_closure(d):
+            bad.append("unregistered arm")
+    # Mutate the real launchers in memory. No runner or fixture is executed.
+    for path, original, replacement, step in [
+            ("tests/gui/app-flows.sh", 'bash scripts/gui-drive.sh "$script"', 'echo "$script"', "chrome_targets"),
+            ("tests/gui/app-flows.sh", 'name="$1" work="$2"', 'name="$2" work="$2"', "chrome_targets"),
+            ("scripts/gui-regress.sh", 'bash scripts/gui-drive.sh "tests/gui/$1"',
+             "bash scripts/gui-drive.sh tests/gui/dialog_shot.txt", "glyphs_cjk"),
+            ("tests/gui/golden.sh", 'IDEIL_GUI_SCRIPT="$script"', 'IDEIL_GUI_SCRIPT="$log"', "golden_empty_mouse"),
+            ("tests/gui/golden.sh", '"$root/.lake/build/bin/ideil-gui"', 'echo', "golden_empty_mouse")]:
+        source = read(os.path.join(ROOT, path))
+        target = "tests/gui/" + step + ".txt"
+        if (target not in shell_commands(path, source)
+                or target in shell_commands(path, source.replace(original, replacement))):
+            bad.append(f"{path}: check the binding of {step} to its driver")
     return bad
 
 

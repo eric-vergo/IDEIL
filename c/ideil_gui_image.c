@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Pictures: image tabs and the chrome's picture files. Lean keeps the pictures (IdeilGui.Caches: an
  * 8-picture LRU store), names their textures (c/ideil_gui_imgmem.c) and draws them as primitives
  * (IdeilGui.Lower.lowerImages); this file decodes for it, from the bytes that Lean read and hashed, or from a
@@ -31,11 +31,11 @@ static lean_obj_res packed(IdeilRImage im) {  /* `im` for Lean: width, height (w
   if (im.px) ideil_r_image_free(&im);
   return lean_io_result_mk_ok(a); }
 /* `bytes` decoded as the format of extension `ext` (Lean read them, at most 64 MiB, and checked the header). */
-LEAN_EXPORT lean_obj_res ideil_gui_image_decode(b_lean_obj_arg ext, b_lean_obj_arg bytes, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_image_decode(b_lean_obj_arg ext, b_lean_obj_arg bytes) {
   IdeilRImage im = {0}; size_t n = lean_sarray_size(bytes);
   if (n > 0 && n <= 67108864) ideil_r_decode(lean_string_cstr(ext), lean_sarray_cptr(bytes), (int)n, &im);
   return packed(im); }
-LEAN_EXPORT lean_obj_res ideil_gui_image_load(b_lean_obj_arg path, lean_obj_arg w) {  /* the file decoded */
+LEAN_EXPORT lean_obj_res ideil_gui_image_load(b_lean_obj_arg path) {  /* the file decoded */
   return packed(load_regular(lean_string_cstr(path))); }
 void ideil_gui_images_unload(void) { ideil_gui_imgmem_unload(); }  /* main thread: every texture freed */
 #endif

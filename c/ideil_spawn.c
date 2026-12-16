@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * posix_spawnp for Ideil/Rt/IO.lean, with the child's spawn attributes: only descriptors 0-2 reach it (every
  * other one is closed at exec, whatever its close-on-exec flag), every signal at its default action and none
  * blocked, optionally a process group, its quality-of-service clamp (the class a build runs at) and, under a
@@ -54,7 +54,7 @@ static void child_attrs(posix_spawnattr_t *at, uint32_t qos) { (void)at; (void)q
  * plus 0x100: an inherited crash handler kept, never set by the product),
  * pg (0 this process's group, 1 a new group of its own, else the group pg); the pid */
 LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
-    uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, uint64_t pg, lean_obj_arg w) {
+    uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, uint64_t pg) {
   size_t n = lean_array_size(argv), m = lean_array_size(envp);
   char **av = calloc(n + 1, sizeof(char *)), **ev = calloc(m + 1, sizeof(char *));
   for (size_t i = 0; i < n; i++) av[i] = (char *)S(lean_array_get_core(argv, i));

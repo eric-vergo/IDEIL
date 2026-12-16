@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.Support.Check
 import LeanTests.Support.Events
@@ -26,20 +26,20 @@ open LeanTests.Support (Check)
 
 /-- `s` with a search `id` running (its answer is expected). -/
 def searching (s : State) (id : Nat) : State :=
-  s.setSearch fun st => { st with running := some id }
+  (s.setSearch fun st => { st with nextId := id }).startSearch "needle" |>.1
 
 /-- The checks. -/
 def run (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean"]
   -- the search's end: a message while its results are not shown, none while they are
   let hidden := { (searching s 4) with build := { s.build with visible := false } }
-  let (h, _) := (hidden.searchMsg (.searchDone 4 #[] false)).getD (hidden, #[])
+  let (h, _) := (hidden.searchMsg (.searchDone 4 #[] { count := 0 })).getD (hidden, #[])
   check "hidden bar: a search that ends with its results off screen says so"
     (h.message.startsWith "Search finished: 0 results") h.message
   let s5 := searching s 5
   let shown : State :=
     { s5 with build := { s.build with visible := true }, panel := { s5.panel with tab := .search } }
-  let (v, _) := (shown.searchMsg (.searchDone 5 #[] false)).getD (shown, #[])
+  let (v, _) := (shown.searchMsg (.searchDone 5 #[] { count := 0 })).getD (shown, #[])
   check "hidden bar: a search whose results are shown says nothing more"
     (!v.message.startsWith "Search finished") v.message
   -- the Blueprint item's badge while the site is stale

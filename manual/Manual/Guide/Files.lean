@@ -513,7 +513,10 @@ modification time, size and place on the disk. These cases are possible:
   It is also a file that another program made where there was none. Examples are a tab opened on a
   path with no file, and a file that was deleted and made again. {menu}[Overwrite] replaces exactly
   the file that the question was about. If a file changed once more in the meantime, the save asks
-  about it again. {cmd}[File: Save All] skips such a file and names it.
+  about it again. {menu}[Cancel] keeps both versions. To keep a copy of your edits, cancel,
+  copy the text to a new tab and save it with a different name. {menu}[Revert] discards your
+  local edits and reads the file from disk. Recovery can bring your edits back if you quit
+  with the conflict unresolved. {cmd}[File: Save All] skips such a file and names it.
 * IDEiL never writes to a path that has a folder, a broken symbolic link or a file that IDEiL
   cannot write (read-only). The save says why.
 
@@ -588,12 +591,12 @@ and {menu}[Cancel].
 
 A quit dialog names every unsaved item. For more than one item, it gives their number and shows
 each item on a line of its own ("Unsaved changes in these 6 items:"). The Scratchpad's input is
-always first. If the list is too long for the dialog, a line above the buttons says "The list
-scrolls: use the wheel." (in the terminal: "The list scrolls: Page Down."). That line stays in view
-when the list scrolls. Use the mouse wheel, or {kbd}[Page Down] in the terminal. If the terminal is
-too small to show the list, or too narrow to show all the buttons, the dialog says "Too small to
-list the items: enlarge the window". It then shows only {menu}[Cancel], and {kbd}[Enter] and
-{kbd}[Esc] cancel. Make the terminal larger, and quit again.
+always first. If the list is too long for the dialog, a line above the buttons says "Scroll with
+Page Down or the wheel." In the terminal, it says "The list scrolls: Page Down." That line stays
+in view when the list scrolls. If the terminal is too small to show the list, or too narrow to
+show all the buttons, the dialog says "Too small to list the items: enlarge the window". It then
+shows only {menu}[Cancel], and {kbd}[Enter] and {kbd}[Esc] cancel. Make the terminal larger, and
+quit again.
 
 The dialog gives each tab the name of its file. If two unsaved tabs have the same file name, the
 dialog adds the folders that make the names different, as VS Code does in its tabs. Example:

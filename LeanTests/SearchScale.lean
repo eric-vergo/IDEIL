@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.Support.TempDir
 import LeanTests.Support.Check
@@ -21,7 +21,7 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/design/search-and-symbols.md`).
    `emit`), the first right after the first file with a hit; the reducer adds each batch in order
    with the open buffers' hits in place of their disk hits (`Search.addBatch`), the tab's count
    grows and the list is drawn while the search runs; the shell delivers a job's batches before its
-   own answer (`drainJobs`); the cap is VS Code's 20,000 with a "Results cut at 20,000" row.
+   own answer (`drainJobs`); the preview has at most 20,000 rows.
 -/
 
 namespace SearchScaleTests
@@ -185,8 +185,9 @@ def reducerChecks (check : Check) : IO Unit := do
     let (s1, cs) := evs (typed (Command.findInFiles.run s0).1 "theorem") [.key .enter {}]
     let some id := jobId? cs | check s!"a search job ({ui})" false s!"{repr cs}"; continue
     let b1 := hit "/w/B.lean" 0 0
-    let (s2, _) := evs s1 [.app (.searchBatch id #[b1] "/w/B.lean" 1 10)]
-    -- the open A.lean comes before B.lean: its buffer's hit joins with the first batch
+    let both := #[hit "/w/A.lean" 0 0, b1]
+    let (s2, _) := evs s1 [.app (.searchBatch id both "/w/B.lean" 1 10)]
+    -- the job sends the open A.lean before B.lean
     check s!"a batch while running: A.lean (open) and B.lean listed ({ui})"
       (s2.search.running == some id &&
         s2.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean"] &&
@@ -199,17 +200,292 @@ def reducerChecks (check : Check) : IO Unit := do
         ((List.range s2.rows).any fun r => (scr.rowText r).contains "B.lean:1:1") ""
     let (s3, _) := evs s2 [.app (.searchBatch (id + 7) #[hit "/w/Z.lean" 0 0] "/w/Z.lean" 2 10)]
     check s!"a stale batch is dropped ({ui})" (s3.search.hits.size == 2) ""
-    let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] false)]
+    let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] { count := 3 })]
     check s!"the end adds the rest ({ui})"
       (s4.search.running.isNone &&
         s4.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean", "/w/C.lean"])
       s!"{repr (s4.search.hits.map (·.path))}"
     -- a cut search ends with the row that says so
-    let (s5, _) := evs s1 [.app (.searchDone id #[b1] true)]
+    let (s5, _) := evs s1 [.app (.searchDone id #[b1] { count := 20001 })]
     if !gui then
       let scr := frame s5
       check s!"the cut row ({ui})"
-        ((List.range s5.rows).any fun r => (scr.rowText r).contains "Results cut at 20,000") ""
+        ((List.range s5.rows).any fun r => (scr.rowText r).contains "Showing 1 of 20,001") ""
+
+/-- Preview limits affect storage only. The VM budget also affects coverage. -/
+def countChecks (check : Check) : IO Unit := do
+  let regexPattern := Find.prepareCount { text := "a+", regex := true }
+  check "regex search prepares only the compiled pattern"
+    (match regexPattern with | .regex _ => true | _ => false) ""
+  let literal := Find.prepareCount { text := "σ", wholeWord := true }
+  let left := Search.countPrepared "/left" #["Σ σx"] literal 1
+  let right := Search.countPrepared "/right" #["ς σ"] literal 0
+  check "reuse a folded whole-word literal across files with different preview limits"
+    (left.count == 1 && left.hits.size == 1 && right.count == 2 && right.hits.isEmpty) ""
+  let long := String.ofList (List.replicate 100001 'a')
+  for regex in [false, true] do
+    let q : SearchQuery := { text := "a", regex }
+    let got := Search.countInLines "/a" #[long, "a"] q 1
+    check s!"count past a dense line with one preview row (regex {regex})"
+      (got.count == 100002 && got.hits.size == 1 && got.cutLines == 0) s!"{got.count}"
+    for cap in [0, 2, 3, 4] do
+      let found := Search.countInLines "/a" #["αaa", "a"] q cap
+      check s!"preview boundary {cap} (regex {regex})"
+        (found.count == 3 && found.hits.size == min 3 cap && found.cutLines == 0 &&
+          (cap == 0 || found.hits[0]?.any (·.pos.col == 1))) s!"{found.count}"
+  let cut := Search.countInLines "/a" #["a", long, "a"] { text := "a*x|a", regex := true } 0
+  check "a later line exhausts its budget after preview fills and scanning continues"
+    (cut.hits.isEmpty && cut.cutLines == 1 && cut.count ≥ 2) s!"{cut.count}"
+  let empty := Search.countInLines "/a" #["αx"] { text := "a*", regex := true } 1
+  check "empty matches advance to and include the end" (empty.count == 3) s!"{empty.count}"
+
+/-- The search counts beyond the preview. Exclusions, cancellation and failures are distinct. -/
+def coverageChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let first := root / "a.txt"
+  let next := root / "b.txt"
+  let last := root / "c.txt"
+  Ideil.Rt.IO.writeFile first "aaaa"
+  Ideil.Rt.IO.writeFile next "aa"
+  Ideil.Rt.IO.writeFile last "a"
+  let sent ← IO.mkRef (#[] : Array SearchHit)
+  let r ← Ideil.Project.Search.searchReport root "a" 2 (masked := (· == first))
+    (emit := some fun p => sent.modify (· ++ p.hits)) (everyMs := 0)
+  let rows := (← sent.get) ++ r.hits
+  check "a masked file cannot use up the preview or the count"
+    (r.coverage.complete && r.coverage.masked == 1 && r.count == 3 && rows.size == 2 &&
+      rows.all (·.path == next) && r.counts == #[(next, 2), (last, 1)]) s!"{repr r.coverage}"
+  for cap in [6, 7, 8] do
+    let got ← Ideil.Project.Search.searchReport root "a" cap
+    check s!"disk preview limit {cap} is independent of coverage"
+      (got.coverage.complete && got.count == 7 && got.hits.size == min 7 cap) s!"{got.count}"
+  let live ← IO.mkRef true
+  let stopped ← Ideil.Project.Search.searchReport root "a" 1 (live := live.get)
+    (emit := some fun _ => live.set false)
+  check "cancellation after the first batch leaves an incomplete count"
+    (stopped.count == 4 && stopped.coverage.cancelled && !stopped.coverage.complete)
+    s!"{repr stopped.coverage}"
+  Ideil.Rt.IO.writeBytes (root / "binary") ⟨#[0]⟩
+  Ideil.Rt.IO.writeBytes (root / "invalid") ⟨#[255]⟩
+  let excluded ← Ideil.Project.Search.searchReport root "a" 1 2
+  let c := excluded.coverage
+  check "the size limit includes equality and excludes large, binary and invalid text"
+    (c.complete && excluded.count == 3 && c.oversized == 1 && c.binary == 1 &&
+      c.invalidText == 1) s!"{repr c}"
+  let failed ← Ideil.Project.Search.searchReport root "a" 1
+    (emit := some fun _ => Ideil.Rt.IO.remove last)
+  check "a vanished file after preview overflow prevents a complete result"
+    (!failed.coverage.complete && failed.coverage.unreadable == 1 && failed.count == 6)
+    s!"{repr failed.coverage}"
+  let missing ← Ideil.Project.Search.searchReport (root / "absent") "a"
+  check "an incomplete tree walk is not an empty result"
+    (missing.coverage.treeGap && !missing.coverage.complete) s!"{repr missing.coverage}"
+  Ideil.Rt.IO.writeFile last (String.ofList (List.replicate 10000 'a'))
+  let short ← Ideil.Project.Search.searchReport root { text := "a*x|a", regex := true } 1
+  check "the report includes regex budget failures beyond the preview"
+    (!short.coverage.complete && short.coverage.cutLines == 1 && short.hits.size == 1)
+    s!"{repr short.coverage}"
+
+/-- The reducer and the job share one ordered preview, even across a group focus change. -/
+def sourceChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let a := root / "a.lean"
+  let b := root / "b.lean"
+  let c := root / "c.lean"
+  Ideil.Rt.IO.writeFile a (String.ofList (List.replicate 20001 'x'))
+  Ideil.Rt.IO.writeFile c "x"
+  let left : EditorDoc := { uid := 1, buf := Buffer.ofString "x", doc := { path := a } }
+  let right : EditorDoc := { uid := 2, buf := Buffer.ofString "xx", doc := { path := b } }
+  let base : State :=
+    { docs := #[left], other? := some { docs := #[right] }, cols := 120, rows := 32,
+      tree := FileTree.ofRoot root.toString "/" }
+  let (started, _) := base.startSearch "x"
+  let id := started.search.running.getD 0
+  let running ← IO.mkRef started.swapped
+  let emit (p : Ideil.Project.Search.Progress) : IO Unit := do
+    running.modify fun s =>
+      ((s.searchMsg (.searchBatch id p.hits p.upTo p.done p.total)).getD (s, #[])).1
+  let r ← Ideil.Project.Search.searchReport root "x" (buffers := started.search.buffers)
+    (emit := some emit) (everyMs := 0)
+  let s ← running.get
+  let reply := AppMsg.searchDone id r.hits r.summary
+  let done := ((s.searchMsg reply).getD (s, #[])).1
+  check "both groups mask disk before streaming even after focus changes"
+    (Search.label done.search == "Search (4)" && done.search.hits.map (·.path) == #[a, b, b, c])
+    (Search.label done.search)
+  let jump := (done.searchJump 0).1
+  check "a buffer row selects its physical group" (jump.activeGroup == 0 && jump.cur.uid == 1) ""
+  let stale := s.modifyDoc fun d => { d with editGen := d.editGen + 1 }
+  let after := ((stale.searchMsg reply).getD (stale, #[])).1
+  check "an edit while streaming drops the old count and prevents replacement"
+    (after.search.hits.isEmpty && after.replaceConfirmText.toOption.isNone) ""
+  let shorter ← Ideil.Project.Search.searchReport root "x" 1 (buffers := started.search.buffers)
+  let msg := AppMsg.searchDone id shorter.hits shorter.summary
+  let limited := ((started.searchMsg msg).getD (started, #[])).1
+  check "a bounded preview shows the full count but cannot authorize partial writes"
+    (limited.search.hits.size == 1 && Search.label limited.search == "Search (4)" &&
+      limited.replaceConfirmText.toOption.isNone && limited.panelListSize == 2) ""
+  let conflict := { left with uid := 3, buf := Buffer.ofString "nothing" }
+  let split := { base with other? := some { docs := #[conflict] } }
+  let started := (split.startSearch "x").1
+  let report ← Ideil.Project.Search.searchReport root "x" (buffers := started.search.buffers)
+  let reply := AppMsg.searchDone id report.hits report.summary
+  let done := ((started.searchMsg reply).getD (started, #[])).1
+  let (body, n) := done.replaceConfirmText.toOption.getD (#[], 0)
+  check "a zero-hit copy still blocks the conflicting file and names both versions"
+    (n == 1 && done.search.notices.size == 2 && done.replacePlan.1.isEmpty &&
+      body.any (fun text => text.contains "Left a.lean (1)" && text.contains "Right a.lean (0)"))
+    s!"{body}"
+  let same := { split with other? := some { docs := #[{ left with uid := 3 }] } }
+  let sameReport ← Ideil.Project.Search.searchReport root "x" (buffers := same.searchBuffers root)
+  check "agreeing copies have one count and two tab identities"
+    (sameReport.count == 2 && sameReport.hits[0]!.tabs.size == 2 &&
+      sameReport.conflicts.isEmpty) ""
+  let temp := { right with untitled := true, doc := { path := c } }
+  let tempState := { base with docs := #[temp], other? := none }
+  let tempReport ← Ideil.Project.Search.searchReport root "x"
+    (buffers := tempState.searchBuffers root)
+  check "an untitled display name never masks a disk file"
+    (tempReport.count == 20004 && tempReport.hits.size == Search.cap) ""
+
+  let ro := { left with uid := 3, readOnly := true }
+  let protectedState := ({ base with other? := some { docs := #[ro] } } : State)
+  let protectedSearch := (protectedState.startSearch "x").1
+  let protect ← Ideil.Project.Search.searchReport root "x"
+    (buffers := protectedSearch.search.buffers)
+  let answer := AppMsg.searchDone id protect.hits protect.summary
+  let result := ((protectedSearch.searchMsg answer).getD (protectedSearch, #[])).1
+  check "a read-only copy protects an agreeing writable tab"
+    (result.readOnlyPlan.size == 1 && result.replacePlan.1.isEmpty &&
+      (result.replaceConfirmText.toOption.map (·.2)) == some 1) ""
+  let incomplete := AppMsg.searchDone id protect.hits
+    { protect.summary with gaps := #["Unreadable file"] }
+  let result := ((protectedSearch.searchMsg incomplete).getD (protectedSearch, #[])).1
+  check "a coverage gap blocks confirmation and direct application"
+    (result.replaceConfirmText.toOption.isNone && result.doReplace.2.isEmpty &&
+      (Search.label result.search).contains "incomplete") ""
+
+/-- Exercise the reducer, the job and confirmation with aliases of the same file. -/
+def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let root := tmp / "workspace"
+  IO.FS.createDirAll root
+  let a := root / "a"
+  let b := root / "b"
+  let external := tmp / "external"
+  IO.FS.writeFile a "x"
+  for path in [b, external] do
+    let rc ← IO.Process.output { cmd := "/bin/ln", args := #[a.toString, path.toString] }
+    unless rc.exitCode == 0 do throw (IO.userError rc.stderr)
+  let doc (path : System.FilePath) (uid : Nat) (text : String := "x") : EditorDoc :=
+    { uid, doc := { path, existed := true }, buf := Buffer.ofString text }
+  let base (docs : Array EditorDoc) : State :=
+    { docs, cols := 120, rows := 32, tree := FileTree.ofRoot root.toString "/" }
+  let finish (s : State) : IO State := do
+    let r ← Ideil.Project.Search.searchReport root "x" (buffers := s.search.buffers)
+    let reply := AppMsg.searchDone (s.search.running.getD 0) r.hits r.summary
+    return ((s.searchMsg reply).getD (s, #[])).1
+  let search (s : State) := finish (s.startSearch "x").1
+  let accept (s : State) (text : String) :=
+    ({ s with pickAccepted? := some text, overlay := none } : State).replaceInFilesCmd
+  let confirm (s : State) := (accept (accept (s.openSearchQuery true) "x").1 "z").1
+  let selected (s : State) := (s.dialog?.map (·.selected)).getD .cancel
+  let press (s : State) (action : DialogAction) := s.dialogRun (fun _ t => (t, #[])) action
+  let same ← search (base #[doc a 1, doc b 2])
+  let (body, count) := same.replaceConfirmText.toOption.getD (#[], 0)
+  let asked := confirm same
+  let replaced := (press asked (selected asked)).1
+  check "agreeing aliases in one group count once and both tabs change"
+    (Search.label same.search == "Search (1)" && count == 1 &&
+      body.any (·.contains "1 match in 1 file") &&
+      replaced.message == "Replaced 1 match in 1 file" &&
+      replaced.docs.all (·.buf.getLine 0 == "z")) s!"{body} {replaced.message}"
+  let ext := { doc external 3 "none" with readOnly := true }
+  let conflict ← search { base #[doc a 1] with other? := some { docs := #[ext] } }
+  check "an outside read-only alias with no matches blocks the inside tab"
+    (conflict.replaceConfirmText.toOption.isNone && conflict.conflictText.contains "Right" &&
+      conflict.conflictText.contains "external" && conflict.replacePlan.1.isEmpty) ""
+  let only ← search (base #[ext, doc (tmp / "unrelated") 4])
+  check "an outside alias masks disk but an unrelated tab stays outside the search"
+    (only.search.hits.isEmpty && Search.label only.search == "Search (0)") ""
+  let disk ← search (base #[doc (tmp / "unrelated") 4])
+  check "disk aliases remain visible without authorizing duplicate writes"
+    (disk.search.hits.size == 2 && disk.replacePlan.2.isEmpty &&
+      disk.conflictText.contains "same file" && disk.replaceConfirmText.toOption.isNone) ""
+  let empty := (accept (same.openSearchQuery true) "").1
+  let (later, cmds) := accept empty "z"
+  check "empty find text cannot confirm a prior search"
+    (empty.overlay.isNone && later.search.phase == .idle && cmds.isEmpty &&
+      later.replaceConfirmText.toOption.isNone && later.doReplace.2.isEmpty) ""
+  let erase := (accept (accept (same.openSearchQuery true) "x").1 "").1
+  check "empty replacement text remains valid" (erase.search.phase == .confirm) ""
+  IO.FS.removeFile b
+  IO.FS.writeFile b "x"
+  IO.FS.writeFile (root / "c") "x"
+  let current ← search (base #[doc a 1])
+  let jumped := (current.searchJump 1).1
+  let (refresh, cmds) := (jumped.openDoc (doc b 2)).searchTypeTick
+  check "opening a result keeps the preview but blocks replacement until the refresh ends"
+    (refresh.search.hits.size == 3 && refresh.panel.searchSel == 1 &&
+      refresh.replaceConfirmText.toOption.isNone &&
+      cmds.any (fun | .io (.searchFiles ..) => true | _ => false)) ""
+  let fresh ← finish refresh
+  check "a refresh preserves selection and allows navigation to the next row"
+    (fresh.panel.searchSel == 1 && fresh.search.hits[1]!.tabs.size == 1 &&
+      (fresh.searchJump 2).2.contains (.openFile (root / "c") false (some ⟨0, 0⟩))) ""
+  let edited := fresh.modifyDoc fun d => { d with editGen := d.editGen + 1 }
+  check "an edit invalidates the refreshed replacement" edited.replaceConfirmText.toOption.isNone ""
+
+  let blank : EditorDoc := { uid := 3, untitled := true }
+  let first ← search (base #[blank])
+  let prompt := confirm first
+  let action := selected prompt
+  let nested := prompt.openDialog { title := "Other", buttons := #[("Cancel", .cancel)] }
+  let (still, cmds) := press nested action
+  check "a late replacement cannot close another dialog"
+    (cmds.isEmpty && still.search.request?.isNone &&
+      still.dialog?.map (·.title) == some "Other") ""
+  let st := prompt.search
+  for stale in [{ st with replacement := "w" }, { st with wholeWord := !st.wholeWord },
+      { st with hits := st.hits.reverse }, { st with nextId := st.nextId + 1 }] do
+    let (rejected, cmds) := press { prompt with panel := { prompt.panel with search := stale } }
+      action
+    check "confirmation rejects changed inputs or rows under the original dialog"
+      (cmds.isEmpty && rejected.dialog?.isNone && rejected.search.request?.isNone) ""
+  let cancelled := (press prompt .cancel).1
+  let repeatAsk := confirm cancelled
+  check "cancelled actions cannot accept another question about the same search"
+    (action != selected repeatAsk && (press repeatAsk action).2.isEmpty &&
+      (press repeatAsk action).1.dialog?.isSome) ""
+  for text in ["xxxx", "x"] do
+    let opened := (prompt.openPath a).1.openDoc (doc a 5 text)
+    let active := opened.searchTypeTick.1
+    let refreshed ← finish active
+    check "refreshing closes the dialog even when the count stays the same"
+      (active.search.running.isSome && active.dialog?.isNone && refreshed.dialog?.isNone &&
+        refreshed.replaceConfirmText.toOption.map (·.2) == some (text.length + 2)) text
+    for candidate in [opened, active, refreshed] do
+      let (after, cmds) := press candidate action
+      check "a stale confirmation cannot replace before, during or after a refresh"
+        (cmds.isEmpty && after.buf.getLine 0 == text && after.dialog?.isNone) text
+    let again := confirm refreshed
+    let (kept, cmds) := press again action
+    let (applied, writes) := press kept (selected again)
+    check "only the new question can authorize a refreshed replacement"
+      (cmds.isEmpty && kept.dialog?.isSome && kept.buf.getLine 0 == text &&
+        applied.buf.getLine 0 == text.replace "x" "z" && !writes.isEmpty &&
+        (press applied (selected again)).2.isEmpty) text
+  let split ← search { base #[blank] with other? := some { docs := #[doc b 2] } }
+  let opened := (split.searchJump 0).1.openDoc (doc a 4)
+  let refreshing := opened.searchTypeTick.1
+  let done ← finish refreshing
+  check "opening a result in a blank split keeps both groups navigable"
+    (refreshing.search.running.isSome && refreshing.search.hits.size == 3 &&
+      done.search.hits.size == 3 && done.panel.searchSel == 0 &&
+      (done.searchJump 1).1.activeGroup == 1 && (done.searchJump 0).1.doc.path == a) ""
+  let protectedTab := done.modifyDoc fun d => { d with readOnly := true }
+  let removed := { done with other? := none }
+  for changed in [protectedTab, removed] do
+    check "a permission change or removed tab invalidates search"
+      (changed.searchTypeTick.1.search.hits.isEmpty &&
+        changed.replaceConfirmText.toOption.isNone) ""
 
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
@@ -241,7 +517,7 @@ def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
 def drainChecks (check : Check) : IO Unit := do
   let sh : Shell := { st := base false }
   pushStreamed (.app (.searchBatch 9 #[] "/w/a" 1 2))
-  let sh := pushEvent sh (.app (.searchDone 9 #[] false))
+  let sh := pushEvent sh (.app (.searchDone 9 #[] { count := 0 }))
   let (sh, evs1) ← drainJobs sh
   let name (e : Event) : String := match e with
     | .app (.searchBatch ..) => "batch"
@@ -269,6 +545,10 @@ def run (check : Check) : IO Unit := do
   goToFileChecks check
   pureChecks check
   reducerChecks check
+  countChecks check
+  identityChecks check
+  sourceChecks check
+  coverageChecks check
   jobChecks check
   drainChecks check
 

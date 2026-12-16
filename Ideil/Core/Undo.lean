@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Buffer
 import Ideil.Core.LineDiff
@@ -121,21 +121,31 @@ structure Undo where
   past : List UndoStep := []
   /-- The steps that were undone, the newest first. `redo` pops from here. `record` clears it. -/
   future : List UndoStep := []
-  /-- Maximum number of steps kept in `past`. -/
+  /-- Step limit for both stacks together. At least one step is permitted. -/
   limit : Nat := 1000
-  /-- Maximum number of lines the steps in `past` hold together (`UndoStep.lines`: the lines an
-  edit replaced, a typed character's step one line). The newest step is always kept. -/
+  /-- Line budget for each stack separately. If the newest step alone exceeds the budget,
+  the stack keeps only that step. -/
   lineBudget : Nat := 2000000
   /-- Open group: kind, time of the last edit (ms), cursor after it. -/
   group : Option (EditKind × Nat × Pos) := none
 deriving Inhabited
 
-/-- The longest prefix of `xs` (at most `limit` entries, at least one) whose lines
-(`UndoStep.lines`) sum to at most `budget`. -/
+/-- The longest prefix of `xs` within both limits. Always keep the first step if present. -/
 def keepWithin (limit budget : Nat) : List UndoStep → List UndoStep
   | [] => []
-  | x :: rest => x :: go (limit - 1) (budget - min budget x.lines) rest
+  | x :: rest =>
+    let w := x.lines
+    x :: if w > budget then []
+         else if fits (limit - 1) (budget - w) rest then rest
+         else go (limit - 1) (budget - w) rest
 where
+  /-- Check both limits in one pass. A group extension normally shares the complete tail. -/
+  fits : Nat → Nat → List UndoStep → Bool
+    | _, _, [] => true
+    | 0, _, _ :: _ => false
+    | n + 1, b, y :: ys =>
+      let w := y.lines
+      if w ≤ b then fits n (b - w) ys else false
   /-- The rest: at most `n` more steps in `b` lines. -/
   go : Nat → Nat → List UndoStep → List UndoStep
     | 0, _, _ => []
@@ -205,7 +215,8 @@ def recordGrouped (u : Undo) (before : Buffer) (d : LineDiff) (after : Pos) (kin
         | c :: _ => if c.pre == d.pre && c.suf == d.suf then st.changes
           else LineChange.back before.lines d :: st.changes
         | [] => [LineChange.back before.lines d]
-      { u with past := { st with changes, after } :: rest, future := [], group := g }
+      { u with past := keepWithin u.limit u.lineBudget ({ st with changes, after } :: rest),
+               future := [], group := g }
     | [] => { u.record before d after with group := g }
   else
     { u.record before d after with group := if kind == .other then none else g }
@@ -217,7 +228,8 @@ def undo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=
   | st :: rest =>
     let c := current.setCursor st.after
     let back := st.reverse current c.cursor c.goalCol st.after
-    some ({ u with past := rest, future := back :: u.future, group := none }, st.restore current)
+    some ({ u with past := rest, future := keepWithin u.limit u.lineBudget (back :: u.future),
+                   group := none }, st.restore current)
 
 /-- Redo: returns the restored buffer, given the current one, or `none` when nothing was undone. -/
 def redo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=
@@ -226,7 +238,8 @@ def redo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=
   | st :: rest =>
     let b := st.restore current
     let back := st.reverse current current.cursor current.goalCol b.cur
-    some ({ u with past := back :: u.past, future := rest, group := none }, b)
+    some ({ u with past := keepWithin u.limit u.lineBudget (back :: u.past),
+                   future := rest, group := none }, b)
 
 end Undo
 

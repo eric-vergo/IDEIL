@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import IdeilGui.Backend
 import IdeilGui.Menu
@@ -462,7 +462,9 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
         | .shot p =>
           if injected then break
           takeShot p; pc.set (i + 1); break
-        | .quit => quitReq.set true; pc.set (i + 1); break
+        | .quit =>
+          if d.exitOnFail && i + 1 == steps.size then IO.eprintln "ideil-gui script: final quit"
+          quitReq.set true; pc.set (i + 1); break
         | .close => closeOnce.set true; pc.set (i + 1); break
         -- the state of the last frame, i.e. after the events of the steps before
         | .expect ms key op pat =>

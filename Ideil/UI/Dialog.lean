@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.SaveCheck
 import Ideil.UI.Commands
@@ -64,8 +64,8 @@ inductive DialogAction where
   | saveAsReplace (p : System.FilePath) (found : Ideil.Core.Found)
   /-- Reloads the tab from disk, and discards the edits (`Cmd.checkDisk false true`). -/
   | revert
-  /-- Replace in Files: runs the planned replace. -/
-  | replaceAll
+  /-- Replace in Files: accept only the dialog that issued this token. -/
+  | replaceAll (token : Nat)
   /-- Runs a command (the dialog closes first). -/
   | run (c : Command)
   /-- Deletes `p` (the `Delete…` of the file tree). It moves `p` to the Trash when `toTrash`, else

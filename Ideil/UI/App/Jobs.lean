@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.AutoBlueprint
 import Ideil.Project.Scaffold
@@ -291,6 +291,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- find / replace in files on a job thread, its hits handed on in batches while it runs; a newer
   -- search stops the older one
   | .searchFiles id root q =>
+    if sh.st.panel.search.running != some id then return sh
+    let buffers := sh.st.panel.search.buffers
     Ideil.Project.Search.latest.set id
     let t ← IO.asTask (prio := .dedicated) do
       let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
@@ -300,9 +302,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         let e := Event.app (.searchBatch id p.hits p.upTo p.done p.total)
         if ← first.modifyGet (fun b => (b, false)) then discard <| pushStreamedShown e
           else pushStreamed e
-      let (hits, cut) ←
-        Ideil.Project.Search.searchFiles root q (live := live) (emit := some emit) (traceId := id)
-      return Event.app (.searchDone id hits cut)
+      let report ← Ideil.Project.Search.searchReport root q (live := live)
+        (emit := some emit) (traceId := some id) (buffers := buffers)
+      return Event.app (.searchDone id report.hits report.summary)
     sh := { sh with jobs := sh.jobs.push t }
   | .countMentions root name excl msg =>
     let t ← IO.asTask (prio := .dedicated) do

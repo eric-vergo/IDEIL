@@ -1,10 +1,12 @@
 # The VS Code chrome in the real app window (run with GUI_DRIVE_ENV="IDEIL_CHROME=on
-# IDEIL_ENGINE=embedded" on tests/engine/fixtures/status.lean and tests/fixtures/ok.lean): two
+# IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off IDEIL_TITLEBAR=native" on tests/engine/fixtures/status.lean and tests/fixtures/ok.lean): two
 # tabs with `×`, the breadcrumbs row, the OUTLINE section under the tree, `✓ ? ! ✗` in the gutter,
 # `⌖ ‖` in the infoview title, ` ⤢ ×` in the panel header, the status items.
 wait 1500
 resize 140 40
 wait 8000
+expect titleinset = 0
+expect infoview = false
 key s-S-Enter
 expect infoview = true
 key s-S-m

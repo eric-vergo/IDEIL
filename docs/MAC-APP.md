@@ -364,12 +364,13 @@ way).
 
 ## What is not inside
 
-The Lean toolchain. The app needs elan at `~/.elan` with Lean 4.36.0, exactly as the terminal `ideil`
-does (`scripts/bootstrap.sh` installs that toolchain and leaves the machine's default toolchain alone),
-and it finds project toolchains the same way, by full path in elan's toolchain folder, never through
-`PATH`. The supervised engine runs on that toolchain's shared runtime, checked against the hashes the
-build recorded; the external engine runs a project's own `lean --server`; the check badge runs its
-`con-leche`. If elan or Lean 4.36.0 is missing the app says so in a dialog and exits.
+The Lean toolchain. Editing, saving and recovery work without elan or Lean. For its own checks,
+IDEiL uses Lean 4.36.0 from an explicit `LEAN_SYSROOT`, the matching installation under elan or a
+direct installation on an absolute `PATH` entry. The lookup starts no program. An invalid explicit
+root stops the lookup. If the required Lean is unavailable, the tab reports why it has no engine.
+A project with its own installed foreign toolchain can still use its external server. The supervised
+engine checks its shared runtime against the hashes the build recorded. The second check also needs
+the recorded `con-leche` program.
 
 The terminal editor. `bundle-app.sh` writes it beside the app (`dist/ideil`, the product build of the
 terminal editor, stamped with the same identity), not into it. Beside it are three relative symbolic

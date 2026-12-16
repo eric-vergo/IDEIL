@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State
 import Ideil.Term.Input
@@ -209,7 +209,9 @@ def State.closeDialogFor (name : String) : Dialog :=
 /-- The dialog of a save that found the file changed on disk: `[Overwrite] [Revert] [Cancel]`, with
 Cancel selected. Ctrl-S overwrites. -/
 def State.overwriteDialog (name : String) : Dialog :=
-  { title := "File Changed on Disk", body := #[s!"{name} changed on disk since it was opened."],
+  { title := "File Changed on Disk",
+    body := #[s!"{name} changed on disk since it was opened.",
+      "Revert drops local edits and reloads the file."],
     buttons := #[("Overwrite", .overwrite), ("Revert", .revert), ("Cancel", .cancel)], sel := 2,
     keys := #[(.ctrl 's', 0)] }
 
@@ -475,14 +477,17 @@ def binaryMessage (d : Document) : String :=
   s!"Not opened: {(System.FilePath.mk d.displayName).fileName.getD d.displayName} is not UTF-8 text"
 
 /-- Opens `d` in a new tab, and makes it active. If a document with the same path is already open,
-IDEiL focuses it instead. The caller tells the engine (`Cmd.docSwitched`, `Hooks.onDocSwitched`). -/
+IDEiL focuses it. An untitled name does not identify a file. The caller tells the engine
+(`Cmd.docSwitched`, `Hooks.onDocSwitched`). -/
 def openDoc (s : State) (d : EditorDoc) : State :=
   -- a file that is not UTF-8 text (an image, an `.olean`) gets no tab
   if isBinaryLoad d.doc then s.withMessage (binaryMessage d.doc) else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   -- a file open in the other group focuses that group (never open twice)
-  let s := (s.toGroupWith (·.doc.path == d.doc.path)).1
-  match s.docs.findIdx? (·.doc.path == d.doc.path) with
+  let same (tab : EditorDoc) :=
+    !d.isUntitled && !tab.isUntitled && tab.doc.path == d.doc.path
+  let s := (s.toGroupWith same).1
+  match s.docs.findIdx? same with
   | some i => { s with active := i, focus := .editor }
   | none =>
     -- the active Welcome tab gives its place to the document opened from it
@@ -1205,8 +1210,8 @@ def markSaved (s : State) (doc : Document) : State :=
 /-- The message when a save finds the file changed on disk (with the keys as the shell writes them).
 -/
 def changedOnDiskMessage (s : State := {}) : String :=
-  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it; \
-    {s.keyOf .quit}, then reopen, reloads"
+  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it. \
+    Revert drops local edits."
 
 end State
 

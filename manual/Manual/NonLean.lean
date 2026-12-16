@@ -95,8 +95,8 @@ file := "Terminal-and-system-shims-C"
 : `c/ideil_sys.c` (code)
 
   POSIX calls for files, directories, processes and clocks, for `Ideil/Rt/IO.lean`. Each wrapper
-  makes one syscall and changes errno to IO.Error. Any thread can call the wrappers. All policy
-  (buffers, UTF-8, timeouts, env) is in Lean.
+  changes errno to IO.Error. A directory read error discards the partial list. Any thread can call
+  the wrappers. All policy (buffers, UTF-8, timeouts, env) is in Lean.
 
   Why not Lean: C: the toolchain has `IO.FS` and `IO.Process`, but they are C++ of the runtime,
   with their own policy. The Rt layer (syscall-shim IO) keeps one syscall in each C wrapper and
@@ -215,17 +215,17 @@ file := "Terminal-and-system-shims-C"
 
   The system calls of a checked save for `Ideil/Rt/IO.lean` (`Ideil.Rt.IO.writeChecked`). They are
   an exclusive create (`O_CREAT`, `O_EXCL`), an open for writing in place, ftruncate, realpath and
-  access(`W_OK`). Other calls copy the permission bits, ACL and extended attributes of the old file
-  to its replacement (fchmod, fcopyfile without the times). Others do an atomic swap of two names
-  (`renamex_np` with `RENAME_SWAP`, renameat2 with `RENAME_EXCHANGE`). Each wrapper makes one call,
-  and Lean makes each decision.
+  access(`W_OK`). The toolchain lookup uses access(`X_OK`). Other calls copy the permission bits,
+  ACL and extended attributes of the old file to its replacement (fchmod, fcopyfile without the
+  times). Others do an atomic swap of two names (`renamex_np` with `RENAME_SWAP`, renameat2 with
+  `RENAME_EXCHANGE`). Each wrapper makes one call, and Lean makes each decision.
 
   Why not Lean: C: `O_EXCL`, `renamex_np`, fcopyfile, fchmod, ftruncate, realpath and access have
   no binding in the runtime of the toolchain. `c/ideil_sys.c` had no room under the 100-line rule.
 
   License: Apache-2.0. The file defines `ideil_sys_open_excl`, `ideil_sys_open_in_place`,
   `ideil_sys_ftruncate`, `ideil_fd_copy_meta`, `ideil_sys_rename_swap`, `ideil_sys_realpath`,
-  `ideil_sys_writable`.
+  `ideil_sys_writable`, `ideil_sys_executable`.
 
 : `c/ideil_rmtree.c` (code)
 
@@ -725,9 +725,11 @@ file := "GUI-shims-C"
   The event queue of the native view. It packs each event of the view into the key and mouse words
   of IdeilGui.Keys and IdeilGui.Mouse, with the key map from Lean (GLFW's key numbering) and the
   words of `c/ideil_gui_words.c`, and stamps the arrival of each event on the clock of the frame
-  trace. A key press says whether its word is in the queue, and its word leaves 4 words of room
-  (its taken word and a composition's end); the queue tells its free words; the newest word can be
-  taken back out (to move a key word after the input method's words). A close resets it.
+  trace. The first 128 wheel events between drains each keep their point and modifiers for both
+  axes. The queue counts further arrivals and drops those events whole. A key press says whether
+  its word is in the queue, and its word leaves 4 words of room (its taken word and a composition's
+  end); the queue tells its free words; the newest word can be taken back out (to move a key word
+  after the input method's words). A close resets it.
 
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
@@ -1111,10 +1113,11 @@ file := "Build-bundle-and-gate-scripts"
   shell scripts with the standard library. The gate must run without a build.
 
   License: Apache-2.0. The file defines `join_string_gaps`, `read`, `load_registry`, `strip_code`,
-  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `shell_commands`, `python_calls`,
-  `command_text`, `run_refs`, `runner_closure`, `run_error`, `selftest_runners`, `selftest`,
-  `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`, `harness_tokens`,
-  `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`.
+  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `launch`, `python_calls`,
+  `shell_lines`, `shell_words`, `registered_lines`, `shell_commands`, `runner_closure`,
+  `run_error`, `selftest_runners`, `selftest`, `split_refs`, `Tests`, `asserting`, `check_cells`,
+  `check_matrix`, `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`,
+  `main`.
 
 : `scripts/feature-coverage.sh` (code)
 
@@ -2059,7 +2062,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it prepares a copy of a project, and controls the built app from
   outside through gui-drive.sh.
 
-  License: Apache-2.0.
+  License: Apache-2.0. The file defines `collect_shots`.
 
 : `scripts/watch.sh` (code)
 
@@ -2180,11 +2183,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   The start-up of IDEiL.app, on the main thread before the Lean thread (from `ideil_gui_entry`,
   `c/ideil_gui_main.c`).
 
-  Why not Lean: Objective-C (ARC): the open-document event and the alert are Cocoa API, and
-  LaunchServices gives the document to the process that it started.
+  Why not Lean: Objective-C (ARC): the open-document event is a Cocoa API, and LaunchServices gives
+  the document to the process that it started.
 
-  License: Apache-2.0. The file defines `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`,
-  `IdeilLaunch`.
+  License: Apache-2.0. The file defines `setupPath`, `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 
@@ -2823,6 +2825,17 @@ file := "Generators"
 tag := "non-lean-test-suites-and-harness"
 file := "Test-suites-and-harness"
 %%%
+
+: `tests/build/directory_error.c` (code)
+
+  Check that directory reads stop at the limit, report an error after a partial list and close the
+  directory in each case.
+
+  Why not Lean: C supplies controlled readdir and closedir calls to the system wrapper without test
+  hooks in the product.
+
+  License: Apache-2.0. The file defines `record_error`, `read_name`, `close_dir`, `check_read`,
+  `main`.
 
 : `tests/build/dmg_layout_test.py` (code)
 

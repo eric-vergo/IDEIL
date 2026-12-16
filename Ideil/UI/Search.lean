@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.SearchHit
 import Ideil.UI.Find
@@ -10,9 +10,9 @@ import Ideil.Lang.LeanDecl
 /-!
 # Search and replace in the whole project: the pure side
 
-The search runs on the job thread of the shell (`Ideil/Project/Search.lean`, job
-`AppJob.searchFiles`) over the files on disk. Its answer (`AppMsg.searchDone`) is merged here with
-the open buffers (`Search.merge`). The unsaved text of an open file wins over its disk copy.
+The job searches editor snapshots and disk files. Each match identifies the tabs that hold
+the same version. The preview has at most `Search.cap` hits. The report counts later matches
+and records gaps in coverage and conflicts between versions.
 
 The match is the match of the find bar (`Find.search` on a `SearchQuery`). It is literal or a
 regular expression, single line, smart case, and whole word on request. The Search tab of the panel
@@ -44,6 +44,26 @@ inductive SearchPhase where
   | confirm
 deriving Repr, BEq, Inhabited
 
+/-- The exact search inputs and rows for which the replacement dialog asks permission. -/
+structure ReplaceRequest where
+  /-- Unique for each dialog, including repeated requests on one search. -/
+  token : Nat
+  /-- Search generation at the time of the question. -/
+  generation : Nat
+  /-- Workspace directory. -/
+  root : System.FilePath
+  /-- Query and matching options. -/
+  query : SearchQuery
+  /-- Replacement text. -/
+  replacement : String
+  /-- Tab identities and generations. -/
+  tabs : Array SearchTab
+  /-- The report used for the question. -/
+  summary : SearchSummary
+  /-- The rows that determine the edits. -/
+  hits : Array SearchHit
+  deriving Repr, BEq, Inhabited
+
 /-- The search of the project: the last query and replacement, its hits and the job in flight. Also
 the phase of the prompts and the options of the Search tab. -/
 structure SearchState where
@@ -52,15 +72,19 @@ structure SearchState where
   /-- The last replacement text. -/
   replacement : String := ""
   /-- Sorted by path, then by position, and at most `Search.cap`. When the search runs, these are
-  the hits of the files searched so far (`addBatch`). -/
+  the rows received so far, or the visible preview during a refresh. -/
   hits : Array SearchHit := #[]
-  /-- True if the cap cut the search (the tab reads `Search (20000+)`). -/
+  /-- The text snapshots of both editor groups in physical order. -/
+  buffers : Array SearchBuffer := #[]
+  /-- Details to display after the preview. -/
+  notices : Array String := #[]
+  /-- The report of the finished job. -/
+  summary? : Option SearchSummary := none
+  /-- True when the preview cannot show all matches. -/
   truncated : Bool := false
-  /-- The open documents of the running search. Their disk hits are removed, and the hits of their
-  buffers come from `pendingOpen`. -/
+  /-- Paths to mask for callers of the disk-only batch helper `Search.addBatch`. -/
   openPaths : Array System.FilePath := #[]
-  /-- The hits of the open documents (sorted) that the running search has not reached yet. Each
-  joins the list when a batch passes its path. -/
+  /-- Buffer hits for `Search.addBatch`. The workspace job sends merged rows directly. -/
   pendingOpen : Array SearchHit := #[]
   /-- The files searched so far, of `filesTotal` (the figures of the last batch). -/
   filesDone : Nat := 0
@@ -83,11 +107,22 @@ structure SearchState where
   wholeWord : Bool := false
   /-- True if the `.*` of the Search tab (regular expression) is on. -/
   regex : Bool := false
+  /-- New preview rows that accumulate while a result opens in the editor. -/
+  refresh? : Option (Array SearchHit) := none
+  /-- Only this request can authorize the current replacement dialog. -/
+  request? : Option ReplaceRequest := none
 deriving Repr, Inhabited
 
 /-- The query of the search with the options of the tab. -/
 def SearchState.toQuery (st : SearchState) : SearchQuery :=
   { text := st.query, matchCase := st.matchCase, wholeWord := st.wholeWord, regex := st.regex }
+
+/-- Capture the report and plan for comparison at confirmation. -/
+def SearchState.request (st : SearchState) (token : Nat) : Option ReplaceRequest := do
+  let summary ← st.summary?
+  return { token, generation := st.nextId, root := st.root, query := st.toQuery,
+           replacement := st.replacement, tabs := st.buffers.map (·.tab),
+           summary, hits := st.hits }
 
 namespace Search
 
@@ -119,6 +154,30 @@ def mentionsWord (line name : String) : Bool := Id.run do
     let after := parts[i + 1]!.toList.head?
     if !(before.any Ideil.Core.isIdentChar) && !(after.any Ideil.Core.isIdentChar) then return true
   return false
+
+/-- The count of a search in one document and a bounded preview. -/
+structure Counted where
+  /-- The first matches in document order. -/
+  hits : Array SearchHit
+  /-- The number of matches found, including those after the preview. -/
+  count : Nat
+  /-- The number of lines on which the regex budget ran out. -/
+  cutLines : Nat
+
+/-- Count a document with a prepared pattern and keep at most `cap` preview rows. -/
+def countPrepared (path : System.FilePath) (lines : Array String) (pattern : Find.CountPattern)
+    (cap : Nat := cap) : Counted :=
+  let (ms, count, cutLines) := pattern.count lines cap
+  let hits := ms.map fun (a, b) =>
+    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" : SearchHit }
+  { hits, count, cutLines }
+
+/-- Count all matches of a valid query. Keep at most `cap` rows, even for a single long line.
+The count is a lower bound if `cutLines` is positive. -/
+def countInLines (path : System.FilePath) (lines : Array String) (q : SearchQuery)
+    (cap : Nat := cap) (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) :
+    Counted :=
+  countPrepared path lines (Find.prepareCount q compiled) cap
 
 /-- The matches of `q` in `lines` (the search of the find bar, `Find.searchCut`), at most `cap`.
 Also `true` if the cap cut them. Also `true` if the step budget of a regular expression stopped a
@@ -221,6 +280,27 @@ def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String)
 (`MAX_PREVIEW_CHARS`, 250). -/
 def previewAfter : Nat := 250
 
+/-- Prefix for a version that needs a group or an untitled tab to identify it. -/
+def sourceLabel (h : SearchHit) : String :=
+  match h.tabs[0]? with
+  | some t => if h.conflict then s!"[{t.side}] "
+    else if t.untitled then s!"[{t.side} unsaved] " else ""
+  | none => ""
+
+/-- Detail rows after the preview, including a count for each conflicting version. -/
+def details (st : SearchState) : Array String := Id.run do
+  let some r := st.summary? | return if st.truncated then #[cutText] else #[]
+  let mut rows := r.gaps.map ("Incomplete: " ++ ·)
+  if st.truncated then
+    rows := rows.push s!"Showing {grouped st.hits.size} of {grouped r.count} matches found"
+  for (p, q) in r.aliases do
+    let name (f : System.FilePath) := Ideil.Term.Screen.safeText (Path.relToOr f st.root)
+    rows := rows.push s!"Same file: {name p} and {name q} (replacement blocked)"
+  for (tab, n) in r.conflicts do
+    let name := Ideil.Term.Screen.safeText (Path.relToOr tab.path st.root)
+    rows := rows.push s!"Conflict: {tab.side} {name} ({n} matches, replacement blocked)"
+  return rows
+
 /-- The panel row of `h`, and the cell range of the match in it. The row is `relPath:line:col  text`
 (1-based):
 
@@ -232,7 +312,7 @@ Only those characters of the line are read. Thus a row from a line of millions o
 the same as a short row. -/
 def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let rel := Path.relToOr h.path root
-  let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
+  let pre := s!"{sourceLabel h}{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
   -- the blanks are one byte each
   let lead := (h.text.takeWhile fun c => c == ' ' || c == '\t').utf8ByteSize
   let lead := min lead h.pos.col
@@ -244,10 +324,24 @@ def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let at0 := pre.length + (h.pos.col - skip) + (if skip > lead then 1 else 0)
   (pre ++ body, at0, at0 + min h.len Text.renderLimit)
 
-/-- The tab label: `Search (12)` or `Search (20000+)`. When the search runs, it shows the count of
-the hits so far (`Search` before the first hit). -/
+/-- The number of detail rows after the preview. -/
+def noticeCount (st : SearchState) : Nat :=
+  if st.notices.isEmpty && st.truncated then 1 else st.notices.size
+
+/-- The detail row at index `i` in the full list. -/
+def notice (st : SearchState) (i : Nat) : String :=
+  st.notices.getD (i - st.hits.size) cutText
+
+/-- Show the total after the job finishes. Mark incomplete coverage or conflicting versions.
+While the job runs, show the number of rows already received. -/
 def label (st : SearchState) : String :=
-  if st.running.isSome && st.hits.isEmpty then "Search"
+  if st.refresh?.isSome then "Search (refreshing)"
+  else if st.running.isSome && st.hits.isEmpty then "Search"
+  else if let some r := st.summary? then
+    let status := if !r.gaps.isEmpty then "+ incomplete"
+      else if !r.conflicts.isEmpty then " conflicts" else ""
+    s!"Search ({r.count}{status})"
+  else if !st.notices.isEmpty then "Search"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
 
 /-! ### Where a file declares a name -/

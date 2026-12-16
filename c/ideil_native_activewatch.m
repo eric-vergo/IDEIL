@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The native test program's activation watch (ideil-native-test only): a background instance must never
  * become the active or the frontmost app (c/ideil_gui_bg.m). When it does, the keys that the user types in
  * another app come to the hidden window and its input method session, and key checks fail for a reason that
@@ -15,7 +15,7 @@ void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 static uint32_t g_front;  /* the times an observer saw this process come in front */
 static id g_app, g_ws;  /* the two observers (nil: not started) */
 /* From Lean (the test program's `activations`): the count above; 0 while the process stays behind. */
-LEAN_EXPORT lean_obj_res ideil_native_test_activations(lean_obj_arg world) {
+LEAN_EXPORT lean_obj_res ideil_native_test_activations(void) {
   __block uint32_t n = 0;
   ideil_gui_on_main(^{
     pid_t me = getpid();

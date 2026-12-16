@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.UI.Wheel
 import IdeilGui.Keys
 import IdeilGui.Compose
 import IdeilGui.Mouse
@@ -791,6 +792,16 @@ def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do
   let px (v : Nat) : UInt32 := (v * s / 100).toUInt32
+  let (_, m) ← drive ["wheel 120 100 0 -1 l 0 4", "wheel 650 300 0 -1 l 0"]
+  let events := Mouse.decodePt 1 1 s none m
+  let mut wheelState : Ideil.UI.WheelState := {}
+  let mut steps := #[]
+  for e in events do
+    wheelState := wheelState.accept e
+    steps := steps.push (e.pt, wheelState.distance e)
+  let notch : Int := Ideil.UI.Wheel.notchU
+  ck "mouse: before motion, only the notch with Option scrolls five times as far"
+    (steps == #[(some (120, 100), 5 * notch), (some (650, 300), notch)]) s!"{repr steps}"
   let (_, m) ← drive ["move 30 40 0 0"]
   ck "mouse: a move gives a motion word" (same m #[5 ||| 24, px 30, px 40]) s!"{m}"
   let (_, m) ← drive ["down 10 20 0 0", "up 10 20 0 0", "down 11 21 1 1", "up 11 21 1 1",
@@ -813,6 +824,24 @@ def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := d
     ((Mouse.decode 1 1 m2).map (·.kind) == #[.drag]) ""
   -- a wheel word: kind, button 3 (bits 3-4), the size in hundredths of a step (bits 8-23)
   let wheel (k h : Nat) : UInt32 := (k + 24 + h * 256).toUInt32
+  let (_, m) ← drive ["wheel 120 100 20 -10 p 0 4", "wheel 350 200 0 -1 l 0"]
+  ck "mouse: both axes keep the point and Option of their event through one poll"
+    (same m #[wheel 4 100 ||| 128, px 120, px 100,
+      wheel 6 200 ||| 128 ||| Mouse.pairBit, px 120, px 100, wheel 4 100, px 350, px 200]) s!"{m}"
+  let events := Mouse.decodePt 1 1 s none m
+  ck "mouse: the larger axis keeps its target and Option, the next notch has its own"
+    (events.map (fun e => (e.kind, e.pt, e.mods.alt, e.amount, e.cross)) ==
+      #[(.wheelLeft, some (120, 100), true, 200, 100),
+        (.wheelDown, some (350, 200), false, 100, 0)]) s!"{repr events}"
+  let (_, m) ← drive ["wheel 120 100 0 -1 l 0 4", "down 220 180 0 1", "up 220 180 0 1",
+    "move 300 150 0 0"]
+  ck "mouse: the click comes before the wheel and the motion after, each at its point"
+    (same m #[32, px 220, px 180, 33, px 220, px 180,
+      wheel 4 100 ||| 128, px 120, px 100, 29, px 300, px 150]) s!"{m}"
+  let (_, m) ← drive (List.replicate 128 "wheel 120 100 0 -1 l 0 4" ++
+    ["wheel 350 200 1 -1 l 0"])
+  ck "mouse: a full wheel queue drops both axes without changing the last target"
+    (m.size == 384 && m.extract 381 384 == #[wheel 4 100 ||| 128, px 120, px 100]) s!"{m.size}"
   let (_, m) ← drive ["wheel 60 70 0 -1 l 0"]
   ck "mouse: a wheel notch is one step down" (same m #[wheel 4 100, px 60, px 70]) s!"{m}"
   let (_, m) ← drive ["wheel 60 70 0 30 p 1"]

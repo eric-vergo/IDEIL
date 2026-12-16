@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.Support.Check
 import LeanTests.Support.Events
@@ -79,7 +79,7 @@ def run (check : Check) : IO Unit := do
         sa.search.running == s5.search.running.map (· + 1)) s!"{jobs ca}"
     -- an empty box stops the search and clears the list
     let sd := (evs s5 [.app (.searchDone (s5.search.running.getD 0)
-      #[{ path := "/w/B.lean", pos := ⟨0, 0⟩, len := 3, text := "nee" }] false)]).1
+      #[{ path := "/w/B.lean", pos := ⟨0, 0⟩, len := 3, text := "nee" }] { count := 1 })]).1
     let (sd, cd) := evs sd (List.replicate 3 (Event.key .backspace {}) ++ [.tick 7000])
     check s!"search on type: an empty box runs no search and clears the list ({ui})"
       ((jobs cd).isEmpty && sd.search.hits.isEmpty && sd.search.query.isEmpty &&

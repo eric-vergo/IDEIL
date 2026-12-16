@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.PxPanel
 import Ideil.UI.PanelRows
@@ -120,9 +120,11 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
     let fg := if isSel && focused then s.theme.fgOr .listActiveSel th.editor.fg else th.editor.fg
     match d with
-    | .file path cnt _ =>
+    | .file path cnt first =>
       let rel := Ideil.Core.Path.relToOr path (if pn.tab == .search then root else s.tree.cwd)
       let name := (System.FilePath.mk rel).fileName.getD rel
+      let name := if pn.tab == .search then Search.sourceLabel pn.search.hits[first]! ++ name
+        else name
       let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
       let dir := if dir == "." then "" else dir
       -- another file changed since its build: its rows' places may have moved
@@ -141,6 +143,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push (PxIcons.iconOp s (FileIcon.ofPath name) cp col (r.x + 26) (r.y + 3))
       out := out.push (.text (r.x + 48) ty name font fg)
       let nw := m.widthPt font 400 name
+      let cnt := if pn.tab == .search then max cnt pn.search.hits[first]!.sourceCount else cnt
       let badge := toString cnt
       let bw := m.widthPt 11 600 badge + 10
       let bx := r.x + r.w - min (r.x + r.w) (12 + bw)
@@ -153,10 +156,10 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.rect bx (r.y + 3) bw 16 bbg 8)
       out := out.push
         (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11 bfg 600)
-    | .more _ =>
+    | .more i =>
       out := out.push
         (.text (r.x + 48) ty
-          (m.ellipsize font 400 Search.cutText (r.w - min r.w 60)) font th.dim.fg)
+          (m.ellipsize font 400 (Search.notice pn.search i) (r.w - min r.w 60)) font th.dim.fg)
     | .item i =>
       match pn.tab with
       | .search | .references =>
@@ -222,7 +225,7 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     | .search =>
       if pn.search.running.isSome && pn.search.hits.isEmpty then
         s!"Searching… ({pn.search.query})"
-      else if pn.search.hits.isEmpty then
+      else if pn.search.hits.isEmpty && pn.search.notices.isEmpty then
         (if pn.search.query.isEmpty then
           s!"No search yet (Find in Files: {KeyMap.keyNames s.isGui .findInFiles})" else
             s!"No results found for '{pn.search.query}'")

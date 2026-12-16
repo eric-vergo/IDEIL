@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State.Layout
 import Ideil.UI.State.Problems
@@ -72,23 +72,26 @@ def drows (s : State) : Array DRow := Id.run do
   let selPath := (pn.listPos.map (·.1)).bind (paths[·]?)
   -- `runs[i]`: how many rows from `i` on share its path (one pass from the end: a 20,000-hit
   -- search is drawn every frame while it runs)
+  let same (i j : Nat) := paths[i]! == paths[j]! &&
+    (pn.tab != .search || pn.search.hits[i]!.tabs[0]? == pn.search.hits[j]!.tabs[0]?)
   let mut runs : Array Nat := Array.replicate paths.size 1
   for k in [0:paths.size] do
     let i := paths.size - 1 - k
-    if i + 1 < paths.size && paths[i + 1]! == paths[i]! then runs := runs.set! i (runs[i + 1]! + 1)
+    if i + 1 < paths.size && same (i + 1) i then runs := runs.set! i (runs[i + 1]! + 1)
   let mut out := #[]
   for i in [0:paths.size] do
-    if grouped && (i == 0 || paths[i - 1]! != paths[i]!) then
+    if grouped && (i == 0 || !same (i - 1) i) then
       out := out.push (.file paths[i]! runs[i]! i)
     if grouped && s.listCollapsed.contains paths[i]! && selPath != some paths[i]! then continue
     out := out.push (.item i)
-  if pn.tab == .search && pn.search.truncated then out := out.push (.more paths.size)
+  if pn.tab == .search then
+    for i in [0:Search.noticeCount pn.search] do out := out.push (.more (paths.size + i))
   return out
 
 /-- The number of items in the list of the current panel tab. A truncated search counts one more
 item. A tab without a list gives 0. -/
 def itemCount (s : State) : Nat := match s.panel.tab with
-  | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)
+  | .search => s.panel.search.hits.size + Search.noticeCount s.panel.search
   | .references =>
     s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
   | _ => 0

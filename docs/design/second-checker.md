@@ -413,8 +413,10 @@ absence (`docs/proved/OPEN-CHOICES.md`, item 12).
 - *No tick for a file with any unjudged item* (chosen for the tab), *with the judged declarations keeping their
   gutter ticks*: the tab says what holds of the whole file and the gutter says what holds of each declaration, so
   nothing the checker judged is hidden and nothing it did not judge is ticked. The cost is that a file with an
-  `example` or a `partial def`, which is common, never shows the double tick; the tab shows `K∅` with the counts
-  instead, and the choice is one function, `State.partlyJudgedTab`.
+  recorded `example` or a `partial def` never shows the double tick. An acceptance of the judged part
+  gives the tab `K∅` with the counts (`State.partlyJudgedTab`). With no constant to export, as in a file
+  containing only `example : 1 = 1 := rfl`, there is no acceptance and the error-free, warning-free
+  terminal tab shows `–` (`Verify.nothingToCheck`).
 
 ### Which checker program runs
 

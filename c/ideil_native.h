@@ -23,7 +23,7 @@ int ideil_native_push(const uint32_t *w, size_t n); int ideil_native_pop(uint32_
 uint32_t ideil_native_keymods(uint32_t mods);
 void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
 void ideil_native_motion(double x, double y, uint32_t mods, double ts);
-void ideil_native_scroll(double dx, double dy, uint32_t mods, int phase, double ts);
+void ideil_native_scroll(double x, double y, double dx, double dy, uint32_t mods, int phase, double ts);
 lean_object *ideil_native_drain_keys(lean_object *a);
 lean_object *ideil_native_drain_mouse(lean_object *a, double k);
 lean_object *ideil_native_drain_stamps(lean_object *a);

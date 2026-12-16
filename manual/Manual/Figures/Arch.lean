@@ -206,7 +206,6 @@ def processes : Array Proc := #[
   { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:fetch"] },
   { name := "site viewer", kind := "own", sites := #["Ideil/Project/Viewer.lean:launch",
       "Ideil/Project/Viewer.lean:available"] },
-  { name := "lean --print-prefix", kind := "own", sites := #["Ideil/Rt/Sysroot.lean:askPrefix"] },
   { name := "system tools", kind := "own", sites := #["Ideil/Rt/IO.lean:startGuard",
       "Ideil/Rt/IO.lean:descendants", "Ideil/Rt/IO.lean:descendants?", "Ideil/Rt/IO.lean:stopTree",
       "Ideil/Rt/Proc.lean:psSample",

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * What the native view's test executable (ideil-native-test) links in place of the GUI's other parts:
  * the main thread's job loop (c/ideil_gui_main.c) and the idle wait (c/ideil_gui_idle.m) are the GUI's own,
  * and these stand in for the parts of the GUI they call that draw (the cell run queue, empty here),
@@ -14,7 +14,7 @@ int ideil_gui_in_poll = 0;  /* no live frame: the idle wait reads it */
 static unsigned g_resumes;
 void ideil_gui_link_resume(void) { g_resumes++; }  /* a wait started the stopped link: counted */
 /* The starts so far (LeanTests/LinkPace.lean). */
-LEAN_EXPORT lean_obj_res ideil_linktest_resumes(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_linktest_resumes(void) {
   return lean_io_result_mk_ok(lean_box(g_resumes));
 }
 #endif

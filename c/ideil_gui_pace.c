@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The frame's pace, after each present (c/ideil_gui_trace.c): frames that follow each other are one refresh of
  * the window's display apart; whether a frame is drawn is IdeilGui.Loop's decision. One switch
  * (ideil_gui_pace_use_link, from Lean) picks the clock: the display link (c/ideil_gui_link.m), whose
@@ -51,5 +51,5 @@ void ideil_gui_pace_wait(void) {
 }
 /* The frame loop's wake from Lean (any thread, IdeilGui.Native.rlWake): the idle wait (c/ideil_gui_idle.m)
  * returns at once, and the loop's next step polls and draws what changed. */
-LEAN_EXPORT lean_obj_res ideil_gui_wake_loop(lean_obj_arg w) { ideil_gui_wake(); return lean_io_result_mk_ok(lean_box(0)); }
+LEAN_EXPORT lean_obj_res ideil_gui_wake_loop(void) { ideil_gui_wake(); return lean_io_result_mk_ok(lean_box(0)); }
 #endif

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The textures that Lean's caches name (IdeilGui.Caches): the table from a Lean texture id to its texture of
  * c/ideil_r.h, and the executor of Lean's texture commands (IdeilGui.TexCmd). The frame's primitives name a
  * texture by its id (c/ideil_gui_pxplay.c). Lean decides what is made, kept and freed; nothing here does.
@@ -37,7 +37,7 @@ static void tex_exec(const unsigned char *p, size_t n) {
     else if (op == 4 && id) ideil_r_texture_filter(t->t, v[1]);
     else if (op == 5 && id) ideil_r_texture_clamp(t->t);
     else if (op == 6) ideil_r_flush(); } }
-LEAN_EXPORT lean_obj_res ideil_gui_tex_run(b_lean_obj_arg cmds, lean_obj_arg w) {  /* commands run on the main thread */
+LEAN_EXPORT lean_obj_res ideil_gui_tex_run(b_lean_obj_arg cmds) {  /* commands run on the main thread */
   uint32_t bad[64], *bp = bad; __block int nb = 0; lean_object *a = lean_mk_empty_array();
   MAIN(tex_exec(lean_sarray_cptr(cmds), lean_sarray_size(cmds)); nb = g_nbad; memcpy(bp, g_bad, sizeof bad););
   for (int i = 0; i < nb; i++) a = lean_array_push(a, lean_box_uint32(bad[i]));

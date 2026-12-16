@@ -325,8 +325,10 @@ an `ftp` line. A hidden window gets no drawable, thus the screen shows none of i
 
 Scroll events get to the reducer one by one, each with its own size:
 
-* {file}`c/ideil_native_queue.c` puts each scroll event of the native view in a queue with its
-  offsets, and {file}`c/ideil_gui_words.c` packs them in hundredths (`hund`). Its Lean model is
+* {file}`c/ideil_native_queue.c` keeps the first 128 scroll events between reads. It counts all
+  arrivals for the trace and drops each excess event. Both axes use the point and the modifier
+  keys of the event. The point changes to canvas pixels as it does for a button press.
+  {file}`c/ideil_gui_words.c` packs the offsets in hundredths (`hund`). Its Lean model is
   {name}`IdeilGui.Mouse.wheelHund`. A NaN offset is no step.
 * {name}`IdeilGui.Mouse.decode` makes one mouse event of each. An event over the two axes goes on
   its larger axis, and IDEiL keeps the other as {name Ideil.Term.Mouse.cross}`Mouse.cross`.

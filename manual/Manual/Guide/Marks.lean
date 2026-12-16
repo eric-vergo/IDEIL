@@ -220,6 +220,8 @@ tag := "marks-editor"
     version that it got. The file holds items that con-leche never sees. The hover says *con-leche
     accepted N declarations of this saved version; M items were not judged (…): not in the
     export, so only Lean's own kernel can have checked them*. It names the first three items.
+    If the file contains only `example : 1 = 1 := rfl`, there is no constant to check.
+    The tab then shows a dash (`–`).
   * That a second checker checked the file as a whole. It is not a tick.
 * * `·` (a dim dot) on a tab
   * The tab is not in front, and it had no errors or warnings when it was last in front. It says

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.Support.Units
+import LeanTests.AccessibleText
 import LeanTests.AttrMath
 import LeanTests.AutoBlueprintUi
 import LeanTests.BannerSlots
@@ -247,6 +248,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
   MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
   NativeKeys.run ck  -- the native view's key map (LeanTests/NativeKeys.lean)
+  AccessibleText.run ck  -- logical source text and editing (LeanTests/AccessibleText.lean)
   InlineCompose.run ck  -- the input method's composition (LeanTests/InlineCompose.lean)
   TypedBreaks.run ck  -- a line break or tab typed outside a key event (LeanTests/TypedBreaks.lean)
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)

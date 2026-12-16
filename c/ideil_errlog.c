@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The per-user temporary folder (the first of $TMPDIR and the folder confstr names that is a directory of
  * this user that neither its group nor others may write; never a shared folder such as /tmp) and what lives
  * there. The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is raw):
@@ -60,14 +60,14 @@ int ideil_errlog_open(const char *name, char *out, size_t n) {
   return -1;
 }
 /* The per-user temporary folder for the Lean side (`user_temp`); "" when there is none. */
-LEAN_EXPORT lean_obj_res ideil_user_temp_dir(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_user_temp_dir(void) {
   char r[PATH_MAX];
   return lean_io_result_mk_ok(lean_mk_string(user_temp(r) ? r : ""));
 }
 /* Make `p` this user's private directory: created with mode 0700 when missing and `create` is set, then
  * opened without following a link at `p`, kept only when it is a directory owned by this user, and its mode
  * set to 0700. True when `p` is such a directory now. */
-LEAN_EXPORT lean_obj_res ideil_private_dir(b_lean_obj_arg p, uint8_t create, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_private_dir(b_lean_obj_arg p, uint8_t create) {
   const char *s = lean_string_cstr(p); struct stat st; int ok = 0;
   if (create) mkdir(s, 0700);
   int fd = open(s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);

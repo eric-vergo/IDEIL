@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Update
 import LeanTests.Support.Check
@@ -3398,9 +3398,12 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "second search id 2" (searchJobs c2 == #[.io (.searchFiles 2 "/r" "x")])
   let diskHits := (Search.inLines "/r/a.lean" #["x on disk"] "x").1 ++
     (Search.inLines "/r/c.lean" #["x c", "c x"] "x").1
-  let (sStale, _) := evs s [.app (.searchDone 1 diskHits false)]
+  let (sStale, _) := evs s [.app (.searchDone 1 diskHits { count := diskHits.size })]
   check r "search: stale id dropped" (sStale.search.hits.isEmpty && sStale.search.running == some 2)
-  let (s, _) := evs s [.app (.searchDone 2 diskHits false)]
+  let openHits := s.search.buffers.flatMap fun b =>
+    (Search.inLines b.tab.path b.lines "x").1.map fun h => { h with tabs := #[b.tab] }
+  let hits := openHits ++ diskHits.filter (·.path == ("/r/c.lean" : System.FilePath))
+  let (s, _) := evs s [.app (.searchDone 2 hits { count := hits.size })]
   check r s!"merged: a from its buffer (2), b (1), c from disk (2) {repr s.search.hits}"
     (s.search.hits.size == 5 && s.search.running.isNone &&
     (s.search.hits.filter fun h => h.path == ("/r/a.lean" : System.FilePath)).size == 2)

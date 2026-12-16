@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Web tabs in their own windows. Detach: the tab's WKWebView, in its host view, moves into an NSWindow
  * ("ideil.webtab", a 24 point strip ◀ ▶ ⟳ Lean Dock over it; page state kept); Dock pushes "dock id" and Lean
  * answers with ideil_gui_webview_dock (the host goes back at the next show); the red button / Cmd-W push
@@ -22,7 +22,7 @@ static void drop(long i) {  /* close the tab's window without a "closed" event *
   ((IdeilTabWin *)w.delegate).tab = 0; [w orderOut:nil]; [g_wins removeObjectForKey:@(i)];
   NSWindow *m = ideil_webview_main(); if (m) [m makeKeyAndOrderFront:nil]; }
 /* Tab i into its own window titled `title` (made, loading url if new; raised if detached already). */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_detach(uint32_t i, b_lean_obj_arg title, b_lean_obj_arg url, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_detach(uint32_t i, b_lean_obj_arg title, b_lean_obj_arg url) {
   NSString *t = @(lean_string_cstr(title)), *u = @(lean_string_cstr(url));
   ideil_gui_on_main(^{ @autoreleasepool {
     if (!g_wins) { g_wins = [NSMutableDictionary dictionary]; g_dels = [NSMutableArray array]; }
@@ -49,16 +49,16 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_detach(uint32_t i, b_lean_obj_arg tit
   }});
   return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_webview_dock(uint32_t i, lean_obj_arg wo) {  /* back to the main window, hidden */
+LEAN_EXPORT lean_obj_res ideil_gui_webview_dock(uint32_t i) {  /* back to the main window, hidden */
   ideil_gui_on_main(^{ NSView *o = ideil_webview_host(i); [o removeFromSuperview]; o.hidden = YES; drop(i); });
   return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_webview_close(uint32_t i, lean_obj_arg wo) {  /* the window and the view gone */
+LEAN_EXPORT lean_obj_res ideil_gui_webview_close(uint32_t i) {  /* the window and the view gone */
   ideil_gui_on_main(^{ drop(i); ideil_webview_forget(i); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* The page of tab i as a PNG at `path` (point size; 1 = written). Waits at most 3 s. */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_snapshot(uint32_t i, b_lean_obj_arg path, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_snapshot(uint32_t i, b_lean_obj_arg path) {
   NSString *p = @(lean_string_cstr(path)); __block int st = 0;  /* 0 waiting, 1 ok, 2 failed */
   ideil_gui_on_main(^{ WKWebView *v = ideil_webview_get(i); if (!v || v.hidden) { st = 2; return; }
     WKSnapshotConfiguration *c = [WKSnapshotConfiguration new]; c.snapshotWidth = @(v.bounds.size.width);
@@ -71,7 +71,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_snapshot(uint32_t i, b_lean_obj_arg p
   return lean_io_result_mk_ok(lean_box(st == 1));
 }
 /* Viewer mode: run the Cocoa event loop for `ms` (events dequeued and sent). */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_pump(uint32_t ms, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_pump(uint32_t ms) {
   ideil_gui_on_main(^{ @autoreleasepool {
     static BOOL started; if (!started) { [NSApplication sharedApplication];
       [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; started = YES; }

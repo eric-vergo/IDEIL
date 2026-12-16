@@ -1,11 +1,11 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * IDEiL.app's start-up, on the main thread before the Lean thread (from ideil_gui_entry, c/ideil_gui_main.c).
- * Outside a .app: nothing. Inside: the elan check, IDEiL's own toolchain on PATH (nothing is run), and with no
+ * Outside a .app: nothing. Inside: IDEiL's own toolchain on PATH (nothing is run), and with no
  * argument NSApp runs until launching finished (a document Apple Event comes first): then chdir to the first
  * folder (or the last file's folder) and every document as an argument of the Lean `main`; none: no argument
  * (the Welcome tab). The native window later finds NSApp launched and keeps it. Objective-C (ARC): the open-document event
- * and the alert are Cocoa API, and LaunchServices delivers the document to the process it started. */
+ * is a Cocoa API, and LaunchServices delivers the document to the process it started. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <unistd.h>
@@ -23,17 +23,6 @@ static void setupPath(void) {
   const char *old = getenv("PATH"); [p addObject:old ? @(old) : @"/usr/bin:/bin:/usr/sbin:/sbin"];
   setenv("PATH", [p componentsJoinedByString:@":"].UTF8String, 1);
 }
-/* No elan: the install hint on stderr and, for a Finder launch, in an alert; then exit 1. */
-static void __attribute__((noreturn)) noToolchain(void) {
-  NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.36.0";
-  fprintf(stderr, "%s\n", msg.UTF8String);
-  if (!isatty(STDERR_FILENO)) {  /* Finder: stderr went to the log (c/ideil_gui_main.c) */
-    [NSApplication sharedApplication];
-    NSAlert *a = [NSAlert new]; a.messageText = @"Lean toolchain not found"; a.informativeText = msg; [a runModal];
-  }
-  exit(1);
-}
-
 @interface IdeilLaunch : NSObject <NSApplicationDelegate> @end
 @implementation IdeilLaunch
 - (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {  /* the documents of the event */
@@ -56,7 +45,6 @@ char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
     if (![NSBundle.mainBundle.bundlePath hasSuffix:@".app"]) return argv;
     const char *eh = getenv("ELAN_HOME");  /* elan's own variable, else ~/.elan (a test's HOME is a scratch one) */
     g_lean = eh && *eh ? [@(eh) stringByAppendingPathComponent:@"bin/lean"] : [NSHomeDirectory() stringByAppendingPathComponent:@".elan/bin/lean"];
-    if (access(g_lean.fileSystemRepresentation, X_OK) != 0) noToolchain();
     NSMutableArray<NSString *> *args = [NSMutableArray array];
     for (int i = 1; i < *argc; i++) if (strncmp(argv[i], "-psn_", 5) != 0) [args addObject:@(argv[i])];
     if (!args.count) {

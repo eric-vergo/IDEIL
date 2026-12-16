@@ -1,5 +1,5 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """Recovery like VS Code's hot exit, end to end in the terminal UI: every unsaved buffer (a saved
 file's changes, a new file never saved, the scratchpad's input) has a recovery copy written about a
 second after the last change; after a hard kill (SIGKILL), a quit without a prompt, or a crash of the
@@ -189,7 +189,7 @@ class HotExitTest(unittest.TestCase):
 
     def test_file_changed_on_disk(self):
         """A copy whose file changed on disk after it was made restores the unsaved text and says
-        the file changed; a save then asks before overwriting the newer file."""
+        the file changed. Cancel keeps both versions and Revert discards only the local edits."""
         a = self.start()
         a.send_keys("-- mine ")
         a.wait_until(lambda x: "-- mine" in (copy_text(self.copy()) or ""), "the copy written", 10)
@@ -203,6 +203,19 @@ class HotExitTest(unittest.TestCase):
         b.wait_for(r"-- mine def a := 1")
         b.send_keys("<C-s>")
         b.wait_for(r"File changed on disk since it was opened")
+        b.wait_for(r"Revert drops local edits and reloads the file\.")
+        self.assertNotIn("then reopen", b.text())
+        b.send_keys("<Enter>")
+        b.wait_until(lambda x: "File Changed on Disk" not in x.text(), "Cancel closed the dialog", 10)
+        b.wait_for(r"-- mine def a := 1")
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "def a := 2 -- someone else\n")
+        b.send_keys("<C-s>")
+        b.wait_for(r"File Changed on Disk")
+        b.send_keys("<Left><Enter>")
+        b.wait_for(r"def a := 2 -- someone else")
+        self.assertNotIn("-- mine", b.text())
+        self.assertNotIn("a.lean*", b.text())
         with open(self.path) as f:
             self.assertEqual(f.read(), "def a := 2 -- someone else\n")
 
