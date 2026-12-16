@@ -131,6 +131,8 @@ structure Snapshot where
   uid : Nat
   /-- The tab's edit generation. -/
   generation : Nat
+  /-- Shared source lines before composition. A replaced array invalidates queued actions. -/
+  source : Array String
   /-- The actual caret, independent of selection direction. -/
   caret : Pos
   /-- The other endpoint of the selection. -/
@@ -167,7 +169,7 @@ def snapshot? (s : State) (l : Layout) (frame : Ideil.Term.Screen) (epoch : Nat)
       match cache with
       | some x => if samePtr x.lines b.lines then x else build b.lines cache
       | none => build b.lines none
-  return ⟨epoch, s.activeGroup, d.uid, d.editGen, p, d.anchor, focused, d.readOnly,
+  return ⟨epoch, s.activeGroup, d.uid, d.editGen, b.lines, p, d.anchor, focused, d.readOnly,
     composing, marked, index⟩
 
 /-- The selected text range or the insertion point. The marked clause takes precedence. -/
@@ -185,27 +187,31 @@ private def current (v : Snapshot) (s : State) (epoch : Nat) : Bool :=
   v.epoch == epoch && v.focused && !v.composing && !s.drawingOther && s.mode == .normal &&
     s.editorTakesText && s.composition.text.isEmpty && v.group == s.activeGroup &&
     v.uid != 0 && v.uid == s.cur.uid && v.generation == s.cur.editGen &&
-    v.caret == s.buf.cur && v.anchor == s.anchor && v.readOnly == s.readOnly
+    samePtr v.source s.buf.lines && v.caret == s.buf.cur &&
+    v.anchor == s.anchor && v.readOnly == s.readOnly
 
 /-- Set the explicit range, with the caret at the end. An empty range clears the anchor. -/
 def Snapshot.select? (v : Snapshot) (s : State) (epoch : Nat) (r : Range) :
     Option (State × Array Cmd) := do
   guard (current v s epoch)
   let (a, b) ← v.index.get.positions? r
-  let st := { s with completion? := none, completionPending? := none, chord? := none }
+  let st := { (s.setOverwriteArmed false).clearMessage with
+    completion? := none, completionPending? := none, chord? := none, hover? := none,
+    centerJump := false }
   let (st, cmds) := (st.setAnchor (some a)).moveSel (a != b) (·.setCursor b)
-  return (st.ensureVisible.dropStaleAbbrev, cmds)
+  return (st.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
 
 /-- Replace the current selection through the editor's paste command, in one undo step. -/
 def Snapshot.replace? (v : Snapshot) (s : State) (epoch : Nat) (text : String) :
     Option (State × Array Cmd) := do
   guard (current v s epoch && !s.readOnly)
   let st := { s with completion? := none, completionPending? := none, chord? := none }
-  return st.updateKey (.paste text)
+  return st.update (.key (.paste text))
 
 /-- The half-open source spans of the visible text rows before the input method draws.
-Use the layout for this group. Omit display blocks and the long-line marker. Include an empty
-line as a caret position. The result is for a geometry query, outside the frame path. -/
+Use the layout for this group. Omit display blocks, markers and glyphs that a scroll
+indicator obscures. Include an empty line as a caret position. The result is for a geometry query
+outside the frame path. -/
 def visibleSource (s : State) (l : Layout) : Array (Pos × Pos) := Id.run do
   let w := if s.cur.kind.isDiff then l.text.w - (l.text.w / 2 + 1) else l.text.w
   if w == 0 || !s.cur.kind.hasTextCaret then return #[]
@@ -213,8 +219,19 @@ def visibleSource (s : State) (l : Layout) : Array (Pos × Pos) := Id.run do
   for (line, sub) in (s.viewRows (l.text.h + s.textRowsAfter l)).rows do
     if sub != 0 then continue
     let m := s.lineMap line
-    let stop := min m.drawnEnd (m.toBuffer w 0)
-    if m.origin ≤ stop then spans := spans.push (⟨line, m.origin⟩, ⟨line, stop⟩)
+    -- The diff draws only the right marker. A cut line in a diff has no long-line button.
+    let cells := if s.cur.kind.isDiff then m.cells - m.markCells else m.cells
+    let right := if w > 1 && cells > w then w - 1 else w
+    let left := w > 1 && !s.cur.kind.isDiff && m.origin > 0 && m.len > 0
+    if left && right ≤ 1 then continue
+    -- Past the first cell, the nearest boundary skips a wide glyph with a hidden first
+    -- cell. A concealed formula can be wider than two cells. Skip it as a whole.
+    let start := if !left then m.origin else if m.isIdentity then m.toBuffer 1 1 else
+      m.origin + countBefore (m.drawnEnd - m.origin) (fun i => m.toDisplay (m.origin + i) < 1)
+    let last := min m.drawnEnd (m.toBuffer right 0)
+    let stop := if m.toDisplay last > right then m.toBuffer (m.toDisplay (last - 1)) 0 else last
+    if start < stop || (m.len == 0 && m.origin == 0) then
+      spans := spans.push (⟨line, start⟩, ⟨line, stop⟩)
   return spans
 
 end Ideil.UI.AccessibleText

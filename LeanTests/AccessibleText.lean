@@ -120,15 +120,22 @@ private def effects (check : Check) : IO Unit := do
   check "selection dismisses hover, message, jump and overwrite state"
     (moved.hover?.isNone && moved.message.isEmpty && !moved.centerJump &&
       !moved.overwriteArmed && moved.buf.cur == ⟨0, 2⟩) ""
+  check "a second queued setter needs the selection from the new publication"
+    ((v.replace? moved 7 "x").isNone) ""
   let substitute := s.setBuf (Buffer.ofString "Z")
   let reloaded := s.modifyDoc fun d => RunDisk.reloadDoc d d.doc (Buffer.ofString "Z")
-  check "undo and reload advance the revision"
-    (edited.doUndo.1.cur.editGen > edited.cur.editGen && reloaded.cur.editGen > s.cur.editGen) ""
+  check "undo, redo and reload advance the revision"
+    (edited.doUndo.1.cur.editGen > edited.cur.editGen &&
+      edited.doUndo.1.doRedo.1.cur.editGen > edited.doUndo.1.cur.editGen &&
+      reloaded.cur.editGen > s.cur.editGen) ""
   for changed in [substitute, reloaded, edited.doUndo.1] do
     check "neither setter accepts a replaced buffer at the same caret"
       ((v.select? changed 7 ⟨1, 2⟩).isNone && (v.replace? changed 7 "x").isNone) ""
 
 private def viewport (check : Check) : IO Unit := do
+  let blank := source ""
+  check "a visible empty row has an insertion position"
+    (visibleSource blank (layout blank) == #[(⟨0, 0⟩, ⟨0, 0⟩)]) ""
   let long := String.ofList (List.replicate 140 'b')
   let s := { (source long).setScroll 0 1 with isGui := true }
   let l := layout s
