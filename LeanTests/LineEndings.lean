@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import IdeilGui.Loop
 import Ideil.Project.Document
@@ -167,6 +167,42 @@ def edits (check : Check) : IO Unit := do
 def textsOf (cs : List Char) : Nat → List String
   | 0 => [""]
   | n + 1 => (textsOf cs n).flatMap fun t => cs.map fun c => t.push c
+
+/-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
+def boundaryFaults (_ : Unit) : Array String := Id.run do
+  let mut bad := #[]
+  let x := Document.decode "x\nx\r\nx\r"
+  let d := x.doc "x" "x"
+  let s := x.separators
+  let file := fun (ends : Separators) (lines : Array String) =>
+    { d with separators := some ends }.fileText { lines }
+  if file s x.buf.lines != some "x\nx\r\nx\r" then bad := bad.push "mixed file"
+  if file s #["x", "x"] != none || file s #["x", "x", "x", "x"] != none then
+    bad := bad.push "inconsistent boundary count"
+  if file (s.split 1 false) #["x", "", "x", "x"] != some "x\n\nx\r\nx\r" then
+    bad := bad.push "enter with LF"
+  if file (s.join 0) #["xx", "x"] != some "xx\r\nx\r" then bad := bad.push "join"
+  if file (s.duplicate 1 2 true) #["x", "x", "x", "x"] != some "x\nx\r\nx\r\nx\r" then
+    bad := bad.push "duplicate"
+  let y := Document.decode "a\r\nb\nc"
+  let z := y.separators.duplicate 1 3 true
+  if { y.doc "y" "y" with separators := some z }.fileText { lines := #["a", "b", "c", "b", "c"] }
+      != some "a\r\nb\nc\r\nb\nc" then bad := bad.push "duplicate at EOF"
+  let r := s.replace 0 2 "x\r\nx\n"
+  if file r x.buf.lines != some "x\r\nx\nx\r" then bad := bad.push "same majority"
+  if file (r.splice 0 2 (s.removed 0 2)) x.buf.lines != some "x\nx\r\nx\r" then
+    bad := bad.push "inverse"
+  if file (s.replace 1 2 "λ\rβ\n") #["x", "λ", "β", "x"] != some "x\nλ\rβ\nx\r" then
+    bad := bad.push "literal span"
+  if file s #["x\r", "x\r", "x"] != some "x\r\nx\r\r\nx\r" then
+    bad := bad.push "literal carriage return"
+  for n in List.range 10 do
+    for raw in textsOf ['a', '\r', '\n'] n do
+      for hideFinal in [true, false] do
+        let a := Document.decodeLayout raw hideFinal
+        if (a.doc "x" "x").fileText a.buf != some raw then
+          return bad.push s!"round trip {repr raw}"
+  return bad
 
 /-- The text the engine gets of buffer `b`, as Lean reads it. -/
 def leanOf (b : Buffer) (finalNewline : Bool) : String :=
@@ -663,6 +699,9 @@ def finalNewline (check : Check) : IO Unit := do
 
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
+  let faults := boundaryFaults ()
+  check "line ends survive exact cuts and both final newline layouts"
+    faults.isEmpty (reprStr faults)
   files check
   statusItem check
   edits check
