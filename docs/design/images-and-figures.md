@@ -332,15 +332,16 @@ manual's gate).
 
 Why `PILean.Picture`. PILean gives a figure a class only when a trusted library draws it from its value. The manual's own
 `Pic` type is drawn by an instance of the manual, which PILean does not trust, so under PILean's present rules a
-`Pic` figure can only be an illustration. A picture is drawn by PILean's library (its `ToOutputs`, and the
-Verso adapter's `SiteOutputs` for the light and dark files), and for this type PILean checks more than for its
+`Pic` figure can only be an illustration. A picture is drawn by PILean's library (its `ToOutputs`; the
+Verso adapter at the pinned revision writes no dark file for this type, so a page shows the one picture, on its
+own light ground, in both themes), and for this type PILean checks more than for its
 other kinds of figure: the kernel decides that no feature of the picture can hide a mark (`Picture.hidden`) and
 that every coordinate is exact (`Picture.inexact`), and the build and the audit draw it and require that each
 mark changes the pixels. Rejected: `trusting` the manual's own modules (PILean
 refuses a clause that names the figure's own package, by design: it checks the author's code, it does not trust
 it); keeping the figures as `Pic` illustrations (the chapter would then link no theorem). Rejected also:
 `PILean.Diagram.Diagram` (its figures get the label from the statement alone, with none of these checks). The
-pictures keep the look of the other figures by PILean's house colours in both themes; PILean's contrast
+pictures keep the look of the other figures by PILean's house colours; PILean's contrast
 tests cover those colours.
 
 **The renderer's folder.** PILean trusts the site renderer's package only when its modules are inside that

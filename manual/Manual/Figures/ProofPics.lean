@@ -210,7 +210,7 @@ def wheelPicture (es : Array (String × Ideil.Term.Mouse)) : Picture Rat :=
 /-! ### Buffer edits -/
 
 /-- The width of a character's cell, in the units of the picture. -/
-def charWidth : Rat := 3 / 5
+def charWidth : Rat := 1 / 2
 
 /-- The buffer `b` in a panel of `w` cells whose top left corner is `(0, y0)`, titled `title` on its
 left: one cell for each character (row `i` of the panel is line `i` of the buffer), the panel's
@@ -245,7 +245,7 @@ def editRow (bs : Array (String × Buffer)) (edits : Array String) : Picture Rat
     description := s!"{bs.size} states of a buffer: " ++ "; then ".intercalate (bs.toList.map
       fun (t, b) => s!"{t}: lines " ++ " / ".intercalate b.lines.toList ++
         s!", cursor at line {b.cur.line + 1}, column {b.cur.col}") ++ "."
-    width := 340 }
+    width := 230 }
 
 /-! ### Trust -/
 

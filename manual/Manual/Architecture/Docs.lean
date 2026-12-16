@@ -185,7 +185,8 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   {file}`manual/Manual/Figures/Proofs.lean`, also holds each link to its pins.
 
   On the page, the block shows the light or the dark picture by the theme of the page (stylesheet
-  only, no script). It also shows these items:
+  only, no script). A figure of the proved properties has one picture, on a light ground, for the
+  two themes. It also shows these items:
 
   * a numbered caption
   * the declaration with its file and line. This is a link that the web tab of IDEiL opens
