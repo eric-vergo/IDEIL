@@ -42,7 +42,7 @@ def LineLaw : Prop :=
     let t := s.replaceLine i line
     Valid t ∧ t.saved = s.saved ∧ t.current.lines = s.current.lines.setIfInBounds i line
 
-/-- The live layout has the requested preference. All other fields of the live layout stay the same. -/
+/-- The live layout has the requested preference. All other fields stay the same. -/
 def PreferenceUpdate : Prop :=
   ∀ (s : FileState) (crlf : Bool), (s.prefer crlf).current = { s.current with crlf }
 
@@ -129,6 +129,10 @@ theorem line : LineLaw := by
     omega
   · rename_i hi
     exact ⟨h, rfl, by simp [Array.setIfInBounds, hi]⟩
+
+/-- The live layout differs only in the preference, which takes the requested value. -/
+theorem preference_update : PreferenceUpdate :=
+  fun _ _ => rfl
 
 /-- Changing the preference preserves the saved image and comparison. -/
 theorem preference : PreferenceLaw :=

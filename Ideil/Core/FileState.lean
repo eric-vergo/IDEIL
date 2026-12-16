@@ -86,7 +86,9 @@ def rebuild (s : FileState) (x : Layout) : FileState :=
   ⟨s.saved, x, r.lines, sameEnds, count x.lines r.lines x.lines.size⟩
 
 /-- Pass the frozen image only after its write succeeds for this tab and file.
-Keep later edits and rebuild the comparison in a task. Failure leaves the state unchanged. -/
+The caller must serialize disk publication and acknowledgment for each tab and file identity.
+Check the write generation and discard acknowledgments that a newer write supersedes.
+Rebuild against the latest live edits in a task. Failure leaves the state unchanged. -/
 def acknowledge (s : FileState) (written : Option FileImage) : FileState :=
   match written with
   | none => s
