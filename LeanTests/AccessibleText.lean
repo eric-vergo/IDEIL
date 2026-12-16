@@ -14,6 +14,18 @@ namespace AccessibleText
 open Ideil.Core Ideil.UI Ideil.UI.AccessibleText
 open LeanTests.Support (Check)
 
+-- These witnesses check the logical definitions independently of the compiled actions.
+private def blank : State := State.ofDoc { uid := 1, buf := Buffer.ofLines #[""] }
+
+private def fresh : Snapshot :=
+  { epoch := 1, group := 0, uid := 1, generation := 0, source := #[""], caret := ⟨0, 0⟩,
+    anchor := none, focused := true, readOnly := false, composing := false, marked := none,
+    index := Thunk.mk fun _ => ⟨#[""], #[0], #[#[]], 0⟩ }
+
+example : (fresh.replace? blank 1 "a").isSome = true := by rfl
+
+example : (fresh.select? blank 1 ⟨0, 0⟩).isSome = true := by decide +kernel
+
 private def source (t : String) : State :=
   (State.ofDoc { buf := Buffer.ofString t }).withUids
 
@@ -122,13 +134,17 @@ private def effects (check : Check) : IO Unit := do
       !moved.overwriteArmed && moved.buf.cur == ⟨0, 2⟩) ""
   check "a second queued setter needs the selection from the new publication"
     ((v.replace? moved 7 "x").isNone) ""
+  let copy := s.setBuf (Buffer.ofString s.buf.toString)
+  check "equal source lines permit both setters after a copy"
+    ((v.select? copy 7 ⟨1, 2⟩).isSome && (v.replace? copy 7 "x").isSome) ""
+  let changedText := s.setBuf (Buffer.ofString "xyz")
   let substitute := s.setBuf (Buffer.ofString "Z")
   let reloaded := s.modifyDoc fun d => RunDisk.reloadDoc d d.doc (Buffer.ofString "Z")
   check "undo, redo and reload advance the revision"
     (edited.doUndo.1.cur.editGen > edited.cur.editGen &&
       edited.doUndo.1.doRedo.1.cur.editGen > edited.doUndo.1.cur.editGen &&
       reloaded.cur.editGen > s.cur.editGen) ""
-  for changed in [substitute, reloaded, edited.doUndo.1] do
+  for changed in [substitute, changedText, reloaded, edited.doUndo.1] do
     check "neither setter accepts a replaced buffer at the same caret"
       ((v.select? changed 7 ⟨1, 2⟩).isNone && (v.replace? changed 7 "x").isNone) ""
 
