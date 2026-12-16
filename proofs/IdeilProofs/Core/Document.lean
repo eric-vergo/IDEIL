@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Document
+import IdeilProofs.Core.Separators
 
 /-!
 # A document without changes holds the text of its file
@@ -35,6 +36,9 @@ the byte scan of `Buffer.splitLines` that core Lean does not supply. `LeanTests/
 checks them for every short text and every short sequence of edits, saves and restored copies.
 
 ## Main statements
+
+* `IdeilProofs.Core.Document.roundTrip` gives the original text and the exact boundary count for
+  either choice of the final newline layout.
 
 * `IdeilProofs.Core.Document.unsaved_eq_false_iff`: the rule of the changes to save, part by part.
 * `IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false`: a document without changes to save
@@ -140,5 +144,116 @@ example :
     ({ path := "a.lean", finalNewline := false, savedFinalNewline := false } : Document).unsaved
       false = false := by
   decide
+
+open IdeilProofs.Core.Separators
+
+/-- Appending a final line to complete pairs adds its text after the rendered pairs. -/
+private theorem render_more (ls : List String) (es : List Separator)
+    (h : ls.length = es.length) (a t : String) (rest : List Separator) :
+    Separators.render a (ls ++ [t]) (es ++ rest) =
+      Separators.render a ls es ++ Separators.render "" [t] rest := by
+  induction ls generalizing es a with
+  | nil =>
+    cases es <;> cases rest <;> simp_all [Separators.render, String.append_assoc]
+  | cons l ls ih =>
+    cases es with
+    | nil => simp at h
+    | cons e es =>
+      simp only [List.cons_append, Separators.render]
+      exact ih es (by simpa using h) _
+
+/-- The completed pairs and the uncommitted suffix describe the scanned prefix. -/
+private def Holds (s : LineScan) (text : String) : Prop :=
+  s.lines.size = s.ends.size ∧
+    Separators.render "" s.lines.toList s.ends.values.toList ++ s.tail ++
+      (if s.pending then "\r" else "") = text
+
+/-- Completing a line preserves the scanned prefix and consumes the given separator. -/
+private theorem finish_holds (s : LineScan) (h : s.lines.size = s.ends.size) (e : Separator) :
+    Holds (s.finish e)
+      (Separators.render "" s.lines.toList s.ends.values.toList ++ s.tail ++ e.text) := by
+  have eq : s.lines.toList.length = s.ends.values.toList.length := by
+    rw [length_values, Array.length_toList, h]
+  constructor
+  · simp only [LineScan.finish, Array.size_push]
+    rw [← length_values, append_values, List.length_append, length_values, h]
+    rfl
+  · simp only [LineScan.finish, Array.toList_push, append_values]
+    rw [render_more _ _ eq]
+    simp [Separators.values, Separators.render, String.append_assoc]
+
+/-- One character preserves the scanner invariant, including a pending CR. -/
+private theorem step_holds (s : LineScan) (text : String) (h : Holds s text) (c : Char) :
+    Holds (s.step c) (text.push c) := by
+  obtain ⟨hs, rfl⟩ := h
+  unfold LineScan.step
+  split
+  · subst c
+    cases hp : s.pending
+    · simpa [String.push_eq_append, -String.append_singleton, Separator.text] using
+        finish_holds s hs .lf
+    · simpa [Separator.text, String.append_assoc, String.push_eq_append] using
+        finish_holds s hs .crlf
+  cases hp : s.pending
+  · by_cases hc : c = '\r' <;>
+      simp_all [Holds, -String.append_singleton, String.push_eq_append, String.append_assoc]
+  · have hf := finish_holds s hs .cr
+    by_cases hc : c = '\r' <;>
+      simp_all [Holds, -String.append_singleton, String.push_eq_append,
+        String.append_assoc, Separator.text,
+        LineScan.finish]
+
+/-- Folding a suffix onto a valid scan gives the concatenation. -/
+private theorem fold_holds (xs : List Char) (s : LineScan) (text : String) (h : Holds s text) :
+    Holds (xs.foldl LineScan.step s) (text ++ String.ofList xs) := by
+  induction xs generalizing s text with
+  | nil => simpa using h
+  | cons c xs ih =>
+    simpa [-String.append_singleton, String.push_eq_append, String.append_assoc] using
+      ih _ _ (step_holds s text h c)
+
+/-- The scan has no pending CR and its components reproduce the input. -/
+private theorem read_holds (text : String) :
+    Holds (LineScan.read text) text ∧ (LineScan.read text).pending = false := by
+  unfold LineScan.read
+  rw [String.foldl_eq_foldl_toList]
+  have h : Holds (text.toList.foldl LineScan.step {}) text := by
+    simpa using fold_holds text.toList {} "" (by constructor <;> rfl)
+  generalize text.toList.foldl LineScan.step {} = s at h ⊢
+  dsimp only
+  split
+  · rename_i hp
+    obtain ⟨hs, rfl⟩ := h
+    rw [hp]
+    exact ⟨finish_holds s hs .cr, rfl⟩
+  · exact ⟨h, by simp_all⟩
+
+/-- Both layouts give a nonempty buffer, the exact boundary count and the original file text. -/
+theorem roundTrip : RoundTrip := by
+  intro text hideFinal
+  obtain ⟨⟨hs, ht⟩, hp⟩ := read_holds text
+  simp only [Document.decodeLayout]
+  generalize LineScan.read text = s at *
+  simp only [Document.fileText, Document.Decoded.doc]
+  simp only [hp, Bool.false_eq_true, ite_false, String.append_empty] at ht
+  have eq : s.lines.toList.length = s.ends.values.toList.length := by
+    rw [Array.length_toList, length_values, hs]
+  cases hx : (hideFinal && !s.lines.isEmpty && s.tail.isEmpty) with
+  | true =>
+    have h := hx
+    obtain ⟨⟨_, hn⟩, he⟩ := Bool.and_eq_true_iff.mp h |>.imp_left Bool.and_eq_true_iff.mp
+    simp [Array.isEmpty] at hn
+    have hpos : 0 < s.lines.size := Nat.pos_of_ne_zero (by simpa using hn)
+    simp at he
+    rw [he, String.append_empty] at ht
+    have hc : s.ends.size = s.lines.size - 1 + true.toNat := by
+      simp only [Bool.toNat_true]
+      omega
+    simp [Array.isEmpty, hn, ht, hc]
+    omega
+  | false =>
+    have hr := render_more _ _ eq "" s.tail []
+    simp [Separators.render] at hr
+    simp [Array.isEmpty, ← hs, hr, ht]
 
 end IdeilProofs.Core.Document
