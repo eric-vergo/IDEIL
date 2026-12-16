@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The terminal UI's tty layer: raw mode, the window size, SIGWINCH, and on a fatal signal the dirty buffer
  * saved (beside its copy, renamed over it) and the tty restored. C: termios, ioctl and sigaction have no
  * Lean binding, and a signal handler may run only async-signal-safe C, never Lean. Called from the UI thread. */
@@ -60,11 +60,11 @@ static void install_handlers(void) {  /* once: atexit, on_fatal and on_winch */
   for (size_t i = 0; i < sizeof g_sigs / sizeof g_sigs[0]; i++) sigaction(g_sigs[i], &sa, &g_old[g_sigs[i]]);
   sa.sa_handler = on_winch; sa.sa_flags = SA_RESTART; sigaction(SIGWINCH, &sa, NULL);
 }
-LEAN_EXPORT lean_obj_res ideil_term_winched(lean_obj_arg w) {  /* winched : IO Bool -- a SIGWINCH since the last call */
+LEAN_EXPORT lean_obj_res ideil_term_winched(void) {  /* winched : IO Bool -- a SIGWINCH since the last call */
   int r = g_winch; g_winch = 0; return lean_io_result_mk_ok(lean_box(r != 0));
 }
 /* setRecovery : @& String → String → IO Unit -- the buffer on_fatal saves and where (owns `text`); "" clears */
-LEAN_EXPORT lean_obj_res ideil_term_set_recovery(b_lean_obj_arg path, lean_obj_arg text, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_term_set_recovery(b_lean_obj_arg path, lean_obj_arg text) {
   lean_object *old = g_text;
   g_rpath[0] = 0; g_text = text; snprintf(g_tpath, sizeof g_tpath, "%s.crash.tmp", lean_string_cstr(path));  /* first */
   strncpy(g_rpath, lean_string_cstr(path), sizeof g_rpath - 1);
@@ -72,7 +72,7 @@ LEAN_EXPORT lean_obj_res ideil_term_set_recovery(b_lean_obj_arg path, lean_obj_a
 }
 /* enableRaw : IO Unit  -- also installs the crash/exit handlers once, and sends stderr to
    g_elog while raw (runtime dumps would corrupt the screen); see c/ideil_errlog.c. */
-LEAN_EXPORT lean_obj_res ideil_term_enable_raw(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_term_enable_raw(void) {
   install_handlers();
   if (!g_raw && tcgetattr(STDIN_FILENO, &g_saved) == 0) {
     struct termios t = g_saved;
@@ -85,12 +85,12 @@ LEAN_EXPORT lean_obj_res ideil_term_enable_raw(lean_obj_arg w) {
   }
   return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_term_disable_raw(lean_obj_arg w) {  /* disableRaw : IO Unit -- and stderr back (empty log removed) */
+LEAN_EXPORT lean_obj_res ideil_term_disable_raw(void) {  /* disableRaw : IO Unit -- and stderr back (empty log removed) */
   if (g_raw) { tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_saved); g_raw = 0; }
   struct stat st; if (g_err >= 0 && fstat(STDERR_FILENO, &st) == 0 && st.st_size == 0) unlink(g_elog);
   if (g_err >= 0) { dup2(g_err, STDERR_FILENO); close(g_err); g_err = -1; } return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_term_win_size(lean_obj_arg w) {  /* winSize : IO (UInt32 × UInt32) -- (cols, rows) in cells, 0,0 if unknown */
+LEAN_EXPORT lean_obj_res ideil_term_win_size(void) {  /* winSize : IO (UInt32 × UInt32) -- (cols, rows) in cells, 0,0 if unknown */
   struct winsize ws; uint32_t cols = 0, rows = 0;
   if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0) { cols = ws.ws_col; rows = ws.ws_row; }
   lean_object *pair = lean_alloc_ctor(0, 2, 0);

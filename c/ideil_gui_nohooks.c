@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The product's stand-ins for the GUI's C test objects (lakefile.lean's ideil_gui_hooks_a: in-process input,
  * background and watched instances, the scripted GUI's page queries and queue flood, the size probe, whether a
  * step script runs, the display link's armed wait), so that IDEiL.app links none of them: each does nothing,
@@ -21,15 +21,13 @@ void ideil_gui_pace_between(void) {}
 /* No step script (c/ideil_gui_testhooks.c). */
 int ideil_gui_scripted(void) { return 0; }
 /* No page queries (c/ideil_gui_webtest.m): the product runs no script that asks them. */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js,
-    lean_obj_arg w) {
-  (void)i; (void)tag; (void)js; (void)w;
+LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js) {
+  (void)i; (void)tag; (void)js;
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* No queue flood (c/ideil_gui_testhooks.c): the product runs no script that asks it. */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_flood(uint32_t i, uint32_t n, b_lean_obj_arg link,
-    lean_obj_arg w) {
-  (void)i; (void)n; (void)link; (void)w;
+LEAN_EXPORT lean_obj_res ideil_gui_webview_flood(uint32_t i, uint32_t n, b_lean_obj_arg link) {
+  (void)i; (void)n; (void)link;
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The GUI's mouse, clipboard and pointer on the native view: the mouse words come from the view's
  * queue (c/ideil_native_queue.c) in canvas pixels, the points scaled by the canvas's width over the
  * window's (under IDEIL_GUI_SCALE=2 on a 1x display that is 2, not the backing
@@ -29,7 +29,7 @@ int ideil_gui_pointer_now(double *x, double *y) {
   return NSPointInRect(p, v.bounds);
 }
 /* Events since the last frame, 3 words each (IdeilGui.Mouse), in canvas pixels. */
-LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_mouse(void) {
   __block lean_object *a = lean_mk_empty_array();
   MAIN(uint64_t f; unsigned n, nw; ideil_native_stamps_take(&f, &n, &nw); ideil_gui_stamp_add(f, n, nw); ideil_gui_stamp_take();
     int pw, ph; ideil_r_window_points(&pw, &ph); double k = g_w && pw ? (double)g_w / pw : 1;
@@ -41,18 +41,18 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
   return lean_io_result_mk_ok(a);
 }
 /* The clipboard as UTF-8 text; "" when empty or not text. */
-LEAN_EXPORT lean_obj_res ideil_gui_clipboard_get(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_clipboard_get(void) {
   __block lean_object *s = NULL;
   MAIN(NSString *t = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString]; s = lean_mk_string(t.UTF8String ?: ""););
   return lean_io_result_mk_ok(s);
 }
-LEAN_EXPORT lean_obj_res ideil_gui_clipboard_set(b_lean_obj_arg text, lean_obj_arg w) {  /* UTF-8 text to the clipboard */
+LEAN_EXPORT lean_obj_res ideil_gui_clipboard_set(b_lean_obj_arg text) {  /* UTF-8 text to the clipboard */
   NSString *t = @(lean_string_cstr(text)) ?: @"";
   MAIN(NSPasteboard *p = NSPasteboard.generalPasteboard; [p clearContents]; [p setString:t forType:NSPasteboardTypeString];);
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Pointer shape: 0 default, 1 I-beam, 2 resize east-west, 3 pointing hand, 4 resize north-south. */
-LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind) {
   MAIN(NSCursor *c[5] = {NSCursor.arrowCursor, NSCursor.IBeamCursor, NSCursor.resizeLeftRightCursor,
       NSCursor.pointingHandCursor, NSCursor.resizeUpDownCursor};
     g_cursor = c[kind < 5 ? kind : 0]; [g_cursor set];);
@@ -62,7 +62,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
  * before the caret, and the count of the view's text messages whose text the editor took (Lean's
  * Ideil.UI.Composition.rect?, before and tookText; c/ideil_native_doc.m). */
 LEAN_EXPORT lean_obj_res ideil_gui_set_ime_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-    b_lean_obj_arg before, uint32_t taken, lean_obj_arg o) {
+    b_lean_obj_arg before, uint32_t taken) {
   MAIN(ideil_native_set_caret(x, y, w, h, lean_string_cstr(before), taken););
   return lean_io_result_mk_ok(lean_box(0)); }
 /* The wheel injection (test build, main thread): the pointer to content point (x, y); one scroll event's

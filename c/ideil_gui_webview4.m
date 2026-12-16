@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Web tabs: the website data store, the failed-load page, raising the editor window and the keys after an
  * overlay, and the holes in a docked page where IDEiL's pixel overlays are (so a toast, menu, quick pick or
  * dialog is never hidden by a page). Main thread. Objective-C (ARC): WebKit, AppKit and Core Animation. */
@@ -45,7 +45,7 @@ void ideil_webview_refocus(void) {  /* the overlay closed: that page gets the ke
   if (v && v.window == ideil_webview_main() && !v.hiddenOrHasHiddenAncestor) [v.window makeFirstResponder:v]; }
 /* Tab i's host gets a CAShapeLayer mask (even-odd) with rounded holes at the rects `a` (x y w h, window points
  * from the top-left), and those rects for its hitTest; `modal`: the keys back to the editor; none: no mask. */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_holes(uint32_t i, b_lean_obj_arg a, uint32_t modal, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_holes(uint32_t i, b_lean_obj_arg a, uint32_t modal) {
   size_t n = lean_array_size(a) / 4; NSMutableArray *rs = [NSMutableArray array];
   for (size_t k = 0; k < n; k++) { double v[4]; for (int j = 0; j < 4; j++) v[j] = (double)lean_unbox(lean_array_get_core(a, 4 * k + j));
     [rs addObject:[NSValue valueWithRect:NSMakeRect(v[0], v[1], v[2], v[3])]]; }

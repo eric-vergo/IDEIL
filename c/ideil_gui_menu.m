@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The macOS menu bar and activation. The bar is built from IdeilGui.Menu.encode's lines
  * "menu\ttitle\tkeyspec\tid" (keyspec: a modifier character, '0' + 1 Cmd 2 Shift 4 Option 8 Control,
  * then the key; id: a number the item queues, or a native selector such as "hide:" with a nil target).
@@ -61,7 +61,7 @@ static NSMenuItem *item(NSArray<NSString *> *f) {  /* one item from a line's fie
   return it;
 }
 /* The whole bar from the encoded lines, on the main thread (replaces the previous bar). */
-LEAN_EXPORT lean_obj_res ideil_gui_menu_build(b_lean_obj_arg items, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_menu_build(b_lean_obj_arg items) {
   @autoreleasepool {
   NSMutableArray<NSString *> *lines = [NSMutableArray array];
   for (size_t i = 0; i < lean_array_size(items); i++)
@@ -89,7 +89,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_menu_build(b_lean_obj_arg items, lean_obj_arg
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* The item ids fired since the last call, in order. */
-LEAN_EXPORT lean_obj_res ideil_gui_menu_poll(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_menu_poll(void) {
   lean_object *a = lean_mk_empty_array();
   pthread_mutex_lock(&g_mu);
   while (g_head != g_tail) a = lean_array_push(a, lean_box(g_ring[g_head++ % RING]));

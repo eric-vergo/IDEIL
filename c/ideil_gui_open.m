@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The Open Folder / Open File panel and the documents sent to the running app (`open -a IDEiL x`, a Dock or
  * Finder drop, Open With). After launch the app has no delegate with application:openFiles:, so AppKit
  * would hand the event to NSDocumentController, whose error alert would run modally inside a main-thread job
@@ -11,7 +11,7 @@
 /* An NSOpenPanel for one directory (folder) or one file of any type, starting in start_dir, run modally on
  * the main thread while the Lean thread waits; then the editor window is key again with its view first
  * responder. The chosen path, "" when cancelled. */
-LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg start_dir, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg start_dir) {
   __block NSString *out = @"";
   @autoreleasepool {
     NSString *dir = @(lean_string_cstr(start_dir));
@@ -52,7 +52,7 @@ static NSMutableArray<NSString *> *g_docs;  /* guarded by @synchronized (g_docs)
 }
 @end
 /* The documents received since the last call (the first call installs the handler); any thread. */
-LEAN_EXPORT lean_obj_res ideil_gui_open_poll(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_open_poll(void) {
   static IdeilDocs *target;
   if (!target) {  /* the first frame's poll: NSApp has finished launching */
     g_docs = [NSMutableArray array];

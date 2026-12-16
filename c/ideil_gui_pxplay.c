@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The frame's primitives replayed: Lean lowers a frame's stored layers (the chrome, the canvas tiles, the
  * cell decorations, the image tabs, the cursor) and the editor's cell runs to byte arrays of primitives with
  * every coordinate final, the glyphs, masks and pictures as quads of the textures that Lean's caches name
@@ -14,7 +14,7 @@
  * only between that thread's main-thread jobs, and read only inside them (compose), so the two never meet. */
 static lean_object *g_frame;
 /* The frame's bytes from Lean (owned), the bytes held before released. */
-LEAN_EXPORT lean_obj_res ideil_gui_frame_set(lean_obj_arg b, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_frame_set(lean_obj_arg b) {
   if (g_frame) lean_dec(g_frame);
   g_frame = b; return lean_io_result_mk_ok(lean_box(0));
 }
@@ -52,7 +52,7 @@ void ideil_gui_replay_frame(void) {
 void ideil_ct_set_font(int fid, const char *path);  /* c/ideil_gui_ct.m */
 /* Glyph face `face` (3-31) is the font file at `path` ("": none). Lean empties its atlas after it and keeps
  * which faces have a file (a face without one draws in the UI font, face 0). */
-LEAN_EXPORT lean_obj_res ideil_gui_glyph_face(uint32_t face, b_lean_obj_arg path, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_glyph_face(uint32_t face, b_lean_obj_arg path) {
   const char *p = lean_string_cstr(path);
   if (face >= 3 && face < 32) MAIN(ideil_ct_set_font((int)face, p););
   return lean_io_result_mk_ok(lean_box(0));

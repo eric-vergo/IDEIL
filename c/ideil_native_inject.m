@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Test input for the native view (the test executables only): one line posts real NSEvents into this
  * process's own event queue, addressed to the native window, so the next poll dispatches them through
  * AppKit to the view as the window server's would; nothing leaves the process and the app is never
@@ -91,7 +91,7 @@ int ideil_native_inject_line(const char *line) {
   return e != nil;
 }
 /* From Lean (the test program's `inject`, LeanTests/NativeView.lean): one line, true when posted. */
-LEAN_EXPORT lean_obj_res ideil_native_inject(b_lean_obj_arg line, lean_obj_arg world) {
+LEAN_EXPORT lean_obj_res ideil_native_inject(b_lean_obj_arg line) {
   return lean_io_result_mk_ok(lean_box(ideil_native_inject_line(lean_string_cstr(line)) ? 1 : 0));
 }
 #endif

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
  * listening and accepting socket, the shutdown that ends a connection when the server stops, and the path of
  * an open file (the server checks the file it opened, not the path it looked up); reads and writes reuse
@@ -26,7 +26,7 @@ static lean_obj_res fail(int fd) {  /* errno as an IO.Error, closing fd (if >= 0
 
 /* A TCP socket listening on 127.0.0.1:port (0 = any free port), close-on-exec and non-blocking
  * (accept after poll never waits). Returns fd | bound port << 32. */
-LEAN_EXPORT lean_obj_res ideil_net_listen(uint32_t port, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_net_listen(uint32_t port) {
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0) return fail(-1);
   int one = 1;
@@ -46,7 +46,7 @@ LEAN_EXPORT lean_obj_res ideil_net_listen(uint32_t port, lean_obj_arg w) {
 /* One pending connection of the listening `fd`: a blocking, close-on-exec descriptor without
  * SIGPIPE and with 10 s read/write timeouts (a stalled client frees its thread); UINT64_MAX when
  * none is pending. */
-LEAN_EXPORT lean_obj_res ideil_net_accept(uint64_t fd, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_net_accept(uint64_t fd) {
   int c = accept((int)fd, NULL, NULL);
   if (c < 0) {
     if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR || errno == ECONNABORTED)
@@ -67,14 +67,14 @@ LEAN_EXPORT lean_obj_res ideil_net_accept(uint64_t fd, lean_obj_arg w) {
 
 /* shutdown(2) of both directions of the connection `fd`: a read or a write that blocks on it in another thread
  * returns at once, and the peer sees the end. The descriptor stays open: the thread that owns it closes it. */
-LEAN_EXPORT lean_obj_res ideil_net_shutdown(uint64_t fd, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_net_shutdown(uint64_t fd) {
   shutdown((int)fd, SHUT_RDWR);
   return lean_io_result_mk_ok(lean_box(0));
 }
 
 /* The path of the file open on descriptor `fd`, as the system names it now (fcntl F_GETPATH on macOS, the
  * link /proc/self/fd/<fd> elsewhere): every link resolved. */
-LEAN_EXPORT lean_obj_res ideil_fd_path(uint64_t fd, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_fd_path(uint64_t fd) {
   char buf[PATH_MAX];
 #ifdef F_GETPATH
   if (fcntl((int)fd, F_GETPATH, buf) < 0) return fail(-1);
