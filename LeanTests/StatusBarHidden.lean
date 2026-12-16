@@ -85,7 +85,7 @@ def toggle (check : Check) : IO Unit := do
 
 /-- What a tab says about its file's check. -/
 def tabStates (check : Check) : IO Unit := do
-  let base := gui #["/w/a.lean", "/w/b.lean", "/w/c.md"] false
+  let base := LeanTests.Support.acknowledged (gui #["/w/a.lean", "/w/b.lean", "/w/c.md"] false)
   let err : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .error, message := "e" }
   let warn : Diag := { start := ⟨1, 0⟩, stop := ⟨1, 3⟩, severity := .warning, message := "w" }
   -- the engine's report as the bridge sends it with each label (`EngineUpdate.engineRun`)

@@ -17,8 +17,8 @@ namespace LeanTests.PhysicalCopies
 
 open Ideil.Core Ideil.UI
 
-/-- Read mixed bytes, paste a literal newline and write the pending recovery copy. Read the
-copy back through the project reader and restore both its bytes and its editor view. -/
+/-- Read mixed bytes, paste a newline (the tab's preferred line end) and write the pending recovery
+copy. Read the copy back through the project reader and restore both its bytes and its editor view. -/
 def roundTrip : IO Bool := Support.withTempDir fun dir => do
   let path := dir / "sample.lean"
   let original := "a\rb\r\nc"
@@ -31,7 +31,7 @@ def roundTrip : IO Bool := Support.withTempDir fun dir => do
   writeRecoveryLater copy edited.cur { kind := .file, path := path.toString }
   waitRecoveryWrites
   let .ok (some backup) ← Ideil.Project.Recovery.readCopy copy | return false
-  if backup.text != original ++ "\n" || backup.view != some (false, true) then return false
+  if backup.text != original ++ "\r\n" || backup.view != some (false, true) then return false
   let other := Document.decode "other\n"
   let d : EditorDoc := { buf := other.buf, doc := other.doc path "sample.lean" }
   let base := State.ofDoc (d.readText "other\n")

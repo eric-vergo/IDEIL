@@ -524,7 +524,7 @@ def hoverLinkRun (s : State) (h : HoverState) : State × Array Cmd :=
 
 private def acceptEdit (s : State) (c : CompletionState) (b : Buffer) : State × Array Cmd :=
   let text := c.selected?.map fun it => it.insertText?.getD it.label
-  let ends := (LineScan.read (text.getD "")).ends
+  let ends := s.insertedEnds (text.getD "")
   let cuts := if ends.size == 0 then [] else
     (s.cur.layout.selection s.buf.cur.line s.buf.cur.line ends).toList
   { s with completion? := none }.edit (fun _ => b) .other (some cuts)

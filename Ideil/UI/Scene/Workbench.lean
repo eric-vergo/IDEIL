@@ -60,7 +60,8 @@ def marks : Array (System.FilePath × GitMark) :=
 
 /-- The workbench at `sz`. -/
 def build (m : UiMetrics) (sz : Size) : State :=
-  let sample := Build.doc "Sample.lean" text
+  -- (the text as read from its file: the sample shows the marks of a checked file)
+  let sample := (Build.doc "Sample.lean" text).readText (text ++ "\n")
   let sample := { sample with
     buf := sample.buf.setCursor ⟨1, 26⟩, anchor := some ⟨1, 16⟩, diagnostics := diags,
     gitHunks := some #[{ newStart := 9, newCount := 1, oldCount := 1 },

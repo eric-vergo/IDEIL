@@ -315,7 +315,13 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other)
       hl := d.hl.invalidateFrom b.lines hlDiff },
    #[.docChanged])
 
-/-- Insert literal boundaries, or the preferred separator for Enter, after deleting the
+/-- The boundaries of the text `t` that is put into the active tab (a paste, a completion, a code
+action): one for each line break of `t` (`\n`, `\r\n` or `\r`), each the preferred separator of the
+tab. A terminal sends the line breaks of a paste as `\r`, which Lean does not read as a line end. -/
+def insertedEnds (s : State) (t : String) : Separators :=
+  .uniform (if s.cur.layout.crlf then .crlf else .lf) (LineScan.read t).ends.size
+
+/-- Insert the boundaries `inserted` (a paste, the preferred separator for Enter) after deleting the
 selection. Coordinates refer to the input buffer even if adjacent lines are identical. -/
 def editText (s : State) (f : Buffer → Buffer) (kind : EditKind := .other)
     (inserted : Separators := .uniform .lf 0) : State × Array Cmd :=
@@ -328,12 +334,13 @@ def editText (s : State) (f : Buffer → Buffer) (kind : EditKind := .other)
   | none => s.edit f kind (some cuts)
 
 /-- Apply non-overlapping editor replacements from bottom to top. Each physical cut uses
-the same input range and literal replacement as its text operation. -/
+the same input range as its text operation, and the preferred separator of the tab for each line
+break of the replacement (`insertedEnds`). -/
 def editRanges (s : State) (edits : Array UITextEdit) (cursor : Option Pos) : State × Array Cmd :=
   let sorted := edits.qsort fun x y => decide (y.start < x.start)
   let x := s.cur.layout
   let cuts := sorted.toList.filterMap fun e =>
-    let ends := (LineScan.read e.newText).ends
+    let ends := s.insertedEnds e.newText
     if e.start.line == e.stop.line && ends.size == 0 then none
     else x.selection e.start.line e.stop.line ends
   s.edit (fun b =>
@@ -765,7 +772,7 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
   | .tab => s.editText Ideil.Edit.Indent.tab
   | .backspace => s.editDelete Ideil.Edit.Indent.backspace
   | .delete => s.editDelete (·.delete)
-  | .paste t => s.editText (·.insertText (normalizePaste t)) .other (LineScan.read t).ends
+  | .paste t => s.editText (·.insertText (normalizePaste t)) .other (s.insertedEnds t)
   | .left => s.move (·.moveLeft)
   | .right => s.move (·.moveRight)
   | .up => let (s, f) := s.vertMove false; s.move f

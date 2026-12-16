@@ -241,6 +241,7 @@ def countChecks (check : Check) : IO Unit := do
 
 /-- The search counts beyond the preview. Exclusions, cancellation and failures are distinct. -/
 def coverageChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let root ← IO.FS.realPath root
   let first := root / "a.txt"
   let next := root / "b.txt"
   let last := root / "c.txt"
@@ -287,6 +288,7 @@ def coverageChecks (check : Check) : IO Unit := withRtTempDir fun root => do
 
 /-- The reducer and the job share one ordered preview, even across a group focus change. -/
 def sourceChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let root ← IO.FS.realPath root
   let a := root / "a.lean"
   let b := root / "b.lean"
   let c := root / "c.lean"
@@ -365,6 +367,7 @@ def sourceChecks (check : Check) : IO Unit := withRtTempDir fun root => do
 
 /-- Exercise the reducer, the job and confirmation with aliases of the same file. -/
 def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
   let root := tmp / "workspace"
   IO.FS.createDirAll root
   let a := root / "a"
@@ -490,6 +493,7 @@ def identityChecks (check : Check) : IO Unit := withRtTempDir fun tmp => do
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
 def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let root ← IO.FS.realPath root
   for i in [0:12] do
     let body := if i % 3 == 1 then "a needle\nneedle b\n" else "nothing here\n"
     Ideil.Rt.IO.writeFile (root / s!"f{if i < 10 then "0" else ""}{i}.txt") body

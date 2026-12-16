@@ -286,6 +286,7 @@ def nameChecks (check : Check) : IO Unit := do
 are shown (`State.shownQuery`). The query holds ESC, a line break and a right-to-left override and
 is 300 characters long; the replacement holds BEL. -/
 def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let root ← IO.FS.realPath root
   let q := "ev\x1b[31mil\nx\u202E" ++ String.ofList (List.replicate 300 'q') ++ "end"
   let line := "def a := 1 -- " ++ q
   IO.FS.writeFile (root / "a.lean") (line ++ "\n")
