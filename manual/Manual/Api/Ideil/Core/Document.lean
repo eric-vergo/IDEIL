@@ -23,12 +23,16 @@ shortTitle := "Core.Document"
 {ref "arch-ui-state"}[State and Events]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.Core.Document"}[A document without changes holds the text of its file]:
-`decodeInto_false`, `decodeInto_true`, `doc_baseline`, `doc_unsaved`,
-`encode_eq_of_unsaved_eq_false`, `engineText_eq_of_unsaved_eq_false`, `saved_baseline`,
-`saved_unsaved`, `unsaved_eq_false_iff`;
+{ref "proved-IdeilProofs.Core.Document"}[Exact layouts and uniform document projections]: `clean`,
+`doc_baseline`, `doc_unsaved`, `edit`, `encode_eq_of_unsaved_eq_false`,
+`engineText_eq_of_unsaved_eq_false`, `reload`, `repair`, `roundTrip`, `saved_baseline`,
+`saved_unsaved`, `unsaved_eq_false_iff`, `write`;
+{ref "proved-IdeilProofs.Core.FileState"}[The saved file and the live comparison]: `acknowledged`,
+`comparison`;
 {ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
-`disk_keep_file`
+`disk_keep_file`;
+{ref "proved-IdeilProofs.Core.SavedTab"}[The tab's modification state and the last publication]:
+`savedText`
 
 {apiModule Ideil.Core.Document}
 
@@ -71,8 +75,6 @@ tag := "api-Ideil.Core.Document-defs"
 {apiDecl Ideil.Core.Document.decode}
 
 {apiDecl Ideil.Core.Document.copyCrlf}
-
-{apiDecl Ideil.Core.Document.decodeInto}
 
 {apiDecl Ideil.Core.Document.leanLines}
 

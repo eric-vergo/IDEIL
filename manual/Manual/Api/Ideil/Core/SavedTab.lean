@@ -21,6 +21,10 @@ shortTitle := "Core.SavedTab"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SavedTab"}[The tab's modification state and the last publication]:
+`absent`, `savedText`
+
 {apiModule Ideil.Core.SavedTab}
 
 # Types

@@ -261,9 +261,9 @@ If two tabs have different text for one file, IDEiL excludes that file from the 
 The dialog names both versions. You can replace the matches in the other files.
 
 IDEiL changes open files in their tabs, as one undo step each. They stay unsaved until you save
-them. IDEiL rewrites the other files on disk directly, and keeps each line end ({ref
-"line-endings"}[Line Endings]). IDEiL does not rewrite a file that has a CR with no LF after it,
-because Lean and the editor count the lines of this file differently. The message names the file
+them. IDEiL rewrites the other files on disk directly, and keeps each line end
+({ref "line-endings"}[Line Endings]). IDEiL does not rewrite a file that has a CR with no LF after
+it, because Lean and the editor count the lines of this file differently. The message names the file
 with the reason `a carriage return without a line feed`. IDEiL does not change a file that is open
 in a read-only tab. The dialog counts the matches of such a file, and a second line names the file:
 `Not replaced (open read-only): 1 match in Notes.lean`. The button counts only the matches that

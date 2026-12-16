@@ -21,6 +21,10 @@ shortTitle := "Core.FileState"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.FileState"}[The saved file and the live comparison]: `acknowledged`,
+`comparison`, `line`, `loadValid`, `preference`, `preference_update`, `rebuildValid`
+
 {apiModule Ideil.Core.FileState}
 
 # Types

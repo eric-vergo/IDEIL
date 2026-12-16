@@ -117,18 +117,28 @@ def scriptFile (name js : String) : JsFile where
 def styleFile : String := "ideil-manual.css"
 
 /-- The manual's configuration, with the logo's bytes and the repository address, if any. -/
-def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig := let base : RenderConfig
-:= {} let headTags : Array Verso.Output.Html := match sourceUrl? with | some u => #[.raw s!"<meta
-name=\"ideil-source-url\" content=\"{u}\"/>"] | none => #[] { base with htmlDepth := 3 extraContents
-:= base.extraContents.push (.raw footer) extraHead := base.extraHead ++ headTags ++ #[.raw s!"<link
-rel=\"stylesheet\" href=\"-verso-data/{styleFile}\"/>"] sourceLink := sourceUrl? extraJsFiles :=
-(base.extraJsFiles.insert (scriptFile "ideil-source-links.js" sourceLinkJs)).insert (scriptFile
-"ideil-book-links.js" bundledBookJs) trailingSlashRedirect := false logo := some
-"-verso-data/ideil-logo.png" extraDataFiles := (base.extraDataFiles.insert { filename :=
-"ideil-logo.png", contents := logo }).insert { filename := styleFile, contents :=
-IdeilManual.css.toUTF8 } extraFiles := base.extraFiles ++ [((("static" : System.FilePath) /
-"shots"), "shots"), ((".." : System.FilePath) / "vendor" / "licenses", "licenses")] sectionTocDepth
-:= some 2 rootTocDepth := some 1 }
+def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
+  let base : RenderConfig := {}
+  let headTags : Array Verso.Output.Html := match sourceUrl? with
+    | some u => #[.raw s!"<meta name=\"ideil-source-url\" content=\"{u}\"/>"]
+    | none => #[]
+  { base with
+    htmlDepth := 3
+    extraContents := base.extraContents.push (.raw footer)
+    extraHead := base.extraHead ++ headTags ++
+      #[.raw s!"<link rel=\"stylesheet\" href=\"-verso-data/{styleFile}\"/>"]
+    sourceLink := sourceUrl?
+    extraJsFiles := (base.extraJsFiles.insert (scriptFile "ideil-source-links.js" sourceLinkJs)
+      ).insert (scriptFile "ideil-book-links.js" bundledBookJs)
+    trailingSlashRedirect := false
+    logo := some "-verso-data/ideil-logo.png"
+    extraDataFiles := (base.extraDataFiles.insert
+      { filename := "ideil-logo.png", contents := logo }).insert
+      { filename := styleFile, contents := IdeilManual.css.toUTF8 }
+    extraFiles := base.extraFiles ++ [((("static" : System.FilePath) / "shots"), "shots"),
+      ((".." : System.FilePath) / "vendor" / "licenses", "licenses")]
+    sectionTocDepth := some 2
+    rootTocDepth := some 1 }
 
 /-- A module's file as a path of the repository: the manual's modules are in `manual/`, the
 proofs' in `proofs/`, IDEiL's at the root. -/
@@ -146,10 +156,16 @@ def figureDeclStyle : PILeanVerso.DeclStyle where
     let path := repoPath r.module r.file
     IdeilManual.srcLinkHtml path r.line (.text s!"{path}:{r.line}")
 
+-- PILean compares the compiled picture of each linked figure with the kernel's term of its value
+-- here, and the largest of them need more steps than the default limit allows
+set_option maxHeartbeats 2000000 in
+/-- The table of every figure that the manual imports, with the data of the figures' pages. -/
+def figureTable : PILeanVerso.SiteFigures := site_figures%
+
 def main (args : List String) : IO UInt32 := do
   let logo ← IO.FS.readBinFile (← logoPath)
   let url? := match ← IO.getEnv "IDEIL_MANUAL_SOURCE_URL" with
     | none => some defaultSourceUrl
     | some u => if u.isEmpty then none else some u
-  PILeanVerso.Manual.withFigures (%doc Manual) site_figures% args (declStyle := figureDeclStyle)
+  PILeanVerso.Manual.withFigures (%doc Manual) figureTable args (declStyle := figureDeclStyle)
     fun doc args => manualMain doc (options := args) (config := config logo url?)

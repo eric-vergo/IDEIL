@@ -370,7 +370,7 @@ open Ideil.Core in
 #eval
   let raw := "a\r\nb\nc\r\n"
   let x := Document.decode raw
-  let back := (Document.decodeLayout raw).payload
+  let back := (Document.decodeLayout raw true).payload
   (x.buf.lines, x.finalNewline, x.crlf, x.leanDiffers,
     back.toOption == some raw)
 ```
