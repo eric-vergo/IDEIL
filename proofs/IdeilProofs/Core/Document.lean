@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Document
 
@@ -52,6 +52,15 @@ checks them for every short text and every short sequence of edits, saves and re
 namespace IdeilProofs.Core.Document
 
 open Ideil.Core
+
+/-- For either layout, reading a text gives a nonempty buffer with one line end per boundary.
+Writing that buffer with the loaded document gives the original text. -/
+def RoundTrip : Prop :=
+  ∀ (text : String) (hideFinal : Bool),
+    let x := Document.decodeLayout text hideFinal
+    0 < x.buf.lines.size ∧
+      x.separators.size = x.buf.lines.size - 1 + x.finalNewline.toNat ∧
+      (x.doc "" "").fileText x.buf = some text
 
 /-- The rule of the changes to save, part by part: a document has none exactly when its lines are
 the saved lines (`linesDiffer` false), its final newline and its end-of-line sequence are those of
