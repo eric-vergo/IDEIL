@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.RunTree
@@ -102,7 +102,7 @@ def goneText (d : EditorDoc) : String :=
 save writes the file again. It records no file (`Recorded.absent`). Thus a file that comes into view
 there later is a change, and the next save asks about it. -/
 def goneDoc (d : EditorDoc) : EditorDoc :=
-  { d with doc := { d.doc with dirty := true }.withRecorded .absent, savedLines := none,
+  { d.detachFile with doc := { d.doc with dirty := true }.withRecorded .absent, savedLines := none,
            diskNoticed := none, overwriteArmed := false, conflictFound := none }
 
 /-- The status notice for tab `d` whose file changed on disk into something that IDEiL cannot read,
@@ -118,7 +118,7 @@ def failedText (d : EditorDoc) (why : String) : String :=
 * The notice shows one time for this change of the disk (`diskNoticed`). -/
 def failedDoc (d : EditorDoc) (now : Found) (why : String) : EditorDoc :=
   let t := match now with | .file id | .other id => some id.mtime | .absent => none
-  { d with doc := { d.doc with dirty := true }, savedLines := none, diskNoticed := t,
+  { d.detachFile with doc := { d.doc with dirty := true }, savedLines := none, diskNoticed := t,
            reloadFailed := some why, overwriteArmed := false, conflictFound := none }
 
 /-- Tab `d` with the text that was read from disk (`doc`, `buf`). The cursor and the first shown
@@ -126,7 +126,7 @@ line stay where the new text allows. The undo history (of the old text) is remov
 the git hunks again. -/
 def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
   let b := buf.setCursor (buf.clamp d.buf.cur)
-  let t := d.withText b
+  let t := d.detachFile.withText b
   { t with doc := { doc with displayName := d.doc.displayName }, undo := {},
            anchor := none, scrollLine := min d.scrollLine (b.lineCount - min b.lineCount 1),
            scrollSub := if d.scrollLine + 1 < b.lineCount then d.scrollSub else 0,

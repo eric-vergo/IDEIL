@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
-import Ideil.Core.Document
+import Ideil.Core.SavedTab
 import Ideil.Core.LineDiff
 import Ideil.Core.Invisible
 import Ideil.Core.Undo
@@ -152,6 +152,12 @@ structure EditorDoc where
   buf : Buffer := {}
   /-- The undo and redo history. -/
   undo : Undo := {}
+  /-- Exact baseline and live layout after a successful read or publication. -/
+  savedTab : Option Document.SavedTab := none
+  /-- Physical boundaries of an edited tab without an acknowledged file. -/
+  looseEnds : Option Endings := none
+  /-- Fresh on reload, loss of a file or a change of destination. -/
+  incarnation : Nat := 0
   /-- The file behind the tab: its path, the name that is shown, if it is dirty, and what was read
   from disk. -/
   doc : Document := { path := "untitled.lean" }
@@ -310,6 +316,41 @@ structure EditorDoc where
   invisible : Ideil.Core.Invisible.Scan := {}
 deriving Inhabited
 
+/-- Identity used by a write or an external comparison. -/
+def EditorDoc.fileKey (d : EditorDoc) : Document.TabKey :=
+  ⟨d.uid, d.doc.path, d.incarnation⟩
+
+/-- Physical layout of the active text, including a new buffer with no read acknowledgment. -/
+def EditorDoc.layout (d : EditorDoc) : Document.Layout :=
+  if let some t := d.savedTab then t.file.current else
+  let n := d.buf.lines.size - 1 + d.doc.finalNewline.toNat
+  let e := d.looseEnds.getD
+    ⟨.uniform (if d.doc.crlf then .crlf else .lf) n, d.doc.finalNewline, d.doc.crlf⟩
+  ⟨d.buf.lines, e.finalNewline, e.crlf, e.tags⟩
+
+/-- Mirror the live comparison while keeping the cursor and goal of the editor. -/
+def EditorDoc.installTab (d : EditorDoc) (t : Document.SavedTab) : EditorDoc :=
+  { d with
+    savedTab := some t, looseEnds := none, savedLines := none,
+    buf := { d.buf with lines := t.buf.lines },
+    doc := { d.doc with
+      finalNewline := t.finalNewline, crlf := t.file.current.crlf,
+      dirty := t.byteDirty } }
+
+/-- Establish a baseline only from a successful read of the exact text. -/
+def EditorDoc.readText (d : EditorDoc) (raw : String) : EditorDoc :=
+  d.installTab (.load d.fileKey raw true)
+
+/-- Preserve the live text and its physical boundaries when the destination changes. -/
+def EditorDoc.detachFile (d : EditorDoc) : EditorDoc :=
+  { d with
+    savedTab := none, looseEnds := some d.layout.endings, savedLines := none,
+    incarnation := d.incarnation + 1 }
+
+/-- Allocate a tab identity. A copied tab does not inherit a pending write. -/
+def EditorDoc.withUid (d : EditorDoc) (uid : Nat) : EditorDoc :=
+  { d with uid, savedTab := d.savedTab.map (·.withUid uid) }
+
 /-- `d` with the text `b`: the one way that the lines of an open tab change. The version tag moves
 with them (`editGen`). Thus nothing said of the earlier text (a check, code actions, an outline) is
 read as said of this text. This is true whichever caller changed it, and if the tab is shown or not.
@@ -327,6 +368,7 @@ file under its new name. The declaration statuses also go, so no mark, tick or d
 the old name stays. The text and its version tag do not change. -/
 def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : String) :
     EditorDoc :=
+  let d := if path = d.doc.path then d else d.detachFile
   { d with doc := { d.doc with path, displayName },
            declStatus := none, declFresh := none, progressLine := none }
 
@@ -408,6 +450,7 @@ Recovery uses this function: only a tab that holds a change gets a copy, and onl
 refuses the copy of an earlier session (`State.restoreTab`). The lines are compared only for a
 document with `leanDiffers`, and only when they are not the same array (`sameLines`). -/
 def EditorDoc.holdsChange (d : EditorDoc) : Bool :=
+  if let some t := d.savedTab then t.byteDirty else
   d.doc.dirty && (!d.doc.leanDiffers || d.doc.finalNewline != d.doc.savedFinalNewline ||
     d.doc.crlf != d.doc.savedCrlf ||
     match d.savedLines with

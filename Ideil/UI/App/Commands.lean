@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.App.Jobs
 import Ideil.UI.Update
@@ -218,10 +218,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
             Ideil.Project.Tree.addRecent st.recent (Path.absOf path cwd) else pure st.recent
           pure { st with recent }
         else
-        let (doc, buf) ← Document.load path
+        let opened ← readEditorDoc path
+        let doc := opened.doc
         let extra ← openMessage doc "" (readOnly := readOnly)
         let st0 := if goto.isNone && !State.isBinaryLoad doc then st.recordNav else st
-        let st := st0.openDoc ({ buf, doc, readOnly } : EditorDoc).asLoaded.withLang
+        let st := st0.openDoc { opened with readOnly }.withLang
         let recent ← if sh.recentOn && doc.loadError.isNone then
             Ideil.Project.Tree.addRecent st.recent (Path.absOf path cwd) else pure st.recent
         let st := { st with recent }

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Rt.TestHooks
 import Ideil.Term.Raw
@@ -145,14 +145,15 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
         docs := docs.push (State.checkingImageDoc p (← nextImageProbe)
           (Document.relativeName (← IO.currentDir) p))
       continue
-    let (doc, buf) ← Document.load p
+    let opened ← readEditorDoc p
+    let doc := opened.doc
     if docs.isEmpty then message ← openMessage doc startMsg restoring
     if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
       message := if message.isEmpty then "SVG preview is not supported" else
         s!"{message}; SVG preview is not supported"
     unless ← docs.anyM (sameFile ·.doc.path doc.path) do
       docs :=
-        docs.push ({ buf, doc } : EditorDoc).asLoaded.withLang
+        docs.push opened.withLang
   -- the session's tabs first (cursor, scroll), then the given files not among them;
   -- the first given file is active, else the session's active tab
   let mut active := 0
@@ -162,16 +163,16 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     let mut restoredActive := 0
     for i in [0:sess.tabs.size] do
       let t := sess.tabs[i]!
-      let (doc, buf) ← Document.load t.path
+      let opened ← readEditorDoc t.path
+      let doc := opened.doc
       if doc.loadError.isSome || State.isBinaryLoad doc then continue
       -- (a session's tab of a file an earlier tab of it has)
       if ← restored.anyM (sameFile ·.doc.path doc.path) then continue
       if i ≤ sess.active then restoredActive := restored.size
-      let buf := buf.setCursor ⟨t.line, t.col⟩
+      let buf := opened.buf.setCursor ⟨t.line, t.col⟩
       restored :=
         restored.push
-          ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } :
-            EditorDoc).asLoaded.withLang
+          { opened with buf, scrollLine := min t.scrollLine (buf.lines.size - 1) }.withLang
       if t.group == 1 then rightPaths := rightPaths.push doc.path
     -- (a given file the session has a tab of, under whatever spelling, is that tab)
     let given := docs

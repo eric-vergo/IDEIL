@@ -33,6 +33,12 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
+/-- Open a tab without inferring a saved image from a missing or failed read. -/
+def readEditorDoc (path : System.FilePath) : IO EditorDoc := do
+  match ← Document.loadExact path with
+  | .read doc buf raw => return ({ doc, buf } : EditorDoc).readText raw
+  | .absent doc | .failed doc => return { doc }
+
 /-! ### Recovery copies, written by a task
 
 Each unsaved buffer has a recovery copy (`Ideil.Project.Recovery`, in the format of
@@ -1037,15 +1043,16 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
         (notices.push (RunDisk.failedText d why),
           { st with docs := st.docs.set! i ((RunDisk.failedDoc d now why).withText d.buf) })
       try
-        let (doc, buf) ← Document.load d.doc.path
-        match doc.loadError with
-        | none =>
-          st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
+        match ← Document.loadExact d.doc.path with
+        | .read doc buf raw =>
+          let reloadedDoc := (RunDisk.reloadDoc d doc buf).readText raw
+          st := { st with docs := st.docs.set! i reloadedDoc }
           reloaded := reloaded.push d.tabName
           if doc.leanDiffers then
             notices := notices.push (State.loneCrMessage d.tabName d.readOnly)
           if i == st.active && pass == 0 then changedActive := true
-        | some why => (notices, st) := failed why
+        | .failed doc => (notices, st) := failed (doc.loadError.getD "read failed")
+        | .absent _ => (notices, st) := failed "file disappeared during reload"
       catch e => (notices, st) := failed (toString e)
    if pass == 1 then st := st.swapped
   if !reloaded.isEmpty then

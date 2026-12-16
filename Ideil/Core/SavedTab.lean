@@ -65,6 +65,12 @@ def load (key : TabKey) (text : String) (hide : Bool) : SavedTab :=
   let f := FileState.load text hide
   ⟨key, { lines := f.current.lines }, f.current.finalNewline, f, 0, none, false⟩
 
+/-- Allocate a fresh identity for a newly opened or copied tab. A pending write belongs to
+the original identity. Its copy cannot start a check on the strength of that write. -/
+def withUid (t : SavedTab) (uid : Nat) : SavedTab :=
+  { t with
+    key := { t.key with uid }, pending := none, failed := t.failed || t.pending.isSome }
+
 /-- Byte comparison against the last acknowledged image, even during a write. -/
 def byteDirty (t : SavedTab) : Bool := t.file.dirty
 
