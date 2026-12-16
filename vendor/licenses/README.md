@@ -2,7 +2,7 @@
 
 The licence texts and notices of IDEiL and of the third-party software and data the app bundle
 contains, as files. `scripts/bundle-app.sh` copies this folder to `IDEiL.app/Contents/Resources/licenses/`,
-and the manual's site carries it as `licenses/` (`manual/Main.lean`), where the manual's *Licences*
+and the manual's site carries it as `licenses/` (`manual/Main.lean`), where the manual's *Licenses*
 page links each file. `bundle-app.sh --test` checks that both copies are complete and that every
 file here is still identical to its source when that source is in this repository.
 `docs/THIRD-PARTY.md` says what each component is, where it comes from and what it is used for; this
@@ -11,9 +11,9 @@ excerpt comes from when the text is a notice taken out of a source file.
 
 | File | Component | Ships in | Source of the text |
 |---|---|---|---|
-| `IDEiL-Apache-2.0.txt` | IDEiL | everything | `LICENSE` of this repository (checked identical) |
+| `IDEiL-Apache-2.0.txt` | IDEiL and LeAnTeX (math layout) | app and generator | `LICENSE` of this repository and of LeAnTeX at the app and generator pins |
 | `Lean-4-Apache-2.0.txt` | Lean 4 runtime and libraries | `IDEiL`, `ideil-engine` | the toolchain's `LICENSE` (Lean v4.36.0) |
-| `Lean-4-bundled-LICENSES.txt` | what the Lean toolchain bundles, among it GMP's GNU LGPL v3 | `IDEiL`, `ideil-engine` | the toolchain's `LICENSES` (Lean v4.36.0) |
+| `Lean-4-bundled-LICENSES.txt` | the full toolchain notice, including the GNU LGPL v3 for GMP | `IDEiL`, `ideil-engine` | the toolchain's `LICENSES` (Lean v4.36.0) |
 | `GNU-GPL-3.0.txt` | the GNU GPL v3, which the LGPL v3 (GMP) refers to | — | <https://www.gnu.org/licenses/gpl-3.0.txt>, 2026-11-12 |
 | `mimalloc-MIT.txt` | mimalloc (the Lean runtime's allocator) | `IDEiL`, `ideil-engine` | <https://github.com/microsoft/mimalloc> `LICENSE` (master), 2026-11-12 |
 | `libuv-MIT.txt` | libuv (the Lean runtime's event loop) | `IDEiL`, `ideil-engine` | <https://github.com/libuv/libuv> `LICENSE` (v1.x), 2026-11-12 |
@@ -35,7 +35,7 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `Source-Serif-OFL-1.1.txt` | Source Serif (Adobe; the Reference's headings): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-serif/` | that folder's `LICENSE.md` (checked identical) |
 | `Source-Code-Pro-OFL-1.1.txt` | Source Code Pro (Adobe; the Reference's code): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-code-pro/` | that folder's `LICENSE.md` (checked identical) |
 | `Noto-Sans-Mono-OFL-1.1.txt` | Noto Sans Mono (the Noto Project Authors; the Reference's code fallback): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/noto-sans-mono/` | that folder's `OFL.txt` (checked identical) |
-| `Verso-Blueprint-Apache-2.0.txt` | verso-blueprint (the blueprint site generator, `vbp`): Apache 2.0 as its source files' notice states | `Contents/Frameworks/libideil_vbp.dylib` | the notice of its source files, then SubVerso's `LICENSE` (the Apache 2.0 text) |
+| `Verso-Blueprint-Apache-2.0.txt` | verso-blueprint (the blueprint site generator, `vbp`): Apache 2.0 as its source files' notice states | `Contents/Frameworks/libideil_vbp.dylib` | summary of the notices in `src/VersoBlueprint.lean` and `src/VersoBlueprintVir.lean`, then SubVerso's `LICENSE` (the Apache 2.0 text) |
 | `SubVerso-Apache-2.0.txt` | SubVerso (in the generator) | `libideil_vbp.dylib` | the `subverso` fork's `LICENSE` at the generator's pin (`generator/lake-manifest.json`) |
 | `Verso-Slides-Apache-2.0.txt` | verso-slides (in the generator) | `libideil_vbp.dylib` | verso-slides' `LICENSE` at the generator's pin |
 | `Illuminate-Apache-2.0.txt` | Illuminate (in the generator) | `libideil_vbp.dylib` | Illuminate's `LICENSE` at the generator's pin |

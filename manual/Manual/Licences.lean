@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -17,7 +17,7 @@ htmlSplit := .never
 
 IDEiL is released under the Apache License 2.0. The app contains third-party software and data
 under their own licenses. The license texts are in the app, in
-`IDEiL.app/Contents/Resources/licenses`, and on this page, with one file for each (the same files).
+`IDEiL.app/Contents/Resources/licenses`, and on this page, with the same files in both locations.
 The About panel ({menu}[IDEiL ▸ About IDEiL]) names each component. {file}`docs/THIRD-PARTY.md` in
 the source repository of IDEiL tells where each component comes from and what IDEiL uses it for.
 
@@ -33,8 +33,11 @@ the source repository of IDEiL tells where each component comes from and what ID
   codes and the key numbers) as data.
 * [`Codicons-CC-BY-4.0.txt`](licenses/Codicons-CC-BY-4.0.txt): Codicons icon font.
 * [`Codicons-code-MIT.txt`](licenses/Codicons-code-MIT.txt): Codicons code and CSS.
-* [`KaTeX-MIT.txt`](licenses/KaTeX-MIT.txt): the code of KaTeX 0.19.1 (math in the app). The code
-  of KaTeX 0.16.22 in the manual is under the same MIT license.
+* [`IDEiL-Apache-2.0.txt`](licenses/IDEiL-Apache-2.0.txt) also contains the license of LeAnTeX.
+  This library lays out formulas in the editor and in the blueprint site generator.
+  The editor uses the KaTeX fonts. The generator uses New Computer Modern (see below).
+* [`KaTeX-MIT.txt`](licenses/KaTeX-MIT.txt) covers the parts of LeAnTeX that come from
+  KaTeX 0.19.1. KaTeX 0.16.22 in this manual has the same MIT license.
 * [`KaTeX-fonts-OFL-1.1.txt`](licenses/KaTeX-fonts-OFL-1.1.txt): the KaTeX fonts (both versions),
   under the SIL Open Font License 1.1, with the copyright notice and Reserved Font Names the fonts
   state.
@@ -79,8 +82,7 @@ the source repository of IDEiL tells where each component comes from and what ID
 * [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean. In the app, its PNG codec
   and image operations write the pictures of a scripted run. In the generator, it lays out and
   draws the dependency graph while a site is generated. PILean also supplies the figure script and
-  figure files of this manual. The app and this manual use PILean at the revision `3a9dc3c`; the
-  generator uses it at the revision `542cdfd7`.
+  figure files of this manual. Each Lake workspace specifies its revisions in `lake-manifest.json`.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.
@@ -89,7 +91,7 @@ the source repository of IDEiL tells where each component comes from and what ID
   other theme fonts of verso-slides. These are League Gothic, Lato, Montserrat, Open Sans, News
   Cycle, Quicksand and Ubuntu. Generated sites do not use them.
 
-The `LICENSES` file of the Lean toolchain covers what the Lean runtime links in. This includes
+The `LICENSES` file covers the full Lean toolchain. IDEiL includes only part of it, such as
 the GNU Multiple Precision Arithmetic Library (GMP) under the GNU Lesser General Public License
 version 3. That license refers to the GNU General Public License version 3 (the separate file
 above). The search box of the manual also has its license notices in `-verso-search/licenses.md`.
