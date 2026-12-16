@@ -147,7 +147,10 @@ the no-engine state and a reason. A foreign installation can still serve its pro
 the pinned elan directory, then a direct installation from an absolute `PATH` entry. It resolves
 links and reads a bounded header. Asking a candidate for its prefix could run a toolchain manager
 and start an installation. A launcher alone is insufficient and the search starts no program.
-This test of availability does not authenticate programs or replace the runtime and checker pins.
+The engine rechecks its cached root on use, after checking for an explicit override. An elan
+manager or hard link to its proxy cannot supply Lean or Lake. A link from the proxy directory to
+a direct installation leaves that installation usable. This test of availability does not
+authenticate programs or replace the runtime and checker pins.
 
 `Ideil.Project.route` decides which Lean serves a workspace's files, from its `lean-toolchain`
 (`Route`, `routeOf`):
@@ -184,8 +187,9 @@ dependency is missing (`serverCwd`); otherwise in `/`. Every server and Lake pro
 `LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH`, `LEAN_SRC_PATH` unset, so nothing inherited
 from IDEiL's environment points it at another toolchain. On `beam` and `plain` the server also gets
 Lake's `LEAN_PATH` and `LEAN_SRC_PATH` from one `lake env printenv`, as `lake serve` gives them to the
-server under VS Code. No program on the engine path is looked up on `PATH`. A project's toolchain
-folder is `$ELAN_HOME/toolchains/<name with / → -- and : → --->` (`toolchainDir?`), always one path
+server under VS Code. The server and Lake run by absolute path. For IDEiL's release, project
+setup and builds (including F7) use the same validated root as the engine. A different release
+uses `$ELAN_HOME/toolchains/<name with / → -- and : → --->` (`toolchainDir?`), always one path
 component (proved, below).
 
 **A project without `lean-toolchain`** takes the toolchain elan would use for its folder, as `lake build`

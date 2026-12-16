@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
-"""Terminal tests: a loose file elaborates without asking elan.
+"""Terminal tests for offline toolchain selection in a loose file and a project.
 
 A loose file is checked without asking elan: with a slow stand-in `lean` and `elan` first on PATH,
 each engine still reports within seconds. (The stand-ins sleep for a minute and ELAN_TOOLCHAIN is
@@ -17,13 +17,15 @@ repository.
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App  # noqa: E402
+from harness_py import App, BIN  # noqa: E402
 
 COLS, ROWS = 100, 24
 
@@ -136,6 +138,99 @@ class LooseOfflineTest(unittest.TestCase):
             a.wait_for(reason)
             self.assertNotIn("✓", a.text())
             a.close()
+
+    def test_project_build_toolchain(self):
+        """F7 and the worker use the validated release. Foreign builds get their own root."""
+        base = Path(self.tmp)
+        tc = Path(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"])
+        elan = base / "manager"
+        pin = elan / "toolchains" / tc.name
+        root = base / "Lean with spaces"
+        root.symlink_to(tc)
+        (elan / "bin").mkdir(parents=True)
+        (pin / "bin").mkdir(parents=True)
+        (pin / "lib/lean").mkdir(parents=True)
+        (pin / "lib/lean/Init.olean").write_bytes(b"olean\x02\x014.35.0" + bytes(80))
+        calls = base / "calls"
+        for exe in (pin / "bin/lean", pin / "bin/lake", elan / "bin/elan"):
+            exe.write_text(f'#!/bin/sh\necho "$0 $*" >> "{calls}"\nexit 17\n')
+            exe.chmod(0o755)
+        (base / "lakefile.toml").write_text('name = "Offline"\n')
+        spec = base / "lean-toolchain"
+        spec.write_text(os.environ["ELAN_TOOLCHAIN"] + "\n")
+        Path(self.path).write_text("theorem checked : True := trivial\n")
+        env = dict(ELAN_HOME=str(elan), PATH=f"{root}/bin:/usr/bin:/bin",
+                   IDEIL_TRUST=str(base / "trust"), LEAN_SYSROOT=str(root))
+        launcher = elan / "bin/lean"
+        launcher.symlink_to(tc / "bin/lean")
+        worker = Path(BIN).with_name("ideil-engine")
+        for mode in ("link", "explicit", "direct", "missing", "manager", "proxy", "lake"):
+            with self.subTest(mode=mode):
+                if calls.exists():
+                    calls.unlink()
+                if mode == "explicit":
+                    launcher.unlink()
+                if mode == "direct":
+                    env.pop("LEAN_SYSROOT")
+                if mode == "missing":
+                    env["PATH"] = "/usr/bin:/bin"
+                if mode in ("manager", "proxy"):
+                    with (tc / "lib/lean/Init.olean").open("rb") as lib:
+                        (pin / "lib/lean/Init.olean").write_bytes(lib.read(40))
+                    prog = pin / "bin/lean"
+                    prog.unlink()
+                    if mode == "manager":
+                        os.link(elan / "bin/elan", prog)
+                    else:
+                        os.link(pin / "bin/lake", launcher)
+                        prog.symlink_to(launcher)
+                if mode == "lake":
+                    (pin / "bin/lean").unlink()
+                    (pin / "bin/lean").symlink_to(tc / "bin/lean")
+                    (pin / "bin/lake").unlink()
+                    os.link(elan / "bin/elan", pin / "bin/lake")
+                child = dict(os.environ)
+                child.pop("LEAN_SYSROOT", None)
+                child.pop("ELAN_TOOLCHAIN", None)
+                child.update(env)
+                q = subprocess.run([worker, "--check", self.path], cwd=base, env=child, timeout=30,
+                                   capture_output=True, text=True)
+                self.assertFalse(calls.exists(), calls.read_text() if calls.exists() else mode)
+                good = mode in ("link", "explicit", "direct")
+                self.assertEqual(q.returncode, 0 if good else 2, q.stdout + q.stderr)
+                self.assertEqual("con-leche: accepted" in q.stdout + q.stderr, good)
+                if mode in ("explicit", "direct"):
+                    self.trusted_build(env, calls)
+        if calls.exists():
+            calls.unlink()
+        foreign = elan / "toolchains/leanprover--lean4---v4.35.0"
+        (foreign / "bin").mkdir(parents=True)
+        (foreign / "bin/lean").write_text("#!/bin/sh\nexit 1\n")
+        record = base / "build"
+        (foreign / "bin/lake").write_text(
+            '#!/bin/sh\n[ "$1" = build ] || exit 1\n'
+            f'echo "$LEAN_SYSROOT|${{LEAN-unset}}|${{LAKE-unset}}|$KEEP" > "{record}"\n')
+        for name in ("lake", "lean"):
+            (foreign / "bin" / name).chmod(0o755)
+        spec.write_text("leanprover/lean4:v4.35.0\n")
+        env.update(LEAN_SYSROOT=str(root), LEAN="other", LAKE="other", KEEP="present")
+        self.trusted_build(env, calls)
+        self.assertEqual(record.read_text().strip(), f"{foreign}|unset|unset|present")
+
+    def trusted_build(self, env, calls):
+        """Grant trust in the dialog and verify the build without touching rejected programs."""
+        trust = Path(env["IDEIL_TRUST"])
+        trust.write_text("")
+        a = self.open("off", cols=160, **env)
+        a.wait_for(r"Trust this folder\?")
+        self.assertFalse(calls.exists())
+        a.send_keys("<Left><Enter>")
+        a.wait_until(lambda x: "Trust this folder?" not in x.text() and trust.stat().st_size > 0,
+                     "granted trust", 10)
+        a.send_keys("<F7>")
+        a.wait_for("Build: exit 0 ", 30)
+        self.assertFalse(calls.exists())
+        a.close()
 
     def test_no_toolchain_says_so(self):
         """No toolchain directory and no direct installation. The lookup starts no proxy."""

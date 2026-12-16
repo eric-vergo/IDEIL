@@ -43,17 +43,10 @@ Lake itself is not linked. All that is specific to Lake goes through the `lake` 
 
 ## Toolchain
 
-The IDE is built against `leanprover/lean4:v4.36.0`. `toolchainBin` resolves the toolchain of a
-project to the toolchain directory of elan
-(`~/.elan/toolchains/<name with "/" → "--" and ":" → "---">/bin`). Thus the external engine and
-`lake` run the toolchain of the project explicitly, by full path. When that directory does not
-exist, IDEiL uses the toolchain that this process runs on (`Ideil.Rt.sysroot`) instead. The
-exception is a workspace without `lean-toolchain` whose toolchain from elan is missing or not
-named. Nothing runs there (`Workspace.toolchainProblem?`).
-
-Lake never runs on that fallback. The Lake lookups and the builds refuse a workspace with a
-toolchain problem (`Ideil.Project.lakeFor`, `Ideil.Project.Build.startWith`). The external engine
-runs its server outside the project (`Ideil.Project.createExternal`).
+A workspace on IDEiL's Lean release uses the same validated root as the engine, including
+for Lake. Other releases use their installation under elan. `Workspace.toolchainProblem?`
+refuses an unresolved or missing project toolchain. The engine can then serve the file outside
+the project, but the Lake lookups and the builds cannot use that fallback.
 
 ## References
 
@@ -235,15 +228,21 @@ partial def find? (file : System.FilePath) (toolchain : Bool := true) :
   let start ← if (← abs.isDir) then pure abs else pure (abs.parent.getD (← IO.currentDir))
   go start 64
 
-/-- `bin/` of the toolchain the workspace asks for, if its `lean-toolchain` names one
-(`toolchainDir?`) and it is installed. -/
+/-- The installed tools for the project's release. For IDEiL's release use the validated
+root of the engine, even when a different installation occupies the pinned elan directory.
+Other releases may use their own tools but never the manager as a tool. -/
 def toolchainBin? (w : Workspace) : IO (Option System.FilePath) := do
   let some t := w.toolchain? | return none
+  if t == ideilToolchain then
+    return (← Ideil.Rt.findSysroot).toOption.map (· / "bin")
   let some d := toolchainDir? t | return none
   let some home ← Ideil.Rt.elanHome? | return none
   let bin := home / "toolchains" / d / "bin"
-  if ← (bin / "lean").pathExists then return some bin
-  return none
+  let .ok lean ← (Ideil.Rt.IO.stat (bin / "lean")).toBaseIO | return none
+  if ← Ideil.Rt.isLauncher bin "lean" lean then return none
+  if let .ok lake ← (Ideil.Rt.IO.stat (bin / "lake")).toBaseIO then
+    if ← Ideil.Rt.isLauncher bin "lake" lake then return none
+  return some bin
 
 /-- Why the toolchain of the workspace cannot be used. The result is `none` when it can be used: the
 toolchain of IDEiL, or one installed under elan. The reasons are these:

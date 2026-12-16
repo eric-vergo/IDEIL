@@ -16,7 +16,7 @@ current folder or through a proxy. It is the one lookup that IDEiL uses:
 2. The installation of this exact toolchain in the toolchain folder of elan.
 3. A direct installation on an absolute entry of `PATH`.
 
-The answer is cached for the process. A failure is not cached (the next call asks again).
+The process reuses its choice while it stays valid. An explicit root always takes precedence.
 -/
 
 namespace Ideil.Rt
@@ -47,6 +47,21 @@ def sysrootMissing (why : String) : String :=
 /-- Test execute permission without launching the program. -/
 @[extern "ideil_sys_executable"] private opaque executable (path : @& String) : IO Bool
 
+/-- An elan manager or proxy has the same device and inode as the tool. Follow links to
+the manager. Check the proxy entry itself so that a link from the proxy directory to a real
+installation does not disqualify that installation. -/
+def isLauncher (bin : System.FilePath) (name : String) (program : Ideil.Rt.IO.Stat) :
+    IO Bool := do
+  let same (s : Ideil.Rt.IO.Stat) := s.dev == program.dev && s.ino == program.ino
+  if let .ok manager ← (Ideil.Rt.IO.stat (bin / "elan")).toBaseIO then
+    if same manager then return true
+  if let some home ← elanHome? then
+    if let .ok manager ← (Ideil.Rt.IO.stat (home / "bin" / "elan")).toBaseIO then
+      if same manager then return true
+    if let .ok proxy ← (Ideil.Rt.IO.lstat (home / "bin" / name)).toBaseIO then
+      if same proxy then return true
+  return false
+
 /-- The library and program must belong to an installation of this version. Check the version
 field of the serialized library before any import. The fixed header starts with five magic bytes,
 a format byte, a flag byte and the version as a string with a zero terminator. -/
@@ -57,13 +72,11 @@ private def inspectRoot (root : System.FilePath) : IO (Except String System.File
     | return .error s!"missing bin/lean in {root}"
   unless program.kind == .file && program.size > 0 && (← executable lean.toString) do
     return .error s!"bin/lean is not executable in {root}"
-  if let .ok proxy ← (Ideil.Rt.IO.stat (root / "bin" / "elan")).toBaseIO then
-    if proxy.dev == program.dev && proxy.ino == program.ino then
-      return .error "bin/lean is an elan launcher"
-  if let some home ← elanHome? then
-    if let .ok proxy ← (Ideil.Rt.IO.stat (home / "bin" / "lean")).toBaseIO then
-      if proxy.dev == program.dev && proxy.ino == program.ino then
-        return .error "bin/lean is the elan launcher"
+  if ← isLauncher (root / "bin") "lean" program then
+    return .error "bin/lean is an elan launcher"
+  if let .ok lake ← (Ideil.Rt.IO.stat (root / "bin" / "lake")).toBaseIO then
+    if ← isLauncher (root / "bin") "lake" lake then
+      return .error "bin/lake is an elan launcher"
   let .ok header _ ← Ideil.Rt.IO.readUser (root / "lib" / "lean" / "Init.olean") 40 true
     | return .error s!"missing or unreadable lib/lean/Init.olean in {root}"
   let version := Lean.versionStringCore.toUTF8
@@ -91,6 +104,8 @@ installation and a direct system installation. This lookup starts no process. -/
 def findSysroot : IO (Except String System.FilePath) := do
   if let some r ← Ideil.Rt.IO.getEnv "LEAN_SYSROOT" then
     if !r.isEmpty then return ← inspectRoot r
+  if let some r ← sysrootCache.get then
+    if let .ok root ← inspectRoot r then return .ok root
   let some h ← elanHome? | return ← askPrefix
   let d := h / "toolchains" / elanDirName ownToolchain
   match ← inspectRoot d with
@@ -102,10 +117,9 @@ def findSysroot : IO (Except String System.FilePath) := do
       return .error "elan launcher present but the pinned Lean installation is missing"
     return .error "no elan launcher or matching Lean installation"
 
-/-- The root of IDEiL's own toolchain (cached). The function throws `sysrootMissing` when there
-is none. -/
+/-- The root of IDEiL's own toolchain. Recheck a cached root before each use.
+Throw `sysrootMissing` if no usable root remains. -/
 def sysroot : IO System.FilePath := do
-  if let some r ← sysrootCache.get then return r
   match ← findSysroot with
   | .ok r =>
     sysrootCache.set (some r)

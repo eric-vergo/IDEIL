@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Rt.Permit
 import Ideil.Project.Workspace
@@ -343,8 +343,8 @@ def replayRecordEnv : IO (Array (String × Option String)) := do
   return #[(replayRecordVar, some ((file.map (·.toString)).getD ""))] ++ (← replayCheckerEnv)
 
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos byHand`, in
-a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). A blueprint build
-gets `replayRecordEnv`. -/
+a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). The environment
+selects the project toolchain. A blueprint build also gets `replayRecordEnv`. -/
 def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand : Bool := true) :
     IO Run := do
@@ -359,7 +359,8 @@ def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   let url ← IO.mkRef none
   let cancelled ← IO.mkRef false
   let startMs ← Ideil.Rt.IO.monoMs
-  let env ← if kind == .lake then pure #[] else replayRecordEnv
+  let extra ← if kind == .lake then pure #[] else replayRecordEnv
+  let env := toolchainEnvFor lake ++ extra
   let child? ← try
       some <$> permit.spawn {
         cmd := lake.toString, args := sub, cwd := some ws.root, env
@@ -567,7 +568,7 @@ editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
 partial def spawnResident {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (root lake : System.FilePath) (args : Array String) (r : Run)
     (qos : Ideil.Rt.IO.SpawnQos := buildQos false) : IO (Option ResidentSession) := do
-  let env ← replayRecordEnv
+  let env := toolchainEnvFor lake ++ (← replayRecordEnv)
   let child ← try
       some <$> permit.spawn {
         cmd := lake.toString, args, cwd := some root, env

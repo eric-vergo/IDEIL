@@ -211,7 +211,7 @@ def lakeServerEnv {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   | none => return #[]
 
 /-- The `lean` of IDEiL by full path (`Ideil.Rt.sysroot`). Throws `Ideil.Rt.sysrootMissing` when
-that toolchain is not found. Nothing is found through `PATH`. -/
+that toolchain is not found. The server runs by absolute path. -/
 def ownLean : IO System.FilePath := do
   return (← Ideil.Rt.sysroot) / "bin" / "lean"
 

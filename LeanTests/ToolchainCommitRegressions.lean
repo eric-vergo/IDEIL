@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.App
 import Ideil.UI.EngineBridge
@@ -47,6 +47,17 @@ private def toolchainTests (check : Check) : IO Unit := do
     (p.getD "none")
   check "IDEiL's own toolchain name matches the one it is built with"
     (Ideil.Rt.ownToolchain == Ideil.Project.ideilToolchain) Ideil.Rt.ownToolchain
+  let cached ← Ideil.Rt.sysrootCache.get
+  try
+    let root ← Ideil.Rt.sysroot
+    withTempDir fun stale => do
+      Ideil.Rt.sysrootCache.set (some stale)
+      let project := ws (some Ideil.Project.ideilToolchain)
+      let bin ← Ideil.Project.toolchainBin? project
+      check "an empty cached root cannot supply Lean or Lake"
+        (bin == some (root / "bin") && (← Ideil.Rt.sysroot) == root) s!"{bin}"
+  finally
+    Ideil.Rt.sysrootCache.set cached
 
 /-! ## A special tab is never written under its pseudo-name -/
 
