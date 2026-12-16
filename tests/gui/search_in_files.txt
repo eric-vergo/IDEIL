@@ -30,6 +30,8 @@ key C-S-h
 expect overlay ~ pick
 key Enter
 expect overlay ~ pick
+# b.lean was opened and closed, so the query ran a new search; a replace needs its finished result
+expect 15000 search ~ def 2 case
 type theorem_or_def
 key Enter
 expect 5000 overlay = dialog Replace in Files [Replace 2, Cancel]
@@ -46,6 +48,7 @@ key C-S-h
 expect overlay ~ pick
 key Enter
 expect overlay ~ theorem_or_def
+expect 15000 search ~ def 2 case
 key Enter
 expect 5000 overlay = dialog Replace in Files [Replace 2, Cancel]
 key Enter
