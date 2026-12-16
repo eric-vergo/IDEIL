@@ -603,8 +603,8 @@ marks and the green fills of that generator obey its own rules: one checker behi
 replay at all.
 
 When IDEiL serves a site, it reads which generator wrote it from the Project Stats page of the site.
-It reads the schema of that page, which must be exactly 9, the schema of the generator that IDEiL
-includes. A site of an earlier revision of the fork has schema 8.
+It reads the schema of that page, which must be exactly 11, the schema of the generator that IDEiL
+includes. A site of an earlier revision of the fork has an earlier schema.
 
 The page can have a different schema, or there can be no such page. Then the row above the page in
 the window of IDEiL says *This site's
@@ -774,18 +774,19 @@ and no judged theorem depends on.
 tag := "marks-informal"
 %%%
 
-Wherever informal text is next to Lean code, IDEiL shows it with its source:
+Informal text next to Lean code shows its source, unless the author of the page wrote it in the
+blueprint itself:
 
 :::table +header
 * * Label
   * Where the text comes from
-* * *Informal statement from the blueprint*
+* * no label
   * a statement written in a Verso blueprint
-* * *… from the project's TeX blueprint*
+* * *From the project's TeX blueprint*
   * the TeX of a `leanblueprint` folder
-* * *… from a blueprint attribute*
+* * *From a blueprint attribute*
   * the docstring in a `@[blueprint]` attribute
-* * *… from the docstring*
+* * *From the docstring*
   * the docstring of the declaration
 * * *Docstring in the challenge*
   * the docstring of a theorem in the Comparator challenge
@@ -793,8 +794,9 @@ Wherever informal text is next to Lean code, IDEiL shows it with its source:
   * the `informal-claims.json` of the project
 :::
 
-Next to each label is the sentence *No tool has checked that this text says the same as the Lean
-statement.* On chapter pages, the short form is *not checked against the Lean statement*.
+No tool compares the informal text with the Lean statement. The explanation of the marks on the
+Project Stats page gives this sentence: *No tool has checked that this text says the same as the
+Lean statement.*
 
 ## Saying Which Result a Declaration Is Meant to State
 %%%

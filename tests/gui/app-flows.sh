@@ -925,12 +925,12 @@ PY
         run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"
       done ;;
     sitemarks)  # whose rules a served written blueprint's marks follow, in IDEiL's slim row (WebKit): a copy of a site
-      # the fork built (its Project Stats page of the shipped generator's schema 9: no frame line), the same site
+      # the fork built (its Project Stats page of the shipped generator's schema 11: no frame line), the same site
       # with the page's schema made 8 (the earlier generator: the line, with that reason), and without the page (the
-      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-9 page.
+      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-11 page.
       pj="${APP_FLOWS_SITEMARKS_PROJECT:-/tmp/rok6}"
-      if ! grep -q 'data-bp-schema-version="9"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
-        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 9 in $pj/_out/site)"; continue; fi
+      if ! grep -q 'data-bp-schema-version="11"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
+        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 11 in $pj/_out/site)"; continue; fi
       for st in fork oldschema nostats; do
         w="$(mktemp -d /tmp/ideil-app-sitemarks.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         bash tests/gui/site-copy.sh "$pj" "$w"  # the site taken as built from its sources; $w/trust
@@ -938,8 +938,8 @@ PY
         page="$w/proj/_out/site/html-multi/Project-Stats/index.html"
         case "$st" in
           fork) why="" ;;
-          oldschema) sed -i '' 's/data-bp-schema-version="9"/data-bp-schema-version="8"/' "$page"
-            why="its Project Stats page has schema 8, not 9" ;;
+          oldschema) sed -i '' 's/data-bp-schema-version="11"/data-bp-schema-version="8"/' "$page"
+            why="its Project Stats page has schema 8, not 11" ;;
           nostats) rm -rf "$(dirname "$page")"; why="it has no Project Stats page" ;;
         esac
         # (the site's stamp touched again: the edit leaves the site newer than its inputs)

@@ -20,7 +20,7 @@ below names the code that decides it.
 
 Paths are relative to the repository root unless they start with `fork:` (the project's fork of
 verso-blueprint, the site generator, at the revision `generator/lake-manifest.json` pins,
-`5170bcf2`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
+`64883f4b`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
 the fork's changes are meant for upstream) or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors
@@ -219,9 +219,9 @@ this area have different strength:
 - **Claim.** The Lean statement is the theorem of the paper, the docstring or the blueprint's prose.
 - **Established by.** Nothing in IDEiL, the fork, Lean or `lake comparator`. A person establishes it by
   reading both.
-- **Words.** Informal text is always shown with its source ("Informal statement from the blueprint", "… from
-  the docstring", "Docstring in the challenge", "Author's claim") and the sentence "No tool has checked that
-  this text says the same as the Lean statement." (`fork:src/VersoBlueprint/Meaning.lean` `uncheckedNote`).
+- **Words.** Informal text that the page's own author did not write in the blueprint is shown with its source
+  ("From the docstring", "From the project's TeX blueprint", "Docstring in the challenge", "Author's claim"). The
+  explanation of the marks says "No tool has checked that this text says the same as the Lean statement." (`fork:src/VersoBlueprint/Meaning.lean` `uncheckedNote`).
   A person's comparison is shown as "Attested by NAME, DATE: NOTE" followed by "An attestation is a person's
   statement, not a check." (`fork:src/VersoBlueprint/ClaimView.lean`). No mark, colour or count is derived
   from informal text or from an attestation.

@@ -21,7 +21,7 @@ A node is a `previews[]` entry with `facet = "statement"` and a `kind`. It has t
   the `codeData.literateDeclarations.{definedDefs, definedTheorems}[].name`;
 * its place: `href = "<chapter>/<sub>/#<anchor>"` (the node is on that page).
 
-The readers read each field in a tolerant way (schema 9 and 10). IDEiL builds
+The readers read each field in a tolerant way (schemas 9 to 12). IDEiL builds
 from the text only the fields that these readers use (`readKeys`, `parse?`). The manifest of a
 large site holds hundreds of megabytes of rendered HTML that the readers never examine.
 -/

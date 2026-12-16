@@ -225,14 +225,15 @@ IDEiL reads this when it serves the site, from the Project Stats page of the gen
 Only exactly the schema of that generator (`twoCheckerSchema`) counts. Thus these sites are not
 known:
 
-* a site of an earlier generator: schema 8 (without the record of which sources the build
-  compiled) or schema 7 (one headline for one challenge);
+* a site of an earlier generator: schema 9 or 10 (other counts of complete nodes), schema 8
+  (without the record of which sources the build compiled) or schema 7 (one headline for one
+  challenge);
 * a site of a later generator that IDEiL did not read.
 
 IDEiL does not detect a generator that writes a false record: the record is the generator's own
 word. -/
 inductive SiteMarks where
-  /-- The Project Stats page has the schema of the generator that IDEiL supplies (9). In this
+  /-- The Project Stats page has the schema of the generator that IDEiL supplies (11). In this
   schema, these are true:
 
   * the replay record names its checkers;
@@ -253,7 +254,7 @@ namespace SiteMarks
 /-- The schema of the Project Stats page that the generator IDEiL supplies writes (the two-checker
 replay, one headline for each Comparator challenge). It is the only schema whose marks IDEiL
 knows. -/
-def twoCheckerSchema : Nat := 9
+def twoCheckerSchema : Nat := 11
 
 /-- One attribute of an HTML start tag as `startTags` reads it. It has the name in ASCII lower
 case, the value, and if the value was written in double quotes (the form of the generator). -/
