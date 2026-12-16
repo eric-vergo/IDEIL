@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -122,7 +122,8 @@ Three roles cover names that are not Lean declarations, each with its argument i
 Lake knows only the source and imports of a page. Thus the docs build keeps a stamp of what these
 roles read: the two registries, the list of tracked paths, and the C sources. When the stamp
 changes, it makes Lake elaborate the pages that use them again. A path counts as tracked after it
-is committed or staged.
+is committed or staged. The first file role in each module reads the list from Git. All file
+roles in that module use the same list. A directory must contain at least one tracked file.
 
 # The Ratchet on Plain Names
 %%%

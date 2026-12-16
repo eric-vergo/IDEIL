@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -161,10 +161,11 @@ tag := "help-menu"
   {file}`lean-toolchain` names, installed with elan. It also needs full git clones of the
   packages in {file}`lake-manifest.json`. Run `bash scripts/fetch-packages.sh` to make them
   before the check. The check needs approximately 8 GB of free disk space, which includes the
-  toolchain. The file {file}`docs/MAC-APP.md` in the source gives all the steps. The pages of
-  each group are also the same as the pages of the published chapter for the same source
-  tree. The first page differs in its first paragraph. The first page of the chapter says who
-  wrote it. In a bundle of a checkout or a test bundle, it says that the bundle is not a release.
+  toolchain. The file {file}`docs/MAC-APP.md` in the source gives all the steps. Each page has a
+  footer with the build identity. Except for this footer, the group pages match the published
+  chapter for the same source tree. The first paragraph also differs on the first page.
+  It tells you who wrote the chapter. In a bundle of a checkout or a test bundle, it says
+  that the bundle is not a release.
   A page can show a check mark in its own content. That mark is part of the page, not a statement
   of the app. The other pages of the manual are documentation, not checked claims. Another page
   can show a link with the same name that goes to a different page. Thus use this command to open

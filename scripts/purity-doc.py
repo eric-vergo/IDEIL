@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """Purity gate, documentation and ledger part (called by scripts/purity-check.sh).
 
     python3 -I scripts/purity-doc.py check [FILE...]   # header + per-function comments (default: the ledger's code files)
@@ -33,6 +33,12 @@ LEDGER = os.path.join(ROOT, "docs", "PURITY.md")
 HEADER = (
     "Released under Apache 2.0 license as described in the file LICENSE.",
     "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
+)
+# These are the same exact credits as the Lean style checker accepts (docs/STYLE.md).
+AUTHOR_LINES = (
+    HEADER[1],
+    "Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)",
+    "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)",
 )
 OLD_COPYRIGHT = "Copyright (c) 2026 Eric Vergo. All rights reserved."  # a header's copyright line
 LANG = {".c": "c", ".h": "c", ".m": "c", ".sh": "sh", ".py": "py", ".js": "js", ".mjs": "js",
@@ -102,14 +108,21 @@ def header_problems(lang, lines):
     copyright line must be absent."""
     text = leading_comment(lang, lines)
     flat = re.sub(r"\s+", " ", re.sub(r"(^|\n)\s*(\*|//|#)", " ", text))
-    missing = [c for c in HEADER if c not in flat]
-    if missing:
-        return ["no Apache header (" + "; ".join(missing) + ")"]
+    # Strip only the surrounding comment syntax. A matching prefix would accept extra names.
+    fields = [re.sub(r"\s*(?:\*/|-->)$", "", re.sub(r"^\s*(?:/\*|\*|//|<!--)?\s*", "", line))
+              for line in text.splitlines()]
+    # A block comment can hold both lines on one physical line.
+    fields = [part for field in fields for part in
+              ([HEADER[0], field[len(HEADER[0]) + 1:]] if field.startswith(HEADER[0] + " ") else [field])]
+    authors = [field for field in fields if field.startswith("Authors:")]
+    if HEADER[0] not in fields:
+        return ["no Apache header (" + HEADER[0] + ")"]
+    if (len(authors) != 1 or authors[0] not in AUTHOR_LINES
+            or fields.index(authors[0]) != fields.index(HEADER[0]) + 1):
+        return ["missing or malformed authors line (docs/STYLE.md)"]
     if OLD_COPYRIGHT in flat:
         return ["the header carries a copyright line (docs/design/gates.md)"]
-    rest = flat
-    for c in HEADER:
-        rest = rest.replace(c, " ")
+    rest = flat.replace(HEADER[0], " ").replace(authors[0], " ")
     if words(rest) < 8:
         return ["the header says nothing about the file (a purpose comment after the header lines)"]
     return []
@@ -616,10 +629,12 @@ SELFTEST = {
            "set -u\n{DOC}f() {{ echo; }}\n"),
     "py": ("t.py", "# {H}\n\"\"\"What this file is for, in a few words here.\"\"\"\n\n\n{DOC}def f():\n    return 1\n"),
     "js": ("t.mjs", "// {H}\n// What this file is for, in a few words here.\nconst x = 1;\n{DOC}export function f() {{ return 1; }}\n"),
+    "markup": ("t.html", "<!-- {H} -->\n<!-- What this file is for, in a few words here. -->\n"
+               "{DOC}<html></html>\n"),
     "swift": ("t.swift", "// {H}\n// What this file is for, in a few words here.\nimport Foundation\n"
               "{DOC}func f() -> Int {{ 1 }}\n"),
 }
-DOCS = {"c": "/* Returns its argument unchanged. */\n", "m": "/* Fires the menu item's action. */\n",
+DOCS = {"markup": "<!-- Documented example. -->\n", "c": "/* Returns its argument unchanged. */\n", "m": "/* Fires the menu item's action. */\n",
         "sh": "# Prints an empty line.\n", "py": "# Returns the number one.\n", "js": "// Returns the number one.\n",
         "swift": "// Returns the number one.\n"}
 
@@ -634,12 +649,22 @@ def selftest():
         for lang, (name, tmpl) in SELFTEST.items():
             hdr = (" ".join(HEADER) if lang in ("c", "m") else
                    "\n# ".join(HEADER) if lang in ("sh", "py") else "\n// ".join(HEADER))
+            if lang == "markup":
+                hdr = "\n".join(HEADER)
             old = (OLD_COPYRIGHT + " " if lang in ("c", "m") else
                    OLD_COPYRIGHT + ("\n# " if lang in ("sh", "py") else "\n// ")) + hdr
             cases = {"documented": (tmpl.format(H=hdr, DOC=DOCS[lang]), False),
                      "undocumented function": (tmpl.format(H=hdr, DOC=""), True),
                      "a header with a copyright line": (tmpl.format(H=old, DOC=DOCS[lang]), True),
                      "no header": (tmpl.format(H="(c) someone", DOC=DOCS[lang]), True)}
+            if lang == "markup":
+                del cases["undocumented function"]
+            for authors in AUTHOR_LINES + ("", "Authors: GPT-6.3 Astra (OpenAI)", HEADER[1] + ", Other",
+                                            AUTHOR_LINES[1].replace("6.3", "6"), AUTHOR_LINES[2] + ", Other"):
+                src = tmpl.format(H=hdr.replace(HEADER[1], authors), DOC=DOCS[lang])
+                cases["credits " + authors] = (src, authors not in AUTHOR_LINES)
+            cases["missing license"] = (tmpl.format(H=hdr.replace(HEADER[0], ""), DOC=DOCS[lang]), True)
+            cases["duplicate credits"] = (tmpl.format(H=hdr + "\n" + hdr, DOC=DOCS[lang]), True)
             for what, (src, should_fail) in cases.items():
                 open(os.path.join(d, name), "w").write(src)
                 probs = file_problems(name)

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -16,6 +16,9 @@ below, containing its text, and no other error. The `#guard`s check the pure par
 document at the end uses each element with a name that does not exist, as a rename would leave it:
 
 expect: `c/ideil_no_such_file.c` is not tracked by git
+expect: `Ideil.lean/` is not tracked by git
+expect: `c/*.c` is not tracked by git
+expect: `manual/../Ideil.lean` is not a path relative to the repository root
 expect: `IDEIL_NO_SUCH_VARIABLE` is not an environment variable of the registry
 expect: `ideil_no_such_function` is not a function of the purity ledger
 expect: Unknown constant `Ideil.Core.NoSuchDeclaration`
@@ -42,6 +45,14 @@ where
   /-- One word as a token. -/
   tok (w : String) : Highlighted :=
     .token ⟨if w.startsWith "/--" then .docComment else .unknown, w⟩
+
+-- Git separates literal paths with NUL. Only full directory components count.
+#guard Id.run do
+  let paths := trackedPaths "a b/c/λ\n*.lean\x00a b/d?\x00"
+  return paths.size == 6 && paths.contains "a b/c/" && !paths.contains "a b/d?/" &&
+    paths.contains "a b" && paths.contains "a b/c" &&
+    paths.contains "a b/c/λ\n*.lean" && paths.contains "a b/d?" &&
+    !paths.contains "a" && !paths.contains "*.lean" && !paths.contains ""
 
 -- the registries
 #guard envRegistry "## Settings and environment\n| `IDEIL_A` | env | x |\n\
@@ -97,7 +108,17 @@ def staleOnRealData : Lean.Meta.MetaM Unit := do
 
 #doc (Manual) "Broken roles" =>
 
+{file}`tests/fixtures/web-site/It's ü dir/page é.html`
+
+{file}`tests/fixtures/web-site/`
+
 {file}`c/ideil_no_such_file.c`
+
+{file}`Ideil.lean/`
+
+{file}`c/*.c`
+
+{file}`manual/../Ideil.lean`
 
 {env}`IDEIL_NO_SUCH_VARIABLE`
 

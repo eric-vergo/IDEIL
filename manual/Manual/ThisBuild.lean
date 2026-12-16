@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -26,7 +26,7 @@ always match the app, its manual and its source to each other:
   app
 * the About panel ({menu}[IDEiL ▸ About IDEiL]) and the key `IDEiLBuildIdentity` of the
   `Info.plist` of the app
-* the foot of each page of this manual
+* the foot of each page of this manual, including each page of Proved Properties
 * the first line of `Contents/Resources/src/MANIFEST`, the list of the source files that the app
   includes ({ref "own-source"}[Reading IDEiL's Own Source]).
 
@@ -40,7 +40,10 @@ The line is `<version> (commit <c>, source <s>, inputs <i>, Lean <l>, <date>)`:
 * *inputs*: the first twelve digits of the SHA-256 hash of `Contents/Resources/BUILD-INPUTS.json`.
   This file records all that went into the build other than the source. These are the product or the
   test build, the Lean toolchain and the vendored libraries. They are also the compilers, the SDK
-  and the build settings.
+  and the build settings. The `components` field tells you if the build includes the manual,
+  the books and the blueprint generator. Verify This Build compares those settings with the
+  files in the app. Input records in format `ideil-build-inputs/1` can omit this field. In that
+  case, the check still compares the files with the output record.
 * *Lean*: the Lean toolchain that the app was built with (and needs in `~/.elan`).
 * *date*: the day on which the app was assembled (UTC).
 

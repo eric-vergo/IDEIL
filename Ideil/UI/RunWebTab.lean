@@ -28,7 +28,8 @@ keeps the data, and the shell (`IdeilGui.WebSync`) tells the native side what ch
   shell moves the same view into a window, and the page state stays. Dock (`webDock`, the `Dock`
   button of the window) puts a doc back in the focused group.
 * A load that the reducer asks for (`loadWebTab`) increments `loadSeq`. `done` events keep `url` on
-  the shown page, and `title` events keep the tab name.
+  the shown page, and `title` events (`title <url>\t<title>`) keep the tab name when they name its
+  page.
 * The terminal has no web tab. There, `openWebTab` opens the browser (`Cmd.openUrl`).
 * A link to another site (`open` event: the native delegate canceled it, see
   `c/ideil_gui_webview5.m`) opens in the system browser (with `IDEIL_WEB_EXTERNAL=tab`, in the tab).
@@ -423,11 +424,16 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
   | "commit", some w =>
     if RunWebTab.refusedLoad arg w.url then
       ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[]) else (s, #[])
-  -- the title comes after a load's end; while the tab loads its own page (`loading`), a title is
-  -- that of a page it refused, which does not become the tab's
+  -- `title <url>\t<title>`: the title of the page at `url`, read after its load's end. It becomes
+  -- the tab's only for the tab's own page and not while the tab loads it (`loading`): a refused
+  -- page's title can come while the tab loads its own page again, or after that load ended
   | "title", some w =>
-    if arg.trimAscii.isEmpty || w.failed || w.loading then
-      (s, #[]) else (s.setWebTab { w with title := arg }, #[])
+    match arg.splitOn "\t" with
+    | u :: t :: rest =>
+      let t := "\t".intercalate (t :: rest)
+      if t.trimAscii.isEmpty || w.failed || w.loading || WebTab.pageOf u != WebTab.pageOf w.url then
+        (s, #[]) else (s.setWebTab { w with title := t }, #[])
+    | _ => (s, #[])
   -- back / forward history after a load; a link to another site
   | "hist", some w =>
     (s.setWebTab

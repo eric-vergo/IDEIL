@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
@@ -272,17 +272,24 @@ PY
       # root page redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into
       # the address), and which has a page that frames the chapter with misleading text. The flow bundle-proved runs
       # the same command in a bundle's own app, without IDEIL_DOCS.
-      w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
-      mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"
-      printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
-        >"$w/docs/Proved-Properties2/index.html"
-      printf "history.replaceState(null, '', '../Proved-Properties/');\n" >"$w/docs/Proved-Properties2/spoof.js"
-      printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
-        >"$w/docs/index.html"
-      printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
-        >"$w/docs/framer/index.html"
-      if /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json --origin test >/dev/null \
-          && run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
+      w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)" || { fail=1; continue; }
+      fixture_id='0.1.0 (commit 0123456789ab, source abcdef012345, inputs 111111111111, Lean 4.36.0, 2026-01-01)'
+      if ! { cp -R tests/fixtures/web-site "$w/docs" &&
+        mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer" &&
+        printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
+          >"$w/docs/Proved-Properties2/index.html" &&
+        printf "history.replaceState(null, '', '../Proved-Properties/');\n" >"$w/docs/Proved-Properties2/spoof.js" &&
+        printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
+          >"$w/docs/index.html" &&
+        printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
+          >"$w/docs/framer/index.html" &&
+        /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json \
+          --origin test --identity "$fixture_id" >/dev/null
+      }; then
+        echo "app-flows: FAIL (proved: cannot prepare the proof chapter)"
+        fail=1
+        rm -rf "$w"
+      elif run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
         first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w.run/gui.log" | head -1)"
         case "$first" in
           */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" "$w.run" ;;

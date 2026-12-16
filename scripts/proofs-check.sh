@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # The proofs gate (stage `proofs` of scripts/qa.sh, the gate's `proofs` step). It never reads this
 # checkout's build folders: the check runs in a sealed build (scripts/sealed-build.sh build), a new
 # private directory with only the tracked sources of the walked libraries as they are on disk, the
@@ -29,7 +29,7 @@
 #   bash scripts/proofs-check.sh            the gate
 #   bash scripts/proofs-check.sh --update   the sealed build, then write the four generated files
 #   bash scripts/proofs-check.sh --keep     keep the sealed directory (its path is printed)
-#   bash scripts/proofs-check.sh --render SITE   the gate, then the manual SITE's Proved Properties
+#   bash scripts/proofs-check.sh --render SITE --identity ID --tree TREE   the gate, then the manual SITE's Proved Properties
 #                                           chapter written from the verdict (scripts/proved-pages.py
 #                                           install --origin site: phase A's chapter folder removed;
 #                                           scripts/docs-publish.sh runs it on the published copy)
@@ -55,24 +55,29 @@ drop_sealed() {
 # main ARGS...: the gate's steps in order (see the header); called on the last line together with
 # `exit`, so an edit of this file while it runs changes nothing.
 main() {
-  local update=0 keep=0 a root sealroot res S digest rc f render="" next=""
+  local update=0 keep=0 a root sealroot res S digest rc f render="" next="" identity="" tree=""
   root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
   for a in "$@"; do
     if [ "$next" = render ]; then render="$a"; next=""; continue; fi
+    if [ "$next" = identity ]; then identity="$a"; next=""; continue; fi
+    if [ "$next" = tree ]; then tree="$a"; next=""; continue; fi
     case "$a" in
       --update) update=1 ;;
       --render) next=render ;;
+      --identity) next=identity ;;
+      --tree) next=tree ;;
       --keep) keep=1 ;;
       --dependency-pins)
         (cd "$root" && for f in .lake/packages/*/lakefile.lean .lake/packages/*/lakefile.toml \
             .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && /usr/bin/shasum -a 256 "$f"; done) | /usr/bin/sort -k2
         exit 0 ;;
       -h|--help) /usr/bin/sed -n '4,44p' "$0"; exit 0 ;;
-      *) echo "usage: $0 [--update] [--keep] [--render SITE] | --dependency-pins" >&2; exit 2 ;;
+      *) echo "usage: $0 [--update] [--keep] [--render SITE --identity ID --tree TREE] | --dependency-pins" >&2; exit 2 ;;
     esac
   done
-  [ "$next" = "" ] || { echo "usage: $0 [--update] [--keep] [--render SITE] | --dependency-pins" >&2; exit 2; }
+  [ "$next" = "" ] || { echo "usage: $0 [--update] [--keep] [--render SITE --identity ID --tree TREE] | --dependency-pins" >&2; exit 2; }
   if [ -n "$render" ]; then
+    [ -n "$identity" ] && [ -n "$tree" ] || { echo "proofs: --render needs --identity and --tree"; exit 2; }
     [ -f "$render/index.html" ] || { echo "proofs: FAIL (no manual at $render)"; exit 1; }
     render="$(cd "$render" && pwd -P)"
   fi
@@ -112,7 +117,10 @@ main() {
   # 2.-4. the proofs stage, shared with the release
   rl_proofs_stage "$root" "$S" "$root/scripts" || exit 1
   if [ -n "$render" ]; then
-    /usr/bin/python3 -I -S "$root/scripts/proved-pages.py" install "$render" "$S/out/proved-chapter.json" --origin site \
+    /usr/bin/python3 -I -S "$root/scripts/proved-pages.py" install "$render" "$S/out/proved-chapter.json" \
+      --origin site --tree "$tree" --identity "$identity" \
+      && /usr/bin/python3 -I -S "$root/scripts/proved-pages.py" same "$render" "$S/out/proved-chapter.json" \
+      --origin site --tree "$tree" --identity "$identity" \
       || { echo "proofs: FAIL (the chapter of $render)"; exit 1; }
   fi
   [ "$keep" = 1 ] && echo "proofs: kept the sealed directory $S (seal $digest)"

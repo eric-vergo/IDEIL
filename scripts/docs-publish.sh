@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build the IDEiL manual on this machine and publish it to the `gh-pages` branch, which GitHub Pages
 # serves at https://eric-vergo.github.io/IDEIL/. There is no CI: this script is the only way the site
 # is updated.
@@ -29,8 +29,8 @@
 #    Properties chapter by the pages written from the verdict of a sealed proofs run of the commit
 #    (scripts/proofs-check.sh --render; the published site carries no claim of a release), and stamps the copy with
 #    the build identity (scripts/identity.sh: `source` computes it, with the commit's date as
-#    SOURCE_DATE_EPOCH, so the same commit gives the same pages; `html` writes it into the footer
-#    of every page and the "This Build" page; `srclinks` points the Source links at the commit).
+#    SOURCE_DATE_EPOCH, so the same commit gives the same pages. The proof renderer writes its
+#    own footer. `html` stamps the other footers and the "This Build" page; `srclinks` points the Source links at the commit).
 #    It refuses a page that is still unstamped, then commits "Manual built from <short sha>".
 #    manual/_out stays unstamped, so the build's fingerprint check is not changed. An unchanged
 #    site commits nothing and removes the worktree.
@@ -122,16 +122,17 @@ find "$wt" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -R "$site"/. "$wt"/
 touch "$wt/.nojekyll"
 
-# The Proved Properties chapter, written from the verdict of a sealed proofs run of this commit
-# (scripts/proofs-check.sh --render: the proofs gate, then scripts/proved-pages.py, which removes the
-# chapter the manual's build made and writes every page from the verdict). The published chapter
-# holds nothing of the manual's build; the published site carries no claim of a release.
-bash scripts/proofs-check.sh --render "$wt"
-
 # Stamp the copy: the footer of every page names the commit that the site was built from.
 srcdir="$(mktemp -d "${TMPDIR:-/tmp}/ideil-publish-src.XXXXXX")"
 ident="$(SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)" bash scripts/identity.sh source "$srcdir/src")"
 chmod -R u+w "$srcdir"; rm -rf "$srcdir"
+
+# The Proved Properties chapter, written from the verdict of a sealed proofs run of this commit
+# (scripts/proofs-check.sh --render: the proofs gate, then scripts/proved-pages.py, which removes the
+# chapter the manual's build made and writes every page from the verdict). The published chapter
+# holds nothing of the manual's build; the published site carries no claim of a release.
+bash scripts/proofs-check.sh --render "$wt" --identity "$ident" --tree "$(git rev-parse 'HEAD^{tree}')"
+
 bash scripts/identity.sh html "$wt" "$ident"
 links="$(bash scripts/identity.sh srclinks "$wt")"
 left="$( { grep -rlF --include='*.html' -- '<!--ideil-identity-->development build, not stamped' "$wt" \

@@ -1049,11 +1049,13 @@ goes ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`, {name Ideil.UI.WebTab.loading}
   reports it as `nav`. For an address that `navOk` refuses, Lean loads the page of the tab again.
   Thus the refused page can load and run until the next frame of Lean. If the event queue already
   holds 48 events, the queue drops the report. The delegate also reports when the first content of
-  each load arrives (`commit`) and when the load ends (`done`). The queue keeps room for these
-  reports. Lean applies the same rule to each ({name}`Ideil.UI.RunWebTab.refusedLoad`), and loads
-  the page of the tab again at the first of them. The refused address never becomes the address of
-  the tab. The title of the refused page comes after its load ends, while the tab loads its own
-  page again. Lean ignores a title while the tab loads. The delegate reports a load that fails
+  each load arrives (`commit`) and when the load ends (`done`). The queue drops these reports only
+  when all 64 places are in use. Lean applies the same rule to each report that it gets
+  ({name}`Ideil.UI.RunWebTab.refusedLoad`). It loads the page of the tab again at the first report.
+  If no report arrives, the refused page can stay in view. The tab keeps its own address.
+  The title of the refused page comes after its load ends, while the tab loads its own page
+  again, or later. Each title names the page that it comes from. Lean takes a title only for
+  the page of the tab, and not while the tab loads. The delegate reports a load that fails
   after its first content as it reports a load that fails before it.
 * `verdict`.
 

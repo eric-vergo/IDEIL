@@ -137,8 +137,9 @@ def termKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
     | .paste text =>
       match PasteWarning.decide s.pasteWarning t.vt.modes.bracketedPaste text with
       | .send text => some (s.termSend (.paste text) m)
-      | .ask ls =>
-        some ((s.setTerm { t with pastePending? := some text }).openDialog (PasteWarning.dialog ls),
+      | .ask ls ctl =>
+        some ((s.setTerm { t with pastePending? := some text }).openDialog
+            (PasteWarning.dialog ls ctl),
           #[])
     | _ => some (s.termSend k m)
   else if k == .enter then some s.spawnTerminal

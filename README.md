@@ -204,12 +204,13 @@ issue for it.
 ## Related repositories
 
 - [LeAnTeX](https://github.com/eric-vergo/LeAnTeX): TeX math layout in Lean, ported from KaTeX.
-  IDEiL draws formulas with it (in the KaTeX fonts, `vendor/katex`).
+  IDEiL uses it for formulas in the editor (KaTeX fonts) and in generated blueprint sites
+  (New Computer Modern).
 - [PILean](https://github.com/eric-vergo/PILean): an image library in Lean. `ideil-art` draws
   IDEiL's icon and pictures with it, and the manual its figures.
-- Forks of [Verso](https://github.com/leanprover/verso),
-  [SubVerso](https://github.com/leanprover/subverso) and
-  [verso-blueprint](https://github.com/leanprover/verso-blueprint), under
+- Forks of [Verso](https://github.com/eric-vergo/verso),
+  [SubVerso](https://github.com/eric-vergo/subverso) and
+  [verso-blueprint](https://github.com/eric-vergo/verso-blueprint), under
   `github.com/eric-vergo`: the manual and the bundled site generator are built against them, on
   the branches `release/v4.36.0` (verso), `release/verso-v4.36.0` (subverso) and `v4.36.0`
   (verso-blueprint). The forks carry changes meant to be offered upstream; IDEiL does not depend on
@@ -243,4 +244,4 @@ IDEiL is released under the Apache License 2.0 ([`LICENSE`](LICENSE)). Third-par
 data, with their licences and where each is used, are listed in
 [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md); the licence texts are in `vendor/licenses/`.
 
-Authors: Eric Vergo (Two-Circle Solutions) and Claude (Anthropic).
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic) and GPT-6.3 Astra (OpenAI).

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """Style gate for IDEiL's Lean files: the text rules of docs/STYLE.md (called by style-check.sh).
 
     bash scripts/style-check.sh                       report: counts per rule and group; fails
@@ -45,6 +45,13 @@ HEADER = [
     "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
     "-/",
 ]
+# Exact author lines keep the license and block delimiters fixed for each contributor combination.
+AUTHOR_LINES = (
+    HEADER[2],
+    "Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)",
+    "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)",
+)
+HEADERS = [HEADER[:2] + [authors, HEADER[3]] for authors in AUTHOR_LINES]
 # A header with a copyright line; --fix-safe rewrites it.
 OLD_HEADERS = [[
     "/-",
@@ -81,14 +88,16 @@ REMOVAL = re.compile(r"(?<![\w'])(?:removeDirAll(?:IfExists)?|IO\.FS\.withTempDi
 RM_SPAWN = re.compile(r"(?<![\w'])cmd\s*:=\s*\"(?:/bin/)?rm\"[^\n]*\"-[a-zA-Z]*[rR]")
 # A shell `rm` with a recursive flag, and its operands (up to the end of the command).
 SHELL_RM = re.compile(r"(?:^|[\s;&|(`{])(?:/bin/)?rm\s+((?:-[a-zA-Z]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+[^;&|)`#\n]*)")
-# A print to the standard output or error (`IO.println`, `IO.eprintln`, `IO.print`, `IO.eprint`, a
-# handle's `putStr` / `putStrLn`).
-RAW_PRINT = re.compile(r"(?<![\w'])(?:IO\.e?println|IO\.e?print|\.putStrLn|\.putStr)(?![\w'!?])")
-# The engine program, whose lines go to the user's terminal: a print there goes through
-# `Screen.safeLines` (`printSafe`, `eprintSafe`), except the NDJSON of `--export`, which goes through
-# `jsonEscapeHigh` (JSON escapes for every control). A line that names either is allowed.
+# Lean identifier characters include symbols from the letter-like and mathematical alphabets.
+IDENT_CHAR = re.compile(r"[\w'!?₀-ₜᵢ-ᵪ\u1f00-\u1ffe\u2100-\u214f\U0001d49c-\U0001d59f]")
+# Count open namespaces and handle methods too. Require the entire printed argument to be a
+# direct call on one name, as in the two wrappers and the NDJSON export in EngineMain.
 RAW_PRINT_FILES = {"EngineMain.lean"}
-RAW_PRINT_OK = re.compile(r"Screen\.safeLines|jsonEscapeHigh")
+RAW_PRINT = re.compile(rf"(?<!{IDENT_CHAR.pattern})(?:IO\.)?(?:e?print(?:ln)?|putStr(?:Ln)?|write)"
+                       rf"(?!{IDENT_CHAR.pattern})")
+RAW_PRINT_OK = re.compile(r"(?:IO\.)?e?print(?:ln)?\s*\(\s*"
+                          r"(?:(?:Ideil\.Term\.)?Screen\.safeLines|jsonEscapeHigh)"
+                          rf"\s+{IDENT_CHAR.pattern}+\s*\)\s*(?:--.*)?$")
 # The files that may still call the toolchain's recursive removal, each with why.
 REMOVAL_ALLOWED = {
     "proofs/ProofsCheck.lean": "the proofs check imports only Lean's own modules (proofs/lakefile.lean), "
@@ -134,12 +143,16 @@ RULES = [
 ALWAYS = {"removal", "raw-print"}
 
 EXPLAIN = {
-    "header": """header: the file starts with exactly these four lines (docs/STYLE.md "File header"):
+    "header": """header: the file starts with this four-line block (docs/STYLE.md "File header"):
   /-
   Released under Apache 2.0 license as described in the file LICENSE.
   Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
   -/
-followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
+The authors line may also be exactly one of:
+  Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)
+  Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
+Keep existing credits. Check the authors after --fix-safe inserts a missing header.
+The block is followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
 and the module docstring when there are no imports. Generated files (AbbrevTable, ThemeVsCode,
 Codicon, CaseFold, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
 There is no copyright line. --fix-safe inserts the block when the file has none, and rewrites a
@@ -197,11 +210,18 @@ of the line before: `theorem foo : p := by`). Not by --fix-safe.""",
     "raw-print": """raw-print: in the engine program (`EngineMain.lean`), whose lines go to the user's
 terminal, nothing is printed to the standard output or error but through `printSafe` or
 `eprintSafe`, which pass the text through `Screen.safeLines` (docs/SECURITY.md S-10, S-14): a
-name in a goal, a message or a path can hold an escape sequence. A line that names
-`Screen.safeLines` (the two helpers) or `jsonEscapeHigh` (the NDJSON of `--export`, every control
-of its strings a JSON escape) is allowed.
+name in a goal, a message or a path can hold an escape sequence. A print is `println`, `eprintln`,
+`print` or `eprint` (with `IO.` or bare, as after `open IO`) or a handle's `putStr`, `putStrLn`
+or `write`. Use a direct call such as `IO.println (Ideil.Term.Screen.safeLines s)` in the two
+helpers or `IO.print (jsonEscapeHigh nd)` for the NDJSON export. The rule requires one name as
+the helper argument and the closing parenthesis at the end of the line before any line comment.
+This is a text check. It cannot check which definition a name denotes.
   before: IO.println s!"{name}: {msg}"
   after:  printSafe s!"{name}: {msg}"
+Not found by this rule: a print through a function of another module (the engine program's own
+lines are checked, not what it calls), a print under another name (a local alias of `println`,
+a stream kept in a variable and written by a helper), a child process that writes to the
+inherited terminal, and a print that a macro or `#eval` makes.
 """,
     "doc": """doc: every public declaration has a docstring (docs/STYLE.md "Docstrings"). Checked by
 `lake exe ideil-doc-check` on the built environment, not by this script; `--doc` merges its rows.
@@ -252,7 +272,6 @@ EXPLAIN["all"] = "\n\n".join(EXPLAIN[k] for k in EXPLAIN)
 
 # Character classes of the scanner.
 CODE, STRING, COMMENT, DOC, MODDOC, PROSE = range(6)
-IDENT_CHAR = re.compile(r"[\w'!?₀-ₜᵢ-ᵪ]")
 CHAR_LIT = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'")
 RAW_START = re.compile(r"r(#*)\"")
 CODE_STOP = re.compile(r"--|/-|\"|'|r#*\"|[{}]")
@@ -387,7 +406,7 @@ def header_attempt(lines):
 
 def check_header(path, lines):
     """The header rule; returns (violations, index of the first line after the header)."""
-    if lines[:4] == HEADER:
+    if lines[:4] in HEADERS:
         return [], 4
     if lines[:5] in OLD_HEADERS:
         return [Violation(path, 1, 1, "header", "a header with a copyright line (it must "
@@ -482,9 +501,9 @@ def check_text(path, text):
                     out.append(Violation(path, ln + 1, m.start() + 1, "removal",
                                          "a recursive removal outside IDEiL's runtime: use "
                                          "`Ideil.Rt.IO.removeAll`, which follows no link", False))
-        if path in RAW_PRINT_FILES and not RAW_PRINT_OK.search(body):
+        if path in RAW_PRINT_FILES:
             for m in RAW_PRINT.finditer(body):
-                if cls[off + m.start()] == CODE:
+                if cls[off + m.start()] == CODE and not RAW_PRINT_OK.match(body, m.start()):
                     out.append(Violation(path, ln + 1, m.start() + 1, "raw-print",
                                          "a print in the engine program: use `printSafe` or "
                                          "`eprintSafe` (`Screen.safeLines`)", False))
@@ -603,7 +622,7 @@ def fix_safe(text):
     lines = new.split("\n")
     if lines[:5] in OLD_HEADERS:
         new = "\n".join(HEADER + lines[5:])
-    elif lines[:4] != HEADER and not header_attempt(lines):
+    elif lines[:4] not in HEADERS and not header_attempt(lines):
         first = next((l for l in lines if l.strip()), "")
         sep = [] if HEADER_LINE.match(first) else [""]
         while lines and lines[0] == "" and len(lines) > 1:
@@ -1026,6 +1045,16 @@ def selftest():
 
     got = check_text("Clean.lean", CLEAN)
     expect(not got, "clean fixture: " + "; ".join(map(str, got)))
+    for authors in AUTHOR_LINES:
+        fixture = CLEAN.replace(HEADER[2], authors)
+        expect(not check_text("Authors.lean", fixture), f"refused {authors}")
+        expect(fix_safe(fixture) == fixture, f"--fix-safe changed {authors}")
+    for authors in ("", "Authors: GPT-6.3 Astra (OpenAI)", AUTHOR_LINES[1] + ", Claude (Anthropic)",
+                    HEADER[2] + ", Other", AUTHOR_LINES[1].replace("6.3", "6"),
+                    AUTHOR_LINES[2] + ", GPT-6.3 Astra (OpenAI)"):
+        fixture = CLEAN.replace(HEADER[2], authors)
+        expect("header" in {v.rule for v in check_text("Authors.lean", fixture)}, f"accepted {authors}")
+        expect(fix_safe(fixture) == fixture, f"--fix-safe rewrote disputed credits: {authors}")
     got = check_text("manual/Page.lean", VERSO)
     expect(not got, "Verso fixture: " + "; ".join(map(str, got)))
     for name, (text, rules) in DIRTY.items():
@@ -1043,6 +1072,30 @@ def selftest():
         "def q := \"IO.println\"\n"
     got = {v.rule for v in check_text("EngineMain.lean", helpers)}
     expect(not got, f"raw-print on the helpers, the export, a docstring or a string: rules {sorted(got)}")
+    gaps = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n" \
+        "def a (s : String) : IO Unit := IO.println s  -- printed as jsonEscapeHigh would\n" \
+        "open IO in\ndef b (s : String) : IO Unit := println s\n" \
+        "def c (s : String) : IO Unit := do\n  (← IO.getStdout).write s.toUTF8\n" \
+        "def d (s : String) : IO Unit := do\n  let h ← IO.getStdout\n  h.write s.toUTF8\n" \
+        "def e (s : String) : IO Unit := do\n  let h ← IO.getStderr\n  h.putStrLn s\n"
+    got = len([v for v in check_text("EngineMain.lean", gaps) if v.rule == "raw-print"])
+    expect(got == 5, f"raw-print: {got} of a comment naming the escape, a bare println after "
+                     f"`open IO` and three handle calls caught, expected 5")
+    # A nearby helper name or a different print's safe argument cannot bless raw text.
+    for expr in ("IO.println jsonEscapeHighScore", "IO.println jsonEscapeHigh",
+                 "IO.print (jsonEscapeHigh' s)", "IO.print (jsonEscapeHighα s)",
+                 "IO.print (jsonEscapeHigh℀ s)", "IO.print (αjsonEscapeHigh s)",
+                 "IO.println (MyScreen.safeLines s)", "IO.eprintln (Screen.safeLines₁ s)",
+                 "IO.println (s ++ jsonEscapeHigh s)", "IO.print (jsonEscapeHigh s ++ s)",
+                 "IO.print (jsonEscapeHigh s) *> IO.println s",
+                 "IO.println s *> IO.print (jsonEscapeHigh s)", "IO.«println» s",
+                 "IO.println s /- Screen.safeLines s -/", "putStrLn h s"):
+        got = [v for v in check_text("EngineMain.lean", expr) if v.rule == "raw-print"]
+        expect(bool(got), f"raw-print missed {expr}")
+    for expr in ("IO.println (Screen.safeLines α')", "IO.print (jsonEscapeHigh x₁)",
+                 "IO.println℀ s", "println' s", "h.write? s", "αprintln s"):
+        got = [v for v in check_text("EngineMain.lean", expr) if v.rule == "raw-print"]
+        expect(not got, f"raw-print on {expr}")
     named = "\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- Not `IO.FS.removeDirAll`. -/\ndef x := 1\n"
     got = {v.rule for v in check_text("Named.lean", named)}
     expect(not got, f"removal named in a docstring: rules {sorted(got)}")

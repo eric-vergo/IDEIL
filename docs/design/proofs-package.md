@@ -926,8 +926,10 @@ the verdict of its own sealed build; no byte of phase A is in it.
 - **How the bundle gets them.** Phase C removes from the bundle's copy of the manual every top-level
   entry named `Proved-Properties` in any ASCII letter case (whatever phase A put there: a folder with
   any files, a file, a read-only folder), through folder descriptors without following a link, and
-  writes the pages into a new folder (`proved-pages.py install`). The identity and the Source links
-  are never put into a page of the chapter. The final verification re-renders the pages and compares
+  writes the pages into a new folder (`proved-pages.py install`). The renderer adds a footer after the
+  chapter content with the build identity, origin and, for releases and the published site, source
+  tree. The app's Info.plist supplies the expected identity for the reader's comparison. The
+  ordinary identity and Source link rewrites skip this folder. The final verification re-renders the pages and compares
   every file of the chapter with them, in the bundle and inside the disk image (`proved-pages.py
   same`), and prints the result. The test bundle writes the pages from the committed
   `manual/proved-chapter.json` (no sealed build; the first page says that a test bundle is not a
@@ -961,11 +963,11 @@ the verdict of its own sealed build; no byte of phase A is in it.
   runs `release-build.sh --trusted-digest <commit>` and compares it with that digest, then checks
   the pages with `proved-pages.py same <app's html-multi> manual/proved-chapter.json --origin release --tree
   <tree>` in a checkout of that commit, and checks that file with `proofs-check.sh` against a new
-  sealed build; and the group pages are byte for byte the published chapter's for the same source
+  sealed build; and, except for the build footer, the group pages are byte for byte the published chapter's for the same source
   tree, while the first page differs in its first paragraph. The release's final verification runs
   that reader's command itself, from the release checkout, on the bundle and on the image, and the
   self-test of `proved-pages.py` runs it on a fixture and compares the release's and the site's
-  pages. The page names the tree, not a commit of the public repository: the release commit is made
+  pages. The footer identifies the build commit. The tree identifies the published source because the release commit is made
   by the release and pushed by hand afterwards, so no page written during the build can know where
   it will be published; the tree id is fixed by the exported files alone. Rejected: a mark drawn by the app on the release's chapter pages, at an origin of the
   chapter's own, from pages whose digest the release stamped into the GUI program (the code that

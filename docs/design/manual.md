@@ -72,7 +72,8 @@ instead (`manual/Manual/Api/Program/`: the usage text, the module docstring and 
 - three levels of pages (`htmlDepth := 3`): the API reference's module pages sit below its layer pages,
   while the User Guide's and the Architecture's chapters keep their sections on one page
   (`htmlSplit := .never`);
-- **the build footer** on every page: `IDEiL` and the build identity between two HTML comment markers,
+- **the build footer** on every page. The Proved Properties renderer writes its own footer
+  from the same identity (`scripts/proved-pages.py`). Verso pages use `IDEiL` and the build identity between two HTML comment markers,
   which read "development build" in the source tree and which `scripts/bundle-app.sh` fills in with the
   bundle's identity (`scripts/identity.sh html`), with a link to the "This Build" page;
 - **source links**: `IDEIL_MANUAL_SOURCE_URL` is the address of the source in a repository browser. The
@@ -110,6 +111,12 @@ quoting pages again whenever a JSON changed, since Lake tracks a page's source a
 its elements read. A page that quotes a module with no JSON yet fails, leaving the module's name for the docs
 build, which builds it and the manual once more. The same stamp-and-retouch rule covers what `{file}`, `{env}`
 and `{cfun}` read (the registries, the list of tracked paths, the C sources).
+
+**File roles share a module snapshot.** The first file role reads `git ls-files -z`. NUL separators
+preserve spaces, tabs and newlines in file names. A hash set holds each name and its parent directories
+for literal lookups. A nonpersistent Lean environment extension keeps the set local to the module.
+This also works when the editor elaborates a single page. No generated list needs to survive a build
+or be kept in sync with Git. A Git failure stops the check.
 
 **The ratchet** (`scripts/docs-ratchet.py`) counts the plain backtick spans of the hand-written pages that
 could have been a checked form, and fails when a chapter listed in `manual/ratchet.tsv` has more of a kind

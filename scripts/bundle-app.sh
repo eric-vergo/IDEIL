@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build dist/IDEiL.app (macOS, Apple Silicon): the editor's window as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
@@ -184,6 +184,18 @@ Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
 KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
+  # Compare with the installed toolchain even on a build without a manual. A common stale
+  # notice in vendor, the bundle and the site would pass the copy checks above.
+  cmp -s vendor/licenses/Lean-4-Apache-2.0.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSE" \
+    || echo "Lean-4-Apache-2.0.txt differs from the pinned toolchain's LICENSE"
+  cmp -s vendor/licenses/Lean-4-bundled-LICENSES.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSES" \
+    || echo "Lean-4-bundled-LICENSES.txt differs from the pinned toolchain's LICENSES"
+  if [ "$2" = 1 ]; then
+    python3 -I scripts/notice-check.py manual "$r/docs/html-multi/Licences/index.html" 2>&1 \
+      || echo "could not confirm the manual's LeAnTeX credit"
+  fi
+  python3 -I scripts/notice-check.py credits "$r/Credits.html" 2>&1 \
+    || echo "could not confirm the LeAnTeX credit in Credits.html"
   for n in "Lean 4" mimalloc libuv GMP GLFW PILean Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
@@ -235,7 +247,7 @@ provenance_check() {
     b="$(awk '{ print $2 }' "$out/.sealed" 2>/dev/null)/src"
     [ -d "$b/.lake/build/bin" ] || { echo "   provenance: FAIL (the sealed build this product bundle came from is gone: $b)"; return 1; }
   fi
-  python3 -I scripts/build-manifest.py check "$app" --extra "ideil=$out/ideil" \
+  python3 -I scripts/build-manifest.py check "$app" --current --extra "ideil=$out/ideil" \
     --same "Contents/MacOS/IDEiL=$b/.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=$b/.lake/build/bin/ideil-engine" \
     --same "Contents/MacOS/ideil-engine-rt=$b/.lake/build/bin/ideil-engine-rt" \
     --same "Contents/Frameworks/libideil_engine.dylib=$b/.lake/build/lib/libideil_engine.dylib" \
@@ -283,6 +295,7 @@ generator_problems() {
     || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
   for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
       Illuminate-Apache-2.0.txt=illuminate/LICENSE MD4Lean-MIT.txt=MD4Lean/LICENSE md4c-MIT.txt=MD4Lean/md4c/LICENSE.md \
+      IDEiL-Apache-2.0.txt=leantex/LICENSE KaTeX-MIT.txt=leantex/LICENSE-KaTeX \
       PILean-Apache-2.0.txt=pilean/LICENSE \
       reveal.js-MIT.txt=verso-slides/vendor/reveal.js/LICENSE highlight.js-BSD-3-Clause.txt=verso-slides/vendor/highlight.js/LICENSE \
       Source-Sans-Pro-OFL-1.1.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE \

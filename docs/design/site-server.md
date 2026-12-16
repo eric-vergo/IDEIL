@@ -178,7 +178,7 @@ use a store that keeps nothing (`docs/SECURITY.md` S-15).
 on one queue (`c/ideil_gui_webq.c`): a `lean:` or `ideil:` navigation is cancelled and pushed as
 `jump` when the web view reports it as a link activation marked user-initiated, else as `blocked`
 (an unknown answer counts as "not the user's"); a main-frame navigation or a new window to another
-http(s) origin is cancelled and pushed as `open`; other main-frame navigations as `nav`; then `done`,
+http(s) origin is cancelled and pushed as `open`; other main-frame navigations as `nav`; then `commit`, `done`,
 `hist`, `title`, `focus`, `fail`, `closed`, `dock`, `key`. Lean decides every one.
 
 **The press record** (`Ideil.UI.WebGate`). The page's host view reports every left press that lands
@@ -197,8 +197,8 @@ in a short time; the last one was ignored". Jumps have no limit beyond one per p
 of the project, and a user clicking several links in a row is normal.
 
 **The queue.** The queue holds 64 lines; `nav`, `open` and `blocked` (what a page can cause in bulk)
-take at most 48 of them, so `done`, `hist`, `title`, `focus`, `jump`, `fail`, `closed`, `dock` and
-`key` always have room. Lean drains the queue every frame.
+are dropped when 48 lines wait. The other events, including `commit`, `done` and `title`, can use
+the last 16 places. At 64 lines the queue drops any new event. Lean drains it every frame.
 
 **The location shown** (`WebLocation.shown`). A tab opened on one of IDEiL's sites remembers that
 site's base, token included (`WebTab.site`); the served blueprint's current base counts too. A page
@@ -264,9 +264,12 @@ page asks for (`WebScheme`):
   and its end (`done`), which have the queue's last 16 places with the other events Lean needs, and
   Lean holds each to the same rule (`RunWebTab.refusedLoad`), so the tab shows its page again at
   the first of them it reads, and the refused address never becomes the tab's. Only a navigation
-  whose report, commit and load's end all find the queue full stays. The refused page's title comes
-  after its load's end, when the tab already loads its own page again: a title while the tab loads
-  is not taken (`WebTab.loading`). A load that fails after its commit goes to the same error page
+  whose report, commit and load's end all find the queue full stays, and so does one whose report
+  and commit the full queue dropped while its load never ends (a page that keeps loading), until
+  it ends or the tab loads another page. The refused page's title comes after its load's end, when
+  the tab already loads its own page again, or even after that load ended: a `title` names the
+  page it was read from (`title <url>\t<t>`), and it is taken only for the tab's own page and not
+  while the tab loads (`WebTab.loading`). A load that fails after its commit goes to the same error page
   as one that fails before it. The terminal editor's viewer window (`ideil-gui --viewer`) has the
   same delegate and applies the same rule to its events (`RunWebTab.viewerStep`). Weighed and not
   taken: a delegate that cancels such a navigation itself, with the scheme

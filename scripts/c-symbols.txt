@@ -2013,7 +2013,9 @@ ideil_gui_webview5.o	D	__OBJC_LABEL_PROTOCOL_$_WKUIDelegate
 ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_NSObject
 ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_WKNavigationDelegate
 ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_WKUIDelegate
-ideil_gui_webview5.o	D	___block_descriptor_40_e20_v24?08"NSError"16l
+ideil_gui_webview5.o	D	___block_descriptor_48_e8_32s_e20_v24?08"NSError"16l
+ideil_gui_webview5.o	D	___copy_helper_block_e8_32s
+ideil_gui_webview5.o	D	___destroy_helper_block_e8_32s
 ideil_gui_webview5.o	D	_ideil_webview_delegate
 ideil_gui_webview5.o	D	_ideil_webview_set_home
 ideil_gui_webview5.o	E	IDEIL_WEB_TRACE
