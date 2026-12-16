@@ -73,8 +73,11 @@ the source repository of IDEiL tells where each component comes from and what ID
   [`Illuminate-Apache-2.0.txt`](licenses/Illuminate-Apache-2.0.txt): SubVerso, verso-slides and
   Illuminate, in the generator.
 * [`New-Computer-Modern-License.txt`](licenses/New-Computer-Modern-License.txt): New Computer
-  Modern 8.1.1 by Antonis Tsolomitis: the five font files the blueprint site generator typesets
-  formulas with, unmodified (GUST Font License).
+  Modern 8.1.1 by Antonis Tsolomitis, unmodified (GUST Font License): the five font files that the
+  blueprint site generator typesets formulas with, and the 15 font files that PILean's library in
+  the generator sets the text of figures with.
+* [`GUST-FONT-LICENSE.txt`](licenses/GUST-FONT-LICENSE.txt): the GUST Font License, the license of
+  these fonts.
 * [`LPPL-1.3c.txt`](licenses/LPPL-1.3c.txt): the LaTeX Project Public License 1.3c. The GUST Font
   License is this license, with a request to rename modified fonts.
 * [`MD4Lean-MIT.txt`](licenses/MD4Lean-MIT.txt), [`md4c-MIT.txt`](licenses/md4c-MIT.txt): MD4Lean
@@ -82,7 +85,7 @@ the source repository of IDEiL tells where each component comes from and what ID
 * [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean. In the app, its PNG codec
   and image operations write the pictures of a scripted run. In the generator, it lays out and
   draws the dependency graph while a site is generated. PILean also supplies the figure script and
-  figure files of this manual. Each Lake workspace specifies its revisions in `lake-manifest.json`.
+  figure files of this manual. Each Lake workspace specifies its revisions in its manifest.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.

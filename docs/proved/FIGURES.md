@@ -1,7 +1,7 @@
 # What a PILean figure's theorem does and does not establish
 
 PILean is a Lean image library (Apache-2.0); `lake-manifest.json` names its repository and pins it at
-`3a9dc3c`, the revision `lakefile.lean` requires and `manual/lakefile.lean`
+`85e1f0d`, the revision `lakefile.lean` requires and `manual/lakefile.lean`
 uses for the manual's Verso adapter. Every picture is the value of a Lean declaration; some carry a theorem.
 IDEiL meets these pictures in three places:
 
@@ -14,21 +14,22 @@ IDEiL meets these pictures in three places:
   records: first "Recorded in the file; not checked by IDEiL.", then PILean's lead "Claimed by the build:" and
   PILean's words, "Linked theorem, an unconditional equation of the figure: "T"", "Partial statement about the
   figure, linked by the author: "T"", "Theorem under hypotheses, linked by the author: "T"", "Theorem linked by
-  the author, not checked under the present rules: "T"" or an illustration, then the libraries the author chose
+  the author, unchecked under the present rules: "T"", "Linked theorem with floating parts: an unconditional
+  equation of the figure, and the renderer places some parts in floating point: "T"" or an illustration, then the libraries the author chose
   to trust. Every text that comes from the file (the declaration, the file, the theorems, the libraries) is a
   quoted field in printable ASCII, in the form of PILean's `Untrusted.quoted`, so no text of a file reads as
   words of IDEiL; the words that say where the standing comes from are in front of the first such field and
   are never cut, and a pane too small for them shows "Unchecked claim in the file" and no other word of the
-  standing. A record of an older format (`pilean-record-2`, or none) never reads as linked: its `linked`,
-  `conditional` and `proved` read as the "not checked under the present rules" label, as PILean's own readers
+  standing. A record of an older format (`pilean-record-5`, `pilean-record-2`, or none) never reads as linked: its `linked`,
+  `conditional`, `proved` and `partial` read as the "unchecked under the present rules" label, as PILean's own readers
   take them (`readStanding`). A record that is malformed, names an unknown format or an unknown standing, or
   whose declaration, theorems or libraries do not have the shape of a Lean name (of a library as PILean
   writes one) gives no record and so no label. That is the file's own claim, held to its manifest; IDEiL
   checks no theorem, and a linked theorem there is as strong as the theorem's statement below, no stronger.
   When the workspace's built blueprint site has the figure's own page (`Figures/<name>/`: standing, code,
   provenance), the key `p` opens it;
-- the manual's seven figures of the proved properties (`manual/Manual/ProvedPictures.lean`), PILean diagrams
-  whose theorems state the figure's value with `figure_pins%`; each page shows the label PILean's check gives
+- the manual's seven figures of the proved properties (`manual/Manual/ProvedPictures.lean`), pictures of PILean's type
+  `PILean.Picture` whose theorems state the figure's value with `figure_pins%`; each page shows the label PILean's check gives
   ("Linked theorem, an unconditional equation of the figure" for all seven), and the manual's build runs
   PILean's audit on them (below, "The labels and the audit").
 
@@ -122,14 +123,19 @@ conditional one much, so only the same word counts", `pilean:docs/TRUST.md`):
    figure, and the value of every definition outside the trusted libraries that `t` uses stated too
    (`figure_pins%` writes these pins). `figure_proves` (another name for `figure_links`) fails the build
    unless the class is `linked`.
+   For a picture of the type `PILean.Picture` there is more: the kernel must decide that the picture
+   uses no feature of PILean's list that can hide a mark (`Picture.hidden`: a clip, a faint ink, a mark
+   under another, a huge text, …), else the link is refused; and the figure is `linked-floating` in the
+   place of `linked` when the renderer places some part in floating point (`Picture.inexact`). When the
+   site is built, PILean draws a `linked` picture and refuses one with a mark that changes too few pixels.
 2. `partial`: no hypothesis, a part names the figure in PILean's grammar of parts free of hypotheses, but no
    unconditional equation. What it states about the figure is not checked, and it can be trivially true.
 3. `conditional`: a hypothesis, or a form PILean does not read, in front of each part that names the figure.
    The hypotheses can be false.
 
 A figure takes the first class one of its theorems has; otherwise it is an illustration (marked `refused`
-when theorems were linked and none had a class). The manual's seven figures are PILean diagrams
-(`PILean.Diagram.Diagram`), drawn by PILean's library, with theorems of the shape
+when theorems were linked and none had a class). The manual's seven figures are pictures with rational
+coordinates (`PILean.Picture Rat`), drawn by PILean's library, with theorems of the shape
 `fig = builder data ∧ figure_pins% fig ∧ data = value ∧ P data`, each linked with `figure_proves`: all
 seven are `linked`. `P data` is the theorem of the proofs package applied to the figure's data (for
 `cellsFigure`, `wheelFigure` and `permitsFigure` with a further part proved in the figure's theorem for the
@@ -151,8 +157,11 @@ says that something changed, not that the new picture is right, and two differen
 
 **A label is the build's claim.** PILean says so on every page (`claimLimitText`): "The build that made this
 file claims this label. Someone who controls that build can make a false label. To establish it, get PILean
-yourself and run its audit on this project. The audit checks the theorem and its proof. It does not yet check
-the picture or this page." `pilean-audit` classifies each figure again from the build's `.olean` files, with
+yourself and run its audit on this project. The audit checks the theorem and its proof. For a
+PILean.Picture with a linked or linked-floating label, the audit checks the floating parts and hiding rules with
+the kernel. It rebuilds the picture from the kernel term and checks ink placement and visibility in both themes
+at native and quadruple resolution. These samples are not a proof of readability. The audit does not check other
+renderings, this page or the statement that this page shows." `pilean-audit` classifies each figure again from the build's `.olean` files, with
 its own code, checks every declaration a standing rests on again with Lean's kernel, and compares the result
 with the manifest and the files' records. The manual's build (`scripts/docs-build.sh`, `figure_audit`) runs it
 with the PILean IDEiL pins, as `--self-check` (the build's own check, not a reader's), and fails unless it exits
@@ -164,20 +173,24 @@ the number of those blocks. The audit's line of each figure is also in a tracked
 
 - A build of the manual outside a sandbox runs the audit and fails unless the audit's lines are the record's.
 - A release builds the manual in a sandbox, where the audit cannot run (it needs a sandbox of its own). That
-  build does not run the audit. It compares its manifest of figures and its pages with the record, and the
-  release prints `figures: audit not run in this build; compared with manual/figure-audit.txt <SHA-256>`.
-- So a release's labels are those of the record. Nothing in a release checks that a build outside a sandbox
-  was made at the release's commit, or that the record is what the audit gives for that commit: the record
-  is a file of the source, and a wrong record gives wrong labels in a release.
+  build compares its manifest of figures and its pages with the record, an early stop for a label that the
+  record does not have.
+- Then the release runs the audit itself (`docs/design/release-figure-audit.md`): the audit program is built in
+  the sealed directory from the pinned PILean, and reads IDEiL's library and the proofs package as the sealed
+  build compiled them, and the manual's own modules as the sandboxed build wrote them. The release compares the
+  audit's lines with the record, the site's manifest and every page (`scripts/release-data.py figures`, which
+  also holds every style sheet, script and font of the site to a record of the trusted base,
+  `scripts/site-assets.txt`, `docs/design/release-site-assets.md`). A release whose audit fails, does not run
+  or gives another label is not assembled.
+- After that pass, the release writes PILean's lead for this case on the own page of each figure with a theorem:
+  "Checked by the publisher's audit, if the build's compiled files are well formed:" in the place of "Claimed by
+  the build:", with PILean's text that says what that audit checks and what it does not. The manual of the
+  published site and of a development build keeps "Claimed by the build:".
+- The release's audit is the publisher's check with the PILean that the commit pins. A compiled file that was
+  crafted to take control of the audit's confined process can make it print a false line.
 - The independent check is the reader's own audit (below; `scripts/figure-audit.sh prepare`).
-- A release that runs the audit itself, on the compiled files of its own sealed build, is designed
-  (`docs/design/release-figure-audit.md`). Of it, the tree has the trusted comparison of an audit's output
-  with the record, the manifest and the pages (`scripts/release-data.py figures`), which also holds every
-  style sheet, script, inline block and font of the site to a record of the trusted base
-  (`scripts/site-assets.txt`, `docs/design/release-site-assets.md`); no release runs it, so the three
-  points above are what a release does.
 
- The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
+The directive that puts a figure on a page with a theorem (`:::drawn F (proves :=
 T)`) is an error unless `figure_proves` linked `T` to `F`.
 
 ### Run the audit yourself
@@ -216,11 +229,12 @@ With `--site`, `prepare` builds the whole manual first (`scripts/docs-build.sh`,
 also names the site's manifest of figures (`--manifest`) and its three modules, so the audit compares every
 figure of the site with its files: the last line then counts 25 figures, 7 of them established as `linked` and
 18 illustrations (`figures=25 ok=25 established=7 … subset=yes self-check=no exit=0`). What the audit cannot do
-for you stays as PILean states it: it does not check the pictures or the pages, and a crafted compiled file can
+for you stays as PILean states it: it does not check the pages, and a crafted compiled file can
 take control of the confined process that reads it.
 
-**What the audit leaves out** (`pilean:docs/TRUST.md`, "What the audit does not establish"): the pictures (it
-draws no figure again; a file with a changed picture and its own record passes), the pages (it does not read
+**What the audit leaves out** (`pilean:docs/TRUST.md`, "What the audit does not establish"): the picture files (it
+draws a picture's value again only to check that each mark can be seen, and does not compare the drawing with
+the file; a file with a changed picture and its own record passes), the pages (it does not read
 them; a page can show a statement through notation that differs from the kernel's term), the `.olean` files as
 files (a crafted file can take control of the confined process that reads them and print a false `ok`), a root
 given with `--trust`, the rules of the classification themselves (PILean's code, not the kernel's: whether a

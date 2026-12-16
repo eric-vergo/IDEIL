@@ -13,8 +13,8 @@ import PILeanVersoManual.Table
 `lake exe ideil-figures-sheet OUT.png [light|dark]` (run in `manual/`) draws every figure of the
 manual with PILean, at a reduced size, on one PNG: the architecture diagrams, the figures of the
 proved properties and the annotated screenshots composed over their shots
-(`static/shots/<name>-<theme>.png`). Text is PILean's lettering. The sheet fails when a figure
-of the manual's modules is not on it, so it is always the whole set.
+(`static/shots/<name>-<theme>.png`). The text of a diagram is PILean's lettering. The sheet fails
+when a figure of the manual's modules is not on it, so it is always the whole set.
 -/
 
 open PILean PILean.Canvas PILean.Svg PILean.Trust
@@ -32,6 +32,13 @@ structure Tile where
 /-- A `Pic` as a tile. -/
 def picTile (decl sec : String) (p : Pic) : Tile :=
   { decl, section_ := sec, draw := fun pal _ => pure ((p.toImage pal 2).convert .rgba) }
+
+/-- A picture of PILean as a tile, its text set by LeAnTeX as on the page. -/
+def pictureTile (decl sec : String) (p : PILean.Picture Rat) : Tile :=
+  { decl, section_ := sec, draw := fun _ dark => do
+      match (p.drawing { theme := if dark then .dark else .light }).toImage 2 with
+      | .ok im => pure (im.convert .rgba)
+      | .error e => throw <| IO.userError s!"{decl}: {e}" }
 
 /-- A `Shot` as a tile: its overlay drawn over the theme's screenshot. -/
 def shotTile (decl : String) (s : Shots.Shot) : Tile :=
@@ -54,13 +61,13 @@ def tiles : Array Tile := #[
   picTile "Arch.framePicture" "Architecture" framePicture,
   picTile "Arch.trustPicture" "Architecture" trustPicture,
   picTile "Arch.verdictPicture" "Architecture" verdictPicture,
-  picTile "Proofs.splitFigure" "Proved properties" splitFigure,
-  picTile "Proofs.cellsFigure" "Proved properties" cellsFigure,
-  picTile "Proofs.wheelFigure" "Proved properties" wheelFigure,
-  picTile "Proofs.backspaceFigure" "Proved properties" backspaceFigure,
-  picTile "Proofs.deleteRangeFigure" "Proved properties" deleteRangeFigure,
-  picTile "Proofs.permitsFigure" "Proved properties" permitsFigure,
-  picTile "Proofs.coversFigure" "Proved properties" coversFigure,
+  pictureTile "Proofs.splitFigure" "Proved properties" splitFigure,
+  pictureTile "Proofs.cellsFigure" "Proved properties" cellsFigure,
+  pictureTile "Proofs.wheelFigure" "Proved properties" wheelFigure,
+  pictureTile "Proofs.backspaceFigure" "Proved properties" backspaceFigure,
+  pictureTile "Proofs.deleteRangeFigure" "Proved properties" deleteRangeFigure,
+  pictureTile "Proofs.permitsFigure" "Proved properties" permitsFigure,
+  pictureTile "Proofs.coversFigure" "Proved properties" coversFigure,
   shotTile "Shots.windowTour" windowTour, shotTile "Shots.trustPrompt" trustPrompt,
   shotTile "Shots.restrictedBanner" restrictedBanner, shotTile "Shots.library" library,
   shotTile "Shots.findWidget" findWidget, shotTile "Shots.searchFiles" searchFiles,

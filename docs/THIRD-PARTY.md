@@ -561,7 +561,17 @@ blueprint site generator. The `leantex` entries in `lake-manifest.json` and
   the LaTeX Project Public License with a request to rename modified versions). The generator reads
   the font files at run time from the folder named by `VERSO_BLUEPRINT_MATH_FONTS`, else from the
   project's `leantex` package. Without them the formulas are left to KaTeX in the browser, with one
-  warning. The library contains no font file.
+  warning.
+- Font files compiled into the library: PILean's library holds the 15 files of New Computer Modern
+  8.1.1 that LeAnTeX sets the text of a figure with (`LeAnTeX.Fonts.figureFiles`), byte for byte as
+  LeAnTeX's `fonts/newcomputermodern/` holds them, and the license texts that PILean writes beside
+  the font files of a site (`LeAnTeX.Fonts.licenseTexts`). All 15 are under the GUST Font License
+  (`GUST-FONT-LICENSE.txt`; `New-Computer-Modern-License.txt` names the package's fonts under another
+  license, none of which is in the library). The complete package is on CTAN, and the archive that
+  LeAnTeX's copies come from is
+  <https://github.com/eric-vergo/LeAnTeX/releases/download/fonts-newcm-8.1.1/newcomputermodern.zip>
+  (SHA-256 `9cc2e55835ab9adac227ccf1b8ed68bc0f73845489ea3533b88a1f56bd05d79a`). The program that
+  builds the manual holds them too; it is not in the app.
 - Shipped beside the library for that, in `Contents/Resources/fonts/newcomputermodern/`: those five
   font files of New Computer Modern 8.1.1 (Antonis Tsolomitis; CTAN,
   <https://ctan.org/pkg/newcomputermodern>), byte for byte as LeAnTeX's repository holds them at
@@ -570,7 +580,7 @@ blueprint site generator. The `leantex` entries in `lake-manifest.json` and
   All five are under the GUST Font License (`License.txt` names the package's fonts that are not:
   `NewCM10-Regular`, the Uncial and the Devanagari fonts, none of which is shipped). The GUST Font
   License is the LaTeX Project Public License 1.3c with a request, not a requirement, to rename
-  modified fonts (`New-Computer-Modern-License.txt`, `LPPL-1.3c.txt`). The bundle carries a
+  modified fonts (`New-Computer-Modern-License.txt`, `GUST-FONT-LICENSE.txt`, `LPPL-1.3c.txt`). The bundle carries a
   selection of the package's files; the complete package is at the CTAN address. IDEiL names the
   folder to its generator (`Ideil.Project.SiteGenerator.mathFontsDir?`); the app's own drawing
   does not use these files. `bundle-app.sh --test` checks each file against the generator's

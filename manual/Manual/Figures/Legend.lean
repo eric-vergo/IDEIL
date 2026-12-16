@@ -14,8 +14,8 @@ own text alternative (`Shot.alt`): PILean's figure block (`PILeanVerso.Manual.fi
 shot of the page's theme as its backdrop (`shots/<name>-{theme}.png`), the body as the caption,
 and the legend under it. A missing screenshot fails the build, as `:::shot` does.
 
-`:::drawn IdeilManual.Figures.Arch.layerGraph` … `:::` puts a `Pic` or a PILean diagram
-(`PILean.Diagram.Diagram`) on the page the same way, with `(proves := T)` for a figure of a proved
+`:::drawn IdeilManual.Figures.Arch.layerGraph` … `:::` puts a `Pic` or a picture of PILean
+(`PILean.Picture Rat`) on the page the same way, with `(proves := T)` for a figure of a proved
 property: a theorem that `figure_proves` links to the figure, else the directive is an error.
 
 `{shotLegend IdeilManual.Figures.Shots.windowTour}` writes the numbered list of a `Shot`'s marks,
@@ -89,26 +89,26 @@ def shotLegend : BlockCommandOf LegendArgs
 /-- The arguments of `drawn`: the figure's declaration and, optionally, the theorem it
 illustrates. -/
 structure DrawnArgs where
-  /-- The `Pic` or the `PILean.Diagram.Diagram`. -/
+  /-- The `Pic` or the `PILean.Picture Rat`. -/
   pic : Ident
   /-- `proves := name`. -/
   proves : Option Ident
 
 instance : FromArgs DrawnArgs DocElabM where
-  fromArgs := DrawnArgs.mk <$> .positional `pic .ident "a declaration of type Pic or Diagram" <*>
+  fromArgs := DrawnArgs.mk <$> .positional `pic .ident "a declaration of type Pic or Picture" <*>
     .named `proves .ident true
 
 /-- The text alternative of the figure `n`: `Pic.alt` for a `Pic`, the description of a
-`PILean.Diagram.Diagram`. A declaration of any other type is an error. -/
+`PILean.Picture Rat`. A declaration of any other type is an error. -/
 def drawnAlt (n : Name) : DocElabM String := do
   let some info := (← getEnv).find? n | throwError "unknown figure {n}"
-  if info.type.isConstOf ``PILean.Diagram.Diagram then
-    let d ← unsafe evalConstCheck PILean.Diagram.Diagram ``PILean.Diagram.Diagram n
+  if info.type == mkApp (mkConst ``PILean.Picture) (mkConst ``Rat) then
+    let d ← unsafe evalConst (PILean.Picture Rat) n
     return d.description
   let p ← unsafe evalConstCheck IdeilManual.Figures.Pic ``IdeilManual.Figures.Pic n
   return p.alt
 
-/-- `:::drawn Decl (proves := T)` … `:::`: a `Pic` or a PILean diagram of the manual as PILean's
+/-- `:::drawn Decl (proves := T)` … `:::`: a `Pic` or a picture of PILean as PILean's
 figure block, with its own text alternative (`drawnAlt`) and the label `fig-<name>`; the body is
 the caption. With `proves := T`, it is an error unless `figure_proves` links `T` to the figure
 (PILean's `figureTheorems`), so a figure with a weaker link is not shown with this option. -/
