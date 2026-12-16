@@ -191,9 +191,12 @@ COPIES
   cmp -s vendor/licenses/Lean-4-bundled-LICENSES.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSES" \
     || echo "Lean-4-bundled-LICENSES.txt differs from the pinned toolchain's LICENSES"
   if [ "$2" = 1 ]; then
-    grep -qF LeAnTeX "$r/docs/html-multi/Licences/index.html" || echo "the manual omits LeAnTeX"
+    python3 -I scripts/notice-check.py manual "$r/docs/html-multi/Licences/index.html" 2>&1 \
+      || echo "could not confirm the manual's LeAnTeX credit"
   fi
-  for n in "Lean 4" mimalloc libuv GMP GLFW PILean LeAnTeX Codicons \
+  python3 -I scripts/notice-check.py credits "$r/Credits.html" 2>&1 \
+    || echo "could not confirm the LeAnTeX credit in Credits.html"
+  for n in "Lean 4" mimalloc libuv GMP GLFW PILean Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"

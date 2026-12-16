@@ -952,6 +952,15 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `_libc_task`, `detach`, `QuietCrashes`, `inherited`.
 
+: `scripts/notice-check.py` (code)
+
+  The script checks the LeAnTeX credit in the manual and the About panel. It reads the list text.
+  In the manual, the same item must link to the license.
+
+  Why not Lean: Python, not Lean: the build scripts use the standard HTML parser without a browser.
+
+  License: Apache-2.0. The file defines `Notices`.
+
 : `scripts/docs-build.sh` (code)
 
   The script builds the IDEiL manual and checks it (the docs gate). It builds the highlighted
@@ -3101,6 +3110,14 @@ file := "Test-suites-and-harness"
   `summary_with`, `as_frame`, `compiled`, `sealed_in`, `copies_in`, `libs_case`, `libs_new`,
   `libs_take`, `libs_refused`, `sed_old`, `sed_new`, `swap`, `in_guide`, `in_file`, `with_file`,
   `figures_recorded`.
+
+: `tests/build/notice_check.sh` (code)
+
+  The test checks the About panel and manual credits with visible and missing names.
+
+  Why not Lean: Shell, not Lean: this test runs the command that the build scripts use.
+
+  License: Apache-2.0.
 
 : `tests/build/site_asset_sources.sh` (code)
 

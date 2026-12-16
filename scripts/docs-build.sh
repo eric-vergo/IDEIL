@@ -502,6 +502,7 @@ selftest() {
   rm -rf "$d"
   # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
   bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
+  bash tests/build/notice_check.sh || ok=1
   # the record of the site's files against the pinned Verso's (tests/build/site_asset_sources.sh)
   bash tests/build/site_asset_sources.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   python3 -I scripts/docs-ratchet.py --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
@@ -713,6 +714,7 @@ for f in -verso-data/pilean-figures/manifest.json Figures/index.html index.html 
          theme-toggle.js book.css Licences/index.html licenses/README.md licenses/IDEiL-Apache-2.0.txt; do
   [ -s "$site/$f" ] || { echo "   FAIL: $f missing"; fail=1; }
 done
+python3 -I scripts/notice-check.py manual "$site/Licences/index.html" || fail=1
 # Check even a cached site. Read the licence texts at the manual's exact git revisions,
 # since the adapter and the library can come from separate revisions of PILean.
 python3 -I - "$site" <<'PY' || fail=1
@@ -722,8 +724,6 @@ from pathlib import Path
 site = Path(sys.argv[1])
 page = (site / "Licences/index.html").read_text()
 texts = Path("vendor/licenses")
-if "LeAnTeX" not in page:
-    sys.exit("FAIL: the Licenses page omits LeAnTeX")
 for text in texts.glob("*.txt"):
     if text.read_bytes() != (site / "licenses" / text.name).read_bytes():
         sys.exit(f"FAIL: the site copy of {text} differs")
