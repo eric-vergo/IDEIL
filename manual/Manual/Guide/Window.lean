@@ -421,15 +421,19 @@ the build:", which is the lead of PILean, and then the label of PILean:
 
 * "Linked theorem, an unconditional equation of the figure: `"T"`". PILean found that the theorem
   `T` states the figure as an equation, figure = value, with no hypothesis.
+* "Linked theorem with floating parts: an unconditional equation of the figure, and the renderer
+  places some parts in floating point: `"T"`". This is the label above for a picture with parts that
+  have no exact coordinates. `T` tells how these parts are constructed. It does not tell where the
+  renderer draws them.
 * "Partial statement about the figure, linked by the author: `"T"`". `T` has no hypothesis, and a
   part of it names the figure. PILean did not examine what `T` says about the figure.
 * "Theorem under hypotheses, linked by the author: `"T"`". `T` names the figure, but behind a
   hypothesis or a form that PILean does not read. The hypotheses can be false.
-* "Theorem linked by the author, not checked under the present rules: `"T"`". The file has a
-  record of an older format of PILean (the key `record` is not `pilean-record-5`). That format
+* "Theorem linked by the author, unchecked under the present rules: `"T"`". The file has a
+  record of an older format of PILean (the key `record` is not `pilean-record-6`). That format
   does not tell which of the labels above `T` has. Thus IDEiL never shows such a record as linked.
-* "Illustration: no theorem is linked to it", or "Illustration: PILean accepted no linked theorem
-  for it".
+* "Illustration: it has no theorem", or "Illustration: PILean refused every theorem that the author
+  linked to it".
 
 With more than one theorem, the number of theorems follows the label, and the tab names four
 theorems at most. When the author chose to trust libraries for the theorems, their number follows

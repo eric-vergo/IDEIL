@@ -114,20 +114,23 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   ASCII reads as escapes, which is the price of a rule with no table of look-alikes; PILean's own tools print
   names the same way); one row cut at the pane's width (at 80 to 120 columns it cut the label or dropped it, and
   the words that say the standing is unchecked came last and were the first to go); splitting a long field over
-  lines (the second line would start with file text outside any quote). A record of the present format (`record` is `pilean-record-5`) has
-  `linked`, `partial` or `conditional` with theorems and optionally the libraries the author chose to trust, or
+  lines (the second line would start with file text outside any quote). A record of the present format (`record` is `pilean-record-6`) has
+  `linked`, `linked-floating` (as `linked`, and the renderer places some parts of the picture in floating
+  point), `partial` or `conditional` with theorems and optionally the libraries the author chose to trust, or
   `illustration` with or without the mark `refused`, and a checker. A record of an older format
-  (`pilean-record-2`, or no key `record`) reads `linked`, `conditional` and `proved` as `unchecked` ("Theorem
-  linked by the author, not checked under the present rules"), never as linked: its writer checked other things
-  than the present rules and knew no `partial`, so the stronger label would claim a check nobody made. Anything
+  (`pilean-record-5`, `pilean-record-2`, or no key `record`) reads `linked`, `conditional`, `proved` and, in
+  `pilean-record-5`, `partial` as `unchecked` ("Theorem
+  linked by the author, unchecked under the present rules"), never as linked: its writer checked other things
+  than the present rules, so the stronger label would claim a check nobody made. Anything
   else is no record, so no label: `unchecked` written by a file, a standing word IDEiL does not know, an unknown
-  record format, a checker in an older format, `partial`, trusted libraries or `refused` in an older format,
+  record format, `linked-floating` in an older format, a checker, `partial`, trusted libraries or `refused` in
+  a format before `pilean-record-5`, a word that only starts as one of the standings (each is compared whole),
   `refused` on a linked figure, malformed lists (rejected: keeping an unknown word as quoted text, because
   PILean's readers refuse such a record and a figure must never show a label PILean would not). The theorems are read from `theorems` or the earlier `proves` (both at once is no
   record): in a file, PILean's list form `[A.b,C.«d e»]` with `%XX` for `%`, `,`, `[`, `]`, the backslash and
-  the control characters below U+0020 (a malformed or needless escape, an escape of U+007F, a character XML
+  the control characters below U+0020 (U+007F to U+009F in both forms, as they are and escaped; a malformed or needless escape, a character XML
   cannot carry behind an escape, an empty or repeated name is no record), or the older names separated by
-  single spaces, none starting with `[` (the key `proves` has this form only); in a manifest, a JSON array of names (`pilean-manifest-8`, `-5`, `-4`, `-3`)
+  single spaces, none starting with `[` (the key `proves` has this form only); in a manifest, a JSON array of names (`pilean-manifest-9`, `-8`, `-5`, `-4`, `-3`)
   or the older string (`-2`, `-1`), held to the file's list exactly. `LeanTests/ImageStanding.lean` holds the
   readers to PILean's own at the pin: the list reader to `theoremsOfText` and `theoremsOfSpaced` on a set of
   values, the record reader to `PILean.Trust.Source.read?` on every combination of a set of values of the keys
@@ -162,7 +165,7 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   imports no `Lean.Json`) reads it as PILean's own `pilean-verify` does: nesting, string and integer bounds, no
   repeated key, nothing after the value, every entry checked and no path twice; a malformed one is "invalid
   manifest". "Matches" needs the entry's hash and its source record to equal the bytes' own ("source differs
-  from its manifest" otherwise). It reads every format PILean's reader reads (`pilean-manifest-8`, `-5`, `-4`
+  from its manifest" otherwise). It reads every format PILean's reader reads (`pilean-manifest-9`, `-8`, `-5`, `-4`
   back to `-1`; PILean's reader refuses `-6` and `-7`, and so does IDEiL), because a project's figures can come
   from an earlier PILean; in every format but `-8` the standings read as in an older record. The files of one
   declaration must record the same standing and checker. In `-8`, `-5` and `-4` it is as strict as PILean's
@@ -287,24 +290,24 @@ from the recorded rectangles, so when the layout moves a control the next shots 
 comes from the same list of marks as the callouts. The shots are taken with the status bar hidden, as the app
 starts.
 
-### Figures presented as proved: PILean diagrams with the label `linked`
+### Figures presented as proved: pictures of PILean with the label `linked`
 
 The chapter *Figures of Proved Statements* (`manual/Manual/ProvedPictures.lean`, folder
 `Figures-of-Proved-Statements/`, a name that cannot be taken for the release-written `Proved-Properties/`) shows
 a concrete instance of a theorem of the proofs package, drawn by calling the function the theorem is about, so the
-picture is that function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a PILean diagram
-(`PILean.Diagram.Diagram`: marks with exact rational coordinates in the colour roles of PILean's house style, with
-the manual's text face) made by a drawing function of `manual/Manual/Figures/ProofPics.lean` from named data
-(`splitFigure := splitDiagram splitStart splitSizes`), and comes with a theorem of the figure's own module,
+picture is that function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a picture of PILean
+(`PILean.Picture Rat`: marks with exact rational coordinates in the colour roles of PILean's house style, its
+text set by LeAnTeX) made by a drawing function of `manual/Manual/Figures/ProofPics.lean` from named data
+(`splitFigure := splitPicture splitStart splitSizes`), and comes with a theorem of the figure's own module,
 `<figure>_spec`, of the shape
 
 ```lean
-theorem splitFigure_spec : splitFigure = splitDiagram splitStart splitSizes ∧ figure_pins% splitFigure ∧
+theorem splitFigure_spec : splitFigure = splitPicture splitStart splitSizes ∧ figure_pins% splitFigure ∧
     splitStart = … ∧ splitSizes = [520, 720, 960] ∧ P splitStart splitSizes
 ```
 
 The first conjunct, proved by `rfl`, says which values the figure draws; `figure_pins%` states the value, as the
-kernel checked it, of every definition outside Lean's and PILean's libraries that the figure uses (the drawing
+kernel checked it, of every definition outside Lean's, PILean's and LeAnTeX's libraries that the figure uses (the drawing
 function, the data, and the functions of IDEiL it calls), proved by PILean's tactic `figure_pins`; the data are
 stated again as they read in the source; the last conjunct applies the proofs package's theorem. `figure_proves`
 links each figure and fails the build unless PILean's check gives the class `linked` (`docs/proved/FIGURES.md`,
@@ -327,13 +330,17 @@ elaborator carry positions of their module, and the pretty-printer shortens deep
 (a contributor who changes a pinned function would then fail every build of the manual's library, not only the
 manual's gate).
 
-Why diagrams. PILean gives a figure a class only when a trusted library draws it from its value. The manual's own
+Why `PILean.Picture`. PILean gives a figure a class only when a trusted library draws it from its value. The manual's own
 `Pic` type is drawn by an instance of the manual, which PILean does not trust, so under PILean's present rules a
-`Pic` figure can only be an illustration. A diagram is drawn by PILean's library (its `ToOutputs`, and the
-Verso adapter's `SiteOutputs` for the light and dark files). Rejected: `trusting` the manual's own modules (PILean
+`Pic` figure can only be an illustration. A picture is drawn by PILean's library (its `ToOutputs`, and the
+Verso adapter's `SiteOutputs` for the light and dark files), and for this type PILean checks more than for its
+other kinds of figure: the kernel decides that no feature of the picture can hide a mark (`Picture.hidden`) and
+that every coordinate is exact (`Picture.inexact`), and the build and the audit draw it and require that each
+mark changes the pixels. Rejected: `trusting` the manual's own modules (PILean
 refuses a clause that names the figure's own package, by design: it checks the author's code, it does not trust
-it); keeping the figures as `Pic` illustrations (the chapter would then link no theorem). The diagrams keep the
-look of the other figures by PILean's house colours in both themes and the manual's text face; PILean's contrast
+it); keeping the figures as `Pic` illustrations (the chapter would then link no theorem). Rejected also:
+`PILean.Diagram.Diagram` (its figures get the label from the statement alone, with none of these checks). The
+pictures keep the look of the other figures by PILean's house colours in both themes; PILean's contrast
 tests cover those colours.
 
 **The renderer's folder.** PILean trusts the site renderer's package only when its modules are inside that

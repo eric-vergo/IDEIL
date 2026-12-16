@@ -11,15 +11,16 @@ import PILean.Trust.Manifest
 # The standing of a figure as its file and its manifest record it
 
 Checks for the standing that `Ideil.UI.ImageSource` and `Ideil.UI.ImageManifest` read from PILean's
-records: the record format `pilean-record-5` with its labels `linked`, `partial`, `conditional` and
-`illustration` (with the mark `refused`), the libraries that the author chose to trust and the
-checker; a record of an older format (`pilean-record-2`, or no key `record`), whose `linked`,
-`conditional` and `proved` read as the weaker label "not checked under the present rules", never as
-`linked`; malformed and hostile records, which give no record at all; the image tab's row, which
-says each label as the build's claim in PILean's words; and the manifest formats
-`pilean-manifest-8` (read), `-5` and `-4` (an older format), with their refusals. The reader is
-held to PILean's own (`PILean.Trust.Source.read?` at the pinned revision) on every combination of
-a set of values of the keys of a standing, and IDEiL's words to PILean's definitions of them.
+records: the record format `pilean-record-6` with its labels `linked`, `linked-floating`, `partial`,
+`conditional` and `illustration` (with the mark `refused`), the libraries that the author chose to
+trust and the checker; a record of an older format (`pilean-record-5`, `pilean-record-2`, or no key
+`record`), whose `linked`, `conditional`, `proved` and `partial` read as the weaker label "unchecked
+under the present rules", never as `linked`; malformed and hostile records, which give no record at
+all; the image tab's row, which says each label as the build's claim in PILean's words; and the
+manifest formats `pilean-manifest-9` (read), `-8`, `-5` and `-4` (an older format), with their
+refusals. The reader is held to PILean's own (`PILean.Trust.Source.read?` at the pinned revision) on
+every combination of a set of values of the keys of a standing, and IDEiL's words to PILean's
+definitions of them.
 -/
 
 namespace LeanTests.ImageStanding
@@ -33,7 +34,7 @@ def checker : String := String.ofList (List.replicate 64 'c')
 
 /-- The fields of a record of the present format with the standing `standing` and `rest`. -/
 def present (standing : String) (rest : List (String × String) := []) : List (String × String) :=
-  good ++ [("record", "pilean-record-5"), ("checker", checker), ("standing", standing)] ++ rest
+  good ++ [("record", "pilean-record-6"), ("checker", checker), ("standing", standing)] ++ rest
 
 /-- The record of the PNG with the fields `fs`. -/
 def recordOf (fs : List (String × String)) : Option ImageSource := ImageSource.read? (pngWith fs)
@@ -57,19 +58,21 @@ def pileanStanding (b : ByteArray) : Option (Option Standing) :=
     | none, _ => some none
     | some "illustration", _ => some (some (.illustration src.refused))
     | some "linked", some ts => some (some (.linked ts tr))
+    | some "linked-floating", some ts => some (some (.linkedFloating ts tr))
     | some "partial", some ts => some (some (.partialStatement ts tr))
     | some "conditional", some ts => some (some (.conditional ts tr))
-    | some "unchecked", some ts => some (some (.unchecked ts))
+    | some "unchecked", some ts => some (some (.unchecked ts tr))
     | some _, _ => some (some (.illustration true)) -- never given: makes the comparison fail
 
 /-- Every combination of a value (or none) for each key of a standing, beside the required keys. -/
 def combinations : List (List (String × String)) := Id.run do
   let opt (k : String) (vs : List String) : List (List (String × String)) :=
     [] :: vs.map fun v => [(k, v)]
-  let pools := [opt "record" ["pilean-record-5", "pilean-record-2", "pilean-record-9"],
+  let pools := [opt "record" ["pilean-record-6", "pilean-record-5", "pilean-record-2",
+      "pilean-record-90"],
     opt "checker" [checker, "C0FFEE"],
-    opt "standing" ["linked", "partial", "conditional", "illustration", "proved", "unchecked",
-      "verified"],
+    opt "standing" ["linked", "linked-floating", "partial", "conditional", "illustration", "proved",
+      "unchecked", "verified"],
     opt "theorems" ["[A.f]", "A.f B.g", "[]", "[a,a]"],
     opt "proves" ["A.f"],
     opt "trusted" ["[Mathlib (package mathlib)]", "[x,x]"],
@@ -88,11 +91,16 @@ def baseRecords : Array (List (String × Option String)) :=
   let r (record chk standing theorems proves trusted refused : Option String) :=
     [("record", record), ("checker", chk), ("standing", standing), ("theorems", theorems),
       ("proves", proves), ("trusted", trusted), ("refused", refused)]
+  let six := some "pilean-record-6"
   let five := some "pilean-record-5"
-  #[r five (some checker) (some "linked") (some "[A.f]") none none none,
-    r five none (some "partial") (some "[A.f,B.g]") none (some "[Mathlib (package mathlib)]") none,
-    r five (some checker) (some "conditional") (some "[A.f]") none none none,
-    r five (some checker) (some "illustration") none none none (some "true"),
+  #[r six (some checker) (some "linked") (some "[A.f]") none none none,
+    r six (some checker) (some "linked-floating") (some "[A.f]") none none none,
+    r five (some checker) (some "linked") (some "[A.f]") none none none,
+    r five (some checker) (some "partial") (some "[A.f]") none (some "[Mathlib (package mathlib)]")
+      none,
+    r six none (some "partial") (some "[A.f,B.g]") none (some "[Mathlib (package mathlib)]") none,
+    r six (some checker) (some "conditional") (some "[A.f]") none none none,
+    r six (some checker) (some "illustration") none none none (some "true"),
     r (some "pilean-record-2") none (some "linked") (some "[A.f]") none none none,
     r none none (some "proved") none (some "A.f") none none,
     r none none (some "linked") (some "A.f B.g") none none none,
@@ -104,12 +112,15 @@ bracket, an escape that is not PILean's, U+007F as it is and as an escape, a nam
 with `[` in the form with spaces). -/
 def valuePool (k : String) : Array (Option String) :=
   match k with
-  | "record" => #[none, some "pilean-record-5", some "pilean-record-2", some "pilean-record-4",
-      some "pilean-record-6", some "Pilean-record-5", some "pilean-record-5 ", some "",
+  | "record" => #[none, some "pilean-record-6", some "pilean-record-5", some "pilean-record-2",
+      some "pilean-record-4",
+      some "pilean-record-7", some "Pilean-record-5", some "pilean-record-6 ", some "",
       some "pilean-record-1", some "pilean-record-3"]
   | "checker" => #[none, some checker, some (checker.map Char.toUpper), some "",
       some (checker ++ "c")]
-  | "standing" => #[none, some "linked", some "partial", some "conditional", some "illustration",
+  | "standing" => #[none, some "linked", some "linked-floating", some "linked-",
+      some "Linked-floating", some "linked-floating ", some "linked floating", some "partial",
+      some "conditional", some "illustration",
       some "proved", some "unchecked", some "Linked", some "linked ", some " linked", some "",
       some "LINKED", some "verified", some "linked\n", some "partialStatement"]
   | "theorems" => #[none, some "[A.f]", some "A.f", some "A.f B.g", some "[A.f,B.g]", some "[]",
@@ -171,7 +182,8 @@ def pileanNameWithoutShape (b : ByteArray) : Bool :=
 libraries, the mark `refused`, the checker and other keys, the plain choices first (indexes 0 and
 1), then the classes of malformed ones. -/
 def entryPools : List (Array String) := [
-  #["", "\"standing\":\"linked\",", "\"standing\":\"partial\",",
+  #["", "\"standing\":\"linked\",", "\"standing\":\"linked-floating\",",
+    "\"standing\":\"linked-\",", "\"standing\":\"partial\",",
     "\"standing\":\"conditional\",", "\"standing\":\"illustration\",",
     "\"standing\":\"proved\",", "\"standing\":\"unchecked\",", "\"standing\":\"Linked\",",
     "\"standing\":1,"],
@@ -186,12 +198,17 @@ def entryPools : List (Array String) := [
   #["", "", "", "\"refused\":true,", "\"refused\":false,"],
   #["", "", s!"\"checker\":\"{checker}\",", "\"checker\":\"x\","],
   #["", "", "", "\"zzz\":1,", "\"darkColours\":[[\"a\",\"b\"]],", "\"darkColours\":[[\"a\"]],",
-    "\"path\":\"x.png\","]]
+    "\"path\":\"x.png\",", "\"warnings\":[\"a warning\"],", "\"warnings\":[],",
+    "\"warnings\":\"a\",", "\"warnings\":[1],", "\"warnings\":[\"a\\u0001b\"],",
+    "\"warnings\":[" ++ ",".intercalate (List.replicate 64 "\"w\"") ++ "],",
+    "\"warnings\":[" ++ ",".intercalate (List.replicate 65 "\"w\"") ++ "],",
+    "\"warnings\":[\"" ++ String.ofList (List.replicate 4097 'w') ++ "\"],"]]
 
 /-- The manifest formats of a generated manifest: those that PILean reads, and unknown ones. -/
-def manifestFormats : Array String := #["pilean-manifest-8", "pilean-manifest-8",
+def manifestFormats : Array String := #["pilean-manifest-9", "pilean-manifest-9",
+  "pilean-manifest-8",
   "pilean-manifest-5", "pilean-manifest-4", "pilean-manifest-3", "pilean-manifest-2",
-  "pilean-manifest-1", "pilean-manifest-7", "pilean-manifest-6", "pilean-manifest-9"]
+  "pilean-manifest-1", "pilean-manifest-7", "pilean-manifest-6", "pilean-manifest-90"]
 
 /-- A generated manifest of one entry (three times in four a plain choice of each part), and the
 next state. -/
@@ -215,9 +232,10 @@ def pileanEntryStanding (m : PILean.Trust.ManifestEntry) : Option Standing :=
   | none, _ => none
   | some "illustration", _ => some (.illustration m.refused)
   | some "linked", some ts => some (.linked ts tr)
+  | some "linked-floating", some ts => some (.linkedFloating ts tr)
   | some "partial", some ts => some (.partialStatement ts tr)
   | some "conditional", some ts => some (.conditional ts tr)
-  | some "unchecked", some ts => some (.unchecked ts)
+  | some "unchecked", some ts => some (.unchecked ts tr)
   | _, _ => some (.illustration true) -- never given: makes the comparison fail
 
 /-- The checks of the standings, the rows and the manifests. -/
@@ -230,6 +248,11 @@ def run (check : Check) : IO Unit := do
     (has linkedRow
       (lead ++ "Linked theorem, an unconditional equation of the figure: \"A.B.f_spec\""))
     linkedRow
+  let floatRow := rowOf (present "linked-floating" [("theorems", "[A.B.f_spec]")])
+  ck "row: a linked figure with floating parts says the whole label, never the one without them"
+    (has floatRow (lead ++ "Linked theorem with floating parts: an unconditional equation of the \
+        figure, and the renderer places some parts in floating point: \"A.B.f_spec\"") &&
+      !has floatRow "Linked theorem, an unconditional equation of the figure:") floatRow
   let partialRow := rowOf (present "partial" [("theorems", "[A.B.f_spec]")])
   ck "row: a partial figure says the partial label, not the linked one"
     (has partialRow
@@ -241,10 +264,11 @@ def run (check : Check) : IO Unit := do
       !has condRow "Linked theorem") condRow
   let illusRow := rowOf (present "illustration")
   ck "row: an illustration says that no theorem is linked to it"
-    (has illusRow (lead ++ "Illustration: no theorem is linked to it")) illusRow
+    (has illusRow (lead ++ "Illustration: it has no theorem")) illusRow
   let refusedRow := rowOf (present "illustration" [("refused", "true")])
-  ck "row: a refused illustration says that PILean accepted no linked theorem"
-    (has refusedRow (lead ++ "Illustration: PILean accepted no linked theorem for it")) refusedRow
+  ck "row: a refused illustration says that PILean refused every linked theorem"
+    (has refusedRow (lead ++
+      "Illustration: PILean refused every theorem that the author linked to it")) refusedRow
   let trustRow := rowOf (present "linked" [("theorems", "[A.B.f_spec]"),
     ("trusted", "[Mathlib (package mathlib)]")])
   ck "row: the libraries that the author chose to trust are named with the label"
@@ -257,13 +281,19 @@ def run (check : Check) : IO Unit := do
     (rowOf (present "linked" [("theorems", "[A.f,B.g]")]))
   -- 2. an older format: its linked, conditional and proved read as the weaker label
   let unchecked :=
-    "Theorem linked by the author, not checked under the present rules: \"A.B.f_spec\""
+    "Theorem linked by the author, unchecked under the present rules: \"A.B.f_spec\""
   let olders : List (String × List (String × String)) := [
     ("linked without the key record", [("standing", "linked"), ("theorems", "A.B.f_spec")]),
     ("linked in pilean-record-2", [("record", "pilean-record-2"), ("standing", "linked"),
       ("theorems", "[A.B.f_spec]")]),
     ("conditional in pilean-record-2", [("record", "pilean-record-2"),
       ("standing", "conditional"), ("theorems", "[A.B.f_spec]")]),
+    ("linked in pilean-record-5 with its checker", [("record", "pilean-record-5"),
+      ("checker", checker), ("standing", "linked"), ("theorems", "[A.B.f_spec]")]),
+    ("conditional in pilean-record-5", [("record", "pilean-record-5"),
+      ("standing", "conditional"), ("theorems", "[A.B.f_spec]")]),
+    ("partial in pilean-record-5", [("record", "pilean-record-5"),
+      ("standing", "partial"), ("theorems", "[A.B.f_spec]")]),
     ("proved with proves", [("standing", "proved"), ("proves", "A.B.f_spec")]),
     ("linked with proves", [("standing", "linked"), ("proves", "A.B.f_spec")])]
   for (what, fs) in olders do
@@ -272,20 +302,34 @@ def run (check : Check) : IO Unit := do
       (has r unchecked && !has r "Linked theorem" && !has r "linked theorem:") r
   let oldIllus := rowOf (good ++ [("standing", "illustration")])
   ck "row: an illustration of an older format stays an illustration"
-    (has oldIllus "Illustration: no theorem is linked to it") oldIllus
+    (has oldIllus "Illustration: it has no theorem") oldIllus
+  let oldTrust := rowOf (good ++ [("record", "pilean-record-5"), ("standing", "linked"),
+    ("theorems", "[A.B.f_spec]"), ("trusted", "[Mathlib (package mathlib)]")])
+  ck "row: the libraries that an older record names stay named with the weaker label"
+    (has oldTrust "unchecked under the present rules" && !has oldTrust "Linked theorem" &&
+      has oldTrust
+        "The author chose to trust these libraries: \"Mathlib (package mathlib)\"") oldTrust
   -- 3. hostile and malformed records: no record, so no label
   let hostile : List (String × List (String × String)) := [
     ("proved in the present format", present "proved" [("theorems", "[A.f]")]),
     ("unchecked in the present format", present "unchecked" [("theorems", "[A.f]")]),
     ("unchecked in an older format", good ++ [("standing", "unchecked"), ("theorems", "A.f")]),
+    ("linked-floating in pilean-record-5", good ++ [("record", "pilean-record-5"),
+      ("standing", "linked-floating"), ("theorems", "[A.f]")]),
+    ("linked-floating in pilean-record-2", good ++ [("record", "pilean-record-2"),
+      ("standing", "linked-floating"), ("theorems", "[A.f]")]),
+    ("a word that starts as linked-floating", present "linked-float" [("theorems", "[A.f]")]),
+    ("a word that starts with linked-floating",
+      present "linked-floating-2" [("theorems", "[A.f]")]),
+    ("linked-floating without theorems", present "linked-floating"),
     ("a standing IDEiL does not know", present "verified" [("theorems", "[A.f]")]),
     ("an unknown standing in an older format", good ++ [("standing", "checked")]),
-    ("an unknown record format", good ++ [("record", "pilean-record-9"), ("standing", "linked"),
+    ("an unknown record format", good ++ [("record", "pilean-record-90"), ("standing", "linked"),
       ("theorems", "[A.f]")]),
     ("a checker in an older format", good ++ [("checker", checker), ("standing", "linked"),
       ("theorems", "A.f")]),
     ("a checker that is not 64 hexadecimal digits",
-      (good ++ [("record", "pilean-record-5"), ("checker", "C0FFEE"), ("standing", "linked"),
+      (good ++ [("record", "pilean-record-6"), ("checker", "C0FFEE"), ("standing", "linked"),
         ("theorems", "[A.f]")])),
     ("partial in an older format", good ++ [("standing", "partial"), ("theorems", "A.f")]),
     ("trusted libraries in an older format", good ++ [("standing", "linked"),
@@ -298,8 +342,8 @@ def run (check : Check) : IO Unit := do
     ("a trusted list that is not well formed",
       present "linked" [("theorems", "[A.f]"), ("trusted", "[a,a]")]),
     ("linked without theorems", present "linked"),
-    ("the key record twice", good ++ [("record", "pilean-record-5"),
-      ("record", "pilean-record-5"), ("standing", "illustration")]),
+    ("the key record twice", good ++ [("record", "pilean-record-6"),
+      ("record", "pilean-record-6"), ("standing", "illustration")]),
     ("theorems and proves at once", present "linked" [("theorems", "[A.f]"), ("proves", "A.f")])]
   for (what, fs) in hostile do
     ck s!"record: a malformed or hostile record gives no record and no label: {what}"
@@ -326,10 +370,13 @@ def run (check : Check) : IO Unit := do
       ImageSource.theoremNames? v (oldForm := true) != pileanNames v true
   ck s!"reader: the names of a list are PILean's on {values.size} values, in both forms"
     listWrong.isEmpty (toString listWrong)
-  ck "reader: a name that starts with [ in the form with spaces, and an escape of U+007F, give none"
+  ck "reader: a name that starts with [ in the form with spaces gives none, and U+007F is read in \
+      both forms"
     (ImageSource.theoremNames? "A.f [B.g]" == none &&
       ImageSource.theoremNames? "[A.f]" (oldForm := true) == none &&
-      ImageSource.theoremNames? "[a%7Fb]" == none &&
+      ImageSource.theoremNames? "[a%7Fb]" == some #["a\u007Fb"] &&
+      ImageSource.theoremNames? "[a%9Fb]" == some #["a\u009Fb"] &&
+      ImageSource.theoremNames? "[a%A0b]" == none &&
       ImageSource.theoremNames? "[a\u007Fb]" == some #["a\u007Fb"] &&
       ImageSource.theoremNames? "" == none)
   -- generated records in the three formats: the same standing as PILean's reader, or IDEiL
@@ -377,6 +424,7 @@ def run (check : Check) : IO Unit := do
   ck "words: IDEiL's labels and lead are PILean's definitions"
     (ImageSource.claimLead == PILean.Trust.claimLead &&
       ImageSource.linkedLabel == PILean.Trust.linkedLabel &&
+      ImageSource.linkedFloatingLabel == PILean.Trust.linkedFloatingLabel &&
       ImageSource.partialLabel == PILean.Trust.partialLabel &&
       ImageSource.conditionalLabel == PILean.Trust.conditionalLabel &&
       ImageSource.uncheckedLabel == PILean.Trust.uncheckedLabel &&
@@ -387,6 +435,9 @@ def run (check : Check) : IO Unit := do
       ImageSource.packageLead ++ "p)" == (PILean.Trust.trustedRootText "" "p") &&
       ImageSource.recordFormat == PILean.Trust.sourceRecordFormat &&
       ImageSource.olderRecordFormats == PILean.Trust.olderSourceRecordFormats &&
+      ImageSource.richRecordFormats == PILean.Trust.richSourceRecordFormats &&
+      ImageManifest.richFormat == PILean.Trust.richManifestFormat &&
+      ImageManifest.maxWarnings == PILean.Trust.maxManifestWarnings &&
       ImageManifest.currentFormat == PILean.Trust.manifestFormat)
   ck "standing: the present format's records as IDEiL keeps them"
     ((recordOf (present "partial" [("theorems", "[A.f]"),
@@ -410,36 +461,48 @@ def run (check : Check) : IO Unit := do
     s!"\"line\":12,\"column\":0,\"version\":\"0.1.0\"{extra}}"
   let doc (format : String) (es : List String) : ByteArray :=
     s!"\{\"format\":\"{format}\",\"files\":[{",".intercalate es}]}".toUTF8
-  let linked8 :=
+  let linked9 :=
     s!",\"checker\":\"{checker}\",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"
-  ck "manifest: pilean-manifest-8 with the record's standing and checker matches the file"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry linked8]) rel sha src ==
+  ck "manifest: pilean-manifest-9 with the record's standing and checker matches the file"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-9" [entry linked9]) rel sha src ==
       .verified)
-  ck "manifest: pilean-manifest-8 with another standing differs from the file"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry
-      (linked8.replace "\"linked\"" "\"partial\"")]) rel sha src == .differs)
-  ck "manifest: pilean-manifest-8 without the checker differs from the file"
-    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry
+  ck "manifest: pilean-manifest-9 with another standing differs from the file"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-9" [entry
+      (linked9.replace "\"linked\"" "\"partial\"")]) rel sha src == .differs)
+  ck "manifest: pilean-manifest-9 without the checker differs from the file"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-9" [entry
       s!",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"]) rel sha src == .differs)
+  ck "manifest: the build's warnings on an entry change nothing"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-9" [entry
+      (linked9 ++ ",\"warnings\":[\"Linked theorem; checked\"]")]) rel sha src == .verified)
+  ck "manifest: linked in pilean-manifest-8 reads as the weaker label and differs from linked"
+    (ImageSource.manifestVerdict (doc "pilean-manifest-8" [entry linked9]) rel sha src ==
+      .differs)
   let older5 := ",\"standing\":\"linked\",\"theorems\":[\"A.B.f_spec\"]"
   ck "manifest: linked in pilean-manifest-5 reads as the weaker label and differs from linked"
     (ImageSource.manifestVerdict (doc "pilean-manifest-5" [entry older5]) rel sha src ==
       .differs)
   let refusedM : List (String × ByteArray) := [
-    ("a checker that is not 64 hexadecimal digits", doc "pilean-manifest-8"
+    ("a checker that is not 64 hexadecimal digits", doc "pilean-manifest-9"
       [entry ",\"checker\":\"x\",\"standing\":\"illustration\""]),
-    ("trusted libraries that are not an array", doc "pilean-manifest-8"
+    ("trusted libraries that are not an array", doc "pilean-manifest-9"
       [entry ",\"standing\":\"linked\",\"theorems\":[\"A\"],\"trusted\":\"Mathlib\""]),
-    ("refused false", doc "pilean-manifest-8"
+    ("refused false", doc "pilean-manifest-9"
       [entry ",\"standing\":\"illustration\",\"refused\":false"]),
-    ("the standing unchecked", doc "pilean-manifest-8"
+    ("the standing unchecked", doc "pilean-manifest-9"
       [entry ",\"standing\":\"unchecked\",\"theorems\":[\"A\"]"]),
+    ("linked-floating in pilean-manifest-8", doc "pilean-manifest-8"
+      [entry ",\"standing\":\"linked-floating\",\"theorems\":[\"A\"]"]),
+    ("warnings in pilean-manifest-8", doc "pilean-manifest-8"
+      [entry ",\"standing\":\"illustration\",\"warnings\":[\"w\"]"]),
+    ("warnings that are not an array", doc "pilean-manifest-9"
+      [entry ",\"standing\":\"illustration\",\"warnings\":\"w\""]),
     ("a checker in pilean-manifest-5", doc "pilean-manifest-5"
       [entry s!",\"checker\":\"{checker}\",\"standing\":\"illustration\""]),
     ("partial in pilean-manifest-5", doc "pilean-manifest-5"
       [entry ",\"standing\":\"partial\",\"theorems\":[\"A\"]"]),
-    ("files of one declaration with two standings", doc "pilean-manifest-8"
-      [entry linked8, (entry ",\"standing\":\"illustration\"").replace
+    ("files of one declaration with two standings", doc "pilean-manifest-9"
+      [entry linked9, (entry ",\"standing\":\"illustration\"").replace
         s!"\"path\":\"{rel}\"" "\"path\":\"A/B/A.B.f.svg\""])]
   for (what, m) in refusedM do
     ck s!"manifest: refused as a whole: {what}"

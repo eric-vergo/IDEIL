@@ -10,15 +10,17 @@ import Std.Data.HashSet
 # The manifest next to a generated image
 
 Pure. The site build of PILean writes `manifest.json` next to its figures (the trust document of
-PILean, its section "The manifest"). It is one JSON object `{"format":"pilean-manifest-8","files":[
+PILean, its section "The manifest"). It is one JSON object `{"format":"pilean-manifest-9","files":[
 ... ]}` (or one of the earlier formats of `formatNames`). Its `files` are objects with these keys:
 
 * `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`, `decl`, `file`, `line`, `column`
   and `version`;
 * as an option, `checker`, `repo`, `commit`, `standing`, `theorems` (`proves` in the earlier
   releases of PILean), `trusted` and `refused`. These give the standing of the figure
-  (`ImageSource.standingOf?`). In every format but `currentFormat` the standings `linked` and
-  `conditional` read as PILean's `unchecked`, never as `linked`;
+  (`ImageSource.standingOf?`). In every format but `currentFormat` the standings with theorems read
+  as PILean's `unchecked`, never as `linked`;
+* as an option and only in `currentFormat`, `warnings`: the warnings that the build printed for the
+  figure of the file (`warningsOk`), which IDEiL does not use;
 * as an option, the color pairs `darkColours` and `darkOpacities`: arrays of pairs of strings
   (`pairsOk`), which IDEiL does not use;
 * for a file of a motion, its record: `kind`, `keys`, `cycle`, `captions`, `checks`, `errorsLeft`,
@@ -74,17 +76,23 @@ def maxString : Nat := 65536
 def maxFiles : Nat := 65536
 
 /-- The format that PILean writes (its `manifestFormat`). It records the standings `linked`,
-`partial`, `conditional` and `illustration` as PILean's check classifies the linked theorems, with
-`theorems` as a JSON array of names, the libraries that the author chose to trust (`trusted`), the
-mark `refused` and the checker. For a file that a page can put inline, it also has the color pairs
-of its theme (`darkColours` and `darkOpacities`). IDEiL does not use them. Each file of a motion
-records the motion. An entry with a key that is not in `entryKeys` is refused. -/
-def currentFormat : String := "pilean-manifest-8"
+`linked-floating`, `partial`, `conditional` and `illustration` as PILean's check classifies the
+linked theorems, with `theorems` as a JSON array of names, the libraries that the author chose to
+trust (`trusted`), the mark `refused`, the checker and the build's warnings. For a file that a page
+can put inline, it also has the color pairs of its theme (`darkColours` and `darkOpacities`). IDEiL
+does not use them. Each file of a motion records the motion. An entry with a key that is not in
+`entryKeys` is refused. -/
+def currentFormat : String := "pilean-manifest-9"
+
+/-- The format before the standing `linked-floating` and the warnings (PILean's
+`richManifestFormat`), with the other keys of `currentFormat`. Its standings with theorems read as
+PILean's `unchecked`. -/
+def richFormat : String := "pilean-manifest-8"
 
 /-- The formats that a manifest can name. IDEiL reads all of them, because a project can have
 figures that an earlier release of PILean wrote, and the reader of PILean reads them too:
 
-* `currentFormat`;
+* `currentFormat` and `richFormat`;
 * the format before the standing `partial` and the one before it (`pilean-manifest-5`,
   `pilean-manifest-4`), with the keys of `currentFormat`;
 * the format before motions. Its other keys are ignored;
@@ -92,15 +100,17 @@ figures that an earlier release of PILean wrote, and the reader of PILean reads 
 * the first format, which recorded `proved` with `proves`.
 
 In every format but `currentFormat`, the standings `linked`, `conditional` and `proved` read as
-PILean's `unchecked`, and a checker, trusted libraries, the mark `refused` and `partial` are
-refused. -/
+PILean's `unchecked`, and `linked-floating` is refused. In `richFormat`, `partial` reads as
+`unchecked` too; in the formats before it, a checker, trusted libraries, the mark `refused` and
+`partial` are refused. -/
 def formatNames : List String :=
-  [currentFormat, "pilean-manifest-5", "pilean-manifest-4", "pilean-manifest-3",
+  [currentFormat, richFormat, "pilean-manifest-5", "pilean-manifest-4", "pilean-manifest-3",
     "pilean-manifest-2", "pilean-manifest-1"]
 
 /-- The formats whose entries may have only the keys of `entryKeys`, and in which files of motions
 record them. -/
-def keyedFormats : List String := [currentFormat, "pilean-manifest-5", "pilean-manifest-4"]
+def keyedFormats : List String :=
+  [currentFormat, richFormat, "pilean-manifest-5", "pilean-manifest-4"]
 
 /-- The formats in which `theorems` is a JSON array of names. In the other formats of
 `formatNames`, it is one string of names separated by single spaces. -/
@@ -112,7 +122,7 @@ def entryKeys : List String :=
   ["path", "format", "bytes", "sha256", "fingerprint", "module", "decl", "file", "line", "column",
     "version", "checker", "repo", "commit", "darkColours", "darkOpacities", "standing", "theorems",
     "trusted", "refused", "kind", "keys", "cycle", "captions", "checks", "errorsLeft", "narrow",
-    "stills"]
+    "stills", "warnings"]
 
 /-- A JSON value as the reader keeps it: strings, non-negative integers, arrays, objects (fields in
 their order), the two booleans and `null`. -/
@@ -336,8 +346,8 @@ structure Entry where
   /-- The standing recorded for the file (`standing`, `theorems` or `proves`, `trusted`,
   `refused`), if there is one. -/
   standing : Option Standing := none
-  /-- The checker that the entry names (only in `keyedFormats`, and only in `currentFormat` without
-  refusal). -/
+  /-- The checker that the entry names (only in `keyedFormats`, and only in `currentFormat` and
+  `richFormat` without refusal). -/
   checker : Option String := none
   /-- The record of the motion that the file is part of, if it is part of one (only in
   `keyedFormats`). -/
@@ -438,18 +448,35 @@ def pairsOk (v : Value) : Bool :=
   | .arr xs => xs.all fun | .arr #[.str _, .str _] => true | _ => false
   | _ => false
 
+/-- The most warnings of one entry (PILean's `maxManifestWarnings`). -/
+def maxWarnings : Nat := 64
+
+/-- True if the value `v` of the key `warnings` is an array of at most `maxWarnings` strings, each
+at most `ImageSource.maxField` bytes of characters that XML can carry, as PILean's reader requires.
+-/
+def warningsOk (v : Value) : Bool :=
+  match v with
+  | .arr xs => xs.size ≤ maxWarnings && xs.all fun
+    | .str w => w.utf8ByteSize ≤ ImageSource.maxField && w.all ImageSource.xmlChar
+    | _ => false
+  | _ => false
+
 /-- The entry that an object describes in the manifest format `format` (see the module docstring),
 or why there is none. -/
 def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFormat) :
     Except String Entry := do
   let keyed := keyedFormats.contains format
   let older := format != currentFormat
+  let rich := format == richFormat
   if keyed then
     if let some (k, _) := fs.find? (!entryKeys.contains ·.1) then
       throw s!"the key {k} is not one of this format"
   for k in ["darkColours", "darkOpacities"] do
     if let some v := field? fs k then
       if !pairsOk v then throw s!"the key {k} must be an array of pairs of strings"
+  if let some v := field? fs "warnings" then
+    if older then throw "the key warnings is not one of this format"
+    if !warningsOk v then throw "the key warnings must be an array of short strings"
   let str (k : String) : Except String String := match field? fs k with
     | some (.str s) => pure s
     | _ => throw s!"the key {k} must be a string"
@@ -499,14 +526,14 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFor
         | some (.bool true) => pure (some "true")
         | _ => throw "the key refused must be true when it is there"
       match ImageSource.standingOf? (← opt "standing") theorems (← opt "proves") trusted refused
-          older (oldForm := !current) with
+          older (oldForm := !current) (rich := rich) with
       | some st => pure st
       | none => throw "a standing that is not well formed",
     checker := ← if keyed then opt "checker" else pure none,
     motion := ← if keyed then motionOf fs else pure none }
   if let some c := e.checker then
     if !isHash c then throw "a checker that is not 64 hex digits"
-    if older then throw "a checker in a manifest of an older format"
+    if older && !rich then throw "a checker in a manifest of an older format"
   if !ImageSource.nameShape e.decl then throw "a declaration that does not have the shape of a name"
   if !safePath e.path then throw "a path that is not a safe relative path"
   if !["svg", "png", "apng", "gif", "pdf"].contains e.format then throw "an unknown format"

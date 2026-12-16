@@ -97,7 +97,7 @@ def residue (line : String) : String := Id.run do
 `file`, read from a PNG that carries them (`none` when IDEiL gives no record). -/
 def recordOf (decl file : String) (ts tr : Array String) : Option ImageSource :=
   ImageSource.read? (pngWith ([("module", "A.B"), ("decl", decl), ("file", file), ("line", "12"),
-    ("column", "0"), ("version", "0.1.0"), ("record", "pilean-record-5"), ("checker", checker),
+    ("column", "0"), ("version", "0.1.0"), ("record", "pilean-record-6"), ("checker", checker),
     ("standing", "linked"), ("theorems", ImageSource.encodeList ts)] ++
     (if tr.isEmpty then [] else [("trusted", ImageSource.encodeList tr)])))
 
