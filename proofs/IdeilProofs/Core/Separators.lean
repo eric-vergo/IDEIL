@@ -30,6 +30,17 @@ def InverseLaw : Prop :=
   ∀ (s ins : Separators) (i n : Nat), i + n ≤ s.size →
     ((s.splice i n ins).splice i ins.size (s.removed i n)).values = s.values
 
+/-- Physical equality ignores the storage of uniform sequences. -/
+def Same (x y : Endings) : Prop :=
+  x.tags.values = y.tags.values ∧ x.finalNewline = y.finalNewline ∧ x.crlf = y.crlf
+
+/-- Every accepted transaction has an executable inverse, including one produced by undo. -/
+def TransactionLaw : Prop :=
+  ∀ (x y : Endings) (cs back : List EndChange), x.finalNewline.toNat ≤ x.tags.size →
+    x.run cs = some (y, back) →
+      ∃ z redo, y.run back = some (z, redo) ∧ Same z x ∧
+        ∃ w undo, z.run redo = some (w, undo) ∧ Same w y
+
 /-- Expanding a sequence keeps its size. -/
 theorem length_values (s : Separators) : s.values.toList.length = s.size := by
   cases s <;> simp [Separators.values, Separators.size]
