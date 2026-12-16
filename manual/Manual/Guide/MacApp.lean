@@ -34,12 +34,13 @@ tag := "mac-install"
 
 The app contains IDEiL itself, but it does not contain Lean. IDEiL itself is the editor, the engine
 worker, its fonts and icons, the fonts of KaTeX for the math preview, and this manual. Like `lake`,
-the app uses the toolchains that elan manages in `~/.elan`. Lean 4.36.0 must be installed there. If
-elan is missing, the app says so in a dialog and quits.
+the app uses the toolchains that elan manages in `~/.elan`. You can edit, save and recover
+files without Lean. For checks with the engines of IDEiL, install Lean 4.36.0. If the required
+toolchain is missing, the editor gives the reason in the message line.
 
 When the app starts, it puts these folders first on its `PATH`:
 
-* the `bin` of IDEiL's own toolchain
+* the `bin` of IDEiL's own toolchain if installed
 * `~/.elan/bin`
 * the `bin` of Homebrew.
 

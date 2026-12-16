@@ -215,17 +215,17 @@ file := "Terminal-and-system-shims-C"
 
   The system calls of a checked save for `Ideil/Rt/IO.lean` (`Ideil.Rt.IO.writeChecked`). They are
   an exclusive create (`O_CREAT`, `O_EXCL`), an open for writing in place, ftruncate, realpath and
-  access(`W_OK`). Other calls copy the permission bits, ACL and extended attributes of the old file
-  to its replacement (fchmod, fcopyfile without the times). Others do an atomic swap of two names
-  (`renamex_np` with `RENAME_SWAP`, renameat2 with `RENAME_EXCHANGE`). Each wrapper makes one call,
-  and Lean makes each decision.
+  access(`W_OK`). The toolchain lookup uses access(`X_OK`). Other calls copy the permission bits,
+  ACL and extended attributes of the old file to its replacement (fchmod, fcopyfile without the
+  times). Others do an atomic swap of two names (`renamex_np` with `RENAME_SWAP`, renameat2 with
+  `RENAME_EXCHANGE`). Each wrapper makes one call, and Lean makes each decision.
 
   Why not Lean: C: `O_EXCL`, `renamex_np`, fcopyfile, fchmod, ftruncate, realpath and access have
   no binding in the runtime of the toolchain. `c/ideil_sys.c` had no room under the 100-line rule.
 
   License: Apache-2.0. The file defines `ideil_sys_open_excl`, `ideil_sys_open_in_place`,
   `ideil_sys_ftruncate`, `ideil_fd_copy_meta`, `ideil_sys_rename_swap`, `ideil_sys_realpath`,
-  `ideil_sys_writable`.
+  `ideil_sys_writable`, `ideil_sys_executable`.
 
 : `c/ideil_rmtree.c` (code)
 
@@ -2172,11 +2172,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   The start-up of IDEiL.app, on the main thread before the Lean thread (from `ideil_gui_entry`,
   `c/ideil_gui_main.c`).
 
-  Why not Lean: Objective-C (ARC): the open-document event and the alert are Cocoa API, and
-  LaunchServices gives the document to the process that it started.
+  Why not Lean: Objective-C (ARC): the open-document event is a Cocoa API, and LaunchServices gives
+  the document to the process that it started.
 
-  License: Apache-2.0. The file defines `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`,
-  `IdeilLaunch`.
+  License: Apache-2.0. The file defines `setupPath`, `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 

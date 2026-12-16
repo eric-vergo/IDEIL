@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Engines
 import Ideil.Project.Trust
@@ -103,13 +103,12 @@ def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): \
     using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
-/-- Why no engine can start for `path`. Its project names no toolchain and elan gives none, or it
-names a toolchain that is not installed (`Project.noEngineWhy?`). The value is `none` when an engine
-can start (also for a loose file). -/
+/-- The reason a tab cannot start its engine. An installed foreign server can run without
+the toolchain of IDEiL. A loose file or a fallback outside a project needs that toolchain. -/
 def toolchainRefusal? (path : System.FilePath) : IO (Option String) := do
-  match ← Project.engineWorkspace? path with
-  | some ws => Project.noEngineWhy? ws
-  | none => return none
+  if let some ws ← Project.engineWorkspace? path then return ← Project.noEngineWhy? ws
+  let .error why ← Ideil.Rt.findSysroot | return none
+  return some (Ideil.Rt.sysrootMissing why)
 
 /--
 Engine guards for the embedded and supervised engines, used by the two mains and on each tab switch.

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Engine.Types
 import Ideil.Engine.Worker
@@ -154,12 +154,19 @@ def route (ws : Workspace) : IO Route := do
     | none => pure none
   return routeOf ws.toolchain? bin? plugin? ws.origin
 
-/-- The message that tells why no engine can start for workspace `ws` (`route` is `unresolved`). The
-result is `none` when one can start. -/
+/-- Why no engine can start for the workspace. An installed foreign server works without
+the toolchain of IDEiL. Both the own route and the fallback need that toolchain. -/
 def noEngineWhy? (ws : Workspace) : IO (Option String) := do
-  match ← route ws with
+  let route ← route ws
+  match route with
   | .unresolved why => return some why
-  | _ => return none
+  | .plain .. | .beam .. => return none
+  | .own | .missing _ =>
+    let .error why ← Ideil.Rt.findSysroot | return none
+    let project ← match route with
+      | .missing _ => ws.toolchainProblem?
+      | _ => pure none
+    return some ((project.map (· ++ ". ")).getD "" ++ Ideil.Rt.sysrootMissing why)
 
 /-- What the UI shows about the project (status bar / message line). -/
 structure ProjectInfo where

@@ -1,8 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The system calls of a checked save for Ideil/Rt/IO.lean (`Ideil.Rt.IO.writeChecked`): an exclusive create, an
  * open for writing in place, ftruncate, the permission bits, ACL and extended attributes of the old file put
- * on its replacement, an atomic swap of two names, realpath and access(W_OK). One call per wrapper, errno ->
+ * on its replacement, an atomic swap of two names, realpath and access(W_OK). The toolchain lookup uses access(X_OK). One call per wrapper, errno ->
  * IO.Error; every decision (when to create, swap, swap back or write in place) is Lean's. C: O_EXCL,
  * renamex_np(RENAME_SWAP) / renameat2(RENAME_EXCHANGE), fcopyfile, fchmod, ftruncate, realpath and access have
  * no binding in the toolchain's runtime, and c/ideil_sys.c has no room under the 100-line rule. */
@@ -67,4 +67,8 @@ LEAN_EXPORT lean_obj_res ideil_sys_realpath(b_lean_obj_arg p, lean_obj_arg w) {
 /* access(2) with W_OK: whether this process may write the file `p` (1) or not (0) */
 LEAN_EXPORT lean_obj_res ideil_sys_writable(b_lean_obj_arg p, lean_obj_arg w) {
   return OK(lean_box(access(S(p), W_OK) == 0 ? 1 : 0));
+}
+/* Whether this process has permission to execute the program at p. */
+LEAN_EXPORT lean_obj_res ideil_sys_executable(b_lean_obj_arg p, lean_obj_arg w) {
+  return OK(lean_box(access(S(p), X_OK) == 0 ? 1 : 0));
 }

@@ -112,7 +112,9 @@ mark).
 
 : Elan is missing, or Lean 4.36.0 is not installed.
 
-  The app tells you and quits. Install elan with its
+  You can edit, save and recover files. A tab that needs the missing toolchain has no engine.
+  If you set `LEAN_SYSROOT`, check that it names an absolute path to a Lean 4.36.0 installation.
+  Otherwise, IDEiL looks for that version under elan and on `PATH`. To install elan, use its
   [instructions](https://github.com/leanprover/elan). Then run
   `elan toolchain install leanprover/lean4:v4.36.0`.
 

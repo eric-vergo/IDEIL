@@ -28,8 +28,8 @@ tag := "requirements"
   [elan](https://github.com/leanprover/elan) manages in `~/.elan`, in the same way as `lake` on
   the command line. Thus each project gets the Lean version that its {file}`lean-toolchain` file
   names. IDEiL itself runs on Lean 4.36.0. Install this toolchain one time with
-  `elan toolchain install leanprover/lean4:v4.36.0`. If elan is not installed, the app tells you
-  and quits.
+  `elan toolchain install leanprover/lean4:v4.36.0`. You can edit, save and recover files
+  without Lean. The editor tells you when a missing toolchain prevents a check.
 
 : A Mac with Apple silicon, for the app
 

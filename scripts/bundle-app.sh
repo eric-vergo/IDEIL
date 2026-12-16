@@ -115,8 +115,8 @@
 # signed bundle is checked against it. The bundled manual's Source links point at the commit the
 # bundle is built from (`blob/<commit>`; `main` for a dirty tree: scripts/identity.sh srclinks);
 # the manual in manual/_out keeps `main`.
-# The Lean toolchain is NOT bundled: the app needs elan with Lean 4.36.0 at ~/.elan, as the
-# terminal `ideil` does (the app explains this if elan is missing).
+# Lean is separate. Without Lean 4.36.0, editing and recovery work and the app explains
+# which checks are unavailable.
 # --flavour product|test   which build to bundle (default product; test: --out defaults to dist/test)
 # --test   the test build (--flavour test), then checks that the binaries, Info.plist, Credits.html (with
 #          the Codicons, KaTeX and the SIL Open Font License of KaTeX's fonts), the manual and

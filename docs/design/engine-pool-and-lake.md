@@ -139,6 +139,16 @@ lookup for each of them.
 
 ### Toolchains and routes
 
+Opening the app, editing, saving and recovery do not require a Lean installation. At a tab open
+or switch, a route that needs IDEiL's own toolchain (including a loose file) needs a usable
+`bin/lean` and the matching version in the header of `lib/lean/Init.olean`. Otherwise the tab gets
+the no-engine state and a reason. A foreign installation can still serve its project. The explicit
+`LEAN_SYSROOT` selects one installation even if it is incomplete. Without it, the search uses
+the pinned elan directory, then a direct installation from an absolute `PATH` entry. It resolves
+links and reads a bounded header. Asking a candidate for its prefix could run a toolchain manager
+and start an installation. A launcher alone is insufficient and the search starts no program.
+This test of availability does not authenticate programs or replace the runtime and checker pins.
+
 `Ideil.Project.route` decides which Lean serves a workspace's files, from its `lean-toolchain`
 (`Route`, `routeOf`):
 

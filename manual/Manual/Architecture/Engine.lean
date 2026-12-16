@@ -792,8 +792,7 @@ The *route* of the workspace ({name}`Ideil.Project.route`) decides which server 
 comes from the {file}`lean-toolchain` of the project:
 
 * 4.36.0, the version of IDEiL (route `own`): the engines of IDEiL by default. The external engine
-  runs the `lean --server` of IDEiL by full path ({name}`Ideil.Project.ownLean`), never a `lean`
-  found on `PATH`.
+  runs the `lean --server` of IDEiL by full path ({name}`Ideil.Project.ownLean`).
 * 4.36 or newer, with the plugin of lean-beam in the toolchain (`beam`): the
   `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true` of that toolchain.
 * Any other installed toolchain (`plain`): the `lean --server` of that toolchain.
@@ -805,6 +804,9 @@ comes from the {file}`lean-toolchain` of the project:
   nothing of the project is built.
 * No {file}`lean-toolchain`, and elan names no toolchain for the folder or names one that is not
   installed (`unresolved`): nothing starts, and no build runs ({name}`Ideil.Project.noEngineWhy?`).
+
+The routes `own` and `missing` and a file outside a project need the toolchain of IDEiL.
+If it is unavailable, the editor gives the reason and starts no engine for that tab.
 
 Lake never runs under a toolchain other than the toolchain of the project. No server runs a
 toolchain that it inherited from the environment of IDEiL. Each server and each Lake call gets

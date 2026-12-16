@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Lean.Util.Path
 import Ideil.Rt.IO
@@ -260,6 +260,8 @@ def Workspace.toolchainProblem? (w : Workspace) : IO (Option String) := do
   | .unreadable why => return some s!"cannot resolve the toolchain of {w.root}: {why}"
   | .notRead => return some s!"the toolchain of {w.root} was not looked up"
   | _ => pure ()
+  if w.toolchain?.getD ideilToolchain == ideilToolchain then
+    if let .error why ← Ideil.Rt.findSysroot then return some (Ideil.Rt.sysrootMissing why)
   let some text := w.toolchain? | return none
   if let .elan reason := w.origin then
     if text == ideilToolchain || (← toolchainBin? w).isSome then return none

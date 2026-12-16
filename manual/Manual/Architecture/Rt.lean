@@ -214,14 +214,11 @@ the app ends. {name}`Ideil.Rt.Signal.install` changes SIGTERM, SIGHUP and SIGINT
 C side is {file}`c/ideil_signal.c`, because a signal handler can run only async-signal-safe C.
 
 {api}`Ideil.Rt.Sysroot` finds the Lean toolchain of IDEiL, {name}`Ideil.Rt.sysroot`. It uses the
-first of these that gives an answer:
-
-1. `LEAN_SYSROOT`
-2. the directory of elan for the toolchain with which this binary was built
-3. one `lean --print-prefix` with that toolchain set, run in `/` with a limit of two seconds.
-
-No program runs in the current folder. If the toolchain is missing, IDEiL reports it and does not
-download it.
+installation that `LEAN_SYSROOT` names if the variable is set and not empty. An invalid value
+stops the lookup. Otherwise it tries the installation under elan for the version of IDEiL, then
+direct installations on absolute entries of `PATH`. It checks execute permission on `bin/lean`
+and the version in the header of `lib/lean/Init.olean`. No program runs during this lookup.
+If the toolchain is missing, IDEiL reports it and does not download it.
 
 The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds, or `monoNanos` for nanoseconds).
 {name}`Ideil.Rt.IO.environ` and `getEnv` read the environment of the process itself.

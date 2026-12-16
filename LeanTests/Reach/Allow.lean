@@ -34,8 +34,6 @@ def classes : Array Class := #[
         "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.stopTree, .own, "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.Proc, `Ideil.Rt.Proc.psSample, .own, "/bin/ps of a child's memory"⟩,
-      ⟨`Ideil.Rt.Sysroot, `Ideil.Rt.askPrefix, .own,
-        "IDEiL's own lean --print-prefix, its toolchain pinned, in `/`"⟩,
       ⟨`Ideil.Engine.External, `Ideil.Engine.External.sampleRss, .own,
         "/bin/ps of the servers' memory"⟩,
       ⟨`Ideil.Engine.Supervised, `Ideil.Engine.Supervised.defaultHardMb, .own,

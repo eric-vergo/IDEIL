@@ -1,0 +1,9 @@
+# A bundle whose elan folder is empty opens the file and saves an edit without a worker.
+resize 140 40
+expect 10000 message ~ was not found
+expect tab = Edit.lean
+type -- saved
+expect dirty = true
+menu File Save
+expect dirty = false
+quit

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
@@ -220,9 +220,9 @@ for f in $flows; do
     policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
       # origin, plug-in content, frames, later scripts, base address and form post neither run nor load. With
       # IDEIL_BUNDLE_APP set, a built bundle's own app serves the pages (its server sets the policy); an app bundle
-      # starts only with an elan beside its ELAN_HOME (`bin/lean`), so the fake elans get a stub that exits 1
+      # can see a launcher that exits with an error in each test home
       [ -n "${IDEIL_BUNDLE_APP:-}" ] && export GUI_DRIVE_BIN="$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL"
-      # elan_stub <elan home>: the stub `bin/lean` a bundle looks for (only when a bundle runs)
+      # elan_stub <elan home>: a stand-in launcher (only when a bundle runs)
       elan_stub() { [ -n "${IDEIL_BUNDLE_APP:-}" ] || return 0; mkdir -p "$1/bin"; printf '#!/bin/sh\nexit 1\n' >"$1/bin/lean"; chmod +x "$1/bin/lean"; }
       w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"; elan_stub "$w/elan"
       cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
@@ -1788,7 +1788,8 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
       fi ;;
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
       # trust is chosen nothing of elan's runs, in the folder or anywhere. The app is IDEIL_BUNDLE_APP when it is set
-      # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build. A scratch ELAN_HOME
+      # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build.
+      # An empty elan home permits editing and saving with checks unavailable. A scratch ELAN_HOME
       # whose bin/lean, bin/lake and bin/elan are stubs that log their working directory and arguments and exit
       # (nothing can be downloaded), whose own toolchain is a link to the checkout's; a PATH without elan's; the
       # folder untrusted. Three runs: the lean-toolchain in the folder; only in its parent; in the folder with the
@@ -1826,6 +1827,13 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
         fi
       }
       ok=1
+      mkdir -p "$w/offline/work" "$w/offline/empty"
+      printf 'def x := 1\n' > "$w/offline/Edit.lean"
+      if ! run launch_without_lean "$w/offline/work" \
+          "ELAN_HOME=$w/offline/empty LEAN_SYSROOT=$w/offline/empty PATH=/usr/bin:/bin IDEIL_ENGINE=supervised" \
+          "$w/offline/Edit.lean" || ! grep -qxF -- '-- saveddef x := 1' "$w/offline/Edit.lean"; then
+        echo "app-flows: FAIL (launch-elan: cannot save without Lean)"; fail=1; ok=0
+      fi
       launch_case folder proj launch_elan || ok=0
       launch_case parent top launch_elan || ok=0
       sed "s|@OUT@|$w/term|g" tests/gui/launch_elan_term.txt > "$w/launch_elan_term.txt"; mkdir -p "$w/term/work"
