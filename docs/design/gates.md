@@ -240,6 +240,14 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
 `merge-markers`, `trust-suites`, `toolchain-suites`, `provenance`, `local-headers`, `dmg-layout`,
 `dmg-build`, the self-tests of the gate's own tools, and `crashdump` last.
 
+- **Native signatures.** After the product and test builds, the reach stage runs
+  `tests/build/NativeSignatures.lean`. The compiler sees the generated declarations of the Lean
+  bindings as prototypes when it compiles each C and Objective-C wrapper in a temporary folder.
+  A zero-argument declaration uses `(void)` because an empty parameter list permits extra
+  arguments in older C dialects. The check reads exported names from both the temporary objects
+  and the build objects. It requires both implementations of the WebView test hooks. The link
+  alone cannot check the types of arguments. The prototypes cannot distinguish a borrowed
+  Lean object from one that the callee must release.
 - **Admission.** `par.py` starts the long stages first (`--first`), runs at most a few heavy stages
   at once (`--heavy`: those that start a build or many processes: the pty suite, the manual, the
   auto-blueprint fixtures, the engine suite, the provenance clone), starts fewer stages while the load
