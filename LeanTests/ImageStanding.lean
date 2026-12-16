@@ -170,14 +170,6 @@ def gifOf (fs : List (String × String)) : ByteArray := Id.run do
   b := b.push 0
   return b ++ ⟨#[0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3B]⟩
 
-/-- True if a theorem or a library that PILean's reader gives the image `b` does not have the
-shape that IDEiL asks for (`ImageSource.nameShape`, `ImageSource.libraryShape`). -/
-def pileanNameWithoutShape (b : ByteArray) : Bool :=
-  match PILean.Trust.Source.read? b with
-  | .error _ => false
-  | .ok src => !ImageSource.nameShape src.decl || !(src.theorems.getD #[]).all ImageSource.nameShape
-      || !(src.trusted.getD #[]).all ImageSource.libraryShape
-
 /-- The parts of a generated manifest entry: for each of the standing, the theorems, the trusted
 libraries, the mark `refused`, the checker and other keys, the plain choices first (indexes 0 and
 1), then the classes of malformed ones. -/
@@ -361,7 +353,7 @@ def run (check : Check) : IO Unit := do
   -- the list of names of a value, before any shape is asked for: exactly PILean's readers
   let pileanNames (v : String) (spaced : Bool) : Option (Array String) :=
     match (if spaced then PILean.Trust.theoremsOfSpaced v else PILean.Trust.theoremsOfText v) with
-    | .ok ts => if PILean.Trust.namesOk ts then some ts else none
+    | .ok ts => if PILean.Trust.namesOk ts (!·.isEmpty) then some ts else none
     | .error _ => none
   let values := ((valuePool "theorems" ++ valuePool "proves" ++ valuePool "trusted").filterMap id)
     ++ #["[x] y", "[x", "x]", "[a%7F]", "a\u007Fb", "[a\u007Fb]", "[a%1Fb]", "[a%20b]", "x [y] z"]
@@ -379,11 +371,10 @@ def run (check : Check) : IO Unit := do
       ImageSource.theoremNames? "[a%A0b]" == none &&
       ImageSource.theoremNames? "[a\u007Fb]" == some #["a\u007Fb"] &&
       ImageSource.theoremNames? "" == none)
-  -- generated records in the three formats: the same standing as PILean's reader, or IDEiL
-  -- refuses a record in which PILean reads a text that does not have the shape of a name
+  -- generated records in the three formats: the same standing as PILean's reader,
+  -- which asks for the same shape of a name and of a library
   let mut seed := 20261207
   let mut wrong : Array String := #[]
-  let mut refusedForShape := 0
   let mut read := 0
   for _ in [0:20000] do
     let (fs, s) := generatedRecord seed
@@ -392,15 +383,11 @@ def run (check : Check) : IO Unit := do
         ("gif", gifOf (good ++ fs))] do
       let ours := (ImageSource.read? b).map (·.standing)
       if ours.isSome then read := read + 1
-      if ours != pileanStanding b then
-        if ours.isNone && pileanNameWithoutShape b then refusedForShape := refusedForShape + 1
-        else wrong := wrong.push s!"{kind} {fs}"
-  ck s!"reader: on 60000 generated records IDEiL's standing is PILean's ({read} read), or IDEiL \
-      refuses a text without the shape of a name ({refusedForShape})"
-    (wrong.isEmpty && read > 1000 && refusedForShape > 0) (toString (wrong.toList.take 4))
+      if ours != pileanStanding b then wrong := wrong.push s!"{kind} {fs}"
+  ck s!"reader: on 60000 generated records IDEiL's standing is PILean's ({read} read)"
+    (wrong.isEmpty && read > 1000) (toString (wrong.toList.take 4))
   let mut wrongM : Array String := #[]
   let mut readM := 0
-  let mut shapeM := 0
   for _ in [0:40000] do
     let (doc, s) := generatedManifest (nextSeed seed)
     seed := s
@@ -411,15 +398,8 @@ def run (check : Check) : IO Unit := do
       | .ok es => some (es.map fun e => (pileanEntryStanding e, e.checker))
       | .error _ => none
     if ours.isSome then readM := readM + 1
-    if ours != theirs then
-      let noShape := match PILean.Trust.Manifest.parse doc with
-        | .ok es => es.any fun e => !(e.theorems.getD #[]).all ImageSource.nameShape ||
-            !(e.trusted.getD #[]).all ImageSource.libraryShape
-        | .error _ => false
-      if ours.isNone && noShape then shapeM := shapeM + 1
-      else wrongM := wrongM.push (String.fromUTF8! doc)
-  ck s!"manifest: on 40000 generated manifests IDEiL's entries are PILean's ({readM} read), or \
-      IDEiL refuses a text without the shape of a name ({shapeM})"
+    if ours != theirs then wrongM := wrongM.push (String.fromUTF8! doc)
+  ck s!"manifest: on 40000 generated manifests IDEiL's entries are PILean's ({readM} read)"
     (wrongM.isEmpty && readM > 1000) (toString (wrongM.toList.take 2))
   ck "words: IDEiL's labels and lead are PILean's definitions"
     (ImageSource.claimLead == PILean.Trust.claimLead &&

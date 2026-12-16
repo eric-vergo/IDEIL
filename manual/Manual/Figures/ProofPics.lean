@@ -200,8 +200,8 @@ def wheelPicture (es : Array (String × Ideil.Term.Mouse)) : Picture Rat :=
   let marks := (List.range (pts.length + 1)).map fun (i : Nat) =>
     let y : Rat := -((i : Rat) * 4 / 5)
     segment (.pt (len 50, y + 2 / 25)) (.pt (len 50, y - 2 / 25)) |>.accent 1 |>.thick
-  { elems := bars ++ [segment at(-1 / 10, 1 / 5) (.pt (-1 / 10, bottom)) |>.faint] ++ marks ++ names ++
-      [textAt "50 pt" (len 50, 3 / 10) .south (.accent 1)]
+  { elems := bars ++ [segment at(-1 / 10, 1 / 5) (.pt (-1 / 10, bottom)) |>.faint] ++ marks ++
+      names ++ [textAt "50 pt" (len 50, 3 / 10) .south (.accent 1)]
     title := "The distance of mouse-wheel events"
     description := "Bars of the distance that each wheel event scrolls, in points: " ++
       ", ".intercalate (pts.map fun (n, p) => s!"{n} {decimal p}") ++ "."
