@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest] [--figure-statements]
@@ -724,7 +724,7 @@ figure_audit "$site" "$auditmode" || fail=1
 figure_statements check || fail=1
 site_record "$site" "$sitemode" || fail=1
 # the record's lines that are files of the pinned Verso are that package's files
-bash tests/build/site_asset_sources.sh | sed 's/^/   /'
+bash tests/build/site_asset_sources.sh --required | sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: a line of scripts/site-assets.txt is not the file of the pinned Verso that it stands for"; fail=1; }
 # the release's chapter pages carry the anchors Verso gives the same blocks (proved-pages.py anchors)
 /usr/bin/python3 -I -S scripts/proved-pages.py anchors "$site" manual/proved-chapter.json | sed 's/^/   /'
