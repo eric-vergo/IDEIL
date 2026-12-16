@@ -42,6 +42,10 @@ def LineLaw : Prop :=
     let t := s.replaceLine i line
     Valid t ∧ t.saved = s.saved ∧ t.current.lines = s.current.lines.setIfInBounds i line
 
+/-- The live layout has the requested preference. All other fields of the live layout stay the same. -/
+def PreferenceUpdate : Prop :=
+  ∀ (s : FileState) (crlf : Bool), (s.prefer crlf).current = { s.current with crlf }
+
 /-- A preference change keeps the comparison and the saved image. -/
 def PreferenceLaw : Prop :=
   ∀ (s : FileState) (crlf : Bool), Valid s →
