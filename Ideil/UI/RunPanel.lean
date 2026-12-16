@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
@@ -459,7 +459,7 @@ def panelListSize (s : State) : Nat :=
   | .problems => s.problems.size
   | .references => s.panel.refs.size
   -- the truncation row
-  | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)
+  | .search => s.panel.search.hits.size + Search.noticeCount s.panel.search
   | .audit => s.panel.auditRows.size
   | .sorries => s.panel.sorryRows.size
   | .build | .terminal | .scratch => 0
@@ -508,11 +508,22 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some h =>
     let s := { s with panel := s.panelSelect i s.panel.search.hits.size s.panelBody }
-    let path :=
-      ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == h.path).map (·.doc.path)).getD
-      h.path
-    let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
-    (s'.withMessage ((Search.row s.panel.search.root h).1), cs)
+    let msg := (Search.row s.panel.search.root h).1
+    match h.tabs[0]? with
+    | some t =>
+      let (target, c) := s.pushNav.focusGroup t.group
+      match target.docs[t.index]? with
+      | some d =>
+        if d.uid != t.uid || d.editGen != t.gen || Path.absOf d.doc.path s.tree.cwd != t.path
+          then s.say "Search result changed. Search again." else
+        let (target, cmds) := target.switchTab t.index (record := false)
+        ({ target.setCursorAt h.pos with
+            centerJump := true, focus := .editor,
+            message := msg }, c ++ cmds)
+      | none => s.say "Search result changed. Search again."
+    | none =>
+      let (target, cmds) := s.pushNav.jumpToLoc ⟨h.path, h.pos⟩
+      (target.withMessage msg, cmds)
 
 /-- Jumps to Audit row `i` (in the Solution). -/
 def auditJump (s : State) (i : Nat) : State × Array Cmd :=

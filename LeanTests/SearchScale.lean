@@ -21,7 +21,7 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/design/search-and-symbols.md`).
    `emit`), the first right after the first file with a hit; the reducer adds each batch in order
    with the open buffers' hits in place of their disk hits (`Search.addBatch`), the tab's count
    grows and the list is drawn while the search runs; the shell delivers a job's batches before its
-   own answer (`drainJobs`); the cap is VS Code's 20,000 with a "Results cut at 20,000" row.
+   own answer (`drainJobs`); the preview has at most 20,000 rows.
 -/
 
 namespace SearchScaleTests
@@ -185,8 +185,9 @@ def reducerChecks (check : Check) : IO Unit := do
     let (s1, cs) := evs (typed (Command.findInFiles.run s0).1 "theorem") [.key .enter {}]
     let some id := jobId? cs | check s!"a search job ({ui})" false s!"{repr cs}"; continue
     let b1 := hit "/w/B.lean" 0 0
-    let (s2, _) := evs s1 [.app (.searchBatch id #[b1] "/w/B.lean" 1 10)]
-    -- the open A.lean comes before B.lean: its buffer's hit joins with the first batch
+    let both := #[hit "/w/A.lean" 0 0, b1]
+    let (s2, _) := evs s1 [.app (.searchBatch id both "/w/B.lean" 1 10)]
+    -- the job sends the open A.lean before B.lean
     check s!"a batch while running: A.lean (open) and B.lean listed ({ui})"
       (s2.search.running == some id &&
         s2.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean"] &&
@@ -199,17 +200,17 @@ def reducerChecks (check : Check) : IO Unit := do
         ((List.range s2.rows).any fun r => (scr.rowText r).contains "B.lean:1:1") ""
     let (s3, _) := evs s2 [.app (.searchBatch (id + 7) #[hit "/w/Z.lean" 0 0] "/w/Z.lean" 2 10)]
     check s!"a stale batch is dropped ({ui})" (s3.search.hits.size == 2) ""
-    let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] false)]
+    let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] { count := 3 })]
     check s!"the end adds the rest ({ui})"
       (s4.search.running.isNone &&
         s4.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean", "/w/C.lean"])
       s!"{repr (s4.search.hits.map (·.path))}"
     -- a cut search ends with the row that says so
-    let (s5, _) := evs s1 [.app (.searchDone id #[b1] true)]
+    let (s5, _) := evs s1 [.app (.searchDone id #[b1] { count := 20001 })]
     if !gui then
       let scr := frame s5
       check s!"the cut row ({ui})"
-        ((List.range s5.rows).any fun r => (scr.rowText r).contains "Results cut at 20,000") ""
+        ((List.range s5.rows).any fun r => (scr.rowText r).contains "Showing 1 of 20,001") ""
 
 /-- Preview limits affect storage only. The VM budget also affects coverage. -/
 def countChecks (check : Check) : IO Unit := do
@@ -284,6 +285,67 @@ def coverageChecks (check : Check) : IO Unit := withRtTempDir fun root => do
     (!short.coverage.complete && short.coverage.cutLines == 1 && short.hits.size == 1)
     s!"{repr short.coverage}"
 
+/-- The reducer and the job share one ordered preview, even across a group focus change. -/
+def sourceChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let a := root / "a.lean"
+  let b := root / "b.lean"
+  let c := root / "c.lean"
+  Ideil.Rt.IO.writeFile a (String.ofList (List.replicate 20001 'x'))
+  Ideil.Rt.IO.writeFile c "x"
+  let left : EditorDoc := { uid := 1, buf := Buffer.ofString "x", doc := { path := a } }
+  let right : EditorDoc := { uid := 2, buf := Buffer.ofString "xx", doc := { path := b } }
+  let base : State :=
+    { docs := #[left], other? := some { docs := #[right] }, cols := 120, rows := 32,
+      tree := FileTree.ofRoot root.toString "/" }
+  let (started, _) := base.startSearch "x"
+  let id := started.search.running.getD 0
+  let running ← IO.mkRef started.swapped
+  let emit (p : Ideil.Project.Search.Progress) : IO Unit := do
+    running.modify fun s =>
+      ((s.searchMsg (.searchBatch id p.hits p.upTo p.done p.total)).getD (s, #[])).1
+  let r ← Ideil.Project.Search.searchReport root "x" (buffers := started.search.buffers)
+    (emit := some emit) (everyMs := 0)
+  let s ← running.get
+  let reply := AppMsg.searchDone id r.hits r.summary
+  let done := ((s.searchMsg reply).getD (s, #[])).1
+  check "both groups mask disk before streaming even after focus changes"
+    (Search.label done.search == "Search (4)" && done.search.hits.map (·.path) == #[a, b, b, c])
+    (Search.label done.search)
+  let jump := (done.searchJump 0).1
+  check "a buffer row selects its physical group" (jump.activeGroup == 0 && jump.cur.uid == 1) ""
+  let stale := s.modifyDoc fun d => { d with editGen := d.editGen + 1 }
+  let after := ((stale.searchMsg reply).getD (stale, #[])).1
+  check "an edit while streaming drops the old count and prevents replacement"
+    (after.search.hits.isEmpty && after.replaceConfirmText.toOption.isNone) ""
+  let shorter ← Ideil.Project.Search.searchReport root "x" 1 (buffers := started.search.buffers)
+  let msg := AppMsg.searchDone id shorter.hits shorter.summary
+  let limited := ((started.searchMsg msg).getD (started, #[])).1
+  check "a bounded preview shows the full count but cannot authorize partial writes"
+    (limited.search.hits.size == 1 && Search.label limited.search == "Search (4)" &&
+      limited.replaceConfirmText.toOption.isNone && limited.panelListSize == 2) ""
+  let conflict := { left with uid := 3, buf := Buffer.ofString "nothing" }
+  let split := { base with other? := some { docs := #[conflict] } }
+  let started := (split.startSearch "x").1
+  let report ← Ideil.Project.Search.searchReport root "x" (buffers := started.search.buffers)
+  let reply := AppMsg.searchDone id report.hits report.summary
+  let done := ((started.searchMsg reply).getD (started, #[])).1
+  let (body, n) := done.replaceConfirmText.toOption.getD (#[], 0)
+  check "a zero-hit copy still blocks the conflicting file and names both versions"
+    (n == 1 && done.search.notices.size == 2 && done.replacePlan.1.isEmpty &&
+      body.any (fun text => text.contains "Left a.lean (1)" && text.contains "Right a.lean (0)"))
+    s!"{body}"
+  let same := { split with other? := some { docs := #[{ left with uid := 3 }] } }
+  let sameReport ← Ideil.Project.Search.searchReport root "x" (buffers := same.searchBuffers root)
+  check "agreeing copies have one count and two tab identities"
+    (sameReport.count == 2 && sameReport.hits[0]!.tabs.size == 2 &&
+      sameReport.conflicts.isEmpty) ""
+  let temp := { right with untitled := true, doc := { path := c } }
+  let tempState := { base with docs := #[temp], other? := none }
+  let tempReport ← Ideil.Project.Search.searchReport root "x"
+    (buffers := tempState.searchBuffers root)
+  check "an untitled display name never masks a disk file"
+    (tempReport.count == 20004 && tempReport.hits.size == Search.cap) ""
+
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
 hit, batches and answer together equal the whole search; 20,000 hits at most. -/
 def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
@@ -314,7 +376,7 @@ def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
 def drainChecks (check : Check) : IO Unit := do
   let sh : Shell := { st := base false }
   pushStreamed (.app (.searchBatch 9 #[] "/w/a" 1 2))
-  let sh := pushEvent sh (.app (.searchDone 9 #[] false))
+  let sh := pushEvent sh (.app (.searchDone 9 #[] { count := 0 }))
   let (sh, evs1) ← drainJobs sh
   let name (e : Event) : String := match e with
     | .app (.searchBatch ..) => "batch"
@@ -343,6 +405,7 @@ def run (check : Check) : IO Unit := do
   pureChecks check
   reducerChecks check
   countChecks check
+  sourceChecks check
   coverageChecks check
   jobChecks check
   drainChecks check

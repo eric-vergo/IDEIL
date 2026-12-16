@@ -54,6 +54,12 @@ structure SearchState where
   /-- Sorted by path, then by position, and at most `Search.cap`. When the search runs, these are
   the hits of the files searched so far (`addBatch`). -/
   hits : Array SearchHit := #[]
+  /-- The text snapshots of both editor groups in physical order. -/
+  buffers : Array SearchBuffer := #[]
+  /-- Details to display after the preview. -/
+  notices : Array String := #[]
+  /-- The report of the finished job. -/
+  summary? : Option SearchSummary := none
   /-- True if the cap cut the search (the tab reads `Search (20000+)`). -/
   truncated : Bool := false
   /-- The open documents of the running search. Their disk hits are removed, and the hits of their
@@ -245,6 +251,24 @@ def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String)
 (`MAX_PREVIEW_CHARS`, 250). -/
 def previewAfter : Nat := 250
 
+/-- Prefix for a version that needs a group or an untitled tab to identify it. -/
+def sourceLabel (h : SearchHit) : String :=
+  match h.tabs[0]? with
+  | some t => if h.conflict then s!"[{t.side}] "
+    else if t.untitled then s!"[{t.side} unsaved] " else ""
+  | none => ""
+
+/-- Detail rows after the preview, including a count for each conflicting version. -/
+def details (st : SearchState) : Array String := Id.run do
+  let some r := st.summary? | return if st.truncated then #[cutText] else #[]
+  let mut rows := r.gaps.map ("Incomplete: " ++ ·)
+  if st.truncated then
+    rows := rows.push s!"Showing {grouped st.hits.size} of {grouped r.count} matches found"
+  for (tab, n) in r.conflicts do
+    let name := Path.relToOr tab.path st.root
+    rows := rows.push s!"Conflict: {tab.side} {name} ({n} matches, replacement blocked)"
+  return rows
+
 /-- The panel row of `h`, and the cell range of the match in it. The row is `relPath:line:col  text`
 (1-based):
 
@@ -256,7 +280,7 @@ Only those characters of the line are read. Thus a row from a line of millions o
 the same as a short row. -/
 def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let rel := Path.relToOr h.path root
-  let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
+  let pre := s!"{sourceLabel h}{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
   -- the blanks are one byte each
   let lead := (h.text.takeWhile fun c => c == ' ' || c == '\t').utf8ByteSize
   let lead := min lead h.pos.col
@@ -268,10 +292,22 @@ def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let at0 := pre.length + (h.pos.col - skip) + (if skip > lead then 1 else 0)
   (pre ++ body, at0, at0 + min h.len Text.renderLimit)
 
+/-- The number of detail rows after the preview. -/
+def noticeCount (st : SearchState) : Nat :=
+  if st.notices.isEmpty && st.truncated then 1 else st.notices.size
+
+/-- The detail row at index `i` in the full list. -/
+def notice (st : SearchState) (i : Nat) : String :=
+  st.notices.getD (i - st.hits.size) cutText
+
 /-- The tab label: `Search (12)` or `Search (20000+)`. When the search runs, it shows the count of
 the hits so far (`Search` before the first hit). -/
 def label (st : SearchState) : String :=
   if st.running.isSome && st.hits.isEmpty then "Search"
+  else if let some r := st.summary? then
+    let status := if !r.gaps.isEmpty then "+ incomplete"
+      else if !r.conflicts.isEmpty then " conflicts" else ""
+    s!"Search ({r.count}{status})"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
 
 /-! ### Where a file declares a name -/

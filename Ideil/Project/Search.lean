@@ -137,6 +137,64 @@ structure Report where
   count : Nat := 0
   /-- Why a count can be incomplete, and which files the rules exclude. -/
   coverage : Coverage := {}
+  /-- Conflicting tabs and counts, including versions without matches. -/
+  conflicts : Array (SearchTab × Nat) := #[]
+
+/-- One disk path or one distinct editor version in the ordered search. -/
+private structure Source where
+  path : System.FilePath
+  tabs : Array SearchTab := #[]
+  lines? : Option (Array String) := none
+  conflict : Bool := false
+
+/-- Group aliases by the file on disk. A new file has only its canonical path. -/
+private def fileKey (p : System.FilePath) : IO String := do
+  if let some st ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) then
+    if st.kind == .file then return s!"file:{st.dev}:{st.ino}"
+  return "path:" ++ (← ConfigDir.canonicalPath p)
+
+/-- Compare versions before matching so that even an empty version can block replacement. -/
+private def editorSources (buffers : Array SearchBuffer) :
+    IO (Array Source × Std.HashSet String) := do
+  let mut groups : Std.HashMap String (Array SearchBuffer) := {}
+  let mut masks : Std.HashSet String := {}
+  for b in buffers do
+    let t := b.tab
+    let key ← if t.untitled then pure s!"tab:{t.uid}:{t.group}:{t.index}" else fileKey t.path
+    if !t.untitled then
+      masks := masks.insert key
+      masks := masks.insert ("name:" ++ t.path.toString)
+    groups := groups.insert key ((groups.getD key #[]).push b)
+  let mut sources := #[]
+  for (_, tabs) in groups do
+    let some first := tabs[0]? | continue
+    if tabs.all (sameLines first.lines ·.lines) then
+      sources := sources.push
+        { path := first.tab.path, tabs := tabs.map (·.tab), lines? := some first.lines }
+    else
+      for b in tabs do
+        sources := sources.push
+          { path := b.tab.path, tabs := #[b.tab], lines? := some b.lines, conflict := true }
+  return (sources, masks)
+
+/-- Order by name, then physical tab. A disk file can share an untitled tab's display name. -/
+private def sourceLt (a b : Source) : Bool :=
+  if a.path != b.path then a.path.toString < b.path.toString else
+  match a.tabs[0]?, b.tabs[0]? with
+  | some x, some y => if x.group == y.group then x.index < y.index else x.group < y.group
+  | some _, none => true
+  | _, _ => false
+
+/-- Counts and coverage sent to the editor after the last batch. -/
+def Report.summary (r : Report) : SearchSummary := Id.run do
+  let c := r.coverage
+  let mut gaps := #[]
+  if c.invalid then gaps := gaps.push "Invalid regular expression"
+  if c.cancelled then gaps := gaps.push "Search cancelled"
+  if c.treeGap then gaps := gaps.push "Some workspace entries could not be listed"
+  if c.unreadable > 0 then gaps := gaps.push s!"Unreadable files: {c.unreadable}"
+  if c.cutLines > 0 then gaps := gaps.push s!"Regex step limit on {c.cutLines} lines"
+  return { count := r.count, gaps, conflicts := r.conflicts }
 
 /-- Count matches under `root`. Test the absolute path with `masked` before reading the file.
 Stream at most `cap` rows in total, including the rows left in the answer. Check `coverage.complete`
@@ -144,15 +202,18 @@ before using the count as a total. -/
 def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.cap)
     (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
     (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10)
-    (traceId : Option Nat := none) (masked : System.FilePath → Bool := fun _ => false) :
-    IO Report := do
+    (traceId : Option Nat := none) (masked : System.FilePath → Bool := fun _ => false)
+    (buffers : Array SearchBuffer := #[]) : IO Report := do
   if q.text.isEmpty then return {}
   let pattern := Find.prepareCount q
   if let .invalid := pattern then return { coverage := { invalid := true } }
   if !(← live) then return { coverage := { cancelled := true } }
   let (files, treeGap) ← Ideil.Project.Tree.walkCapped root
-  let files := files.qsort (· < ·)
-  let total := files.size
+  let (editors, masks) ← editorSources buffers
+  let sources := (editors ++ files.map fun (rel : String) =>
+    { path := root / rel : Source }).qsort sourceLt
+  let total := sources.size
+  let mut conflicts := #[]
   let mut coverage : Coverage := { treeGap }
   let mut counts := #[]
   let mut out : Array SearchHit := #[]
@@ -161,26 +222,35 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
   let mut sent := false
   let mut lastAt ← IO.monoMsNow
   let mut tenth := false
-  for rel in files do
+  for src in sources do
     if !(← live) then
       coverage := { coverage with cancelled := true }
       break
-    let p := root / rel
+    let p := src.path
     done := done + 1
     if !tenth && done * 10 ≥ total then
       tenth := true
       if let some id := traceId then trace id "tenth" done total count
-    if masked p then
+    if src.tabs.isEmpty && (masked p || masks.contains ("name:" ++ p.toString) ||
+        (!masks.isEmpty && masks.contains (← fileKey p))) then
       coverage := { coverage with masked := coverage.masked + 1 }
       continue
-    match ← readText p maxBytes with
+    let input ← match src.lines? with
+      | some lines => pure (Input.text lines)
+      | none => readText p maxBytes
+    match input with
     | .oversized => coverage := { coverage with oversized := coverage.oversized + 1 }
     | .binary => coverage := { coverage with binary := coverage.binary + 1 }
     | .invalidText => coverage := { coverage with invalidText := coverage.invalidText + 1 }
     | .unreadable => coverage := { coverage with unreadable := coverage.unreadable + 1 }
     | .text lines =>
       let found := Search.countPrepared p lines pattern (cap - count)
-      out := out ++ found.hits
+      if src.conflict then
+        for tab in src.tabs do conflicts := conflicts.push (tab, found.count)
+      for h in found.hits do
+        out := out.push
+          { h with tabs := src.tabs, conflict := src.conflict,
+                   sourceCount := found.count }
       counts := counts.push (p, found.count)
       count := count + found.count
       coverage := { coverage with cutLines := coverage.cutLines + found.cutLines }
@@ -188,13 +258,13 @@ def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search
         let now ← IO.monoMsNow
         if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
           if let some id := traceId then trace id "batch" done total count
-          f { hits := Search.sortHits out, upTo := p, done, total }
+          f { hits := out, upTo := p, done, total }
           out := #[]
           sent := true
           lastAt := now
   if !(← live) then coverage := { coverage with cancelled := true }
   if let some id := traceId then trace id "done" done total count
-  return { hits := Search.sortHits out, counts, count, coverage }
+  return { hits := out, counts, count, coverage, conflicts }
 
 /-- The first `cap` hits of `q` under `root` in path order. The flag reports a cut preview or
 incomplete coverage. A cancelled job has no answer and reports no cut. Use `searchReport` to

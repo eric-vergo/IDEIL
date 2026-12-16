@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Scene.Build
 import Ideil.UI.Search
@@ -37,7 +37,7 @@ def build (m : UiMetrics) (sz : Size) : State :=
   -- a finished search's answer, as the search job returns it
   let (s, _) := s.startSearch "greet"
   let id := s.search.running.getD 0
-  let s := match s.searchMsg (.searchDone id hits false) with
+  let s := match s.searchMsg (.searchDone id hits { count := hits.size }) with
     | some (s', _) => s'
     | none => s
   let s := { s with findLast := "greet" }.findOpen false

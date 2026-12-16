@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import IdeilGui.Stub
 import IdeilGui.Loop
@@ -237,7 +237,10 @@ def run (check : Check) : IO Unit := do
           100, rows := 30, tree := { root := "/r", cwd := "/r" } }
   let (s1, _) := evs s0 [.key (.char 'F') { alt := true }, .key (.char 'x') {}, .key .enter {}]
   let diskHits := (Search.inLines "/r/c.lean" #["x c"] "x").1
-  let (s2, _) := evs s1 [.app (.searchDone 1 diskHits false)]
+  let openHits := s1.search.buffers.flatMap fun b =>
+    (Search.inLines b.tab.path b.lines "x").1.map fun h => { h with tabs := #[b.tab] }
+  let hits := openHits ++ diskHits.filter (·.path == ("/r/c.lean" : System.FilePath))
+  let (s2, _) := evs s1 [.app (.searchDone 1 hits { count := hits.size })]
   let (s3, _) :=
       evs s2 [.key (.ctrl 'h') { ctrl := true, shift := true }, .key .enter {}, .key (.char 'y') {},
         .key .enter {}]

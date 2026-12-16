@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.BuildPanel
 import Ideil.UI.Layout.Cells
@@ -403,24 +403,24 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : B
   let st := p.search
   if st.running.isSome && st.hits.isEmpty then
     return scr.putStr (rc.y + 1) rc.x s!" Searching… ({st.query})" th.dim rc.w
-  if st.hits.isEmpty then
+  if st.hits.isEmpty && st.notices.isEmpty then
     let msg := if st.query.isEmpty then
         s!" No search yet (Find in Files: {KeyMap.keyNames gui .findInFiles})"
       else s!" No results for {st.query}"
     return scr.putStr (rc.y + 1) rc.x msg th.dim rc.w
   let n := st.hits.size
   -- a capped search ends with a row that says so
-  let rows := n + (if st.truncated then 1 else 0)
+  let rows := n + Search.noticeCount st
   let sel := p.searchSel
   let sc := min p.searchScroll (rows - min body rows)
   for i in [0:body] do
     let k := sc + i
-    if k == n && st.truncated then
+    if k ≥ n && k < rows then
       let y := rc.y + 1 + i
       let st0 : Style := if k == sel then th.panelSel else th.dim
       if k == sel then scr := scr.fill y rc.x rc.w { ch := ' ', style := st0 }
       scr := scr.putStr y (rc.x + 1)
-        (ellipsize s!"… {Search.cutText}" (rc.w - 1)) st0
+        (ellipsize s!"… {Search.notice st k}" (rc.w - 1)) st0
         (rc.w - 1)
     if h : k < n then
       let (text, a, z) := Search.row st.root st.hits[k]
