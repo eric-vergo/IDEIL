@@ -95,8 +95,8 @@ file := "Terminal-and-system-shims-C"
 : `c/ideil_sys.c` (code)
 
   POSIX calls for files, directories, processes and clocks, for `Ideil/Rt/IO.lean`. Each wrapper
-  makes one syscall and changes errno to IO.Error. Any thread can call the wrappers. All policy
-  (buffers, UTF-8, timeouts, env) is in Lean.
+  changes errno to IO.Error. A directory read error discards the partial list. Any thread can call
+  the wrappers. All policy (buffers, UTF-8, timeouts, env) is in Lean.
 
   Why not Lean: C: the toolchain has `IO.FS` and `IO.Process`, but they are C++ of the runtime,
   with their own policy. The Rt layer (syscall-shim IO) keeps one syscall in each C wrapper and
@@ -2814,6 +2814,16 @@ file := "Generators"
 tag := "non-lean-test-suites-and-harness"
 file := "Test-suites-and-harness"
 %%%
+
+: `tests/build/directory_error.c` (code)
+
+  Check that directory reads stop at the limit, report an error after a partial list and close the
+  directory in each case.
+
+  Why not Lean: C supplies controlled readdir and closedir calls to the system wrapper without test
+  hooks in the product.
+
+  License: Apache-2.0. The file defines `read_name`, `close_dir`, `check_read`, `main`.
 
 : `tests/build/dmg_layout_test.py` (code)
 
