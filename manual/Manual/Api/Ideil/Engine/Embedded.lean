@@ -87,6 +87,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.supersededReason}
 
+{apiDecl Ideil.Engine.Embedded.independentRoots}
+
 {apiDecl Ideil.Engine.Embedded.judgeDoc}
 
 {apiDecl Ideil.Engine.Embedded.lastCmdState}

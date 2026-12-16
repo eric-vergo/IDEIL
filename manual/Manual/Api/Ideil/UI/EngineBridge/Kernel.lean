@@ -42,6 +42,10 @@ tag := "api-Ideil.UI.EngineBridge.Kernel-defs"
 
 {apiDecl Ideil.UI.EngineBridge.recheckStep}
 
+{apiDecl Ideil.UI.EngineBridge.independentPart?}
+
+{apiDecl Ideil.UI.EngineBridge.checkedResult}
+
 {apiDecl Ideil.UI.EngineBridge.startCheck}
 
 {apiDecl Ideil.UI.EngineBridge.kernelFacts}

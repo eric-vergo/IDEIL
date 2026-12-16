@@ -101,11 +101,13 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.nothingToCheck}
 
+{apiDecl Ideil.Kernel.Verify.checkRoots}
+
 {apiDecl Ideil.Kernel.Verify.check}
 
-{apiDecl Ideil.Kernel.Verify.declinedForSorry}
-
 {apiDecl Ideil.Kernel.Verify.sorryLabel}
+
+{apiDecl Ideil.Kernel.Verify.Verdict.sorryCause}
 
 {apiDecl Ideil.Kernel.Verify.noAnswerWords}
 

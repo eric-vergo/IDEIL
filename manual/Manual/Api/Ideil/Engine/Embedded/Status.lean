@@ -95,6 +95,8 @@ tag := "api-Ideil.Engine.Embedded.Status-defs"
 
 {apiDecl Ideil.Engine.Embedded.declStatus}
 
+{apiDecl Ideil.Engine.Embedded.intendedName}
+
 {apiDecl Ideil.Engine.Embedded.scopeOf}
 
 {apiDecl Ideil.Engine.Embedded.auditKindOf}

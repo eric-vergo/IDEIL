@@ -21,6 +21,9 @@ shortTitle := "Kernel.Types"
 
 *Layer:* {ref "api-layer-kernel"}[Kernel] · *Architecture:* {ref "arch-kernel"}[Kernel Checks]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Chrome"}[The double tick beside a declaration]:
+`recoveryVerified_requires_acceptance`
+
 {apiModule Ideil.Kernel.Types}
 
 # Types
@@ -48,3 +51,7 @@ tag := "api-Ideil.Kernel.Types-defs"
 %%%
 
 {apiDecl Ideil.Kernel.ElabResult.finalEnv}
+
+{apiDecl Ideil.Kernel.Verify.declinedForSorry}
+
+{apiDecl Ideil.Kernel.Verify.Verdict.canCheckPart}

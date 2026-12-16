@@ -21,6 +21,9 @@ shortTitle := "Engine.Types"
 
 *Layer:* {ref "api-layer-engine"}[Engine] · *Architecture:* {ref "arch-engine"}[The Engines]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Chrome"}[The double tick beside a declaration]:
+`recoveryVerified_requires_acceptance`
+
 {apiModule Ideil.Engine.Types}
 
 # Types
@@ -112,6 +115,10 @@ tag := "api-Ideil.Engine.Types-defs"
 {apiDecl Ideil.Engine.TokenKind.name}
 
 {apiDecl Ideil.Engine.SymbolKind.name}
+
+{apiDecl Ideil.Engine.DeclStatus.canCheckPart}
+
+{apiDecl Ideil.Engine.recoveryVerified}
 
 {apiDecl Ideil.Engine.exactTimeoutMs}
 
