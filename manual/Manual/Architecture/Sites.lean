@@ -298,9 +298,10 @@ Content types come from the file extension.
 *The release-written chapter.* Help: Documentation names the folder of the manual's Proved
 Properties chapter ({name}`Ideil.Project.Docs.provedDir`) as a release-written folder
 ({name}`Ideil.Project.Serve.Site.strict`). A release writes each page of that folder from the
-verdict of its sealed build. Below this folder, the server serves only `index.html` and
-`<folder>/index.html`, each with the policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits
-no script and no load. It refuses each other file there with 403
+verdict of its sealed build. Below this folder, the server serves only `index.html`,
+`<folder>/index.html` and the style sheet {name}`Ideil.Project.Serve.chapterSheet`, each with the
+policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits no script, no inline style and no
+other load than that style sheet. It refuses each other file there with 403
 ({name}`Ideil.Project.Serve.chapterAnswer`). The server compares real paths, so a request in a
 different letter case or through a link gets the same answer. Help: Proved Properties opens the
 first page of the chapter directly ({name}`Ideil.UI.RunHelp.provedPage`), on the server of the

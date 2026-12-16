@@ -141,6 +141,16 @@ private def modelChecks (check : Check) : IO Unit := do
   check "model: a directory inside → 301 below the token, then its index"
     (ask "/tok/sub" == ("301", #[]) && ask "/tok/sub/" == ("200", #["/s/sub/index.html"]) &&
       ask "/tok" == ("301", #[])) ""
+  let location (t : String) : String :=
+    let req : Request := { method := "GET", target := t, host? := some "127.0.0.1:7" }
+    let (b, _) := (respondBytes disk.fs site req).run #[] |>.run
+    (((String.fromUTF8! b).splitOn "Location: ").getD 1 "").splitOn "\r\n" |>.headD ""
+  check "model: the redirect of a directory keeps a plain query, and drops one that no header \
+      carries"
+    (location "/tok/sub?name=a.b&x=1?2" == "/tok/sub/?name=a.b&x=1?2" &&
+      location "/tok/sub" == "/tok/sub/" && location "/tok/sub?a\r\nX: y" == "/tok/sub/" &&
+      location "/tok/sub?é" == "/tok/sub/" && location "/tok/sub?a#b" == "/tok/sub/")
+    s!"{location "/tok/sub?name=a.b&x=1?2"}"
   check "model: wrong Host, foreign Origin, no or wrong token → 403, nothing read"
     (ask "/tok/" (host := "evil.example") == ("403", #[]) &&
       ask "/tok/" (origin? := some "http://evil.example") == ("403", #[]) &&

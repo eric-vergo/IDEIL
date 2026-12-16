@@ -377,8 +377,8 @@ compared on its own band (`docs/design/blueprint.md`, "Several challenges and a 
 **The release-written chapter.** The manual's `Proved-Properties/` is written by a release from
 the verdict of its sealed build (`docs/design/proofs-package.md`, "The manual's proved pages and the
 verdict"). Help: Documentation names that folder to the server (`Serve.Site.strict`, by its real
-path): below it only `index.html` and `<folder>/index.html` are served, each with `chapterPolicy`
-(`default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
+path): below it only `index.html`, `<folder>/index.html` and the chapter's one style sheet `chapter.css` are
+served, each with `chapterPolicy` (`default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none';
 frame-ancestors 'none'`), and every other file there is refused (403), whatever put it there. The
 comparison is on real paths, so another letter case (the volume is case-insensitive) or a link that
 reaches the folder gets the same answer. Help: Proved Properties opens the chapter's first page

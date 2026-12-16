@@ -185,8 +185,11 @@ private def chapter (check : Check) : IO Unit := do
   check "the command is in the palette, in both UIs"
     (Command.helpProved.title == "Help: Proved Properties" && Command.all.contains .helpProved &&
       !Command.helpProved.guiOnly) ""
-  check "chapterAnswer: index pages only, below the folder"
-    (chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/index.html" == some true &&
+  check "chapterAnswer: index pages and the one style sheet only, below the folder"
+    (chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/chapter.css" == some true &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/chapter.css" == some false &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/other.css" == some false &&
+      chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/index.html" == some true &&
       chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/index.html" == some true &&
       chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/x.css" == some false &&
       chapterAnswer ["/m/Proved-Properties"] "/m/Proved-Properties/G/s/index.html" == some false &&
@@ -197,7 +200,8 @@ private def chapter (check : Check) : IO Unit := do
     let root ← IO.FS.realPath tmp
     for (rel, body) in [("index.html", "ROOT"), ("other/index.html", "OTHER"),
         ("Proved-Properties/index.html", "FIRST"), ("Proved-Properties/G/index.html", "GROUP"),
-        ("Proved-Properties/x.js", "SCRIPT"), ("Proved-Properties/G/style.css", "STYLE"),
+        ("Proved-Properties/x.js", "SCRIPT"), ("Proved-Properties/chapter.css", "SHEET"),
+        ("Proved-Properties/G/style.css", "STYLE"),
         ("Proved-Properties/G/sub/index.html", "DEEP")] do
       let f := root / rel
       if let some d := f.parent then IO.FS.createDirAll d
@@ -205,7 +209,7 @@ private def chapter (check : Check) : IO Unit := do
         s!"<!DOCTYPE html><html><head><script>x()</script></head><body>{body}</body></html>"
     let srv ← listen root (strict := [Ideil.Project.Docs.provedDir root])
     -- the policy as written here, not read from `chapterPolicy`: a weaker policy there fails
-    let strictHeader := "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; \
+    let strictHeader := "Content-Security-Policy: default-src 'none'; style-src 'self'; \
       base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     try
       let (a, ta) ← curlHead (srv.url ++ "Proved-Properties/")
@@ -217,6 +221,10 @@ private def chapter (check : Check) : IO Unit := do
         s!"{a} {b}"
       check "server: another letter case reaches the same folder and gets the same policy"
         (c == "200" && (tc.splitOn strictHeader).length > 1) c
+      let (k, tk) ← curlHead (srv.url ++ "Proved-Properties/chapter.css")
+      check "server: the chapter's style sheet is served, with the strict policy"
+        (k == "200" && (tk.splitOn strictHeader).length > 1 &&
+          (tk.splitOn "text/css").length > 1) k
       let (d, _) ← curlHead (srv.url ++ "Proved-Properties/x.js")
       let (e, _) ← curlHead (srv.url ++ "Proved-Properties/G/style.css")
       let (f, _) ← curlHead (srv.url ++ "Proved-Properties/G/sub/")
