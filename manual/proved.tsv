@@ -40,15 +40,13 @@ Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colors	solve
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colors	solveL_unreachable
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_fixed
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixOn_fixed
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	decodeInto_false
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	decodeInto_true
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	doc_baseline
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	doc_unsaved
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	encode_eq_of_unsaved_eq_false
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	engineText_eq_of_unsaved_eq_false
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	saved_baseline
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	saved_unsaved
-Ideil.Core.Document	IdeilProofs.Core.Document	A document without changes holds the text of its file	unsaved_eq_false_iff
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	doc_baseline
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	doc_unsaved
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	encode_eq_of_unsaved_eq_false
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	engineText_eq_of_unsaved_eq_false
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	saved_baseline
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	saved_unsaved
+Ideil.Core.Document	IdeilProofs.Core.Document	Exact layouts and uniform document projections	unsaved_eq_false_iff
 Ideil.Core.Document	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff
@@ -68,6 +66,10 @@ Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file 
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_replace
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_writes_iff
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
+Ideil.Core.SavedTab	IdeilProofs.Core.SavedTab	The tab's modification state and the last publication	absent
+Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	append_values
+Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	length_values
+Ideil.Core.Separators	IdeilProofs.Core.Separators	Changes to physical line ends	slice_values
 Ideil.Core.Text	IdeilProofs.Core.Text	The cut of a line at a column	dropCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	The cut of a line at a column	posOfColWith_none_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	The cut of a line at a column	posOfCol_eq
@@ -94,7 +96,9 @@ Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_undo
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_cons
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_go_length_le
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_length_le
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_lines
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_prefix
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_share
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	redo_record
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	redo_undo
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	restore_reverse

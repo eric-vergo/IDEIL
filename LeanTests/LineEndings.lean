@@ -502,9 +502,10 @@ def leanReading (check : Check) : IO Unit := do
     let q := dir / "crline.lean"
     IO.FS.writeFile q "a\r\nb\r\n"
     let (d, b) ← Document.load q
-    match ← d.save { b with lines := #["a\r", "b"] } with
+    let b := { b with lines := #["a\r", "b"] }
+    match ← d.save b with
     | .saved d' =>
-      let s := (gui "a\r\nb\r\n").markSaved d'
+      let s := ((gui "a\r\nb\r\n").modifyDoc (·.withText b)).markSaved d'
       check "lean reading: a CRLF document one of whose lines ends in CR keeps a change to save \
           after its save, and the message says why"
         (d'.dirty && d'.leanDiffers && (← IO.FS.readFile q) == "a\r\r\nb\r\n" &&

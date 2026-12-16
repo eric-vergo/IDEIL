@@ -27,15 +27,26 @@ IdeilProofs.Core.Color.hex_toList	Ideil.Core.Color.Rgb.hex
 IdeilProofs.Core.Color.solveL_ok_colour	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch
 IdeilProofs.Core.Color.solveL_ok_meets	Ideil.Core.Color.meets Ideil.Core.Color.solveL
 IdeilProofs.Core.Color.solveL_unreachable	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme
-IdeilProofs.Core.Document.decodeInto_false	Ideil.Core.Document.decodeInto
-IdeilProofs.Core.Document.decodeInto_true	Ideil.Core.Document.decodeInto Ideil.Core.Document.toLf
+IdeilProofs.Core.Document.clean	IdeilProofs.Core.Document.CleanLaw
 IdeilProofs.Core.Document.doc_baseline	Ideil.Core.Document.Decoded.doc
 IdeilProofs.Core.Document.doc_unsaved	Ideil.Core.Document.unsaved Ideil.Core.Document.Decoded.doc
+IdeilProofs.Core.Document.edit	IdeilProofs.Core.Document.EditLaw
 IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false	Ideil.Core.Document.encode Ideil.Core.Document.unsaved
 IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false	Ideil.Core.Document.encode Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.reload	IdeilProofs.Core.Document.ReloadLaw
+IdeilProofs.Core.Document.repair	IdeilProofs.Core.Document.RepairLaw
+IdeilProofs.Core.Document.roundTrip	IdeilProofs.Core.Document.RoundTrip
 IdeilProofs.Core.Document.saved_baseline	Ideil.Core.Document.saved
 IdeilProofs.Core.Document.saved_unsaved	Ideil.Core.Document.encodeDiffers Ideil.Core.Document.saved Ideil.Core.Document.unsaved
 IdeilProofs.Core.Document.unsaved_eq_false_iff	Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.write	IdeilProofs.Core.Document.WriteLaw
+IdeilProofs.Core.FileState.acknowledged	IdeilProofs.Core.FileState.AcknowledgeLaw
+IdeilProofs.Core.FileState.comparison	IdeilProofs.Core.FileState.ComparisonLaw
+IdeilProofs.Core.FileState.line	IdeilProofs.Core.FileState.LineLaw
+IdeilProofs.Core.FileState.loadValid	IdeilProofs.Core.FileState.LoadLaw
+IdeilProofs.Core.FileState.preference	IdeilProofs.Core.FileState.PreferenceLaw
+IdeilProofs.Core.FileState.preference_update	IdeilProofs.Core.FileState.PreferenceUpdate
+IdeilProofs.Core.FileState.rebuildValid	IdeilProofs.Core.FileState.RebuildLaw
 IdeilProofs.Core.Invisible.controlShown_safe	Ideil.Core.Invisible.controlShown Ideil.Core.Invisible.isFlagged
 IdeilProofs.Core.Invisible.isFlagged_iff	Ideil.Core.Invisible.isFlagged
 IdeilProofs.Core.Invisible.markerOf_not_flagged	Ideil.Core.Invisible.isFlagged Ideil.Core.Invisible.markerOf
@@ -50,6 +61,14 @@ IdeilProofs.Core.SaveCheck.decide_other	Ideil.Core.SaveStep.decide
 IdeilProofs.Core.SaveCheck.decide_replace	Ideil.Core.SaveStep.decide Ideil.Core.Stamp.matches
 IdeilProofs.Core.SaveCheck.decide_writes_iff	Ideil.Core.SaveStep.decide Ideil.Core.SaveStep.writes Ideil.Core.Stamp.matches
 IdeilProofs.Core.SaveCheck.disk_keep_file	Ideil.Core.Document.recorded Ideil.Core.Stamp.matches Ideil.UI.EditorDoc.isUntitled Ideil.UI.RunDisk.decide
+IdeilProofs.Core.SavedTab.absent	Ideil.Core.Document.SavedTab.settledClean
+IdeilProofs.Core.SavedTab.savedText	IdeilProofs.Core.SavedTab.SavedTextLaw
+IdeilProofs.Core.Separators.append_values	Ideil.Core.Separators.append Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.length_values	Ideil.Core.Separators.size Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.slice_values	Ideil.Core.Separators.slice Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.splice_inverse	IdeilProofs.Core.Separators.InverseLaw
+IdeilProofs.Core.Separators.splice_values	IdeilProofs.Core.Separators.SpliceLaw
+IdeilProofs.Core.Separators.transaction	IdeilProofs.Core.Separators.TransactionLaw
 IdeilProofs.Core.Text.all_one_of_length	
 IdeilProofs.Core.Text.ascii_of	
 IdeilProofs.Core.Text.byteSize_ofList	
@@ -79,7 +98,9 @@ IdeilProofs.Core.Undo.extract_three
 IdeilProofs.Core.Undo.keepWithin_cons	Ideil.Core.keepWithin
 IdeilProofs.Core.Undo.keepWithin_go_length_le	Ideil.Core.keepWithin.go
 IdeilProofs.Core.Undo.keepWithin_length_le	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.keepWithin_lines	Ideil.Core.keepWithin Ideil.Core.UndoStep.lines
 IdeilProofs.Core.Undo.keepWithin_prefix	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.keepWithin_share	Ideil.Core.keepWithin.fits Ideil.Core.keepWithin.go
 IdeilProofs.Core.Undo.redo_record	Ideil.Core.Undo.record Ideil.Core.Undo.redo
 IdeilProofs.Core.Undo.redo_undo	Ideil.Core.Buffer.setCursor Ideil.Core.Undo.redo Ideil.Core.Undo.undo
 IdeilProofs.Core.Undo.restore_reverse	Ideil.Core.UndoStep.restore Ideil.Core.UndoStep.reverse

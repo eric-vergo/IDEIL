@@ -360,7 +360,8 @@ private theorem applied (x : Document.Layout) (lines : Array String) (cs back : 
       (withEnds lines e).aligned = true := by
   simp [Document.Layout.editEnds, hx, he, guard, withEnds]
   split <;> simp_all
-  exact nofun
+  intro h
+  cases h
 
 private theorem aligned_of_same (x : Document.Layout) (e : Endings)
     (ha : x.aligned = true) (hs : Separators.Same e x.endings) :

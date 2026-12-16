@@ -111,7 +111,7 @@ private def writeText (d : Document) (text : Unit → String) (recorded : Record
 
 /-- Serialize tab publication and closed-file replacement, including aliases of one file.
 Hold the lock through the acknowledgment of a tab. -/
-initialize publicationLock : Std.Mutex Unit ← Std.Mutex.new ()
+builtin_initialize publicationLock : Std.Mutex Unit ← Std.Mutex.new ()
 
 /-- Publish a prepared image for a tab with no acknowledgment. Check the destination and
 the recorded file just as for a pending save. Only success establishes a baseline. -/

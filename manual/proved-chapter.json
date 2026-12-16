@@ -1,8 +1,8 @@
 {"title": "Proved Properties",
- "theorems": 291,
+ "theorems": 312,
  "schema": "ideil-proved-chapter/1",
  "intro":
- "IDEiL has theorems about its own code. They are properties of its definitions, stated and\nproved in Lean about those definitions as the source of IDEiL defines them. The reach gate\n(`lake exe ideil-reach check`) checks each statement against what the shipped programs run:\n\n* Most theorems are about definitions that a shipped program runs.\n* Some theorems are about a definition of IDEiL that no shipped program refers to. Examples are a\n  fold that is written in `proofs/`, and a property of the drawing of the GUI that no program\n  calculates. `LeanTests/Reach/Allow.lean` names each of these theorems, with the reason.\n* Some theorems are lemmas about the operations of Lean itself on strings, lists, arrays and\n  characters that the code of IDEiL uses.\n\nThe README of the repository gives the number of each kind. The gate makes sure that these\nnumbers agree with the list of theorems (`lake exe ideil-reach counts --check`).\n\nThe theorems are in a separate Lake package, `proofs/`. This package requires IDEiL, and IDEiL\nnever imports it. Thus the build of the app does not include them, and the modules of IDEiL itself\nhold no theorems. This chapter lists all 291 public theorems, in 50 groups. The lemmas that\nthe proofs share (`IdeilProofs.Support`) and private lemmas are checked in the same way, but are\nnot listed.\n\nA theorem covers what its statement says about the logical value of the definition. The app runs\nthat definition compiled. In compiled code, native implementations replace parts of the library of\ncore Lean, and IDEiL trusts these implementations here. No theorem is about a constant of IDEiL\nthat compiled code replaces (`implemented_by`, `extern` on a definition, `csimp`, a `partial`\ndefinition). The gate refuses such a theorem. Outside the toolchain, the gate refuses each\n`csimp` lemma and each `export`, in IDEiL and in the packages that it uses. It also refuses each\n`implemented_by`, except the constructor index that the compiler makes and six replacements\nthat the check lists with their reasons. The check pins the code of each of these replacements\nand of each `unsafe` declaration. An `extern` must bind an `opaque` to a C function that a file\nunder `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the\ncompiled code of the toolchain, the C code and the six\nlisted replacements, and no theorem reaches one of these replacements. The compiler runs a\nrecursive definition from a copy of its equations that Lean makes, and IDEiL trusts this copy as\npart of the toolchain. For code in C, the statement is about a Lean model of the C expression.\nCode can read\nthe disk or serve requests. For such code, the statement is about a model of the disk or of the\nstate of the server, as each group says.\n\nThe code of IDEiL calls the string and array operations of Lean itself. For these calls, a theorem\nis about the definitions of Lean for the operations. The running app uses the C implementations of\nthe same operations in the runtime instead. For example, take the theorems about the cut of a line\nat a column (`Text.splitAtCol`) and about `String.extract`. They are about the model of Lean for\nthose operations, not about the C code that runs. That the two agree is a promise of Lean, not a\ntheorem here. The check on the real path is the differential editor test\n(`LeanTests/EditDiff.lean`). This test runs the editor through the compiled operations and\ncompares each step with a model that uses lists of characters.\n\nThe `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on\neach run:\n\n* The stage runs in a sealed build (`scripts/sealed-build.sh`). For each run, the script makes a\n  new private directory. It writes only the tracked sources of the checked libraries into it, each\n  file from its git blob. It accepts only Lean sources, the C sources of `c/` and a short list of\n  files. It refuses a build folder, a hidden file and a compiled file, so the commit cannot bring\n  its own build output. The script makes the build folders itself, and they are empty. It puts\n  each package that IDEiL requires there at its pinned revision,\n  from the git objects of the package. Each program runs there with a clean environment and the\n  pinned toolchain. Before a program of the toolchain runs, the script compares each file of the\n  toolchain with its pinned digest (`scripts/toolchain-pins.txt`). Before and after the build, no\n  folder on the search path of Lean other than the toolchain's has an entry with the name of a\n  module root of the toolchain (`Init`, `Std`, `Lean`, `Lake`), so these modules come only from\n  the toolchain.\n* Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with\n  their pinned digests.\n* The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker\n  that it keeps outside the tree.\n* Lake names the source file of each module that it builds. Before the build, the checker reads\n  those files with the parser of the Lean toolchain. Each node of each command must have a kind on\n  a closed list. A file with a different node must be pinned by its digest. Each `initialize` must\n  make a reference and do nothing more. The stage fails when a name of a checked module is also\n  in another source folder, or when a symbolic link is on the path to a checked file.\n* The package and the product programs are built in the sealed directory, with warnings as\n  errors. The script then writes the SHA-256 of each built file into a seal manifest.\n* The release script (`scripts/release-build.sh`) makes the app bundle in three phases. First, a\n  sandbox runs the steps that this check does not read: the pictures, the manual, the books and\n  the generator. These steps can write only to their own folder. They can read their own folder,\n  the Lean toolchains and the system, but not the other files of the home folder, the shared\n  temporary folder or other volumes. Then the sealed build runs. Then trusted scripts put the\n  bundle together from the sealed programs. A trusted script removes the pages of this chapter\n  that the sandboxed manual build made. It then writes each page of this chapter from the verdict\n  of the sealed build. Each statement as Lean printed it in the process of the verdict is in a box\n  under the caption \"Statement, as Lean printed it\". The docstrings are in a different box under\n  the caption \"Description by the authors. Not checked.\" As its last step, the release script\n  compares each program of the bundle with its digest in the seal manifest, and each page of this\n  chapter with the pages that the verdict gives, in the bundle and in the disk image. It prints the\n  result of this final verification. In the app, Help ▸ Proved Properties opens this chapter as an\n  ordinary page of the manual. The app makes no claim of its own about these pages, and the code of\n  the app is not in the trusted base of the check. In a release, the first page of this chapter\n  names the source tree of the release and gives the commands that check these pages against the\n  verdict. The pages of each group are the same as those of the published chapter for the same\n  source tree.\n* The check says nothing about the generator library and the other data of the bundle, except\n  this chapter. The other pages of the manual are documentation, not checked claims. It says\n  nothing about what the engine processes do with the code of a project. The tests of the gate run\n  on the build of the developer, not on the sealed build. Only the release gives the guarantee of\n  the check, because the gate runs near tests that have no sandbox.\n* The process that gives the verdict reads only the data of the built modules. It runs no code\n  of these modules. It makes all checks first. Only when no check failed, it prints the statements,\n  with the tables of the `Init` modules of the toolchain alone, and writes the chapter.\n* Each declaration of the built modules is exported with all that it uses. Then con-leche, the\n  second checker of the editor of IDEiL, checks it in its own process. Thus no proof stands only on\n  the word of the process that elaborated it.\n* The axioms of each declaration are read from the built environment, as `#print axioms` reads\n  them. They are compared with an allow-list of the three standard axioms of Lean: `propext`,\n  `Classical.choice` and `Quot.sound`. Thus this step fails on a `sorry`, which rests on the axiom\n  `sorryAx`. It also fails on an axiom declared in the package. It also fails on a proof by\n  `native_decide`, which declares an axiom that trusts the compiled code that evaluated the\n  statement.\n* The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,\n  `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add\n  declarations. It also fails on a theorem without a docstring.\n* The texture caches of the GUI change only through operations. Each change is a value of a\n  closed type of operations (`IdeilGui.CacheState.Op` and `IdeilGui.CacheState.OpGet`). The\n  function `run` or `runGet` carries out the operation. The stage fails when the theorem of `run`\n  or of `runGet` does not have exactly this statement: for each operation and each state, the\n  view after the operation is the view before it, or it has a larger generation.\n* The stage reads each declaration of the two builds of the GUI. It fails when a declaration\n  breaks a rule of the caches. The constructor of the state must be private. The reference that\n  holds the caches must have the exact private name of `IdeilGui.Caches.state`, and no other\n  constant can have its name. The reference must start as `IO.mkRef {}` exactly. Each use of the\n  reference must be in its module, and in one of three forms, with the standard instances of\n  `IO`. A read gives the state to a function that only applies the listed projections to it. A\n  write is `modify` with `run op`, or `modifyGet` with `runGet op`. The fields of an operation\n  must be plain data, so an operation cannot hold a state or a function. Outside the module of\n  the state, a declaration can use only the type, `run`, `runGet` and the projections. Only the\n  initializer of the reference can use the starting state. Outside that module, only the\n  reference, its initializer and the proof that its type has a value can have a type that holds\n  a state. No Lean code outside the toolchain can cast a value to or from a state. Near the\n  state, no declaration can have compiled code of its own, and no `unsafe` declaration can name\n  the state. The module of the state and the module of the reference must hold exactly the\n  declarations of two lists in the check. Code with compiled code of its own cannot use a type\n  of the content of the caches. The stage also scans the C files for the name of the reference.\n  It does not read C code in other ways. It does not compare the compiled code with a new\n  compilation of the declarations.\n\nEach entry shows the statement of the theorem, which is what it proves, and its docstring. The\ndocstring says the same in words, and tells where the property stops. Where the two are different,\nthe statement is what the kernel checked. *About* names the modules of IDEiL whose definitions\nthe statement mentions. The chapter is generated from\nthe package (`bash scripts/proofs-check.sh --update`). New pure code is written so that properties\nlike these can be proved about it (`docs/STYLE.md`, \"Pure code\").",
+ "IDEiL has theorems about its own code. They are properties of its definitions, stated and\nproved in Lean about those definitions as the source of IDEiL defines them. The reach gate\n(`lake exe ideil-reach check`) checks each statement against what the shipped programs run:\n\n* Most theorems are about definitions that a shipped program runs.\n* Some theorems are about a definition of IDEiL that no shipped program refers to. Examples are a\n  fold that is written in `proofs/`, and a property of the drawing of the GUI that no program\n  calculates. `LeanTests/Reach/Allow.lean` names each of these theorems, with the reason.\n* Some theorems are lemmas about the operations of Lean itself on strings, lists, arrays and\n  characters that the code of IDEiL uses.\n\nThe README of the repository gives the number of each kind. The gate makes sure that these\nnumbers agree with the list of theorems (`lake exe ideil-reach counts --check`).\n\nThe theorems are in a separate Lake package, `proofs/`. This package requires IDEiL, and IDEiL\nnever imports it. Thus the build of the app does not include them, and the modules of IDEiL itself\nhold no theorems. This chapter lists all 312 public theorems, in 53 groups. The lemmas that\nthe proofs share (`IdeilProofs.Support`) and private lemmas are checked in the same way, but are\nnot listed.\n\nA theorem covers what its statement says about the logical value of the definition. The app runs\nthat definition compiled. In compiled code, native implementations replace parts of the library of\ncore Lean, and IDEiL trusts these implementations here. No theorem is about a constant of IDEiL\nthat compiled code replaces (`implemented_by`, `extern` on a definition, `csimp`, a `partial`\ndefinition). The gate refuses such a theorem. Outside the toolchain, the gate refuses each\n`csimp` lemma and each `export`, in IDEiL and in the packages that it uses. It also refuses each\n`implemented_by`, except the constructor index that the compiler makes and six replacements\nthat the check lists with their reasons. The check pins the code of each of these replacements\nand of each `unsafe` declaration. An `extern` must bind an `opaque` to a C function that a file\nunder `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the\ncompiled code of the toolchain, the C code and the six\nlisted replacements, and no theorem reaches one of these replacements. The compiler runs a\nrecursive definition from a copy of its equations that Lean makes, and IDEiL trusts this copy as\npart of the toolchain. For code in C, the statement is about a Lean model of the C expression.\nCode can read\nthe disk or serve requests. For such code, the statement is about a model of the disk or of the\nstate of the server, as each group says.\n\nThe code of IDEiL calls the string and array operations of Lean itself. For these calls, a theorem\nis about the definitions of Lean for the operations. The running app uses the C implementations of\nthe same operations in the runtime instead. For example, take the theorems about the cut of a line\nat a column (`Text.splitAtCol`) and about `String.extract`. They are about the model of Lean for\nthose operations, not about the C code that runs. That the two agree is a promise of Lean, not a\ntheorem here. The check on the real path is the differential editor test\n(`LeanTests/EditDiff.lean`). This test runs the editor through the compiled operations and\ncompares each step with a model that uses lists of characters.\n\nThe `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on\neach run:\n\n* The stage runs in a sealed build (`scripts/sealed-build.sh`). For each run, the script makes a\n  new private directory. It writes only the tracked sources of the checked libraries into it, each\n  file from its git blob. It accepts only Lean sources, the C sources of `c/` and a short list of\n  files. It refuses a build folder, a hidden file and a compiled file, so the commit cannot bring\n  its own build output. The script makes the build folders itself, and they are empty. It puts\n  each package that IDEiL requires there at its pinned revision,\n  from the git objects of the package. Each program runs there with a clean environment and the\n  pinned toolchain. Before a program of the toolchain runs, the script compares each file of the\n  toolchain with its pinned digest (`scripts/toolchain-pins.txt`). Before and after the build, no\n  folder on the search path of Lean other than the toolchain's has an entry with the name of a\n  module root of the toolchain (`Init`, `Std`, `Lean`, `Lake`), so these modules come only from\n  the toolchain.\n* Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with\n  their pinned digests.\n* The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker\n  that it keeps outside the tree.\n* Lake names the source file of each module that it builds. Before the build, the checker reads\n  those files with the parser of the Lean toolchain. Each node of each command must have a kind on\n  a closed list. A file with a different node must be pinned by its digest. Each `initialize` must\n  make a reference and do nothing more. The stage fails when a name of a checked module is also\n  in another source folder, or when a symbolic link is on the path to a checked file.\n* The package and the product programs are built in the sealed directory, with warnings as\n  errors. The script then writes the SHA-256 of each built file into a seal manifest.\n* The release script (`scripts/release-build.sh`) makes the app bundle in three phases. First, a\n  sandbox runs the steps that this check does not read: the pictures, the manual, the books and\n  the generator. These steps can write only to their own folder. They can read their own folder,\n  the Lean toolchains and the system, but not the other files of the home folder, the shared\n  temporary folder or other volumes. Then the sealed build runs. Then trusted scripts put the\n  bundle together from the sealed programs. A trusted script removes the pages of this chapter\n  that the sandboxed manual build made. It then writes each page of this chapter from the verdict\n  of the sealed build. Each statement as Lean printed it in the process of the verdict is in a box\n  under the caption \"Statement, as Lean printed it\". The docstrings are in a different box under\n  the caption \"Description by the authors. Not checked.\" As its last step, the release script\n  compares each program of the bundle with its digest in the seal manifest, and each page of this\n  chapter with the pages that the verdict gives, in the bundle and in the disk image. It prints the\n  result of this final verification. In the app, Help ▸ Proved Properties opens this chapter as an\n  ordinary page of the manual. The app makes no claim of its own about these pages, and the code of\n  the app is not in the trusted base of the check. In a release, the first page of this chapter\n  names the source tree of the release and gives the commands that check these pages against the\n  verdict. The pages of each group are the same as those of the published chapter for the same\n  source tree.\n* The check says nothing about the generator library and the other data of the bundle, except\n  this chapter. The other pages of the manual are documentation, not checked claims. It says\n  nothing about what the engine processes do with the code of a project. The tests of the gate run\n  on the build of the developer, not on the sealed build. Only the release gives the guarantee of\n  the check, because the gate runs near tests that have no sandbox.\n* The process that gives the verdict reads only the data of the built modules. It runs no code\n  of these modules. It makes all checks first. Only when no check failed, it prints the statements,\n  with the tables of the `Init` modules of the toolchain alone, and writes the chapter.\n* Each declaration of the built modules is exported with all that it uses. Then con-leche, the\n  second checker of the editor of IDEiL, checks it in its own process. Thus no proof stands only on\n  the word of the process that elaborated it.\n* The axioms of each declaration are read from the built environment, as `#print axioms` reads\n  them. They are compared with an allow-list of the three standard axioms of Lean: `propext`,\n  `Classical.choice` and `Quot.sound`. Thus this step fails on a `sorry`, which rests on the axiom\n  `sorryAx`. It also fails on an axiom declared in the package. It also fails on a proof by\n  `native_decide`, which declares an axiom that trusts the compiled code that evaluated the\n  statement.\n* The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,\n  `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add\n  declarations. It also fails on a theorem without a docstring.\n* The texture caches of the GUI change only through operations. Each change is a value of a\n  closed type of operations (`IdeilGui.CacheState.Op` and `IdeilGui.CacheState.OpGet`). The\n  function `run` or `runGet` carries out the operation. The stage fails when the theorem of `run`\n  or of `runGet` does not have exactly this statement: for each operation and each state, the\n  view after the operation is the view before it, or it has a larger generation.\n* The stage reads each declaration of the two builds of the GUI. It fails when a declaration\n  breaks a rule of the caches. The constructor of the state must be private. The reference that\n  holds the caches must have the exact private name of `IdeilGui.Caches.state`, and no other\n  constant can have its name. The reference must start as `IO.mkRef {}` exactly. Each use of the\n  reference must be in its module, and in one of three forms, with the standard instances of\n  `IO`. A read gives the state to a function that only applies the listed projections to it. A\n  write is `modify` with `run op`, or `modifyGet` with `runGet op`. The fields of an operation\n  must be plain data, so an operation cannot hold a state or a function. Outside the module of\n  the state, a declaration can use only the type, `run`, `runGet` and the projections. Only the\n  initializer of the reference can use the starting state. Outside that module, only the\n  reference, its initializer and the proof that its type has a value can have a type that holds\n  a state. No Lean code outside the toolchain can cast a value to or from a state. Near the\n  state, no declaration can have compiled code of its own, and no `unsafe` declaration can name\n  the state. The module of the state and the module of the reference must hold exactly the\n  declarations of two lists in the check. Code with compiled code of its own cannot use a type\n  of the content of the caches. The stage also scans the C files for the name of the reference.\n  It does not read C code in other ways. It does not compare the compiled code with a new\n  compilation of the declarations.\n\nEach entry shows the statement of the theorem, which is what it proves, and its docstring. The\ndocstring says the same in words, and tells where the property stops. Where the two are different,\nthe statement is what the kernel checked. *About* names the modules of IDEiL whose definitions\nthe statement mentions. The chapter is generated from\nthe package (`bash scripts/proofs-check.sh --update`). New pure code is written so that properties\nlike these can be proved about it (`docs/STYLE.md`, \"Pure code\").",
  "groups":
  [{"title": "The text buffer",
    "theorems":
@@ -332,13 +332,13 @@
    "module": "IdeilProofs.Core.Color",
    "body":
    "These are properties of `Ideil.Core.Color`. The Fix command of the theme designer and the derived\ncolors of the recipe use the lightness search `solveL`. This search answers `ok` only with a color\nthat meets the contrast target on the requested side. The search makes this decision on the\nrounded 8-bit color, thus the answer stays true after the color is written as hex. When the search\nanswers `unreachable`, the color that it names is the extreme of that side (white or black).\nAlso, `Rgb.hex` always writes `#` and six upper-case hex digits.\n\nThe statements are about the Boolean that the code calculates (`meets`). They are not about the\nfloating-point arithmetic behind it. Two properties are not proved: that `contrast` is the WCAG\nratio, and that the search finds the lightness nearest to the background. The properties of the\ngamut mapping are about `Float` comparisons, and they are not proved either.\n\n## Main statements\n\n* `IdeilProofs.Core.Color.solveL_ok_meets`: an `ok` answer meets the target.\n* `IdeilProofs.Core.Color.solveL_ok_colour`: an `ok` answer is the color of the requested hue and\n  chroma at the lightness that it reports. Or it is the extreme of the side, with the lightness at\n  the end of that side (1 or 0).\n* `IdeilProofs.Core.Color.solveL_unreachable`: an `unreachable` answer names the extreme of the\n  side.\n* `IdeilProofs.Core.Color.hex_toList`: a hex color is `#` and six upper-case hex digits."},
-  {"title": "A document without changes holds the text of its file",
+  {"title": "Exact layouts and uniform document projections",
    "theorems":
    [{"subjects": ["Ideil.Core.Document.unsaved"],
      "statement":
      "IdeilProofs.Core.Document.unsaved_eq_false_iff (d : Ideil.Core.Document) (linesDiffer : Bool) :\n  Ideil.Core.Document.unsaved d linesDiffer = Bool.false ↔\n    linesDiffer = Bool.false ∧\n      Ideil.Core.Document.finalNewline d = Ideil.Core.Document.savedFinalNewline d ∧\n        Ideil.Core.Document.crlf d = Ideil.Core.Document.savedCrlf d ∧\n          Ideil.Core.Document.leanDiffers d = Bool.false",
      "name": "IdeilProofs.Core.Document.unsaved_eq_false_iff",
-     "line": 59,
+     "line": 95,
      "kind": "theorem",
      "doc":
      "The rule of the changes to save, part by part: a document has none exactly when its lines are\nthe saved lines (`linesDiffer` false), its final newline and its end-of-line sequence are those of\nits file, and Lean reads its file as the text of the buffer (`leanDiffers` false).",
@@ -348,17 +348,17 @@
      "statement":
      "IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false (d : Ideil.Core.Document)\n  (b sv : Ideil.Core.Buffer) (linesDiffer : Bool)\n  (hl : linesDiffer = Bool.false → Ideil.Core.Buffer.lines b = Ideil.Core.Buffer.lines sv)\n  (h : Ideil.Core.Document.unsaved d linesDiffer = Bool.false) :\n  Ideil.Core.Document.encode b (Ideil.Core.Document.finalNewline d) (Ideil.Core.Document.crlf d) =\n    Ideil.Core.Document.encode sv (Ideil.Core.Document.savedFinalNewline d)\n      (Ideil.Core.Document.savedCrlf d)",
      "name": "IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false",
-     "line": 71,
+     "line": 107,
      "kind": "theorem",
      "doc":
-     "A document without changes to save writes the text that was loaded or saved: take its buffer\n`b`, the saved lines `sv`, and a flag `linesDiffer` that is false only when the lines of `b` are\nthose of `sv` (as `State.dirtyAfter` computes it). When `Document.unsaved` is false, the text of a\nsave of `b` (`Document.encode` with the document's final newline and sequence) is the text of `sv`\nwith the final newline and the sequence of the file. The statement does not say how the caller\ncompares the lines.",
+     "A clean uniform projection equals the projection of the saved lines. Take the buffer\n`b`, the saved lines `sv`, and a flag `linesDiffer` that is false only when the lines of `b` are\nthose of `sv` (as `State.dirtyAfter` computes it). When `Document.unsaved` is false, the text of a\nsave of `b` (`Document.encode` with the document's final newline and sequence) is the text of `sv`\nwith the final newline and the sequence of the file. The statement does not say how the caller\ncompares the lines.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
      "about": ["Ideil.Core.Document"]},
     {"subjects": ["Ideil.Core.Document.encode", "Ideil.Core.Document.unsaved"],
      "statement":
      "IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false (d : Ideil.Core.Document)\n  (b sv : Ideil.Core.Buffer) (linesDiffer : Bool)\n  (hl : linesDiffer = Bool.false → Ideil.Core.Buffer.lines b = Ideil.Core.Buffer.lines sv)\n  (h : Ideil.Core.Document.unsaved d linesDiffer = Bool.false) :\n  Ideil.Core.Document.encode b (Ideil.Core.Document.finalNewline d) Bool.false =\n    Ideil.Core.Document.encode sv (Ideil.Core.Document.savedFinalNewline d) Bool.false",
      "name": "IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false",
-     "line": 83,
+     "line": 119,
      "kind": "theorem",
      "doc":
      "The text that the engine gets of a document without changes to save (`Document.encode` with\n`\\n` line ends, `EngineBridge.textOf`) is the text of the saved lines with the final newline of the\nfile and `\\n` line ends, under the hypotheses of `encode_eq_of_unsaved_eq_false`. The statement does\nnot say how Lean reads a CRLF file; `doc_unsaved` and `saved_unsaved` give the mark of a file that\nLean reads differently.",
@@ -368,7 +368,7 @@
      "statement":
      "IdeilProofs.Core.Document.saved_baseline (d : Ideil.Core.Document) (b : Ideil.Core.Buffer) :\n  Ideil.Core.Document.savedFinalNewline (Ideil.Core.Document.saved d b) =\n      Ideil.Core.Document.finalNewline d ∧\n    Ideil.Core.Document.savedCrlf (Ideil.Core.Document.saved d b) = Ideil.Core.Document.crlf d ∧\n      Ideil.Core.Document.finalNewline (Ideil.Core.Document.saved d b) =\n          Ideil.Core.Document.finalNewline d ∧\n        Ideil.Core.Document.crlf (Ideil.Core.Document.saved d b) = Ideil.Core.Document.crlf d",
      "name": "IdeilProofs.Core.Document.saved_baseline",
-     "line": 92,
+     "line": 128,
      "kind": "theorem",
      "doc":
      "A save records what it wrote: after `Document.saved`, the final newline and the sequence of the\nfile are those of the document, so the text of the saved lines with them is the text written\n(`Document.encode b d.finalNewline d.crlf`).",
@@ -381,7 +381,7 @@
      "statement":
      "IdeilProofs.Core.Document.saved_unsaved (d : Ideil.Core.Document) (b : Ideil.Core.Buffer) :\n  Ideil.Core.Document.unsaved (Ideil.Core.Document.saved d b) Bool.false =\n    Ideil.Core.Document.encodeDiffers b (Ideil.Core.Document.finalNewline d)\n      (Ideil.Core.Document.crlf d)",
      "name": "IdeilProofs.Core.Document.saved_unsaved",
-     "line": 99,
+     "line": 135,
      "kind": "theorem",
      "doc":
      "After a save, with its lines as written, a document has a change to save exactly when Lean\nreads the written text as a different text than the engine gets (`Document.encodeDiffers`).",
@@ -391,7 +391,7 @@
      "statement":
      "IdeilProofs.Core.Document.doc_baseline (x : Ideil.Core.Document.Decoded) (p : System.FilePath)\n  (n : String) :\n  Ideil.Core.Document.savedFinalNewline (Ideil.Core.Document.Decoded.doc x p n) =\n      Ideil.Core.Document.Decoded.finalNewline x ∧\n    Ideil.Core.Document.finalNewline (Ideil.Core.Document.Decoded.doc x p n) =\n        Ideil.Core.Document.Decoded.finalNewline x ∧\n      Ideil.Core.Document.savedCrlf (Ideil.Core.Document.Decoded.doc x p n) =\n          Ideil.Core.Document.Decoded.crlf x ∧\n        Ideil.Core.Document.crlf (Ideil.Core.Document.Decoded.doc x p n) =\n          Ideil.Core.Document.Decoded.crlf x",
      "name": "IdeilProofs.Core.Document.doc_baseline",
-     "line": 105,
+     "line": 141,
      "kind": "theorem",
      "doc":
      "A load records the final newline and the sequence of the file, which are those of the\ndocument.",
@@ -401,36 +401,134 @@
      "statement":
      "IdeilProofs.Core.Document.doc_unsaved (x : Ideil.Core.Document.Decoded) (p : System.FilePath)\n  (n : String) :\n  Ideil.Core.Document.unsaved (Ideil.Core.Document.Decoded.doc x p n) Bool.false =\n      Ideil.Core.Document.Decoded.leanDiffers x ∧\n    Ideil.Core.Document.dirty (Ideil.Core.Document.Decoded.doc x p n) =\n      Ideil.Core.Document.Decoded.leanDiffers x",
      "name": "IdeilProofs.Core.Document.doc_unsaved",
-     "line": 112,
+     "line": 148,
      "kind": "theorem",
      "doc":
      "With the lines as loaded, a loaded document has a change to save exactly when Lean reads the\nfile as a different text than the buffer (`Decoded.leanDiffers`), and its dirty mark says so.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
      "about": ["Ideil.Core.Document"]},
-    {"subjects": ["Ideil.Core.Document.decodeInto"],
-     "statement":
-     "IdeilProofs.Core.Document.decodeInto_false (t : String) :\n  Prod.snd (Ideil.Core.Document.decodeInto t Bool.false) = Bool.false",
-     "name": "IdeilProofs.Core.Document.decodeInto_false",
-     "line": 118,
+    {"subjects": ["IdeilProofs.Core.Document.ReloadLaw"],
+     "statement": "IdeilProofs.Core.Document.reload : IdeilProofs.Core.Document.ReloadLaw",
+     "name": "IdeilProofs.Core.Document.reload",
+     "line": 252,
+     "kind": "theorem",
+     "doc": "Every accepted payload gives back the same visible lines, EOF and boundaries.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Document.RepairLaw"],
+     "statement": "IdeilProofs.Core.Document.repair : IdeilProofs.Core.Document.RepairLaw",
+     "name": "IdeilProofs.Core.Document.repair",
+     "line": 267,
      "kind": "theorem",
      "doc":
-     "A recovery copy restored into a tab without a final newline leaves it without one: every line\nend of the copy is in the lines, which an edit changes and Undo gives back.",
+     "Accepted repairs preserve all lines and change just the LF of each CR and LF collision.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
-     "about": ["Ideil.Core.Document"]},
-    {"subjects": ["Ideil.Core.Document.decodeInto", "Ideil.Core.Document.toLf"],
-     "statement":
-     "IdeilProofs.Core.Document.decodeInto_true (t : String) :\n  Prod.snd (Ideil.Core.Document.decodeInto t Bool.true) =\n    String.endsWith (Ideil.Core.Document.toLf t) \"\\n\"",
-     "name": "IdeilProofs.Core.Document.decodeInto_true",
-     "line": 123,
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Document.CleanLaw"],
+     "statement": "IdeilProofs.Core.Document.clean : IdeilProofs.Core.Document.CleanLaw",
+     "name": "IdeilProofs.Core.Document.clean",
+     "line": 276,
      "kind": "theorem",
      "doc":
-     "A recovery copy restored into a tab with a final newline keeps it when the copy, as the buffer\nreads it (`toLf`), ends in a line end; only a copy without one takes it away.",
+     "A clean comparison gives the acknowledged text. Input agreement gives normalized equality.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
-     "about": ["Ideil.Core.Document"]}],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Document.WriteLaw"],
+     "statement": "IdeilProofs.Core.Document.write : IdeilProofs.Core.Document.WriteLaw",
+     "name": "IdeilProofs.Core.Document.write",
+     "line": 286,
+     "kind": "theorem",
+     "doc": "Only a successful write changes the acknowledged text.",
+     "axioms": [],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Document.RoundTrip"],
+     "statement": "IdeilProofs.Core.Document.roundTrip : IdeilProofs.Core.Document.RoundTrip",
+     "name": "IdeilProofs.Core.Document.roundTrip",
+     "line": 329,
+     "kind": "theorem",
+     "doc":
+     "Both EOF conventions give a nonempty buffer, exact boundary count and original file text.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Document.EditLaw"],
+     "statement": "IdeilProofs.Core.Document.edit : IdeilProofs.Core.Document.EditLaw",
+     "name": "IdeilProofs.Core.Document.edit",
+     "line": 375,
+     "kind": "theorem",
+     "doc": "With the corresponding text changes, undo and redo restore both layouts.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []}],
    "source": "proofs/IdeilProofs/Core/Document.lean",
    "module": "IdeilProofs.Core.Document",
    "body":
-   "These are properties of `Ideil.Core.Document`: the rule of the changes to save (`Document.unsaved`),\nthe record of a load (`Decoded.doc`) and of a save (`Document.saved`), and the decode of a recovery\ncopy into a tab (`Document.decodeInto`).\n\nThe text of a file is `Document.encode` of three parts: the lines of the buffer, the final newline\nand the end-of-line sequence. A document records the final newline and the sequence of its file at\nthe load and at each save (`savedFinalNewline`, `savedCrlf`); the editor records the lines\n(`EditorDoc.savedLines`). The double tick of a tab says that the text of the saved file was\nchecked, so it rests on this property: a document that has no change to save writes, and gives the\nengine, the text that was loaded or saved.\n\n* When the rule says that a document has no change to save, its lines are the saved lines (as the\n  caller tells it), its final newline and its sequence are those of the file, and Lean reads the\n  file as the text of the buffer.\n* Then the text that a save writes is the text of the saved lines with the file's final newline and\n  sequence, and the text that the engine gets (`encode` with `\\n` line ends) is that text with `\\n`\n  line ends.\n* A save records the final newline and the sequence that it wrote. A load records those of the file.\n* The decode of a recovery copy keeps the final newline of the tab, except for a copy that does not\n  end in a line end in a tab whose file ends in one.\n\nThe lines are compared by the caller (`State.dirtyAfter`, with `sameLines`, whose pointer test the\ncompiler replaces), so they enter here as a hypothesis. That `encode` of `decodeInto` gives back the\ncopy, and that a load and a save hold the lines of the file, needs facts about `String.splitOn` and\nthe byte scan of `Buffer.splitLines` that core Lean does not supply. `LeanTests/LineEndings.lean`\nchecks them for every short text and every short sequence of edits, saves and restored copies.\n\n## Main statements\n\n* `IdeilProofs.Core.Document.unsaved_eq_false_iff`: the rule of the changes to save, part by part.\n* `IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false`: a document without changes to save\n  writes the text that was loaded or saved.\n* `IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false`: and the engine gets that text with\n  `\\n` line ends.\n* `IdeilProofs.Core.Document.saved_baseline`, `saved_unsaved`: a save records what it wrote, and the\n  document has a change to save after it exactly when Lean reads the written text differently.\n* `IdeilProofs.Core.Document.doc_baseline`, `doc_unsaved`: a load records the file's final newline\n  and sequence, and has a change to save exactly when Lean reads the file differently.\n* `IdeilProofs.Core.Document.decodeInto_false`, `decodeInto_true`: the final newline that a\n  recovery copy gives a tab."},
+   "The exact layout has one physical end per boundary. Its baseline comes from a separate\nacknowledgment. The uniform document API compares lines and two flags. Its equalities compare\nuniform projections, which can differ from a mixed file. Neither set of statements covers\neditor transitions, IO success or the freshness of a checker result.\n\nThe tab of a file uses the exact layout. The uniform document (`Document.encode`, `unsaved`,\n`saved`) is the rule of a tab without a saved image and the text that the engine gets. No program\nwrites a file with `Document.saved`: its two statements are about a model that the tests use.\n\n## Main statements\n\n* `IdeilProofs.Core.Document.roundTrip` gives the original text and the exact boundary count for\n  either choice of the final newline layout.\n* `IdeilProofs.Core.Document.reload` gives every line and boundary after an accepted save.\n* `IdeilProofs.Core.Document.edit` restores each layout given the corresponding text arrays.\n* `IdeilProofs.Core.Document.repair` specifies each boundary of an accepted explicit repair.\n* `IdeilProofs.Core.Document.write` gives the baseline after success or failure.\n* `IdeilProofs.Core.Document.clean` gives exact payload equality. The normalized checker\n  equality requires a separate input comparison.\n\n* `IdeilProofs.Core.Document.unsaved_eq_false_iff`: the rule of the changes to save, part by part.\n* `IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false`: a document without changes to save\n  has the same uniform projection as its saved lines.\n* `IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false`: and the engine gets that text with\n  `\\n` line ends.\n* `IdeilProofs.Core.Document.saved_baseline`, `saved_unsaved`: a save records what it wrote, and the\n  document has a change to save after it exactly when Lean reads the written text differently.\n* `IdeilProofs.Core.Document.doc_baseline`, `doc_unsaved`: a load records the file's final newline\n  and sequence, and has a change to save exactly when Lean reads the file differently."},
+  {"title": "The saved file and the live comparison",
+   "theorems":
+   [{"subjects": ["IdeilProofs.Core.FileState.LineLaw"],
+     "statement": "IdeilProofs.Core.FileState.line : IdeilProofs.Core.FileState.LineLaw",
+     "name": "IdeilProofs.Core.FileState.line",
+     "line": 110,
+     "kind": "theorem",
+     "doc": "Replacing a line updates only its contribution and leaves the saved file unchanged.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.FileState.PreferenceUpdate"],
+     "statement":
+     "IdeilProofs.Core.FileState.preference_update : IdeilProofs.Core.FileState.PreferenceUpdate",
+     "name": "IdeilProofs.Core.FileState.preference_update",
+     "line": 134,
+     "kind": "theorem",
+     "doc": "The live layout differs only in the preference, which takes the requested value.",
+     "axioms": [],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.FileState.PreferenceLaw"],
+     "statement":
+     "IdeilProofs.Core.FileState.preference : IdeilProofs.Core.FileState.PreferenceLaw",
+     "name": "IdeilProofs.Core.FileState.preference",
+     "line": 138,
+     "kind": "theorem",
+     "doc": "Changing the preference preserves the saved image and comparison.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.FileState.LoadLaw"],
+     "statement": "IdeilProofs.Core.FileState.loadValid : IdeilProofs.Core.FileState.LoadLaw",
+     "name": "IdeilProofs.Core.FileState.loadValid",
+     "line": 142,
+     "kind": "theorem",
+     "doc": "A loaded file is clean and retains the exact input.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.FileState.RebuildLaw"],
+     "statement": "IdeilProofs.Core.FileState.rebuildValid : IdeilProofs.Core.FileState.RebuildLaw",
+     "name": "IdeilProofs.Core.FileState.rebuildValid",
+     "line": 163,
+     "kind": "theorem",
+     "doc": "A structural edit keeps the saved file and installs the given layout.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.FileState.AcknowledgeLaw"],
+     "statement":
+     "IdeilProofs.Core.FileState.acknowledged : IdeilProofs.Core.FileState.AcknowledgeLaw",
+     "name": "IdeilProofs.Core.FileState.acknowledged",
+     "line": 167,
+     "kind": "theorem",
+     "doc":
+     "Only a successful write records the frozen layout and payload. Later edits survive it.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.FileState.ComparisonLaw"],
+     "statement":
+     "IdeilProofs.Core.FileState.comparison : IdeilProofs.Core.FileState.ComparisonLaw",
+     "name": "IdeilProofs.Core.FileState.comparison",
+     "line": 192,
+     "kind": "theorem",
+     "doc": "The cached comparison is clean exactly when the live payload equals the saved text.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []}],
+   "source": "proofs/IdeilProofs/Core/FileState.lean",
+   "module": "IdeilProofs.Core.FileState",
+   "body":
+   "The premise of acknowledgment is a successful write of the frozen image for the correct file.\nThese laws concern the resulting state. They give no verdict about an engine or a disk operation."},
   {"title": "Bidirectional and invisible characters",
    "theorems":
    [{"subjects": ["Ideil.Core.Invisible.isFlagged"],
@@ -595,7 +693,92 @@
    "source": "proofs/IdeilProofs/Core/SaveCheck.lean",
    "module": "IdeilProofs.Core.SaveCheck",
    "body":
-   "These are properties of two decisions. `Ideil.Core.SaveStep.decide` is the decision that\n`Ideil.Rt.IO.writeChecked` follows for each save of a file of the user (`Document.save`), with one\ndifference: when the caller gives `create := false` (Replace in Files), the writer changes a\n`create` decision to a conflict (`.conflict .absent`) and writes nothing.\n`Ideil.UI.RunDisk.decide` is the disk check for each open tab. The input is the file that the tab\nrecorded at load or at its last save, and the result of a look at the path:\n\n* A save writes only where it found nothing (an exclusive create). Or it writes where it found\n  exactly the file that the tab recorded (a replacement, checked again at the swap).\n* A file found where the tab recorded none is a conflict. A file other than the recorded one is\n  also a conflict. A save refuses all that is not a regular file.\n* The answer to the question of the conflict (Overwrite, or Replace in Save As) replaces exactly\n  the file that the question named. If that file changed again, the editor asks again.\n* Take a text tab with a file that loaded without an error. The disk check does not keep this tab\n  quiet about a regular file at its path that the tab did not record. The only exception is a\n  notice that the check already gave one time.\n\nThe system does two parts (`O_EXCL`, `renamex_np`). The create of the writer is exclusive, and its\nswap compares the file that it moved aside with the identity found here. These parts are not proved\nhere. The unit tests check them with a stand-in writer between the steps\n(`LeanTests/SafeSave.lean`).\n\n## Main statements\n\n* `IdeilProofs.Core.SaveCheck.decide_writes_iff`: a save writes exactly when nothing is at the\n  path or the recorded file is.\n* `IdeilProofs.Core.SaveCheck.decide_replace`: a replacement names the file found, which is the\n  recorded one.\n* `IdeilProofs.Core.SaveCheck.decide_absent_file`: a file found where the tab recorded none is a\n  conflict.\n* `IdeilProofs.Core.SaveCheck.decide_ofFound`: after an answer, the same file is replaced and a\n  changed one is a conflict again.\n* `IdeilProofs.Core.SaveCheck.disk_keep_file`: the disk check keeps a tab quiet about a regular\n  file only when it recorded that file, or already said its notice."},
+   "These are properties of two decisions. `Ideil.Core.SaveStep.decide` is the decision that\n`Ideil.Rt.IO.writeChecked` follows for each save of a file of the user, with one\ndifference: when the caller gives `create := false` (Replace in Files), the writer changes a\n`create` decision to a conflict (`.conflict .absent`) and writes nothing.\n`Ideil.UI.RunDisk.decide` is the disk check for each open tab. The input is the file that the tab\nrecorded at load or at its last save, and the result of a look at the path:\n\n* A save writes only where it found nothing (an exclusive create). Or it writes where it found\n  exactly the file that the tab recorded (a replacement, checked again at the swap).\n* A file found where the tab recorded none is a conflict. A file other than the recorded one is\n  also a conflict. A save refuses all that is not a regular file.\n* The answer to the question of the conflict (Overwrite, or Replace in Save As) replaces exactly\n  the file that the question named. If that file changed again, the editor asks again.\n* Take a text tab with a file that loaded without an error. The disk check does not keep this tab\n  quiet about a regular file at its path that the tab did not record. The only exception is a\n  notice that the check already gave one time.\n\nThe system does two parts (`O_EXCL`, `renamex_np`). The create of the writer is exclusive, and its\nswap compares the file that it moved aside with the identity found here. These parts are not proved\nhere. The unit tests check them with a stand-in writer between the steps\n(`LeanTests/SafeSave.lean`).\n\n## Main statements\n\n* `IdeilProofs.Core.SaveCheck.decide_writes_iff`: a save writes exactly when nothing is at the\n  path or the recorded file is.\n* `IdeilProofs.Core.SaveCheck.decide_replace`: a replacement names the file found, which is the\n  recorded one.\n* `IdeilProofs.Core.SaveCheck.decide_absent_file`: a file found where the tab recorded none is a\n  conflict.\n* `IdeilProofs.Core.SaveCheck.decide_ofFound`: after an answer, the same file is replaced and a\n  changed one is a conflict again.\n* `IdeilProofs.Core.SaveCheck.disk_keep_file`: the disk check keeps a tab quiet about a regular\n  file only when it recorded that file, or already said its notice."},
+  {"title": "The tab's modification state and the last publication",
+   "theorems":
+   [{"subjects": ["Ideil.Core.Document.SavedTab.settledClean"],
+     "statement":
+     "IdeilProofs.Core.SavedTab.absent :\n  Ideil.Core.Document.SavedTab.settledClean Option.none = Bool.false",
+     "name": "IdeilProofs.Core.SavedTab.absent",
+     "line": 119,
+     "kind": "theorem",
+     "doc": "No read acknowledgment means no permission to start a saved-file check.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": ["Ideil.Core.SavedTab"]},
+    {"subjects": ["IdeilProofs.Core.SavedTab.SavedTextLaw"],
+     "statement": "IdeilProofs.Core.SavedTab.savedText : IdeilProofs.Core.SavedTab.SavedTextLaw",
+     "name": "IdeilProofs.Core.SavedTab.savedText",
+     "line": 122,
+     "kind": "theorem",
+     "doc":
+     "Every prefix of a tab history compares its live buffer against the exact last publication.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []}],
+   "source": "proofs/IdeilProofs/Core/SavedTab.lean",
+   "module": "IdeilProofs.Core.SavedTab",
+   "body":
+   "The reference remembers only strings and write ordering. It reads no tab fields. A successful\ncompletion means that the caller published exactly the frozen text for that key and serial.\nThis assumption concerns IO. The invariant applies to every prefix, including edits in flight."},
+  {"title": "Changes to physical line ends",
+   "theorems":
+   [{"subjects": ["Ideil.Core.Separators.size", "Ideil.Core.Separators.values"],
+     "statement":
+     "IdeilProofs.Core.Separators.length_values (s : Ideil.Core.Separators) :\n  List.length (Array.toList (Ideil.Core.Separators.values s)) = Ideil.Core.Separators.size s",
+     "name": "IdeilProofs.Core.Separators.length_values",
+     "line": 46,
+     "kind": "theorem",
+     "doc": "Expanding a sequence keeps its size.",
+     "axioms": ["propext"],
+     "about": ["Ideil.Core.Separators"]},
+    {"subjects": ["Ideil.Core.Separators.append", "Ideil.Core.Separators.values"],
+     "statement":
+     "IdeilProofs.Core.Separators.append_values (s t : Ideil.Core.Separators) :\n  Array.toList (Ideil.Core.Separators.values (Ideil.Core.Separators.append s t)) =\n    Array.toList (Ideil.Core.Separators.values s) ++ Array.toList (Ideil.Core.Separators.values t)",
+     "name": "IdeilProofs.Core.Separators.append_values",
+     "line": 50,
+     "kind": "theorem",
+     "doc": "Expanding a concatenation gives the two expansions in order.",
+     "axioms": ["propext", "Quot.sound"],
+     "about": ["Ideil.Core.Separators"]},
+    {"subjects": ["Ideil.Core.Separators.slice", "Ideil.Core.Separators.values"],
+     "statement":
+     "IdeilProofs.Core.Separators.slice_values (s : Ideil.Core.Separators) (i j : Nat) :\n  Array.toList (Ideil.Core.Separators.values (Ideil.Core.Separators.slice s i j)) =\n    List.take (j - i) (List.drop i (Array.toList (Ideil.Core.Separators.values s)))",
+     "name": "IdeilProofs.Core.Separators.slice_values",
+     "line": 66,
+     "kind": "theorem",
+     "doc": "A slice expands to the given number of boundaries after the start.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": ["Ideil.Core.Separators"]},
+    {"subjects": ["IdeilProofs.Core.Separators.SpliceLaw"],
+     "statement":
+     "IdeilProofs.Core.Separators.splice_values : IdeilProofs.Core.Separators.SpliceLaw",
+     "name": "IdeilProofs.Core.Separators.splice_values",
+     "line": 74,
+     "kind": "theorem",
+     "doc": "A splice keeps the exact prefix and suffix around the inserted boundaries.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Separators.InverseLaw"],
+     "statement":
+     "IdeilProofs.Core.Separators.splice_inverse : IdeilProofs.Core.Separators.InverseLaw",
+     "name": "IdeilProofs.Core.Separators.splice_inverse",
+     "line": 88,
+     "kind": "theorem",
+     "doc": "Replacing the inserted span with the removed one restores all physical line ends.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []},
+    {"subjects": ["IdeilProofs.Core.Separators.TransactionLaw"],
+     "statement":
+     "IdeilProofs.Core.Separators.transaction : IdeilProofs.Core.Separators.TransactionLaw",
+     "name": "IdeilProofs.Core.Separators.transaction",
+     "line": 169,
+     "kind": "theorem",
+     "doc":
+     "After undo the physical state equals the initial state. Redo restores the edited state.",
+     "axioms": ["propext", "Classical.choice", "Quot.sound"],
+     "about": []}],
+   "source": "proofs/IdeilProofs/Core/Separators.lean",
+   "module": "IdeilProofs.Core.Separators",
+   "body":
+   "The statements compare the line ends in order. The representation of a uniform run can change.\n\n## Main statements\n\n* `splice_values` gives the surviving prefix, the inserted line ends and the surviving suffix.\n* `splice_inverse` restores every boundary from the removed span.\n* `transaction` restores the boundaries and both flags through undo and redo."},
   {"title": "The cut of a line at a column",
    "theorems":
    [{"subjects": [],
@@ -766,7 +949,7 @@
      "statement":
      "IdeilProofs.Core.Undo.extract_three (a : Array String) (p s : Nat) (h : p + s ≤ Array.size a) :\n  Array.extract a 0 p ++ Array.extract a p (Array.size a - s) ++\n      Array.extract a (Array.size a - s) =\n    a",
      "name": "IdeilProofs.Core.Undo.extract_three",
-     "line": 57,
+     "line": 59,
      "kind": "theorem",
      "doc":
      "If `p + s` is at most the size of an array, then the array is the join of its lines `[0, p)`,\n`[p, size - s)` and `[size - s, size)`.",
@@ -776,7 +959,7 @@
      "statement":
      "IdeilProofs.Core.Undo.apply_eq (c : Ideil.Core.LineChange) (ls : Array String) :\n  Ideil.Core.LineChange.apply c ls =\n    Array.extract ls 0 (Prod.fst (Ideil.Core.LineChange.kept c ls)) ++\n        Ideil.Core.LineChange.mid c ++\n      Array.extract ls (Array.size ls - Prod.snd (Ideil.Core.LineChange.kept c ls))",
      "name": "IdeilProofs.Core.Undo.apply_eq",
-     "line": 69,
+     "line": 71,
      "kind": "theorem",
      "doc":
      "A change made on `ls` gives the kept lines at the two ends of `ls`, with `mid` between them.\nThis is also true when the definition sets the one line in place.",
@@ -786,7 +969,7 @@
      "statement":
      "IdeilProofs.Core.Undo.apply_inverse (c : Ideil.Core.LineChange) (ls : Array String) :\n  Ideil.Core.LineChange.apply (Ideil.Core.LineChange.inverse c ls)\n      (Ideil.Core.LineChange.apply c ls) =\n    ls",
      "name": "IdeilProofs.Core.Undo.apply_inverse",
-     "line": 103,
+     "line": 105,
      "kind": "theorem",
      "doc":
      "The inverse of a change, made on the lines that the change gave, gives back the lines that the\nchange was made on.",
@@ -799,7 +982,7 @@
      "statement":
      "IdeilProofs.Core.Undo.apply_back (old new : Array String) (d : Ideil.Core.LineDiff)\n  (h : IdeilProofs.Core.LineDiff.Valid d old new) :\n  Ideil.Core.LineChange.apply (Ideil.Core.LineChange.back old d) new = old",
      "name": "IdeilProofs.Core.Undo.apply_back",
-     "line": 129,
+     "line": 131,
      "kind": "theorem",
      "doc":
      "Let `d` describe the edit from `old` to `new`. Then the change recorded for the edit\n(`LineChange.back`), made on the lines after the edit, gives back the lines before it.",
@@ -809,7 +992,7 @@
      "statement":
      "IdeilProofs.Core.Undo.apply_congr (c : Ideil.Core.LineChange) (a b : Array String)\n  (hpa : Ideil.Core.LineChange.pre c + Ideil.Core.LineChange.suf c ≤ Array.size a)\n  (hpb : Ideil.Core.LineChange.pre c + Ideil.Core.LineChange.suf c ≤ Array.size b)\n  (h3 :\n    Array.extract a 0 (Ideil.Core.LineChange.pre c) =\n      Array.extract b 0 (Ideil.Core.LineChange.pre c))\n  (h4 :\n    Array.extract a (Array.size a - Ideil.Core.LineChange.suf c) =\n      Array.extract b (Array.size b - Ideil.Core.LineChange.suf c)) :\n  Ideil.Core.LineChange.apply c a = Ideil.Core.LineChange.apply c b",
      "name": "IdeilProofs.Core.Undo.apply_congr",
-     "line": 139,
+     "line": 141,
      "kind": "theorem",
      "doc":
      "If two arrays agree on the lines that a change keeps, then the change gives the same lines on\nthe two arrays.",
@@ -819,7 +1002,7 @@
      "statement":
      "IdeilProofs.Core.Undo.applyAll_invertAll (cs : List Ideil.Core.LineChange) (ls : Array String)\n  (acc : List Ideil.Core.LineChange) :\n  Ideil.Core.LineChange.applyAll (Ideil.Core.LineChange.invertAll cs ls acc)\n      (Ideil.Core.LineChange.applyAll cs ls) =\n    Ideil.Core.LineChange.applyAll acc ls",
      "name": "IdeilProofs.Core.Undo.applyAll_invertAll",
-     "line": 149,
+     "line": 151,
      "kind": "theorem",
      "doc":
      "Take changes made in order. Their inverses, made in their order, give back the lines that the\nfirst change was made on, and then the changes in `acc` are made.",
@@ -829,7 +1012,7 @@
      "statement":
      "IdeilProofs.Core.Undo.restore_reverse (st : Ideil.Core.UndoStep) (cur : Ideil.Core.Buffer)\n  (p : Ideil.Core.Pos) (g : Nat) (a : Ideil.Core.Pos) :\n  Ideil.Core.Buffer.lines\n      (Ideil.Core.UndoStep.restore (Ideil.Core.UndoStep.reverse st cur p g a)\n        (Ideil.Core.UndoStep.restore st cur)) =\n    Ideil.Core.Buffer.lines cur",
      "name": "IdeilProofs.Core.Undo.restore_reverse",
-     "line": 160,
+     "line": 162,
      "kind": "theorem",
      "doc":
      "A step and its reverse cancel. The reverse, made on the buffer that the step gave back, gives\nback the lines that the step was made on.",
@@ -839,7 +1022,7 @@
      "statement":
      "IdeilProofs.Core.Undo.keepWithin_cons (l b : Nat) (x : Ideil.Core.UndoStep)\n  (xs : List Ideil.Core.UndoStep) : ∃ ys, Ideil.Core.keepWithin l b (x :: xs) = x :: ys",
      "name": "IdeilProofs.Core.Undo.keepWithin_cons",
-     "line": 168,
+     "line": 170,
      "kind": "theorem",
      "doc": "`keepWithin` always keeps the newest step.",
      "axioms": [],
@@ -848,16 +1031,25 @@
      "statement":
      "IdeilProofs.Core.Undo.keepWithin_go_length_le (n b : Nat) (xs : List Ideil.Core.UndoStep) :\n  List.length (Ideil.Core.keepWithin.go n b xs) ≤ n",
      "name": "IdeilProofs.Core.Undo.keepWithin_go_length_le",
-     "line": 173,
+     "line": 175,
      "kind": "theorem",
      "doc": "The trim loop keeps at most as many steps as its count `n`.",
      "axioms": ["propext", "Quot.sound"],
+     "about": ["Ideil.Core.Undo"]},
+    {"subjects": ["Ideil.Core.keepWithin.fits", "Ideil.Core.keepWithin.go"],
+     "statement":
+     "IdeilProofs.Core.Undo.keepWithin_share (n b : Nat) (xs : List Ideil.Core.UndoStep) :\n  Ideil.Core.keepWithin.fits n b xs = Bool.true → Ideil.Core.keepWithin.go n b xs = xs",
+     "name": "IdeilProofs.Core.Undo.keepWithin_share",
+     "line": 189,
+     "kind": "theorem",
+     "doc": "Sharing the tail has the same result as trimming it, even with a zero limit.",
+     "axioms": ["propext"],
      "about": ["Ideil.Core.Undo"]},
     {"subjects": ["Ideil.Core.keepWithin"],
      "statement":
      "IdeilProofs.Core.Undo.keepWithin_length_le (l b : Nat) (xs : List Ideil.Core.UndoStep) :\n  List.length (Ideil.Core.keepWithin l b xs) ≤ Max.max l 1",
      "name": "IdeilProofs.Core.Undo.keepWithin_length_le",
-     "line": 187,
+     "line": 218,
      "kind": "theorem",
      "doc": "For each line budget, `keepWithin` keeps at most `max limit 1` steps.",
      "axioms": ["propext", "Quot.sound"],
@@ -866,18 +1058,27 @@
      "statement":
      "IdeilProofs.Core.Undo.keepWithin_prefix (l b : Nat) (xs : List Ideil.Core.UndoStep) :\n  Ideil.Core.keepWithin l b xs <+: xs",
      "name": "IdeilProofs.Core.Undo.keepWithin_prefix",
-     "line": 211,
+     "line": 245,
      "kind": "theorem",
      "doc":
      "The trim keeps a prefix of the history, that is, the newest steps in their order. It never\nreorders a step or adds a step.",
-     "axioms": ["propext"],
+     "axioms": ["propext", "Quot.sound"],
+     "about": ["Ideil.Core.Undo"]},
+    {"subjects": ["Ideil.Core.keepWithin", "Ideil.Core.UndoStep.lines"],
+     "statement":
+     "IdeilProofs.Core.Undo.keepWithin_lines (l b : Nat) (x : Ideil.Core.UndoStep)\n  (xs : List Ideil.Core.UndoStep) :\n  List.sum (List.map Ideil.Core.UndoStep.lines (Ideil.Core.keepWithin l b (x :: xs))) ≤ b ∨\n    Ideil.Core.keepWithin l b (x :: xs) = [x]",
+     "name": "IdeilProofs.Core.Undo.keepWithin_lines",
+     "line": 272,
+     "kind": "theorem",
+     "doc": "The retained steps fit the line budget, or only the newest step remains.",
+     "axioms": ["propext", "Quot.sound"],
      "about": ["Ideil.Core.Undo"]},
     {"subjects":
      ["Ideil.Core.Undo.record", "Ideil.Core.Undo.undo", "IdeilProofs.Core.LineDiff.Valid"],
      "statement":
      "IdeilProofs.Core.Undo.undo_record (u : Ideil.Core.Undo) (before cur : Ideil.Core.Buffer)\n  (d : Ideil.Core.LineDiff) (after : Ideil.Core.Pos)\n  (h :\n    IdeilProofs.Core.LineDiff.Valid d (Ideil.Core.Buffer.lines before)\n      (Ideil.Core.Buffer.lines cur)) :\n  ∃ u',\n    Ideil.Core.Undo.undo (Ideil.Core.Undo.record u before d after) cur = Option.some (u', before)",
      "name": "IdeilProofs.Core.Undo.undo_record",
-     "line": 226,
+     "line": 291,
      "kind": "theorem",
      "doc":
      "Let `d` describe the edit, as `LineDiff.of` does (`IdeilProofs.Core.LineDiff.of_valid`). Then\nan undo directly after `record` gives back exactly the buffer before the edit.",
@@ -892,7 +1093,7 @@
      "statement":
      "IdeilProofs.Core.Undo.undo_recordGrouped (u u₀ : Ideil.Core.Undo)\n  (before cur b₀ : Ideil.Core.Buffer) (d : Ideil.Core.LineDiff) (after : Ideil.Core.Pos)\n  (kind : Ideil.Core.EditKind) (nowMs gapMs : Nat)\n  (hc :\n    Ideil.Core.Undo.continues (Ideil.Core.Undo.group u) (Ideil.Core.Buffer.cur before) after kind\n        nowMs gapMs =\n      Bool.true)\n  (hu : Ideil.Core.Undo.undo u before = Option.some (u₀, b₀))\n  (h :\n    IdeilProofs.Core.LineDiff.Valid d (Ideil.Core.Buffer.lines before)\n      (Ideil.Core.Buffer.lines cur)) :\n  ∃ u',\n    Ideil.Core.Undo.undo (Ideil.Core.Undo.recordGrouped u before d after kind nowMs gapMs) cur =\n      Option.some (u', b₀)",
      "name": "IdeilProofs.Core.Undo.undo_recordGrouped",
-     "line": 241,
+     "line": 306,
      "kind": "theorem",
      "doc":
      "An edit that continues the open group joins the step of the group. Let `d` describe the edit\nfrom `before` to `cur`. Then an undo directly after the edit gives back the buffer that the step\nof the group gave back before the edit. That is the buffer before the first edit of the group.\nThis statement does not repeat what `continues` accepts (same kind, in the gap, adjacent).",
@@ -902,7 +1103,7 @@
      "statement":
      "IdeilProofs.Core.Undo.redo_undo (u u' : Ideil.Core.Undo) (cur b : Ideil.Core.Buffer)\n  (h : Ideil.Core.Undo.undo u cur = Option.some (u', b)) :\n  ∃ u'' p, Ideil.Core.Undo.redo u' b = Option.some (u'', Ideil.Core.Buffer.setCursor cur p)",
      "name": "IdeilProofs.Core.Undo.redo_undo",
-     "line": 274,
+     "line": 339,
      "kind": "theorem",
      "doc":
      "A redo directly after an undo gives back the buffer that was current, with its cursor at some\nposition `p`.",
@@ -912,7 +1113,7 @@
      "statement":
      "IdeilProofs.Core.Undo.undo_redo (u u' : Ideil.Core.Undo) (cur b : Ideil.Core.Buffer)\n  (h : Ideil.Core.Undo.redo u cur = Option.some (u', b)) :\n  ∃ u'', Ideil.Core.Undo.undo u' b = Option.some (u'', cur)",
      "name": "IdeilProofs.Core.Undo.undo_redo",
-     "line": 293,
+     "line": 358,
      "kind": "theorem",
      "doc": "An undo directly after a redo gives back the buffer that was current before the redo.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -921,7 +1122,7 @@
      "statement":
      "IdeilProofs.Core.Undo.redo_record (u : Ideil.Core.Undo) (before : Ideil.Core.Buffer)\n  (d : Ideil.Core.LineDiff) (after : Ideil.Core.Pos) (cur : Ideil.Core.Buffer) :\n  Ideil.Core.Undo.redo (Ideil.Core.Undo.record u before d after) cur = Option.none",
      "name": "IdeilProofs.Core.Undo.redo_record",
-     "line": 310,
+     "line": 375,
      "kind": "theorem",
      "doc":
      "After the history records an edit, there is nothing to redo. The history drops the steps that\nwere undone before the edit.",
@@ -931,7 +1132,7 @@
      "statement":
      "IdeilProofs.Core.Undo.undo_eq_none_iff (u : Ideil.Core.Undo) (cur : Ideil.Core.Buffer) :\n  Ideil.Core.Undo.undo u cur = Option.none ↔ Ideil.Core.Undo.past u = []",
      "name": "IdeilProofs.Core.Undo.undo_eq_none_iff",
-     "line": 315,
+     "line": 380,
      "kind": "theorem",
      "doc":
      "Undo does nothing (`none`) exactly when the history has no step to undo (`u.past = []`).",
@@ -941,7 +1142,7 @@
      "statement":
      "IdeilProofs.Core.Undo.bounded_record (u : Ideil.Core.Undo) (before : Ideil.Core.Buffer)\n  (d : Ideil.Core.LineDiff) (after : Ideil.Core.Pos) :\n  IdeilProofs.Core.Undo.Bounded (Ideil.Core.Undo.record u before d after)",
      "name": "IdeilProofs.Core.Undo.bounded_record",
-     "line": 326,
+     "line": 391,
      "kind": "theorem",
      "doc": "After `record`, the history is in its limit, for each history before it.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -950,7 +1151,7 @@
      "statement":
      "IdeilProofs.Core.Undo.bounded_recordGrouped (u : Ideil.Core.Undo)\n  (h : IdeilProofs.Core.Undo.Bounded u) (before : Ideil.Core.Buffer) (d : Ideil.Core.LineDiff)\n  (after : Ideil.Core.Pos) (kind : Ideil.Core.EditKind) (nowMs gapMs : Nat) :\n  IdeilProofs.Core.Undo.Bounded (Ideil.Core.Undo.recordGrouped u before d after kind nowMs gapMs)",
      "name": "IdeilProofs.Core.Undo.bounded_recordGrouped",
-     "line": 335,
+     "line": 400,
      "kind": "theorem",
      "doc": "If the history is in its limit, then a grouped edit keeps it in its limit.",
      "axioms": ["propext", "Classical.choice", "Quot.sound"],
@@ -959,7 +1160,7 @@
      "statement":
      "IdeilProofs.Core.Undo.bounded_undo (u u' : Ideil.Core.Undo) (cur b : Ideil.Core.Buffer)\n  (h : IdeilProofs.Core.Undo.Bounded u) (hu : Ideil.Core.Undo.undo u cur = Option.some (u', b)) :\n  IdeilProofs.Core.Undo.Bounded u'",
      "name": "IdeilProofs.Core.Undo.bounded_undo",
-     "line": 350,
+     "line": 417,
      "kind": "theorem",
      "doc":
      "If the history is in its limit, then an undo keeps it in its limit. The undo moves one step\nfrom the past to the future.",
@@ -969,7 +1170,7 @@
      "statement":
      "IdeilProofs.Core.Undo.bounded_redo (u u' : Ideil.Core.Undo) (cur b : Ideil.Core.Buffer)\n  (h : IdeilProofs.Core.Undo.Bounded u) (hu : Ideil.Core.Undo.redo u cur = Option.some (u', b)) :\n  IdeilProofs.Core.Undo.Bounded u'",
      "name": "IdeilProofs.Core.Undo.bounded_redo",
-     "line": 363,
+     "line": 434,
      "kind": "theorem",
      "doc":
      "If the history is in its limit, then a redo keeps it in its limit. The redo moves one step from\nthe future back to the past.",
@@ -978,7 +1179,7 @@
    "source": "proofs/IdeilProofs/Core/Undo.lean",
    "module": "IdeilProofs.Core.Undo",
    "body":
-   "These are properties of `Ideil.Core.Undo`, the history of changes:\n\n* An undo directly after an edit gives back the buffer before the edit.\n* A redo directly after an undo gives back the buffer that was current.\n* An undo directly after a redo gives back the buffer that was current before the redo.\n* An edit that continues the open group keeps the group as one step. An undo takes this step back\n  to the buffer before the first edit of the group.\n* An edit clears the steps that a redo can do.\n* The history never holds more steps than its limit permits, after each sequence of edits, undos\n  and redos.\n\nThe history records an edit with the lines that it kept at the two ends (`LineDiff`). The editor\ngives `LineDiff.of` of the lines before and after the edit, and this value describes the edit\n(`IdeilProofs.Core.LineDiff.of_valid`). Thus the hypotheses below are true for each edit that the\neditor records.\n\n## Main statements\n\n* `IdeilProofs.Core.Undo.apply_inverse`, `apply_back`: a change and its inverse cancel. The change\n  recorded for an edit takes the lines after the edit back to the lines before it.\n* `IdeilProofs.Core.Undo.undo_record`: undo after `record` returns the buffer before the edit.\n* `IdeilProofs.Core.Undo.undo_recordGrouped`: undo after an edit that continues the group returns\n  the buffer before the first edit of the group.\n* `IdeilProofs.Core.Undo.redo_undo`: redo after undo returns the lines of the buffer that was\n  current, with the cursor at some position.\n* `IdeilProofs.Core.Undo.undo_redo`: undo after redo returns the buffer that was current.\n* `IdeilProofs.Core.Undo.redo_record`: after an edit there is nothing to redo.\n* `IdeilProofs.Core.Undo.undo_eq_none_iff`: undo does nothing exactly when there is no step to\n  undo.\n* `IdeilProofs.Core.Undo.keepWithin_prefix`: the trim keeps the newest steps, in their order.\n* `IdeilProofs.Core.Undo.keepWithin_length_le`: the history after the trim has at most\n  `max limit 1` steps.\n* `IdeilProofs.Core.Undo.bounded_record`, `bounded_recordGrouped`, `bounded_undo`,\n  `bounded_redo`: the steps to undo and the steps to redo are at most `max limit 1` together."},
+   "These are properties of `Ideil.Core.Undo`, the history of changes:\n\n* An undo directly after an edit gives back the buffer before the edit.\n* A redo directly after an undo gives back the buffer that was current.\n* An undo directly after a redo gives back the buffer that was current before the redo.\n* An edit that continues the open group keeps the group as one step. An undo takes this step back\n  to the buffer before the first edit of the group.\n* An edit clears the steps that a redo can do.\n* The history never holds more steps than its limit permits, after each sequence of edits, undos\n  and redos.\n\nThe history records an edit with the lines that it kept at the two ends (`LineDiff`). The editor\ngives `LineDiff.of` of the lines before and after the edit, and this value describes the edit\n(`IdeilProofs.Core.LineDiff.of_valid`). Thus the hypotheses below are true for each edit that the\neditor records.\n\n## Main statements\n\n* `IdeilProofs.Core.Undo.apply_inverse`, `apply_back`: a change and its inverse cancel. The change\n  recorded for an edit takes the lines after the edit back to the lines before it.\n* `IdeilProofs.Core.Undo.undo_record`: undo after `record` returns the buffer before the edit.\n* `IdeilProofs.Core.Undo.undo_recordGrouped`: undo after an edit that continues the group returns\n  the buffer before the first edit of the group.\n* `IdeilProofs.Core.Undo.redo_undo`: redo after undo returns the lines of the buffer that was\n  current, with the cursor at some position.\n* `IdeilProofs.Core.Undo.undo_redo`: undo after redo returns the buffer that was current.\n* `IdeilProofs.Core.Undo.redo_record`: after an edit there is nothing to redo.\n* `IdeilProofs.Core.Undo.undo_eq_none_iff`: undo does nothing exactly when there is no step to\n  undo.\n* `IdeilProofs.Core.Undo.keepWithin_prefix`: the trim keeps the newest steps, in their order.\n* `IdeilProofs.Core.Undo.keepWithin_length_le`: the history after the trim has at most\n  `max limit 1` steps.\n* `IdeilProofs.Core.Undo.keepWithin_share`: a tail within both limits needs no trim.\n* `IdeilProofs.Core.Undo.keepWithin_lines`: the lines fit the budget or only one step remains.\n* `IdeilProofs.Core.Undo.bounded_record`, `bounded_recordGrouped`, `bounded_undo`,\n  `bounded_redo`: the steps to undo and the steps to redo are at most `max limit 1` together."},
   {"title": "Enter and Backspace in the editor",
    "theorems":
    [{"subjects":
@@ -2030,7 +2231,7 @@
      "statement":
      "IdeilProofs.Project.Tree.walkEntry_descend (rootReal : String) (p : System.FilePath)\n  (w w' : Void IO.RealWorld)\n  (h : Ideil.Project.Tree.walkEntry rootReal p w = EST.Out.ok Ideil.Project.Tree.WalkEntry.dir w') :\n  ∃ st w₁,\n    Ideil.Rt.IO.lstat p w = EST.Out.ok st w₁ ∧ Ideil.Rt.IO.Stat.kind st = Ideil.Rt.IO.Kind.dir",
      "name": "IdeilProofs.Project.Tree.walkEntry_descend",
-     "line": 118,
+     "line": 119,
      "kind": "theorem",
      "doc":
      "A walk goes into the entry `p` as a real directory only when `lstat p` reports a directory.\n`lstat` does not follow a link.",
@@ -2045,7 +2246,7 @@
      "statement":
      "IdeilProofs.Project.Tree.walkEntry_follow (rootReal real : String) (p : System.FilePath)\n  (w w' : Void IO.RealWorld)\n  (h :\n    Ideil.Project.Tree.walkEntry rootReal p w =\n      EST.Out.ok (Ideil.Project.Tree.WalkEntry.linkDir real) w') :\n  ∃ st w₁,\n    Ideil.Rt.IO.lstat p w = EST.Out.ok st w₁ ∧\n      Ideil.Rt.IO.Stat.kind st = Ideil.Rt.IO.Kind.link ∧\n        ∃ w₂,\n          Ideil.Project.ConfigDir.realPath? (System.FilePath.toString p) w₁ =\n              EST.Out.ok (Option.some real) w₂ ∧\n            Ideil.Project.Tree.insideReal rootReal real = Bool.true ∧\n              Ideil.Project.Tree.underGit rootReal real = Bool.false",
      "name": "IdeilProofs.Project.Tree.walkEntry_follow",
-     "line": 132,
+     "line": 133,
      "kind": "theorem",
      "doc":
      "A walk follows the entry `p` into the directory `real` only when `lstat p` reports a link with\nthese properties. The real path of the link (`ConfigDir.realPath?`, with each link along it\nresolved) is read directly after that `lstat`. This real path is `real`, and it is in the real\npath of the workspace (`insideReal`). It is not in a `.git` folder there (`underGit`).",
@@ -2060,7 +2261,7 @@
      "statement":
      "IdeilProofs.Project.Tree.walkEntry_list (rootReal : String) (p : System.FilePath)\n  (w w' : Void IO.RealWorld)\n  (h :\n    Ideil.Project.Tree.walkEntry rootReal p w = EST.Out.ok Ideil.Project.Tree.WalkEntry.file w') :\n  ∃ st w₁,\n    Ideil.Rt.IO.lstat p w = EST.Out.ok st w₁ ∧\n      (Ideil.Rt.IO.Stat.kind st = Ideil.Rt.IO.Kind.file ∨\n        Ideil.Rt.IO.Stat.kind st = Ideil.Rt.IO.Kind.link ∧\n          ∃ real w₂,\n            Ideil.Project.ConfigDir.realPath? (System.FilePath.toString p) w₁ =\n                EST.Out.ok (Option.some real) w₂ ∧\n              Ideil.Project.Tree.insideReal rootReal real = Bool.true ∧\n                Ideil.Project.Tree.underGit rootReal real = Bool.false)",
      "name": "IdeilProofs.Project.Tree.walkEntry_list",
-     "line": 151,
+     "line": 152,
      "kind": "theorem",
      "doc":
      "A walk lists the entry `p` only when `lstat p` reports a file or a link. For a link, the real\npath (`ConfigDir.realPath?`) is read directly after that `lstat`. This real path is in the real\npath of the workspace (`insideReal`), and not in a `.git` folder there (`underGit`).",
@@ -2070,7 +2271,7 @@
      "statement":
      "IdeilProofs.Project.Tree.insideReal_iff (rootReal real : String) :\n  Ideil.Project.Tree.insideReal rootReal real = Bool.true ↔\n    real = rootReal ∨ String.startsWith real (Ideil.Core.Path.withSlash rootReal) = Bool.true",
      "name": "IdeilProofs.Project.Tree.insideReal_iff",
-     "line": 167,
+     "line": 168,
      "kind": "theorem",
      "doc":
      "`insideReal` is true for the real path of the workspace itself and for a path below it. It is\nnot true for other paths. Thus a sibling folder whose name starts with the name of the workspace\nis outside.",
@@ -2080,7 +2281,7 @@
      "statement":
      "IdeilProofs.Project.Tree.underGit_iff (rootReal real : String) :\n  Ideil.Project.Tree.underGit rootReal real = Bool.true ↔\n    real ≠ rootReal ∧\n      \".git\" ∈\n        String.splitOn\n          (String.Slice.toString\n            (String.drop real (String.length (Ideil.Core.Path.withSlash rootReal))))\n          \"/\"",
      "name": "IdeilProofs.Project.Tree.underGit_iff",
-     "line": 175,
+     "line": 176,
      "kind": "theorem",
      "doc":
      "`underGit` is true for a real path exactly when two conditions are true. The path is not the\nreal path of the workspace. One of its components after the real path of the workspace and a slash\nis `.git`.",
@@ -2504,7 +2705,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.uncopiedQuit_has (s : Ideil.UI.State)\n  (missing : Array Ideil.UI.QuitRule.Entry) (i : Ideil.UI.QuitRule.Item) :\n  Ideil.UI.QuitRule.Named.has (Ideil.UI.State.quitNamed (Ideil.UI.State.uncopiedQuit s missing)) i =\n      Bool.true ↔\n    Ideil.UI.QuitRule.Named.has (Ideil.UI.State.quitNamed s) i = Bool.true ∨\n      ∃ e, e ∈ missing ∧ Ideil.UI.QuitRule.Entry.item e = i",
      "name": "IdeilProofs.UI.QuitRule.uncopiedQuit_has",
-     "line": 276,
+     "line": 285,
      "kind": "theorem",
      "doc":
      "After the dialog of the items without a current copy (`State.uncopiedQuit` with the entries\n`missing`), the record names the item `i` if and only if the record named it before or `i` is the\nitem of one of `missing`.",
@@ -2515,7 +2716,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.quitDialog_of_tab (s : Ideil.UI.State) (unsaved : Bool)\n  (h : ∃ x, x ∈ Ideil.UI.State.quitItems s unsaved ∧ Prod.fst x ≠ Ideil.UI.QuitRule.Item.input) :\n  (\"Save All\", Ideil.UI.DialogAction.saveAll) ∈\n      Ideil.UI.Dialog.buttons (Ideil.UI.State.quitDialog s unsaved) ∧\n    Ideil.UI.Dialog.body (Ideil.UI.State.quitDialog s unsaved) =\n      (if\n            (Ideil.UI.TerminalState.busy (Ideil.UI.State.term s) &&\n                Ideil.UI.TerminalState.alive (Ideil.UI.State.term s)) =\n              Bool.true then\n          #[\"A command is running in the terminal; quitting ends it.\"]\n        else #[]) ++\n        Ideil.UI.State.listLines \"Unsaved changes in\"\n          (Array.map (fun x => Prod.snd x) (Ideil.UI.State.quitItems s unsaved))",
      "name": "IdeilProofs.UI.QuitRule.quitDialog_of_tab",
-     "line": 293,
+     "line": 302,
      "kind": "theorem",
      "doc":
      "When a row of the quit question (`State.quitItems`) is not the Scratchpad's input, the\nquestion's dialog (`State.quitDialog`) offers Save All, and its body is the terminal's line (when a\ncommand runs in the terminal panel) followed by the lines `State.listLines` makes of the names of\nexactly those rows, in their order. Thus the dialog that lists a file can save it; that its body is\ndrawn is the view's (tested).",
@@ -2525,7 +2726,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.quitDialog_inputOnly (s : Ideil.UI.State) (unsaved : Bool)\n  (hne : Ideil.UI.State.quitItems s unsaved ≠ #[])\n  (h :\n    ∀ (x : Ideil.UI.QuitRule.Item × String),\n      x ∈ Ideil.UI.State.quitItems s unsaved → Prod.fst x = Ideil.UI.QuitRule.Item.input) :\n  Ideil.UI.Dialog.buttons (Ideil.UI.State.quitDialog s unsaved) =\n    #[(\"Quit\", Ideil.UI.DialogAction.discard), (\"Cancel\", Ideil.UI.DialogAction.cancel)]",
      "name": "IdeilProofs.UI.QuitRule.quitDialog_inputOnly",
-     "line": 324,
+     "line": 333,
      "kind": "theorem",
      "doc":
      "When every row of the quit question (`State.quitItems`) is the Scratchpad's input and there is\none, the question's dialog is the input's (`State.inputOnlyDialog`: `[Quit] [Cancel]`). Together\nwith `quitDialog_of_tab`, the kind of the dialog is decided by the rows' items, never by their\nnames.",
@@ -2540,7 +2741,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.quitCommand_record_dialog (s : Ideil.UI.State)\n  (h :\n    Ideil.UI.State.quitAsks\n        { docs := Ideil.UI.State.docs s, active := Ideil.UI.State.active s,\n          cols := Ideil.UI.State.cols s, rows := Ideil.UI.State.rows s,\n          mode := Ideil.UI.State.mode s, composition := Ideil.UI.State.composition s,\n          message := Ideil.UI.State.message s, messageShorts := Ideil.UI.State.messageShorts s,\n          recentMessages := Ideil.UI.State.recentMessages s, prefs := Ideil.UI.State.prefs s,\n          focus := Ideil.UI.State.focus s, overlay := Ideil.UI.State.overlay s,\n          infoScroll := Ideil.UI.State.infoScroll s, drag := Ideil.UI.State.drag s,\n          theme := Ideil.UI.State.theme s, engineLabel := Ideil.UI.State.engineLabel s,\n          engineRefusals := Ideil.UI.State.engineRefusals s,\n          engineWorkers := Ideil.UI.State.engineWorkers s,\n          checkLabel := Ideil.UI.State.checkLabel s, engineRun := Ideil.UI.State.engineRun s,\n          recheckWhy := Ideil.UI.State.recheckWhy s, inputsWanted := Ideil.UI.State.inputsWanted s,\n          checkRun := Ideil.UI.State.checkRun s, board := Ideil.UI.State.board s,\n          nextUid := Ideil.UI.State.nextUid s, build := Ideil.UI.State.build s,\n          clipboard := Ideil.UI.State.clipboard s, nowMs := Ideil.UI.State.nowMs s,\n          chord? := Ideil.UI.State.chord? s, helpScroll := Ideil.UI.State.helpScroll s,\n          helpSub := Ideil.UI.State.helpSub s, find? := Ideil.UI.State.find? s,\n          findLast := Ideil.UI.State.findLast s, findTask := Ideil.UI.State.findTask s,\n          panel := Ideil.UI.State.panel s, nav := Ideil.UI.State.nav s,\n          diagLast := Ideil.UI.State.diagLast s, abbrevEnabled := Ideil.UI.State.abbrevEnabled s,\n          tree := Ideil.UI.State.tree s, scan := Ideil.UI.State.scan s,\n          scanTruncated := Ideil.UI.State.scanTruncated s,\n          scanPending := Ideil.UI.State.scanPending s, recent := Ideil.UI.State.recent s,\n          navReq? := Ideil.UI.State.navReq? s, navNextId := Ideil.UI.State.navNextId s,\n          navInbox := Ideil.UI.State.navInbox s, hover? := Ideil.UI.State.hover? s,\n          completion? := Ideil.UI.State.completion? s,\n          completionPending? := Ideil.UI.State.completionPending? s,\n          pickAccepted? := Ideil.UI.State.pickAccepted? s,\n          mouseRest? := Ideil.UI.State.mouseRest? s,\n          mouseHoverAsked := Ideil.UI.State.mouseHoverAsked s, isGui := Ideil.UI.State.isGui s,\n          configOn := Ideil.UI.State.configOn s, configSaved := Ideil.UI.State.configSaved s,\n          configPending? := Ideil.UI.State.configPending? s, infoAuto := Ideil.UI.State.infoAuto s,\n          centerJump := Ideil.UI.State.centerJump s, themeSpec := Ideil.UI.State.themeSpec s,\n          caps := Ideil.UI.State.caps s, termColors? := Ideil.UI.State.termColors? s,\n          themeCustom? := Ideil.UI.State.themeCustom? s,\n          themeStart? := Ideil.UI.State.themeStart? s, themeFollow := Ideil.UI.State.themeFollow s,\n          sysLight? := Ideil.UI.State.sysLight? s, term := Ideil.UI.State.term s,\n          errorLens := Ideil.UI.State.errorLens s,\n          goalHoverAnchor? := Ideil.UI.State.goalHoverAnchor? s, git := Ideil.UI.State.git s,\n          compareFrom? := Ideil.UI.State.compareFrom? s,\n          comparator? := Ideil.UI.State.comparator? s, auditCache := Ideil.UI.State.auditCache s,\n          navAnswered := Ideil.UI.State.navAnswered s, navSeenAt := Ideil.UI.State.navSeenAt s,\n          refsReqId := Ideil.UI.State.refsReqId s, wsSymReq? := Ideil.UI.State.wsSymReq? s,\n          searchTyped? := Ideil.UI.State.searchTyped? s,\n          outlineOpen := Ideil.UI.State.outlineOpen s,\n          treeFocusFor := Ideil.UI.State.treeFocusFor s, trashOn := Ideil.UI.State.trashOn s,\n          panelRowsPrev := Ideil.UI.State.panelRowsPrev s,\n          projectConfigNoticed := Ideil.UI.State.projectConfigNoticed s,\n          recentProjects := Ideil.UI.State.recentProjects s,\n          pathPickKind := Ideil.UI.State.pathPickKind s, homeDir := Ideil.UI.State.homeDir s,\n          settingsNote := Ideil.UI.State.settingsNote s,\n          settingsSaid := Ideil.UI.State.settingsSaid s,\n          settingsBase? := Ideil.UI.State.settingsBase? s,\n          commandMru := Ideil.UI.State.commandMru s, mruOn := Ideil.UI.State.mruOn s,\n          other? := Ideil.UI.State.other? s, activeGroup := Ideil.UI.State.activeGroup s,\n          drawingOther := Ideil.UI.State.drawingOther s,\n          splitDropHover := Ideil.UI.State.splitDropHover s,\n          recoveryOn := Ideil.UI.State.recoveryOn s, backupsOn := Ideil.UI.State.backupsOn s,\n          quitKeeps := Ideil.UI.State.quitKeeps s, quitNamed := Ideil.UI.State.quitNamed s,\n          restoredCopies := Ideil.UI.State.restoredCopies s,\n          sessionOn := Ideil.UI.State.sessionOn s, sessionSaved := Ideil.UI.State.sessionSaved s,\n          sessionPending? := Ideil.UI.State.sessionPending? s,\n          sessionRestored? := Ideil.UI.State.sessionRestored? s,\n          sessionScrolls := Ideil.UI.State.sessionScrolls s,\n          sessionRight := Ideil.UI.State.sessionRight s, windowWant := Ideil.UI.State.windowWant s,\n          web := Ideil.UI.State.web s, blueprint := Ideil.UI.State.blueprint s,\n          docsBase := Ideil.UI.State.docsBase s, scratch := Ideil.UI.State.scratch s,\n          dragAt? := Ideil.UI.State.dragAt? s, dragMouse? := Ideil.UI.State.dragMouse? s,\n          sbGrab? := Ideil.UI.State.sbGrab? s, sbGrabPt? := Ideil.UI.State.sbGrabPt? s,\n          overlayDrag? := Ideil.UI.State.overlayDrag? s, tabFirst? := Ideil.UI.State.tabFirst? s,\n          outlineScroll? := Ideil.UI.State.outlineScroll? s,\n          outlineSub := Ideil.UI.State.outlineSub s, treeOp? := Ideil.UI.State.treeOp? s,\n          revertHunk? := Ideil.UI.State.revertHunk? s, sorries := Ideil.UI.State.sorries s,\n          site := Ideil.UI.State.site s, webTabs := Ideil.UI.State.webTabs s,\n          webNext := Ideil.UI.State.webNext s, trust := Ideil.UI.State.trust s,\n          library := Ideil.UI.State.library s, codeSite := Ideil.UI.State.codeSite s,\n          pxGeom := Ideil.UI.State.pxGeom s, uiMetrics := Ideil.UI.State.uiMetrics s,\n          hoverPt := Ideil.UI.State.hoverPt s, bpAuto := Ideil.UI.State.bpAuto s,\n          tabScrollPx? := Ideil.UI.State.tabScrollPx? s, paneCell := Ideil.UI.State.paneCell s,\n          panelAutoPt := Ideil.UI.State.panelAutoPt s, sash? := Ideil.UI.State.sash? s,\n          pressPt? := Ideil.UI.State.pressPt? s, sliderFades := Ideil.UI.State.sliderFades s,\n          tabThumbDrag? := Ideil.UI.State.tabThumbDrag? s,\n          tabBarFade? := Ideil.UI.State.tabBarFade? s, toastStack := Ideil.UI.State.toastStack s,\n          toastSeen := Ideil.UI.State.toastSeen s, toastSeenAt := Ideil.UI.State.toastSeenAt s,\n          hoverSince := Ideil.UI.State.hoverSince s, tooltipShown := Ideil.UI.State.tooltipShown s,\n          listCollapsed := Ideil.UI.State.listCollapsed s,\n          mathPreview := Ideil.UI.State.mathPreview s, texCache := Ideil.UI.State.texCache s,\n          texAdv := Ideil.UI.State.texAdv s, texMacros := Ideil.UI.State.texMacros s,\n          mathGen := Ideil.UI.State.mathGen s, hoverFlow := Ideil.UI.State.hoverFlow s,\n          mathOverride := Ideil.UI.State.mathOverride s,\n          ownSourceRoot := Ideil.UI.State.ownSourceRoot s, wheel := Ideil.UI.State.wheel s,\n          welcomeTop? := Ideil.UI.State.welcomeTop? s, welcomeSub := Ideil.UI.State.welcomeSub s,\n          statusBarStart := Ideil.UI.State.statusBarStart s,\n          smoothScroll := Ideil.UI.State.smoothScroll s,\n          pasteWarning := Ideil.UI.State.pasteWarning s, smooth := Ideil.UI.State.smooth s,\n          verify := Ideil.UI.State.verify s, jobSeq := Ideil.UI.State.jobSeq s } =\n      Bool.true) :\n  have s₁ :=\n    { docs := Ideil.UI.State.docs s, active := Ideil.UI.State.active s,\n      cols := Ideil.UI.State.cols s, rows := Ideil.UI.State.rows s, mode := Ideil.UI.State.mode s,\n      composition := Ideil.UI.State.composition s, message := Ideil.UI.State.message s,\n      messageShorts := Ideil.UI.State.messageShorts s,\n      recentMessages := Ideil.UI.State.recentMessages s, prefs := Ideil.UI.State.prefs s,\n      focus := Ideil.UI.State.focus s, overlay := Ideil.UI.State.overlay s,\n      infoScroll := Ideil.UI.State.infoScroll s, drag := Ideil.UI.State.drag s,\n      theme := Ideil.UI.State.theme s, engineLabel := Ideil.UI.State.engineLabel s,\n      engineRefusals := Ideil.UI.State.engineRefusals s,\n      engineWorkers := Ideil.UI.State.engineWorkers s, checkLabel := Ideil.UI.State.checkLabel s,\n      engineRun := Ideil.UI.State.engineRun s, recheckWhy := Ideil.UI.State.recheckWhy s,\n      inputsWanted := Ideil.UI.State.inputsWanted s, checkRun := Ideil.UI.State.checkRun s,\n      board := Ideil.UI.State.board s, nextUid := Ideil.UI.State.nextUid s,\n      build := Ideil.UI.State.build s, clipboard := Ideil.UI.State.clipboard s,\n      nowMs := Ideil.UI.State.nowMs s, chord? := Ideil.UI.State.chord? s,\n      helpScroll := Ideil.UI.State.helpScroll s, helpSub := Ideil.UI.State.helpSub s,\n      find? := Ideil.UI.State.find? s, findLast := Ideil.UI.State.findLast s,\n      findTask := Ideil.UI.State.findTask s, panel := Ideil.UI.State.panel s,\n      nav := Ideil.UI.State.nav s, diagLast := Ideil.UI.State.diagLast s,\n      abbrevEnabled := Ideil.UI.State.abbrevEnabled s, tree := Ideil.UI.State.tree s,\n      scan := Ideil.UI.State.scan s, scanTruncated := Ideil.UI.State.scanTruncated s,\n      scanPending := Ideil.UI.State.scanPending s, recent := Ideil.UI.State.recent s,\n      navReq? := Ideil.UI.State.navReq? s, navNextId := Ideil.UI.State.navNextId s,\n      navInbox := Ideil.UI.State.navInbox s, hover? := Ideil.UI.State.hover? s,\n      completion? := Ideil.UI.State.completion? s,\n      completionPending? := Ideil.UI.State.completionPending? s,\n      pickAccepted? := Ideil.UI.State.pickAccepted? s, mouseRest? := Ideil.UI.State.mouseRest? s,\n      mouseHoverAsked := Ideil.UI.State.mouseHoverAsked s, isGui := Ideil.UI.State.isGui s,\n      configOn := Ideil.UI.State.configOn s, configSaved := Ideil.UI.State.configSaved s,\n      configPending? := Ideil.UI.State.configPending? s, infoAuto := Ideil.UI.State.infoAuto s,\n      centerJump := Ideil.UI.State.centerJump s, themeSpec := Ideil.UI.State.themeSpec s,\n      caps := Ideil.UI.State.caps s, termColors? := Ideil.UI.State.termColors? s,\n      themeCustom? := Ideil.UI.State.themeCustom? s, themeStart? := Ideil.UI.State.themeStart? s,\n      themeFollow := Ideil.UI.State.themeFollow s, sysLight? := Ideil.UI.State.sysLight? s,\n      term := Ideil.UI.State.term s, errorLens := Ideil.UI.State.errorLens s,\n      goalHoverAnchor? := Ideil.UI.State.goalHoverAnchor? s, git := Ideil.UI.State.git s,\n      compareFrom? := Ideil.UI.State.compareFrom? s, comparator? := Ideil.UI.State.comparator? s,\n      auditCache := Ideil.UI.State.auditCache s, navAnswered := Ideil.UI.State.navAnswered s,\n      navSeenAt := Ideil.UI.State.navSeenAt s, refsReqId := Ideil.UI.State.refsReqId s,\n      wsSymReq? := Ideil.UI.State.wsSymReq? s, searchTyped? := Ideil.UI.State.searchTyped? s,\n      outlineOpen := Ideil.UI.State.outlineOpen s, treeFocusFor := Ideil.UI.State.treeFocusFor s,\n      trashOn := Ideil.UI.State.trashOn s, panelRowsPrev := Ideil.UI.State.panelRowsPrev s,\n      projectConfigNoticed := Ideil.UI.State.projectConfigNoticed s,\n      recentProjects := Ideil.UI.State.recentProjects s,\n      pathPickKind := Ideil.UI.State.pathPickKind s, homeDir := Ideil.UI.State.homeDir s,\n      settingsNote := Ideil.UI.State.settingsNote s, settingsSaid := Ideil.UI.State.settingsSaid s,\n      settingsBase? := Ideil.UI.State.settingsBase? s, commandMru := Ideil.UI.State.commandMru s,\n      mruOn := Ideil.UI.State.mruOn s, other? := Ideil.UI.State.other? s,\n      activeGroup := Ideil.UI.State.activeGroup s, drawingOther := Ideil.UI.State.drawingOther s,\n      splitDropHover := Ideil.UI.State.splitDropHover s, recoveryOn := Ideil.UI.State.recoveryOn s,\n      backupsOn := Ideil.UI.State.backupsOn s, quitKeeps := Ideil.UI.State.quitKeeps s,\n      quitNamed := Ideil.UI.State.quitNamed s, restoredCopies := Ideil.UI.State.restoredCopies s,\n      sessionOn := Ideil.UI.State.sessionOn s, sessionSaved := Ideil.UI.State.sessionSaved s,\n      sessionPending? := Ideil.UI.State.sessionPending? s,\n      sessionRestored? := Ideil.UI.State.sessionRestored? s,\n      sessionScrolls := Ideil.UI.State.sessionScrolls s,\n      sessionRight := Ideil.UI.State.sessionRight s, windowWant := Ideil.UI.State.windowWant s,\n      web := Ideil.UI.State.web s, blueprint := Ideil.UI.State.blueprint s,\n      docsBase := Ideil.UI.State.docsBase s, scratch := Ideil.UI.State.scratch s,\n      dragAt? := Ideil.UI.State.dragAt? s, dragMouse? := Ideil.UI.State.dragMouse? s,\n      sbGrab? := Ideil.UI.State.sbGrab? s, sbGrabPt? := Ideil.UI.State.sbGrabPt? s,\n      overlayDrag? := Ideil.UI.State.overlayDrag? s, tabFirst? := Ideil.UI.State.tabFirst? s,\n      outlineScroll? := Ideil.UI.State.outlineScroll? s, outlineSub := Ideil.UI.State.outlineSub s,\n      treeOp? := Ideil.UI.State.treeOp? s, revertHunk? := Ideil.UI.State.revertHunk? s,\n      sorries := Ideil.UI.State.sorries s, site := Ideil.UI.State.site s,\n      webTabs := Ideil.UI.State.webTabs s, webNext := Ideil.UI.State.webNext s,\n      trust := Ideil.UI.State.trust s, library := Ideil.UI.State.library s,\n      codeSite := Ideil.UI.State.codeSite s, pxGeom := Ideil.UI.State.pxGeom s,\n      uiMetrics := Ideil.UI.State.uiMetrics s, hoverPt := Ideil.UI.State.hoverPt s,\n      bpAuto := Ideil.UI.State.bpAuto s, tabScrollPx? := Ideil.UI.State.tabScrollPx? s,\n      paneCell := Ideil.UI.State.paneCell s, panelAutoPt := Ideil.UI.State.panelAutoPt s,\n      sash? := Ideil.UI.State.sash? s, pressPt? := Ideil.UI.State.pressPt? s,\n      sliderFades := Ideil.UI.State.sliderFades s, tabThumbDrag? := Ideil.UI.State.tabThumbDrag? s,\n      tabBarFade? := Ideil.UI.State.tabBarFade? s, toastStack := Ideil.UI.State.toastStack s,\n      toastSeen := Ideil.UI.State.toastSeen s, toastSeenAt := Ideil.UI.State.toastSeenAt s,\n      hoverSince := Ideil.UI.State.hoverSince s, tooltipShown := Ideil.UI.State.tooltipShown s,\n      listCollapsed := Ideil.UI.State.listCollapsed s, mathPreview := Ideil.UI.State.mathPreview s,\n      texCache := Ideil.UI.State.texCache s, texAdv := Ideil.UI.State.texAdv s,\n      texMacros := Ideil.UI.State.texMacros s, mathGen := Ideil.UI.State.mathGen s,\n      hoverFlow := Ideil.UI.State.hoverFlow s, mathOverride := Ideil.UI.State.mathOverride s,\n      ownSourceRoot := Ideil.UI.State.ownSourceRoot s, wheel := Ideil.UI.State.wheel s,\n      welcomeTop? := Ideil.UI.State.welcomeTop? s, welcomeSub := Ideil.UI.State.welcomeSub s,\n      statusBarStart := Ideil.UI.State.statusBarStart s,\n      smoothScroll := Ideil.UI.State.smoothScroll s, pasteWarning := Ideil.UI.State.pasteWarning s,\n      smooth := Ideil.UI.State.smooth s, verify := Ideil.UI.State.verify s,\n      jobSeq := Ideil.UI.State.jobSeq s };\n  have u :=\n    !(Ideil.UI.State.backupsOn s &&\n        !Option.getD (Ideil.UI.UIConfig.askToSaveOnQuit (Ideil.UI.State.configSaved s)) Bool.false);\n  Ideil.UI.State.quitNamed (Prod.fst (Ideil.UI.State.quitCommand s)) =\n      Ideil.UI.State.quitNamedNow s₁ u ∧\n    Ideil.UI.State.dialog? (Prod.fst (Ideil.UI.State.quitCommand s)) =\n      Option.some (Ideil.UI.State.quitDialog s₁ u)",
      "name": "IdeilProofs.UI.QuitRule.quitCommand_record_dialog",
-     "line": 348,
+     "line": 357,
      "kind": "theorem",
      "doc":
      "When the quit command asks (`State.quitAsks` of the state with its two quit flags reset, `s₁`),\nthe record it keeps (`quitNamed`) and the dialog it opens are made from one list: the record is\n`s₁.quitNamedNow u` and the dialog `s₁.quitDialog u`, for the same `u` (whether the unsaved buffers\nare asked about). With `quitNamedNow_has`, `quitDialog_of_tab` and `quitDialog_inputOnly`, the\nrecord names exactly the items of the rows the dialog lists.",
@@ -2556,7 +2757,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.composingEntries_mustName (st : Ideil.UI.State)\n  (es : Array Ideil.UI.QuitRule.Entry) (named : Ideil.UI.QuitRule.Named)\n  (hc : String.isEmpty (Ideil.Term.Composition.text (Ideil.UI.State.composition st)) = Bool.false)\n  (ht : Ideil.UI.State.editorTakesText st = Bool.true)\n  (hr : Ideil.UI.EditorDoc.readOnly (Ideil.UI.State.cur st) = Bool.false)\n  (hn :\n    Ideil.UI.QuitRule.Named.has named\n        (Ideil.UI.QuitRule.Item.tab (Ideil.UI.State.quitKey st (Ideil.UI.State.cur st))) =\n      Bool.false) :\n  ∃ e,\n    e ∈ Ideil.UI.QuitRule.mustName named (Ideil.UI.composingEntries st es) ∧\n      Ideil.UI.QuitRule.Entry.item e =\n        Ideil.UI.QuitRule.Item.tab (Ideil.UI.State.quitKey st (Ideil.UI.State.cur st))",
      "name": "IdeilProofs.UI.QuitRule.composingEntries_mustName",
-     "line": 366,
+     "line": 375,
      "kind": "theorem",
      "doc":
      "When the state `st` holds text that the input method composes (`st.composition.text` is not\nempty) where the editor takes text (`State.editorTakesText`), in a tab that is not read-only, and\nthe record `named` does not name that tab, then the quit must name that tab: the entries of the\ncheck (`composingEntries st es`, for any entries `es`) have an entry of that tab that `mustName`\ngives.",
@@ -2571,7 +2772,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.composingEntries_current (st : Ideil.UI.State)\n  (es : Array Ideil.UI.QuitRule.Entry) (e : Ideil.UI.QuitRule.Entry)\n  (he : e ∈ Ideil.UI.composingEntries st es)\n  (hcur : Ideil.UI.QuitRule.Entry.copy e = Ideil.UI.QuitRule.Copy.current) : e ∈ es",
      "name": "IdeilProofs.UI.QuitRule.composingEntries_current",
-     "line": 386,
+     "line": 395,
      "kind": "theorem",
      "doc":
      "The entries of a quit's check (`composingEntries st es`) make no copy current: each of them\nwhose copy is current is an entry of `es`.",
@@ -2581,7 +2782,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.rowsApart_spec (lines rows : Array String) :\n  Ideil.UI.QuitRule.rowsApart lines rows = Bool.true →\n    ∀ (i j : Nat) (hi : i < Array.size rows) (hj : j < Array.size rows),\n      rows[i] = rows[j] → Array.getD lines i \"\" = Array.getD lines j \"\"",
      "name": "IdeilProofs.UI.QuitRule.rowsApart_spec",
-     "line": 436,
+     "line": 445,
      "kind": "theorem",
      "doc":
      "When `rowsApart lines rows` holds, two equal rows have equal lines: `rows[i] = rows[j]` gives\n`lines.getD i \"\" = lines.getD j \"\"`.",
@@ -2591,7 +2792,7 @@
      "statement":
      "IdeilProofs.UI.QuitRule.fitRows_apart (wf : String → Nat) (n : Nat) (ls rows : Array String)\n  (h : Ideil.UI.QuitRule.fitRows wf n ls = Option.some rows) (i j : Nat) (hi : i < Array.size rows)\n  (hj : j < Array.size rows) (e : rows[i] = rows[j]) : Array.getD ls i \"\" = Array.getD ls j \"\"",
      "name": "IdeilProofs.UI.QuitRule.fitRows_apart",
-     "line": 522,
+     "line": 531,
      "kind": "theorem",
      "doc":
      "The rows that `fitRows` gives a dialog's list keep apart what its lines keep apart: two equal\nrows are rows of equal lines. With labels that differ for different items (`labels`, tested), no\ntwo items of a quit dialog are drawn as the same row.",
