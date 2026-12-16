@@ -16,7 +16,10 @@ When IDEiL loads a file, it removes one final `\n` and records it in `finalNewli
 N lines, each with a newline at its end, shows N lines. A save adds the newline again. See
 `docs/design/editor-buffer.md`.
 
-The text of a file is a function of three parts of a document: the lines of its buffer, its final
+`decodeLayout` records each physical line end in `separators`. The exact encoder `fileText`
+checks the boundary count. The uniform encoder `encode` also supplies the LF projection for Lean.
+
+The uniform text is a function of three parts of a document: the lines of its buffer, its final
 newline and its end-of-line sequence (`encode`). The record keeps each part as it was at the load or
 the last save: the lines in the editor's state (`EditorDoc.savedLines`), `savedFinalNewline` and
 `savedCrlf` here. A document has no change to save only when all three parts are those of its file
@@ -65,7 +68,7 @@ structure Document where
   existed : Bool := false
   /-- True if the buffer has changes that are not saved. -/
   dirty : Bool := false
-  /-- True if the end-of-line sequence is `\r\n` (CRLF), false for `\n` (LF). A load takes the
+  /-- True if new line ends use `\r\n` (CRLF), false for `\n` (LF). A load takes the
   sequence that most line ends of the file use (`detectCrlf`); a new file has LF. -/
   crlf : Bool := false
   /-- Physical line ends in file order. A new buffer uses the insertion preference. -/
@@ -160,7 +163,6 @@ structure Decoded where
   end, and `buf` has a line end there. When this is false, the text of `buf` with its final newline
   is `String.crlfToLf` of the file text, which is the text that Lean reads. -/
   leanDiffers : Bool
-
   /-- One physical line end per boundary, including the optional final one. -/
   separators : Separators := .uniform .lf 0
 

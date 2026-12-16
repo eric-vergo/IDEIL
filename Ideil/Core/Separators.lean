@@ -84,10 +84,6 @@ def duplicate (s : Separators) (start stop : Nat) (crlf : Bool) : Separators :=
 
 end Separators
 
-end Ideil.Core
-
-namespace Ideil.Core
-
 /-- State of the line scanner. A final CR waits for the next character. -/
 structure LineScan where
   /-- The lines with complete boundaries. -/

@@ -65,14 +65,23 @@ does the IO.
   what Lean reads. Saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
   one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
   whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
-  change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
-  and the theorems about the history are about lines). Keeping each line's own ending was the other
-  choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
-  The conversions have one implementation each: `decode` counts the line ends once and calls the
-  count-based vote (`EolCounts.majorityCrlf`, which `detectCrlf` is) and `toLfWith` (which `toLf` is);
-  `encode` is the only function that makes a file's text from a buffer (the lines joined with the
-  sequence, one pass), so a save, a recovery copy and the crash handler's text cannot differ, and the
-  engine's text is `encode` with LF; a paste and a restored recovery copy call `toLf`.
+  change is not an undo step. The uniform encoder (`Document.encode`) joins lines with one sequence.
+  The engine gets this projection with LF.
+- **Physical boundaries.** `Document.decodeLayout` and `Document.fileText` form a separate,
+  lossless pair. The scanner delays a CR until it knows whether LF follows. It records one tag
+  per complete line and keeps the unterminated tail separate. A trailing boundary can be the
+  hidden final newline or followed by an empty visible line. Both layouts write identical bytes.
+  The exact encoder refuses a boundary count different from the number of visible lines minus one
+  plus the final newline flag. A uniform run needs one tag and one count. Mixed files use an array.
+  `Document.crlf` gives the preference for a split, independent of existing boundaries.
+- **Change coordinates.** `Separators.splice` replaces the physical ends from the first line of
+  a range up to but excluding its last line. A split adds a boundary, a join removes one and a
+  literal replacement supplies all its own boundaries. The original suffix keeps its boundary.
+  A diff of line text cannot locate the cut between identical lines or describe a change of line
+  ends alone. A splice within a single line that inserts no boundary shares the old sequence.
+  `IdeilProofs.Core.Separators.splice_inverse` proves the inverse with the removed span.
+  `IdeilProofs.Core.Document.roundTrip` proves the file text and boundary count for either
+  layout. These laws concern the pure operations. They do not cover the editor or the IO paths.
 - **A document without unsaved changes holds the text Lean reads from its file.** Lean reads a file, and a
   text it is handed, with `String.crlfToLf`: a `\r\n` is a line end and a lone `\r` is not (an error in
   white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For
