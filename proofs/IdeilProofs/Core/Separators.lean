@@ -113,48 +113,63 @@ private theorem size_removed (s : Separators) (i n : Nat) (h : i + n ≤ s.size)
   rw [← length_values, slice_values, List.length_take, List.length_drop, length_values]
   omega
 
-private theorem run_back (cs : List EndChange) (x y : Endings) (acc back : List EndChange)
+private theorem run_back
+    (f : Endings × List EndChange → EndChange → Option (Endings × List EndChange))
+    (hf : ∀ (x : Endings) acc c, f (x, acc) c =
+      (x.step c).map fun (y, undo) => (y, undo :: acc))
+    (cs : List EndChange) (x y : Endings) (acc back : List EndChange)
     (hx : x.finalNewline.toNat ≤ x.tags.size)
-    (h : x.run cs acc = some (y, back)) :
+    (h : cs.foldlM f (x, acc) = some (y, back)) :
     y.finalNewline.toNat ≤ y.tags.size ∧
-      ∃ z redo, y.run back = z.run acc redo ∧ Same z x := by
+      ∃ z redo, back.foldlM f (y, []) = acc.foldlM f (z, redo) ∧ Same z x := by
   induction cs generalizing x acc with
   | nil =>
-    simp only [Endings.run, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact ⟨hx, x, [], rfl, rfl, rfl, rfl⟩
+    change some (x, acc) = some (y, back) at h
+    obtain ⟨rfl, rfl⟩ := Option.some.inj h
+    exact ⟨hx, y, [], rfl, rfl, rfl, rfl⟩
   | cons c cs ih =>
-    rw [Endings.run] at h
+    rw [List.foldlM_cons, hf, Endings.step] at h
     split at h
     · rename_i hc
+      have hcut := hc.2.1
+      simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some] at h
       obtain ⟨hy, z, redo, hr, he⟩ := ih _ _ (by
         dsimp
-        rw [size_splice _ _ _ _ hc.1]
-        exact hc.2) h
+        rw [size_splice _ _ _ _ hcut]
+        exact hc.2.2) h
       have hz : z.tags.size = x.tags.size - c.count + c.ins.size := by
         rw [← length_values, he.1, length_values]
-        exact size_splice _ _ _ _ hc.1
-      rw [Endings.run.eq_2] at hr
+        exact size_splice _ _ _ _ hcut
+      rw [List.foldlM_cons, hf, Endings.step] at hr
       dsimp only at hr
       rw [ite_eq_left (by
-        rw [hz, size_removed _ _ _ hc.1]
-        have := hc.1
-        omega)] at hr
+        rw [he.2.1, hz, size_removed _ _ _ hcut]
+        exact ⟨hc.2.2, by omega, by omega⟩)] at hr
+      simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some] at hr
       refine ⟨hy, _, _, hr, ?_, rfl, rfl⟩
       apply Array.toList_inj.mp
       dsimp only
       rw [splice_values, he.1, ← splice_values]
-      exact congrArg Array.toList (splice_inverse _ _ _ _ hc.1)
+      exact congrArg Array.toList (splice_inverse _ _ _ _ hcut)
     · contradiction
+
+private theorem inverse (x y : Endings) (cs back : List EndChange)
+    (h : x.run cs = some (y, back)) :
+    ∃ z redo, y.run back = some (z, redo) ∧ Same z x := by
+  unfold Endings.run at h
+  split at h
+  · rename_i hx
+    obtain ⟨hy, z, redo, hu, hz⟩ := run_back _ (fun _ _ _ => rfl) cs x y [] back hx h
+    unfold Endings.run
+    rw [ite_eq_left hy]
+    exact ⟨z, redo, hu, hz⟩
+  · contradiction
 
 /-- After undo the physical state equals the initial state. Redo restores the edited state. -/
 theorem transaction : TransactionLaw := by
-  intro x y cs back hx h
-  obtain ⟨hy, z, redo, hu, hz⟩ := run_back cs x y [] back hx h
-  rw [Endings.run.eq_1] at hu
-  obtain ⟨_, w, undo, hr, hw⟩ := run_back back y z [] redo hy hu
-  rw [Endings.run.eq_1] at hr
-  exact ⟨z, redo, hu, hz, w, undo, hr, hw⟩
+  intro x y cs back h
+  obtain ⟨z, redo, hu, hz⟩ := inverse x y cs back h
+  exact ⟨z, redo, hu, hz, inverse y z back redo hu⟩
 
 /-- A join and a final newline removal can change both the boundary count and preference. -/
 example :

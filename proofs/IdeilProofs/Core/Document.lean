@@ -398,10 +398,7 @@ theorem edit : EditLaw := by
         contradiction
       rw [(applied x lines cs rev e hx hr).mpr hy] at h
       obtain ⟨rfl, rfl⟩ := Option.some.inj h
-      have hb : x.endings.finalNewline.toNat ≤ x.endings.tags.size := by
-        simp [Document.Layout.aligned] at hx
-        simp [Document.Layout.endings, hx.2]
-      obtain ⟨z, redo, hu, hz, w, undo, hd, hw⟩ := Separators.transaction _ _ _ _ hb hr
+      obtain ⟨z, redo, hu, hz, w, undo, hd, hw⟩ := Separators.transaction _ _ _ _ hr
       have ha := aligned_of_same x z hx hz
       refine ⟨rfl, hy, _, redo, (applied _ _ _ _ z hy hu).mpr ha, rfl, hz, _, undo,
         (applied _ _ _ _ w ha hd).mpr ?_, rfl, hw⟩
