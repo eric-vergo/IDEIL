@@ -9,6 +9,7 @@ import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
 import Ideil.UI.EngineBridge
+import LeanTests.ExactDocument
 import LeanTests.SavedTab
 import LeanTests.Support.Check
 import LeanTests.Support.Events
@@ -843,6 +844,9 @@ def finalNewline (check : Check) : IO Unit := do
 def run (check : Check) : IO Unit := do
   check "tab publication preserves intervening edits and rejects stale replies"
     (LeanTests.SavedTab.publication ()) "saved text or publication state differs"
+  let exactFaults ← LeanTests.ExactDocument.run
+  check "checked saves preserve exact bytes and reject stale writes"
+    exactFaults.isEmpty (reprStr exactFaults)
   let faults := boundaryFaults ()
   check "line ends survive exact cuts and both final newline layouts"
     faults.isEmpty (reprStr faults)
