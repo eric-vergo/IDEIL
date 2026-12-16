@@ -131,7 +131,7 @@ structure Snapshot where
   uid : Nat
   /-- The tab's edit generation. -/
   generation : Nat
-  /-- Shared source lines before composition. A replaced array invalidates queued actions. -/
+  /-- Source lines before composition. A change to their text invalidates queued actions. -/
   source : Array String
   /-- The actual caret, independent of selection direction. -/
   caret : Pos
@@ -187,7 +187,7 @@ private def current (v : Snapshot) (s : State) (epoch : Nat) : Bool :=
   v.epoch == epoch && v.focused && !v.composing && !s.drawingOther && s.mode == .normal &&
     s.editorTakesText && s.composition.text.isEmpty && v.group == s.activeGroup &&
     v.uid != 0 && v.uid == s.cur.uid && v.generation == s.cur.editGen &&
-    samePtr v.source s.buf.lines && v.caret == s.buf.cur &&
+    sameLines v.source s.buf.lines && v.caret == s.buf.cur &&
     v.anchor == s.anchor && v.readOnly == s.readOnly
 
 /-- Set the explicit range, with the caret at the end. An empty range clears the anchor. -/
