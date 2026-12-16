@@ -311,8 +311,10 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.mentions msg name (← Ideil.Project.Search.filesMentioning root name excl))
     sh := { sh with jobs := sh.jobs.push t }
   | .replaceInFiles id root edits r q =>
+    let paths := sh.st.allDocs.filterMap fun d =>
+      if d.untitled || !(d.kind matches .text) then none else some (sh.st.absPath d.doc.path)
     let t ← IO.asTask (prio := .dedicated) do
-      let (files, hits, skipped) ← Ideil.Project.Search.replaceOnDiskReport root edits r q
+      let (files, hits, skipped) ← Ideil.Project.Search.replaceOnDiskReport root edits r q paths
       return Event.app (.replacedOnDisk id files hits skipped)
     sh := { sh with jobs := sh.jobs.push t }
   -- git on job threads (5 s timeout each)

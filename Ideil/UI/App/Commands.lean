@@ -1,8 +1,9 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.App.Jobs
+import Ideil.UI.App.Publish
 import Ideil.UI.Update
 
 /-!
@@ -98,6 +99,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   let mut sh := sh
   match cmd with
   | .save =>
+    sh := { sh with st := sh.st.withUids }
     -- only a text tab is a file (a diff tab carries its file's path, but not its text); the
     -- dialogs that end in a save (Overwrite, the close prompt) reach this for any active tab
     if !(sh.st.cur.kind matches .text) || sh.st.readOnly then
@@ -114,9 +116,14 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let recorded := match d.overwriteArmed, d.conflictFound with
         | true, some f => Recorded.ofFound f
         | _, _ => d.doc.recorded
-      match ← d.doc.save d.buf recorded with
-      | .saved doc => sh ← afterSaved hooks pf sh doc
-      | .changedOnDisk found =>
+      match ← d.publish recorded with
+      | .saved saved =>
+        sh ← afterSaved hooks pf { sh with st := sh.st.modifyDoc fun _ => saved } saved.doc
+      | .failed failed e =>
+        let st := sh.st.modifyDoc fun _ => failed
+        sh := { sh with st := st.withMessage s!"Save failed: {e}" }
+      | .conflict failed found =>
+        sh := { sh with st := sh.st.modifyDoc fun _ => failed }
         -- `[Overwrite] [Revert] [Cancel]`
         let st :=
           ({ sh.st with message := State.changedOnDiskMessage sh.st }.setOverwriteArmed true)
@@ -125,6 +132,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     catch e =>
       sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
   | .saveAs p recorded =>
+    sh := { sh with st := sh.st.withUids }
     -- the untitled tab takes the name only once the file is written
     if !(sh.st.cur.kind matches .text) || !sh.st.cur.untitled || sh.st.readOnly then
       return sh
@@ -133,55 +141,48 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       return { sh with st := sh.st.withMessage s!"{p} is open in another tab ({other})" }
     let named := RunDisk.adoptPath sh.st p
     try
-      match ← named.doc.save named.buf recorded with
-      | .saved doc =>
-        sh ← afterSaved hooks pf { sh with st := named } doc
+      match ← named.cur.publish recorded with
+      | .saved saved =>
+        sh ← afterSaved hooks pf { sh with st := named.modifyDoc fun _ => saved } saved.doc
         -- the tab has another path: the engine follows it
         sh ← docSwitched hooks sh
-      | .changedOnDisk found =>
+      | .failed _ e => sh := { sh with st := sh.st.withMessage s!"Save failed: {e}" }
+      | .conflict _ found =>
         let st := sh.st.withMessage s!"{p.fileName.getD p.toString} exists already"
         sh := { sh with st := st.openDialog (RunDisk.replaceDialog p found) }
     catch e =>
       sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
   | .saveAll =>
     -- every dirty, writable tab, with `.save`'s mtime policy (a file changed on disk is skipped)
-    let st := sh.st
+    let st := sh.st.withUids
     let mut failed : Array (String × String) := #[]
     let mut saved := 0
-    -- the other editor group's tabs too (its group first, then the focused one)
+    -- The other editor group first, then the focused group.
     let mut other? := st.other?
-    if let some g := st.other? then
-      let mut odocs := g.docs
-      for i in [0:odocs.size] do
-        let d := odocs[i]!
+    let mut docs := st.docs
+    for other in [true, false] do
+      let mut group := if other then (other?.map (·.docs)).getD #[] else docs
+      for i in [0:group.size] do
+        let d := group[i]!
         unless d.doc.dirty && !d.readOnly && d.kind matches .text do continue
         if d.untitled then
           failed := failed.push (d.tabName, "untitled: Save names it")
           continue
         try
-          match ← d.doc.save d.buf with
-          | .saved doc =>
-            odocs := odocs.set! i (EditorDoc.asLoaded { d with doc, overwriteArmed := false })
+          match ← d.publish with
+          | .saved done =>
+            group := group.set! i done
             saved := saved + 1
-            dropRecoveryOf doc.path
-          | .changedOnDisk _ => failed := failed.push (d.tabName, "changed on disk")
+            dropRecoveryOf done.doc.path
+          | .conflict live _ =>
+            group := group.set! i live
+            failed := failed.push (d.tabName, "changed on disk")
+          | .failed live e =>
+            group := group.set! i live
+            failed := failed.push (d.tabName, saveFailReason d.doc.displayName e)
         catch e => failed := failed.push (d.tabName, saveFailReason d.doc.displayName e)
-      other? := some { g with docs := odocs }
-    let mut docs := st.docs
-    for i in [0:docs.size] do
-      let d := docs[i]!
-      unless d.doc.dirty && !d.readOnly && d.kind matches .text do continue
-      if d.untitled then  -- Save asks for its path
-        failed := failed.push (d.tabName, "untitled: Save names it")
-        continue
-      try
-        match ← d.doc.save d.buf with
-        | .saved doc =>
-          docs := docs.set! i (EditorDoc.asLoaded { d with doc, overwriteArmed := false })
-          saved := saved + 1
-          dropRecoveryOf doc.path
-        | .changedOnDisk _ => failed := failed.push (d.tabName, "changed on disk")
-      catch e => failed := failed.push (d.tabName, saveFailReason d.doc.displayName e)
+      if other then other? := other?.map fun g => { g with docs := group }
+      else docs := group
     let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"
       else s!"Not saved: {", ".intercalate (failed.toList.map fun (n, why) => s!"{n} ({why})")}"
     sh := { sh with st := { st with docs, message, other? }, saveAllFailed := failed }

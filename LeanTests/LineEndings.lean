@@ -10,6 +10,7 @@ import Ideil.Project.Document
 import Ideil.Project.Search
 import Ideil.UI.EngineBridge
 import LeanTests.ExactDocument
+import LeanTests.ExactPublication
 import LeanTests.SavedTab
 import LeanTests.Support.Check
 import LeanTests.Support.Events
@@ -551,10 +552,10 @@ def leanReading (check : Check) : IO Unit := do
     let (files, n, skipped) ←
       Ideil.Project.Search.replaceOnDiskReport root hits "1" { text := "one" }
     check "lean reading: Replace in Files leaves a file with a lone CR as it is, with the reason, \
-        and writes a file with mixed line ends with its one sequence"
+        and preserves mixed line ends in the other file"
       (hits.size == 3 && files == 1 && n == 1 &&
         (← IO.FS.readFile (root / "r.lean")) == "-- one\r-- two one\n" &&
-        (← IO.FS.readFile (root / "k.lean")) == "-- 1\r\n-- two\r\n-- three\r\n" &&
+        (← IO.FS.readFile (root / "k.lean")) == "-- 1\r\n-- two\n-- three\r\n" &&
         skipped.map (·.why) == #["a carriage return without a line feed"])
       s!"{hits.size} {files} {n} {skipped.map (·.why)}"
   -- the notices
@@ -844,6 +845,8 @@ def finalNewline (check : Check) : IO Unit := do
 def run (check : Check) : IO Unit := do
   check "tab publication preserves intervening edits and rejects stale replies"
     (LeanTests.SavedTab.publication ()) "saved text or publication state differs"
+  let published ← LeanTests.ExactPublication.run
+  check "shell saves and project replacement preserve exact bytes" published.isEmpty (reprStr published)
   let exactFaults ← LeanTests.ExactDocument.run
   check "checked saves preserve exact bytes and reject stale writes"
     exactFaults.isEmpty (reprStr exactFaults)

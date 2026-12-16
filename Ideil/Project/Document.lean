@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (O
 -/
 import Ideil.Core.SavedTab
 import Ideil.Rt.CheckedWrite
+import Std.Sync.Mutex
 
 /-!
 # Documents on disk: load and save
@@ -105,6 +106,18 @@ private def writeText (d : Document) (text : Unit → String) (recorded : Record
     return .ok id
   | .conflict found => return .error found
   | .refused why => throw (IO.userError s!"{d.displayName} {why}; nothing was written")
+
+/-- Serialize tab publication and closed-file replacement, including aliases of one file.
+Hold the lock through the acknowledgment of a tab. -/
+initialize publicationLock : Std.Mutex Unit ← Std.Mutex.new ()
+
+/-- Publish a prepared image without a previously acknowledged tab. Check the destination and
+the recorded file just as for a pending save. Only success establishes a baseline. -/
+def saveImage (d : Document) (key : TabKey) (image : FileImage)
+    (recorded : Recorded := d.recorded) (create : Bool := true) : IO (Except Found FileId) := do
+  unless key.destination == d.path do
+    throw (IO.userError s!"{d.displayName} has a different destination")
+  writeText d (fun _ => image.baseline.text) recorded create
 
 /-- Write the registered request only when its key, path and serial match the current tab.
 The caller must serialize dispatch and completion for the destination, including aliases, and

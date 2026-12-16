@@ -17,13 +17,10 @@ skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a f
 valid UTF-8. It gives its hits in batches when it runs (`Progress`). It keeps at most `cap` rows.
 `searchReport` counts later matches, unless `live` says that a newer search started.
 
-`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
-end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
-ends is written with the sequence that most of its line ends use, as an editor tab saves it). It
-does not write a file that Lean reads as a different text than its buffer
-(`Document.leanDiffers`, a `\r` that no `\n` follows): a save of it changes lines without a hit,
-so the file is left to its tab, and reported with the reason. The
-shell runs both on a job thread (`App.runCmd`). The module also finds where a declaration is defined
+`replaceOnDisk` loads each file with `Document.loadExact` and preserves every physical boundary.
+It leaves a file with a lone carriage return to its tab because Lean reads different text.
+The shell runs both operations on a job thread (`App.runCmd`). The module also finds where a
+declaration is defined
 (`findDecl`), and lists the `sorry`s of the workspace (`sorryHits`).
 
 ## Main definitions
@@ -346,47 +343,60 @@ whose line changed after the search.
 IDEiL does not read or write a file whose real path is not inside the real path of `root`. The
 same applies to a file in the `.git` folder of a repository there. The check runs before the file
 is loaded, and again immediately before it is written. Thus a symbolic link put in after the search
-cannot send a write outside the workspace. The write is `Document.save` (`Rt.IO.writeChecked`).
+cannot send a write outside the workspace. The write is `Document.saveImage` (`Rt.IO.writeChecked`).
 
 The result is the number of files changed, the number of hits replaced, and each file in which
 IDEiL did not replace all its hits (`NotReplaced`), in the order of the files. The reasons are
 `no longer there`, `a link to nothing`, `a link that cannot be followed`, `outside the workspace`,
-`not readable`, `read-only`, `changed since the search`, `changed on disk` and `not written` for a
+`not readable`, `read-only`, `open in an editor` (including aliases of `openPaths`),
+`a carriage return without a line feed`, `cannot preserve line endings`, `changed since the search`,
+`changed on disk` and `not written` for a
 file that IDEiL did not change, and
 `lines changed since the search` for a file that it wrote with only the hits whose lines did not
 change. Thus the hits replaced and the hits that the records did not replace add up to the size of
 `edits`. IDEiL never creates a file that is no longer there. -/
 def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : String)
-    (q : SearchQuery := {}) : IO (Nat × Nat × Array NotReplaced) := do
+    (q : SearchQuery := {}) (openPaths : Array System.FilePath := #[]) :
+    IO (Nat × Nat × Array NotReplaced) := do
   let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
   let mut files := 0
   let mut hits := 0
   let mut skipped : Array NotReplaced := #[]
+  let mut masks : Std.HashSet String := {}
+  for path in openPaths do
+    masks := masks.insert (← fileKey path)
   for (p, hs) in Search.byFile edits do
     let skip (why : String) : NotReplaced :=
       { path := p, missed := hs.size, planned := hs.size, why }
     try
       if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
-      let (d, b) ← Document.load p
-      if d.loadError.isSome then skipped := skipped.push (skip "not readable"); continue
-      -- a save of such a file also changes line ends that no hit is in: left to its tab
+      if openPaths.contains p || masks.contains (← fileKey p) then
+        skipped := skipped.push (skip "open in an editor"); continue
+      let .read d b raw ← Document.loadExact p
+        | skipped := skipped.push (skip "not readable"); continue
       if d.leanDiffers then
         skipped := skipped.push (skip "a carriage return without a line feed"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then skipped := skipped.push (skip "changed since the search"); continue
-      if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
-      -- (`writeChecked` refuses such a file too; this names the reason)
-      unless ← Ideil.Rt.IO.sysWritable p.toString do
-        skipped := skipped.push (skip "read-only"); continue
-      match ← Document.save d { b with lines } (create := false) with
-      | .saved _ =>
+      let x := Document.decodeLayout raw true
+      let .ok image := Document.FileImage.prepare { x with lines }
+        | skipped := skipped.push (skip "cannot preserve line endings"); continue
+      let result ← Document.publicationLock.atomically do
+        if let some why ← placeRefusal? rootReal p then return Except.error why
+        if masks.contains (← fileKey p) then return .error "open in an editor"
+        unless ← Ideil.Rt.IO.sysWritable p.toString do return .error "read-only"
+        match ← d.saveImage ⟨0, p, 0⟩ image (create := false) with
+        | .ok _ => return .ok ()
+        | .error .absent => return .error "no longer there"
+        | .error _ => return .error "changed on disk"
+      match result with
+      | .ok _ =>
         files := files + 1; hits := hits + n
         if n < hs.size then
           skipped := skipped.push
             { path := p, missed := hs.size - n, planned := hs.size,
               why := "lines changed since the search" }
-      | .changedOnDisk .absent => skipped := skipped.push (skip "no longer there")
-      | .changedOnDisk _ => skipped := skipped.push (skip "changed on disk")
+      | .error why => skipped := skipped.push (skip why)
     catch _ => skipped := skipped.push (skip "not written")
   return (files, hits, skipped)
 

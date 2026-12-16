@@ -1,0 +1,66 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), GPT-6.3 Astra (OpenAI)
+-/
+import Ideil.Project.Document
+import Ideil.UI.State.Doc
+
+/-!
+# Exact publication of an editor tab
+
+The shell runs this operation synchronously. No edit can interleave with preparation, dispatch
+or completion. An existing tab records a failed attempt even when the file check throws.
+-/
+
+namespace Ideil.UI.EditorDoc
+
+open Ideil.Core Ideil.Core.Document
+
+/-- The document to keep after each outcome. Adopt a new path only for a successful save. -/
+inductive Publication where
+  /-- Published exact bytes and acknowledged the file identity. -/
+  | saved (d : EditorDoc)
+  /-- A different file appeared. -/
+  | conflict (d : EditorDoc) (found : Found)
+  /-- Nothing was acknowledged. -/
+  | failed (d : EditorDoc) (error : IO.Error)
+
+private def published (d : EditorDoc) (t : SavedTab) (id : FileId) : Publication :=
+  let saved := t.file.saved
+  let doc := { d.doc.withFile id with
+    existed := true, savedFinalNewline := saved.layout.finalNewline,
+    savedCrlf := saved.layout.crlf, leanDiffers := !saved.baseline.inputAgrees t.file.current }
+  .saved (installTab { d with
+    doc, overwriteArmed := false, conflictFound := none,
+    restored := none, reloadFailed := none } t)
+
+/-- Write an exact snapshot with conflict checks. A missing baseline starts a fresh tab only
+after success. Check the visible buffer before writing to reject an unpaired edit. -/
+def publish (d : EditorDoc) (recorded : Recorded := d.doc.recorded) : IO Publication :=
+  publicationLock.atomically do
+    let x := d.layout
+    if x.lines != d.buf.lines || x.finalNewline != d.doc.finalNewline || x.crlf != d.doc.crlf then
+      return .failed d (IO.userError "The buffer and its line endings are out of sync")
+    let invalid := IO.userError "Cannot preserve these line endings. Convert the line endings first."
+    let key := d.fileKey
+    if let some t := d.savedTab then
+      let .ok request := t.freeze | return .failed d invalid
+      let pending := t.step (.start request)
+      unless t.key == key && pending.serial == t.serial + 1 do
+        return .failed d (IO.userError "The tab changed or has a pending save")
+      let finish (ok : Bool) := pending.step (.finish key pending.serial ok)
+      try
+        match ← d.doc.savePending pending key pending.serial recorded with
+        | .ok id => return published d (finish true) id
+        | .error found => return .conflict (d.installTab (finish false)) found
+      catch e => return .failed (d.installTab (finish false)) e
+    let .ok image := FileImage.prepare x | return .failed d invalid
+    try
+      match ← d.doc.saveImage key image recorded with
+      | .error found => return .conflict d found
+      | .ok id =>
+        let t := SavedTab.load key image.baseline.text x.finalNewline
+        return published d (t.step (.replace d.buf x.finalNewline x.crlf x.separators)) id
+    catch e => return .failed d e
+
+end Ideil.UI.EditorDoc
