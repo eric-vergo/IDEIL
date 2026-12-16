@@ -84,15 +84,16 @@ tag := "trouble-lean"
 
   The project names a toolchain that elan does not have. IDEiL does not install toolchains. Install
   the toolchain with `elan toolchain install v4.x`. The message gives the command. Until you
-  install it, the Lean of IDEiL checks the file outside the project. Thus Lean does not find the
-  imports of the project ({ref "toolchains"}[Which Engine a Project Gets]).
+  install it, the Lean of IDEiL can check the file outside the project if Lean 4.36.0 is
+  available. This check does not find the imports of the project
+  ({ref "toolchains"}[Which Engine a Project Gets]).
 
 : The status bar says `engine: - (no toolchain)` (with the bar hidden, the file's tab shows no check
 mark).
 
-  The project has no {file}`lean-toolchain` file, and elan names no toolchain for its folder (no
-  default) or names a toolchain that is not installed. IDEiL then starts nothing there, because
-  `lake build` in a terminal also fails. Do one of these steps:
+  Read the message line. If it names the missing toolchain of IDEiL, see the instructions
+  for Lean 4.36.0 below. If the project has no {file}`lean-toolchain` file and elan gives
+  no installed toolchain for the folder, do one of these steps:
 
   * Add a {file}`lean-toolchain` file.
   * Set the default toolchain of elan in a terminal (`elan default leanprover/lean4:v4.36.0`).

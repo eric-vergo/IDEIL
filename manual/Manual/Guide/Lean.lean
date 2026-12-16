@@ -820,9 +820,10 @@ this file until it is edited or the engine restarts: it crashed the Lean v4.34.1
 file". If a server reads nothing of what IDEiL sends it for 10 s, IDEiL stops the server and reports
 it.
 
-A {file}`lean-toolchain` can name a toolchain that is not installed. Then the Lean 4.36.0 of IDEiL
-checks the project *outside the project*. Lean does not find imports from the project, and IDEiL
-builds nothing of the project.
+A {file}`lean-toolchain` can name a toolchain that is not installed. If Lean 4.36.0 is available,
+IDEiL uses it to check the file *outside the project*. This check does not find imports from the
+project. Otherwise IDEiL starts no engine for the tab. In both cases IDEiL builds nothing of the
+project.
 
 The warning tells you this and how to install the toolchain: "toolchain v4.20.0 is not installed
 (install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks
