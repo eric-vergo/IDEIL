@@ -129,6 +129,18 @@ engine; the supervised engine's worker runs the embedded engine).
   its dependencies, while the tab continues to show the errors. If the run is no longer fresh but the
   saved text is current, the re-check elaborates it from the start. This can execute commands in the
   file again, under the same trust rules as the first run.
+- **A separate export requires an explicit placeholder decline.** On exit 2 the checker must
+  report the use of the `sorryAx` axiom or its skipped count via that axiom. A declaration name
+  containing those letters is insufficient. The local exported types and bodies identify synthetic
+  placeholders from error recovery, non-synthetic holes, or both. Unknown origins, other declines,
+  rejections and failures do not lead to another export.
+  `independentRoots` starts with elaborated, unambiguous, axiom-free declarations with constants and
+  no omitted parts. It removes local users of every excluded constant by following reverse edges
+  from both types and bodies. All constants of one declaration stand or fall together. It excludes local
+  helpers outside eligible declarations. The separate export uses the same final environment,
+  census, dependency closure, checker identity check and remaining checker timeout. A partial label
+  requires an actual acceptance of that export. The file stays declined and the original full result
+  and separate verdict travel together under the same version, worker and input checks.
 - **The incremental run is not touched.** It goes on serving goals, diagnostics, the gutter and the
   declaration statuses while the fresh elaboration runs; nothing is cleared or held. A tab without errors or warnings
   shows `K⟳` until the re-check answers, and the double tick comes only from that answer.
@@ -242,7 +254,7 @@ not give, and why each gives none:
    - **1** is a rejection only with con-leche's rejection wording (`con-leche: invalid: …`; the declaration it
      names is read from its `[at theorem bad, …]` tag, `parseFailingDecl?`). Exit 1 with anything else, such
      as "uncaught exception: no such file or directory", is an error;
-   - **2** is a decline: `check: skipped: the file uses sorry` for a use of `sorryAx` (`sorryLabel`; the reason
+   - **2** is a decline. A placeholder decline identifies the local cause if known (the reason
      of the summary line is its detail and its counts, "1 via sorryAx; first skipped: bad (295 declarations
      checked, 1 skipped for tolerated axioms)", and the declaration named is the first one it lists as
      skipped), else `check: declined: REASON`;
@@ -607,8 +619,8 @@ run, which the tests above hold. What is trusted when it accepts is listed above
    are not checked by it; they are as the `.olean` files give them, checked by Lean's kernel when they were
    built.
 3. **con-leche's build is trusted**: its compiler, runtime and arithmetic library are outside its theorem.
-4. **con-leche declines a use of `sorryAx`** and any axiom outside its basis: such a file is "not re-checked",
-   never accepted and never rejected.
+4. **con-leche declines a use of `sorryAx`** and any axiom outside its basis. The file remains
+   declined even if a separate export of independent declarations succeeds.
 5. **Deep computations may get no answer**: a `decide +kernel` proof Lean's kernel accepts can exhaust
    con-leche's fuel; the file then shows "con-leche gave no answer: fuel exhausted: …" and no tick.
 6. **Unsafe constants, `partial` definitions' bodies and `example`s are not judged** (the subsection "What the

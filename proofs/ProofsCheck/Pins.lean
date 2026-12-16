@@ -24,7 +24,7 @@ def metaFiles : Array (String × String) := #[
   ("Ideil/Project/AutoBlueprintCore.lean",
     "9b82fe4261a4d44d9cca5ce9358d2bbc49e8e69ad5cd8faf510d85e2b705df7b"),
   ("Ideil/Engine/Embedded.lean",
-    "82c98d6031d5f7b477afb4aa1323082ec8bc30b07c919b9f6ce70f3cef3bf474"),
+    "5d0fe7339b5b48d244623b81099ee456acde911a59823bd8cefd60c6810b682e"),
   ("Ideil/Kernel/CheckerPins.lean",
     "3995c62e9524795bef56080698e8d1809965575679c3fded9fb4def0c70d204a"),
   ("Ideil/Kernel/BuildHash.lean",

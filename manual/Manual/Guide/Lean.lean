@@ -353,8 +353,8 @@ status bar tells what the second checker found. When the bar is hidden, the labe
 of the tab of the file. The mark of the tab then shows the verdict.
 
 After each save, a second checker, con-leche, checks again in the background the declarations of
-the file itself and all that they use. It also does this each time the check of a file ends
-without errors after one of these events:
+the file itself and all that they use. It also checks saved text when elaboration finishes,
+even with errors, after either of these events:
 
 * the file opened
 * its engine started again ({cmd}[Lean: Restart Engine], an import that was built again, a worker
@@ -363,7 +363,12 @@ without errors after one of these events:
 
 * `check: pending`
 * then `check: con-leche ✓` with the number of declarations that it accepted
-* for a file with a `sorry`, `check: skipped: the file uses sorry`.
+* `check: skipped: the file uses sorry` for a hole, or `check: skipped: error recovery` when
+  Lean inserted a placeholder to continue after an error
+* `check: partial · 1 declaration accepted · file declined (error recovery and sorry)` when
+  the file contains both kinds of placeholder and the checker accepted one independent
+  declaration in a separate check. The declaration can have its own double tick. The file
+  cannot. A short bar keeps `partial` and the reason.
 
 See {ref "environment"}[Environment Variables] for the choices. See
 {ref "marks"}[What IDEiL's Marks Mean and Do Not Mean] for what each mark establishes.

@@ -134,6 +134,10 @@ structure Verdict where
   judged : Nat := 0
   /-- A short reason for a decline, a rejection, no answer or an error. -/
   reason : String := ""
+  /-- An exported local type or body contains a placeholder for elaborator error recovery. -/
+  hasRecovery : Bool := false
+  /-- An exported local type or body contains a non-synthetic `sorry`. -/
+  hasHole : Bool := false
   /-- Export plus checker wall time. -/
   ms : Nat := 0
   /-- Size of the exported NDJSON in bytes. -/
@@ -152,5 +156,17 @@ structure Verdict where
   in. If this list is not empty, an acceptance is an acceptance of the judged part only. -/
   unjudged : Array Unjudged := #[]
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
+
+/-- The checker named the axiom that Lean uses for holes and error recovery. -/
+def declinedForSorry (reason : String) : Bool :=
+  if reason.startsWith "not implemented yet: use of the sorryAx axiom in " then true
+  else match reason.splitOn " via sorryAx; first skipped: " with
+    | [n, _] => n.toNat?.any (· > 0)
+    | _ => false
+
+/-- Only a decline for a local placeholder can lead to a separate check of other declarations. -/
+def Verdict.canCheckPart (v : Verdict) : Bool :=
+  v.checker == .conLeche && v.outcome == .declined && v.code == some 2 &&
+    (v.hasRecovery || v.hasHole) && declinedForSorry v.reason
 
 end Ideil.Kernel.Verify

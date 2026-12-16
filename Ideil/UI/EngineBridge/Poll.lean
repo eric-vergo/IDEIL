@@ -1704,7 +1704,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if epoch == curEpoch then
         let verdict := checked.bind fun (ep, v) =>
           if v.statuses?.any (·.complete) then some (ep, v.toVerdict) else none
-        let merged := mergeKernel ds verdict epoch kernelRunning
+        let merged := match checked.bind (independentPart? ·.2) with
+          | some (_, _, fresh) => fresh
+          | none => mergeKernel ds verdict epoch kernelRunning
         out :=
           { out with declStatus :=
                        some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines

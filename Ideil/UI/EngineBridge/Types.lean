@@ -572,7 +572,8 @@ def checkRunOf (v : Kernel.Verify.Verdict) : CheckRun :=
   | .accepted =>
     if v.unjudged.isEmpty then .accepted
     else .acceptedExcept v.judgedDecls (v.unjudged.map uiUnjudgedOf)
-  | .declined => .declined v.reason
+  | .declined =>
+    .declined (if Kernel.Verify.declinedForSorry v.reason then v.sorryCause else v.reason)
   | .rejected => .rejected v.reason
   | .noAnswer => .noAnswer v.reason
   | .error => .failed (if v.reason.isEmpty then "error" else s!"error: {v.reason}")

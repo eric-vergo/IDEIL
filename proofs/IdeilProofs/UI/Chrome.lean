@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Engine.Types
 import Ideil.UI.Chrome
 import IdeilProofs.UI.State.TabCheck
 
@@ -155,5 +156,46 @@ private def oneTab (e : EngineRun) (kernel := UIKernelState.verified) (complete 
 #guard (declMark { oneTab .ready with drawingOther := true } 0).isNone
 #guard (({ oneTab .ready with drawingOther := true } : State).verdictOf
   (oneTab .ready).cur).engine == some (.seen, 0)
+
+/-! ### A separate export after a decline for a placeholder -/
+
+namespace Separate
+
+open Ideil.Engine Ideil.Kernel.Verify
+
+/-- Checker equality used by the production guard. -/
+private instance : LawfulBEq Checker where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
+/-- Outcome equality used by the production guard. -/
+private instance : LawfulBEq Outcome where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
+/-- Declaration state equality used by the production guard. -/
+private instance : LawfulBEq DeclState where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
+/-- A verified row of the separate export requires a whole-file decline for a placeholder,
+con-leche's acceptance covering the separate export and a complete status table. Its declaration
+is elaborated without axioms or excluded parts and has constants among the submitted roots. -/
+theorem recoveryVerified_requires_acceptance
+    (whole subset : Verdict) (ds : DeclStatuses) (roots : Std.HashSet Lean.Name) (d : DeclStatus)
+    (h : recoveryVerified whole subset ds roots d = true) :
+    whole.checker = .conLeche ∧ whole.outcome = .declined ∧ whole.code = some 2 ∧
+    (whole.hasRecovery = true ∨ whole.hasHole = true) ∧ declinedForSorry whole.reason = true ∧
+    subset.checker = .conLeche ∧ subset.outcome = .accepted ∧ subset.code = some 0 ∧
+    subset.judged = roots.size ∧ 0 < subset.judged ∧ subset.judged ≤ subset.records ∧
+    subset.records ≤ subset.accepted ∧ ds.complete = true ∧
+    (d.status = .ok ∨ d.status = .accomplished ∨ d.status = .warning) ∧
+    d.axioms = #[] ∧ d.unjudged = #[] ∧ d.constants ≠ #[] ∧
+    ∀ n ∈ d.constants, roots.contains n = true := by
+  simpa only [recoveryVerified, Verdict.canCheckPart, DeclStatus.canCheckPart, Bool.and_eq_true,
+    Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, Array.isEmpty_iff, Bool.not_eq_true',
+    ← Bool.not_eq_true, Array.all_eq_true_iff_forall_mem, Ne, and_assoc, or_assoc] using h
+
+end Separate
 
 end IdeilProofs.UI.Chrome

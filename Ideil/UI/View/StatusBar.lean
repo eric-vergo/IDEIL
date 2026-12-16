@@ -51,7 +51,11 @@ def shortenPath (p : String) (w : Nat) : String :=
 /-- The check label without its details: `check: declined: use of sorryAx` becomes
 `check: declined`, `check: con-leche ✓ 1279 (452 ms)` becomes `check: con-leche ✓`. -/
 def compactCheck (l : String) : String :=
-  match l.splitOn ": " with
+  if l.startsWith "check: partial · " then
+    match l.splitOn " · file declined (" with
+    | [_, cause] => s!"check: partial ({cause}"
+    | _ => "check: partial"
+  else match l.splitOn ": " with
   | k :: v :: _ :: _ => s!"{k}: {v}"
   | _ => match l.splitOn " (" with
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
@@ -331,7 +335,19 @@ def statusText (s : State) : String :=
   -- in the GUI one cell of padding, so the first item clears the window's rounded
   -- bottom-left corner
   let pad := if s.isGui then " " else ""
-  fitStatus (pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
+  let raw := pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s
+  let bar := fitStatus raw s.cols
+  -- A separate acceptance needs its qualification even when the last full item dropped.
+  -- Keep only preceding items that fit beside the verdict and its cause.
+  if !s.checkLabel.startsWith "check: partial · " || checkForm s != .asIs ||
+      bar.contains "| check: partial " then bar
+  else
+    let verdict := compactCheck s.checkLabel
+    let tail := " | " ++ verdict
+    let room := s.cols - Ideil.Term.listWidth tail.toList
+    let head := fitStatus bar room
+    if head.isEmpty || Ideil.Term.listWidth head.toList > room then fitStatus verdict s.cols
+    else head ++ tail
 where
   /-- A bar that is still wider than `cols` first loses the supervised ` (pid N) rss=NM` tail. Then
   it loses full items from the right, cut at the last ` | ` or two-space separator that fits. It

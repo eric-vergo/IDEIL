@@ -183,8 +183,14 @@ tag := "marks-editor"
     declarations, bodies of `partial` definitions, `example`s).
   * That a second checker checked the whole file. There is no tick.
 * * `check: skipped: the file uses sorry`
-  * The checker gives no verdict on a file with a `sorry`. Thus nothing was checked again.
+  * The checker declined the file because it uses a hole. No separate acceptance is on record.
+    When Lean inserted a placeholder after an error, the reason is `error recovery`. A file can
+    contain both kinds of placeholder.
   * That the proofs without `sorry` in the file are wrong.
+* * `check: partial · 1 declaration accepted · file declined (sorry)`
+  * The checker declined the file but accepted a separate export of a declaration together
+    with its dependencies. Only declarations covered by that acceptance can get a double tick.
+  * That the whole file passed, or that the checker accepted the hole or anything that uses it.
 * * `check: no answer: fuel exhausted: whnfCore`, `K-` on a tab
   * con-leche gave no answer. Here its fuel ran out on a proof (a deep `decide +kernel`
     computation) that the kernel of Lean accepted. IDEiL also shows this for a declined file (an

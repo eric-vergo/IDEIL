@@ -55,6 +55,41 @@ def recheckStep (owed saved ready running : Bool) : RecheckStep :=
   else if running then .supersede
   else .check
 
+/-- Only the fresh declaration table belonging to the export can carry a separate acceptance.
+A row outside its scope stays unchecked. A partial check never yields a whole-file acceptance,
+even when the command that introduced a placeholder has no corresponding declaration row. -/
+def independentPart? (v : Engine.Checked) :
+    Option (Nat × Array UnjudgedItem × Engine.DeclStatuses) := do
+  let ds ← v.statuses?
+  let (subset, names) ← v.part?
+  let roots := Std.HashSet.ofArray names
+  let mut count := 0
+  let mut items := v.unjudged.map uiUnjudgedOf
+  let mut decls := #[]
+  for d in ds.decls do
+    let ok := Engine.recoveryVerified v.toVerdict subset ds roots d
+    if ok then count := count + 1
+    else if d.unjudged.isEmpty then
+      items := items.push { kind := .outsidePart, name := d.name, line := d.range.start.line }
+    decls := decls.push { d with kernel := if ok then .verified else .notRun }
+  guard (count > 0)
+  return (count, items, { ds with decls })
+
+/-- The badge and tab verdict for a complete re-check. The original decline stays visible when
+the checker judges an independent part, or when that separate check itself fails. -/
+def checkedResult (v : Engine.Checked) : String × CheckRun :=
+  if !v.canCheckPart then (v.toVerdict.label, checkRunOf v.toVerdict)
+  else if let some (count, items, _) := independentPart? v then
+    let noun := if count == 1 then "declaration" else "declarations"
+    let cause := if v.hasRecovery then v.sorryCause else "sorry"
+    (s!"check: partial · {count} {noun} accepted · file declined ({cause})",
+      .acceptedExcept count items)
+  else if let some (part, _) := v.part? then
+    let reason := if part.outcome == .accepted then "check: no covered declaration" else part.label
+    let run := if part.outcome == .accepted then CheckRun.failed reason else checkRunOf part
+    (s!"check: skipped ({v.sorryCause}) · separate {reason}", run)
+  else (v.toVerdict.label, checkRunOf v.toVerdict)
+
 /-- The re-check of `text`, the saved text of the shown document, in a background task: the engine
 elaborates it afresh, exports its constants and checks them (`Engine.verify`). The re-check is
 numbered and kept with the engine that it was asked of (`Shared.checkOwner`). A re-check started
@@ -78,7 +113,9 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (text : IO String) (epoch : N
         | some v =>
           if v.outcome == .accepted && !v.statuses?.any (·.complete) then
             pure (some ("check: error", CheckRun.failed "no declaration statuses", none))
-          else pure (some (v.toVerdict.label, checkRunOf v.toVerdict, some v))
+          else
+            let (label, run) := checkedResult v
+            pure (some (label, run, some v))
         -- no answer from a supervised worker means it was replaced: `poll` re-runs it
         | none =>
           if kind == .supervised then pure none

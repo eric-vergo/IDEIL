@@ -75,9 +75,9 @@ The rule of the verdict:
 
 : Exit 2
 
-  A decline: a use of `sorryAx`, or an axiom that con-leche does not take. IDEiL shows a decline for
-  `sorryAx` as "skipped: the file uses sorry" ({name}`Ideil.Kernel.Verify.sorryLabel`). The reason
-  is that the checker's own reason reads as a limit of the checker.
+  A decline can come from `sorryAx` or an unsupported axiom.
+  {name}`Ideil.Kernel.Verify.Verdict.sorryCause` distinguishes a hole from a placeholder inserted
+  by error recovery. A checker diagnostic alone leaves the origin unknown.
 
 : Exit 3
 
@@ -95,7 +95,7 @@ open Ideil.Kernel.Verify in
 #eval do
   let ok := "con-leche: accepted 24 declarations\n"
   let fuel := "con-leche: fuel exhausted: whnfCore"
-  let dec := "con-leche: declined: uses sorryAx"
+  let dec := "con-leche: not implemented yet: use of the sorryAx axiom in value of bad"
   IO.println (judge 24 2 (some 0) ok "").label
   IO.println (judge 24 2 (some 0) "" "").label
   IO.println (judge 24 2 (some 3) "" fuel).label
@@ -106,7 +106,7 @@ open Ideil.Kernel.Verify in
 check: con-leche ✓ 24 (0 ms)
 check: error: con-leche exited 0 without its verdict line
 check: no answer: fuel exhausted: whnfCore
-check: skipped: the file uses sorry
+check: skipped: sorryAx in the export
 ```
 
 Small parsers read the output of the checker, and you can test each one separately
@@ -135,7 +135,7 @@ the export, is a {name}`Ideil.Kernel.Verify.Verdict`. The verdict holds these it
 * the time used for the export and for the check.
 
 The editor runs the re-check on a background task after each save. It also runs it one time after
-you open a file or restart its engine. {name}`Ideil.Kernel.Verify.Verdict.label` becomes the check
+you open a file or restart its engine. {name}`Ideil.UI.EngineBridge.checkedResult` gives the check
 item of the status bar. The engine gives the re-check what it elaborated through
 {name}`Ideil.Engine.Engine.elabResult`, and runs it through {name}`Ideil.Engine.Engine.verify`.
 Only an engine that holds the environment can do this: the embedded engine, and the worker of the
@@ -176,6 +176,13 @@ engine lists the items from the same document version ({name}`Ideil.Engine.Embed
   `#guard_msgs in`, from a macro, or from `elabCommand` in `run_cmd` or in an `elab` command.
 * a declaration that Lean elaborated whose constant did not stay in the environment
 * a command whose tree is missing, which is not seen.
+
+When con-leche declines the file for a local placeholder, the engine can also check a separate
+export of {name}`Ideil.Engine.Embedded.independentRoots`. It excludes declarations with errors,
+holes, axioms, ambiguous ownership or omitted parts, and removes their local users transitively.
+The exporter includes the full dependency closure. Both results and the fresh status table
+travel in one {name}`Ideil.Engine.Checked`. {name}`Ideil.Engine.recoveryVerified` decides which
+rows the separate acceptance covers. The original file verdict remains a decline.
 
 The engine does not find code that elaborates an `example` and then removes the record of it.
 {file}`docs/design/second-checker.md` lists those routes.

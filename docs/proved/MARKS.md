@@ -446,6 +446,12 @@ behind it, about the functions the views call:
   (`EditorDoc.judgedAccepted`), with statuses of that run and generation (`EditorDoc.declCurrent`)
   and of the confirmed visit (`DocVerdict.confirmsStatuses`), and the declaration shown is
   `verified`, has constants and holds no item that was not judged;
+- `IdeilProofs.UI.Chrome.Separate.recoveryVerified_requires_acceptance` proves the row decision
+  for a separate export. It requires con-leche's decline for a local placeholder, a separate
+  acceptance covering the export, a complete status table, and an elaborated declaration without
+  axioms or omitted parts whose nonempty list of constants lies in the root set. Classification of
+  terms, computation of the dependency graph, export, process execution and the connection between
+  the checked table and the editor are tested at runtime.
 - the bar's `✓` and its `partly judged` label: `IdeilProofs.UI.View.StatusBar.checkForm_asIs_tick`
   and `checkForm_asIs_partlyJudged`, about `checkForm`, which decides the form `checkShown` shows:
   the label shown as it is (`asIs`) with a `✓` has the followed tab, the engine item `ready` for
@@ -703,7 +709,7 @@ fixtures under both engines; `tests/engine/fixtures/unjudged.lean` with `unjudge
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` with a warning | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
 | | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
 | | `idle [not confirmed: WHY]`, the item in the warning slot | the engine item is `uncovered why`: not every input of the finished check is watched (the reasons of T16b) | `Poll.lean` `uncoveredTag`; `StatusBar.lean` `statusItemSlot?` |
-| Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: partly judged: con-leche accepted N, M not judged (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
+| Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: partly judged: con-leche accepted N, M not judged (T ms)`, `check: skipped: the file uses sorry`, `check: skipped: error recovery`, `check: partial · 1 declaration accepted · file declined (error recovery and sorry)`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `Ideil/UI/EngineBridge/Kernel.lean` `checkedResult` |
 | | `check: partly judged: con-leche accepted N, M not judged (T ms)` | con-leche accepted an export and the file holds M items it does not judge; **no tick**; shown under the rule of the judged part (`checkShown` reads `State.checkRun`, `acceptedExcept`), and replaced by the same `- (unsaved)`, `- (text changed)` and `- (not confirmed)` forms when that rule does not hold | `Verdict.label`; `StatusBar.lean` `checkShown` |
 | | `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `checkForm`, `checkNoProject`, `checkShown` |
 | | `check: - (unsaved)`; `check: - (text changed)`; `check: - (not confirmed)`; `✓` replaced by `partial` | shown instead of a `✓` label while the buffer has unsaved changes; while the re-check's acceptance is of another generation (an Undo back to the saved text); while no finished check of this text is on record (the engine checks again, stopped); while the file has errors | `StatusBar.lean` `checkShown`, `checkTextChanged`, `checkNotConfirmed` |

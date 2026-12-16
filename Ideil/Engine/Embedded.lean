@@ -500,6 +500,51 @@ that is no longer the one to check. -/
 def supersededReason : String :=
   "superseded by a later save or edit; the re-check of the newer text decides"
 
+/-- Roots for a separate export of the declarations independent of placeholders. Only an
+unambiguous, complete and axiom-free declaration can supply roots. For each local constant
+keep the reverse dependency edges from both type and body. Removing a constant removes its
+whole declaration and all users, including indirect ones. Imports are part of the export's
+dependency closure, never local roots. Unattributed local helpers fail closed. -/
+def independentRoots (env : Environment) (ds : DeclStatuses) : Array Name := Id.run do
+  unless ds.complete do return #[]
+  let mut seen : Std.HashSet String := {}
+  let mut duplicate : Std.HashSet String := {}
+  let mut owned : NameSet := {}
+  let mut shared : NameSet := {}
+  for d in ds.decls do
+    if seen.contains d.name then duplicate := duplicate.insert d.name
+    seen := seen.insert d.name
+    for n in d.constants do
+      if owned.contains n then shared := shared.insert n
+      owned := owned.insert n
+  let mut users : NameMap (List Name) := {}
+  let mut roots : NameSet := {}
+  for d in ds.decls do
+    unless d.canCheckPart && !duplicate.contains d.name do continue
+    let some first := d.constants[0]? | continue
+    let eligible := d.constants.all fun n =>
+      !shared.contains n && (env.getModuleIdxFor? n).isNone &&
+        (env.find? n).any fun ci => !Kernel.Verify.notJudged ci && !ci.isAxiom
+    unless eligible do continue
+    for n in d.constants do
+      let some ci := env.find? n | continue
+      roots := roots.insert n
+      -- All constants of a declaration stand or fall together.
+      users := users.insert n (first :: (users.find? n).getD [])
+      users := users.insert first (n :: (users.find? first).getD [])
+      for dep in ci.getUsedConstantsAsSet do
+        if (env.getModuleIdxFor? dep).isNone then
+          users := users.insert dep (n :: (users.find? dep).getD [])
+  let mut queue := users.toList.filterMap fun (n, _) =>
+    if roots.contains n then none else some n
+  while let n :: rest := queue do
+    queue := rest
+    for u in (users.find? n).getD [] do
+      if roots.contains u then
+        roots := roots.erase u
+        queue := u :: queue
+  return roots.toArray
+
 /-- The judgement of the finished run `d` of the current document by `checker`, with what the
 export leaves out of it (`scopeOf`; on a state with its own cache of command data, so the current
 run's cache stays). -/
@@ -516,7 +561,13 @@ def judgeDoc (st : State) (d : DocState) (checker : Kernel.Verify.Checker) (time
   unless complete do return missing
   let some (judgedDecls, unjudged) ← scopeOf localState d | return missing
   let statuses := { decls, coveredThroughLine, complete, version := d.dmeta.version : DeclStatuses }
-  return { toVerdict := { v with judgedDecls, unjudged }, statuses? := some statuses }
+  let mut part? := none
+  if v.canCheckPart && v.ms < timeoutMs then
+    let roots := independentRoots r.finalEnv statuses
+    unless roots.isEmpty do
+      let part ← Kernel.Verify.checkRoots checker r.finalEnv roots (timeoutMs - v.ms)
+      part? := some (part, roots)
+  return { toVerdict := { v with judgedDecls, unjudged }, statuses? := some statuses, part? }
 
 /-! ### Scratchpad
 

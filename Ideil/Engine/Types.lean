@@ -581,11 +581,30 @@ structure DeclStatuses where
   complete : Bool
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
+/-- A declaration that can supply roots for a separate export. The declaration must have
+elaborated, introduce constants, and depend on no axiom. -/
+def DeclStatus.canCheckPart (d : DeclStatus) : Bool :=
+  (d.status == .ok || d.status == .accomplished || d.status == .warning) &&
+    d.axioms.isEmpty && d.unjudged.isEmpty && !d.constants.isEmpty
+
+/-- Whether the separate check covers this declaration of the fresh status table. The original
+decline stays on record. The separate check must have accepted the export, with a census covering
+the submitted roots and all constants of the declaration among them. -/
+def recoveryVerified (whole subset : Kernel.Verify.Verdict) (ds : DeclStatuses)
+    (roots : Std.HashSet Lean.Name) (d : DeclStatus) : Bool :=
+  whole.canCheckPart && subset.checker == .conLeche && subset.outcome == .accepted &&
+    subset.code == some 0 && subset.judged == roots.size && 0 < subset.judged &&
+    subset.judged ≤ subset.records && subset.records ≤ subset.accepted && ds.complete &&
+    d.canCheckPart && d.constants.all roots.contains
+
 /-- A checker verdict and the declaration statuses of the elaboration it judged.
 The statuses are absent when the elaboration did not finish. -/
 structure Checked extends Ideil.Kernel.Verify.Verdict where
   /-- The source ranges and constants from the same snapshots as the export. -/
   statuses? : Option DeclStatuses := none
+  /-- A separate run on the named roots from this same elaboration, after a decline for
+  placeholders. It never changes the outcome of the check of the whole export. -/
+  part? : Option (Kernel.Verify.Verdict × Array Lean.Name) := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- One constant of the file for the Comparator audit (`Engine.auditDecls`). -/

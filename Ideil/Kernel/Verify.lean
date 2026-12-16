@@ -577,15 +577,13 @@ private def inDir (checker : Checker) (timeoutMs : Nat) (dir : System.FilePath) 
     | none => runChecker checker dir file c.declarations names.size timeoutMs
   return { v with exportBytes := nd.utf8ByteSize, exportMs := t1 - t0 }
 
-/-- Exports the constants of the file from `env` and checks them. The function writes the export
-into a new private folder and reads it back. Before the checker runs, it confirms that the export
-covers the constants of the file itself (`census`, `coverageProblem?`). -/
-def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
+/-- Export exactly the specified roots and their dependencies. The census must find every root
+in the private copy before the checker runs. -/
+def checkRoots (checker : Checker) (env : Environment) (names : Array Name) (timeoutMs : Nat) :
     IO Verdict := do
   if checker == .off then return { outcome := .unavailable, checker }
   let t0 ← Ideil.Rt.IO.monoMs
   try
-    let names := judgedConstants env
     if names.isEmpty then
       return { outcome := .unavailable, reason := nothingToCheck, checker }
     let nd ← exportNdjson env names
@@ -597,15 +595,29 @@ def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
     return { outcome := .error, reason := clip (toString e), checker,
              ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
-/-- True if the reason of a checker for a decline is that the file uses `sorry`. That is, the
-checker names the axiom that a `sorry` elaborates to. -/
-def declinedForSorry (reason : String) : Bool :=
-  (reason.splitOn "sorryAx").length > 1
+/-- Exports the constants of the file from `env` and checks them. The function writes the export
+into a new private folder and reads it back. Before the checker runs, it confirms that the export
+covers the constants of the file itself (`census`, `coverageProblem?`). -/
+def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
+    IO Verdict := do
+  if checker == .off then return { outcome := .unavailable, checker }
+  let names := judgedConstants env
+  let v ← checkRoots checker env names timeoutMs
+  unless v.outcome == .declined && declinedForSorry v.reason do return v
+  let contains (p : Expr → Bool) := names.any fun n =>
+    (env.find? n).any fun ci => p ci.type || (ci.value? true).any p
+  return { v with hasRecovery := contains Expr.hasSyntheticSorry,
+                  hasHole := contains Expr.hasNonSyntheticSorry }
 
-/-- The badge of a file that the checker declined because the file uses `sorry`. The words of the
-checker ("not implemented yet: use of the sorryAx axiom") read as a limit of the checker. The user
-must know that nothing was re-checked, and why. -/
+/-- The status label for a non-synthetic hole. -/
 def sorryLabel : String := "check: skipped: the file uses sorry"
+
+/-- What the local constants establish about the decline. A checker message alone does not
+identify which kind of placeholder led to it. -/
+def Verdict.sorryCause (v : Verdict) : String :=
+  if v.hasRecovery then
+    if v.hasHole then "error recovery and sorry" else "error recovery"
+  else if v.hasHole then "the file uses sorry" else "sorryAx in the export"
 
 /-- The words of a run that gave no answer (exit 3), for the badge and the marks: never a
 rejection. -/
@@ -636,7 +648,8 @@ def Verdict.label (v : Verdict) : String :=
     else s!"check: partly judged: {v.checker.name} accepted {v.judgedDecls}, \
       {v.unjudged.size} not judged ({v.ms} ms)"
   | .declined =>
-    if declinedForSorry v.reason then sorryLabel else s!"check: declined: {v.reason}"
+    if declinedForSorry v.reason then s!"check: skipped: {v.sorryCause}"
+    else s!"check: declined: {v.reason}"
   | .rejected => s!"check: rejected: {v.reason}"
   | .noAnswer => s!"check: no answer: {v.reason}"
   | .error => if v.reason.isEmpty then "check: error" else s!"check: error: {v.reason}"
@@ -647,7 +660,9 @@ def Verdict.label (v : Verdict) : String :=
 def Verdict.line (v : Verdict) : String :=
   let base := match v.outcome with
     | .accepted => s!"{v.checker.name}: accepted {v.accepted} declarations"
-    | .declined => s!"{v.checker.name}: declined: {v.reason}"
+    | .declined =>
+    let why := if declinedForSorry v.reason then s!"{v.sorryCause}: " else ""
+    s!"{v.checker.name}: declined: {why}{v.reason}"
     | .rejected => s!"{v.checker.name}: rejected: {v.reason}"
     | .noAnswer => s!"{v.checker.name}: no answer: {v.reason}"
     | .error => s!"{v.checker.name}: error: {v.reason}"

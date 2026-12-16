@@ -314,7 +314,7 @@ class VerdictGroundTest(unittest.TestCase):
                 # leaves it unconfirmed until its next visit.
                 toggle = "<F1>View: Toggle Status Bar Visibility<Enter>"
                 app.send_keys(toggle)
-                app.wait_for("check: skipped: the file uses sorry", timeout=60)
+                app.wait_for("check: skipped: error recovery", timeout=60)
                 app.send_keys(toggle)
                 app.wait_for(r"Bad\.lean ⊗2")
             now = app.engine_workers()
@@ -1504,6 +1504,69 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertNotRegex(app.text(), r"✓✓\s*7\s*E?theorem foo")
         app.wait_for(r"✗\s*7\s*Etheorem foo", timeout=20)
         self.assertNotEqual(self.build("Proof"), 0)
+
+    def separate_check(self, engine):
+        """Only the independent theorem may get a tick. Include a direct hole, transitive users,
+        a standard axiom, a duplicate and a partial body with its own user."""
+        shared = ("theorem good : True := trivial\n"
+                  "theorem hole : True := sorry\n"
+                  "theorem viaHole : True := hole\n"
+                  "theorem indirect : True := viaHole\n"
+                  "theorem viaAxiom : True = True := propext Iff.rfl\n"
+                  "partial def cycle (n : Nat) : Nat := cycle n\n"
+                  "def viaCycle : Nat := cycle 0\n")
+        mixed = (shared + 'def broken : Nat := "x"\n'
+                 "theorem dup : True := trivial\ntheorem dup : True := trivial\n"
+                 "theorem viaDup : True := dup\n")
+        recovery = 'def broken : Nat := "x"\ntheorem good : True := trivial\n'
+        unsupported = ("axiom sorryAx_name : True\ntheorem hole : True := sorry\n"
+                       "theorem good : True := trivial\n")
+        sources = [mixed, shared, recovery, unsupported]
+        paths = [self.write("Part%d.lean" % i, src) for i, src in enumerate(sources)]
+        home = os.path.join(self.tmp, "settings")
+        cfg = self.write("settings/config", "statusBarVisible = on\n", self.tmp)
+        self.write("settings/trust", self.proj + "\n", self.tmp)
+        app = self.start(paths, {"IDEIL_ENGINE": engine, "IDEIL_EMBEDDED_MAX_IMPORTS": "12",
+                                 "IDEIL_STATUS_BAR": "on", "IDEIL_HOME": home, "IDEIL_CONFIG": cfg},
+                         cols=200)
+
+        def checked(index, cause):
+            """The whole file is declined, and the sole positive declaration is good."""
+            label = "check: partial · 1 declaration accepted · file declined (%s)" % cause
+            app.wait_for(re.escape(label), timeout=90)
+            app.wait_for(r"✓✓\s*\d+\s+theorem good", timeout=30)
+            self.assertNotIn("Part%d.lean ✓✓" % index, app.row(0))
+            self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), 1, app.text())
+            self.assertNotIn("check: con-leche ✓", app.text())
+
+        checked(0, "error recovery and sorry")
+        app.resize(125, 34)
+        app.wait_for(r"check: partial \(error recovery and sorry\)")
+        app.resize(200, 34)
+        app.send_keys("<C-r>")
+        app.wait_for_not(r"✓✓\s*1\s+theorem good")
+        checked(0, "error recovery and sorry")
+        app.send_keys("<End> ")
+        app.wait_for_not(r"✓✓\s*1\s+theorem good")
+        app.send_keys("<C-s>")
+        checked(0, "error recovery and sorry")
+        for index, cause in [(1, "sorry"), (2, "error recovery")]:
+            app.send_keys(NEXT_TAB)
+            checked(index, cause)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"check: declined: .*non-standard axiom \(sorryAx_name\)", timeout=90)
+        self.assertNotRegex(app.text(), r"✓✓\s*\d+")
+        self.assertNotIn("check: partial", app.text())
+        app.send_keys(NEXT_TAB)
+        checked(0, "error recovery and sorry")
+
+    def test_supervised_separate_check(self):
+        """Supervised checks distinguish error recovery and source holes on the saved file."""
+        self.separate_check("supervised")
+
+    def test_embedded_separate_check(self):
+        """Embedded checks distinguish error recovery and source holes on the saved file."""
+        self.separate_check("embedded")
 
     def checked_neighbor(self, engine):
         """A saved error leaves its neighbor eligible on open, return, restart and save."""
