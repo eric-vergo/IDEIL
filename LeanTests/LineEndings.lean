@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import IdeilGui.Loop
+import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
 import Ideil.UI.EngineBridge
@@ -181,11 +182,49 @@ private def constructors : Bool :=
   nl == a.finalNewline && finalNewline == c.finalNewline && crlf == c.crlf &&
     Document.encode e.buf e.finalNewline e.crlf == "x\ny\n"
 
+private def cycleEnds (x : Document.Layout) (lines : Array String)
+    (changes : List (Option EndChange)) (raw : String) (finalNewline crlf : Bool) : Bool :=
+  let check := do
+    let cs ← changes.mapM id
+    let (y, back) ← x.editEnds lines cs
+    let (z, redo) ← y.editEnds x.lines back
+    let (w, _) ← z.editEnds lines redo
+    return y.payload.toOption == some raw && y.finalNewline == finalNewline && y.crlf == crlf &&
+      z.agrees x && z.crlf == x.crlf && w.agrees y && w.crlf == y.crlf
+  check.getD false
+
+private def blockCycles (_ : Unit) : Bool := Id.run do
+  let x := { Document.decodeLayout "a\rb\nc\r\nd" true with crlf := false }
+  let b : Buffer := { lines := x.lines }
+  let some (down, _) := Ideil.Edit.LineOps.moveLinesDown b 1 2 | return false
+  let some (up, _) := Ideil.Edit.LineOps.moveLinesUp b 2 3 | return false
+  let (dup, _) := Ideil.Edit.LineOps.duplicateLines b 2 3
+  return cycleEnds x down.lines [x.swapBlocks 1 3 4] "a\rd\r\nb\nc" false false &&
+    cycleEnds x up.lines [x.swapBlocks 1 2 4] "a\rc\r\nd\nb" false false &&
+    cycleEnds x dup.lines [x.copyBlock 2 4] "a\rb\nc\r\nd\nc\r\nd" false false &&
+    cycleEnds x #["a", "b"] [x.eraseBlock 2 4] "a\rb" false false &&
+    cycleEnds x x.lines [x.setFinal true] "a\rb\nc\r\nd\n" true false &&
+    (x.swapBlocks 1 1 3).isNone && (x.swapBlocks 1 3 5).isNone &&
+    (x.eraseBlock 2 1).isNone && (x.eraseBlock 3 5).isNone &&
+    (x.editEnds x.lines [⟨4, 0, .uniform .lf 0, false, false⟩]).isNone &&
+    (x.editEnds x.lines [⟨0, 1, .uniform .lf 0, false, false⟩]).isNone
+
 /-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
 def boundaryFaults (_ : Unit) : Array String := Id.run do
   let mut bad := #[]
   if !constructors then bad := bad.push "constructors"
   let x := Document.decodeLayout "x\nx\r\nx\r" true
+  if !blockCycles () then bad := bad.push "block undo and redo"
+  if !cycleEnds x x.lines [x.swapBlocks 0 1 3] "x\r\nx\rx\n" true x.crlf ||
+      !cycleEnds x #["x", "x"] [x.eraseBlock 0 1] "x\r\nx\r" true x.crlf ||
+      !cycleEnds x #["x", "x"] [x.eraseBlock 2 3] "x\nx\r\n" true x.crlf ||
+      !cycleEnds x #[""] [x.eraseBlock 0 3] "" false x.crlf ||
+      !cycleEnds x x.lines [x.setFinal false] "x\nx\r\nx" false x.crlf then
+    bad := bad.push "repeated line boundaries"
+  let cuts := [x.selection 1 2 (.uniform .lf 0), x.selection 0 0 (.uniform .cr 1),
+    some ⟨3, 0, .uniform .lf 0, true, !x.crlf⟩]
+  if !cycleEnds x #["", "x", "xx"] cuts "\rx\nxx\r" true (!x.crlf) then
+    bad := bad.push "compound cuts and preference"
   let s := x.separators
   let file := fun (ends : Option Separators) (lines : Array String) =>
     ends.bind fun separators => { x with separators, lines }.payload.toOption
