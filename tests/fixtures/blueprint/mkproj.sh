@@ -5,7 +5,9 @@
 # Usage: bash tests/fixtures/blueprint/mkproj.sh <dir>
 #   <dir>/proj: lakefile.toml, lean-toolchain (v4.36.0), BlueprintMain.lean, blueprint/, A.lean, `.slow`
 #               (the first `vbp build` sleeps until cancelled; see fake-lake.sh)
-#   <dir>/elan/toolchains/leanprover--lean4---v4.36.0/bin/{lean,lake}: `lake` is fake-lake.sh
+#   <dir>/elan/toolchains/leanprover--lean4---v4.36.0/bin/{lean,lake}: `lake` is fake-lake.sh; `lib` is the
+#               suite's toolchain's (scripts/env.sh), or a folder with the header of an Init.olean of that
+#               Lean: the app takes a toolchain only with the library of its own version
 #   <dir>/open.sh: an `IDEIL_OPEN_URL` opener appending its argument to <dir>/opened.txt
 # Run the app with ELAN_HOME=<dir>/elan IDEIL_OPEN_URL=<dir>/open.sh (IDEIL_FAKE_SERVER_TAG tags the fake server).
 # IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident` and no
@@ -28,6 +30,12 @@ cp "$here/A.lean" "$dir/proj/A.lean"
 : > "$dir/proj/.slow"
 cp "$here/fake-lake.sh" "$dir/elan/toolchains/leanprover--lean4---v4.36.0/bin/lake"
 printf '#!/bin/sh\nexit 1\n' > "$dir/elan/toolchains/leanprover--lean4---v4.36.0/bin/lean"
+tc="$dir/elan/toolchains/leanprover--lean4---v4.36.0"
+rm -rf "$tc/lib"
+if [ -f "${IDEIL_SUITE_TOOLCHAIN_DIR:-/nonexistent}/lib/lean/Init.olean" ]; then ln -s "$IDEIL_SUITE_TOOLCHAIN_DIR/lib" "$tc/lib"; else
+  # the magic, a format and a flag byte, the version with zeros after it: the 40 bytes the app reads
+  mkdir -p "$tc/lib/lean"; { printf 'olean\002\0014.36.0'; head -c 27 /dev/zero; } > "$tc/lib/lean/Init.olean"
+fi
 printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$dir" > "$dir/open.sh"
 chmod +x "$dir/elan/toolchains/leanprover--lean4---v4.36.0/bin/lake" "$dir/elan/toolchains/leanprover--lean4---v4.36.0/bin/lean" "$dir/open.sh"
 # IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident`
