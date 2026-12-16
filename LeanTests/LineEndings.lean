@@ -221,6 +221,9 @@ def boundaryFaults (_ : Unit) : Array String := Id.run do
       !cycleEnds x #[""] [x.eraseBlock 0 3] "" false x.crlf ||
       !cycleEnds x x.lines [x.setFinal false] "x\nx\r\nx" false x.crlf then
     bad := bad.push "repeated line boundaries"
+  if !cycleEnds x x.lines [some ⟨0, 0, .uniform .lf 0, true, !x.crlf⟩]
+      "x\nx\r\nx\r" true (!x.crlf) then
+    bad := bad.push "preference only"
   let cuts := [x.selection 1 2 (.uniform .lf 0), x.selection 0 0 (.uniform .cr 1),
     some ⟨3, 0, .uniform .lf 0, true, !x.crlf⟩]
   if !cycleEnds x #["", "x", "xx"] cuts "\rx\nxx\r" true (!x.crlf) then
