@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PixelChrome
 import LeanTests.TrustPrompt
@@ -149,6 +149,11 @@ private def paging (check : Check) : IO Unit := do
   let some g := PxDialog.geo? (s.openDialog d) | check "Dialog paging has geometry" false ""; return
   let page := g.shown
   check "Dialog paging covers multiple pages" (page > 1 && 2 * page < g.lines.size) ""
+  -- A larger window can leave the stored offset past the last page.
+  let resized := s.openDialog { d with scroll := d.body.size - 1 }
+  let (up, _) := LeanTests.Support.keys resized [.pageUp]
+  check "Dialog paging starts at the first visible line after the window grows"
+    (up.dialog? == some { d with scroll := g.lines.size - 2 * page }) ""
   for (rows, focus, steps) in
       [(page, 1, [(.pageDown, 0), (.pageUp, 0)]),
        (page + 1, 1, [(.pageDown, 1), (.pageDown, 1), (.pageUp, 0), (.pageUp, 0)]),
@@ -175,6 +180,10 @@ def run (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 640 420 #["/w/a.lean"]
   let sv := s.openDialog (s.verifyResultDialog (report true))
   let mx := PxDialog.scrollMax sv
+  let (paged, _) := LeanTests.Support.keys sv [.pageDown]
+  check "Dialog scroll: Page Down counts the wrapped lines of the report"
+    ((PxDialog.geo? sv).any fun g => g.lines.size > g.d.body.size &&
+      paged.dialog? == some { g.d with scroll := min mx g.shown }) s!"{mx}"
   let down := wheel sv 200
   let back := (evs down [.mouse { kind := .wheelUp, col := 1, row := 1, amount := 100 }]).1
   check "Dialog scroll: a body taller than the box scrolls to its last line, and no further"

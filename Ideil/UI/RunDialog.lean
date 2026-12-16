@@ -128,7 +128,7 @@ def fitListHint (s : State) : State :=
 * Enter runs the selected button, and Esc runs the cancel button. Enter and Space on the check box
   tick or clear it (`Dialog.toggleCheck`).
 * The dialog's own keys run their buttons.
-* Page Up and Page Down scroll a terminal body that is taller than the box (`Dialog.cellScrollMax`).
+* Page Up and Page Down scroll by the visible body lines. The GUI counts wrapped lines.
 * In a terminal too small to show a dialog's list or its buttons (`Dialog.tooSmall`), Enter and
   Esc cancel and every other key does nothing (`Dialog.offered`).
 -/
@@ -148,9 +148,16 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
   | .left | .up => put (d.moveSel (-1))
   | .right | .down => put (d.moveSel 1)
   | .tab => put (d.moveSel (if m.shift then -1 else 1))
-  -- a terminal body taller than the box scrolls by its rows
   | .pageDown | .pageUp =>
-    if s.isGui then (s, #[]) else
+    if s.isGui then
+      -- Use the same layout for the page and its limits. After a resize, start where we draw.
+      match PxDialog.geo? s with
+      | none => (s, #[])
+      | some g =>
+        let mx := g.lines.size - g.shown
+        let top := if k == .pageDown then min mx (g.top + g.shown) else g.top - g.shown
+        put { d with scroll := top }
+    else
     let mx := d.cellScrollMax s.cols s.rows
     let page := max 1 (d.bodyRows (d.rect s.cols s.rows))
     let t := if k == .pageDown then min mx (d.scroll + page) else d.scroll - min d.scroll page
