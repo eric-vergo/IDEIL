@@ -1831,7 +1831,7 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
       printf 'def x := 1\n' > "$w/offline/Edit.lean"
       if ! run launch_without_lean "$w/offline/work" \
           "ELAN_HOME=$w/offline/empty LEAN_SYSROOT=$w/offline/empty PATH=/usr/bin:/bin IDEIL_ENGINE=supervised" \
-          "$w/offline/Edit.lean" || ! grep -qxF -- '-- saveddef x := 1' "$w/offline/Edit.lean"; then
+          "$w/offline/Edit.lean" || ! grep -qxF -- '-- saveddef x := 1' "$w/offline/work/Edit.lean"; then
         echo "app-flows: FAIL (launch-elan: cannot save without Lean)"; fail=1; ok=0
       fi
       launch_case folder proj launch_elan || ok=0
