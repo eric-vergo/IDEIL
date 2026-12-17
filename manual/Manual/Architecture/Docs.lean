@@ -38,6 +38,11 @@ the build identity ({ref "this-build"}[This Build]) through {file}`scripts/ident
 foot of each page names the commit. It commits the site with a `.nojekyll` file and pushes the
 commit.
 
+{file}`scripts/site-browser-check.py` opens each page of a built site in WebKit and in Chromium. It
+makes sure that no page is wider than the window of a phone, and that the search box operates. It
+needs a package that the build does not need. Thus it is a step of a release, and the gate does not
+run it.
+
 # What a Page Can Refer To
 %%%
 tag := "arch-docs-refs"

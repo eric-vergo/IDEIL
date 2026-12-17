@@ -26,7 +26,7 @@
 # tests/build/site_asset_sources.sh compares the lines that are files of a pinned package with
 # that package's files.
 dba07d5a4eb03f10168a10acfc946c0e1e9016064b87d97afbf038537804b2a3  file -verso-data/ideil-book-links.js
-cff964cbea7772b26083b10099eee32f431e08b191c78f567642460d2e956eeb  file -verso-data/ideil-manual.css
+655adcfb070cd4811ea1d2df2c70489cf99f8fe3ec1754d729c43aa7b8d6b1d9  file -verso-data/ideil-manual.css
 27c215cd7eb47311f38ca72cb8e2f77db998eff4654c71ebb8bf6c44649a6927  file -verso-data/ideil-source-links.js
 68534840bcfdd2bffb6f0e8deb48684dd01e7f04ea2813267577afb906de1d13  file -verso-data/katex/fonts/KaTeX_AMS-Regular.ttf
 30da91e84c893f875e252689faebdc590b2871145e8adc7f9a9d4dbd8ce0b251  file -verso-data/katex/fonts/KaTeX_AMS-Regular.woff
@@ -113,16 +113,16 @@ e528591249f3f4f2f091f59113b51453d2fe7d062b856f62caca135e4a57d7a0  file -verso-se
 6be6f5eeab6b0e22fab168c589daa7b9f910104c3afb939e7cd700893ccff13a  file -verso-search/fuzzysort.min.js
 e3094aed6da706a4c04aa5f99d1992014b3abde63d9ce974a7e1d42b948cb47b  file -verso-search/jsconfig.json
 9e869e9da35e715911040ee68cabc7881147cd1ed9a476532a55861206103fbe  file -verso-search/search-box.css
-7c197b3122280236244a5dd1129adf366a2f521e6e4a4916357d989aa97e54fc  file -verso-search/search-box.js
+388c4992ee185b1635d605170f541a0771dcc19587d5ba3da7c129aebf693f93  file -verso-search/search-box.js
 b99e8b97d255b99dd1b56320227d0ce44a947e87696d424200082911df8fc8fc  file -verso-search/search-highlight.css
 8df1c68095cb7682b70dcfa57c5a0f3e0742ae89edbd71bf338b4fa2c9b58ad2  file -verso-search/search-highlight.js
 1e398d82c5ae8070003131d4ce383ca454defdecb6a773a4597991adcb231e72  file -verso-search/search-index.js
-da7ff642c63ca55bae2873efc29fb05f1ab3f3570f82d6f1c0b6caa118e6b276  file -verso-search/search-init.js
+3da62d9bf667b4f089350bb3efd9b878b0187f98fc0f6f19968e0802e866df43  file -verso-search/search-init.js
 6a1bd3425d469a7149ecef343ca9b339a765efcefca694787f7d57899ca40912  file -verso-search/search-page.css
 ecc01df752c8e5601aeecb51b9722ecdbd2ce06e481331dff23e6200e078c839  file -verso-search/search-page.js
 0cf9c3edf26f05ccbb149a6ab62333a457633e572fd38b08992dfea24ba097be  file -verso-search/unicode-input-component.min.js
 8dbd631b1c13ee172752e22a261cab83b0669caee718bb4a8fc2118e8aa1eaa0  file -verso-search/unicode-input.min.js
-f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  file Proved-Properties/chapter.css
+b675ab298f2f03714f6fd33119e69c7b88c42a3b10b5cbbfdf764debaae6c214  file Proved-Properties/chapter.css
 591d5ce2ade7fc00104f2532dc31d7233090c5600a81cbde523f18659339b954  file book.css
 926c9861b7ff57fc26ffe1aebd2cb857ae878814f48ee5edbe72642294ca2fe2  file find.js
 1a057a15b344acfe61bafd8936460508f1cc7626c0c8441d970fdd43baf36c0d  file theme-preload.js

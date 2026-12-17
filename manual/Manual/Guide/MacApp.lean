@@ -136,7 +136,8 @@ tag := "help-menu"
   a box with the caption "Statement, as Lean printed it". Lean can leave out implicit arguments,
   arguments that have their default value, and universe levels. The docstring is in a different
   box with the caption "Description by the authors. Not checked." The pages hold no script, and the
-  app runs no script in them.
+  app runs no script in them. Thus they always follow the light or dark appearance of the system,
+  and not the theme that you select in the manual.
 
   The command opens the chapter as an ordinary page of the documentation. The app makes no claim
   of its own about these pages, and it shows no mark for them. The code of the app is not part of

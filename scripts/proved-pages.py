@@ -77,6 +77,9 @@ import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHAPTER = "Proved-Properties"
+# The anchor of the chapter itself, on the title of its first page: the tag of the Verso chapter, which
+# the links of the rest of the manual give (the table of contents among them).
+FIRST_ANCHOR = "proved-properties"
 MAX_JSON = 64 << 20
 SCHEMA = "ideil-proved-chapter/1"
 AXIOMS = frozenset(("propext", "Classical.choice", "Quot.sound"))
@@ -143,7 +146,7 @@ STYLE = (
     "--line:#3c4043;--link:#8ab4f8;--code:#2a2c30}}"
     "body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,"
     "system-ui,sans-serif}"
-    "main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}"
+    "main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem;overflow-wrap:break-word}"
     "a{color:var(--link)}code,pre{font:0.9em ui-monospace,Menlo,monospace}"
     "pre{background:var(--code);padding:0.6rem 0.8rem;border-radius:6px;overflow-x:auto;"
     "white-space:pre-wrap;overflow-wrap:anywhere}"
@@ -192,6 +195,18 @@ def shown(text):
     return "".join(out)
 
 
+# The places of a long name where a line can break: after a dot, an underscore or a slash between two
+# parts.
+BREAK = re.compile(r"(?<=[\w?!'][._/])(?=\w)")
+
+
+def code(text):
+    """text as inline code, escaped as `shown` does, with a break opportunity (`<wbr>`, which adds
+    no character to the text) at each place of `BREAK`: a name that is longer than the line of a
+    phone continues on the next line after a whole part of the name."""
+    return f"<code>{'<wbr>'.join(shown(part) for part in BREAK.split(text))}</code>"
+
+
 INLINE = re.compile(r"(`+)(.+?)\1|\*\*(.+?)\*\*|\*([^*\s](?:[^*]*[^*\s])?)\*|"
                     r"(?<![A-Za-z0-9])_([^_\s](?:[^_]*[^_\s])?)_(?![A-Za-z0-9])", re.S)
 
@@ -203,7 +218,7 @@ def inline(text):
     for m in INLINE.finditer(text):
         out.append(shown(text[i:m.start()]))
         if m.group(1):
-            out.append(f"<code>{shown(m.group(2).strip())}</code>")
+            out.append(code(m.group(2).strip()))
         elif m.group(3) is not None:
             out.append(f"<strong>{inline(m.group(3))}</strong>")
         else:
@@ -237,9 +252,9 @@ def markdown(text, top=3, authors=False):
                 body.append(lines[i])
                 i += 1
             i += 1
-            code = f"<pre><code>{shown(chr(10).join(body))}</code></pre>"
-            out.append(f'<div class="acode"><span class="tag">{shown(AUTHORS_TAG)}</span>{code}</div>'
-                       if authors else code)
+            block = f"<pre><code>{shown(chr(10).join(body))}</code></pre>"
+            out.append(f'<div class="acode"><span class="tag">{shown(AUTHORS_TAG)}</span>{block}</div>'
+                       if authors else block)
             continue
         head = re.match(r"^ {0,3}(#{1,6}) +(.*?)#*\s*$", line)
         if head:
@@ -367,8 +382,14 @@ def anchors(site, chapter):
     """The `anchors` command's problems: every anchor of `anchors_of` against the manual's own
     chapter as Verso built it under SITE (the development build, `manual/_out/html-multi`): the
     group page holds the anchor, on the block of that theorem (the next anchor of the page comes
-    after the theorem's name)."""
+    after the theorem's name); and FIRST_ANCHOR on the first page."""
     doc, probs = load(chapter), []
+    try:
+        with open(os.path.join(site, CHAPTER, "index.html"), encoding="utf-8") as f:
+            if f'id="{FIRST_ANCHOR}"' not in f.read():
+                probs.append(f"the first page: no block with the anchor {FIRST_ANCHOR!r}")
+    except OSError as e:
+        probs.append(f"the first page: {e}")
     ids = anchors_of(doc)
     for g in doc["groups"]:
         p = os.path.join(site, CHAPTER, page_of(g["module"]), "index.html")
@@ -413,7 +434,7 @@ def first_page(doc, origin, tree, footer):
     """The chapter's first page (tree: the release's source tree id, for the origin `release`)."""
     groups = doc["groups"]
     anchor = anchors_of(doc)
-    parts = [f"<h1>{shown(doc['title'])}</h1>",
+    parts = [f'<h1 id="{FIRST_ANCHOR}">{shown(doc["title"])}</h1>',
              f'<div class="origin"><p>{shown(ORIGINS[origin].format(tree=tree))} It lists the {doc["theorems"]} '
              f"theorems of the verdict, in {len(groups)} groups. The page of each group shows the "
              "statement of each theorem as Lean printed it, and its docstring. Comparisons between "
@@ -424,13 +445,13 @@ def first_page(doc, origin, tree, footer):
     for g in groups:
         p = page_of(g["module"])
         parts.append(f'<h2><a href="{p}/index.html#{anchor[("group", g["module"])]}">'
-                     f"<code>{shown(g['module'])}</code></a></h2>")
+                     f"{code(g['module'])}</a></h2>")
         parts.append(authors_box([f"<p>{inline(neutral(g['title']))}</p>"]))
         parts.append('<ul class="thms">')
         for t in g["theorems"]:
             short = t["name"][len(g["module"]) + 1:] if t["name"].startswith(g["module"] + ".") \
                 else t["name"]
-            parts.append(f'<li><a href="{p}/index.html#{anchor[("theorem", t["name"])]}"><code>{shown(short)}</code>'
+            parts.append(f'<li><a href="{p}/index.html#{anchor[("theorem", t["name"])]}">{code(short)}'
                          "</a></li>")
         parts.append("</ul>")
     return page(doc["title"], "\n".join(parts), 0, footer)
@@ -444,27 +465,27 @@ def group_page(doc, i, footer):
     nav = []
     if i > 0:
         nav.append(f'<a href="../{page_of(groups[i - 1]["module"])}/index.html">← '
-                   f"<code>{shown(groups[i - 1]['module'])}</code></a>")
+                   f"{code(groups[i - 1]['module'])}</a>")
     if i + 1 < len(groups):
         nav.append(f'<a href="../{page_of(groups[i + 1]["module"])}/index.html">'
-                   f"<code>{shown(groups[i + 1]['module'])}</code> →</a>")
-    parts = [f'<h1 id="{anchor[("group", g["module"])]}">Module <code>{shown(g["module"])}</code></h1>',
-             f'<p class="src">source <code>{shown(g["source"])}</code></p>',
+                   f"{code(groups[i + 1]['module'])} →</a>")
+    parts = [f'<h1 id="{anchor[("group", g["module"])]}">Module {code(g["module"])}</h1>',
+             f'<p class="src">source {code(g["source"])}</p>',
              authors_box([f"<p><strong>{inline(neutral(g['title']))}</strong></p>",
                           markdown(neutral(g["body"]), authors=True)])]
     for t in g["theorems"]:
         if t["about"]:
-            about = ", ".join(f"<code>{shown(a)}</code>" for a in t["about"])
+            about = ", ".join(code(a) for a in t["about"])
         elif t["subjects"]:
             about = "definitions of the proofs package: " + ", ".join(
-                f"<code>{shown(a)}</code>" for a in t["subjects"])
+                code(a) for a in t["subjects"])
         else:
             about = "the operations of Lean itself (the statement names no definition of IDEiL)"
-        axioms = ", ".join(f"<code>{shown(a)}</code>" for a in t["axioms"]) or "none"
+        axioms = ", ".join(code(a) for a in t["axioms"]) or "none"
         src = f"{g['source']}:{t['line']}"
         parts.append(
             f'<section class="thm" id="{anchor[("theorem", t["name"])]}"><p><span class="label">theorem</span> '
-            f"<code>{shown(t['name'])}</code></p>"
+            f"{code(t['name'])}</p>"
             f'<div class="stmt"><p class="cap">{shown(STATEMENT_CAPTION)}</p>'
             f"<pre>{shown(t['statement'])}</pre>"
             f'<p class="elide">{shown(ELIDED)} Source: {shown(src)}</p></div>'
@@ -676,6 +697,13 @@ def selftest():
         expect("the first page links each theorem to its block and states the scope",
                'href="IdeilProofs-B/index.html#IdeilProofs___B___b_one___"' in first
                and "<em>theorems</em>" in first and "<li>one more</li>" in first and SCOPE in html.unescape(first))
+        expect("the first page holds the anchor that the manual's links to the chapter give",
+               f'<h1 id="{FIRST_ANCHOR}">' in first)
+        expect("a long name can break after a dot, an underscore and a slash inside it, and nowhere else; the "
+               "markup adds no character to it, and the name stays escaped",
+               code("A.b_c?.d/e.lean") == "<code>A.<wbr>b_<wbr>c?.<wbr>d/<wbr>e.<wbr>lean</code>"
+               and code("..") == "<code>..</code>" and code("_x <b>.") == "<code>_x &lt;b&gt;.</code>"
+               and b"overflow-wrap:break-word" in files[SHEET])
         firsts = {o: html.unescape(pages_of(load(c), o, tree if o in ("release", "site") else None, web if o == "site" else ident)["index.html"].decode())
                   for o in ORIGINS}
         expect("the release's first page names its source tree and the reader's own check: the digest of "
@@ -793,7 +821,7 @@ def selftest():
         d = json.loads(json.dumps(honest))
         d["groups"][1]["theorems"][0].update(name="IdeilProofs___A.a_one")
         dp = pages_of(load(chapter_file(d, "slugs.json")), "release", tree, ident)
-        ids = re.findall(r'id="([^"]+)"', "".join(v.decode() for v in dp.values()))
+        ids = re.findall(r'id="([^"]+)"', "".join(v.decode() for k, v in dp.items() if k != "index.html"))
         links = re.findall(r'href="([^"#]+)#([^"]+)"', dp["index.html"].decode())
         reach = all(f'id="{a}"' in dp[p].decode() for p, a in links)
         expect("theorems with one slug get Verso's anchors, and each link reaches its own block",

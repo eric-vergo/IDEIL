@@ -194,6 +194,20 @@ site is served below `/IDEIL/`), a `file:` address, or this machine's home or re
 worktree of `gh-pages`, adds `.nojekyll` (Jekyll would hide the folders whose names start with `-`, such as
 `-verso-search/`), commits and pushes as a fast-forward. `--no-push` keeps the worktree to inspect.
 
+`scripts/site-browser-check.py` reads a built site in WebKit and in Chromium: every page at the width of a
+phone (390 points) is no wider than the window, and the search box is on the page, takes the keys and gives
+results. It needs the Python package `playwright` and its two browsers. Neither the build nor the gate needs
+them, so the check is a step of a release ([MAC-APP.md](../MAC-APP.md)) and not a stage of the gate. Without
+the package it stops with the exit status 2 and says that it did not run.
+
+Long names break inside a word only as the last resort. The titles of the API pages have a place to break after
+each dot (`Manual.Titles`, in the markup only: the title's text, the search index and the addresses stay
+as they are), and `scripts/proved-pages.py` gives the names of its chapter the same after a dot, an underscore or a
+slash. A wide table or code block scrolls in its own box.
+
+The chapter Proved Properties follows the light or dark appearance of the system, and not the reader's choice
+in the manual. Only a script can read that choice, and the pages of the chapter have no script.
+
 The front page links the Lean Language Reference and lean-lang.org's page of books by their public
 addresses, so the published site has no link out of itself. When IDEiL's server serves the manual (a
 loopback address), a script of the manual (`bundledBookJs` in `manual/Main.lean`) points these links at the

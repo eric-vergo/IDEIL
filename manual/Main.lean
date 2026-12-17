@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual
 import Manual.Style
+import Manual.Titles
 import PILeanVersoManual
 
 /-!
@@ -26,6 +27,8 @@ configuration:
 * the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * the licence texts, the repository's `vendor/licenses/`, as `licenses/` (the *Licences* page links
   each file; the app bundle carries the same folder);
+* a break opportunity after each dot of a module's name in the titles (`Manual.Titles`), so that a
+  long title breaks between the parts of the name on a narrow page;
 * three levels of pages (`htmlDepth`): the API reference's module pages sit below its layer pages;
   the User Guide's and the Architecture's chapters keep their sections on one page
   (`htmlSplit := .never` in each chapter);
@@ -167,5 +170,6 @@ def main (args : List String) : IO UInt32 := do
   let url? := match ← IO.getEnv "IDEIL_MANUAL_SOURCE_URL" with
     | none => some defaultSourceUrl
     | some u => if u.isEmpty then none else some u
-  PILeanVerso.Manual.withFigures (%doc Manual) figureTable args (declStyle := figureDeclStyle)
+  PILeanVerso.Manual.withFigures (IdeilManual.breakNames (%doc Manual)) figureTable args
+    (declStyle := figureDeclStyle)
     fun doc args => manualMain doc (options := args) (config := config logo url?)
