@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside the window's
  * event poll (ideil_gui_poll_events) on the main thread, and no Lean frame runs. The window reports each
  * new size from that loop (the native view's hook); ideil_gui_live_frame asks the Lean thread (waiting in
@@ -55,7 +55,7 @@ void ideil_gui_live_hook(void) {
 /* The live frame's end: the canvas composed and presented in the window's resize transaction
  * (c/ideil_gui_livelayer.m; swapped when that cannot be), without the pace's wait; the next frame
  * repaints the whole canvas (ideil_gui_live_taken, in ideil_gui_begin). */
-LEAN_EXPORT lean_obj_res ideil_gui_present_only(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_present_only(void) {
   ideil_gui_on_main(^{ g_t1 = CACurrentMediaTime(); ideil_gui_compose(); ideil_r_flush(); g_t2 = CACurrentMediaTime();
     g_layered = !g_swap && ideil_gui_livelayer_present();
     if (!g_layered) ideil_r_present();
@@ -64,7 +64,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_present_only(lean_obj_arg w) {
 }
 int ideil_gui_live_taken(void) { int t = g_taken; g_taken = 0; return t; }  /* a live frame drew since the last call */
 /* The live frame's Lean side (`IO Unit`), from the Lean thread that runs the loop. */
-LEAN_EXPORT lean_obj_res ideil_gui_live_set(lean_obj_arg f, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_live_set(lean_obj_arg f) {
   if (g_fn) lean_dec(g_fn);
   g_fn = f;
   ideil_gui_live_register(call_lean);

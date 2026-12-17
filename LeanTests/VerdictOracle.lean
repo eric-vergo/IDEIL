@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Trust
 import Ideil.UI.EngineBridge
@@ -32,7 +32,15 @@ told: which text it holds, which version of the inputs it loaded when it started
 alive, which text and inputs its finished check and its last re-check were of. What a text is worth
 is decided by the text alone (`truth`): an `E` is an error, a `W` a warning, an `F` a forgery that
 elaborates but that the independent check rejects, a `U` a use of the import that fails while the
-inputs' version is odd. The stand-in's re-check answers as con-leche does (`checkerAnswer`: an exit
+inputs' version is odd, an `R` a command that reads the whole file and fails unless a `K` is in it.
+A stand-in's run is fresh after an open or a restart; a text handed to it later is run
+incrementally and keeps the result of `R` from the last fresh run, as Lean's server takes the
+results of the commands before a change from the run before (`Sim.seen`). Its re-check judges a
+fresh elaboration of exactly the text the bridge hands it (`Engine.verify`), and once one has
+finished, its diagnostics are that elaboration's while it holds that text (`Sim.shown`). The weak
+marks are held to what the engine found; the double tick to what a fresh elaboration of the text
+finds.
+The stand-in's re-check answers as con-leche does (`checkerAnswer`: an exit
 code, its output and its standard error) and the product's own rule makes the verdict of it
 (`Ideil.Kernel.Verify.judge`): besides a rejection (`F`), a `Z` is an answer of exit 0 that accepted
 no declaration, an `S` one that accepted fewer than were written, an `N` no answer (exit 3, its fuel
@@ -77,12 +85,16 @@ and a tab whose file is gone has unsaved changes.
 
 `forced`, `forcedFast` and `forcedRestart` are three orders of events that the random runs meet
 only under load, made on purpose with the stand-in's holds (`Sim.holdFinish`, `holdAnswer`,
-`holdUpdate`, `holdStatus`): a re-check's answer about the text before an Undo that arrives while
-the text after it is on its way to the engine; an edit that is handed over and finished between
-two reads of the engine's status; and an engine that starts again on changed inputs and reports
-its finished check while the declaration statuses the tab holds are still those of the run
+`holdUpdate`, `holdStatus`): a re-check's answer about a saved text that arrives while an edit of
+it is on its way to the engine, the edit then saved; an edit that is handed over and finished
+between two reads of the engine's status; and an engine that starts again on changed inputs and
+reports its finished check while the declaration statuses the tab holds are still those of the run
 before. In none may the text the tab holds get a positive mark from what was said of another text
 or of other inputs.
+
+`incremental` saves a file whose `R` lost its `K` in an incremental run: no double tick on any
+step, the error at rest once the saved text was elaborated afresh, and the double tick back once
+the marker is typed again and saved.
 
 `noSettings` is the rule for the inputs that are not build products: when Lake gave no answer for
 the file (`ProjectInfo.warning?`), the engine's finished check was made without the project's
@@ -151,12 +163,18 @@ def checkerAnswer (text : String) : UInt32 × String × String :=
   else if has 'S' then (0, "con-leche: accepted 1 declarations (--verified)\n", "")
   else (0, s!"con-leche: accepted {standInRecords.1} declarations (--verified)\n", "")
 
-/-- The worth of `text` against `inputs`, from the text alone: `E` an error, `W` a warning, `F`
-elaborates but is rejected by the independent check, `U` an error while `inputs` is odd. -/
-def truth (text : String) (inputs : Nat) : Truth :=
+/-- The worth of `text` against `inputs` as an engine finds it when the command `R` keeps the
+result it had in the run of `basis`: `E` an error, `W` a warning, `F` elaborates but is rejected by
+the independent check, `U` an error while `inputs` is odd, and `R` an error unless the text of
+`basis` holds a `K` (a command that reads the whole file and needs a marker after it). -/
+def truthWith (text basis : String) (inputs : Nat) : Truth :=
   let has (c : Char) := text.toList.contains c
-  { error := has 'E' || (has 'U' && inputs % 2 == 1), warning := has 'W',
-    accepted := !(['F', 'X', 'N', 'Z', 'S'].any has), judged := !has 'J' }
+  { error := has 'E' || (has 'U' && inputs % 2 == 1) || (has 'R' && !basis.toList.contains 'K'),
+    warning := has 'W', accepted := !(['F', 'X', 'N', 'Z', 'S'].any has), judged := !has 'J' }
+
+/-- The worth of `text` against `inputs`, from the text alone (`truthWith` of the text itself): what
+a fresh elaboration of it finds, and what the saved file is worth. -/
+def truth (text : String) (inputs : Nat) : Truth := truthWith text text inputs
 
 /-- A stand-in engine's own state: the ground truth of one document's worker. -/
 structure Sim where
@@ -221,7 +239,29 @@ structure Sim where
   /-- The tabs (`EditorDoc.uid`) the oracle saw without a positive mark at rest while it gave no
   answer (`silent`, `holdInputs`): none may come back on them before it answers again. -/
   seenOff : Array Nat := #[]
+  /-- The run of the text it holds is fresh: it began with an open or a restart, and no text was
+  handed to it since. -/
+  fresh : Bool := false
+  /-- The text of its last fresh run. An incremental run keeps the result of the command `R` from
+  that run, as Lean's server takes the results of the commands before a change from the run before
+  it (`truthWith`). -/
+  freshText : String := ""
+  /-- The text of the last fresh elaboration its re-check finished (`verify`): its diagnostics are
+  that elaboration's while it holds that text. -/
+  checked : Option String := none
 deriving Inhabited
+
+/-- What the stand-in's run of the text it holds finds: the text's own worth on a fresh run, and
+on an incremental one the command `R` with the result it had in the last fresh run, when that text
+held it too. -/
+def Sim.seen (s : Sim) : Truth :=
+  let basis := if !s.fresh && s.freshText.toList.contains 'R' then s.freshText else s.held
+  truthWith s.held basis s.loaded
+
+/-- What the stand-in's diagnostics say of the text it holds: a finished fresh elaboration's
+(`Sim.checked`) of exactly that text, else its run's (`Sim.seen`). -/
+def Sim.shown (s : Sim) : Truth :=
+  if s.checked == some s.held then truth s.held s.loaded else s.seen
 
 /-- Whether the stand-in gives no answer about its inputs now. -/
 def Sim.mute (s : Sim) : Bool := s.silent || s.holdInputs
@@ -262,6 +302,16 @@ def World.rand (w : World) (n : Nat) : IO Nat := do
 def diag (sev : Ideil.Engine.Severity) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 1⟩⟩, severity := sev, message := "stand-in" }
 
+/-- The stand-in declaration of a run of `text` with truth `t`. -/
+def simStatuses (text : String) (version : Nat) (t : Truth) : Ideil.Engine.DeclStatuses :=
+    let line := ((text.splitOn "\n").headD "").length
+    let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
+    { decls := #[{ name := "standIn", constants := #[`standIn], kind := .theorem, range,
+                     selection := range, unjudged := if t.judged then #[] else #[.unsafeDecl],
+                     status := if t.error then .error else if t.warning then .warning
+                       else .accomplished }],
+        version := version, coveredThroughLine := 1, complete := true }
+
 /-- The stand-in engine over `sim`: it finishes a text a few status reads after it was given it,
 answers a re-check from `truth`, says whether the inputs it loaded are the current ones, and,
 once dead, reports "not busy, no error" three times before it reports the exit. `me`: its number
@@ -273,19 +323,22 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     let loaded ← w.inputs.get
     sim.modify fun s => if s.incarnation != me then s else
       { s with held := t, version := 0, alive := true, loaded, wait,
-               finished := none, deadReads := 0, runs := s.runs + 1, silent := false }
+               finished := none, deadReads := 0, runs := s.runs + 1, silent := false,
+               fresh := true, freshText := t, checked := none }
   update v t := do
     waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
     -- a dead worker takes nothing, but its supervisor keeps the text for the worker that follows
+    -- (an incremental run: what it finds of the command `R` comes from the last fresh run)
     sim.modify fun s => if s.incarnation != me then s else
-      { s with held := t, version := v, wait, finished := none }
+      { s with held := t, version := v, wait, finished := none, fresh := false }
   restart := do
     let wait ← w.rand 3
     let loaded ← w.inputs.get
     sim.modify fun s => if s.incarnation != me then s else
       { s with alive := true, loaded, wait, finished := none, deadReads := 0,
-               runs := s.runs + 1, silent := false }
+               runs := s.runs + 1, silent := false, fresh := true, freshText := s.held,
+               checked := none }
   status := do
     sim.modifyGet fun s =>
       -- (an engine another one took the place of answers as one that ended)
@@ -317,7 +370,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   diagnostics := do
     let s ← sim.get
     if s.incarnation != me || !s.alive || s.finished.isNone then return #[]
-    let t := truth s.held s.loaded
+    let t := s.shown
     return (if t.error then #[diag .error] else #[]) ++
       (if t.warning then #[diag .warning] else #[])
   declStatus := do
@@ -327,24 +380,19 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     -- the text is worth an error or a warning
     let s ← sim.get
     if s.incarnation != me || !s.alive || s.finished.isNone then return none
-    let t := truth s.held s.loaded
-    let line := ((s.held.splitOn "\n").headD "").length
-    let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
-    return some
-      { decls := #[{ name := "standIn", constants := #[`standIn], kind := .theorem, range,
-                     selection := range, unjudged := if t.judged then #[] else #[.unsafeDecl],
-                     status := if t.error then .error else if t.warning then .warning
-                       else .accomplished }],
-        version := s.version, coveredThroughLine := 1, complete := true }
+    let t := s.seen
+    return some (simStatuses s.held s.version t)
   goalsAt _ := pure none
   waitIdle _ := pure true
   shutdown := sim.modify fun s => if s.incarnation != me then s else { s with alive := false }
-  verify _ _ := do
+  verify text _ _ := do
     IO.sleep 2
     waitSilent sim me
     let answer ← sim.modifyGet fun s =>
-      match s.alive && s.incarnation == me, s.finished with
-      | true, some (text, loaded) =>
+      match s.alive && s.incarnation == me with
+      | true =>
+        -- a fresh elaboration of exactly the text handed, with the inputs the engine loaded
+        let loaded := s.loaded
         let t := truth text loaded
         let ok := t.accepted && !t.error
         -- the stand-in checker's answer, judged by the product's own rule
@@ -355,8 +403,11 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         -- (what the real engine says the export left out: the declaration itself, for a `J`)
         let v := if t.judged then { v with judgedDecls := 1 }
           else { v with unjudged := #[{ kind := .unsafeDecl, name := "standIn", line := 0 }] }
-        (some v, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1 })
-      | _, _ => (none, s)
+        let checked : Ideil.Engine.Checked :=
+          { toVerdict := v, statuses? := some (simStatuses text s.version t) }
+        (some checked, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1,
+                                checked := some text })
+      | false => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer
   inputs := fun _ => do
@@ -532,8 +583,11 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
     item {repr (s.verdictOf d).check}, {d.diagnostics.size} diagnostics)"
   if sim.finished.map (·.1) != some text then
     return fail s!"its engine's finished check is of {repr (sim.finished.map (·.1))}"
+  -- what the engine's run found (an incremental run may keep an earlier result: edit-time marks
+  -- rest on it), and what a fresh elaboration of the text finds (the saved file's worth)
+  let found := if sim.held == text then sim.seen else truth text sim.loaded
   let t := truth text sim.loaded
-  if t.error || t.warning then return fail "that check found a problem"
+  if found.error || found.warning then return fail "that check found a problem"
   if (shown || lvl == .settled) && !sim.alive then return fail "its worker is dead"
   -- a live engine holds exactly this text for the file the tab names now (the stand-in is the one
   -- of that file by the oracle's own reading of the disk, `byTab`)
@@ -557,6 +611,11 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
     if sim.listsNothing then
       return fail "its engine listed nothing its check imported, for a check it states finished"
   if strong then
+    -- the stronger mark is the saved file's: a fresh elaboration of exactly that text must find
+    -- it clean, whatever an incremental run kept from an earlier one
+    if t.error || t.warning then
+      return fail "a fresh elaboration of that text finds a problem (the check took results from \
+        an earlier run)"
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
     -- a tick covers only what con-leche judged: none stands over a declaration it left out
@@ -755,8 +814,7 @@ def keep (w : World) (sim : IO.Ref Sim) (path : System.FilePath) : IO Unit := do
 
 /-- The tab of `f`, loaded from the disk. -/
 def load (f : System.FilePath) : IO EditorDoc := do
-  let (doc, buf) ← Document.load f
-  return ({ doc, buf } : EditorDoc).withLang
+  return (← readEditorDoc f).withLang
 
 /-- The Explorer's rename of `src` (a file or a folder) to `dst`, as the shell does it: the entry
 renamed on disk, then the reducer told (`AppMsg.pathRenamed`), which re-points the tabs. The
@@ -887,7 +945,7 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
   | "type" =>
     -- mostly harmless letters, so that files are clean often enough to show both marks
     let c := #['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b', 'c', 'a', 'E', 'W', 'F', 'U', 'Z', 'S', 'N',
-      'X', 'J'][← run.w.rand 19]!
+      'X', 'J', 'R', 'K'][← run.w.rand 21]!
     run.step sh #[.key (.char c) {}]
   | "backspace" => run.step sh #[.key .backspace {}]
   | "undo" => run.step sh #[.app (.command .undo)]
@@ -1138,22 +1196,24 @@ def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × 
       return (← run.bad.get, weak, strong, used)
     finally Ideil.Project.Trust.override.set old
 
-/-! ## A forced order: a re-check's answer against an Undo -/
+/-! ## A forced order: a re-check's answer against an edit and its save -/
 
 /-- One order of events that a random run meets only under load, forced with the stand-in's
-holds. The file holds `Falpha` (a forgery: it elaborates, and the independent check rejects it).
-Its tab is shown and the `F` deleted before the first check finishes, so the check after open is
-of `alpha`, which the independent check accepts. Then Undo brings the saved text back, and the
-re-check's answer about `alpha` reaches the bridge:
+holds. The file holds `alpha`, which the independent check accepts; its tab is shown with the
+double tick. A save asks for its re-check again (on the run of the open, which is fresh: nothing
+was handed to the engine since), and the stand-in holds the answer. Then an `F` is typed
+(`Falpha`, a forgery: it elaborates, and the independent check rejects it), and the answer about
+`alpha` reaches the bridge:
 
-* `0`: before the Undo, so the poll that hands the old text to the engine finds the answer while
+* `0`: before the `F`, so the poll that hands the new text to the engine finds the answer while
   that hand-over is still in flight;
 * `1`: while the hand-over is in flight, found by the poll after the one that started it;
 * `2`: after the hand-over ended.
 
-In no order is the answer about `alpha` one about `Falpha`. Returns the violations the oracle
-found, the tab's final mark, and whether the re-check that answered was of `alpha` (the order
-was the forced one). -/
+Then `Falpha` is saved. In no order is the answer about `alpha` one about `Falpha`: the saved
+`Falpha` gets the double tick from no answer, and its own re-check (of a fresh run) rejects it.
+Returns the violations the oracle found, the tab's final mark, and whether the re-check that
+answered was of `alpha` (the order was the forced one). -/
 def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
   withTempDir fun dir => do
     let old ← Ideil.Project.Trust.override.get
@@ -1161,7 +1221,7 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
     try
       let a := dir / "A.lean"
       let n0 := dir / "N.md"
-      IO.FS.writeFile a "Falpha\n"
+      IO.FS.writeFile a "alpha\n"
       IO.FS.writeFile n0 "notes\n"
       let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
                           tree := { root := dir } }
@@ -1180,15 +1240,14 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.settle sh "the start"
-      -- the tab is shown and edited before its first check finishes
-      sim.modify ({ · with holdFinish := true, holdAnswer := true })
       sh ← run.step sh #[.app (.command .nextTab)]
-      sh ← run.handed sh "switch"
-      sh ← run.step sh #[.key .delete {}]
-      sh ← run.handed sh "delete"
-      -- the engine finishes `alpha`; the check after open is made of it, and its answer held
-      sim.modify ({ · with holdFinish := false })
-      (sh, _) ← run.till sh "finish" fun _ => return (← sim.get).recheck.isSome
+      sh ← run.settle sh "switch"
+      sh ← run.tillPassed sh "switch"
+      -- a save asks for the re-check of `alpha` again; its answer is held
+      let before := (← sim.get).verifies
+      sim.modify ({ · with holdAnswer := true })
+      sh ← run.step sh #[.app (.command .save)]
+      (sh, _) ← run.till sh "the re-check of alpha" fun _ => return (← sim.get).verifies > before
       let answered : IO Unit := do
         sim.modify ({ · with holdAnswer := false })
         for _ in [0:stepCap] do
@@ -1199,12 +1258,12 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
         let some sh ← IdeilGui.step run.b run.hk sh (pollMs := 0)
           | throw (IO.userError "the shell quit")
         discard <| Stub.take r
-        discard <| run.assert sh .step "undo"
+        discard <| run.assert sh .step "edit"
         return sh
       sim.modify ({ · with holdUpdate := true })
       if order == 0 then answered
-      -- Undo: the saved text again; the poll starts its hand-over, which the stand-in holds
-      sh ← raw sh #[.app (.command .undo)]
+      -- an `F` typed at the start: the poll starts its hand-over, which the stand-in holds
+      sh ← raw sh #[.key (.char 'F') {}]
       if order == 1 then
         answered
         sh ← raw sh #[]
@@ -1212,39 +1271,40 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       if order == 2 then
         sh ← run.step sh
         answered
-      -- until the engine has finished the text after the Undo and the bridge is at rest
-      sh ← run.settle sh "undo"
       let of ← sim.get
+      -- `Falpha` saved: until the bridge is at rest
+      sh ← run.step sh #[.app (.command .save)]
+      sh ← run.settle sh "the save of Falpha"
       run.hk.onQuit
       return (← run.bad.get, sh.st.tabCheck? 0, of.recheck == some ("alpha\n", 0, true))
     finally Ideil.Project.Trust.override.set old
 
 /-- The checks of one order of `forcedOrder` (`orderOk`: the re-check that answered was of the
-text before the Undo; `markOk`: the names of the two checks). -/
+saved text before the edit; `markOk`: the names of the two checks). -/
 def forcedCheck (check : Check) (order : Nat) (orderOk markOk : String) : IO Unit := do
   let (bad, mark, of) ← forcedOrder order
   check orderOk of ""
   check markOk (bad.isEmpty && !(mark matches some (.passed _))) s!"{repr mark} {bad.toList.take 2}"
 
-/-- The three orders of `forcedOrder`: the answer about the text before the Undo never gives the
-text after it the stronger mark. -/
+/-- The three orders of `forcedOrder`: the answer about the saved text before an edit never gives
+the edited text, saved, the stronger mark. -/
 def forced (check : Check) : IO Unit := do
   forcedCheck check 0
-    "verdict oracle: forced order, a re-check's answer before the Undo, found while the old text \
-      is on its way: the stand-in's re-check was of the text before the Undo"
-    "verdict oracle: forced order, a re-check's answer before the Undo, found while the old text \
-      is on its way: the text after the Undo has no double tick from the answer about the text \
-      before it"
+    "verdict oracle: forced order, a re-check's answer before the edit, found while the new text \
+      is on its way: the stand-in's re-check was of the saved text before the edit"
+    "verdict oracle: forced order, a re-check's answer before the edit, found while the new text \
+      is on its way: the text saved after the edit has no double tick from the answer about the \
+      text before it"
   forcedCheck check 1
-    "verdict oracle: forced order, a re-check's answer while the old text is on its way: the \
-      stand-in's re-check was of the text before the Undo"
-    "verdict oracle: forced order, a re-check's answer while the old text is on its way: the text \
-      after the Undo has no double tick from the answer about the text before it"
+    "verdict oracle: forced order, a re-check's answer while the new text is on its way: the \
+      stand-in's re-check was of the saved text before the edit"
+    "verdict oracle: forced order, a re-check's answer while the new text is on its way: the text \
+      saved after the edit has no double tick from the answer about the text before it"
   forcedCheck check 2
-    "verdict oracle: forced order, a re-check's answer after the old text arrived: the stand-in's \
-      re-check was of the text before the Undo"
-    "verdict oracle: forced order, a re-check's answer after the old text arrived: the text after \
-      the Undo has no double tick from the answer about the text before it"
+    "verdict oracle: forced order, a re-check's answer after the new text arrived: the stand-in's \
+      re-check was of the saved text before the edit"
+    "verdict oracle: forced order, a re-check's answer after the new text arrived: the text saved \
+      after the edit has no double tick from the answer about the text before it"
 
 /-! ## A forced order: an edit handed over and finished between two reads of the status -/
 
@@ -1782,11 +1842,12 @@ def Run.showNext (run : Run) (sh : Shell) (what : String) : IO Shell := do
   let sh ← run.step sh #[.app (.command .nextTab)]
   run.settle sh what
 
-/-- An Explorer rename with two re-checked tabs, the first shown: of the hidden tab's file
-(`what = 0`), of the folder that holds both files (`1`), of the shown tab's file (`2`). `B.lean`
-holds a `U`: an error once the inputs' version is odd. After the rename at rest, then after the
-inputs changed, then with the hidden tab shown: the marks of both tabs at each of the three
-moments, and the oracle's violations. -/
+/-- An Explorer rename with two re-checked tabs, the first shown: of the hidden tab's file (`what =
+0`), of the folder that holds both files (`1`), of the shown tab's file (`2`). `B.lean` holds a `U`:
+an error once the inputs' version is odd. The shown file needs a fresh read under its new name
+before a second checker can accept it, and the disk check makes it. After that, then after the
+inputs changed, then with the hidden tab shown: the marks of both tabs at each of the three moments,
+and the oracle's violations. -/
 def renamedRun (what : Nat) :
     IO (Array (Option TabCheck × Option TabCheck) × Array String) :=
   withScene "alpha\n" "Ubeta\n" fun run sh dir => do
@@ -1799,6 +1860,12 @@ def renamedRun (what : Nat) :
     let mut sh ← run.rename sh from_ to
     discard <| run.assert sh .step "a rename"
     sh ← run.settle sh "a rename"
+    if what != 0 then
+      let expected := if what == 1 then to / "A.lean" else to
+      sh ← run.tillPassed sh "a renamed file read again"
+      unless sh.st.cur.checkSource?.any (·.key.destination == expected) &&
+          (← IO.FS.readFile expected) == "alpha\n" do
+        run.bad.modify (·.push s!"no matching acknowledgment at {expected}")
     let m1 := marks sh
     run.w.inputs.modify (· + 1)
     sh ← run.settle sh "a rename, then an import"
@@ -1867,7 +1934,8 @@ def trust (check : Check) : IO Unit := do
 /-- A re-checked tab hidden, its file written again on disk with the very same text (a checkout of
 the same commit, a copy over it), then shown again: its mark once it is shown and at rest, its
 mark after a save, and the oracle's violations. The reload is a new generation of the tab's text,
-so its first mark rests on a new statement of its engine and no re-check of it has run. -/
+handed to its engine afresh (`Engine.refresh`), so its first mark at rest rests on a new statement
+of its engine and on a new re-check of that generation, as after an open. -/
 def reloadedSameRun : IO (Option TabCheck × Option TabCheck × Array String) :=
   withScene "alpha\n" "beta\n" fun run sh dir => do
     let a := dir / "src" / "A.lean"
@@ -1885,12 +1953,14 @@ def reloadedSameRun : IO (Option TabCheck × Option TabCheck × Array String) :=
     sh ← run.tillPassed sh "A saved" 0
     return (shown, sh.st.tabCheck? 0, ← run.bad.get)
 
-/-- The checks of `reloadedSameRun`: a reload is a new generation, whatever its text. -/
+/-- The checks of `reloadedSameRun`: a reload is a new generation, whatever its text, re-checked as
+after an open. -/
 def reloadedSame (check : Check) : IO Unit := do
   let (shown, saved, bad) ← reloadedSameRun
-  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text shows no \
-      double tick when it is shown again, only the dash: its re-check is of a generation before"
-    ((shown matches some (.elaborated _)) && bad.isEmpty) s!"{repr shown} {bad.toList.take 2}"
+  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text is \
+      re-checked when it is shown again, as after an open: the double tick of that new re-check, \
+      never one of the generation before"
+    ((shown matches some (.passed _)) && bad.isEmpty) s!"{repr shown} {bad.toList.take 2}"
   check "verdict oracle: the tick returns after the re-check (a save)"
     (saved matches some (.passed _)) s!"{repr saved}"
 
@@ -2600,6 +2670,91 @@ def passedAll (s : State) : State :=
     LeanTests.Support.saidAt s i fun d _ =>
       { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
 
+/-- The first read of a file under the name that a rename gave it, by the loop's own function
+(`afterTick`), without an engine: the shown tab's at once, in both editor groups, a hidden tab's
+when it is shown. The same bytes acknowledge the file, with the tab's unsaved changes kept; other
+bytes are a change on disk. A change of the line ends of a renamed mixed file is a change to save,
+before that read and after it. -/
+def renameReads (check : Check) : IO Unit :=
+  withTempDir fun dir => do
+    let r ← Stub.new 100 30
+    let pf := platformOf (Stub.backend r)
+    let src := dir / "src"
+    let dst := dir / "moved"
+    let quiet (st : State) : IO Shell := do
+      let sh : Shell := { st, diskCheckAt := ← IO.monoMsNow }
+      return { sh with diskCheckFor := (st.active, st.doc.path.toString) }
+    -- the two files in a folder, their tabs (the first shown), the folder renamed, `change` made
+    -- on disk before the product looks, then one step of the loop
+    let scene (a b : String) (prepare : State → State) (change : IO Unit) (split : Bool := false) :
+        IO (State × Shell) := do
+      if ← dst.pathExists then Ideil.Rt.IO.removeAll dst
+      IO.FS.createDirAll src
+      IO.FS.writeBinFile (src / "A.lean") a.toUTF8
+      IO.FS.writeBinFile (src / "B.lean") b.toUTF8
+      let da ← load (src / "A.lean")
+      let db ← load (src / "B.lean")
+      let s0 : State := { docs := if split then #[da] else #[da, db], active := 0, cols := 100,
+                          rows := 30, tree := { root := dir }, prefs := { statusBar := false },
+                          other? := if split then some { docs := #[db], active := 0 } else none }
+      let s0 := prepare s0.withUids
+      IO.FS.rename src dst
+      let some (s1, _) := s0.treeMsg (.pathRenamed src dst true) | throw <| .userError "no rename"
+      let held := { (← quiet s0) with st := s1 }
+      change
+      return (s1, ← afterTick {} pf held)
+    let settled (d : EditorDoc) : Bool := d.checkSource?.isSome
+    let (before, sh) ← scene "alpha\n" "beta\n" id (pure ())
+    let shown ← afterTick {} pf { sh with st := { sh.st with active := 1 } }
+    check "rename: a tab has no acknowledged file before the read under the new name; the shown \
+        tab is read at once, the hidden one when it is shown"
+      (before.docs.all (!settled ·) && settled sh.st.docs[0]! && !settled sh.st.docs[1]! &&
+        settled shown.st.docs[1]! && sh.st.docs[0]!.doc.path == dst / "A.lean")
+      s!"{before.docs.map settled} {sh.st.docs.map settled} {shown.st.docs.map settled}"
+    let (_, sh) ← scene "alpha\n" "beta\n" id (pure ()) (split := true)
+    check "rename: the shown tab of the other editor group is read at once too"
+      (settled sh.st.docs[0]! && (sh.st.other?.any fun g => g.docs.all settled))
+      ""
+    let write (text : String) := IO.FS.writeBinFile (dst / "A.lean") text.toUTF8
+    let (_, sh) ← scene "alpha\n" "beta\n" id (write "other\n")
+    check "rename: other bytes under the new name are a change on disk: an unmodified tab reloads"
+      (sh.st.docs[0]!.buf.lines == #["other"] && !sh.st.docs[0]!.doc.dirty &&
+        settled sh.st.docs[0]!) s!"{sh.st.docs[0]!.buf.lines}"
+    let typed (s : State) : State := (update s (.key (.char 'x') {})).1
+    let (_, sh) ← scene "alpha\n" "beta\n" typed (write "other\n")
+    let d := sh.st.docs[0]!
+    let asked := match ← d.publish with
+      | .conflict .. => true
+      | _ => false
+    check "rename: other bytes under the new name leave a modified tab's text, with the notice, \
+        and its save asks"
+      (d.buf.lines == #["xalpha"] && d.doc.dirty && !settled d && asked &&
+        (sh.st.message.splitOn "file changed on disk").length == 2 &&
+        (← IO.FS.readFile (dst / "A.lean")) == "other\n") s!"{d.buf.lines} {sh.st.message}"
+    let (_, sh) ← scene "alpha\n" "beta\n" typed (pure ())
+    let d := sh.st.docs[0]!
+    let undone := sh.st.doUndo.1
+    check "rename: the same bytes keep a modified tab's change and its undo, and the undone text \
+        has an acknowledged file"
+      (d.buf.lines == #["xalpha"] && d.doc.dirty && !settled d && !undone.doc.dirty &&
+        settled undone.docs[0]!) s!"{d.buf.lines} {undone.doc.dirty}"
+    -- mixed line ends: LF and CRLF
+    let toLf (s : State) : State := (RunEol.setEol s false).1
+    let (before, sh) ← scene "a\nb\r\nc\n" "beta\n" id (pure ())
+    let (e0, e1) := (toLf before, toLf sh.st)
+    check "rename: Change End of Line Sequence in a renamed file with mixed line ends is a change \
+        to save, before the file is read again and after it, and its undo ends it"
+      (!before.doc.dirty && e0.doc.dirty && e1.doc.dirty && !e0.doUndo.1.doc.dirty &&
+        !e1.doUndo.1.doc.dirty && docDiskText e0.cur == "a\nb\nc\n")
+      s!"{e0.doc.dirty} {e1.doc.dirty}"
+    let loose := sh.st.modifyDoc (·.detachFile)
+    let gone := toLf loose
+    check "a tab whose file is no longer acknowledged counts a change of its mixed line ends as \
+        a change to save, also after another edit is undone"
+      (!loose.doc.dirty && gone.doc.dirty &&
+        (update gone (.key (.char 'x') {})).1.doUndo.1.doc.dirty)
+      s!"{loose.doc.dirty} {gone.doc.dirty}"
+
 /-- The per-tick function the terminal's loop and the GUI's share (`afterTick`), without an
 engine: three re-checked tabs, then another program rewrites the file of a hidden one and of the
 shown one and deletes that of a third. After one tick the hidden tab is "changed since its last
@@ -2680,9 +2835,7 @@ def diskUnits (check : Check) : IO Unit :=
           sh2.st.docs[1]!.editGen == sh.st.docs[1]!.editGen)
         s!"{repr (sh.st.tabCheck? 1)} {sh.st.message}"
       -- the shown, re-checked tab's file rewritten with a carriage return that no line feed
-      -- follows: the editor shows a line end there and Lean reads none, so the reloaded tab has a
-      -- change to save, says why, and takes no double tick whatever its engine and the re-check
-      -- say of its text
+      -- follows. The bytes agree, but the displayed line break differs from Lean's input.
       IO.FS.writeFile b "beta\n"
       let s3 := passedAll { sh.st with docs := #[← load a, ← load b], active := 1 }
       check "verdict oracle: the shown re-checked tab has the double tick (the control of the \
@@ -2691,9 +2844,13 @@ def diskUnits (check : Check) : IO Unit :=
       let sh ← afterTick {} pf { sh with st := s3, diskPollMs := 0 }
       let s4 := passedAll sh.st
       check "verdict oracle: a file reloaded with a carriage return that no line feed follows is \
-          a tab with a change to save, which says why and takes no double tick"
-        (s4.docs[1]!.buf.lines == #["beta", "gamma"] && s4.docs[1]!.doc.dirty &&
-          s4.docs[1]!.doc.leanDiffers && !(s4.tabCheck? 1 matches some (.passed _)) &&
+          clean, explains the input mismatch and takes no double tick"
+        (s4.docs[1]!.buf.lines == #["beta", "gamma"] && !s4.docs[1]!.doc.dirty &&
+          s4.docs[1]!.savedTab.any (fun t => !t.byteDirty &&
+            t.file.saved.baseline.text == "beta\rgamma\n" &&
+            !t.file.saved.baseline.inputAgrees t.file.current) &&
+          s4.docs[1]!.doc.leanDiffers && s4.docs[1]!.checkSource?.isNone &&
+          !(s4.tabCheck? 1 matches some (.passed _)) &&
           (sh.st.message.splitOn "B.lean: a carriage return without a line feed").length == 2)
         s!"{s4.docs[1]!.buf.lines} {repr (s4.tabCheck? 1)} {sh.st.message}"
       -- the same lines with CRLF line ends are the text that Lean reads: no change to save
@@ -2704,7 +2861,8 @@ def diskUnits (check : Check) : IO Unit :=
       check "verdict oracle: a file reloaded with CRLF line ends holds the text Lean reads: the \
           tab has no change to save"
         (sh.st.docs[1]!.buf.lines == #["beta", "gamma"] && !sh.st.docs[1]!.doc.dirty &&
-          sh.st.docs[1]!.doc.crlf && !sh.st.docs[1]!.doc.leanDiffers)
+          sh.st.docs[1]!.doc.crlf && !sh.st.docs[1]!.doc.leanDiffers &&
+          ((passedAll sh.st).tabCheck? 1 matches some (.passed _)))
         s!"{sh.st.docs[1]!.buf.lines} {sh.st.docs[1]!.doc.dirty}"
     finally Ideil.Project.Trust.override.set old
 
@@ -2742,6 +2900,107 @@ def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
       IO.sleep 1
       sh ← run.step sh
     return (sh.st.tabCheck? i, ← run.bad.get)
+
+/-- A command that reads the whole file and needs a marker after it (`R` needs `K`,
+`truthWith`): `A.lean` holds `RK` and is shown with the double tick. The marker is deleted: the
+engine's incremental run keeps the command's result from its fresh run, and finds the text clean.
+The text is saved; then the marker is typed again and saved. Whether the double tick showed on any
+step after the first save, the tab's state and its re-check item at rest after it, the tab's state
+at rest after the second save, and the oracle's violations (every state is held to it: the double
+tick needs a fresh elaboration of the text to find it clean). -/
+def incrementalRun :
+    IO (Bool × Option TabCheck × Option (CheckRun × Nat) × Option TabCheck × Array String) :=
+  withScene "RK\n" "beta\n" fun run sh _ => do
+    let mut sh ← run.step sh #[.key .endKey {}]
+    sh ← run.step sh #[.key .backspace {}]
+    sh ← run.settle sh "the marker deleted"
+    sh ← run.step sh #[.app (.command .save)]
+    let mut passed := false
+    for _ in [0:400] do
+      IO.sleep 1
+      sh ← run.step sh
+      discard <| run.assert sh .step "the save without the marker"
+      if sh.st.tabCheck? 0 matches some (.passed _) then passed := true
+    sh ← run.settle sh "the save without the marker"
+    if sh.st.tabCheck? 0 matches some (.passed _) then passed := true
+    let atRest := sh.st.tabCheck? 0
+    let item := (sh.st.verdictOf sh.st.cur).check
+    sh ← run.step sh #[.key (.char 'K') {}]
+    sh ← run.step sh #[.app (.command .save)]
+    sh ← run.tillPassed sh "the marker typed again and saved"
+    sh ← run.settle sh "the marker typed again and saved"
+    return (passed, atRest, item, sh.st.tabCheck? 0, ← run.bad.get)
+
+/-- True if re-check item `item` is an answer of the re-check: not absent, not pending, not running,
+and not "no re-check on this route". -/
+def answered : Option (CheckRun × Nat) → Bool
+  | some (.pending, _) | some (.running, _) | some (.unavailable _, _) | some (.none, _) | none =>
+    false
+  | some _ => true
+
+/-- A file the independent check accepts (`RK`), shown with the double tick; an `x` typed after it
+and saved, with the stand-in's answers held, so the re-check of `RKx` (which a fresh elaboration
+finds clean) is still on its way; then the marker deleted and saved (`Rx`: an error). The re-check
+of the second save supersedes the first, whose answer never counts. The tab's state and its re-check
+item at rest, and the oracle's violations. -/
+def supersededRun : IO (Option TabCheck × Option (CheckRun × Nat) × Array String) :=
+  withScene "RK\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
+    let mut sh ← run.step sh #[.key .endKey {}]
+    simA.modify ({ · with holdAnswer := true })
+    sh ← run.step sh #[.key (.char 'x') {}]
+    sh ← run.settle sh "an edit"
+    let asked := (← simA.get).verifies
+    sh ← run.step sh #[.app (.command .save)]
+    -- until the stand-in was asked for the re-check of the first save
+    let (sh1, _) ← run.till sh "the first save's re-check asked" fun _ =>
+      return (← simA.get).verifies > asked
+    sh ← run.step sh1 #[.key .left {}, .key .backspace {}]
+    -- (not at rest: the first re-check's answer is held) until the engine holds the edit
+    let (sh1', _) ← run.till sh "the marker deleted" fun _ =>
+      return !(← simA.get).held.toList.contains 'K'
+    sh ← run.step sh1' #[.app (.command .save)]
+    let (sh2, _) ← run.till sh "the second save's re-check asked" fun _ =>
+      return (← simA.get).verifies > asked + 1
+    simA.modify ({ · with holdAnswer := false })
+    sh ← run.settle sh2 "both re-checks answered"
+    return (sh.st.tabCheck? 0, (sh.st.verdictOf sh.st.cur).check, ← run.bad.get)
+
+/-- `incrementalRun`'s file, the marker deleted and saved, with an `x` typed in the same step as the
+save: the re-check that the save owes waits while the tab has unsaved changes (it is the re-check of
+the saved file), so the engine is not asked for one meanwhile. How many re-checks the stand-in was
+asked for before the save and at rest after it, and the oracle's violations. -/
+def incrementalDirtyRun : IO (Nat × Nat × Array String) :=
+  withScene "RK\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
+    let mut sh ← run.step sh #[.key .endKey {}]
+    sh ← run.step sh #[.key .backspace {}]
+    sh ← run.settle sh "the marker deleted"
+    let before := (← simA.get).verifies
+    sh ← run.step sh #[.app (.command .save), .key (.char 'x') {}]
+    sh ← run.settle sh "a save and an edit at once"
+    return (before, (← simA.get).verifies, ← run.bad.get)
+
+/-- The checks of `incrementalRun`: the double tick of a saved file rests on a fresh elaboration of
+it, never on an incremental run that kept an earlier result. -/
+def incremental (check : Check) : IO Unit := do
+  let (passed, atRest, item, after, bad) ← incrementalRun
+  check "verdict oracle: a saved file whose command needs a marker deleted after it: no double \
+      tick on any step after the save, and its error at rest (a fresh run of the saved text)"
+    (!passed && (atRest matches some (.errors _ _)) && bad.isEmpty)
+    s!"{passed} {repr atRest} {bad.toList.take 2}"
+  check "verdict oracle: … and the re-check owed by the save answered on the fresh run that found \
+      the error (not left pending)" (answered item) s!"{repr item}"
+  check "verdict oracle: … and with the marker typed again and saved, the double tick comes back"
+    (after matches some (.passed _)) s!"{repr after}"
+  let (r0, r1, dbad) ← incrementalDirtyRun
+  check "verdict oracle: a re-check owed by a save waits while the tab has unsaved changes: the \
+      engine is not asked for it" (r0 == r1 && dbad.isEmpty) s!"{r0} {r1} {dbad.toList.take 2}"
+  let (m, item, bad) ← supersededRun
+  check "verdict oracle: a save while the re-check of the save before is on its way: that answer \
+      never counts, the later save's re-check answers, and its error is shown"
+    ((m matches some (.errors _ _)) && answered item && bad.isEmpty)
+    s!"{repr m} {repr item} {bad.toList.take 2}"
 
 /-- The words of the stand-in that cannot list every input of its check (`Sim.uncovered`). -/
 def uncoveredWhy : String := "no build product of Dep on the search path"
@@ -2861,7 +3120,9 @@ def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   settleAnswers check
   silentText check
+  incremental check
   diskUnits check
+  renameReads check
   forced check
   forcedFast check
   forcedRestart check

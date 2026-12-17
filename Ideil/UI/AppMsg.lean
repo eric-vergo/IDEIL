@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Commands
 import Ideil.UI.SearchHit
@@ -78,9 +78,8 @@ inductive AppMsg where
   /-- Search job `id` runs. `hits` are the hits of the files up to `upTo` (in the order of the
   walk). The job searched `done` of `total` files until now. -/
   | searchBatch (id : Nat) (hits : Array SearchHit) (upTo : System.FilePath) (done total : Nat)
-  /-- Search job `id` ended, with the hits that it did not send in a batch yet. `truncated` means
-  that the job got to the cap, or that the step budget of a regular expression cut a line. -/
-  | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
+  /-- The remaining preview rows, full count and coverage of search job `id`. -/
+  | searchDone (id : Nat) (hits : Array SearchHit) (summary : SearchSummary)
   /-- The search job `id` of the find bar (`AppJob.findSearch`). `hits` are the matches in the lines
   that it searched since its previous batch, up to line `upTo`. `done` is true at its end, and
   `capped` is true when `Find.cap` stopped it. `cut` is the number of lines that the step budget
@@ -320,6 +319,8 @@ inductive AppMsg where
   -/
   | verifyDone (run : Nat) (r : VerifyBuild.Report)
 
+  /-- The exact recovery copy, including its display convention. -/
+  | recoveryImage (path : System.FilePath) (backup : Backup)
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

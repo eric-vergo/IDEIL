@@ -22,12 +22,29 @@ shortTitle := "UI.EngineBridge.Kernel"
 *Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
 {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.UI.EngineBridge.Kernel"}[The saved file's re-check: when it starts]:
+`recheckStep_check_iff`, `recheckStep_supersede_iff`, `recheckStep_unsaved`
+
 {apiModule Ideil.UI.EngineBridge.Kernel}
+
+# Types
+%%%
+tag := "api-Ideil.UI.EngineBridge.Kernel-types"
+%%%
+
+{apiDecl Ideil.UI.EngineBridge.RecheckStep}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Kernel-defs"
 %%%
+
+{apiDecl Ideil.UI.EngineBridge.recheckStep}
+
+{apiDecl Ideil.UI.EngineBridge.independentPart?}
+
+{apiDecl Ideil.UI.EngineBridge.checkedResult}
 
 {apiDecl Ideil.UI.EngineBridge.startCheck}
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # The build identity of a bundle: one line that the app's binaries, its About panel, the bundled
 # manual and the bundled source all carry, so each can be traced to the same sources.
 #
-#   bash scripts/identity.sh source DIR [--inputs FILE --flavour F [--rsp RSP] [--docs FP]
-#                                    [--version V] [--trusted-digest D]]
+#   bash scripts/identity.sh source DIR [--inputs FILE --flavour F --generator 0|1 --books 0|1 [--rsp RSP] [--docs FP]
+#                                    [--version V] [--trusted-digest D]
+#                                    [--figure-audit SHA256]]
 #                                              copy the production source into DIR, write
 #                                              DIR/MANIFEST (and the input manifest FILE), print
 #                                              the identity
@@ -173,11 +174,13 @@ PY
 case "${1:-}" in
   source)
     [ $# -ge 2 ] || usage
-    dir="$2"; shift 2; inputs=""; flavour=""; rsp=""; fp=""; given_version=""; td=""
+    dir="$2"; shift 2; inputs=""; gen=""; books=""; flavour=""; rsp=""; fp=""; given_version=""; td=""
     while [ $# -gt 0 ]; do
       case "$1" in
+        --generator) gen="${2:?}" ;; --books) books="${2:?}" ;;
         --inputs) inputs="${2:?}" ;; --flavour) flavour="${2:?}" ;; --rsp) rsp="${2:?}" ;;
         --docs) fp="${2:?}" ;; --version) given_version="${2:?}" ;; --trusted-digest) td="${2:?}" ;;
+        --figure-audit) fa="${2:?}" ;;
         *) usage ;;
       esac; shift 2
     done
@@ -190,11 +193,12 @@ case "${1:-}" in
       d=0; if dirty; then d=1; fi
       lr="$(link_ref)"; [ "$lr" != dirty ] || lr=blob/main
       args=(inputs "$inputs" --flavour "$flavour" --source-hash "$full" --commit "$("${G[@]}" rev-parse HEAD)"
-            --dirty "$d" --links "$lr")
+            --dirty "$d" --links "$lr" --generator "$gen" --books "$books")
       [ -n "$rsp" ] && args+=(--rsp "$rsp")
       [ -n "$fp" ] && args+=(--docs-fingerprint "$fp")
       [ -n "$given_version" ] && args+=(--version "$given_version")
       [ -n "$td" ] && args+=(--trusted-digest "$td")
+      [ -n "${fa:-}" ] && args+=(--figure-audit "$fa")
       "${PY[@]}" "$here/build-manifest.py" "${args[@]}" || exit 1
       ih="$(/usr/bin/shasum -a 256 "$inputs" | /usr/bin/cut -c1-12)"
     fi

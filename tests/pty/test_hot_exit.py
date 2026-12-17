@@ -1,11 +1,12 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """Recovery like VS Code's hot exit, end to end in the terminal UI: every unsaved buffer (a saved
 file's changes, a new file never saved, the scratchpad's input) has a recovery copy written about a
 second after the last change; after a hard kill (SIGKILL), a quit without a prompt, or a crash of the
 machine, the next start brings every one back in its tab, modified, with a notice. Also a copy whose
-file changed on disk, one whose file is gone, a damaged copy, twenty buffers, and a folder in
-restricted mode.
+file changed on disk, one whose file is gone, a damaged copy, twenty buffers, a folder in
+restricted mode, and a line break typed at the end of a file without a final newline (restored,
+undone back to the file's bytes, redone).
 
 Each test starts the real `ideil` under the pty harness with a scratch settings folder
 (`IDEIL_HOME=<tmp>/home`, so the copies are in `<tmp>/home/recover`) and recovery switched on
@@ -14,8 +15,10 @@ through a pseudo-terminal (harness_py.py); Lean has no pty test stack here.
 """
 
 import os
+from pathlib import Path
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -186,7 +189,7 @@ class HotExitTest(unittest.TestCase):
 
     def test_file_changed_on_disk(self):
         """A copy whose file changed on disk after it was made restores the unsaved text and says
-        the file changed; a save then asks before overwriting the newer file."""
+        the file changed. Cancel keeps both versions and Revert discards only the local edits."""
         a = self.start()
         a.send_keys("-- mine ")
         a.wait_until(lambda x: "-- mine" in (copy_text(self.copy()) or ""), "the copy written", 10)
@@ -200,6 +203,19 @@ class HotExitTest(unittest.TestCase):
         b.wait_for(r"-- mine def a := 1")
         b.send_keys("<C-s>")
         b.wait_for(r"File changed on disk since it was opened")
+        b.wait_for(r"Revert drops local edits and reloads the file\.")
+        self.assertNotIn("then reopen", b.text())
+        b.send_keys("<Enter>")
+        b.wait_until(lambda x: "File Changed on Disk" not in x.text(), "Cancel closed the dialog", 10)
+        b.wait_for(r"-- mine def a := 1")
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "def a := 2 -- someone else\n")
+        b.send_keys("<C-s>")
+        b.wait_for(r"File Changed on Disk")
+        b.send_keys("<Left><Enter>")
+        b.wait_for(r"def a := 2 -- someone else")
+        self.assertNotIn("-- mine", b.text())
+        self.assertNotIn("a.lean*", b.text())
         with open(self.path) as f:
             self.assertEqual(f.read(), "def a := 2 -- someone else\n")
 
@@ -278,6 +294,110 @@ class HotExitTest(unittest.TestCase):
         kids = [c for _, c in b.descendants() if c in ("ideil-engine", "lean", "lake", "git")]
         self.assertEqual(kids, [], "nothing of the folder's ran")
 
+    def hunk_app(self, head, data):
+        """The app on `A.txt` with the bytes `data` in a Git folder whose HEAD has `head` for it,
+        after Revert hunk was chosen in the menu of its gutter mark."""
+        self.path = os.path.join(self.proj, "A.txt")
+        path = Path(self.path)
+        path.write_bytes(head)
+        for args in (["init", "-q"], ["add", "A.txt"], ["commit", "-qm", "fixture"]):
+            subprocess.run(["git", "-c", "user.name=Tester", "-c", "user.email=test@example.org",
+                            "-c", "core.autocrlf=false", "-c", "commit.gpgSign=false",
+                            "-c", "core.hooksPath=/dev/null", *args], cwd=self.proj, check=True)
+        path.write_bytes(data)
+        os.makedirs(self.home)
+        Path(self.home, "trust").write_text(self.proj + "\n")
+        a = self.start(env={"IDEIL_GIT": "on"})
+
+        def click(label):
+            """Press and release over the gutter mark or its menu item."""
+            a.wait_for(label)
+            row = next(i for i in range(a.rows) if label in a.row(i))
+            col = a.row(row).index(label)
+            a.proc.send(("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (col + 1, row + 1, col + 1, row + 1)).encode())
+
+        click("▎")
+        click("Revert hunk")
+        return a
+
+    def undo_saved_hunk(self, save_all, other_group=False):
+        """Revert hunk puts a line back with the line end that it has in HEAD, and a save keeps the
+        line ends of both lines. Undo after the save is a change to save: it must survive quit, with
+        exactly the original CRLF bytes."""
+        head, data = b"abc\nkeep\r\n", b"xyz\r\nkeep\r\n"
+        a = self.hunk_app(head, data)
+        path = Path(self.path)
+        a.wait_for("Hunk reverted")
+        a.wait_for("abc")
+        if other_group:
+            a.send_keys("<F1>View: Split Editor Right<Enter>")
+            a.wait_for(r"untitled-1\.lean")
+        a.send_keys("<F1>File: Save All<Enter>" if save_all else "<C-s>")
+        a.wait_for("Saved 1 file" if save_all else "Saved .*A.txt")
+        self.assertEqual(path.read_bytes(), head)
+        if other_group:
+            a.send_keys("<F1>View: Focus Other Editor Group<Enter>")
+        a.send_keys("<C-z>")
+        a.wait_for("xyz")
+        a.send_keys("<C-q>")
+        a.wait_exit()
+        self.assertEqual(path.read_bytes(), head)
+        self.assertEqual(copy_text(self.copy()), data.decode())
+        b = self.start()
+        b.wait_for("xyz")
+        b.send_keys("<C-s>")
+        b.wait_for("Saved .*A.txt")
+        self.assertEqual(path.read_bytes(), data)
+
+    def test_hunk_with_a_lone_carriage_return_is_refused(self):
+        """HEAD has a carriage return without a line feed, which Git does not count as a line end:
+        Revert hunk says so and changes nothing, in the tab, on disk and in the recovery copies."""
+        data = b"xyz\r\n"
+        a = self.hunk_app(b"abc\r", data)
+        a.wait_for("Revert hunk: a lone carriage return changes Git line numbers")
+        time.sleep(3)
+        a.pump()
+        self.assertIn("xyz", a.text())
+        self.assertNotIn("abc", a.text())
+        self.assertNotRegex(a.row(0), r"A\.txt ?\*")
+        self.assertEqual(self.kinds(), [], "a copy of a tab that holds no change")
+        a.send_keys("<C-q>")
+        a.wait_exit()
+        self.assertEqual(Path(self.path).read_bytes(), data)
+
+    def test_undo_after_save_hunk(self):
+        """Save, Undo, quit and reopen a reverted hunk whose lines have different line ends."""
+        self.undo_saved_hunk(False)
+
+    def test_undo_after_save_all_hunk(self):
+        """Save All records the focused group's saved lines for Undo and recovery."""
+        self.undo_saved_hunk(True)
+
+    def test_undo_after_save_all_other_group(self):
+        """Save All records the other group's saved lines for Undo and recovery."""
+        self.undo_saved_hunk(True, other_group=True)
+
+    def test_changed_endings_replace_an_existing_copy(self):
+        """A file edited and copied in LF, then changed to CRLF alone, survives a hard kill
+        with its new bytes before a normal quit could check and repair its copy."""
+        Path(self.path).write_bytes(b"abc\nxyz\n")
+        a = self.start()
+        a.send_keys("X")
+        a.wait_until(lambda x: copy_text(self.copy()) == "Xabc\nxyz\n", "first copy")
+        a.send_keys("<F1>Change End of Line Sequence<Enter>")
+        a.wait_for("Select End of Line Sequence")
+        a.send_keys("<Down><Enter>")
+        a.wait_for("End of line: CRLF")
+        expected = "Xabc\r\nxyz\r\n"
+        a.wait_until(lambda x: copy_text(self.copy()) == expected, "copy with the new line ends")
+        self.kill(a)
+        self.assertEqual(copy_text(self.copy()), expected)
+        b = self.start()
+        b.wait_for("Xabc")
+        b.send_keys("<C-s>")
+        b.wait_for("Saved")
+        App.assert_file(self.path, expected.encode())
+
     def test_crlf_tab_keeps_crlf_through_its_copy(self):
         """A CRLF file with an unsaved edit: its recovery copy holds the text as a save writes it,
         CRLF for every line; the app killed and started again restores a CRLF tab, and its save
@@ -297,8 +417,8 @@ class HotExitTest(unittest.TestCase):
         App.assert_file(self.path, b"-- kept def a := 1\r\ndef b := 2\r\n")
 
     def test_lone_cr_file_with_an_edit_is_restored(self):
-        """A file with a carriage return that no line feed follows opens modified (Lean reads it as
-        a different text). An unsaved edit of it has a recovery copy; the app killed and started
+        """A file with a carriage return that no line feed follows (Lean reads it as a different
+        text than the editor shows). An unsaved edit of it has a recovery copy; the app killed and started
         again on the file restores the edit into the tab of the file, and a save writes it."""
         with open(self.path, "wb") as f:
             f.write(b"def a := 1\rdef b := 2\n")
@@ -306,7 +426,7 @@ class HotExitTest(unittest.TestCase):
         a.wait_for(r"a carriage return without a line feed")
         a.send_keys("-- kept ")
         a.wait_until(lambda x: "-- kept " in (copy_text(self.copy()) or ""), "the copy written", 10)
-        self.assertEqual(copy_text(self.copy()), "-- kept def a := 1\ndef b := 2\n")
+        self.assertEqual(copy_text(self.copy()), "-- kept def a := 1\rdef b := 2\n")
         self.kill(a)
         b = self.start(env={"IDEIL_CHROME": "on"})
         b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
@@ -315,13 +435,12 @@ class HotExitTest(unittest.TestCase):
         App.assert_file(self.path, b"def a := 1\rdef b := 2\n")
         b.send_keys("<C-s>")
         b.wait_for(r"Saved")
-        App.assert_file(self.path, b"-- kept def a := 1\ndef b := 2\n")
+        App.assert_file(self.path, b"-- kept def a := 1\rdef b := 2\n")
 
     def test_lone_cr_file_without_an_edit_has_no_copy(self):
-        """A file with a lone carriage return and no edit: the tab is modified, but its buffer
-        holds nothing that the file does not, so no recovery copy is written, the next start
-        restores nothing and says why the tab is modified, and a quit keeps nothing and leaves
-        the file as it was."""
+        """A file with a lone carriage return and no edit: the tab has no unsaved changes, so no
+        recovery copy is written, the next start restores nothing and gives the notice again, and a
+        quit keeps nothing and leaves the file as it was."""
         data = b"def a := 1\rdef b := 2\n"
         with open(self.path, "wb") as f:
             f.write(data)
@@ -344,7 +463,7 @@ class HotExitTest(unittest.TestCase):
 
     def test_lone_cr_file_edit_undone_drops_its_copy(self):
         """An edit of a file with a lone carriage return gets a copy; Undo brings the buffer back
-        to the text of the file and the copy goes, though the tab stays modified."""
+        to the bytes of the file, the copy goes and the tab has no unsaved changes."""
         with open(self.path, "wb") as f:
             f.write(b"def a := 1\rdef b := 2\n")
         a = self.start(env={"IDEIL_CHROME": "on"})
@@ -352,7 +471,44 @@ class HotExitTest(unittest.TestCase):
         a.wait_until(lambda x: "-- kept " in (copy_text(self.copy()) or ""), "the copy written", 10)
         a.send_keys("<C-z>")
         a.wait_until(lambda x: self.kinds() == [], "the copy removed", 10)
-        a.wait_for(r"a\.lean ?\*")
+        self.assertNotRegex(a.row(0), r"a\.lean ?\*")
+
+    def line_break_at_the_end(self, data):
+        """`data` (no final newline) in the file; a line break typed at its end, the only change,
+        and a quit that keeps its copy. The next start restores it: modified, the cursor on the empty
+        last line as before the quit. Undo gives the file back: not modified, and a save writes its
+        bytes as they were. Redo gives the copy back, and a save then writes the line end."""
+        with open(self.path, "wb") as f:
+            f.write(data)
+        a = self.start()
+        a.send_keys("<C-End><End><Enter>")
+        a.wait_for(r"a\.lean\*")
+        a.wait_until(lambda x: copy_text(self.copy()) == data.decode() + "\n", "the copy written", 10)
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        b = self.start()
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(r"a\.lean\*  Ln 2, Col 1")
+        b.send_keys("<C-z>")
+        b.wait_for(r"a\.lean  Ln 1, ")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        App.assert_file(self.path, data)
+        b.send_keys("<C-y>")
+        b.wait_for(r"a\.lean\*  Ln 2, Col 1")
+        b.send_keys("<C-s>")
+        b.wait_for(r"a\.lean  Ln 2, Col 1")
+        App.assert_file(self.path, data + b"\n")
+
+    def test_line_break_at_the_end_of_a_file_without_a_final_newline(self):
+        """`abc`, no final newline: the line break at its end is restored, undone and redone
+        (`line_break_at_the_end`)."""
+        self.line_break_at_the_end(b"abc")
+
+    def test_line_break_in_an_empty_file(self):
+        """An empty file: the line break typed in it is restored, undone and redone
+        (`line_break_at_the_end`)."""
+        self.line_break_at_the_end(b"")
 
     def test_restore_command_reads_an_earlier_sessions_copy_first(self):
         """A copy of the file that an earlier session left (here: of another workspace root, so no

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The web tabs' event queue: "kind\tid\targ" lines pushed by the web views (c/ideil_gui_webview*.m, any
  * thread) and drained in order by Lean each frame (ideil_gui_webview_poll). At most 64 lines; what a page can
  * cause in bulk (nav, open, blocked: its own navigations) takes at most 48 of them, so a page that floods the
@@ -44,7 +44,7 @@ void ideil_webview_push(CFStringRef kind, long id, CFStringRef arg) {
   if (ok) ideil_gui_wake();
 }
 /* The queued lines, in order, as a Lean array; the queue is emptied. */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_poll(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_poll(void) {
   lean_object *a = lean_mk_empty_array();
   pthread_mutex_lock(&g_mu);
   for (int i = 0; i < g_n; i++) { a = lean_array_push(a, lean_mk_string(g_q[i])); free(g_q[i]); }

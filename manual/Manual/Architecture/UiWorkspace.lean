@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -142,12 +142,19 @@ Go to Symbol in Workspace asks its request in the same way, after
 
 The search gives {name Ideil.UI.AppJob.searchFiles}`AppJob.searchFiles` with a new id, and shows the
 Search tab. {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the full exchange as an example. The
-shell searches the files on disk. The reducer takes only the answer of the running id, and merges
-the open buffers into it ({name}`Ideil.UI.Search.merge`).
+job searches one list of files and editor versions in path order. It compares the text of open
+copies before it searches. It counts equal copies once. A different version can have no matches.
+The job checks file identities before it excludes tabs outside the workspace. If two names on
+disk refer to one file, the list shows both names. The replacement plan excludes both paths.
 
-The unsaved text of an open file wins over its copy on disk. Thus the results always describe what
-the user sees. Replace in Files changes the open documents through the editor, as one undo step
-each. It sends the shell the hits in files that are not open. After that, the search runs again.
+The reducer checks the job id, workspace, tab identities, generations and permissions. It accepts
+preview rows while the job runs. The final report gives the count, gaps and conflicting versions.
+Opening a result in a new tab or an empty split keeps the selection during a fresh search.
+Each replacement question has its own token. The reducer accepts it once, only for the search
+generation, inputs and results that produced the dialog. A refresh closes the question.
+Replace in Files requires complete coverage and all matches in the preview. It excludes conflicts
+and read-only copies. It changes writable buffers through the editor and sends disk hits to the
+shell. After that, the search runs again.
 
 The sorry tracker works in the same way, with its own scanner ({name}`Ideil.UI.Sorries.scanLines`).
 A hit is the full word `sorry` outside comments and string literals. Thus `sorry_lemma` and
@@ -200,7 +207,9 @@ usual movement works.
   file from quick open.
 
   The Comparator audit opens a challenge and a solution, and asks the engine for the declarations
-  of each file. It then checks these items ({name}`Ideil.UI.Comparator.compare`):
+  of each file. Each answer includes the error count from the same elaboration. Both answers
+  must be for this audit. The tab, text generation, final newline and line endings must still
+  agree with the request. The audit checks these items ({name}`Ideil.UI.Comparator.compare`):
 
   * Each challenge declaration is in the solution, under the same name and with the same type.
   * No solution declaration uses `sorry`.
@@ -319,7 +328,7 @@ Each pure part has unit checks:
 
 * the order, hiding and expansion of the tree across lists
 * the git parsers on recorded output
-* the search merge and the sorry scanner
+* search coverage, tab identity, replacement counts and the sorry scanner
 * the image header probe on real files
 * the Markdown blocks and their layout
 * the verdicts of the audit
@@ -355,7 +364,7 @@ tag := "arch-ui-workspace-modules"
 : {api}`Ideil.UI.Terminal`, {api}`Ideil.UI.RunTerminal`, {api}`Ideil.UI.PasteWarning`
 
   The state and drawing of the terminal panel. Its keys, output and resizing. The rule of the
-  question before a paste of more than one line, as VS Code asks it.
+  question before a paste of more than one line, as VS Code asks it, or of a control character.
 
 : {api}`Ideil.UI.Diff`, {api}`Ideil.UI.RunDiff`
 

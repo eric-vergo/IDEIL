@@ -54,9 +54,15 @@ tag := "marks-kinds"
   * IDEiL exports the declarations of the file, with all that they use. con-leche checks the export
     (`check: con-leche ✓`). con-leche is a checker of the Lean toolchain, written in Lean. This
     re-check runs after each save. It also runs one time after a file opens or after its engine
-    starts again, if the file has no errors. Each time, the tab must be shown and its engine must be
-    at rest. The re-check is an acceptance only when con-leche says that it accepted each
-    declaration that IDEiL wrote into the export.
+    starts again. Each time, the tab must be shown and its changes saved. The re-check
+    examines only a check of the saved text from the start of the file that uses no result of an
+    earlier check. After an edit, the engine checks the file again only from the first change. A
+    command before the change that reads the whole file can keep an earlier result. Thus, after a
+    save, the engine checks the whole saved text again, next to its usual check. The usual check
+    continues to show the goals and the marks while you type. Until the re-check ends, the tab
+    shows `K⟳`, not `✓✓`. A later save stops a re-check that is not complete, and starts a new one.
+    The re-check is an acceptance only when con-leche says that it accepted each declaration that
+    IDEiL wrote into the export.
   * The exporter, which runs in the engine. The build of con-leche: its compiler, its runtime and
     its arithmetic library, which its own theorem does not cover. On a generated site, the
     checkers are the `con-leche` and the `con-ron` of the toolchain of the project. These are the
@@ -143,8 +149,9 @@ tag := "marks-editor"
     not a tick.
 * * `✓✓` beside a theorem or a definition
   * A second checker accepted it in this version, with all that it uses. This is the re-check,
-    which runs after each save. It also runs when the check of a file ends without errors after the
-    file opened or its engine started again. This is the only tick. IDEiL shows it only while the
+    which runs after each save and once after an open or engine restart. An error elsewhere in
+    the file leaves the tab marked with its errors. An independent declaration can still earn
+    this tick. This is the only tick. IDEiL shows it only while the
     engine says that it finished this text. Where the gutter is narrow, IDEiL draws it as a single
     tick. A definition without problems that no second checker examined has no mark. Each
     constant that the declaration introduced went into the export. A declaration with a constant
@@ -176,8 +183,14 @@ tag := "marks-editor"
     declarations, bodies of `partial` definitions, `example`s).
   * That a second checker checked the whole file. There is no tick.
 * * `check: skipped: the file uses sorry`
-  * The checker gives no verdict on a file with a `sorry`. Thus nothing was checked again.
+  * The checker declined the file because it uses a hole. No separate acceptance is on record.
+    When Lean inserted a placeholder after an error, the reason is `error recovery`. A file can
+    contain both kinds of placeholder.
   * That the proofs without `sorry` in the file are wrong.
+* * `check: partial · 1 declaration accepted · file declined (sorry)`
+  * The checker declined the file but accepted a separate export of a declaration together
+    with its dependencies. Only declarations covered by that acceptance can get a double tick.
+  * That the whole file passed, or that the checker accepted the hole or anything that uses it.
 * * `check: no answer: fuel exhausted: whnfCore`, `K-` on a tab
   * con-leche gave no answer. Here its fuel ran out on a proof (a deep `decide +kernel`
     computation) that the kernel of Lean accepted. IDEiL also shows this for a declined file (an
@@ -207,6 +220,8 @@ tag := "marks-editor"
     version that it got. The file holds items that con-leche never sees. The hover says *con-leche
     accepted N declarations of this saved version; M items were not judged (…): not in the
     export, so only Lean's own kernel can have checked them*. It names the first three items.
+    If the file contains only `example : 1 = 1 := rfl`, there is no constant to check.
+    The tab then shows a dash (`–`).
   * That a second checker checked the file as a whole. It is not a tick.
 * * `·` (a dim dot) on a tab
   * The tab is not in front, and it had no errors or warnings when it was last in front. It says
@@ -519,8 +534,8 @@ These are the things that the marks above leave out. They do not change:
 * *Saved* means that Lean reads from the file on disk the text that the engine checked. Lean reads
   `\n` and `\r\n` as a line end, and the editor does the same, so a file with LF, CRLF or mixed
   line ends is the text of its tab. Lean does not read a CR with no LF after it as a line end,
-  and the editor shows a line end there. A file with such a CR opens with unsaved changes, and
-  its tab cannot show `✓✓` before a save. The message line gives the reason
+  and the editor shows a line end there. The tab of a file with such a
+  CR cannot show `✓✓`. The message line gives the reason and the solution
   ({ref "line-endings"}[Line Endings]).
 * The scan of the settings of a project has these limits:
   - It examines at most 64 package folders.
@@ -588,8 +603,8 @@ marks and the green fills of that generator obey its own rules: one checker behi
 replay at all.
 
 When IDEiL serves a site, it reads which generator wrote it from the Project Stats page of the site.
-It reads the schema of that page, which must be exactly 9, the schema of the generator that IDEiL
-includes. A site of an earlier revision of the fork has schema 8.
+It reads the schema of that page, which must be exactly 11, the schema of the generator that IDEiL
+includes. A site of an earlier revision of the fork has an earlier schema.
 
 The page can have a different schema, or there can be no such page. Then the row above the page in
 the window of IDEiL says *This site's
@@ -759,18 +774,19 @@ and no judged theorem depends on.
 tag := "marks-informal"
 %%%
 
-Wherever informal text is next to Lean code, IDEiL shows it with its source:
+Informal text next to Lean code shows its source, unless the author of the page wrote it in the
+blueprint itself:
 
 :::table +header
 * * Label
   * Where the text comes from
-* * *Informal statement from the blueprint*
+* * no label
   * a statement written in a Verso blueprint
-* * *… from the project's TeX blueprint*
+* * *From the project's TeX blueprint*
   * the TeX of a `leanblueprint` folder
-* * *… from a blueprint attribute*
+* * *From a blueprint attribute*
   * the docstring in a `@[blueprint]` attribute
-* * *… from the docstring*
+* * *From the docstring*
   * the docstring of the declaration
 * * *Docstring in the challenge*
   * the docstring of a theorem in the Comparator challenge
@@ -778,8 +794,9 @@ Wherever informal text is next to Lean code, IDEiL shows it with its source:
   * the `informal-claims.json` of the project
 :::
 
-Next to each label is the sentence *No tool has checked that this text says the same as the Lean
-statement.* On chapter pages, the short form is *not checked against the Lean statement*.
+No tool compares the informal text with the Lean statement. The explanation of the marks on the
+Project Stats page gives this sentence: *No tool has checked that this text says the same as the
+Lean statement.*
 
 ## Saying Which Result a Declaration Is Meant to State
 %%%

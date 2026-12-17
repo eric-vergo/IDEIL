@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Session
 import Ideil.UI.BackupText
@@ -24,20 +24,17 @@ is on disk now (`RestoreItem`):
 * Otherwise, a tab opens at the place (group, index) of the copy. It shows the file as it is on
   disk, or an empty tab of that path when the file is gone. An untitled copy opens an untitled tab
   of its name.
-* The text comes in as one edit that can be undone. Thus the tab is modified, and Undo brings back
-  the text of the file.
+* One undo step restores the lines, boundaries, hidden newline and insertion preference together.
+  A copy without view metadata uses the tab's EOF convention when its text permits it.
 * The notice of the tab (`EditorDoc.restored`, `restoreNotice`) tells when the copy was written. It
   also tells if the file changed on disk after that, or is gone.
 * If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
   time of the file when the copy was made. Thus a save asks before it overwrites the newer file, as
   VS Code reports the conflict on save. If the file is gone, a save writes it again.
-* A tab that already shows the file or name and holds a change (`EditorDoc.holdsChange`: lines
-  that are not the saved lines, or an end-of-line sequence that is not that of the file) keeps it,
-  because it is this session's own buffer. A tab that is unsaved only because Lean reads its file
-  as a different text (a carriage return that no line feed follows) holds no change, and takes the
-  copy.
-* A copy that has the lines of the file and its end-of-line sequence restores nothing. A copy
-  whose sequence is not that of the file gives the tab that sequence, which is a change to save.
+* An open tab with changes of its own keeps them. A tab with the saved bytes can take a copy,
+  even when Lean reads a lone carriage return differently from the editor.
+* The bytes of a restored file are compared against the actual disk read. The copy does not
+  establish a saved baseline.
 * The copy of the scratchpad fills its input line when that line is empty.
 
 The restored copies go to the shell (`restoredCopies`), which manages them from then on. A save, a
@@ -98,7 +95,7 @@ untitled tab of the name of the copy. When the file is gone, the tab is empty, w
 
 A file that is on disk but is no longer text (`disk` none, `diskMtime` some) gives an empty tab.
 That tab knows that the file exists, and has no modification time of it. Thus a save always asks
-before it overwrites the file (`Document.save` reports it changed on disk: Overwrite, Revert or
+before it overwrites the file (`EditorDoc.publish` reports a conflict: Overwrite, Revert or
 Cancel). -/
 def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
   let b := it.backup
@@ -109,7 +106,7 @@ def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
     | some t =>
       let x := Document.decode t
       ({ buf := x.buf, doc := { x.doc b.path displayName with mtime := it.diskMtime } } :
-        EditorDoc).asLoaded.withLang
+        EditorDoc).readText t |>.withLang
     | none =>
       ({ doc := { path := b.path, displayName, existed := it.diskMtime.isSome } } :
         EditorDoc).withLang
@@ -130,10 +127,11 @@ def restoreBlocked (s : State) (b : Backup) : Bool :=
   s.allDocs.any fun d => s.restoreTarget b d && d.doc.loadError.isSome
 
 /-- Restores one copy into a tab (see the module doc). The value is `true` when the tab now holds
-the text of the copy as a change to save (`EditorDoc.holdsChange`): a copy with the lines and the
-end-of-line sequence of the file restores nothing. Never restores into a tab that did not load its
-file (`restoreBlocked`), nor into a tab that holds a change already. A tab that is unsaved only
-because Lean reads its file as a different text holds no change, and takes the copy. -/
+the text of the copy as a change to save (`EditorDoc.holdsChange`): a copy with the lines, the final
+newline and the end-of-line sequence of the file restores nothing. Never restores into a tab that
+did not load its file (`restoreBlocked`), nor into a tab that holds a change already. A tab that is
+unsaved only because Lean reads its file as a different text holds no change, and takes the copy.
+-/
 def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
   let b := it.backup
   let p := s.restoreTarget b
@@ -144,20 +142,18 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
     | none =>
       let s := if s.isSplit && b.group != s.activeGroup then (s.focusGroup b.group).1 else s
       s.insertTabAt b.index (s.restoreFresh it)
-  let x := Document.decode b.text
-  let (nb, nl) := (x.buf, x.finalNewline)
-  -- the copy's end-of-line sequence, when its text has a line end to tell it
-  let crlf := Document.copyCrlf b.text s.doc.crlf
-  let s := s.modifyDoc (RunEol.withEol · crlf)
+  let x := Document.decodeLayout b.text ((b.view.map (·.1)).getD s.doc.finalNewline)
+  let x := { x with crlf := (b.view.map (·.2)).getD (Document.copyCrlf b.text s.doc.crlf) }
+  let nb := Buffer.ofLines x.lines
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
+    (some [replaceEnds s.cur x])
   if !s.cur.holdsChange then (s, false) else
   -- a file changed on disk since: the notice says so already, the disk check need not again
   let noticed := if b.kind == .file && it.diskMtime != b.mtime then it.diskMtime else none
   let s := s.modifyDoc fun d =>
     { d with restored := some (restoreNotice it), undo := d.undo.breakGroup,
              diskNoticed := noticed.orElse fun _ => d.diskNoticed,
-             doc := { d.doc with finalNewline := nl,
-                                 mtime := if b.kind == .file && it.disk.isSome then b.mtime
+             doc := { d.doc with mtime := if b.kind == .file && it.disk.isSome then b.mtime
                                    else d.doc.mtime } }
   (s, true)
 

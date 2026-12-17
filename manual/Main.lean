@@ -17,7 +17,12 @@ configuration:
 * the logo, the Welcome mark drawn by PILean into the root's `.lake/build/art/logo.png`
   (`IDEIL_MANUAL_LOGO` overrides the path) and written as `-verso-data/ideil-logo.png`: the
   header shows it and the landing page's banner uses it;
-* the stylesheet of `Manual.Style`;
+* the stylesheet of `Manual.Style`, a file of `-verso-data/` that each page links after every other
+  style sheet, so its rules win over a package's rule of the same weight;
+* no script and no style sheet inside a page: each is a file of the site (the two scripts of
+  `static/`, `sourceLinkJs` and `bundledBookJs`), as Verso's and PILean's are. Verso's small script
+  that adds the last `/` to an address is off (`trailingSlashRedirect`): the server that shows the
+  site redirects (`Ideil.Project.Serve` for IDEiL, the host of the published site);
 * the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * the licence texts, the repository's `vendor/licenses/`, as `licenses/` (the *Licences* page links
   each file; the app bundle carries the same folder);
@@ -30,10 +35,10 @@ configuration:
   html`), and a link to the "This Build" page;
 * `IDEIL_MANUAL_SOURCE_URL` (default `defaultSourceUrl`, the repository's `main`
   branch): the address of the source in a repository browser, e.g.
-  `https://example.org/ideil/blob/<commit>`. The pages name it in a
-  `<meta name="ideil-source-url">` tag and a small script turns each source location into a link
-  `<url>/<path>#L<line>` when the page is not shown by IDEiL; the table of contents gets a
-  "Source Code" link. Set to the empty string, a source location outside IDEiL is plain text;
+  `https://example.org/ideil/blob/<commit>`. The pages name it in a `<meta name="ideil-source-url">`
+  tag and a small script (`static/ideil-source-links.js`) turns each source location into a link
+  `<url>/<path>#L<line>` when the page is not shown by IDEiL; the table of contents gets a "Source
+  Code" link. Set to the empty string, a source location outside IDEiL is plain text;
 * the figures: every `:::figure` and `:::annotated` block's picture is drawn by PILean when the
   manual is generated (`PILeanVerso.Manual.withFigures` around `manualMain`, with the table of
   every `@[figure]` declaration the manual imports, `site_figures%`), written below
@@ -43,8 +48,8 @@ configuration:
   those pages added; a figure's source line links its declaration's file like the API
   reference's source locations (`figureDeclStyle`);
 * the links to the public addresses of the books that IDEiL bundles (`bundledBooks`): a small
-  script points them at the bundled copies when IDEiL serves the page, and leaves them on the
-  public addresses elsewhere, as on the published site;
+  script (`static/ideil-book-links.js`) points them at the bundled copies when IDEiL serves the
+  page, and leaves them on the public addresses elsewhere, as on the published site;
 * the footer's "Source" and "Issues" links, which point into the same repository
   (`repositoryUrl`), the public GitHub repository.
 -/
@@ -77,17 +82,9 @@ def footer : String :=
   s!"<a href=\"{repositoryUrl}/issues\">Issues</a></footer>"
 
 /-- The script that links source locations into a repository when one is configured and the page
-is not shown by IDEiL (which marks its pages `data-lean-links` and opens `ideil:` links itself). -/
-def sourceLinkJs : String :=
-  "document.addEventListener('DOMContentLoaded', () => {\n" ++
-  "  const m = document.querySelector('meta[name=\"ideil-source-url\"]');\n" ++
-  "  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;\n" ++
-  "  for (const s of document.querySelectorAll('.ideil-src-text')) {\n" ++
-  "    const a = document.createElement('a');\n" ++
-  "    a.href = m.content.replace(/\\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;\n" ++
-  "    a.textContent = s.textContent; s.replaceChildren(a);\n" ++
-  "  }\n" ++
-  "});\n"
+is not shown by IDEiL (which marks its pages `data-lean-links` and opens `ideil:` links itself): the
+file `static/ideil-source-links.js`. -/
+def sourceLinkJs : String := include_str "static/ideil-source-links.js"
 
 /-- The public addresses of the books that IDEiL bundles, each with the bundled copy's path
 relative to the manual's root (IDEiL serves the books next to the manual). Each page's `<base>` is
@@ -98,16 +95,26 @@ def bundledBooks : List (String × String) :=
 
 /-- The script that points the links to a bundled book's public address at the bundled copy when
 IDEiL's server serves the page (a loopback address: the app's web tabs, or a browser that the
-terminal UI opens). Elsewhere, as on the published site, the links keep their public
-addresses. -/
-def bundledBookJs : String :=
-  let pairs := ", ".intercalate (bundledBooks.map fun (u, p) => s!"['{u}', '{p}']")
-  "document.addEventListener('DOMContentLoaded', () => {\n" ++
-  "  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;\n" ++
-  s!"  for (const [u, p] of [{pairs}])\n" ++
-  "    for (const a of document.querySelectorAll('a[href=\"' + u + '\"]'))\n" ++
-  "      a.setAttribute('href', p);\n" ++
-  "});\n"
+terminal UI opens): the file `static/ideil-book-links.js`. Elsewhere, as on the published site, the
+links keep their public addresses. -/
+def bundledBookJs : String := include_str "static/ideil-book-links.js"
+
+/-- The list of `bundledBooks` as the script writes it. -/
+def bundledBooksJs : String :=
+  let pairs := bundledBooks.map fun (u, p) => s!"['{u}', '{p}']"
+  s!"  const books = [{",\n    ".intercalate pairs}];\n"
+
+-- the script's list is that of `bundledBooks`, and it is there once
+#guard (bundledBookJs.splitOn bundledBooksJs).length == 2
+
+/-- The script `name` of the site, with the text `js`, which each page loads from `-verso-data/`. -/
+def scriptFile (name js : String) : JsFile where
+  filename := name
+  contents := ⟨js⟩
+  sourceMap? := none
+
+/-- The name of the manual's stylesheet in `-verso-data/`. -/
+def styleFile : String := "ideil-manual.css"
 
 /-- The manual's configuration, with the logo's bytes and the repository address, if any. -/
 def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
@@ -118,12 +125,16 @@ def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
   { base with
     htmlDepth := 3
     extraContents := base.extraContents.push (.raw footer)
-    extraHead := base.extraHead ++ headTags
+    extraHead := base.extraHead ++ headTags ++
+      #[.raw s!"<link rel=\"stylesheet\" href=\"-verso-data/{styleFile}\"/>"]
     sourceLink := sourceUrl?
-    extraJs := (base.extraJs.insert ⟨sourceLinkJs⟩).insert ⟨bundledBookJs⟩
+    extraJsFiles := (base.extraJsFiles.insert (scriptFile "ideil-source-links.js" sourceLinkJs)
+      ).insert (scriptFile "ideil-book-links.js" bundledBookJs)
+    trailingSlashRedirect := false
     logo := some "-verso-data/ideil-logo.png"
-    extraCss := base.extraCss.insert ⟨IdeilManual.css⟩
-    extraDataFiles := base.extraDataFiles.insert { filename := "ideil-logo.png", contents := logo }
+    extraDataFiles := (base.extraDataFiles.insert
+      { filename := "ideil-logo.png", contents := logo }).insert
+      { filename := styleFile, contents := IdeilManual.css.toUTF8 }
     extraFiles := base.extraFiles ++ [((("static" : System.FilePath) / "shots"), "shots"),
       ((".." : System.FilePath) / "vendor" / "licenses", "licenses")]
     sectionTocDepth := some 2
@@ -145,10 +156,16 @@ def figureDeclStyle : PILeanVerso.DeclStyle where
     let path := repoPath r.module r.file
     IdeilManual.srcLinkHtml path r.line (.text s!"{path}:{r.line}")
 
+-- PILean compares the compiled picture of each linked figure with the kernel's term of its value
+-- here, and the largest of them need more steps than the default limit allows
+set_option maxHeartbeats 2000000 in
+/-- The table of every figure that the manual imports, with the data of the figures' pages. -/
+def figureTable : PILeanVerso.SiteFigures := site_figures%
+
 def main (args : List String) : IO UInt32 := do
   let logo ← IO.FS.readBinFile (← logoPath)
   let url? := match ← IO.getEnv "IDEIL_MANUAL_SOURCE_URL" with
     | none => some defaultSourceUrl
     | some u => if u.isEmpty then none else some u
-  PILeanVerso.Manual.withFigures (%doc Manual) site_figures% args (declStyle := figureDeclStyle)
+  PILeanVerso.Manual.withFigures (%doc Manual) figureTable args (declStyle := figureDeclStyle)
     fun doc args => manualMain doc (options := args) (config := config logo url?)

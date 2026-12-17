@@ -99,9 +99,10 @@ class LineEndingsTest(unittest.TestCase):
         a.wait_for(r"Saved")
         App.assert_file(p, b"def a := 1\r\nx\r\ndef b := 2\r\ndef c := 3\r\n")
 
-    def test_mixed_file_open_and_quit_changes_nothing_then_save_normalises(self):
+    def test_mixed_file_keeps_each_line_end(self):
         """A file with mixed line ends: opening it and quitting leaves its bytes and time as they
-        were; an edit and a save write the sequence of most of its line ends for every line."""
+        were; an edit and a save keep the line end of every line; a new line gets the sequence of
+        most of them; Change End of Line Sequence converts all of them in one undo step."""
         data = b"-- one\n-- two\r\n-- three\r\n"
         p = self.write("mixed.lean", data)
         t0 = os.stat(p).st_mtime_ns
@@ -115,11 +116,23 @@ class LineEndingsTest(unittest.TestCase):
         a.wait_for(r"CRLF  \{\} ")
         a.send_keys("x<C-s>")
         a.wait_for(r"Saved")
-        App.assert_file(p, b"x-- one\r\n-- two\r\n-- three\r\n")
+        App.assert_file(p, b"x-- one\n-- two\r\n-- three\r\n")
+        a.send_keys("<End><Enter>y<C-s>")
+        a.wait_for(r"Ln 2, Col 2")
+        a.wait_until(lambda x: self.read(p) == b"x-- one\r\ny\n-- two\r\n-- three\r\n", "the new line saved", 10)
+        kept = self.read(p)
+        self.palette(a, "Change End of Line Sequence")
+        a.wait_for(r"Select End of Line Sequence")
+        a.send_keys("<Up><Enter>")
+        a.wait_for(r"mixed\.lean ?[*•]")
+        a.send_keys("<C-s>")
+        a.wait_until(lambda x: self.read(p) == b"x-- one\ny\n-- two\n-- three\n", "LF everywhere", 10)
+        a.send_keys("<C-z><C-s>")
+        a.wait_until(lambda x: self.read(p) == kept, "the undone conversion saved", 10)
 
     def test_lone_cr_is_a_line_end(self):
-        """A lone CR is a line end, as in VS Code: the file shows three lines, and a save writes
-        the sequence of most of its line ends (LF here) for each."""
+        """A lone CR is shown as a line end, as in VS Code: the file shows three lines, and a save
+        keeps it."""
         p = self.write("cr.lean", b"-- a\r-- b\n-- c\n")
         a = self.open(p)
         a.wait_for(r"  LF  \{\} ")
@@ -127,22 +140,20 @@ class LineEndingsTest(unittest.TestCase):
         a.wait_for(r"Ln 3, Col 5")
         a.send_keys("<Home>x<C-s>")
         a.wait_for(r"Saved")
-        App.assert_file(p, b"-- a\n-- b\nx-- c\n")
+        App.assert_file(p, b"-- a\r-- b\nx-- c\n")
 
-    def test_lone_cr_file_opens_modified_and_is_written_only_by_a_save(self):
-        """A file with a lone CR opens as a modified tab that says why (Lean does not read the CR
-        as a line end). A quit asks about the tab; the answer that discards leaves the bytes and
-        the time of the file as they were."""
+    def test_lone_cr_file_opens_unmodified_and_says_why(self):
+        """A file with a lone CR opens without unsaved changes and says that Lean does not read the CR
+        as a line end. A quit asks nothing and leaves the bytes and the time of the file as they
+        were."""
         data = b"-- a\r-- b\n-- c\n"
         p = self.write("cr.lean", data)
         t0 = os.stat(p).st_mtime_ns
         a = self.open(p)
-        a.wait_for(r"cr\.lean ?[*•]")
         a.wait_for(r"cr\.lean: a carriage return without a line feed is shown as a line end, but "
                    r"Lean does not read it as one")
+        self.assertNotRegex(a.text(), r"cr\.lean ?[*•]")
         a.send_keys("<C-q>")
-        a.wait_for(r"Unsaved changes in cr\.lean")
-        a.send_keys("<Tab><Enter>")
         a.wait_exit(10)
         self.assertEqual(self.read(p), data)
         self.assertEqual(os.stat(p).st_mtime_ns, t0)

@@ -30,13 +30,16 @@ environment it reads):
   the marks are therefore the same in the product is read from the build, not shown by a picture.
 
 The pins: Lean 4.36.0 (`lean-toolchain`); IDEiL's generator at VersoBlueprint
-`5170bcf2aa10844dbdec717ffb4c2e343d9b95ea` (`generator/lake-manifest.json`), whose replay runs the two checkers
+`64883f4b36524513c71f903dfe117dab21ba7974` (`generator/lake-manifest.json`), whose replay runs the two checkers
 `con-leche` and `con-ron` of the project's toolchain. The rows M1 to M5 and M9 to M11 are
 small projects (a definition `Cmp.double` / `Demo.double`, lemmas, a challenge stating `Cmp.double_even` with
 `sorry`, its solution); their counts are those of these projects. The pictures of M1–M7, M9–M13 and M20 show sites
-of the generator IDEiL ships, VersoBlueprint `5170bcf2`, and those of M8 the Rokicki copy's own build at the same
-revision (Project Stats schema 9, folder layout `Comparator/Main/`; the example project was moved into it by IDEiL's
-Blueprint: Migrate Comparator Layout…). The rows M14 to M19 are read from the pages by the flows `comparator` and
+that the generator made at the earlier revision VersoBlueprint `5170bcf2` (Project Stats schema 9), and those of M8
+the Rokicki copy's own build at that revision. The pinned revision differs from them in what the pictures show in
+these points: an informal statement has the short label of `SITES.md`, "Informal statements: their sources"; "Lean
+complete" also asks for a Lean statement; and facts, axioms and verdicts on Project Stats are links. The flow
+`replay` reads the words and the colours of the verdicts from pages of the pinned revision. The folder layout is `Comparator/Main/`; IDEiL's Blueprint: Migrate Comparator
+Layout… moved the example project into it. The rows M14 to M19 are read from the pages by the flows `comparator` and
 `challenges`, and they have no picture; M20 is read by the flow `replay` too. M9 is a project with statements from
 TeX, a docstring and an author's claim.
 

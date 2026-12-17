@@ -50,7 +50,10 @@ and the Lake lookup are in `engine-pool-and-lake.md`; the Lean features built on
 `waitIdle`, `restart`, `shutdown`); every later field defaults to "unsupported". The contract, stated in
 `Ideil/Engine/Types.lean`:
 
-- `openDoc` and `update` hand the text over and return; elaboration runs in background tasks.
+- `openDoc`, `update` and `refresh` hand the text over and return; elaboration runs in background tasks.
+  `refresh` elaborates every command of its text afresh (a file loaded again from the disk).
+- `verify text` judges a fresh elaboration of exactly `text`, made beside the current run with the
+  header's import shared (`docs/design/second-checker.md`, "Which run the re-check judges").
 - `status` and `diagnostics` only read state and never wait.
 - `EngineStatus.finished` is the version whose check the running engine *states* as finished; `busy =
   false` alone means nothing. The editor shows a file as checked only on that statement.
@@ -176,6 +179,10 @@ the one request that is not an `Engine` field; the worker answers it through a h
 passes. The JSON is the derived instance, so renaming a constructor or parameter changes the wire
 format. Semantic tokens travel flattened as `WireTokens` (`[line, col, len, kindIdx]*`, about five
 times smaller than objects).
+
+A re-check response carries the verdict and the complete declaration table from the same elaboration
+(`Engine.Checked`). A saved-text audit response carries the declarations and the error count from
+the audit elaboration. The editor builds the saved text inside the task that sends the request.
 
 Each push carries `seq`, the number of mutations the worker had applied when it read the state. The
 worker reads `seq`, then the state, then `seq` again, and pushes nothing that round if a mutation
@@ -565,8 +572,8 @@ Tested:
   supervised, a deleted runaway `#eval`, a stack overflow under supervised), `tests/pty/test_engine_ui.py`
   (`SupervisedEngineUI`, including a killed worker that recovers), `tests/pty/test_interp.py`,
   `tests/pty/test_kernel.py`, `tests/pty/test_stress.py` (a 60 s key and resize monkey on a small file;
-  RSS must stay within three times its start; the undo history's own bounded growth, at most 1000 steps
-  and 2,000,000 lines, is not a leak), scenarios `tests/scenarios/46_supervised_default.txt`,
+  RSS must stay within three times its start; the history keeps up to 1000 steps across undo and redo.
+  Each stack keeps up to 2,000,000 lines or its newest step alone if that step exceeds the budget), scenarios `tests/scenarios/46_supervised_default.txt`,
   `47_supervised_worker_crash.txt`, `embedded_stack_overflow_survives.txt`, and the GUI flows
   `tests/gui/worker_kill_check.txt`, `tests/gui/worker_kill_goals.txt`.
 

@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Api.Ideil.UI.AccessibleText
 import Manual.Api.Ideil.UI.AppMsg
 import Manual.Api.Ideil.UI.BackupText
 import Manual.Api.Ideil.UI.BlueprintFresh
@@ -253,6 +254,7 @@ shortTitle := "UI"
 The UI layer: the UI core: state, reducer, commands, key maps, views, pixel chrome (pure). Its
 modules, with the title of each module's docstring:
 
+* {ref "api-Ideil.UI.AccessibleText"}[`Ideil.UI.AccessibleText`] — Source text for accessibility
 * {ref "api-Ideil.UI.AppMsg"}[`Ideil.UI.AppMsg`] — Async shell answers
 * {ref "api-Ideil.UI.BackupText"}[`Ideil.UI.BackupText`] — Recovery copy text
 * {ref "api-Ideil.UI.BlueprintFresh"}[`Ideil.UI.BlueprintFresh`] — Blueprint freshness: the data of
@@ -396,7 +398,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunDisk"}[`Ideil.UI.RunDisk`] — Files changed on disk, New File, Save As
 * {ref "api-Ideil.UI.RunDocs"}[`Ideil.UI.RunDocs`] — Find the Mathlib docs
 * {ref "api-Ideil.UI.RunEdit"}[`Ideil.UI.RunEdit`] — Command handlers for edits
-* {ref "api-Ideil.UI.RunEol"}[`Ideil.UI.RunEol`] — Change End of Line Sequence
+* {ref "api-Ideil.UI.RunEol"}[`Ideil.UI.RunEol`] — End-of-line conversion
 * {ref "api-Ideil.UI.RunGit"}[`Ideil.UI.RunGit`] — Git marks and commands: the reducer
 * {ref "api-Ideil.UI.RunHelp"}[`Ideil.UI.RunHelp`] — The Help menu: the manual, the key reference,
   About
@@ -549,6 +551,8 @@ modules, with the title of each module's docstring:
   distance
 * {ref "api-Ideil.UI.WorkspaceSymbols"}[`Ideil.UI.WorkspaceSymbols`] — Go to Symbol in Workspace:
   the request and its answer
+
+{include 1 Manual.Api.Ideil.UI.AccessibleText}
 
 {include 1 Manual.Api.Ideil.UI.AppMsg}
 

@@ -132,11 +132,22 @@ products in Lake's artifact cache of the project (`create`). `onImport` runs whe
 (`setupImports`). -/
 def mkProcessor (mod : Name) (project : LeanOptions := {})
     (plugins : Array System.FilePath := #[]) (importArts : NameMap ImportArtifacts := {})
-    (onImport : IO Unit := pure ()) :
-    IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
+    (onImport : IO Unit := pure ()) : IO Proc := do
   let opts ← elabOpts project
-  Language.mkIncrementalProcessor
-    (Language.Lean.process (setupImports mod opts plugins importArts onImport))
+  return { process := Language.Lean.process (setupImports mod opts plugins importArts onImport)
+           old := ← IO.mkRef none }
+
+/-- One run of processor `p` on `ictx` from the snapshot of its last run, as
+`Language.mkIncrementalProcessor` runs it. With `cut`, that snapshot is first cut back to its header
+(`Language.Lean.truncateToHeader`): the run takes the header's import when the header is unchanged
+and elaborates every command afresh. -/
+def Proc.run (p : Proc) (ictx : Parser.InputContext) (cut : Bool := false) :
+    BaseIO Lean.InitialSnapshot := do
+  let old ← p.old.get
+  let old := if cut then old.map Language.Lean.truncateToHeader else old
+  let snap ← p.process old { ictx with }
+  p.old.set (some snap)
+  return snap
 
 /-- The build products of `SetupResult.importArts` as the import takes them: for each module, Lake's
 two groups of files (`[[olean, olean.server?, olean.private?], [ir.sig, ir?]]`). -/
@@ -277,12 +288,28 @@ def interpDiags (snap : Lean.InitialSnapshot) (text : FileMap) (ds : Array Diagn
     | none => break
   return ds
 
+/-- How a version is handed to the embedded engine's processor (`create`). -/
+inductive RunMode where
+  /-- A new processor (an open, a restart): nothing of an earlier run, the import included. -/
+  | start
+  /-- The processor's next run: it takes from the run before what it can. -/
+  | update
+  /-- The processor's next run with every command afresh, the header's import kept when the header
+  is unchanged (`Engine.refresh`). -/
+  | refresh
+  deriving DecidableEq
+
 /-- Starts the elaboration of `text` as `version` of `path`. The function makes a new generation and
 cancels the requests that are in progress. Then, after the previous run returned, it starts the
-processor and a reporter task. It returns at once. `st.report.done` is set when the reporter
-finished. -/
-def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String) :
-    IO Unit := do
+processor and a reporter task. With `cut`, every command is elaborated afresh (`Proc.run`). It
+returns at once. `st.report.done` is set when the reporter finished.
+
+The run takes the processor when it is queued. An open or a restart queued after it replaces the
+processor, and a run of theirs must not start from this run's snapshots (nor this run from theirs):
+a run reading the processor when it starts, behind an import, took the snapshots of the run queued
+before it into the new processor. -/
+def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String)
+    (cut : Bool := false) : IO Unit := do
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
   st.report.set { gen, done := false }
   -- superseded requests end with `requestCancelled` instead of burning CPU
@@ -294,14 +321,15 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
     uri, mod, version, text := text.toFileMap, dependencyBuildMode := .never }
   let prev ← st.lastRun.get
   let prevImport ← st.lastImport.get
+  let proc ← st.processor.get
   -- Run the processor after the previous invocation returned (it is cheap:
   -- it only fast-forwards over reusable snapshots and spawns tasks) and after the previous
   -- run's import ended: a tab switch during an import must not start a second one.
   let run ← IO.mapTask (t := prev) (prio := .dedicated) fun _ => do
     let _ ← IO.wait prevImport
     try
-      let snap ← (← st.processor.get) dm.mkInputContext
-      st.doc.set (some { path, dmeta := dm, snap, gen })
+      let snap ← proc.run dm.mkInputContext cut
+      st.doc.set (some { path, dmeta := dm, snap, gen, proc })
       let _ ← IO.asTask (prio := .dedicated) do
         try
           headerAgain st gen dm.text snap
@@ -388,11 +416,9 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
     IO.sleep 5
   return false
 
-/-- The header environment and the environment of each command of document `d`, after its version is
-the version that is fully reported. (All snapshot tasks are finished by then.) -/
-def elabResultOf (st : State) (d : DocState) : IO (Option Kernel.ElabResult) := do
-  let r ← st.report.get
-  unless r.done && r.gen == d.gen do return none
+/-- The header environment and the environment of each command of document `d`, whose snapshot
+tasks are all finished. -/
+def elabResultOfDoc (d : DocState) : IO (Option Kernel.ElabResult) := do
   let some parsed := d.snap.result? | return none
   let some hps := parsed.processedSnap.get.result? | return none
   let mut cmds : Array Kernel.CommandEnv := #[]
@@ -407,10 +433,141 @@ def elabResultOf (st : State) (d : DocState) : IO (Option Kernel.ElabResult) := 
     | none => break
   return some { headerEnv := hps.cmdState.env, commands := cmds }
 
+/-- `elabResultOfDoc` of document `d`, after its version is the version that is fully reported.
+(All snapshot tasks are finished by then.) -/
+def elabResultOf (st : State) (d : DocState) : IO (Option Kernel.ElabResult) := do
+  let r ← st.report.get
+  unless r.done && r.gen == d.gen do return none
+  elabResultOfDoc d
+
 /-- `elabResultOf` the current document. -/
 def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
   let some d ← st.doc.get | return none
   elabResultOf st d
+
+/-! ### The fresh elaboration beside the current run
+
+The re-check judges an elaboration of exactly the saved text that takes nothing from an earlier run
+of a command (`Engine.verify`). An incremental run takes the results of the commands before the
+first change from the run before it; a command whose result depends on text after it (one that
+reads the whole file) then keeps a result that the text no longer gives. The fresh elaboration runs
+beside the current run, in Lean's processor of the current document (`Proc.process`), from the
+current run's snapshot cut back to its header (`Language.Lean.truncateToHeader`, the mechanism of
+`lean --incr-header-load`). The header's import is shared when the saved text's header is unchanged
+(the imported environment is immutable); another header imports again. The current run is not
+touched: it goes on serving goals, diagnostics and the gutter. -/
+
+/-- The diagnostics of the finished run `d` (every snapshot task finished), as the reporter makes
+them: the messages of its tree in preorder, the header's messages again when the processor took
+the header (`headerAgain`), and the `#eval` display when it is on. -/
+partial def docDiagnostics (st : State) (d : DocState) : IO (Array Diagnostic) := do
+  let text := d.dmeta.text
+  let rec walk (t : SnapshotTree) : IO (Array Diagnostic) := do
+    let (ds, _) ← convertMessages text t.element.diagnostics.msgLog
+    let mut out := ds
+    for c in t.children do
+      out := out ++ (← walk (← IO.wait c.task))
+    return out
+  let mut ds ← walk (toSnapshotTree d.snap)
+  -- a header the processor took has no messages of its own (`headerAgain`)
+  if let some ok := d.snap.result? then
+    let processed ← IO.wait ok.processedSnap.task
+    if processed.result?.isSome then
+      let leaf ← IO.wait processed.metaSnap.task
+      if leaf.infoTree?.isNone then
+        let hdr := match d.snap.stx.getTailPos? with
+          | some p => String.Pos.Raw.extract text.source 0 p
+          | none => ""
+        let (h, hds, _) ← st.headerDiags.get
+        if h == hdr then ds := hds ++ ds
+  if ← interpEnabled then
+    try ds ← interpDiags d.snap text ds catch _ => pure ()
+  return sortDiagnostics ds
+
+/-- A fresh elaboration of `text` as the file of document `d`, beside `d`'s run: the processor of
+`d`'s run (`DocState.proc`) from `d`'s snapshot cut back to its header. It waits until `d`'s header
+is processed. The result is the new run's document (generation 0); its tasks run in the
+background. -/
+def sideRun (d : DocState) (text : String) : IO DocState := do
+  let dm : DocumentMeta := { d.dmeta with text := text.toFileMap }
+  let old := Language.Lean.truncateToHeader d.snap
+  let snap ← d.proc.process (some old) { dm.mkInputContext with }
+  return { d with dmeta := dm, snap, gen := 0 }
+
+/-- The reason in the re-check's verdict (an error, never an acceptance) for a re-check that a later
+one, or a version of another text, superseded: its elaboration was cancelled or describes a text
+that is no longer the one to check. -/
+def supersededReason : String :=
+  "superseded by a later save or edit; the re-check of the newer text decides"
+
+/-- Roots for a separate export of the declarations independent of placeholders. Only an
+unambiguous, complete and axiom-free declaration can supply roots. For each local constant
+keep the reverse dependency edges from both type and body. Removing a constant removes its
+whole declaration and all users, including indirect ones. Imports are part of the export's
+dependency closure, never local roots. Unattributed local helpers fail closed. -/
+def independentRoots (env : Environment) (ds : DeclStatuses) (conflicts : NameSet) :
+    Array Name := Id.run do
+  unless ds.complete do return #[]
+  -- Public and private declarations compete for the same user name. Preserve namespace,
+  -- structure and macro scopes. The constants handed to the checker retain their exact names.
+  let mut seen : NameSet := {}
+  let mut duplicate := conflicts
+  for d in ds.decls do
+    for n in d.constants do
+      let id := privateToUserName n
+      if seen.contains id then duplicate := duplicate.insert id
+      seen := seen.insert id
+  let mut users : NameMap (List Name) := {}
+  let mut roots : NameSet := {}
+  for d in ds.decls do
+    unless d.canCheckPart do continue
+    let some first := d.constants[0]? | continue
+    let eligible := d.constants.all fun n =>
+      !duplicate.contains (privateToUserName n) && (env.getModuleIdxFor? n).isNone &&
+        (env.find? n).any fun ci => !Kernel.Verify.notJudged ci && !ci.isAxiom
+    unless eligible do continue
+    for n in d.constants do
+      let some ci := env.find? n | continue
+      roots := roots.insert n
+      -- All constants of a declaration stand or fall together.
+      users := users.insert n (first :: (users.find? n).getD [])
+      users := users.insert first (n :: (users.find? first).getD [])
+      for dep in ci.getUsedConstantsAsSet do
+        if (env.getModuleIdxFor? dep).isNone then
+          users := users.insert dep (n :: (users.find? dep).getD [])
+  let mut queue := users.toList.filterMap fun (n, _) =>
+    if roots.contains n then none else some n
+  while let n :: rest := queue do
+    queue := rest
+    for u in (users.find? n).getD [] do
+      if roots.contains u then
+        roots := roots.erase u
+        queue := u :: queue
+  return roots.toArray
+
+/-- The judgement of the finished run `d` of the current document by `checker`, with what the
+export leaves out of it (`scopeOf`; on a state with its own cache of command data, so the current
+run's cache stays). -/
+def judgeDoc (st : State) (d : DocState) (checker : Kernel.Verify.Checker) (timeoutMs : Nat) :
+    IO Checked := do
+  let some r ← elabResultOfDoc d
+    | return { outcome := .error, checker, reason := "the elaboration of the saved text failed" }
+  let v ← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs
+  -- what the export left out of this same version (no acceptance without knowing it)
+  let localState := { st with statusCache := ← IO.mkRef {} }
+  let (decls, coveredThroughLine, complete) ← declsOfDoc localState d
+  let missing : Checked :=
+    { outcome := .error, checker, reason := "the scope of the re-check is not known" }
+  unless complete do return missing
+  let some (judgedDecls, unjudged, conflicts) ← scopeOf localState d | return missing
+  let statuses := { decls, coveredThroughLine, complete, version := d.dmeta.version : DeclStatuses }
+  let mut part? := none
+  if v.canCheckPart && v.ms < timeoutMs then
+    let roots := independentRoots r.finalEnv statuses conflicts
+    unless roots.isEmpty do
+      let part ← Kernel.Verify.checkRoots checker r.finalEnv roots (timeoutMs - v.ms)
+      part? := some (part, roots)
+  return { toVerdict := { v with judgedDecls, unjudged }, statuses? := some statuses, part? }
 
 /-! ### Scratchpad
 
@@ -846,20 +1003,83 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     importArts
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
-  let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
-    if fresh then
+  -- the generation of the current version's run when it took nothing from an earlier run of a
+  -- command (an open, a restart, a refresh): `verify` judges such a run of its text as it is
+  let freshGen : IO.Ref (Option Nat) ← IO.mkRef none
+  -- the re-check in progress (its number) and its elaboration beside the current run, which a
+  -- later re-check or a version of another text cancels
+  let sideTicket : IO.Ref Nat ← IO.mkRef 0
+  let sideDoc : IO.Ref (Option (Nat × String × DocState)) ← IO.mkRef none
+  -- the path and text of the last fresh elaboration that a re-check finished, with its
+  -- diagnostics: they are the engine's diagnostics while the current version is that text
+  let sideResult : IO.Ref (Option (System.FilePath × String × Array Diagnostic)) ← IO.mkRef none
+  -- supersedes the re-check in progress (its verdict is then never an acceptance)
+  let supersede : IO Unit := do
+    sideTicket.modify (· + 1)
+    if let some (_, _, d) ← sideDoc.swap none then cancelDoc d
+  let run (path : System.FilePath) (version : Nat) (text : String) (mode : RunMode) :
+      IO Unit := do
+    -- an update that hands again exactly the text of the fresh run before it (the supervised
+    -- worker's replay: the open, then the version) takes its results from a run of that text
+    let again ← match ← current.get, ← freshGen.get with
+      | some (_, _, t), some g => pure (mode == .update && g == (← st.genCounter.get) && t == text)
+      | _, _ => pure false
+    -- a re-check of another text in progress no longer decides anything
+    if let some (_, t, _) ← sideDoc.get then
+      if t != text.crlfToLf then supersede
+    -- a refresh of exactly the text whose current run is fresh redoes nothing
+    let fresh ← match ← current.get, ← freshGen.get with
+      | some (_, _, t), some g => pure (g == (← st.genCounter.get) && t == text)
+      | _, _ => pure false
+    let mode := if mode == .refresh && fresh then .update else mode
+    -- a run afresh is the truth of its text (against the imports it reads now)
+    if mode != .update then sideResult.set none
+    match mode with
+    | .start =>
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
       st.processor.set (← mkProcessor mod options plugins importArts noteImport)
+    | .refresh =>
+      -- every command afresh: the old commands' elaboration is not needed
+      if let some d ← st.doc.get then cancelDoc d
+    | .update => pure ()
     current.set (some (path, version, text))
-    startRun st path version text
+    startRun st path version text (cut := mode == .refresh)
+    -- (`startRun` takes the run's generation before it returns)
+    let gen ← st.genCounter.get
+    freshGen.set (if mode != .update || again then some gen else none)
+  -- a finished fresh elaboration of `text` (normalized) of the current document: the current run
+  -- when it is one and has finished (no diagnostics returned), else a run beside it (`sideRun`)
+  -- with its diagnostics; `ticket` none for one that no later re-check supersedes (the audit)
+  let freshDoc (text : String) (ticket : Option Nat) :
+      IO (Option (DocState × Option (Array Diagnostic))) := do
+    let some d ← st.doc.get | return none
+    let r ← st.report.get
+    if (← freshGen.get) == some d.gen && d.dmeta.text.source == text && r.done &&
+        r.gen == d.gen && r.finished then
+      return some (d, none)
+    let side ← IO.asTask (prio := .dedicated) do
+      let sd ← sideRun d text
+      if let some t := ticket then
+        if (← sideTicket.get) == t then sideDoc.set (some (t, text, sd)) else cancelDoc sd
+      -- (every task of the run finished, a cancelled one too)
+      let ds ← docDiagnostics st sd
+      return (sd, ds)
+    let (sd, ds) ← IO.ofExcept (← IO.wait side)
+    if let some t := ticket then
+      sideDoc.modify fun x => if x.any (·.1 == t) then none else x
+    return some (sd, some ds)
   return {
-    openDoc := fun path text => run path 0 text (fresh := true)
+    openDoc := fun path text => run path 0 text .start
     update := fun version text => do
       let some (path, _, _) ← current.get
         | throw <| .userError "Engine.update before openDoc"
-      run path version text (fresh := false)
+      run path version text .update
+    refresh := fun version text => do
+      let some (path, _, _) ← current.get
+        | throw <| .userError "Engine.refresh before openDoc"
+      run path version text .refresh
     status := do
       let r ← st.report.get
       let lastError ← st.lastError.get
@@ -872,15 +1092,23 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
       return { busy := !r.done, progressLine := r.progressLine, lastError, label := "embedded",
                finished }
     inputs := inputs st
-    diagnostics := return sortDiagnostics (← st.report.get).diags
+    -- the current run's, or the fresh elaboration's of exactly the current text when a re-check
+    -- finished one
+    diagnostics := do
+      match ← sideResult.get, ← current.get with
+      | some (p, t, ds), some (cp, _, ct) =>
+        if p == cp && t == ct.crlfToLf then return ds
+        return sortDiagnostics (← st.report.get).diags
+      | _, _ => return sortDiagnostics (← st.report.get).diags
     goalsAt := goalsAt st
     waitIdle := waitIdle st
     restart := do
       st.lastError.set none
       if let some (path, version, text) ← current.get then
-        run path version text (fresh := true)
+        run path version text .start
     shutdown := do
       down.set true
+      supersede
       if let some d ← st.doc.get then cancelDoc d
       st.genCounter.modify (· + 1)
       st.report.modify fun r => { r with gen := r.gen + 1000000, done := true }
@@ -894,18 +1122,29 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     semanticTokens := semanticTokens st
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     declStatus := declStatus st
-    auditDecls := auditDecls st
-    -- the on-save re-check on the in-process environment
-    verify := fun checker timeoutMs => do
-      let some d ← st.doc.get | return none
-      let some r ← elabResultOf st d | return none
-      let v ← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs
-      -- what the export left out of this same version (no acceptance without knowing it)
-      match ← Embedded.scopeOf st d with
-      | some (judgedDecls, unjudged) => return some { v with judgedDecls, unjudged }
-      | none =>
-        return some { v with outcome := .error,
-                             reason := "what the re-check leaves out of the file is not known" }
+    auditDecls := fun text? => do
+      match text? with
+      | none => auditDecls st
+      | some text =>
+        let some (d, ds?) ← freshDoc text.crlfToLf none | return none
+        let ds ← match ds? with
+          | some ds => pure ds
+          | none => docDiagnostics st d
+        let errors := (ds.filter (·.severity == .error)).size
+        return (← auditOf st d).map (·, errors)
+    -- the re-check of the saved text: a fresh elaboration of exactly it, judged
+    verify := fun text checker timeoutMs => do
+      let text := text.crlfToLf
+      supersede
+      let ticket ← sideTicket.get
+      let some (d, ds?) ← freshDoc text (some ticket) | return none
+      let superseded : Checked :=
+        { outcome := .error, checker, reason := supersededReason }
+      if (← sideTicket.get) != ticket then return some superseded
+      if let some ds := ds? then sideResult.set (some (d.path, text, ds))
+      let v ← judgeDoc st d checker timeoutMs
+      if (← sideTicket.get) != ticket then return some superseded
+      return some v
     hoverGoalTerm := fun pos g part line col width => hoverGoalTerm st pos g part line col width
     codeActionsAt := codeActionsAt st
     evalScratch := evalScratch st

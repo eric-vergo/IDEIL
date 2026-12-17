@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.SmoothScroll
 import Ideil.UI.Panel
@@ -87,7 +87,8 @@ def panelShrink (check : Check) : IO Unit := do
   for q in ["v299 ", "v1"] do
     let id := t1.search.nextId
     let (t2, _) := t1.startSearch q
-    let t3 := PixelHitPath.settle (update t2 (.app (.searchDone id #[] false))).1
+    let hits := (Search.merge #[] (t2.search.buffers.map fun b => (b.tab.path, b.lines)) q).1
+    let t3 := PixelHitPath.settle (update t2 (.app (.searchDone id hits { count := hits.size }))).1
     let ds := PxPanelList.drows t3
     let ops := PxPanelList.ops t3
     check s!"view consistency search: a new search ({q}) is drawn from its first row, whole"

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Web tabs: one WKWebView per tab id, in a host view (c/ideil_gui_webview3.m) placed in the editor window's
  * content view above the native view (show: a frame in window points, top-left origin; hide: hidden); detached
  * tabs live in their own window (c/ideil_gui_webview2.m). Events "kind\tid\targ" for Lean (queued by
@@ -36,7 +36,7 @@ static void unfocus(WKWebView *v) {  /* the keys go back to the editor's view */
   if ([f isKindOfClass:NSView.class] && [(NSView *)f isDescendantOf:v]) [w makeFirstResponder:w.contentView]; }
 /* Show tab i (made on first use) docked in the editor window at (x, y, w, h) window points. */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_show(uint32_t i, b_lean_obj_arg url, uint32_t x, uint32_t y,
-    uint32_t w, uint32_t h, lean_obj_arg wo) {
+    uint32_t w, uint32_t h) {
   NSString *u = @(lean_string_cstr(url));
   ideil_gui_on_main(^{ @autoreleasepool {
     NSWindow *m = ideil_webview_main(); if (!m) return;
@@ -48,7 +48,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_show(uint32_t i, b_lean_obj_arg url, 
   }});
   return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_webview_hide(uint32_t i, lean_obj_arg wo) {  /* a docked tab hidden, keys back */
+LEAN_EXPORT lean_obj_res ideil_gui_webview_hide(uint32_t i) {  /* a docked tab hidden, keys back */
   ideil_gui_on_main(^{ WKWebView *v = g_views[@(i)];
     if (v && v.window == ideil_webview_main()) { unfocus(v); ideil_webview_host(i).hidden = YES; } });
   return lean_io_result_mk_ok(lean_box(0));
@@ -57,14 +57,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_hide(uint32_t i, lean_obj_arg wo) {  
 void ideil_webview_forget(long i) { WKWebView *v = g_views[@(i)]; if (!v) return;
   unfocus(v); [v stopLoading]; [v removeFromSuperview]; v.navigationDelegate = nil; v.UIDelegate = nil; ideil_webview_host_drop(i);
   [g_views removeObjectForKey:@(i)]; }
-LEAN_EXPORT lean_obj_res ideil_gui_webview_load(uint32_t i, b_lean_obj_arg url, lean_obj_arg wo) {  /* load url in tab i */
+LEAN_EXPORT lean_obj_res ideil_gui_webview_load(uint32_t i, b_lean_obj_arg url) {  /* load url in tab i */
   NSString *u = @(lean_string_cstr(url));
   ideil_gui_on_main(^{ @autoreleasepool { WKWebView *v = g_views[@(i)]; if (v) ideil_webview_load(v, u); }});
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* back / forward / reload / focus / blur (the toolbar row Lean draws, and the tab's focus); main (raise the
  * editor window); refocus (after an overlay). */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_go(uint32_t i, b_lean_obj_arg verb, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_go(uint32_t i, b_lean_obj_arg verb) {
   NSString *s = @(lean_string_cstr(verb));
   ideil_gui_on_main(^{ WKWebView *v = g_views[@(i)]; if (!v) return;
     if ([s isEqualToString:@"back"]) [v goBack]; else if ([s isEqualToString:@"forward"]) [v goForward];

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -212,7 +212,7 @@ open Ideil.Core Ideil.Term Ideil.UI in
   let (s, _) := s.update (.app batch)
   IO.println s!"{s.search.hits.size} hit while \
     running: {s.search.running.isSome}"
-  let done := AppMsg.searchDone 1 #[] false
+  let done := AppMsg.searchDone 1 #[] { count := 1 }
   let (s, _) := s.update (.app done)
   IO.println s!"{s.search.hits.size} hit, Search tab: \
     {s.panel.tab == PanelTab.search}"

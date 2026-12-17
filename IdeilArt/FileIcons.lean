@@ -105,22 +105,22 @@ structure Spec where
 /-! ### Shapes on the 16-unit grid -/
 
 /-- The rectangle with top-left `(x, y)`, `w × h`, corners rounded by `r`. -/
-def box (x y w h : Float) (r : Float := 0) : Path := Path.roundedRect x y w h r
+def box (x y w h : Float) (r : Float := 0) : Path := Outline.roundedRect x y w h r
 
 /-- The closed polygon through the points. -/
 def poly (pts : Array (Float × Float)) : Path :=
-  (Path.polyline (pts.map fun (x, y) => ⟨x, y⟩)).close
+  (Outline.polyline (pts.map fun (x, y) => ⟨x, y⟩)).close
 
 /-- The open polyline through the points. -/
-def path (pts : Array (Float × Float)) : Path := Path.polyline (pts.map fun (x, y) => ⟨x, y⟩)
+def path (pts : Array (Float × Float)) : Path := Outline.polyline (pts.map fun (x, y) => ⟨x, y⟩)
 
 /-- The circle of radius `r` about `(cx, cy)`. -/
-def circle (cx cy r : Float) : Path := Path.ellipse ⟨cx, cy⟩ r r
+def circle (cx cy r : Float) : Path := Outline.ellipse ⟨cx, cy⟩ r r
 
 /-- The arc of the circle of radius `r` about `(cx, cy)` from angle `a0` to `a1` (degrees,
 clockwise from the positive x axis on screen). -/
 def arc (cx cy r a0 a1 : Float) : Path :=
-  Path.polyline (Draw.arcPoints (cx - r) (cy - r) (cx + r) (cy + r) a0 a1 0.02)
+  Outline.polyline (Draw.arcPoints (cx - r) (cy - r) (cx + r) (cy + r) a0 a1 0.02)
 
 /-- A sine wave from `x0` to `x1` about height `y`, of amplitude `a` and period `p`. -/
 def wave (x0 x1 y a p : Float) : Path :=
@@ -259,7 +259,7 @@ def html : Spec :=
 
 /-- CSS: a drop of paint. -/
 def css : Spec :=
-  let drop := (Path.empty.moveTo ⟨8, 1.5⟩).cubicTo ⟨8, 1.5⟩ ⟨12.5, 6.5⟩ ⟨12.5, 9.5⟩
+  let drop := (Outline.empty.moveTo ⟨8, 1.5⟩).cubicTo ⟨8, 1.5⟩ ⟨12.5, 6.5⟩ ⟨12.5, 9.5⟩
     |>.cubicTo ⟨12.5, 12⟩ ⟨10.5, 14.5⟩ ⟨8, 14.5⟩ |>.cubicTo ⟨5.5, 14.5⟩ ⟨3.5, 12⟩ ⟨3.5, 9.5⟩
     |>.cubicTo ⟨3.5, 6.5⟩ ⟨8, 1.5⟩ ⟨8, 1.5⟩ |>.close
   ⟨sky, #[.fill drop .soft, .stroke drop 1.5, .stroke (arc 8 9.5 2.6 90 170) 1.5]⟩
@@ -268,7 +268,7 @@ def css : Spec :=
 def js : Spec :=
   ⟨yellow, #[.stroke (path #[(5, 5), (5, 12)] |>.append (arc 3 12 2 0 135)) 2,
     .fill (circle 5 2.5 1.1),
-    .stroke ((Path.empty.moveTo ⟨14, 6⟩).cubicTo ⟨13, 4.8⟩ ⟨9, 4.6⟩ ⟨9, 7⟩
+    .stroke ((Outline.empty.moveTo ⟨14, 6⟩).cubicTo ⟨13, 4.8⟩ ⟨9, 4.6⟩ ⟨9, 7⟩
       |>.cubicTo ⟨9, 9.3⟩ ⟨14, 8.7⟩ ⟨14, 11.2⟩ |>.cubicTo ⟨14, 13.6⟩ ⟨9.8, 13.6⟩ ⟨8.8, 12.2⟩) 2]⟩
 
 /-- PDF: a printed page, filled, its corner folded. -/
@@ -286,7 +286,7 @@ def archive : Spec :=
 /-- Git's files: a branch leaving a line and joining it. -/
 def git : Spec :=
   ⟨red, #[.stroke (path #[(5, 3), (5, 13)]) 1.75,
-    .stroke ((Path.empty.moveTo ⟨11, 5⟩).cubicTo ⟨11, 9⟩ ⟨5, 7.5⟩ ⟨5, 11⟩) 1.75,
+    .stroke ((Outline.empty.moveTo ⟨11, 5⟩).cubicTo ⟨11, 9⟩ ⟨5, 7.5⟩ ⟨5, 11⟩) 1.75,
     .fill (circle 5 3 2), .fill (circle 5 13 2), .fill (circle 11 5 2)]⟩
 
 /-- Licence and notice files: a seal with ribbons. -/
@@ -301,7 +301,7 @@ def lakeMark : Array Layer := #[.stroke (wave 8 14 11 0.9 3) 1.5]
 /-- A folder's mark: a branch. -/
 def gitMark : Array Layer :=
   #[.stroke (path #[(10, 8.5), (10, 12.5)]) 1.25,
-    .stroke ((Path.empty.moveTo ⟨13, 9⟩).cubicTo ⟨13, 11⟩ ⟨10, 10.5⟩ ⟨10, 12⟩) 1.25,
+    .stroke ((Outline.empty.moveTo ⟨13, 9⟩).cubicTo ⟨13, 11⟩ ⟨10, 10.5⟩ ⟨10, 12⟩) 1.25,
     .fill (circle 10 8.5 1.1), .fill (circle 10 12.5 1.1), .fill (circle 13 9 1.1)]
 
 /-- A folder's mark: a drafting grid. -/

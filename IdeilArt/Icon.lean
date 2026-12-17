@@ -109,14 +109,14 @@ as the icon was first drawn. -/
 def render (n : Nat) (t : Turnstile := turnstile) : Image :=
   let k := n.toFloat / canvas
   let d := Draw.new n n ⟨0, 0, 0, 0⟩ .srgb
-  let tilePath := Path.roundedRect (pad * k) (pad * k) (tile * k) (tile * k) (radius * k)
+  let tilePath := Outline.roundedRect (pad * k) (pad * k) (tile * k) (tile * k) (radius * k)
   let d := d.dropShadow tilePath 0 (shadowDrop * k) (shadowSigma * k) ⟨0, 0, 0, 90⟩
   let d := d.fill tilePath (background.paint (pad * k) (pad * k) ((pad + tile) * k)
     ((pad + tile) * k))
   let r := t.soft * t.stroke * k
   let bs := hintedBars t n
-  let shape := bs.foldl (init := Path.empty) fun p (x0, y0, x1, y1) =>
-    p.append (Path.roundedRect x0 y0 (x1 - x0) (y1 - y0) (if r ≥ 1 / 8 then r else 0))
+  let shape := bs.foldl (init := Outline.empty) fun p (x0, y0, x1, y1) =>
+    p.append (Outline.roundedRect x0 y0 (x1 - x0) (y1 - y0) (if r ≥ 1 / 8 then r else 0))
   -- the gold spans the turnstile's unhinted bounding box
   let raw := bars t
   let (bx0, by0, _, by1) := raw[0]!

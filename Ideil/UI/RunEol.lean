@@ -1,26 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Reduce
 
 /-!
-# Change End of Line Sequence
+# End-of-line conversion
 
-A document has one end-of-line sequence, LF or CRLF (`Ideil.Core.Document.crlf`), as in VS Code.
-The status bar shows it (`LF`, `CRLF`). `Command.changeEol` (the palette, a click on that item of
-the status bar) opens a quick pick of the two sequences, with the sequence of the tab marked
-`current`. For a tab that is unsaved because Lean reads its file as a different text, that row also
-says why (`currentDetail`). The action of a row is `Command.setEol crlf` (`withEol`):
-
-* the tab's sequence becomes `crlf`, and the next save writes every line end with it;
-* the tab has a change to save when its sequence is not the sequence of its file
-  (`Document.savedCrlf`), and is clean again when the sequence of its file is chosen again and its
-  lines are the saved lines, unless Lean reads its file as a different text
-  (`State.dirtyAfter`, the one function for the mark);
-* the lines of the buffer do not change: the buffer holds `\n` line ends whatever the sequence.
-
-The change is not an undo step. A tab that is not a text tab, and a read-only tab, refuse it.
+The marked row shows the current preference for Enter. Selecting a row converts all physical
+boundaries, including mixed boundaries when the chosen preference already matches the tab.
 -/
 
 namespace Ideil.UI
@@ -56,22 +44,20 @@ def openPick (s : State) : State :=
     (q.items[i]?.map (·.label)) == some (name s.doc.crlf)).getD 0 }
   { s with overlay := some (.quickPick q) }
 
-/-- `d` with the end-of-line sequence `crlf`. Its dirty mark and its saved lines are those that
-`State.dirtyAfter` gives for its buffer with the sequence `crlf`, the function that an edit uses:
-the mark is set when the sequence is not that of its file (`Document.savedCrlf`), its lines are not
-the saved lines, or Lean reads its file as a different text (`Document.unsaved`), and cleared
-otherwise. -/
+/-- Convert every physical boundary and set the preference for Enter in one undo step. -/
 def withEol (d : EditorDoc) (crlf : Bool) : EditorDoc :=
-  let (dirty, savedLines) := State.dirtyAfter d d.buf none crlf
-  { d with doc := { d.doc with crlf, dirty }, savedLines }
+  let x := d.layout
+  let tags := Separators.uniform (if crlf then .crlf else .lf) x.separators.size
+  State.changeEnds d ⟨0, x.separators.size, tags, x.finalNewline, crlf⟩
 
 /-- Sets the end-of-line sequence of the active tab (`withEol`). It refuses a tab that is not a text
 tab and a read-only tab. The message names the sequence. -/
 def setEol (s : State) (crlf : Bool) : State × Array Cmd :=
   if !(s.cur.kind matches .text) then s.say "Not a text tab" else
   if s.readOnly then s.say State.readOnlyMessage else
-  if s.doc.crlf == crlf then s.say s!"End of line: {name crlf}" else
-  (s.modifyDoc (withEol · crlf) |>.withMessage s!"End of line: {name crlf}", #[.docChanged])
+  let d := withEol s.cur crlf
+  if d.editGen == s.cur.editGen then s.say s!"End of line: {name crlf}" else
+  (s.modifyDoc (fun _ => d) |>.withMessage s!"End of line: {name crlf}", #[.docChanged])
 
 /-- Change End of Line Sequence and the `setEol` rows of its pick. The value is `none` for the other
 commands. -/

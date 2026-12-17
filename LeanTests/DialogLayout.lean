@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.PixelChrome
 import LeanTests.TrustPrompt
@@ -18,7 +18,7 @@ Remove, Verify This Build running and its reports), each at the smallest window 
   (`PxDialog.bodyLines`), in order, so no line is cut or ellipsized;
 * every piece fits its room (a piece wider than its line is a single character);
 * the box lies inside the window, and the drawn texts of the body are the lines shown;
-* a body taller than the box scrolls with the wheel to its last line, and no further.
+* a body taller than the box scrolls with the wheel or page keys to its last line.
 
 Then the cases of the bundled app at 1280 × 800: the Library's Update says the copy goes to the
 Trash, Verify's report keeps the identity's inputs hash, and its group table lines up (each column
@@ -70,7 +70,7 @@ def dialogs (s : State) : IO (Array (String × State)) := do
     { title := "Replace in Files",
       body := #["Replace 12 occurrences of 'theorem foo_bar_baz' with 'lemma foo_bar_baz' in 7 \
         files across the workspace? This cannot be undone."],
-      buttons := #[("Replace 12", .replaceAll), ("Cancel", .cancel)] }
+      buttons := #[("Replace 12", .replaceAll 1), ("Cancel", .cancel)] }
   return #[
     ("quit", s.openDialog (s.quitDialog)),
     ("quit, no recovery copy", (s.uncopiedQuit
@@ -139,8 +139,54 @@ def wheel (s : State) (n : Nat) : State :=
   (evs s ((List.replicate n ()).map fun _ =>
     .mouse { kind := .wheelDown, col := s.cols / 2, row := s.rows / 2, amount := 100 })).1
 
+/-- Page through a prompt with a selected button, then with focus on the check box. -/
+private def paging (check : Check) : IO Unit := do
+  let s := PixelChrome.guiDocs 640 420 #["/w/a.lean"]
+  -- The quit list keeps both ways to scroll in view, even at the smallest window size.
+  let many := PixelChrome.guiDocs 640 420 ((Array.range 30).map fun i => s!"/w/file{i}.lean")
+  let docs := many.docs.map fun doc => { doc with doc := { doc.doc with dirty := true } }
+  let quit := (Command.quit.run { many with docs }).1.fitListHint
+  let paged := (LeanTests.Support.keys quit [.pageDown]).1
+  check "Dialog paging moves the quit list" (paged.dialog?.any (·.scroll > 0)) ""
+  let hint := "Scroll with Page Down or the wheel."
+  for state in [quit, paged] do
+    check "Dialog paging shows the full keyboard and wheel hint above the buttons"
+      ((PxDialog.geo? state).any fun g => g.d.hint == hint && (PxDialog.dialogOps state).any fun
+        | .text x y t font _ weight =>
+          t == hint && y == g.box.y + 20 + 18 + g.shown * PxDialog.lineH &&
+            x + state.uiMetrics.widthPt font weight t ≤ g.box.x + g.box.w - 20
+        | _ => false) s!"{state.dialog?.map (·.hint)}"
+  let d : Dialog :=
+    { title := "Replace in Files", buttons := #[("Cancel", .cancel), ("Replace", .replaceAll 1)],
+      sel := 1, check? := some ("Confirm", false), hint := "Review the files.",
+      body := (Array.range 100).map fun i => s!"File {i}" }
+  let some g := PxDialog.geo? (s.openDialog d) | check "Dialog paging has geometry" false ""; return
+  let page := g.shown
+  check "Dialog paging covers multiple pages" (page > 1 && 2 * page < g.lines.size) ""
+  -- A larger window can leave the stored offset past the last page.
+  let resized := s.openDialog { d with scroll := d.body.size - 1 }
+  let (up, _) := LeanTests.Support.keys resized [.pageUp]
+  check "Dialog paging starts at the first visible line after the window grows"
+    (up.dialog? == some { d with scroll := g.lines.size - 2 * page }) ""
+  for (rows, focus, steps) in
+      [(page, 1, [(.pageDown, 0), (.pageUp, 0)]),
+       (page + 1, 1, [(.pageDown, 1), (.pageDown, 1), (.pageUp, 0), (.pageUp, 0)]),
+       (3 * page + 1, 2, [(.pageDown, page), (.pageDown, 2 * page), (.pageDown, 2 * page + 1),
+         (.pageUp, page + 1), (.pageUp, 1), (.pageUp, 0)])] do
+    let prompt := { d with body := d.body.extract 0 rows, sel := focus }
+    let start := s.openDialog { prompt with sel := focus - 1 }
+    let mut current := (LeanTests.Support.keys start [.tab]).1
+    for (key, top) in steps do
+      let (next, cmds) := LeanTests.Support.keys current [key]
+      check s!"Dialog paging {rows} lines with {repr key} shows line {top} and keeps focus"
+        (next.dialog? == some { prompt with scroll := top } && cmds.isEmpty &&
+          (PxDialog.geo? next).map (·.top) == some top)
+        s!"scroll {next.dialog?.map (·.scroll)}, commands {cmds.size}"
+      current := next
+
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
+  paging check
   for (size, w, h) in [("640 × 420", 640, 420), ("1440 × 900", 1440, 900)] do
     let s := PixelChrome.guiDocs w h #["/w/a.lean"]
     for (name, sd) in ← dialogs s do one check size name sd
@@ -148,6 +194,10 @@ def run (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 640 420 #["/w/a.lean"]
   let sv := s.openDialog (s.verifyResultDialog (report true))
   let mx := PxDialog.scrollMax sv
+  let (paged, _) := LeanTests.Support.keys sv [.pageDown]
+  check "Dialog scroll: Page Down counts the wrapped lines of the report"
+    ((PxDialog.geo? sv).any fun g => g.lines.size > g.d.body.size &&
+      paged.dialog? == some { g.d with scroll := min mx g.shown }) s!"{mx}"
   let down := wheel sv 200
   let back := (evs down [.mouse { kind := .wheelUp, col := 1, row := 1, amount := 100 }]).1
   check "Dialog scroll: a body taller than the box scrolls to its last line, and no further"

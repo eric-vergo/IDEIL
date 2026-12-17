@@ -327,6 +327,13 @@ hidden instance as a timeout.
 
 ### The scripted GUI harness: expect, probe, web
 
+The reference runner copies the step file and collects images in a private folder for each
+launch. Each shot uses a file name without a directory. The runner publishes the images only
+after a successful process exit, the full count of successful expectations, and a log entry
+from the real driver at the final `quit` step. A timeout fails the run. The collector tests
+these conditions with `bash scripts/reference-shots.sh --selftest` and no GUI process.
+The smoke log records the script name and expectation count for a completed reference run.
+
 The app reads a step script from `IDEIL_GUI_SCRIPT` (`IdeilGui/Script.lean`); the step language is
 listed in the manual. Three steps assert or act inside pages without any new input path:
 

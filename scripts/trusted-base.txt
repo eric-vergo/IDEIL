@@ -78,8 +78,9 @@ scripts/fetch-packages.sh
 # The programs of phases B and C and of scripts/fetch-packages.sh outside the repository's files
 # above. The system tools, each by its absolute path; the pinned toolchain's programs
 # (`<toolchain>/bin/…`, each file at its pinned digest);
-# the sealed build's own checker and engine (`<sealed>/…`, the bytes the seal records, run in the
-# sealed directory for the verdict and the second check); the product's self-check (`<self-check>/ideil`,
+# the sealed build's own checker, engine and PILean's audit of the manual's figures (`<sealed>/…`, the
+# bytes the seal records, run from the sealed directory for the verdict, the second check and the
+# labels of the figures); the product's self-check (`<self-check>/ideil`,
 # the sealed terminal editor in a scratch copy of the bundle, run in phase A's sandbox).
 #tool <toolchain>/bin/lake
 #tool <toolchain>/bin/lean
@@ -88,6 +89,7 @@ scripts/fetch-packages.sh
 #tool <toolchain>/bin/ld64.lld
 #tool <sealed>/bin/ideil-proofs-check
 #tool <sealed>/src/.lake/build/bin/ideil-engine
+#tool <sealed>/src/.lake/packages/pilean/.lake/build/bin/pilean-audit
 #tool <self-check>/ideil
 #tool /bin/bash
 #tool /bin/cat

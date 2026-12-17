@@ -179,13 +179,14 @@ def run (check : Check) : IO Unit := do
       (pT == "new p\n" && qT == "new q\n" && !sh.st.anyDirty) s!"{pT} {qT} {sh.st.message}"
     -- the quit question's Save All: one save fails (a read-only file), so the editor stays open
     -- and names that file; with every save done, it quits
-    let ep2 : EditorDoc := { doc := { sh.st.docs[0]!.doc with dirty := true },
-                             buf := Buffer.ofString "newer p" }
+    let type (d : EditorDoc) : EditorDoc :=
+      let d := { d with buf := d.buf.setCursor ⟨0, 3⟩ }
+      (LeanTests.Support.keys { docs := #[d], cols := 120, rows := 30 }
+        [.char 'e', .char 'r']).1.docs[0]!
     let oq := ((sh.st.other?.map (·.docs)).getD #[])[0]!
-    let eq2 : EditorDoc :=
-      { oq with doc := { oq.doc with dirty := true }, buf := Buffer.ofString "newer q" }
     let ss2 : State :=
-      { docs := #[ep2], other? := some { docs := #[eq2] }, cols := 120, rows := 30 }
+      { docs := #[type sh.st.docs[0]!], other? := some { docs := #[type oq] }, cols := 120,
+        rows := 30 }
     let ro : IO.AccessRight := { read := true }
     IO.setAccessRights (dir / "q.lean") { user := ro, group := ro, other := ro }
     let sh2 ← runCmds {} (platformOf (Stub.backend rec_)) { st := ss2 } #[.saveAll, .quitIfSaved]

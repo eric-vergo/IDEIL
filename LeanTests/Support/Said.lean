@@ -40,6 +40,12 @@ def saidAt (s : State) (i : Nat) (f : EditorDoc → DocVerdict → DocVerdict) :
 def saidActive (s : State) (f : EditorDoc → DocVerdict → DocVerdict) : State :=
   saidAt s s.active f
 
+/-- `s` with the text of each tab of the focused group read from its file. A second checker's
+acceptance shows only for a tab whose text is an acknowledged read or save of its file
+(`EditorDoc.checkSource?`). -/
+def acknowledged (s : State) : State :=
+  { s with docs := s.docs.map fun d => d.readText d.buf.toString }
+
 /-- `s` after the report `u`: the engine and re-check items it carries are recorded for
 the tab it names (the active one without a path) as the engine bridge records them
 (`DocVerdict.record`, at the generation the report names), then the report is applied

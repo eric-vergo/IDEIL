@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State.Groups
 
@@ -363,7 +363,7 @@ def kernelOf (gen : Nat) (dirty : Bool) (c? : Option (CheckRun × Nat))
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"
       else none
   let weak :=
-    if dirty then "it has unsaved changes (the re-check is of the saved file: it runs after a save)"
+    if dirty then "the saved file is not confirmed as the checker input"
     else if c == .accepted || c matches .acceptedExcept .. then
       s!"the text changed since the re-check ({CheckRun.recheckAgain})"
     else c.notRun?.getD "not re-checked yet"
@@ -448,7 +448,7 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     -- side); anything else its engine found when it was last in front is one neutral state
     if d.progressLine.isSome then return .checking none
     if eg != gen then return .outdated
-    match checkOf d.diagnostics (kernelOf gen d.doc.dirty v.check d.declStatus) with
+    match checkOf d.diagnostics (kernelOf gen d.checkSource?.isNone v.check d.declStatus) with
     | some c => return (if c.isProblem then c else .seen)
     | none => return .seen
   | .uncovered why =>
@@ -456,7 +456,7 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     -- anything else is the neutral state, with the reason
     if d.progressLine.isSome then return .checking line?
     if eg != gen then return (if active then .checking none else .outdated)
-    match checkOf d.diagnostics (kernelOf gen d.doc.dirty v.check d.declStatus) with
+    match checkOf d.diagnostics (kernelOf gen d.checkSource?.isNone v.check d.declStatus) with
     | some c => return (if c.isProblem then c else .uncovered why)
     | none => return .uncovered why
   | .ready =>
@@ -465,7 +465,7 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     if !d.checked v then
       if d.progressLine.isSome then return .checking line?
       return (if active then .checking none else .outdated)
-    checkOf d.diagnostics (kernelOf gen d.doc.dirty v.check d.declStatus)
+    checkOf d.diagnostics (kernelOf gen d.checkSource?.isNone v.check d.declStatus)
 
 /-- How many open Lean files (in the two editor groups) have no statement of a finished check of
 their current text. For such a file, the engine item of its verdict (`verdictOf`) is not `ready` at

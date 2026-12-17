@@ -6,7 +6,7 @@ IDEiL can show a project's blueprint site: either the project's own Verso bluepr
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
 built differently. A site IDEiL generates is built by the bundled generator (`fork:` below, the project's fork of
 verso-blueprint) at the revision `generator/lake-manifest.json` pins
-(`5170bcf2`). A written blueprint is built by whatever VersoBlueprint the project
+(`64883f4b`). A written blueprint is built by whatever VersoBlueprint the project
 pins (`MATRIX.md` names it per row), and **the two-checker statement below holds only for the fork at the pinned
 revision**: for any other generator IDEiL reads the site's own record of it and shows a frame line
 ("Whose rules the site's marks follow", below). The fork's changes are meant for upstream. The site reads everything from the compiled modules of one build, and
@@ -350,7 +350,7 @@ the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.36.0)", the ch
 | `⚠` | free of `sorry` and resting on an axiom outside the standard three or on compiled code, the declaration not checked | "Lean proof without sorry, as the compiled files report; not checked by the kernel replay: it rests on an axiom outside Lean's standard three (NAME), and a replay checks only what rests on Lean's standard three axioms alone, so it is not shown as proved" / "… it rests on the result of compiled code (NAME) …" |
 | `⚠` | the same, where the compiled files report no axiom and the replay found one in the terms | the same, ending "(the replay found it in the terms; the compiled files report none)" |
 | `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, disagreed, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: ONE rejected this build" (or the disagreement), "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
-| `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
+| `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved"; for a declaration attached to the node's proof "a declaration attached to the proof is declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three, which a kernel replay does not check), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
 | `◌` | the Lean source of the node's module, or of a project module it imports (directly or not), differs from the text that was compiled, or is not known to match it (Lake's build record decides) | the legend's "Lean source changed since the build, in its module or a project module it imports, or not known to match it: nothing about it is shown as checked"; "Lean proof: the source of M (F) changed since the build, so nothing is shown as checked: what the compiled files report and what a kernel replay found are about the compiled modules as they were built, not the sources as they read now", or for an import "Lean proof: M (F) imports MOD in FILE, which changed since the build, so nothing is shown as checked: …"; the code entry's class `bp_code_link_status_changed`; nothing about the node is shown as checked |
@@ -423,7 +423,7 @@ which counts `sorry`-freedom (`OPEN-CHOICES.md`, item 2).
 `fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`.
 
 - "N nodes: T theorems, D definitions" (every non-theorem declaration is a definition).
-- "Lean complete (no sorry in a node's Lean code or in what that code uses): a of T theorems, b of D
+- "Lean complete (a Lean statement, and no sorry in a node's Lean code or in what that code uses): a of T theorems, b of D
   definitions." **A node resting on a project axiom or on compiled code counts as Lean complete** here (the
   count is of `sorry`-freedom), while its mark is `⚠`, not `✓`. The axioms are listed in the ledger instead.
 - "Informal statements: none. Every node shows its Lean code alone." or "Informal statements: K of N nodes
@@ -462,20 +462,21 @@ site generated from code). A paper's own number appears only where an author sup
 
 ## Informal statements: their sources
 
-`fork:src/VersoBlueprint/Meaning.lean` `sourcePhrase`, `sourceLine`, `uncheckedNote`.
+`fork:src/VersoBlueprint/Meaning.lean` `sourceTag?`, `uncheckedNote`, `uncheckedTag`.
 
 | Label | Source |
 |---|---|
-| "Informal statement from the blueprint" | a statement written in a Verso blueprint |
-| "… from the project's TeX blueprint" | a `leanblueprint` folder's TeX |
-| "… from a blueprint attribute" | the docstring inside a `@[blueprint]` attribute |
-| "… from the docstring" | the declaration's docstring |
+| no tag | a statement written in a Verso blueprint: the words of the page's own author |
+| "From the project's TeX blueprint" | a `leanblueprint` folder's TeX |
+| "From a blueprint attribute" | the docstring inside a `@[blueprint]` attribute |
+| "From the docstring" | the declaration's docstring |
 | "Docstring in the challenge (not checked against the Lean statement)" | the challenge theorem's docstring, on the headline card |
 | "Author's claim" | the project's `informal-claims.json` |
 
-Beside each stands "No tool has checked that this text says the same as the Lean statement."; on chapter
-cards the short form "Informal statement from SOURCE · not checked against the Lean statement". All of it is
-rendered as escaped text.
+The tag stands under the statement, on the chapter page and in the node view. That no tool compared informal
+text with a Lean statement is said by the legend of the marks, by the explanation on Project Stats ("No tool has
+checked that this text says the same as the Lean statement."), by the summary of a node's Lean code and by the
+caption of a challenge's docstring. All of it is rendered as escaped text.
 
 ## Author's claims and attestations
 
@@ -505,13 +506,13 @@ a tag that the page's end cuts off is no tag.
 
 | The page | `SiteMarks` | The web tab's slim row |
 |---|---|---|
-| schema exactly 9 (the generator IDEiL ships: the two-checker replay, whose replay record names its checkers, one headline band per Comparator challenge, and no positive mark for a module whose source differs from the build) | `twoChecker` | no line |
-| another schema (earlier revisions of the fork write schema 8, its Lean 4.35 revision schema 7, and neither is known, nor is an older generator or a later one IDEiL does not know yet) | `unknown` | the frame line |
+| schema exactly 11 (the generator IDEiL ships: the two-checker replay, whose replay record names its checkers, one headline band per Comparator challenge, and no positive mark for a module whose source differs from the build) | `twoChecker` | no line |
+| another schema (earlier revisions of the fork write schema 10, 9 or 8, its Lean 4.35 revision schema 7, and neither is known, nor is an older generator or a later one IDEiL does not know yet) | `unknown` | the frame line |
 | a page that states no schema, or more than one; no page; a page that cannot be read | `unknown` | the frame line |
 
 The frame line is in IDEiL's own chrome, on the slim row of the web tab, in the warning colour: "This site's marks
 come from the project's own generator (WHY); IDEiL has not checked them", where WHY is "its Project Stats page
-has schema N, not 9", "its Project Stats page states no schema", "its Project Stats
+has schema N, not 11", "its Project Stats page states no schema", "its Project Stats
 page states more than one schema", "it has no Project
 Stats page" or "its Project Stats page could not be read". Where the whole line does not fit the row it reads
 "IDEiL has not checked this site's marks" (`SiteMarks.note?`, `siteNoteShort` in `Ideil/UI/State/Layout.lean`,

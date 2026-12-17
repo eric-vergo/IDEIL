@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # The one gate a change runs before it lands, on its branch with main
 # merged in (it builds, runs the change's own tests, and runs the fast static and documentation
 # checks of `qa.sh --quick`):
@@ -507,7 +507,9 @@ step sdk-link bash -c 'bash tests/build/sdk_linker.sh && bash tests/build/sdk_co
 # the theorem counts in README.md against the inventory (counts --check);
 # then the clock rule on the built test modules (LeanTests/Reach/Clocks.lean): its plants, then the check
 # shellcheck disable=SC2086
-step reach bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest &&
+step reach bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $1 &&
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --run tests/build/NativeSignatures.lean &&
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest &&
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check &&
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach counts --check &&
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks-selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks' _ "$(echo $REACH_TARGETS)"

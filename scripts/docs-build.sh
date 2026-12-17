@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest] [--figure-statements]
@@ -37,9 +37,11 @@
 #      writes the fingerprint; the build fails, with no fingerprint written, when the generator
 #      exits non-zero or reports an error (an unresolved `{ref}`: "No destination found …",
 #      "An error was encountered!");
-#   4. checks the site: the landing page, each part, the logo, the dark
-#      theme (theme-toggle.js, the dark rules in book.css), that no page loads a script or a
-#      stylesheet from the network, that every screenshot a page shows is in the site, and that no
+#   4. checks the site: the landing page, each part, the logo, the
+#      copies of licence texts and links to them, the Lean and manual package notices against
+#      their pinned sources, the dark theme (theme-toggle.js, the dark rules in book.css), that no
+#      page loads scripts or stylesheets from the network, that the site has every screenshot
+#      a page shows, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
 #      build log and only marks them on the page, so an unused variable would pass unseen), and
 #      that every figure's page shows its code as highlighted source, not signatures, that every
@@ -52,11 +54,14 @@
 #      states their number (shown_figures), that the audit's line of each figure is that of the
 #      tracked record manual/figure-audit.txt, and that the statement and the pins of each linked
 #      figure are those of the tracked record manual/figure-statements.txt (figure_statements),
-#      and that every style sheet, script, inline block, font and load of the site, and of the
+#      and that the words of the labels in scripts/release-data.py are the pinned PILean's
+#      (standing_words),
+#      and that every style sheet, script, font and load of the site, and of the
 #      chapter that scripts/proved-pages.py writes into a bundle, is a line of the tracked record
 #      scripts/site-assets.txt, which a release's comparison of the pages trusts for them
 #      (site_record: `scripts/release-data.py site-assets`), and that each line of that record
-#      that stands for a file of the pinned Verso is that file (tests/build/site_asset_sources.sh).
+#      that stands for a file of the pinned Verso or PILean, or for a script of manual/static/, is
+#      that file (tests/build/site_asset_sources.sh).
 #      The audit must run: a build that cannot run it fails (in a sandbox, or without
 #      /usr/bin/sandbox-exec). The one exception is --audit-record-in-sandbox, which only a
 #      release's step gives (scripts/release-build.sh, phase A; tests/build/phase_a_manual.sh
@@ -131,7 +136,7 @@ diff_texts() {
 # audit in the file AUDIT. A page shows a figure as PILean's figure block (`<figure
 # class="pilean-figure …">`), which names its declaration in its `Source` item and, for a figure
 # with a linked theorem, has the theorem under a key with the class of the label
-# (`pilean-source-linked`, `-partial`, `-conditional`, `-unchecked`). Fails unless
+# (`pilean-source-linked`, `-linked-floating`, `-partial`, `-conditional`, `-unchecked`). Fails unless
 # - each block with a theorem has an `ok:` line of AUDIT with the same label;
 # - each block of the chapter Figures of Proved Statements (the folder Figures-of-Proved-Statements)
 #   has a theorem under the label `linked`, so a picture without a theorem or with a weaker label
@@ -143,7 +148,7 @@ shown_figures() {
 import html, os, re, sys
 site, audit, source = sys.argv[1], sys.argv[2], sys.argv[3]
 ok = dict(m.groups() for l in open(audit, encoding="utf-8").read().splitlines()
-          if (m := re.match(r'ok: "([^"\\]+)" (\w+)$', l)))
+          if (m := re.match(r'ok: "([^"\\]+)" ([\w-]+)$', l)))
 words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
          "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
          "nineteen", "twenty"]
@@ -161,7 +166,7 @@ for d, _, fs in sorted(os.walk(site)):
         src = re.search(r'<span class="pilean-source-key">Source</span>(.*?)</span>', block, re.S)
         name = re.search(r'>([^<>]+)<', src.group(1) + "<") if src else None
         decl = html.unescape(name.group(1)).strip() if name else "?"
-        key = re.search(r'class="pilean-source-key pilean-source-(\w+)"', block)
+        key = re.search(r'class="pilean-source-key pilean-source-([\w-]+)"', block)
         label = key.group(1) if key else None
         shown += 1
         if label and ok.get(decl) != label:
@@ -208,7 +213,8 @@ audit_folder() {
   env -i HOME="$HOME" PATH=/usr/bin:/bin "$1/.lake/build/bin/pilean-audit" 2>/dev/null |
     grep -qxF "pilean: the library built in \"$here\""
 }
-# audit_here PL: builds pilean-audit in PL (the root's PILean package folder) and makes sure that
+# audit_here PL: builds pilean-audit in PL (the root's PILean package folder; Lake runs in the root's
+# workspace, which has PILean's LeAnTeX) and makes sure that
 # it is built for this folder. A build folder that was copied from another checkout (a worktree's
 # clone, the tree of a release's sandboxed step) holds an audit that reads PILean's library and
 # sources in that other checkout, and Lake finds nothing to build, as the sources are the same:
@@ -216,15 +222,30 @@ audit_folder() {
 # module and the program again in this folder. Fails when the audit is not this folder's after that.
 audit_here() {
   local pl="$1"
-  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
-    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean/pilean-audit >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean/pilean-audit"; return 1; }
   audit_folder "$pl" && return 0
   echo "   pilean-audit was built in another folder: building it again in $pl"
   find "$pl/.lake/build/lib/lean/PILean/Trust" "$pl/.lake/build/ir/PILean/Trust" -maxdepth 1 -type f \
     -name 'AuditSources.*' -delete 2>/dev/null
-  (cd "$pl" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean-audit) >/dev/null 2>&1 ||
-    { echo "   FAIL: lake build pilean-audit in $pl"; return 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean/pilean-audit >/dev/null 2>&1 ||
+    { echo "   FAIL: lake build pilean/pilean-audit"; return 1; }
   audit_folder "$pl" || { echo "   FAIL: pilean-audit in $pl does not read PILean's library from its own build folder"; return 1; }
+}
+# standing_words: the words that scripts/release-data.py compares a figure's page with (the labels,
+# the leads and the text that a release puts under a label) against those of the pinned PILean, as
+# its program pilean-info prints them (release-data.py standing-words).
+standing_words() {
+  local pl=.lake/packages/pilean t st=0
+  t="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-standing-words.XXXXXX)" || return 1
+  if ! "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build pilean/pilean-info >"$t/log" 2>&1 ||
+      ! "$pl/.lake/build/bin/pilean-info" --standing-words >"$t/words.json" 2>>"$t/log"; then
+    echo "   FAIL: pilean-info --standing-words of $pl:"; tail -5 "$t/log" | sed 's/^/     /'; st=1
+  else
+    /usr/bin/python3 -I -S scripts/release-data.py standing-words "$t/words.json" | sed 's/^/   /'
+    st="${PIPESTATUS[0]}"
+  fi
+  rm -rf "$t"; return "$st"
 }
 # audit_libs OUT: the copies of the compiled files that PILean's audit reads, made by
 # scripts/figure-audit.sh (its `folders` mode, into OUT/copies), and the folders of the copies, one a
@@ -435,7 +456,7 @@ selftest() {
   # the record of a site's style sheets, scripts and loads (site_record), on the fixture of
   # tests/build/release_figures.sh
   local fx=tests/fixtures/release-figures
-  site_record "$fx/site" check "$fx/site-assets.txt" | grep -q "the 18 lines of $fx/site-assets.txt" \
+  site_record "$fx/site" check "$fx/site-assets.txt" | grep -q "the 15 lines of $fx/site-assets.txt" \
     && echo "  ok   a site whose style sheets, scripts and loads are the record's passes" || { echo "  FAIL a site with the record's style sheets and scripts"; ok=1; }
   cp -R "$fx/site" "$d/site-sheet"; echo '.pilean-decl { display: none }' >>"$d/site-sheet/book.css"
   site_record "$d/site-sheet" check "$fx/site-assets.txt" | grep -q "FAIL: the site's style sheets, scripts or loads are not those of" \
@@ -500,7 +521,8 @@ selftest() {
   rm -rf "$d"
   # the copies of compiled files that the audit reads (scripts/figure-audit.sh)
   bash scripts/figure-audit.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
-  # the record of the site's files against the pinned Verso's (tests/build/site_asset_sources.sh)
+  bash tests/build/notice_check.sh || ok=1
+  # the record of the site's files against their sources (tests/build/site_asset_sources.sh)
   bash tests/build/site_asset_sources.sh --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   python3 -I scripts/docs-ratchet.py --selftest | sed 's/^/  /' && [ "${PIPESTATUS[0]}" = 0 ] || ok=1
   [ "$ok" = 0 ] && echo "docs-build selftest: PASS" || echo "docs-build selftest: FAIL"
@@ -631,8 +653,15 @@ highlight() {
 # role_checks: elaborates manual/tests/RoleChecks.lean (in manual/, with the manual's build) and
 # passes when its errors are exactly one for each of its `expect:` lines, each containing that text
 role_checks() {
-  local out
-  out="$(cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" env lean tests/RoleChecks.lean 2>&1)"
+  local out trace count
+  trace="$(mktemp "${TMPDIR:-/tmp}"/ideil-role-trace.XXXXXX)" || return 1
+  out="$(cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" env /usr/bin/env GIT_TRACE="$trace" lean tests/RoleChecks.lean 2>&1)"
+  count="$(grep -c 'built-in: git ls-files' "$trace")"
+  rm -f "$trace"
+  if [ "$count" != 1 ]; then
+    echo "   FAIL: expected one git ls-files for the file roles, got $count"
+    return 1
+  fi
   python3 -I - "$out" manual/tests/RoleChecks.lean <<'PY'
 import re, sys
 out, fixture = sys.argv[1], sys.argv[2]
@@ -704,6 +733,55 @@ for f in -verso-data/pilean-figures/manifest.json Figures/index.html index.html 
          theme-toggle.js book.css Licences/index.html licenses/README.md licenses/IDEiL-Apache-2.0.txt; do
   [ -s "$site/$f" ] || { echo "   FAIL: $f missing"; fail=1; }
 done
+python3 -I scripts/notice-check.py manual "$site/Licences/index.html" || fail=1
+# Check even a cached site. Read the licence texts at the manual's exact git revisions,
+# since the adapter and the library can come from separate revisions of PILean.
+python3 -I - "$site" <<'PY' || fail=1
+import hashlib, json, re, subprocess, sys
+from pathlib import Path
+
+site = Path(sys.argv[1])
+page = (site / "Licences/index.html").read_text()
+texts = Path("vendor/licenses")
+for text in texts.glob("*.txt"):
+    if text.read_bytes() != (site / "licenses" / text.name).read_bytes():
+        sys.exit(f"FAIL: the site copy of {text} differs")
+    if f'href="licenses/{text.name}"' not in page:
+        sys.exit(f"FAIL: the Licenses page omits {text.name}")
+
+pins = Path("scripts/toolchain-pins.txt").read_text().splitlines()
+if "toolchain " + Path("lean-toolchain").read_text().strip() not in pins:
+    sys.exit("FAIL: the licence pins are for another Lean toolchain")
+for source, copy in [("LICENSE", "Lean-4-Apache-2.0.txt"),
+                     ("LICENSES", "Lean-4-bundled-LICENSES.txt")]:
+    digest = hashlib.sha256((texts / copy).read_bytes()).hexdigest()
+    if f"{digest}  {source}" not in pins:
+        sys.exit(f"FAIL: {copy} differs from the pinned Lean {source}")
+
+packages = json.loads(Path("manual/lake-manifest.json").read_text())["packages"]
+revs = {p["name"].strip("«»"): p["rev"] for p in packages if p["type"] == "git"}
+for name, source, copy in [
+        ("leantex", "LICENSE", "IDEiL-Apache-2.0.txt"),
+        ("leantex", "LICENSE-KaTeX", "KaTeX-MIT.txt"),
+        ("leantex", "fonts/newcomputermodern/License.txt", "New-Computer-Modern-License.txt"),
+        ("leantex", "fonts/GUST-FONT-LICENSE.txt", "GUST-FONT-LICENSE.txt"),
+        ("leantex", "fonts/LPPL-1.3c.txt", "LPPL-1.3c.txt"),
+        ("pilean", "LICENSE", "PILean-Apache-2.0.txt"),
+        ("pilean-verso-manual", "LICENSE", "PILean-Apache-2.0.txt"),
+        ("verso", "LICENSE", "Verso-Apache-2.0.txt"),
+        ("subverso", "LICENSE", "SubVerso-Apache-2.0.txt")]:
+    rev = revs.get(name, "")
+    if not re.fullmatch("[0-9a-f]{40}", rev):
+        sys.exit(f"FAIL: no manual revision for {name}")
+    package = Path("manual/.lake/packages") / name
+    try:
+        data = subprocess.check_output(["git", "--no-replace-objects", "-C", str(package),
+                                        "cat-file", "blob", f"{rev}:{source}"])
+    except subprocess.CalledProcessError:
+        sys.exit(f"FAIL: cannot read {source} in {package} at {rev}")
+    if (texts / copy).read_bytes() != data:
+        sys.exit(f"FAIL: {copy} differs from {name} at {rev} ({source})")
+PY
 grep -q 'data-theme="dark"' "$site/book.css" || { echo "   FAIL: book.css has no dark theme (verso fork without the Manual dark theme?)"; fail=1; }
 grep -q 'ideil-hero' "$site/index.html" || { echo "   FAIL: the landing page has no banner"; fail=1; }
 ext="$(grep -rhoE '<(script|link)[^>]*(src|href)="https?://[^"]*"' "$site" --include='*.html' | sort -u || true)"
@@ -720,12 +798,13 @@ sigpages="$(grep -rl 'Shown by its signature' "$site/Figures" --include=index.ht
 if [ -n "$sigpages" ]; then
   echo "   FAIL: figure pages that show signatures instead of highlighted source:"; echo "$sigpages" | sed 's/^/     /'; fail=1
 fi
+standing_words || { echo "   FAIL: the words of scripts/release-data.py are not those of the pinned PILean"; fail=1; }
 figure_audit "$site" "$auditmode" || fail=1
 figure_statements check || fail=1
 site_record "$site" "$sitemode" || fail=1
-# the record's lines that are files of the pinned Verso are that package's files
-bash tests/build/site_asset_sources.sh | sed 's/^/   /'
-[ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: a line of scripts/site-assets.txt is not the file of the pinned Verso that it stands for"; fail=1; }
+# the record's lines that are files of the pinned packages or of this repository are those files
+bash tests/build/site_asset_sources.sh --required | sed 's/^/   /'
+[ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: a line of scripts/site-assets.txt is not the file that it stands for"; fail=1; }
 # the release's chapter pages carry the anchors Verso gives the same blocks (proved-pages.py anchors)
 /usr/bin/python3 -I -S scripts/proved-pages.py anchors "$site" manual/proved-chapter.json | sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "   FAIL: an anchor of the release's chapter pages is not on its block in the Verso chapter"; fail=1; }

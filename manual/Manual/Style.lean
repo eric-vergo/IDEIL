@@ -6,8 +6,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # The manual's stylesheet
 
-The manual adds this stylesheet to each page after the stylesheet of Verso (`Config.extraCss`,
-`Main.lean`). It styles only these elements:
+Each page of the manual links this stylesheet after those of Verso and of PILean (the file
+`-verso-data/ideil-manual.css`, `Main.lean`). It styles only these elements:
 
 * the elements of `Manual.Meta` (key caps, menu paths, commands, the landing banner, cards,
   callouts)

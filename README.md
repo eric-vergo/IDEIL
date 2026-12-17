@@ -118,13 +118,13 @@ build. The suites run under a scratch home folder and do not read or write your 
 *Proved Properties*.
 
 <!-- Theorem counts: written by `lake exe ideil-reach counts --update`; the gate checks them -->
-- There are 278 theorems: the public theorems of `proofs/` that the manual's chapter lists,
+- There are 312 theorems: the public theorems of `proofs/` that the manual's chapter lists,
   one row each in `manual/proved-subjects.tsv`, which `bash scripts/proofs-check.sh --update`
   writes (the lemmas the proofs share and private lemmas are checked the same way and are not
   counted). "Proved" here means only this: `bash scripts/proofs-check.sh`, described below,
   passes on the commit in question; the gate runs that check every time. The theorems fall into
   three groups, by the definitions their statements mention:
-  - 247 are about functions a shipped program runs (the text buffer's edits, undo, the
+  - 267 are about functions a shipped program runs (the text buffer's edits, undo, the
     wheel's bookkeeping, the parsing of a `lean-toolchain` file, the buttons the Library offers,
     and more): the statement mentions a definition that the code of the terminal program, the app
     or the engine refers to, and every other IDEiL definition it mentions is one written only to
@@ -132,7 +132,7 @@ build. The suites run under a scratch home folder and do not read or write your 
     `LeanTests/Reach/Allow.lean`). The gate checks this against the compiled Lean environments of
     those programs' root modules (`lake exe ideil-reach check`). It is a fact about references in
     that compiled code, not about which branches run.
-  - 22 are about an IDEiL definition that no shipped program refers to: for example a fold
+  - 36 are about an IDEiL definition that no shipped program refers to: for example a fold
     written in `proofs/`, a stated invariant of the GUI's drawing (`balanced`, `Valid`) that no
     program computes, or a Lean decoder of the GUI's frame bytes that only the tests run.
     `theoremsNotRun` in the same file names each of them with the reason it is kept.
@@ -145,7 +145,11 @@ build. The suites run under a scratch home folder and do not read or write your 
 - **The program as a whole is not verified.** Most of IDEiL (the drawing, the engine's use of Lean,
   the C and Objective-C layer, everything that talks to the system) has tests and no theorem.
   [`docs/SECURITY.md`](docs/SECURITY.md) says row by row which behaviour has a test and which also
-  has a theorem.
+  has a theorem. For example, the theorems about the saved file's text and its re-check are about
+  pure functions: a tab's record of the bytes of its file (`SavedTab`, whose `byteDirty` is the tab's
+  flag of unsaved changes), and the bridge's `recheckStep` as a rule over four Booleans. That the
+  record has the bytes that were read or written, and that the engine elaborates the saved text afresh for the re-check, are held
+  by tests (`docs/proved/MARKS.md`, "What is proved of the ticks").
 
 IDEiL also shows marks about *your* Lean files. The manual's page *What IDEiL's Marks Mean and Do
 Not Mean* defines them:
@@ -182,7 +186,10 @@ a screenshot of each state, what each kind of check trusts
   identified by modification time and size, not by content.
   [`docs/proved/MARKS.md`](docs/proved/MARKS.md) lists every such bound.
 - The second checker does not see `unsafe` declarations, the bodies of `partial` definitions or
-  `example`s; a file with one shows `K∅` instead of `✓✓`. Code that `@[implemented_by]` or
+  `example`s. A file containing only `example : 1 = 1 := rfl` adds no constant to check, so its
+  active terminal tab shows a dash (`–`). Add a theorem and save the file. If con-leche accepts
+  the theorem and there are no errors or warnings, the tab shows `K∅` because the example
+  remains outside the check. Code that `@[implemented_by]` or
   `@[extern]` replaces is judged by its definition in Lean's logic, not by the code that runs.
 - A blueprint site's marks are its generator's. The two-checker rule holds for sites built with
   IDEiL's bundled generator or the verso-blueprint fork at the pinned revision or later; for any
@@ -200,12 +207,13 @@ issue for it.
 ## Related repositories
 
 - [LeAnTeX](https://github.com/eric-vergo/LeAnTeX): TeX math layout in Lean, ported from KaTeX.
-  IDEiL draws formulas with it (in the KaTeX fonts, `vendor/katex`).
+  IDEiL uses it for formulas in the editor (KaTeX fonts) and in generated blueprint sites
+  (New Computer Modern).
 - [PILean](https://github.com/eric-vergo/PILean): an image library in Lean. `ideil-art` draws
   IDEiL's icon and pictures with it, and the manual its figures.
-- Forks of [Verso](https://github.com/leanprover/verso),
-  [SubVerso](https://github.com/leanprover/subverso) and
-  [verso-blueprint](https://github.com/leanprover/verso-blueprint), under
+- Forks of [Verso](https://github.com/eric-vergo/verso),
+  [SubVerso](https://github.com/eric-vergo/subverso) and
+  [verso-blueprint](https://github.com/eric-vergo/verso-blueprint), under
   `github.com/eric-vergo`: the manual and the bundled site generator are built against them, on
   the branches `release/v4.36.0` (verso), `release/verso-v4.36.0` (subverso) and `v4.36.0`
   (verso-blueprint). The forks carry changes meant to be offered upstream; IDEiL does not depend on
@@ -239,4 +247,4 @@ IDEiL is released under the Apache License 2.0 ([`LICENSE`](LICENSE)). Third-par
 data, with their licences and where each is used, are listed in
 [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md); the licence texts are in `vendor/licenses/`.
 
-Authors: Eric Vergo (Two-Circle Solutions) and Claude (Anthropic).
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic) and GPT-6.3 Astra (OpenAI).

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * A process's resident memory and CPU time, read in this process (Ideil.Rt.Proc.sample): the supervised
  * engine's watchdog samples its worker every few seconds, which with a `ps` run each time cost a process
  * spawn of the editor's own while it idles. C: proc_pidinfo(PROC_PIDTASKINFO) and mach_timebase_info are
@@ -23,8 +23,7 @@ static void tb_init(void) { mach_timebase_info(&tb); }  /* the timebase, read on
 /* sample : UInt32 → IO UInt64 -- `pid`'s resident size in KiB (high 32 bits) and its user plus system
  * CPU time in ms (low 32 bits, so up to about 49 days of CPU); 2^64 - 2 when macOS cannot read it (no
  * such process, another user's), 2^64 - 1 when this system has no such call (not macOS) */
-LEAN_EXPORT lean_obj_res ideil_proc_sample(uint32_t pid, lean_obj_arg w) {
-  (void)w;
+LEAN_EXPORT lean_obj_res ideil_proc_sample(uint32_t pid) {
 #ifdef __APPLE__
   struct proc_taskinfo ti;
   int n = proc_pidinfo((int)pid, PROC_PIDTASKINFO, 0, &ti, (int)sizeof ti);

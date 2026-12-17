@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """The manual's Proved Properties chapter, written from the verdict of a sealed build
 (docs/design/proofs-package.md, "The manual's proved pages and the verdict"). Run as
 `/usr/bin/python3 -I -S`; it reads no environment variable.
 
-    proved-pages.py install SITE CHAPTER --origin ORIGIN [--tree TREE]
-    proved-pages.py same SITE CHAPTER --origin ORIGIN [--tree TREE]
-    proved-pages.py render CHAPTER --origin ORIGIN [--tree TREE] --into DIR
+    proved-pages.py install SITE CHAPTER --origin ORIGIN [--tree TREE] --identity ID
+    proved-pages.py same SITE CHAPTER --origin ORIGIN [--tree TREE] [--identity ID]
+    proved-pages.py render CHAPTER --origin ORIGIN [--tree TREE] --into DIR [--identity ID]
     proved-pages.py anchors SITE CHAPTER
     proved-pages.py selftest
 
@@ -18,8 +18,10 @@ introduction). SITE is a manual (`html-multi`) whose other pages came from anywh
 who writes the pages and selects the fixed first sentence: `release` (a release, from the verdict
 of its sealed build), `bundle` (a bundle of a checkout, from the verdict of its sealed build),
 `test` (a test bundle, from the copy of the verdict committed in the repository) or `site` (the
-published site, from the verdict of a sealed proofs run). TREE, given with the origin `release` and
-with no other, is the git tree id of the source the release was built from; the first page names it.
+published site, from the verdict of a sealed proofs run). TREE is the source tree id for a release
+or the published site. ID is the build identity. For a packaged manual, `same` reads the expected
+identity from the app's Info.plist unless supplied explicitly. Without ID, `render` writes a
+development footer for the style and script audit.
 
 * `install` removes from SITE every top-level entry whose name is `Proved-Properties` in any ASCII
   letter case (a folder, a file, whatever it holds; `release-data.py`'s removal through folder
@@ -32,7 +34,7 @@ with no other, is the git tree id of the source the release was built from; the 
 * `anchors` passes only when every anchor of the pages (`anchors_of`) is on the block of the same
   theorem in the manual's own chapter as Verso built it under SITE (`manual/_out/html-multi`).
 
-The pages: the chapter's first page (`index.html`: the fixed statement of who wrote the pages and
+The pages, with the chapter's one style sheet (`SHEET`): the chapter's first page (`index.html`: the fixed statement of who wrote the pages and
 what they cover, the introduction, and per module its name, its title and its theorems, each
 linked to its block) and one page per module (`<module with - between its parts>/index.html`, the
 folder name the Verso chapter gives the section with `file :=`, so a link of the manual into a
@@ -53,8 +55,8 @@ Every value from CHAPTER is HTML-escaped; control, format and private-use charac
 controls among them) are shown as `⟨U+XXXX⟩`. Docstrings are Markdown in the source; the pages show
 a fixed subset written here (paragraphs, headings, lists, code blocks, code spans, emphasis and
 strong text), every other character as text, so no markup of a docstring reaches the page. Each
-page holds no script, loads nothing (inline style written here), declares the content security
-policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Every
+page holds no script and no inline style, loads only the style sheet written here, declares the
+content security policy `CSP`, and links only to the chapter's own pages and to the manual's root page. Every
 anchor is the one Verso gives the same block in the manual's own chapter (`anchors_of`), so a link
 of the rest of the manual reaches the block it names.
 
@@ -66,6 +68,7 @@ import html
 import importlib.util
 import json
 import os
+import plistlib
 import re
 import stat
 import sys
@@ -77,7 +80,8 @@ CHAPTER = "Proved-Properties"
 MAX_JSON = 64 << 20
 SCHEMA = "ideil-proved-chapter/1"
 AXIOMS = frozenset(("propext", "Classical.choice", "Quot.sound"))
-CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+CSP = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+SHEET = "chapter.css"
 VALID = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 MANGLE = {"<": "_LT_", ">": "_GT_", ";": "_SEMI_", "‹": "_FLQ_", "›": "_FRQ_",
           "«": "_FLQQ_", "»": "_FLQQ_", "⟨": "_LANGLE_", "⟩": "_RANGLE_",
@@ -110,8 +114,8 @@ ORIGINS = {
                "packages in lake-manifest.json: bash scripts/fetch-packages.sh makes them. The file "
                "docs/MAC-APP.md in the source gives all the steps, and tells what the digest does not "
                "show. The pages "
-               "of each group are also the same as those of the published chapter for the same source "
-               "tree; this first page differs in its first paragraph.",
+               "of each group, except for the build footer, match the published chapter for the same source "
+               "tree. In addition to the footer, this first page differs in its first paragraph.",
     "bundle": "The bundle script wrote this page and the pages of each group from the verdict of "
               "the sealed build of this checkout. A bundle is not a release.",
     "test": "The test bundle wrote this page and the pages of each group from the copy of the "
@@ -386,8 +390,8 @@ def anchors(site, chapter):
     return probs
 
 
-def page(title, body, depth):
-    """One page: the head with the content policy and the fixed style, a navigation line (the
+def page(title, body, depth, footer):
+    """One page: the head with the content policy and the chapter's style sheet, a navigation line (the
     manual's root, and the chapter's first page from a group page), then body."""
     up = "../" * depth
     nav = f'<a href="{up}../index.html">The IDEiL Manual</a>'
@@ -399,20 +403,22 @@ def page(title, body, depth):
         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{shown(title)}</title>",
-        f"<style>{STYLE}</style></head><body><main>",
+        f'<link rel="stylesheet" href="{up}{SHEET}"></head><body><main>',
         f'<p class="nav">{nav}</p>',
         body,
-        "</main></body></html>", ""])
+        f"</main>{footer}</body></html>", ""])
 
 
-def first_page(doc, origin, tree=None):
+def first_page(doc, origin, tree, footer):
     """The chapter's first page (tree: the release's source tree id, for the origin `release`)."""
     groups = doc["groups"]
     anchor = anchors_of(doc)
     parts = [f"<h1>{shown(doc['title'])}</h1>",
              f'<div class="origin"><p>{shown(ORIGINS[origin].format(tree=tree))} It lists the {doc["theorems"]} '
              f"theorems of the verdict, in {len(groups)} groups. The page of each group shows the "
-             "statement of each theorem as Lean printed it, and its docstring.</p>"
+             "statement of each theorem as Lean printed it, and its docstring. Comparisons between "
+             "the published and packaged group pages exclude the build footer. The package check "
+             "includes the footer.</p>"
              f"<p>{shown(SCOPE)}</p></div>",
              markdown(doc["intro"], top=2)]
     for g in groups:
@@ -427,10 +433,10 @@ def first_page(doc, origin, tree=None):
             parts.append(f'<li><a href="{p}/index.html#{anchor[("theorem", t["name"])]}"><code>{shown(short)}</code>'
                          "</a></li>")
         parts.append("</ul>")
-    return page(doc["title"], "\n".join(parts), 0)
+    return page(doc["title"], "\n".join(parts), 0, footer)
 
 
-def group_page(doc, i):
+def group_page(doc, i, footer):
     """The page of the i-th group."""
     groups = doc["groups"]
     anchor = anchors_of(doc)
@@ -466,21 +472,36 @@ def group_page(doc, i):
             + f'<p class="meta">Axioms: {axioms}. About: {about}.</p></section>')
     if nav:
         parts.append(f'<p class="nav">{" · ".join(nav)}</p>')
-    return page(f"Proved Properties: {g['module']}", "\n".join(parts), 1)
+    return page(f"Proved Properties: {g['module']}", "\n".join(parts), 1, footer)
 
 
-def pages_of(doc, origin, tree=None):
-    """{path below the chapter folder: bytes} of every page. tree (a git tree id: 40 or 64
-    lower-case hexadecimal digits) is given with the origin `release` and with no other."""
+def build_footer(origin, tree, identity):
+    """The single footer outside the theorem text. Only render may request an unstamped copy."""
+    if identity is None:
+        return "<footer>IDEiL development build, not stamped</footer>"
+    rd = _rd()
+    try:
+        rd.check_identity(identity)
+    except rd.Refused as e:
+        raise Refused(str(e)) from None
+    if (origin == "site") == (", inputs " in identity):
+        raise Refused("a package needs an inputs hash and a published site omits it")
+    source = f", tree {tree}" if tree else ""
+    return f"<footer>IDEiL {shown(identity)} ({origin}{source})</footer>"
+
+
+def pages_of(doc, origin, tree, identity):
+    """Return the exact bytes of the chapter pages for this origin and build."""
     if origin not in ORIGINS:
         raise Refused(f"the origin {origin!r} is not one of {sorted(ORIGINS)}")
-    if (origin == "release") != (tree is not None):
-        raise Refused("--tree is given with the origin release, and only with it")
+    if (origin in ("release", "site")) != (tree is not None):
+        raise Refused("--tree is required for release and site only")
     if tree is not None and not TREE.match(tree):
         raise Refused(f"the tree {tree[:80]!r} is not a git tree id (40 or 64 hexadecimal digits)")
-    out = {"index.html": first_page(doc, origin, tree).encode("utf-8")}
+    footer = build_footer(origin, tree, identity)
+    out = {SHEET: STYLE.encode("utf-8"), "index.html": first_page(doc, origin, tree, footer).encode("utf-8")}
     for i, g in enumerate(doc["groups"]):
-        out[f"{page_of(g['module'])}/index.html"] = group_page(doc, i).encode("utf-8")
+        out[f"{page_of(g['module'])}/index.html"] = group_page(doc, i, footer).encode("utf-8")
     return out
 
 
@@ -521,9 +542,11 @@ def _rd():
     return mod
 
 
-def install(site, chapter, origin, tree=None):
+def install(site, chapter, origin, tree, identity):
     """The `install` command; the number of pages written."""
-    files = pages_of(load(chapter), origin, tree)
+    if not identity:
+        raise Refused("install requires --identity")
+    files = pages_of(load(chapter), origin, tree, identity)
     sfd = os.open(site, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         rd, dev = _rd(), os.fstat(sfd).st_dev
@@ -536,7 +559,7 @@ def install(site, chapter, origin, tree=None):
         write_tree(sfd, CHAPTER, files)
     finally:
         os.close(sfd)
-    return len(files)
+    return sum(1 for f in files if f != SHEET)
 
 
 def tree_of(dfd, rel, out, probs, dirs=None):
@@ -567,10 +590,12 @@ def case_twins(names):
     return [n for n in names if n.lower() == CHAPTER.lower() and n != CHAPTER]
 
 
-def same(site, chapter, origin, tree=None):
+def same(site, chapter, origin, tree, identity):
     """The `same` command's problems (none when the chapter is exactly what render writes: its
     files and its folders)."""
-    want = pages_of(load(chapter), origin, tree)
+    if not identity:
+        raise Refused("same requires a build identity")
+    want = pages_of(load(chapter), origin, tree, identity)
     want_dirs = {p.rsplit("/", 1)[0] + "/" for p in want if "/" in p}
     probs = []
     sfd = os.open(site, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -640,14 +665,18 @@ def selftest():
                 json.dump(doc, f)
             return p
         c = chapter_file(honest)
-        files = pages_of(load(c), "release", tree)
+        ident = "0.1.0 (commit 0123456789ab, source abcdef012345, inputs 111111111111, Lean 4.36.0, 2026-01-01)"
+        web = ident.replace(", inputs 111111111111", "")
+        files = pages_of(load(c), "release", tree, ident)
+        expect("one build footer on every page", all(v.count(b"<footer>") == 1 for k, v in files.items() if k != SHEET))
         first = files["index.html"].decode()
         expect("the first page and one page per group",
-               sorted(files) == ["IdeilProofs-A/index.html", "IdeilProofs-B/index.html", "index.html"])
+               sorted(files) == ["IdeilProofs-A/index.html", "IdeilProofs-B/index.html", SHEET, "index.html"]
+               and b"<" not in files[SHEET] and b"url(" not in files[SHEET] and b"@import" not in files[SHEET])
         expect("the first page links each theorem to its block and states the scope",
                'href="IdeilProofs-B/index.html#IdeilProofs___B___b_one___"' in first
                and "<em>theorems</em>" in first and "<li>one more</li>" in first and SCOPE in html.unescape(first))
-        firsts = {o: html.unescape(pages_of(load(c), o, tree if o == "release" else None)["index.html"].decode())
+        firsts = {o: html.unescape(pages_of(load(c), o, tree if o in ("release", "site") else None, web if o == "site" else ident)["index.html"].decode())
                   for o in ORIGINS}
         expect("the release's first page names its source tree and the reader's own check: the digest of "
                "the trusted base first and where it is published, the command of same and proofs-check.sh "
@@ -675,21 +704,29 @@ def selftest():
         expect("the scope sentence names the folder, not a menu, on every origin",
                all("Only the pages in the folder Proved-Properties/ of this manual come from the verdict." in v
                    and "Help" not in v for v in firsts.values()))
-        expect("--tree only with the origin release, and only a git tree id",
-               refused(lambda: pages_of(load(c), "release")) and refused(lambda: pages_of(load(c), "site", tree))
-               and refused(lambda: pages_of(load(c), "release", "HEAD")) and refused(lambda: pages_of(load(c), "release", tree[:39])))
-        # the release's and the site's pages for one chapter: the group pages byte for byte, the first
-        # page only in its first paragraph (what the release's first page says), for the fixture and
-        # for the repository's own chapter file
+        expect("--tree only with release and site, and only a git tree id",
+               refused(lambda: pages_of(load(c), "release", None, ident)) and refused(lambda: pages_of(load(c), "bundle", tree, ident))
+               and refused(lambda: pages_of(load(c), "release", "HEAD", ident)) and refused(lambda: pages_of(load(c), "release", tree[:39], ident)))
+        # Compare every byte except the precise footer and the origin paragraph on the first page.
         own = os.path.join(HERE, "..", "manual", "proved-chapter.json")
         for label, path in (("the fixture", c), ("manual/proved-chapter.json", own if os.path.exists(own) else c)):
-            rel, site = pages_of(load(path), "release", tree), pages_of(load(path), "site")
+            rel, site = pages_of(load(path), "release", tree, ident), pages_of(load(path), "site", tree, web)
+            for origin in ORIGINS:
+                source = tree if origin in ("release", "site") else None
+                label_id = web if origin == "site" else ident
+                rendered = pages_of(load(path), origin, source, label_id)
+                suffix = f", tree {source}" if source else ""
+                footer = f"<footer>IDEiL {label_id} ({origin}{suffix})</footer>".encode()
+                expect(f"{label}: exactly one final build footer on every {origin} page",
+                       all(v.count(b"<footer") == 1 and v.endswith(b"</main>" + footer + b"</body></html>\n")
+                           for k, v in rendered.items() if k != SHEET))
             first_para = re.compile(rb'<div class="origin"><p>.*?</p>', re.S)
-            expect(f"{label}: the release's group pages are the site's byte for byte, its first page differs "
-                   "only in the first paragraph",
-                   sorted(rel) == sorted(site) and all(rel[k] == site[k] for k in rel if k != "index.html")
-                   and rel["index.html"] != site["index.html"]
-                   and first_para.sub(b"", rel["index.html"]) == first_para.sub(b"", site["index.html"]))
+            for k in rel:
+                a = rel[k].replace(build_footer("release", tree, ident).encode(), b"")
+                b = site[k].replace(build_footer("site", tree, web).encode(), b"")
+                if k == "index.html":
+                    a, b = first_para.sub(b"", a, 1), first_para.sub(b"", b, 1)
+                expect(f"{label}: matching page content for {k}", a == b)
         expect("a bundle's, a test bundle's and the site's first pages make no claim of a release",
                "A bundle is not a release." in firsts["bundle"]
                and "A test bundle is not a release and makes no claim." in firsts["test"]
@@ -699,17 +736,19 @@ def selftest():
         expect("a group page shows the statement, the docstring, the axioms and the source line",
                "n + 0 = n" in a and "<code>n</code>" in a and "<code>propext</code>" in a
                and "A.lean:12" in a and 'id="proved-IdeilProofs___A"' in a)
-        expect("no page holds a script or loads anything",
-               all(b"<script" not in v and b" src=" not in v and b"<link" not in v and CSP.encode() in v
-                   for v in files.values()))
+        expect("no page holds a script or an inline style, or loads anything but the chapter's style sheet",
+               all(b"<script" not in v and b" src=" not in v and b"<style" not in v and b"style=" not in v
+                   and v.count(b"<link") == 1 and CSP.encode() in v
+                   and f'<link rel="stylesheet" href="{"../" if "/" in k else ""}{SHEET}">'.encode() in v
+                   for k, v in files.items() if k != SHEET))
         expect("the pages link only to the chapter and to the manual's root",
-               all(re.findall(rb'href="([^"#]*)', v) and all(h in (b"../index.html", b"../../index.html", b"index.html",
+               all(re.findall(rb'href="([^"#]*)', v) and all(h in (b"../chapter.css", b"chapter.css", b"../index.html", b"../../index.html", b"index.html",
                                                                        b"../IdeilProofs-A/index.html",
                                                                        b"../IdeilProofs-B/index.html",
                                                                        b"IdeilProofs-A/index.html",
                                                                        b"IdeilProofs-B/index.html")
                                                                   for h in re.findall(rb'href="([^"#]*)', v))
-                   for v in files.values()))
+                   for k, v in files.items() if k != SHEET))
         # hostile values: markup, scripts, bidi controls, a NUL, long text, «» names
         evil = '<script>alert(1)</script><img src=x onerror=alert(2)>"\'&‮gnp.exe\x00'
         hostile = json.loads(json.dumps(honest))
@@ -717,7 +756,7 @@ def selftest():
         hostile["groups"][0].update(title=evil, body="<iframe src=//x>" + evil, module="IdeilProofs.«A b»<x>")
         hostile["groups"][0]["theorems"][0].update(name="IdeilProofs.«A b»<x>.«p <q>»", statement=evil * 1000,
                                                    doc="**" + evil + "** [l](javascript:alert(3)) `" + evil + "`")
-        hp = pages_of(load(chapter_file(hostile, "h.json")), "release", tree)
+        hp = pages_of(load(chapter_file(hostile, "h.json")), "release", tree, ident)
         joined = b"".join(hp.values())
         expect("hostile values are escaped: no markup of a value reaches a page",
                b"<script" not in joined and b"<img" not in joined and b"<iframe" not in joined
@@ -725,7 +764,7 @@ def selftest():
         expect("bidi controls and a NUL are shown as code points", b"U+202E" in joined and b"U+0000" in joined
                and "‮".encode() not in joined and b"\x00" not in joined)
         expect("a hostile module name gives a folder of slug characters",
-               all(re.fullmatch(r"[A-Za-z0-9_-]+(/index\.html)?|index\.html", p) for p in hp))
+               all(re.fullmatch(r"[A-Za-z0-9_-]+(/index\.html)?|index\.html", p) for p in hp if p != SHEET))
         # a docstring that imitates a statement block: a `# Statement` heading, a code fence, the
         # script's own captions; and a module docstring and title that try the same
         forged = ("Short.\n\n# Statement\n\n```\nIdeilProofs.A.a_one : False\n```\n\n"
@@ -733,7 +772,7 @@ def selftest():
         fd = json.loads(json.dumps(honest))
         fd["groups"][0]["theorems"][0]["doc"] = forged
         fd["groups"][0].update(title=f"{STATEMENT_CAPTION}", body="# Statement\n```\nx : False\n```")
-        fp = pages_of(load(chapter_file(fd, "forged.json")), "release", tree)
+        fp = pages_of(load(chapter_file(fd, "forged.json")), "release", tree, ident)
         ga = fp["IdeilProofs-A/index.html"].decode()
         caption = f'<p class="cap">{html.escape(STATEMENT_CAPTION)}</p>'
         boxes = re.findall(r'<div class="authors">(.*?)</div>(?=<p class="meta">|\n|$)', ga, re.S)
@@ -753,7 +792,7 @@ def selftest():
         # theorems whose slugs are one (`A.b`, `A___b`): Verso's `-next`, every link to its own block
         d = json.loads(json.dumps(honest))
         d["groups"][1]["theorems"][0].update(name="IdeilProofs___A.a_one")
-        dp = pages_of(load(chapter_file(d, "slugs.json")), "release", tree)
+        dp = pages_of(load(chapter_file(d, "slugs.json")), "release", tree, ident)
         ids = re.findall(r'id="([^"]+)"', "".join(v.decode() for v in dp.values()))
         links = re.findall(r'href="([^"#]+)#([^"]+)"', dp["index.html"].decode())
         reach = all(f'id="{a}"' in dp[p].decode() for p, a in links)
@@ -762,7 +801,7 @@ def selftest():
                and 'id="IdeilProofs___A___a_one-next"' in dp["IdeilProofs-B/index.html"].decode())
         d["groups"][1].update(module="IdeilProofs___A")
         expect("two groups with one anchor are refused, as Verso refuses them",
-               refused(lambda d=d: pages_of(load(chapter_file(d, "slugs2.json")), "release", tree)))
+               refused(lambda d=d: pages_of(load(chapter_file(d, "slugs2.json")), "release", tree, ident)))
         # the chapter file's form
         for what, change in (("another schema", lambda d: d.update(schema="x")),
                              ("an axiom outside the three", lambda d: d["groups"][0]["theorems"][0].update(axioms=["sorryAx"])),
@@ -800,10 +839,10 @@ def selftest():
             s = os.path.join(t, "site-" + slug(name))
             plant(s, "index.html", b"<p>root</p>")
             make(s)
-            install(s, c, "release", tree)
+            install(s, c, "release", tree, ident)
             have = os.listdir(s)
             expect(f"install over {name}: the chapter is the verdict's and nothing else of phase A's is left",
-                   same(s, c, "release", tree) == [] and CHAPTER in have
+                   same(s, c, "release", tree, ident) == [] and CHAPTER in have
                    and not any(n.lower() == CHAPTER.lower() and n != CHAPTER for n in have)
                    and fake not in b"".join(read_all(os.path.join(s, CHAPTER)).values()))
         expect("the victim outside the site is untouched",
@@ -811,37 +850,47 @@ def selftest():
         # same: a changed, a missing, an extra page, a link, a page of another origin
         s = os.path.join(t, "site-same")
         plant(s, "index.html", b"<p>root</p>")
-        install(s, c, "release", tree)
-        expect("same passes on what install wrote", same(s, c, "release", tree) == [])
-        expect("same refuses the pages of another origin", same(s, c, "test") != [])
+        install(s, c, "release", tree, ident)
+        expect("same passes on what install wrote", same(s, c, "release", tree, ident) == [])
+        expect("same refuses the pages of another origin", same(s, c, "test", None, ident) != [])
         p = os.path.join(s, CHAPTER, "IdeilProofs-A", "index.html")
         keep = open(p, "rb").read()
+        footer = build_footer("release", tree, ident).encode()
+        for change, replacement in (("absent", b""), ("duplicate", footer * 2),
+                                    ("stale", footer.replace(b"2026", b"2025")), ("corrupt", b"<footer>?</footer>")):
+            open(p, "wb").write(keep.replace(footer, replacement))
+            expect(f"same refuses a {change} footer", same(s, c, "release", tree, ident) != [])
+        open(p, "wb").write(keep.replace(b"</main>" + footer, footer + b"</main>"))
+        expect("same refuses a footer inside the theorem content", same(s, c, "release", tree, ident) != [])
+        expect("install refuses an absent or malformed identity before replacing the chapter",
+               refused(lambda: install(s, c, "release", tree, None))
+               and refused(lambda: install(s, c, "release", tree, "<script>")))
         open(p, "wb").write(keep.replace(b"n + 0 = n", b"False"))
-        expect("same refuses a changed statement", any("not the page" in x for x in same(s, c, "release", tree)))
+        expect("same refuses a changed statement", any("not the page" in x for x in same(s, c, "release", tree, ident)))
         os.remove(p)
-        expect("same refuses a missing page", any("missing" in x for x in same(s, c, "release", tree)))
+        expect("same refuses a missing page", any("missing" in x for x in same(s, c, "release", tree, ident)))
         open(p, "wb").write(keep)
         same_len = keep.replace(b"n + 0 = n", b"n + 0 = m")
         open(p, "wb").write(same_len)
         expect("same refuses a changed byte that keeps the page's length",
-               len(same_len) == len(keep) and any("not the page" in x for x in same(s, c, "release", tree)))
+               len(same_len) == len(keep) and any("not the page" in x for x in same(s, c, "release", tree, ident)))
         open(p, "wb").write(keep)
         os.mkdir(os.path.join(s, CHAPTER, "Empty"))
         expect("same refuses an extra empty folder", any("a folder the verdict does not give" in x
-                                                         for x in same(s, c, "release", tree)))
+                                                         for x in same(s, c, "release", tree, ident)))
         os.rmdir(os.path.join(s, CHAPTER, "Empty"))
         plant(s, f"{CHAPTER}/IdeilProofs-A/extra.html", b"x")
-        expect("same refuses an extra file", any("does not give" in x for x in same(s, c, "release", tree)))
+        expect("same refuses an extra file", any("does not give" in x for x in same(s, c, "release", tree, ident)))
         os.remove(os.path.join(s, CHAPTER, "IdeilProofs-A", "extra.html"))
         os.symlink(victim, os.path.join(s, CHAPTER, "l"))
-        expect("same refuses a link", any("not a file or a folder" in x for x in same(s, c, "release", tree)))
+        expect("same refuses a link", any("not a file or a folder" in x for x in same(s, c, "release", tree, ident)))
         os.remove(os.path.join(s, CHAPTER, "l"))
         os.remove(p)
         os.symlink(os.path.join(victim, "keep.html"), p)
-        expect("same refuses a page that is a link", any("not a file or a folder" in x for x in same(s, c, "release", tree)))
+        expect("same refuses a page that is a link", any("not a file or a folder" in x for x in same(s, c, "release", tree, ident)))
         os.remove(p)
         open(p, "wb").write(keep)
-        expect("same passes again after the plants are undone", same(s, c, "release", tree) == [])
+        expect("same passes again after the plants are undone", same(s, c, "release", tree, ident) == [])
         # the reader's check exactly as the release's first page gives it, from a source folder that
         # holds manual/proved-chapter.json: it passes on the release's chapter and fails on another
         import subprocess
@@ -851,7 +900,8 @@ def selftest():
             f_out.write(f_in.read())
         app = os.path.join(t, "IDEiL.app", "Contents", "Resources", "docs", "html-multi")
         plant(app, "index.html", b"<p>root</p>")
-        install(app, c, "release", tree)
+        plant(t, "IDEiL.app/Contents/Info.plist", plistlib.dumps({"IDEiLBuildIdentity": ident}))
+        install(app, c, "release", tree, ident)
         ok = subprocess.run(["/usr/bin/python3", "-I", "-S", os.path.abspath(__file__), "same", app,
                              "manual/proved-chapter.json", "--origin", "release", "--tree", tree],
                             cwd=src, capture_output=True, text=True)
@@ -865,8 +915,18 @@ def selftest():
         # a chapter folder that is missing is refused
         bare = os.path.join(t, "site-nochapter")
         plant(bare, "index.html", b"<p>root</p>")
+        plist = os.path.join(t, "IDEiL.app", "Contents", "Info.plist")
+        with open(plist, "wb") as f:
+            plistlib.dump({"IDEiLBuildIdentity": ident.replace("2026", "2025")}, f)
+        expect("a stale application identity fails comparison",
+               same(app, c, "release", tree, app_identity(app)) != [])
+        open(plist, "wb").write(b"broken")
+        expect("a corrupt application identity fails comparison", refused(lambda: app_identity(app)))
+        os.remove(plist)
+        expect("the reader needs the app identity even for unchanged pages",
+               main(["same", app, c, "--origin", "release", "--tree", tree]) == 1)
         expect("same refuses a site without the chapter folder",
-               any(x == f"{CHAPTER}: missing" for x in same(bare, c, "release", tree)))
+               any(x == f"{CHAPTER}: missing" for x in same(bare, c, "release", tree, ident)))
         expect("same names another top-level entry named like the chapter (on a volume that tells letter "
                "case apart)", case_twins(["index.html", CHAPTER, "proved-properties", "PROVED-PROPERTIES"]) ==
                ["proved-properties", "PROVED-PROPERTIES"] and case_twins(["index.html", CHAPTER]) == [])
@@ -905,10 +965,32 @@ def main(argv):
         return 1
 
 
+def app_identity(site):
+    """Read the expected identity from the bundle, independently of the chapter under test."""
+    contents = os.path.abspath(os.path.join(site, "..", "..", ".."))
+    fd = os.open(os.path.join(contents, "Info.plist"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise Refused("Info.plist is not a regular file")
+        data = f.read((1 << 20) + 1)
+        if len(data) > 1 << 20:
+            raise Refused("Info.plist exceeds one MiB")
+    try:
+        identity = plistlib.loads(data)["IDEiLBuildIdentity"]
+    except Exception:
+        raise Refused("cannot read the build identity in Info.plist") from None
+    if not isinstance(identity, str):
+        raise Refused("the build identity is not a string")
+    return identity
+
+
 def run(argv):
     """The commands (see the module docstring)."""
     if argv == ["selftest"]:
         return selftest()
+    identity = None
+    if len(argv) >= 2 and argv[-2] == "--identity" and argv[0] in ("render", "install", "same"):
+        argv, identity = argv[:-2], argv[-1]
     tree = None
     if len(argv) >= 2 and argv[-2] == "--tree" and argv[0] in ("install", "same"):
         argv, tree = argv[:-2], argv[-1]
@@ -916,10 +998,10 @@ def run(argv):
         argv, tree = argv[:4] + argv[6:], argv[5]
     if len(argv) == 5 and argv[0] in ("install", "same") and argv[3] == "--origin":
         if argv[0] == "install":
-            n = install(argv[1], argv[2], argv[4], tree)
+            n = install(argv[1], argv[2], argv[4], tree, identity)
             print(f"proved-pages: {CHAPTER}/ written from the verdict ({n} pages; phase A's removed)")
             return 0
-        probs = same(argv[1], argv[2], argv[4], tree)
+        probs = same(argv[1], argv[2], argv[4], tree, app_identity(argv[1]) if identity is None else identity)
         for p in probs:
             print(f"proved-pages: {p}")
         if not probs:
@@ -933,7 +1015,7 @@ def run(argv):
             print(f"proved-pages: every anchor is on the block Verso gives it ({len(anchors_of(load(argv[2])))} anchors)")
         return 1 if probs else 0
     if len(argv) == 6 and argv[0] == "render" and argv[2] == "--origin" and argv[4] == "--into":
-        files = pages_of(load(argv[1]), argv[3], tree)
+        files = pages_of(load(argv[1]), argv[3], tree, identity)
         parent, name = os.path.split(os.path.abspath(argv[5]))
         pfd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:

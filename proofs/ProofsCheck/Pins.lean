@@ -24,14 +24,14 @@ def metaFiles : Array (String × String) := #[
   ("Ideil/Project/AutoBlueprintCore.lean",
     "9b82fe4261a4d44d9cca5ce9358d2bbc49e8e69ad5cd8faf510d85e2b705df7b"),
   ("Ideil/Engine/Embedded.lean",
-    "499111fddc49c9670e1846b435964878d855a52e3173192408bb425896c4b06c"),
+    "bd004586b4ed20a79dc2abb8ecd8afc23803595969673e43aaae2cf4a5ea8842"),
   ("Ideil/Kernel/CheckerPins.lean",
     "3995c62e9524795bef56080698e8d1809965575679c3fded9fb4def0c70d204a"),
   ("Ideil/Kernel/BuildHash.lean",
     "67fd6aa0ad5ae9c5ab1cd4e21c9e86a1f83f589319c21eb8165539e6e19512c1"),
   ("Ideil/Engine/RuntimePins.lean",
     "7c5b435f08426c2838832a7ed1bb069f7a7a238ed0856ad116b33cb4ce187907"),
-  ("EngineMain.lean", "b3261746a543bec6c1e511a0e89e92c15e11f2e12c6543b4ce452e7a43fb3c7d")]
+  ("EngineMain.lean", "2e5b613d244bc81101596956f6dd58fcffe147dc3ae4548056ec302adc8af329")]
 
 /-- How often each word of `ProofsCheck.countedWords` occurs in the code of each walked source
 file that is not pinned whole, as (path, word, count); a word not listed for a file must not
@@ -50,10 +50,12 @@ def metaSites : Array (String × String × Nat) := #[
   ("Ideil/Project/Recovery.lean", "initialize", 9),
   ("Ideil/Project/Recovery.lean", "extern", 9),
   ("Ideil/Project/ConfigDir.lean", "initialize", 2),
+  ("Ideil/Project/Document.lean", "builtin_initialize", 1),
   ("Ideil/Project/ConfigDir.lean", "builtin_initialize", 1),
   ("Ideil/Rt/SharedRuntime.lean", "extern", 4),
   ("Ideil/UI/App/ImageStore.lean", "initialize", 1),
   ("Ideil/Rt/Sysroot.lean", "initialize", 1),
+  ("Ideil/Rt/Sysroot.lean", "extern", 1),
   ("Ideil/Project/Trust.lean", "initialize", 3),
   ("Ideil/Project/Trust.lean", "builtin_initialize", 1),
   ("Ideil/Project/Setup.lean", "builtin_initialize", 3),
@@ -158,6 +160,7 @@ def externs : Array (String × String) := #[
   ("Ideil.Rt.Signal.track", "ideil_sig_track"),
   ("Ideil.Rt.Signal.untrack", "ideil_sig_untrack"),
   ("Ideil.Rt.bytesFind", "ideil_bytes_find"),
+  ("Ideil.Rt.executable", "ideil_sys_executable"),
   ("Ideil.Rt.runtimeImage", "ideil_runtime_image"),
   ("Ideil.Rt.sha256Bytes", "ideil_sha256_bytes"),
   ("Ideil.Rt.sha256File", "ideil_sha256_file"),
@@ -332,6 +335,7 @@ def digests : Array (String × String) := #[
   ("Ideil.Rt.Signal.track", "4cf471129fd65e868e503ce80074e53e1242de215f5d3d7c37bb93f90335fe37"),
   ("Ideil.Rt.Signal.untrack", "4cf471129fd65e868e503ce80074e53e1242de215f5d3d7c37bb93f90335fe37"),
   ("Ideil.Rt.bytesFind", "fe403b9a1591e8d9fbb1f927d2ff25153ac5627d5b2bebf0a1137abb3c45543f"),
+  ("Ideil.Rt.executable", "800b10d0dcef0253816a2dd5f8d581d8632a1d6edf38b9288dbcfe9edacd01e7"),
   ("Ideil.Rt.runtimeImage", "cad65839b8d7a548c7bc4455b16869ed59fda4bfe22b9713716daaf9555c2611"),
   ("Ideil.Rt.sha256Bytes", "8293a096f2077056310867b05a96942c0133c7c2b114acd209a9ad0e2ae4a6d9"),
   ("Ideil.Rt.sha256File", "ddfa87523a0b0636a05a42d237d84f079c77e0f91976e812570429baba1e48fa"),

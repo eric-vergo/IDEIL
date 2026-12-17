@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State
 import Ideil.Term.Input
@@ -209,7 +209,9 @@ def State.closeDialogFor (name : String) : Dialog :=
 /-- The dialog of a save that found the file changed on disk: `[Overwrite] [Revert] [Cancel]`, with
 Cancel selected. Ctrl-S overwrites. -/
 def State.overwriteDialog (name : String) : Dialog :=
-  { title := "File Changed on Disk", body := #[s!"{name} changed on disk since it was opened."],
+  { title := "File Changed on Disk",
+    body := #[s!"{name} changed on disk since it was opened.",
+      "Revert drops local edits and reloads the file."],
     buttons := #[("Overwrite", .overwrite), ("Revert", .revert), ("Cancel", .cancel)], sel := 2,
     keys := #[(.ctrl 's', 0)] }
 
@@ -218,22 +220,12 @@ namespace State
 /-- The message for an edit on a read-only tab. -/
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
-/-- `dirty` and `savedLines` after the buffer of `d` becomes `b` and its end-of-line sequence
-becomes `crlf` (by default, the sequence stays). The document is dirty when its lines differ from
-the saved lines, or it has one of the other changes to save of `Document.unsaved` (an end-of-line
-sequence that is not that of its file, a file that Lean reads as a different text). This is the one
-function that tells if a tab has a change to save after a change of its text or of its sequence:
-an edit, an undo, a redo and Change End of Line Sequence (`RunEol.withEol`) use it.
-
-The current lines of a clean document are its saved text. They are recorded here, so the load and
-save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
-document clean again. Unchanged lines share pointers, so the comparison is cheap. The shell removes
-the recovery copy of a tab that is clean again on its next `syncRecovery` (`App.lean`).
-
-With `diff?`, the change from `d.buf` to `b`, the changed lines are compared with the saved lines
-first. The usual edit is different from the saved text there, and then no other line is compared. -/
+/-- Compare the lines and document flags of a buffer without an exact saved image. A diff
+can detect a change early. The full comparison still checks the unchanged prefix and suffix.
+Tabs with an acknowledged image use `Document.SavedTab.step` instead. -/
 def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none)
-    (crlf : Bool := d.doc.crlf) : Bool × Option (Array String) :=
+    (crlf : Bool := d.doc.crlf) (finalNewline : Bool := d.doc.finalNewline) :
+    Bool × Option (Array String) :=
   let saved := if d.doc.dirty then d.savedLines else some d.buf.lines
   let differs := match saved, diff? with
     | some sv, some df =>
@@ -243,52 +235,125 @@ def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none)
         !sameLines sv b.lines
     | some sv, none => !sameLines sv b.lines
     | none, _ => true
-  ({ d.doc with crlf }.unsaved differs, saved)
+  ({ d.doc with crlf, finalNewline }.unsaved differs, saved)
 
-/-- Applies an edit:
+private def changedLayout (d : EditorDoc) (b : Buffer) (x : Document.Layout)
+    (diff : LineDiff) (physical : Bool) : EditorDoc :=
+  let t := d.withText b
+  match d.savedTab with
+  | some file =>
+    -- The reducer computes this diff from both arrays. One changed row uses the cached count.
+    let next := if !physical && d.buf.lines.size == b.lines.size &&
+        diff.pre + diff.suf + 1 == b.lines.size then
+      file.step (.line diff.pre b.lines[diff.pre]!)
+    else file.step (.replace b x.finalNewline x.crlf x.separators)
+    t.installTab next
+  | none =>
+    let (dirty, savedLines) := dirtyAfter d b diff x.crlf x.finalNewline
+    -- the saved lines and one sequence do not describe mixed boundaries: a change of them is a
+    -- change to save, and only a save or a read ends it
+    let old := d.layout
+    let mixed := physical &&
+      old.separators.values.any (· != (if old.crlf then .crlf else .lf))
+    let (dirty, savedLines) := if mixed then (true, none) else (dirty, savedLines)
+    { t with
+      doc := { d.doc with crlf := x.crlf, finalNewline := x.finalNewline, dirty }
+      savedLines, looseEnds := some x.endings }
 
-* It records an undo step: the lines that it replaced, found by the `LineDiff` that the edit
-  calculates in any case. The step is grouped with the previous edit of the same `kind`
-  (`Undo.recordGrouped`).
-* It marks the document dirty.
-* The version tag of the text moves (`EditorDoc.withText`), for any active tab and whatever the
-  caller does with the commands.
-* The selection is removed.
+/-- Record one paired edit, including updates that only change physical boundaries. -/
+private def recordLayout (d : EditorDoc) (b : Buffer) (x : Document.Layout) (back : List EndChange)
+    (kind : EditKind) (now : Nat) (diff : LineDiff) : EditorDoc :=
+  let kind := if back.isEmpty then kind else .other
+  let u := d.undo.recordGrouped d.buf diff b.cur kind now
+  let t := changedLayout d b x diff (!back.isEmpty)
+  { t with undo := u.pair back, declFresh := d.declFresh.map (min diff.pre) }
 
-An edit that leaves the text unchanged (for example Delete at the end of the file) only moves the
-cursor. The comparison is cheap, because unchanged lines share pointers. Read-only tabs refuse the
-edit. -/
-def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
-  if s.readOnly then s.say readOnlyMessage else
+/-- Change just the physical boundaries or preference as one undo step. -/
+def changeEnds (d : EditorDoc) (c : EndChange) : EditorDoc := Id.run do
+  let old := d.layout
+  let some (x, back) := old.editEnds d.buf.lines [c] | return d
+  if old.crlf == x.crlf && old.agrees x then return d
+  return recordLayout d d.buf x back .other 0 ⟨d.buf.lines.size, 0⟩
+
+/-- Set the hidden final newline and preserve its physical tag on a no-op. -/
+def withFinalNewline (d : EditorDoc) (nl : Bool) : EditorDoc :=
+  match d.layout.setFinal nl with
+  | some c => changeEnds d c
+  | none => d
+
+/-- Replace the complete physical layout, including the EOF view. -/
+def replaceEnds (d : EditorDoc) (x : Document.Layout) : EndChange :=
+  ⟨0, d.layout.separators.size, x.separators, x.finalNewline, x.crlf⟩
+
+/-- Apply a text command and its boundary edits in the same order. Without explicit cuts,
+a line-count change is a join or split at the caret. -/
+def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other)
+    (changes : Option (List EndChange) := none) : State × Array Cmd := Id.run do
+  if s.readOnly then return s.say readOnlyMessage
   let b := f s.buf
-  -- the changed lines, found once (`LineDiff`): for the dirty mark and the lexer cache
-  let diff := LineDiff.of s.buf.lines b.lines
-  if diff.pre == s.buf.lines.size && diff.pre == b.lines.size then
-    (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[]) else
+  let old := s.cur.layout
   let o := s.buf.cur
+  let cuts := match changes with
+    | some cs => cs
+    | none =>
+      let n := s.buf.lineCount
+      let m := b.lineCount
+      let start := min o.line b.cur.line
+      if n == m then [] else
+        [⟨start, n - m, .uniform (if old.crlf then .crlf else .lf) (m - n),
+          old.finalNewline, old.crlf⟩]
+  let some (x, back) := old.editEnds b.lines cuts |
+    return s.say "Edit rejected: invalid line boundaries"
+  let physical := !cuts.isEmpty && (x.crlf != old.crlf || x.finalNewline != old.finalNewline ||
+    x.separators.values != old.separators.values)
+  let diff := LineDiff.of s.buf.lines b.lines
+  if !physical && diff.pre == s.buf.lines.size && diff.pre == b.lines.size then
+    return (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[])
   let delta : Int := Int.ofNat b.lineCount - Int.ofNat s.buf.lineCount
   let lenDelta : Int :=
     Int.ofNat (b.getLine o.line).length - Int.ofNat (s.buf.getLine o.line).length
   let diagnostics := shiftDiags s.diagnostics o b.cur delta lenDelta
-  -- line splits and joins are their own undo steps
-  let kind := if delta != 0 then .other else kind
-  let now := s.nowMs
-  (s.modifyDoc fun d =>
-    let (dirty, savedLines) := dirtyAfter d b diff
-    -- the lexer cache (`diff` is its change too when it describes the text before the edit)
-    let hlDiff := if sameLines d.hl.snap d.buf.lines then some diff else none
-    let t := d.withText b
-    { t with undo := d.undo.recordGrouped d.buf diff b.cur kind now,
-             doc := { d.doc with dirty }, savedLines, diagnostics, anchor := none,
-             declFresh := d.declFresh.map (min diff.pre),
-             hl := d.hl.invalidateFrom b.lines hlDiff },
+  return (s.modifyDoc fun d =>
+    let hlDiff := if sameLines d.hl.snap d.buf.lines then some diff
+      else none
+    let t := recordLayout d b x (if physical then back else []) kind s.nowMs diff
+    { t with
+      diagnostics, anchor := none
+      hl := d.hl.invalidateFrom b.lines hlDiff },
    #[.docChanged])
 
-/-- An edit that inserts text. It first replaces the selection (one undo step). -/
-def editText (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
+/-- The boundaries of the text `t` that is put into the active tab (a paste, a completion, a code
+action): one for each line break of `t` (`\n`, `\r\n` or `\r`), each the preferred separator of the
+tab. A terminal sends the line breaks of a paste as `\r`, which Lean does not read as a line end. -/
+def insertedEnds (s : State) (t : String) : Separators :=
+  .uniform (if s.cur.layout.crlf then .crlf else .lf) (LineScan.read t).ends.size
+
+/-- Insert the boundaries `inserted` (a paste, the preferred separator for Enter) after deleting the
+selection. Coordinates refer to the input buffer even if adjacent lines are identical. -/
+def editText (s : State) (f : Buffer → Buffer) (kind : EditKind := .other)
+    (inserted : Separators := .uniform .lf 0) : State × Array Cmd :=
+  let (a, c) := s.selection?.getD (s.buf.cur, s.buf.cur)
+  let x := s.cur.layout
+  let cuts := if a.line == c.line && inserted.size == 0 then [] else
+    (x.selection a.line c.line inserted).toList
   match s.selection? with
-  | some (a, c) => s.edit (fun b => f (b.deleteRange a c)) .other
-  | none => s.edit f kind
+  | some _ => s.edit (fun b => f (b.deleteRange a c)) .other (some cuts)
+  | none => s.edit f kind (some cuts)
+
+/-- Apply non-overlapping editor replacements from bottom to top. Each physical cut uses
+the same input range as its text operation, and the preferred separator of the tab for each line
+break of the replacement (`insertedEnds`). -/
+def editRanges (s : State) (edits : Array UITextEdit) (cursor : Option Pos) : State × Array Cmd :=
+  let sorted := edits.qsort fun x y => decide (y.start < x.start)
+  let x := s.cur.layout
+  let cuts := sorted.toList.filterMap fun e =>
+    let ends := s.insertedEnds e.newText
+    if e.start.line == e.stop.line && ends.size == 0 then none
+    else x.selection e.start.line e.stop.line ends
+  s.edit (fun b =>
+    let b := sorted.foldl (fun b e =>
+      (b.deleteRange e.start e.stop).insertText (Document.toLf e.newText)) b
+    b.setCursor (b.clamp (cursor.getD b.cur))) .other (some cuts)
 
 /-- Backspace or Delete. It deletes the selection when there is one. -/
 def editDelete (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
@@ -382,18 +447,16 @@ def recordNav (s : State) : State :=
   | none => s
 
 /-- The notice of a tab whose file has a carriage return that no line feed follows
-(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and what the marks are for. A tab
-that can be saved is told that a save rewrites these line ends. A read-only tab (`readOnly`) is
-told that no save from it does. -/
+(`Decoded.leanDiffers`): what the editor shows, what Lean reads, and how to make the saved text
+agree with Lean on a writable tab. -/
 def loneCrMessage (name : String) (readOnly : Bool := false) : String :=
   s!"{name}: a carriage return without a line feed is shown as a line end, but Lean does not read \
     it as one. " ++
   (if readOnly then
-    "The tab counts as modified and its marks are for the text shown, not for the file. The tab \
-      is read-only, so these line ends stay as they are"
+    "This tab is read-only. Lean checks of the displayed text do not cover the saved file."
   else
-    "The tab has unsaved changes and its marks are for the text shown, not for the file, until a \
-      save rewrites these line ends")
+    "Saving preserves these line ends. Use Change End of Line Sequence, then save, to make " ++
+    "the displayed text agree with Lean.")
 
 /-- The notice of a tab whose save wrote a text that Lean reads differently
 (`Document.encodeDiffers`): a line of a CRLF document ends in a carriage return. -/
@@ -412,7 +475,7 @@ def leanDiffersNotice (d : EditorDoc) : Option String :=
     some (crLineMessage d.tabName)
   else some (loneCrMessage d.tabName d.readOnly)
 
-/-- Why tab `d` is unsaved when Lean reads its file as a different text than the text of its
+/-- The warning when Lean reads its file as a different text than the text of its
 buffer (`Document.leanDiffers`), in a few words, for a place that stays on the screen (the pick of
 Change End of Line Sequence). The value is `none` for each other tab. The message line has the
 whole notice (`leanDiffersNotice`). -/
@@ -421,7 +484,7 @@ def leanDiffersReason (d : EditorDoc) : Option String :=
   else if Document.encodeDiffers d.buf d.doc.finalNewline d.doc.crlf then
     some "modified: a line ends in a carriage return, which Lean reads differently with CRLF"
   else
-    some "modified: the file has a carriage return without a line feed, which Lean does not read \
+    some "the file has a carriage return without a line feed, which Lean does not read \
       as a line end"
 
 /-- Makes tab `i` active, and emits `docSwitched`. For the active tab, it does nothing. With
@@ -457,14 +520,17 @@ def binaryMessage (d : Document) : String :=
   s!"Not opened: {(System.FilePath.mk d.displayName).fileName.getD d.displayName} is not UTF-8 text"
 
 /-- Opens `d` in a new tab, and makes it active. If a document with the same path is already open,
-IDEiL focuses it instead. The caller tells the engine (`Cmd.docSwitched`, `Hooks.onDocSwitched`). -/
+IDEiL focuses it. An untitled name does not identify a file. The caller tells the engine
+(`Cmd.docSwitched`, `Hooks.onDocSwitched`). -/
 def openDoc (s : State) (d : EditorDoc) : State :=
   -- a file that is not UTF-8 text (an image, an `.olean`) gets no tab
   if isBinaryLoad d.doc then s.withMessage (binaryMessage d.doc) else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   -- a file open in the other group focuses that group (never open twice)
-  let s := (s.toGroupWith (·.doc.path == d.doc.path)).1
-  match s.docs.findIdx? (·.doc.path == d.doc.path) with
+  let same (tab : EditorDoc) :=
+    !d.isUntitled && !tab.isUntitled && tab.doc.path == d.doc.path
+  let s := (s.toGroupWith same).1
+  match s.docs.findIdx? same with
   | some i => { s with active := i, focus := .editor }
   | none =>
     -- the active Welcome tab gives its place to the document opened from it
@@ -522,31 +588,23 @@ def freshAfter (d : EditorDoc) (b : Buffer) : Option Nat :=
     let m := min n (min d.buf.lines.size b.lines.size)
     LineDiff.preFrom d.buf.lines b.lines m 0
 
-/-- Undoes the last edit group of the active document (its dirty flag follows the saved text). If
-there is none, the message is `Nothing to undo`. -/
-def doUndo (s : State) : State × Array Cmd :=
-  match s.undo.undo s.buf with
-  | some (u, b) =>
-    (s.modifyDoc fun d =>
-      let (dirty, savedLines) := dirtyAfter d b
-      let t := d.withText b
-      { t with undo := u, doc := { d.doc with dirty }, savedLines, anchor := none,
-               declFresh := freshAfter d b },
-     #[.docChanged])
-  | none => s.say "Nothing to undo"
+private def restoreGroup (s : State) (redo : Bool) : State × Array Cmd := Id.run do
+  let stack := if redo then s.undo.future else s.undo.past
+  let result := if redo then s.undo.redo s.buf else s.undo.undo s.buf
+  let some (u, b) := result | return s.say (if redo then "Nothing to redo" else "Nothing to undo")
+  let some st := stack.head? | return s.say "Missing history entry"
+  let some (x, back) := s.cur.layout.editEnds b.lines st.ends
+    | return s.say "History rejected: invalid line boundaries"
+  return (s.modifyDoc fun d =>
+    let t := changedLayout d b x (LineDiff.of d.buf.lines b.lines) (!st.ends.isEmpty)
+    { t with undo := u.pair back (!redo), anchor := none, declFresh := freshAfter d b },
+   #[.docChanged])
 
-/-- Redoes the last undone edit group of the active document. If there is none, the message is
-`Nothing to redo`. -/
-def doRedo (s : State) : State × Array Cmd :=
-  match s.undo.redo s.buf with
-  | some (u, b) =>
-    (s.modifyDoc fun d =>
-      let (dirty, savedLines) := dirtyAfter d b
-      let t := d.withText b
-      { t with undo := u, doc := { d.doc with dirty }, savedLines, anchor := none,
-               declFresh := freshAfter d b },
-     #[.docChanged])
-  | none => s.say "Nothing to redo"
+/-- Undo the latest paired text and physical boundary group. -/
+def doUndo (s : State) : State × Array Cmd := restoreGroup s false
+
+/-- Replay the latest undone text and physical boundary group. -/
+def doRedo (s : State) : State × Array Cmd := restoreGroup s true
 
 /-- Selects build entry `i`. Moves there when the entry is in the open file. Otherwise, names its
 `file:line:col`. -/
@@ -716,11 +774,12 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max s.editorRows 1
   match k with
   | .char c => s.editText (·.insertChar c) .typing
-  | .enter => s.editText Ideil.Edit.Indent.insertNewline
+  | .enter => s.editText Ideil.Edit.Indent.insertNewline .other
+      (.uniform (if s.doc.crlf then .crlf else .lf) 1)
   | .tab => s.editText Ideil.Edit.Indent.tab
   | .backspace => s.editDelete Ideil.Edit.Indent.backspace
   | .delete => s.editDelete (·.delete)
-  | .paste t => s.editText (·.insertText (normalizePaste t))
+  | .paste t => s.editText (·.insertText (normalizePaste t)) .other (s.insertedEnds t)
   | .left => s.move (·.moveLeft)
   | .right => s.move (·.moveRight)
   | .up => let (s, f) := s.vertMove false; s.move f
@@ -1175,7 +1234,7 @@ def markSaved (s : State) (doc : Document) : State :=
   let s := (s.setDoc doc).modifyDoc (·.asLoaded)
   let s := { s.setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" ++
-      (if doc.leanDiffers then "; " ++ crLineMessage s.cur.tabName else "") }
+      (match leanDiffersNotice s.cur with | some why => "; " ++ why | none => "") }
   -- saving lakefile / manifest / toolchain changes the engine's search path
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
     { s with projectConfigNoticed := true,
@@ -1187,8 +1246,8 @@ def markSaved (s : State) (doc : Document) : State :=
 /-- The message when a save finds the file changed on disk (with the keys as the shell writes them).
 -/
 def changedOnDiskMessage (s : State := {}) : String :=
-  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it; \
-    {s.keyOf .quit}, then reopen, reloads"
+  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it. \
+    Revert drops local edits."
 
 end State
 

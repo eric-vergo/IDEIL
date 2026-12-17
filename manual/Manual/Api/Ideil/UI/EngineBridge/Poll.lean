@@ -48,6 +48,10 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.restoreDoc}
 
+{apiDecl Ideil.UI.EngineBridge.sameSource}
+
+{apiDecl Ideil.UI.EngineBridge.Local.acceptAnswer}
+
 {apiDecl Ideil.UI.EngineBridge.restoreKernel}
 
 {apiDecl Ideil.UI.EngineBridge.needsRestartAfterBuild}

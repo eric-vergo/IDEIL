@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Pseudo-terminals for the integrated terminal: openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ,
  * tcgetpgrp, poll(2); any thread. Policy (argv/env, PATH lookup, write queue, EOF/EIO, close/kill) is
  * Lean (Ideil/Rt/Pty.lean). C: no Lean binding, and posix_spawn cannot give the child a controlling tty. */
@@ -18,7 +18,7 @@
 
 /* #[master_fd, pid]; prog absolute; argv/envp arrays; cwd "" = inherit */
 LEAN_EXPORT lean_obj_res ideil_pty_spawn(b_lean_obj_arg prog, b_lean_obj_arg argv, b_lean_obj_arg envp,
-    b_lean_obj_arg cwd, uint32_t cols, uint32_t rows, lean_obj_arg w) {
+    b_lean_obj_arg cwd, uint32_t cols, uint32_t rows) {
   size_t n = lean_array_size(argv), k = lean_array_size(envp);
   char **av = calloc(n + 1, sizeof(char *)), **ev = calloc(k + 1, sizeof(char *)), buf[128];
   for (size_t i = 0; i < n; i++) av[i] = (char *)S(lean_array_get_core(argv, i));
@@ -54,16 +54,16 @@ fail:
   free(av); free(ev); errno = e; return ERR(prog);
 }
 /* TIOCSWINSZ on the master (the kernel sends SIGWINCH to the foreground process group) */
-LEAN_EXPORT lean_obj_res ideil_pty_resize(uint64_t fd, uint32_t cols, uint32_t rows, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_pty_resize(uint64_t fd, uint32_t cols, uint32_t rows) {
   struct winsize ws = {.ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols};
   return ioctl((int)fd, TIOCSWINSZ, &ws) < 0 ? ERR(NULL) : OK(lean_box(0));
 }
 /* The terminal's foreground process group (tcgetpgrp on the master), 0 on error */
-LEAN_EXPORT lean_obj_res ideil_pty_fg(uint64_t fd, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_pty_fg(uint64_t fd) {
   pid_t g = tcgetpgrp((int)fd); return OK(lean_box_uint64(g < 0 ? 0 : (uint64_t)g)); }
 /* fds[i] = fd | (events << 32), events: 1 POLLIN, 2 POLLOUT; result bit i set when ready (HUP/ERR
    count as ready); EINTR → 0; ≤ 64 fds */
-LEAN_EXPORT lean_obj_res ideil_pty_poll(b_lean_obj_arg fds, uint32_t timeout_ms, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_pty_poll(b_lean_obj_arg fds, uint32_t timeout_ms) {
   struct pollfd p[64]; size_t n = lean_array_size(fds);
   if (n > 64) { errno = EINVAL; return ERR(NULL); }
   for (size_t i = 0; i < n; i++) {

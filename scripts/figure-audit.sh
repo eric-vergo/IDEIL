@@ -35,7 +35,8 @@
 # - one module in two build folders (the programs' roots are all named `Main`) makes the audit
 #   refuse: the first copy stays when the files are the same bytes; when they differ, neither is
 #   copied and the module is printed as left out, so an audit that needs it stops with a refusal;
-# - the project's own copy of PILean is not copied: the audit uses the PILean that it was built from.
+# - the project's own copies of PILean and of LeAnTeX are not copied: the audit uses those that it was
+#   built from.
 # None of this makes the audit accept more: a file that is not copied can only make it refuse.
 # The copies are APFS clones (`cp -c`), never hard links, which the audit refuses.
 #
@@ -48,12 +49,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 
 # the build folders that hold what the manual's figures import, relative to the checkout: IDEiL's
 # own library, the proofs package, the manual, the Verso adapter (a package built in a folder of
-# its checkout) and the manual's other packages; PILean's own (.lake/packages/pilean) is left out
+# its checkout) and the manual's other packages; PILean's own and LeAnTeX's, which the audit reads
+# from its own build, are left out (.lake/packages/pilean, .lake/packages/leantex)
 SOURCES=".lake/build/lib/lean proofs/.lake/build/lib/lean manual/.lake/build/lib/lean
 manual/.lake/packages/pilean-verso-manual/verso/manual/.lake/build/lib/lean
 manual/.lake/packages/verso/.lake/build/lib/lean manual/.lake/packages/subverso/.lake/build/lib/lean
 manual/.lake/packages/MD4Lean/.lake/build/lib/lean manual/.lake/packages/illuminate/.lake/build/lib/lean
-manual/.lake/packages/leantex/.lake/build/lib/lean manual/.lake/packages/plausible/.lake/build/lib/lean
+manual/.lake/packages/plausible/.lake/build/lib/lean
 manual/.lake/packages/Cli/.lake/build/lib/lean"
 
 # header FILE: the first 80 bytes of FILE in hexadecimal (a compiled file starts with its Lean's

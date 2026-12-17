@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.PixelChrome
 import LeanTests.SessionRestore
@@ -133,6 +133,9 @@ def run (check : Check) : IO Unit := do
   check "probe: targets and one target's rectangle; an absent one is none"
     ((← p "targets").contains "tab:b.lean" && (← p "target tab:b.lean") != "none" &&
      (← p "target tab:zzz") == "none") (← p "target tab:b.lean")
+  check "probe: native title inset and close glyph of the active tab"
+    ((← p "titleinset") == "0" && (← p "tabbutton a.lean") == "close" &&
+      (← p "tabbutton zzz") == "none") (← p "tabbutton a.lean")
   check "probe: screen holds the text and the chrome's labels; chrome only the labels"
     ((← p "screen").contains "def b := 2" && (← p "screen").contains "b.lean" &&
      !(← p "chrome").contains "def b := 2") ""
@@ -143,6 +146,8 @@ def run (check : Check) : IO Unit := do
                   { sh.st with docs := sh.st.docs.modify 0 fun d =>
                                  { d with doc := { d.doc with dirty := true } } } }
     | check "probe shell 2" false ""; return
+  check "probe: dirty glyph at the tab button" ((← p "tabbutton a.lean") == "dirty")
+    (← p "tabbutton a.lean")
   check "probe: a dirty tab is starred in tabs, title has the dot"
     ((← p "tabs") == "a.lean* | b.lean" && (← p "title") == "a.lean • — IDEiL") (← p "tabs")
   let (s2, _) := update sh.st (.app (.command .palette))

@@ -45,16 +45,18 @@ to that record, and a person examines it. This comparison finds a change. It is 
 it does not tell you that the new picture is correct.
 
 PILean examines each link and gives the figure its label. The page of each figure shows the label
-after the words "Claimed by the build:". All seven pictures of this chapter have the label "Linked
-theorem, an unconditional equation of the figure". The build of the manual counts the pictures of
-this chapter, and stops when a picture here has a different label or when the number in this
-paragraph is wrong. This label tells you that PILean found these facts:
+after the words "Claimed by the build:", or after the words of a release (see below). All seven
+pictures of this chapter have the label "Linked theorem, an unconditional equation of the figure".
+The build of the manual counts the pictures of this chapter, and stops when a picture here has a
+different label or when the number in this paragraph is wrong. This label tells you that PILean
+found these facts:
 
 * The theorem has a proof from the standard axioms, and no hypothesis in front of its statement.
 * The statement gives the figure as an equation, figure = value, and the value is not built from
   the figure.
 * The statement gives the value of each definition that the value uses, except the definitions of
-  the libraries of Lean and PILean.
+  the libraries of Lean, PILean and LeAnTeX.
+* The picture uses no feature that can hide one of its marks, and each of its coordinates is exact.
 
 The label does not tell you more. PILean did not examine the rest of the theorem: the property of
 IDEiL that the last part states is for you to read. The build that made the manual claims the
@@ -67,19 +69,21 @@ picture: the picture and its label. Two types of build use this file:
   each picture the label in the file. That check uses the PILean that IDEiL pins, so it is the
   check of the build, not your check.
 * The build of the manual of a release, which is the manual in the app, is in a sandbox. The audit
-  cannot run there, and this build does not run it. It compares the label of each picture with
-  the line in the file, and stops on a difference. The output of the release says that the audit
-  did not run.
+  cannot run there. This build compares the label of each picture with the line in the file, and
+  stops on a difference. Then the release runs the audit outside that sandbox, from a PILean that it
+  compiles itself. The release stops when the audit does not give each picture the label in the file
+  and on the pages.
 
-Thus the labels in a release are the labels in the file. The release does not make sure that the
-audit gave those lines for the source of the release, and it does not establish the labels again
-from its compiled files. To establish a label yourself, get PILean, build
-`pilean-audit`, and run it on the compiled files of the manual, as the section "Establish a label
-yourself" of each figure page tells. The script `scripts/figure-audit.sh` of the repository
-builds the compiled files in a new clone, copies them into folders that the audit accepts, and
-prints the command that you then start yourself (see `docs/proved/FIGURES.md`, "Run the audit
-yourself"). The audit checks the theorem and its proof with the Lean kernel. It does not check the
-picture, the page, or the statement that the page shows.
+In the manual of a release, the page of each picture of this chapter has the words "Checked by the
+publisher's audit, if the build's compiled files are well formed:" before its label. The text below
+the label tells what that audit checks. It is the check of the publisher, not your check. To
+establish a label yourself, get PILean, build `pilean-audit`, and run it on the compiled files of
+the manual, as the section "Establish a label yourself" of each figure page tells. The script
+`scripts/figure-audit.sh` of the repository builds the compiled files in a new clone, copies them
+into folders that the audit accepts, and prints the command that you then start yourself (see
+`docs/proved/FIGURES.md`, "Run the audit yourself"). The audit checks the theorem and its proof with
+the Lean kernel. For a picture, it also makes sure that each mark can be seen. It does not check the
+page, or the statement that the page shows.
 
 The link goes to a statement for you to read. It is not a certificate that the picture is correct.
 The pictures are drawn when the manual is generated (see {ref "arch-docs-figures"}[Figures]).

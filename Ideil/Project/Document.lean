@@ -1,20 +1,26 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
-import Ideil.Core.Document
+import Ideil.Core.SavedTab
 import Ideil.Rt.CheckedWrite
+import Std.Sync.Mutex
 
 /-!
 # Documents on disk: load and save
 
-`Document.load` and `Document.save` read and write the file behind a buffer through `Ideil.Rt.IO`.
+`Document.load` and the saves below read and write the file behind a buffer through `Ideil.Rt.IO`.
 They use the rules of `Ideil.Core.Document`:
 
 * the final newline and the end-of-line sequence (one per document, `Document.decode`);
 * the identity of the file recorded at load. It refuses to overwrite a file that changed on disk. It
   also refuses to overwrite a file that came into view at a path that the tab knew as empty;
 * the load error, which refuses each save.
+
+`loadExact` also preserves the original UTF-8 text. A tab registers a frozen image and `savePending`
+writes that image, with every line end as it was. `saveImage` writes the first image of a tab
+without one, and the file of Replace in Files. `save` writes the uniform text of a buffer. No
+program of the product calls it: the tests write files with it through the same checked write.
 
 Each save writes through `Ideil.Rt.IO.writeChecked`. The names stay in the `Ideil.Core.Document`
 namespace, so `d.save b` works on a document. The module is a project service because it does IO,
@@ -37,6 +43,32 @@ def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
     return "not valid UTF-8 text"
   return s
 
+/-- The result of a read. Only a successful read supplies a baseline for a saved tab. -/
+inductive ExactRead where
+  /-- A missing path, with no load error. -/
+  | absent (doc : Document)
+  /-- A refused read or invalid UTF-8. The document records the load error. -/
+  | failed (doc : Document)
+  /-- File identity, decoded buffer and the exact text before newline conversion. -/
+  | read (doc : Document) (buf : Buffer) (raw : String)
+
+/-- Read the file once. The raw text and the file identity come from the same read. -/
+def loadExact (path : System.FilePath) : IO ExactRead := do
+  let displayName := relativeName (← IO.currentDir) path
+  match ← Ideil.Rt.IO.readUser path with
+  | .absent => return .absent { path, displayName }
+  | .refused r =>
+    let loadError := some (match r with | .dir => "is a directory" | r => r.text)
+    return .failed { path, displayName, existed := true, loadError }
+  | .ok bytes st =>
+    try
+      let raw ← Ideil.Rt.IO.decodeUtf8 path.toString bytes
+      let x := decode raw
+      return .read ((x.doc path displayName).withFile (Ideil.Rt.IO.Stat.fileId st)) x.buf raw
+    catch e =>
+      let loadError := some (← loadErrorText path e)
+      return .failed { path, displayName, existed := true, loadError }
+
 /-- Loads `path` (`Document.decode`, `Decoded.doc`). A file that Lean reads as a different text
 than the buffer (`Document.leanDiffers`) opens with a change to save. A missing file gives an empty
 buffer. A file that cannot be read gives an empty
@@ -44,20 +76,9 @@ buffer with `loadError`. `Ideil.Rt.IO.readUser` reads the file, so no path stall
 These get an immediate answer, with the reason as the load error: a directory, a FIFO, a device,
 a socket, a symbolic link loop. A file over `Ideil.Rt.IO.userFileMax` bytes also gets one. -/
 def load (path : System.FilePath) : IO (Document × Buffer) := do
-  let displayName := relativeName (← IO.currentDir) path
-  match ← Ideil.Rt.IO.readUser path with
-  | .absent => return ({ path, displayName }, {})
-  | .refused r =>
-    let loadError := some (match r with | .dir => "is a directory" | r => r.text)
-    return ({ path, displayName, existed := true, loadError }, {})
-  | .ok bytes st =>
-    try
-      let raw ← Ideil.Rt.IO.decodeUtf8 path.toString bytes
-      let x := decode raw
-      return ((x.doc path displayName).withFile (Ideil.Rt.IO.Stat.fileId st), x.buf)
-    catch e =>
-      let loadError := some (← loadErrorText path e)
-      return ({ path, displayName, existed := true, loadError }, {})
+  match ← loadExact path with
+  | .absent d | .failed d => return (d, {})
+  | .read d buf _ => return (d, buf)
 
 /-- The outcome of `save` when it did not throw. -/
 inductive SaveResult where
@@ -75,9 +96,49 @@ def isFilePath (p : System.FilePath) : Bool :=
   let n := (p.fileName.getD s)
   !s.isEmpty && !(n.startsWith "<" && n.endsWith ">") && !s.startsWith "web:"
 
-/-- Writes the buffer through `Ideil.Rt.IO.writeChecked`, against `recorded`. By default, `recorded`
-is what `d` recorded at the load or the last save (`Document.recorded`). An answer of Overwrite
-gives the file that the conflict found (`Recorded.ofFound`). These rules apply:
+private def writeText (d : Document) (text : Unit → String) (recorded : Recorded) (create : Bool) :
+    IO (Except Found FileId) := do
+  unless isFilePath d.path do
+    throw (IO.userError s!"{d.displayName} is not a file; nothing was written")
+  if let some e := d.loadError then
+    throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
+  let bytes := (text ()).toUTF8
+  match ← Ideil.Rt.IO.writeChecked d.path bytes recorded create with
+  | .written id =>
+    return .ok id
+  | .conflict found => return .error found
+  | .refused why => throw (IO.userError s!"{d.displayName} {why}; nothing was written")
+
+/-- Serialize tab publication and closed-file replacement, including aliases of one file.
+Hold the lock through the acknowledgment of a tab. -/
+builtin_initialize publicationLock : Std.Mutex Unit ← Std.Mutex.new ()
+
+/-- Publish a prepared image for a tab with no acknowledgment. Check the destination and
+the recorded file just as for a pending save. Only success establishes a baseline. -/
+def saveImage (d : Document) (key : TabKey) (image : FileImage)
+    (recorded : Recorded := d.recorded) (create : Bool := true) : IO (Except Found FileId) := do
+  unless key.destination == d.path do
+    throw (IO.userError s!"{d.displayName} has a different destination")
+  writeText d (fun _ => image.baseline.text) recorded create
+
+/-- Write the registered request only when its key, path and serial match the current tab.
+The caller must serialize dispatch and completion for the destination, including aliases, and
+supply the latest tab at dispatch. A conflict returns the observed file. A refusal throws.
+Only `.ok` supplies a new identity and permits a successful `SavedTab.Event.finish` on the
+latest live tab. This operation never marks the buffer clean. -/
+def savePending (d : Document) (tab : SavedTab) (key : TabKey) (serial : Nat)
+    (recorded : Recorded := d.recorded) (create : Bool := true) : IO (Except Found FileId) := do
+  let some request := tab.pending
+    | throw (IO.userError s!"{d.displayName} has no pending write")
+  unless key = tab.key ∧ key.destination = d.path ∧ serial = tab.serial ∧
+      request.key = key ∧ request.serial = serial do
+    throw (IO.userError s!"{d.displayName} has a different pending write")
+  writeText d (fun _ => request.image.baseline.text) recorded create
+
+/-- Writes the uniform text of the buffer (`encode`) through `Ideil.Rt.IO.writeChecked`, against
+`recorded`. The programs of the product write with `savePending` and `saveImage`. By default,
+`recorded` is what `d` recorded at the load or the last save (`Document.recorded`). An answer of
+Overwrite gives the file that the conflict found (`Recorded.ofFound`). These rules apply:
 
 * when nothing is at the path, the file is created (with `create := false`, it is
   `changedOnDisk .absent` instead, and nothing is written);
@@ -93,16 +154,9 @@ It throws, and writes nothing, in these cases:
   refuses to write. -/
 def save (d : Document) (b : Buffer) (recorded : Recorded := d.recorded) (create : Bool := true) :
     IO SaveResult := do
-  unless isFilePath d.path do
-    throw (IO.userError s!"{d.displayName} is not a file; nothing was written")
-  if let some e := d.loadError then
-    throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
-  let bytes := (encode b d.finalNewline d.crlf).toUTF8
-  match ← Ideil.Rt.IO.writeChecked d.path bytes recorded create with
-  | .written id =>
-    return .saved ((d.saved b).withFile id)
-  | .conflict found => return .changedOnDisk found
-  | .refused why => throw (IO.userError s!"{d.displayName} {why}; nothing was written")
+  match ← writeText d (fun _ => encode b d.finalNewline d.crlf) recorded create with
+  | .ok id => return .saved ((d.saved b).withFile id)
+  | .error found => return .changedOnDisk found
 
 end Document
 

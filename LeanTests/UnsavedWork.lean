@@ -60,7 +60,8 @@ def stateWith (docs : Array EditorDoc) : State :=
 /-- A tab of the file `path` holding `text` as loaded from disk at `mtime`, `dirty` or not. -/
 def diskTab (path text : String) (dirty : Bool := false) : EditorDoc :=
   let (buf, nl) := Document.parse text
-  ({ buf, doc := { path, finalNewline := nl, existed := true, mtime := some (1, 0), dirty } } :
+  ({ buf, doc := { path, finalNewline := nl, savedFinalNewline := nl, existed := true,
+                    mtime := some (1, 0), dirty } } :
     EditorDoc).withLang
 
 /-! ## 1. Quit -/
@@ -342,6 +343,56 @@ def copyKinds (rdir : System.FilePath) : IO (Array (String × String)) := do
     c.toOption.map fun b => (match b.kind with
       | .file => "file" | .untitled => "untitled" | .scratch => "scratch", b.text)
   return cs.qsort (·.1 < ·.1)
+
+/-- Two copies for one path. Each change to the source replaces the earlier bytes even without
+a normal quit. A pending write cannot outlive removal of the copy. -/
+def copyVersionChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  copyReports.set #[]
+  copyOutcomes.set {}
+  try
+    let path := (tmp / "a.lean").toString
+    let a := { diskTab path "one" true with uid := 1, editGen := 1 }
+    let tr ← Stub.new 60 12
+    -- Start the write this step. Keep the next step free to queue a replacement or remove it.
+    let put (sh : Shell) (d : EditorDoc) : IO Shell := do
+      let some next ← stepKeys tr { sh with st := stateWith #[d], recoverDue := some 0,
+                                            recoveryMs := 0 }
+        | throw (IO.userError "quit during a recovery step")
+      return next
+    let written (label text : String) : IO Unit := do
+      waitRecoveryWrites
+      let copies ← copyKinds rdir
+      check label (copies == #[("file", text)]) s!"{copies}"
+    let sh ← put { st := stateWith #[a] } a
+    written "recovery: the first copy has no final newline" "one"
+    let b := { a with doc := { a.doc with finalNewline := true } }
+    let sh ← put sh b
+    written "recovery: the final newline alone changes the copy" "one\n"
+    let c := RunEol.withEol b true
+    let sh ← put sh c
+    written "recovery: the sequence alone changes the copy" "one\r\n"
+    let d := { c with uid := 2, buf := Buffer.ofString "two" }
+    let sh ← put sh d
+    written "recovery: a new tab with the same edit count has its own copy" "two\r\n"
+    let e := d.withText (Buffer.ofString "three")
+    let sh ← put sh e
+    written "recovery: a later edit changes the copy" "three\r\n"
+    let f := e.withText (Buffer.ofString "four")
+    let sh ← put sh f
+    let sh ← put sh (RunEol.withEol f false)
+    written "recovery: queued writes finish with the newest bytes" "four\n"
+    let sh ← put sh a
+    let _ ← put sh (diskTab path "one")
+    waitRecoveryWrites
+    check "recovery: no late write after the copy was dropped" (← copyKinds rdir).isEmpty ""
+  finally
+    waitRecoveryWrites
+    copyReports.set #[]
+    copyOutcomes.set {}
+    Ideil.Project.Recovery.dirOverride.set saved
 
 /-- A step of a quit route: a key pressed in one step of the loop, or a change made between steps
 (a folder made read-only, a stand-in for a full disk, an edit of the Scratchpad's input). -/
@@ -642,6 +693,7 @@ def run (check : Check) : IO Unit := do
   restoreChecks check
   deleteChecks check
   shellChecks check
+  copyVersionChecks check
   quitRouteChecks check
   loadChecks check
   markerChecks check

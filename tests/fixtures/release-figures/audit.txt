@@ -2,6 +2,7 @@ pilean-audit: identity "abababababababababababababababababababababababababababab
 self-check: given with --self-check; this run establishes nothing for a reader
 lean: "Lean 4.36.0, commit 0000000000000000000000000000000000000000", library "/toolchain/lib/lean"
 pilean: the library built in "/sealed/src/.lake/packages/pilean/.lake/build/lib/lean"
+leantex: "0000000000000000000000000000000000000000", record "0000000000000000000000000000000000000000000000000000000000000000", the library built in "/sealed/src/.lake/packages/leantex/.lake/build/lib/lean", which PILean trusts as its typesetter
 reads: the folder "/toolchain/lib/lean" and everything in it
 reads: the folder "/c/audit/libs/s1/lib/lean" and everything in it
 reads: the file "/c/data/html-multi/-verso-data/pilean-figures/manifest.json"
@@ -18,12 +19,12 @@ ok: "Demo.Figures.split" linked
   established: "Demo.Figures.split": the classification and the kernel check of each theorem and its proof
   statement: "Demo.Figures.split_spec", as the audit prints it: "Eq.{1} Nat (Demo.value \"Demo.Figures.split\") 2"
   axioms: "Demo.Figures.split_spec": "propext", "Classical.choice", "Quot.sound"
-  not checked: the picture, the page, and the statement that a page shows
+  not checked: the drawing (of a picture, only that each mark is seen), the page, and the statement that a page shows
 figure: "Demo.Figures.wheel" linked, theorems ["Demo.Figures.wheel_spec"], trusted libraries none
 ok: "Demo.Figures.wheel" linked
   established: "Demo.Figures.wheel": the classification and the kernel check of each theorem and its proof
   statement: "Demo.Figures.wheel_spec", as the audit prints it: "Eq.{1} Nat (Demo.value \"Demo.Figures.wheel\") 2"
   axioms: "Demo.Figures.wheel_spec": "propext", "Classical.choice", "Quot.sound"
-  not checked: the picture, the page, and the statement that a page shows
+  not checked: the drawing (of a picture, only that each mark is seen), the page, and the statement that a page shows
 self-check: this run is a self-check: it establishes nothing for a reader
 summary: figures=3 ok=3 established=2 not-established=0 differences=0 not-registered=0 not-listed=0 refused-links=0 not-classified=0 refusals=0 subset=yes self-check=yes exit=0

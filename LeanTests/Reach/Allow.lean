@@ -34,8 +34,6 @@ def classes : Array Class := #[
         "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.stopTree, .own, "/usr/bin/pgrep over IDEiL's own children"⟩,
       ⟨`Ideil.Rt.Proc, `Ideil.Rt.Proc.psSample, .own, "/bin/ps of a child's memory"⟩,
-      ⟨`Ideil.Rt.Sysroot, `Ideil.Rt.askPrefix, .own,
-        "IDEiL's own lean --print-prefix, its toolchain pinned, in `/`"⟩,
       ⟨`Ideil.Engine.External, `Ideil.Engine.External.sampleRss, .own,
         "/bin/ps of the servers' memory"⟩,
       ⟨`Ideil.Engine.Supervised, `Ideil.Engine.Supervised.defaultHardMb, .own,
@@ -135,6 +133,8 @@ def classes : Array Class := #[
         "the `#eval` display: one term in the state after a command of the document"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.interpDiags, .inner,
         "the `#eval` display's messages for a finished run"⟩,
+      ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.docDiagnostics, .inner,
+        "the messages of a finished run of the document, with the `#eval` display"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.evalScratch, .inner,
         "the Scratchpad's commands after the document's last command; a field of the engine"⟩,
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.runExactAt, .inner,
@@ -190,6 +190,12 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditDecls, .inner,
         "the axioms and types of a finished file's declarations, pretty-printed (reads a snapshot \
         of the built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditOf, .inner,
+        "the axioms and types of a finished run's declarations, pretty-printed (reads a snapshot \
+        of the built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditOfEnv, .inner,
+        "the axioms and types of an environment's own declarations, pretty-printed (an \
+        environment of a run of the built-in engine)"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.signatureOf, .inner,
         "a declaration's signature, pretty-printed in the imported environment of the extraction"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.hoversOf, .inner,
@@ -215,6 +221,12 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.startRun, .inner,
         "the messages of the document an engine was given, pretty-printed (reads a snapshot of \
         the built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.docDiagnostics, .inner,
+        "the messages of a finished run of the document, pretty-printed (reads a snapshot of the \
+        built-in engine)"⟩,
+      ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.judgeDoc, .inner,
+        "what the re-check of a finished run judges and leaves out (reads a snapshot of the \
+        built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.convertMessages, .inner,
         "Lean's messages as IDEiL's diagnostics, pretty-printed (reads a snapshot of the built-in \
         engine)"⟩,
@@ -302,6 +314,8 @@ def classes : Array Class := #[
         in)"⟩,
       ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.readTfmDirs, .inner,
         "LeAnTeX: font metric files; nothing in IDEiL calls it"⟩,
+      ⟨`LeAnTeX.Text.NewComputerModern, `LeAnTeX.Text.readFontFiles, .inner,
+        "LeAnTeX: its text font read from a file; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Text.NewComputerModern, `LeAnTeX.Text.loadNewComputerModern, .inner,
         "LeAnTeX: its text font read from a file; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Backend.Setup, `LeAnTeX.Backend.Fonts.load, .inner,
@@ -642,6 +656,59 @@ def specificationDefs : Array (String × String) := #[
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Core.Document.clean",
+    "Baseline.dirty is the comparison written out on the whole text, for the statement; a tab \
+    keeps the same answer in FileState.dirty, which FileState.comparison states against the \
+    text"),
+  ("IdeilProofs.Core.Document.edit",
+    "Same is the stated equality of two sequences of line ends, whatever their representation, \
+    which no program needs to compute; the edits of line ends that the theorem is about are \
+    what an edit, an undo and a redo run"),
+  ("IdeilProofs.Core.Document.repair",
+    "Layout.repair, the explicit repair of lines that would read back as other lines, which the \
+    editor does not offer yet: a save of such lines stops with a message"),
+  ("IdeilProofs.Core.Document.saved_baseline",
+    "Document.saved, the record of a save with one sequence of line ends: a model that the \
+    tests use. The programs save with EditorDoc.publish, which SavedTab.savedText is about"),
+  ("IdeilProofs.Core.Document.saved_unsaved",
+    "Document.saved, the record of a save with one sequence of line ends: a model that the \
+    tests use. The programs save with EditorDoc.publish, which SavedTab.savedText is about"),
+  ("IdeilProofs.Core.Document.write",
+    "Baseline.afterWrite is the rule of the saved text after a write, written for the \
+    statement; a tab follows it in FileState.acknowledge, which FileState.acknowledged is \
+    about"),
+  ("IdeilProofs.Core.FileState.acknowledged",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.comparison",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.line",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.loadValid",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.preference",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.FileState.rebuildValid",
+    "Valid is the stated invariant of the comparison (its cached fields describe the live \
+    layout against a fresh read of the saved bytes), which no program needs to compute; the \
+    operation that the theorem is about is what a tab runs"),
+  ("IdeilProofs.Core.SavedTab.savedText",
+    "reference is the independent account of the reads and writes that the statement compares a \
+    tab with, and Valid the stated invariant of its comparison; SavedTab.step, which the \
+    theorem is about, is what a tab runs"),
+  ("IdeilProofs.Core.Separators.transaction",
+    "Same is the stated equality of two sequences of line ends, whatever their representation, \
+    which no program needs to compute; the edits of line ends that the theorem is about are \
+    what an edit, an undo and a redo run"),
   ("IdeilProofs.Project.Serve.respond_reads_inside",
     "Reply.file? names, for the statement, the file whose span an answer's body sends; the server \
     reads the same body field by its own match in sendReply. respond and fileAnswer, which the \

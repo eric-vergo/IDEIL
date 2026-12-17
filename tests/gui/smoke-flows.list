@@ -43,6 +43,8 @@ split_blueprint
 web_fail
 blueprint_fresh
 pixel_popups
+chrome_panels
+reference_chrome
 tab_strip
 editor_zoom
 pixel_pages

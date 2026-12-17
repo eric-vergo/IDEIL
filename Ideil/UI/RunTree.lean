@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.RunEol  -- a restored recovery copy gives the tab its end-of-line sequence
@@ -245,12 +245,11 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 
 /-! ### Shell answers -/
 
-/-- "File: Restore from Recovery Copy" got its answer. The buffer of the tab of `p` (when it is the
-active tab) becomes the text of the recovery copy. Line breaks of any kind end lines, and the tab
-takes the end-of-line sequence of the copy (`Document.copyCrlf`). The change of the lines is one
-edit that can be undone, and the tab is dirty. IDEiL never restores into a tab that did not load its
-file, because that tab cannot be saved. Then the copy stays where it is. -/
-def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
+/-- Restore the copy in one edit, including physical separators. When the copy has no view
+metadata, retain the tab's EOF convention where possible and infer the insertion preference
+from the copy. Never replace a failed read or a read-only buffer. -/
+def restoreRecovery (s : State) (p : System.FilePath) (t : Option String)
+    (view : Option (Bool × Bool) := none) : State × Array Cmd :=
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
   match t, s.doc.loadError with
@@ -259,21 +258,17 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     s.say s!"{name} could not be read ({e}), so its tab cannot be saved; its recovery copy \
       is kept"
   | some text, none =>
-    -- the copy is a file (anyone can write it): its line breaks, whatever they are, end lines,
-    -- as a paste's do; no line keeps a carriage return. The tab takes the copy's end-of-line
-    -- sequence, as a start that restores the copy does (`restoreTab`)
-    let nb := (Document.decode text).buf
-    let crlf := Document.copyCrlf text s.doc.crlf
-    if Ideil.Core.sameLines nb.lines s.buf.lines && crlf == s.doc.crlf then
+    let x := Document.decodeLayout text ((view.map (·.1)).getD s.doc.finalNewline)
+    let x := { x with crlf := (view.map (·.2)).getD (Document.copyCrlf text s.doc.crlf) }
+    if x.agrees s.cur.layout && x.crlf == s.doc.crlf then
       s.say s!"The recovery copy of {name} matches the buffer"
     else if s.readOnly then s.say State.readOnlyMessage
     else
-      let cur := s.buf.cur
-      let s := s.modifyDoc (RunEol.withEol · crlf)
-      let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
+      let nb := Buffer.ofLines x.lines
+      let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp s.buf.cur)) .other
+        (some [replaceEnds s.cur x])
       (s'.withMessage s!"Restored {name} from its recovery copy \
-        ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
-        cs)
+        ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)", cs)
 
 /-- `Event.app`: a directory listing for the tree, or the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
@@ -283,6 +278,7 @@ def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
     ({ s with scan := some ps, scanPending := false,
               scanTruncated := ps.size ≥ 20000 }.updateQuickFiles, #[])
   | .recoveryLoaded p t => s.restoreRecovery p t
+  | .recoveryImage p b => s.restoreRecovery p (some b.text) b.view
   | _ => (s, #[])
 
 /-- F5 in the sidebar: lists each expanded directory again. -/

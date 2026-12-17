@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.App.Commands
 import Ideil.UI.Composition
@@ -200,7 +200,8 @@ def crashHead (sh : Shell) : IO Backup := do
            root := ← copyRoot st, writer := (← Ideil.Project.Recovery.self).name,
            time := ← Ideil.Project.Recovery.nowSeconds,
            mtime := st.doc.mtime, group := if st.isSplit then st.activeGroup else 0,
-           index := st.active, line := c.line, col := c.col }
+           index := st.active, line := c.line, col := c.col,
+           view := some (st.doc.finalNewline, st.doc.crlf) }
 
 /-- Gives the recovery copy of the active tab to the crash handler of the terminal
 (`Platform.setRecovery`), for the recovery path `rp`. The copy is `crashHead` and the text of the
@@ -210,14 +211,16 @@ handler stale. `crashTextDone` starts the next task after the handler gets the t
 task. Until then, the handler holds the text of an earlier edit. -/
 def handCrashText (pf : Platform) (sh : Shell) (rp : String) : IO Shell := do
   let head ← crashHead sh
+  let x := sh.st.cur.layout
   if sh.st.buf.lines.size ≤ recoveryTaskLines then
-    pf.setRecovery rp { head with text := diskText sh.st }.encode
+    if let .ok text := x.payload then pf.setRecovery rp { head with text }.encode
     return { sh with crashText := none, crashTextStale := false }
   if sh.crashText.isSome then return { sh with crashTextStale := true }
   -- the task holds only the text (see `writeCopyLater`) and serializes it itself
-  let (buf, crlf, nl) := (sh.st.buf, sh.st.doc.crlf, sh.st.doc.finalNewline)
-  let t ← IO.asTask (IO.lazyPure fun _ =>
-    { head with text := Document.encode buf nl crlf }.encode)
+  let t ← IO.asTask (do
+    let .ok text ← IO.lazyPure fun _ => x.payload
+      | throw (IO.userError "Cannot preserve the line endings in the crash copy")
+    pure { head with text }.encode)
   return { sh with crashText := some (t, rp), crashTextStale := false }
 
 /-- A text for the crash handler that a task serialized. The handler gets it when it is ready, if

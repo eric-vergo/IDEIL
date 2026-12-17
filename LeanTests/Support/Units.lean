@@ -356,8 +356,8 @@ def notComparableNote : IO String := do
 
 /-- `units% do …`: a `do` block whose top-level lines `f … ck …` / `f … r …` are test units
 (`testUnit`), numbered in order, with `runQueued` after the last of them; the module docstring
-says what runs. -/
-syntax (name := unitsDo) "units% " "do " doSeq : term
+says what runs. `units% [names] do …` also binds the array of unit names in that order. -/
+syntax (name := unitsDo) "units% " ("[" ident "]")? "do " doSeq : term
 
 /-- Whether a `do` element is a unit's line: `f a₁ … aₙ` with `f` a name and some `aᵢ` the
 identifier `ck` or `r`; the name of `f`. -/
@@ -370,12 +370,12 @@ def unitLine? (e : Lean.Syntax) : Option Lean.Name :=
   else none
 
 macro_rules
-  | `(units% do $seq) => do
+  | `(units% $[[$id]]? do $seq) => do
     let s := seq.raw
     let itemsIx := if s.getKind == `Lean.Parser.Term.doSeqBracketed then 1 else 0
     let items := s[itemsIx].getArgs
     let mut out : Array Lean.Syntax := #[]
-    let mut n := 0
+    let mut names : Array (Lean.TSyntax `term) := #[]
     let mut last : Option Nat := none
     for j in [0:items.size] do
       if (unitLine? items[j]![0]).isSome then last := some j
@@ -384,15 +384,16 @@ macro_rules
       if let some f := unitLine? item[0] then
         let t : Lean.TSyntax `term := ⟨item[0][0]⟩
         let e ← `(doElem| LeanTests.Support.testUnit $(Lean.Syntax.mkStrLit f.toString)
-          $(Lean.Syntax.mkNumLit (toString n)) $t)
+          $(Lean.Syntax.mkNumLit (toString names.size)) $t)
         out := out.push (item.setArg 0 e)
-        n := n + 1
+        names := names.push (← `($(Lean.Syntax.mkStrLit f.toString)))
         if last == some j then
           let q ← `(doElem| LeanTests.Support.runQueued)
           out := out.push ((item.setArg 0 q).setArg 1 Lean.mkNullNode)
       else
         out := out.push item
     let seq' : Lean.TSyntax `Lean.Parser.Term.doSeq := ⟨s.setArg itemsIx (s[itemsIx].setArgs out)⟩
+    if let some id := id then return ← `(let $id : Array String := #[$names,*]; do $seq')
     `(do $seq')
 
 end LeanTests.Support

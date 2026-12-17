@@ -25,6 +25,9 @@
 # files, of the adapter's style, of the theme): `bash scripts/docs-build.sh --site-assets`.
 # tests/build/site_asset_sources.sh compares the lines that are files of a pinned package with
 # that package's files.
+dba07d5a4eb03f10168a10acfc946c0e1e9016064b87d97afbf038537804b2a3  file -verso-data/ideil-book-links.js
+cff964cbea7772b26083b10099eee32f431e08b191c78f567642460d2e956eeb  file -verso-data/ideil-manual.css
+27c215cd7eb47311f38ca72cb8e2f77db998eff4654c71ebb8bf6c44649a6927  file -verso-data/ideil-source-links.js
 68534840bcfdd2bffb6f0e8deb48684dd01e7f04ea2813267577afb906de1d13  file -verso-data/katex/fonts/KaTeX_AMS-Regular.ttf
 30da91e84c893f875e252689faebdc590b2871145e8adc7f9a9d4dbd8ce0b251  file -verso-data/katex/fonts/KaTeX_AMS-Regular.woff
 0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308  file -verso-data/katex/fonts/KaTeX_AMS-Regular.woff2
@@ -88,59 +91,54 @@ e14fed02b1aba7ce9f5afd5844b5d0321b22351febc720e0de8b8723527609f7  file -verso-da
 19095127357ed6d29fe0a63a6b000c913a89f7f1963b765dd3715e97c9852e75  file -verso-data/katex/katex.css
 e8d885505949f3a5f4abdd5dd0d53696bd1371ad26ffbf4f310dcd77c8cdae89  file -verso-data/katex/katex.js
 c242ab198b5aa82f580985924a743e12ce6dcb975f75c5dddee3e5a4b9cef66c  file -verso-data/katex/math.js
+de820b81a2112c19f6633f3b0643d79e8a418f9647e39518f1c7d4cf25904fd3  file -verso-data/pilean-figure.css
+fa1b8b7de6353f9ae8745e6d908b647154d15e57337e87a3424cc52a1b68f5c1  file -verso-data/pilean-inline.css
+1c7987fe62544b560e13bfb99b52724dee5cad46a2daba2eb6ff02082f8048b2  file -verso-data/pilean-motion.css
+1fa11b6fbef57c447eaca9e34b646ec9760b51838691b3ae2c27400c644742ec  file -verso-data/pilean-page.css
 c212f4b505a86352aed62b24a8f16f999f821ecbe6456c7f3c8a04bc87968782  file -verso-data/popper.min.js
 4b4fb67abd5aff6804b248baa086ed14880e8017a00186df496eae6c347d0c8e  file -verso-data/popper.min.js.map
 bd2dc7de7b0177047251280a8331b7d97ed750ea00004e69981fc7de517da995  file -verso-data/tippy-border.css
-3f0fe70eb26ccf28f6887a192e29d38dd7ef7c2f079a73304ad42ddc7bed37de  file -verso-data/tippy-bundle.umd.min.js
-1bcea1611e9c9ecf3d061ba249ca98b2adb67a02e6753056d14509cb5abce35d  file -verso-data/tippy-bundle.umd.min.js.map
+5969f497d9158d7682f8219c6f13fa67269cdf5bf50a3931d95327151dee5678  file -verso-data/tippy.css
+ab1ee040c952cd7bd324297c3c1707cb30d02c6bd7ecd6856e2158e385a9b16e  file -verso-data/tippy.umd.min.js
+eeec81c2f71d71e117576261eba596ffc83172251d0d7c0e7404497bbcfad04c  file -verso-data/tippy.umd.min.js.map
+0333ca8f5815e2386f73ad77355cd8559c1614998713c6f5303896cf60fa3aa2  file -verso-data/verso-docstring.css
+60cc88fa6e9e8675ae1344c73128a73c35459c9f5c0d4abe75f44372f8404d86  file -verso-data/verso-highlighted-code.css
+8c16ff0e893140ebb139425c8a9c773b72ca0328865d7094f6f36e389927d1f2  file -verso-data/verso-highlighted-code.js
+e166cc0c0ced9b0863117eeece99f46756425820e44014547ce874130daaac04  file -verso-data/verso-table.css
 fd6d62aac1c2aa6841e4ac97bf686ccca64423c89084fd22cf7fb0bd1c82e7ec  file -verso-search/domain-display.css
-b347aa85cd1497191ce7e7166ef113e7c4c83f79345a6a4f7816a2155a5f7665  file -verso-search/domain-mappers.d.ts
-55074411b71659afbc6ded23b7071e8f9acaeb97696ed54a3bf233b0ec4e3613  file -verso-search/domain-mappers.js
+0f84f399fb0363d04c3cbfde39a146908cc58bc3f270281c49690931102dc477  file -verso-search/domain-mappers.js
+69eefbb5059a0e6abceaf5226e4537bb41e39f8299a801c33b6433c99bca91fe  file -verso-search/domain-searchables.js
 e528591249f3f4f2f091f59113b51453d2fe7d062b856f62caca135e4a57d7a0  file -verso-search/elasticlunr.min.js
 7c3f3de27ad6eb8ab420f1aade753483e1a597820ff7b5d80fa210e1c6f7c4e5  file -verso-search/fuzzysort.d.ts
 6be6f5eeab6b0e22fab168c589daa7b9f910104c3afb939e7cd700893ccff13a  file -verso-search/fuzzysort.min.js
 e3094aed6da706a4c04aa5f99d1992014b3abde63d9ce974a7e1d42b948cb47b  file -verso-search/jsconfig.json
-b0504f8c7bce3d837be583825848ba13c30e0e0cb5dd9aa9fcb36563adf2bb62  file -verso-search/search-box.css
-6d05abf742c23a3a65f052811dbee4851937138a17208aeba9a495b7fcbe7b0d  file -verso-search/search-box.js
-a6a40563e2b23f62dc52c54a3d51d7b35b3eb2cb937745d7115a843a1737e59e  file -verso-search/search-config.js
+9e869e9da35e715911040ee68cabc7881147cd1ed9a476532a55861206103fbe  file -verso-search/search-box.css
+7c197b3122280236244a5dd1129adf366a2f521e6e4a4916357d989aa97e54fc  file -verso-search/search-box.js
 b99e8b97d255b99dd1b56320227d0ce44a947e87696d424200082911df8fc8fc  file -verso-search/search-highlight.css
-78737f2a143cf70597d18be35898fd64bbbc0a203ecd347e366f526b9af9f010  file -verso-search/search-highlight.js
-7794077077261a8816fd7280d70fe9f8a830b64ae18863cb4b2ec571ee5932fc  file -verso-search/search-init.js
+8df1c68095cb7682b70dcfa57c5a0f3e0742ae89edbd71bf338b4fa2c9b58ad2  file -verso-search/search-highlight.js
+1e398d82c5ae8070003131d4ce383ca454defdecb6a773a4597991adcb231e72  file -verso-search/search-index.js
+da7ff642c63ca55bae2873efc29fb05f1ab3f3570f82d6f1c0b6caa118e6b276  file -verso-search/search-init.js
 6a1bd3425d469a7149ecef343ca9b339a765efcefca694787f7d57899ca40912  file -verso-search/search-page.css
-30f7abc22a1ea2fdd153de43b0c8ad22d8e42dffd025ea078e2938e4fc39e9d8  file -verso-search/search-page.js
+ecc01df752c8e5601aeecb51b9722ecdbd2ce06e481331dff23e6200e078c839  file -verso-search/search-page.js
 0cf9c3edf26f05ccbb149a6ab62333a457633e572fd38b08992dfea24ba097be  file -verso-search/unicode-input-component.min.js
 8dbd631b1c13ee172752e22a261cab83b0669caee718bb4a8fc2118e8aa1eaa0  file -verso-search/unicode-input.min.js
-01a8e6d511bde5aec4d24107fc9d13b051681a4ce92bc6fa4c6bd5a389ea5dc6  file book.css
-6c63f84a7035f50e3fc2971c396ab716460dc811606bf049996830de6c4808ef  file theme-toggle.js
-8cbb36f8b25969f5f930c3946745a5da849c91a0094b17ada16b61882898a8b9  file toc-resize.js
-37187200ee2e80232966d2920abdd86e86d0eff900a0700e555c688682f488e1  file verso-vars.css
-475bdc9d25cae1daa645f5e0c24e776a2b0ca26f2b0ef87a56d510b6e3d864d2  script
-6bfb8a8386a6bb9048ce1c747bf8374a595a81c445b4230a402b760f100147ed  script
-9be9618c2d57fd5c0256b5536be6c01ef42fbaa1c564ab3e3541c345b456ef46  script
-ca9549388b62f8d04c64c4109d5d7acd6b043d4574b13760b91bdc5cad88ee09  script
-dc48feb9351dd331358be0f4f22e16d3c4fe2667766f286222cc9a74ce7aad44  script
-dde858742db8c655915e366eed7c242ad2c7f8f05beb81f215f028d208ba56ff  script
-00312ec4b1f6389cff329bc7476e43747d7f5306fcf22e3b42db0dca4d871637  style
-0333ca8f5815e2386f73ad77355cd8559c1614998713c6f5303896cf60fa3aa2  style
-044cc7beffa2c30129e47e84f391840dbb5b01bc1c1d1037e25c19de474aa656  style
-48cf396a9311c6301ccf5ccc81cf6f55b5ecab357d54e9e0af07a1dfdd84e93d  style
-69f28ca2050d851e8647d038159c2f000260d9a09da769dd8d9c0fc1ec7be0c4  style
-78c958832a95ca0f94eca95acde86383807951abd50b3778521ec15c877ef9c7  style
-cff964cbea7772b26083b10099eee32f431e08b191c78f567642460d2e956eeb  style
-dc954979fadca7238151465ef75dddc28fd02e274f01d12c054ef915b376d90e  style
-f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  style
-3dbe59efc23866ddd9bbdbfcc6b42e3e6c5f9ce16602255e4f6139679d5b9c05  data-script
-62c19ccfaccde166377d16fd051c8d772001f9d1d257b99c7b35a4e3b5003df0  data-script
-86eeeb052744119fad3c6ba2da50e6329e6fa718f45f1047009766f66c41acca  data-script
-050a5c2cbfe9b3596f00e3aa278a9645e89715d37784eae0690d5dd9d2395053  page search/index.html
-23cc064376a2845a7efa0d97704bb94792412caa80b8c20738aef6f3fb8847a8  page find/index.html
-ac3e77304afbe8587fe1b89a651061a963b721da961795e597633feb3f855160  page *
-eb3c23884f40d8e6d380467cb0628b16d938db28f8c4c39eefbe4eefcf910ba5  page Proved-Properties/*
-tag <div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()">
-tag <link rel="preload" href="xref.json" as="fetch"/>
+f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  file Proved-Properties/chapter.css
+591d5ce2ade7fc00104f2532dc31d7233090c5600a81cbde523f18659339b954  file book.css
+926c9861b7ff57fc26ffe1aebd2cb857ae878814f48ee5edbe72642294ca2fe2  file find.js
+1a057a15b344acfe61bafd8936460508f1cc7626c0c8441d970fdd43baf36c0d  file theme-preload.js
+ea9cade92a5230baaf145f1e04fccb5d6e97d5ef1565e682e9e3a6f917cc4387  file theme-toggle.js
+a9f3f1fb440fa3d658efec62c3242adb647777504127ba2b982d2824b042d7bd  file toc-resize-preload.js
+122ebcc95e7ef9369e1f65956c8198c96174e5ef84fd9ab73d76efadb504ab10  file toc-resize.js
+f689714e7ac0d3be3c0db6919b4d34ed685db392f83be06ac2b79454bcde6e01  file verso-vars.css
+0b7067a89c1a44dc17c0b0ad30f4030ecca72761dc25b22d3d0f90a433da564b  page find/index.html
+416258fd799c1d37e131abad7a8473e3877ff448c0777ad720b5e6605808a5cd  page Proved-Properties/*
+5d2fc60b36aa1314dcba128007f5f55c27e9dfcfea26974895bb138e1a95c315  page search/index.html
+d40122d881bf21c35c8da39746e0d1ddae65a70489bea3b830722d5ec0d843b3  page *
+d48ce76952f803b9473b041bdc926bf069b45166836d7f6747d0818b55114d7b  page Proved-Properties/index.html
+tag <link rel="preload" href="xref.json" as="fetch" crossorigin="anonymous"/>
 tag <meta charset="utf-8"/>
 tag <meta charset="utf-8">
-tag <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+tag <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
 tag <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/>
 tag <meta name="viewport" content="width=device-width, initial-scale=1">
 tag <noscript><p>This search feature requires JavaScript.</p></noscript>

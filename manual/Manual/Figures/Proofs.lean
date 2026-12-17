@@ -22,16 +22,17 @@ import IdeilProofs.UI.TrustPolicy
 # Figures of the proved properties
 
 A concrete instance of a theorem of the proofs package (`proofs/`), drawn by calling the function
-the theorem is about, so the picture is that function's output. Each figure is a PILean diagram
-(`PILean.Diagram.Diagram`) made by a drawing function of `Manual.Figures.ProofPics` from named
-data (`splitFigure := splitDiagram splitStart splitSizes`, `backspaceFigure := editRow …`), and
-comes with a theorem of this module, named `<figure>_spec`, of the shape
-`fig = builder data ∧ figure_pins% fig ∧ data = value ∧ P data`:
+the theorem is about, so the picture is that function's output (in `backspaceFigure`, the theorem
+states this of the value that is drawn). Each figure is a picture of PILean with rational
+coordinates (`PILean.Picture Rat`) made by a drawing function of `Manual.Figures.ProofPics` from
+named data (`splitFigure := splitPicture splitStart splitSizes`, `backspaceFigure := editRow …`),
+and comes with a theorem of this module, named `<figure>_spec`, of the shape `fig = builder data ∧
+figure_pins% fig ∧ data = value ∧ P data`:
 
 * the first conjunct, proved by `rfl`, says which values the figure draws;
 * `figure_pins% fig` states the value, as the kernel checked it, of each definition outside Lean's
-  and PILean's libraries that the figure's value uses: the drawing function, the data and the
-  functions of IDEiL that it calls (PILean's tactic `figure_pins` proves each by `rfl`);
+  PILean's and LeAnTeX's libraries that the figure's value uses: the drawing function, the data and
+  the functions of IDEiL that it calls (PILean's tactic `figure_pins` proves each by `rfl`);
 * the next conjuncts state the value of each datum again, as it reads in the source
   (`splitSizes = [520, 720, 960]`, …);
 * the last applies the proofs package's theorem to those values.
@@ -39,11 +40,13 @@ comes with a theorem of this module, named `<figure>_spec`, of the shape
 The chapter links the figure to the theorem (`proves :=`), and `figure_proves` links it here. PILean
 classifies the theorem when the module is elaborated and again where the manual's table of figures
 is made (`site_figures%`): `figure_proves` is an error unless the class is `linked`, an
-unconditional equation of the figure with every definition that its value uses stated, down to
-Lean's and PILean's libraries; a diagram is drawn by PILean's library, which PILean trusts. The
-label is the build's claim: PILean's audit (`pilean-audit`) establishes it again from the compiled
-files. The class says nothing about the last conjunct, which the reader reads; the audit does not
-check the picture, the page or the statement that the page shows.
+unconditional equation of the figure with every definition that its value uses stated, down to the
+trusted libraries, and a picture that uses no feature which can hide a mark (`Picture.hidden`) and
+has no part placed in floating point (`Picture.inexact`), both decided by the kernel. The picture is
+drawn by PILean's library, which PILean trusts. The label is the build's claim: PILean's audit
+(`pilean-audit`) establishes it again from the compiled files. The class says nothing about the last
+conjunct, which the reader reads; the audit does not check the page or the statement that the page
+shows.
 
 * `splitFigure` — a split view laid out at three sizes (`SplitView.layout`): every view within its
   limits, the sizes filling the container (`layout_contentSize`, `layout_inLimits`);
@@ -54,7 +57,8 @@ check the picture, the page or the statement that the page shows.
 * `wheelFigure` — the distance of mouse-wheel events (`WheelState.distance`): every notch without
   Option is 50 points (`distance_notch`); the theorem also states the distance of each of the
   figure's events, which is all that it says of the trackpad events and of Option;
-* `backspaceFigure` — a character typed and taken back with the editor's Backspace
+* `backspaceFigure` — a character typed and taken back with the editor's Backspace; the last
+  buffer is written out, and the theorem states that it is what the Backspace gives
   (`Buffer.insertChar`, `Indent.backspace`): the same lines and cursor (`insertChar_backspace` of
   `IdeilProofs.Edit.Indent`);
 * `deleteRangeFigure` — an insertion and the deletion of the range it filled
@@ -68,7 +72,7 @@ check the picture, the page or the statement that the page shows.
 
 namespace IdeilManual.Figures.Proofs
 
-open PILean PILean.Trust PILean.Diagram
+open PILean PILean.Trust
 open IdeilManual.Figures
 open Ideil.UI Ideil.Core
 
@@ -90,7 +94,7 @@ def splitSizes : List Nat := [520, 720, 960]
 row is the container, each view's size written in it; the views stay within their limits and
 fill the container. -/
 @[figure]
-def splitFigure : Diagram := splitDiagram splitStart splitSizes
+def splitFigure : Picture Rat := splitPicture splitStart splitSizes
 
 open IdeilProofs.UI.Layout.SplitView in
 /-- The figure is `splitStart` laid out to the sizes `splitSizes`, and laid out to each of them
@@ -98,7 +102,7 @@ the views of `splitStart` fill the container and stay within their limits
 (`layout_contentSize`, `layout_inLimits`).
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
-theorem splitFigure_spec : splitFigure = splitDiagram splitStart splitSizes ∧
+theorem splitFigure_spec : splitFigure = splitPicture splitStart splitSizes ∧
     figure_pins% splitFigure ∧
     splitStart = { items := splitViews.map fun (v, n) => { view := v, size := n }, size := 720 } ∧
     splitViews = [({ minimumSize := 120, maximumSize := some 280 }, 200),
@@ -132,7 +136,7 @@ def cells : Ideil.UI.Layout := Layout.place 120 40 22 26 (some (30, false)) 1 1 
 square: the two groups' gutters and text areas, the border column between them, the tab bars. No
 cell is in both text areas, and no cell of a text area is on the border. -/
 @[figure]
-def cellsFigure : Diagram := cellsDiagram cells
+def cellsFigure : Picture Rat := cellsPicture cells
 
 open IdeilProofs.UI.Layout.Cells in
 /-- The figure draws the layout `cells`. In it, no cell of the left group's text area is in the
@@ -140,7 +144,7 @@ right group's text area or on the border (`place_split_text_disjoint` for the fi
 no cell of the right group's text area is on the border.
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
-theorem cellsFigure_spec : cellsFigure = cellsDiagram cells ∧ figure_pins% cellsFigure ∧
+theorem cellsFigure_spec : cellsFigure = cellsPicture cells ∧ figure_pins% cellsFigure ∧
     cells = Layout.place 120 40 22 26 (some (30, false)) 1 1 8 0 5 5 ∧ ∀ col row : Nat,
     (cells.text.contains col row = true →
       cells.text2.contains col row = false ∧ cells.splitBorder.contains col row = false) ∧
@@ -163,7 +167,7 @@ def wheelEvents : Array (String × Ideil.Term.Mouse) :=
 Option is 50 points. The other rows are examples: the trackpad deltas of these three sizes scroll
 20, 60 and 150 points, and this notch with Option scrolls 250. -/
 @[figure]
-def wheelFigure : Diagram := wheelDiagram wheelEvents
+def wheelFigure : Picture Rat := wheelPicture wheelEvents
 
 open IdeilProofs.UI.Wheel in
 /-- The figure draws the events `wheelEvents`, and every notch without Option among them scrolls 50
@@ -172,7 +176,7 @@ points (`distance_notch`). The statement also gives the points of each of the se
 than these values.
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
-theorem wheelFigure_spec : wheelFigure = wheelDiagram wheelEvents ∧ figure_pins% wheelFigure ∧
+theorem wheelFigure_spec : wheelFigure = wheelPicture wheelEvents ∧ figure_pins% wheelFigure ∧
     wheelEvents =
       (let ev (amount : Nat) (alt : Bool := false) : Ideil.Term.Mouse :=
         { kind := .wheelDown, col := 0, row := 0, amount, mods := { alt } }
@@ -195,35 +199,44 @@ figure_proves wheelFigure wheelFigure_spec
 /-- A buffer of two lines with the cursor at the end of the first. -/
 def buf : Buffer := { lines := #["def x := 1", "#eval x"], cursor := ⟨0, 10⟩ }
 
+/-- The buffer that the Backspace of the editor gives after a `2` was typed into `buf`, written out:
+`backspaceFigure_spec` states that its lines and its cursor are those of
+`Indent.backspace (buf.insertChar '2')`. The figure draws this value, because PILean's checks of a
+picture need a value that the kernel computes, and `Indent.backspace` reads the line through a
+slice of its string, which the kernel does not. -/
+def afterBackspace : Buffer := { lines := #["def x := 1", "#eval x"], cursor := ⟨0, 10⟩ }
+
 /-- A character typed at the cursor (`Buffer.insertChar`) and deleted with the Backspace of the
 editor (`Indent.backspace`, the function that the key runs): the lines and the cursor are as
 before. -/
 @[figure]
-def backspaceFigure : Diagram :=
+def backspaceFigure : Picture Rat :=
   editRow #[("before", buf), ("insertChar '2'", buf.insertChar '2'),
-    ("backspace", Ideil.Edit.Indent.backspace (buf.insertChar '2'))] #["type 2", "Backspace"]
+    ("backspace", afterBackspace)] #["type 2", "Backspace"]
 
 open IdeilProofs.Edit.Indent in
-/-- The figure draws `buf`, `buf` after typing `2` and that buffer after the Backspace of the
-editor (`Indent.backspace`), and the last has the lines and the cursor of `buf`
-(`insertChar_backspace`).
+/-- The figure draws `buf`, `buf` after typing `2` and a buffer with the lines and the cursor that
+the Backspace of the editor (`Indent.backspace`) then gives, and these are the lines and the cursor
+of `buf` (`insertChar_backspace`).
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
 theorem backspaceFigure_spec : backspaceFigure =
       editRow #[("before", buf), ("insertChar '2'", buf.insertChar '2'),
-        ("backspace", Ideil.Edit.Indent.backspace (buf.insertChar '2'))]
-        #["type 2", "Backspace"] ∧
+        ("backspace", afterBackspace)] #["type 2", "Backspace"] ∧
     figure_pins% backspaceFigure ∧
     buf = { lines := #["def x := 1", "#eval x"], cursor := ⟨0, 10⟩ } ∧
+    (afterBackspace.lines = (Ideil.Edit.Indent.backspace (buf.insertChar '2')).lines ∧
+      afterBackspace.cur = (Ideil.Edit.Indent.backspace (buf.insertChar '2')).cur) ∧
     (Ideil.Edit.Indent.backspace (buf.insertChar '2')).lines = buf.lines ∧
       (Ideil.Edit.Indent.backspace (buf.insertChar '2')).cur = buf.cur :=
-  ⟨rfl, by figure_pins, rfl, insertChar_backspace buf '2' (by decide) (Or.inl (by decide))⟩
+  have h := insertChar_backspace buf '2' (by decide) (Or.inl (by decide))
+  ⟨rfl, by figure_pins, rfl, ⟨h.1.symm, h.2.symm⟩, h⟩
 figure_proves backspaceFigure backspaceFigure_spec
 
 /-- Text inserted without a line break (`Buffer.insertInline`) and the range it filled deleted
 (`Buffer.deleteRange`, from the old cursor to the new one): the lines are as before. -/
 @[figure]
-def deleteRangeFigure : Diagram :=
+def deleteRangeFigure : Picture Rat :=
   let after := buf.insertInline " + 41"
   editRow #[("before", buf), ("insertInline \" + 41\"", after),
     ("deleteRange", after.deleteRange buf.cur after.cur)] #["insert", "delete range"]
@@ -258,7 +271,7 @@ def permitTrusts : Array (String × Trust) :=
 side. Unchecked permits exactly what trusted does. Trusted permits each of these effects that
 restricted permits, and at least one that restricted does not. -/
 @[figure]
-def permitsFigure : Diagram := permitsDiagram permitTrusts effects
+def permitsFigure : Picture Rat := permitsPicture permitTrusts effects
 
 open IdeilProofs.UI.TrustPolicy in
 /-- The figure draws the effects `effects` in the columns `permitTrusts`, which are restricted,
@@ -267,7 +280,7 @@ trusted and unchecked. For every effect, unchecked permits it exactly when trust
 them that restricted does not permit.
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
-theorem permitsFigure_spec : permitsFigure = permitsDiagram permitTrusts effects ∧
+theorem permitsFigure_spec : permitsFigure = permitsPicture permitTrusts effects ∧
     figure_pins% permitsFigure ∧
     permitTrusts =
       #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)] ∧
@@ -284,14 +297,14 @@ def coverPaths : Array String := #["/a", "/a/b", "/a/b/c", "/a/b/c/d", "/a/bc", 
 /-- The paths the trust record `/a/b` covers, by `TrustStore.coversOne`: the record itself and
 the paths below it; `/a/bc` and `/a/b.txt` only start with the same letters. -/
 @[figure]
-def coversFigure : Diagram := coversDiagram "/a/b" coverPaths
+def coversFigure : Picture Rat := coversPicture "/a/b" coverPaths
 
 open IdeilProofs.UI.TrustPolicy in
 /-- The figure draws the paths `coverPaths` against the record `/a/b`, and each of them is covered
 by `/a/b` exactly when it is `/a/b` or continues it after a `/` (`coversOne_iff`).
 The statement also states the value of each definition outside Lean's and PILean's libraries
 that the figure uses (`figure_pins%`). -/
-theorem coversFigure_spec : coversFigure = coversDiagram "/a/b" coverPaths ∧
+theorem coversFigure_spec : coversFigure = coversPicture "/a/b" coverPaths ∧
     figure_pins% coversFigure ∧
     coverPaths = #["/a", "/a/b", "/a/b/c", "/a/b/c/d", "/a/bc", "/a/b.txt"] ∧
     ∀ p ∈ coverPaths,

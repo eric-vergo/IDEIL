@@ -29,9 +29,9 @@
 #      most a quarter of a refresh (a wait that ends later in the refresh delays the next frame's work);
 #   6. the link stopped when nothing moved: at most 3 ticks after the last frame, then no tick for at least a
 #      second while the app idled.
-# Usage: bash tests/gui/pace_check.sh [out-dir]       (default a temporary folder, removed at the end)
+# Usage: bash tests/gui/pace_check.sh [out-dir]       (default a private folder, kept on failure)
 #        bash tests/gui/pace_check.sh --classify <link.json> <timer.json> <load-before> <load-after> <cores>
-#        bash tests/gui/pace_check.sh --selftest      (the classifier on made-up statistics: no app runs)
+#        bash tests/gui/pace_check.sh --selftest      (classification and trace retention, no app runs)
 # Runners: scripts/qa.sh (stage `pace`, and `--selftest` in its stage `gate-selftest`), scripts/gate.sh.
 # Exit status: 0 on PASS or SKIP, 1 on a failed check, 2 when the binary is missing.
 # Shell, not Lean: it runs the built app as a black box through the feel runner and reads its trace.
@@ -111,6 +111,17 @@ sys.exit(1 if bad else 0)
 EOF
 }
 
+# trace_done <status> <path> <owned>: leave failed runs in their private per-run directory.
+# On success (including a load skip) remove only an automatically allocated directory.
+trace_done() {
+  [ "$3" = 1 ] || return 0
+  if [ "$1" = 0 ]; then
+    rm -rf "$2"
+  else
+    echo "pace-check: retained private traces in $2" >&2
+  fi
+}
+
 # selftest: the classifier on made-up statistics; each case's exit status and verdict line
 selftest() {
   local d bad=0
@@ -162,6 +173,31 @@ EOF
   case_ hidden-acquired 1 'FAIL (the pacing mode)' "$d/acquired.json" "$d/timer.json" 1 1 24
   case_ hidden-shown 1 'FAIL (the pacing mode)' "$d/shown.json" "$d/timer.json" 1 1 24
   PACE_HIDDEN=0 case_ watched-acquired 0 'pace-check: PASS' "$d/acquired.json" "$d/timer.json" 1 1 24
+  # The classifier's failure status must survive the cleanup, along with both raw traces.
+  mkdir -p "$d/run/timer" || { rm -rf "$d"; return 1; }
+  echo frame >"$d/run/wheel-stream.trace"
+  echo control >"$d/run/timer/wheel-stream.trace"
+  # A fresh shell owns the home. A subshell shares its parent's PID and cannot release it.
+  {
+    declare -f trace_done classify
+    cat <<'EOF'
+source "$1/scripts/home-isolate.sh" || exit 2
+printf '%s\n' "$HOME" >"$2/home"
+trap 'trace_done "$?" "$2/run" 1; ideil_home_done' EXIT
+classify "$2/late.json" "$2/timer.json" 1 1 24
+EOF
+  } | env -u IDEIL_REAL_HOME -u _IDEIL_HOME_MADE IDEIL_HOME_ROOT="$d" bash -s "$root" "$d" >"$d/result" 2>&1
+  [ "$?" = 1 ] && grep -Fq "retained private traces in $d/run" "$d/result" &&
+    grep -qx frame "$d/run/wheel-stream.trace" && grep -qx control "$d/run/timer/wheel-stream.trace" || bad=1
+  case "$(cat "$d/home")" in
+    "$d"/ideil-home.*) [ ! -e "$(cat "$d/home")" ] || bad=1 ;;
+    *) bad=1 ;;
+  esac
+  trace_done 1 "$d/run" 0
+  trace_done 0 "$d/run" 0
+  [ -d "$d/run" ] || bad=1
+  trace_done 0 "$d/run" 1
+  [ ! -e "$d/run" ] || bad=1
   rm -rf "$d"
   if [ "$bad" = 0 ]; then echo "pace-check selftest: PASS"; return 0; fi
   echo "pace-check selftest: FAIL"; return 1
@@ -178,8 +214,8 @@ cd "$root" || exit 2
 bin="$root/.lake/build/bin/ideil-gui"
 [ -x "$bin" ] || { echo "pace-check: no $bin (lake build ideil-gui)"; exit 2; }
 out="${1:-}"; own=0
-[ -n "$out" ] || { out="$(mktemp -d /tmp/ideil-pace.XXXXXX)"; own=1; }
-trap '[ "$own" = 1 ] && rm -rf "$out"; ideil_home_done' EXIT
+[ -n "$out" ] || { out="$(mktemp -d /tmp/ideil-pace.XXXXXX)" || exit 2; own=1; }
+trap 'trace_done "$?" "$out" "$own"; ideil_home_done' EXIT
 # load: the one-minute load average.
 load() { sysctl -n vm.loadavg | awk '{print $2}'; }
 l0="$(load)"

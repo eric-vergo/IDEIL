@@ -8,7 +8,9 @@ import Ideil.Kernel.Types
 import Ideil.Kernel.Verify
 import Ideil.Kernel.BuildHash
 import Ideil.Engine.Types
+import Ideil.Engine.Embedded
 import Ideil.Engine.Embedded.Status
+import Ideil.UI.EngineBridge.Kernel
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -73,9 +75,9 @@ The rule of the verdict:
 
 : Exit 2
 
-  A decline: a use of `sorryAx`, or an axiom that con-leche does not take. IDEiL shows a decline for
-  `sorryAx` as "skipped: the file uses sorry" ({name}`Ideil.Kernel.Verify.sorryLabel`). The reason
-  is that the checker's own reason reads as a limit of the checker.
+  A decline can come from `sorryAx` or an unsupported axiom.
+  {name}`Ideil.Kernel.Verify.Verdict.sorryCause` distinguishes a hole from a placeholder inserted
+  by error recovery. A checker diagnostic alone leaves the origin unknown.
 
 : Exit 3
 
@@ -93,7 +95,8 @@ open Ideil.Kernel.Verify in
 #eval do
   let ok := "con-leche: accepted 24 declarations\n"
   let fuel := "con-leche: fuel exhausted: whnfCore"
-  let dec := "con-leche: declined: uses sorryAx"
+  let dec := "con-leche: not implemented yet: " ++
+    "use of the sorryAx axiom in value of bad"
   IO.println (judge 24 2 (some 0) ok "").label
   IO.println (judge 24 2 (some 0) "" "").label
   IO.println (judge 24 2 (some 3) "" fuel).label
@@ -104,7 +107,7 @@ open Ideil.Kernel.Verify in
 check: con-leche ✓ 24 (0 ms)
 check: error: con-leche exited 0 without its verdict line
 check: no answer: fuel exhausted: whnfCore
-check: skipped: the file uses sorry
+check: skipped: sorryAx in the export
 ```
 
 Small parsers read the output of the checker, and you can test each one separately
@@ -133,11 +136,33 @@ the export, is a {name}`Ideil.Kernel.Verify.Verdict`. The verdict holds these it
 * the time used for the export and for the check.
 
 The editor runs the re-check on a background task after each save. It also runs it one time after
-you open a file without errors. {name}`Ideil.Kernel.Verify.Verdict.label` becomes the check item of
-the status bar. The engine gives the re-check what it elaborated through
+you open a file or restart its engine. {name}`Ideil.UI.EngineBridge.checkedResult` gives the check
+item of the status bar. The engine gives the re-check what it elaborated through
 {name}`Ideil.Engine.Engine.elabResult`, and runs it through {name}`Ideil.Engine.Engine.verify`.
 Only an engine that holds the environment can do this: the embedded engine, and the worker of the
 supervised engine. The external engine gives no second check.
+
+The re-check examines only a *fresh elaboration* of exactly the saved text: one that uses no
+result of an earlier elaboration of a command. After an edit, the engine elaborates
+incrementally: it keeps the results of the commands before the first change. A command whose
+result depends on text after it (a command that reads the whole file) then keeps a result that
+the saved text does not give. Thus the bridge gives the engine the saved text
+({name}`Ideil.Engine.Engine.verify`), and the engine elaborates that text again beside its own
+run ({name}`Ideil.Engine.Embedded.sideRun`). It starts from the snapshot of its run cut back to
+the header, so the import is shared and each command is elaborated again. If the current run is
+already such an elaboration of that text, the engine examines that run. The own run of the engine
+continues to give the goals, the diagnostics and the marks of the gutter. When the fresh
+elaboration is complete, its diagnostics are the diagnostics of the engine while the engine holds
+that text. The verdict comes with the complete list of declarations of the fresh elaboration.
+The bridge uses the ranges and constants of that list for the marks in the gutter. A command
+can read text later in the file and introduce a different constant of the same name.
+A later save, or a version of a different text, supersedes a re-check in progress: its
+verdict is then an error, with the reason {name}`Ideil.Engine.Embedded.supersededReason`, never
+an acceptance. The bridge starts an owed re-check only for a tab without unsaved changes, when the
+engine can be asked ({name}`Ideil.UI.EngineBridge.recheckStep`). Until the re-check answers, the
+check of the tab is `pending`. The theorems of
+{file}`proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` state this rule of the bridge as a rule over
+four Boolean values. The engine units of {file}`LeanTests/Engine.lean` test the fresh elaboration.
 
 IDEiL names what the export leaves out next to an acceptance
 ({name}`Ideil.Kernel.Verify.Verdict.unjudged`). A file with any such item has no double tick. The
@@ -152,6 +177,16 @@ engine lists the items from the same document version ({name}`Ideil.Engine.Embed
   `#guard_msgs in`, from a macro, or from `elabCommand` in `run_cmd` or in an `elab` command.
 * a declaration that Lean elaborated whose constant did not stay in the environment
 * a command whose tree is missing, which is not seen.
+
+When con-leche declines the file for a local placeholder, the engine can also check a separate
+export of {name}`Ideil.Engine.Embedded.independentRoots`. It excludes declarations with errors,
+holes, axioms, ambiguous ownership or omitted parts, and removes their local users transitively.
+Two declarations written as `p` in different namespaces can both be checked. An attempt to
+redeclare `One.p` as `p` inside `namespace One` excludes that declaration and its users from
+the separate check. The checker receives the original qualified names, including private prefixes.
+The exporter includes the full dependency closure. Both results and the fresh status table
+travel in one {name}`Ideil.Engine.Checked`. {name}`Ideil.Engine.recoveryVerified` decides which
+rows the separate acceptance covers. The original file verdict remains a decline.
 
 The engine does not find code that elaborates an `example` and then removes the record of it.
 {file}`docs/design/second-checker.md` lists those routes.

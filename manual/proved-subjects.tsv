@@ -27,6 +27,26 @@ IdeilProofs.Core.Color.hex_toList	Ideil.Core.Color.Rgb.hex
 IdeilProofs.Core.Color.solveL_ok_colour	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch
 IdeilProofs.Core.Color.solveL_ok_meets	Ideil.Core.Color.meets Ideil.Core.Color.solveL
 IdeilProofs.Core.Color.solveL_unreachable	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme
+IdeilProofs.Core.Document.clean	Ideil.Core.Document.Baseline.dirty Ideil.Core.Document.Baseline.inputAgrees Ideil.Core.Document.Layout.engineText Ideil.Core.Document.Layout.payload
+IdeilProofs.Core.Document.doc_baseline	Ideil.Core.Document.Decoded.doc
+IdeilProofs.Core.Document.doc_unsaved	Ideil.Core.Document.unsaved Ideil.Core.Document.Decoded.doc
+IdeilProofs.Core.Document.edit	IdeilProofs.Core.Separators.Same Ideil.Core.Document.Layout.aligned Ideil.Core.Document.Layout.editEnds Ideil.Core.Document.Layout.endings
+IdeilProofs.Core.Document.encode_eq_of_unsaved_eq_false	Ideil.Core.Document.encode Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.engineText_eq_of_unsaved_eq_false	Ideil.Core.Document.encode Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.reload	Ideil.Core.Document.decodeLayout Ideil.Core.Separators.values Ideil.Core.Document.Layout.payload
+IdeilProofs.Core.Document.repair	Ideil.Core.Document.decodeLayout Ideil.Core.Separators.values Ideil.Core.Document.Layout.payload Ideil.Core.Document.Layout.repair
+IdeilProofs.Core.Document.roundTrip	Ideil.Core.Document.decodeLayout Ideil.Core.Separators.size Ideil.Core.Document.Layout.payload
+IdeilProofs.Core.Document.saved_baseline	Ideil.Core.Document.saved
+IdeilProofs.Core.Document.saved_unsaved	Ideil.Core.Document.encodeDiffers Ideil.Core.Document.saved Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.unsaved_eq_false_iff	Ideil.Core.Document.unsaved
+IdeilProofs.Core.Document.write	Ideil.Core.Document.Baseline.afterWrite
+IdeilProofs.Core.FileState.acknowledged	IdeilProofs.Core.FileState.Valid Ideil.Core.Document.FileImage.prepare Ideil.Core.Document.FileState.acknowledge Ideil.Core.Document.Layout.payload
+IdeilProofs.Core.FileState.comparison	IdeilProofs.Core.FileState.Valid Ideil.Core.Document.FileState.dirty Ideil.Core.Document.Layout.payload
+IdeilProofs.Core.FileState.line	IdeilProofs.Core.FileState.Valid Ideil.Core.Document.FileState.replaceLine
+IdeilProofs.Core.FileState.loadValid	IdeilProofs.Core.FileState.Valid Ideil.Core.Document.FileState.dirty Ideil.Core.Document.FileState.load
+IdeilProofs.Core.FileState.preference	IdeilProofs.Core.FileState.Valid Ideil.Core.Document.FileState.dirty Ideil.Core.Document.FileState.prefer
+IdeilProofs.Core.FileState.preference_update	Ideil.Core.Document.FileState.prefer
+IdeilProofs.Core.FileState.rebuildValid	IdeilProofs.Core.FileState.Valid Ideil.Core.Document.FileState.rebuild
 IdeilProofs.Core.Invisible.controlShown_safe	Ideil.Core.Invisible.controlShown Ideil.Core.Invisible.isFlagged
 IdeilProofs.Core.Invisible.isFlagged_iff	Ideil.Core.Invisible.isFlagged
 IdeilProofs.Core.Invisible.markerOf_not_flagged	Ideil.Core.Invisible.isFlagged Ideil.Core.Invisible.markerOf
@@ -41,6 +61,14 @@ IdeilProofs.Core.SaveCheck.decide_other	Ideil.Core.SaveStep.decide
 IdeilProofs.Core.SaveCheck.decide_replace	Ideil.Core.SaveStep.decide Ideil.Core.Stamp.matches
 IdeilProofs.Core.SaveCheck.decide_writes_iff	Ideil.Core.SaveStep.decide Ideil.Core.SaveStep.writes Ideil.Core.Stamp.matches
 IdeilProofs.Core.SaveCheck.disk_keep_file	Ideil.Core.Document.recorded Ideil.Core.Stamp.matches Ideil.UI.EditorDoc.isUntitled Ideil.UI.RunDisk.decide
+IdeilProofs.Core.SavedTab.absent	Ideil.Core.Document.SavedTab.settledClean
+IdeilProofs.Core.SavedTab.savedText	IdeilProofs.Core.FileState.Valid IdeilProofs.Core.SavedTab.reference Ideil.Core.Document.Layout.payload Ideil.Core.Document.SavedTab.byteDirty Ideil.Core.Document.SavedTab.load Ideil.Core.Document.SavedTab.settledClean Ideil.Core.Document.SavedTab.step
+IdeilProofs.Core.Separators.append_values	Ideil.Core.Separators.append Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.length_values	Ideil.Core.Separators.size Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.slice_values	Ideil.Core.Separators.slice Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.splice_inverse	Ideil.Core.Separators.removed Ideil.Core.Separators.size Ideil.Core.Separators.splice Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.splice_values	Ideil.Core.Separators.splice Ideil.Core.Separators.values
+IdeilProofs.Core.Separators.transaction	Ideil.Core.Endings.run IdeilProofs.Core.Separators.Same
 IdeilProofs.Core.Text.all_one_of_length	
 IdeilProofs.Core.Text.ascii_of	
 IdeilProofs.Core.Text.byteSize_ofList	
@@ -70,7 +98,9 @@ IdeilProofs.Core.Undo.extract_three
 IdeilProofs.Core.Undo.keepWithin_cons	Ideil.Core.keepWithin
 IdeilProofs.Core.Undo.keepWithin_go_length_le	Ideil.Core.keepWithin.go
 IdeilProofs.Core.Undo.keepWithin_length_le	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.keepWithin_lines	Ideil.Core.keepWithin Ideil.Core.UndoStep.lines
 IdeilProofs.Core.Undo.keepWithin_prefix	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.keepWithin_share	Ideil.Core.keepWithin.fits Ideil.Core.keepWithin.go
 IdeilProofs.Core.Undo.redo_record	Ideil.Core.Undo.record Ideil.Core.Undo.redo
 IdeilProofs.Core.Undo.redo_undo	Ideil.Core.Buffer.setCursor Ideil.Core.Undo.redo Ideil.Core.Undo.undo
 IdeilProofs.Core.Undo.restore_reverse	Ideil.Core.UndoStep.restore Ideil.Core.UndoStep.reverse
@@ -189,9 +219,13 @@ IdeilProofs.Term.Screen.safeChar_blank	Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.safeChar_safe	Ideil.Core.Invisible.isFlagged Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.translate_zero	Ideil.Term.ChromeOp.outside Ideil.Term.ChromeOp.translate
 IdeilProofs.UI.BackupText.decode_valid	Ideil.UI.Backup.decode Ideil.UI.Backup.valid
+IdeilProofs.UI.Chrome.Separate.recoveryVerified_requires_acceptance	Ideil.Engine.recoveryVerified Ideil.Kernel.Verify.declinedForSorry
 IdeilProofs.UI.Chrome.declMark_proved	Ideil.UI.Chrome.declMark Ideil.UI.Chrome.declShown Ideil.UI.DocVerdict.confirmsStatuses Ideil.UI.EditorDoc.declCurrent Ideil.UI.EditorDoc.judgedAccepted Ideil.UI.State.cur Ideil.UI.State.follows Ideil.UI.State.verdictOf
 IdeilProofs.UI.Composition.push?_none_due	Ideil.UI.Composition.push?
 IdeilProofs.UI.Composition.push?_unchanged	Ideil.UI.Composition.push?
+IdeilProofs.UI.EngineBridge.Kernel.recheckStep_check_iff	Ideil.UI.EngineBridge.recheckStep
+IdeilProofs.UI.EngineBridge.Kernel.recheckStep_supersede_iff	Ideil.UI.EngineBridge.recheckStep
+IdeilProofs.UI.EngineBridge.Kernel.recheckStep_unsaved	Ideil.UI.EngineBridge.recheckStep
 IdeilProofs.UI.Layout.Cells.place_split_columns	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_gutter	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_text_disjoint	Ideil.UI.Layout.place Ideil.UI.Rect.contains

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Engine.Types
 import Ideil.UI.Chrome
 import IdeilProofs.UI.State.TabCheck
 
@@ -116,11 +117,12 @@ theorem declMark_proved {s : State} {line : Nat} {g : String}
 /-- The text of the one line of the sample tab. -/
 private def text : String := "theorem a : True := trivial"
 
-/-- The statuses of the sample tab: one theorem `a`, accomplished, of generation and run `0`. -/
-private def statuses : UIDeclStatuses :=
+/-- The statuses of the sample tab: one accomplished theorem `a` of generation and run `0`,
+with the declaration mark `kernel` and the table's completeness `complete`. -/
+private def statuses (kernel : UIKernelState) (complete : Bool) : UIDeclStatuses :=
   { decls := #[{ name := "a", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨0, 27⟩, sel := ⟨0, 8⟩,
-                 status := .accomplished, constants := #["a"] }],
-    text := #[text], complete := true, gen? := some 0, run? := some 0 }
+                 status := .accomplished, kernel, constants := #["a"] }],
+    text := #[text], complete, gen? := some 0, run? := some 0 }
 
 /-- The row of the board for the tab `1` of `/w/a.lean`: the engine item `e` and con-leche's
 acceptance, of generation and run `0`. -/
@@ -129,15 +131,22 @@ private def rowOf (e : EngineRun) : Board.Row :=
     verdict := { engine := some (e, 0), check := some (.accepted, 0), run := some 0 } }
 
 /-- A state with one Lean tab, `/w/a.lean`, holding `text` and its `statuses`, whose row of the
-board holds the engine item `e` and con-leche's acceptance, of generation and run `0`. -/
-private def oneTab (e : EngineRun) : State :=
-  { docs := #[{ doc := { path := "/w/a.lean" }, uid := 1, buf := Ideil.Core.Buffer.ofString text,
-                declStatus := some statuses, declFresh := some 1 }]
+board holds the engine item `e` and con-leche's acceptance, of generation and run `0`. By default
+the declaration is verified in a complete table. -/
+private def oneTab (e : EngineRun) (kernel := UIKernelState.verified) (complete := true) :
+    State :=
+  let read := ({ doc := { path := "/w/a.lean" }, uid := 1 } : EditorDoc).readText text
+  { docs := #[{ read with declStatus := some (statuses kernel complete), declFresh := some 1 }]
     board := Board.ofRows #[rowOf e] }
 
 -- The hypothesis can be met: beside the theorem of a ready tab with con-leche's acceptance the
 -- gutter shows the double tick (evaluated).
 #guard (declMark (oneTab .ready) 0).map (·.2) == some .proved
+
+-- The same acceptance of the file gives only a dash for a declaration without a kernel mark
+-- or a declaration in an incomplete table.
+#guard (declMark (oneTab .ready .notRun) 0).map (·.2) == some .elaborated
+#guard (declMark (oneTab .ready .verified false) 0).map (·.2) == some .elaborated
 
 -- And it fails on the same acceptance where the engine item is not `ready`: an engine item
 -- `uncovered` (not every input watched), and a tab that is not followed, which reads its row's
@@ -147,5 +156,46 @@ private def oneTab (e : EngineRun) : State :=
 #guard (declMark { oneTab .ready with drawingOther := true } 0).isNone
 #guard (({ oneTab .ready with drawingOther := true } : State).verdictOf
   (oneTab .ready).cur).engine == some (.seen, 0)
+
+/-! ### A separate export after a decline for a placeholder -/
+
+namespace Separate
+
+open Ideil.Engine Ideil.Kernel.Verify
+
+/-- Checker equality used by the production guard. -/
+private instance : LawfulBEq Checker where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
+/-- Outcome equality used by the production guard. -/
+private instance : LawfulBEq Outcome where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
+/-- Declaration state equality used by the production guard. -/
+private instance : LawfulBEq DeclState where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h Bool.false_ne_true
+  rfl {a} := by cases a <;> rfl
+
+/-- A verified row of the separate export requires a whole-file decline for a placeholder,
+con-leche's acceptance covering the separate export and a complete status table. Its declaration
+is elaborated without axioms or excluded parts and has constants among the submitted roots. -/
+theorem recoveryVerified_requires_acceptance
+    (whole subset : Verdict) (ds : DeclStatuses) (roots : Std.HashSet Lean.Name) (d : DeclStatus)
+    (h : recoveryVerified whole subset ds roots d = true) :
+    whole.checker = .conLeche ∧ whole.outcome = .declined ∧ whole.code = some 2 ∧
+    (whole.hasRecovery = true ∨ whole.hasHole = true) ∧ declinedForSorry whole.reason = true ∧
+    subset.checker = .conLeche ∧ subset.outcome = .accepted ∧ subset.code = some 0 ∧
+    subset.judged = roots.size ∧ 0 < subset.judged ∧ subset.judged ≤ subset.records ∧
+    subset.records ≤ subset.accepted ∧ ds.complete = true ∧
+    (d.status = .ok ∨ d.status = .accomplished ∨ d.status = .warning) ∧
+    d.axioms = #[] ∧ d.unjudged = #[] ∧ d.constants ≠ #[] ∧
+    ∀ n ∈ d.constants, roots.contains n = true := by
+  simpa only [recoveryVerified, Verdict.canCheckPart, DeclStatus.canCheckPart, Bool.and_eq_true,
+    Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, Array.isEmpty_iff, Bool.not_eq_true',
+    ← Bool.not_eq_true, Array.all_eq_true_iff_forall_mem, Ne, and_assoc, or_assoc] using h
+
+end Separate
 
 end IdeilProofs.UI.Chrome

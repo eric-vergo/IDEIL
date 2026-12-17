@@ -85,49 +85,49 @@ def run (check : Check) : IO Unit := do
   -- the frame line: what the site's own record says of its marks
   let stats (n : Nat) :=
     s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"{n}\">"
-  check "site marks: schema 9 is the shipped generator's; the earlier 8 and 7, another schema, \
+  check "site marks: schema 11 is the shipped generator's; the earlier 9 and 7, another schema, \
       none and no page are not known"
-    (SiteMarks.ofStatsPage (some (stats 9)) == .twoChecker &&
-      SiteMarks.ofStatsPage (some (stats 8)) == .unknown "its Project Stats page has schema 8, \
-        not 9" &&
+    (SiteMarks.ofStatsPage (some (stats 11)) == .twoChecker &&
+      SiteMarks.ofStatsPage (some (stats 9)) == .unknown "its Project Stats page has schema 9, \
+        not 11" &&
       SiteMarks.ofStatsPage (some (stats 7)) == .unknown "its Project Stats page has schema 7, \
-        not 9" &&
-      SiteMarks.ofStatsPage (some (stats 10)) == .unknown "its Project Stats page has schema 10, \
-        not 9" &&
+        not 11" &&
+      SiteMarks.ofStatsPage (some (stats 12)) == .unknown "its Project Stats page has schema 12, \
+        not 11" &&
       SiteMarks.ofStatsPage (some "<div class=\"bp_project_stats\">") ==
         .unknown "its Project Stats page states no schema" &&
       SiteMarks.ofStatsPage none == .unknown "it has no Project Stats page") ""
   -- the schema is the attribute of the stats element, in the generator's form, stated once
   let el (attrs : String) := s!"<div class=\"bp_project_stats\" {attrs}>"
-  let schema9 := "data-bp-schema-version=\"9\""
-  let notNine : List (String × String) := [
-    ("a 9 in a comment", s!"<!-- {el schema9} --><body>stats</body>"),
-    ("a 9 in prose", s!"<p>The page says {schema9} in a sentence</p>"),
-    ("a 9 in a script", s!"<script>var s = '{el schema9}';</script>"),
-    ("a 9 in another attribute's value", el s!"title='{schema9}'"),
-    ("a 9 on an element without the stats class", s!"<div {schema9}>proved</div>"),
-    ("a 9 in an attribute whose name ends in its name", el s!"x-{schema9}"),
-    ("09", el "data-bp-schema-version=\"09\""), ("+9", el "data-bp-schema-version=\"+9\""),
-    ("9 and a space", el "data-bp-schema-version=\"9 \""),
-    ("9 in single quotes", el "data-bp-schema-version='9'"),
-    ("9 without quotes", el "data-bp-schema-version=9"),
-    ("9 as a character reference", el "data-bp-schema-version=\"&#57;\""),
-    ("9 then 8", el schema9 ++ el "data-bp-schema-version=\"8\""),
-    ("8 then 9", el "data-bp-schema-version=\"8\"" ++ el schema9),
-    ("9 and 8 in one tag, the name in two cases", el s!"{schema9} DATA-BP-SCHEMA-VERSION=\"8\""),
-    ("9 on one of two stats elements", el schema9 ++ el ""),
-    ("9 in a quote the page's end cuts off",
-      "<div class=\"bp_project_stats\" data-bp-schema-version=\"9"),
-    ("9 in a tag the page's end cuts off", s!"<div class=\"bp_project_stats\" {schema9}"),
-    ("9 inside noscript", s!"<noscript>{el schema9}</noscript>"),
-    ("9 after an 8 that a comment closed by --!> shows a browser",
-      s!"<!-- a --!>{el "data-bp-schema-version=\"8\""}-->{el schema9}")]
-  for (what, html) in notNine do
+  let schema11 := "data-bp-schema-version=\"11\""
+  let notEleven : List (String × String) := [
+    ("an 11 in a comment", s!"<!-- {el schema11} --><body>stats</body>"),
+    ("an 11 in prose", s!"<p>The page says {schema11} in a sentence</p>"),
+    ("an 11 in a script", s!"<script>var s = '{el schema11}';</script>"),
+    ("an 11 in another attribute's value", el s!"title='{schema11}'"),
+    ("an 11 on an element without the stats class", s!"<div {schema11}>proved</div>"),
+    ("an 11 in an attribute whose name ends in its name", el s!"x-{schema11}"),
+    ("011", el "data-bp-schema-version=\"011\""), ("+11", el "data-bp-schema-version=\"+11\""),
+    ("11 and a space", el "data-bp-schema-version=\"11 \""),
+    ("11 in single quotes", el "data-bp-schema-version='11'"),
+    ("11 without quotes", el "data-bp-schema-version=11"),
+    ("11 as a character reference", el "data-bp-schema-version=\"&#49;1\""),
+    ("11 then 8", el schema11 ++ el "data-bp-schema-version=\"8\""),
+    ("8 then 11", el "data-bp-schema-version=\"8\"" ++ el schema11),
+    ("11 and 8 in one tag, the name in two cases", el s!"{schema11} DATA-BP-SCHEMA-VERSION=\"8\""),
+    ("11 on one of two stats elements", el schema11 ++ el ""),
+    ("11 in a quote the page's end cuts off",
+      "<div class=\"bp_project_stats\" data-bp-schema-version=\"11"),
+    ("11 in a tag the page's end cuts off", s!"<div class=\"bp_project_stats\" {schema11}"),
+    ("11 inside noscript", s!"<noscript>{el schema11}</noscript>"),
+    ("11 after an 8 that a comment closed by --!> shows a browser",
+      s!"<!-- a --!>{el "data-bp-schema-version=\"8\""}-->{el schema11}")]
+  for (what, html) in notEleven do
     check s!"site marks: not the shipped generator's schema: {what}"
       (SiteMarks.ofStatsPage (some html) != .twoChecker) ""
   check "site marks: the stats element as the shipped generator writes it is known"
     (SiteMarks.ofStatsPage (some ("<h1>Project Stats</h1>\n<div class=\"bp_project_stats " ++
-      "bp_replay_accepted\" data-bp-schema-version=\"9\" data-bp-replay-state=\"accepted\">" ++
+      "bp_replay_accepted\" data-bp-schema-version=\"11\" data-bp-replay-state=\"accepted\">" ++
       "<section>schema 7</section></div>")) == .twoChecker) ""
   let bpBase := "http://127.0.0.1:9100/tok/"
   let served (m? : Option SiteMarks) (url : String := bpBase ++ "index.html") : State :=

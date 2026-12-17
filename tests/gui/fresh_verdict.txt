@@ -1,0 +1,33 @@
+# A command that reads the whole file and needs a marker after it, then a theorem (tests/gui/app-flows.sh flow
+# saved-verdict). The marker deleted: the engine's incremental run keeps the command's earlier result. Saved: the
+# re-check of the saved file waits for a fresh elaboration of the saved text, which finds the command's error, and
+# the file's error is shown (the theorem itself, which con-leche accepted in that elaboration, keeps its tick beside
+# it). Typed again: no tick while unsaved; saved: no error, and the tick.
+resize 1100 640 pt
+wait 800
+expect tab = Proof.lean
+expect 90000 marks = 6:✓✓
+key C-End
+key End
+expect line = -- MARKER
+key BS
+key BS
+key BS
+key BS
+key BS
+key BS
+expect dirty = true
+key C-s
+expect dirty = false
+expect 90000 diags = 1
+wait 1500
+expect diags = 1
+expect 30000 marks = 6:✓✓
+type MARKER
+expect dirty = true
+expect 30000 marks = 6:–
+key C-s
+expect dirty = false
+expect 90000 diags = 0
+expect 90000 marks = 6:✓✓
+quit

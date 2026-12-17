@@ -585,6 +585,11 @@ tag := "arch-ui-views-modules"
   candidate window, and the text before the caret for the input method
   ({ref "arch-gui-marked-text"}[Marked Text]).
 
+: {api}`Ideil.UI.AccessibleText`
+
+  The text of a tab, its selection and its positions in UTF-16 units, as the accessibility functions
+  of macOS count them. No window gives this text to macOS yet. Only tests use the module.
+
 : {api}`Ideil.UI.EngineWorkers`
 
   The engine workers kept for the open documents. The engine item of the status bar lists them in

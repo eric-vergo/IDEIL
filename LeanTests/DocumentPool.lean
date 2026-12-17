@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Engine.Pool
 import Ideil.Project.Document
@@ -219,8 +219,7 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile a "#eval IO.sleep 3000\ndef a : Nat := 1\nexample : a = 2 := rfl\n"
   IO.FS.writeFile b "def b : Nat := 2\nexample : b = 3 := rfl\n"
   let load (f : System.FilePath) : IO EditorDoc := do
-    let (doc, buf) ← Ideil.Core.Document.load f
-    return ({ doc, buf } : EditorDoc).withLang
+    return (← readEditorDoc f).withLang
   let da ← load a
   let db ← load b
   let sA : State := { docs := #[da, db], active := 0, cols := 120, rows := 30,
@@ -309,11 +308,13 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-! ## 3. Returns after a build and with kernel results -/
 
-/-- A kept document's view state with `diags` and a checker verdict of op epoch `ep`. -/
-def keptSnap (path : System.FilePath) (diags : Array Diagnostic) (ep : Nat := 0) :
-    EngineBridge.Local :=
+/-- A kept document's view state with `diags` and a checker verdict of op epoch `ep`.
+`statuses?` is the declaration table from the check that returned that verdict. -/
+def keptSnap (path : System.FilePath) (diags : Array Diagnostic) (ep : Nat := 0)
+    (statuses? : Option DeclStatuses := none) : EngineBridge.Local :=
   { path, kind := .supervised, version := 1, lastDiags := diags, label := "supervised idle",
-    wasBusy := false, lastVerdict? := some (ep, { outcome := .accepted, accepted := 1 }) }
+    wasBusy := false,
+    lastVerdict? := some (ep, { outcome := .accepted, accepted := 1, statuses? }) }
 
 /-- The import error a worker shows when an import is not built (an error on the first line). -/
 def importError : Diagnostic :=
@@ -361,16 +362,17 @@ def buildMarks (check : Check) : IO Unit := withTempDir fun tmp => do
      !(← marked (tmp / "Fine.lean")) && !(← marked (other / "Far.lean"))) ""
 
 /-- Back on a kept document whose check had finished: the declaration statuses asked for after
-the return carry its kernel marks, without a new check (stand-in engines, nothing runs). -/
-def kernelReturn (check : Check) : IO Unit := withTempDir fun tmp => do
+the return carry its kernel marks and positions, even when the incremental reply puts the same
+name elsewhere. A verdict without its declaration table cannot supply those marks. -/
+def kernelReturn (check : Check) (judged : Bool) (stale : Bool := false) : IO Unit :=
+    withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let a := tmp / "A.lean"
   let b := tmp / "B.md"
   IO.FS.writeFile a "theorem t : True := trivial\n"
   IO.FS.writeFile b "notes\n"
   let load (f : System.FilePath) : IO EditorDoc := do
-    let (doc, buf) ← Ideil.Core.Document.load f
-    return ({ doc, buf } : EditorDoc).withLang
+    return (← readEditorDoc f).withLang
   let sA : State := { docs := #[← load a, ← load b], active := 0, cols := 120, rows := 30,
                       tree := { root := tmp } }
   let sB : State := { sA with active := 1 }
@@ -383,22 +385,41 @@ def kernelReturn (check : Check) : IO Unit := withTempDir fun tmp => do
   let hk := EngineBridge.hooks br
   -- A's kept engine, holding the text of its tab at its generation, with the view state of when it
   -- was left
-  let eng : Engine := { nullEngine with declStatus := pure (some ds) }
+  let incremental := { ds with decls := ds.decls.map fun d =>
+    { d with selection := ⟨⟨0, 4⟩, ⟨0, 5⟩⟩ } }
+  let statuses? := if judged then some ds else none
+  let eng : Engine := { nullEngine with declStatus := pure (some incremental) }
+  let source := sA.cur.checkSource?.map fun src =>
+    if stale then { src with serial := src.serial + 1 } else src
+  let snap := { keptSnap a #[] 0 statuses? with
+    sentGen := some sA.cur.editGen, sentLines := sA.buf.lines, checkSource? := source }
   LeanTests.Support.keptEngine br a.toString eng (some a) fun guard =>
     { kind := .supervised, root := none, text := EngineBridge.stateText sA,
-      gen := some sA.docs[0]!.editGen, snap := some (keptSnap a #[]), guard }
+      gen := some sA.docs[0]!.editGen, snap := some snap, guard }
   try
     hk.onOpen sB
     discard <| hk.poll sB
     hk.onDocSwitched sA
     let stop := (← IO.monoMsNow) + 5000
     let mut kernels : Array UIKernelState := #[]
+    let mut columns : Array Nat := #[]
     while kernels.isEmpty && (← IO.monoMsNow) < stop do
       for u in ← hk.poll sA do
-        if let some d := u.declStatus then kernels := d.decls.map (·.kernel)
+        if let some d := u.declStatus then
+          kernels := d.decls.map (·.kernel)
+          columns := d.decls.map (·.sel.col)
       IO.sleep 20
-    check "return: the kept document's kernel marks are back in its declaration statuses"
-      (kernels == #[.verified]) s!"{repr kernels}"
+    if stale then
+      check "return: the same text at another publication has no cached kernel mark"
+        (source.isSome && kernels == #[.notRun] && columns == #[4]) s!"{repr kernels}, {columns}"
+    else if judged then
+      check "return: the kept document's kernel marks are back in its declaration statuses"
+        (kernels == #[.verified]) s!"{repr kernels}"
+      check "return: the mark stays at the checked selection after the incremental answer"
+        (columns == #[8]) s!"{columns}"
+    else
+      check "return: no kernel mark from a verdict without the declarations it judged"
+        (kernels == #[.notRun] && columns == #[4]) s!"{repr kernels}, {columns}"
   finally hk.onQuit
 
 /-- Every check of the module. -/
@@ -409,7 +430,9 @@ def run (check : Check) : IO Unit := do
   let old ← Ideil.Project.Trust.override.get
   Ideil.Project.Trust.override.set (some .off)
   try
-    kernelReturn check
+    kernelReturn check true
+    kernelReturn check false
+    kernelReturn check true (stale := true)
     bridge check
   finally Ideil.Project.Trust.override.set old
 

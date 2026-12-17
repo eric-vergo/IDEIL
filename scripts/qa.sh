@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
+#   scripts/qa.sh --low-memory  run one heavy stage at a time, the engine suite in serial shards
+#   IDEIL_TEST_RESERVE_GIB: free GiB required throughout the split engine suite (default 0)
 #   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
 #   scripts/qa.sh --no-pty / --no-docs / --no-pace   leave those stages out (scripts/accept.sh runs them itself)
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
@@ -95,11 +97,12 @@ cd "$HERE" || exit 2
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh" || { echo "qa: FAIL (the pinned toolchain is missing; scripts/env.sh)"; exit 1; }
 
-QUICK=0; SERIAL=0; PTY=1; DOCS=1; PACE=1
+QUICK=0; SERIAL=0; LOW_MEMORY=0; PTY=1; DOCS=1; PACE=1
 for a in "$@"; do
   case "$a" in
     --quick) QUICK=1 ;;
     --serial) SERIAL=1 ;;
+    --low-memory) LOW_MEMORY=1; export IDEIL_TEST_HEAVY=1 ;;
     --no-pty) PTY=0 ;;
     --no-docs) DOCS=0 ;;
     --no-pace) PACE=0 ;;
@@ -206,6 +209,7 @@ if [ $FAILED -eq 0 ]; then
   # compile), the check, the theorem counts in README.md (counts --check); then the clock rule on every built test module (LeanTests/Reach/Clocks.lean), its plants
   # first
   tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks ideil-native-test LeanTests &&
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --run tests/build/NativeSignatures.lean &&
     "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check &&
     "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach counts --check &&
     "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks-selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach clocks'
@@ -255,7 +259,9 @@ if [ $FAILED -eq 0 ]; then
   # start real Lean workers and Lake: the document pool, kept engines, a worker that stops, other
   # toolchains, about 10 to 15 s each); one run under a heavier load went past an earlier 360 s
   # bound, so the bound is twice that
-  tstage engine-unit 720 env IDEIL_TEST_UNIT_TIMES=1 ./.lake/build/bin/ideil-engine-test
+  engine_cmd=(env IDEIL_TEST_UNIT_TIMES=1 ./.lake/build/bin/ideil-engine-test)
+  if [ "$LOW_MEMORY" = 1 ]; then engine_cmd=(python3 -I scripts/par.py --engine ./.lake/build/bin/ideil-engine-test); fi
+  tstage engine-unit 720 "${engine_cmd[@]}"
   # the auto-blueprint extractor on its fixture (it builds small Lake projects with
   # IDEiL's toolchain and, when installed, 4.34.1 and 4.36.0-rc2; LeanTests/AutoBlueprint.lean)
   tstage auto-blueprint 900 ./.lake/build/bin/ideil-engine-test --auto-blueprint

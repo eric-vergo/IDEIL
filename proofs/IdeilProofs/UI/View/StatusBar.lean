@@ -121,7 +121,7 @@ private def rowOf (e : EngineRun) (c : CheckRun) : Board.Row :=
 /-- A state with one Lean tab, `/w/a.lean`, whose row of the board holds the engine item `e` and
 the re-check item `c`, both of generation `0`, and whose check label is `label`. -/
 private def oneTab (e : EngineRun) (c : CheckRun) (label : String) : State :=
-  { docs := #[{ doc := { path := "/w/a.lean" }, uid := 1 }]
+  { docs := #[({ doc := { path := "/w/a.lean" }, uid := 1 } : EditorDoc).readText ""]
     board := Board.ofRows #[rowOf e c]
     checkLabel := label }
 

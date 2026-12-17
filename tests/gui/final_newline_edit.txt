@@ -1,0 +1,14 @@
+# A line break typed at the end of a Lean file without a final newline, kept by hot exit
+# (tests/gui/app-flows.sh flow hotexit-newline; final_newline_restore.txt is the next start).
+resize 1100 640 pt
+wait 800
+expect tab = Proof.lean
+expect dirty = false
+key C-End
+key End
+expect line = -- end
+type X
+key Enter
+expect dirty = true
+expect lines = 9
+quit

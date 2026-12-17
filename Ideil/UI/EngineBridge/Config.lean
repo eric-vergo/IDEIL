@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Engines
 import Ideil.Project.Trust
@@ -103,13 +103,12 @@ def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): \
     using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
-/-- Why no engine can start for `path`. Its project names no toolchain and elan gives none, or it
-names a toolchain that is not installed (`Project.noEngineWhy?`). The value is `none` when an engine
-can start (also for a loose file). -/
+/-- The reason a tab cannot start its engine. An installed foreign server can run without
+the toolchain of IDEiL. A loose file or a fallback outside a project needs that toolchain. -/
 def toolchainRefusal? (path : System.FilePath) : IO (Option String) := do
-  match ← Project.engineWorkspace? path with
-  | some ws => Project.noEngineWhy? ws
-  | none => return none
+  if let some ws ← Project.engineWorkspace? path then return ← Project.noEngineWhy? ws
+  let .error why ← Ideil.Rt.findSysroot | return none
+  return some (Ideil.Rt.sysrootMissing why)
 
 /--
 Engine guards for the embedded and supervised engines, used by the two mains and on each tab switch.
@@ -311,7 +310,7 @@ private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
 /-- Creates the engine of `kind` for `path`, with knowledge of Lake projects. It throws
 `Trust.refusal .engine` before anything runs when `engineAllowed` says no. The engine asks the same
 gate (`engineGate`) before each later start of its worker or server, and before each restart. It
-also asks it before each text that it must elaborate (`openDoc`, `update`).
+also asks it before each text that it must elaborate (`openDoc`, `update`, `refresh`).
 
 `.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded). The
 embedded engine runs in the process of the editor itself. Thus, before anything is elaborated, it
@@ -332,6 +331,7 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
       discard <| engineGate p
       eng.openDoc p t
     update := fun v t => do discard <| engineGate path; eng.update v t
+    refresh := fun v t => do discard <| engineGate path; eng.refresh v t
     restart := do discard <| engineGate path; eng.restart }, info)
 
 /-- What is different when the embedded engine stands in for the supervised engine, in the words of

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * A test hook, the background instance (docs/design/testing.md): with
  * IDEIL_GUI_BACKGROUND=1 (the scripted launchers set it) the app never becomes the active or frontmost
  * application and none of its windows is ever on a screen, so scripted runs can go side by side and next
@@ -68,7 +68,7 @@ static uint32_t g_drops;  /* AppKit's own front requests (at launch, a window or
 static BOOL noAsk(id self, SEL c, id info) { g_drops++; return NO; }  /* -[NSApplication _activateWithInfo:] */
 static void noAskBare(id self, SEL c) { g_drops++; }  /* -[NSApplication _activateUnconditionally], no argument */
 /* From Lean (ideil-native-test's `frontAsks`): the drops so far. Main thread. */
-LEAN_EXPORT lean_obj_res ideil_gui_bg_drops(lean_obj_arg w) { return lean_io_result_mk_ok(lean_box_uint32(g_drops)); }
+LEAN_EXPORT lean_obj_res ideil_gui_bg_drops(void) { return lean_io_result_mk_ok(lean_box_uint32(g_drops)); }
 static NSPasteboard *g_pb;
 /* +[NSPasteboard generalPasteboard]: a private pasteboard of this process (copy / paste stay inside it). */
 static id board(id self, SEL c) { if (!g_pb) g_pb = [NSPasteboard pasteboardWithUniqueName]; return g_pb; }

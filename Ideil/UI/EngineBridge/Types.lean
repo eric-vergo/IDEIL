@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Build
@@ -130,6 +130,9 @@ structure Local where
   armed : Bool := true
   /-- When the scheduled restart runs (ms, `none`: none scheduled). -/
   restartAt : Option Nat := none
+  /-- True if the text waiting to be sent was loaded again from the file (`onDocReloaded`): it goes
+  out as `Engine.refresh` when the tab has no unsaved changes. -/
+  reloaded : Bool := false
   /-- The id of the last goals request. -/
   goalsReq : Nat := 0
   /-- (position, op epoch, width) of the last goals request (the position is the pinned
@@ -225,8 +228,12 @@ structure Local where
   is set at the end of a busy stretch, and kept when a different request is in flight. Thus the
   statuses of a finished text are always fetched. -/
   declWanted : Bool := false
+  /-- The saved input and request of the most recent audit. -/
+  auditSource? : Option (Nat × CheckSource) := none
+  /-- Publication and generation of the request or the verdict kept on a switch. -/
+  checkSource? : Option CheckSource := none
   /-- Last checker verdict, with its op epoch. -/
-  lastVerdict? : Option (Nat × Kernel.Verify.Verdict) := none
+  lastVerdict? : Option (Nat × Engine.Checked) := none
   /-- Op epoch of the check last started. -/
   checkRunEpoch? : Option Nat := none
   /-- The text generation the engine held (`sentGen`) when the check last started: its answer is
@@ -432,7 +439,8 @@ structure Shared where
   /-- The label of the last finished check, taken by `poll`. It has the path of the document that it
   checked and the op epoch that it ran at. A check that finishes after a tab switch is dropped. A
   check of an older epoch is not the verdict of the current version. -/
-  checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun))
+  checkAnswer : IO.Ref (Option (System.FilePath × Nat × Nat × String × CheckRun ×
+    Option Engine.Checked))
   /-- Set when the supervised worker was replaced when a check ran (the request failed). `poll` runs
   the check again on the new worker. -/
   checkLost : IO.Ref Bool
@@ -458,8 +466,6 @@ structure Shared where
   declBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the statuses. -/
   declAnswer : IO.Ref (Option (Nat × Array String × Option Engine.DeclStatuses))
-  /-- Last finished checker verdict, with the op epoch it ran at (`checkAnswer` is its label). -/
-  verdictAnswer : IO.Ref (Option (Nat × Kernel.Verify.Verdict))
   /-- The supervised engine did not start (`some msg` until `poll` shows it, then `some none`).
   Later tabs that ask for it get the embedded engine (`effKind`). -/
   supervisedFailed : IO.Ref (Option (Option String))
@@ -570,7 +576,8 @@ def checkRunOf (v : Kernel.Verify.Verdict) : CheckRun :=
   | .accepted =>
     if v.unjudged.isEmpty then .accepted
     else .acceptedExcept v.judgedDecls (v.unjudged.map uiUnjudgedOf)
-  | .declined => .declined v.reason
+  | .declined =>
+    .declined (if Kernel.Verify.declinedForSorry v.reason then v.sorryCause else v.reason)
   | .rejected => .rejected v.reason
   | .noAnswer => .noAnswer v.reason
   | .error => .failed (if v.reason.isEmpty then "error" else s!"error: {v.reason}")

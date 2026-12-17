@@ -501,6 +501,29 @@ partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
 
 end
 
+/-- Sends the worker the full text as version `version` through `req` (`Req.update` or
+`Req.refresh`), under the mutation lock. A changed import header replaces the worker when the
+engine does that (`respawnOnHeader`; the new worker opens the text); else the worker's baseline is
+measured again. -/
+def sendText (st : State) (req : Nat → String → Req) (version : Nat) (text : String) : IO Unit :=
+  st.mutLock.atomically (m := IO) do
+    let some (path, _, _) ← st.current.get
+      | throw <| .userError "Engine.update before openDoc"
+    st.current.set (some (path, version, text))
+    let key := importKey text
+    if st.respawnOnHeader && key != (← st.headerKey.get) then
+      st.headerKey.set key
+      respawn st
+    else
+      -- an import in the same worker: its baseline is measured again
+      if key != (← st.headerKey.get) then
+        st.headerKey.set key
+        if let some c ← st.conn.get then
+          c.baseline.set none
+          c.idleRef.set none
+      mutate st (req version text)
+      st.updateSentMs.set (some (← IO.monoMsNow))
+
 /-- The orderly shutdown (`Client.stop`): the `shutdown` request, then the kill. -/
 def shutdown (st : State) : IO Unit := do
   st.stopped.set true
@@ -827,23 +850,8 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         | none => pure false
       -- a second document would import again inside the same worker: start a new one
       if fresh then replay st else respawn st
-    update := fun version text => st.mutLock.atomically (m := IO) do
-      let some (path, _, _) ← st.current.get
-        | throw <| .userError "Engine.update before openDoc"
-      st.current.set (some (path, version, text))
-      let key := importKey text
-      if st.respawnOnHeader && key != (← st.headerKey.get) then
-        st.headerKey.set key
-        respawn st
-      else
-        -- an import in the same worker: its baseline is measured again
-        if key != (← st.headerKey.get) then
-          st.headerKey.set key
-          if let some c ← st.conn.get then
-            c.baseline.set none
-            c.idleRef.set none
-        mutate st (.update version text)
-        st.updateSentMs.set (some (← IO.monoMsNow))
+    update := fun version text => sendText st .update version text
+    refresh := fun version text => sendText st .refresh version text
     status := do
       let (pid, alive) ← match ← st.conn.get with
         | some c => pure (s!" (pid {← c.pid.get})", ← c.alive.get)
@@ -950,13 +958,14 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st .declStatus q with
       | some (.declStatus d) => return d
       | _ => return none
-    auditDecls := do
-      match ← call st .auditDecls q with
+    auditDecls := fun text? => do
+      -- an audit of a text elaborates it afresh first, as the re-check does
+      match ← call st (.auditDecls text?) (if text?.isSome then q + kernelTimeout else q) with
       | some (.audit a) => return a
       | _ => return none
-    verify := fun checker timeoutMs => do
-      -- the export runs before the checker's own timeout starts
-      match ← call st (.verify checker timeoutMs) (timeoutMs + kernelTimeout) with
+    verify := fun text checker timeoutMs => do
+      -- the fresh elaboration and the export run before the checker's own timeout starts
+      match ← call st (.verify text checker timeoutMs) (timeoutMs + kernelTimeout) with
       | some (.verdict v) => return v
       | _ => return none
     hoverGoalTerm := fun pos g part line col width => do

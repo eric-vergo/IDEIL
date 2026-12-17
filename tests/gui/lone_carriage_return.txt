@@ -1,17 +1,27 @@
 # A file that Lean reads differently than the editor shows it (tests/gui/app-flows.sh flow lonecr, hidden). The
-# runner opens a file with a carriage return that no line feed follows: the tab is modified at once, the message
-# line says why, and the window title has the mark of unsaved changes; the file is as it was (the runner reads
-# it). File > Save writes the line end, and the tab has no change to save.
+# runner opens a file with a carriage return that no line feed follows: the tab has no unsaved changes, and the
+# message line says that Lean does not read the carriage return as a line end. File > Save keeps the file's bytes
+# (the runner reads them). LF chosen in the pick of the status bar converts the line end, and a save writes it.
 resize 140 40
 wait 500
 expect chrome ~ | LF |
-expect dirty = true
-expect title ~ •
+expect dirty = false
 expect message ~ a carriage return without a line feed is shown as a line end, but Lean does not read it as one
-expect message ~ The tab has unsaved changes and its marks are for the text shown, not for the file
+expect message ~ Saving preserves these line ends. Use Change End of Line Sequence, then save
 wait 300
 shot lone_carriage_return_notice.png
 menu File Save
 expect dirty = false
 expect message ~ Saved
+move @status:eol
+mouse press @status:eol
+mouse release @status:eol
+expect overlay ~ pick
+wait 300
+mouse press @pick.item:LF
+mouse release @pick.item:LF
+expect overlay = none
+expect dirty = true
+menu File Save
+expect dirty = false
 quit

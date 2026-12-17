@@ -63,11 +63,16 @@ def textEngine (log : IO.Ref (Array String)) (held : IO.Ref String) (tag : Strin
   shutdown := log.modify (·.push s!"{tag}shutdown")
   setParked p := log.modify (·.push s!"{tag}parked {p}")
 
-/-- `textEngine` whose `update` also records the text (`held`). -/
+/-- `textEngine` that records the text of both an edit and a fresh load. The log distinguishes
+a refresh from an incremental update. -/
 def heldEngine (log : IO.Ref (Array String)) (held : IO.Ref String) (tag : String := "") :
     Engine :=
   let e := textEngine log held tag
-  { e with update := fun v t => do e.update v t; held.set t }
+  { e with
+    update := fun v t => do e.update v t; held.set t
+    refresh := fun v t => do
+      log.modify (·.push s!"{tag}refresh v{v}")
+      held.set t }
 
 /-- Waits (at most 5 s) until no op of `br` is in flight. -/
 def waitOps (br : EngineBridge.Bridge) : IO Unit := do
@@ -105,7 +110,7 @@ def pollUntilHeld (hk : Hooks) (br : EngineBridge.Bridge) (s : State) (held : IO
 
 /-- `s` with the active tab's text replaced by `t`, as an edit leaves it (`editGen` moves on). -/
 def withText (s : State) (t : String) : State :=
-  s.modifyDoc fun d => { d with buf := Ideil.Core.Buffer.ofString t, editGen := d.editGen + 1 }
+  (s.edit fun _ => Ideil.Core.Buffer.ofString t).1
 
 /-- The tab of `f`, loaded from the disk. -/
 def load (f : System.FilePath) : IO EditorDoc := do
@@ -179,7 +184,7 @@ def handover (check : Check) : IO Unit := do
     hk.onQuit
   -- (2) the tab reloaded from the disk while hidden (a git checkout in a terminal), then back
   withTempDir fun tmp => do
-    let (sA, br, hk, _, held, seen) ← start (← IO.FS.realPath tmp)
+    let (sA, br, hk, log, held, seen) ← start (← IO.FS.realPath tmp)
     let sA1 := withText sA bad
     hk.onDocChanged sA1
     pollUntilHeld hk br sA1 held seen
@@ -189,9 +194,15 @@ def handover (check : Check) : IO Unit := do
     -- the file on the disk is the opened text again; the shell reloads the hidden tab
     let a := sA.doc.path
     IO.FS.writeFile a (good ++ "\n")
-    let (doc, buf) ← Ideil.Core.Document.load a
-    let sB' := { sB with docs := sB.docs.set! 0 (RunDisk.reloadDoc sB.docs[0]! doc buf) }
+    let .read doc buf raw ← Ideil.Core.Document.loadExact a |
+      check "kept tab: the changed file reads" false ""
+    let sB' := { sB with
+      docs := sB.docs.set! 0 ((RunDisk.reloadDoc sB.docs[0]! doc buf).readText raw) }
+    log.set #[]
     pollN hk br sB' 10 seen
+    let calls ← log.get
+    check "kept tab: a hidden reload asks for a fresh elaboration"
+      (calls.any (·.startsWith "refresh v")) (reprStr calls)
     let whileHidden := (← held.get) == EngineBridge.stateText { sB' with active := 0 }
     seen.set {}
     let sA' := { sB' with active := 0 }
@@ -215,7 +226,7 @@ def handover (check : Check) : IO Unit := do
     seen.set {}
     hk.onDocSwitched { sB with active := 0 }
     let sA2 := withText sA1 good
-    hk.onDocChanged sA2
+    hk.onDocReloaded sA2
     pollN hk br sA2 12 seen
     let (ok, d) ← shownIsBuffer sA2 held seen
     check "kept tab: a reload at the switch: the return shows the tab's own text" ok d

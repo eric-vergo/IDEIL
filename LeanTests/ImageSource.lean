@@ -89,7 +89,7 @@ def formatWithMotions (check : Check) (entry rel sha : String) (src : ImageSourc
       file s!"{stem}.svg" "svg" fields]
   let good := entry :: motion record
   ck "manifest with motions: the format PILean writes is read (verified)"
-    ((doc good).startsWith "{\"format\":\"pilean-manifest-8\"" &&
+    ((doc good).startsWith "{\"format\":\"pilean-manifest-9\"" &&
       ((ImageManifest.parse (doc good).toUTF8).toOption.map (·.size)) == some 6 &&
       verdict good == .verified) (doc good)
   ck "manifest with motions: the record of the motion is read with its entries"
@@ -195,7 +195,8 @@ def run (check : Check) : IO Unit := do
   ck "manifest: PILean's current format with its dark colour pairs is read (verified)"
     ((two.splitOn "pilean-manifest-2").length == 2 && verdict two rel sha == .verified) two
   ck "manifest: a format PILean never wrote is not a manifest"
-    (verdict ((only [entry]).replace "pilean-manifest-1" "pilean-manifest-9") rel sha == .notListed)
+    (verdict ((only [entry]).replace "pilean-manifest-1" "pilean-manifest-90") rel sha ==
+      .notListed)
   -- the format after it: the theorems a JSON array of names, held to the record's list exactly (an
   -- older format, whose `linked` reads as `unchecked`)
   let three (fields : String) : String :=
@@ -465,14 +466,14 @@ def run (check : Check) : IO Unit := do
   let irow := ((illus.bind (·.standing)).map (·.text)).getD ""
   let lead := "Recorded in the file; not checked by IDEiL. Claimed by the build: "
   ck "row: an older linked theorem is the file's claim under PILean's weaker label"
-    (prow == lead ++ "Theorem linked by the author, not checked under the present rules " ++
+    (prow == lead ++ "Theorem linked by the author, unchecked under the present rules " ++
         "(2 theorems): \"A.B.f_spec\", \"A.B.g_spec\"" &&
-      lrow == lead ++ "Theorem linked by the author, not checked under the present rules: " ++
+      lrow == lead ++ "Theorem linked by the author, unchecked under the present rules: " ++
         "\"A.B.f_spec\"" &&
-      irow == lead ++ "Illustration: no theorem is linked to it") s!"{prow} / {lrow} / {irow}"
+      irow == lead ++ "Illustration: it has no theorem") s!"{prow} / {lrow} / {irow}"
   -- no row says proved, checked or verified of its own
   let positive (r : String) : Bool :=
-    let t := (r.replace "not checked by IDEiL" "").replace "not checked under the present rules" ""
+    let t := (r.replace "not checked by IDEiL" "").replace "unchecked under the present rules" ""
     ["proved", "checked", "verified", "✓"].any fun w => (t.splitOn w).length > 1
   ck "row: no standing is shown as a claim of IDEiL's"
     (!positive prow && !positive lrow && !positive irow) s!"{prow} / {lrow}"

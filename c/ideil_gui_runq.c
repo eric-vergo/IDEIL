@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The canvas's cell runs, queued. Lean's thread lowers a few hundred runs a frame to primitives
  * (IdeilGui.LowerText.runPrims); a hand-off to the main thread for each (ideil_gui_on_main) costs about 10 µs,
  * so a run's bytes from the Lean thread are copied into a queue, and the main thread replays the queue
@@ -21,7 +21,7 @@ void ideil_gui_runq_drain(void) {
 }
 /* One run's primitives (Lean's `rlRunPrims`): queued from the Lean thread, drawn at once on the main thread
  * or when they do not fit the queue. */
-LEAN_EXPORT lean_obj_res ideil_gui_run_prims(b_lean_obj_arg b, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_run_prims(b_lean_obj_arg b) {
   const uint8_t *p = lean_sarray_cptr(b); size_t n = lean_sarray_size(b);
   if (pthread_main_np()) { ideil_gui_runq_drain(); ideil_gui_replay(p, n); }
   else if (n > NBYTES) MAIN(ideil_gui_runq_drain(); ideil_gui_replay(p, n););

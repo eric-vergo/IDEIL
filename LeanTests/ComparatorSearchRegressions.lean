@@ -49,13 +49,14 @@ def answer (s : State) (ds : Array UIAuditDecl) (ready : Bool := true)
   (diags? : Option (Array Diag) := none) : State :=
   s.applyEngineUpdate
     { path := some s.doc.path, audit := some (s.navReqId, ds), auditReady := some ready,
-                        diagnostics := diags? }
+      diagnostics := diags?,
+      auditErrors := some ((diags?.getD #[]).filter (·.severity == .error)).size }
 
 /-- The checks of the Comparator audit: the incomplete reasons, when it is asked, and the no-pair
 messages. -/
 def auditTests (check : Check) : IO Unit := do
   let e (ds : Array UIAuditDecl) (ready := true) (errors := 0) : AuditCacheEntry :=
-    { path := "", version := 0, decls := ds, ready, errors }
+    { path := "", version := default, decls := ds, ready, errors }
   -- every reason of `Comparator.incomplete?`
   check "Challenge not elaborated is incomplete"
     (Comparator.incomplete? (e #[] false) (e chal) ==

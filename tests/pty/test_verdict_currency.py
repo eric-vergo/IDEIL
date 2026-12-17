@@ -40,12 +40,12 @@ must be a statement of a running engine about the text the tab holds and the bui
   re-check's answer held: while the re-check of the new run runs, neither the tab nor the theorem's line
   shows a tick; with the answer both do.
 
-* **A re-check's answer against an Undo.** A saved forgery (`K✗`) is saved again and, while that
-  re-check runs, saved once more and edited into a text the checker accepts, so the next re-check is
-  of the edited text; Undo brings the saved forgery back while that re-check runs. The checker is the
-  real one with its answer held back by the test, so the answer about the edited text arrives before
-  the Undo, as the text after the Undo is handed to the engine, or after that: in no order does the
-  forgery show `✓✓`.
+* **A re-check's answer against an Undo.** A saved forgery (`K✗`) is edited into a text the checker
+  accepts and saved, so the re-check is of that saved text (on a fresh run of it); Undo brings the
+  forgery back and it is saved again while that re-check runs. The checker is the real one with its
+  answer held back by the test, so the answer about the accepted text arrives before the Undo, as the
+  text after the Undo is handed to the engine, or after the forgery's save: in no order does the
+  forgery show `✓✓`, and its own re-check rejects it.
 
 * **A file or folder renamed in the Explorer.** Two re-checked tabs; the file of the hidden one, or the
   folder that holds it, is renamed in the Explorer, which stops the worker of the old name. The hidden
@@ -274,6 +274,40 @@ class VerdictCurrencyTest(unittest.TestCase):
                                 "the theorem shows a tick under settings not read in full")
             time.sleep(0.05)
 
+    def test_hidden_error_while_the_recheck_is_in_flight(self):
+        """Leave the error tab before its verdict and after it. A hidden pending result loses
+        confirmation. On return a new check can judge the independent declaration."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        bad = self.write("Bad.lean", "theorem bad : True := trivial\n"
+                         "theorem bad : 1 = 1 := rfl\ntheorem good : True := trivial\n")
+        other = self.write("Other.md", "Notes\n")
+        tc, ctl = self.held_checker()
+        hooked = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                              ".lake", "build", "bin", "ideil-engine-hooks")
+        if not os.access(hooked, os.X_OK):
+            self.fail("no ideil-engine-hooks (lake build ideil-engine-hooks)")
+        open(os.path.join(ctl, "hold"), "w").close()
+        app = self.open([bad, other], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked,
+                                          "IDEIL_STATUS_BAR": "off"})
+        self.held(ctl, 60)
+        app.wait_for(r"Bad\.lean ⊗1")
+        self.assertNotIn("✓✓", app.text())
+        app.send_keys(NEXT_TAB)
+        app.wait_for("Notes")
+        app.wait_for(r"Bad\.lean \?")
+        self.release(ctl)
+        app.send_keys(NEXT_TAB)
+        self.held(ctl, 60)
+        app.wait_for(r"Bad\.lean ⊗1")
+        self.assertNotIn("✓✓", app.text())
+        os.remove(os.path.join(ctl, "hold"))
+        self.release(ctl)
+        app.wait_for(r"✓✓\s*3\s+theorem good", timeout=60)
+        self.assertEqual(tab_mark(app, "Bad.lean"), "⊗1")
+        app.send_keys(NEXT_TAB)
+        app.wait_for("Notes")
+        self.assertEqual(tab_mark(app, "Bad.lean"), "⊗1")
+
     def test_no_tick_while_the_recheck_of_a_new_run_is_in_flight(self):
         """An import rebuilt outside the editor, the file still true, the re-check's answer held: the
         engine starts again, finishes, and its re-check runs. While it runs neither the tab nor the
@@ -496,8 +530,9 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertIn("1 = 2", app.text())
 
     def test_file_changed_on_disk_while_shown(self):
-        """The shown tab's file is rewritten: the new text is checked; then, with unsaved edits,
-        another change on disk is told and the tab never shows the double tick."""
+        """The shown tab's file is rewritten: the new text is checked from the start of the file and
+        re-checked, as after an open; then, with unsaved edits, another change on disk is told and the
+        tab never shows the double tick."""
         app, (_c, a) = self.checked_tabs(["C.lean", "A.lean"])
         with open(a, "w") as f:
             f.write("theorem t1 : 1 = 2 := rfl\n")
@@ -506,8 +541,8 @@ class VerdictCurrencyTest(unittest.TestCase):
         with open(a, "w") as f:
             f.write("theorem t1 : 2 = 2 := rfl\n")
         marks = watch_marks(app, "A.lean", 8)
-        self.assertNotIn("✓✓", marks, "a reloaded file read as re-checked without a save: %r" % marks)
-        self.assertEqual(marks[-1], "–", "the reloaded clean text should end elaborated-only: %r" % marks)
+        self.assertEqual(marks[-1], "✓✓", "the reloaded clean text should end re-checked: %r" % marks)
+        self.assertIn("2 = 2", app.text())
         # unsaved edits, then the file changes again: the tab keeps its text and says so
         app.send_keys("<C-End>")
         app.paste("\n")
@@ -818,13 +853,15 @@ class VerdictCurrencyTest(unittest.TestCase):
         os.close(fd)
 
     def recheck_against_undo(self, order, rounds):
-        """The forgery `K.lean`, saved; per round: saved again (a re-check of it, held), saved once
-        more while that runs (so another re-check is owed), edited into an accepted text (`/-` makes
-        the forgery a comment; the theorem after it stays, so the edited text declares something for
-        the re-check to accept), the first answer let go; the re-check then owed runs on the edited text
-        and is held; Undo, with that answer let go `order` it: "before" (a second earlier), "with"
-        (as the text after the Undo is handed to the engine) or "after" (a second later). Every mark
-        the tab showed."""
+        """The forgery `K.lean`, saved; per round: edited into an accepted text (`/-` makes the
+        forgery a comment; the theorem after it stays, so the edited text declares something for the
+        re-check to accept) and saved, so the re-check of that saved text runs, on a fresh
+        elaboration of it, and is held; Undo brings the forgery back and it is saved again, with the
+        held answer about the accepted text let go `order` it: "before" (a second before the Undo),
+        "with" (as the text after the Undo is handed to the engine) or "after" (a second after the
+        forgery's save, whose own re-check started in place of the re-check kept waiting). Then the
+        forgery's own re-check is let go, and the tab shows its rejection. Every mark the tab
+        showed."""
         self.write("lean-toolchain", TOOLCHAIN)
         k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\ntheorem kept : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
@@ -841,14 +878,12 @@ class VerdictCurrencyTest(unittest.TestCase):
         open(os.path.join(ctl, "hold"), "w").close()
         marks = []
         for i in range(rounds):
-            app.send_keys("<C-s>")
-            self.held(ctl)
-            app.send_keys("<C-s>")
             app.send_keys("<C-Home><Down>")
             app.paste("/-")
             time.sleep(0.5)
-            self.release(ctl)
-            self.held(ctl)
+            app.send_keys("<C-s>")
+            # (the saved text is elaborated afresh first, then re-checked)
+            self.held(ctl, secs=120)
             if order == "before":
                 self.release(ctl)
                 time.sleep(1.0)
@@ -862,27 +897,39 @@ class VerdictCurrencyTest(unittest.TestCase):
                 self.release(ctl)
             else:
                 app.send_keys("<C-z>")
+            app.send_keys("<C-s>")
+            if order == "after":
                 time.sleep(1.0)
                 self.release(ctl)
             marks += watch_marks(app, "K.lean", 4)
             self.assertIn("theorem false_holds", app.text(), "the Undo did not bring the forgery back")
+            # the forgery's own re-check, of a fresh elaboration of the saved forgery: it starts at its
+            # save, in place of the one kept waiting (`RecheckStep.supersede`), so it may have been let
+            # go with that one; else it holds its own answer
+            end = time.time() + 120
+            while tab_mark(app, "K.lean") != "K✗":
+                if os.path.exists(os.path.join(ctl, "waiting")):
+                    self.release(ctl)
+                self.assertLess(time.time(), end, "the forgery's re-check never answered")
+                time.sleep(0.05)
+            marks += watch_marks(app, "K.lean", 1)
         os.remove(os.path.join(ctl, "hold"))
         return marks
 
     def test_recheck_answer_before_an_undo(self):
-        """The answer about the edited text arrives a second before the Undo."""
+        """The answer about the saved, edited text arrives a second before the Undo."""
         marks = self.recheck_against_undo("before", 1)
         self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark: %r" % marks)
 
     def test_recheck_answer_with_an_undo(self):
-        """The answer about the edited text arrives as the text after the Undo is handed to the
-        engine: the poll that hands it over finds the answer."""
+        """The answer about the saved, edited text arrives as the text after the Undo is handed to
+        the engine: the poll that hands it over finds the answer."""
         marks = self.recheck_against_undo("with", 5)
         self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark of the text before "
                          "the Undo: %r" % marks)
 
     def test_recheck_answer_after_an_undo(self):
-        """The answer about the edited text arrives a second after the Undo."""
+        """The answer about the saved, edited text arrives a second after the forgery's save."""
         marks = self.recheck_against_undo("after", 1)
         self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark: %r" % marks)
 

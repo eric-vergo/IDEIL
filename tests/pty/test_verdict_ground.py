@@ -1,5 +1,5 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 """A tab's double tick has ground under every name of its file and every state of its project.
 
 With the status bar hidden each Lean tab shows its file's check state after its name. These tests
@@ -64,6 +64,16 @@ change what a tick rests on in ways the editor is not told about, with the real 
   mixed line ends; no final newline; a byte order mark; a NUL), a tab that is not modified shows
   the double tick only when Lake accepts the bytes on disk, and shows errors only when Lake
   rejects them.
+* **A final newline through a recovery copy.** A file without a final newline whose proof needs
+  one: an edit and a line break at its end kept by a quit with recovery on, restored at the next
+  start and undone. The tab is not modified, and its mark, at once and after an engine restart, is
+  the error Lake gives for the bytes on disk, never the double tick; Redo and a save make both
+  accept the file.
+* **A command that reads the whole file.** A `run_cmd` that fails unless a marker follows it:
+  the marker deleted and saved, the engine's incremental run keeps the command's earlier result,
+  and the tab shows no double tick on any reading and then the error Lake gives for the bytes on
+  disk (the re-check waits for a fresh elaboration of the saved text); typed again, no double tick
+  until it is saved. The same with an import of a library of the project, with the times printed.
 * **A project module named under a toolchain library's name.** A module of the project under
   `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
   imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
@@ -84,7 +94,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, load_bound  # noqa: E402
+from harness_py import App, copy_text, load_bound, recovery_path  # noqa: E402
 
 TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 OTHER_TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
@@ -299,10 +309,17 @@ class VerdictGroundTest(unittest.TestCase):
         for i in range(7):
             app.wait_until(lambda x: marks(x, [names[i]])[0] in ("✓✓", "⊗2"),
                            "tab %d to be checked" % i, timeout=180)
+            if names[i] == "Bad.lean":
+                # The error count can arrive before the re-check. Hiding the tab then
+                # leaves it unconfirmed until its next visit.
+                toggle = "<F1>View: Toggle Status Bar Visibility<Enter>"
+                app.send_keys(toggle)
+                app.wait_for("check: skipped: error recovery", timeout=60)
+                app.send_keys(toggle)
+                app.wait_for(r"Bad\.lean ⊗2")
             now = app.engine_workers()
             workers.append([p for p in now if p not in sum(workers, [])])
             app.send_keys(NEXT_TAB)
-            time.sleep(0.4)
         want = self.marks_with_shown(0)
         app.wait_until(lambda x: marks(x, names) == want, "every tab to show its mark", timeout=60)
         return app, names, workers
@@ -455,8 +472,9 @@ class VerdictGroundTest(unittest.TestCase):
 
     def test_hidden_tab_written_again_with_the_same_text(self):
         """A re-checked tab hidden, its file written again with the very same text (a new
-        modification time): shown again, it has no double tick at any reading until it is saved;
-        after the save's re-check it has it again."""
+        modification time): shown again, it is re-checked as after an open. It has no double tick
+        at any reading before that re-check runs (`K⟳`), and the double tick after it; a save keeps
+        it."""
         self.write("lean-toolchain", TOOLCHAIN)
         self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["B", "C"]\n[[lean_lib]]\n'
                    'name = "B"\n[[lean_lib]]\nname = "C"\n')
@@ -473,9 +491,13 @@ class VerdictGroundTest(unittest.TestCase):
         # the disk poll (2 s) and the pool's upkeep hand the reload to the kept engine
         time.sleep(4.5)
         app.send_keys(NEXT_TAB)
-        for _, st in watch(app, ["B.lean"], 8.0):
-            self.assertNotEqual(st, ("✓✓",), "the reloaded tab shows the tick of the generation before")
-        self.assertEqual(marks(app, ["B.lean"]), ("–",), app.row(0).rstrip())
+        timed = watch(app, ["B.lean"], 30.0)
+        sys.stderr.write("the reloaded tab shown: %r\n" % (timed,))
+        seen = [st for _, st in timed]
+        rechecked = seen.index(("K⟳",)) if ("K⟳",) in seen else len(seen)
+        self.assertNotIn(("✓✓",), seen[:rechecked],
+                         "the reloaded tab shows the tick of the generation before: %r" % seen)
+        self.assertEqual(seen[-1], ("✓✓",), "no re-check of the reloaded text: %r" % seen)
         app.send_keys("<C-s>")
         app.wait_for(r"B\.lean ✓✓", timeout=60)
 
@@ -1005,6 +1027,18 @@ class VerdictGroundTest(unittest.TestCase):
         self.unjudged_file("U.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nunsafe def ug : Nat := 5\n",
                            "unsafe def ug")
 
+    def test_example_alone_has_no_constant_to_judge(self):
+        """A lone example adds no constant. Confirm both dashes and the reason for no re-check."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write("Single.lean", "example : 1 = 1 := rfl\n")
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(r"Single\.lean –", timeout=120)
+        self.assertTrue(gutter(app, "example : 1").startswith("–"), app.text())
+        app.send_keys("<F1>View: Toggle Status Bar Visibility<Enter>")
+        want = "check: n/a (the file declares no constant for the re-check to check)"
+        app.wait_until(lambda x: want in x.row(33), want, 30)
+
     def test_example_takes_the_tick_from_the_tab(self):
         """An `example` beside a theorem: `K∅` on the tab, `∅` beside it, the theorem's tick."""
         self.unjudged_file("E.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nexample : 2 + 2 = 4 := rfl\n",
@@ -1129,6 +1163,18 @@ class VerdictGroundTest(unittest.TestCase):
             accepted.append(self.build(name) == 0)
         return paths, accepted
 
+    def line_ends_to_lf(self, app):
+        """Change End of Line Sequence to LF from the command palette, then a save."""
+        app.send_keys("<F1>")
+        time.sleep(0.5)
+        app.send_keys("Change End of Line Sequence")
+        time.sleep(0.5)
+        app.send_keys("<Enter>")
+        app.wait_for(r"Select End of Line Sequence")
+        app.send_keys("<Enter>")
+        app.wait_for(r"End of line: LF")
+        app.send_keys("<C-s>")
+
     def settled(self, app, name, secs=90):
         """The mark of the shown tab `name` once it is a final one (not the neutral mark, a check
         or a re-check in progress) and stayed the same for 3 s; every mark read on the way."""
@@ -1155,8 +1201,9 @@ class VerdictGroundTest(unittest.TestCase):
 
     def test_lone_carriage_return_that_lake_rejects(self):
         """`by\\r  rfl`: Lake rejects the file on disk (an isolated carriage return), and the
-        editor's text, with a line end there, is a correct proof. The tab opens modified with the
-        notice and never shows the double tick; the file keeps its bytes and time. A save writes
+        editor's text, with a line end there, is a correct proof. The tab opens with the notice and
+        never shows the double tick; the file keeps its bytes and time. A save keeps the carriage
+        return, and the tab still takes no double tick. Change End of Line Sequence and a save write
         the line end, and then Lake accepts the file and the tab takes the double tick."""
         data = b"theorem t : 1 = 1 := by\r  rfl\n"
         (a,), (ok,) = self.eol_project([("A", data)])
@@ -1165,7 +1212,6 @@ class VerdictGroundTest(unittest.TestCase):
         app = self.start([self.other, a])
         app.wait_for(r"C\.lean ✓✓", timeout=180)
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"A\.lean\*", timeout=30)
         app.wait_for(r"A\.lean: a carriage return without a line feed is shown as a line end")
         last, seen = self.settled(app, "A.lean")
         self.assertNotIn("✓✓", seen, "a double tick for a file that Lake rejects")
@@ -1174,7 +1220,12 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertEqual(self.file_bytes(a), data)
         self.assertEqual(os.stat(a).st_mtime_ns, t0, "opening the file wrote it")
         app.send_keys("<C-s>")
-        app.wait_for(r"Saved")
+        app.wait_for(r"check: skipped \(saved line endings change the checker input\)")
+        self.assertEqual(self.file_bytes(a), data)
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick for a saved file that Lake rejects")
+        self.line_ends_to_lf(app)
+        app.wait_until(lambda x: self.file_bytes(a) != data, "the line ends saved", 15)
         self.assertEqual(self.file_bytes(a), b"theorem t : 1 = 1 := by\n  rfl\n")
         app.wait_for(r"A\.lean ✓✓", timeout=120)
         self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
@@ -1182,38 +1233,38 @@ class VerdictGroundTest(unittest.TestCase):
     def test_lone_carriage_return_that_lake_accepts(self):
         """`-- note\\rtheorem …` with a false theorem: for Lean the whole file is one comment, and
         Lake accepts it; the editor's text has the false theorem on its own line. The tab opens
-        modified with the notice and shows the error of its text, never the double tick. After a
-        save the file holds the false theorem, and the tab and Lake both reject it."""
+        with the notice and shows the error of its text, never the double tick. After Change End of
+        Line Sequence and a save the file holds the false theorem, and the tab and Lake both reject
+        it."""
         data = b"-- note\rtheorem t : 1 = 2 := by decide\n"
         (a,), (ok,) = self.eol_project([("A", data)])
         self.assertTrue(ok, "Lake rejects a file whose carriage return is in a comment")
         app = self.start([self.other, a])
         app.wait_for(r"C\.lean ✓✓", timeout=180)
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"A\.lean\*", timeout=30)
         app.wait_for(r"A\.lean: a carriage return without a line feed is shown as a line end")
         last, seen = self.settled(app, "A.lean")
         self.assertNotIn("✓✓", seen)
         self.assertTrue((last or "").startswith("⊗"), "the error of the shown text: %r" % (seen,))
         self.assertEqual(self.file_bytes(a), data)
-        app.send_keys("<C-s>")
-        app.wait_for(r"Saved")
+        self.line_ends_to_lf(app)
+        app.wait_until(lambda x: self.file_bytes(a) != data, "the line ends saved", 15)
         self.assertEqual(self.file_bytes(a), b"-- note\ntheorem t : 1 = 2 := by decide\n")
         app.wait_for(r"A\.lean ⊗\d", timeout=120)
         self.assertNotEqual(self.build("A"), 0)
 
     def test_tab_and_lake_agree_for_each_kind_of_line_end(self):
-        """One file for each kind of line end and of other unusual bytes. A tab the load made
-        modified (a carriage return that no line feed follows) shows the notice and no double
-        tick. A tab that is not modified shows the double tick exactly when Lake accepts the
-        bytes on disk. No file is written by being opened."""
+        """One file for each kind of line end and of other unusual bytes. No tab has
+        unsaved changes after the load. A tab whose file has a carriage return that no line feed
+        follows shows the notice and no double tick. Any other tab shows the double tick exactly
+        when Lake accepts the bytes on disk. No file is written by being opened."""
         thm = b"theorem t : 1 = 1 := rfl"
         files = [("CrEnd", thm + b"\r"), ("CrCrLf", thm + b"\r\r\n"), ("LfCr", thm + b"\n\r"),
                  ("CrLf", thm + b"\r\ntheorem u : 2 = 2 := rfl\r\n"),
                  ("Mixed", thm + b"\r\ntheorem u : 2 = 2 := rfl\ntheorem v : 3 = 3 := rfl\n"),
                  ("NoFinal", thm), ("Bom", b"\xef\xbb\xbf" + thm + b"\n"),
                  ("Nul", thm + b"\n\x00\n")]
-        modified = {"CrEnd", "CrCrLf", "LfCr"}
+        differs = {"CrEnd", "CrCrLf", "LfCr"}
         paths, accepted = self.eol_project(files)
         times = [os.stat(p).st_mtime_ns for p in paths]
         app = self.start([self.other] + paths, cols=200)
@@ -1226,8 +1277,8 @@ class VerdictGroundTest(unittest.TestCase):
             print("%s: Lake %s the bytes on disk; the tab is %s and shows %r"
                   % (name, "accepts" if ok else "rejects", "modified" if star else "not modified", last))
             with self.subTest(file=name, lake=ok, mark=last):
-                self.assertEqual(star, name in modified, "modified: %r" % app.row(0).rstrip())
-                if star:
+                self.assertFalse(star, "modified: %r" % app.row(0).rstrip())
+                if name in differs:
                     self.assertNotIn("✓✓", seen)
                     self.assertRegex(app.text(), "carriage return without a line feed")
                 else:
@@ -1239,6 +1290,538 @@ class VerdictGroundTest(unittest.TestCase):
                 self.assertEqual(self.file_bytes(path), data)
                 self.assertEqual(os.stat(path).st_mtime_ns, t0)
 
+    def test_restored_line_end_undone_agrees_with_lake(self):
+        """A file without a final newline whose proof fails without one (`run_tac` reads the file's
+        text), so Lake rejects the bytes on disk. An edit and a line break typed at its end, kept by
+        a quit with recovery on; the next start restores them. Undo gives back the file: the tab is
+        not modified, and its mark is the error Lake gives for the bytes on disk, never the double
+        tick, at once (the re-check waits for a fresh run of the saved text) and again after an
+        engine restart; the file keeps its bytes. Redo and a save write the line end, and then the
+        tab and Lake both accept the file."""
+        data = ("import Lean\nopen Lean\ntheorem t : True := by\n  run_tac\n"
+                "    unless (← getFileMap).source.endsWith \"\\n\" do\n"
+                "      throwError \"missing final newline\"\n  trivial\n-- end").encode()
+        (a,), (ok,) = self.eol_project([("A", data)])
+        self.assertFalse(ok, "Lake accepts a file without the final newline its proof asks for")
+        env = {"IDEIL_HOME": os.path.join(self.tmp, "home"), "IDEIL_RECOVERY": "on"}
+        app = self.start([a, self.other], env=env)
+        app.wait_for(r"A\.lean ⊗\d", timeout=180)
+        app.send_keys("<C-End><End>X<Enter>")
+        app.wait_for(r"A\.lean\*")
+        want = data.decode() + "X\n"
+        app.wait_until(lambda x: copy_text(recovery_path(a, env)) == want, "the copy written", 10)
+        app.send_keys("<C-q>")
+        app.wait_exit(15)
+        app.close()
+        app = self.start([a, self.other], env=env)
+        app.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        app.wait_for(r"A\.lean\*")
+        app.send_keys("<C-z>")
+        app.wait_until(lambda x: re.search(r"(?<!\S)A\.lean(?!\*)", x.row(0)) is not None,
+                       "the tab not modified after Undo", 10)
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick after Undo for a file that Lake rejects")
+        self.assertTrue((last or "").startswith("⊗"), "the error after Undo: %r" % (seen,))
+        app.send_keys("<C-r>")
+        last, seen = self.settled(app, "A.lean")
+        self.assertNotIn("✓✓", seen, "a double tick for a file that Lake rejects")
+        self.assertTrue((last or "").startswith("⊗"), "the error of the file: %r" % (seen,))
+        self.assertEqual(self.file_bytes(a), data)
+        self.assertNotEqual(self.build("A"), 0, "Lake accepts the bytes on disk")
+        app.send_keys("<C-y>")
+        app.wait_for(r"A\.lean\*")
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        self.assertEqual(self.file_bytes(a), want.encode())
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
+
+    def marker_project(self, imports=""):
+        """A project whose library `A` holds a command that reads the whole file and fails unless a
+        marker follows it (`MARKER` on the last line), then a theorem; with `imports`, `A` also
+        imports the library `Lib` (built first). The path of `A.lean`; Lake accepts it."""
+        head = "import Lean\n" + ("import Lib\n" if imports else "")
+        data = (head + "open Lean\nrun_cmd do\n"
+                "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n"
+                "    throwError \"no marker\"\ntheorem t : True := trivial\n-- MARKER\n").encode()
+        if imports:
+            self.write("Lib.lean", imports)
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["C", "Lib", "A"]))
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        a = os.path.join(self.proj, "A.lean")
+        with open(a, "wb") as f:
+            f.write(data)
+        self.assertEqual(self.build("A"), 0, "Lake rejects the file with its marker")
+        return a
+
+    def saved_marks(self, app, name, secs):
+        """Every mark of tab `name` read during `secs` seconds (every 50 ms)."""
+        seen = []
+        end = time.time() + secs
+        while time.time() < end:
+            m = marks(app, [name])[0]
+            if not seen or seen[-1] != m:
+                seen.append(m)
+            time.sleep(0.05)
+        return seen
+
+    def test_saved_file_verdict_rests_on_a_fresh_elaboration(self):
+        """A command that reads the whole file and needs a marker after it, then a theorem: the tab
+        shows the double tick. The marker deleted: the engine's incremental run keeps the command's
+        earlier result, and the tab, modified, shows no double tick. Saved: no double tick on any
+        reading; once the saved text was elaborated afresh the tab shows the error that Lake gives
+        for the bytes on disk. The marker typed again: still no double tick while unsaved. Saved:
+        the double tick, and Lake accepts the file. The time from each save to the tab's final mark
+        is printed."""
+        a = self.marker_project()
+        app = self.start([a, self.other])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        app.wait_for(r"A\.lean\*")
+        seen = self.saved_marks(app, "A.lean", 4)
+        self.assertNotIn("✓✓", seen, "a double tick on a modified tab")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        last, seen = self.settled(app, "A.lean")
+        print("save without the marker: %r after %.1f s" % (last, time.time() - t0))
+        self.assertNotIn("✓✓", seen, "a double tick for a saved file that Lake rejects")
+        self.assertTrue((last or "").startswith("⊗"), "the error of the saved file: %r" % (seen,))
+        self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
+        app.send_keys("MARKER")
+        app.wait_for(r"A\.lean\*")
+        seen = self.saved_marks(app, "A.lean", 4)
+        self.assertNotIn("✓✓", seen, "a double tick on a modified tab")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        print("save with the marker: double tick after %.1f s" % (time.time() - t0))
+        self.assertEqual(self.build("A"), 0, "the double tick is on a file that Lake rejects")
+
+    def test_fresh_check_of_a_file_that_imports_a_library(self):
+        """The same file importing a library of the project (`Lib`): the marker deleted and saved
+        shows the error and no double tick, typed again and saved shows the double tick; the time
+        from each save to the tab's final mark is printed (the cost of the fresh elaboration of a
+        file with an import beyond the toolchain's)."""
+        lib = "".join("theorem lib%d : %d = %d := rfl\n" % (i, i, i) for i in range(400))
+        a = self.marker_project(imports=lib)
+        app = self.start([a, self.other])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        app.wait_for(r"A\.lean\*")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        last, seen = self.settled(app, "A.lean")
+        print("with an import, save without the marker: %r after %.1f s (load %.1f)"
+              % (last, time.time() - t0, os.getloadavg()[0]))
+        self.assertNotIn("✓✓", seen)
+        self.assertTrue((last or "").startswith("⊗"), repr(seen))
+        app.send_keys("MARKER")
+        app.wait_for(r"A\.lean\*")
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        print("with an import, save with the marker: double tick after %.1f s (load %.1f)"
+              % (time.time() - t0, os.getloadavg()[0]))
+        self.assertEqual(self.build("A"), 0)
+
+
+    def watch_marks(self, app, names, secs):
+        """The marks of the tabs `names` read during `secs` seconds (every 30 ms), each change with
+        the time it was seen."""
+        seen, t0 = [], time.time()
+        while time.time() - t0 < secs:
+            st = marks(app, names)
+            if not seen or seen[-1][1] != st:
+                seen.append((round(time.time() - t0, 2), st))
+            time.sleep(0.03)
+        return seen
+
+    def test_file_reloaded_through_a_hard_link_is_elaborated_afresh(self):
+        """`A.lean` and `B.lean` are hard links to one file with the marker; A shows the double
+        tick. B is shown, the marker deleted and saved: A's file changed on disk while its tab was
+        hidden. Shown again at once, A is loaded again and elaborated afresh (`Engine.refresh`): it
+        shows the error Lake gives, found by that elaboration itself (no re-check waited for), never
+        the dash or the double tick of an incremental run that kept the command's earlier
+        result."""
+        self.hard_link_reload(0)
+
+    def test_file_reloaded_through_a_hard_link_while_hidden(self):
+        """`test_file_reloaded_through_a_hard_link_is_elaborated_afresh`, with A shown again only
+        after the look at the disk (every two seconds) reloaded its hidden tab, whose kept engine
+        then got the new text (`sendHidden`): elaborated afresh there too."""
+        self.hard_link_reload(5)
+
+    def hard_link_reload(self, wait):
+        """The hard-link case: A shown again `wait` seconds after B's save shows its error."""
+        a = self.marker_project()
+        b = os.path.join(self.proj, "B.lean")
+        os.link(a, b)
+        app = self.start([a, b])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        time.sleep(0.4)
+        app.send_keys("<C-s>")
+        app.wait_for(r"Saved")
+        app.wait_until(lambda x: (marks(x, ["B.lean"])[0] or "").startswith("⊗"),
+                       "the saved B to show its error", timeout=120)
+        time.sleep(wait)
+        app.send_keys(NEXT_TAB)
+        seen = self.watch_marks(app, ["A.lean"], 25)
+        self.assertNotEqual(self.build("A"), 0, "Lake accepts the file without its marker")
+        sys.stderr.write("A shown again: %r\n" % (seen,))
+        self.assertNotIn(("✓✓",), [m for _, m in seen], repr(seen))
+        # (the dash would be the mark of an incremental run of the new text, and a re-check waited
+        # for the error that the file's own fresh check finds)
+        self.assertNotIn(("–",), [m for _, m in seen], repr(seen))
+        self.assertNotIn(("K⟳",), [m for _, m in seen], repr(seen))
+        self.assertTrue((seen[-1][1][0] or "").startswith("⊗"), repr(seen))
+
+    def test_audit_judges_the_saved_files_afresh(self):
+        """The Comparator audit after the solution changed on disk (reloaded): its proof's tactic is
+        `rfl` when a marker follows it and `sorry` when none does, and the new file has no marker.
+        The audit judges a fresh elaboration of the saved file: it reports the `sorry`, and never
+        "Printed statements match"."""
+        sol = ("import Lean\nopen Lean Elab Tactic\ntheorem foo : 1 = 1 := by\n  run_tac do\n"
+               "    if ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 then\n"
+               "      evalTactic (← `(tactic| rfl))\n    else\n"
+               "      evalTactic (← `(tactic| sorry))\n")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["Challenge", "Solution"]))
+        self.write("Challenge.lean", "theorem foo : 1 = 1 := sorry\n")
+        solution = self.write("Solution.lean", sol + "-- MARKER\n")
+        challenge = os.path.join(self.proj, "Challenge.lean")
+        self.assertEqual(self.build("Solution"), 0)
+        app = self.start([solution, challenge], cols=200)
+        app.wait_for(r"Solution\.lean ✓✓", timeout=180)
+        with open(solution, "w") as f:
+            f.write(sol + "-- none\n")
+        app.wait_for(r"Reloaded from disk", timeout=20)
+        app.send_keys("<F1>Comparator: Audit<Enter>")
+        app.wait_until(lambda x: "sorry" in x.text() and ("differs" in x.text()
+                                                           or "incomplete" in x.text()),
+                       "the audit's verdict", timeout=180)
+        lines = [l.strip() for l in app.text().splitlines() if "Printed statements match" in l]
+        self.assertEqual(lines, [], "the audit passed a solution whose saved file uses sorry")
+        r = subprocess.run([self.lake, "build", "Solution"], cwd=self.proj, capture_output=True,
+                           text=True)
+        self.assertIn("sorry", r.stdout + r.stderr)
+
+    def test_checked_declaration_belongs_to_the_saved_run(self):
+        """An earlier command can declare the same name with another type after a later edit.
+        The duplicate has an error, while the independent theorem is still checked."""
+        text = ("import Lean\nopen Lean Elab Command\nrun_cmd do\n"
+                "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n"
+                "    let n := mkIdent `foo\n"
+                "    elabCommand (← `(theorem $n : True := trivial))\n"
+                "theorem foo : 1 = 1 := rfl\ntheorem bar : True := trivial\n-- MARKER\n")
+        paths, accepted = self.eol_project([("Proof", text.encode())])
+        self.assertEqual(accepted, [True])
+        app = self.start(paths + [self.other])
+        app.wait_for(r"Proof\.lean ✓✓", timeout=180)
+        app.send_keys("<C-End><End><BS><BS><BS><BS><BS><BS>")
+        time.sleep(0.5)
+        app.send_keys("<C-s>")
+        app.wait_for(r"Proof\.lean ⊗1", timeout=180)
+        app.wait_for(r"✓✓\s*8\s+theorem bar", timeout=60)
+        self.assertNotRegex(app.text(), r"✓✓\s*7\s*E?theorem foo")
+        app.wait_for(r"✗\s*7\s*Etheorem foo", timeout=20)
+        self.assertNotEqual(self.build("Proof"), 0)
+
+    def separate_check(self, engine):
+        """Only the independent theorem may get a tick. Include a direct hole, transitive users,
+        a standard axiom, a duplicate and a partial body with its own user."""
+        shared = ("theorem good : True := trivial\n"
+                  "theorem hole : True := sorry\n"
+                  "theorem viaHole : True := hole\n"
+                  "theorem indirect : True := viaHole\n"
+                  "theorem viaAxiom : True = True := propext Iff.rfl\n"
+                  "partial def cycle (n : Nat) : Nat := cycle n\n"
+                  "def viaCycle : Nat := cycle 0\n")
+        mixed = (shared + 'def broken : Nat := "x"\n'
+                 "theorem dup : True := trivial\ntheorem dup : True := trivial\n"
+                 "theorem viaDup : True := dup\n")
+        recovery = 'def broken : Nat := "x"\ntheorem good : True := trivial\n'
+        unsupported = ("axiom sorryAx_name : True\ntheorem hole : True := sorry\n"
+                       "theorem good : True := trivial\n")
+        sources = [mixed, shared, recovery, unsupported]
+        paths = [self.write("Part%d.lean" % i, src) for i, src in enumerate(sources)]
+        home = os.path.join(self.tmp, "settings")
+        cfg = self.write("settings/config", "statusBarVisible = on\n", self.tmp)
+        self.write("settings/trust", self.proj + "\n", self.tmp)
+        app = self.start(paths, {"IDEIL_ENGINE": engine, "IDEIL_EMBEDDED_MAX_IMPORTS": "12",
+                                 "IDEIL_STATUS_BAR": "on", "IDEIL_HOME": home, "IDEIL_CONFIG": cfg},
+                         cols=200)
+
+        def checked(index, cause):
+            """The whole file is declined, and the sole positive declaration is good."""
+            label = "check: partial · 1 declaration accepted · file declined (%s)" % cause
+            app.wait_for(re.escape(label), timeout=90)
+            app.wait_for(r"✓✓\s*\d+\s+theorem good", timeout=30)
+            self.assertNotIn("Part%d.lean ✓✓" % index, app.row(0))
+            self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), 1, app.text())
+            self.assertNotIn("check: con-leche ✓", app.text())
+
+        checked(0, "error recovery and sorry")
+        app.resize(125, 34)
+        app.wait_for(r"check: partial \(error recovery and sorry\)")
+        app.resize(200, 34)
+        app.send_keys("<C-r>")
+        app.wait_for_not(r"✓✓\s*1\s+theorem good")
+        checked(0, "error recovery and sorry")
+        app.send_keys("<End> ")
+        app.wait_for_not(r"✓✓\s*1\s+theorem good")
+        app.send_keys("<C-s>")
+        checked(0, "error recovery and sorry")
+        for index, cause in [(1, "sorry"), (2, "error recovery")]:
+            app.send_keys(NEXT_TAB)
+            checked(index, cause)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"check: declined: .*non-standard axiom \(sorryAx_name\)", timeout=90)
+        self.assertNotRegex(app.text(), r"✓✓\s*\d+")
+        self.assertNotIn("check: partial", app.text())
+        app.send_keys(NEXT_TAB)
+        checked(0, "error recovery and sorry")
+
+    def test_supervised_separate_check(self):
+        """Supervised checks distinguish error recovery and source holes on the saved file."""
+        self.separate_check("supervised")
+
+    def test_embedded_separate_check(self):
+        """Embedded checks distinguish error recovery and source holes on the saved file."""
+        self.separate_check("embedded")
+
+    def declaration_identities(self, engine):
+        """Selection depends on Lean names. Opened namespaces do not change declaration names,
+        and qualified or root-qualified duplicates exclude the original and its users."""
+        sources = [
+            ("namespace One\ntheorem p : True := trivial\nend One\n"
+             "open One\nnamespace Two\ntheorem p : True := trivial\nend Two\n"
+             "theorem u : True := One.p\ntheorem v : True := Two.p\n"),
+            ("namespace One\nprivate theorem p : True := trivial\nend One\n"
+             "namespace Two\nprivate theorem p : True := trivial\nend Two\n"
+             "theorem u : True := One.p\ntheorem v : True := Two.p\n"),
+            ("namespace One\ntheorem p : True := trivial\nend One\n"
+             "theorem One.p : True := trivial\n"),
+            ("theorem One.p : True := trivial\nnamespace One\n"
+             "theorem p : True := trivial\nend One\n"),
+            ("namespace One\nprivate theorem p : True := trivial\nend One\n"
+             "namespace Two.Inner\ntheorem _root_.One.p : True := trivial\nend Two.Inner\n"),
+            ("namespace Two.Inner\ntheorem _root_.One.p : True := trivial\nend Two.Inner\n"
+             "namespace One\nprivate theorem p : True := trivial\nend One\n"),
+        ]
+        prefix = "theorem hole : True := sorry\ntheorem good : True := trivial\n"
+        users = "theorem u : True := One.p\ntheorem v : True := u\n"
+        paths = [self.write("Names%d.lean" % i, prefix + src + (users if i >= 2 else ""))
+                 for i, src in enumerate(sources)]
+        # This diagnostic deliberately quotes Lean's duplicate wording. It identifies no conflict.
+        alias = ("import Lean\n" + prefix + "namespace One\ntheorem p : True := trivial\nend One\n"
+                 "namespace Alias\nexport One (p)\nend Alias\nnamespace Two.Inner\nopen Alias\n"
+                 "theorem p : True := trivial\nend Two.Inner\ntheorem u : True := Alias.p\n"
+                 "theorem v : True := Two.Inner.p\n"
+                 'run_cmd Lean.logError "`One.p` has already been declared"\n')
+        paths.append(self.write("Names6.lean", alias))
+        simultaneous = ("mutual\n  theorem One.p : True := trivial\n"
+                        "  theorem Two.p : True := trivial\nend\n"
+                        "theorem u : True := One.p\ntheorem v : True := Two.p\n")
+        paths.append(self.write("Names7.lean", prefix + simultaneous))
+        home = os.path.join(self.tmp, "settings")
+        cfg = self.write("settings/config", "statusBarVisible = on\n", self.tmp)
+        self.write("settings/trust", self.proj + "\n", self.tmp)
+        app = self.start(paths, {"IDEIL_ENGINE": engine, "IDEIL_EMBEDDED_MAX_IMPORTS": "12",
+                                 "IDEIL_STATUS_BAR": "on", "IDEIL_HOME": home, "IDEIL_CONFIG": cfg},
+                         cols=200)
+        for i in range(len(paths)):
+            if i:
+                app.send_keys(NEXT_TAB)
+            app.wait_for(r"Names%d\.lean  \[%d/%d\]" % (i, i + 1, len(paths)), timeout=30)
+            want = 5 if i < 2 or i >= 6 else 1
+            app.wait_for(r"check: partial · %d declarations? accepted · file declined" % want,
+                         timeout=60)
+            app.wait_for(r"✓✓\s*%d\s+theorem good" % (3 if i == 6 else 2), timeout=15)
+            self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), want, app.text())
+            if want == 5:
+                for name in ["u", "v"]:
+                    self.assertRegex(app.text(), r"✓✓\s*\d+\s+theorem " + name)
+            else:
+                self.assertRegex(app.text(), r"✗\s*\d+\s*E")
+                self.assertNotRegex(app.text(), r"✓✓\s*\d+\s+(private )?theorem [puv]")
+
+            if i == 2:
+                # Rename only the duplicate. On Undo even the earlier declaration loses the
+                # separate acceptance of the repaired version, as do both transitive users.
+                app.send_keys("<C-Home>" + "<Down>" * 5 + "<Home>" + "<Right>" * 13 + "x")
+                app.wait_for(r"theorem One\.px : True")
+                app.wait_for_not(r"✓✓\s*\d+")
+                app.send_keys("<C-s>")
+                app.wait_for("check: partial · 5 declarations accepted", timeout=60)
+                app.wait_for(r"✓✓\s*8\s+theorem v")
+                self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), 5, app.text())
+                app.send_keys("<C-z>")
+                app.wait_for(r"theorem One\.p : True")
+                app.wait_for_not(r"✓✓\s*\d+")
+                app.send_keys("<C-s>")
+                app.wait_for("check: partial · 1 declaration accepted", timeout=60)
+                app.wait_for(r"✓✓\s*2\s+theorem good")
+                self.assertEqual(len(re.findall(r"✓✓\s*\d+", app.text())), 1, app.text())
+
+    def test_supervised_declaration_identities(self):
+        """Supervised partial checks use the actual namespace and reject qualified duplicates."""
+        self.declaration_identities("supervised")
+
+    def test_embedded_declaration_identities(self):
+        """Embedded partial checks use the actual namespace and reject qualified duplicates."""
+        self.declaration_identities("embedded")
+
+    def checked_neighbor(self, engine):
+        """A saved error leaves its neighbor eligible on open, return, restart and save."""
+        path = self.write("Proof.lean", "theorem foo : True := trivial\n"
+                         "theorem foo : 1 = 1 := rfl\ntheorem bar : True := trivial\n")
+        other = self.write("Other.lean", "-- other\n")
+        app = self.start([path, other], {"IDEIL_ENGINE": engine, "IDEIL_EMBEDDED_MAX_IMPORTS": "12"})
+
+        def marks():
+            """The file and the duplicate stay in error while the independent theorem is checked."""
+            app.wait_for(r"Proof\.lean ⊗1", timeout=60)
+            app.wait_for(r"✓✓\s*3\s+theorem bar", timeout=60)
+            app.wait_for(r"✗\s*2\s*Etheorem foo", timeout=20)
+            self.assertNotRegex(app.text(), r"✓✓\s*2\s*E?theorem foo")
+            self.assertNotIn("Proof.lean ✓✓", app.row(0))
+
+        marks()
+        app.send_keys(NEXT_TAB)
+        app.wait_for("-- other")
+        app.send_keys(NEXT_TAB)
+        marks()
+        app.send_keys("<C-r>")
+        app.wait_for_not(r"✓✓\s*3\s+theorem bar")
+        marks()
+        app.send_keys("<C-s>")
+        app.wait_for("Saved .*Proof.lean")
+        marks()
+
+    def test_supervised_checked_neighbor(self):
+        """A supervised worker checks a theorem even with a duplicate declaration in its file."""
+        self.checked_neighbor("supervised")
+
+    def test_embedded_checked_neighbor(self):
+        """An embedded engine checks a theorem even with a duplicate declaration in its file."""
+        self.checked_neighbor("embedded")
+
+    def test_repeat_audit_after_final_newline_change(self):
+        """A new audit must see a removed final newline even with all buffer lines unchanged."""
+        sol = ("import Lean\nopen Lean Elab Tactic\ntheorem foo : 1 = 1 := by\n  run_tac do\n"
+               "    if (← getFileMap).source.endsWith \"\\n\" then\n"
+               "      evalTactic (← `(tactic| rfl))\n    else\n"
+               "      evalTactic (← `(tactic| sorry))\n-- end\n")
+        paths, accepted = self.eol_project([("Solution", sol.encode()),
+                                            ("Challenge", b"theorem foo : 1 = 1 := sorry\n")])
+        self.assertTrue(all(accepted))
+        app = self.start(paths, cols=200)
+        app.wait_for(r"Solution\.lean ✓✓", timeout=180)
+        app.send_keys("<F1>Comparator: Audit<Enter>")
+        app.wait_for("Printed statements match", timeout=180)
+        app.send_keys("<F1>Close Tab<Enter>")
+        app.wait_until(lambda x: "⇄" not in x.row(0), "diff closed", timeout=20)
+        with open(paths[0], "w") as f:
+            f.write(sol[:-1])
+        app.wait_for("Reloaded from disk", timeout=20)
+        app.send_keys("<F1>Comparator: Audit<Enter>")
+        app.wait_for(r"Challenge\.lean ⇄ Solution\.lean", timeout=180)
+        self.assertIn("Solution differs: 1 sorry", app.text())
+
+    def embedded_race(self, trigger):
+        """`A` (the marker) and `B` (none) in one project, the embedded engine. An edit of `A` is
+        sent while its engine imports again (`trigger`: a restart, or the fresh elaboration of a
+        save), then `B` is shown: B's run starts from a new processor and takes nothing from A's
+        queued text. B never shows the double tick (Lake rejects it); three rounds."""
+        body = ("import Lean\nopen Lean\nrun_cmd do\n"
+                "  unless ((← getFileMap).source.splitOn (\"MAR\" ++ \"KER\")).length > 1 do\n"
+                "    throwError \"no marker\"\ntheorem t : True := trivial\n")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n' + "".join(
+            '[[lean_lib]]\nname = "%s"\n' % n for n in ["A", "B"]))
+        a = self.write("A.lean", body + "-- MARKER\n")
+        b = self.write("B.lean", body + "-- none\n")
+        self.assertEqual(self.build("A"), 0)
+        self.assertNotEqual(self.build("B"), 0)
+        for wait in (0.25, 0.3, 0.35):
+            app = self.start([a, b], env={"IDEIL_ENGINE": "embedded"})
+            app.wait_for(r"A\.lean ✓✓", timeout=180)
+            app.send_keys("<C-End><End>")
+            if trigger == "restart":
+                app.send_keys("<C-r>")
+                time.sleep(0.05)
+                app.send_keys("-")
+            else:
+                app.send_keys("-")
+                time.sleep(0.4)
+                app.send_keys("<C-s>")
+                app.wait_for(r"Saved")
+                time.sleep(0.12)
+                app.send_keys("-")
+            time.sleep(wait)
+            app.send_keys(NEXT_TAB)
+            seen = self.watch_marks(app, ["A.lean", "B.lean"], 20)
+            self.assertNotIn("✓✓", [m[1] for _, m in seen], repr(seen))
+            self.assertTrue((seen[-1][1][1] or "").startswith("⊗"), repr(seen))
+            app.close()
+            self.app = None
+
+    def test_embedded_engine_switch_after_a_restart(self):
+        """`embedded_race` with a restart."""
+        self.embedded_race("restart")
+
+    def test_embedded_engine_switch_after_a_save(self):
+        """`embedded_race` with a save."""
+        self.embedded_race("save")
+
+    def test_edit_feedback_during_the_recheck(self):
+        """A file whose whole elaboration takes about 6 s (30 commands of 200 ms). A save of an
+        edit, then an error typed 0.3 s later: the error's mark comes from the engine's own run,
+        not after the re-check's fresh elaboration of the saved text. The times are printed: from
+        the save to the double tick, and from the error typed to its mark, with and without a
+        save just before."""
+        cmds = "".join("run_cmd do\n  IO.sleep 200\n" for _ in range(30))
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\n'
+                   'name = "C"\n')
+        a = self.write("A.lean", "import Lean\nopen Lean\n" + cmds + "theorem t : True := trivial\n")
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.start([a, self.other])
+        app.wait_for(r"A\.lean ✓✓", timeout=300)
+        app.send_keys("<C-End><End><Enter>-- y")
+        time.sleep(1.0)
+        t0 = time.time()
+        app.send_keys("<C-s>")
+        app.wait_for(r"A\.lean ✓✓", timeout=300)
+        tick = time.time() - t0
+        app.send_keys("<C-End><End><Enter>-- z")
+        time.sleep(1.0)
+        app.send_keys("<C-s>")
+        time.sleep(0.3)
+        t0 = time.time()
+        app.send_keys("<Enter>theorem bad : 1 = 2 := rfl")
+        app.wait_for(r"A\.lean\* ⊗\d", timeout=300)
+        during = time.time() - t0
+        app.send_keys("<C-z>")
+        app.wait_until(lambda x: not re.search(r"A\.lean\* ⊗", x.row(0)), "the error gone", 120)
+        time.sleep(2.0)
+        t0 = time.time()
+        app.send_keys("<Enter>theorem bad2 : 1 = 3 := rfl")
+        app.wait_for(r"A\.lean\* ⊗\d", timeout=300)
+        alone = time.time() - t0
+        sys.stderr.write("save to double tick %.1f s; error typed after a save shown after %.1f s, "
+                         "without a save %.1f s (load %.1f)\n"
+                         % (tick, during, alone, os.getloadavg()[0]))
+        load_bound(self, during <= 3.0, "an error typed during a re-check took %.1f s to show"
+                   % during)
 
 if __name__ == "__main__":
     unittest.main()

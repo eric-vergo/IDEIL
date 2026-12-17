@@ -239,7 +239,8 @@ tag := "code-actions"
 Lean gives *code actions* for some messages. Examples are the replacement that a `Try this:`
 suggestion proposes (from `exact?`, `simp?`, `decide`, and other tactics), a missing case, and
 others. When the line of the cursor has code actions, a light bulb comes into view in the gutter.
-When the status bar is shown, it says `2 fixes`.
+The status bar shows the number of fixes and the shortcut. If space is tight, IDEiL shortens the
+path and drops the check time. On narrower bars the check result takes priority over the shortcut.
 
 {kbd}[Cmd-.] opens {cmd}[Quick Fix…]. {kbd}[Option-Enter], a click on the light bulb or a click on
 the status item also opens it. It shows the actions, with the preferred action first. Actions that
@@ -352,8 +353,8 @@ status bar tells what the second checker found. When the bar is hidden, the labe
 of the tab of the file. The mark of the tab then shows the verdict.
 
 After each save, a second checker, con-leche, checks again in the background the declarations of
-the file itself and all that they use. It also does this each time the check of a file ends
-without errors after one of these events:
+the file itself and all that they use. It also checks saved text when elaboration finishes,
+even with errors, after either of these events:
 
 * the file opened
 * its engine started again ({cmd}[Lean: Restart Engine], an import that was built again, a worker
@@ -362,7 +363,12 @@ without errors after one of these events:
 
 * `check: pending`
 * then `check: con-leche ✓` with the number of declarations that it accepted
-* for a file with a `sorry`, `check: skipped: the file uses sorry`.
+* `check: skipped: the file uses sorry` for a hole, or `check: skipped: error recovery` when
+  Lean inserted a placeholder to continue after an error
+* `check: partial · 1 declaration accepted · file declined (error recovery and sorry)` when
+  the file contains both kinds of placeholder and the checker accepted one independent
+  declaration in a separate check. The declaration can have its own double tick. The file
+  cannot. A short bar keeps `partial` and the reason.
 
 See {ref "environment"}[Environment Variables] for the choices. See
 {ref "marks"}[What IDEiL's Marks Mean and Do Not Mean] for what each mark establishes.
@@ -588,10 +594,13 @@ Some projects use a challenge style: `Challenge.lean` states theorems with `sorr
 The audit uses the pair next to the active file, or the first pair in the project.
 
 The verdict and one row for each declaration come into view in the *Audit* tab of the panel. A diff
-of the two files also opens. The audit reads the two files from disk first, so it never compares
-stale text. The two files must have no errors. If a file has errors, the verdict says "Audit
-incomplete" with the reason. IDEiL uses the answers of a file again only until a different file is
-saved.
+of the two files also opens. For each file, the
+engine checks the saved text again from the start of the file, and takes no result of an earlier
+check of the file. The audit then compares the declarations of that check. If a file has unsaved
+changes, the audit stops and tells you to save it. The two files must have no errors. If a file
+has errors, the verdict says "Audit incomplete" with the reason.
+Each audit asks again for both files.
+If the text of a file changes during the audit, the answer for that text cannot give a pass.
 
 A pass shows "✓ Printed statements match: …". The audit compares the types as Lean prints them,
 and two different terms can print the same. Thus the audit is an aid while you write, not a
@@ -817,9 +826,10 @@ this file until it is edited or the engine restarts: it crashed the Lean v4.34.1
 file". If a server reads nothing of what IDEiL sends it for 10 s, IDEiL stops the server and reports
 it.
 
-A {file}`lean-toolchain` can name a toolchain that is not installed. Then the Lean 4.36.0 of IDEiL
-checks the project *outside the project*. Lean does not find imports from the project, and IDEiL
-builds nothing of the project.
+A {file}`lean-toolchain` can name a toolchain that is not installed. If Lean 4.36.0 is available,
+IDEiL uses it to check the file *outside the project*. This check does not find imports from the
+project. Otherwise IDEiL starts no engine for the tab. In both cases IDEiL builds nothing of the
+project.
 
 The warning tells you this and how to install the toolchain: "toolchain v4.20.0 is not installed
 (install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks

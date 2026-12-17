@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # GUI smoke test (macOS with a display). Runs ideil-gui on a copy of
 # tests/fixtures/ok.lean under the step script tests/gui/qa_smoke.txt through scripts/gui-drive.sh
 # (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean): two file-tree clicks (a second tab and back), a comment
@@ -378,6 +378,17 @@ for f in pixel_hover pixel_completion; do
   n="$(python3 tests/gui/png_probe.py nearpt "$out/$f.png" 1440 300 100 1200 700 32 33 34 2)"
   [ "${n:-0}" -ge 5 ] || { echo "gui-smoke: FAIL ($f: no popup box drawn, $n per mille near #202122)"; exit 1; }
 done
+;;
+chrome_panels)  # the infoview and Problems keyboard commands in the same window
+res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
+  GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off IDEIL_TITLEBAR=native" \
+  bash scripts/gui-drive.sh tests/gui/chrome.txt tests/engine/fixtures/status.lean tests/fixtures/ok.lean)" &&
+  ! echo "$res" | grep -q "^shot missing" || { echo "$res"; echo "gui-smoke: FAIL (chrome.txt)"; exit 1; }
+;;
+reference_chrome)  # the tree, tabs and panels in the reference state
+res="$(REFERENCE_SHOTS_ENV="IDEIL_TITLEBAR=unified" REFERENCE_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
+  bash scripts/reference-shots.sh tests/gui/reference_chrome_mouse.txt "$out")" &&
+  ! echo "$res" | grep -q "^shot missing\|no target\|timeout" || { echo "$res"; echo "gui-smoke: FAIL (reference_chrome_mouse.txt)"; exit 1; }
 ;;
 tab_strip)  # tests/gui/tab_strip_mouse.txt on the reference state (scripts/reference-shots.sh)
 for t in tab_strip_mouse; do

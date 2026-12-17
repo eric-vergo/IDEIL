@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Test hooks of the C side, linked into the test build only (lakefile.lean's ideil_gui_hooks_a; the
  * product links c/ideil_gui_nohooks.c instead): whether a step script (IDEIL_GUI_SCRIPT) drives the run,
  * for c/ideil_gui_ninput.m, which then leaves the pointer to the script so that shots stay repeatable (the
@@ -21,9 +21,7 @@ int ideil_gui_scripted(void) {
  * `blocked` of a lean: link, in turn), then a press in its page (`focus page`) and a jump to `link`, all
  * in this one call, so no frame drains the queue between them: the queue keeps its last places for the
  * press and the jump (c/ideil_gui_webq.c). */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_flood(uint32_t id, uint32_t n, b_lean_obj_arg link,
-    lean_obj_arg w) {
-  (void)w;
+LEAN_EXPORT lean_obj_res ideil_gui_webview_flood(uint32_t id, uint32_t n, b_lean_obj_arg link) {
   for (uint32_t k = 0; k < n; k++)
     ideil_webview_push(k % 2 ? CFSTR("blocked") : CFSTR("open"), (long)id,
                        k % 2 ? CFSTR("lean:decl/Flood.page") : CFSTR("https://flood.invalid/"));

@@ -40,6 +40,8 @@ tag := "api-Ideil.Rt.Sysroot-defs"
 
 {apiDecl Ideil.Rt.sysrootMissing}
 
+{apiDecl Ideil.Rt.isLauncher}
+
 {apiDecl Ideil.Rt.askPrefix}
 
 {apiDecl Ideil.Rt.findSysroot}

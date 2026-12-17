@@ -103,7 +103,6 @@ ideil_gui_bg.o	E	IDEIL_GUI_BACKGROUND
 ideil_gui_cocoa.o	U	_NSApp
 ideil_gui_cocoa.o	U	_NSHomeDirectory
 ideil_gui_cocoa.o	U	_NSZeroPoint
-ideil_gui_cocoa.o	U	_OBJC_CLASS_$_NSAlert
 ideil_gui_cocoa.o	U	_OBJC_CLASS_$_NSApplication
 ideil_gui_cocoa.o	U	_OBJC_CLASS_$_NSArray
 ideil_gui_cocoa.o	U	_OBJC_CLASS_$_NSBundle
@@ -117,15 +116,10 @@ ideil_gui_cocoa.o	U	___CFConstantStringClassReference
 ideil_gui_cocoa.o	U	___NSArray0__struct
 ideil_gui_cocoa.o	U	___stack_chk_fail
 ideil_gui_cocoa.o	U	___stack_chk_guard
-ideil_gui_cocoa.o	U	___stderrp
 ideil_gui_cocoa.o	U	__objc_empty_cache
-ideil_gui_cocoa.o	U	_access
 ideil_gui_cocoa.o	U	_calloc
 ideil_gui_cocoa.o	U	_chdir
-ideil_gui_cocoa.o	U	_exit
-ideil_gui_cocoa.o	U	_fprintf
 ideil_gui_cocoa.o	U	_getenv
-ideil_gui_cocoa.o	U	_isatty
 ideil_gui_cocoa.o	U	_objc_autoreleasePoolPop
 ideil_gui_cocoa.o	U	_objc_autoreleasePoolPush
 ideil_gui_cocoa.o	U	_objc_claimAutoreleasedReturnValue
@@ -155,10 +149,7 @@ ideil_gui_cocoa.o	U	_objc_msgSend$otherEventWithType:location:modifierFlags:time
 ideil_gui_cocoa.o	U	_objc_msgSend$postEvent:atStart:
 ideil_gui_cocoa.o	U	_objc_msgSend$replyToOpenOrPrint:
 ideil_gui_cocoa.o	U	_objc_msgSend$run
-ideil_gui_cocoa.o	U	_objc_msgSend$runModal
 ideil_gui_cocoa.o	U	_objc_msgSend$setDelegate:
-ideil_gui_cocoa.o	U	_objc_msgSend$setInformativeText:
-ideil_gui_cocoa.o	U	_objc_msgSend$setMessageText:
 ideil_gui_cocoa.o	U	_objc_msgSend$sharedApplication
 ideil_gui_cocoa.o	U	_objc_msgSend$stop:
 ideil_gui_cocoa.o	U	_objc_msgSend$stringByAppendingPathComponent:
@@ -169,7 +160,6 @@ ideil_gui_cocoa.o	U	_objc_release
 ideil_gui_cocoa.o	U	_objc_retain
 ideil_gui_cocoa.o	U	_objc_retainAutorelease
 ideil_gui_cocoa.o	U	_objc_storeStrong
-ideil_gui_cocoa.o	U	_objc_unsafeClaimAutoreleasedReturnValue
 ideil_gui_cocoa.o	U	_setenv
 ideil_gui_cocoa.o	U	_strdup
 ideil_gui_cocoa.o	U	_strncmp
@@ -2013,7 +2003,9 @@ ideil_gui_webview5.o	D	__OBJC_LABEL_PROTOCOL_$_WKUIDelegate
 ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_NSObject
 ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_WKNavigationDelegate
 ideil_gui_webview5.o	D	__OBJC_PROTOCOL_$_WKUIDelegate
-ideil_gui_webview5.o	D	___block_descriptor_40_e20_v24?08"NSError"16l
+ideil_gui_webview5.o	D	___block_descriptor_48_e8_32s_e20_v24?08"NSError"16l
+ideil_gui_webview5.o	D	___copy_helper_block_e8_32s
+ideil_gui_webview5.o	D	___destroy_helper_block_e8_32s
 ideil_gui_webview5.o	D	_ideil_webview_delegate
 ideil_gui_webview5.o	D	_ideil_webview_set_home
 ideil_gui_webview5.o	E	IDEIL_WEB_TRACE
@@ -3062,6 +3054,7 @@ ideil_save.o	U	_realpath$DARWIN_EXTSN
 ideil_save.o	U	_renamex_np
 ideil_save.o	U	_stat
 ideil_save.o	D	_ideil_fd_copy_meta
+ideil_save.o	D	_ideil_sys_executable
 ideil_save.o	D	_ideil_sys_ftruncate
 ideil_save.o	D	_ideil_sys_open_excl
 ideil_save.o	D	_ideil_sys_open_in_place

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome saveconflict saveappears lineendings lonecr hotexit hotexit-quit system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict saveappears lineendings lonecr hotexit hotexit-quit hotexit-newline
+#        saved-verdict system-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -219,9 +220,9 @@ for f in $flows; do
     policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
       # origin, plug-in content, frames, later scripts, base address and form post neither run nor load. With
       # IDEIL_BUNDLE_APP set, a built bundle's own app serves the pages (its server sets the policy); an app bundle
-      # starts only with an elan beside its ELAN_HOME (`bin/lean`), so the fake elans get a stub that exits 1
+      # can see a launcher that exits with an error in each test home
       [ -n "${IDEIL_BUNDLE_APP:-}" ] && export GUI_DRIVE_BIN="$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL"
-      # elan_stub <elan home>: the stub `bin/lean` a bundle looks for (only when a bundle runs)
+      # elan_stub <elan home>: a stand-in launcher (only when a bundle runs)
       elan_stub() { [ -n "${IDEIL_BUNDLE_APP:-}" ] || return 0; mkdir -p "$1/bin"; printf '#!/bin/sh\nexit 1\n' >"$1/bin/lean"; chmod +x "$1/bin/lean"; }
       w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"; elan_stub "$w/elan"
       cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
@@ -271,17 +272,24 @@ PY
       # root page redirects to a forged look-alike beside the chapter (whose script writes the chapter's path into
       # the address), and which has a page that frames the chapter with misleading text. The flow bundle-proved runs
       # the same command in a bundle's own app, without IDEIL_DOCS.
-      w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
-      mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer"
-      printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
-        >"$w/docs/Proved-Properties2/index.html"
-      printf "history.replaceState(null, '', '../Proved-Properties/');\n" >"$w/docs/Proved-Properties2/spoof.js"
-      printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
-        >"$w/docs/index.html"
-      printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
-        >"$w/docs/framer/index.html"
-      if /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json --origin test >/dev/null \
-          && run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
+      w="$(mktemp -d /tmp/ideil-app-proved.XXXXXX)" || { fail=1; continue; }
+      fixture_id='0.1.0 (commit 0123456789ab, source abcdef012345, inputs 111111111111, Lean 4.36.0, 2026-01-01)'
+      if ! { cp -R tests/fixtures/web-site "$w/docs" &&
+        mkdir -p "$w/docs/Proved-Properties2" "$w/docs/framer" &&
+        printf '<!DOCTYPE html><html><head><script src="spoof.js"></script></head><body><p>forged</p></body></html>\n' \
+          >"$w/docs/Proved-Properties2/index.html" &&
+        printf "history.replaceState(null, '', '../Proved-Properties/');\n" >"$w/docs/Proved-Properties2/spoof.js" &&
+        printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=Proved-Properties2/"></head><body>root</body></html>\n' \
+          >"$w/docs/index.html" &&
+        printf '<!DOCTYPE html><html><body><p>Checked by the release:</p><iframe src="../Proved-Properties/"></iframe></body></html>\n' \
+          >"$w/docs/framer/index.html" &&
+        /usr/bin/python3 -I -S scripts/proved-pages.py install "$w/docs" manual/proved-chapter.json \
+          --origin test --identity "$fixture_id" >/dev/null
+      }; then
+        echo "app-flows: FAIL (proved: cannot prepare the proof chapter)"
+        fail=1
+        rm -rf "$w"
+      elif run proved_chapter "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=off" tests/fixtures/ok.lean; then
         first="$(sed -n 's|^web [0-9]* show	1	\(http://127.0.0.1:[0-9]*/[0-9a-f]*/[^	]*\)	.*|\1|p' "$w.run/gui.log" | head -1)"
         case "$first" in
           */Proved-Properties/) summary="$summary proved:direct"; rm -rf "$w" "$w.run" ;;
@@ -917,12 +925,12 @@ PY
         run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" "$w.run"
       done ;;
     sitemarks)  # whose rules a served written blueprint's marks follow, in IDEiL's slim row (WebKit): a copy of a site
-      # the fork built (its Project Stats page of the shipped generator's schema 9: no frame line), the same site
+      # the fork built (its Project Stats page of the shipped generator's schema 11: no frame line), the same site
       # with the page's schema made 8 (the earlier generator: the line, with that reason), and without the page (the
-      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-9 page.
+      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-11 page.
       pj="${APP_FLOWS_SITEMARKS_PROJECT:-/tmp/rok6}"
-      if ! grep -q 'data-bp-schema-version="9"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
-        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 9 in $pj/_out/site)"; continue; fi
+      if ! grep -q 'data-bp-schema-version="11"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
+        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 11 in $pj/_out/site)"; continue; fi
       for st in fork oldschema nostats; do
         w="$(mktemp -d /tmp/ideil-app-sitemarks.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         bash tests/gui/site-copy.sh "$pj" "$w"  # the site taken as built from its sources; $w/trust
@@ -930,8 +938,8 @@ PY
         page="$w/proj/_out/site/html-multi/Project-Stats/index.html"
         case "$st" in
           fork) why="" ;;
-          oldschema) sed -i '' 's/data-bp-schema-version="9"/data-bp-schema-version="8"/' "$page"
-            why="its Project Stats page has schema 8, not 9" ;;
+          oldschema) sed -i '' 's/data-bp-schema-version="11"/data-bp-schema-version="8"/' "$page"
+            why="its Project Stats page has schema 8, not 11" ;;
           nostats) rm -rf "$(dirname "$page")"; why="it has no Project Stats page" ;;
         esac
         # (the site's stamp touched again: the edit leaves the site newer than its inputs)
@@ -1341,20 +1349,20 @@ PY
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     lonecr)  # a file Lean reads differently than the editor shows it (tests/gui/lone_carriage_return.txt): a file
-      # with a carriage return that no line feed follows opens modified with its notice and is as it was until
-      # File > Save, which writes the line end
+      # with a carriage return that no line feed follows opens with its notice and keeps it through File > Save;
+      # LF chosen in the pick of the status bar and a save write the line end
       w="$(mktemp -d /tmp/ideil-app-lonecr.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
       printf 'theorem t : 1 = 1 := by\r  rfl\n' > "$w/src/cr.lean"
       log="$w/proj.run/gui.log"; mkdir -p "$w/proj.run"; : > "$log"
       # seen <text>: wait (bounded) until the flow's log has the line
       seen() { for _ in $(seq 1 400); do grep -qF "$1" "$log" 2>/dev/null && return 0; sleep 0.05; done; return 1; }
-      ( seen "expect ok: message ~ The tab has unsaved changes" && cat "$w/proj/cr.lean" > "$w/before-save" ) &
+      ( seen "expect ok: message ~ Saved" && cat "$w/proj/cr.lean" > "$w/kept" ) &
       side=$!
       if run lone_carriage_return "$w/proj" "IDEIL_ENGINE=off" "$w/src/cr.lean"; then
         wait "$side"
-        if [ "$(od -An -c "$w/before-save" 2>/dev/null | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\r  rfl\n' | od -An -c | tr -s ' ')" ] \
+        if [ "$(od -An -c "$w/kept" 2>/dev/null | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\r  rfl\n' | od -An -c | tr -s ' ')" ] \
             || [ "$(od -An -c "$w/proj/cr.lean" | tr -s ' ')" != "$(printf 'theorem t : 1 = 1 := by\n  rfl\n' | od -An -c | tr -s ' ')" ]; then
-          echo "app-flows: FAIL ($f: before the save '$(od -An -c "$w/before-save" 2>/dev/null)', at the end '$(od -An -c "$w/proj/cr.lean")')"; fail=1
+          echo "app-flows: FAIL ($f: after the first save '$(od -An -c "$w/kept" 2>/dev/null)', at the end '$(od -An -c "$w/proj/cr.lean")')"; fail=1
         else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
       else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
@@ -1396,6 +1404,44 @@ PY
         fi
       fi
       ;;
+    hotexit-newline)  # a line break typed at the end of a Lean file without a final newline, kept by hot exit; the next
+      # start on the folder restores it and Undo gives back the file: a clean tab whose real engine checks the file's
+      # own text (an error, never the double tick), the file's bytes as they were, and the toolchain's `lean` rejects
+      # them too (tests/gui/final_newline_edit.txt, final_newline_restore.txt)
+      w="$(mktemp -d /tmp/ideil-app-newline.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+      printf '%s\n' 'import Lean' 'open Lean' 'theorem t : True := by' '  run_tac' \
+        '    unless (← getFileMap).source.endsWith "\n" do' '      throwError "missing final newline"' '  trivial' \
+        > "$w/src/Proof.lean"
+      printf '%s' '-- end' >> "$w/src/Proof.lean"
+      renv="IDEIL_ENGINE=supervised IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+      # the second start gets the folder, not the file: a new copy of the file would be a change on disk
+      if run final_newline_edit "$w/proj" "$renv" "$w/src/Proof.lean" &&
+          run final_newline_restore "$w/proj" "$renv" "$w/proj"; then
+        if ! cmp -s "$w/src/Proof.lean" "$w/proj/Proof.lean"; then
+          echo "app-flows: FAIL ($f: the file changed: '$(od -An -c "$w/proj/Proof.lean" | tail -2)')"; fail=1
+        elif "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" "$w/proj/Proof.lean" >/dev/null 2>&1; then
+          echo "app-flows: FAIL ($f: lean accepts the file the tab shows an error for)"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
+      fi ;;
+    saved-verdict)  # a command that reads the whole file and needs a marker after it: the marker deleted and saved
+      # shows the file's error once the saved text is elaborated afresh, and the toolchain's `lean` rejects the file
+      # then too; typed again and saved, no error and the tick (tests/gui/fresh_verdict.txt)
+      w="$(mktemp -d /tmp/ideil-app-verdict.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+      printf '%s\n' 'import Lean' 'open Lean' 'run_cmd do' \
+        '  unless ((← getFileMap).source.splitOn ("MAR" ++ "KER")).length > 1 do' '    throwError "no marker"' \
+        'theorem t : True := trivial' '-- MARKER' > "$w/src/Proof.lean"
+      # a side check: the file on disk right after the save without the marker, read once the flow says so
+      seen() { for _ in $(seq 1 1200); do grep -qF "$1" "$w/proj.run/gui.log" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
+      ( seen "expect ok: diags = 1" && cp "$w/proj/Proof.lean" "$w/without-marker.lean" ) &
+      side=$!
+      if run fresh_verdict "$w/proj" "IDEIL_ENGINE=supervised" "$w/src/Proof.lean"; then
+        wait "$side"
+        if [ ! -f "$w/without-marker.lean" ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" "$w/without-marker.lean" >/dev/null 2>&1; then
+          echo "app-flows: FAIL ($f: lean accepts the saved file the tab showed an error for)"; fail=1
+        elif ! "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" "$w/proj/Proof.lean" >/dev/null 2>&1; then
+          echo "app-flows: FAIL ($f: lean rejects the saved file the tab showed the double tick for)"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w" "$w.run"; fi
+      else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     system-quit)  # the system's quit request (the Dock's Quit, a log-out) as the app's own Quit Application Apple event
       # from the test-only c/ideil_selfquit.c (loaded into this hidden instance only, addressed to its own pid, sent
       # once the runner sees the flow's state): a clean window quits at once (tests/gui/system_quit_clean.txt), unsaved
@@ -1749,7 +1795,8 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
       fi ;;
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
       # trust is chosen nothing of elan's runs, in the folder or anywhere. The app is IDEIL_BUNDLE_APP when it is set
-      # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build. A scratch ELAN_HOME
+      # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build.
+      # An empty elan home permits editing and saving with checks unavailable. A scratch ELAN_HOME
       # whose bin/lean, bin/lake and bin/elan are stubs that log their working directory and arguments and exit
       # (nothing can be downloaded), whose own toolchain is a link to the checkout's; a PATH without elan's; the
       # folder untrusted. Three runs: the lean-toolchain in the folder; only in its parent; in the folder with the
@@ -1787,6 +1834,13 @@ DYLD_INSERT_LIBRARIES=$w/selfquit.dylib SELFQUIT_WHEN=$w/$c/fire SELFQUIT_LOG=$w
         fi
       }
       ok=1
+      mkdir -p "$w/offline/work" "$w/offline/empty"
+      printf 'def x := 1\n' > "$w/offline/Edit.lean"
+      if ! run launch_without_lean "$w/offline/work" \
+          "ELAN_HOME=$w/offline/empty LEAN_SYSROOT=$w/offline/empty PATH=/usr/bin:/bin IDEIL_ENGINE=supervised" \
+          "$w/offline/Edit.lean" || ! grep -qxF -- '-- saveddef x := 1' "$w/offline/work/Edit.lean"; then
+        echo "app-flows: FAIL (launch-elan: cannot save without Lean)"; fail=1; ok=0
+      fi
       launch_case folder proj launch_elan || ok=0
       launch_case parent top launch_elan || ok=0
       sed "s|@OUT@|$w/term|g" tests/gui/launch_elan_term.txt > "$w/launch_elan_term.txt"; mkdir -p "$w/term/work"

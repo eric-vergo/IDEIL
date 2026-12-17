@@ -256,8 +256,8 @@ def query (eng : Engine) : Req → IO Resp
   | .renameAt pos n => return .edits (← eng.renameAt pos n)
   | .goalsStructuredAt pos w spans => return .structured (← eng.goalsStructuredAt pos w spans)
   | .declStatus => return .declStatus (← eng.declStatus)
-  | .auditDecls => return .audit (← eng.auditDecls)
-  | .verify checker t => return .verdict (← eng.verify checker t)
+  | .auditDecls text? => return .audit (← eng.auditDecls text?)
+  | .verify text checker t => return .verdict (← eng.verify text checker t)
   | .hoverGoalTerm pos g part line col w =>
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
@@ -321,6 +321,7 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
       match req with
       | .openDoc path text => mutation id (eng.openDoc path text)
       | .update v text => mutation id (eng.update v text)
+      | .refresh v text => mutation id (eng.refresh v text)
       | .shutdown =>
         respond o eng id .unit
         eng.shutdown

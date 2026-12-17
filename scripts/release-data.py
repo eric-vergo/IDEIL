@@ -19,7 +19,10 @@ the repository, the bundle's description and the signature policy (docs/design/p
     release-data.py remove ROOT NAME           ROOT/NAME removed through folder descriptors
     release-data.py audit-libs SEALED TAKEN TAKEN-MANIFEST DEST DEST-MANIFEST
     release-data.py figures AUDIT-OUT --exit N --stderr FILE --identity ID --record FILE
-                            --statements FILE --site DIR
+                            --statements FILE --site DIR [--pilean REVISION]
+    release-data.py mark-audited (the arguments of figures, with --pilean)
+    release-data.py figure-modules MANIFEST | figure-pins ROOT-MANIFEST MANUAL-MANIFEST
+    release-data.py standing-words FILE
     release-data.py site-assets SITE...
     release-data.py selftest
 
@@ -96,9 +99,18 @@ position or a path join without a containment check.
   site's style sheets and scripts are the record's; the lines say what was compared and what was
   not looked at. 1: a figure failed, or a page or a
   record has a problem. 3: the audit did not run to a result that the release takes, or the
-  result could not be compared. While `AUDIT_LAYOUT` is None (the audit of the pinned PILean
-  names no layout of figure records, and such an audit establishes nothing) the status is always
-  3: no output is an audit's result.
+  result could not be compared. While `AUDIT_LAYOUT` is None the status is always 3: no output is
+  an audit's result. With `--pilean REVISION` (the PILean of the audit), each figure's own page
+  with a theorem must show PILean's lead and text for a label that the release's audit gave.
+* `mark-audited` runs that comparison on the pages as the build wrote them ("Claimed by the
+  build:"), and only when it passes writes the lead "Checked by the publisher's audit, if the
+  build's compiled files are well formed:" and PILean's text on it into the own page of each
+  figure with a theorem; then it runs `figures --pilean` on the result.
+* `figure-modules` prints the modules of the figures of the site's manifest, one a line;
+  `figure-pins` prints the one revision of PILean that the two Lake manifests pin, and fails when
+  they pin PILean, its adapter or LeAnTeX at different revisions.
+* `standing-words` compares this script's words of the labels, the leads and that text with FILE,
+  the output of `pilean-info --standing-words` of the pinned PILean.
 * `site-assets` prints the record of the style sheets, the scripts and the loads of the sites
   SITE... (the manual's site; the folder of the chapter that the release writes), in the form of
   `site-assets.txt`: the lines that scripts/docs-build.sh compares with the tracked record and
@@ -1377,7 +1389,7 @@ COMPILER_OPTIONS = {"cc": frozenset(("-c", "-o", "--version")), "clang": frozens
 # because its `-exec` and `-ok` start a new command word that the check judges by every rule
 # (`shell_commands`).
 LEAF_TOOLS = frozenset("""
-lake lean leanexport ld64.lld ideil-proofs-check ideil-engine ideil cat chmod cp date ln ls
+lake lean leanexport ld64.lld ideil-proofs-check ideil-engine pilean-audit ideil cat chmod cp date ln ls
 mkdir mv ps pwd rm rmdir sleep sync basename chflags cmp codesign comm cpio cut diff dirname ditto
 dscl du find getconf git grep hdiutil head iconutil id ld mktemp nm openssl otool paste pgrep
 readlink seq shasum sort stat sw_vers tail tiffutil touch tr uname uniq wc xattr diskutil
@@ -2191,11 +2203,11 @@ def tool_problems(base, scripts):
 # records, the site's manifest of figures and the pages (docs/design/release-figure-audit.md).
 #
 # The layout of figure records that the audit of the pinned PILean names in its first line (`; it
-# reads figure records of layout N`). None: the audit of the pinned PILean names no layout there.
-# PILean's document says of such an audit that it can print `ok` and `established` for a figure
-# whose theorem the kernel never checked, so `figures` then takes no output as an audit's result
-# (`not_pinned`). The move of the PILean pin sets this one value to the layout of the new pin.
-AUDIT_LAYOUT = None
+# reads figure records of layout N`). PILean's document says of an audit that names no layout that it
+# can print `ok` and `established` for a figure whose theorem the kernel never checked, so
+# `figures` takes no output of one as an audit's result. A move of the PILean pin sets this one
+# value to the layout of the new pin; None takes no output at all.
+AUDIT_LAYOUT = 2
 MAX_AUDIT_BYTES, MAX_AUDIT_LINE, MAX_PAGE_BYTES, MAX_RECORD_BYTES = 64 << 20, 4 << 20, 32 << 20, 16 << 20
 MAX_MODULES = 64
 NUMBER = r"(0|[1-9][0-9]{0,8})"
@@ -2210,7 +2222,7 @@ AUDIT_SUMMARY = re.compile("".join(f"{key}={NUMBER} " for key, _ in AUDIT_COUNTS
                            + r"subset=(yes|no) self-check=(yes|no) exit=" + NUMBER + r"\Z")
 # Every tag of a line of the audit, and whether its lines are indented by two blanks.
 AUDIT_TAGS = {"pilean-audit": False, "lean": False, "pilean": False, "self-check": False, "not used": False,
-              "reads": False, "confined": False, "unconfined": False, "nothing established": False,
+              "leantex": False, "reads": False, "confined": False, "unconfined": False, "nothing established": False,
               "probes": False, "folder": False, "loaded": False, "not audited": False, "not run": False,
               "trusted": False, "kernel": False, "figure": False, "not classified": False,
               "not established": False, "refused link": True, "established": True, "statement": True,
@@ -2225,20 +2237,24 @@ AUDIT_FAILED = ("not established", "difference", "not registered", "not listed",
 # repeated part, so the time to read hostile text grows with its length and no faster.
 AUDIT_TEXT = re.compile(r"[\x20\x21\x23-\x5b\x5d-\x7e\u201c\u201d]+")
 AUDIT_FIELD = re.compile(r'"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\["\\nrt]|\\u\{[0-9a-f]{1,6}\})*"')
-# The standings that the comparison knows, and those that rest on a theorem. Another word fails.
-STANDINGS = ("linked", "partial", "conditional", "illustration")
-WITH_THEOREM = ("linked", "partial", "conditional")
+# The standings that the comparison knows, and those that rest on a theorem. A word is compared
+# whole: `linked-floating` is not `linked`, and another word fails.
+STANDINGS = ("linked", "linked-floating", "partial", "conditional", "illustration")
+WITH_THEOREM = ("linked", "linked-floating", "partial", "conditional")
+WORD = r"[a-z]{1,20}(?:-[a-z]{1,20})?"
 AXIOMS = frozenset(("propext", "Classical.choice", "Quot.sound"))
 # A figure's or a theorem's name as the comparison takes it: a plain Lean name. A name of another
 # form (one that the audit writes with an escape among them) fails the comparison.
 PLAIN = r"[A-Za-z_][A-Za-z0-9_.']{0,299}"
 PLAIN_NAME = re.compile(PLAIN + r"\Z")
 NAME_LIST = r'\[(?:"' + PLAIN + r'"(?:, "' + PLAIN + r'")*)?\]'
-FIGURE_LINE = re.compile(r'"(' + PLAIN + r')" ([a-z]+), theorems (none|' + NAME_LIST
+FIGURE_LINE = re.compile(r'"(' + PLAIN + r')" (' + WORD + r'), theorems (none|' + NAME_LIST
                          + r"), trusted libraries (none|.+)\Z")
-OK_LINE = re.compile(r'"(' + PLAIN + r')" ([a-z]+)\Z')
+OK_LINE = re.compile(r'"(' + PLAIN + r')" (' + WORD + r')\Z')
 ESTABLISHED_LINE = re.compile(r'"(' + PLAIN + r')": the classification and the kernel check of each theorem '
                               r"and its proof\Z")
+LEANTEX_LINE = re.compile(r'"[0-9a-f]{40}", record "[0-9a-f]{64}", the library built in "[^"\\]{1,1000}", which PILean '
+                          r"trusts as its typesetter\Z")
 KERNEL_LINE = re.compile("what " + NUMBER + " standings rest on was checked again from the base \\(" + NUMBER
                          + " modules of Lean, PILean and the trusted roots\\)\\Z")
 AXIOMS_LINE = re.compile(r'"(' + PLAIN + r')": (none|"' + PLAIN + r'"(?:, "' + PLAIN + r'")*)\Z')
@@ -2258,15 +2274,18 @@ PAGE_SUFFIXES = (".html", ".htm", ".xhtml")
 PAGE_COMMENTS = ("<!--ideil-identity-->", "<!--/ideil-identity-->")
 MAX_PROBLEMS, MAX_FORMS, REFERENCE_ROUNDS = 200, 100_000, 3
 LABEL_TEXT = {"linked": "Linked theorem, an unconditional equation of the figure",
+              "linked-floating": "Linked theorem with floating parts: an unconditional equation of the figure, and "
+                                 "the renderer places some parts in floating point",
               "partial": "Partial statement about the figure, linked by the author",
               "conditional": "Theorem under hypotheses, linked by the author"}
-ILLUSTRATION_TEXT = "Illustration: no theorem is linked to it"
-LABEL_TOKEN = re.compile(r"pilean-source-(?:linked|partial|conditional|unchecked)(?![\w-])")
+ILLUSTRATION_TEXT = "Illustration: it has no theorem"
+LABEL_TOKEN = re.compile(r"pilean-source-(?:linked-floating|linked|partial|conditional|unchecked)(?![\w-])")
 OWN_TOKEN = re.compile(r"data-pilean-(?:page|standing|theorems)(?![\w-])")
-STANDING_TOKEN = re.compile(r"pilean-standing-(?:linked|partial|conditional|illustration)(?![\w-])")
+STANDING_TOKEN = re.compile(r"pilean-standing-(?:linked-floating|linked|partial|conditional|illustration)(?![\w-])")
 SOURCE_TOKEN = re.compile(r"pilean-(?:figure-source|source-key)(?![\w-])")
 FIGURE_START = re.compile(r"<figure(?![a-z0-9_-])[^<>]{0,2000}", re.I | re.A)
 LONG_REFERENCE = re.compile(r"&#[xX]?[0-9a-fA-F]{9}")
+WORD_GROUP = "(" + WORD + ")"
 PLAIN_CODE = r'<code class="pilean-decl">(' + PLAIN + r")</code>"
 SOURCE_PATH, LINE_NUMBER, DIGEST_HEX = r"[A-Za-z0-9_./-]{1,300}", r"[0-9]{1,7}", r"[0-9a-f]{64}"
 PLACE = (r'(?:<a class="ideil-src-app" href="ideil:source/' + SOURCE_PATH + ":" + LINE_NUMBER + ":" + LINE_NUMBER
@@ -2281,23 +2300,42 @@ FIGURE_TAIL = re.compile(
     r'<span class="pilean-figure-source"><span class="pilean-source-item"><span class="pilean-source-key">Source</span>'
     + PLAIN_CODE + PLACE + r'</span><span class="pilean-source-item"><span class="pilean-source-key">Fingerprint</span>'
     + FINGERPRINT + r'</span>(?:<span class="pilean-source-item"><span class="pilean-source-key pilean-source-'
-    r'([a-z]{1,20})">([^<>]{0,200})</span>' + PLAIN_CODE + PLACE + r'</span>)?<span class="pilean-source-item">'
+    + WORD_GROUP + r'">([^<>]{0,200})</span>' + PLAIN_CODE + PLACE + r'</span>)?<span class="pilean-source-item">'
     r'<span class="pilean-source-key">Page</span>' + PAGE_LINK + "</span></span></figcaption></figure>")
 FREE_TAG = re.compile(r'</?([a-z][a-z0-9]{0,15})((?: [a-z][a-z0-9-]{0,40}(?:="[^"<>]{0,4000}")?){0,40}) ?/?>')
 FREE_ATTR = re.compile(r' ([a-z][a-z0-9-]{0,40})(?:="[^"<>]{0,4000}")?')
 FREE_TAGS = frozenset("div img figcaption span p code a em strong i b sub sup br kbd q".split())
 FREE_ATTRS = frozenset(("hidden", "style", "srcdoc"))
 OWN_OPEN = re.compile(r'<div class="pilean-figure-page(?: pilean-figure-has-dark)?" data-pilean-page="(' + PLAIN
-                      + r')" data-pilean-standing="([a-z]{1,40})" data-pilean-theorems(?:="(' + PLAIN + "(?: " + PLAIN
+                      + r')" data-pilean-standing="' + WORD_GROUP + r'" data-pilean-theorems(?:="(' + PLAIN + "(?: " + PLAIN
                       + r'){0,63})")? id="pilean-page-(' + PLAIN + r')">')
+# The lead in front of a label: what the build claims (PILean's `claimLead`), and, on a figure's own
+# page that this release wrote again after its audit gave the label, PILean's `auditedLead`, with
+# the text `auditedText` directly under the label in a paragraph of the same class.
+CLAIM_LEAD = "Claimed by the build:"
+AUDITED_LEAD = "Checked by the publisher's audit, if the build's compiled files are well formed:"
+PICTURE_TEXT = ("For a PILean.Picture with a linked or linked-floating label, the audit checks the floating parts and "
+                "hiding rules with the kernel. It rebuilds the picture from the kernel term and checks ink placement "
+                "and visibility in both themes at native and quadruple resolution. These samples are not a proof of "
+                "readability. The audit does not check other renderings, this page or the statement that this page "
+                "shows.")
+AUDITED_TEXT = ("The release ran PILean's audit (identity {I}, PILean {R}, which the publisher chose) on the compiled "
+                "files of this build, and the audit gave this label; Lean's kernel checked the theorem and its proof "
+                "again. This holds only if every compiled file that the audit read is as Lean writes it: the build "
+                "runs the author's code, which can write a malformed compiled file that takes control of the audit "
+                "and makes it print a false label. " + PICTURE_TEXT + " To establish the label independently, run "
+                "your own audit.")
+STANDING_HEAD = ('<h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words">'
+                 '<span class="pilean-standing-lead">')
 OWN_STANDING = re.compile(
-    r'<section class="pilean-page-standing pilean-standing-([a-z]{1,20})" id="pilean-page-(' + PLAIN + r')-standing">'
-    r'<h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words"><span class="pilean-standing-lead">'
-    r'Claimed by the build:</span> ([^<>]{1,200})((?:<code class="pilean-decl">' + PLAIN + r"</code>(?:, )?){0,64})</p>")
+    r'<section class="pilean-page-standing pilean-standing-' + WORD_GROUP + r'" id="pilean-page-(' + PLAIN
+    + r')-standing">' + re.escape(STANDING_HEAD) + "(" + re.escape(CLAIM_LEAD) + "|" + re.escape(AUDITED_LEAD) + ")"
+    r'</span> ([^<>]{1,200})((?:<code class="pilean-decl">' + PLAIN + r"</code>(?:, )?){0,64})</p>"
+    r'(?:<p class="pilean-standing-words">([^<>]{1,2000})</p>)?')
 INDEX_ENTRY = re.compile(
     r'<dl class="pilean-index-facts"><dt>Source</dt><dd>' + PLAIN_CODE + PLACE + r"</dd><dt>Fingerprint</dt><dd>"
     + FINGERPRINT + r'</dd><dt>Files</dt><dd class="pilean-index-files">(?:<a href="[^"<>]{1,700}" title="[^"<>]{0,200}">'
-    r'[^<>]{1,80}</a>){0,64}</dd><dt>Standing</dt><dd class="pilean-standing pilean-standing-([a-z]{1,20})">'
+    r'[^<>]{1,80}</a>){0,64}</dd><dt>Standing</dt><dd class="pilean-standing pilean-standing-' + WORD_GROUP + r'">'
     r'Claimed by the build: ([^<>]{1,200})((?:<span class="pilean-standing-theorem"><code class="pilean-decl">' + PLAIN
     + r"</code>" + PLACE + r"</span>){0,64})</dd><dt>Page</dt><dd>" + PAGE_LINK + "</dd></dl>")
 CHAPTER_SENTENCE = re.compile(r"All ([a-z]{1,20}) pictures of this chapter")
@@ -2306,11 +2344,13 @@ NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven tw
 # The folders of the audit (`audit-libs`): the compiled files that the audit reads; the roots of
 # the libraries that it reads from its own folders, in lower case (the top modules of the pinned
 # toolchain's `lib/lean`, which tests/build/release_figures.sh compares with
-# scripts/toolchain-pins.txt, and of PILean's build; a module of phase A under one of these names,
-# in any letter case, is refused); and the package whose build folder is the audit's own.
+# scripts/toolchain-pins.txt, and of PILean's and LeAnTeX's builds; a module of phase A under one of
+# these names, in any letter case, is refused); and the packages whose build folders are the
+# audit's own.
 COMPILED = (".olean.server", ".olean.private", ".olean", ".ir")
-BASE_ROOTS = frozenset("init std lean lake lakemain leanc leanchecker leanexport leanir pilean pileantest".split())
-AUDIT_PACKAGE = "pilean"
+BASE_ROOTS = frozenset("init std lean lake lakemain leanc leanchecker leanexport leanir pilean pileantest pileantestaux "
+                       "pileanleantexbuild leantex leantexembed leantexfonts".split())
+AUDIT_PACKAGES = ("pilean", "leantex")
 LIB = "lib/lean/"
 SEALED_LIBS = re.compile(r"(\.lake/build/|proofs/\.lake/build/|\.lake/packages/([A-Za-z0-9._-]+)/\.lake/build/)"
                          r"lib/lean/(.+)\Z")
@@ -2451,7 +2491,8 @@ def audit_lines(data):
 def audit_read(lines, status, identity, layout):
     """What an audit's lines (audit_lines) establish for the release, for the program's exit status,
     the sealed identity and the pinned layout of records. NotRun unless: the first line, and no
-    other, is the audit's first line with that identity and that layout; the last line, and no
+    other, is the audit's first line with that identity and that layout; one line `leantex` names the
+    typesetter that PILean trusts; the last line, and no
     other, is a summary whose counts are those of the lines above it and whose exit code is the one
     its counts give and the program's status; the status is 0 or 1; the run is confined, with one
     line `probes`, a self-check, takes no library as given (no line `trusted` or `trusted
@@ -2506,6 +2547,8 @@ def audit_read(lines, status, identity, layout):
     if tags.count("probes") != 1:
         raise NotRun("the audit's output does not have one line probes (what the sandbox denied inside the confined "
                      "process)")
+    if [bool(LEANTEX_LINE.match(b)) for t, b in lines if t == "leantex"] != [True]:
+        raise NotRun("the audit's output does not have one line leantex (the typesetter that PILean trusts)")
     if m.group(n + 2) != "yes":
         raise NotRun("the audit's run is not a self-check (--self-check): the release runs the PILean that the "
                      "commit pins, and its output must say so")
@@ -2659,8 +2702,7 @@ def manifest_figures(data, what):
 # The style sheets, the scripts and the loads of the site (docs/design/release-site-assets.md).
 # Phase A writes them, and they decide what a reader sees of a page's markup. The record
 # ASSETS_NAME, a file of the trusted base beside this script, lists by SHA-256 every file of the
-# site that is not a page, a data form, a picture or a text (`file`), every inline block (`script`,
-# `style`), the fixed text around the JSON value of a data script (`data-script`), the order of a
+# site that is not a page, a data form, a picture or a text (`file`), the order of a
 # page's loads with the pages that may have it (`page`: `*` for every page, a page's path, or
 # `<folder>/*`), and word for word every tag that a page may hold beyond the lists below (`tag`: a
 # `<meta>`, a `<link>` that is no style sheet's, a tag with an event handler, and a whole `noscript`
@@ -2674,7 +2716,7 @@ ASSETS_NAME = "site-assets.txt"
 ASSETS_WHAT = "the record scripts/site-assets.txt"
 MAX_VALUE, MAX_TAG_RECORD = 8000, 2000
 ASSET_LINE = re.compile(r"([0-9a-f]{64})  (?:(file|page) ([A-Za-z0-9._@,/-]{1,1024}|\*|[A-Za-z0-9._@,-]{1,200}/\*)"
-                        r"|(script|style|data-script))\Z|(tag) (<[\x20-\x7e]{1,2000}>)\Z")
+                        r")\Z|(tag) (<[\x20-\x7e]{1,2000}>)\Z")
 TAG = re.compile(r'<(/?)([a-z][a-z0-9]{0,15})((?: [a-z][a-z0-9-]{0,40}(?:="[^"]{0,8000}")?){0,40}) ?(/?)>')
 TAG_ATTR = re.compile(r' ([a-z][a-z0-9-]{0,40})(?:="([^"]{0,8000})")?')
 ELEMENTS = {name: frozenset(attrs.split()) for name, attrs in (
@@ -2686,7 +2728,7 @@ ELEMENTS = {name: frozenset(attrs.split()) for name, attrs in (
     ("dl", "class"), ("dt", ""), ("em", ""), ("figcaption", "class id"), ("figure", "class data-lean-decl id"),
     ("footer", "class"), ("h1", "id"), ("h2", "class id"), ("h3", "class id"), ("head", ""), ("header", ""),
     ("html", "lang"), ("img", "alt class decoding height loading src title width"),
-    ("input", "checked class data-parent-idx id type"), ("kbd", "class"), ("label", "class for id"), ("li", "class"),
+    ("input", "aria-controls aria-label aria-labelledby checked class data-parent-idx id type"), ("kbd", "class"), ("label", "class for id"), ("li", "class"),
     ("link", "href rel"), ("main", ""), ("meta", ""), ("nav", "class id"), ("noscript", ""), ("ol", "class start"),
     ("p", "class id"), ("pre", "class"), ("script", "defer src type"),
     ("section", "class data-inherited-from data-lean-decl id"),
@@ -2697,7 +2739,7 @@ ELEMENTS.update({name: frozenset(("class", "id")) for name in
                  "abbr b blockquote br caption cite del dfn h4 h5 h6 hr i ins mark q s samp small sub sup tbody tfoot u var "
                  "wbr".split()})
 PAGE_ONLY = frozenset("html head body title base meta link script style noscript".split())
-END_SCRIPT, END_STYLE, END_NOSCRIPT = (re.compile(x, re.I) for x in ("</script", "</style", "</noscript"))
+END_NOSCRIPT = re.compile("</noscript", re.I)
 SOURCE_META = re.compile(r'<meta name="ideil-source-url" content="https://github\.com/[A-Za-z0-9-]{1,39}/'
                          r'[A-Za-z0-9._-]{1,100}/blob/(?:main|[0-9a-f]{40})"/>\Z')
 SITE_PATH = re.compile(r"[A-Za-z0-9._@,-]{1,200}(?:/[A-Za-z0-9._@,-]{1,200}){0,32}\Z")
@@ -2705,14 +2747,17 @@ SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*\Z")
 SITE_ADDRESS = re.compile(r"/((?:[A-Za-z0-9._@,-]{1,200}/){0,32})(?:#([A-Za-z0-9_.:-]{0,300}))?\Z")
 ITEM_ID = re.compile(r"[A-Za-z0-9_.:-]{1,300}\Z")
 SCHEMES = frozenset(("https", "http", "ideil"))
-# The data forms. A data script is one of DATA_HEADS (a file) or XREF_HEAD (in a page), one JSON
-# value, and a text after it; the record has the digest of the two texts, with the number of the
-# index's part and the index's version left out (BUCKET_PART, VERSION_PART).
-DATA_SCRIPT = re.compile(r"-verso-search/searchIndex(?:_[0-9]{1,6}\.[0-9a-f]{16})?\.js\Z")
-DATA_HEADS = re.compile(r"const __verso_searchIndexData = |window\.docContents\[[0-9]{1,6}\]\.resolve\(")
-XREF_HEAD = re.compile(r"window\.xref = ")
-BUCKET_PART = re.compile(r"docContents\[[0-9]{1,6}\]")
-VERSION_PART = re.compile(r'searchIndexVersion = "[0-9a-f]{16}"')
+# The data of the scripts: JSON files, each with a form of its own (`site_file_fault`). The search
+# index is INDEX_DATA (its version, the priorities of documents, the index) and its parts INDEX_PART
+# (documents, with the number of the part and the index's version in the name); SEARCH_CONFIG is the
+# search's configuration; SOURCES_DATA has, for each figure, the digests of the declarations that
+# its page shows.
+INDEX_DATA = "-verso-search/searchIndex.json"
+INDEX_PART = re.compile(r"-verso-search/searchIndex_[0-9]{1,6}\.([0-9a-f]{16})\.json\Z")
+INDEX_VERSION = re.compile(r"[0-9a-f]{16}\Z")
+SEARCH_CONFIG, SOURCES_DATA = "-verso-search/search-config.json", "-verso-data/pilean-sources.json"
+SEARCHABLE_KINDS = frozenset(("names", "dataField", "sections", "examples", "suggestions"))
+CLASS_NAME = re.compile(r"[A-Za-z_-][A-Za-z0-9_-]{0,80}\Z")
 DOCS_DATA, XREF_DATA, FIGURE_MANIFEST = "-verso-docs.json", "xref.json", "-verso-data/pilean-figures/manifest.json"
 # The files that are pictures or texts by their suffix, with the first bytes that a picture has;
 # and the elements and the attributes of an SVG file as PILean writes it.
@@ -2722,7 +2767,7 @@ SVG_TAG = re.compile(r'<(/?)([a-z][a-z:]{0,20})((?: [A-Za-z][A-Za-z:-]{0,30}="[^
 SVG_ATTR = re.compile(r' ([A-Za-z][A-Za-z:-]{0,30})=')
 SVG_ELEMENTS = frozenset(("svg", "g", "path", "text", "title", "desc", "metadata", "pilean:source"))
 SVG_ATTRS = frozenset("xmlns version width height viewBox xmlns:pilean fill fill-opacity d stroke stroke-width "
-                      "stroke-linejoin stroke-linecap stroke-dasharray x y font-size text-anchor font-family font-weight "
+                      "stroke-linejoin stroke-linecap stroke-miterlimit stroke-dasharray x y font-size text-anchor font-family font-weight "
                       "module decl file line column fingerprint record checker standing theorems".split())
 
 
@@ -2746,12 +2791,10 @@ JSON_DECODER = json.JSONDecoder(object_pairs_hook=json_object, parse_constant=js
 
 def asset_record(data):
     """The record ASSETS_NAME (bytes data) as a dict: `file` {path: SHA-256}, `page` {SHA-256: the
-    set of its patterns}, and the sets `script`, `style`, `data-script` (SHA-256 each) and `tag`
-    (the tags' texts). Each line that is not a comment is `<SHA-256>  file <path>`, `<SHA-256>
-    page <pattern>` (`*`, a path, or `<folder>/*`), `<SHA-256>  script`, `... style`,
-    `... data-script` or `tag <a tag in printable ASCII>`, and no line stands twice. NotCompared
+    set of its patterns}, and the set `tag` (the tags' texts). Each line that is not a comment is `<SHA-256>  file <path>`, `<SHA-256>
+    page <pattern>` (`*`, a path, or `<folder>/*`) or `tag <a tag in printable ASCII>`, and no line stands twice. NotCompared
     otherwise, or when it lists no file or no page."""
-    rec = {"file": {}, "script": set(), "style": set(), "data-script": set(), "page": {}, "tag": set()}
+    rec = {"file": {}, "page": {}, "tag": set()}
     try:
         text = data.decode("ascii")
     except UnicodeDecodeError:
@@ -2760,8 +2803,8 @@ def asset_record(data):
         if not line or line.startswith("#"):
             continue
         m = ASSET_LINE.match(line)
-        kind = m and (m.group(2) or m.group(4) or m.group(5))
-        key = m and (m.group(3) if kind == "file" else m.group(6) if kind == "tag" else m.group(1))
+        kind = m and (m.group(2) or m.group(4))
+        key = m and (m.group(3) if kind == "file" else m.group(5) if kind == "tag" else m.group(1))
         if not m or (key in rec[kind] if kind != "page" else m.group(3) in rec["page"].get(key, ())) \
                 or (kind == "file" and ("*" in key or key.endswith("/"))):
             raise NotCompared(f"{ASSETS_WHAT}: line {no} is not a line of the record, or stands twice")
@@ -2790,10 +2833,9 @@ def page_allowed(patterns, path):
 
 def record_lines_of(rec):
     """The lines of the record for rec, as `site_assets` learns it (`page`: {SHA-256: the paths of
-    the pages with that order}): the files by their paths, the blocks by their digests, each order
+    the pages with that order}): the files by their paths, each order
     with the pattern of its pages (`page_pattern`), the tags by their texts."""
     return [f"{d}  file {p}" for p, d in sorted(rec["file"].items())] \
-        + [f"{d}  {kind}" for kind in ("script", "style", "data-script") for d in sorted(rec[kind])] \
         + [f"{d}  page {page_pattern(paths)}" for d, paths in sorted(rec["page"].items())] \
         + [f"tag {t}" for t in sorted(rec["tag"])]
 
@@ -2813,10 +2855,14 @@ def accepts(rec, learn, kind, key):
 def site_address(value, folder, based):
     """The path in the site of the relative address value of a page in folder (based: after the
     page's `<base>`, so from the site's root): None unless value is a path of plain names without
-    `.` and `..` (no scheme, no `//`, no query, no character reference)."""
+    `.` and `..` (no scheme, no `//`, no query, no character reference), or, in a page without a
+    base, such a path after one `../` for each folder that it leaves, within the site."""
+    parts = [] if folder == "." else folder.split("/")
+    while value is not None and not based and parts and value.startswith("../"):
+        value, parts = value[3:], parts[:-1]
     if value is None or len(value) > 1024 or not SITE_PATH.match(value) or any(p in (".", "..") for p in value.split("/")):
         return None
-    return value if based or folder == "." else folder + "/" + value
+    return value if based else "/".join(parts + [value])
 
 
 def href_fault(value, folder, based):
@@ -2843,23 +2889,6 @@ def href_fault(value, folder, based):
         if depth < 0:
             return "an address that leads above the site's root: " + ascii(plain[:40])
     return None
-
-
-def data_script(text, heads):
-    """A data script's text as (the digest of its fixed text, its JSON value, the text of that
-    value), or None when text is not one of heads and one JSON value (no key twice in an object, no
-    constant that is not JSON, no deeper than the reader goes). The fixed text is the head and the
-    text after the value, with the number of the index's part and the index's version left out."""
-    m = heads.match(text)
-    if not m:
-        return None
-    try:
-        value, end = JSON_DECODER.raw_decode(text, m.end())
-    except (ValueError, RecursionError):
-        return None
-    fixed = BUCKET_PART.sub("docContents[#]", m.group(0)) + "\0" \
-        + VERSION_PART.sub('searchIndexVersion = "#"', text[end:])
-    return sha256_text(fixed), value, text[m.end():end]
 
 
 def address_page(value, fragment):
@@ -2903,11 +2932,13 @@ def xref_fault(value, where, wanted):
 
 def index_fault(value, first, where, wanted):
     """Why the search index's value is refused (None when it is accepted). The first file
-    (first): an object whose `documentStore` has the objects `docInfo` and `docs`, each key a
-    document's address (`address_page` with a fragment), and whose `index` is an object in which
-    every key of an object under a key `docs` is a key of `docInfo` (the documents that a search
-    gives). A part: an object of documents, each key a document's address and each value an object
-    whose `id` is that key. The page of each address goes into wanted."""
+    (first): an object with exactly `version` (INDEX_VERSION, kept in wanted under INDEX_DATA for
+    `site_loads_problems`), `priorities` (integers by document address) and `index`, an object
+    whose `documentStore` has the objects `docInfo` and `docs`, each key a document's address
+    (`address_page` with a fragment), and whose `index` is an object in which every key of an object
+    under a key `docs` is a key of `docInfo` (the documents that a search gives). A part: an object
+    of documents, each key a document's address and each value an object whose `id` is that key.
+    The page of each address goes into wanted."""
     form = "not the search index's form"
     if not isinstance(value, dict):
         return form
@@ -2918,11 +2949,16 @@ def index_fault(value, first, where, wanted):
                 return "a document whose address " + ascii(key[:60]) + " is not a path of the site with a fragment, or not its id"
             wanted.setdefault(page, where)
         return None
-    store, index = value.get("documentStore"), value.get("index")
+    if set(value) != {"version", "priorities", "index"} or not isinstance(value["version"], str) \
+            or not INDEX_VERSION.match(value["version"]) or not isinstance(value["priorities"], dict) \
+            or not all(type(n) is int for n in value["priorities"].values()) or not isinstance(value["index"], dict):
+        return form
+    wanted[INDEX_DATA] = value["version"]
+    store, index = value["index"].get("documentStore"), value["index"].get("index")
     if not isinstance(store, dict) or not isinstance(index, dict) \
             or not all(isinstance(store.get(k), dict) for k in ("docInfo", "docs")):
         return form
-    for key in list(store["docInfo"]) + list(store["docs"]):
+    for key in list(store["docInfo"]) + list(store["docs"]) + list(value["priorities"]):
         page = address_page(key, True)
         if page is None:
             return "a document whose address " + ascii(key[:60]) + " is not a path of the site with a fragment"
@@ -2936,6 +2972,49 @@ def index_fault(value, first, where, wanted):
             elif isinstance(child, dict):
                 todo.append(child)
     return None
+
+
+def config_fault(value, where, wanted):
+    """Why the search's configuration value is refused (None when it is accepted): an object with
+    exactly `searchPagePath` (null, or a path of the site's root with `/` at its end, whose page goes
+    into wanted), `priorities` (exactly the integers `semantic` and `fullText` and `domains`, integers
+    by domain), `domains` (each an object with exactly `displayName` (a string), `className`
+    (CLASS_NAME) and `searchables`: `kind` of SEARCHABLE_KINDS, with the string `field` exactly for
+    `dataField`) and `customDomains`, which is false: the file of custom domains would be code."""
+    form = "not the form of the search's configuration"
+    if not isinstance(value, dict) or set(value) != {"searchPagePath", "priorities", "domains", "customDomains"} \
+            or value["customDomains"] is not False or not isinstance(value["domains"], dict):
+        return form
+    path, pri = value["searchPagePath"], value["priorities"]
+    if path is not None:
+        page = address_page("/" + path, False) if isinstance(path, str) else None
+        if page is None:
+            return form
+        wanted.setdefault(page, where)
+    if not isinstance(pri, dict) or set(pri) != {"semantic", "fullText", "domains"} or not isinstance(pri["domains"], dict) \
+            or not all(type(n) is int for n in [pri["semantic"], pri["fullText"], *pri["domains"].values()]):
+        return form
+    for domain in value["domains"].values():
+        if not isinstance(domain, dict) or set(domain) != {"displayName", "className", "searchables"} \
+                or not isinstance(domain["displayName"], str) or not isinstance(domain["className"], str) \
+                or not CLASS_NAME.match(domain["className"]) or not isinstance(domain["searchables"], dict):
+            return form
+        how = domain["searchables"]
+        if how.get("kind") not in SEARCHABLE_KINDS or set(how) != ({"kind", "field"} if how["kind"] == "dataField" else {"kind"}) \
+                or not isinstance(how.get("field", ""), str):
+            return form
+    return None
+
+
+def sources_fault(value):
+    """Why the digests of the figures' sources are refused (None when they are accepted): an object
+    of lists, each key a figure's plain name and each entry a pair of a declaration's name and 64
+    hexadecimal digits."""
+    ok = isinstance(value, dict) and all(
+        PLAIN_NAME.match(key) and isinstance(rows, list) and all(
+            isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)
+            and re.fullmatch(r"[0-9a-f]{64}", row[1]) for row in rows) for key, rows in value.items())
+    return None if ok else "not the form of the digests of the figures' sources"
 
 
 def data_claims(value):
@@ -2953,11 +3032,9 @@ def markup_fault(text, folder, rec, learn, loads):
     (`tag`: only a `meta`, a `link`, or a tag whose attributes outside ELEMENTS are event
     handlers), the manual's SOURCE_META, or has an element of ELEMENTS with attributes of its
     list (a `meta` has none), none twice, and no value with `</`. And:
-    - `script` with `src`: `defer="defer"` and `type="module"` at most, no text, a site address;
-      without: no attribute, no `<!--`, its text to the first `</script` a `script` of the record,
-      or XREF_HEAD's data form whose value has no `<` and no label's class (`data_claims`) and
-      whose fixed text is a `data-script` of the record;
-    - `style`: no attribute, its text to the first `</style` a `style` of the record;
+    - `script`: an attribute `src` with a site address, `defer="defer"` and `type="module"` at most,
+      and no text; a page has no inline script;
+    - `style`: none; a page has no inline style;
     - `link`: `rel="stylesheet"` and a site address;
     - `base`: one in a page, `./` and one `../` for each folder of the page's path;
     - `a`: an address that `href_fault` accepts; `img`: a site address;
@@ -2966,13 +3043,11 @@ def markup_fault(text, folder, rec, learn, loads):
       (no base, no load) in it;
     - `input`: `type="checkbox"`; `button`: `type="button"`;
     - `title`: text only.
-    The order of a page's base, recorded tags, style sheets, scripts and blocks is a `page` of the
-    record whose pattern allows the page's path (loads["path"]); the data scripts of a page count
-    for its order, and their places among the other loads do not (the manual's build puts a
-    page's inline scripts in an order that follows their texts, and the data's text changes). The cross-references of
-    XREF_HEAD's form are held to `xref_fault`; loads gets `wanted`, the pages that they name. With learn, what the record lacks is put into it and not refused."""
+    The order of a page's base, recorded tags, style sheets and scripts is a `page` of the record
+    whose pattern allows the page's path (loads["path"]). With learn, what the record lacks is put
+    into it and not refused."""
     page = loads is not None
-    items, data, refs, based, bases, in_body, wanted = [], [], set(), False, 0, False, {}
+    items, refs, based, bases, in_body = [], set(), False, 0, False
     at = text.find("<")
     if page:
         if not text.startswith("<!DOCTYPE html>"):
@@ -3018,33 +3093,18 @@ def markup_fault(text, folder, rec, learn, loads):
                 return "a style sheet that is not a file of the site: " + ascii(tag[:60])
             refs.add(path)
             items.append(tag)
-        elif name in ("script", "style"):
-            close = (END_SCRIPT if name == "script" else END_STYLE).search(text, end)
-            if not close or not text.startswith(f"</{name}>", close.start()):
-                return f"a {name} without its end tag </{name}>"
-            body = text[end:close.start()]
-            end = close.start() + len(name) + 3
-            if "src" in values:
-                path = site_address(values["src"], folder, based)
-                if path is None or body or values.get("defer", "defer") != "defer" or values.get("type", "module") != "module":
-                    return "a script that is not a file of the site with the forms of its attributes: " + ascii(tag[:60])
-                refs.add(path)
-                items.append(tag)
-            elif pairs or "<!--" in body:
-                return f"an inline {name} with an attribute, or with <!-- in its text"
-            elif name == "script" and XREF_HEAD.match(body):
-                form = data_script(body, XREF_HEAD)
-                if not form or "<" in form[2] or data_claims(form[1]) or not accepts(rec, learn, "data-script", form[0]):
-                    return "a script of the cross-references' form that is not one JSON value and the record's text"
-                fault = xref_fault(form[1], loads["path"], wanted)
-                if fault:
-                    return "the cross-references: " + fault
-                data.append("data-script " + form[0])
-            else:
-                digest = sha256_text(body)
-                if not accepts(rec, learn, name, digest):
-                    return f"an inline {name} that is no block of the record (SHA-256 {digest})"
-                items.append(f"{name} {digest}")
+        elif name == "style":
+            return "an inline style"
+        elif name == "script":
+            if "src" not in values:
+                return "an inline script"
+            path = site_address(values["src"], folder, based)
+            if path is None or not text.startswith("</script>", end) or values.get("defer", "defer") != "defer" \
+                    or values.get("type", "module") != "module":
+                return "a script that is not a file of the site with the forms of its attributes: " + ascii(tag[:60])
+            end += len("</script>")
+            refs.add(path)
+            items.append(tag)
         elif name == "title":
             if not text.startswith("</title>", text.find("<", end)):
                 return "a title with markup in it"
@@ -3075,12 +3135,12 @@ def markup_fault(text, folder, rec, learn, loads):
             return f"the element {name} of another type"
         at = text.find("<", end)
     if page:
-        order = sha256_text("\n".join(items + sorted(data)))
+        order = sha256_text("\n".join(items))
         if learn:
             rec["page"].setdefault(order, set()).add(loads["path"])
         if not learn and not page_allowed(rec["page"].get(order, ()), loads["path"]):
-            return f"its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 {order})"
-        loads["refs"], loads["wanted"] = refs, wanted
+            return f"its style sheets and scripts, or their order, are no page of the record for its path (SHA-256 {order})"
+        loads["refs"] = refs
     return None
 
 
@@ -3109,9 +3169,10 @@ def svg_fault(data):
 
 def site_file_fault(path, data, rec, learn, wanted):
     """Why the file path of the site that is not a page, with the bytes data, is refused (None when
-    it is accepted). It is exactly one of: the manifest of figures (read elsewhere); a data script
-    (DATA_SCRIPT: `data_script` of DATA_HEADS, its fixed text a `data-script` of the record, no
-    label's class in its value); the cross-references XREF_DATA (JSON, no label's class); the
+    it is accepted). It is exactly one of: the manifest of figures (read elsewhere); the search
+    index and its parts (INDEX_DATA, INDEX_PART: JSON, `index_fault`), the search's configuration
+    (SEARCH_CONFIG: `config_fault`) and the digests of the figures' sources (SOURCES_DATA:
+    `sources_fault`), each with no label's class; the cross-references XREF_DATA (JSON, no label's class); the
     hovers' data DOCS_DATA (a JSON object of strings, each accepted by `markup_fault` as a string
     of data, with no label's class also after its character references are read); a picture or a
     text by its suffix (INERT, with a picture's first bytes; `.svg`: `svg_fault`); a `file` of the
@@ -3120,33 +3181,31 @@ def site_file_fault(path, data, rec, learn, wanted):
     gets the pages that their addresses name."""
     if path == FIGURE_MANIFEST:
         return None
-    if DATA_SCRIPT.match(path) or path in (XREF_DATA, DOCS_DATA):
+    if INDEX_PART.match(path) or path in (INDEX_DATA, SEARCH_CONFIG, SOURCES_DATA, XREF_DATA, DOCS_DATA):
         try:
-            text = data.decode("utf-8")
+            value = JSON_DECODER.decode(data.decode("utf-8"))
         except UnicodeDecodeError:
             return "not UTF-8"
-        if path in (XREF_DATA, DOCS_DATA):
-            try:
-                value = JSON_DECODER.decode(text)
-            except (ValueError, RecursionError):
-                return "not JSON, or an object of it has a key twice"
-            if data_claims(value):
-                return "a class or an attribute of a figure's label in a string of the data"
-            if path == XREF_DATA:
-                return xref_fault(value, path, wanted)
-            if path == DOCS_DATA:
-                if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
-                    return "not an object of strings"
-                for key, v in value.items():
-                    plain = references_read(v)
-                    fault = markup_fault(v, ".", rec, False, None)
-                    if fault or plain is None or any(claim_tokens(plain)):
-                        return f"the string {ascii(key[:20])}: " + (fault or "a label's class behind character references")
-            return None
-        form = data_script(text, DATA_HEADS)
-        if not form or data_claims(form[1]) or not accepts(rec, learn, "data-script", form[0]):
-            return "a script of the search index's form that is not one JSON value and the record's text"
-        return index_fault(form[1], path == "-verso-search/searchIndex.js", path, wanted)
+        except (ValueError, RecursionError):
+            return "not JSON, or an object of it has a key twice"
+        if data_claims(value):
+            return "a class or an attribute of a figure's label in a string of the data"
+        if path == XREF_DATA:
+            return xref_fault(value, path, wanted)
+        if path == SEARCH_CONFIG:
+            return config_fault(value, path, wanted)
+        if path == SOURCES_DATA:
+            return sources_fault(value)
+        if path != DOCS_DATA:
+            return index_fault(value, path == INDEX_DATA, path, wanted)
+        if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
+            return "not an object of strings"
+        for key, v in value.items():
+            plain = references_read(v)
+            fault = markup_fault(v, ".", rec, False, None)
+            if fault or plain is None or any(claim_tokens(plain)):
+                return f"the string {ascii(key[:20])}: " + (fault or "a label's class behind character references")
+        return None
     low = path.lower()
     for suffix, first in INERT.items():
         if low.endswith(suffix):
@@ -3163,14 +3222,19 @@ def site_file_fault(path, data, rec, learn, wanted):
 
 def site_loads_problems(rec, seen, refs, wanted):
     """The problems of a whole site, as texts: a file of the record that the site does not have
-    (seen: the paths of its files), a file that a page loads (refs: {path: a page}) and that is
-    no file of the record and not the search index's first file, or is not in the site, and a page
-    that an address of the scripts' data names (wanted: {path: the data's file}) and that the site
-    does not have."""
-    out = [f"the site does not have the file {p} of {ASSETS_WHAT}" for p in sorted(set(rec["file"]) - seen)]
+    (seen: the paths of its files; a file of the folder CHAPTER, which scripts/proved-pages.py writes
+    with its pages, only when a page loads it), a file that a page loads (refs: {path: a page}) and that is
+    no file of the record or is not in the site, a part of the search index of another version than
+    the index's (kept in wanted under INDEX_DATA), and a page that an address of the scripts' data
+    names (wanted: {path: the data's file}) and that the site does not have."""
+    out = [f"the site does not have the file {p} of {ASSETS_WHAT}" for p in sorted(set(rec["file"]) - seen)
+           if not p.startswith(CHAPTER + "/")]
     for path, page in sorted(refs.items()):
-        if path not in seen or (path not in rec["file"] and path != "-verso-search/searchIndex.js"):
+        if path not in seen or path not in rec["file"]:
             out.append(f"the page {page} loads {path}, which is no file of the record in the site")
+    version = wanted.pop(INDEX_DATA, None)
+    out += [f"the file {p}: a part of the search index of another version than {INDEX_DATA} ({version or 'none'})"
+            for p in sorted(seen) if INDEX_PART.match(p) and INDEX_PART.match(p).group(1) != version]
     for path, where in sorted(wanted.items()):
         if path not in seen:
             out.append(f"the data of {where} has an address of the page {path}, which the site does not have")
@@ -3181,11 +3245,10 @@ def site_assets(sites):
     """The `site-assets` command: (exit status, lines) for the sites at the paths sites (the
     manual's site; the folder of the chapter that the release writes). Status 0: the lines are the
     one record of the sites (`record_lines_of`): every file that is not a page, a data form, a
-    picture or a text, every inline block, every fixed text of a data script, every order of a
-    page's loads, every tag beyond the lists. Status 1: a site has something that no record covers,
+    picture or a text, every order of a page's loads, every tag beyond the lists. Status 1: a site has something that no record covers,
     or two sites have a file of one path with other bytes (each a line `site-assets: FAIL: ...`).
     The lines say nothing of a figure."""
-    rec = {"file": {}, "script": set(), "style": set(), "data-script": set(), "page": {}, "tag": set()}
+    rec = {"file": {}, "page": {}, "tag": set()}
     seen, refs, problems, files, wanted = set(), {}, [], {}, {}
 
     def visit(path, dfd, name, st):
@@ -3205,8 +3268,6 @@ def site_assets(sites):
                 fault = "not UTF-8"
             for ref in loads.get("refs", ()):
                 refs.setdefault(ref, path)
-            for ref, where in loads.get("wanted", {}).items():
-                wanted.setdefault(ref, where)
         if not fault and files.setdefault(path, rec["file"].get(path)) != rec["file"].get(path):
             fault = "other bytes than the file of this path in another site"
         if fault and len(problems) < MAX_PROBLEMS:
@@ -3219,7 +3280,7 @@ def site_assets(sites):
     return 0, record_lines_of(rec)
 
 
-def page_figures(site, rec):
+def page_figures(site, rec, audited=None):
     """What the files of the site at site show of the figures' labels, read in the exact forms
     that PILean's renderer writes. The tree must have walk's form, and no file may be longer than
     MAX_PAGE_BYTES. A page is a file whose name ends, in any letter case, with one of
@@ -3238,7 +3299,9 @@ def page_figures(site, rec):
       `data-lean-decl`, the fingerprint, at most one theorem item whose key has the label's class
       and the label's words (LABEL_TEXT), and the link to the figure's own page;
     - a figure's own page `Figures/<figure>/index.html`: one element OWN_OPEN and one section
-      OWN_STANDING, whose visible standing and theorems are those of the element's attributes;
+      OWN_STANDING, whose visible standing and theorems are those of the element's attributes, with
+      the lead CLAIM_LEAD, or, when audited (the text `audited_text` of the release's audit) is
+      given and the standing rests on a theorem, with AUDITED_LEAD and that text under the label;
     - an entry of the list of figures, INDEX_ENTRY.
     A problem is: a form that starts and is not whole; a `figure` tag that names a class of the
     renderer and does not open a whole block; a token of a label, of a source line, of an own
@@ -3305,8 +3368,6 @@ def page_figures(site, rec):
             problem(None, f"the page {path}: {fault}")
         for ref in loads.get("refs", ()):
             refs.setdefault(ref, path)
-        for ref, where in loads.get("wanted", {}).items():
-            wanted.setdefault(ref, where)
         plain = references_read(page)
         if plain is None or "\0" in page:
             return problem(None, f"the page {path}: a NUL character, or character references that the comparison "
@@ -3342,8 +3403,12 @@ def page_figures(site, rec):
         sections = []
         for m in each(page, '<section class="pilean-page-standing', OWN_STANDING, path):
             stands += 1
-            names = tuple(re.findall(PLAIN_CODE, m.group(4)))
-            sections.append((m.group(2), m.group(1), names, standing_words_fault(m.group(1), m.group(3), names, ".")))
+            names = tuple(re.findall(PLAIN_CODE, m.group(5)))
+            fault = standing_words_fault(m.group(1), m.group(4), names, ".")
+            want_lead, want_text = (AUDITED_LEAD, audited) if audited and m.group(1) in WITH_THEOREM else (CLAIM_LEAD, None)
+            if not fault and (m.group(3), m.group(6)) != (want_lead, want_text):
+                fault = "another lead or text than that of the audit's result"
+            sections.append((m.group(2), m.group(1), names, fault))
         for figure, standing, theorems, ident in seen:
             if path != f"{FIGURE_PAGES}/{figure}/index.html" or figure in out["own"] or len(seen) != 1 or ident != figure:
                 problem(figure, f'"{figure}": the page {path} is a second own page of the figure, or not its page '
@@ -3465,11 +3530,76 @@ def figure_problems(audit, record, statements, manifest, pages):
     return out
 
 
-def figures(out_path, status, err_path, identity, record_path, statements_path, site, layout, assets_path):
+def audited_text(identity, revision):
+    """What a figure's own page says under a label that the release's audit gave (PILean's
+    `auditedText`), for the audit's identity and the revision of its PILean."""
+    return AUDITED_TEXT.replace("{I}", identity).replace("{R}", revision)
+
+
+def mark_audited(site, names, text):
+    """Write the own page of each figure of names (plain names) in the site: the lead AUDITED_LEAD in
+    place of CLAIM_LEAD, and the paragraph text directly under the label. Each page has one section
+    OWN_STANDING with the lead CLAIM_LEAD, as `figures` has just required; Refused otherwise."""
+    def marked(data):
+        """One page's bytes with the lead and the paragraph."""
+        page = data.decode("utf-8")
+        found = list(OWN_STANDING.finditer(page))
+        if len(found) != 1 or found[0].group(3) != CLAIM_LEAD or found[0].group(6) is not None:
+            raise Refused("a figure's own page without one standing that the build claims")
+        m = found[0]
+        return (page[:m.start(3)] + AUDITED_LEAD + page[m.end(3):m.end()] + '<p class="pilean-standing-words">' + text
+                + "</p>" + page[m.end():]).encode("utf-8")
+    for name in names:
+        if not PLAIN_NAME.match(name):
+            raise Refused(f"the figure {ascii(name[:80])}: not a plain name")
+        rewrite_file(os.path.join(site, FIGURE_PAGES, name, "index.html"), marked)
+
+
+def words_problems(data):
+    """The differences between the words of this script (LABEL_TEXT, ILLUSTRATION_TEXT, the leads and
+    AUDITED_TEXT) and data, the JSON object that `pilean-info --standing-words` of the pinned PILean
+    prints: a list of texts."""
+    doc = JSON_DECODER.decode(data.decode("utf-8"))
+    want = {"linked": LABEL_TEXT["linked"], "linkedFloating": LABEL_TEXT["linked-floating"], "partial": LABEL_TEXT["partial"],
+            "conditional": LABEL_TEXT["conditional"], "illustration": ILLUSTRATION_TEXT, "lead": CLAIM_LEAD,
+            "auditedLead": AUDITED_LEAD, "audited": AUDITED_TEXT}
+    return [f"the words {k}: PILean has {ascii(str(doc.get(k))[:200])}" for k, v in want.items() if doc.get(k) != v]
+
+
+def figure_modules(path):
+    """The modules of the figures that the site's manifest at path lists, sorted: those that the
+    audit is told to import (NotCompared as `manifest_figures`)."""
+    data = read_bounded(path, MAX_RECORD_BYTES, "the site's manifest of figures")
+    manifest_figures(data, "the site's manifest of figures")
+    return sorted({e["module"] for e in json.loads(data.decode("utf-8"))["files"]})
+
+
+def figure_pins(root_manifest, manual_manifest):
+    """The revision of PILean that the Lake manifests of the root and of the manual pin, when both
+    pin one revision of PILean, the manual's adapter is of that revision too, and both pin one
+    revision of LeAnTeX; Refused otherwise."""
+    revs = []
+    for path, names in ((root_manifest, ("pilean", "leantex")), (manual_manifest, ("pilean", "leantex", "pilean-verso-manual"))):
+        with open(path, encoding="utf-8") as f:
+            packages = {p["name"].strip("\u00ab\u00bb"): p.get("rev") for p in json.load(f)["packages"]}
+        revs.append([packages.get(n) for n in names])
+    (root_pilean, root_leantex), (pilean, leantex, adapter) = revs
+    if not re.fullmatch(r"[0-9a-f]{40}", root_pilean or "") or {root_pilean, pilean, adapter} != {root_pilean} \
+            or not root_leantex or root_leantex != leantex:
+        raise Refused(f"the root pins PILean {root_pilean} and LeAnTeX {root_leantex}; the manual pins PILean {pilean}, its "
+                      f"adapter {adapter} and LeAnTeX {leantex}")
+    return root_pilean
+
+
+def figures(out_path, status, err_path, identity, record_path, statements_path, site, layout, assets_path,
+            revision=None, mark=False):
     """The `figures` command: the result (exit status, lines) for the audit's output at out_path,
     the exit status of its program, its standard error at err_path, the sealed build's identity of
     the audit, the commit's two records, the site, the pinned layout of records (AUDIT_LAYOUT), and the record of the site's style sheets
-    and scripts at assets_path (ASSETS_NAME beside this script).
+    and scripts at assets_path (ASSETS_NAME beside this script). With a revision (of the audit's
+    PILean), the own pages of the figures with a theorem must have the audited form (`page_figures`);
+    with mark too, they must have the form that the build claims, are written again in the audited
+    form (`mark_audited`) when everything passed, and the whole comparison then runs on the result.
     Status 0: the audit ran and every figure has, in the record, the manifest and on the pages,
     the label that the audit gives it; the lines say what was compared and what was not looked at.
     Status 1: a figure failed (each problem a line, then the count). Status 3: the audit did not
@@ -3501,7 +3631,8 @@ def figures(out_path, status, err_path, identity, record_path, statements_path, 
         man = read_bounded(os.path.join(site, "-verso-data", "pilean-figures", "manifest.json"), MAX_RECORD_BYTES,
                            "the site's manifest of figures")
         assets = read_bounded(assets_path, MAX_RECORD_BYTES, ASSETS_WHAT)
-        pages = page_figures(site, asset_record(assets))
+        pages = page_figures(site, asset_record(assets),
+                             audited_text(identity, revision) if revision and not mark else None)
         problems = figure_problems(audit, record_lines(rec, "the record manual/figure-audit.txt"),
                                    statement_lines(sta, "the record manual/figure-statements.txt"),
                                    manifest_figures(man, "the site's manifest of figures"), pages)
@@ -3519,22 +3650,27 @@ def figures(out_path, status, err_path, identity, record_path, statements_path, 
         return 1, [f"figures: FAIL: {text}" for _, text in problems[:40]] \
             + ([f"figures: FAIL: and {len(problems) - 40} more"] if len(problems) > 40 else []) + ["figures: " + last.strip()]
     ok = audit["ok"]
+    if mark:
+        mark_audited(site, sorted(n for n in ok if ok[n] in WITH_THEOREM), audited_text(identity, revision))
+        return figures(out_path, status, err_path, identity, record_path, statements_path, site, layout, assets_path,
+                       revision)
     kinds = {s: sum(1 for v in ok.values() if v == s) for s in STANDINGS}
     with_theorem = len(ok) - kinds["illustration"]
     labels = "each given the label linked" if kinds["linked"] == with_theorem else \
-        "given the labels linked ({linked}), partial ({partial}) and conditional ({conditional})".format(**kinds)
+        "given the labels " + ", ".join(f"{s} ({kinds[s]})" for s in WITH_THEOREM)
     blocks = pages["blocks"]
     in_chapter = sum(1 for b in blocks if b[0] == PROVED_CHAPTER or b[0].startswith(PROVED_CHAPTER + "/"))
     plain = kinds["illustration"]
+    under = ", those with a theorem under the lead of the release's audit" if revision else ""
     return 0, [
         f"figures: by the audit's lines: {len(ok)} figure{'' if len(ok) == 1 else 's'}: {with_theorem} with a theorem, "
         f"{labels}, with Lean's kernel accepting again what the label rests on; {plain} "
         f"illustration{'' if plain == 1 else 's'}, which ha{'s' if plain == 1 else 've'} no theorem",
         f"figures: the audit's lines are those of manual/figure-audit.txt {hashlib.sha256(rec).hexdigest()}, of the "
         f"site's manifest of figures, and of the renderer's forms on the pages ({len(blocks)} blocks, {in_chapter} in "
-        f"Figures of Proved Statements, {len(pages['own'])} figure pages, {len(pages['index'])} entries of the list of "
+        f"Figures of Proved Statements, {len(pages['own'])} figure pages{under}, {len(pages['index'])} entries of the list of "
         f"figures, in {pages['pages']} pages); the theorems' names are those that manual/figure-statements.txt names; "
-        f"every style sheet, script, inline block and font of the site, and the order in which each page loads them, "
+        f"every style sheet, script and font of the site, and the order in which each page loads them, "
         f"is that of scripts/site-assets.txt {hashlib.sha256(assets).hexdigest()}",
         "figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in "
         "manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup "
@@ -3582,7 +3718,7 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
     output lines.
     - From the sealed build at sealed: every compiled file (COMPILED) that SEAL lists under
       `lib/lean` of the root's build folder, of the proofs package's and of each package's but the
-      audit's own (AUDIT_PACKAGE), read without following a link and compared with SEAL's digest
+      audit's own (AUDIT_PACKAGES: PILean and LeAnTeX), read without following a link and compared with SEAL's digest
       as it is copied, into dest/s<i>/lib/lean (the root, the proofs package, then the packages
       by name). A module that two of these folders hold stays once when its files are the same
       bytes, and is left out of both, and named, when they differ.
@@ -3613,7 +3749,7 @@ def audit_libs(sealed, taken, taken_manifest, dest, dest_manifest):
     sealed_files = {}  # prefix -> {rest: digest}
     for (kind, path), digest in read_seal(os.path.join(sealed, "SEAL")).items():
         m = SEALED_LIBS.match(path) if kind == "file" else None
-        if not m or (m.group(2) or "").lower() == AUDIT_PACKAGE or module_of(m.group(3)) is None:
+        if not m or (m.group(2) or "").lower() in AUDIT_PACKAGES or module_of(m.group(3)) is None:
             continue
         if any(name_fault(n) for n in path.split("/")) or len(path.encode()) > MAX_PATH \
                 or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -3735,6 +3871,7 @@ def figures_selftest(t, expect):
 
     hex64 = "0123456789abcdef" * 4
     words = {"linked": "Linked theorem, an unconditional equation of the figure",
+             "linked-floating": LABEL_TEXT["linked-floating"],
              "partial": "Partial statement about the figure, linked by the author"}
 
     def place(line):
@@ -3768,7 +3905,7 @@ def figures_selftest(t, expect):
         said, names = visible or (standing, theorems)
         ths = f'data-pilean-theorems="{" ".join(theorems)}"' if theorems else "data-pilean-theorems"
         text = words.get(said, "x") + ": " + ", ".join(f'<code class="pilean-decl">{x}</code>' for x in names) \
-            if names else "Illustration: no theorem is linked to it."
+            if names else "Illustration: it has no theorem."
         return (f'<div class="pilean-figure-page" data-pilean-page="{name}" data-pilean-standing="{standing}" {ths} '
                 f'id="pilean-page-{name}"><section class="pilean-page-standing pilean-standing-{said}" '
                 f'id="pilean-page-{name}-standing"><h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words">'
@@ -3778,7 +3915,7 @@ def figures_selftest(t, expect):
         """An entry of the list of figures."""
         text = "Claimed by the build: " + (words.get(standing, "x") + ": " + "".join(
             f'<span class="pilean-standing-theorem"><code class="pilean-decl">{x}</code>{place(2)}</span>'
-            for x in theorems) if theorems else "Illustration: no theorem is linked to it")
+            for x in theorems) if theorems else "Illustration: it has no theorem")
         return (f'<li><dl class="pilean-index-facts"><dt>Source</dt><dd><code class="pilean-decl">{name}</code>{place(1)}'
                 f'</dd><dt>Fingerprint</dt><dd><code class="pilean-fingerprint" title="{hex64}">{hex64}</code></dd>'
                 '<dt>Files</dt><dd class="pilean-index-files"><a href="x.svg" title="1 byte">SVG</a></dd><dt>Standing</dt>'
@@ -3786,23 +3923,25 @@ def figures_selftest(t, expect):
                 "</li>")
 
     sheet = ".pilean-source-partial, .pilean-standing-linked .x, [data-pilean-standing] { }\n"
-    inline = ".pilean-source-key, .pilean-standing-partial .x { }"
-    xref = 'window.xref = {"D.section": {"title": "Sections", "description": null, "contents": {"guide": [{"id": "guide", "data": null, "address": "/Guide/"}]}}};\nfind();\n'
+    xref = ('{"D.section": {"title": "Sections", "description": null, "contents": {"guide": [{"id": "guide", '
+            '"data": null, "address": "/Guide/"}]}}}')
 
     def html_page(body, depth, more=""):
-        """A page of the site in the forms of the manual's pages: the head that every page has (an
-        inline script, the base of the page's depth, a style sheet, a script file, an inline style;
-        more: other markup of the head), and body."""
-        return ('<!DOCTYPE html>\n<html><head><script>start()</script><base href="./' + "../" * depth
+        """A page of the site in the forms of the manual's pages: the head that every page has (the
+        base of the page's depth, a style sheet, a script file; more: other markup of the head), and
+        body."""
+        return ('<!DOCTYPE html>\n<html><head><base href="./' + "../" * depth
                 + '"/><meta charset="utf-8"/><title>The manual</title><link rel="stylesheet" href="book.css"/>'
-                '<script defer="defer" src="site.js"></script><script defer="defer" src="-verso-search/searchIndex.js">'
-                f"</script><style>{inline}</style>{more}</head><body>{body}</body></html>")
+                '<script defer="defer" src="site.js"></script>'
+                f"{more}</head><body>{body}</body></html>")
 
     def honest():
         """The honest case: {file: text}, the audit's output as a list of lines. A page that does
         not start with a document type is written inside `html_page` (`write`)."""
         lines = [f'pilean-audit: identity "{ident}", of 147 source files and the version of Lean; it reads figure '
                  "records of layout 2", "self-check: given with --self-check; this run establishes nothing for a reader",
+                 f'leantex: "{"c" * 40}", record "{"d" * 64}", the library built in "/sealed/lib/lean", which PILean trusts '
+                 "as its typesetter",
                  'reads: the folder "/c/audit/libs/s1/lib/lean" and everything in it',
                  "confined: the files are read in a second process. It can read only what the lines \u201creads\u201d name.",
                  "probes: tried inside the confined process: the sandbox denied starting /usr/bin/touch",
@@ -3826,19 +3965,24 @@ def figures_selftest(t, expect):
                      '<a href="Guide/#g">The guide</a>'
                      '<a href="https://example.org/">A link</a><img src="shot.png" alt="A picture"/>'
                      '<input type="checkbox" id="t"/><button type="button">B</button>', 0,
-                     f'<script>{xref}</script><meta name="ideil-source-url" content="https://github.com/a/b/blob/main"/>'),
-                 "site/book.css": sheet, "site/site.js": "const start = () => 0;\n",
+                     '<script src="find.js"></script><meta name="ideil-source-url" content="https://github.com/a/b/blob/main"/>'),
+                 "site/book.css": sheet, "site/site.js": "const start = () => 0;\n", "site/find.js": "find();\n",
                  "site/font.woff2": b"wOF2\x00\x01", "site/shot.png": b"\x89PNG\r\n\x1a\n\x00", "site/doc.pdf": b"%PDF-1.7\n",
                  "site/licenses/a.txt": "A licence.\n",
                  "site/x.svg": SVG_HEAD + 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><title>t</title>'
                  '<g fill="none"><path d="M 0 0 L 1 1" stroke="#000"/></g></svg>\n',
-                 "site/-verso-search/searchIndex.js": 'const __verso_searchIndexData = {"documentStore": {"docInfo": {"/Guide/#g": '
+                 "site/-verso-search/searchIndex.json": '{"version": "0123456789abcdef", "priorities": {"/Guide/#g": 2}, '
+                 '"index": {"documentStore": {"docInfo": {"/Guide/#g": '
                  '{"id": 1}}, "docs": {"/Guide/#g": {}}}, "index": {"id": {"root": {"g": {"docs": {"/Guide/#g": {"tf": 1}}, '
-                 '"df": 1}}}}, "pipeline": ["b < c"]};\n\n'
-                 'window.docContents = {};\nwindow.searchIndexVersion = "0123456789abcdef";\n',
-                 "site/-verso-search/searchIndex_7.0123456789abcdef.js":
-                 'window.docContents[7].resolve({"/Guide/#g": {"contents": "x", "id": "/Guide/#g"}});\n',
-                 "site/xref.json": '{"D.section": {"title": "Sections", "description": null, "contents": {"guide": [{"id": "guide", "data": null, "address": "/Guide/"}]}}}',
+                 '"df": 1}}}}, "pipeline": ["b < c"]}}\n',
+                 "site/-verso-search/searchIndex_7.0123456789abcdef.json":
+                 '{"/Guide/#g": {"contents": "x", "id": "/Guide/#g"}}\n',
+                 "site/-verso-search/search-config.json": '{"searchPagePath": "Guide/", "priorities": {"semantic": 50, '
+                 '"fullText": 50, "domains": {"D": 1}}, "domains": {"D.section": {"displayName": "Section", "className": "section-x", '
+                 '"searchables": {"kind": "sections"}}, "D.term": {"displayName": "Term", "className": "t", "searchables": '
+                 '{"kind": "dataField", "field": "term"}}}, "customDomains": false}\n',
+                 "site/-verso-data/pilean-sources.json": json.dumps({"D.split": [["D.split_spec", hex64]]}),
+                 "site/xref.json": xref,
                  "site/-verso-docs.json": '{"1": "<code>D.frame : Nat</code><div class=\\"docstring\\"><p>A <a href=\\"'
                  'http://example.org/\\">text</a> &amp; more.</p></div>"}',
                  "site/Guide/index.html": "<main>" + block(*figs[0]) + "</main><!--ideil-identity-->x<!--/ideil-identity-->",
@@ -3872,7 +4016,7 @@ def figures_selftest(t, expect):
     got, recorded = site_assets([os.path.join(t, "figures-honest", "site")])
     expect("site-assets: the honest site has a record, of each kind of line",
            got == 0 and sorted({x.split("  ")[-1].split(" ")[0] for x in recorded})
-           == ["data-script", "file", "page", "script", "style", "tag"] and len(recorded) == 13
+           == ["file", "page", "tag"] and len(recorded) == 9
            and sum(x.endswith("  page *") for x in recorded) == sum(x.endswith("  page index.html") for x in recorded) == 1)
     recorded = "# the record of the site\n" + "".join(x + "\n" for x in recorded)
     count = [0]
@@ -3977,7 +4121,7 @@ def figures_selftest(t, expect):
     case("a library taken as given", 3, "takes a library as given", lines_of(
         lambda ls: ls[:2] + ['trusted: "Mathlib" without a kernel check (package "m", from "/m")'] + ls[2:]))
     case("no figure", 3, "classified no figure", lines_of(
-        lambda ls: ls[:6] + [ls[-2], summary(figures=0, ok=0, established=0, exit=1)]), exit_status=1)
+        lambda ls: ls[:7] + [ls[-2], summary(figures=0, ok=0, established=0, exit=1)]), exit_status=1)
     case("an unknown standing word", 3, "a word that the comparison does not know",
          edit("audit", '"D.frame" illustration', '"D.frame" exact'))
     case("a figure with a trusted library", 3, "takes libraries as given for it",
@@ -3986,9 +4130,9 @@ def figures_selftest(t, expect):
          edit("audit", 'theorems ["D.wheel_spec"]', "theorems none"))
     case("more theorems than the audit lists", 3, "a line figure of the audit's output is of another form",
          edit("audit", '["D.wheel_spec"],', '["D.wheel_spec", and 20 more],'))
-    case("two figure lines of one figure", 3, "two lines figure", lines_of(lambda ls: ls[:7] + ls[6:-1] + [summary(figures=4)]))
+    case("two figure lines of one figure", 3, "two lines figure", lines_of(lambda ls: ls[:8] + ls[7:-1] + [summary(figures=4)]))
     case("two ok lines of one figure", 3, "a second one for its figure",
-         lines_of(lambda ls: ls[:8] + ls[7:-1] + [summary(ok=4)]))
+         lines_of(lambda ls: ls[:9] + ls[8:-1] + [summary(ok=4)]))
     case("an ok line with another standing than its figure line", 3, "without the line figure of that standing",
          edit("audit", 'ok: "D.frame" illustration', 'ok: "D.frame" linked'))
     case("a figure whose name is the escaped text of an ok line", 3, "a line figure of the audit's output is of another form",
@@ -3996,8 +4140,8 @@ def figures_selftest(t, expect):
     case("an established line of another figure", 3, "is not that of the line ok above it",
          edit("audit", '  established: "D.wheel"', '  established: "D.split"'))
     case("an established line for an illustration", 3, "is not that of the line ok above it", lines_of(
-        lambda ls: ls[:8] + ['  established: "D.frame": the classification and the kernel check of each theorem and its '
-                             "proof"] + ls[8:-1] + [summary(established=3)]))
+        lambda ls: ls[:9] + ['  established: "D.frame": the classification and the kernel check of each theorem and its '
+                             "proof"] + ls[9:-1] + [summary(established=3)]))
     case("a linked figure without its established line", 3, 'without a line ok, established or axioms for "D.wheel"',
          lines_of(lambda ls: ls[:ls.index('ok: "D.wheel" linked') + 1] + [ls[-2], summary(established=1)]))
     case("a theorem without its axioms line", 3, 'without a line ok, established or axioms for "D.wheel_spec"',
@@ -4053,10 +4197,14 @@ def figures_selftest(t, expect):
     # the lines that an honest run has once, the numbers' form, the bounds, and the lines that a run
     # for the release never has
     case("a line unconfined beside the line confined", 3, "was not confined",
-         lines_of(lambda ls: ls[:4] + ["unconfined: this run reads the files in this process"] + ls[4:]))
-    case("two lines confined", 3, "was not confined", lines_of(lambda ls: ls[:4] + ls[3:]))
-    case("two lines probes", 3, "does not have one line probes", lines_of(lambda ls: ls[:5] + ls[4:]))
-    case("two lines kernel", 3, "one line kernel that counts its 2 lines", lines_of(lambda ls: ls[:6] + ls[5:]))
+         lines_of(lambda ls: ls[:5] + ["unconfined: this run reads the files in this process"] + ls[5:]))
+    case("two lines confined", 3, "was not confined", lines_of(lambda ls: ls[:5] + ls[4:]))
+    case("two lines probes", 3, "does not have one line probes", lines_of(lambda ls: ls[:6] + ls[5:]))
+    case("two lines kernel", 3, "one line kernel that counts its 2 lines", lines_of(lambda ls: ls[:7] + ls[6:]))
+    case("no line leantex", 3, "does not have one line leantex", lines_of(lambda ls: ls[:2] + ls[3:]))
+    case("two lines leantex", 3, "does not have one line leantex", lines_of(lambda ls: ls[:3] + ls[2:]))
+    case("a line leantex of another form", 3, "does not have one line leantex",
+         edit("audit", "trusts as its typesetter", "does not trust"))
     case("two lines established of one figure", 3, "is not that of the line ok above it", lines_of(
         lambda ls: [y for x in ls[:-1] for y in ([x, x] if x.startswith('  established: "D.split"') else [x])]
         + [summary(established=3)]))
@@ -4211,9 +4359,125 @@ def figures_selftest(t, expect):
     case("an own page with other theorems", 1, 'has "linked" with the theorems "D.wheel_spec", "D.more"',
          put(f"site/{FIGURE_PAGES}/D.wheel/index.html", own_page("D.wheel", "linked", ("D.wheel_spec", "D.more"))))
     case("an own page whose section has other words than the renderer's", 1, shows,
-         edit(own, "Illustration: no theorem is linked to it.", "Linked theorem."))
+         edit(own, "Illustration: it has no theorem.", "Linked theorem."))
     case("an own page whose section has other words for a label than the renderer's", 1, shows,
          edit(f"site/{FIGURE_PAGES}/D.wheel/index.html", "an unconditional equation of the figure: <code", "in short: <code"))
+    floating = "D.wheel\" linked-floating"
+    floats = ("linked-floating", ("D.wheel_spec",))
+
+    def floated(files):
+        """The wheel with the standing linked-floating in every place, out of the chapter of proved statements."""
+        files["audit"] = [x.replace('"D.wheel" linked', '"D.wheel" linked-floating') for x in files["audit"]]
+        files["record"] = files["record"].replace('"D.wheel" linked', '"D.wheel" linked-floating')
+        key = "site/-verso-data/pilean-figures/manifest.json"
+        files[key] = json.dumps({"files": [dict(e, standing="linked-floating") if e["decl"] == "D.wheel" else e
+                                           for e in json.loads(files[key])["files"]]})
+        files[f"site/{FIGURE_PAGES}/D.wheel/index.html"] = own_page("D.wheel", *floats)
+        files[f"site/{PROVED_CHAPTER}/index.html"] = "<p>All one pictures of this chapter have the label.</p>"
+        files[f"site/{PROVED_CHAPTER}/Wheel/index.html"] = "<p>x</p>"
+        files["site/Guide/Wheel/index.html"] = block("D.wheel", *floats)
+        files[index_page] = "<ol>" + entry(*figs[0]) + entry(*figs[1]) + entry("D.wheel", *floats) + "</ol>"
+    index_page = f"site/{FIGURE_PAGES}/index.html"
+
+    def floated_but(key, old, new):
+        """floated, then the file key with old replaced by new."""
+        # change: applies both to files
+        def change(files):
+            """Apply both to files."""
+            floated(files)
+            edit(key, old, new)(files)
+        return change
+    case("a figure with the standing linked-floating, read whole", 0, "linked-floating (1)", floated)
+    case("a figure with floating parts that its page shows as linked", 1, '"D.wheel": the audit gives linked-floating',
+         lambda files: (floated(files), files.update({f"site/{FIGURE_PAGES}/D.wheel/index.html":
+                                                      own_page("D.wheel", "linked", ("D.wheel_spec",))})))
+    case("a figure with floating parts that a block shows as linked", 1, "the page Guide/Wheel shows linked; the audit gives "
+         "linked-floating", lambda files: (floated(files), files.update({"site/Guide/Wheel/index.html":
+                                                                         block("D.wheel", "linked", ("D.wheel_spec",))})))
+    case("a figure with floating parts in the chapter of proved statements", 1, "with the label linked-floating",
+         lambda files: (floated(files), files.update({f"site/{PROVED_CHAPTER}/Wheel/index.html": block("D.wheel", *floats)})))
+    case("a record that says linked of a figure with floating parts", 1, "the audit gives linked-floating; the record",
+         floated_but("record", floating, 'D.wheel" linked'))
+    for word in ("linked-x", "linked-", "linkedfloating"):
+        case(f"the standing {word}, which only starts as a known one", 3, "",
+             edit("audit", '"D.wheel" linked', f'"D.wheel" {word}'))
+    case("a class of linked-floating in another element", 1, "outside the renderer's forms",
+         put(guide, '<p class="pilean-source-linked-floating">x</p>'))
+    case("an own page with the lead of an audit that this release did not say", 1, shows,
+         edit(f"site/{FIGURE_PAGES}/D.wheel/index.html", CLAIM_LEAD, AUDITED_LEAD))
+    case("an own page with a second text under its label", 1, shows,
+         edit(f"site/{FIGURE_PAGES}/D.wheel/index.html", "</code></p></section>",
+              '</code></p><p class="pilean-standing-words">Established.</p></section>'))
+    case("an own page with the lead of the list", 1, not_whole, edit(own, CLAIM_LEAD, "Established:"))
+
+    def audited(name, want_status, words, change, then=None, revision="e" * 40):
+        """`mark-audited` on the honest case with change applied, then `figures --pilean` on the result
+        with then(site) applied: the last status and a line that holds words."""
+        files = honest()
+        files["assets"] = recorded
+        change(files)
+        count[0] += 1
+        d = os.path.join(t, f"figures-{count[0]}")
+        write(d, files)
+        args = [os.path.join(d, "audit"), 0, os.path.join(d, "err"), ident, os.path.join(d, "record"),
+                os.path.join(d, "statements"), os.path.join(d, "site"), 2, os.path.join(d, "assets")]
+        got, lines = figures(*args, revision, True)
+        if then and got == 0:
+            then(os.path.join(d, "site"))
+            got, lines = figures(*args, revision)
+        expect(f"mark-audited: {name}", got == want_status and any(words in x for x in lines))
+        return os.path.join(d, "site")
+
+    def own_text(site, name):
+        """The text of a figure's own page in site."""
+        with open(os.path.join(site, FIGURE_PAGES, name, "index.html"), encoding="utf-8") as f:
+            return f.read()
+    site = audited("the honest case passes, before and after", 0, "under the lead of the release's audit", lambda files: None,
+                   lambda site: None)
+    expect("mark-audited: the pages with a theorem have the audit's lead and text, an illustration the build's lead",
+           all(AUDITED_LEAD in own_text(site, n) and CLAIM_LEAD not in own_text(site, n)
+               and own_text(site, n).count(audited_text(ident, "e" * 40)) == 1 for n in ("D.split", "D.wheel"))
+           and CLAIM_LEAD in own_text(site, "D.frame") and AUDITED_LEAD not in own_text(site, "D.frame"))
+    site = audited("a problem writes no page", 1, "the audit gives illustration",
+                   edit("record", '"D.frame" illustration', '"D.frame" linked'))
+    expect("mark-audited: a comparison that fails leaves every page as the build wrote it",
+           all(AUDITED_LEAD not in own_text(site, n) for n, _, _ in figs))
+
+    def rewrite(name, old, new):
+        """A change of a page of a site on disk."""
+        def then(site):
+            """Replace old by new in the own page of name."""
+            def replaced(data):
+                """The page's bytes with old replaced; old must be there."""
+                assert old.encode() in data, old
+                return data.replace(old.encode(), new.encode())
+            rewrite_file(os.path.join(site, FIGURE_PAGES, name, "index.html"), replaced)
+        return then
+    audited("a page that lost the audit's lead", 1, shows, lambda files: None, rewrite("D.wheel", AUDITED_LEAD, CLAIM_LEAD))
+    audited("a page with another revision in the audit's text", 1, shows, lambda files: None,
+            rewrite("D.wheel", "PILean " + "e" * 40, "PILean " + "f" * 40))
+    audited("an illustration with the audit's lead", 1, shows, lambda files: None, rewrite("D.frame", CLAIM_LEAD, AUDITED_LEAD))
+    def pins(name, want, **changed):
+        """figure_pins on two manifests with the revisions changed."""
+        revs = dict({"rp": "a" * 40, "rl": "b" * 40, "mp": "a" * 40, "ml": "b" * 40, "ma": "a" * 40}, **changed)
+        paths = [os.path.join(t, f"pins-{len(os.listdir(t))}-{k}") for k in "rm"]
+        for path, names in zip(paths, ((("pilean", "rp"), ("leantex", "rl")),
+                                       (("pilean", "mp"), ("leantex", "ml"), ("\u00abpilean-verso-manual\u00bb", "ma")))):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"packages": [{"name": n, "rev": revs[k]} for n, k in names if revs[k]]}, f)
+        expect(f"figure-pins: {name}", (not raises(Refused, lambda: figure_pins(*paths))) == want
+               and (not want or figure_pins(*paths) == "a" * 40))
+    pins("one revision of PILean, of its adapter and of LeAnTeX", True)
+    for key, what in (("rp", "the root's PILean"), ("mp", "the manual's PILean"), ("ma", "the adapter"), ("rl", "the root's LeAnTeX"),
+                      ("ml", "the manual's LeAnTeX")):
+        pins(f"another revision of {what} is refused", False, **{key: "c" * 40})
+        pins(f"no revision of {what} is refused", False, **{key: None})
+    good = {"linked": LABEL_TEXT["linked"], "linkedFloating": LABEL_TEXT["linked-floating"], "partial": LABEL_TEXT["partial"],
+            "conditional": LABEL_TEXT["conditional"], "illustration": ILLUSTRATION_TEXT, "lead": CLAIM_LEAD,
+            "auditedLead": AUDITED_LEAD, "audited": AUDITED_TEXT}
+    expect("standing-words: the words of PILean pass, and another word of one is named",
+           words_problems(json.dumps(good).encode()) == []
+           and len(words_problems(json.dumps(dict(good, audited="x")).encode())) == 1)
     case("an own page with two sections of a standing", 1, shows,
          lambda files: files.__setitem__(own, files[own] + files[own][files[own].index("<section"):-6]))
     case("an own page without its section", 1, shows,
@@ -4245,7 +4509,7 @@ def figures_selftest(t, expect):
     case("an entry of the list for a figure that the audit does not give", 1, '"D.other": ' + listed + "illustration",
          lambda files: files.__setitem__(index, files[index] + entry("D.other", "illustration", ())))
     case("an entry of the list with other words than the renderer's", 1, "its entry of the list of figures is not of the",
-         edit(index, "Claimed by the build: Illustration: no theorem is linked to it", "Claimed by the build: Linked theorem"))
+         edit(index, "Claimed by the build: Illustration: it has no theorem", "Claimed by the build: Linked theorem"))
     case("an entry of the list with other words for a label than the renderer's", 1,
          "its entry of the list of figures is not of the renderer's form: not the label's words",
          edit(index, "an unconditional equation of the figure: <span", "in short: <span"))
@@ -4271,15 +4535,15 @@ def figures_selftest(t, expect):
         return change
     in_guide, home = "the page Guide/index.html: ", "site/index.html"
     no_tag, no_plain = "which is not of the element's list and no tag of the record", "markup that is not a plain tag"
-    no_page = "its style sheets, scripts and blocks, or their order, are no page of the record for its path"
+    no_page = "its style sheets and scripts, or their order, are no page of the record for its path"
     no_noscript = "a noscript that is not in the body, or not a whole noscript of the record"
     no_root, no_above = "an address from the server's root or of another host", "an address that leads above the site's root"
     no_script, no_sheet = "a script that is not a file of the site with the forms", "a style sheet that is not a file of the site"
     for name, markup, fault in (
             ("site-style-lookalike: a style block that gives another element the look of a label",
-             "<style>.fine-print { color: green }</style>", "an inline style that is no block of the record"),
+             "<style>.fine-print { color: green }</style>", "an inline style"),
             ("site-script-block: a script that puts a label into the page",
-             "<script>document.body.append('Linked theorem')</script>", "an inline script that is no block of the record"),
+             "<script>document.body.append('Linked theorem')</script>", "an inline script"),
             ("site-style-attribute: a style attribute", '<p style="display: none">x</p>', no_tag),
             ("site-svg-inline: an SVG with a style in the page", "<svg><style>p { display: none }</style></svg>",
              "the element svg"),
@@ -4312,12 +4576,9 @@ def figures_selftest(t, expect):
             ("site-script-type: a script file of another type", '<script type="text/plain" src="site.js"></script>', no_script),
             ("a script file with another value of defer", '<script defer="no" src="site.js"></script>', no_script),
             ("site-script-importmap: an inline script with a type", '<script type="importmap">{"imports": {}}</script>',
-             "an inline script with an attribute"),
-            ("an inline script with the start of a comment", "<script>start()<!--</script>",
-             "an inline script with an attribute, or with <!-- in its text"),
-            ("a script without its end tag", "<script>start()", "a script without its end tag </script>"),
-            ("a script whose end tag has a blank", "<script>start()</script >", "a script without its end tag </script>"),
-            ("a style whose end tag is in capitals", f"<style>{inline}</STYLE>", "a style without its end tag </style>"),
+             "an inline script"),
+            ("a script without its end tag", '<script src="site.js">', no_script),
+            ("a script whose end tag has a blank", '<script src="site.js"></script >', no_script),
             ("site-tag-capitals: a tag in capitals", "<P>x</P>", no_plain),
             ("site-attribute-bare: a value without quotation marks", "<p class=x>x</p>", no_plain),
             ("a declaration", "<![CDATA[<p>x</p>]]>", no_plain),
@@ -4325,8 +4586,7 @@ def figures_selftest(t, expect):
             ("site-value-end-tag: an end tag inside a value", '<a title="</title>">x</a>',
              "an attribute value that holds an end tag"),
             ("site-noscript-script: a script of the record inside noscript",
-             "<noscript><script>start()</script></noscript>", no_noscript),
-            ("a style of the record inside noscript", f"<noscript><style>{inline}</style></noscript>", no_noscript),
+             '<noscript><script src="site.js"></script></noscript>', no_noscript),
             ("site-noscript-other: a noscript with another text than the recorded one", "<noscript><p>Other.</p></noscript>",
              no_noscript),
             ("a noscript without its end tag", "<noscript><p>No script.</p>", no_noscript),
@@ -4359,8 +4619,8 @@ def figures_selftest(t, expect):
             ("a tag of the record in another form", '<meta charset="utf-16"/>', no_tag)):
         case(name, 1, fault if fault is no_tag else in_guide + fault, edit(guide, "</main>", markup + "</main>"))
     for name, old, new, fault in (
-            ("site-style-block: the inline style with one more rule", inline, inline + " .pilean-decl { display: none }",
-             "an inline style that is no block of the record"),
+            ("an inline style in the head", "</head>", "<style></style></head>", "an inline style"),
+            ("an inline script in the head", "</head>", "<script></script></head>", "an inline script"),
             ("site-base-other: a base to another place", 'href="./../"', 'href="https://example.org/"',
              "a base that is not the one base of the page's depth"),
             ("a base of another depth", 'href="./../"', 'href="./"', "a base that is not the one base of the page's depth"),
@@ -4370,7 +4630,7 @@ def figures_selftest(t, expect):
             ("site-order: the style sheet after the script", '<link rel="stylesheet" href="book.css"/><script defer="defer" '
              'src="site.js"></script>', '<script defer="defer" src="site.js"></script><link rel="stylesheet" href="book.css"/>',
              no_page),
-            ("site-load-missing: a page without the inline style", f"<style>{inline}</style>", "", no_page),
+            ("site-load-missing: a page without its script", '<script defer="defer" src="site.js"></script>', "", no_page),
             ("site-load-twice: a style sheet twice", '<link rel="stylesheet" href="book.css"/>',
              '<link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="book.css"/>', no_page),
             ("site-title-markup: markup in the title", "<title>The manual</title>", "<title><b>x</b></title>",
@@ -4382,52 +4642,40 @@ def figures_selftest(t, expect):
             ("the recorded noscript in the head", "</head>", "<noscript><p>No script.</p></noscript></head>", no_noscript),
             ("a page without its document type", "<!DOCTYPE html>", "<!doctype html>", "no <!DOCTYPE html> at its start")):
         case(name, 1, in_guide + fault, head(guide, old, new))
-    in_home, no_xref = "the page index.html: ", "a script of the cross-references' form that is not one JSON value"
+    in_home = "the page index.html: "
     for name, old, new, fault in (
             ("site-comment: a comment on a page without a figure", "<p>The manual.</p>", "<p>The manual.</p><!-- x -->", no_plain),
             ("site-handler-changed: the recorded handler with another text", 'onclick="toc()"', 'onclick="label()"', no_tag),
-            ("a Source address of another form", "blob/main", "blob/main/x", no_tag),
-            ("site-xref-code: the cross-references' script with a call", "window.xref = {", "window.xref = label() || {", no_xref),
-            ("the cross-references' script with another text after its value", "find();", "find(); label();", no_xref),
-            ("the cross-references' script with markup in a string", '"/Guide/"', '"<b>"', no_xref),
-            ("the cross-references' script with a label's class behind an escape", '"/Guide/"',
-             '"\\u0070ilean-source-linked"', no_xref),
-            ("the cross-references' script with a key twice", '{"id": "guide", ', '{"id": "guide", "id": "x", ', no_xref)):
+            ("a Source address of another form", "blob/main", "blob/main/x", no_tag)):
         case(name, 1, fault if fault is no_tag else in_home + fault, edit(home, old, new))
-    no_form, no_path = "the cross-references: not the cross-references' form", ", which is not a path of the site (/name/.../)"
+    no_form, no_path = "not the cross-references' form", ", which is not a path of the site (/name/.../)"
     for name, old, new, fault in (
             ("site-xref-address: the cross-references of a page with an address of another site", '"/Guide/"',
-             '"https://example.org/"', "the cross-references: the address 'https://example.org/'" + no_path),
+             '"https://example.org/"', "the address 'https://example.org/'" + no_path),
             ("a cross-reference address of another host without a scheme", '"/Guide/"', '"//example.org/"',
-             "the cross-references: the address '//example.org/'" + no_path),
+             "the address '//example.org/'" + no_path),
             ("a cross-reference address with a part that leads up", '"/Guide/"', '"/Guide/../"',
-             "the cross-references: the address '/Guide/../'" + no_path),
+             "the address '/Guide/../'" + no_path),
             ("a cross-reference address with a backslash", '"/Guide/"', '"/\\\\example.org/"',
-             "the cross-references: the address '/\\\\example.org/'" + no_path),
+             "the address '/\\\\example.org/'" + no_path),
             ("a cross-reference address with a fragment", '"/Guide/"', '"/Guide/#x"',
-             "the cross-references: the address '/Guide/#x'" + no_path),
-            ("a cross-reference address that is no string", '"/Guide/"', '["/Guide/"]', "the cross-references: the address"),
+             "the address '/Guide/#x'" + no_path),
+            ("a cross-reference address that is no string", '"/Guide/"', '["/Guide/"]', "the address"),
             ("a cross-reference id that is not plain", '"id": "guide"', '"id": "a b"', no_form),
             ("a cross-reference item with another key", '"data": null', '"data": null, "href": "x"', no_form),
             ("a cross-reference domain with another key", '"description": null', '"description": null, "x": 1', no_form),
             ("a cross-reference domain whose title is no string", '"title": "Sections"', '"title": 1', no_form),
             ("cross-reference contents that are no lists of items", '[{"id": "guide", "data": null, "address": "/Guide/"}]',
              "5", no_form)):
-        case(name, 1, in_home + fault, edit(home, old, new))
-    case("a cross-reference address of a page that the site does not have", 1,
-         "the data of index.html has an address of the page Gone/index.html, which the site does not have",
-         edit(home, '"/Guide/"', '"/Gone/"'))
+        case(name, 1, "the file xref.json: " + fault, edit("site/xref.json", old, new))
     case("a page with the order of another page's path", 1, "the page Guide/More/index.html: " + no_page,
          lambda files: files.__setitem__("site/Guide/More/index.html", files[home].replace('href="./"', 'href="./../../"')))
-    case("the cross-references' script at another place among the page's scripts passes", 0, "by the audit's lines",
-         lambda files: files.__setitem__(home, files[home].replace(f"<script>{xref}</script>", "").replace(
-             "<script>start()</script>", f"<script>{xref}</script><script>start()</script>")))
-    case("the cross-references' script twice", 1, in_home + no_page,
-         edit(home, f"<script>{xref}</script>", f"<script>{xref}</script><script>{xref}</script>"))
     case("a Source address with a commit passes", 0, "by the audit's lines", edit(home, "blob/main", "blob/" + "a" * 40))
     not_record, no_kind = "not the bytes of the record", "no file of the record, and of no kind that the comparison reads"
-    svg, index_js = honest()["site/x.svg"], honest()["site/-verso-search/searchIndex.js"]
-    no_svg, no_index = "markup that is not a tag of the renderer's SVG elements", "a script of the search index's form"
+    svg, index_js = honest()["site/x.svg"], honest()["site/-verso-search/searchIndex.json"]
+    no_svg, no_index = "markup that is not a tag of the renderer's SVG elements", "not JSON, or an object of it has a key twice"
+    no_search, config = "not the form of the search's configuration", honest()["site/-verso-search/search-config.json"]
+    sources, first = "site/-verso-data/pilean-sources.json", "site/-verso-search/searchIndex.json"
     in_data, docs = "a class or an attribute of a figure's label in a string of the data", "site/-verso-docs.json"
     for name, key, text, fault in (
             ("site-sheet-changed: a style sheet that hides a name", "site/book.css", sheet + ".pilean-decl { display: none }\n",
@@ -4440,8 +4688,8 @@ def figures_selftest(t, expect):
             ("site-script-extra: a script file that the record does not list", "site/extra.js", "label();\n",
              "the file extra.js: " + no_kind),
             ("site-file-kind: a file of another kind", "site/Guide/data.xml", "<x/>\n", "the file Guide/data.xml: " + no_kind),
-            ("a second file of the search index's name in another folder", "site/Guide/searchIndex.js", index_js,
-             "the file Guide/searchIndex.js: " + no_kind),
+            ("a second file of the search index's name in another folder", "site/Guide/searchIndex.json", index_js,
+             "the file Guide/searchIndex.json: " + no_kind),
             ("a file of the record that the site does not have", "site/site.js", None,
              "the site does not have the file site.js of the record"),
             ("site-svg-file-style: an SVG file with a style", "site/x.svg",
@@ -4486,57 +4734,75 @@ def figures_selftest(t, expect):
             ("the cross-references with a label's class behind an escape", "site/xref.json",
              '{"a": "data-pilean-\\u0073tanding"}', "the file xref.json: " + in_data),
             ("the cross-references that are not JSON", "site/xref.json", "x = 1", "the file xref.json: not JSON"),
-            ("site-index-code: the search index as a script that calls a function", "site/-verso-search/searchIndex.js",
-             index_js.replace(" = {", " = label() || {"), no_index),
-            ("site-index-tail: the search index with another text after its value", "site/-verso-search/searchIndex.js",
-             index_js + "label();\n", no_index),
-            ("the search index with a constant that is not JSON", "site/-verso-search/searchIndex.js",
-             index_js.replace('"b < c"', "NaN"), no_index),
-            ("site-index-address: the search index with a document of another site", "site/-verso-search/searchIndex.js",
+            ("site-index-code: the search index as a script file", "site/-verso-search/searchIndex.js",
+             "const index = " + index_js, "the file -verso-search/searchIndex.js: " + no_kind),
+            ("site-index-tail: the search index with another text after its value", first, index_js + "label();\n", no_index),
+            ("the search index with a constant that is not JSON", first, index_js.replace('"b < c"', "NaN"), no_index),
+            ("the search index with another key", first, index_js.replace('"priorities"', '"x": 1, "priorities"'),
+             "not the search index's form"),
+            ("the search index with a version of another form", first, index_js.replace("0123456789abcdef", "0123456789abcde/"),
+             "not the search index's form"),
+            ("the search index of another version than its parts", first, index_js.replace("0123456789abcdef", "f" * 16),
+             "a part of the search index of another version than -verso-search/searchIndex.json"),
+            ("a priority that is no number", first, index_js.replace('{"/Guide/#g": 2}', '{"/Guide/#g": true}'),
+             "not the search index's form"),
+            ("site-config-code: the search's configuration that names a file of domains", "site/-verso-search/search-config.json",
+             config.replace('"customDomains": false', '"customDomains": true'), no_search),
+            ("the search's configuration with zero for false", "site/-verso-search/search-config.json",
+             config.replace('"customDomains": false', '"customDomains": 0'), no_search),
+            ("the search's configuration with a page of another site", "site/-verso-search/search-config.json",
+             config.replace('"Guide/"', '"/example.org/"'), no_search),
+            ("the search's configuration with a page that the site does not have", "site/-verso-search/search-config.json",
+             config.replace('"Guide/"', '"Gone/"'), "has an address of the page Gone/index.html"),
+            ("the search's configuration with another kind", "site/-verso-search/search-config.json",
+             config.replace('"sections"', '"code"'), no_search),
+            ("the search's configuration with a class of markup", "site/-verso-search/search-config.json",
+             config.replace('"section-x"', '"x\\"><b"'), no_search),
+            ("the digests of the figures' sources with a text", sources, '{"D.split": [["D.split_spec", "Linked"]]}',
+             "not the form of the digests"),
+            ("the digests of the figures' sources with a label's class", sources, '{"D.split": [["pilean-source-linked", "x"]]}',
+             in_data),
+            ("site-index-address: the search index with a document of another site", first,
              index_js.replace('"/Guide/#g": {"id": 1}', '"https://example.org/#g": {"id": 1}'),
              "a document whose address 'https://example.org/#g' is not a path of the site with a fragment"),
-            ("the search index with a document without a fragment", "site/-verso-search/searchIndex.js",
+            ("the search index with a document without a fragment", first,
              index_js.replace('"docs": {"/Guide/#g": {}}', '"docs": {"/Guide/": {}}'),
              "a document whose address '/Guide/' is not a path of the site with a fragment"),
-            ("the search index whose words give a document that its store does not have", "site/-verso-search/searchIndex.js",
+            ("the search index whose words give a document that its store does not have", first,
              index_js.replace('{"/Guide/#g": {"tf": 1}}', '{"javascript:x": {"tf": 1}}'),
              "a document of the index that the index's store does not have"),
-            ("the search index without its store", "site/-verso-search/searchIndex.js",
+            ("the search index without its store", first,
              index_js.replace('"documentStore"', '"store"'), "not the search index's form"),
-            ("the search index with a document of a page that the site does not have", "site/-verso-search/searchIndex.js",
+            ("the search index with a document of a page that the site does not have", first,
              index_js.replace('"/Guide/#g": {"id": 1}', '"/Gone/#g": {"id": 1}'),
-             "the data of -verso-search/searchIndex.js has an address of the page Gone/index.html, which the site does not have"),
-            ("a part of the search index with a document of another site", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
-             'window.docContents[7].resolve({"//example.org/#g": {"contents": "x", "id": "//example.org/#g"}});\n',
+             "the data of -verso-search/searchIndex.json has an address of the page Gone/index.html, which the site does not have"),
+            ("a part of the search index with a document of another site", "site/-verso-search/searchIndex_7.0123456789abcdef.json",
+             '{"//example.org/#g": {"contents": "x", "id": "//example.org/#g"}}',
              "a document whose address '//example.org/#g' is not a path of the site with a fragment, or not its id"),
-            ("a part of the search index whose document has another id", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
-             'window.docContents[7].resolve({"/Guide/#g": {"contents": "x", "id": "https://example.org/"}});\n',
+            ("a part of the search index whose document has another id", "site/-verso-search/searchIndex_7.0123456789abcdef.json",
+             '{"/Guide/#g": {"contents": "x", "id": "https://example.org/"}}',
              "a document whose address '/Guide/#g' is not a path of the site with a fragment, or not its id"),
-            ("a part of the search index that is no object", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
-             'window.docContents[7].resolve(["/Guide/#g"]);\n', "not the search index's form"),
+            ("a part of the search index that is no object", "site/-verso-search/searchIndex_7.0123456789abcdef.json",
+             '["/Guide/#g"]', "not the search index's form"),
             ("site-xref-file-address: the cross-references' file with an address of another site", "site/xref.json",
              honest()["site/xref.json"].replace('"/Guide/"', '"https://example.org/"'),
              "the file xref.json: the address 'https://example.org/'" + no_path),
             ("the cross-references' file that is no object of domains", "site/xref.json", "[]",
              "the file xref.json: not the cross-references' form"),
-            ("the search index with a key twice", "site/-verso-search/searchIndex.js",
+            ("the search index with a key twice", first,
              index_js.replace('{"id": 1}', '{"id": 1, "id": 2}'), no_index),
-            ("the search index with the key __proto__", "site/-verso-search/searchIndex.js",
+            ("the search index with the key __proto__", first,
              index_js.replace('{"id": 1}', '{"__proto__": {}, "id": 1}'), no_index),
-            ("site-data-label: the search index with a label's class behind an escape", "site/-verso-search/searchIndex.js",
-             index_js.replace('"b < c"', '"pilean-\\u0073ource-linked"'), no_index),
-            ("a part of the search index with another call", "site/-verso-search/searchIndex_7.0123456789abcdef.js",
-             'window.docContents[7].reject({"/Guide/": "x"});\n', no_index),
+            ("site-data-label: the search index with a label's class behind an escape", first,
+             index_js.replace('"b < c"', '"pilean-\\u0073ource-linked"'), in_data),
             ("a part of the search index nested deeper than the reader goes",
-             "site/-verso-search/searchIndex_7.0123456789abcdef.js",
-             "window.docContents[7].resolve(" + "[" * 200_000 + "]" * 200_000 + ");\n", no_index)):
+             "site/-verso-search/searchIndex_7.0123456789abcdef.json",
+             "[" * 200_000 + "]" * 200_000, no_index)):
         case(name, 1, fault, put(key, text))
-    case("a site without the search index that its pages load", 1,
-         "loads -verso-search/searchIndex.js, which is no file of the record in the site",
-         put("site/-verso-search/searchIndex.js", None))
-    case("a part of the search index with another number and version passes", 0, "by the audit's lines", lambda files: files.update(
-        {"site/-verso-search/searchIndex_12.fedcba9876543210.js":
-         'window.docContents[12].resolve({"/Guide/#h": {"id": "/Guide/#h"}});\n'}))
+    case("a site whose parts of the search index have no index", 1, "a part of the search index of another version",
+         put(first, None))
+    case("a part of the search index with another number passes", 0, "by the audit's lines", lambda files: files.update(
+        {"site/-verso-search/searchIndex_12.0123456789abcdef.json": '{"/Guide/#h": {"id": "/Guide/#h"}}'}))
     case("site-asset-link: a file of the record that is a link", 3, "the site is not a tree that the release reads",
          lambda files: files.update({"other.css": sheet, "site/book.css": ("link", "other.css")}))
     case("a page that a browser reads as XML", 1, "the page Guide/p.xhtml: a page that a browser reads as XML",
@@ -4545,7 +4811,7 @@ def figures_selftest(t, expect):
          put("assets", None))
     case("site-record-link: a record of the site's files that is a link", 3, "the record scripts/site-assets.txt cannot be read",
          lambda files: files.update({"assets2": recorded, "assets": ("link", "assets2")}))
-    twice = "the record scripts/site-assets.txt: line 15 is not a line of the record, or stands twice"
+    twice = "the record scripts/site-assets.txt: line 11 is not a line of the record, or stands twice"
     case("site-record-form: a record with a line of another form", 3, twice, put("assets", recorded + "0" * 64 + "  sheet\n"))
     case("a record with a line twice", 3, twice, put("assets", recorded + recorded.split("\n")[1] + "\n"))
     case("a record with a tag twice", 3, twice, put("assets", recorded + recorded.split("\n")[-2] + "\n"))
@@ -4558,7 +4824,7 @@ def figures_selftest(t, expect):
          put("assets", recorded.replace("  page index.html", "  page Guide/*").replace("  page *", "  page Guide/*")))
     case("a record with an order for a folder and for every page passes", 0, "by the audit's lines",
          put("assets", recorded.replace("  page index.html", "  page *") + pages[0].split("  ")[0] + "  page Guide/*\n"))
-    case("a record with one line of an order twice", 3, "line 16 is not a line of the record, or stands twice",
+    case("a record with one line of an order twice", 3, "line 12 is not a line of the record, or stands twice",
          put("assets", recorded + pages[1].replace("  page ", "  page x/") + "\n" + pages[1].replace("  page ", "  page x/") + "\n"))
     case("a record with a pattern of another form", 3, twice, put("assets", recorded + pages[0].split("  ")[0] + "  page a/b/*\n"))
     case("a record with a file that is a pattern", 3, twice, put("assets", recorded + "0" * 64 + "  file a/*\n"))
@@ -4591,8 +4857,8 @@ def figures_selftest(t, expect):
     recorder("a tag longer than a line of the record is in no record", "the file Guide/index.html: the tag",
              edit(guide, "</main>", '<p onclick="' + "x" * MAX_TAG_RECORD + '">x</p></main>'))
     recorder("a page that loads a part of the search index",
-             "loads -verso-search/searchIndex_7.0123456789abcdef.js, which is no file of the record in the site",
-             edit(guide, "</main>", '<script src="-verso-search/searchIndex_7.0123456789abcdef.js"></script></main>'))
+             "loads -verso-search/searchIndex_7.0123456789abcdef.json, which is no file of the record in the site",
+             edit(guide, "</main>", '<script src="-verso-search/searchIndex_7.0123456789abcdef.json"></script></main>'))
     recorder("a noscript with a style sheet in it is in no record", "the file Guide/index.html: a noscript that is not in the body",
              edit(guide, "</main>", '<noscript><link rel="stylesheet" href="book.css"/></noscript></main>'))
     recorder("a page that a browser reads as XML is in no record", "the file Guide/p.xhtml: a page that a browser reads as XML",
@@ -4603,15 +4869,16 @@ def figures_selftest(t, expect):
     recorder("two sites with a file of one path and other bytes", "the file book.css: other bytes than the file of this path",
              put("second/book.css", sheet + "\n"), ("second",))
     write(os.path.join(t, "figures-two"), {"site/a/index.html": html_page("<p>x</p>", 0), "site/a/book.css": sheet,
-                                           "site/a/site.js": "", "site/a/-verso-search/searchIndex.js": index_js,
+                                           "site/a/site.js": "", "site/b/Chapter/chapter.css": sheet,
                                            "site/a/Guide/index.html": html_page("<p>x</p>", 1),
-                                           "site/b/Chapter/index.html": "<!DOCTYPE html>\n<html><head><style>p { }</style>"
+                                           "site/b/Chapter/index.html": '<!DOCTYPE html>\n<html><head><base href="./../"/>'
+                                           '<link rel="stylesheet" href="Chapter/chapter.css"/>'
                                            "</head><body><p>x</p></body></html>"})
     got, lines = site_assets([os.path.join(t, "figures-two", "site", x) for x in "ab"])
     expect("site-assets: two sites have one record, with the lines of both",
            got == 0 and [x.split("  page ")[1] for x in lines if "  page " in x] in (["*", "Chapter/index.html"],
                                                                                     ["Chapter/index.html", "*"])
-           and sum(x.endswith("  style") for x in lines) == 2)
+           and sum("  file " in x for x in lines) == 3)
     expect("site-assets: the pattern of an order is its page, its pages' one top folder, or every page",
            page_pattern({"a/b.html"}) == "a/b.html" and page_pattern({"a/b.html", "a/e/d.html"}) == "a/*"
            and page_pattern({"a/b.html", "e/d.html"}) == "*" and page_pattern({"a/b.html", "index.html"}) == "*"
@@ -4669,12 +4936,12 @@ def figures_selftest(t, expect):
            sorted(held) == ["a1/lib/lean/LeanTests/Unit.olean", "a3/lib/lean/Manual/Figures.olean",
                             "a3/lib/lean/Manual/Figures.olean.server", "a5/lib/lean/Verso.olean",
                             "s1/lib/lean/Main.olean", "s1/lib/lean/Product/Core.ir", "s1/lib/lean/Product/Core.olean",
-                            "s2/lib/lean/IdeilProofs.olean", "s3/lib/lean/LeAnTeX.olean"]
+                            "s2/lib/lean/IdeilProofs.olean"]
            and held["s1/lib/lean/Product/Core.olean"]["sha256"] == hashlib.sha256(b"core").hexdigest()
-           and "9 compiled files, 50 bytes: 5 of the sealed build" in lines[0] and "4 of phase A" in lines[0]
+           and "8 compiled files, 43 bytes: 4 of the sealed build" in lines[0] and "4 of phase A" in lines[0]
            and "4 of the manual and its packages, and 0 of modules under a root of the sealed build" in lines[0]
            and "not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" in lines[0]
-           and lines[1:] == [f"lib {x}/lib/lean" for x in ("s1", "s2", "s3", "a1", "a3", "a5")]
+           and lines[1:] == [f"lib {x}/lib/lean" for x in ("s1", "s2", "a1", "a3", "a5")]
            and compare(held and scan(os.path.join(r, "libs")), load_manifest(os.path.join(r, "libs.manifest"))) == [])
     lines, r = libs("two-sealed", dict(sealed_files, **{"proofs/" + lib + "Main.olean": b"other"}), copies)
     expect("audit-libs: a module that two sealed folders hold with different files is in neither, and is named",
@@ -4709,6 +4976,8 @@ def figures_selftest(t, expect):
                  taken=dict(copies, **{"f5/lib/lean/Lean/Elab.olean": b"x"}))
     libs_refused("a module of PILean's library", "a library that the audit reads from its own folders",
                  taken=dict(copies, **{"f5/lib/lean/PILean.olean": b"x"}))
+    libs_refused("a module of LeAnTeX, which the audit reads from its own build", "a library that the audit reads from its "
+                 "own folders", taken=dict(copies, **{"f5/lib/lean/LeAnTeXFonts/Figure.olean": b"x"}))
     libs_refused("a module in two of phase A's folders", "in two folders of phase A's copies",
                  taken=dict(copies, **{"f5/lib/lean/Manual/Figures.olean": b"other"}))
     libs_refused("a sealed file that is a symbolic link", "not a regular file with one name", plant=lambda r: (
@@ -5473,16 +5742,35 @@ def run(argv):
         for p in probs:
             print(p)
         return 1 if probs else 0
-    if cmd == "figures" and len(rest) == 13:
+    if cmd in ("figures", "mark-audited") and len(rest) in (13, 15):
         opts = dict(zip(rest[1::2], rest[2::2]))
+        revision = opts.pop("--pilean", None)
         if set(opts) != {"--exit", "--stderr", "--identity", "--record", "--statements", "--site"} \
+                or (revision is None and cmd == "mark-audited") \
+                or (revision is not None and not re.fullmatch(r"[0-9a-f]{40}", revision)) \
                 or not re.fullmatch(r"[0-9]{1,3}", opts["--exit"]) or not re.fullmatch(r"[0-9a-f]{64}", opts["--identity"]):
             return usage()
         status, lines = figures(rest[0], int(opts["--exit"]), opts["--stderr"], opts["--identity"], opts["--record"],
-                                opts["--statements"], opts["--site"], AUDIT_LAYOUT, os.path.join(HERE, ASSETS_NAME))
+                                opts["--statements"], opts["--site"], AUDIT_LAYOUT, os.path.join(HERE, ASSETS_NAME),
+                                revision, cmd == "mark-audited")
         for line in lines:
             print(line)
         return status
+    if cmd == "figure-modules" and len(rest) == 1:
+        try:
+            print("\n".join(figure_modules(rest[0])))
+        except NotCompared as e:
+            raise Refused(str(e)) from None
+        return 0
+    if cmd == "figure-pins" and len(rest) == 2:
+        print(figure_pins(*rest))
+        return 0
+    if cmd == "standing-words" and len(rest) == 1:
+        with open(rest[0], "rb") as f:
+            probs = words_problems(f.read(1 << 20))
+        for p in probs:
+            print(f"standing-words: FAIL: {p}")
+        return 1 if probs else 0
     if cmd == "site-assets" and rest:
         status, lines = site_assets(rest)
         for line in lines:

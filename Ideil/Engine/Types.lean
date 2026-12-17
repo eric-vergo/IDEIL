@@ -581,6 +581,32 @@ structure DeclStatuses where
   complete : Bool
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
+/-- A declaration that can supply roots for a separate export. The declaration must have
+elaborated, introduce constants, and depend on no axiom. -/
+def DeclStatus.canCheckPart (d : DeclStatus) : Bool :=
+  (d.status == .ok || d.status == .accomplished || d.status == .warning) &&
+    d.axioms.isEmpty && d.unjudged.isEmpty && !d.constants.isEmpty
+
+/-- Whether the separate check covers this declaration of the fresh status table. The original
+decline stays on record. The separate check must have accepted the export, with a census covering
+the submitted roots and all constants of the declaration among them. -/
+def recoveryVerified (whole subset : Kernel.Verify.Verdict) (ds : DeclStatuses)
+    (roots : Std.HashSet Lean.Name) (d : DeclStatus) : Bool :=
+  whole.canCheckPart && subset.checker == .conLeche && subset.outcome == .accepted &&
+    subset.code == some 0 && subset.judged == roots.size && 0 < subset.judged &&
+    subset.judged ≤ subset.records && subset.records ≤ subset.accepted && ds.complete &&
+    d.canCheckPart && d.constants.all roots.contains
+
+/-- A checker verdict and the declaration statuses of the elaboration it judged.
+The statuses are absent when the elaboration did not finish. -/
+structure Checked extends Ideil.Kernel.Verify.Verdict where
+  /-- The source ranges and constants from the same snapshots as the export. -/
+  statuses? : Option DeclStatuses := none
+  /-- A separate run on the named roots from this same elaboration, after a decline for
+  placeholders. It never changes the outcome of the check of the whole export. -/
+  part? : Option (Kernel.Verify.Verdict × Array Lean.Name) := none
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
 /-- One constant of the file for the Comparator audit (`Engine.auditDecls`). -/
 structure AuditDecl where
   /-- Fully qualified. -/
@@ -657,11 +683,18 @@ structure Engine where
   openDoc : System.FilePath → String → IO Unit
   /-- Replaces the full text. `version` must increase. It does not block. -/
   update : (version : Nat) → (text : String) → IO Unit
+  /-- Replaces the full text as `update` does, and elaborates every command of it afresh: nothing is
+  taken from an earlier run of a command (the header's import is kept when the header is unchanged).
+  The editor sends a text that came from the disk (a file reloaded) this way, as an open does. An
+  engine without the feature updates. It does not block. -/
+  refresh : (version : Nat) → (text : String) → IO Unit := update
   /-- The current status (busy, progress, last error, label, one-time note). It does not block,
   because it only reads state. -/
   status : IO EngineStatus
   /-- The latest known diagnostics for the newest version that has diagnostics, sorted by range and
-  then by message. It does not block. When `busy`, the list can be partial. -/
+  then by message. It does not block. When `busy`, the list can be partial. When the engine has
+  finished a fresh elaboration of exactly the current version's text (`verify`), they are that
+  elaboration's. -/
   diagnostics : IO (Array Diagnostic)
   /-- The goals at `pos` in the current version. It blocks up to the goal timeout of the engine
   (default 5 s). The result is `none` when nothing is there or the timeout occurred. -/
@@ -718,15 +751,23 @@ structure Engine where
   /-- Embedded and supervised. The status of each declaration of the current version. It never waits
   for the elaboration (commands that are not finished are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none
-  /-- Embedded and supervised. The file's own constants for the Comparator audit, after the
-  current version is fully elaborated. It waits up to the goal timeout, and the result is `none` if
-  the elaboration does not finish. -/
-  auditDecls : IO (Option (Array AuditDecl)) := pure none
-  /-- Exports the constants of the file and runs `checker` on them (`Ideil.Kernel.Verify.check`).
-  The result is `none` when the engine is busy, and for the external engine. It runs for a long
-  time, one at a time. -/
-  verify : Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
-    IO (Option Ideil.Kernel.Verify.Verdict) := fun _ _ => pure none
+  /-- Embedded and supervised. The file's constants and error count for the audit. With `text`, they
+  are those of a fresh elaboration of exactly `text` as the current document's file (as `verify`
+  elaborates it); without, those of the current version. It waits up to the goal timeout for the
+  current version, and the result is `none` if that elaboration does not finish. -/
+  auditDecls : (text : Option String) →
+    IO (Option (Array AuditDecl × Nat)) := fun _ => pure none
+  /-- The re-check of `text`, the saved text of the current document's file: an elaboration of
+  exactly `text` that takes nothing from an earlier run of a command, then its constants exported
+  and `checker` run on them (`Ideil.Kernel.Verify.check`). When the current version's run is such
+  an elaboration of `text` (an open or a restart, not edited since) and has finished, that run is
+  judged. Else the engine elaborates `text` beside its current run, with the header's import shared
+  when the header is unchanged; the current run goes on serving the editor meanwhile. A later
+  `verify`, or a version of another text, supersedes a re-check in progress: its verdict is then an
+  error that says so, never an acceptance. The result is `none` for the external engine. It runs
+  for a long time. -/
+  verify : (text : String) → Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
+    IO (Option Checked) := fun _ _ _ => pure none
   /-- The hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of
   `goalsStructuredAt pos width` (with the same `width` and the same goal order). The result is
   `none` for blank, `other` or keyword text, an old index, or an engine without the feature

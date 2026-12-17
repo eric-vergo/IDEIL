@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Update
 import LeanTests.Support.Check
@@ -1757,6 +1757,11 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- (the label keeps its tick only for a document the engine finished and the re-check accepted)
   let s5 := LeanTests.Support.saidActive s5 fun d _ =>
     { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
+  check r "status: no tick in the check label for a tab with no acknowledged file"
+    (((statusText s5).splitOn "con-leche ✓").length == 1)
+  let s5 := s5.modifyDoc fun d => d.readText d.buf.toString
+  let s5 := LeanTests.Support.saidActive s5 fun d _ =>
+    { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
   let t5 := statusText s5
   check r "status: the check label fits the width"
     (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)
@@ -3398,9 +3403,12 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "second search id 2" (searchJobs c2 == #[.io (.searchFiles 2 "/r" "x")])
   let diskHits := (Search.inLines "/r/a.lean" #["x on disk"] "x").1 ++
     (Search.inLines "/r/c.lean" #["x c", "c x"] "x").1
-  let (sStale, _) := evs s [.app (.searchDone 1 diskHits false)]
+  let (sStale, _) := evs s [.app (.searchDone 1 diskHits { count := diskHits.size })]
   check r "search: stale id dropped" (sStale.search.hits.isEmpty && sStale.search.running == some 2)
-  let (s, _) := evs s [.app (.searchDone 2 diskHits false)]
+  let openHits := s.search.buffers.flatMap fun b =>
+    (Search.inLines b.tab.path b.lines "x").1.map fun h => { h with tabs := #[b.tab] }
+  let hits := openHits ++ diskHits.filter (·.path == ("/r/c.lean" : System.FilePath))
+  let (s, _) := evs s [.app (.searchDone 2 hits { count := hits.size })]
   check r s!"merged: a from its buffer (2), b (1), c from disk (2) {repr s.search.hits}"
     (s.search.hits.size == 5 && s.search.running.isNone &&
     (s.search.hits.filter fun h => h.path == ("/r/a.lean" : System.FilePath)).size == 2)
@@ -3880,10 +3888,26 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sa9, c9) := { sa8 with focus := .panel, panel := sa8.panel.select 3 4 5 }.updateKey .enter
   check r s!"Enter on a row jumps into the Solution {sa9.doc.path} {repr c9}"
     (sa9.doc.path == "/p/Solution.lean")
-  -- a second audit with unchanged texts uses the cache (no engine request)
+  -- Each audit needs two new answers, even when the text has not changed.
   let (sb1, _) := Command.comparatorAudit.run { sa8 with active := 1 }
   let (sb2, _) := sb1.update (.tick 6)
-  check r "cached answers finish at once" (sb2.comparator?.isNone && sb2.message.startsWith "✓")
+  check r "a repeated audit asks again without a retained answer"
+    (sb2.comparator?.isSome && sb2.auditCache.isEmpty && sb2.panel.auditRows.isEmpty &&
+      sb2.navReqId != sa8.navReqId)
+  let reload := sa2.modifyDoc fun d => d.withText d.buf
+  let late := reload.applyEngineUpdate
+    { path := some "/p/Solution.lean", audit := some (id1, solOk) }
+  let (again, _) := late.update (.tick 7)
+  check r "a late answer after an identical reload does not count"
+    (again.auditCache.isEmpty && again.navReqId != id1)
+  let changed := { sa7 with docs := sa7.docs.modify 1 fun d => d.withText d.buf }
+  let (next, _) := changed.update (.tick 8)
+  check r "a reload while the other tab answers prevents a verdict"
+    (next.comparator?.isSome && !next.message.startsWith "✓")
+  let dirty := { sa7 with docs := sa7.docs.modify 1 fun d => RunEol.withEol d (!d.doc.crlf) }
+  let (stop, _) := dirty.update (.tick 9)
+  check r "an unsaved change of line endings prevents an audit pass"
+    (stop.comparator?.isNone && stop.message.contains "save it first")
   -- the external engine: the message, and the diff still opens
   let refusal := "Comparator: Audit needs a project on Lean 4.36.0"
   let (se1, _) := Command.comparatorAudit.run
@@ -3971,6 +3995,16 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "quick fix: the GUI status line shows Cmd-. for one fix"
       ({ s with isGui := true }.fixesStatus == "1 fix (Cmd-.)")
   check r "no actions, no status part" (((statusText (st0 #[])).splitOn "fix").length == 1)
+  let path := "/project/a-long-folder/with-a-long-name/actions.lean"
+  let sc := s.modifyDoc fun d => { d with doc := { d.doc with path, displayName := path } }
+  let sc := { sc with engineLabel := "embedded idle",
+                      checkLabel := "check: con-leche partial 39 (400 ms)" }
+  for cols in [80, 100, 120, 180] do
+    let bar := statusText { sc with cols }
+    check r s!"the action hint and check qualification at {cols}: {bar}"
+      (bar.length ≤ cols && bar.contains "check: con-leche partial" &&
+       (cols < 100 || bar.contains "1 fix (Alt-Enter)") &&
+       (cols < 180 || bar.contains path && bar.contains "(400 ms)"))
   -- debounce: a fresh (line, generation) is asked once, 300 ms after the cursor rested on it
   let s1 := { (st0 #[]) with nowMs := 1000 }
   let s1 := s1.modifyDoc fun d => { d with codeActions := none }
@@ -4288,10 +4322,16 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "decl marks: no tick from the statuses' own verified state while the document's \
       re-check item is not an acceptance of this text"
     (((frame sV1).get 2 gx).ch == '–')
-  -- and the re-check accepted this text, the statuses those of this run
-  let sV := LeanTests.Support.saidActive (sV1.modifyDoc fun d =>
+  -- and the re-check accepted this text, the statuses those of this run: a tick once the tab holds
+  -- an acknowledged read of its file
+  let accept (t : State) := LeanTests.Support.saidActive (t.modifyDoc fun d =>
     { d with declStatus := d.declStatus.map ({ · with gen? := some d.editGen, run? := some 4 }) })
-    fun d v => { v with check := some (.accepted, d.editGen), run := some 4 }
+    fun d v => { v with
+      engine := some (.ready, d.editGen), check := some (.accepted, d.editGen), run := some 4 }
+  check r "decl marks: no tick on an acceptance for a tab with no acknowledged file"
+    (((frame (accept sV1)).get 2 gx).ch == '–')
+  let sV := accept (sV1.modifyDoc fun d =>
+    { d.readText d.buf.toString with declStatus := d.declStatus, declFresh := d.declFresh })
   check r "decl marks: ✓✓ when verified and two cells are free"
     (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
       ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)

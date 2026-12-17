@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.Document
 import Ideil.Project.Recovery
@@ -33,6 +33,12 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
+/-- Open a tab without inferring a saved image from a missing or failed read. -/
+def readEditorDoc (path : System.FilePath) : IO EditorDoc := do
+  match ← Document.loadExact path with
+  | .read doc buf raw => return ({ doc, buf } : EditorDoc).readText raw
+  | .absent doc | .failed doc => return { doc }
+
 /-! ### Recovery copies, written by a task
 
 Each unsaved buffer has a recovery copy (`Ideil.Project.Recovery`, in the format of
@@ -60,9 +66,10 @@ about each other unsaved item (`quitEntries`, `quitChecked`). The message line t
 write one time, and `State.backupsOn` is false until a write succeeds (`noteCopyResults`). The
 message line names a tab that can have no copy one time (`warnUncopiable`). -/
 
-/-- The bytes that a save of tab `d` writes. -/
+/-- Render the physical text for inspection. Publication separately checks round-trip safety. -/
 def docDiskText (d : EditorDoc) : String :=
-  Document.encode d.buf d.doc.finalNewline d.doc.crlf
+  let x := d.layout
+  Separators.render "" x.lines.toList x.separators.values.toList
 
 /-- Above this many lines a tab's text for the terminal's crash handler is serialized in a task,
 not in the frame. -/
@@ -83,8 +90,16 @@ copy), or a text. -/
 inductive CopySource where
   /-- A tab's lines, its line endings and final newline. -/
   | buffer (buf : Buffer) (crlf finalNewline : Bool)
+  /-- A tab with exact physical boundaries. -/
+  | layout (x : Document.Layout)
   /-- A text (the scratchpad's input). -/
   | text (t : String)
+
+/-- Validate a recovery image before it can qualify as a durable copy. -/
+def CopySource.payload : CopySource → Option String
+  | .layout x => x.payload.toOption
+  | .buffer buf crlf nl => some (Document.encode buf nl crlf)
+  | .text t => some t
 
 /-- A copy that must exist now. It has the place where it is kept and its header (the text comes
 from `src`). It also has what it is written from (`sig`: the text version and place of the tab, or
@@ -97,7 +112,7 @@ structure WantedCopy where
   /-- The text's source. -/
   src : CopySource
   /-- What the copy is written from. -/
-  sig : UInt64
+  sig : CopyVersion
   /-- The unsaved item the copy keeps, for the quit (`QuitRule.Item`). -/
   item : QuitRule.Item
 
@@ -121,7 +136,7 @@ def CopyResult.why : CopyResult → String
 /-- How the last finished write of each copy ended, by the path of the copy: what it was written
 from (`WantedCopy.sig`) and the result. The tasks that write the copies set it, and the quit reads
 it (`uncopied`). -/
-initialize copyOutcomes : IO.Ref (Std.HashMap String (UInt64 × CopyResult)) ← IO.mkRef {}
+initialize copyOutcomes : IO.Ref (Std.HashMap String (CopyVersion × CopyResult)) ← IO.mkRef {}
 
 /-- The results of the copy writes that ended after the shell last looked (`noteCopyResults`). Each
 has the name of the tab (`""`: the input of the scratchpad) and the result, in the order that the
@@ -183,10 +198,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
     (if head.kind == .scratch then State.scratchInputName else name))
   let act : IO Unit := do
     let r ← try
-        let text ← match src with
-          | .buffer buf crlf nl =>
-            IO.lazyPure fun _ => Document.encode buf nl crlf
-          | .text t => pure t
+        let some text ← IO.lazyPure fun _ => src.payload
+          | throw (IO.userError "Cannot preserve the line endings in the recovery copy")
         if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
         let writer := (← Ideil.Project.Recovery.self).name
@@ -205,8 +218,8 @@ def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
 /-- Writes the recovery copy `p` of tab `d` (its header `head`) in a task (`writeCopyLater`). -/
 def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) (head : Backup := { kind := .file }) :
     IO Unit :=
-  writeCopyLater { path := p, head, src := .buffer d.buf d.doc.crlf d.doc.finalNewline, sig := 0,
-                   item := .tab p.toString }
+  writeCopyLater { path := p, src := .layout d.layout, sig := .direct, item := .tab p.toString,
+                   head := { head with view := some (d.doc.finalNewline, d.doc.crlf) } }
 
 /-- The copies of earlier sessions that the user was told about or loaded (`openMessage`, File ▸
 Restore from Recovery Copy): a save of their file removes them (`dropRecoveryOf`). No other copy of
@@ -231,7 +244,7 @@ def dropRecoveryOf (p : System.FilePath) : IO Unit := do
 
 /-- The bytes that a save writes. -/
 def diskText (s : State) : String :=
-  Document.encode s.buf s.doc.finalNewline s.doc.crlf
+  docDiskText s.cur
 
 /-- How many folders up from an image `imageVerdict` looks for a `manifest.json`. -/
 def manifestLevels : Nat := 8
@@ -621,9 +634,11 @@ def copyPlan (st : State) : IO CopyPlan := do
                           item }
         continue
       let c := d.buf.cur
-      let src := CopySource.buffer d.buf d.doc.crlf d.doc.finalNewline
-      let sig := hash (d.editGen, group, index, root, d.doc.path.toString)
-      let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col }
+      let src := CopySource.layout d.layout
+      let sig := CopyVersion.tab d.uid d.editGen d.doc.crlf d.doc.finalNewline group index
+        root d.doc.path.toString
+      let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col,
+                             view := some (d.doc.finalNewline, d.doc.crlf) }
       if d.isUntitled then
         let tab := d.doc.path.toString
         if !Backup.goodTabName tab then
@@ -648,7 +663,7 @@ def copyPlan (st : State) : IO CopyPlan := do
   unless input.isEmpty do
     let w : WantedCopy := { path := dir / Ideil.Project.Recovery.scratchName root,
                             head := { kind := .scratch, root }, src := .text input,
-                            sig := hash (input, root), item := .input }
+                            sig := .scratch (hash (input, root)), item := .input }
     out := { out with wanted := out.wanted.push (w, "") }
   return out
 
@@ -658,7 +673,7 @@ def wantedCopies (st : State) : IO (Array WantedCopy) := do
 
 /-- True if the last finished write of the copy of `w` wrote what `w` holds now, and read it back.
 -/
-def copyCurrent (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) : Bool :=
+def copyCurrent (outs : Std.HashMap String (CopyVersion × CopyResult)) (w : WantedCopy) : Bool :=
   outs[w.path.toString]? == some (w.sig, .written)
 
 /-- Each unsaved item of `st` at a quit (`QuitRule.Entry`), with what its recovery copy holds.
@@ -835,9 +850,7 @@ def keepCopies (sh : Shell) : IO Shell := do
 
 /-- The text that the copy `w` must hold now: its tab's text as a save writes it, or the input. -/
 def wantedText (w : WantedCopy) : String :=
-  match w.src with
-  | .buffer buf crlf nl => Document.encode buf nl crlf
-  | .text t => t
+  w.src.payload.getD ""
 
 /-- Why the copy of `w` on disk does not hold what it must (`none`: it does). The copy is read
 again (through this instance's folder held open, without following a link) and compared with the
@@ -872,7 +885,9 @@ def copyTrouble (w : WantedCopy) (writer : String) : IO (Option String) := do
   | .ok b =>
     if b.writer != writer then
       return some "its recovery copy names another IDEiL instance as its writer"
-    if b.text != wantedText w then return some "its recovery copy holds another text"
+    let some expected := w.src.payload | return some "its line endings cannot be preserved"
+    if b.view != w.head.view then return some "its recovery copy has a different line ending view"
+    if b.text != expected then return some "its recovery copy holds another text"
     return none
 
 /-- The words a quit dialog gives a tab whose input method's composition was not committed into it
@@ -931,7 +946,7 @@ def quitChecked (sh : Shell) : IO (Shell × Bool) := do
     waitRecoveryWrites
     let writer := (← Ideil.Project.Recovery.self).name
     -- the write's own failure, when the last write of this text failed (then that is the reason)
-    let writeFailed (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) :
+    let writeFailed (outs : Std.HashMap String (CopyVersion × CopyResult)) (w : WantedCopy) :
         Option String :=
       match outs[w.path.toString]? with
       | some (sig, r) => if sig == w.sig && r != .written then some r.why else none
@@ -998,6 +1013,7 @@ def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
 * It loads again the unmodified tabs whose file changed.
 * It shows the notice one time for a modified tab.
 * It keeps the text of a tab whose file is gone as unsaved changes.
+* It reads the file of a shown tab again after a rename (`RunDisk.reread`), in both groups.
 * With `force`, it loads the active tab again even when it is modified (Revert File).
 
 A reloaded active tab goes to the engine immediately, so an audit that follows sees the new text. A
@@ -1013,13 +1029,26 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let mut notices : Array String := #[]
   let mut reloaded : Array String := #[]
   -- with `all` the other editor group's tabs too (a second pass on the swapped state)
-  for pass in [0:(if all && st.isSplit then 2 else 1)] do
+  let otherUnread := st.other?.any fun g => g.docs[g.active]?.any (·.unreadPath)
+  for pass in [0:(if st.isSplit && (all || otherUnread) then 2 else 1)] do
    if pass == 1 then st := st.swapped
    for i in [0:st.docs.size] do
     unless all || i == st.active do continue
     let d := st.docs[i]!
     let now ← try Ideil.Rt.IO.observe d.doc.path catch _ => pure .absent
-    match RunDisk.decide d now (force && i == st.active && pass == 0) with
+    let mut action := RunDisk.decide d now (force && i == st.active && pass == 0)
+    if action == .keep && d.unreadPath && i == st.active then
+      -- the first read under a new name: the same bytes acknowledge the file, others are a change
+      try
+        if let .read _ _ raw ← Document.loadExact d.doc.path then
+          match RunDisk.reread d now raw with
+          | some (d', changed) =>
+            st := { st with docs := st.docs.set! i d' }
+            if changed then notices := notices.push (RunDisk.noticeText d')
+          | none => action := .reload
+        else action := .reload
+      catch _ => action := .reload
+    match action with
     | .keep => pure ()
     | .notice =>
       notices := notices.push (RunDisk.noticeText d)
@@ -1035,15 +1064,16 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
         (notices.push (RunDisk.failedText d why),
           { st with docs := st.docs.set! i ((RunDisk.failedDoc d now why).withText d.buf) })
       try
-        let (doc, buf) ← Document.load d.doc.path
-        match doc.loadError with
-        | none =>
-          st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
+        match ← Document.loadExact d.doc.path with
+        | .read doc buf raw =>
+          let reloadedDoc := (RunDisk.reloadDoc d doc buf).readText raw
+          st := { st with docs := st.docs.set! i reloadedDoc }
           reloaded := reloaded.push d.tabName
           if doc.leanDiffers then
             notices := notices.push (State.loneCrMessage d.tabName d.readOnly)
           if i == st.active && pass == 0 then changedActive := true
-        | some why => (notices, st) := failed why
+        | .failed doc => (notices, st) := failed (doc.loadError.getD "read failed")
+        | .absent _ => (notices, st) := failed "file disappeared during reload"
       catch e => (notices, st) := failed (toString e)
    if pass == 1 then st := st.swapped
   if !reloaded.isEmpty then
@@ -1053,10 +1083,10 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let now ← IO.monoMsNow
   let sh := { sh with st, needFrame := sh.needFrame || !reloaded.isEmpty || !notices.isEmpty,
                       diskCheckAt := now, diskCheckFor := (st.active, st.doc.path.toString) }
-  if changedActive then hooks.onDocChanged sh.st
+  if changedActive then hooks.onDocReloaded sh.st
   return sh
 
-/-- The predicate "tab `d` shows `path`": the normalized spellings agree, or the real paths agree
+/-- A saved file tab shows `path` if the normalized spellings agree or the real paths agree
 (`/tmp/x` and `/private/tmp/x`, a folder through a symbolic link). The real paths are computed one
 time here (IO), so the predicate of the reducer stays pure. -/
 def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) :
@@ -1066,8 +1096,10 @@ def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) :
   let rp ← realOr abs
   let mut aliases : Array System.FilePath := #[]
   for d in st.allDocs do
+    if d.isUntitled then continue
     let a := Path.absOf d.doc.path cwd
     if a != abs && (← realOr a) == rp then aliases := aliases.push d.doc.path
-  return fun d => Path.absOf d.doc.path cwd == abs || aliases.contains d.doc.path
+  return fun d => !d.isUntitled &&
+    (Path.absOf d.doc.path cwd == abs || aliases.contains d.doc.path)
 
 end Ideil.UI

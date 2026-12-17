@@ -1,0 +1,1 @@
+{"searchPagePath": null, "priorities": {"semantic": 50, "fullText": 50, "domains": {}}, "domains": {"Demo.section": {"displayName": "Section", "className": "section-domain", "searchables": {"kind": "sections"}}}, "customDomains": false}

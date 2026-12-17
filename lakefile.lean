@@ -100,14 +100,14 @@ package ideil where
 /-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list). The math
 preview lays formulas out with it. It is a git dependency, set to one revision of its repository.
 Lake clones it into `.lake/packages/leantex` one time, and after that it builds with no network. -/
-require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "7af03d4b823b284c2cbb115bc57452b8f3ef139f"
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "dc3e47008bddeac29c3dcaf9d9ecf6baccf9189f"
 
 /-- PILean, the image library in pure Lean (the role of Pillow). `ideil-art` draws the pictures of
 IDEiL with it at build time: the app icon, the Welcome mark, the disk-image background and the file
 icons. The GUI writes its shots as PNG files with its PNG codec (`IdeilGui.Shot`). It is a git
 dependency, set to one revision of its repository.
 Lake clones it into `.lake/packages/pilean` one time, and after that it builds with no network. -/
-require pilean from git "https://github.com/eric-vergo/PILean.git" @ "3a9dc3c03732ea40804145aa5b6160b773f49007"
+require pilean from git "https://github.com/eric-vergo/PILean.git" @ "85e1f0da95885574e6c6c178327ac5b917e2ecb6"
 
 /-! ## The macOS SDK of the GUI link
 

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Project.AutoBlueprint
 import Ideil.Project.Scaffold
@@ -211,14 +211,14 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       | some rp => pure (if ← Ideil.Rt.IO.fileExists rp then #[rp] else #[])
       | none => pure #[]
     let cands := (← Ideil.Project.Recovery.leftovers p) ++ own
-    let mut text := none
+    let mut answer := AppMsg.recoveryLoaded p none
     for rp in cands do
       if let .ok (some b) ← Ideil.Project.Recovery.readCopy rp then
-        text := some b.text
+        answer := .recoveryImage p b
         unless own.contains rp do
           toldCopies.modify fun cs => if cs.contains rp then cs else cs.push rp
         break
-    let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
+    let t : Task (Except IO.Error Event) := .pure (.ok (Event.app answer))
     sh := { sh with jobs := sh.jobs.push t }
   -- write the theme file
   | .saveTheme sp =>
@@ -291,6 +291,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- find / replace in files on a job thread, its hits handed on in batches while it runs; a newer
   -- search stops the older one
   | .searchFiles id root q =>
+    if sh.st.panel.search.running != some id then return sh
+    let buffers := sh.st.panel.search.buffers
     Ideil.Project.Search.latest.set id
     let t ← IO.asTask (prio := .dedicated) do
       let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
@@ -300,17 +302,19 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         let e := Event.app (.searchBatch id p.hits p.upTo p.done p.total)
         if ← first.modifyGet (fun b => (b, false)) then discard <| pushStreamedShown e
           else pushStreamed e
-      let (hits, cut) ←
-        Ideil.Project.Search.searchFiles root q (live := live) (emit := some emit) (traceId := id)
-      return Event.app (.searchDone id hits cut)
+      let report ← Ideil.Project.Search.searchReport root q (live := live)
+        (emit := some emit) (traceId := some id) (buffers := buffers)
+      return Event.app (.searchDone id report.hits report.summary)
     sh := { sh with jobs := sh.jobs.push t }
   | .countMentions root name excl msg =>
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.mentions msg name (← Ideil.Project.Search.filesMentioning root name excl))
     sh := { sh with jobs := sh.jobs.push t }
   | .replaceInFiles id root edits r q =>
+    let paths := sh.st.allDocs.filterMap fun d =>
+      if d.untitled || !(d.kind matches .text) then none else some (sh.st.absPath d.doc.path)
     let t ← IO.asTask (prio := .dedicated) do
-      let (files, hits, skipped) ← Ideil.Project.Search.replaceOnDiskReport root edits r q
+      let (files, hits, skipped) ← Ideil.Project.Search.replaceOnDiskReport root edits r q paths
       return Event.app (.replacedOnDisk id files hits skipped)
     sh := { sh with jobs := sh.jobs.push t }
   -- git on job threads (5 s timeout each)

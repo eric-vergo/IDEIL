@@ -1,34 +1,42 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Buffer
+import Ideil.Core.LineDiff
+import Ideil.Core.Separators
 import Ideil.Core.SaveCheck
 
 /-!
 # Documents
 
 What IDEiL knows about the file of a buffer, and the pure conversions between file text and buffer
-text. `Ideil.Project.Document` loads and saves files (`Document.load`, `Document.save`).
+text. `Ideil.Project.Document` loads and saves files (`Document.load`, `Document.savePending`,
+`Document.saveImage`).
 
 When IDEiL loads a file, it removes one final `\n` and records it in `finalNewline`. Thus, a file of
 N lines, each with a newline at its end, shows N lines. A save adds the newline again. See
 `docs/design/editor-buffer.md`.
 
+The tab of a file keeps every line end: `Layout` records each boundary beside the lines, and its
+`payload` makes the text of a save. It checks that a read of this text preserves the visible lines,
+the final newline and each physical boundary. `Baseline` compares the payload with an independent
+read or successful write (`Ideil.Core.SavedTab`).
+
+The second form of a text is uniform: one sequence for every line end (`encode`). The engine gets it
+with `\n`. The change test of a tab without a saved image compares lines, the final newline and
+the sequence (`unsaved`). It cannot distinguish mixed sequences with the same majority.
+
 The record carries these rules:
 
-* One end-of-line sequence per document, as VS Code has (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
+* One sequence for new line ends (`crlf`): `\r\n` (CRLF) or `\n` (LF). A load
   takes the sequence that most line ends of the file use (`detectCrlf`; a lone `\r` counts with
-  CRLF, and a file without a line end is LF), and changes every line end (`\r\n`, `\n` and a lone
-  `\r`) to `\n` in the buffer (`toLf`). A save writes each line end as that sequence (`encode`).
-  Thus a file with mixed line ends is saved with one sequence, and a lone `\r` becomes a line end.
-  The user changes the sequence with Change End of Line Sequence. A load never writes the file.
+  CRLF, and a file without a line end is LF). Change End of Line Sequence converts every line end.
+  A load never writes the file.
 * Lean reads a file with `String.crlfToLf`: `\r\n` is a line end, and a `\r` that no `\n` follows
   is not. `leanDiffers` is true when Lean reads the file as a different text than the text of the
-  buffer: after a load of a file that has such a `\r` (`decode`), and after a save of a CRLF
-  document one of whose lines ends in `\r` (`encodeDiffers`). Such a document has a change to save
-  (`unsaved`). Thus the buffer of a document that has no change to save is the text that Lean reads
-  from its file.
+  buffer: after a load or a save of a file that has such a `\r`. No check of the buffer's text then
+  counts for the file (`Ideil.UI.EditorDoc.checkSource?`).
 * `mtime` and `node` are what IDEiL saw of the file at load or at the last save (`recorded`). That
   is its modification time, device, inode and size, or no file at all (`mtime` none). `save` writes
   only when the path holds that file, or nothing (`Ideil.Core.SaveStep.decide`). If a different file
@@ -49,6 +57,9 @@ structure Document where
   displayName : String := path.toString
   /-- True if the file ends in `\n` (new files have `true` by default). -/
   finalNewline : Bool := true
+  /-- The final newline of the file at load or at the last save (`finalNewline` then). A document
+  whose `finalNewline` differs from it has a change to save, as a changed line does. -/
+  savedFinalNewline : Bool := true
   /-- True if the file existed when it was loaded. -/
   existed : Bool := false
   /-- True if the buffer has changes that are not saved. -/
@@ -168,15 +179,14 @@ def leanLines (text : String) : Array String := (parse text.crlfToLf).1.lines
 that of the file. The document has a change to save when Lean reads the file as a different text
 (`Decoded.leanDiffers`). -/
 def Decoded.doc (x : Decoded) (path : System.FilePath) (displayName : String) : Document :=
-  { path, displayName, finalNewline := x.finalNewline, existed := true, crlf := x.crlf,
-    savedCrlf := x.crlf, leanDiffers := x.leanDiffers, dirty := x.leanDiffers }
+  { path, displayName, finalNewline := x.finalNewline, savedFinalNewline := x.finalNewline,
+    existed := true, crlf := x.crlf, savedCrlf := x.crlf, leanDiffers := x.leanDiffers,
+    dirty := x.leanDiffers }
 
 /-- The file text of buffer `b` with its final newline and end-of-line sequence: the lines of `b`
 with the sequence between them (`\r\n` when `crlf`, and `\n` if not), and the sequence at the end
-with `finalNewline`. This is the one function that makes the text of a file from a buffer: a save,
-a recovery copy and the text for the crash handler use it, and the engine gets
-`encode b finalNewline false`. With `crlf` false it is the inverse of `parse`. `decode` of the text
-gives back the lines of `b` when they hold no `\r`. The work is one pass over the lines. -/
+with `finalNewline`. This uniform conversion also gives the engine its LF text when `crlf` is
+false. A trailing empty line and a hidden final newline can give identical text. -/
 def encode (b : Buffer) (finalNewline crlf : Bool) : String :=
   let eol := if crlf then "\r\n" else "\n"
   let s := eol.intercalate b.lines.toList
@@ -191,17 +201,20 @@ def encodeDiffers (b : Buffer) (finalNewline crlf : Bool) : Bool :=
     (finalNewline || i + 1 < b.lines.size) && b.lines[i].endsWith "\r"
 
 /-- True if `d` has a change to save, when `linesDiffer` says if its lines differ from the saved
-lines. The other changes are an end-of-line sequence that is not that of the file (`savedCrlf`),
-and a file that Lean reads as a different text (`leanDiffers`). -/
+lines. The other changes are a final newline that is not that of the file (`savedFinalNewline`), an
+end-of-line sequence that is not that of the file (`savedCrlf`), and a file that Lean reads as a
+different text (`leanDiffers`). The lines, the final newline and the sequence make the text of the
+uniform projection (`encode`). This test does not compare the original physical boundaries. -/
 def unsaved (d : Document) (linesDiffer : Bool) : Bool :=
-  linesDiffer || d.crlf != d.savedCrlf || d.leanDiffers
+  linesDiffer || d.finalNewline != d.savedFinalNewline || d.crlf != d.savedCrlf || d.leanDiffers
 
-/-- `d` after a save wrote `encode b d.finalNewline d.crlf` to its file. The end-of-line sequence
-of the file is that of `d`. The document has no change to save, unless Lean reads the written text
-differently (`encodeDiffers`). -/
+/-- `d` after a save wrote `encode b d.finalNewline d.crlf` to its file. The final newline and the
+end-of-line sequence of the file are those of `d`. The document has no change to save, unless Lean
+reads the written text differently (`encodeDiffers`). -/
 def saved (d : Document) (b : Buffer) : Document :=
   let differs := encodeDiffers b d.finalNewline d.crlf
-  { d with existed := true, savedCrlf := d.crlf, leanDiffers := differs, dirty := differs }
+  { d with existed := true, savedFinalNewline := d.finalNewline, savedCrlf := d.crlf,
+           leanDiffers := differs, dirty := differs }
 
 /-- What the document recorded of its file (`Recorded`). It is the file with its modification time
 (and device, inode and size when known). It is no file when no time is recorded. -/
@@ -224,6 +237,178 @@ def relativeName (cwd path : System.FilePath) : String :=
   let pre := cwd.toString ++ "/"
   let p := path.toString
   if p.startsWith pre then String.ofList (p.toList.drop pre.length) else p
+
+/-- Visible lines, physical boundaries and the independent preference for a new line end. -/
+structure Layout where
+  /-- A nonempty array of visible lines without their line ends. -/
+  lines : Array String
+  /-- True when the last line ends in a hidden boundary. -/
+  finalNewline : Bool
+  /-- True when Enter inserts CRLF. -/
+  crlf : Bool
+  /-- One tag after each line except an unterminated final line. -/
+  separators : Separators
+
+/-- Reads all line ends. With `hideFinal` false the last boundary leaves a visible empty line. -/
+def decodeLayout (text : String) (hideFinal : Bool) : Layout :=
+  let s := LineScan.read text
+  let finalNewline := hideFinal && !s.lines.isEmpty && s.tail.isEmpty
+  let lines := if finalNewline then s.lines else s.lines.push s.tail
+  { lines, finalNewline, crlf := detectCrlf text, separators := s.ends }
+
+namespace Layout
+
+/-- True for a nonempty buffer with exactly one tag per boundary. -/
+def aligned (x : Layout) : Bool :=
+  !x.lines.isEmpty && x.separators.size == x.lines.size - 1 + x.finalNewline.toNat
+
+/-- The physical state of this layout. -/
+def endings (x : Layout) : Endings := ⟨x.separators, x.finalNewline, x.crlf⟩
+
+/-- Applies the boundary changes in text edit order. The resulting lines must have the
+corresponding number of boundaries. The returned changes pair with the inverse text edit. -/
+def editEnds (x : Layout) (lines : Array String) (changes : List EndChange) :
+    Option (Layout × List EndChange) := do
+  guard x.aligned
+  let (e, back) ← x.endings.run changes
+  let y : Layout := ⟨lines, e.finalNewline, e.crlf, e.tags⟩
+  guard y.aligned
+  return (y, back)
+
+private def change (x : Layout) (start count : Nat) (ins : Separators) : EndChange :=
+  ⟨start, count, ins, x.finalNewline, x.crlf⟩
+
+private def preferred (x : Layout) : Separator := if x.crlf then .crlf else .lf
+
+/-- The boundary change for a selection from line `start` into line `stop`.
+The boundary after the suffix stays in place, including a hidden final newline. -/
+def selection (x : Layout) (start stop : Nat) (ins : Separators) : Option EndChange :=
+  if x.aligned && start ≤ stop && stop < x.lines.size then
+    some (x.change start (stop - start) ins)
+  else none
+
+private def result (x : Layout) (c : EndChange) : Separators :=
+  x.separators.splice c.start c.count c.ins
+
+/-- Changes the boundaries in a visible selection. A cut cannot consume a hidden final newline.
+The caller applies the corresponding change to the lines in the same transaction. -/
+def cut (x : Layout) (start stop : Nat) (ins : Separators) : Option Separators :=
+  (x.selection start stop ins).map x.result
+
+/-- Splits a visible line using the insertion preference. -/
+def split (x : Layout) (line : Nat) : Option Separators :=
+  x.cut line line (.uniform x.preferred 1)
+
+/-- Joins a visible line with its successor. -/
+def join (x : Layout) (line : Nat) : Option Separators :=
+  x.cut line (line + 1) (.uniform .lf 0)
+
+/-- Replaces a visible span with the literal boundaries of the inserted text. -/
+def replace (x : Layout) (start stop : Nat) (text : String) : Option Separators :=
+  x.cut start stop (LineScan.read text).ends
+
+/-- Copies lines in `[start, stop)`. At an unterminated end of file the new connection
+uses the insertion preference. -/
+def copyBlock (x : Layout) (start stop : Nat) : Option EndChange :=
+  let s := x.separators
+  if !x.aligned || start > stop || stop > x.lines.size then none
+  else if start = stop then some (x.change (min stop s.size) 0 (.uniform .lf 0))
+  else if stop ≤ s.size then some (x.change stop 0 (s.slice start stop))
+  else some (x.change s.size 0 ((Separators.uniform x.preferred 1).append (s.slice start s.size)))
+
+/-- Duplicates visible lines in `[start, stop)`. An empty range has no effect. -/
+def duplicate (x : Layout) (start stop : Nat) : Option Separators :=
+  (x.copyBlock start stop).map x.result
+
+/-- Deletes whole lines in `[start, stop)`. An unterminated last line takes the preceding
+boundary. Deleting all lines leaves one empty line without a final newline. -/
+def eraseBlock (x : Layout) (start stop : Nat) : Option EndChange :=
+  let n := x.separators.size
+  if !x.aligned || start > stop || stop > x.lines.size then none
+  else if start = 0 && stop = x.lines.size then
+    some ⟨0, n, .uniform .lf 0, false, x.crlf⟩
+  else some (x.change (min stop n - (stop - start)) (stop - start) (.uniform .lf 0))
+
+/-- Exchanges two nonempty adjacent blocks. At an unterminated end of file, the line
+that leaves the last position takes the boundary of the line that enters that position. -/
+def swapBlocks (x : Layout) (start pivot stop : Nat) : Option EndChange :=
+  let s := x.separators
+  if !x.aligned || start ≥ pivot || pivot ≥ stop || stop > x.lines.size then none
+  else
+    let right := s.slice pivot stop
+    let ins := if stop ≤ s.size then right.append (s.slice start pivot)
+      else (right.append (s.slice (pivot - 1) pivot)).append (s.slice start (pivot - 1))
+    some (x.change start (min stop s.size - start) ins)
+
+/-- Sets the hidden final newline. An existing boundary keeps its physical value. -/
+def setFinal (x : Layout) (on : Bool) : Option EndChange :=
+  if !x.aligned then none
+  else if on = x.finalNewline then some (x.change x.separators.size 0 (.uniform .lf 0))
+  else some ⟨x.lines.size - 1, x.finalNewline.toNat, .uniform x.preferred on.toNat, on, x.crlf⟩
+
+/-- Why a layout has no safe file payload. -/
+inductive Failure where
+  /-- The buffer is empty or the boundary count is incorrect. -/
+  | misaligned
+  /-- A CR and LF across an empty line would fuse on reload. -/
+  | fusion
+  /-- A line contains a literal CR or LF that changes the layout on reload. -/
+  | embedded
+deriving Repr, DecidableEq
+
+/-- True if this LF would combine with the preceding CR across an empty line. -/
+def collision (lines : Array String) (ends : Array Separator) (i : Nat) (e : Separator) : Bool :=
+  i > 0 && e == .lf && ends[i - 1]? == some .cr && lines[i]? == some ""
+
+/-- An optional edit for a collision. Change only each affected LF to CRLF, adding one byte.
+The caller must request this edit explicitly and check the proposed layout with `payload`. -/
+def repair (x : Layout) : Layout :=
+  let es := x.separators.values
+  let fixed := es.mapIdx fun i e => if collision x.lines es i e then .crlf else e
+  { x with separators := .explicit fixed }
+
+/-- True for identical visible lines, boundary positions and kinds, independent of preference. -/
+def agrees (x y : Layout) : Bool :=
+  sameLines x.lines y.lines && x.finalNewline == y.finalNewline &&
+    x.separators.values == y.separators.values
+
+/-- Produces file text only when reloading with the same EOF convention gives the same layout.
+This whole-file operation belongs in a save or recovery task. It never repairs a layout. -/
+def payload (x : Layout) : Except Failure String :=
+  if !x.aligned then .error .misaligned
+  else
+    let es := x.separators.values
+    let text := Separators.render "" x.lines.toList es.toList
+    if x.agrees (decodeLayout text x.finalNewline) then .ok text
+    else if es.size.any fun i h => collision x.lines es i es[i] then .error .fusion
+    else .error .embedded
+
+/-- The LF projection after the engine applies its own CRLF normalization. -/
+def engineText (x : Layout) : String :=
+  (encode { lines := x.lines } x.finalNewline false).crlfToLf
+
+end Layout
+
+/-- A successful read or write supplies this text independently of the current editor layout. -/
+structure Baseline where
+  /-- The exact acknowledged UTF-8 text. -/
+  text : String
+
+/-- Only a successful write supplies a new baseline. A failed write keeps the existing one. -/
+def Baseline.afterWrite (b : Baseline) (written : Option String) : Baseline :=
+  match written with
+  | some text => { text }
+  | none => b
+
+/-- Whole-file comparison with acknowledged text. An invalid layout always needs attention. -/
+def Baseline.dirty (b : Baseline) (x : Layout) : Bool :=
+  match x.payload with
+  | .ok text => text != b.text
+  | .error _ => true
+
+/-- Compares normalized checker inputs. Agreement alone does not certify a live check. -/
+def Baseline.inputAgrees (b : Baseline) (x : Layout) : Bool :=
+  x.engineText == b.text.crlfToLf
 
 end Document
 

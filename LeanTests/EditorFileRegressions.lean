@@ -56,7 +56,7 @@ def run (check : Check) : IO Unit := do
   let b2 := Buffer.ofString (src.replace "  rfl" "  rfl -- x")
   check "edit inside a documented decl clears its mark"
     ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
-  let st : State := { State.ofDoc { buf := b } 100 30 with }
+  let st : State := LeanTests.Support.acknowledged (State.ofDoc { buf := b } 100 30)
   -- (the engine stated this text finished, and the statuses are of that run and text: the tick
   -- needs them)
   let st := { st with docs := st.docs.modify 0 fun d =>
@@ -67,6 +67,14 @@ def run (check : Check) : IO Unit := do
   -- (without the re-check's acceptance a proof is a dash; with it, the tick)
   let stAcc := LeanTests.Support.saidAt st 0 fun d v =>
     { v with check := some (.accepted, d.editGen) }
+  check "a file verdict without the checked declaration table gives no gutter tick"
+    ((Chrome.declMark stAcc 1).map (·.1) != some "✓✓") ""
+  let judged (complete : Bool) := stAcc.modifyDoc fun d =>
+    { d with declStatus := d.declStatus.map fun xs =>
+        { xs.mergeKernel { accepted := true } with complete } }
+  check "a partial declaration table cannot supply a gutter tick"
+    ((Chrome.declMark (judged false) 1).map (·.1) != some "✓✓") ""
+  let stAcc := judged true
   check "declMark ✓✓ on a1"
     ((Chrome.declMark stAcc 1).map (·.1) == some "✓✓" &&
       (Chrome.declMark st 1).map (·.1) == some "–")

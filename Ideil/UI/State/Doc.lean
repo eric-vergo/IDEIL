@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
-import Ideil.Core.Document
+import Ideil.Core.SavedTab
 import Ideil.Core.LineDiff
 import Ideil.Core.Invisible
 import Ideil.Core.Undo
@@ -132,6 +132,8 @@ structure EngineUpdate where
   /-- With `audit`: `false` when the engine had no answer (the file was not fully
   elaborated), so an empty list is not "no declarations". -/
   auditReady : Option Bool := none
+  /-- Error count of the elaboration that produced the audit answer. -/
+  auditErrors : Option Nat := none
   /-- The answer to `NavKind.goalHover` (request id, hover). -/
   goalHover : Option (Nat × Option UIGoalTermHover) := none
   /-- The answer to `NavKind.codeActions` (request id, actions). -/
@@ -150,6 +152,15 @@ structure EditorDoc where
   buf : Buffer := {}
   /-- The undo and redo history. -/
   undo : Undo := {}
+  /-- Exact baseline and live layout after a successful read or publication. -/
+  savedTab : Option Document.SavedTab := none
+  /-- Physical boundaries of an edited tab without an acknowledged file. -/
+  looseEnds : Option Endings := none
+  /-- Fresh on reload, loss of a file or a change of destination. -/
+  incarnation : Nat := 0
+  /-- The tab names its file under a new path, and IDEiL has not read the file there. The disk check
+  reads it when the tab is shown (`RunDisk.reread`). -/
+  unreadPath : Bool := false
   /-- The file behind the tab: its path, the name that is shown, if it is dirty, and what was read
   from disk. -/
   doc : Document := { path := "untitled.lean" }
@@ -213,6 +224,8 @@ structure EditorDoc where
   audit : Option (Nat × Array UIAuditDecl) := none
   /-- True if the last audit answer came from a fully elaborated file. -/
   auditReady : Bool := true
+  /-- Errors of the elaboration of the last audit answer. -/
+  auditErrors : Nat := 0
   /-- The buffer lines as last loaded or saved. The first edit (or undo) after a clean state
   records them, and a load or a save that leaves the document with a change to save records them
   at once (`EditorDoc.asLoaded`). An edit, undo or redo that comes back to them clears `dirty`,
@@ -306,6 +319,43 @@ structure EditorDoc where
   invisible : Ideil.Core.Invisible.Scan := {}
 deriving Inhabited
 
+/-- Identity used by a write or an external comparison. -/
+def EditorDoc.fileKey (d : EditorDoc) : Document.TabKey :=
+  ⟨d.uid, d.doc.path, d.incarnation⟩
+
+/-- Physical layout of the active text, including a new buffer with no read acknowledgment. -/
+def EditorDoc.layout (d : EditorDoc) : Document.Layout :=
+  if let some t := d.savedTab then t.file.current else
+  let n := d.buf.lines.size - 1 + d.doc.finalNewline.toNat
+  let e := d.looseEnds.getD
+    ⟨.uniform (if d.doc.crlf then .crlf else .lf) n, d.doc.finalNewline, d.doc.crlf⟩
+  ⟨d.buf.lines, e.finalNewline, e.crlf, e.tags⟩
+
+/-- Mirror the live comparison while keeping the cursor and goal of the editor. -/
+def EditorDoc.installTab (d : EditorDoc) (t : Document.SavedTab) : EditorDoc :=
+  { d with
+    savedTab := some t, looseEnds := none, savedLines := none,
+    buf := { d.buf with lines := t.buf.lines },
+    doc := { d.doc with
+      finalNewline := t.finalNewline, crlf := t.file.current.crlf,
+      dirty := t.byteDirty } }
+
+/-- Establish a baseline only from a successful read of the exact text. -/
+def EditorDoc.readText (d : EditorDoc) (raw : String) : EditorDoc :=
+  let t := Document.SavedTab.load d.fileKey raw true
+  let differs := !t.file.saved.baseline.inputAgrees t.file.current
+  installTab { d with unreadPath := false, doc := { d.doc with leanDiffers := differs } } t
+
+/-- Preserve the live text and its physical boundaries when the destination changes. -/
+def EditorDoc.detachFile (d : EditorDoc) : EditorDoc :=
+  { d with
+    savedTab := none, looseEnds := some d.layout.endings, savedLines := none,
+    unreadPath := false, incarnation := d.incarnation + 1 }
+
+/-- Allocate a tab identity. A copied tab does not inherit a pending write. -/
+def EditorDoc.withUid (d : EditorDoc) (uid : Nat) : EditorDoc :=
+  { d with uid, savedTab := d.savedTab.map (·.withUid uid) }
+
 /-- `d` with the text `b`: the one way that the lines of an open tab change. The version tag moves
 with them (`editGen`). Thus nothing said of the earlier text (a check, code actions, an outline) is
 read as said of this text. This is true whichever caller changed it, and if the tab is shown or not.
@@ -320,9 +370,18 @@ folder above it, and the first save of an untitled tab.
 What an engine said of the file under its old name is not said of this one. The row of the board is
 under the old path. Thus the tab has no verdict (`State.verdictOf`) until an engine reports on the
 file under its new name. The declaration statuses also go, so no mark, tick or dash of the engine of
-the old name stays. The text and its version tag do not change. -/
+the old name stays. The text and its version tag do not change.
+
+The saved image stays as the reference of the tab for unsaved changes. It acknowledges nothing about
+the file at `path` (`SavedTab.renamed`), so no check can start until a read of that file gives the
+same bytes (`unreadPath`), or a save writes it. -/
 def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : String) :
     EditorDoc :=
+  let d := if path = d.doc.path then d else
+    let moved := { d.detachFile with doc := { d.doc with path } }
+    match d.savedTab with
+    | none => moved
+    | some t => { moved.installTab (t.renamed moved.fileKey) with unreadPath := true }
   { d with doc := { d.doc with path, displayName },
            declStatus := none, declFresh := none, progressLine := none }
 
@@ -331,6 +390,28 @@ running engine. The engine stated that it finished the text of this tab as it is
 (`DocVerdict.finishedAt` for `editGen`). There is also no line of a check in progress. -/
 def EditorDoc.checked (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.finishedAt d.editGen
+
+/-- The publication and live edit a saved-file check describes. -/
+structure CheckSource where
+  /-- The tab, destination and incarnation of the read. -/
+  key : Document.TabKey
+  /-- The last completed write in this incarnation. -/
+  serial : Nat
+  /-- The edit handed to the engine. -/
+  gen : Nat
+deriving BEq
+
+/-- A new check needs an acknowledged image and the same input on disk and in the engine.
+Reads and publications cache the result of `Baseline.inputAgrees` in `leanDiffers`. A clean
+layout has the same bytes, and showing the last boundary leaves the LF projection unchanged.
+A live engine verdict for this source is an independent requirement. -/
+def EditorDoc.checkSource? (d : EditorDoc) : Option CheckSource := do
+  let t ← d.savedTab
+  guard (Document.SavedTab.settledClean d.savedTab && t.key == d.fileKey &&
+    !d.doc.dirty && !d.doc.leanDiffers && d.doc.loadError.isNone && d.reloadFailed.isNone &&
+    d.conflictFound.isNone && !d.overwriteArmed && !d.untitled && d.diskNoticed.isNone &&
+    d.doc.finalNewline == t.finalNewline && sameLines d.buf.lines t.buf.lines)
+  return ⟨t.key, t.serial, d.editGen⟩
 
 /-- True if the acceptance of a second checker can be shown for this tab under verdict `v`. This is
 the rule of the tick (`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a
@@ -341,7 +422,7 @@ check in progress. It is the one predicate behind these items:
 * the check item of the status bar (`checkShown`);
 * their hovers. -/
 def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
-  d.progressLine.isNone && v.recheckAccepted d.editGen d.doc.dirty
+  d.progressLine.isNone && v.recheckAccepted d.editGen d.checkSource?.isNone
 
 /-- True if the acceptance by the re-check of what it judged can be shown for this tab under verdict
 `v`. This is the rule of the judged part (`DocVerdict.judgedAccepted`) for the text as it is now,
@@ -349,14 +430,14 @@ with no line of a check in progress. It is behind the tick next to a declaration
 (`EditorDoc.declKernel`). It is also behind the words and counts of a file that the re-check judged
 in part (`TabCheck.partlyJudged`, the check item of the bar). `recheckAccepted` implies it. -/
 def EditorDoc.judgedAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
-  d.progressLine.isNone && v.judgedAccepted d.editGen d.doc.dirty
+  d.progressLine.isNone && v.judgedAccepted d.editGen d.checkSource?.isNone
 
-/-- True if the declaration statuses of the tab are those of the engine run that verdict `v` names
+/-- True if the tab has complete declaration statuses for the engine run that verdict `v` names
 (`UIDeclStatuses.run?` against `DocVerdict.run`, both known). They are also of the text as it is now
 (`UIDeclStatuses.gen?`). -/
 def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=
   match d.declStatus, v.run with
-  | some ds, some r => ds.gen? == some d.editGen && ds.run? == some r
+  | some ds, some r => ds.complete && ds.gen? == some d.editGen && ds.run? == some r
   | _, _ => false
 
 /-- What a second checker says of declaration `x` of this tab under verdict `v`, as the gutter and a
@@ -381,7 +462,7 @@ def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : U
   | _ =>
     if !d.declCurrent v || !d.judgedAccepted v then .notRun
     else if !x.unjudged.isEmpty then .notJudged
-    else if !x.constants.isEmpty then .verified
+    else if x.kernel == .verified && !x.constants.isEmpty then .verified
     else .notRun
 
 /-- `d` as a tab whose buffer is the text of its file as the editor shows it: after a load, a
@@ -393,17 +474,20 @@ def EditorDoc.asLoaded (d : EditorDoc) : EditorDoc :=
   { d with savedLines := if d.doc.dirty then some d.buf.lines else none }
 
 /-- True if `d` holds a change of the user or of a recovery copy, which its file does not hold:
-its lines are not the saved lines, or its end-of-line sequence is not that of its file. A
-document that is unsaved only because Lean reads its file as a different text
-(`Document.leanDiffers`) holds no such change: its buffer is the text of its file as the editor
-shows it. Saved lines that are not known count as a change, as does a document that is unsaved for
-any other reason.
+its lines are not the saved lines, or its final newline or its end-of-line sequence is not that of
+its file. Different parts can give the same text on a save. For example, an empty last line can
+give the same text as a final newline (`Document.encode`). A document that is
+unsaved only because Lean reads its file as a different text (`Document.leanDiffers`) holds no
+such change: its buffer is the text of its file as the editor shows it. Saved lines that are not
+known count as a change, as does a document that is unsaved for any other reason.
 
 Recovery uses this function: only a tab that holds a change gets a copy, and only such a tab
 refuses the copy of an earlier session (`State.restoreTab`). The lines are compared only for a
 document with `leanDiffers`, and only when they are not the same array (`sameLines`). -/
 def EditorDoc.holdsChange (d : EditorDoc) : Bool :=
-  d.doc.dirty && (!d.doc.leanDiffers || d.doc.crlf != d.doc.savedCrlf ||
+  if let some t := d.savedTab then t.byteDirty else
+  d.doc.dirty && (!d.doc.leanDiffers || d.doc.finalNewline != d.doc.savedFinalNewline ||
+    d.doc.crlf != d.doc.savedCrlf ||
     match d.savedLines with
     | some sv => !Ideil.Core.sameLines sv d.buf.lines
     | none => true)

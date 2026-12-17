@@ -34,6 +34,12 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.openSearchDocs}
 
+{apiDecl Ideil.UI.State.searchBuffers}
+
+{apiDecl Ideil.UI.State.searchCurrent}
+
+{apiDecl Ideil.UI.State.discardSearch}
+
 {apiDecl Ideil.UI.State.showSearchTab}
 
 {apiDecl Ideil.UI.State.startSearch}
@@ -81,6 +87,10 @@ tag := "api-Ideil.UI.RunSearch-defs"
 {apiDecl Ideil.UI.State.notChangedText}
 
 {apiDecl Ideil.UI.State.replacedText}
+
+{apiDecl Ideil.UI.State.replaceProblem?}
+
+{apiDecl Ideil.UI.State.conflictText}
 
 {apiDecl Ideil.UI.State.replaceConfirmText}
 

@@ -218,7 +218,8 @@ def stateWith (docs : Array EditorDoc) : State :=
 /-- A tab of the file `path` holding `text` as loaded from disk at `mtime`. -/
 def diskTab (path text : String) (mtime : Option (Nat × Nat) := some (1, 0)) : EditorDoc :=
   let (buf, nl) := Document.parse text
-  ({ buf, doc := { path, finalNewline := nl, existed := true, mtime } } : EditorDoc).withLang
+  ({ buf, doc := { path, finalNewline := nl, savedFinalNewline := nl, existed := true,
+                    mtime } } : EditorDoc).withLang
 
 /-- The pure restore. -/
 def restoreChecks (check : Check) : IO Unit := do

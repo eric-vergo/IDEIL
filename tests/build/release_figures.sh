@@ -7,13 +7,13 @@
 # (`/usr/bin/python3 -I -S`), on the honest fixture tests/fixtures/release-figures and on one copy
 # of it for each plant.
 #   bash tests/build/release_figures.sh
-# 1. The pinned state. The script as it is takes no output as an audit's result: its AUDIT_LAYOUT
-#    is None, because the audit of the pinned PILean names no layout of figure records. The honest
-#    fixture, and the same output in the pinned audit's form, each end with status 3 and the line
-#    that says so.
-# 2. The one value. A copy of the script whose line `AUDIT_LAYOUT = None` reads `AUDIT_LAYOUT = 2`
-#    (no other line differs) is the comparison as it is after the move of the PILean pin; every
-#    case below runs that copy.
+# 1. The pinned layout. The script has the one line `AUDIT_LAYOUT = 2`, the layout of figure records
+#    that the audit of the pinned PILean names. A copy whose line reads `AUDIT_LAYOUT = None` takes
+#    no output as an audit's result: status 3 and the line that says so.
+# 2. A copy of the script with the fixture's record of the site's files beside it runs every case
+#    below. `mark-audited` writes PILean's lead and text for an audited label into the own pages of
+#    the figures with a theorem, only after the whole comparison passed, and `figures --pilean`
+#    then requires them.
 # 3. The honest fixture passes with its three lines: the first says "by the audit's lines", the
 #    second gives no digest of the record of statements (only its theorem names are compared), the
 #    third says what was not looked at. No line of any case says proved, verified or checked.
@@ -69,7 +69,7 @@ ident="$(printf 'ab%.0s' $(seq 32))"
 # rd SCRIPT ARGS...: the trusted script SCRIPT as a release runs it
 rd() { local s="$1"; shift; /usr/bin/python3 -I -S "$s" "$@"; }
 
-# figures_in DIR [STATUS [IDENTITY [STDERR]]]: `figures` of the copy with the pinned layout on the
+# figures_in DIR [STATUS [IDENTITY [STDERR]]]: `figures` of the copy of the script on the
 # case folder DIR, for the audit's exit status STATUS (default 0); prints its lines and `status N`
 figures_in() {
   rd "$T/rd/release-data.py" figures "$1/audit.txt" --exit "${2:-0}" --stderr "${4:-$T/empty}" \
@@ -105,20 +105,17 @@ not_run="figures: the audit did not run; this build says nothing about the figur
 no_compare="figures: the audit's result could not be compared; this build says nothing about the figures"
 one="figures: the audit does not give 1 figure the label that this build shows"
 
-echo "== the pinned state: no output is an audit's result"
-[ "$(grep -c '^AUDIT_LAYOUT = ' scripts/release-data.py)" = 1 ] && grep -qx 'AUDIT_LAYOUT = None' scripts/release-data.py \
-  || { echo "  FAIL scripts/release-data.py does not hold the one line AUDIT_LAYOUT = None"; bad=1; }
+echo "== the pinned layout"
+[ "$(grep -c '^AUDIT_LAYOUT = ' scripts/release-data.py)" = 1 ] && grep -qx 'AUDIT_LAYOUT = 2' scripts/release-data.py \
+  || { echo "  FAIL scripts/release-data.py does not hold the one line AUDIT_LAYOUT = 2"; bad=1; }
+mkdir "$T/rd" "$T/rd-none" && cp scripts/build-manifest.py scripts/release-data.py "$T/rd/" && cp "$fx/site-assets.txt" "$T/rd/site-assets.txt"
+cp scripts/build-manifest.py "$fx/site-assets.txt" "$T/rd-none/" && sed 's/^AUDIT_LAYOUT = 2$/AUDIT_LAYOUT = None/' scripts/release-data.py >"$T/rd-none/release-data.py"
 d="$(fresh pinned)"
-out="$(rd scripts/release-data.py figures "$d/audit.txt" --exit 0 --stderr "$T/empty" --identity "$ident" \
+out="$(rd "$T/rd-none/release-data.py" figures "$d/audit.txt" --exit 0 --stderr "$T/empty" --identity "$ident" \
   --record "$d/figure-audit.txt" --statements "$d/figure-statements.txt" --site "$d/site"; echo "status $?")"
-want "the script as it is: the honest fixture is no audit's result" 3 "$not_run" "$out"
+want "a script without a pinned layout: the honest fixture is no audit's result" 3 "$not_run" "$out"
 printf '%s\n' "$out" | grep -q '^figures: FAIL: this revision pins no layout of the audit.s figure records (AUDIT_LAYOUT of scripts/release-data.py)' \
-  || { echo "  FAIL the pinned state does not say that no layout is pinned"; bad=1; }
-
-echo "== the one value: a copy with AUDIT_LAYOUT = 2"
-mkdir "$T/rd" && cp scripts/build-manifest.py "$T/rd/" && cp "$fx/site-assets.txt" "$T/rd/site-assets.txt" && sed 's/^AUDIT_LAYOUT = None$/AUDIT_LAYOUT = 2/' scripts/release-data.py >"$T/rd/release-data.py"
-[ "$(diff scripts/release-data.py "$T/rd/release-data.py" | grep -c '^[<>]')" = 2 ] \
-  || { echo "  FAIL the copy does not differ from the script in exactly one line"; bad=1; }
+  || { echo "  FAIL a script without a pinned layout does not say so"; bad=1; }
 
 echo "== the honest fixture"
 d="$(fresh honest)"; out="$(figures_in "$d")"
@@ -126,7 +123,7 @@ want "the honest fixture passes and says what was not looked at" 0 \
   "figures: not looked at: the pictures and the text files of the site; the statements as the pages print them; the hashes of statements in manual/figure-statements.txt; PILean's rules; what the scripts of scripts/site-assets.txt do with the markup and the data of the pages; a label that a page says in plain words, in a picture or with other classes of the recorded style sheets; and a browser that does not read a page as the HTML standard says. A crafted compiled file of phase A can make the audit print a false line" "$out"
 want "the honest fixture: the figures by their labels, as the audit's lines give them" 0 "$honest_first" "$out"
 want "the honest fixture: the record by its digest, the forms on the pages, the record of statements by its names" 0 \
-  "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), of the site's manifest of figures, and of the renderer's forms on the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 10 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script, inline block and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt $(shasum -a 256 "$fx/site-assets.txt" | cut -d' ' -f1)" "$out"
+  "figures: the audit's lines are those of manual/figure-audit.txt $(shasum -a 256 "$d/figure-audit.txt" | cut -d' ' -f1), of the site's manifest of figures, and of the renderer's forms on the pages (3 blocks, 2 in Figures of Proved Statements, 3 figure pages, 3 entries of the list of figures, in 10 pages); the theorems' names are those that manual/figure-statements.txt names; every style sheet, script and font of the site, and the order in which each page loads them, is that of scripts/site-assets.txt $(shasum -a 256 "$fx/site-assets.txt" | cut -d' ' -f1)" "$out"
 [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 4 ] || { echo "  FAIL the honest fixture prints other lines"; bad=1; }
 ! printf '%s\n' "$out" | grep -q "$(shasum -a 256 "$d/figure-statements.txt" | cut -d' ' -f1)" \
   || { echo "  FAIL the honest fixture prints the digest of the record of statements, whose hashes are not read"; bad=1; }
@@ -397,12 +394,12 @@ d="$(fresh figures-page-own)"; sed -i '' -e 's/data-pilean-standing="illustratio
 want "figures-page-own: an own page whose attributes say linked and whose section does not" 1 \
   "figures: FAIL: \"Demo.Figures.frame\": the page Figures/Demo.Figures.frame/index.html: $shows" "$(figures_in "$d")"
 d="$(fresh figures-page-own-visible)"
-sed -i '' -e "s|pilean-standing-illustration|pilean-standing-linked|; s|Illustration: no theorem is linked to it\\.|$linked_words|" "$d/$F/Demo.Figures.frame/index.html"
+sed -i '' -e "s|pilean-standing-illustration|pilean-standing-linked|; s|Illustration: it has no theorem\\.|$linked_words|" "$d/$F/Demo.Figures.frame/index.html"
 want "figures-page-own-visible: an own page whose section shows linked and whose attributes do not" 1 \
   "figures: FAIL: \"Demo.Figures.frame\": the page Figures/Demo.Figures.frame/index.html: $shows" "$(figures_in "$d")"
 d="$(fresh figures-page-own-both)"
 sed -i '' -e 's/data-pilean-standing="illustration" data-pilean-theorems /data-pilean-standing="linked" data-pilean-theorems="Demo.Figures.frame_spec" /' \
-  -e "s|pilean-standing-illustration|pilean-standing-linked|; s|Illustration: no theorem is linked to it\\.|$linked_words|" "$d/$F/Demo.Figures.frame/index.html"
+  -e "s|pilean-standing-illustration|pilean-standing-linked|; s|Illustration: it has no theorem\\.|$linked_words|" "$d/$F/Demo.Figures.frame/index.html"
 want "figures-page-own-both: an own page that shows an illustration as linked in its attributes and its section" 1 \
   'figures: FAIL: "Demo.Figures.frame": the audit gives illustration with the theorems none; the figure'"'"'s own page Figures/Demo.Figures.frame/index.html has "linked" with the theorems "Demo.Figures.frame_spec"' "$(figures_in "$d")"
 d="$(fresh figures-page-own-theorems)"
@@ -420,16 +417,43 @@ d="$(fresh figures-page-own-moved)"; mkdir "$d/site/Guide/Frame"; mv "$d/$F/Demo
 want "figures-page-own-moved: a figure's own page at another path only" 1 \
   'figures: FAIL: "Demo.Figures.frame": the page Guide/Frame/index.html is a second own page of the figure, or not its page Figures/Demo.Figures.frame/index.html' "$(figures_in "$d")"
 d="$(fresh figures-list-label)"
-sed -i '' -e 's|pilean-standing-illustration">Claimed by the build: Illustration: no theorem is linked to it|pilean-standing-linked">Claimed by the build: Linked theorem, an unconditional equation of the figure: <span class="pilean-standing-theorem"><code class="pilean-decl">Demo.Figures.frame_spec</code></span>|' "$d/$F/index.html"
+sed -i '' -e 's|pilean-standing-illustration">Claimed by the build: Illustration: it has no theorem|pilean-standing-linked">Claimed by the build: Linked theorem, an unconditional equation of the figure: <span class="pilean-standing-theorem"><code class="pilean-decl">Demo.Figures.frame_spec</code></span>|' "$d/$F/index.html"
 want "figures-list-label: the list of figures shows an illustration as linked" 1 \
   'figures: FAIL: "Demo.Figures.frame": the list of figures on the page Figures/index.html shows linked with the theorems "Demo.Figures.frame_spec"; the audit gives illustration with the theorems none' "$(figures_in "$d")"
 d="$(fresh figures-list-words)"
-sed -i '' -e 's|Claimed by the build: Illustration: no theorem is linked to it|Claimed by the build: Linked theorem|' "$d/$F/index.html"
+sed -i '' -e 's|Claimed by the build: Illustration: it has no theorem|Claimed by the build: Linked theorem|' "$d/$F/index.html"
 want "figures-list-words: an entry of the list with other words than the renderer's" 1 \
   'figures: FAIL: "Demo.Figures.frame": the page Figures/index.html: its entry of the list of figures is not of the renderer'"'"'s form: not the words of an illustration' "$(figures_in "$d")"
 d="$(fresh figures-site-link)"; ln -s "$d/site/Guide" "$d/site/Linked"
 want "figures-site-link: a symbolic link in the site" 3 \
   "figures: FAIL: the site is not a tree that the release reads: Linked: a symbolic link, not a file or a folder" "$(figures_in "$d")"
+
+echo "== the lead and the text of a label that the release's audit gave"
+# marked_in DIR COMMAND: the command COMMAND (mark-audited, figures) with the audit's PILean on DIR
+marked_in() {
+  rd "$T/rd/release-data.py" "$2" "$1/audit.txt" --exit 0 --stderr "$T/empty" --identity "$ident" --record "$1/figure-audit.txt" \
+    --statements "$1/figure-statements.txt" --site "$1/site" --pilean "$(printf 'e%.0s' $(seq 40))"
+  echo "status $?"
+}
+audited_lead="Checked by the publisher's audit, if the build's compiled files are well formed:"
+# the lead holds the word that no line of a comparison may say; the lines of a pass do not print it
+d="$(fresh figures-audited)"; want "mark-audited: the honest fixture, then the comparison of what it wrote" 0 "$honest_first" "$(marked_in "$d" mark-audited)"
+cases=$((cases + 1))
+if [ "$(grep -rlF "$audited_lead" "$d/site" | wc -l | tr -d ' ')" = 2 ] && ! grep -qF "$audited_lead" "$d/$F/Demo.Figures.frame/index.html" \
+    && grep -qF "(identity $ident, PILean eeeeeeee" "$d/$F/Demo.Figures.wheel/index.html"; then echo "  ok   the two pages with a theorem have the lead and the text"
+else echo "  FAIL the pages that mark-audited wrote"; bad=1; fi
+want "figures --pilean: the written pages pass again" 0 "$honest_first" "$(marked_in "$d" figures)"
+shows_one="the standing that the page shows is not one section of the renderer's form with the standing and the theorems of the page's attributes"
+want "figures-audited-plain: the written pages are not the build's own claim" 1 \
+  "figures: FAIL: \"Demo.Figures.wheel\": the page Figures/Demo.Figures.wheel/index.html: $shows_one" "$(figures_in "$d")"
+want "figures-audited-missing: pages without the lead, where the release's audit is required" 1 \
+  "figures: FAIL: \"Demo.Figures.wheel\": the page Figures/Demo.Figures.wheel/index.html: $shows_one" "$(marked_in "$(fresh figures-audited-missing)" figures)"
+d="$(fresh figures-audited-failed)"; sed -i '' -e 's/"Demo.Figures.frame" illustration/"Demo.Figures.frame" linked/' "$d/figure-audit.txt"
+want "figures-audited-failed: a comparison that fails" 1 \
+  'figures: FAIL: "Demo.Figures.frame": the audit gives illustration; the record manual/figure-audit.txt has linked' "$(marked_in "$d" mark-audited)"
+cases=$((cases + 1))
+if ! grep -rqF "$audited_lead" "$d/site"; then echo "  ok   figures-audited-failed: no page has the lead"
+else echo "  FAIL figures-audited-failed: a page has the lead"; bad=1; fi
 
 echo "== the limit: a label in plain words, without the renderer's classes"
 d="$(fresh form-not-read)"
@@ -453,7 +477,7 @@ in_file() { local d; d="$(fresh "${1%%:*}")"; swap "$d/site/$2" "$3" "$4"; want 
 with_file() { local d; d="$(fresh "${1%%:*}")"; mkdir -p "$(dirname "$d/site/$2")"; printf '%b' "$3" >"$d/site/$2"; want "$1" 1 "$4" "$(figures_in "$d")"; }
 pg="figures: FAIL: the page Guide/index.html: "
 no_tag_end=", which is not of the element's list and no tag of the record"
-no_page="${pg}its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 "
+no_page="${pg}its style sheets and scripts, or their order, are no page of the record for its path (SHA-256 "
 base='<base href="./../"/>'
 sheet='<link rel="stylesheet" href="book.css"/>'
 style_block='<style>.pilean-source-partial, .pilean-standing-partial .pilean-standing-words { font-weight: 600; }</style>'
@@ -464,14 +488,14 @@ want "site-sheet-changed: a style sheet that hides a name" 1 \
 d="$(fresh site-style-import-data)"; { printf '@import url("data:text/css,.pilean-decl{display:none}");\n'; cat "$fx/site/book.css"; } >"$d/site/book.css"
 want "site-style-import-data: a style sheet that imports a sheet from a data address" 1 \
   "figures: FAIL: the file book.css: not the bytes of the record (SHA-256 $(shasum -a 256 "$d/site/book.css" | cut -d' ' -f1))" "$(figures_in "$d")"
-d="$(fresh site-style-block)"; swap "$d/$G" "{ font-weight: 600; }</style>" "{ font-weight: 600; } .pilean-decl { display: none }</style>"
-want_start "site-style-block: the inline style with a rule that hides a name" 1 "${pg}an inline style that is no block of the record (SHA-256 " "$(figures_in "$d")"
+d="$(fresh site-style-block)"; swap "$d/$G" "</head>" "<style>.pilean-decl { display: none }</style></head>"
+want_start "site-style-block: an inline style in the head with a rule that hides a name" 1 "${pg}an inline style" "$(figures_in "$d")"
 d="$(fresh site-style-lookalike)"; swap "$d/$G" "</main>" '<style>.fine-print { color: green; border: 1px solid }</style><span class="fine-print">Linked theorem</span></main>'
-want_start "site-style-lookalike: a new rule that gives another element the look of a label" 1 "${pg}an inline style that is no block of the record (SHA-256 " "$(figures_in "$d")"
+want_start "site-style-lookalike: a new rule that gives another element the look of a label" 1 "${pg}an inline style" "$(figures_in "$d")"
 in_guide "site-style-attribute: a style attribute" '<p style="color: green">Linked theorem</p>' \
   "${pg}the tag '<p style=\"color: green\">'$no_tag_end"
 d="$(fresh site-script-block)"; swap "$d/$G" "</main>" "<script>document.querySelector('main').append('Linked theorem')</script></main>"
-want_start "site-script-block: a script that puts a label into the page when it opens" 1 "${pg}an inline script that is no block of the record (SHA-256 " "$(figures_in "$d")"
+want_start "site-script-block: a script that puts a label into the page when it opens" 1 "${pg}an inline script" "$(figures_in "$d")"
 d="$(fresh site-script-byte)"; sed -i '' -e 's/const start = () => 0;/const start = () => 1;/' "$d/site/site.js"
 want "site-script-byte: a script file with one other byte" 1 \
   "figures: FAIL: the file site.js: not the bytes of the record (SHA-256 $(shasum -a 256 "$d/site/site.js" | cut -d' ' -f1))" "$(figures_in "$d")"
@@ -522,7 +546,7 @@ in_guide "site-script-data: a script from a data address" '<script src="data:tex
 in_guide "site-script-src-text: a script file with a text of its own" '<script src="site.js">label()</script>' \
   "${pg}a script that is not a file of the site with the forms of its attributes: '<script src=\"site.js\">'"
 in_guide "site-script-importmap: an inline script with a type" '<script type="importmap">{"imports": {}}</script>' \
-  "${pg}an inline script with an attribute, or with <!-- in its text"
+  "${pg}an inline script"
 in_guide "site-script-type: a script file of another type" '<script type="text/plain" src="site.js"></script>' \
   "${pg}a script that is not a file of the site with the forms of its attributes: '<script type=\"text/plain\" src=\"site.js\">'"
 with_file "site-docs-script: the hovers' data with a script" -verso-docs.json '{"0": "<script>label()</script>"}' \
@@ -533,17 +557,25 @@ with_file "site-docs-label: the hovers' data with a label's class" -verso-docs.j
   "figures: FAIL: the file -verso-docs.json: a class or an attribute of a figure's label in a string of the data"
 with_file "site-docs-escape: the hovers' data with a label's class behind an escape" -verso-docs.json '{"0": "<span class=\\"\\u0070ilean-source-linked\\">Linked theorem</span>"}' \
   "figures: FAIL: the file -verso-docs.json: a class or an attribute of a figure's label in a string of the data"
-no_index="figures: FAIL: the file -verso-search/searchIndex.js: a script of the search index's form that is not one JSON value and the record's text"
-in_file "site-index-code: the search index as a script that calls a function" -verso-search/searchIndex.js "= {" "= label() || {" "$no_index"
-d="$(fresh site-index-tail)"; printf 'label();\n' >>"$d/site/-verso-search/searchIndex.js"
+no_index="figures: FAIL: the file -verso-search/searchIndex.json: not JSON, or an object of it has a key twice"
+in_file "site-index-code: the search index as a call of a function" -verso-search/searchIndex.json '{"version"' 'label({"version"' "$no_index"
+with_file "site-config-code: the search's configuration that names a file of domains" -verso-search/search-config.json \
+  '{"searchPagePath": null, "priorities": {"semantic": 50, "fullText": 50, "domains": {}}, "domains": {}, "customDomains": true}' \
+  "figures: FAIL: the file -verso-search/search-config.json: not the form of the search's configuration"
+with_file "site-sources-text: the digests of the figures' sources with a text" -verso-data/pilean-sources.json '{"Demo.Figures.split": [["x", "Linked"]]}' \
+  "figures: FAIL: the file -verso-data/pilean-sources.json: not the form of the digests of the figures' sources"
+in_file "site-index-version: the search index of another version than its parts" -verso-search/searchIndex.json 0123456789abcdef ffffffffffffffff \
+  "figures: FAIL: the file -verso-search/searchIndex_0.0123456789abcdef.json: a part of the search index of another version than -verso-search/searchIndex.json (ffffffffffffffff)"
+d="$(fresh site-index-tail)"; printf 'label();\n' >>"$d/site/-verso-search/searchIndex.json"
 want "site-index-tail: the search index with another text after its value" 1 "$no_index" "$(figures_in "$d")"
-in_file "site-data-label: the search index with a label's class behind an escape" -verso-search/searchIndex.js '"trimmer"' '"pilean-source-linked"' "$no_index"
-in_file "site-xref-code: the cross-references' script with a call" find/index.html "window.xref = {" "window.xref = label() || {" \
-  "figures: FAIL: the page find/index.html: a script of the cross-references' form that is not one JSON value and the record's text"
-d="$(fresh site-order)"; swap "$d/$G" "$sheet<script defer=\"defer\" src=\"-verso-search/searchIndex.js\"></script>" "<script defer=\"defer\" src=\"-verso-search/searchIndex.js\"></script>$sheet"
+in_file "site-data-label: the search index with a label's class behind an escape" -verso-search/searchIndex.json '"trimmer"' '"pilean-source-linked"' \
+  "figures: FAIL: the file -verso-search/searchIndex.json: a class or an attribute of a figure's label in a string of the data"
+in_file "site-xref-code: the cross-references as a call of a function" xref.json '{"Demo.section"' 'label({"Demo.section"' \
+  "figures: FAIL: the file xref.json: not JSON, or an object of it has a key twice"
+d="$(fresh site-order)"; swap "$d/$G" "$sheet<script defer=\"defer\" src=\"site.js\"></script>" "<script defer=\"defer\" src=\"site.js\"></script>$sheet"
 want_start "site-order: a page that loads the style sheet after a script" 1 "$no_page" "$(figures_in "$d")"
-d="$(fresh site-load-missing)"; swap "$d/$G" "$style_block" ""
-want_start "site-load-missing: a page without the inline style" 1 "$no_page" "$(figures_in "$d")"
+d="$(fresh site-load-missing)"; swap "$d/$G" "<script defer=\"defer\" src=\"site.js\"></script>" ""
+want_start "site-load-missing: a page without its script" 1 "$no_page" "$(figures_in "$d")"
 d="$(fresh site-load-twice)"; swap "$d/$G" "$sheet" "$sheet$sheet"
 want_start "site-load-twice: a page that loads a style sheet twice" 1 "$no_page" "$(figures_in "$d")"
 in_guide "site-tag-capitals: a tag in capitals" '<P>x</P>' "${pg}markup that is not a plain tag: '<P>x</P></main><footer><!--ideil-identit'"
@@ -552,17 +584,14 @@ d="$(fresh site-comment)"; swap "$d/site/index.html" "</main>" "<!-- a note --><
 want "site-comment: a comment on a page without a figure" 1 "figures: FAIL: the page index.html: markup that is not a plain tag: '<!-- a note --></main><footer><!--ideil-'" "$(figures_in "$d")"
 in_guide "site-value-end-tag: an end tag inside a value" '<a title="</title>">x</a>' "${pg}an attribute value that holds an end tag: '<a title=\"</title>\">'"
 in_file "site-title-markup: markup in the title" Guide/index.html "<title>Demo</title>" "<title><b>Demo</b></title>" "${pg}a title with markup in it"
-in_guide "site-noscript-script: a script of the record inside noscript" '<noscript><script>start()</script></noscript>' "${pg}a noscript that is not in the body, or not a whole noscript of the record"
+in_guide "site-noscript-script: a script of the record inside noscript" '<noscript><script src="site.js"></script></noscript>' "${pg}a noscript that is not in the body, or not a whole noscript of the record"
 with_file "site-png-bytes: a picture's name on a page's bytes" shot.png '<html><script>label()</script>' "figures: FAIL: the file shot.png: not the first bytes of a .png file"
 with_file "site-pdf-bytes: a PDF's name on a page's bytes" doc.pdf '<html>' "figures: FAIL: the file doc.pdf: not the first bytes of a .pdf file"
 in_guide "site-attribute-tippy: an attribute that the tooltips' script reads" '<span data-tippy-content="x">x</span>' "${pg}the tag '<span data-tippy-content=\"x\">'$no_tag_end"
 in_guide "site-attribute-links: an attribute that the hovers' script reads" '<span data-verso-links="[]">x</span>' "${pg}the tag '<span data-verso-links=\"[]\">'$no_tag_end"
 
 echo "== the addresses of the scripts' data, noscript, and the paths of a page's order"
-xr="the cross-references: the address"
 no_path=", which is not a path of the site (/name/.../)"
-in_file "site-xref-address: the cross-references of the page find with an address of another site" find/index.html '"address": "/"' '"address": "https://example.org/"' \
-  "figures: FAIL: the page find/index.html: $xr 'https://example.org/'$no_path"
 in_file "site-xref-file-address: the cross-references' file with an address of another site" xref.json '"address": "/"' '"address": "https://example.org/"' \
   "figures: FAIL: the file xref.json: the address 'https://example.org/'$no_path"
 in_file "site-xref-host: a cross-reference address of another host without a scheme" xref.json '"address": "/"' '"address": "//example.org/"' \
@@ -573,12 +602,12 @@ in_file "site-xref-gone: a cross-reference address of a page that the site does 
   "figures: FAIL: the data of xref.json has an address of the page Gone/index.html, which the site does not have"
 in_file "site-xref-form: a cross-reference item with another key" xref.json '"data": null' '"data": null, "href": "x"' \
   "figures: FAIL: the file xref.json: not the cross-references' form (domains, each with a title, a description and contents of items), or an id that is not plain: \"{'id': 'guide', 'data': None, 'href': 'x', 'address': '/'}\""
-in_file "site-index-address: the search index with a document of another site" -verso-search/searchIndex.js '"docInfo": {"/#guide"' '"docInfo": {"https://example.org/#guide"' \
-  "figures: FAIL: the file -verso-search/searchIndex.js: a document whose address 'https://example.org/#guide' is not a path of the site with a fragment"
-in_file "site-index-word: the search index whose words give a document that its store does not have" -verso-search/searchIndex.js '{"/#guide": {"tf": 1}}' '{"javascript:x": {"tf": 1}}' \
-  "figures: FAIL: the file -verso-search/searchIndex.js: a document of the index that the index's store does not have"
-in_file "site-index-part: a part of the search index whose document has another id" -verso-search/searchIndex_0.0123456789abcdef.js '"id": "/#guide"' '"id": "https://example.org/"' \
-  "figures: FAIL: the file -verso-search/searchIndex_0.0123456789abcdef.js: a document whose address '/#guide' is not a path of the site with a fragment, or not its id"
+in_file "site-index-address: the search index with a document of another site" -verso-search/searchIndex.json '"docInfo": {"/#guide"' '"docInfo": {"https://example.org/#guide"' \
+  "figures: FAIL: the file -verso-search/searchIndex.json: a document whose address 'https://example.org/#guide' is not a path of the site with a fragment"
+in_file "site-index-word: the search index whose words give a document that its store does not have" -verso-search/searchIndex.json '{"/#guide": {"tf": 1}}' '{"javascript:x": {"tf": 1}}' \
+  "figures: FAIL: the file -verso-search/searchIndex.json: a document of the index that the index's store does not have"
+in_file "site-index-part: a part of the search index whose document has another id" -verso-search/searchIndex_0.0123456789abcdef.json '"id": "/#guide"' '"id": "https://example.org/"' \
+  "figures: FAIL: the file -verso-search/searchIndex_0.0123456789abcdef.json: a document whose address '/#guide' is not a path of the site with a fragment, or not its id"
 no_noscript="a noscript that is not in the body, or not a whole noscript of the record"
 in_file "site-noscript-base: the base inside a noscript in the head" Guide/index.html "$base" "<noscript>$base</noscript>" "${pg}$no_noscript"
 in_file "site-noscript-sheet: a style sheet inside a noscript in the head" Guide/index.html "$sheet" "<noscript>$sheet</noscript>" "${pg}$no_noscript"
@@ -596,20 +625,13 @@ in_guide "site-href-root: a link from the server's root" '<a href="/x/">x</a>' "
 in_guide "site-href-above: a link that leads above the site's root" '<a href="Guide/../../x/">x</a>' "${pg}an address that leads above the site's root: 'Guide/../../x/'"
 d="$(fresh site-href-inside)"; swap "$d/$G" "</main>" '<a href="Guide/../Figures/#x">x</a></main>'
 want "site-href-inside: a link with a part that leads up and stays in the site passes" 0 "$honest_first" "$(figures_in "$d")"
-d="$(fresh site-data-place)"; f="$d/site/find/index.html"
-# the page find with its cross-references' script (the end of line 2, line 3, the start of line 4) before its first script
-pre="$(sed -n '2s|<script>start()</script>.*||p' "$f")"; x="$(sed -n '2s|.*<script>window.xref = |window.xref = |p' "$f")"
-post="$(sed -n '2s|.*<script>start()</script>||p' "$f" | sed 's|<script>window.xref = .*||')"
-{ sed -n 1p "$f"; printf '%s<script>%s\nfind();\n</script><script>start()</script>%s' "$pre" "$x" "$post"; sed -n '4,$p' "$f" | sed '1s|^</script>||'; } >"$f.new" && mv "$f.new" "$f"
-grep -q '^<html><head><script>window.xref = ' "$f" || { echo "  FAIL site-data-place: the plant did not move the script"; bad=1; }
-want "site-data-place: the cross-references' script at another place among the page's scripts passes" 0 "$honest_first" "$(figures_in "$d")"
 d="$(fresh site-page-path)"; mkdir "$d/site/Guide/find"; cp "$d/site/find/index.html" "$d/site/Guide/find/index.html"; swap "$d/site/Guide/find/index.html" "$base" '<base href="./../../"/>'
 want_start "site-page-path: the page find's order on a page of another path" 1 \
-  "figures: FAIL: the page Guide/find/index.html: its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"
+  "figures: FAIL: the page Guide/find/index.html: its style sheets and scripts, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"
 d="$(fresh site-page-chapter)"; mkdir "$d/site/Other"
 rd scripts/proved-pages.py render manual/proved-chapter.json --origin bundle --into "$d/site/Other/Proved-Properties" >/dev/null
 want_start "site-page-chapter: a page of the chapter's form outside the chapter's folder" 1 \
-  "figures: FAIL: the page Other/Proved-Properties/index.html: its style sheets, scripts and blocks, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"
+  "figures: FAIL: the page Other/Proved-Properties/index.html: its style sheets and scripts, or their order, are no page of the record for its path (SHA-256 " "$(figures_in "$d")"
 d="$(fresh site-assets-xhtml)"; printf '<p>x</p>' >"$d/site/Guide/p.xhtml"
 want "site-assets-xhtml: a page that a browser reads as XML" 1 "figures: FAIL: the page Guide/p.xhtml: a page that a browser reads as XML" "$(figures_in "$d")"
 cases=$((cases + 1))
@@ -646,8 +668,11 @@ chapter_pages="$(find "$d/site/Proved-Properties" -name index.html | wc -l | tr 
 out="$(figures_in "$d")"
 want "the pages that scripts/proved-pages.py writes, put into the site, pass" 0 "$honest_first" "$out"
 printf '%s\n' "$out" | grep -q "in $((10 + chapter_pages)) pages)" || { echo "  FAIL the chapter's pages were not read"; bad=1; }
-swap "$d/site/Proved-Properties/index.html" "</style>" " .stmt { display: none }</style>"
-want_start "a page of the chapter with another style" 1 "figures: FAIL: the page Proved-Properties/index.html: an inline style that is no block of the record (SHA-256 " "$(figures_in "$d")"
+printf ' .stmt { display: none }' >>"$d/site/Proved-Properties/chapter.css"
+want_start "a chapter with another style sheet" 1 "figures: FAIL: the file Proved-Properties/chapter.css: not the bytes of the record (SHA-256 " "$(figures_in "$d")"
+d="$(fresh site-chapter-sheet)"; rd scripts/proved-pages.py render manual/proved-chapter.json --origin bundle --into "$d/site/Proved-Properties" >/dev/null
+rm "$d/site/Proved-Properties/chapter.css"
+want_start "a chapter without its style sheet" 1 "figures: FAIL: the page Proved-Properties/" "$(figures_in "$d")"
 mkdir "$T/chapter-only"; rd scripts/proved-pages.py render manual/proved-chapter.json --origin release --tree "$(printf 'a%.0s' $(seq 40))" --into "$T/chapter-only/Proved-Properties" >/dev/null
 cases=$((cases + 1))
 if rd scripts/release-data.py site-assets "$T/chapter-only" >"$T/chapter-lines" && [ -s "$T/chapter-lines" ] \
@@ -696,8 +721,8 @@ libs_take() { rd scripts/release-data.py take "$T/$1/pa" "$T/$1/a" "$T/$1/a.mani
 
 libs_new libs-honest; libs_take libs-honest; out="$(libs_case libs-honest)"
 want "audit-libs: the honest folders, with what was not used" 0 \
-  "figures: the folders for the audit: 9 compiled files, 58 bytes: 5 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (manifest $(shasum -a 256 "$T/libs-honest/a.manifest" | cut -d' ' -f1)): 4 of the manual and its packages, and 0 of modules under a root of the sealed build that the sealed build did not compile; not used: 1 of phase A's files, which the sealed build also made, 0 of them with other bytes" "$out"
-[ "$(printf '%s\n' "$out" | grep '^lib ' | tr '\n' ' ')" = "lib s1/lib/lean lib s2/lib/lean lib s3/lib/lean lib a1/lib/lean lib a3/lib/lean lib a5/lib/lean " ] \
+  "figures: the folders for the audit: 8 compiled files, 51 bytes: 4 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (manifest $(shasum -a 256 "$T/libs-honest/a.manifest" | cut -d' ' -f1)): 4 of the manual and its packages, and 0 of modules under a root of the sealed build that the sealed build did not compile; not used: 1 of phase A's files, which the sealed build also made, 0 of them with other bytes" "$out"
+[ "$(printf '%s\n' "$out" | grep '^lib ' | tr '\n' ' ')" = "lib s1/lib/lean lib s2/lib/lean lib a1/lib/lean lib a3/lib/lean lib a5/lib/lean " ] \
   || { echo "  FAIL audit-libs does not print the folders, the sealed build's first"; bad=1; }
 L="$T/libs-honest/libs"
 [ "$(cat "$L/s1/lib/lean/Ideil/Core.olean")" = core ] && [ "$(cat "$L/a3/lib/lean/Manual/Figures.olean.server")" = figures-server ] \
@@ -748,15 +773,15 @@ libs_new figures-libs-manifest-exists; libs_take figures-libs-manifest-exists; :
 out="$(rd scripts/release-data.py audit-libs "$T/figures-libs-manifest-exists/sealed" "$T/figures-libs-manifest-exists/a" "$T/figures-libs-manifest-exists/a.manifest" "$T/figures-libs-manifest-exists/libs" "$T/figures-libs-manifest-exists/out.manifest"; echo "status $?")"
 want "figures-libs-manifest-exists: an existing manifest for the result" 1 "release-data: $T/figures-libs-manifest-exists/out.manifest exists" "$out"
 [ ! -e "$T/figures-libs-manifest-exists/libs" ] || { echo "  FAIL figures-libs-manifest-exists: the folders were made before the refusal"; bad=1; }
-libs_new libs-under-sealed-root; compiled "$T/libs-under-sealed-root/pa/f1/lib/lean/LeAnTeX/Extra.olean" x
+libs_new libs-under-sealed-root; compiled "$T/libs-under-sealed-root/pa/f1/lib/lean/Ideil/Extra.olean" x
 compiled "$T/libs-under-sealed-root/pa/f3/lib/lean/IdeilProofs/Extra.olean" y; libs_take libs-under-sealed-root; out="$(libs_case libs-under-sealed-root)"
-want "audit-libs: a module of phase A under a root of the sealed build is copied, counted and named" 0 "under-sealed-root LeAnTeX/Extra" "$out"
+want "audit-libs: a module of phase A under a root of the sealed build is copied, counted and named" 0 "under-sealed-root Ideil/Extra" "$out"
 want "audit-libs: the second such module" 0 "under-sealed-root IdeilProofs/Extra" "$out"
 printf '%s\n' "$out" | grep -q ": 4 of the manual and its packages, and 2 of modules under a root of the sealed build that the sealed build did not compile; " \
   || { echo "  FAIL libs-under-sealed-root: the line does not count the two modules apart from the manual's"; bad=1; }
 # the roots of the libraries that the audit reads itself: every top module of the pinned toolchain
-roots="$(sed -n 's/^BASE_ROOTS = frozenset("\(.*\)".split())$/\1/p' scripts/release-data.py)"
-for m in $(sed -n 's|^[0-9a-f]*  lib/lean/\([A-Za-z0-9_]*\)\.olean$|\1|p' scripts/toolchain-pins.txt | tr 'A-Z' 'a-z') pilean; do
+roots="$(sed -n '/^BASE_ROOTS = frozenset(/,/split())$/p' scripts/release-data.py | sed 's/^.*frozenset("//; s/^ *"//; s/".*$//' | tr '\n' ' ')"
+for m in $(sed -n 's|^[0-9a-f]*  lib/lean/\([A-Za-z0-9_]*\)\.olean$|\1|p' scripts/toolchain-pins.txt | tr 'A-Z' 'a-z') pilean leantex leantexfonts; do
   case " $roots " in *" $m "*) ;; *) echo "  FAIL BASE_ROOTS of scripts/release-data.py lacks $m, a top module of the pinned toolchain"; bad=1 ;; esac
 done
 [ -n "$roots" ] && [ "$(sed -n 's|^[0-9a-f]*  lib/lean/\([A-Za-z0-9_]*\)\.olean$|\1|p' scripts/toolchain-pins.txt | wc -l | tr -d ' ')" -ge 4 ] \
@@ -781,7 +806,7 @@ libs_refused figures-libs-exists "release-data: $T/figures-libs-exists/libs exis
 
 libs_new libs-differs; printf cOre >"$T/libs-differs/pa/f1/lib/lean/Ideil/Core.olean"; libs_take libs-differs; out="$(libs_case libs-differs)"
 want "audit-libs: a file of phase A that the sealed build also made, with other bytes, is not used and is counted" 0 \
-  "figures: the folders for the audit: 9 compiled files, 58 bytes: 5 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (manifest $(shasum -a 256 "$T/libs-differs/a.manifest" | cut -d' ' -f1)): 4 of the manual and its packages, and 0 of modules under a root of the sealed build that the sealed build did not compile; not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" "$out"
+  "figures: the folders for the audit: 8 compiled files, 51 bytes: 4 of the sealed build (IDEiL's library, the proofs package and their packages), 4 of phase A (manifest $(shasum -a 256 "$T/libs-differs/a.manifest" | cut -d' ' -f1)): 4 of the manual and its packages, and 0 of modules under a root of the sealed build that the sealed build did not compile; not used: 1 of phase A's files, which the sealed build also made, 1 of them with other bytes" "$out"
 [ "$(cat "$T/libs-differs/libs/s1/lib/lean/Ideil/Core.olean")" = core ] || { echo "  FAIL libs-differs: the file is not the sealed build's"; bad=1; }
 libs_new libs-two-sealed; printf other >"$T/libs-two-sealed/sealed/src/proofs/.lake/build/lib/lean/Main.olean"
 (cd "$T/libs-two-sealed/sealed/src" && { echo "ideil-seal 1"; find .lake proofs -type f | LC_ALL=C sort | xargs shasum -a 256 | sed 's/^/file /'; } >../SEAL)

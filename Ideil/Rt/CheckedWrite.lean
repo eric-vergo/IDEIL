@@ -8,10 +8,10 @@ import Ideil.Rt.IO
 /-!
 # The checked write of a user file
 
-`writeChecked` is the one function that writes a file that the user edits. `Document.save` calls it
-for Save, Save All, the save of a quit or a close, Save As, and Replace in Files. It examines the
-path (`observe`), and `Ideil.Core.SaveStep.decide` compares what it found with what the tab
-recorded. Then:
+`writeChecked` is the one function that writes a file that the user edits. `Document.savePending`
+and `Document.saveImage` call it for Save, Save All, the save of a quit or a close, Save As, and
+Replace in Files. It examines the path (`observe`), and `Ideil.Core.SaveStep.decide` compares what
+it found with what the tab recorded. Then:
 
 * **create**: the function writes the text to a new file next to the path and flushes it to the
   disk. Then it gives that file the name of the path in one step, only if the name is still free

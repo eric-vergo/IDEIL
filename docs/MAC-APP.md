@@ -169,7 +169,7 @@ print that digest before any other script runs, then `python3 -I -S scripts/prov
 "<app>/Contents/Resources/docs/html-multi" manual/proved-chapter.json --origin release --tree <tree>` compares every file of the app's chapter
 with the pages that file gives, and `bash scripts/proofs-check.sh` checks that file against a new
 sealed build (the steps and what each needs: [Check the proved chapter
-yourself](#check-the-proved-chapter-yourself)). The pages of each group are byte for byte those of the chapter published for the same
+yourself](#check-the-proved-chapter-yourself)). Except for the build footer, the pages of each group are byte for byte those of the chapter published for the same
 source tree; the first page differs in its first paragraph, which names who wrote the pages. The
 chapter's first page says all this. Every other page of the manual is documentation, not a checked claim (a page can show a link named
 "Proved Properties" that goes elsewhere, or a check mark in its own content). Only the release carries
@@ -307,8 +307,11 @@ EOF
 ## Check the labels of the manual's figures yourself
 
 The chapter Figures of Proved Statements of the manual shows seven pictures with the label "Linked
-theorem, an unconditional equation of the figure". The build that made the manual claims that label.
-It is outside the proofs check above: you establish it with PILean's audit, a program of the image
+theorem, an unconditional equation of the figure". The release ran PILean's audit on them before it
+assembled the app, and stopped if the audit gave another label; each figure's own page says so and says
+what that audit does not check. It kept the audit's output as `figure-audit.txt` in its logs, and the app
+holds its digest (`figure_audit_sha256` in `Contents/Resources/BUILD-INPUTS.json`). That is the
+publisher's check. The label is outside the proofs check above: you establish it yourself with PILean's audit, a program of the image
 library PILean (`https://github.com/eric-vergo/PILean`) that you get and build yourself. The whole
 procedure, what the audit establishes and what it leaves out are in `docs/proved/FIGURES.md` ("Run
 the audit yourself") and on each figure's page ("Establish a label yourself"). In short, with the
@@ -333,7 +336,8 @@ summary: figures=7 ok=7 established=7 not-established=0 differences=0 not-regist
 with a line `ok: "IdeilManual.Figures.Proofs.<name>" linked` for each figure, followed by the
 statement that the audit established: compare it with the statement on the figure's page. Any other
 last line, `self-check=yes`, or an exit code other than 0 establishes nothing. The audit checks each
-theorem and its proof with the Lean kernel; it does not check the pictures or the pages.
+theorem and its proof with the Lean kernel, and draws each picture to check that every mark can be
+seen; it does not check the pages.
 
 ## What is inside
 
@@ -364,12 +368,13 @@ way).
 
 ## What is not inside
 
-The Lean toolchain. The app needs elan at `~/.elan` with Lean 4.36.0, exactly as the terminal `ideil`
-does (`scripts/bootstrap.sh` installs that toolchain and leaves the machine's default toolchain alone),
-and it finds project toolchains the same way, by full path in elan's toolchain folder, never through
-`PATH`. The supervised engine runs on that toolchain's shared runtime, checked against the hashes the
-build recorded; the external engine runs a project's own `lean --server`; the check badge runs its
-`con-leche`. If elan or Lean 4.36.0 is missing the app says so in a dialog and exits.
+The Lean toolchain. Editing, saving and recovery work without elan or Lean. For its own checks,
+IDEiL uses Lean 4.36.0 from an explicit `LEAN_SYSROOT`, the matching installation under elan or a
+direct installation on an absolute `PATH` entry. The lookup starts no program. An invalid explicit
+root stops the lookup. If the required Lean is unavailable, the tab reports why it has no engine.
+A project with its own installed foreign toolchain can still use its external server. The supervised
+engine checks its shared runtime against the hashes the build recorded. The second check also needs
+the recorded `con-leche` program.
 
 The terminal editor. `bundle-app.sh` writes it beside the app (`dist/ideil`, the product build of the
 terminal editor, stamped with the same identity), not into it. Beside it are three relative symbolic

@@ -1,60 +1,33 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import IdeilGui.Loop
+import Ideil.Core.FileState
+import Ideil.Edit.Indent
+import Ideil.Edit.LineOps
 import Ideil.Project.Document
 import Ideil.Project.Search
 import Ideil.UI.EngineBridge
+import LeanTests.PhysicalCopies
+import LeanTests.ExactDocument
+import LeanTests.ExactPublication
+import LeanTests.SavedTab
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import LeanTests.Support.Mouse
 import LeanTests.Support.TempDir
 
 /-!
-# One end-of-line sequence per document
+# File bytes and editor line endings
 
-A document has one end-of-line sequence, LF or CRLF, as in VS Code (`Ideil.Core.Document`,
-`Ideil.UI.RunEol`). The checks:
+The uniform conversion wrappers and their simulation tests exercise `Document.decode`,
+`Document.encode` and `Document.saved`. The editor keeps a separate physical layout. Its dirty
+flag compares file bytes. A lone carriage return can leave these bytes unchanged while making
+Lean read different text. The editor checks this condition separately.
 
-1. **Files on disk** (`Document.load`, `Document.save`): a file whose line ends are mostly CRLF but
-   whose first line ends in LF loads with no `\r` in its lines, as a CRLF document, and an unchanged
-   save writes CRLF for every line; an LF file, a CRLF file and a file without a final newline are
-   saved byte for byte; a load leaves the file, its bytes and its time, as it was.
-2. **The status item and the command**: the bar shows `CRLF` for a CRLF tab; a press on it opens the
-   pick of the two sequences with the tab's marked `current` and selected; LF chosen makes the tab
-   dirty and the bar show `LF`; CRLF chosen again makes it clean; the palette lists Change End of
-   Line Sequence; a read-only tab refuses the change.
-3. **Edits in a CRLF tab**: a typed character, a line break, Undo and Redo keep the sequence, and
-   Undo back to the saved text makes the tab clean; a file with mixed line ends opens clean.
-4. **What Lean reads** (`Document.leanDiffers`). Lean reads a file, and a text that it is handed,
-   with `String.crlfToLf`. The property: a document that has no change to save holds the text that
-   Lean reads from its file, that is, `crlfToLf` of the text the engine gets
-   (`EngineBridge.textOf`) is `crlfToLf` of the file text.
-   * Each file text of at most nine characters over `a`, `\r` and `\n` (`Document.decode`): the
-     conversions are the one implementation (`toLf`, `detectCrlf`), the buffer is VS Code's (each
-     `\r\n` and each other `\r` a line end), and the mark `leanDiffers` is set exactly when Lean
-     reads the file as a different text than the engine gets; without the mark, the engine's text
-     is `crlfToLf` of the file text, and the lines are Lean's lines (`Document.leanLines`).
-   * Each buffer of at most three lines over `a` and `\r`, with each final newline and sequence
-     (`Document.encode`, `Document.saved`): the mark after a save is set exactly when Lean reads
-     the written text as a different text than the engine gets.
-   * Each sequence of operations (a typed character, a line break, Undo, Redo, LF, CRLF, a paste
-     with a `\r`, an edit that puts a `\r` at the end of a line, Save) through the reducer: at
-     most five on a tab of a CRLF file, at most four on a tab of an LF file and of a file with a
-     lone `\r`, and at most three on a tab of six other file texts. After each operation, a tab
-     that is not dirty holds the text Lean reads from its file. One sequence of five on the CRLF
-     file is also a check of its own: a `\r` put at a line end, Save, Undo, LF, CRLF leaves the
-     lines and the sequence of the file as saved, and the tab still has a change to save.
-   * Files on disk: a file with a lone `\r` loads with a change to save and keeps its bytes and
-     its time; its save writes the line end; a CRLF document one of whose lines ends in `\r` keeps
-     a change to save after its save, and says why.
-   * The notices: the open message, a tab switch and a save name the reason; the tab of a start
-     that restores a recovery copy over such a file has a change to save; Replace in Files does
-     not write such a file.
-5. **A recovery copy restored by the command** gives the tab the end-of-line sequence of the copy,
-   as a start that restores the copy does; the hunks of git count lines as Lean does
-   (`Document.leanLines`).
+The command tests exercise the status item, conversion, notices and recovery. The disk tests
+cover checked writes, exact publication and mixed separators in recovery copies.
 -/
 
 namespace LineEndings
@@ -167,6 +140,180 @@ def edits (check : Check) : IO Unit := do
 def textsOf (cs : List Char) : Nat → List String
   | 0 => [""]
   | n + 1 => (textsOf cs n).flatMap fun t => cs.map fun c => t.push c
+
+/-- Constructor calls and patterns for the uniform document API. -/
+private def constructors : Bool :=
+  let d : Document := ⟨"x", "x", true, true, true, false, false, false, false, none, none, none⟩
+  let a := Document.mk "x" "x" true true true false false false false none none none
+  let b : Document.Decoded := ⟨{}, true, false, false⟩
+  let c := Document.Decoded.mk {} true false false
+  let e : Document.Decoded :=
+    { buf := { lines := #["x", "y"] }, finalNewline := true, crlf := false, leanDiffers := false }
+  let ⟨_, _, nl, _, _, _, _, _, _, _, _, _⟩ := d
+  let ⟨_, finalNewline, crlf, _⟩ := b
+  nl == a.finalNewline && finalNewline == c.finalNewline && crlf == c.crlf &&
+    Document.encode e.buf e.finalNewline e.crlf == "x\ny\n"
+
+private def cycleEnds (x : Document.Layout) (lines : Array String)
+    (changes : List (Option EndChange)) (raw : String) (finalNewline crlf : Bool) : Bool :=
+  let check := do
+    let cs ← changes.mapM id
+    let (y, back) ← x.editEnds lines cs
+    let (z, redo) ← y.editEnds x.lines back
+    let (w, _) ← z.editEnds lines redo
+    return y.payload.toOption == some raw && y.finalNewline == finalNewline && y.crlf == crlf &&
+      z.agrees x && z.crlf == x.crlf && w.agrees y && w.crlf == y.crlf
+  check.getD false
+
+private def blockCycles (_ : Unit) : Bool := Id.run do
+  let x := { Document.decodeLayout "a\rb\nc\r\nd" true with crlf := false }
+  let b : Buffer := { lines := x.lines }
+  let some (down, _) := Ideil.Edit.LineOps.moveLinesDown b 1 2 | return false
+  let some (up, _) := Ideil.Edit.LineOps.moveLinesUp b 2 3 | return false
+  let (dup, _) := Ideil.Edit.LineOps.duplicateLines b 2 3
+  return cycleEnds x down.lines [x.swapBlocks 1 3 4] "a\rd\r\nb\nc" false false &&
+    cycleEnds x up.lines [x.swapBlocks 1 2 4] "a\rc\r\nd\nb" false false &&
+    cycleEnds x dup.lines [x.copyBlock 2 4] "a\rb\nc\r\nd\nc\r\nd" false false &&
+    cycleEnds x #["a", "b"] [x.eraseBlock 2 4] "a\rb" false false &&
+    cycleEnds x x.lines [x.setFinal true] "a\rb\nc\r\nd\n" true false &&
+    (x.swapBlocks 1 1 3).isNone && (x.swapBlocks 1 3 5).isNone &&
+    (x.eraseBlock 2 1).isNone && (x.eraseBlock 3 5).isNone &&
+    (x.editEnds x.lines [⟨4, 0, .uniform .lf 0, false, false⟩]).isNone &&
+    (x.editEnds x.lines [⟨0, 1, .uniform .lf 0, false, false⟩]).isNone
+
+private def enterAfterPreference (raw : String) (crlf : Bool) (expected : String) : Bool :=
+  Id.run do
+    let s := Document.FileState.load raw true
+    let p := s.prefer crlf
+    let b : Buffer := { lines := p.current.lines, cursor := ⟨0, 2⟩ }
+    let edited := Ideil.Edit.Indent.insertNewline b
+    let some separators := p.current.split b.cur.line | return false
+    let x := { p.current with lines := edited.lines, separators }
+    return !p.dirty && p.current.agrees s.current && (p.rebuild x).dirty &&
+      x.payload.toOption == some expected
+
+private def savedCycles (_ : Unit) : Bool := Id.run do
+  let original := "x\rx\nx\r\n"
+  let s := Document.FileState.load original true
+  let b : Buffer := { lines := s.current.lines, cursor := ⟨1, 1⟩ }
+  let typed := b.insertChar 'λ'
+  let t := s.replaceLine 1 (typed.getLine 1)
+  if !t.dirty || !sameLines typed.lines t.current.lines || t.saved.baseline.text != original then
+    return false
+  let restored := t.replaceLine 1 (typed.backspace.getLine 1)
+  if restored.dirty || (restored.prefer (!s.current.crlf)).dirty then return false
+  let .ok image := Document.FileImage.prepare t.current | return false
+  let later := (t.replaceLine 2 "later").replaceLine 0 "other"
+  let failed := later.acknowledge none
+  let written := later.acknowledge (some image)
+  if failed.saved.baseline.text != original || !failed.dirty || !written.dirty ||
+      !written.current.agrees later.current || !written.saved.layout.agrees t.current ||
+      written.saved.baseline.text != "x\rxλ\nx\r\n" then return false
+  let partialUndo := written.replaceLine 0 "x"
+  let undo := partialUndo.replaceLine 2 "x"
+  if !partialUndo.dirty || undo.dirty || !(undo.replaceLine 2 "later").dirty then return false
+  let fusion := s.replaceLine 1 ""
+  if !fusion.dirty || !(Document.FileImage.prepare fusion.current matches .error .fusion) then
+    return false
+  let crlf := Document.FileState.load "a\r\n" true
+  let ambiguous := { crlf.current with lines := #["a\r"], separators := .uniform .lf 1 }
+  if !(crlf.rebuild ambiguous).dirty ||
+      !(Document.FileImage.prepare ambiguous matches .error .embedded) then return false
+  let expanded := { crlf.current with separators := .explicit #[.crlf] }
+  if (crlf.rebuild expanded).dirty then return false
+  let shifted := Document.decodeLayout "x\nx\rx\r\n" true
+  let moved := s.rebuild shifted
+  if !moved.dirty || (moved.rebuild s.current).dirty then return false
+  let exposed := s.rebuild (Document.decodeLayout original false)
+  let malformed := { s.current with separators := .uniform .lf 0 }
+  return !exposed.dirty && (exposed.replaceLine 3 "a").dirty && (s.rebuild malformed).dirty &&
+    !(s.replaceLine s.current.lines.size "ignored").dirty &&
+    !(Document.FileState.load "" false |>.prefer true).dirty
+
+private def cacheAgrees (raw : String) (hide : Bool) : Bool := Id.run do
+  let s := Document.FileState.load raw hide
+  if s.dirty || (s.rebuild (Document.decodeLayout raw (!hide))).dirty then return false
+  for i in [:s.current.lines.size] do
+    let t := s.replaceLine i ""
+    let u := t.replaceLine i "a"
+    let v := u.replaceLine i s.current.lines[i]!
+    if t.dirty != s.saved.baseline.dirty t.current ||
+        u.dirty != s.saved.baseline.dirty u.current || v.dirty then return false
+  return true
+
+/-- File payloads for cuts between identical lines, literal replacements and invalid counts. -/
+def boundaryFaults (_ : Unit) : Array String := Id.run do
+  let mut bad := #[]
+  if !enterAfterPreference "by\nend" true "by\r\n  \nend" ||
+      !enterAfterPreference "by\r\nend" false "by\n  \r\nend" then
+    bad := bad.push "Enter after preference change"
+  if !savedCycles () then bad := bad.push "saved file transitions"
+  let invalid : Endings := ⟨.uniform .lf 0, true, false⟩
+  let clear : EndChange := ⟨0, 0, .uniform .lf 0, false, false⟩
+  if (invalid.run []).isSome then bad := bad.push "missing initial boundary"
+  if (invalid.run [clear]).isSome then bad := bad.push "undo to a missing boundary"
+  if (invalid.step clear).isSome then bad := bad.push "invalid single cut"
+  if !constructors then bad := bad.push "constructors"
+  let x := Document.decodeLayout "x\nx\r\nx\r" true
+  if !blockCycles () then bad := bad.push "block undo and redo"
+  if !cycleEnds x x.lines [x.swapBlocks 0 1 3] "x\r\nx\rx\n" true x.crlf ||
+      !cycleEnds x #["x", "x"] [x.eraseBlock 0 1] "x\r\nx\r" true x.crlf ||
+      !cycleEnds x #["x", "x"] [x.eraseBlock 2 3] "x\nx\r\n" true x.crlf ||
+      !cycleEnds x #[""] [x.eraseBlock 0 3] "" false x.crlf ||
+      !cycleEnds x x.lines [x.setFinal false] "x\nx\r\nx" false x.crlf then
+    bad := bad.push "repeated line boundaries"
+  if !cycleEnds x x.lines [some ⟨0, 0, .uniform .lf 0, true, !x.crlf⟩]
+      "x\nx\r\nx\r" true (!x.crlf) then
+    bad := bad.push "preference only"
+  let cuts := [x.selection 1 2 (.uniform .lf 0), x.selection 0 0 (.uniform .cr 1),
+    some ⟨3, 0, .uniform .lf 0, true, !x.crlf⟩]
+  if !cycleEnds x #["", "x", "xx"] cuts "\rx\nxx\r" true (!x.crlf) then
+    bad := bad.push "compound cuts and preference"
+  let s := x.separators
+  let file := fun (ends : Option Separators) (lines : Array String) =>
+    ends.bind fun separators => { x with separators, lines }.payload.toOption
+  if file (some s) x.lines != some "x\nx\r\nx\r" then bad := bad.push "mixed file"
+  if file (some s) #["x", "x"] != none || file (some s) #["x", "x", "x", "x"] != none then
+    bad := bad.push "inconsistent boundary count"
+  if file ({ x with crlf := false }.split 1) #["x", "", "x", "x"] != some "x\n\nx\r\nx\r" then
+    bad := bad.push "enter with LF"
+  if file (x.join 0) #["xx", "x"] != some "xx\r\nx\r" then bad := bad.push "join"
+  if file (x.duplicate 1 2) #["x", "x", "x", "x"] != some "x\nx\r\nx\r\nx\r" then
+    bad := bad.push "duplicate"
+  let y := { Document.decodeLayout "a\r\nb\nc" true with crlf := true }
+  if (x.split 3).isSome || (x.join 2).isSome || (x.replace 1 3 "").isSome ||
+      (y.replace 2 1 "x").isSome || (y.duplicate 3 3) != some y.separators ||
+      (y.duplicate 1 4).isSome || (y.duplicate 2 1).isSome || (y.split 5).isSome then
+    bad := bad.push "invalid cut or empty duplicate"
+  let z := (y.duplicate 1 3).bind fun separators =>
+    { y with separators, lines := #["a", "b", "c", "b", "c"] }.payload.toOption
+  if z != some "a\r\nb\nc\r\nb\nc" then bad := bad.push "duplicate at EOF"
+  let r := x.replace 0 2 "x\r\nx\n"
+  if file r x.lines != some "x\r\nx\nx\r" then bad := bad.push "same majority"
+  if file (r.map (·.splice 0 2 (s.removed 0 2))) x.lines != some "x\nx\r\nx\r" then
+    bad := bad.push "inverse"
+  if file (x.replace 1 2 "λ\rβ\n") #["x", "λ", "β", "x"] != some "x\nλ\rβ\nx\r" then
+    bad := bad.push "literal span"
+  if !({ x with lines := #["x\r", "x\r", "x"] }.payload matches .error .embedded) then
+    bad := bad.push "literal carriage return"
+  let a := Document.decodeLayout "a\rb\nc\r\nd\re\n" true
+  let cut := { a with lines := #["a", "", "c", "d", ""] }
+  if !(cut.payload matches .error .fusion) ||
+      cut.repair.payload.toOption != some "a\r\r\nc\r\nd\r\r\n" then
+    bad := bad.push "collision"
+  let b : Document.Baseline := ⟨"x\nx\r\nx\r"⟩
+  let changed := Document.decodeLayout "x\r\nx\nx\r" true
+  if b.dirty x || b.inputAgrees x || !b.dirty changed || !(b.afterWrite none).dirty changed ||
+      (b.afterWrite (some "x\r\nx\nx\r")).dirty changed ||
+      b.dirty (Document.decodeLayout b.text false) then
+    bad := bad.push "baseline"
+  for n in List.range 10 do
+    for raw in textsOf ['a', '\r', '\n'] n do
+      for hideFinal in [true, false] do
+        if n ≤ 5 && !cacheAgrees raw hideFinal then return bad.push s!"comparison {repr raw}"
+        let a := Document.decodeLayout raw hideFinal
+        if a.payload.toOption != some raw then return bad.push s!"round trip {repr raw}"
+  return bad
 
 /-- The text the engine gets of buffer `b`, as Lean reads it. -/
 def leanOf (b : Buffer) (finalNewline : Bool) : String :=
@@ -355,9 +502,10 @@ def leanReading (check : Check) : IO Unit := do
     let q := dir / "crline.lean"
     IO.FS.writeFile q "a\r\nb\r\n"
     let (d, b) ← Document.load q
-    match ← d.save { b with lines := #["a\r", "b"] } with
+    let b := { b with lines := #["a\r", "b"] }
+    match ← d.save b with
     | .saved d' =>
-      let s := (gui "a\r\nb\r\n").markSaved d'
+      let s := ((gui "a\r\nb\r\n").modifyDoc (·.withText b)).markSaved d'
       check "lean reading: a CRLF document one of whose lines ends in CR keeps a change to save \
           after its save, and the message says why"
         (d'.dirty && d'.leanDiffers && (← IO.FS.readFile q) == "a\r\r\nb\r\n" &&
@@ -372,18 +520,19 @@ def leanReading (check : Check) : IO Unit := do
     let (files, n, skipped) ←
       Ideil.Project.Search.replaceOnDiskReport root hits "1" { text := "one" }
     check "lean reading: Replace in Files leaves a file with a lone CR as it is, with the reason, \
-        and writes a file with mixed line ends with its one sequence"
+        and preserves mixed line ends in the other file"
       (hits.size == 3 && files == 1 && n == 1 &&
         (← IO.FS.readFile (root / "r.lean")) == "-- one\r-- two one\n" &&
-        (← IO.FS.readFile (root / "k.lean")) == "-- 1\r\n-- two\r\n-- three\r\n" &&
+        (← IO.FS.readFile (root / "k.lean")) == "-- 1\r\n-- two\n-- three\r\n" &&
         skipped.map (·.why) == #["a carriage return without a line feed"])
       s!"{hits.size} {files} {n} {skipped.map (·.why)}"
   -- the notices
-  let g := gui "-- note\rtheorem t : 1 = 2 := by decide\n"
+  let raw := "-- note\rtheorem t : 1 = 2 := by decide\n"
+  let g := (gui raw).modifyDoc (·.readText raw)
   let two := { g with docs := #[(gui "a\n").cur, g.cur], active := 0 }
   let (shown, _) := cmd two .nextTab
-  check "lean reading: a tab whose file has a lone CR is dirty, and says why when it is shown"
-    (g.doc.dirty && shown.active == 1 &&
+  check "lean reading: a byte-clean tab warns that Lean reads its lone CR differently"
+    (!g.doc.dirty && shown.active == 1 &&
       shown.message == State.loneCrMessage "sample.lean" &&
       (shown.message.splitOn "a carriage return without a line feed is shown as a line end, but \
         Lean does not read it as one").length == 2 &&
@@ -393,7 +542,7 @@ def leanReading (check : Check) : IO Unit := do
   let ro := { two with docs := two.docs.modify 1 fun d => { d with readOnly := true } }
   let (roShown, _) := cmd ro .nextTab
   check "lean reading: a read-only tab whose file has a lone CR says why, and names no save"
-    (roShown.readOnly && roShown.doc.dirty &&
+    (roShown.readOnly && !roShown.doc.dirty &&
       (roShown.message.splitOn "Lean does not read it as one").length == 2 &&
       (roShown.message.splitOn "read-only").length == 2 &&
       (roShown.message.splitOn "save rewrites").length == 1) roShown.message
@@ -403,8 +552,8 @@ def leanReading (check : Check) : IO Unit := do
   let picked := match (RunEol.openPick g).overlay with
     | some (.quickPick q) => (q.filtered[q.sel]?.bind fun (i, _) => q.items[i]?).map (·.label)
     | _ => none
-  check "lean reading: the pick of the sequences says why a tab whose file has a lone CR is \
-      unsaved, on the row of its sequence, which stays selected"
+  check "lean reading: the pick of the sequences says why Lean reads a lone CR differently \
+      on the row of its sequence, which stays selected"
     (reasonOf (gui "a\n") == "current" &&
       (reasonOf g).startsWith "current" &&
       ((reasonOf g).splitOn "a carriage return without a line feed").length == 2 &&
@@ -413,17 +562,16 @@ def leanReading (check : Check) : IO Unit := do
   let (e1, _) := keys g [.char 'x']
   let (e2, _) := cmd e1 .undo
   let (e3, _) := cmd (cmd g (.setEol true)).1 (.setEol false)
-  check "lean reading: Undo back to the loaded lines, and the sequence chosen again, leave it dirty"
-    (sameLines e2.buf.lines g.buf.lines && e2.doc.dirty && e3.doc.dirty) ""
+  check "lean reading: Undo restores lone CR bytes, explicit conversion changes them"
+    (sameLines e2.buf.lines g.buf.lines && !e2.doc.dirty && e3.doc.dirty) ""
   let b : Backup :=
     { kind := .file, path := g.doc.path.toString,
       text := "-- note\ntheorem t : 1 = 2 := by decide\n" }
   let fresh := (gui "a\n").restoreFresh
     { backup := b, copy := "", disk := some "-- note\rtheorem t : 1 = 2 := by decide\n",
       diskMtime := some (1, 0) }
-  check "lean reading: the tab of a start that restores a copy over a file with a lone CR has a \
-      change to save, though the copy has the lines of the tab"
-    (fresh.doc.dirty && fresh.doc.leanDiffers && fresh.buf.lines.size == 2) s!"{fresh.buf.lines}"
+  check "lean reading: the disk baseline stays clean despite a lone CR before recovery"
+    (!fresh.doc.dirty && fresh.doc.leanDiffers && fresh.buf.lines.size == 2) s!"{fresh.buf.lines}"
 
 /-- 5. A recovery copy restored by the command, and the lines of git. -/
 def recoveryAndGit (check : Check) : IO Unit := do
@@ -450,12 +598,220 @@ def recoveryAndGit (check : Check) : IO Unit := do
     (Document.leanLines "a\rb\r\nc\n" == #["a\rb", "c"] &&
       Document.leanLines "a\nb" == #["a", "b"] && Document.leanLines "" == #[""]) ""
 
+/-! ## The final newline -/
+
+/-- The text that a save of `s` writes (`Document.encode`). -/
+def written (s : State) : String := Document.encode s.buf s.doc.finalNewline s.doc.crlf
+
+/-- `s` after a start restored the recovery copy `text` into its tab (`State.restoreTab`), and if
+it restored it. The copy was written while the file was `disk`, as the tab loaded it: the copy and
+the file have one modification time, so there is no notice of a change on disk. -/
+def restoreAtStart (s : State) (disk text : String) : State × Bool :=
+  let b : Backup := { kind := .file, path := (s.absPath s.doc.path).toString, mtime := s.doc.mtime,
+                      text }
+  s.restoreTab { backup := b, copy := "", disk := some disk, diskMtime := s.doc.mtime }
+
+/-- The line end of the sequence of `s`. -/
+def eolOf (s : State) : String := if s.doc.crlf then "\r\n" else "\n"
+
+/-- `t` without the line end at its end, or with `x` at its end when it has none. -/
+def cutEnd (t : String) : String :=
+  if t.endsWith "\r\n" then (t.dropEnd 2).toString
+  else if t.endsWith "\n" || t.endsWith "\r" then (t.dropEnd 1).toString
+  else t ++ "x"
+
+/-- The operations of `copyWalkFaults`: the operations of `walkFaults` that a recovery copy meets,
+and recovery copies of the file brought back at a start and by the command. -/
+inductive CopyOp where
+  /-- An operation of `walkFaults`. -/
+  | op (o : Op)
+  /-- A start that restores a copy of the file with `x` and a line end typed at its end, as a
+  hot exit keeps an edit at the end of the file. -/
+  | startEdit
+  /-- A start that restores a copy of the file with a line end more at its end, as a hot exit keeps
+  a line break typed at the end of a file that has no final newline. -/
+  | startBreak
+  /-- A start that restores a copy of the file without the line end at its end, as a copy written
+  before the file got its final newline (or with `x` at its end when the file has no line end
+  there). -/
+  | startCut
+  /-- Restore from Recovery Copy, with a copy of the file with a line end more at its end. -/
+  | commandBreak
+  /-- Restore from Recovery Copy, with a copy of the file without the line end at its end. -/
+  | commandCut
+deriving Repr, Inhabited
+
+/-- `s` with its file text `disk` after `op`, through the reducer. -/
+def CopyOp.apply (s : State) (disk : String) : CopyOp → State × String
+  | .op o => o.apply s disk
+  | .startEdit => ((restoreAtStart s disk (disk ++ "x" ++ eolOf s)).1, disk)
+  | .startBreak => ((restoreAtStart s disk (disk ++ eolOf s)).1, disk)
+  | .startCut => ((restoreAtStart s disk (cutEnd disk)).1, disk)
+  | .commandBreak => ((s.restoreRecovery s.doc.path (some (disk ++ eolOf s))).1, disk)
+  | .commandCut => ((s.restoreRecovery s.doc.path (some (cutEnd disk))).1, disk)
+
+/-- The operations of `copyWalkFaults`, in order. -/
+def CopyOp.all : List CopyOp :=
+  [.op .char, .op .enter, .op .undo, .op .redo, .op .lf, .op .save, .startEdit, .startBreak,
+    .startCut, .commandBreak, .commandCut]
+
+/-- The faults of each sequence of at most `depth` more operations of `CopyOp.all` on `s` with the
+file text `disk`, reached by the operations `path` (the last first). After each operation, a tab
+that is not dirty holds the text that Lean reads from its file, and a save of it writes the text
+that was loaded or saved (`Document.encode` of the file as a load decodes it: the file's bytes, with
+each line end in the one sequence of the document). At most five faults are kept. -/
+def copyWalkFrom (raw : String) : Nat → State → String → List CopyOp → Array String →
+    Array String
+  | 0, _, _, _, bad => bad
+  | depth + 1, s, disk, path, bad =>
+    CopyOp.all.foldl (init := bad) fun bad op =>
+      let (s', disk') := op.apply s disk
+      let x := Document.decode disk'
+      let fault := !s'.doc.dirty && (leanOf s'.buf s'.doc.finalNewline != disk'.crlfToLf ||
+        written s' != Document.encode x.buf x.finalNewline x.crlf)
+      let bad := if fault && bad.size < 5 then
+        bad.push s!"{repr raw} {repr (op :: path).reverse}: {s'.buf.lines} \
+          {s'.doc.finalNewline} over {repr disk'}"
+      else bad
+      copyWalkFrom raw depth s' disk' (op :: path) bad
+
+/-- 6a. Every sequence of at most four operations of `CopyOp.all` on a tab of each of seven file
+texts (with and without a final newline, empty, CRLF, a trailing empty line). It takes `()`, so the
+program computes it in the check that uses it and not when it starts. -/
+def copyWalkFaults (_ : Unit) : Array String :=
+  ["abc", "abc\n", "", "a\r\nb", "a\r\nb\r\n", "a\n\n", "\n"].foldl (init := #[]) fun bad raw =>
+    copyWalkFrom raw 4 (plain raw) raw [] bad
+
+/-- 6. The final newline through a recovery copy: the start's restore and Restore from Recovery
+Copy, both directions of the change, Undo, Redo and Save, with recovery on and off. -/
+def finalNewline (check : Check) : IO Unit := do
+  let bad := copyWalkFaults ()
+  check "final newline: after each of at most four operations among edits, Undo, Redo, Save and \
+      recovery copies, a tab that is not dirty holds the text Lean reads from its file, and its \
+      save writes the text that was loaded or saved" bad.isEmpty s!"{bad}"
+  -- a line break typed at the end of a file without a final newline, kept by hot exit: the start
+  -- restores it as an empty last line, which Undo removes and Redo brings back
+  let (r, ok) := restoreAtStart (plain "abc") "abc" "abc\n"
+  check "final newline: a copy that differs from its file only by a line end at its end is \
+      restored: dirty, the copy's text, the line end an empty last line"
+    (ok && r.doc.dirty && written r == "abc\n" && r.buf.lines == #["abc", ""])
+    s!"{ok} {r.doc.dirty} {repr (written r)} {r.buf.lines}"
+  let (u, _) := cmd r .undo
+  let (rd, _) := cmd u .redo
+  check "final newline: Undo gives the file back (clean, a save writes its bytes, the engine gets \
+      them); Redo gives the copy back (dirty)"
+    (!u.doc.dirty && written u == "abc" && EngineBridge.textOf u.buf u.doc.finalNewline == "abc" &&
+      rd.doc.dirty && written rd == "abc\n")
+    s!"{u.doc.dirty} {repr (written u)} {rd.doc.dirty} {repr (written rd)}"
+  let (e, ok) := restoreAtStart (plain "") "" "\n"
+  check "final newline: an empty file and a copy of one line end: restored, Undo gives the empty \
+      file back"
+    (ok && e.doc.dirty && written e == "\n" && !(cmd e .undo).1.doc.dirty &&
+      written (cmd e .undo).1 == "") s!"{ok} {repr (written e)}"
+  -- the sequence of a false double tick: an edit and a line break at the end of a file without a
+  -- final newline, kept by hot exit; after Undo the tab is clean only on the file's own text,
+  -- which is what the engine gets
+  let src := "import Lean\nopen Lean\nrun_cmd do\n" ++
+    "  unless (← getFileMap).source.endsWith \"\\n\" do\n" ++
+    "    throwError \"missing final newline\"\ntheorem t : True := trivial"
+  let (r, ok) := restoreAtStart (plain src) src (src ++ "X\n")
+  let (u, _) := cmd r .undo
+  check "final newline: an edit and a line end at the end of a file without a final newline, \
+      restored and undone: the engine gets the file's text, without a final newline"
+    (ok && r.doc.dirty && (u.doc.dirty || EngineBridge.textOf u.buf u.doc.finalNewline == src))
+    s!"{ok} {u.doc.dirty} {repr (EngineBridge.textOf u.buf u.doc.finalNewline)}"
+  check "final newline: and that tab is clean, as the file it holds"
+    (!u.doc.dirty && written u == src) s!"{u.doc.dirty} {repr (written u)}"
+  let crlfTab := plain "a\r\nb"
+  let (k, ok) := restoreAtStart crlfTab "a\r\nb" "a\r\nb\r\n"
+  let (ku, _) := cmd k .undo
+  check "final newline: a CRLF file without a final newline and a copy with one: restored with \
+      CRLF; Undo gives the file's bytes back"
+    (ok && k.doc.crlf && written k == "a\r\nb\r\n" && !ku.doc.dirty && written ku == "a\r\nb")
+    s!"{ok} {repr (written k)} {repr (written ku)}"
+  -- the other direction: a copy without the final newline that the file has now (the file got
+  -- it after the copy was written)
+  let full := plain "abc\n"
+  let (c, ok) := restoreAtStart full "abc\n" "abc"
+  check "final newline: a copy without the file's final newline is restored: dirty, the copy's \
+      text, and a new version of the text (nothing said of the file's text is said of it)"
+    (ok && c.doc.dirty && written c == "abc" && c.cur.editGen != full.cur.editGen)
+    s!"{ok} {c.doc.dirty} {repr (written c)}"
+  let (cu, _) := cmd c .undo
+  check "final newline: Undo restores the hidden newline and clears the modification mark"
+    (!cu.doc.dirty && written cu == "abc\n") cu.message
+  let (cs, disk) := Op.save.apply c "abc\n"
+  let (ce, _) := keys cs [.char 'y']
+  let (ceu, _) := cmd ce .undo
+  check "final newline: its save writes the copy's text, and the tab is clean; an edit and Undo \
+      after the save bring the tab back to the text written, clean"
+    (!cs.doc.dirty && disk == "abc" && ce.doc.dirty && !ceu.doc.dirty && written ceu == "abc")
+    s!"{cs.doc.dirty} {repr disk} {ce.doc.dirty} {ceu.doc.dirty} {repr (written ceu)}"
+  -- a file that Lean reads differently (a lone carriage return) is unsaved from its load; a copy
+  -- that differs from it only by the final newline is still a change it holds, so the start
+  -- restores it and a hot exit keeps a copy of it
+  let (lc, ok) := restoreAtStart (plain "a\rb\n") "a\rb\n" "a\nb"
+  check "final newline: a file with a lone carriage return and a copy without its final newline: \
+      restored, and the tab holds the change (a quit keeps a copy of it)"
+    (ok && lc.doc.dirty && written lc == "a\nb" && lc.cur.holdsChange)
+    s!"{ok} {lc.doc.dirty} {repr (written lc)} {lc.cur.holdsChange}"
+  let (cx, ok) := restoreAtStart full "abc\n" "abcX"
+  let (cxu, _) := cmd cx .undo
+  check "final newline: a copy with an edit and without the final newline: Undo restores the lines \
+      and the final newline in one step"
+    (ok && !cxu.doc.dirty && cxu.buf.lines == #["abc"] && written cxu == "abc\n")
+    s!"{ok} {cxu.doc.dirty} {cxu.buf.lines}"
+  -- Restore from Recovery Copy
+  let p := (plain "a\nb").doc.path
+  let (m1, _) := (plain "a\nb").restoreRecovery p (some "a\nb\n")
+  check "final newline: Restore from Recovery Copy of a copy with one line end more than the file \
+      restores it (it does not match the buffer), and Undo gives the file back"
+    (m1.doc.dirty && written m1 == "a\nb\n" && !(cmd m1 .undo).1.doc.dirty &&
+      written (cmd m1 .undo).1 == "a\nb") m1.message
+  let (m2, cs2) := (plain "a\nb\n").restoreRecovery p (some "a\nb")
+  check "final newline: Restore from Recovery Copy of a copy without the file's final newline: \
+      dirty, the copy's text, a new version of the text, and the engine is told"
+    (m2.doc.dirty && written m2 == "a\nb" && m2.cur.editGen != (plain "a\nb\n").cur.editGen &&
+      cs2.any (· matches .docChanged)) m2.message
+  -- recovery off: the line break typed at the end, Undo, Redo, Save, Undo
+  let t := plain "abc"
+  let t := t.setBuf (t.buf.setCursor ⟨0, 3⟩)
+  let (t1, _) := keys t [.enter]
+  let (t2, _) := cmd t1 .undo
+  let (t3, _) := cmd t2 .redo
+  let (t4, d4) := Op.save.apply t3 "abc"
+  let (t5, _) := cmd t4 .undo
+  check "final newline: without a copy, a line break typed at the end of a file without a final \
+      newline: dirty; Undo clean on the file's bytes; Redo dirty; Save writes it and is clean; \
+      Undo after the save is dirty"
+    (t1.doc.dirty && written t1 == "abc\n" && !t2.doc.dirty && written t2 == "abc" &&
+      t3.doc.dirty && d4 == "abc\n" && !t4.doc.dirty && t5.doc.dirty && written t5 == "abc")
+    s!"{t1.doc.dirty} {t2.doc.dirty} {t3.doc.dirty} {repr d4} {t4.doc.dirty} {t5.doc.dirty}"
+
 /-- The checks of this module. -/
 def run (check : Check) : IO Unit := do
+  check "a rename keeps the byte comparison and invalidates pending writes and check permission"
+    (← LeanTests.PhysicalCopies.rename) ""
+  check "recovery copy preserves mixed bytes and editor EOF view"
+    (← LeanTests.PhysicalCopies.roundTrip) ""
+  check "recovery headers accept absent flags and reject malformed views"
+    (LeanTests.PhysicalCopies.header ()) ""
+  check "tab publication preserves intervening edits and rejects stale replies"
+    (LeanTests.SavedTab.publication ()) "saved text or publication state differs"
+  let published ← LeanTests.ExactPublication.run
+  check "shell saves and project replacement preserve exact bytes" published.isEmpty
+    (reprStr published)
+  let exactFaults ← LeanTests.ExactDocument.run
+  check "checked saves preserve exact bytes and reject stale writes"
+    exactFaults.isEmpty (reprStr exactFaults)
+  let faults := boundaryFaults ()
+  check "line ends survive exact cuts and both final newline layouts"
+    faults.isEmpty (reprStr faults)
   files check
   statusItem check
   edits check
   leanReading check
   recoveryAndGit check
+  finalNewline check
 
 end LineEndings

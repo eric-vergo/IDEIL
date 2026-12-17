@@ -45,7 +45,7 @@ request (`docs/design/product-build.md`).
 
 ## The re-check
 
-The re-check starts after Ctrl-S, and one time after the open when the file has no errors
+The re-check starts after Ctrl-S, and once after an open, even for a file with errors
 (`Config.checker`). The next idle `poll` with nothing pending starts one background task. The task
 exports the constants of the file and runs con-leche on them (`Ideil.Kernel.Verify`). The result
 becomes `checkLabel`. Lean's own kernel checks each declaration while the file is elaborated,
@@ -98,6 +98,7 @@ def hooks (br : Bridge) : Hooks where
   pollGoals := fun s => pollGoals br s
   pollSymbols := pollWsTick br
   onDocChanged := onDocChanged br
+  onDocReloaded := onDocReloaded br
   onSaved := onSaved br
   onRestart := onRestart br
   onBuild := onBuild br

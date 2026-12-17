@@ -549,7 +549,7 @@ def extend (st : State) (eng : Engine) : Engine :=
     renameAt := renameAt st
     codeActionsAt := codeActionsAt st
     semanticTokens := semanticTokens st
-    auditDecls := own "Comparator: Audit"
+    auditDecls := fun _ => own "Comparator: Audit"
     hoverGoalTerm := fun _ _ _ _ _ _ => own "Hover in the goals"
     evalScratch := fun _ =>
       throw (Limits.unavailable (Limits.needsBeam "The scratchpad" st.cfg.toolchain)) }

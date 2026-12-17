@@ -1,0 +1,25 @@
+# The next start after final_newline_edit.txt (tests/gui/app-flows.sh flow hotexit-newline), on the folder: the
+# copy comes back, and Undo gives back the file, which has no final newline: the tab is clean, and after an engine
+# restart the real engine's verdict is of the file's own text, which its proof rejects (no final newline): the
+# failure mark and one error, never the double tick. Redo gives back the copy's line break as an empty last line.
+resize 1100 640 pt
+wait 900
+expect message ~ Restored 1 unsaved buffer from recovery copies
+expect tab = Proof.lean
+expect dirty = true
+probe lines
+key C-z
+expect dirty = false
+expect lines = 8
+menu Lean Restart Engine
+expect 90000 marks = 3:✗
+expect 30000 diags = 1
+wait 1500
+expect marks = 3:✗
+expect dirty = false
+key C-y
+expect dirty = true
+expect lines = 9
+key C-z
+expect dirty = false
+quit

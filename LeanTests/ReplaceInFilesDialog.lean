@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.Support.TempDir
 import LeanTests.Support.Check
@@ -286,6 +286,7 @@ def nameChecks (check : Check) : IO Unit := do
 are shown (`State.shownQuery`). The query holds ESC, a line break and a right-to-left override and
 is 300 characters long; the replacement holds BEL. -/
 def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let root ← IO.FS.realPath root
   let q := "ev\x1b[31mil\nx\u202E" ++ String.ofList (List.replicate 300 'q') ++ "end"
   let line := "def a := 1 -- " ++ q
   IO.FS.writeFile (root / "a.lean") (line ++ "\n")
@@ -308,14 +309,16 @@ def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   -- the confirmation of a plan with the query's one hit and the replacement `r␇r`
   let hit : SearchHit := { path := root / "a.lean", pos := ⟨0, 14⟩, len := q.length, text := line }
   let st := s.setSearch
-    ({ · with query := q, replacement := "r\x07r", hits := #[hit], root := root })
+    ({ · with query := q, replacement := "r\x07r", hits := #[hit], root := root,
+              buffers := s.searchBuffers root, summary? := some { count := 1 } })
   let body := match st.replaceConfirmText with
     | .ok (b, _) => b
     | .error e => #[e]
   check "replace dialog: the query and the replacement bounded and visible-safe"
     (body.size ≥ 1 && !body.any (·.any ctl) &&
       body[0]!.startsWith s!"Replace \"{shown}\" → \"r␇r\": ") s!"{body}"
-  let none := match (st.setSearch ({ · with hits := #[] })).replaceConfirmText with
+  let empty := st.setSearch ({ · with hits := #[], summary? := some { count := 0 } })
+  let none := match empty.replaceConfirmText with
     | .error e => e
     | .ok _ => ""
   check "replace message: no matches names the query bounded and visible-safe"
@@ -349,6 +352,48 @@ def bothGroupsChecks (check : Check) : IO Unit := withRtTempDir fun root => do
       other == #[#["theorem_or_def a := 1", "theorem_or_def a2 := 2"]] &&
       (← IO.FS.readFile b) == "theorem_or_def b := 3\n") s!"{sh.st.docs[0]!.buf.lines} {other}"
 
+/-- The shell names both conflicting versions and replaces only the separate disk file. -/
+def conflictChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let a := root / "conflict.lean"
+  let b := root / "other.lean"
+  IO.FS.writeFile a "disk needle"
+  IO.FS.writeFile b "needle"
+  let left : EditorDoc :=
+    { uid := 1, doc := { path := a, dirty := true }, buf := Buffer.ofString "needle" }
+  let right := { left with uid := 2, buf := Buffer.ofString "no match" }
+  let s : State :=
+    { docs := #[left], other? := some { docs := #[right] }, cols := 160, rows := 30,
+      tree := FileTree.ofRoot root.toString "/" }
+  let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
+  let sh ← shellDrive sh (typing "needle" ++ #[.key .enter {}])
+  let sh ← openConfirm sh false "pin"
+  let body := (sh.st.dialog?.map (·.body)).getD #[]
+  check "replace dialog identifies a conflicting version with zero hits"
+    (dialogOf sh.st == some ("Replace in Files", #["Replace 1", "Cancel"]) &&
+      body.any (fun l =>
+        l.contains "Left conflict.lean (1)" && l.contains "Right conflict.lean (0)"))
+    s!"{body}"
+  let sh ← shellDrive sh #[.key .enter {}]
+  check "confirm changes the eligible file and preserves both buffers and the masked file"
+    (sh.st.buf.getLine 0 == "needle" && sh.st.swapped.buf.getLine 0 == "no match" &&
+      (← IO.FS.readFile a) == "disk needle" && (← IO.FS.readFile b) == "pin") sh.st.message
+
+/-- A disk match opens the real file without replacing an untitled tab of the same name. -/
+def untitledChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let path := root / "untitled-1.lean"
+  IO.FS.writeFile path "disk needle"
+  let temp : EditorDoc :=
+    { uid := 42, untitled := true, doc := { path, dirty := true }, buf := Buffer.ofString "mine" }
+  let s : State :=
+    { docs := #[temp], cols := 120, rows := 30, tree := FileTree.ofRoot root.toString "/" }
+  let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
+  let sh ← shellDrive sh (typing "needle" ++ #[.key .enter {}])
+  let sh ← shellDrive sh #[.key .enter {}]
+  check "Enter on a disk hit preserves an untitled tab with that name"
+    (!sh.st.cur.isUntitled && sh.st.buf.getLine 0 == "disk needle" && sh.st.buf.cur.col == 5 &&
+      sh.st.docs.any fun d => d.uid == 42 && d.isUntitled && d.buf.getLine 0 == "mine")
+    sh.st.message
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   textChecks check
@@ -357,6 +402,8 @@ def run (check : Check) : IO Unit := do
   goneChecks check
   partStaleChecks check
   readOnlyTabChecks check
+  untitledChecks check
+  conflictChecks check
   bothGroupsChecks check
   checksFor check false
   checksFor check true

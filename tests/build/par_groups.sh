@@ -8,6 +8,7 @@
 # by pid, and killed by pid at the end.
 #   bash tests/build/par_groups.sh
 # Exit status: 0 when every case holds, 1 otherwise.
+# The split engine runner checks the inventory, check counts, deadline and free space on stand-in shards.
 # Shell, not Lean: it drives a Python runner with shell jobs and watches their processes.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -58,6 +59,72 @@ if [ -n "$TO" ]; then
 else
   echo "  skip timeout / gtimeout not found: the orphan case"
 fi
+# Each engine unit prints its index and check count. The timing selector runs separately.
+cat > "$d/engine" <<'ENGINE'
+#!/bin/bash
+set -eu
+if [ "${1-}" = --list-units ]; then
+  if [ "$plant" = truncated ]; then exit 0; fi
+  if [ "$plant" = duplicate ]; then printf '0\tplain\tFirst\n1\tplain\tFirst\nunits\t2\n'; exit 0; fi
+  printf '0\tplain\tFirst\n1\ttiming\tSecond.timing\nunits\t2\n'
+  exit 0
+fi
+[ -z "${IDEIL_TEST_CLAIMS+x}${IDEIL_TEST_COSTS+x}${IDEIL_TEST_RERUN+x}${IDEIL_TEST_UNITS+x}" ]
+[ "$IDEIL_TEST_UNIT_TIMES" = 1 ]
+n=0
+case "$IDEIL_TEST_SHARD" in
+  1/8)
+    if [ "$plant" = empty ]; then printf 'unit\t0\tFirst\t1\t0\nengine-unit: 0 passed, 0 failed\n'; exit 0; fi
+    printf 'unit\t0\tFirst\t2\t2\n'; n=2
+    case "$plant" in
+      twice) printf 'unit\t0\tFirst\t2\t2\n'; n=4 ;;
+      mismatch) n=3 ;;
+      fail) exit 1 ;;
+      warning) echo "ordinary diagnostic" >&2 ;;
+      contradiction) echo "FAIL: rejected check" >&2 ;;
+      unavailable) echo "NOT COMPARABLE: busy" >&2 ;;
+      hung|hangup)
+        sleep 30 & echo $! >"$0.$plant.pid"
+        if [ "$plant" = hangup ]; then kill -HUP "$PPID"; fi
+        wait ;;
+    esac ;;
+  2/8)
+    if [ "$plant" = duplicate ]; then printf 'unit\t1\tFirst\t1\t1\n'; n=1; fi ;;
+  timing)
+    case "$plant" in
+      duplicate|skipped) ;;
+      wrong) printf 'unit\t1\tOther\t1\t1\n'; n=1 ;;
+      inconclusive) printf 'unit\t1\tSecond.timing\t1\t1\nengine-unit: 0 passed, 0 failed, 1 not comparable\n'; exit 0 ;;
+      *) printf 'unit\t1\tSecond.timing\t1\t1\n'; n=1 ;;
+    esac ;;
+esac
+printf 'engine-unit: %d passed, 0 failed\n' "$n"
+ENGINE
+chmod +x "$d/engine"
+for plant in complete warning contradiction unavailable duplicate hangup truncated empty twice mismatch fail hung skipped wrong inconclusive; do
+  limit=10; [ "$plant" = hung ] && limit=2
+  env plant="$plant" IDEIL_TEST_RESERVE_GIB=0 IDEIL_TEST_CLAIMS="$d" IDEIL_TEST_COSTS=x IDEIL_TEST_RERUN=1 IDEIL_TEST_UNITS=x \
+    python3 -I "$root/scripts/par.py" --engine "$d/engine" --seconds "$limit" > "$d/$plant" 2>"$d/$plant.err"
+  rc=$?
+  if [ "$plant" = complete ] || [ "$plant" = warning ]; then
+    report "engine split covers ordinary and timing units" test "$rc" = 0
+    report "engine split checks both totals" grep -q '^engine-unit: 3 passed, 0 failed$' "$d/$plant"
+  else
+    report "engine split rejects $plant" test "$rc" = 1
+  fi
+done
+report "a hangup interrupts the engine suite" grep -q "engine suite: interrupted" "$d/hangup.err"
+report "ordinary diagnostics reach stderr" grep -qx 'ordinary diagnostic' "$d/warning.err"
+report "contradictory diagnostics reach stderr" grep -qx 'FAIL: rejected check' "$d/contradiction.err"
+report "inconclusive diagnostics reach stderr" grep -qx 'NOT COMPARABLE: busy' "$d/unavailable.err"
+for plant in hung hangup; do
+  report "engine $plant reached the stand-in" test -s "$d/engine.$plant.pid"
+  alive "$d/engine.$plant.pid" && { echo "  FAIL the engine child still runs after $plant"; ok=1; } \
+    || echo "  ok   the engine child is gone after $plant"
+done
+env plant=complete IDEIL_TEST_RESERVE_GIB=999999999 python3 -I "$root/scripts/par.py" --engine "$d/engine" > "$d/space" 2>&1
+report "a depleted reserve fails the suite" test "$?" = 1
+report "the engine split enforces the disk reserve" grep -q 'disk reserve' "$d/space"
 alive "$d/outside.pid" && echo "  ok   a process outside the jobs' groups is untouched" \
   || { echo "  FAIL a process outside the jobs' groups was killed"; ok=1; }
 [ "$ok" = 0 ] && echo "par_groups: PASS" || { echo "par_groups: FAIL"; cat "$d/out"; }

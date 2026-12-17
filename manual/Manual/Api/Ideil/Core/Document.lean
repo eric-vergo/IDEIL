@@ -23,8 +23,16 @@ shortTitle := "Core.Document"
 {ref "arch-ui-state"}[State and Events]
 
 *Proved properties:*
+{ref "proved-IdeilProofs.Core.Document"}[Exact layouts and uniform document projections]: `clean`,
+`doc_baseline`, `doc_unsaved`, `edit`, `encode_eq_of_unsaved_eq_false`,
+`engineText_eq_of_unsaved_eq_false`, `reload`, `repair`, `roundTrip`, `saved_baseline`,
+`saved_unsaved`, `unsaved_eq_false_iff`, `write`;
+{ref "proved-IdeilProofs.Core.FileState"}[The saved file and the live comparison]: `acknowledged`,
+`comparison`;
 {ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
-`disk_keep_file`
+`disk_keep_file`;
+{ref "proved-IdeilProofs.Core.SavedTab"}[The tab's modification state and the last publication]:
+`savedText`
 
 {apiModule Ideil.Core.Document}
 
@@ -38,6 +46,12 @@ tag := "api-Ideil.Core.Document-types"
 {apiDecl Ideil.Core.Document.EolCounts}
 
 {apiDecl Ideil.Core.Document.Decoded}
+
+{apiDecl Ideil.Core.Document.Layout}
+
+{apiDecl Ideil.Core.Document.Layout.Failure}
+
+{apiDecl Ideil.Core.Document.Baseline}
 
 # Definitions
 %%%
@@ -81,3 +95,47 @@ tag := "api-Ideil.Core.Document-defs"
 {apiDecl Ideil.Core.Document.withFile}
 
 {apiDecl Ideil.Core.Document.relativeName}
+
+{apiDecl Ideil.Core.Document.decodeLayout}
+
+{apiDecl Ideil.Core.Document.Layout.aligned}
+
+{apiDecl Ideil.Core.Document.Layout.endings}
+
+{apiDecl Ideil.Core.Document.Layout.editEnds}
+
+{apiDecl Ideil.Core.Document.Layout.selection}
+
+{apiDecl Ideil.Core.Document.Layout.cut}
+
+{apiDecl Ideil.Core.Document.Layout.split}
+
+{apiDecl Ideil.Core.Document.Layout.join}
+
+{apiDecl Ideil.Core.Document.Layout.replace}
+
+{apiDecl Ideil.Core.Document.Layout.copyBlock}
+
+{apiDecl Ideil.Core.Document.Layout.duplicate}
+
+{apiDecl Ideil.Core.Document.Layout.eraseBlock}
+
+{apiDecl Ideil.Core.Document.Layout.swapBlocks}
+
+{apiDecl Ideil.Core.Document.Layout.setFinal}
+
+{apiDecl Ideil.Core.Document.Layout.collision}
+
+{apiDecl Ideil.Core.Document.Layout.repair}
+
+{apiDecl Ideil.Core.Document.Layout.agrees}
+
+{apiDecl Ideil.Core.Document.Layout.payload}
+
+{apiDecl Ideil.Core.Document.Layout.engineText}
+
+{apiDecl Ideil.Core.Document.Baseline.afterWrite}
+
+{apiDecl Ideil.Core.Document.Baseline.dirty}
+
+{apiDecl Ideil.Core.Document.Baseline.inputAgrees}

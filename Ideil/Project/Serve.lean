@@ -60,13 +60,13 @@ them stay in the tab. Each check below applies to each mounted site against its 
   * The path starts with the token of the server: 32 hex digits, random for each server
     (`newToken`). Thus a person cannot guess the URL of a site from its port.
 * What it serves. The path below the token is percent-decoded (UTF-8: `%E2%80%99`, `'`, spaces).
-  Query and fragment are dropped, and `.` segments are skipped. The server refuses (403) any `..`
-  segment, and a NUL or a backslash anywhere in the path. The *real* path of the file (links
-  resolved) must be inside the real path of the root (`inside`), else the answer is 403. Thus a
-  symbolic link in the site cannot get to a file or a directory outside it. The file that the
-  server reads is the real path that it checked. A directory serves its `index.html`. The server
-  first redirects it (301) to its URL that ends in `/`, so that the relative links of the page
-  resolve. Anything else that is missing gives 404.
+  Query and fragment are dropped (a redirect keeps the query, `redirectQuery`), and `.` segments are
+  skipped. The server refuses (403) any `..` segment, and a NUL or a backslash anywhere in the path.
+  The *real* path of the file (links resolved) must be inside the real path of the root (`inside`),
+  else the answer is 403. Thus a symbolic link in the site cannot get to a file or a directory
+  outside it. The file that the server reads is the real path that it checked. A directory serves
+  its `index.html`. The server first redirects it (301) to its URL that ends in `/`, so that the
+  relative links of the page resolve. Anything else that is missing gives 404.
 * How much at the same time:
   * One accept loop runs in a dedicated task that polls the listening socket every 200 ms, so
     `stop` ends it.
@@ -84,9 +84,10 @@ them stay in the tab. Each check below applies to each mounted site against its 
   be satisfied). Content types come from the extension (`contentType`).
 * The release-written folder. Help: Documentation names the manual's `Proved-Properties/`, whose
   pages the release writes from the verdict of its sealed build (`Site.strict`). Below it, the
-  server serves only `index.html` and `<folder>/index.html`, with the strict policy
-  `chapterPolicy` (no script at all), and refuses (403) every other file there. The test is on the
-  real path, so a request in another letter case or through a link gets the same answer.
+  server serves only `index.html`, `<folder>/index.html` and the style sheet `chapterSheet`, with
+  the strict policy `chapterPolicy` (no script at all), and refuses (403) every other file there.
+  The test is on the real path, so a request in another letter case or through a link gets the same
+  answer.
 * What a page can do. Each response carries these headers:
   * the content policy `contentPolicy` (defense in depth, in `head`, so no answer goes without
     it);
@@ -168,8 +169,8 @@ structure Site where
   /-- The page at `/<token>/` (and `/<token>/index.html`) when there are `mounts`. -/
   index : String := ""
   /-- The real paths of the folders whose pages the release writes itself (the manual's
-  `Proved-Properties/`, `Docs.provedDir`): below one, only `index.html` and `<folder>/index.html`
-  are served, each with `chapterPolicy` (`chapterAnswer`). -/
+  `Proved-Properties/`, `Docs.provedDir`): below one, only `index.html`, `<folder>/index.html` and
+  `chapterSheet` are served, each with `chapterPolicy` (`chapterAnswer`). -/
   strict : List System.FilePath := []
 deriving Repr, BEq, Inhabited
 
@@ -315,24 +316,28 @@ def contentPolicy (scriptHashes : List String := []) : String :=
     style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'; \
     frame-src 'none'; frame-ancestors 'none'"
 
-/-- The Content-Security-Policy of a page of a release-written folder (`Site.strict`): no script,
-no fetch, no font or image, no frame, no form and no base address; only the page's own inline
-style. The pages the release writes need nothing else, so even an altered page there runs no
-script. -/
+/-- The Content-Security-Policy of a page of a release-written folder (`Site.strict`): no script, no
+fetch, no font or image, no frame, no form, no base address and no inline style; only the style
+sheets of the server, of which the folder has one (`chapterSheet`). The pages the release writes
+need nothing else, so even an altered page there runs no script. -/
 def chapterPolicy : String :=
-  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; \
+  "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; \
     frame-ancestors 'none'"
 
+/-- The name of the one style sheet of a release-written folder, which the release writes beside its
+pages (`scripts/proved-pages.py`). -/
+def chapterSheet : String := "chapter.css"
+
 /-- How a request below a release-written folder is answered: `none` when the real path `rp` is
-below no folder of `strict`; `some true` when it is the folder's `index.html` or the `index.html` of
-one folder in it (served with `chapterPolicy`); `some false` for anything else there (refused,
-403), so no other file of the folder, whatever put it there, is served. -/
+below no folder of `strict`; `some true` when it is the folder's `index.html`, its `chapterSheet` or
+the `index.html` of one folder in it (served with `chapterPolicy`); `some false` for anything else
+there (refused, 403), so no other file of the folder, whatever put it there, is served. -/
 def chapterAnswer (strict : List System.FilePath) (rp : System.FilePath) : Option Bool :=
   strict.findSome? fun d =>
     if Ideil.Core.Path.within d.toString rp.toString && rp.toString != d.toString then
       let rel := (rp.toString.drop (d.toString.length + 1)).toString
       some (match rel.splitOn "/" with
-        | ["index.html"] => true
+        | [name] => name == "index.html" || name == chapterSheet
         | [x, "index.html"] => !x.isEmpty
         | _ => false)
     else none
@@ -680,6 +685,17 @@ def fileAnswer {m : Type → Type} [Monad m] (fs : FS m) (req : Request) (name :
 def redirect (loc : String) : ByteArray :=
   (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
 
+/-- The query that a redirect of the request target `target` keeps, with its `?`: a page such as the
+manual's `find/` reads it. It is empty without one, and for a query with a character that a request
+line or a header does not carry as it is (a blank, a control character, a character outside ASCII)
+or with a `#`. -/
+def redirectQuery (target : String) : String :=
+  match target.splitOn "?" with
+  | _ :: q :: more =>
+    let query := "?".intercalate (q :: more)
+    if query.all fun c => 32 < c.toNat && c.toNat < 127 && c != '#' then "?" ++ query else ""
+  | _ => ""
+
 /-- Which site of `site` the path segments `segs` are in. The result is its real root, the segments
 that name it (`[]` without mounts, `[name]` for a mount) and the segments below it. It is `none`
 when `site` has mounts and the first segment names none of them. -/
@@ -696,7 +712,8 @@ span that the server sends from it. The server refuses it (403) unless it is
 `admitted` and below the token. A file is read only at a real path `inside` the root of its site
 (`mountOf`). With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first
 segment that names no mount gives 404. Below a folder of `site.strict` (compared on real paths, so
-any letter case or link that reaches it counts), only its pages are served, with `chapterPolicy`
+any letter case or link that reaches it counts), only its pages and its style sheet are served, with
+`chapterPolicy`
 (`chapterAnswer`). -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
     m Reply := do
@@ -710,7 +727,7 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
   let file (root : System.FilePath) (segs : List String) : System.FilePath :=
     segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
   let index := Reply.ofBytes (fileResponse req "index.html" site.index.toUTF8)
-  -- a file below a release-written folder: only its pages, with the strict policy
+  -- a file below a release-written folder: only its pages and its sheet, with the strict policy
   let serveFile (rp : System.FilePath) (name : String) : m Reply := do
     match chapterAnswer site.strict rp with
     | some false => return text 403 "Forbidden"
@@ -734,7 +751,7 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
     match ← locate fs root (file root rest) with
     | .dir =>
       return .ofBytes (redirect ("/" ++ site.token ++ "/" ++
-        "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/"))
+        "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/" ++ redirectQuery target))
     | .file rp => serveFile rp (segs.getLast?.getD "")
     | .outside => return text 403 "Forbidden"
     | .missing => return text 404 "Not Found"

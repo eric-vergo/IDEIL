@@ -95,8 +95,8 @@ file := "Terminal-and-system-shims-C"
 : `c/ideil_sys.c` (code)
 
   POSIX calls for files, directories, processes and clocks, for `Ideil/Rt/IO.lean`. Each wrapper
-  makes one syscall and changes errno to IO.Error. Any thread can call the wrappers. All policy
-  (buffers, UTF-8, timeouts, env) is in Lean.
+  changes errno to IO.Error. A directory read error discards the partial list. Any thread can call
+  the wrappers. All policy (buffers, UTF-8, timeouts, env) is in Lean.
 
   Why not Lean: C: the toolchain has `IO.FS` and `IO.Process`, but they are C++ of the runtime,
   with their own policy. The Rt layer (syscall-shim IO) keeps one syscall in each C wrapper and
@@ -215,17 +215,17 @@ file := "Terminal-and-system-shims-C"
 
   The system calls of a checked save for `Ideil/Rt/IO.lean` (`Ideil.Rt.IO.writeChecked`). They are
   an exclusive create (`O_CREAT`, `O_EXCL`), an open for writing in place, ftruncate, realpath and
-  access(`W_OK`). Other calls copy the permission bits, ACL and extended attributes of the old file
-  to its replacement (fchmod, fcopyfile without the times). Others do an atomic swap of two names
-  (`renamex_np` with `RENAME_SWAP`, renameat2 with `RENAME_EXCHANGE`). Each wrapper makes one call,
-  and Lean makes each decision.
+  access(`W_OK`). The toolchain lookup uses access(`X_OK`). Other calls copy the permission bits,
+  ACL and extended attributes of the old file to its replacement (fchmod, fcopyfile without the
+  times). Others do an atomic swap of two names (`renamex_np` with `RENAME_SWAP`, renameat2 with
+  `RENAME_EXCHANGE`). Each wrapper makes one call, and Lean makes each decision.
 
   Why not Lean: C: `O_EXCL`, `renamex_np`, fcopyfile, fchmod, ftruncate, realpath and access have
   no binding in the runtime of the toolchain. `c/ideil_sys.c` had no room under the 100-line rule.
 
   License: Apache-2.0. The file defines `ideil_sys_open_excl`, `ideil_sys_open_in_place`,
   `ideil_sys_ftruncate`, `ideil_fd_copy_meta`, `ideil_sys_rename_swap`, `ideil_sys_realpath`,
-  `ideil_sys_writable`.
+  `ideil_sys_writable`, `ideil_sys_executable`.
 
 : `c/ideil_rmtree.c` (code)
 
@@ -725,9 +725,11 @@ file := "GUI-shims-C"
   The event queue of the native view. It packs each event of the view into the key and mouse words
   of IdeilGui.Keys and IdeilGui.Mouse, with the key map from Lean (GLFW's key numbering) and the
   words of `c/ideil_gui_words.c`, and stamps the arrival of each event on the clock of the frame
-  trace. A key press says whether its word is in the queue, and its word leaves 4 words of room
-  (its taken word and a composition's end); the queue tells its free words; the newest word can be
-  taken back out (to move a key word after the input method's words). A close resets it.
+  trace. The first 128 wheel events between drains each keep their point and modifiers for both
+  axes. The queue counts further arrivals and drops those events whole. A key press says whether
+  its word is in the queue, and its word leaves 4 words of room (its taken word and a composition's
+  end); the queue tells its free words; the newest word can be taken back out (to move a key word
+  after the input method's words). A close resets it.
 
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
@@ -952,6 +954,15 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `_libc_task`, `detach`, `QuietCrashes`, `inherited`.
 
+: `scripts/notice-check.py` (code)
+
+  The script checks the LeAnTeX credit in the manual and the About panel. It reads the list text.
+  In the manual, the same item must link to the license.
+
+  Why not Lean: Python, not Lean: the build scripts use the standard HTML parser without a browser.
+
+  License: Apache-2.0. The file defines `Notices`.
+
 : `scripts/docs-build.sh` (code)
 
   The script builds the IDEiL manual and checks it (the docs gate). It builds the highlighted
@@ -967,7 +978,7 @@ file := "Build-bundle-and-gate-scripts"
   `fingerprint`, `hl_modules`, `hl_stamp`, `checking_pages`, `checks_stamp`, `shown_figures`,
   `figure_audit`, `figure_statements`, `verso_manual_alias`, `highlight`, `role_checks`,
   `audit_folder`, `audit_here`, `audit_lines`, `manifest_lines`, `in_sandbox`, `site_record`,
-  `diff_texts`, `generate`, `audit_libs`.
+  `diff_texts`, `generate`, `audit_libs`, `standing_words`.
 
 : `scripts/figure-audit.sh` (code)
 
@@ -1102,10 +1113,11 @@ file := "Build-bundle-and-gate-scripts"
   shell scripts with the standard library. The gate must run without a build.
 
   License: Apache-2.0. The file defines `join_string_gaps`, `read`, `load_registry`, `strip_code`,
-  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `shell_commands`, `python_calls`,
-  `command_text`, `run_refs`, `runner_closure`, `run_error`, `selftest_runners`, `selftest`,
-  `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`, `harness_tokens`,
-  `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`.
+  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `launch`, `python_calls`,
+  `shell_lines`, `shell_words`, `registered_lines`, `shell_commands`, `runner_closure`,
+  `run_error`, `selftest_runners`, `selftest`, `split_refs`, `Tests`, `asserting`, `check_cells`,
+  `check_matrix`, `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`,
+  `main`.
 
 : `scripts/feature-coverage.sh` (code)
 
@@ -1257,15 +1269,15 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/build-manifest.py` (code)
 
-  The build manifests of a bundle. BUILD-INPUTS.json lists the flavour, the source, the toolchain,
-  the Lake packages pinned by git, vendored dependencies, compilers, SDK and settings.
-  BUILD-OUTPUTS.json lists the hash of each file, and the tree hash of the manual. In Mach-O files,
-  the hash is of the normalized file, with the signature cut off and the identity slot reset. A
-  universal, 32-bit or malformed Mach-O file, and a file with bytes after its signature, is
-  refused. The script also reads the flags and the entitlements of a signature. The script compares
-  the manifests with a bundle. It also makes sure that no binary holds a `/Users`/ path except the
-  paths of the toolchain itself, and writes and checks the relative links to the worker of the
-  bundle beside the terminal editor.
+  The build manifests of a bundle. BUILD-INPUTS.json lists the flavour, the selected components,
+  the source, the toolchain, the Lake packages pinned by git, vendored dependencies, compilers, SDK
+  and settings. BUILD-OUTPUTS.json lists the hash of each file, and the tree hash of the manual. In
+  Mach-O files, the hash is of the normalized file, with the signature cut off and the identity
+  slot reset. A universal, 32-bit or malformed Mach-O file, and a file with bytes after its
+  signature, is refused. The script also reads the flags and the entitlements of a signature. The
+  script compares the manifests with a bundle. It also makes sure that no binary holds a `/Users`/
+  path except the paths of the toolchain itself, and writes and checks the relative links to the
+  worker of the bundle beside the terminal editor.
 
   Why not Lean: Python, not Lean: it runs when `scripts/bundle-app.sh` assembles the bundle, before
   a binary of the build can run. It reads git, the compilers and the bytes of the binaries.
@@ -1273,10 +1285,11 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `sha256_bytes`, `sha256_file`, `mapped`, `run`,
   `tree_hash`, `macho_load_commands`, `signature_info`, `flag_names`, `reset_slot`, `normal_macho`,
   `stamped_slot`, `editor_problems`, `codesign_problem`, `file_entry`, `file_entry_bytes`,
-  `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `inputs`, `write_json`,
-  `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
-  `report`, `beside_problems`, `beside`, `user_strings`, `allowed_strings`, `paths`, `selftest`,
-  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`, `compile_sdk`, `build_settings`.
+  `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `components`,
+  `component_problems`, `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`,
+  `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `beside_problems`, `beside`,
+  `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`,
+  `raises`, `main`, `compile_sdk`, `build_settings`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -1374,13 +1387,15 @@ file := "Build-bundle-and-gate-scripts"
 
   The script runs a list of shell jobs on N workers, with one log for each job, and reports them in
   list order. Under load, it runs fewer jobs at the same time. It runs at most a few heavy jobs
-  together, and late jobs last. The process group of each job ends with the job.
+  together, and late jobs last. The process group of each job ends with the job. The engine suite
+  can run in serial shards checked against its unit inventory.
 
   Why not Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on
   macOS has no `wait -n`).
 
   License: Apache-2.0. The file defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
-  `heavy_cap`, `load_avg`, `end_group`, `Reaper`, `allowed_jobs`, `read_jobs`, `main`.
+  `heavy_cap`, `load_avg`, `end_group`, `Reaper`, `allowed_jobs`, `read_jobs`, `EngineSuite`,
+  `engine`, `main`.
 
 : `scripts/trace-stats.py` (code)
 
@@ -1559,20 +1574,22 @@ file := "Build-bundle-and-gate-scripts"
 
   Phase C uses only trusted scripts and system tools: the proofs stage, the check of the Proved
   Properties chapter against the verdict and its first page written from the verdict
-  (`scripts/proved-pages.py`), the assembly from the sealed programs and the checked data, the
-  signature with the hardened runtime, and `ideil --verify-build` on a copy in the sandbox. The
-  last step that touches the artifacts is the final check: each program against the normalized
-  digest in the seal and its signature flags and entitlements, the data against the manifest of
-  phase A, the chapter against the verdict (also with the reader's command that the chapter's first
-  page gives), and the same check in the disk image. It keeps the manifest of phase A with its
-  logs, prints the --final-check command and runs it once after its clean-up. The --final-check
-  command runs only in a checkout that has the commit checked out, with the trusted files and
-  `manual/proved-chapter.json` of the commit. With --log FILE first, the whole output also goes
-  into a new file (made exclusively: anything at that path, a link, a FIFO or a folder, is refused
-  and not opened), and the exit status stays that of the run. --trusted-digest COMMIT prints the
-  digest of the trusted base, the first step of a reader; with the commit checked out it also
-  requires the trusted files of the work tree to be the commit's. Every git call runs with no
-  replace objects and no grafts. It pushes and installs nothing.
+  (`scripts/proved-pages.py`), the audit of the manual's figures by the sealed audit program of
+  PILean on the compiled files of the two builds (a release whose audit fails is not assembled),
+  the assembly from the sealed programs and the checked data, the signature with the hardened
+  runtime, and `ideil --verify-build` on a copy in the sandbox. The last step that touches the
+  artifacts is the final check: each program against the normalized digest in the seal and its
+  signature flags and entitlements, the data against the manifest of phase A, the chapter against
+  the verdict (also with the reader's command that the chapter's first page gives), and the same
+  check in the disk image. It keeps the manifest of phase A with its logs, prints the --final-check
+  command and runs it once after its clean-up. The --final-check command runs only in a checkout
+  that has the commit checked out, with the trusted files and `manual/proved-chapter.json` of the
+  commit. With --log FILE first, the whole output also goes into a new file (made exclusively:
+  anything at that path, a link, a FIFO or a folder, is refused and not opened), and the exit
+  status stays that of the run. --trusted-digest COMMIT prints the digest of the trusted base, the
+  first step of a reader; with the commit checked out it also requires the trusted files of the
+  work tree to be the commit's. Every git call runs with no replace objects and no grafts. It
+  pushes and installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
@@ -1580,7 +1597,8 @@ file := "Build-bundle-and-gate-scripts"
   License: Apache-2.0. The file defines `clean_start`, `trusted_base`, `usage`, `fail`, `step`,
   `clean_git`, `size_hash`, `sha`, `normal`, `seal_line`, `pa_run`, `take`, `final_check`,
   `finish`, `sign_one`, `selftest`, `scratch_git`, `repo_git`, `blob_id`, `checkout_is`,
-  `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`.
+  `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`, `audit_args`, `figures_same`,
+  `figures_stage`.
 
 : `scripts/release-check.sh` (code)
 
@@ -1782,28 +1800,29 @@ file := "Build-bundle-and-gate-scripts"
   manifest of figures of the site and the files of the site (`figures`: it reads the output by the
   grammar of the audit, it requires each form in which the renderer shows a label whole and refuses
   the classes of a label in all other places of all files, it reads each page as plain tags of a
-  list of elements and attributes, it requires each style sheet, script, inline block, font and
-  load of the site to be a line of the record `scripts/site-assets.txt` and each data file of the
-  scripts to have its form, and it takes no output as a result of the audit while `AUDIT_LAYOUT` is
-  None, because the audit of the pinned PILean names no layout of figure records), prints the
-  record of the style sheets and the scripts of a site (`site-assets`), puts together the folders
-  of compiled files that the audit reads from the sealed build and from the copies of phase A
-  (`audit-libs`: no link, one name for each file, only the allowed names, bounded counts and
-  sizes), and lints each script of phases B and C: it starts only programs on the list of the
-  trusted base (no eval, no program from a variable but checked command arrays; Python's process
-  starts read from its syntax tree, also in a here-document quoted as \<\<'PY'), and runs no string
-  as code in the forms the lint reads (no trap string, no shell or python3 with -c, also through a
-  wrapper or in a Python list, python3 only with -I and -S, no awk program that runs a command or
-  calls a function outside a closed list, no source of a computed path, no unquoted here-document
-  with a command substitution, no set -a, no unset of a function, closed compiler options, no
-  Python alias of os or subprocess and no exec or eval). It reads every command word after quote
-  removal and in each case arm, refuses the builtins that run code (eval, let, enable, mapfile and
-  others), holds assignments in front of a command and env's to a closed set of names, the
-  variables used in arithmetic to values that are digits, git to the configuration values,
-  subcommands and options the scripts use, and the variables a trusted path starts from to fixed
-  assignments. The lint refuses the forms it knows; it is a pattern check, not a parser of bash or
-  Python, and its self-test lists forms known to pass it. What a release runs is fixed by the
-  trusted-base digest and by review.
+  list of elements and attributes, it refuses an inline script or style, it requires each style
+  sheet, script, font and load of the site to be a line of the record `scripts/site-assets.txt` and
+  each data file of the scripts to have its form, and it takes an output only with the layout of
+  figure records that `AUDIT_LAYOUT` gives), writes the words of PILean for a label of the audit of
+  the release into the pages of the figures (`mark-audited`), compares its words with those of the
+  pinned PILean (`standing-words`), prints the record of the style sheets and the scripts of a site
+  (`site-assets`), puts together the folders of compiled files that the audit reads from the sealed
+  build and from the copies of phase A (`audit-libs`: no link, one name for each file, only the
+  allowed names, bounded counts and sizes), and lints each script of phases B and C: it starts only
+  programs on the list of the trusted base (no eval, no program from a variable but checked command
+  arrays; Python's process starts read from its syntax tree, also in a here-document quoted as
+  \<\<'PY'), and runs no string as code in the forms the lint reads (no trap string, no shell or
+  python3 with -c, also through a wrapper or in a Python list, python3 only with -I and -S, no awk
+  program that runs a command or calls a function outside a closed list, no source of a computed
+  path, no unquoted here-document with a command substitution, no set -a, no unset of a function,
+  closed compiler options, no Python alias of os or subprocess and no exec or eval). It reads every
+  command word after quote removal and in each case arm, refuses the builtins that run code (eval,
+  let, enable, mapfile and others), holds assignments in front of a command and env's to a closed
+  set of names, the variables used in arithmetic to values that are digits, git to the
+  configuration values, subcommands and options the scripts use, and the variables a trusted path
+  starts from to fixed assignments. The lint refuses the forms it knows; it is a pattern check, not
+  a parser of bash or Python, and its self-test lists forms known to pass it. What a release runs
+  is fixed by the trusted-base digest and by review.
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1825,8 +1844,9 @@ file := "Build-bundle-and-gate-scripts"
   `figures`, `module_of`, `read_sealed`, `audit_libs`, `figures_selftest`, `raises`, `json_object`,
   `json_constant`, `asset_record`, `page_pattern`, `page_allowed`, `address_page`, `xref_fault`,
   `index_fault`, `record_lines_of`, `sha256_text`, `accepts`, `site_address`, `href_fault`,
-  `data_script`, `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`,
-  `site_loads_problems`, `site_assets`.
+  `data_claims`, `markup_fault`, `svg_fault`, `site_file_fault`, `site_loads_problems`,
+  `site_assets`, `config_fault`, `sources_fault`, `audited_text`, `mark_audited`, `words_problems`,
+  `figure_modules`, `figure_pins`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -1838,19 +1858,20 @@ file := "Build-bundle-and-gate-scripts"
   its own, each statement in its own box under a caption only the script writes, the authors' texts
   in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
   captions prefixed), anchors as Verso gives them (checked against the built manual), no script,
-  nothing loaded. It also compares every file and folder of a chapter with the pages the verdict
-  gives. The first page of a release says that the app makes no claim of its own about the pages,
-  names the source tree of the release, and gives the reader's own check: this script's comparison
-  of the app's chapter with the committed chapter file, and the proofs check of that file. The
-  pages of each group are the same as those of the chapter published for the same source tree.
+  one style sheet of its own. It also compares every file and folder of a chapter with the pages
+  the verdict gives. The first page of a release says that the app makes no claim of its own about
+  the pages, names the source tree of the release, and gives the reader's own check: this script's
+  comparison of the app's chapter with the committed chapter file, and the proofs check of that
+  file. Every page has a build footer. Except for this footer, the pages of each group match the
+  chapter published for the same source tree.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
 
   License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
-  `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
-  `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`, `neutral`,
-  `authors_box`, `anchors_of`, `anchors`, `case_twins`.
+  `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `build_footer`, `pages_of`,
+  `write_tree`, `_rd`, `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`,
+  `app_identity`, `run`, `usage`, `neutral`, `authors_box`, `anchors_of`, `anchors`, `case_twins`.
 
 : `scripts/phase-a.sb` (code)
 
@@ -2046,7 +2067,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it prepares a copy of a project, and controls the built app from
   outside through gui-drive.sh.
 
-  License: Apache-2.0.
+  License: Apache-2.0. The file defines `collect_shots`.
 
 : `scripts/watch.sh` (code)
 
@@ -2117,9 +2138,9 @@ file := "Build-bundle-and-gate-scripts"
   named like one. Every program there runs with a clean environment: the dependencies'
   configuration against their pins, the checker built first, Lake's answer for the source file of
   each checked module, the source scan, the build of the theorems, the program roots and the
-  product programs, the check of their link inputs, the verdict, and a seal manifest with the
-  SHA-256 of each built file and the normalized SHA-256 of each product file; then the directory is
-  read-only.
+  product programs, the check of their link inputs, the audit program of PILean with its pinned
+  identity, the verdict, and a seal manifest with the SHA-256 of each built file and the normalized
+  SHA-256 of each product file; then the directory is read-only.
 
   It tells its caller the directory and the digest only in a result file that the caller made, and
   prefixes each line of a log that it shows. It also verifies a sealed directory for the release
@@ -2135,7 +2156,7 @@ file := "Build-bundle-and-gate-scripts"
   `pins_checked`, `resolve`, `rsp_args`, `sdk_place_ok`, `link_sdk`, `link_check`, `write_seal`,
   `build`, `sealed_ok`, `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`,
   `main`, `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`,
-  `sdk_version`, `sdk_id`.
+  `sdk_version`, `sdk_id`, `figure_audit_identity`, `figure_audit`.
 
 
 # GUI shims (C, CoreFoundation)
@@ -2167,11 +2188,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   The start-up of IDEiL.app, on the main thread before the Lean thread (from `ideil_gui_entry`,
   `c/ideil_gui_main.c`).
 
-  Why not Lean: Objective-C (ARC): the open-document event and the alert are Cocoa API, and
-  LaunchServices gives the document to the process that it started.
+  Why not Lean: Objective-C (ARC): the open-document event is a Cocoa API, and LaunchServices gives
+  the document to the process that it started.
 
-  License: Apache-2.0. The file defines `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`,
-  `IdeilLaunch`.
+  License: Apache-2.0. The file defines `setupPath`, `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 
@@ -2811,6 +2831,17 @@ tag := "non-lean-test-suites-and-harness"
 file := "Test-suites-and-harness"
 %%%
 
+: `tests/build/directory_error.c` (code)
+
+  Check that directory reads stop at the limit, report an error after a partial list and close the
+  directory in each case.
+
+  Why not Lean: C supplies controlled readdir and closedir calls to the system wrapper without test
+  hooks in the product.
+
+  License: Apache-2.0. The file defines `record_error`, `read_name`, `close_dir`, `check_read`,
+  `main`.
+
 : `tests/build/dmg_layout_test.py` (code)
 
   The independent reader reads back the output of the disk-image layout writer: each field, the
@@ -3081,42 +3112,53 @@ file := "Test-suites-and-harness"
 
   The planted faults for the comparison of the audit of the figures in a release. It runs
   `scripts/release-data.py figures` and `audit-libs` as a release runs them, on the honest fixture
-  `tests/fixtures/release-figures` and on one changed copy for each plant. The script as it is must
-  take no output as a result of the audit. A copy with the one value `AUDIT_LAYOUT = 2` must pass
-  the honest fixture and must give each plant its exit status and its exact line: a forged label on
-  a page, on the page of a figure or in the list of figures, a label in a hidden or changed form of
-  the renderer, a label in a file that is not a page, a wrong record, an extra figure, an output
-  without its first line, a link among the compiled files, and each route by which a site gets a
-  style or a script that is not in its record: a changed style sheet, script or font, an inline
-  block, a style attribute, an event handler, a frame, a base, a meta tag, an address of a script,
-  a changed order of the loads, data of the scripts with markup or code. It also requires that the
-  pages of `scripts/proved-pages.py` pass and that the record of the tree has their lines. One case
-  states a limit of the comparison: a label that a page says in plain words is not found.
+  `tests/fixtures/release-figures` and on one changed copy for each plant. The script must pass the
+  honest fixture and must give each plant its exit status and its exact line. A copy with the one
+  value `AUDIT_LAYOUT = None` must take no output as a result of the audit. The plants: a forged
+  label on a page, on the page of a figure or in the list of figures, a label in a hidden or
+  changed form of the renderer, a label in a file that is not a page, a wrong record, an extra
+  figure, an output without its first line, a link among the compiled files, and each route by
+  which a site gets a style or a script that is not in its record: a changed style sheet, script or
+  font, an inline block, a style attribute, an event handler, a frame, a base, a meta tag, an
+  address of a script, a changed order of the loads, data of the scripts with markup or code. It
+  also requires that the pages of `scripts/proved-pages.py` pass and that the record of the tree
+  has their lines. One case states a limit of the comparison: a label that a page says in plain
+  words is not found.
 
   Why not Lean: Shell, not Lean: it runs the trusted Python script of the release on planted files.
 
   License: Apache-2.0. The file defines `rd`, `figures_in`, `fresh`, `want`, `want_start`,
   `summary_with`, `as_frame`, `compiled`, `sealed_in`, `copies_in`, `libs_case`, `libs_new`,
   `libs_take`, `libs_refused`, `sed_old`, `sed_new`, `swap`, `in_guide`, `in_file`, `with_file`,
-  `figures_recorded`.
+  `figures_recorded`, `marked_in`.
+
+: `tests/build/notice_check.sh` (code)
+
+  The test checks the About panel and manual credits with visible and missing names.
+
+  Why not Lean: Shell, not Lean: this test runs the command that the build scripts use.
+
+  License: Apache-2.0.
 
 : `tests/build/site_asset_sources.sh` (code)
 
-  The comparison of the record `scripts/site-assets.txt` with the files of the pinned Verso. Each
-  line of the record for a file that Verso copies into a site must have the SHA-256 of that file at
-  the revision of `manual/lake-manifest.json`, read from the git objects of the package. A line for
-  a file that the Lean code of Verso writes is named and not compared. A line of neither list
-  fails. It helps the person who reads a change of the record; it is not in the trusted base.
+  The comparison of the record `scripts/site-assets.txt` with the files of the pinned Verso and
+  PILean and with the scripts of `manual/static`/. Each line of the record for a file that a
+  package copies into a site must have the SHA-256 of that file at the revision of
+  `manual/lake-manifest.json`, read from the git objects of the package. A line for a file that
+  Lean code writes is named and not compared. A line of no list fails. It helps the person who
+  reads a change of the record; it is not in the trusted base.
 
   Why not Lean: Shell, not Lean: it compares digests of files of a git repository.
 
-  License: Apache-2.0. The file defines `from_verso`, `written`, `inline_from_verso`, `compare`.
+  License: Apache-2.0. The file defines `written`, `compare`, `from_packages`, `from_tree`.
 
 : `tests/build/par_groups.sh` (code)
 
   `scripts/par.py` ends the process group of each job with the job. When the job returns, its
   background child is gone. The grandchild of a wrapper that `timeout --foreground` killed is also
-  gone. A process outside the groups of the jobs does not change.
+  gone. A process outside the groups of the jobs does not change. Stand-in engine shards check
+  coverage, totals, the deadline and the disk reserve.
 
   Why not Lean: Shell, not Lean: it controls a Python runner with shell jobs and watches their
   processes.
@@ -3350,13 +3392,13 @@ file := "Test-suites-and-harness"
   whether it acquired a drawable; a failure there is never a skip. Then, when the run is
   comparable, the frames are scheduled on tick, and the link stops when nothing moves. It measures
   scheduling, not what the screen shows: a hidden window acquires no drawable. It runs in the
-  `pace` stage of `scripts/qa.sh` and in the locked tail of `scripts/accept.sh`; its self-test runs
-  the classifier on made-up runs.
+  `pace` stage of `scripts/qa.sh` and in the locked tail of `scripts/accept.sh`; its self-test
+  covers classification and the private traces retained on failure.
 
   Why not Lean: Shell, not Lean: it runs the built app as a black box through the feel runner and
   reads its trace.
 
-  License: Apache-2.0. The file defines `classify`, `selftest`, `load`.
+  License: Apache-2.0. The file defines `classify`, `trace_done`, `selftest`, `load`.
 
 : `tests/gui/native_view.sh` (code)
 
@@ -4885,6 +4927,25 @@ file := "Manual"
   count by kind the plain spans that can be checked roles.
 
   Why not Lean: A table that a Python gate reads.
+
+  License: Apache-2.0.
+
+: `manual/static/ideil-source-links.js` (code)
+
+  The script of the manual that makes a link of each source location of the API reference, into the
+  repository that the page names. In the web view of IDEiL it does nothing, because the app opens
+  the locations itself.
+
+  Why not Lean: JavaScript, not Lean: a browser runs it on a page of the manual.
+
+  License: Apache-2.0.
+
+: `manual/static/ideil-book-links.js` (code)
+
+  The script of the manual that points a link to the public address of a bundled book at the copy
+  in the app, when the server of IDEiL serves the page.
+
+  Why not Lean: JavaScript, not Lean: a browser runs it on a page of the manual.
 
   License: Apache-2.0.
 

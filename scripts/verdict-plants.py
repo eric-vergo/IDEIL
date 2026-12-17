@@ -9,12 +9,12 @@ statement, settings compared by time alone, and so on (`PLANTS`). The copy is th
 checks of the marks are run on it:
 
 * the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run`,
-  `LeanTests.ProjectSettings.run` and `LineEndings.run` (one short random run of the oracle, seed
+  `LeanTests.ProjectSettings.run`, `LeanTests.CheckerSource.run` and `LineEndings.run` (oracle seed
   11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
   the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
-  engine suite's `lookup` lane, with the inputs the real engines list), run on the copy without a
-  plant too;
+  engine suite's `lookup` lane, with the inputs the real engines list; the engine units of the
+  fresh re-check and the queued runs of `ideil-engine-test`), run on the copy without a plant too;
 * with `--pty`, the terminal tests of `tests/pty/test_verdict_ground.py` as well.
 
     python3 -I scripts/verdict-plants.py list
@@ -62,9 +62,13 @@ EOL = "Ideil/UI/RunEol.lean"
 STATUS = "Ideil/Engine/Embedded/Status.lean"
 EMBEDDED = "Ideil/Engine/Embedded.lean"
 DOCUMENT = "Ideil/Core/Document.lean"
+REDUCE = "Ideil/UI/Reduce.lean"
+PUBLISH = "Ideil/UI/App/Publish.lean"
+SAVEDTAB = "Ideil/Core/SavedTab.lean"
+KERNEL = "Ideil/UI/EngineBridge/Kernel.lean"
 MARKER = ".verdict-plants"
 UNITS = ("LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run,"
-         "LineEndings.run")
+         "LeanTests.CheckerSource.run,LineEndings.run")
 
 MERGED = ("    | some b => { s with board := b }",
           "    | some b => { s with board := Board.ofRows (s.board.toRows ++ b.toRows) }")
@@ -273,29 +277,78 @@ PLANTS = {
                              "a.epoch, inputsGap? := some why }",
                              "      | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch, "
                              "inputsGap? := none }")]),
-    "lone-cr-clean": ("a file with a carriage return that no line feed follows loads as a tab "
-                      "without a change to save: the double tick stands on a file that Lean reads "
-                      "as another text than the one that was checked", [
-                          (DOCUMENT, "leanDiffers := c.cr != 0 }",
-                           "leanDiffers := c.cr != 0 && false }")]),
-    "lone-cr-clean-again": ("the rule of the unsaved mark forgets that Lean reads the file as "
-                            "another text: after a save that kept the mark, an Undo back to "
-                            "earlier lines makes the tab clean over a file that holds other text", [
-                                (DOCUMENT, "  linesDiffer || d.crlf != d.savedCrlf || d.leanDiffers",
-                                 "  linesDiffer || d.crlf != d.savedCrlf")]),
-    "cr-line-saved-clean": ("a CRLF document one of whose lines ends in a carriage return is "
-                            "clean after its save, though Lean reads the written file as another "
-                            "text than the engine was handed", [
-                                (DOCUMENT, "leanDiffers := differs, dirty := differs }",
-                                 "leanDiffers := differs && false, dirty := differs && false }")]),
-    "eol-change-clean": ("Change End of Line Sequence tells by a rule of its own whether the tab is "
-                         "unsaved, the lines and the sequence alone: after a save that kept the mark "
-                         "and an Undo, the file's sequence chosen again makes the tab clean over a "
-                         "file that Lean reads as another text", [
-                             (EOL, "  { d with doc := { d.doc with crlf, dirty }, savedLines }",
-                              "  { d with doc := { d.doc with crlf, dirty := dirty && "
-                              "(crlf != d.doc.savedCrlf || savedLines.all (!sameLines · d.buf.lines)) "
-                              "}, savedLines }")]),
+    "lone-cr-clean": ("a read of a file with a carriage return that no line feed follows forgets that "
+                      "Lean reads it as another text: the double tick stands on a file whose text "
+                      "is not the one that was checked", [
+                          (DOC, "  let differs := !t.file.saved.baseline.inputAgrees t.file.current\n",
+                           "  let differs := !t.file.saved.baseline.inputAgrees t.file.current && false\n")]),
+    "lone-cr-checked": ("the rule of the checked file forgets that Lean reads the file as another text "
+                        "than the one shown", [
+                            (DOC, "!d.doc.dirty && !d.doc.leanDiffers && d.doc.loadError.isNone",
+                             "!d.doc.dirty && d.doc.loadError.isNone")]),
+    "cr-kept-saved-clean": ("a save that keeps a lone carriage return makes the file count as the text "
+                            "that was checked", [
+                                (PUBLISH, "leanDiffers := !saved.baseline.inputAgrees t.file.current }",
+                                 "leanDiffers := false }")]),
+    "renamed-acknowledged": ("a rename carries the acknowledged image to the new path: a mark can stand "
+                             "on a file that nobody read there", [
+                                 (SAVEDTAB, "{ t with key, pending := none, failed := true }",
+                                  "{ t with key, pending := none }")]),
+    "eol-change-clean": ("a conversion to the saved preference declares the tab clean even "
+                         "when it changed some physical boundaries", [
+                             (EOL, "  State.changeEnds d ⟨0, x.separators.size, tags, x.finalNewline, crlf⟩",
+                              "  let t := State.changeEnds d ⟨0, x.separators.size, tags, x.finalNewline, crlf⟩\n"
+                              "  { t with doc := { t.doc with dirty := t.doc.dirty && crlf != d.doc.savedCrlf } }")]),
+    "final-newline-clean": ("the rule of the unsaved mark forgets the final newline: a recovery copy "
+                            "without the final newline of its file, restored and undone, leaves a clean "
+                            "tab whose text has no final newline over a file that has one, and the "
+                            "double tick stands on a text that is not the saved file's", [
+                                (DOCUMENT, "  linesDiffer || d.finalNewline != d.savedFinalNewline || ",
+                                 "  linesDiffer || ")]),
+    "final-newline-same-version": ("a change of the final newline alone keeps the version tag of the "
+                                   "text: what the engine said of the text with the old final newline "
+                                   "is read as said of the new one", [
+                                       (REDUCE, "  | some c => changeEnds d c\n",
+                                        "  | some c => { changeEnds d c with editGen := d.editGen }\n")]),
+    "recheck-while-dirty": ("the re-check of the saved file starts for a tab with unsaved changes: the "
+                            "engine is asked about a text that is not the file's", [
+                                (KERNEL, "  if !owed || !saved || !ready then .wait\n",
+                                 "  if !owed || !ready then .wait\n")]),
+    "verify-current-run": ("the engine's re-check judges its current run whatever it is: an incremental "
+                           "run kept the result a command had in the run before, and the verdict is "
+                           "not of a fresh elaboration of the saved text", [
+                               (EMBEDDED, "    if (← freshGen.get) == some d.gen && d.dmeta.text.source == text && r.done &&\n",
+                                "    if r.done &&\n")]),
+    "side-run-keeps-commands": ("the fresh elaboration beside the current run starts from the current "
+                                "run's snapshot as it is, not cut back to its header: it takes the "
+                                "commands' earlier results", [
+                                    (EMBEDDED, "  let old := Language.Lean.truncateToHeader d.snap\n",
+                                     "  let old := d.snap\n")]),
+    "superseded-counts": ("a re-check that a later one superseded gives its verdict anyway: an "
+                          "elaboration cancelled part way, or of a text no longer to check, decides", [
+                              (EMBEDDED, "      if (← sideTicket.get) != ticket then return some superseded\n      if let some ds",
+                               "      if false then return some superseded\n      if let some ds"),
+                              (EMBEDDED, "      let v ← judgeDoc st d checker timeoutMs\n      if (← sideTicket.get) != ticket then return some superseded\n",
+                               "      let v ← judgeDoc st d checker timeoutMs\n")]),
+    "processor-read-late": ("a queued run reads the engine's processor when it starts, behind an "
+                            "import, not when it is queued: an open or a restart queued after it "
+                            "takes its snapshots into the new processor", [
+                                (EMBEDDED, "      let snap ← proc.run dm.mkInputContext cut\n",
+                                 "      let snap ← (← st.processor.get).run dm.mkInputContext cut\n")]),
+    "reload-incremental": ("a file loaded again from the disk while its tab was hidden goes to its "
+                           "engine as an incremental update (while hidden, or when the tab is shown "
+                           "again): its marks come from a run that took results from the text before", [
+                               (OPS,
+                                "          if clean then m.engine.refresh version text else m.engine.update version text\n",
+                                "          m.engine.update version text\n"),
+                               (POLL, "      if fresh then e.refresh v text else e.update v text\n",
+                                "      e.update v text\n")]),
+    "incremental-gutter": ("the bridge applies the fresh verdict to the incremental declarations", [
+        (POLL, "    if let some ds := checked.bind (·.2.statuses?) then",
+         "    if let some ds := checked.bind (·.2.statuses?) |>.filter (fun _ => false) then")]),
+    "audit-current-run": ("the audit reads the incremental declarations", [
+        (EMBEDDED, "        return (← auditOf st d).map (·, errors)",
+         "        let _ := errors\n        auditDecls st")]),
 }
 
 
@@ -303,7 +356,22 @@ PLANTS = {
 # `FAIL` lines count as failed checks (a plant in the engine: no stand-in engine runs that code)
 LOOKUP_LANE = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine ideil-engine-lib "
                "ideil-engine-rt >/dev/null && ENGINE_LANE=lookup bash tests/engine/run.sh"]
+FRESH_UNIT = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine-test >/dev/null && "
+              "IDEIL_TEST_UNITS=freshCheckTests,supersededCheckTests,queuedSwitchTests,"
+              "queuedRestartTests .lake/build/bin/ideil-engine-test"]
+# the terminal test of a file reloaded through a hard link, with the real engine and Lake
+RELOAD_PTY = ["bash", "-c", "source scripts/env.sh && lake build ideil ideil-engine >/dev/null && "
+              "python3 -m unittest discover -s tests/pty -p test_verdict_ground.py -k "
+              "test_file_reloaded_through_a_hard_link 2>&1"]
 LANES = {
+    "incremental-gutter": [*RELOAD_PTY[:2], RELOAD_PTY[2].replace(
+        "test_file_reloaded_through_a_hard_link", "test_checked_declaration_belongs_to_the_saved_run")],
+    "reload-incremental": RELOAD_PTY,
+    "verify-current-run": FRESH_UNIT,
+    "side-run-keeps-commands": FRESH_UNIT,
+    "superseded-counts": FRESH_UNIT,
+    "processor-read-late": FRESH_UNIT,
+    "audit-current-run": FRESH_UNIT,
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
     "toolchain-names": LOOKUP_LANE,

@@ -48,6 +48,8 @@ tag := "api-Ideil.UI.RunDiff-defs"
 
 {apiDecl Ideil.UI.State.auditUnavailable?}
 
+{apiDecl Ideil.UI.State.auditUnsavedText}
+
 {apiDecl Ideil.UI.State.knownFile?}
 
 {apiDecl Ideil.UI.State.noPairMessage}

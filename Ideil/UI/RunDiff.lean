@@ -21,7 +21,7 @@ import Ideil.UI.Panel
   is compared at once. A file from the scan goes through `AppJob.readFile` → `AppMsg.fileRead`.
 * "Comparator: Audit Challenge vs Solution" (`comparatorAudit`): `comparatorKick` (after each event)
   opens both files. It makes each file active in turn, and asks for its `NavKind.audit` (the answers
-  are cached for each path and text version). Then it fills the Audit tab with `Comparator.compare`,
+  belong to one audit and one text version). It fills the Audit tab with `Comparator.compare`,
   and opens the diff (with Challenge on the left).
 
 ## References
@@ -145,6 +145,12 @@ def auditUnavailable? (s : State) : Option String :=
     some "Comparator: Audit needs the embedded or supervised engine (the engine is off)"
   else none
 
+/-- Why the audit of the tab `name` does not run: it has unsaved changes, and the audit judges a
+fresh elaboration of the saved file. -/
+def auditUnsavedText (name : String) : String :=
+  s!"Comparator: {name} has unsaved changes; the audit checks the saved file again from its \
+    start: save it first"
+
 /-- File `p` exists, as far as the state knows. The state uses an open tab loaded from disk (or
 edited), and otherwise the workspace scan. The value is `none` when neither can tell. -/
 def knownFile? (s : State) (p : System.FilePath) : Option Bool :=
@@ -178,14 +184,15 @@ def comparatorAudit (s : State) : State × Array Cmd :=
     if s.knownFile? so == some false then s.say (noPairMessage so c) else
     let r : ComparatorRun := { challenge := c, solution := so, returnTo := s.absPath s.doc.path,
                                diffOnly? := s.auditUnavailable? }
-    -- answers that came without a finished elaboration are never reused
-    ({ s with comparator? := some r, auditCache := s.auditCache.filter (·.ready),
+    -- Both files need an answer from this audit, even if neither buffer changed.
+    ({ s with comparator? := some r, auditCache := #[], panel := { s.panel with auditRows := #[] },
               message :=
                 "Comparator: collecting the declarations of Challenge.lean and Solution.lean…" },
                 #[])
 
-/-- The text version an audit answer is cached under. -/
-def auditVersion (d : EditorDoc) : UInt64 := hash d.buf.lines
+/-- The tab, text generation and line endings that identify one input of an audit. -/
+def auditVersion (d : EditorDoc) : AuditVersion :=
+  (d.uid, d.editGen, d.doc.finalNewline, d.doc.crlf)
 
 /-- Both answers are in (or no engine can give them): the Audit tab and the diff. Answers that
 cannot give a verdict (`Comparator.incomplete?`) show `✗ Audit incomplete: <reason>` in the Audit
@@ -220,7 +227,13 @@ def comparatorFinish (s : State) (r : ComparatorRun)
 /-- Drives a Comparator audit, after each event. It opens the files, makes each file active in turn,
 and asks for its declarations. It caches the answers, and finishes when both are in. -/
 def comparatorKick (s : State) : State × Array Cmd := Id.run do
-  let some r := s.comparator? | return (s, #[])
+  let some r := s.comparator? | do
+    -- A displayed result belongs to both tab versions. A reload can leave all lines equal.
+    if !s.panel.auditRows.isEmpty && s.auditCache.any (fun e =>
+        !s.allDocs.any fun d => s.absPath d.doc.path == e.path && !d.doc.dirty &&
+          auditVersion d == e.version) then
+      return ({ s with panel := { s.panel with auditRows := #[] }, auditCache := #[] }, #[])
+    return (s, #[])
   let idx (p : System.FilePath) := s.docs.findIdx? fun d => s.absPath d.doc.path == p
   -- a pair file that was opened for the audit but is not on disk: no pair
   for (p, o) in [(r.challenge, r.solution), (r.solution, r.challenge)] do
@@ -242,6 +255,11 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
     for p in [r.challenge, r.solution] do
       if (idx p).isNone then return openOrFail p
     return s.comparatorFinish r none
+  for p in [r.challenge, r.solution] do
+    if let some i := idx p then
+      let d := s.docs.getD i default
+      if d.doc.dirty then
+        return s.comparatorFinish { r with diffOnly? := some (auditUnsavedText d.tabName) } none
   let cached (p : System.FilePath) : Option AuditCacheEntry :=
     match idx p with
     | some i =>
@@ -267,7 +285,8 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
     let ask (s : State) (r : ComparatorRun) : State :=
       let s := s.navRequest .audit (auto := true)
       { s with comparator? := some
-                 { r with req? := some (t, s.navReqId), waitFrom? := some (t, t0) } }
+                 { r with req? := some (t, s.navReqId, auditVersion s.cur),
+                          waitFrom? := some (t, t0) } }
     -- nothing usable within the cap: record it, `comparatorFinish` says why
     let giveUp (s : State) (ds : Array UIAuditDecl) : State :=
       let e : AuditCacheEntry :=
@@ -290,8 +309,8 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
       return ({ s with comparator? := some { r with waitFrom? := some (t, t0) },
                        message := waiting }, #[])
     match r.req? with
-    | some (p, id) =>
-      if p != t then return (ask s r, #[])
+    | some (p, id, version) =>
+      if p != t || version != auditVersion s.cur then return (ask s r, #[])
       match s.cur.audit with
       | some (aid, ds) =>
         if aid == id then
@@ -303,9 +322,8 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
             if over then return (giveUp s ds, #[])
             return ({ s with comparator? := some { r with req? := none, waitFrom? := some (t, t0) },
                              message := waiting }, #[])
-          let errors := (s.cur.diagnostics.filter (·.severity == .error)).size
           let e : AuditCacheEntry :=
-            { path := t, version := auditVersion s.cur, decls := ds, errors }
+            { path := t, version, decls := ds, errors := s.cur.auditErrors }
           let cache := (s.auditCache.filter (·.path != t)).push e
           return ({ s with auditCache := cache,
                            comparator? := some { r with req? := none, waitFrom? := none } }, #[])

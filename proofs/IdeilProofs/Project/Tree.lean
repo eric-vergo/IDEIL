@@ -69,7 +69,7 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
           runIO (ConfigDir.realPath? p.toString) w₁ = .ok (some real) w₂ ∧
           insideReal rootReal real = true ∧ underGit rootReal real = false ∧
           (r = .file ∨ r = .linkDir real))) := by
-  unfold walkEntry at h
+  unfold walkEntry inspectEntry at h
   simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
   rcases hl : runIO (Ideil.Rt.IO.lstat p) w with ⟨st, w1⟩ | ⟨e, w1⟩
   · rw [hl] at h
@@ -83,7 +83,7 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
       rcases hp : runIO (ConfigDir.realPath? p.toString) w1 with ⟨real?, w2⟩ | ⟨e, w2⟩
       · rw [hp] at h
         rcases real? with _ | real
-        · simp only [runIO_pure, EST.Out.ok.injEq] at h
+        · simp only [runIO_bind, runIO_pure, EST.Out.ok.injEq] at h
           exact absurd h.1.symm hr
         · simp only at h
           split at h
@@ -96,13 +96,14 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
               split at hx
               · simp only [EST.Out.ok.injEq] at hx
                 obtain ⟨rfl, rfl⟩ := hx
-                split at h <;> simp only [runIO_pure, EST.Out.ok.injEq] at h
+                split at h <;> simp only [runIO_bind, runIO_pure, EST.Out.ok.injEq] at h
                 · exact Or.inr h.1.symm
                 · exact Or.inl h.1.symm
                 · exact absurd h.1.symm hr
+                · exact absurd h.1.symm hr
               · simp only [runIO_pure, EST.Out.ok.injEq] at hx
                 obtain ⟨rfl, rfl⟩ := hx
-                simp only [runIO_pure, EST.Out.ok.injEq] at h
+                simp only [runIO_bind, runIO_pure, EST.Out.ok.injEq] at h
                 exact absurd h.1.symm hr
             · simp at h
           · simp only [runIO_pure, EST.Out.ok.injEq] at h
@@ -110,7 +111,7 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
       · rw [hp] at h
         simp at h
   · rw [hl] at h
-    simp only [runIO_pure, EST.Out.ok.injEq] at h
+    simp only [runIO_bind, runIO_pure, EST.Out.ok.injEq] at h
     exact absurd h.1.symm hr
 
 /-- A walk goes into the entry `p` as a real directory only when `lstat p` reports a directory.

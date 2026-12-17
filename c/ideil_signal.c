@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Quit signals and the children of the process (Ideil.Rt.Signal). SIGTERM, SIGHUP and SIGINT only set a
  * flag that the shells' loop polls every tick: it then quits in order (settings and session written,
  * recovery copies of dirty tabs, engines shut down). A second such signal, or no exit within 3 s (a loop
@@ -45,7 +45,7 @@ static void at_exit(void) {  /* a normal exit (IO.Process.exit too): no child ou
   kill_kids(SIGTERM); usleep(200000); kill_kids(SIGKILL);
 }
 /* install : IO Unit -- once; call it after any other handler of these signals (the terminal's) */
-LEAN_EXPORT lean_obj_res ideil_sig_install(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_sig_install(void) {
   static int done = 0;
   if (!done) {
     done = 1; atexit(at_exit);
@@ -57,16 +57,16 @@ LEAN_EXPORT lean_obj_res ideil_sig_install(lean_obj_arg w) {
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* pending : IO UInt32 -- the quit signal received (0: none); it stays set */
-LEAN_EXPORT lean_obj_res ideil_sig_pending(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_sig_pending(void) {
   return lean_io_result_mk_ok(lean_box_uint32((uint32_t)g_sig));
 }
 /* track : UInt64 → IO Unit -- a child to end with the process (a full table: not tracked) */
-LEAN_EXPORT lean_obj_res ideil_sig_track(uint64_t pid, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_sig_track(uint64_t pid) {
   for (int i = 0; i < KIDS && pid > 0; i++) if (g_kids[i] == 0) { g_kids[i] = (pid_t)pid; break; }
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* untrack : UInt64 → IO Unit -- a child that was reaped (its pid may be reused) */
-LEAN_EXPORT lean_obj_res ideil_sig_untrack(uint64_t pid, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_sig_untrack(uint64_t pid) {
   for (int i = 0; i < KIDS; i++) if (g_kids[i] == (pid_t)pid) g_kids[i] = 0;
   return lean_io_result_mk_ok(lean_box(0));
 }

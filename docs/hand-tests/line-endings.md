@@ -45,25 +45,23 @@ engine runs (the checks are about the files and the tab's state). Each check say
 6. **A mixed file is left alone until saved.** Open `mixed.lean` and close its tab without an edit.
    Run `cmp /tmp/ideil-eol-hand/mixed.lean /tmp/ideil-eol-hand/mixed.orig`. Pass: no output (the file
    is unchanged). Open it again: the bar shows `CRLF` (two of its three line ends are CRLF).
-7. **A mixed file is normalized on save.** Type `x` in `mixed.lean` and press Cmd-S. Run
-   `od -c /tmp/ideil-eol-hand/mixed.lean`. Pass: all three lines end in `\r \n`.
-8. **The change of the sequence is not an undo step.** On `lf.lean`, choose `CRLF` in the pick, then
-   press Cmd-Z. Pass: the bar still shows `CRLF` and the tab keeps its unsaved dot. Choose `LF` again:
-   the dot goes away.
-9. **A file with a lone carriage return opens modified and says why.** Open `cr.lean` (its `by` is
+7. **A mixed file keeps its line ends.** Type `x` in `mixed.lean` and press Cmd-S. Run
+   `od -c /tmp/ideil-eol-hand/mixed.lean`. Pass: the first line ends in `\n`, the other two in `\r \n`.
+8. **The change of the sequence converts all line ends, in one undo step.** On `mixed.lean`, choose `LF` in the
+   pick and press Cmd-S. Pass: `od -c` shows no `\r`. Press Cmd-Z. Pass: the tab shows its unsaved dot. Press
+   Cmd-S. Pass: the file has the line ends of check 7 again.
+9. **A file with a lone carriage return says why it has no double tick.** Open `cr.lean` (its `by` is
    followed by a carriage return without a line feed; Lean rejects that file, and reads no line end
-   there). Pass: the editor shows two lines (`theorem t : 1 = 1 := by` and `  rfl`); the tab shows its
-   unsaved dot although you typed nothing; a notice reads "cr.lean: a carriage return without a line
-   feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its
-   marks are for the text shown, not for the file, until a save rewrites these line ends". Click `LF`
-   in the status bar. Pass: the row `LF` of the list reads `current · modified: the file has a carriage
-   return without a line feed, which Lean does not read as a line end`. Press Esc.
-10. **It is not written before a save.** Open `lf.lean`, then go back to the tab of `cr.lean`. Pass: the
-    notice shows again. Run `cmp /tmp/ideil-eol-hand/cr.lean /tmp/ideil-eol-hand/cr.orig`. Pass: no
-    output. Close the tab of `cr.lean`: a question about unsaved changes opens; choose Discard. Run
-    the `cmp` again. Pass: no output.
-11. **A save writes the line end.** Open `cr.lean` again and press Cmd-S. Pass: the unsaved dot goes
-    away. Run `od -c /tmp/ideil-eol-hand/cr.lean`. Pass: both lines end in `\n`, and the file has no
+   there). Pass: the editor shows two lines (`theorem t : 1 = 1 := by` and `  rfl`); the tab has no
+   unsaved dot; a notice reads "cr.lean: a carriage return without a line feed is shown as a line end, but
+   Lean does not read it as one. Saving preserves these line ends. Use Change End of Line Sequence, then save,
+   to make the displayed text agree with Lean." Click `LF` in the status bar. Pass: the row `LF` of the list
+   reads `current · the file has a carriage return without a line feed, which Lean does not read as a line
+   end`. Press Esc.
+10. **A save keeps it.** Press Cmd-S. Run `cmp /tmp/ideil-eol-hand/cr.lean /tmp/ideil-eol-hand/cr.orig`. Pass: no
+    output. Close the tab of `cr.lean`. Pass: no question opens.
+11. **The conversion writes the line end.** Open `cr.lean` again, click `LF` in the status bar, choose `LF` and
+    press Cmd-S. Run `od -c /tmp/ideil-eol-hand/cr.lean`. Pass: both lines end in `\n`, and the file has no
     `\r`.
 
 ## Restore of an edited file with a lone carriage return
@@ -75,7 +73,7 @@ starts, so the second start finds the copy of the first.
 12. **Set-up.** Run `printf 'theorem t : 1 = 1 := by\r  rfl\n' > /tmp/ideil-eol-hand/restored.lean`. From
     the checkout, start the GUI on that file, in one command:
     `bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_HOME=/tmp/ideil-eol-hand-home IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_RECENT=off IDEIL_SESSION=off .lake/build/bin/ideil-gui /tmp/ideil-eol-hand/restored.lean'`.
-    Pass: the tab shows its unsaved dot and the notice of check 9.
+    Pass: the tab shows the notice of check 9 and no unsaved dot.
 13. **No copy without an edit.** Wait five seconds, then run
     `find /tmp/ideil-eol-hand-home/recover -type f -name '*-restored.lean' | wc -l` (a recovery copy is
     named after its file). Pass: `0` (or "No such file or directory"): the tab holds nothing that
@@ -87,10 +85,10 @@ starts, so the second start finds the copy of the first.
 15. **The next start restores it.** Run the command of check 12 again. Pass: the first line reads
     `-- kept theorem t : 1 = 1 := by`; the tab shows `↺` and its unsaved dot; the message line says
     "Restored 1 unsaved buffer from recovery copies" and "Restored unsaved changes from" with a
-    time. Press Cmd-Z. Pass: the first line reads `theorem t : 1 = 1 := by` again, and the tab
-    keeps its unsaved dot (the file still has its carriage return). Press Shift-Cmd-Z, then Cmd-S,
-    and run `od -c /tmp/ideil-eol-hand/restored.lean`. Pass: the file starts with `-- kept`, both lines
-    end in `\n`, and it has no `\r`.
+    time. Press Cmd-Z. Pass: the first line reads `theorem t : 1 = 1 := by` again, and the unsaved dot
+    goes away. Press Shift-Cmd-Z, then Cmd-S,
+    and run `od -c /tmp/ideil-eol-hand/restored.lean`. Pass: the file starts with `-- kept`, and it
+    keeps its `\r` after `by`.
 16. **A quit keeps nothing for an unedited tab.** Run the `printf` of check 12 again, start the GUI with
     the command of check 12, wait five seconds, and press Cmd-Q. Pass: the GUI quits without a
     question. Run `cmp <(printf 'theorem t : 1 = 1 := by\r  rfl\n') /tmp/ideil-eol-hand/restored.lean` and

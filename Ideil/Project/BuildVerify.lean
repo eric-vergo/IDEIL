@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Lean.Data.Json
 import Ideil.Core.Version
@@ -28,7 +28,8 @@ The rules are those of `scripts/build-manifest.py check`, the reference that the
   BUILD-INPUTS.json. Its first twelve digits are the `source` of the identity. Each file that the
   MANIFEST lists has its hash and size.
 * **Build record**: the sha256 of BUILD-INPUTS.json is the `inputs_sha256` of BUILD-OUTPUTS.json,
-  and its first twelve digits are the `inputs` of the identity.
+  and its first twelve digits are the `inputs` of the identity. The component flags must agree
+  with the app. Only the first input schema can omit them.
 * **Files**: each file has the hash and size that its `files` entry records, after `normalise`. For
   a Mach-O program, `normalise` cuts off the code signature, sets the fields that describe it to
   zero and resets the identity slot. No file is missing or extra.
@@ -213,7 +214,7 @@ def entryOfJson (j : Json) : Except String Entry := do
 def outputsSchema : String := "ideil-build-outputs/1"
 
 /-- The schema BUILD-INPUTS.json names. -/
-def inputsSchema : String := "ideil-build-inputs/1"
+def inputsSchema : String := "ideil-build-inputs/2"
 
 /-- The fields of an object, or why there are none. -/
 def objFields (j : Json) (what : String) : Except String (Array (String × Json)) :=
@@ -262,13 +263,34 @@ structure Inputs where
   commit : String
   /-- True if files of that commit were changed. -/
   dirty : Bool
+  /-- Selected components, absent only for legacy records without a selection. -/
+  components? : Option (Array String) := none
 deriving Repr, BEq, Inhabited
 
 /-- The fields of BUILD-INPUTS.json that the check uses, from its bytes. -/
 def parseInputs (b : ByteArray) : Except String Inputs := do
   let j ← parseJson b
   let schema ← str j "schema"
-  unless schema == inputsSchema do throw s!"its schema is not {inputsSchema}"
+  let legacy := schema == "ideil-build-inputs/1"
+  unless legacy || schema == inputsSchema do throw "unsupported input schema"
+  let components? ← match j.getObjVal? "components" with
+    | .error _ =>
+      unless legacy do throw "no `components`"
+      pure none
+    | .ok flags =>
+      unless (← objFields flags "components").size == 3 do throw "expected three components"
+      let mut selected := #[]
+      for name in #["generator", "books", "manual"] do
+        let enabled ← (flags.getObjVal? name >>= (·.getBool?)).mapError fun _ =>
+          s!"no boolean `components.{name}`"
+        if enabled then selected := selected.push name
+      match j.getObjVal? "manual" with
+      | .ok (.obj _) => unless selected.contains "manual" do throw "unexpected manual record"
+      | .ok .null =>
+        if selected.contains "manual" || selected.contains "books" then
+          throw "missing manual record"
+      | _ => throw "invalid manual record"
+      pure (some selected)
   let flavour ← str j "flavour"
   unless flavour == "product" || flavour == "test" do throw "`flavour` is not product or test"
   let src ← j.getObjVal? "source" |>.mapError fun _ => "no `source`"
@@ -276,7 +298,7 @@ def parseInputs (b : ByteArray) : Except String Inputs := do
   unless hexOk sourceSha do throw "`source.manifest_sha256` is not 64 hex digits"
   let commit ← str src "commit"
   let dirty ← (src.getObjVal? "dirty" >>= (·.getBool?)) |>.mapError fun _ => "no `source.dirty`"
-  return { flavour, sourceSha, commit := (commit.take 64).toString, dirty }
+  return { flavour, sourceSha, commit := (commit.take 64).toString, dirty, components? }
 
 /-- The build identity that an `Info.plist` (XML) names under `IDEiLBuildIdentity`, at most 240
 characters. The result is `none` when it names none. -/
@@ -714,10 +736,22 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
     gs := gs.modify 1 (·.add "Info.plist: names no build identity")
   else if (identity.splitOn s!"inputs {h12 ih},").length ≤ 1 then
     gs := gs.modify 1 (·.add s!"Info.plist: the identity does not name inputs {h12 ih}")
+  if let some selected := inputs.components? then
+    let present := #[("generator", onDisk.contains "Contents/Frameworks/libideil_vbp.dylib"),
+      ("books", onDisk.contains "Contents/Resources/books/reference/index.html"),
+      ("manual", mw.isSome)]
+    for (name, found) in present do
+      if selected.contains name != found then
+        gs := gs.modify 1 (·.add s!"BUILD-INPUTS.json: components.{name} differs from the app")
+    if let some pages := mw then
+      unless pages.files.contains "index.html" do
+        gs := gs.modify 1 (·.add "BUILD-INPUTS.json: manual without an index")
   let dirty := if inputs.dirty then ", with uncommitted changes" else ""
+  let note := if inputs.components?.isNone then ", components not recorded" else ""
   gs := gs.modify 1 fun g =>
     { g with
-      detail := s!"inputs {h12 ih}, the {inputs.flavour} build of {h12 inputs.commit}{dirty}" }
+      detail := s!"inputs {h12 ih}, the {inputs.flavour} build of \
+        {h12 inputs.commit}{dirty}{note}" }
   gs := gs.modify 2 fun g => { g with detail := files counts[2]! }
   gs := gs.modify 3 fun g => { g with detail := files counts[3]! }
   -- the manual

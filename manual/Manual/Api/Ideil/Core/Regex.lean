@@ -72,6 +72,8 @@ tag := "api-Ideil.Core.Regex-defs"
 
 {apiDecl Ideil.Core.Regex.scan}
 
+{apiDecl Ideil.Core.Regex.countMatches}
+
 {apiDecl Ideil.Core.Regex.findAll}
 
 {apiDecl Ideil.Core.Regex.allMatches}

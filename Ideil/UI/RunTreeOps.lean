@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunTree
 import Ideil.UI.Chrome
@@ -355,7 +355,7 @@ def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.File
 
 * a created entry: it is listed and revealed, and a file opens;
 * a renamed entry: its tabs get the new path with `EditorDoc.withPath`, so no tab keeps what an
-  engine said of the old name;
+  engine said of the old name, and the disk check reads the file again under its new name;
 * a deleted entry: its tabs close. -/
 def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with

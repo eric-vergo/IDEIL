@@ -31,7 +31,7 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 
 ## 2. "Lean complete" counts nodes that rest on an axiom
 
-- **Chosen.** "Lean complete" means "no sorry in a node's Lean code or in what it uses", for theorems and
+- **Chosen.** "Lean complete" means "a Lean statement, and no sorry in a node's Lean code or in what that code uses", for theorems and
   definitions alike. A node whose proof rests on a project axiom or on compiled code counts as Lean complete
   (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), while its mark is `⚠`, its fill is grey, and
   one such node keeps the site's counts, bars and legends grey with the reason ("The kernel replay accepted the
@@ -181,9 +181,9 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   Lean's own kernel can have checked it". The alternative "is checked by Lean's own kernel only" would be false
   for a file that sets `debug.skipKernelTC`; "can have checked" claims no more than the export's absence.
 - **Chosen (sites).** A served blueprint site's marks are taken as the two-checker replay's only when its Project
-  Stats page says schema exactly 9 (`Ideil.UI.SiteMarks.twoCheckerSchema`). Any other schema shows the frame line
+  Stats page says schema exactly 11 (`Ideil.UI.SiteMarks.twoCheckerSchema`). Any other schema shows the frame line
   "This site's marks come from the project's own generator (…); IDEiL has not checked them": a site of an
-  earlier revision of the fork (schema 8, whose marks do not depend on whether a module's source still matches
+  earlier revision of the fork (schema 9 or 10, whose counts of complete nodes have another meaning; schema 8, whose marks do not depend on whether a module's source still matches
   the build; schema 7, its Lean 4.35 revision) as well as a later schema IDEiL has not read yet. The alternative,
-  schema 9 or later, would vouch for a generator IDEiL has not read; schema 8 or 9, for one that can show a
+  schema 11 or later, would vouch for a generator IDEiL has not read; an earlier schema too, for one that can show a
   positive mark beside a source changed since the build.

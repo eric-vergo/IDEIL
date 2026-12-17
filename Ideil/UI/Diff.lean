@@ -374,6 +374,9 @@ end Ideil.UI
 
 namespace Ideil.UI
 
+/-- The identity and text generation of a tab, with its two line ending settings. -/
+abbrev AuditVersion := Nat × Nat × Bool × Bool
+
 /-- A Comparator audit that collects the declarations of the two files (`State.comparator?`). -/
 structure ComparatorRun where
   /-- The Challenge file. -/
@@ -382,8 +385,8 @@ structure ComparatorRun where
   solution : System.FilePath
   /-- The tab that was active when the audit started (absolute path). -/
   returnTo : System.FilePath
-  /-- The `NavKind.audit` request in progress: the file that it is for, and its id. -/
-  req? : Option (System.FilePath × Nat) := none
+  /-- The `NavKind.audit` request in progress: the file, request id and input version. -/
+  req? : Option (System.FilePath × Nat × AuditVersion) := none
   /-- True if IDEiL asked for the files that were not open (`Cmd.openFile`). -/
   openAsked : Bool := false
   /-- No engine can list declarations. Open only the diff, with this message. -/
@@ -395,18 +398,18 @@ structure ComparatorRun where
   openedFor : Array System.FilePath := #[]
 deriving Repr, BEq, Inhabited
 
-/-- An audit answer kept for each file and text version (`hash` of the buffer lines). -/
+/-- An answer for one input of the current audit. -/
 structure AuditCacheEntry where
   /-- The file. -/
   path : System.FilePath
-  /-- The `hash` of the buffer lines that the answer is for. -/
-  version : UInt64
+  /-- The tab and version at the request. -/
+  version : AuditVersion
   /-- The declarations of the file. -/
   decls : Array UIAuditDecl
   /-- True if the engine answered with the file fully elaborated. `false` means that nothing came in
   the wait cap. Such an entry only finishes the audit that made it. -/
   ready : Bool := true
-  /-- The error diagnostics of the file when the answer came. -/
+  /-- The error count from this audit elaboration. -/
   errors : Nat := 0
 deriving Repr, BEq, Inhabited
 

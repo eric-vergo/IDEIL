@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -122,7 +122,8 @@ Three roles cover names that are not Lean declarations, each with its argument i
 Lake knows only the source and imports of a page. Thus the docs build keeps a stamp of what these
 roles read: the two registries, the list of tracked paths, and the C sources. When the stamp
 changes, it makes Lake elaborate the pages that use them again. A path counts as tracked after it
-is committed or staged.
+is committed or staged. The first file role in each module reads the list from Git. All file
+roles in that module use the same list. A directory must contain at least one tracked file.
 
 # The Ratchet on Plain Names
 %%%
@@ -171,18 +172,21 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
     theorem a class (`linked`, `partial` or `conditional`). The theorem must be proved on the
     standard axioms, and its statement must name the figure itself.
 
-  The figures of the proved properties are PILean diagrams (`PILean.Diagram.Diagram`), which
-  the library of PILean draws, so PILean trusts the code that draws them. Their drawing functions
-  are in {file}`manual/Manual/Figures/ProofPics.lean`. Each figure theorem starts with the
-  equation `fig = builder data`, proved by `rfl`, then `figure_pins% fig`: the value of each
-  definition outside the libraries of Lean and PILean that the figure uses (the drawing function,
-  the data and the functions of IDEiL), each proved by `rfl`. Then it states the value of each
-  datum again and the property of IDEiL. The command `figure_proves` after each theorem stops the
-  build unless PILean gives the class `linked`. The check `#assert_figures_pinned`, at the end of
+  The figures of the proved properties are pictures of PILean with rational coordinates
+  (`PILean.Picture Rat`), which the library of PILean draws, so PILean trusts the code that draws
+  them. Their drawing functions are in {file}`manual/Manual/Figures/ProofPics.lean`. Each figure
+  theorem starts with the equation `fig = builder data`, proved by `rfl`, then `figure_pins% fig`:
+  the value of each definition outside the libraries of Lean, PILean and LeAnTeX that the figure
+  uses (the drawing function, the data and the functions of IDEiL), each proved by `rfl`. Then it
+  states the value of each datum again and the property of IDEiL. The command `figure_proves` after
+  each theorem stops the build unless PILean gives the class `linked`. For that class, the kernel
+  decides that the picture uses no feature that can hide a mark and that each of its coordinates is
+  exact. The check `#assert_figures_pinned`, at the end of
   {file}`manual/Manual/Figures/Proofs.lean`, also holds each link to its pins.
 
   On the page, the block shows the light or the dark picture by the theme of the page (stylesheet
-  only, no script). It also shows these items:
+  only, no script). A figure of the proved properties has one picture, on a light ground, for the
+  two themes. It also shows these items:
 
   * a numbered caption
   * the declaration with its file and line. This is a link that the web tab of IDEiL opens
@@ -195,7 +199,7 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   The link is a pointer to a statement about the figure for the reader to read. It is not a
   certificate that the picture is correct. The label `linked` says that the statement gives the
   figure as an equation with every value written out; it does not say what the rest of the
-  statement says. `:::drawn` puts a diagram on a page, and
+  statement says. `:::drawn` puts a picture on a page, and
   `:::annotated` puts a screenshot with its callouts and legend (`Manual.Figures.Legend`). The
   *Figures* page lists each figure with its files.
 
@@ -255,43 +259,41 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   sandbox of its own, and macOS refuses a sandbox in a sandbox. In a sandbox, the build fails. The
   one exception is the step of a release, which gives the option `--audit-record-in-sandbox`.
   With this option, the build compares the manifest of the figures and the pages with the file,
-  and its output names the file and says that the audit did not run. The release prints one
-  line with the SHA-256 of the file. A release does not make sure that the audit gave the lines
-  of the file for its commit. {file}`tests/build/phase_a_manual.sh` runs the build of the manual
+  and its output names the file and says that the audit did not run.
+  {file}`tests/build/phase_a_manual.sh` runs the build of the manual
   in that sandbox.
 
-  The source has the first parts of a release that runs the audit after its sealed build. No
-  release runs these parts. {file}`scripts/release-data.py` has two commands for them. The command
-  `figures` compares the output of an audit with {file}`manual/figure-audit.txt`,
-  {file}`manual/figure-statements.txt`, the manifest of the figures and the pages. It reads the
-  output with the grammar of the audit, and it refuses a line of a different form. On the pages, it
-  accepts the label of a figure only in the exact forms that the renderer of PILean writes, and it
-  refuses the classes of a label in all other places of all files. A style sheet or a script
-  can change what a reader sees, and the sandbox of the release writes them. Thus the command
-  also compares each style sheet, each script, each inline block and each font of the site with
-  {file}`scripts/site-assets.txt`, a record of SHA-256 digests in the trusted base. It reads each
-  page as a sequence of plain tags. It refuses an element or an attribute that is not on its
-  list, a `style` attribute, an event handler that is not in the record, a frame, an address
-  with a scheme that can run a script, and a page that loads the recorded files in a different
-  order. It reads the data files of the scripts as JSON, and it refuses markup in them that can
-  run a script or that has the classes of a label. It refuses an address in these data that is
-  not a path of a page of the site, a link without a scheme that goes out of the site, and a
-  `noscript` element that is not the recorded one. The command does not find these: a label
-  that a page writes in plain words or shows in a picture, a label in a text file of the site,
-  an incorrect operation of a recorded script on the markup or the data of a page, and a browser
-  that does not read a page as the HTML standard specifies. {file}`scripts/docs-build.sh`
-  compares each build of the manual with the record. After a change of a pin or of the theme,
-  read the change, and then write the record again with
-  `bash scripts/docs-build.sh --site-assets`. The command
-  `audit-libs` puts together the folders of compiled files that the audit reads. It takes the
-  files of IDEiL and of the proofs package from the sealed build, and the files of the manual from
-  the sandbox of the release. It gives the name of each module from the sandbox that has the same
-  root as a module of the sealed build. The audit of the pinned PILean does not give the layout
-  of the figure records in its first line, and PILean says that such an audit establishes
-  nothing. Thus the command `figures` accepts no output as the result of an audit until the pin
-  of PILean changes. {file}`tests/build/release_figures.sh` gives planted faults to the two
-  commands: a false label on a page, an incorrect record, a link between the compiled files, a
-  changed style sheet, an added script, a `style` attribute.
+  A release then runs the audit after its sealed build ({file}`scripts/release-build.sh`). The
+  sealed build compiles the audit program from the pinned PILean, and compares its identity with
+  {file}`scripts/dependency-pins.txt`. When the audit fails or does not run, the release stops.
+  {file}`scripts/release-data.py` has the commands for this step. The command `figures` compares the
+  output of an audit with {file}`manual/figure-audit.txt`, {file}`manual/figure-statements.txt`, the
+  manifest of the figures and the pages. It reads the output with the grammar of the audit, and it
+  refuses a line of a different form. On the pages, it accepts the label of a figure only in the
+  exact forms that the renderer of PILean writes, and it refuses the classes of a label in all other
+  places of all files. A style sheet or a script can change what a reader sees, and the sandbox of
+  the release writes them. Thus the command also compares each style sheet, each script and each
+  font of the site with {file}`scripts/site-assets.txt`, a record of SHA-256 digests in the trusted
+  base. It reads each page as a sequence of plain tags. It refuses an element or an attribute that
+  is not on its list, an inline script or style, a `style` attribute, an event handler that is not
+  in the record, a frame, an address with a scheme that can run a script, and a page that loads the
+  recorded files in a different order. It reads the data files of the scripts as JSON, and it
+  refuses markup in them that can run a script or that has the classes of a label. It refuses an
+  address in these data that is not a path of a page of the site, a link without a scheme that goes
+  out of the site, and a `noscript` element that is not the recorded one. The command does not find
+  these: a label that a page writes in plain words or shows in a picture, a label in a text file of
+  the site, an incorrect operation of a recorded script on the markup or the data of a page, and a
+  browser that does not read a page as the HTML standard specifies. {file}`scripts/docs-build.sh`
+  compares each build of the manual with the record. After a change of a pin or of the theme, read
+  the change, and then write the record again with `bash scripts/docs-build.sh --site-assets`. The
+  command `audit-libs` puts together the folders of compiled files that the audit reads. It takes
+  the files of IDEiL and of the proofs package from the sealed build, and the files of the manual
+  from the sandbox of the release. It gives the name of each module from the sandbox that has the
+  same root as a module of the sealed build. After a pass, the command `mark-audited` writes the
+  words of PILean for a label of the audit of the publisher into the page of each figure with a
+  theorem, and compares the pages again. {file}`tests/build/release_figures.sh` gives planted faults
+  to these commands: a false label on a page, an incorrect record, a link between the compiled
+  files, a changed style sheet, an added script, a `style` attribute.
 
 : The record of the statements
 

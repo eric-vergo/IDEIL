@@ -431,8 +431,10 @@ IDEiL keeps if the file ends with a newline. Lean files are indented with spaces
 tag := "line-endings"
 %%%
 
-Each file has one end-of-line sequence: LF (`\n`) or CRLF (`\r\n`). VS Code does the same. The
-status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar shows its items.
+IDEiL keeps the line ends of a file. A file can have LF (`\n`), CRLF (`\r\n`) or both, and a save
+writes each line end that you did not edit as it was in the file. The status bar shows the
+sequence of the active tab as `LF` or `CRLF`, when the bar shows its items. This is the sequence
+that IDEiL writes for a new line.
 
 * When IDEiL opens a file, it counts the line ends of the file. If more than half of the line ends
   are CRLF, the sequence is CRLF. If not, the sequence is LF. A file with no line end, and a new
@@ -441,58 +443,47 @@ status bar shows the sequence of the active tab as `LF` or `CRLF`, when the bar 
   with CRLF. Lean does not read a lone `\r` as a line end: see *A file with a lone CR* below.
 * The editor shows each line end as one line break. The cursor columns and the search do not
   see a `\r`.
-* A save writes the sequence of the tab for each line.
+* {kbd}[Return], a paste, a completion and a code action write new line ends with the sequence of
+  the tab.
 
-*A save can change line ends that you did not edit.* If a file has mixed line ends, the first
-save writes all of them with one sequence. For example, a file with two CRLF line ends and one LF
-line end gets CRLF for all three. A lone `\r` becomes the sequence of the file. Your version
-control shows these changes. If you open a file and close it without a save, IDEiL does not
-change the file. Replace in Files saves the files that it changes in the same way.
+VS Code writes all the line ends of a file with one sequence when it saves the file. IDEiL does not
+do this, because your version control then shows changes in lines that you did not edit.
 
-To change the sequence of a tab, click `LF` or `CRLF` in the status bar, or use
-{cmd}[Change End of Line Sequence] in the Command Palette. Select `LF` or `CRLF` in the list. The
-tab then has a change to save. The lines do not change. The next save writes the new sequence for
-each line. If you select the sequence of the file again, the tab has no change to save (if you did
-not edit it).
-
-The change of the sequence is not an undo step. {kbd}[Cmd-Z] does not undo it, and
-{kbd}[Shift-Cmd-Z] does not do it again. The change also does not change the undo history of the
-lines. To go back, select the other sequence again.
+To write all the line ends of a tab with one sequence, click `LF` or `CRLF` in the status bar, or
+use {cmd}[Change End of Line Sequence] in the Command Palette. Select `LF` or `CRLF` in the list.
+IDEiL changes each line end of the tab, also when the tab already shows that sequence. The text of
+the lines does not change. If a line end changed, the tab has a change to save. This change is one
+undo step: {kbd}[Cmd-Z] gives the line ends of before.
 
 *A file with a lone CR.* Lean reads `\r\n` as a line end, as the editor does. Lean does not read
 a lone `\r` as a line end. In white space, Lean gives the error
 `isolated carriage returns are not allowed`. In a comment, the comment continues after the `\r`.
 Thus the text that the editor shows for such a file is not the text that Lean reads from the
-disk: a proof can be correct in the editor and wrong in the file, or the other way around. For
-this reason, IDEiL opens such a file as a tab with unsaved changes, although you did not edit it.
-The message line gives the reason, each time you go to the tab:
+disk: a proof can be correct in the editor and wrong in the file, or the other way around. The
+message line tells you this each time you go to the tab:
 
 `NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as
-one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a
-save rewrites these line ends`
+one. Saving preserves these line ends. Use Change End of Line Sequence, then save, to make the
+displayed text agree with Lean.`
 
-For a read-only tab, the message says instead that the tab counts as modified and is read-only, so
-the line ends stay as they are. The reason also stays in the list of
-{cmd}[Change End of Line Sequence], on the row of the sequence of the tab, after `current`.
+For a read-only tab, the message says instead that the checks of the displayed text do not cover the
+saved file. The reason also stays in the list of {cmd}[Change End of Line Sequence], on the row of
+the sequence of the tab, after `current`.
 
 * The marks of the tab are the marks of the text that the editor shows. The tab cannot show the
-  double tick `✓✓` before a save ({ref "marks"}[What the Marks Mean]).
-* IDEiL does not change the file before you save. If you close the tab, IDEiL asks about the
-  unsaved changes. *Discard* leaves the file as it was.
-* A save writes each line end with the sequence of the tab. After the save, Lean reads from the
-  file the text that the editor shows, and the tab has no unsaved changes. An Undo back to the
-  first text does not remove the unsaved changes: only a save does.
-* IDEiL writes a recovery copy of such a tab only after you change its text or its sequence
-  ({ref "recovery"}[Recovery of Unsaved Changes]). Before that, the tab holds only the text of the
-  file. A quit that keeps the recovery copies thus does not ask about this tab.
+  double tick `✓✓` while its file has a lone CR ({ref "marks"}[What the Marks Mean]).
+* To get the double tick, use {cmd}[Change End of Line Sequence] and save. After this, Lean reads
+  from the file the text that the editor shows.
 * Replace in Files does not change such a file on disk. It lists the file with the reason
-  `a carriage return without a line feed`. Open the file and save it first.
+  `a carriage return without a line feed`. Open the file, change its line ends and save it first.
+* {menu}[Revert hunk] does not change such a file. The message line gives the reason: git does not
+  count a lone CR as a line end, so its line numbers are different.
 * The same rule applies to a CR before a CRLF (`\r\r\n`), a CR at the end of the file and a CR
   after an LF.
 * Go to Definition, the references, the workspace symbols, the messages of a build and the
   changed lines of git give positions in the file on disk. Lean and git count the lines of that
-  file. In a tab with unsaved changes, and thus in this tab before its save, a position after a
-  changed line can be on a different line.
+  file. In a tab with unsaved changes, and in a tab whose file has a lone CR, a position can be on
+  a different line.
 
 A line of the buffer itself can end in a CR character (a command can put one there). If the
 sequence of the tab is CRLF, Lean reads the saved file differently from the text that the editor
@@ -513,7 +504,10 @@ modification time, size and place on the disk. These cases are possible:
   It is also a file that another program made where there was none. Examples are a tab opened on a
   path with no file, and a file that was deleted and made again. {menu}[Overwrite] replaces exactly
   the file that the question was about. If a file changed once more in the meantime, the save asks
-  about it again. {cmd}[File: Save All] skips such a file and names it.
+  about it again. {menu}[Cancel] keeps both versions. To keep a copy of your edits, cancel,
+  copy the text to a new tab and save it with a different name. {menu}[Revert] discards your
+  local edits and reads the file from disk. Recovery can bring your edits back if you quit
+  with the conflict unresolved. {cmd}[File: Save All] skips such a file and names it.
 * IDEiL never writes to a path that has a folder, a broken symbolic link or a file that IDEiL
   cannot write (read-only). The save says why.
 
@@ -588,12 +582,12 @@ and {menu}[Cancel].
 
 A quit dialog names every unsaved item. For more than one item, it gives their number and shows
 each item on a line of its own ("Unsaved changes in these 6 items:"). The Scratchpad's input is
-always first. If the list is too long for the dialog, a line above the buttons says "The list
-scrolls: use the wheel." (in the terminal: "The list scrolls: Page Down."). That line stays in view
-when the list scrolls. Use the mouse wheel, or {kbd}[Page Down] in the terminal. If the terminal is
-too small to show the list, or too narrow to show all the buttons, the dialog says "Too small to
-list the items: enlarge the window". It then shows only {menu}[Cancel], and {kbd}[Enter] and
-{kbd}[Esc] cancel. Make the terminal larger, and quit again.
+always first. If the list is too long for the dialog, a line above the buttons says "Scroll with
+Page Down or the wheel." In the terminal, it says "The list scrolls: Page Down." That line stays
+in view when the list scrolls. If the terminal is too small to show the list, or too narrow to
+show all the buttons, the dialog says "Too small to list the items: enlarge the window". It then
+shows only {menu}[Cancel], and {kbd}[Enter] and {kbd}[Esc] cancel. Make the terminal larger, and
+quit again.
 
 The dialog gives each tab the name of its file. If two unsaved tabs have the same file name, the
 dialog adds the folders that make the names different, as VS Code does in its tabs. Example:
@@ -698,11 +692,10 @@ seconds. It also looks at once in these cases:
 These cases apply:
 
 * IDEiL reloads a tab without unsaved changes. The new text appears, the cursor stays where it
-  can, Lean checks the file again, and IDEiL drops the undo history of the old text. IDEiL also
+  can, and IDEiL drops the undo history of the old text. Lean checks the new text from the start
+  of the file, as when you open it: no mark comes from a result of the old text. IDEiL also
   reloads a tab that is not shown. Its mark then says `Δ`, changed since its last check, and Lean
-  checks the file when you show the tab. A reloaded file gets the double tick again when you save
-  it from IDEiL, or when its engine starts again ({cmd}[Lean: Restart Engine]). The re-check runs
-  after a save, and after an open or a restart of the engine.
+  checks the file from its start when you show the tab. Then the re-check runs, as after an open.
 * A tab whose file was deleted keeps its text, now as unsaved changes. IDEiL says
   `file deleted on disk (Save writes it again)` once.
 * A tab with unsaved changes keeps them. IDEiL says
@@ -737,7 +730,9 @@ it writes a copy at least every three seconds. IDEiL writes copies of these:
 
 A tab can have unsaved changes although you did not change it: its file has a carriage return
 that Lean does not read as a line end ({ref "line-endings"}[Line Endings]). Such a tab gets a copy
-only after you change its text or its end-of-line sequence. A start restores a copy of an earlier
+only after you change its text or its end-of-line sequence. Undo counts as a change if it takes
+the text away from what you saved with Save or Save All. This applies in either editor group.
+A start restores a copy of an earlier
 session into such a tab as into a tab without unsaved changes.
 
 If IDEiL quits or crashes, or the machine loses power or restarts, the next start of IDEiL on that
@@ -747,9 +742,21 @@ tab when you switch to it, say when the copy was written (`Restored unsaved chan
 IDEiL restores the text as one change. Thus {kbd}[Cmd-Z] shows the file as it is on disk, and
 {kbd}[Cmd-S] saves the restored text.
 
+The restored text includes the line end at its end. If you typed a line break at the end of a file
+that has no final newline, the restored tab shows that line break as an empty last line, and
+{kbd}[Cmd-Z] removes it. A tab without unsaved changes always holds the text of its file: the
+lines, the line end at the end and the end-of-line sequence. Thus its double tick is a verdict on
+the file on disk: the re-check checks that text again from the start of the file. The other marks
+of the tab come from the usual check of Lean, which can keep a result of an earlier text after an
+edit ({ref "changed-on-disk"}[When a File Changes on Disk] tells what happens when another program
+changes the file).
+
 * If the file changed on disk after the copy was written (another editor, `git checkout`), the tab
   keeps your unsaved text. It says that the file changed on disk. A save then asks if you want to
   {menu}[Overwrite] the newer file, as for any file that changed on disk.
+* If the copy has no line end at its end and the file on disk has one, the tab has no line end at
+  its end. {kbd}[Cmd-Z] does not add the line end again. The tab keeps unsaved changes until you
+  save it or use {cmd}[File: Revert File].
 * If the file is gone, the tab returns with its old path and your text. A save writes the file
   again.
 * IDEiL does not open a copy that it cannot read (it is damaged, or IDEiL did not write it). The

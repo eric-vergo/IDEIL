@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.RunChrome
 import Ideil.UI.RunSplit
@@ -404,14 +404,36 @@ def hunkTreeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       match t? with
       | none => some (s.say "Revert hunk: no HEAD version of this file")
       | some text =>
-        let head := Document.leanLines text
-        match Git.hunkAt hs line s.buf.lineCount >>= fun i =>
-          Git.revertHunk hs i head s.buf.lines with
-        | none => some (s.say "Revert hunk: the hunk could not be matched")
-        | some (lines, cur) =>
-          let (s', cs) := s.edit (fun _ => (Buffer.ofLines lines).setCursor ⟨cur, 0⟩) .other
-          some
-            (s'.withMessage
+        let head := Document.decodeLayout text true
+        let live := s.cur.layout
+        -- Git counts only LF and CRLF. Check its line coordinates before applying a hunk.
+        if !sameLines head.lines (Document.leanLines text) ||
+            live.separators.values.contains .cr then
+          some (s.say "Revert hunk: a lone carriage return changes Git line numbers")
+        else
+          let result : Option (Array String × Nat × EndChange) := do
+            let i ← Git.hunkAt hs line s.buf.lineCount
+            let h ← hs[i]?
+            let (lines, cur) ← Git.revertHunk hs i head.lines s.buf.lines
+            let start := if h.newCount == 0 then h.newStart else h.newStart - 1
+            let stop := start + h.newCount
+            let first := Git.oldStart hs i - 1
+            let change ← if h.oldCount == 0 then live.eraseBlock start stop else
+              let tags := head.separators.slice first (first + h.oldCount)
+              let nl := if stop == live.lines.size then tags.size == h.oldCount
+                else live.finalNewline
+              let atEnd := min start live.separators.size
+              let ins := if start > atEnd then
+                (head.separators.slice (first - 1) first).append tags else tags
+              some (EndChange.mk atEnd (min stop live.separators.size - atEnd) ins nl live.crlf)
+            let _ ← live.editEnds lines [change]
+            return (lines, cur, change)
+          match result with
+          | none => some (s.say "Revert hunk: the hunk could not be matched")
+          | some (lines, cur, change) =>
+            let (s', cs) := s.edit (fun _ => (Buffer.ofLines lines).setCursor ⟨cur, 0⟩)
+              .other (some [change])
+            some (s'.withMessage
               s!"Hunk reverted ({s.keyOf .save} saves, {s.keyOf .undo} undoes)", cs)
   | _, _ => s.treeMsg m
 

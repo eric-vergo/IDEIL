@@ -40,9 +40,10 @@ only.
 `status` and `diagnostics` are not requested. The worker pushes them (`Notify.status`,
 `Notify.diagnostics`), and the parent keeps copies of them in refs. Thus, they do not block.
 
-`seq` in the notifications is the number of mutations (`openDoc`, `update`) that the worker applied
-when it read the state. The parent drops pushes that are older than its last mutation. Thus, an old
-`busy = false` never writes over the `busy = true` that the parent set on `update`.
+`seq` in the notifications is the number of mutations (`openDoc`, `update`, `refresh`) that the
+worker applied when it read the state. The parent drops pushes that are older than its last
+mutation. Thus, an old `busy = false` never writes over the `busy = true` that the parent set on
+`update`.
 
 The JSON of `Req`, `Resp` and `Notify` is the derived `ToJson` and `FromJson`. Thus, a new name for
 a constructor or a parameter changes the wire format.
@@ -56,8 +57,8 @@ open Lean
 field, except `status` and `diagnostics` (pushed as `Notify`) and `restart`. (The supervised engine
 restarts with a new worker, because a process never frees an imported environment.)
 
-* The worker runs the mutations `openDoc` and `update` in order on its reader thread, and answers
-  `Resp.unit`.
+* The worker runs the mutations `openDoc`, `update` and `refresh` in order on its reader thread, and
+  answers `Resp.unit`.
 * The worker answers `shutdown`, and then ends.
 * Each other request is a query, which runs on its own thread. -/
 inductive Req where
@@ -65,6 +66,8 @@ inductive Req where
   | openDoc (path : System.FilePath) (text : String)
   /-- `Engine.update`. The answer is `Resp.unit`. -/
   | update (version : Nat) (text : String)
+  /-- `Engine.refresh`. The answer is `Resp.unit`. -/
+  | refresh (version : Nat) (text : String)
   /-- `Engine.goalsAt`. The answer is `Resp.goals`. -/
   | goalsAt (pos : Pos)
   /-- `Engine.waitIdle`. The answer is `Resp.bool`. -/
@@ -90,9 +93,9 @@ inductive Req where
   /-- `Engine.declStatus`. The answer is `Resp.declStatus`. -/
   | declStatus
   /-- `Engine.auditDecls`. The answer is `Resp.audit`. -/
-  | auditDecls
+  | auditDecls (text? : Option String)
   /-- `Engine.verify`. The answer is `Resp.verdict`. -/
-  | verify (checker : Ideil.Kernel.Verify.Checker) (timeoutMs : Nat)
+  | verify (text : String) (checker : Ideil.Kernel.Verify.Checker) (timeoutMs : Nat)
   /-- `Engine.hoverGoalTerm`. The answer is `Resp.goalHover`. -/
   | hoverGoalTerm (pos : Pos) (goalIdx : Nat) (part : GoalPart) (line col width : Nat)
   /-- `Engine.codeActionsAt`. The answer is `Resp.codeActions`. -/
@@ -176,9 +179,9 @@ inductive Resp where
   /-- The request threw (the exception's text), or was not a query where one was expected. -/
   | error (message : String)
   /-- `auditDecls`' answer. -/
-  | audit (a : Option (Array AuditDecl))
+  | audit (a : Option (Array AuditDecl × Nat))
   /-- `verify`'s answer. -/
-  | verdict (v : Option Ideil.Kernel.Verify.Verdict)
+  | verdict (v : Option Checked)
   /-- `hoverGoalTerm`'s answer. -/
   | goalHover (h : Option GoalTermHover)
   /-- `codeActionsAt`'s answer. -/

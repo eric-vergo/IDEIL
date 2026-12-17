@@ -144,7 +144,8 @@ def run (check : Check) : IO Unit := do
   -- the status bar never cuts an item in the middle; the pid tail goes first
   for (cols, chrome) in [(80, true), (80, false), (100, true), (140, true)] do
     let st0 : State :=
-      { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
+      LeanTests.Support.acknowledged
+        { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
     let st :=
       { st0 with engineLabel := "supervised idle (pid 76275) rss=2168M" }
     let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }

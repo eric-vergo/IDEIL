@@ -298,9 +298,10 @@ Content types come from the file extension.
 *The release-written chapter.* Help: Documentation names the folder of the manual's Proved
 Properties chapter ({name}`Ideil.Project.Docs.provedDir`) as a release-written folder
 ({name}`Ideil.Project.Serve.Site.strict`). A release writes each page of that folder from the
-verdict of its sealed build. Below this folder, the server serves only `index.html` and
-`<folder>/index.html`, each with the policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits
-no script and no load. It refuses each other file there with 403
+verdict of its sealed build. Below this folder, the server serves only `index.html`,
+`<folder>/index.html` and the style sheet {name}`Ideil.Project.Serve.chapterSheet`, each with the
+policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits no script, no inline style and no
+other load than that style sheet. It refuses each other file there with 403
 ({name}`Ideil.Project.Serve.chapterAnswer`). The server compares real paths, so a request in a
 different letter case or through a link gets the same answer. Help: Proved Properties opens the
 first page of the chapter directly ({name}`Ideil.UI.RunHelp.provedPage`), on the server of the
@@ -525,7 +526,7 @@ when, decides what the page can show with confidence, and what it costs a build:
   imports. The fork compares each theorem, and the definitions that its type uses, with the solution
   in the environment. It uses the rule of `lake comparator` for the same statement.
 
-  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 9). It also
+  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 11). It also
   has its own page under `Comparator/<Name>/`, and a row on the `Comparator` index page. All of them
   come from the same statistics. A compiled challenge counts as current when each theorem has a name
   range in the challenge that still spells its name in the source. Lake decides the rebuilds.
@@ -1049,11 +1050,13 @@ goes ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`, {name Ideil.UI.WebTab.loading}
   reports it as `nav`. For an address that `navOk` refuses, Lean loads the page of the tab again.
   Thus the refused page can load and run until the next frame of Lean. If the event queue already
   holds 48 events, the queue drops the report. The delegate also reports when the first content of
-  each load arrives (`commit`) and when the load ends (`done`). The queue keeps room for these
-  reports. Lean applies the same rule to each ({name}`Ideil.UI.RunWebTab.refusedLoad`), and loads
-  the page of the tab again at the first of them. The refused address never becomes the address of
-  the tab. The title of the refused page comes after its load ends, while the tab loads its own
-  page again. Lean ignores a title while the tab loads. The delegate reports a load that fails
+  each load arrives (`commit`) and when the load ends (`done`). The queue drops these reports only
+  when all 64 places are in use. Lean applies the same rule to each report that it gets
+  ({name}`Ideil.UI.RunWebTab.refusedLoad`). It loads the page of the tab again at the first report.
+  If no report arrives, the refused page can stay in view. The tab keeps its own address.
+  The title of the refused page comes after its load ends, while the tab loads its own page
+  again, or later. Each title names the page that it comes from. Lean takes a title only for
+  the page of the tab, and not while the tab loads. The delegate reports a load that fails
   after its first content as it reports a load that fails before it.
 * `verdict`.
 
@@ -1238,7 +1241,7 @@ tag := "arch-sites-modules"
 
   * schema exactly 9, the schema of the included generator
     ({name}`Ideil.UI.SiteMarks.twoCheckerSchema`)
-  * not known. A site of an earlier revision of the fork, of schema 8 or 7, is not known.
+  * not known. A site of an earlier revision of the fork, of schema 10 or less, is not known.
 
 : {api}`Ideil.Project.OwnSource`
 

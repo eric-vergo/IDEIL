@@ -47,6 +47,11 @@ Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/
   (at most one blank line in a row), `syntax` (`$`, `λ`, `by` alone on a line, in code only) and
   `removal` (a folder tree is removed only with `Ideil.Rt.IO.removeAll`, in code only; the files that
   cannot import IDEiL's runtime are listed with their reasons in `REMOVAL_ALLOWED`).
+  In `EngineMain.lean`, `raw-print` checks each output call. The two wrappers and the export
+  must print a direct call to `Screen.safeLines` or `jsonEscapeHigh` on a single name at the end
+  of the line. A helper name elsewhere on the line says nothing about the printed argument.
+  This narrow convention keeps the check independent of a build. It does not resolve aliases
+  or detect shadowing.
   The one piece of real work is a scanner that classifies every character as code, string literal,
   comment, docstring, module docstring or Verso text (nested block comments, escapes and string gaps,
   raw strings, character literals such as `'"'`, the holes of `s!` / `m!` / `f!` strings, everything
@@ -89,8 +94,8 @@ generated file (the generator is fixed instead). It refuses to run without a sel
 
 Every file written for IDEiL starts with two content lines and nothing else: the licence line
 `Released under Apache 2.0 license as described in the file LICENSE.` and an `Authors:` line. In a Lean
-file they stand alone in a block comment `/- … -/` (four lines in all; the exact text is `HEADER` in
-`scripts/style-check.py`). Other languages carry the same two lines in their comment syntax (`/* */` in C and Objective-C, `#` in
+file they stand alone in a block comment `/- … -/` (four lines in all; the exact blocks are `HEADERS` in
+`scripts/style-check.py`, with the contributor combinations listed in `docs/STYLE.md`). Other languages carry the same two lines in their comment syntax (`/* */` in C and Objective-C, `#` in
 shell and Python, `//` in JavaScript, `<!-- -->` in HTML and the plist, after a shebang, XML prolog or
 doctype). The licence is the unedited Apache License 2.0 text in `LICENSE`; the header names no year
 or holder. Vendored and third-party files keep their own headers untouched. The `header` rule of the
@@ -157,16 +162,35 @@ a cell is malformed, or a cited test does not exist. "A test exists" means, per 
 a string literal starting with the cited prefix in the cited `LeanTests/<File>.lean`, and the file
 belongs to that layer's executable (a prefix, because many check names are interpolated); or a cited
 `engine:` text in `tests/engine/run.sh`; pty, the scenario file or `def test_x` in the cited Python
-file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` that a runner runs; real QA,
-free text whose paths are checked. "A runner runs it" is exact: the closure of `qa.sh`, `accept.sh`,
-`gate.sh`, `gui-smoke.sh`, `gui-regress.sh`, `tests/gui/app-flows.sh` and every `tests/pty/test_*.py`
-(the pty runner's discovery), adding each `scripts/…` or `tests/…` script one of them names until
-none is new, names the script's path (a `.sh`) or its name (a `.txt` step script) in a command that runs it
-(a comment, a message, or a call of only its self-test, classifier or usage text, `--selftest`, `selftest`,
-`--classify`, `--help`, runs nothing, and a flow named in such a call does not count); otherwise the row's
-real-QA cell marks it `manual: docs/hand-tests/<file>.md`, a hand test that exists and names the
-script. A test that exists and that nothing runs tests nothing; the rule's self-test plants a reached,
-an orphaned and a manual script. Mouse targets and behaviours are not enumerable from the code; their cited tests
+file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` with a registered invocation; real QA,
+free text whose paths are checked.
+
+The GUI column uses static registration. The checker reads `qa.sh`, `accept.sh`, `gate.sh`,
+`gui-smoke.sh`, `gui-regress.sh`, `tests/gui/app-flows.sh`, and the PTY suite's `test_*.py`
+modules. It follows local script invocations under `scripts/` and `tests/` without executing them.
+
+- Shell commands can invoke scripts directly or through Bash, sh or Python. The checker follows
+  simple assignments, calls to local functions, literal Bash command strings, QA stages, gate
+  steps and acceptance jobs. A path in a message, a file check or an unused assignment gives
+  no credit. The scanner declines multiline quoted commands, literal variable references and
+  quoted shell separators. Calls for help, classification, capability checks and self-tests
+  are excluded.
+- Python registration requires a call through the imported `subprocess` module to `run`, `call`,
+  `Popen`, `check_call` or `check_output`. The argument list must resolve to strings. The checker
+  follows simple module statements and direct local function calls with positional arguments.
+  Use an inline argument list. Named mutable lists can change before a call.
+- A step script needs its input position in a GUI driver or a recognized `run` helper. The
+  checker reads the smoke and app lists and the regression runner's main list. The app runner
+  also exposes explicit selections for `docs`, `trust-fsmonitor`, `codesite`, `bundle-books`,
+  `bundle-proved` and `bundle-codesite`. These selections need their own fixtures or built
+  artifacts. The scanner recognizes the smoke loops and the app runner's hot exit and trust
+  script choices. It checks the registered name even when the runner prepares a work copy.
+  The three `run` helpers must bind the script parameter to the expected driver input in
+  order. A change to their launch syntax requires a review of the matching rule.
+
+The real-QA cell can mark a hand test with `manual: docs/hand-tests/<file>.md`. That file must
+exist and name the script. The self-test uses temporary runner sources and inert test files.
+Mouse targets and behaviours are not enumerable from the code; their cited tests
 are still validated. Menu rows are covered by a registry-wide wiring check (every menu id runs its
 command by mouse and by key equivalent) and single keys and chords by round-trip checks; whether the
 command's behaviour is tested is the command row's business. `--suggest` prints heuristic rows for
@@ -221,11 +245,36 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
 `merge-markers`, `trust-suites`, `toolchain-suites`, `provenance`, `local-headers`, `dmg-layout`,
 `dmg-build`, the self-tests of the gate's own tools, and `crashdump` last.
 
+- **Native signatures.** After the product and test builds, the reach stage runs
+  `tests/build/NativeSignatures.lean`. It reads declarations from generated C for tracked
+  modules, so spaces and comments in Lean attributes do not affect the inventory. Copies of a
+  declaration in callers must agree. Each wrapper marked with `LEAN_EXPORT` must have a binding,
+  except for the separate engine entry point. The compiler sees these declarations as
+  prototypes when it compiles each C and Objective-C wrapper in a temporary folder.
+  A zero-argument declaration uses `(void)` because an empty parameter list permits extra
+  arguments in older C dialects. The check reads exported names from both the temporary objects
+  and the build objects. It requires both implementations of the WebView test hooks. The link
+  alone cannot check the types of arguments. The prototypes cannot distinguish a borrowed
+  Lean object from one that the callee must release.
 - **Admission.** `par.py` starts the long stages first (`--first`), runs at most a few heavy stages
   at once (`--heavy`: those that start a build or many processes: the pty suite, the manual, the
   auto-blueprint fixtures, the engine suite, the provenance clone), starts fewer stages while the load
   average is above the core count, and starts the timing stages late (`--late`), once every other stage
   has started and few still run.
+- **Serial engine shards.** By default `engine-unit` runs the whole executable in one process.
+  `qa.sh --low-memory` admits one heavy stage at a time and runs the engine suite with
+  `python3 -I scripts/par.py --engine .lake/build/bin/ideil-engine-test` (also available to
+  `scripts/gate.sh --test` under home isolation). Repeated Lean imports in the same process can retain memory
+  across units. Each of eight serial shards releases its process before the next starts. Static
+  assignment by index modulo eight separates the queued imports and keeps every unit's steps
+  together. A final process runs the timing units. The executable lists the names, indices and kinds
+  from the same `units%` expansion that runs them. Each shard must report its assigned units once,
+  in order, with matching check totals. Unit names must be unique. The runner relays diagnostics on
+  stderr and fails on a failure or an inconclusive check even when the child exits successfully.
+  On a hangup, interrupt or termination it ends the active process group and reaps its leader. The
+  deadline covers the inventory and every shard together. `IDEIL_TEST_RESERVE_GIB` sets a floor on
+  free space on the checkout's volume during the split. Below it the runner ends the active child
+  group and fails the stage. The floor defaults to zero.
 - **Shards that claim units.** The stub suite's `main` is written `units% do`
   (`LeanTests/Support/Units.lean`): every top-level line that calls a test module with the check
   callback is a numbered unit, so a new module adds one line and nothing else. The gate runs four
@@ -373,9 +422,11 @@ Where a figure below names no machine or no date, it was not recorded.
   in `docs/STYLE.md` covers them.
 - The purity gate cannot judge whether a comment is right, and does not see functions defined inside
   here-documents or JavaScript strings.
-- The feature matrix checks that cited tests exist and are run, not that they test what the row says;
-  the rows' meaning is reviewed by reading. A runner arm that a list does not name still counts as run
-  (`gen-registry.py --check` holds each listed flow to its arm, not each arm to a listing).
+- The feature matrix checks registrations. It cannot establish that a given run selected a
+  flow, met its conditions, passed its assertions or tested the stated feature. Shell recognition
+  covers the runner conventions above. It does not evaluate general control flow, expansions,
+  working directories or command overrides. Review changes to dispatch and the rows' meaning
+  against the actual suite results.
 - The quick gate's figures and limits are taken from the machine they were measured on; on a much
   slower machine a limit can be reached.
 - The release check searches for patterns; a private matter phrased in words not on its lists is not

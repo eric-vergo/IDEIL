@@ -11,6 +11,13 @@ expect_row -1 embedded idle
 key Down
 expect_row -1 Ln 2, Col 1
 expect_row -1 1 fix \(Alt-Enter\)
+expect_row -1 check: con-leche partial.*1 fix \(Alt-Enter\)
+resize 100 30
+expect_row -1 check: con-leche partial.*1 fix \(Alt-Enter\)
+resize 80 30
+expect_row -1 check: con-leche partial
+resize 120 30
+expect_row -1 check: con-leche partial.*1 fix \(Alt-Enter\)
 key A-Enter
 expect Quick Fix \(Enter applies, Esc closes\)
 expect Try this: exact Nat\.add_comm a b

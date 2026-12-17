@@ -45,6 +45,9 @@ structure Hooks where
   pollSymbols : State → IO (Array EngineUpdate) := fun _ => pure #[]
   /-- Called after a tick's keys were processed if the buffer text changed. -/
   onDocChanged : State → IO Unit := fun _ => pure ()
+  /-- Called when the active tab's text was loaded again from its file (another program changed
+  it). The engine elaborates that text afresh, as an open does (`Engine.refresh`). -/
+  onDocReloaded : State → IO Unit := onDocChanged
   /-- Called after a successful save. Returns updates to merge (e.g. a pending
   check label). -/
   onSaved : State → IO (Array EngineUpdate) := fun _ => pure #[]
@@ -97,6 +100,17 @@ structure TermConn where
   pty : Ideil.Rt.Pty
   /-- The last `Pty.busy` sent to the reducer (a command runs in the shell, so a quit asks). -/
   busy : Bool := false
+
+/-- The source of a recovery write. A tab's line endings can change independently of its
+buffer generation, and another tab at the same path can have the same generation. -/
+inductive CopyVersion where
+  /-- The tab, its buffer generation, both encoding flags and its place in the workspace. -/
+  | tab (uid gen : Nat) (crlf finalNewline : Bool) (group index : Nat) (root path : String)
+  /-- A digest of the Scratchpad input and its root. -/
+  | scratch (digest : UInt64)
+  /-- A write outside the shell's schedule. It cannot confirm a scheduled copy. -/
+  | direct
+deriving BEq
 
 /-- Loop state shared by the terminal and the GUI shell. -/
 structure Shell where
@@ -151,7 +165,7 @@ structure Shell where
   recoverWritten : Array System.FilePath := #[]
   /-- What each copy of `recoverWritten` was last written from (`Files.WantedCopy.sig`): a copy
   is written again only when that changed. -/
-  recoverSigs : Array (System.FilePath × UInt64) := #[]
+  recoverSigs : Array (System.FilePath × CopyVersion) := #[]
   /-- The unsaved buffers as of the last tick (`Files.unsavedKey`): a change (a tab saved, closed,
   reverted, the scratchpad's input edited) schedules the copies. -/
   recoverKey : UInt64 := 0

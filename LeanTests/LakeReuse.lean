@@ -440,8 +440,8 @@ def restartCheck (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.writeFile (tmp / "release-A.lean") ""
     discard <| searchPath (← LeanTests.Support.permit .engine) ws (root / "A.lean")
     let file := root / "B.lean"
-    let (doc, buf) ← Ideil.Core.Document.load file
-    let s : State := { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,
+    -- the tab as the product opens it: the checker runs only for the acknowledged bytes of a file
+    let s : State := { docs := #[(← Ideil.UI.readEditorDoc file).withLang], cols := 120, rows := 30,
                        tree := { root } }
     let br ← EngineBridge.new { kind := .supervised } file
     let hk := EngineBridge.hooks br

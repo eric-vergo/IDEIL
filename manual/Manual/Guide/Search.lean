@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Manual.Figures.Legend
 import VersoManual
@@ -215,15 +215,20 @@ scrolled with the wheel selects the row and does not move the list.
 Find in Files shows the matches of `omega` in groups, one for each file.
 :::
 
-The search reads the files on disk. For a file that is open in a tab, it uses the text of the tab.
-Thus it finds unsaved changes. It skips `.lake`, `.git` and `node_modules`, files larger than 2 MB,
-binary files and files that are not UTF-8. It follows a symbolic link only if the target of the
-link is inside the folder (see {ref "explorer-files"}[Explorer files]). It does not search
-anything outside the folder.
+The search uses the text in both editor groups, including unsaved changes and untitled tabs.
+An untitled tab and a file on disk can have the same name. IDEiL searches both.
+If two tabs show the same file and text, IDEiL counts the matches once.
+If the text differs, the list names both groups, even if one version has no matches.
+When you open a result in a new tab, you can use the list while IDEiL updates the results.
 
-IDEiL shows the results while the search runs. It shows the first result as soon as a file has one.
-The count on the tab grows with the results. The search stops after 20,000 matches (the limit of VS
-Code). A last row then says `Results cut at 20,000`. A more specific query finds the rest.
+For other files, IDEiL reads the disk. It skips `.lake`, `.git`, `node_modules`, files larger than
+2 MB, binary files and files that are not UTF-8. It follows a symbolic link only if its target
+is inside the folder (see {ref "explorer-files"}[Explorer files]).
+
+The Search tab shows the first results while the search runs. It lists at most 20,000 matches.
+The final count includes matches after this limit. If the search is incomplete, the count is a
+lower bound. A row after the results gives the reason. For example, IDEiL could not read a file,
+or the regular expression reached its step limit.
 
 IDEiL searches for the query exactly as you type it. A backslash is a backslash, so `\chapter`
 finds the TeX command in a LaTeX file. Unicode abbreviations such as `\alpha` expand only in the
@@ -248,14 +253,19 @@ asks for the replacement. Then it asks for confirmation in a dialog:
 *Replace* first. *Cancel* (or {kbd}[Esc]) closes the dialog and changes no file. The replacement can
 use `$1`, `$&` and `$$` when `.*` is on.
 
+An empty query cancels the replacement. An empty replacement deletes the matches.
+If the search is incomplete or the preview omits matches, IDEiL does not start the replacement.
+If two paths on disk refer to the same file, IDEiL lists both paths and skips both for replacement.
+For a complete search with more than 20,000 matches, use a more specific query.
+If two tabs have different text for one file, IDEiL excludes that file from the replacement.
+The dialog names both versions. You can replace the matches in the other files.
+
 IDEiL changes open files in their tabs, as one undo step each. They stay unsaved until you save
-them. IDEiL rewrites the other files on disk directly, and keeps their end-of-line sequence. A
-file with mixed line ends gets one sequence for each line ({ref "line-endings"}[Line Endings]).
-IDEiL does not rewrite a file that has a CR with no LF after it, because a save changes those
-line ends also. The message names the file with the reason
-`a carriage return without a line feed`.
-IDEiL does not change a file that is open in a read-only tab. The dialog counts the matches of
-such a file, and a second line names the file:
+them. IDEiL rewrites the other files on disk directly, and keeps each line end
+({ref "line-endings"}[Line Endings]). IDEiL does not rewrite a file that has a CR with no LF after
+it, because Lean and the editor count the lines of this file differently. The message names the file
+with the reason `a carriage return without a line feed`. IDEiL does not change a file that is open
+in a read-only tab. The dialog counts the matches of such a file, and a second line names the file:
 `Not replaced (open read-only): 1 match in Notes.lean`. The button counts only the matches that
 IDEiL replaces.
 

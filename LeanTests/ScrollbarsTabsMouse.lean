@@ -326,7 +326,8 @@ private def part2 (check : Check) : IO Unit := do
       { decls := #[dsOk, dsBad], text := (textT.splitOn "\n").toArray.pop, complete :=
           true, coveredThroughLine := 10 }
   -- (the engine stated this text finished: the tick needs that, `Chrome.declMark`)
-  let gm := (LeanTests.Support.saidActive ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
+  let gm := (LeanTests.Support.saidActive
+    ((LeanTests.Support.acknowledged (gui #[doc "/w/t.lean" textT])).modifyDoc fun d =>
       { d with declStatus := some { sts with gen? := some d.editGen, run? := some 0 },
                declFresh := some d.buf.lines.size }) fun d v =>
       { v with engine := some (.ready, d.editGen), run := some 0,

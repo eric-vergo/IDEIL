@@ -636,10 +636,10 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
     let nd ← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.judgedConstants env)
     IO.print (jsonEscapeHigh nd)
     return ← finish 0
-  let some v ← eng.verify a.checker 30000
+  let some v ← eng.verify text a.checker 30000
     | eprintSafe "engine produced no environment"; return ← finish 2
-  printSafe v.line
-  finish v.exitCode
+  printSafe v.toVerdict.line
+  finish v.toVerdict.exitCode
 
 /-- RSS of `pid` in MB (`ps -o rss=`). The result is `none` when `ps` fails or the process is gone.
 -/
@@ -860,9 +860,9 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
         printSafe s!"covered={ds.coveredThroughLine} complete={ds.complete}"
     if a.audit then
       let uri := toString (← pathToUri file)
-      match ← eng.auditDecls with
+      match ← eng.auditDecls none with
       | none => printSafe "none"
-      | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
+      | some (ds, _) => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
     if let some (pos, g, part, l, c) := a.hoverGoal? then
       match ← eng.hoverGoalTerm pos g part l c a.width with
       | none => printSafe "none"

@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Core.Buffer
 
@@ -17,6 +17,49 @@ namespace Ideil.UI
 
 open Ideil.Core
 
+/-- The identity and text revision of an editor included in a search. -/
+structure SearchTab where
+  /-- Absolute path, a display name only for an untitled tab. -/
+  path : System.FilePath
+  /-- Physical group, zero on the left. -/
+  group : Nat
+  /-- Tab index in the group. -/
+  index : Nat
+  /-- Stable tab identity. -/
+  uid : Nat
+  /-- Text generation. -/
+  gen : Nat
+  /-- An untitled tab has no disk path. -/
+  untitled : Bool
+  /-- The tab cannot be edited. -/
+  readOnly : Bool
+  deriving Repr, BEq, Inhabited
+
+/-- The name of the group that contains this version. -/
+def SearchTab.side (t : SearchTab) : String := if t.group == 0 then "Left" else "Right"
+
+/-- The immutable text of a tab when the search starts. -/
+structure SearchBuffer where
+  /-- The tab and its generation. -/
+  tab : SearchTab
+  /-- Text for the search job. -/
+  lines : Array String
+  /-- This is the clean blank tab that a split group can replace in place. -/
+  blank : Bool := false
+  deriving Repr, Inhabited
+
+/-- Counts for a finished search, independent of the preview size. -/
+structure SearchSummary where
+  /-- All matches found, including matches outside the preview. -/
+  count : Nat
+  /-- Why the search could have missed matches. -/
+  gaps : Array String := #[]
+  /-- Versions that disagree, including versions with zero matches. -/
+  conflicts : Array (SearchTab × Nat) := #[]
+  /-- Disk paths with matches that share a file and cannot be changed independently. -/
+  aliases : Array (System.FilePath × System.FilePath) := #[]
+  deriving Repr, BEq, Inhabited
+
 /-- A match of the search query. It has these values:
 
 * the file (absolute);
@@ -32,6 +75,12 @@ structure SearchHit where
   len : Nat
   /-- The whole line on which the match is. -/
   text : String
+  /-- All tabs with this text at this location. An empty list identifies a disk source. -/
+  tabs : Array SearchTab := #[]
+  /-- A tab for the same file has different text. -/
+  conflict : Bool := false
+  /-- All matches in this version, including those beyond the preview. -/
+  sourceCount : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- A file of a replace in which IDEiL did not replace some of the matches that it planned to

@@ -98,13 +98,16 @@ by a different one while it runs (Restart, a change of engine). It can also wrap
 contract, stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses it responsive:
 
 * *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document.
-  {name}`Ideil.Engine.Engine.update` replaces all of its text under an increasing version. The
+  {name}`Ideil.Engine.Engine.update` replaces all of its text under an increasing version.
+  {name}`Ideil.Engine.Engine.refresh` does the same and checks each command again (a file loaded
+  again from the disk). The
   editor keeps one supervised engine, and thus one worker, for each open tab
   ({ref "arch-engine-pool"}[A Worker per Open Document]). A tab switch makes the engine of that tab
   the active engine, and does not elaborate the file again. The embedded engine (one for each
   process) and the external server of a project are shared, and follow the document that is shown.
-* *Mutations never block on elaboration.* `openDoc` and `update` give the text and return.
-  Elaboration runs in background tasks. These two functions only read state and never wait:
+* *Mutations never block on elaboration.* `openDoc`, `update` and `refresh` give the text and
+  return. Elaboration runs in background tasks. These two functions only read state and never
+  wait:
   * {name}`Ideil.Engine.Engine.status`: busy, how far elaboration got, the last error, a label for
     the status bar, a one-shot note.
   * {name}`Ideil.Engine.Engine.diagnostics`: the latest diagnostics, which can be partial while the
@@ -789,8 +792,7 @@ The *route* of the workspace ({name}`Ideil.Project.route`) decides which server 
 comes from the {file}`lean-toolchain` of the project:
 
 * 4.36.0, the version of IDEiL (route `own`): the engines of IDEiL by default. The external engine
-  runs the `lean --server` of IDEiL by full path ({name}`Ideil.Project.ownLean`), never a `lean`
-  found on `PATH`.
+  runs the `lean --server` of IDEiL by full path ({name}`Ideil.Project.ownLean`).
 * 4.36 or newer, with the plugin of lean-beam in the toolchain (`beam`): the
   `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true` of that toolchain.
 * Any other installed toolchain (`plain`): the `lean --server` of that toolchain.
@@ -802,6 +804,9 @@ comes from the {file}`lean-toolchain` of the project:
   nothing of the project is built.
 * No {file}`lean-toolchain`, and elan names no toolchain for the folder or names one that is not
   installed (`unresolved`): nothing starts, and no build runs ({name}`Ideil.Project.noEngineWhy?`).
+
+The routes `own` and `missing` and a file outside a project need the toolchain of IDEiL.
+If it is unavailable, the editor gives the reason and starts no engine for that tab.
 
 Lake never runs under a toolchain other than the toolchain of the project. No server runs a
 toolchain that it inherited from the environment of IDEiL. Each server and each Lake call gets

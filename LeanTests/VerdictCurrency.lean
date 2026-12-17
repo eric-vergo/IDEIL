@@ -322,14 +322,14 @@ def bridge (check : Check) : IO Unit := do
 /-- 5. The gutter's marks after an edit above or below a declaration. -/
 def gutter (check : Check) : IO Unit := do
   let text := "theorem a : True := trivial\n\ntheorem b : True := trivial\n"
-  let lines := (text.splitOn "\n").toArray
+  let lines := (Document.decode text).buf.lines
   let decl (n : String) (l : Nat) : UIDeclStatus :=
     { name := n, kind := "theorem", start := ⟨l, 0⟩, stop := ⟨l, 27⟩, sel := ⟨l, 8⟩,
       status := .accomplished, kernel := .verified, constants := #[n] }
   let ds : UIDeclStatuses :=
     { decls := #[decl "a" 0, decl "b" 2], text := lines, complete := true,
       gen? := some base.docs[0]!.editGen, run? := some 0 }
-  let s := { base with docs := base.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
+  let s := { base with docs := base.docs.modify 0 fun d => d.readText text }
   let s := s.reported { path := some s.docs[0]!.doc.path, declStatus := some ds }
   -- statuses alone are no statement that the engine finished this text: no engine item was
   -- reported of the document, so the tick is not shown

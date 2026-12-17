@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * A test hook: the scripted GUI's page queries. The `web` and `expect page` script steps
  * (IdeilGui/Script.lean, IdeilGui/WebTest.lean) run a query in tab `id`'s page and get the answer back
  * as the event "evalr\tid\ttag\tresult" (c/ideil_gui_webview.m's queue; IdeilGui.Probe keeps it). A query is
@@ -68,7 +68,7 @@ static NSString *oldPress(NSView *h, NSString *how) {
   return [@"old press " stringByAppendingString:how];
 }
 /* Run query `js` (an expression or a native verb, above) in tab i on the main thread; answered later. */
-LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js) {
   NSString *t = @(lean_string_cstr(tag)), *q = @(lean_string_cstr(js));
   ideil_gui_on_main(^{ @autoreleasepool {
     WKWebView *v = ideil_webview_get(i);

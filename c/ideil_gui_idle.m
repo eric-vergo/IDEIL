@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (nothing drawn or presented)
  * and waits here, on the main thread, up to `ms` for a Cocoa event. The event is only peeked (dequeue:NO),
  * so the next step's event poll (ideil_gui_poll_events, c/ideil_gui_nwin.m) takes it with its edges intact.
@@ -11,7 +11,7 @@
 #include <lean/lean.h>
 extern int ideil_gui_in_poll;  /* c/ideil_gui_live.m: a size change draws a live frame */
 /* 1 when an event is waiting (the caller runs a full frame next), 0 after the timeout. */
-LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms) {
   __block int woke = 0;
   ideil_gui_on_main(^{
     ideil_gui_in_poll = 1;
@@ -29,7 +29,7 @@ void ideil_gui_wake(void) {
     modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
 }
 /* The title bar follows the theme: NSApp's appearance Aqua (light) / DarkAqua; main thread via MAIN. */
-LEAN_EXPORT lean_obj_res ideil_gui_set_appearance(uint8_t light, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_set_appearance(uint8_t light) {
   ideil_gui_on_main(^{
     NSApp.appearance = [NSAppearance appearanceNamed:light ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
   });

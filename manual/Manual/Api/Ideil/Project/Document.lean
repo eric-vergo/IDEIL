@@ -28,6 +28,8 @@ shortTitle := "Project.Document"
 tag := "api-Ideil.Project.Document-types"
 %%%
 
+{apiDecl Ideil.Core.Document.ExactRead}
+
 {apiDecl Ideil.Core.Document.SaveResult}
 
 # Definitions
@@ -39,8 +41,16 @@ tag := "api-Ideil.Project.Document-defs"
 
 {apiDecl Ideil.Core.Document.loadErrorText}
 
+{apiDecl Ideil.Core.Document.loadExact}
+
 {apiDecl Ideil.Core.Document.load}
 
 {apiDecl Ideil.Core.Document.isFilePath}
+
+{apiDecl Ideil.Core.Document.publicationLock}
+
+{apiDecl Ideil.Core.Document.saveImage}
+
+{apiDecl Ideil.Core.Document.savePending}
 
 {apiDecl Ideil.Core.Document.save}

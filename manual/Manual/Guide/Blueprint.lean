@@ -701,8 +701,9 @@ blueprint.
      Each formula uses the `\newcommand` macros of the folder.
   3. a LeanArchitect `@[blueprint (statement := /-- … -/)]` attribute on the declaration
   4. a docstring with math (`$…$`).
-- Under the statement, a line names that source and says that nothing compared it with the Lean
-  statement ("Informal statement from the docstring · not checked against the Lean statement"). A
+- Under the statement, a label names that source (for example "From the docstring"). A statement
+  that the author wrote in a Verso blueprint has no label. Nothing compares the informal statement
+  with the Lean statement. A
   declaration without an informal statement shows Lean at full width. After the generation, the
   message line counts the statements for each source.
 - The generator typesets the formulas of the informal statement when it builds the site. It leaves

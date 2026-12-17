@@ -78,7 +78,10 @@ through the app's window), the goldens `ime_composition` and `ime_composition_ov
     moved or resized under a still pointer, the GUI adds the pointer's place now as a motion word (not
     under a step script). The words of a scroll event are packed by `c/ideil_gui_words.c`.
   - Wheel: `scrollingDeltaX/Y`, multiplied by 0.1 for precise deltas (a scroll step: a notch is 1); an
-    event with no delta is dropped. One word per axis that moved, the vertical first, a pair marked
+    event with no delta is dropped. Both axes use the event's point in the view and its modifiers.
+    The point scales like a button edge. The queue keeps the first 128 scroll events between
+    drains, counts all arrivals for the trace and drops the excess (see `docs/design/scrolling.md`).
+    One word per axis that moved, the vertical first, a pair marked
     with bit 25. The phase (`phase | momentumPhase << 8`) is not in the words; with
     `IDEIL_GUI_TRACE=1` each scroll event prints `fwh` with `ph=` at the end of the line.
   - Focus and close are state (`IdeilGui.NativeView.state`), not words: no mouse kind is free.

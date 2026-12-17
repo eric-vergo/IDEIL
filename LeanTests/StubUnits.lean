@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.Support.Units
+import LeanTests.AccessibleText
 import LeanTests.AttrMath
 import LeanTests.AutoBlueprintUi
 import LeanTests.BannerSlots
@@ -15,6 +16,7 @@ import LeanTests.BuildVerify
 import LeanTests.CellLayout
 import LeanTests.CellPagesPixel
 import LeanTests.CheckedWords
+import LeanTests.CheckerSource
 import LeanTests.ChromePolish
 import LeanTests.CodeSiteStatements
 import LeanTests.CodeSiteUi
@@ -247,6 +249,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
   MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
   NativeKeys.run ck  -- the native view's key map (LeanTests/NativeKeys.lean)
+  AccessibleText.run ck  -- logical source text and editing (LeanTests/AccessibleText.lean)
   InlineCompose.run ck  -- the input method's composition (LeanTests/InlineCompose.lean)
   TypedBreaks.run ck  -- a line break or tab typed outside a key event (LeanTests/TypedBreaks.lean)
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
@@ -515,6 +518,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.ProcSample.liveness ck  -- the process probe and the removals that rest on it
   EditDiff.run ck  -- the editor against a model of its text (differential)
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
+  LeanTests.CheckerSource.run ck
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
   LeanTests.FileIconsDrawn.run ck  -- drawn file icons: the mapping, the op, the setting, the store
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * Test input for the native view (the test executables only): one line posts real NSEvents into this
  * process's own event queue, addressed to the native window, so the next poll dispatches them through
  * AppKit to the view as the window server's would; nothing leaves the process and the app is never
@@ -11,7 +11,7 @@
  *   flags <code> <mods>              a modifier key: the flags are now `mods`
  *   down|up <x> <y> <button> <mods>  a button edge (0 left, 1 right, 2 middle)
  *   move|drag <x> <y> <button> <mods>
- *   wheel <x> <y> <dx> <dy> <p|l> <phase>  a scroll event: points of a precise device (p) or lines (l)
+ *   wheel <x> <y> <dx> <dy> <p|l> <phase> [mods]  a scroll event: points of a precise device (p) or lines (l)
  *   focus <0|1>                      the window resigns or becomes key, as when another app comes in front
  *   close                            the close button pressed (performClose:)
  *   host <x> <y> <w> <h>             a subview over that rect that takes its own clicks (a web view's host)
@@ -47,8 +47,8 @@ static NSEvent *mouse(NSEventType t, NSWindow *w, NSPoint p, int m, int b) {
 /* A scroll event at window point p: a motion event made there, turned into a scroll (NSEvent has no maker of
  * scroll events, and one made from a new CGEvent gets no point in the window). Precise: point deltas and a
  * phase, as a trackpad gives; else line deltas, as a wheel's notches. */
-static NSEvent *wheel(NSWindow *w, NSPoint p, double dx, double dy, int precise, int phase) {
-  CGEventRef c = CGEventCreateCopy(mouse(NSEventTypeMouseMoved, w, p, 0, 0).CGEvent);
+static NSEvent *wheel(NSWindow *w, NSPoint p, double dx, double dy, int precise, int phase, int mods) {
+  CGEventRef c = CGEventCreateCopy(mouse(NSEventTypeMouseMoved, w, p, mods, 0).CGEvent);
   CGEventSetType(c, kCGEventScrollWheel); CGEventSetIntegerValueField(c, kCGScrollWheelEventIsContinuous, precise);
   if (precise) { CGEventSetIntegerValueField(c, kCGScrollWheelEventPointDeltaAxis1, (int64_t)dy);
     CGEventSetIntegerValueField(c, kCGScrollWheelEventPointDeltaAxis2, (int64_t)dx);
@@ -62,7 +62,7 @@ int ideil_native_inject_line(const char *line) {
   __block NSWindow *w = nil; __block NSRect cv;
   ideil_gui_on_main(^{ w = (__bridge NSWindow *)ideil_native_window(); cv = w.contentView.frame; });
   if (!w || !ideil_native_hidden()) return 0;
-  int code, m, b, ph, on, rep; double x, y, dx, dy; char text[256] = "", u;
+  int code, m = 0, b, ph, on, rep; double x, y, dx, dy; char text[256] = "", u;
   if (sscanf(line, "key %d %d %d %255s", &code, &m, &rep, text) >= 3) {
     key(NSEventTypeKeyDown, w, code, m, @(text) ?: @"", rep == 1); return 1; }
   if (sscanf(line, "keyup %d %d", &code, &m) == 2) { key(NSEventTypeKeyUp, w, code, m, @"", NO); return 1; }
@@ -75,8 +75,8 @@ int ideil_native_inject_line(const char *line) {
     ideil_gui_on_main(^{ NSButton *h = [NSButton buttonWithTitle:@"" target:nil action:nil];
       h.frame = NSMakeRect(x, y, dx, dy); [w.contentView addSubview:h]; }); return 1; }
   NSEvent *e = nil;
-  if (sscanf(line, "wheel %lf %lf %lf %lf %c %d", &x, &y, &dx, &dy, &u, &ph) == 6)
-    e = wheel(w, NSMakePoint(x, cv.size.height - y), dx, dy, u == 'p', ph);
+  if (sscanf(line, "wheel %lf %lf %lf %lf %c %d %d", &x, &y, &dx, &dy, &u, &ph, &m) >= 6)
+    e = wheel(w, NSMakePoint(x, cv.size.height - y), dx, dy, u == 'p', ph, m);
   char op[8] = "";
   if (!e && sscanf(line, "%7s %lf %lf %d %d", op, &x, &y, &b, &m) != 5) return 0;
   NSEventType down[3] = {NSEventTypeLeftMouseDown, NSEventTypeRightMouseDown, NSEventTypeOtherMouseDown},
@@ -91,7 +91,7 @@ int ideil_native_inject_line(const char *line) {
   return e != nil;
 }
 /* From Lean (the test program's `inject`, LeanTests/NativeView.lean): one line, true when posted. */
-LEAN_EXPORT lean_obj_res ideil_native_inject(b_lean_obj_arg line, lean_obj_arg world) {
+LEAN_EXPORT lean_obj_res ideil_native_inject(b_lean_obj_arg line) {
   return lean_io_result_mk_ok(lean_box(ideil_native_inject_line(lean_string_cstr(line)) ? 1 : 0));
 }
 #endif

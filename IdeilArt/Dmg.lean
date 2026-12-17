@@ -186,7 +186,7 @@ def background (s : Nat) (version : String) (arch : String := defaultArch) : Ima
   let (w, h) := (width * s, height * s)
   let sf := s.toFloat
   let mut sh : Sheet :=
-    { d := (Draw.new w h ⟨0, 0, 0, 0⟩ .srgb).fill (Path.rect 0 0 w.toFloat h.toFloat)
+    { d := (Draw.new w h ⟨0, 0, 0, 0⟩ .srgb).fill (Outline.rect 0 0 w.toFloat h.toFloat)
         (field.paint 0 0 w.toFloat h.toFloat), s := sf }
   let hair := sh.hair
   let (W, H) := (width.toFloat, height.toFloat)
@@ -267,7 +267,8 @@ def background (s : Nat) (version : String) (arch : String := defaultArch) : Ima
     balloons := balloons.push (bx, by_, toString n)
   -- the dimension-style arrow between the parts, deep gold at the app, light at Applications
   let (ax0, ax1, ay) := (appC.1 + r + 22, appsC.1 - r - 22, appC.2)
-  let shaft := Path.rect (sh.px ax0) (sh.px ay - sh.px 1) (sh.px (ax1 - 10) - sh.px ax0) (sh.px 2)
+  let shaft := Outline.rect (sh.px ax0) (sh.px ay - sh.px 1)
+    (sh.px (ax1 - 10) - sh.px ax0) (sh.px 2)
   let d := sh.d.fill shaft
     (.linear ⟨sh.px ax0, 0⟩ ⟨sh.px (ax1 - 10), 0⟩ #[⟨0, goldDeep⟩, ⟨1, goldLight⟩])
   let d := d.polygon #[⟨sh.px ax1 + 0.5, sh.px ay + 0.5⟩,

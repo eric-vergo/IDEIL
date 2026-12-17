@@ -1,9 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
+import LeanTests.PhysicalHistory
 import LeanTests.LargeFileChrome
 import LeanTests.LongLine
+import LeanTests.Support.Events
 import LeanTests.Support.SnapshotUndo
 
 /-!
@@ -207,8 +209,56 @@ def snapshotStepsOn (n steps : Nat) : Nat × Nat := Id.run do
     b := b'
   return (u.past.length, u.past.foldl (fun k (x, _) => k + x.lineCount) 0)
 
+/-- A multi-line paste, typing and two undos must trim the redo stack without a partial paste
+or a change to the other tab. A save uses the tab's line endings. -/
+private def historyBudget : Bool := Id.run do
+  let doc : Document := { path := "a.txt", crlf := true, finalNewline := true }
+  let a : EditorDoc := { undo := { lineBudget := 2 }, doc }
+  let b : EditorDoc := { doc := { path := "b.txt" } }
+  let s : State := { docs := #[a, b], cols := 100, rows := 30 }
+  let keys := LeanTests.Support.keys
+  let other := (keys (s.switchTab 1).1 [.paste "未保存"]).1
+  let paste := (keys (other.switchTab 0).1 [.paste "α\nβ\n🎵", .char 'x']).1
+  let back := (keys paste [.ctrl 'z', .ctrl 'z']).1
+  let again := (keys back [.ctrl 'y', .ctrl 'y']).1
+  let second := (again.switchTab 1).1
+  return paste.undo.past.length == 2 && back.buf.lines == #[""] &&
+    back.undo.future.map UndoStep.lines == [5] &&
+    Document.encode again.buf again.doc.finalNewline again.doc.crlf == "α\r\nβ\r\n🎵\r\n" &&
+    again.doc.dirty && second.doc.dirty && second.buf.lines == #["未保存"] &&
+    (keys second [.ctrl 'z']).1.buf.lines == #[""]
+
+/-- A change with a wider affected range extends the group. The group is indivisible even
+when it costs more than the budget. Test exact fits and zero limits too. -/
+private def historyLimits : Bool := Id.run do
+  let b := Buffer.ofLines #["a", "b"]
+  let d : LineDiff := ⟨0, 1⟩
+  let first := ({ lineBudget := 2 } : Undo).record b d b.cur
+  let typed := first.recordGrouped b d ⟨0, 1⟩ .typing 0
+  let next := b.insertChar 'α'
+  let extend := fun (u : Undo) => u.recordGrouped next d ⟨0, 2⟩ .typing 1
+  let limited := extend { typed with limit := 1 }
+  let light := extend { typed with lineBudget := 1 }
+  let grouped := typed.recordGrouped next ⟨0, 0⟩ ⟨0, 2⟩ .typing 1
+  let some (u, original) := grouped.undo (next.insertChar 'β') | return false
+  let some (redo, restored) := u.redo original | return false
+  let narrow := keepWithin 1000 1 typed.past
+  let emptyStep := first.record b ⟨0, 2⟩ b.cur
+  let large := ({ emptyStep with lineBudget := 1 } : Undo).record b ⟨0, 0⟩ b.cur
+  return typed.past.map UndoStep.lines == [1, 1] && narrow.map UndoStep.lines == [1] &&
+    (extend typed).past.map UndoStep.lines == [1, 1] &&
+    limited.past.map UndoStep.lines == [1] && light.past.map UndoStep.lines == [1] &&
+    (keepWithin 0 0 typed.past).map UndoStep.lines == [1] &&
+    large.past.map UndoStep.lines == [2] && grouped.past.map UndoStep.lines == [3] &&
+    original.lines == #["a", "b"] && restored.lines == #["αβa", "b"] &&
+    redo.past.map UndoStep.lines == [3]
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : LeanTests.Support.Check) : IO Unit := do
+  let failures := LeanTests.PhysicalHistory.faults ()
+  check "paired text and physical line history" failures.isEmpty (reprStr failures)
+  check "undo steps: paste and redo respect the line budget in each tab" historyBudget ""
+  check "undo steps: a grouped edit stays whole within the line budget exception" historyLimits ""
   let bad := (List.range 300).filterMap (runSeed LineDiff.of)
   check "undo steps: every undo and redo gives the snapshot history's buffer (300 sequences)"
     bad.isEmpty s!"{bad.take 2}"

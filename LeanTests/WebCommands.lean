@@ -63,7 +63,7 @@ def run (check : Check) : IO Unit := do
   check "opened: the active tab is web tab 1 at the URL" ((sh.st.curWeb?.map (·.url)) == some "https://example.org/" &&
     sh.st.webTabs.size == 1) s!"{repr sh.st.webTabs}"
   -- 2. the tab's events through webViewPoll (`kind\tid\targ`)
-  r.wvRef.set #["done\t1\thttp://x/", "title\t1\tPage X"]
+  r.wvRef.set #["done\t1\thttp://x/", "title\t1\thttp://x/\tPage X"]
   let some sh ← step b {} sh | check "step 3" false ""; return
   check "wvRef done/title: url and tab name" ((sh.st.curWeb?.map (·.url)) == some "http://x/" && sh.st.cur.tabName == "Page X")
     s!"{repr sh.st.curWeb?} {sh.st.cur.tabName}"

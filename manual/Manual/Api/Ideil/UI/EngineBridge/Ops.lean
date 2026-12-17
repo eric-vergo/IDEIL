@@ -81,6 +81,8 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.onDocChanged}
 
+{apiDecl Ideil.UI.EngineBridge.onDocReloaded}
+
 {apiDecl Ideil.UI.EngineBridge.onSaved}
 
 {apiDecl Ideil.UI.EngineBridge.stopRefused}

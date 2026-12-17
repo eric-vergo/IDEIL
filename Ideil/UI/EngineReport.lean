@@ -96,6 +96,8 @@ inductive UnjudgedKind where
   | discardedDecl
   /-- A command for which Lean kept no record of what it elaborated. -/
   | unseenCmd
+  /-- A declaration outside the separate export following a whole-file decline. -/
+  | outsidePart
 deriving Repr, BEq, Inhabited
 
 /-- An item of a file that the re-check does not judge (the `Unjudged` of the engine). -/
@@ -118,6 +120,7 @@ def words : UnjudgedKind → String
   | .partialImpl => "a `partial` definition's body is not in the export"
   | .exampleCmd => "an `example` is not in the export"
   | .discardedDecl => "a declaration whose constant was not kept is not in the export"
+  | .outsidePart => "outside the separate check after the file was declined"
   | .unseenCmd => "Lean kept no record of what this command elaborated"
 
 end UnjudgedKind
@@ -132,6 +135,7 @@ def UnjudgedItem.text (u : UnjudgedItem) : String :=
   | .discardedDecl =>
     if u.name.isEmpty then s!"a declaration whose constant was not kept (line {u.line + 1})"
     else s!"{u.name}, whose constant was not kept (line {u.line + 1})"
+  | .outsidePart => s!"{u.name}, outside the separate check (line {u.line + 1})"
   | .unseenCmd => s!"a command with no record of what it elaborated (line {u.line + 1})"
 
 /-- The verified re-check of the saved file. It is an export of the constants of the file with all
@@ -180,11 +184,10 @@ def isVerdict : CheckRun → Bool
   | _ => false
 
 /-- When the verified re-check runs, for the reasons that a mark gives. It runs after each save,
-and one time after the file opens or its engine starts again, when the file has no errors. Each
+and once after the file opens or its engine starts again, even for a file with errors. Each
 time, its tab is shown and its engine is at rest. -/
 def recheckWhen : String :=
-  "the re-check runs after a save, and after an open or an engine restart when the file has no \
-    errors, with its tab shown"
+  "the re-check runs after a save, open or engine restart, with the saved tab shown"
 
 /-- When the verified re-check runs again for a text for which it has a verdict of a different
 version. -/

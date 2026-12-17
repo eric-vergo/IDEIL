@@ -10,6 +10,7 @@
 #   bash scripts/sealed-build.sh verify SEALED --commit SHA --digest SHA256 [--allow-modified] [FILE...]
 #   bash scripts/sealed-build.sh selftest SEALED
 #   bash scripts/sealed-build.sh recheck SEALED NAME MODULE...
+#   bash scripts/sealed-build.sh figure-audit SEALED WORK MANIFEST MODULES FOLDER...
 #   bash scripts/sealed-build.sh packages MANIFEST PACKAGES-DIR FROM-DIR
 #   bash scripts/sealed-build.sh toolchain-pins --print | --check
 #   bash scripts/sealed-build.sh rules-selftest
@@ -58,6 +59,10 @@
 #      is a fault, and so is a path with a `.` or `..` component): every path is under src/, the
 #      toolchain or the one SDK that the GUI links against, which is in an SDK folder of the
 #      system (link_sdk);
+#      Then PILean's audit program of the manual's figures (`pilean/pilean-audit`,
+#      docs/design/release-figure-audit.md), from the PILean of the root's manifest, its link inputs
+#      checked the same way; the identity that it prints (`--identity`) must be the line
+#      `audit-identity` of scripts/dependency-pins.txt;
 #   5. the verdict (`--out out/`) on the built .olean files;
 #   6. the seal manifest SEAL: the commit, the export's kind and label, the exported tree's digest,
 #      the toolchain and the digest of its pin file, the system tools (path and version), the C
@@ -65,7 +70,7 @@
 #      SDKSettings.json and that file's SHA-256),
 #      the checker's digest, the scan's and the verdict's lines, the result (PASS or
 #      FAIL), the SHA-256 of every .olean, .ilean, .ir, .c, .o, archive and library under the build
-#      folders and of each product executable, and each product file's normalised SHA-256
+#      folders, of each product executable and of the audit program, the audit's identity, and each product file's normalised SHA-256
 #      (`normal`: signature cut off, identity slot reset; scripts/build-manifest.py normal), which
 #      the release compares a signed copy with; then the whole directory is made read-only.
 # Every line of a log that is shown is prefixed with `   | `. The caller learns the directory and
@@ -80,6 +85,12 @@
 # library's link inputs (the files its .rsp names under src/) too.
 # selftest: the check's self-test in a copy of SEALED (see `selftest` below).
 # recheck: the second checker on the theorems of SEALED (see `recheck` below).
+# figure-audit: runs the sealed audit program (its sealed digest checked) on the folders FOLDER of
+# compiled files, the modules that the file MODULES names one a line and the site's manifest of
+# figures MANIFEST, with a clean environment whose HOME and TMPDIR are new folders in WORK; writes
+# audit.txt, audit.err and audit.exit (the program's exit status) into WORK as new files and fails
+# only when the program could not be started. The audit starts a second process of its own under
+# the system's sandbox.
 # packages: puts the git packages of MANIFEST into PACKAGES-DIR from FROM-DIR's git objects, as
 # above (the release checkout's package folders: sources only).
 # toolchain-pins --print: the lines of scripts/toolchain-pins.txt for the installed toolchain that
@@ -105,7 +116,7 @@ here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"; checkout="$(cd
 source "$here/release-lib.sh"
 
 # usage: the header's usage lines on stderr, exit 2.
-usage() { /usr/bin/sed -n '8,14p' "$0" >&2; exit 2; }
+usage() { /usr/bin/sed -n '8,15p' "$0" >&2; exit 2; }
 # say <text...>: one line of progress.
 say() { echo "sealed-build: $*"; }
 # die <text...>: the failure line, the result file written (FAIL) when the build made a directory,
@@ -261,6 +272,8 @@ export_paths=(lakefile.lean lake-manifest.json lean-toolchain LICENSE '*.lean' I
 product_targets=(ideil-gui-product ideil-product ideil-engine ideil-engine-lib ideil-engine-rt)
 product_files=(.lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product .lake/build/bin/ideil-engine
   .lake/build/lib/libideil_engine.dylib .lake/build/bin/ideil-engine-rt)
+# PILean's audit program of the manual's figures, under src/.
+audit_program=.lake/packages/pilean/.lake/build/bin/pilean-audit
 # The program roots whose imports are walked (with every module of proofs/IdeilProofs).
 program_roots=(ProductMain Main EngineProductMain EngineTestMain IdeilGui.ProductMain IdeilGui.Main)
 
@@ -311,7 +324,7 @@ tree_digest() {
 pins_checked() {
   local pins="$S/src/scripts/dependency-pins.txt" want f bad=0
   while read -r want f; do
-    case "$want" in ''|'#'*) continue ;; esac
+    case "$want" in ''|'#'*|audit-identity) continue ;; esac
     [ "$(cd "$S/src" && sha "$f" 2>/dev/null)" = "$want" ] || { echo "sealed-build: $f is not the file pinned in scripts/dependency-pins.txt"; bad=1; }
   done <"$pins"
   for f in "$S"/src/.lake/packages/*/lakefile.lean "$S"/src/.lake/packages/*/lakefile.toml \
@@ -579,9 +592,11 @@ print("\n".join(out))
 PY
 }
 
-# The response files of the product's executables and library (the files their link read).
+# The response files of the product's executables and library and of the audit program (the files
+# their link read).
 product_rsps=(.lake/build/bin/ideil-gui-product.rsp .lake/build/bin/ideil-product.rsp
-  .lake/build/bin/ideil-engine.rsp .lake/build/bin/ideil-engine-rt.rsp .lake/build/lib/libideil_engine.dylib.rsp)
+  .lake/build/bin/ideil-engine.rsp .lake/build/bin/ideil-engine-rt.rsp .lake/build/lib/libideil_engine.dylib.rsp
+  "$audit_program.rsp")
 
 # The SDK folders of the system: the Command Line Tools', and that of Xcode in the Applications
 # folder (the folders the lakefile searches, `macSdkFolders`).
@@ -677,13 +692,14 @@ write_seal() {
     else echo "sdk none (xcrun names no SDK folder)"; fi
     f="$(link_sdk 2>/dev/null)" && echo "link-sdk $f $(sdk_id "$f")"
     echo "checker $checker_sum"
+    echo "audit-identity ${audit_id:-}"
     echo "scan $(/usr/bin/grep '^proofs scan:' "$S/logs/scan.log" 2>/dev/null | /usr/bin/tail -1)"
     echo "verdict $(/usr/bin/grep '^proofs:' "$S/logs/check.log" 2>/dev/null | /usr/bin/tail -1)"
     echo "result $result"
     (cd "$S/src" && /usr/bin/find .lake/build proofs/.lake/build .lake/packages/*/.lake/build -type f \( -name '*.olean' \
         -o -name '*.olean.*' -o -name '*.ilean' -o -name '*.ir' -o -name '*.c' -o -name '*.o' -o -name '*.o.export' \
         -o -name '*.o.noexport' -o -name '*.a' -o -name '*.dylib' \) -print0 2>/dev/null; \
-      printf '%s\0' "${product_files[@]}") | /usr/bin/sort -zu | (cd "$S/src" && /usr/bin/xargs -0 /usr/bin/shasum -a 256 2>/dev/null) \
+      printf '%s\0' "${product_files[@]}" "$audit_program") | /usr/bin/sort -zu | (cd "$S/src" && /usr/bin/xargs -0 /usr/bin/shasum -a 256 2>/dev/null) \
       | /usr/bin/sed 's/^/file /'
     for f in "${product_files[@]}"; do
       [ -f "$S/src/$f" ] && echo "normal $(/usr/bin/python3 -I -S "$here/build-manifest.py" normal "$S/src/$f")  $f"
@@ -776,6 +792,9 @@ build() {
   run programs proofs "$lake" build --wfail +IdeilGui.ProductMain +IdeilGui.Main +ProductMain +Main \
     +EngineProductMain +EngineTestMain || die "programs"
   run product . "$lake" build --wfail "${product_targets[@]}" || die "product"
+  run audit . "$lake" build --wfail pilean/pilean-audit || die "the audit of the figures"
+  audit_id="$(figure_audit_identity)" || die "the audit of the figures: $audit_id"
+  say "the audit of the figures: identity $audit_id, as pinned"
   echo "   (build $(( $(/bin/date +%s) - t1 )) s)"
   searchpath_ok "$tc" "$S/src" "$lp" "$lpr" || die "the search path after the build"
   link_check || die "link inputs"
@@ -827,7 +846,7 @@ verify() {
   local kind p
   for f in ${files[@]+"${files[@]}"}; do
     if ! sealed_ok "$s" "$f"; then bad=1; continue; fi
-    case "$f" in .lake/build/bin/*|.lake/build/lib/*.dylib)
+    case "$f" in .lake/build/bin/*|.lake/build/lib/*.dylib|"$audit_program")
       [ -f "$s/src/$f.rsp" ] || { echo "sealed-build: no link response file for $f"; bad=1; continue; }
       while IFS=' ' read -r kind p; do
         [ -n "$kind" ] || continue
@@ -847,6 +866,31 @@ adopt() {
   [ -f "$S/SEAL" ] || { echo "sealed-build: no seal manifest in $S"; return 1; }
   tc="$(/usr/bin/awk '$1 == "toolchain" { print $3 }' "$S/SEAL")"; lake="$tc/bin/lake"
   checker_sum="$(/usr/bin/awk '$1 == "checker" { print $2 }' "$S/SEAL")"
+}
+
+# figure_audit_identity: the identity that the built audit program prints (64 hexadecimal digits: a
+# digest of its PILean's sources, of the record of LeAnTeX and of its Lean), printed when it is the
+# one line `audit-identity` of the exported scripts/dependency-pins.txt; else the reason, and status 1.
+figure_audit_identity() {
+  local id want
+  id="$(sealed_env "$S/src/.lake/packages/pilean/.lake/build/bin/pilean-audit" --identity 2>/dev/null)" || { echo "it does not print its identity"; return 1; }
+  want="$(/usr/bin/awk '$1 == "audit-identity" { print $2 }' "$S/src/scripts/dependency-pins.txt")"
+  [[ "$id" =~ ^[0-9a-f]{64}$ ]] || { echo "its identity is not 64 hexadecimal digits"; return 1; }
+  [ "$id" = "$want" ] || { echo "its identity is $id, and scripts/dependency-pins.txt pins ${want:-none}"; return 1; }
+  printf '%s\n' "$id"
+}
+
+# figure_audit SEALED WORK MANIFEST MODULES FOLDER...: see the header (figure-audit).
+figure_audit() {
+  local work="$2" manifest="$3" modules="$4" d m args=(); adopt "$1" || return 1; shift 4
+  sealed_ok "$S" "$audit_program" || return 1
+  for d in "$@"; do args+=(--lib "$d"); done
+  while IFS= read -r m; do args+=(--module "$m"); done <"$modules"
+  /bin/mkdir "$work/home" "$work/tmp" || return 1
+  for d in audit.txt audit.err audit.exit; do [ ! -e "$work/$d" ] || { echo "sealed-build: $work/$d exists"; return 1; }; done
+  /usr/bin/env -i HOME="$work/home" TMPDIR="$work/tmp/" PATH=/usr/bin:/bin "$S/src/.lake/packages/pilean/.lake/build/bin/pilean-audit" ${args[@]+"${args[@]}"} \
+    --manifest "$manifest" --self-check --wall 1800 >"$work/audit.txt" 2>"$work/audit.err"
+  printf '%s\n' "$?" >"$work/audit.exit"
 }
 
 # selftest SEALED: the check's self-test in a copy of SEALED (`plants.XXXXXX` beside it, removed at
@@ -981,7 +1025,7 @@ rules_selftest() {
   # folder: an honest link passes; an SDK or an input reached through `..` or `.`, and an input
   # outside the SDK, the sources and the toolchain, are refused
   ( S="$T/ls"; tc="$T/ls/tc"; sdk_folders="$T/ls/sdks"; lbad=0
-    /bin/mkdir -p "$S/src/.lake/build/bin" "$S/src/.lake/build/lib" "$S/logs" "$tc/lib" "$T/ls/sdks/MacOSX26.5.sdk/usr/lib" \
+    /bin/mkdir -p "$S/src/.lake/build/bin" "$S/src/.lake/build/lib" "$S/src/${audit_program%/*}" "$S/logs" "$tc/lib" "$T/ls/sdks/MacOSX26.5.sdk/usr/lib" \
       "$T/ls/sdks/MacOSX27.0.sdk/usr/lib" "$T/ls/evil" "$T/ls/other/MacOSX26.5.sdk"
     printf '{"Version": "26.5"}\n' >"$T/ls/sdks/MacOSX26.5.sdk/SDKSettings.json"
     printf '{"Version": "27.0"}\n' >"$T/ls/sdks/MacOSX27.0.sdk/SDKSettings.json"
@@ -1121,6 +1165,7 @@ main() {
     selftest) shift; [ $# = 1 ] || usage; selftest "$1" ;;
     recheck) shift; [ $# -ge 3 ] || usage; recheck "$@" ;;
     verify) shift; verify "$@" ;;
+    figure-audit) shift; [ $# -ge 5 ] || usage; figure_audit "$@" ;;
     packages) shift; [ $# = 3 ] || usage; materialize "$1" "$2" "$3" ;;
     toolchain-pins) shift; [ $# = 1 ] || usage; toolchain_pins "$1" ;;
     rules-selftest) rules_selftest ;;

@@ -916,8 +916,8 @@ the verdict of its own sealed build; no byte of phase A is in it.
   controls among them) are shown as `⟨U+XXXX⟩`; a docstring's Markdown is rendered by a small subset
   written in the script (paragraphs, headings, lists, code blocks, code spans, emphasis, strong text)
   and every other character is text, so no markup of a docstring reaches the page. Each page holds no
-  script, loads nothing (a fixed inline style of the script's own, not phase A's style sheets or
-  fonts) and declares `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action
+  script and no inline style, loads only the chapter's own style sheet `chapter.css`, which the script
+  writes too (not phase A's style sheets or fonts), and declares `default-src 'none'; style-src 'self'; base-uri 'none'; form-action
   'none'`. The script refuses a chapter file of another form: a theorem twice, a kind other than
   `theorem`, an axiom other than the three, an empty statement, a wrong count, two groups whose
   folders differ only in letter case, two groups with one anchor (Verso refuses them too). The
@@ -926,8 +926,10 @@ the verdict of its own sealed build; no byte of phase A is in it.
 - **How the bundle gets them.** Phase C removes from the bundle's copy of the manual every top-level
   entry named `Proved-Properties` in any ASCII letter case (whatever phase A put there: a folder with
   any files, a file, a read-only folder), through folder descriptors without following a link, and
-  writes the pages into a new folder (`proved-pages.py install`). The identity and the Source links
-  are never put into a page of the chapter. The final verification re-renders the pages and compares
+  writes the pages into a new folder (`proved-pages.py install`). The renderer adds a footer after the
+  chapter content with the build identity, origin and, for releases and the published site, source
+  tree. The app's Info.plist supplies the expected identity for the reader's comparison. The
+  ordinary identity and Source link rewrites skip this folder. The final verification re-renders the pages and compares
   every file of the chapter with them, in the bundle and inside the disk image (`proved-pages.py
   same`), and prints the result. The test bundle writes the pages from the committed
   `manual/proved-chapter.json` (no sealed build; the first page says that a test bundle is not a
@@ -938,8 +940,8 @@ the verdict of its own sealed build; no byte of phase A is in it.
   manual's own server, as an ordinary page of the documentation, in every build. **The app makes no
   claim of its own about the chapter**: the web tab draws no mark and no words about it, and the
   toolbar has the same buttons on it as on every other page of the manual. The manual's server
-  serves below the chapter's folder only `index.html` and `<folder>/index.html`, with the policy
-  `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
+  serves below the chapter's folder only `index.html`, `<folder>/index.html` and `chapter.css`, with the policy
+  `default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none';
   frame-ancestors 'none'`, and refuses every other file there; the folder is compared by its real
   path, so another letter case or a link that reaches it gets the same answer. The hidden flow
   `proved` checks the command with `IDEIL_DOCS` (the chapter's first page, a group page, ◀ and ▶
@@ -961,11 +963,11 @@ the verdict of its own sealed build; no byte of phase A is in it.
   runs `release-build.sh --trusted-digest <commit>` and compares it with that digest, then checks
   the pages with `proved-pages.py same <app's html-multi> manual/proved-chapter.json --origin release --tree
   <tree>` in a checkout of that commit, and checks that file with `proofs-check.sh` against a new
-  sealed build; and the group pages are byte for byte the published chapter's for the same source
+  sealed build; and, except for the build footer, the group pages are byte for byte the published chapter's for the same source
   tree, while the first page differs in its first paragraph. The release's final verification runs
   that reader's command itself, from the release checkout, on the bundle and on the image, and the
   self-test of `proved-pages.py` runs it on a fixture and compares the release's and the site's
-  pages. The page names the tree, not a commit of the public repository: the release commit is made
+  pages. The footer identifies the build commit. The tree identifies the published source because the release commit is made
   by the release and pushed by hand afterwards, so no page written during the build can know where
   it will be published; the tree id is fixed by the exported files alone. Rejected: a mark drawn by the app on the release's chapter pages, at an origin of the
   chapter's own, from pages whose digest the release stamped into the GUI program (the code that
@@ -1021,16 +1023,15 @@ and how it reads them:
 | the object store of the checkout (`tree-export.py`) | the blobs `git cat-file --batch` gives | each blob hashed again in the repository's hash format and refused when it is not the object its id names |
 | `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf`, `mac/library/catalogue.txt`, `mac/Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
 
-Two commands of `release-data.py` read hostile bytes and are run by no phase of a release
-(`docs/design/release-figure-audit.md`: the comparison of PILean's audit of the figures, built before the
-step that runs the audit):
+The step of the figures' audit (`docs/design/release-figure-audit.md`) reads hostile bytes with two commands
+of `release-data.py`:
 
 | Where | What | How it is read |
 |---|---|---|
-| the output of PILean's audit (`figures`) | lines that a process printed after it read phase A's compiled files | at most 64 MiB, UTF-8, a last line feed; every line by the audit's grammar (its tags, its quoted fields), a line of another form refused; names only inside their quotation marks, plain Lean names only; the summary's counts recomputed; while `AUDIT_LAYOUT` is `None` no output is an audit's result |
+| the output of PILean's audit (`figures`) | lines that a process printed after it read phase A's compiled files | at most 64 MiB, UTF-8, a last line feed; every line by the audit's grammar (its tags, its quoted fields), a line of another form refused; names only inside their quotation marks, plain Lean names only; the summary's counts recomputed; the first line with the pinned layout of records (`AUDIT_LAYOUT`) |
 | the manual's pages, its other files and its manifest of figures (`figures`) | hostile HTML, JSON and bytes | the tree by the take's walk, every file at most 32 MiB; a page UTF-8 without NUL; the three forms in which the renderer shows a label (a figure block's source line, a figure's own page, an entry of the list of figures) each required whole, with a block's free part held to plain tags of a short list of elements; the renderer's label classes and attributes refused anywhere else in any file, in any letter case and behind character references; patterns with bounded parts, so the time grows with the size; `json` of the standard library for the manifest, its form checked and no key twice |
-| the manual's style sheets, scripts, fonts, inline blocks and the data files of its scripts (`figures`, `site-assets`) | hostile CSS, JavaScript, JSON and bytes that decide what a reader sees of a page | never evaluated: each file and each inline block by its SHA-256 against the record `scripts/site-assets.txt` of the trusted base; each page as a sequence of plain tags (small letters, values in double quotation marks, at most 40 attributes of 8,000 characters), with the elements and attributes of a fixed list, the reading stopped at the first fault; the addresses of scripts, style sheets and pictures as paths of plain names inside the site, a link's scheme after its character references are read; a data script as a recorded text around one JSON value, the hovers' data string by string as markup, every address of the cross-references and of the search index as a path of plain names that is a page of the site; a picture by its suffix and its first bytes, an SVG file as tags of eight elements (`docs/design/release-site-assets.md`) |
-| the take of phase A's copies of compiled files (`audit-libs`) | names, types, links, sizes, contents | the take's walk again, each file against the take's manifest as it is read; only `f<i>/lib/lean` folders of compiled files; no module under a root of the toolchain's or PILean's library, no name that differs only in letter case from a sealed one, no module in two folders; a module under a sealed root that the sealed build did not compile counted and named |
+| the manual's style sheets, scripts, fonts and the data files of its scripts (`figures`, `site-assets`) | hostile CSS, JavaScript, JSON and bytes that decide what a reader sees of a page | never evaluated: each file by its SHA-256 against the record `scripts/site-assets.txt` of the trusted base; each page as a sequence of plain tags (small letters, values in double quotation marks, at most 40 attributes of 8,000 characters), with the elements and attributes of a fixed list, the reading stopped at the first fault; the addresses of scripts, style sheets and pictures as paths of plain names inside the site, a link's scheme after its character references are read; no inline script or style; the data of the scripts as JSON of a fixed form, the hovers' data string by string as markup, every address of the cross-references and of the search index as a path of plain names that is a page of the site; a picture by its suffix and its first bytes, an SVG file as tags of eight elements (`docs/design/release-site-assets.md`) |
+| the take of phase A's copies of compiled files (`audit-libs`) | names, types, links, sizes, contents | the take's walk again, each file against the take's manifest as it is read; only `f<i>/lib/lean` folders of compiled files; no module under a root of the toolchain's, PILean's or LeAnTeX's library, no name that differs only in letter case from a sealed one, no module in two folders; a module under a sealed root that the sealed build did not compile counted and named |
 | the sealed build's compiled files (`audit-libs`) | the paths that `SEAL` lists | each path of the take's name form, opened part by part without following a link, one name, the bytes compared with `SEAL`'s digest as they are copied |
 
 ### What the release bundles

@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The GUI's frame on the native window (c/ideil_gui_nwin.m), drawn through c/ideil_r.h: the cell sizes
  * and font at the start, the cell canvas at each frame's
  * start, the composition onto the window, the frame's end, the DPI scale, and every texture unloaded at
@@ -20,7 +20,7 @@ void ideil_gui_cells_init(uint32_t cw, uint32_t ch, uint32_t fs, const char *fon
  * lost (1: the canvas was (re)created, the caller repaints everything), the window's width in points, the
  * canvas's width and height and the cell's width and height in canvas pixels: the geometry Lean lowers the
  * frame for (IdeilGui.Lower.Geom). */
-LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_begin(void) {
   uint32_t v[6] = {0}; uint32_t *pv = v;  /* written through pv: a block cannot capture an array */
   MAIN(ideil_gui_stamp_begin(); int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
     if (ideil_gui_live_taken()) pv[0] = 1;  /* a live frame drew */
@@ -49,12 +49,12 @@ void ideil_gui_compose(void) {
 }
 /* Compose, present and wait to the display's pace (stamped:
  * c/ideil_gui_trace.c); the poll is the next step's first call (ideil_gui_poll_events). */
-LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_end(void) {
   MAIN(ideil_gui_compose(); ideil_gui_end_frame(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Window DPI scale in percent (100 = 1x, 200 = Retina or IDEIL_GUI_SCALE=2). */
-LEAN_EXPORT lean_obj_res ideil_gui_dpi_scale(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_dpi_scale(void) {
   __block uint32_t pct = 100;
   MAIN(pct = (uint32_t)(ideil_gui_dpi() * 100.0f + 0.5f););
   return lean_io_result_mk_ok(lean_box_uint32(pct));

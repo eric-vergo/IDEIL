@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.Reduce
 import Ideil.Edit.Comment
@@ -38,14 +38,20 @@ def targetLines (s : State) : Nat × Nat :=
 
 /-- Applies a line operation as one undo step, and maps the selection anchor with the text. A `none`
 result (a move of the first line up) does nothing. -/
-def lineEdit (s : State) (f : Buffer → Nat → Nat → Option (Buffer × (Pos → Pos))) :
+def lineEdit (s : State) (f : Buffer → Nat → Nat → Option (Buffer × (Pos → Pos)))
+    (physical : Option (Document.Layout → Nat → Nat → Option EndChange) := none) :
     State × Array Cmd :=
   let (lo, hi) := targetLines s
   match f s.buf lo hi with
   | none => (s, #[])
   | some (b, mv) =>
     let anchor := s.anchor.map mv
-    let (s', cs) := s.edit (fun _ => b) .other
+    let cuts := match physical with
+      | none => some []
+      | some g => (g s.cur.layout lo (hi + 1)).map fun c => [c]
+    let (s', cs) := match cuts with
+      | some edits => s.edit (fun _ => b) .other (some edits)
+      | none => s.say "Invalid line operation"
     (if s'.buf.lines == b.lines then s'.setAnchor anchor else s', cs)
 
 /-- Deletes the selection, or applies the word deletion `f` (its own undo step). -/
@@ -61,12 +67,16 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     match s.cur.lang.commentPrefix with
     | some pfx => some (lineEdit s fun b lo hi => some (Comment.toggleComment b lo hi pfx))
     | none => some (s.say s!"Toggle Line Comment: {s.cur.lang.name} files have no line comments")
-  | .duplicateLine => some (lineEdit s fun b lo hi => some (LineOps.duplicateLines b lo hi))
-  | .copyLineUp => some (lineEdit s fun b lo hi => some (LineOps.copyLinesUp b lo hi))
+  | .duplicateLine => some (lineEdit s
+      (fun b lo hi => some (LineOps.duplicateLines b lo hi)) (some Document.Layout.copyBlock))
+  | .copyLineUp => some (lineEdit s
+      (fun b lo hi => some (LineOps.copyLinesUp b lo hi)) (some Document.Layout.copyBlock))
   | .indentLines => some (lineEdit s fun b lo hi => some (LineOps.indentLines b lo hi))
   | .outdentLines => some (lineEdit s fun b lo hi => some (LineOps.outdentLines b lo hi))
-  | .moveLineUp => some (lineEdit s LineOps.moveLinesUp)
-  | .moveLineDown => some (lineEdit s LineOps.moveLinesDown)
+  | .moveLineUp => some (lineEdit s LineOps.moveLinesUp
+      (some fun x lo stop => x.swapBlocks (lo - 1) lo stop))
+  | .moveLineDown => some (lineEdit s LineOps.moveLinesDown
+      (some fun x lo stop => x.swapBlocks lo stop (stop + 1)))
   | .deleteWordLeft => some (deleteWord s Words.deleteWordLeft)
   | .deleteWordRight => some (deleteWord s Words.deleteWordRight)
   | .toggleAbbrev =>

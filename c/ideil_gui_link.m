@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * The display link: the refresh clock of the frame's pace (c/ideil_gui_pace.c), which decides nothing. The
  * link is the view's (NSView's displayLinkWithTarget:selector:), so it follows the window from one display to
  * another, at that display's rate (a ProMotion display's top rate); a window on no screen (a background
@@ -41,8 +41,7 @@ void ideil_gui_link_resume(void) {
 /* The switch (IdeilGui.Native.rlPaceLink): `want` 1 starts the link on the window's view and paces by it, by
  * Lean's rules (IdeilGui.Pace.Rules); the result is 1 when it runs. 0, or no screen at all: the pace's timer.
  * Called once, after the window opened. */
-LEAN_EXPORT lean_obj_res ideil_gui_pace_link(uint8_t want, uint32_t pause, uint32_t window, uint32_t cap,
-    lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_pace_link(uint8_t want, uint32_t pause, uint32_t window, uint32_t cap) {
   __block int on = 0;
   ideil_gui_link_rules(pause, window, cap);
   if (want) ideil_gui_on_main(^{

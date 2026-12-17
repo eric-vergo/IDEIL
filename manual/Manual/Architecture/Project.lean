@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Manual.Figures.Arch
 import Manual.Figures.Legend
@@ -319,9 +319,9 @@ rules:
 {name}`Ideil.Project.ConfigDir.canonicalPath` gives the canonical form of a path that can be missing
 at that time. {name}`Ideil.Project.Search.replaceOnDiskReport` checks the real path of each file
 against the real path of the workspace before it reads the file. It checks again immediately before
-it writes. It writes through {name}`Ideil.Core.Document.save` (the checked write), which it tells
-not to create a file. Thus a file deleted after the search stays deleted, with the reason
-`no longer there`. It gives back each file in which it did not replace all the matches
+it writes. It writes through {name}`Ideil.Core.Document.saveImage` (the checked write), which it
+tells not to create a file. Thus a file deleted after the search stays deleted, with the reason `no
+longer there`. It gives back each file in which it did not replace all the matches
 ({name}`Ideil.UI.NotReplaced`: the count and the reason). The message of the replace names these
 files ({name}`Ideil.UI.State.notChangedText`).
 
@@ -368,11 +368,13 @@ open Ideil.Project in
 walks the workspace and runs the find bar's own search over each text file. When the pattern is
 a regular expression, this is the search of {ref "arch-regex"}[Regular Expressions], compiled one
 time for all files. The search skips a file over the size limit and a file with a NUL byte in its
-first 8 KiB. It also skips a file that is not valid UTF-8. It stops at a cap of hits, or early when
-a newer search started.
+first 8 KiB. It also skips a file that is not valid UTF-8. The preview has a hit limit.
+{name}`Ideil.Project.Search.searchReport` counts later matches and records these exclusions.
+It reports incomplete coverage for a walk limit, a failed read or lookup, or an invalid pattern.
+It also reports cancellation and lines that exhaust the regular expression step budget.
 
-A replace loads each file with {name}`Ideil.Core.Document.load` and writes it with `save`. Thus
-CRLF line endings and the final newline stay after a replace in the full project. The same module
+A replace loads each file with {name}`Ideil.Core.Document.load` and writes it with `saveImage`. Thus
+each line end and the final newline stay after a replace in the full project. The same module
 finds declarations by name for Go to Symbol, and finds the `sorry`s of a project for the sorry
 tracker.
 

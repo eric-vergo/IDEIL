@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import LeanTests.TrustPrompt
 import Ideil.Kernel.Verify
@@ -49,10 +49,17 @@ def labelChecks (check : Check) : IO Unit := do
   let v (outcome : Ideil.Kernel.Verify.Outcome) (reason : String := "") :
       Ideil.Kernel.Verify.Verdict := { outcome, reason, accepted := 26, ms := 70 }
   let sorryReason := "not implemented yet: use of the sorryAx axiom in value of bad"
+  let hole := { v .declined sorryReason with hasHole := true }
+  let recovered := { v .declined sorryReason with hasRecovery := true }
   check "check label: a file with sorry says nothing was re-checked, and why"
-    ((v .declined sorryReason).label == "check: skipped: the file uses sorry" &&
-      ((v .declined sorryReason).label.splitOn "not implemented").length == 1)
-    (v .declined sorryReason).label
+    (hole.label == "check: skipped: the file uses sorry" &&
+      (hole.label.splitOn "not implemented").length == 1)
+    hole.label
+  check "check label: a recovered error need not be an authored sorry"
+    (recovered.label == "check: skipped: error recovery" &&
+      { recovered with hasHole := true }.label == "check: skipped: error recovery and sorry" &&
+      (v .declined sorryReason).label == "check: skipped: sorryAx in the export")
+    recovered.label
   check "check label: another decline keeps the checker's reason"
     ((v .declined "use of an axiom").label == "check: declined: use of an axiom")
     (v .declined "use of an axiom").label
@@ -269,9 +276,81 @@ def unjudgedChecks (check : Check) : IO Unit := do
       EngineBridge.checkRunOf { v with unjudged := #[] } == .accepted)
     s!"{v.label} | {v.line}"
 
+open Ideil.Engine in
+/-- A separate acceptance requires all of a declaration's roots and a complete table. Neither
+a rejection nor a missing answer can be treated as a reason to check a smaller export. -/
+def separateChecks (check : Check) : IO Unit := do
+  let d : DeclStatus :=
+    { name := "good", constants := #[`good], status := .ok, kind := .theorem,
+      range := default, selection := default }
+  let ds : DeclStatuses :=
+    { version := 1, decls := #[d], complete := true, coveredThroughLine := 1 }
+  let whole : Ideil.Kernel.Verify.Verdict :=
+    { outcome := .declined, code := some 2, reason := "1 via sorryAx; first skipped: b",
+      hasRecovery := true }
+  let part : Ideil.Kernel.Verify.Verdict :=
+    { outcome := .accepted, code := some 0, judged := 1, records := 7, accepted := 7 }
+  let roots := Std.HashSet.ofArray #[`good]
+  let checked : Checked :=
+    { toVerdict := whole, statuses? := some ds, part? := some (part, #[`good]) }
+  let (label, run) := EngineBridge.checkedResult checked
+  check "separate check: only a partial verdict and a verified row"
+    (label == "check: partial · 1 declaration accepted · file declined (error recovery)" &&
+      compactCheck label == "check: partial (error recovery)" &&
+      run == .acceptedExcept 1 #[] &&
+      (EngineBridge.independentPart? checked).any (·.2.2.decls[0]!.kernel == .verified) &&
+      recoveryVerified { whole with hasHole := true, hasRecovery := false } part ds roots d)
+    label
+  let mixed := EngineBridge.checkedResult { checked with hasHole := true } |>.1
+  let doc : EditorDoc :=
+    { doc := { path := "/w/a.lean", displayName := "/w/a.lean", existed := true }, uid := 1 }
+  let render (cols : Nat) (gui : Bool) (tab : EditorDoc) :=
+    let row : Board.Row :=
+      { path := "/w/a.lean", uid := 1,
+        verdict := { engine := some (.ready, 0), check := some (run, 0) } }
+    let s : State :=
+      { docs := #[tab]
+        board := Board.ofRows #[row], checkLabel := mixed, checkRun := run, cols, isGui := gui
+        engineLabel := "supervised idle (pid 1234)", prefs := { chrome := { statusItems := gui } } }
+    statusText s
+  let saved := doc.readText "theorem good : True := trivial\nexample : True := by sorry\n"
+  check "separate check: no claim of a partial acceptance without a saved input"
+    ([true, false].all fun gui => [80, 200].all fun cols =>
+      !(render cols gui doc).contains "check: partial")
+    s!"{render 200 true doc} | {render 200 false doc}"
+  check "separate check: narrow and wide GUI and terminal bars retain partial and its cause"
+    ([true, false].all fun gui =>
+      (render 80 gui saved).contains "check: partial (error recovery and sorry)" &&
+      (render 200 gui saved).contains mixed)
+    s!"{render 80 true saved} | {render 80 false saved}"
+  check "separate check: no second check on rejection, a disabled checker or unknown cause"
+    (![Ideil.Kernel.Verify.Outcome.rejected, .accepted, .timeout, .noAnswer, .unavailable,
+        .error].any (fun o => { whole with outcome := o }.canCheckPart) &&
+      !{ whole with code := some 1 }.canCheckPart && !{ whole with checker := .off }.canCheckPart &&
+      !{ whole with hasRecovery := false }.canCheckPart &&
+      !{ whole with reason := "unsupported" }.canCheckPart &&
+      !{ whole with reason :=
+          "not implemented yet: non-standard axiom (sorryAx_name)" }.canCheckPart)
+    ""
+  check "separate check: no mark on incomplete coverage or a failed checker"
+    (![ { part with checker := .off }, { part with code := none }, { part with judged := 2 },
+        { part with records := 0 }, { part with accepted := 6 }, { part with outcome := .rejected },
+        { part with outcome := .declined }, { part with outcome := .timeout } ].any
+        (fun v => recoveryVerified whole v ds roots d) &&
+      !recoveryVerified whole part { ds with complete := false } roots d &&
+      (EngineBridge.independentPart? { checked with statuses? := none }).isNone)
+    ""
+  check "separate check: no mark on ineligible declarations or missing roots"
+    (![ { d with constants := #[] }, { d with constants := #[`good, `bad] },
+        { d with status := .error }, { d with status := .pending }, { d with status := .sorry },
+        { d with axioms := #[`bad] }, { d with unjudged := #[.partialImpl] },
+        { d with unjudged := #[.unsafeDecl] } ].any (recoveryVerified whole part ds roots))
+    ""
+
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit := do
   labelChecks check
+  separateChecks check
   scaffoldChecks check
   helpChecks check
   auditChecks check

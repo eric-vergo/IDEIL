@@ -152,12 +152,15 @@ Some of the jobs, by what they keep off the main thread:
 
 The shell also does the file work that the reducer cannot do:
 
-* the bytes that a save writes: line endings and the final newline as the document recorded them
-  ({name}`Ideil.Core.Document.encode`, also for a recovery copy and for the crash handler)
+* the bytes that a save writes: each line with its own line end
+  ({name}`Ideil.Core.Document.Layout.payload`, also for a recovery copy and for the crash handler).
+  {api}`Ideil.UI.App.Publish` freezes the text, writes it and gives the answer to the tab
 * the recovery copies of each unsaved buffer (`wantedCopies`): the tab of a file, a tab that was
   never saved, and the input of the scratchpad. IDEiL writes a copy one second after the last
   change, and at most three seconds after the first change that is not yet copied. It writes a copy
-  only when the source of the copy changed. The copies are in the settings folder
+  again when its source changes or a write fails. For a tab the source includes its identity,
+  buffer generation, both line ending settings and its place in the workspace. Changing the line
+  ending sequence alone is enough to replace the copy. The copies are in the settings folder
   ({ref "arch-project-modules"}[{api}`Ideil.Project.Recovery`]).
 * the disk check. It reads the metadata of the open files and gives the results to the pure rule
   of the reducer ({ref "arch-ui-editing-disk"}[Files Changed on Disk]).
@@ -439,7 +442,7 @@ The bridge also does the work that runs next to the engine:
 
 * *Re-checks* ({ref "arch-kernel"}[Kernel Checks]). An idle poll starts a background export and a
   re-check by con-leche after a save. It also does this one time after an open or an engine restart,
-  when the file has no errors. IDEiL merges its verdict purely into the declaration statuses. It
+  even if some declarations have errors. IDEiL merges its verdict into the declaration statuses. It
   asks again if a worker was replaced during the check.
 * *Builds*. F7 starts `lake build` in the root of the workspace. Its output becomes the data of the
   Build panel while it changes. When a build finishes and the open file had an import error, the

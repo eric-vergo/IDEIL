@@ -51,66 +51,75 @@ does the IO.
 
 - Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N newline-terminated
   lines shows N lines; saving adds it back. A new file defaults to `finalNewline := true`. An existing
-  empty file stays empty.
-- One end-of-line sequence per document, as VS Code has (`crlf`, `Document.detectCrlf`): CRLF when
-  `\r\n` and lone `\r` together are more than half of the file's line ends (VS Code's rule, the lone CR
-  counted with CRLF), LF otherwise and for a file without one. Loading turns every `\r\n` and every lone
-  `\r` into `\n` (`Document.toLf`), as a paste and a restored recovery copy do, so no text that comes
-  into the buffer from a file, the clipboard or a copy leaves a `\r` in a line, and a column or a search
-  of such text never counts one. A line of the buffer can still hold a `\r`: an edit made by a command can
-  put one there, and nothing removes it; `encodeDiffers` (below) covers the one case where that changes
-  what Lean reads. Saving writes every `\n` as the sequence. A file with mixed endings is therefore saved with
-  one sequence. The status item `LF`/`CRLF` and Change End of Line Sequence change it (`RunEol`): a tab
-  whose sequence differs from its file's (`Document.savedCrlf`) is dirty, as a changed line makes it; the
-  change is not an undo step (VS Code's is: it would need the undo history to carry a document setting,
-  and the theorems about the history are about lines). Keeping each line's own ending was the other
-  choice; it is not what VS Code does, and every edit would have to say which ending a new line gets.
-  The conversions have one implementation each: `decode` counts the line ends once and calls the
-  count-based vote (`EolCounts.majorityCrlf`, which `detectCrlf` is) and `toLfWith` (which `toLf` is);
-  `encode` is the only function that makes a file's text from a buffer (the lines joined with the
-  sequence, one pass), so a save, a recovery copy and the crash handler's text cannot differ, and the
-  engine's text is `encode` with LF; a paste and a restored recovery copy call `toLf`.
-- **A document without unsaved changes holds the text Lean reads from its file.** Lean reads a file, and a
+  empty file stays empty. The final newline the file had at load or at the last save is
+  `savedFinalNewline`; a tab whose final newline differs from it is dirty, as a changed line or sequence
+  makes it. Only a restored recovery copy changes the final newline after a load
+  (`recovery-and-hot-exit.md`, "Restore"); every other change of the text is a change of the lines.
+- A document keeps the kind of each of its line ends ("Physical boundaries" below), and has one sequence for
+  new ones (`crlf`, `Document.detectCrlf`): CRLF when `\r\n` and lone `\r` together are more than half of the
+  file's line ends (VS Code's rule, the lone CR counted with CRLF), LF otherwise and for a file without one. No
+  text that comes into the buffer from a file, the clipboard or a copy leaves a `\r` in a line, and a column or a
+  search of such text never counts one. A line of the buffer can still hold a `\r`: an edit made by a command can
+  put one there, and nothing removes it; `encodeDiffers` covers the case where that changes what Lean reads, and
+  a save refuses lines that would read back as other lines. Enter writes the sequence, and so do the edits that
+  carry their own text, a paste, a completion and a code action (`State.insertedEnds`): a terminal sends the line
+  breaks of a paste as carriage returns, which must not get into the file. The status item `LF`/`CRLF` and Change
+  End of Line Sequence convert every line end and set the sequence, in one undo step (`RunEol.withEol`). The
+  uniform encoder (`Document.encode`) joins lines with one sequence. The engine gets this projection with LF.
+  Rejected: one sequence for the whole file, written on every save, as VS Code does: the first save of a mixed
+  file then changes lines that the user did not touch.
+- **Physical boundaries.** `Document.decodeLayout` and `Document.Layout.payload` form a separate,
+  lossless pair. The scanner delays a CR until it knows whether LF follows. It records one tag
+  per complete line and keeps the unterminated tail separate. A trailing boundary can be the
+  hidden final newline or followed by an empty visible line. Both layouts write identical bytes.
+  The exact encoder refuses a boundary count different from the number of visible lines minus one
+  plus the final newline flag. A uniform run needs one tag and one count. Mixed files use an array.
+  `Layout.crlf` gives the preference for a split, independent of existing boundaries.
+  `Layout.cut` rejects reversed or out-of-range selections and keeps the hidden final newline.
+  A literal CR or LF within a visible line can change the layout on reload. Removing text can
+  also leave a CR and an LF on either side of an empty line. Those bytes would form one CRLF.
+  The encoder checks the reloaded layout and refuses these changes. The explicit `Layout.repair`
+  edit adds one CR before each such LF. This preserves the empty line with two ends, CR and CRLF.
+  It changes one boundary per collision, the minimum possible when preserving every line.
+  The proposal must pass the same reload check. The encoder never applies it automatically.
+- **Acknowledged bytes.** `Document.Baseline` takes the actual text of a read or successful
+  write. Failure keeps the baseline. The whole-file comparison `Baseline.dirty` compares exact
+  text independently of insertion preference or equivalent EOF layouts. A lone CR can leave this
+  comparison clean while `Baseline.inputAgrees` is false. The latter compares the normalized LF
+  projection with the normalized file text. Neither operation supplies a checker verdict.
+- **Change coordinates.** `Separators.splice` replaces the physical ends from the first line of
+  a range up to but excluding its last line. A split adds a boundary, a join removes one and a
+  literal replacement supplies all its own boundaries. The original suffix keeps its boundary.
+  A diff of line text cannot locate the cut between identical lines or describe a change of line
+  ends alone. A splice within a single line that inserts no boundary shares the old sequence.
+  `IdeilProofs.Core.Separators.splice_inverse` proves the inverse with the removed span.
+  `IdeilProofs.Core.Document.roundTrip` proves the file text and boundary count for either
+  layout. These laws concern the pure operations. They do not cover the editor or the IO paths.
+- **What Lean reads from the file.** Lean reads a file, and a
   text it is handed, with `String.crlfToLf`: a `\r\n` is a line end and a lone `\r` is not (an error in
-  white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For
-  a file without a lone `\r`, `toLfWith` returns `String.crlfToLf` of the file text itself (or the text,
-  when it holds no `\r`), so the engine's text is Lean's reading of the file by the code path, not by an
-  argument about two normalizations. For a file with a lone `\r` the two differ, and `decode` says so
-  (`Decoded.leanDiffers`, the count of lone `\r` not zero): the document is made with unsaved changes
-  (`Decoded.doc`, the one constructor of a loaded document), keeps them through Undo and a change of
-  sequence (`Document.unsaved`, the one rule of the unsaved mark), says why (`State.loneCrMessage`: on
-  the open, on a reload, each time the tab is shown), and loses them only by a save. A save writes
-  `encode`; Lean reads that as the engine's text unless the document is CRLF and a line of the buffer
-  itself ends in `\r` (`\r\r\n`, which `crlfToLf` turns into `\r\n`); `encodeDiffers` finds exactly that
-  case and `Document.saved` keeps the unsaved changes then (`State.crLineMessage`). Every reader of "has
-  unsaved changes" (the marks, the close question, the quit question when no recovery copies are kept,
-  the disk check, Revert Hunk, the build's and the audit's notes) thereby treats such a tab as what it
-  is: a buffer that is not the file. The one function that tells whether a tab is unsaved after a change
-  of its text or of its sequence is `State.dirtyAfter` (an edit, an undo, a redo and Change End of Line
-  Sequence all call it), over `Document.unsaved`. Recovery asks a narrower question, "does the buffer hold
-  a change that the file does not" (`EditorDoc.holdsChange`: the lines or the sequence, not Lean's
-  reading): such a tab gets a recovery copy only then, and takes the copy of an earlier session until
-  then (`recovery-and-hot-exit.md`, "Restore"). The reason for the unsaved state is on the message line
-  when the tab is opened, reloaded or shown (for a read-only tab it says that the line ends stay as they
-  are, since no save of that tab can rewrite them), and it stays on the row of the tab's sequence in the
-  pick of Change End of Line Sequence (`RunEol.currentDetail`). `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
+  white space, part of a comment in a comment). The engine gets the buffer's lines joined with `\n`. For a file
+  with a lone `\r` the two differ. The tab then has no unsaved changes (its bytes are the file's), and it carries
+  `Document.leanDiffers` (`Baseline.inputAgrees` of the last read or save): it says why (`State.loneCrMessage`:
+  on the open, on a reload, each time the tab is shown; for a read-only tab without the advice to save; on the
+  row of the tab's sequence in the pick of Change End of Line Sequence, `RunEol.currentDetail`), and no check of
+  the shown text counts for the file (`EditorDoc.checkSource?`), so the tab never takes the double tick. A save
+  keeps the carriage return; Change End of Line Sequence and a save make the two texts agree.
+  `docs/proved/MARKS.md`, "What Lean reads from the file", has the table of cases.
 
-  The alternatives. (1) *Keep the tab clean and add a second state "differs from the disk as Lean reads
-  it" to the verdict*: every reader of the unsaved mark listed above would need the second state too, and
-  one that forgot it would again present the file as what was checked; the marks' machinery would gain a
-  route that is not derived from an engine's record. (2) *Keep a lone `\r` in the line, as a character*:
-  the buffer would be Lean's reading for a lone `\r` inside a line, but not for `\r\r\n` (the engines
-  normalize the text they are handed once more, so a line that ends in `\r` loses it), so the same mark
-  on the document would still be needed; and it departs from VS Code, whose behaviour the editor follows
-  for line ends. (3) *Hand the engine the file's text with its sequence*: a change of sequence would then
-  be a change of the engine's text, with a new check for no change of meaning. Chosen: the load-time mark
-  and one rule for the unsaved state. The cost: such a file asks about unsaved changes when its tab is
-  closed, although the user typed nothing; a read-only tab of such a file stays marked modified.
+  The alternatives. (1) *Open such a file with unsaved changes*, so that every reader of the unsaved mark treats
+  the tab as a buffer that is not the file: the tab then asks about changes that the user did not make, a
+  read-only tab stays modified for ever, and a save that keeps the bytes cannot end the state. (2) *Keep a lone
+  `\r` in the line, as a character*: the buffer would be Lean's reading for a lone `\r` inside a line, but not for
+  `\r\r\n` (the engines normalize the text they are handed once more, so a line that ends in `\r` loses it); and
+  it departs from VS Code's display. (3) *Hand the engine the file's text with its line ends*: a change of a
+  line end would then be a change of the engine's text, with a new check for no change of meaning. Chosen: the
+  comparison of bytes for unsaved changes, and the comparison of Lean's readings for the double tick, each in one
+  function.
 
   Positions computed from the file on disk (the `.ilean` references and symbols, a definition in another
   file, a build's messages, git's hunks) count lines as Lean does. They are exact in a tab without
   unsaved changes, whose lines are Lean's (`Document.leanLines` gives the same split for a text of git);
-  in a tab the load made modified they are the saved file's, as in every modified tab, and no map between
+  in a tab whose file has a lone carriage return they are the saved file's, as in every modified tab, and no map between
   the two line counts is kept (it would be stale after the first edit, and each jump would have to know
   whether its position came from the disk or from the buffer). Find in Files reads files with `decode`,
   so its positions are the buffer's in every case; Replace in Files does not write a file with
@@ -199,10 +208,20 @@ start and nothing is added; otherwise its own change goes in front, so the step 
 splits and joins (any edit that changes the line count), selection replacements, word deletions and
 abbreviation replacements are `other`. A cursor movement closes the group.
 
-**Budgets.** `limit` (1,000 steps) and `lineBudget` (2,000,000 lines held by the steps of `past`
-together, `UndoStep.lines`); `keepWithin` keeps the longest prefix of the newest steps within both,
-and always the newest one. Because a step holds only the lines its edit replaced, the history keeps
-its 1,000 steps on any file under ordinary editing.
+**Budgets.** The two stacks together hold at most `max limit 1` steps (1,000 by default).
+Each stack has its own `lineBudget` (2,000,000 lines, measured by `UndoStep.lines`). On a push
+or a group extension, `keepWithin` keeps the longest prefix within both limits. If even the first
+step exceeds the line budget, the stack keeps that step alone. Discarding it would break immediate
+undo or redo. Splitting it would undo only part of a single edit. Undo and redo trim the receiving
+stack because an inverse change can hold many more lines than the original. Trimming never changes
+a buffer or its saved text.
+
+A grouped key usually changes only the cursor of the step. The limits can change independently
+of the steps, so the editor checks both limits before sharing the tail. The check reads step
+weights in one pass and allocates no list. Only a tail that does not fit needs a second pass to
+copy its retained prefix. In a native probe of 10,000 grouped records with 1, 100 and 1,000 steps
+(median of three runs), sharing took 0.98, 6.51 and 58.57 ms. Rebuilding the list on each key
+took 0.98, 13.18 and 154.43 ms on the same probe.
 
 **Undo and redo** rebuild the line array from the step's changes (`UndoStep.restore`), which costs what
 an edit that changes the line count costs; the buffer's line array is not shared with the history, so
@@ -351,7 +370,7 @@ Proved (in `proofs/`):
 - `proofs/IdeilProofs/Core/Undo.lean`: `IdeilProofs.Core.Undo.undo_record` (undo after `record` gives
   back the buffer before the edit, given a `LineDiff` that describes the edit), `undo_recordGrouped`
   (undo after a grouped edit gives back the group's start), `redo_undo`, `undo_redo`, `redo_record`,
-  `undo_eq_none_iff`, the budget lemmas `keepWithin_prefix` and `keepWithin_length_le`, and
+  `undo_eq_none_iff`, the budget lemmas `keepWithin_prefix`, `keepWithin_lines` and `keepWithin_length_le`, and
   `bounded_record`, `bounded_recordGrouped`, `bounded_undo`, `bounded_redo` (the number of steps in
   `past` and `future` together stays within `limit`; the line budget is not part of `Bounded`);
   `apply_inverse` and `apply_back` for `LineChange`.

@@ -148,7 +148,7 @@ private def output (check : Check) : IO Unit := do
     (qualifyReplay bare true)
   -- the page's own record of changed sources, from its tags, never from a sentence
   let band (attrs : String) : String :=
-    s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"9\"><p class=\"bp_stats_lead\" \
+    s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"11\"><p class=\"bp_stats_lead\" \
       data-bp-replay=\"accepted\">Accepted</p>{attrs}</div>"
   check "replay: the stats page's record of sources that changed since the build"
     (Ideil.UI.SiteMarks.sourcesChanged

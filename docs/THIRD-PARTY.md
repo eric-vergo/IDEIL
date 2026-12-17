@@ -26,7 +26,7 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
 - the terminal editor `dist/ideil` next to the app is the same Lean code without the window.
 
 The sections below cover everything in them that is not IDEiL's. The licence texts themselves are in
-`vendor/licenses/` (shipped as `Contents/Resources/licenses/` and in the manual's *Licences* page);
+`vendor/licenses/` (shipped as `Contents/Resources/licenses/` and in the manual's *Licenses* page);
 `scripts/bundle-app.sh --test` checks that both copies are complete and that `Credits.html` names
 every component.
 
@@ -335,9 +335,8 @@ date and sha256 above.
 ## KaTeX (the fonts the GUI draws math in)
 
 - Files: `vendor/katex/fonts/*.woff2` (20 fonts; the `.woff`/`.ttf` copies of the release are not vendored) and
-  `vendor/katex/LICENSE`, unchanged copies. The GUI's formulas are laid out by LeAnTeX (TeX in Lean, a port of
-  KaTeX's layout algorithms and metric tables under KaTeX's MIT licence) and drawn in these fonts; no KaTeX code
-  ships.
+  `vendor/katex/LICENSE`, unchanged copies. The GUI draws the formulas that LeAnTeX lays out in
+  these fonts. The editor uses no KaTeX JavaScript. The manual has its own copy (see below).
 - Source: KaTeX **v0.19.1** (released 2026-10-23), the release asset
   <https://github.com/KaTeX/KaTeX/releases/download/v0.19.1/katex.tar.gz>, downloaded 2026-11-11; sha256 of the
   archive `751e29ffb0c5bc184f08692a0aa905ff86a59ced07f635a27e72a7b7bc53036c` (= the digest GitHub lists for the
@@ -381,6 +380,22 @@ and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (
 from it), run `tests/gui/math_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
 here.
 
+## LeAnTeX
+
+[LeAnTeX](https://github.com/eric-vergo/LeAnTeX) lays out formulas for the editor and the
+blueprint site generator. The `leantex` entries in `lake-manifest.json` and
+`generator/lake-manifest.json` give their respective revisions.
+
+- LeAnTeX's own code uses the Apache License 2.0. Its `LICENSE` matches
+  [the text in the app](../vendor/licenses/IDEiL-Apache-2.0.txt).
+- Its parser, layout algorithms and tables include material from KaTeX 0.19.1.
+  LeAnTeX lists the sources by module in its `THIRD-PARTY.md`. Its `LICENSE-KaTeX` matches
+  [the MIT notice](../vendor/licenses/KaTeX-MIT.txt). Three tables include data from the KaTeX
+  fonts. The [font notice](../vendor/licenses/KaTeX-fonts-OFL-1.1.txt) includes the reserved
+  names and the SIL Open Font License 1.1.
+- The generator uses [New Computer Modern](../vendor/licenses/New-Computer-Modern-License.txt)
+  under the GUST Font License (see the generator section below).
+
 ## PILean
 
 - What: the project's image library in pure Lean. `ideil-art` (IdeilArt/) uses it at build time to draw
@@ -391,10 +406,11 @@ here.
   links its graph layout and drawing (`PILean.Graph`, with the parts of the library they use), so that
   code is in `Contents/Frameworks/libideil_vbp.dylib` (section on the generator below), with its licence
   text `PILean-Apache-2.0.txt`.
-- Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json` (and in
-  the manifests of `manual/` and `proofs/`) at `3a9dc3c`; the generator's own workspace pins it separately, at
-  `542cdfd7`, in `generator/lake-manifest.json`.
-- Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
+- Source: <https://github.com/eric-vergo/PILean>. The `pilean` entries in the Lake manifests
+  give the revisions for the app, proofs, manual and generator. The manual also pins its
+  adapter separately as `pilean-verso-manual` in `manual/lake-manifest.json`.
+- Authors named in `PILean.lean` include Eric Vergo (Two-Circle Solutions) and Claude (Anthropic).
+  The licence is Apache 2.0.
 
 ## Lean 4 runtime and libraries (statically linked)
 
@@ -404,7 +420,7 @@ here.
 - Source: <https://github.com/leanprover/lean4>, release v4.36.0.
 - Copyright: Microsoft Corporation, Lean FRO LLC and contributors. Licence: Apache License 2.0 (text
   above; the toolchain's `LICENSE`).
-- Bundled with it, also statically linked (the toolchain's `LICENSES` file lists their terms):
+- Also linked statically (the toolchain's `LICENSES` covers the full Lean distribution):
   - mimalloc (Microsoft Corporation, MIT): the runtime's allocator (`_mi_*` symbols).
   - libuv (libuv contributors, MIT): the runtime's event loop (`_uv_*` symbols).
   - GMP, the GNU Multiple Precision Arithmetic Library (Free Software Foundation, LGPL v3 or GPL v2):
@@ -442,7 +458,7 @@ here.
 
 - What: the manual (`manual/`, a Verso document built by `scripts/docs-build.sh`) is bundled as
   `Contents/Resources/docs/html-multi`; Verso emits its own JavaScript, CSS and fonts next to the pages.
-- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `release/v4.36.0` branch at `94cea086`),
+- Source: [Verso](https://github.com/eric-vergo/verso) at the revision in `manual/lake-manifest.json`,
   Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
   third-party files it redistributes; those that reach the site (the site carries no `marked.min.js`:
   docstring Markdown is rendered when the site is built):
@@ -483,7 +499,7 @@ here.
   exists, and nothing of it ships).
 - Source: <https://github.com/leanprover/reference-manual>, tag `v4.36.0` (commit
   `496fa422`), fetched shallow by `scripts/books-build.sh --fetch` and built
-  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `24499165`, the manual's pins).
+  offline by it with Verso and SubVerso at the revisions in `manual/lake-manifest.json`.
 - Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
   licensed separately, so the whole book is treated as Apache-2.0. The
   repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`
@@ -521,17 +537,15 @@ here.
   installed Lean toolchain's shared runtime (`generator/`, `scripts/generator-build.sh`;
   `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
-- Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `5170bcf2`, verso `94cea086`, subverso
-  `4e04c61d`, and their dependencies LeAnTeX `7af03d4b` (the same library IDEiL links, section above),
-  PILean `542cdfd7` (section above), verso-slides `9b8020d8`, Illuminate `f77493ba`, MD4Lean `31907cc1`
-  (plus ProofWidgets v0.0.120 `2f0f3520`, lean-vir `64497b98`, plausible and Cli, which the workspace needs and the library does not
-  link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
+- Source: the `eric-vergo` forks of verso-blueprint, Verso and SubVerso. The revisions are in
+  `generator/lake-manifest.json` and in `BUILD-INPUTS.json` under `generator`. The Lake manifest
+  pins LeAnTeX, PILean, verso-slides, Illuminate, MD4Lean and the other workspace dependencies
+  (ProofWidgets, lean-vir, plausible and Cli). MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
 - Linked into the library, with the licence each states:
-  - verso-blueprint (Lean FRO LLC): Apache 2.0, as every source file states ("Released under Apache
-    2.0 license as described in the file LICENSE"). Shipped: `Verso-Blueprint-Apache-2.0.txt` (that
-    notice, then the Apache 2.0 text as SubVerso ships it).
+  - verso-blueprint (Lean FRO LLC): `src/VersoBlueprint.lean` and `src/VersoBlueprintVir.lean`
+    state the Apache License 2.0. `Verso-Blueprint-Apache-2.0.txt` summarizes their notices
+    and includes the Apache 2.0 text from SubVerso's `LICENSE`.
   - Verso, SubVerso, verso-slides, Illuminate (Lean FRO LLC): Apache 2.0, each repository's `LICENSE`
     (`Verso-Apache-2.0.txt`, `SubVerso-Apache-2.0.txt`, `Verso-Slides-Apache-2.0.txt`,
     `Illuminate-Apache-2.0.txt`).
@@ -547,7 +561,17 @@ here.
   the LaTeX Project Public License with a request to rename modified versions). The generator reads
   the font files at run time from the folder named by `VERSO_BLUEPRINT_MATH_FONTS`, else from the
   project's `leantex` package. Without them the formulas are left to KaTeX in the browser, with one
-  warning. The library contains no font file.
+  warning.
+- Font files compiled into the library: PILean's library holds the 15 files of New Computer Modern
+  8.1.1 that LeAnTeX sets the text of a figure with (`LeAnTeX.Fonts.figureFiles`), byte for byte as
+  LeAnTeX's `fonts/newcomputermodern/` holds them, and the license texts that PILean writes beside
+  the font files of a site (`LeAnTeX.Fonts.licenseTexts`). All 15 are under the GUST Font License
+  (`GUST-FONT-LICENSE.txt`; `New-Computer-Modern-License.txt` names the package's fonts under another
+  license, none of which is in the library). The complete package is on CTAN, and the archive that
+  LeAnTeX's copies come from is
+  <https://github.com/eric-vergo/LeAnTeX/releases/download/fonts-newcm-8.1.1/newcomputermodern.zip>
+  (SHA-256 `9cc2e55835ab9adac227ccf1b8ed68bc0f73845489ea3533b88a1f56bd05d79a`). The program that
+  builds the manual holds them too; it is not in the app.
 - Shipped beside the library for that, in `Contents/Resources/fonts/newcomputermodern/`: those five
   font files of New Computer Modern 8.1.1 (Antonis Tsolomitis; CTAN,
   <https://ctan.org/pkg/newcomputermodern>), byte for byte as LeAnTeX's repository holds them at
@@ -556,7 +580,7 @@ here.
   All five are under the GUST Font License (`License.txt` names the package's fonts that are not:
   `NewCM10-Regular`, the Uncial and the Devanagari fonts, none of which is shipped). The GUST Font
   License is the LaTeX Project Public License 1.3c with a request, not a requirement, to rename
-  modified fonts (`New-Computer-Modern-License.txt`, `LPPL-1.3c.txt`). The bundle carries a
+  modified fonts (`New-Computer-Modern-License.txt`, `GUST-FONT-LICENSE.txt`, `LPPL-1.3c.txt`). The bundle carries a
   selection of the package's files; the complete package is at the CTAN address. IDEiL names the
   folder to its generator (`Ideil.Project.SiteGenerator.mathFontsDir?`); the app's own drawing
   does not use these files. `bundle-app.sh --test` checks each file against the generator's

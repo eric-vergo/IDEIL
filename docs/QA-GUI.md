@@ -641,6 +641,10 @@ The GUI's chrome is drawn in window points between VS Code's floating cards
   (the diagnostic mark of a shown line, 1-based), `mouse press @scroll.track:editor by 0 100` (a point
   100 points below the target's centre); a missing name makes the app exit with an error; `resize 1440
   900 pt` sizes the window in points;
+- `expect tabbutton ok.lean = dirty` checks the icon drawn at the tab's close target.
+  Move to `@tab.close:ok.lean` and check for `close` there. The `titleinset` probe gives the
+  width reserved for traffic lights in points (80 for the unified title bar, 0 for the native
+  title bar or full screen);
 - with real input: `scripts/mac-drive.sh targets` lists the names, `target <name>` prints the screen
   point, `clicktarget <name> [n]` clicks it; `cell <col> <row>` maps through the tile that shows the
   cell (the targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`, which only a driven instance of the test

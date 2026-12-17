@@ -382,6 +382,35 @@ tab, `Ideil/UI/State/Doc.lean`):
    value, and reads `pending` or `running` while a re-check is asked for or runs, so no re-check of this
    text is pending or in flight behind an acceptance.
 
+**The re-check judges a fresh elaboration of the saved text.** An engine handed a changed text elaborates
+it incrementally: it takes the results of the commands before the first change from its run before. A
+command whose result depends on text after it (one that reads the whole file, as a `run_cmd` that reads the
+file map can) then keeps a result that the saved text does not give, and an incremental run's "no errors"
+is no statement about the saved text alone. So the acceptance in item 4 is of a **fresh elaboration**: one
+of exactly the saved text that takes nothing from an earlier run of a command.
+
+- The bridge hands the engine the saved text: it starts an owed re-check only for a tab without unsaved
+  changes, when the engine holds its text and can be asked (no op in flight, no edit waiting, no error), and
+  hands that text (`recheckStep`, `startCheck`; `Engine.verify text`). A re-check owed while the tab has
+  unsaved changes waits for the save, or for an Undo back to the saved text. A later save supersedes a
+  re-check in progress: the new one starts in its place, and the earlier one's answer is never taken.
+- The engine elaborates that text afresh beside its own run (`Embedded.sideRun`): Lean's processor of the
+  document from the current run's snapshot cut back to its header (`Language.Lean.truncateToHeader`), so
+  the import is shared and every command is elaborated again. When its current run is already such an
+  elaboration of that text (an open, a restart or a refresh, finished, with nothing handed since), that
+  run is judged as it is. A re-check that a later one or a version of another text superseded answers an
+  error that says so (`supersededReason`), never an acceptance.
+- The engine's own run is not touched: goals, diagnostics, the gutter and the declaration statuses go on
+  coming from it while the fresh elaboration runs, and the tab shows `K⟳` until the re-check answers, never
+  `✓✓`. Once the fresh elaboration finished, its diagnostics are the engine's diagnostics while it holds
+  that text, so an error only it finds is shown; the bridge reads them before it takes the re-check's
+  answer. Edit-time marks (errors, warnings, the dash, the gutter's marks of an unsaved text) still come
+  from the engine's own run; none of them says that the saved file was checked.
+- A file loaded again from the disk (another program changed it; a hard link saved through another tab) is
+  elaborated afresh as an open is (`Engine.refresh`), when its tab has no unsaved changes: the active tab at
+  once (`Hooks.onDocReloaded`), a hidden one when its kept engine is handed the new text (`sendHidden`) or
+  when it is shown again with a text its engine does not hold.
+
 Every display of the acceptance is decided by this rule and by no other computation: the tab's double tick
 (T13; `State.tabCheck?` calls its two halves, `EditorDoc.checked` and `DocVerdict.checkAccepts`), the tick
 beside a declaration and the words of a press on it, the status bar's `check: … ✓` label, and the hovers
@@ -417,6 +446,12 @@ behind it, about the functions the views call:
   (`EditorDoc.judgedAccepted`), with statuses of that run and generation (`EditorDoc.declCurrent`)
   and of the confirmed visit (`DocVerdict.confirmsStatuses`), and the declaration shown is
   `verified`, has constants and holds no item that was not judged;
+- `IdeilProofs.UI.Chrome.Separate.recoveryVerified_requires_acceptance` proves the row decision
+  for a separate export. It requires con-leche's decline for a local placeholder, a separate
+  acceptance covering the export, a complete status table, and an elaborated declaration without
+  axioms or omitted parts whose nonempty list of constants lies in the root set. Classification of
+  terms, computation of the dependency graph, export, process execution and the connection between
+  the checked table and the editor are tested at runtime.
 - the bar's `✓` and its `partly judged` label: `IdeilProofs.UI.View.StatusBar.checkForm_asIs_tick`
   and `checkForm_asIs_partlyJudged`, about `checkForm`, which decides the form `checkShown` shows:
   the label shown as it is (`asIs`) with a `✓` has the followed tab, the engine item `ready` for
@@ -429,6 +464,21 @@ Each comes with evaluated examples each way: a ready document shows the tick, an
 one and one that is not followed (`seen`) do not. What the theorems do not reach: that the engine
 item `ready` is true of the world (that is the construction above and its tests), and the marks
 that are not ticks.
+
+Twelve more theorems are about what the rule of the tick rests on, and say less than the rule:
+
+- nine, in `proofs/IdeilProofs/Core/Document.lean`, are about a document's pure functions: a document
+  whose `Document.unsaved` is false encodes to the text that was loaded or saved, and the engine is handed
+  that text. That the tab's flag of unsaved changes is `Document.unsaved` of its document after every change
+  (an edit, Undo, Redo, a save, a restored recovery copy) is held by the tests of `LeanTests/LineEndings.lean`
+  ("final newline") and the plants `final-newline-clean` and `final-newline-same-version`;
+- three, in `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean`, are about `recheckStep` as a rule over four
+  Booleans: the re-check starts exactly for an owed re-check of a saved tab whose engine can be asked, in
+  place of one in progress when one runs, and never for a tab with unsaved changes. That `poll` passes the
+  tab's and the engine's state as its arguments, and that the engine judges a fresh elaboration of exactly
+  the text it is handed, are held by the engine units (`LeanTests/Engine.lean` `freshCheckTests`,
+  `supersededCheckTests`, `queuedSwitchTests`, `queuedRestartTests`), the verdict oracle and the terminal
+  tests (above).
 
 **The rule of the judged part.** con-leche's export leaves out `unsafe` constants, `partial` definitions
 (the helper `X._unsafe_rec` that holds a `partial def`'s body) and adds nothing for an `example`; the file's
@@ -466,7 +516,7 @@ hover text (`TabCheck.describe`).
 | T12 | `K-` / unverified | warning | `ready`, clean, and the re-check gave no verdict: con-leche declined (exit 2), gave no answer (exit 3: its fuel ran out, a usage or parse error), or the run ended without a verdict (an error, among them an exit 0 that did not say it accepted every record written, an exit 1 without the rejection wording; a timeout) | "Lean's elaborator reported no errors or warnings for this text; the second checker gave no verdict: WHY"; WHY is "the verified re-check declined: REASON", "con-leche gave no answer: REASON" or "the verified re-check ended without a verdict: REASON" |
 | T13 | `✓✓` / check-all (**the only tick**) | **success** | **the followed tab only** (the active tab of the focused editor group): the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`, which it is only when the file holds nothing the re-check does not judge), and no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `accepted?`); the acceptance is con-leche's by the rule of `Ideil.Kernel.Verify.judge` (exit 0, its line "accepted N declarations" with N at least the declarations written, counted as con-leche counts them, the export read back first) | "No errors or warnings; this saved version was re-checked by con-leche (the verified re-check of the saved file), which accepted it" |
 | T13b | `K∅` / eye-closed (**not a tick**) | **dim, never the success colour** | the followed tab only: as T13 up to the re-check, but the re-check's verdict for **this generation** is `acceptedExcept`: con-leche accepted what the export held and the file holds items it does not judge (an `unsafe` declaration, a `partial` definition's body, an `example` wherever Lean's information tree records that it elaborated one: written, under `#guard_msgs in` or a command combinator, from a macro or `macro_rules`, from `elabCommand` in `run_cmd`, an `elab` command or a tactic; a declaration Lean elaborated whose constant it did not keep; a command of which Lean kept no record; not found: an `example` that a command's own code elaborates and then removes the record of, see `docs/design/second-checker.md`, "What the tree cannot show"); the buffer saved, no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `acceptedExcept?`; the rule of the judged part, `DocVerdict.judgedAccepted`). One function decides it, `State.partlyJudgedTab` (`TabCheck.partlyJudged`) | "No errors or warnings; con-leche accepted N declaration(s) of this saved version; M item(s) were not judged (the first three, then \"K more\"): not in the export, so only Lean's own kernel can have checked it/them" (`TabCheck.partlyJudgedText`); an item reads `` `unsafe` NAME (line L) ``, `` `partial` NAME (line L) ``, ``an `example` (line L)``, ``NAME, whose constant was not kept (line L)`` (``a declaration whose constant was not kept (line L)`` for an internal name) or ``a command with no record of what it elaborated (line L)`` |
-| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 but without that acceptance: unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file: it runs after a save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, why the checker program was refused, `stageChecker`, or that the file declares no constant for the re-check to check), "not re-checked yet (the re-check runs after a save, and after an open or an engine restart when the file has no errors, with its tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
+| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 but without that acceptance: unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "the saved file is not confirmed as the checker input" (it has unsaved changes, its file changed or was not read, or Lean reads the file as another text), "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, why the checker program was refused, `stageChecker`, or that the file declares no constant for the re-check to check), "not re-checked yet (the re-check runs after a save, open or engine restart, with the saved tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
 | T16b | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | the engine item is `uncovered why` for this generation (its engine finished this text, and IDEiL cannot watch every input of that check: an import its engine could not list or find, or settings of the project its scan did not read in full), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10). On any tab, the followed one included; whatever a second checker said | "No errors or warnings; not confirmed as current: WHY. IDEiL cannot watch every input of this check" (`TabCheck.uncoveredText`); WHY is one of "its engine did not read the file's header", "its engine listed no imports", "L changed after its engine loaded it" (L a native library of the project), "no build product of M on the search path" (a defence, above), "F is over 1 MiB, not read", "settings files over 8 MiB in all, not read", "F is a symbolic link, not read", "F is a directory, not read", "F is not a regular file, not read", "F: E, not read" (E the error of the open, as "permission denied (error code: 13)"), "F went away during the scan, not read", "more than 64 package folders" (F is the file's path under the workspace's folder) |
 | T16 | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | **a tab that is not the followed one** (hidden, or shown in the other editor group): the engine item is `seen` for this generation (its engine finished this text, against inputs it confirmed, while the tab was last the followed one, and still holds that statement: the same lines, the same run, no error, the same finished version), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10, which err on the safe side). Whatever the tab showed when it was last followed (`✓✓`, `–`, `K⟳`, `K-`) is this one mark: nothing confirms it now | "No errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is checked again when it is shown" |
 
@@ -500,6 +550,7 @@ terminal UI with the real supervised engine and checker:
 | after Stop Trusting every tab of the folder, the hidden one too, shows `⊘` and no worker runs | `test_stop_trusting_marks_every_tab_of_the_folder` |
 | a worker the engine replaced by itself (a runaway Scratchpad evaluation over its memory limit): no tick on the tab or beside the theorem until the new worker's check and re-check | `test_worker_replaced_by_the_engine` |
 | a file with an `unsafe` declaration: no tick beside it, `K∅` on the tab, the other declarations keep their ticks | `test_unsafe_declaration_gets_no_tick` |
+| a lone `example : 1 = 1 := rfl` adds no constant for the re-check, so the tab and gutter show `–` | `test_example_alone_has_no_constant_to_judge` |
 | a file of an `example` and judged declarations: the tab takes no double tick, the judged declarations keep theirs | `test_example_takes_the_tick_from_the_tab` |
 | a `partial` definition gets no tick, the tab `K∅` | `test_partial_definition_gets_no_tick` |
 | a file of judged declarations only (a structurally recursive definition among them, whose compiler copy is left out but is no item) keeps the double tick and the ticks | `test_file_with_only_judged_declarations_keeps_its_tick` |
@@ -564,7 +615,10 @@ the real engines' production of "finished"; the end-to-end tests above do, for t
 by `Ideil/UI/RunMouse.lean` `declStatusText`. The declaration's state comes from the engine
 (`Ideil/Engine/Embedded/Status.lean` `classify`), its re-check verdict from the bridge's merge of the re-check
 **of the current operation epoch only** (`Ideil/UI/EngineBridge/Kernel.lean` `kernelFacts`,
-`mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`).
+`mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`). The verdict carries the complete declaration
+table from the fresh elaboration that supplied the export. These ranges, statuses and constants replace
+the incremental ones together. An incremental answer for the same text cannot substitute another
+declaration with the same name. Absent or incomplete statuses cannot give an acceptance.
 
 **The tab and the gutter agree about an acceptance, in this sense:** a tick beside a declaration is shown
 only while the document's rule of the judged part holds (the rule of the tick, or the acceptance of what the
@@ -656,7 +710,7 @@ fixtures under both engines; `tests/engine/fixtures/unjudged.lean` with `unjudge
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` with a warning | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
 | | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
 | | `idle [not confirmed: WHY]`, the item in the warning slot | the engine item is `uncovered why`: not every input of the finished check is watched (the reasons of T16b) | `Poll.lean` `uncoveredTag`; `StatusBar.lean` `statusItemSlot?` |
-| Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: partly judged: con-leche accepted N, M not judged (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
+| Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: partly judged: con-leche accepted N, M not judged (T ms)`, `check: skipped: the file uses sorry`, `check: skipped: error recovery`, `check: partial · 1 declaration accepted · file declined (error recovery and sorry)`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `Ideil/UI/EngineBridge/Kernel.lean` `checkedResult` |
 | | `check: partly judged: con-leche accepted N, M not judged (T ms)` | con-leche accepted an export and the file holds M items it does not judge; **no tick**; shown under the rule of the judged part (`checkShown` reads `State.checkRun`, `acceptedExcept`), and replaced by the same `- (unsaved)`, `- (text changed)` and `- (not confirmed)` forms when that rule does not hold | `Verdict.label`; `StatusBar.lean` `checkShown` |
 | | `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `checkForm`, `checkNoProject`, `checkShown` |
 | | `check: - (unsaved)`; `check: - (text changed)`; `check: - (not confirmed)`; `✓` replaced by `partial` | shown instead of a `✓` label while the buffer has unsaved changes; while the re-check's acceptance is of another generation (an Undo back to the saved text); while no finished check of this text is on record (the engine checks again, stopped); while the file has errors | `StatusBar.lean` `checkShown`, `checkTextChanged`, `checkNotConfirmed` |
@@ -673,7 +727,7 @@ The bar's check item keeps a `✓` only under the rule of the tick, as the tab's
 | Sorry Tracker, empty | "Scanning the project for sorry…" until a scan answered; then "No sorry in the project's .lean files (Refresh or F5 scans again)" | a **text search** of the project's files, refreshed on save and F5; not an axiom check | `Ideil/UI/RunSorries.lean` `scanningMsg`, `Ideil/UI/Sorries.lean`; `LeanTests/SorryTracker.lean` |
 | Comparator audit | "✓ Printed statements match: N declarations, 0 sorry, axioms of T: …" / "✗ Solution differs: …"; rows "missing in Solution", "type differs: …", "uses sorry", "extra axioms: …", "helper", "axiom (not in Challenge)" | names equal, **printed** types equal, no `sorry`, no axiom outside the standard three, Challenge without errors, answers of both files' current text | `Ideil/UI/Diff.lean` `compare`; `manual/Manual/Guide/Lean.lean` "The Comparator Audit"; `LeanTests/CheckedWords.lean` |
 | Help ▸ Verify This Build | "This build matches its build manifests."; per group "matches", "matches in what was checked; not checked here: Signature" | hashes of this copy of IDEiL's own files against its manifests; nothing about a Lean project | `Ideil/UI/VerifyBuild.lean`; `LeanTests/BuildVerify.lean` |
-| Image tab (a PILean picture) | the source line, "matches its manifest · fingerprint … · Generated by "NAME" — "FILE":LINE" (or "stale", "source differs from its manifest", "not in manifest", "invalid manifest", "no manifest", "manifest not read: the file is outside the folder" in the first place; " · p: figure page" after the fingerprint when the workspace's built blueprint site has the figure's page), and above it, on its own rows, the standing the file records: "Recorded in the file; not checked by IDEiL.", then PILean's lead "Claimed by the build:" and PILean's labels (linked, partial, conditional, an illustration, and "Theorem linked by the author, not checked under the present rules" for a record of an older format, never linked), then the theorems. Each text of the file is a quoted field in printable ASCII; the fixed words of the standing are never cut, and a pane too small for them shows "Unchecked claim in the file" in front of the source line and no other word of the standing | a `manifest.json` beside the file (for a file in the open folder, inside that folder by real path; for one outside any open folder, in its real folder or up to eight above), parsed whole, lists its path with the SHA-256 of the bytes the tab read and shows (one read for header, record, hash and picture) and with the source record those bytes carry; a file changed on disk loses the words until it is read again; the manifest ships with the image, so this is self-attested; the standing is the file's own claim (IDEiL checks no theorem), the manifest must record the same one (else "source differs from its manifest"), an older record's `linked`, `conditional` and `proved` read as the weaker label, and an unknown standing or record format, a standing that is not well formed, or a declaration, theorem or library without the shape of a name makes the record no record at all (`LeanTests/ImageStanding.lean` holds the reader to PILean's own on generated records and manifests: the same standing, or IDEiL refuses a text without that shape; `LeanTests/ImageRows.lean` holds the rows: what is outside the quoted fields does not depend on the file's texts); the key `p` opens `Figures/<slug>/index.html` of the built site through Blueprint: Open | `Ideil/UI/ImageSource.lean` `ManifestVerdict.text`, `Standing`; `Ideil/UI/RunImageSource.lean`; `docs/SECURITY.md` S-28; `LeanTests/ImageSource.lean` |
+| Image tab (a PILean picture) | the source line, "matches its manifest · fingerprint … · Generated by "NAME" — "FILE":LINE" (or "stale", "source differs from its manifest", "not in manifest", "invalid manifest", "no manifest", "manifest not read: the file is outside the folder" in the first place; " · p: figure page" after the fingerprint when the workspace's built blueprint site has the figure's page), and above it, on its own rows, the standing the file records: "Recorded in the file; not checked by IDEiL.", then PILean's lead "Claimed by the build:" and PILean's labels (linked, linked with floating parts, partial, conditional, an illustration, and "Theorem linked by the author, unchecked under the present rules" for a record of an older format, never linked), then the theorems. Each text of the file is a quoted field in printable ASCII; the fixed words of the standing are never cut, and a pane too small for them shows "Unchecked claim in the file" in front of the source line and no other word of the standing | a `manifest.json` beside the file (for a file in the open folder, inside that folder by real path; for one outside any open folder, in its real folder or up to eight above), parsed whole, lists its path with the SHA-256 of the bytes the tab read and shows (one read for header, record, hash and picture) and with the source record those bytes carry; a file changed on disk loses the words until it is read again; the manifest ships with the image, so this is self-attested; the standing is the file's own claim (IDEiL checks no theorem), the manifest must record the same one (else "source differs from its manifest"), an older record's `linked`, `conditional`, `proved` and `partial` read as the weaker label, and an unknown standing or record format, a standing that is not well formed, or a declaration, theorem or library without the shape of a name makes the record no record at all (`LeanTests/ImageStanding.lean` holds the reader to PILean's own on generated records and manifests: the same standing, or IDEiL refuses a text without that shape; `LeanTests/ImageRows.lean` holds the rows: what is outside the quoted fields does not depend on the file's texts); the key `p` opens `Figures/<slug>/index.html` of the built site through Blueprint: Open | `Ideil/UI/ImageSource.lean` `ManifestVerdict.text`, `Standing`; `Ideil/UI/RunImageSource.lean`; `docs/SECURITY.md` S-28; `LeanTests/ImageSource.lean` |
 | Blueprint freshness | no badge (fresh), a count or `!` (stale), "freshness unknown" with a `?` badge and the banner "Whether this page is up to date is not known: no check of its sources has answered" | the inputs' fingerprint on disk; unknown before any check answered or after a failed one; the check asks workspace trust | `Ideil/UI/RunBlueprintFresh.lean` `unknownLabel`, `unknownBanner`; `LeanTests/HiddenBarSignals.lean` |
 | Trust prompt | "Trust this folder?", "This folder can run code when IDEiL checks it:", the subjects (Lake project, Git repository, Lean file), "Trust it only if you trust the authors.", "After Trust, IDEiL runs its lakefile and Lean files; / Lake may run its update hooks and fetch dependencies; / your commits and stashes run its git hooks.", "Trusting a folder also trusts every folder inside it.", "Restricted mode: you can read, search and edit; / Lean, Lake, Git and the blueprint site stay off." | a permission, not a check | `Ideil/UI/TrustPrompt.lean` `body`, `afterTrust`; `LeanTests/TrustPrompt.lean` |
 | Restricted folder's banner | "Restricted mode: Lean, Lake, Git and the blueprint site are off for NAME" | the folder is not trusted | `Ideil/UI/TrustPrompt.lean` (the banner's `text`); `LeanTests/TrustPrompt.lean` |
@@ -681,7 +735,7 @@ The bar's check item keeps a `✓` only under the rule of the tick, as the tab's
 | Git commit, stash, add, reset from IDEiL in a repository with filter drivers | refused: "This repository's configuration defines git filter drivers (…), which IDEiL does not run: use git in a terminal for this repository" | the repository's own configuration (scope local or worktree) defines a filter driver | `Ideil/Project/Git.lean` `filtersRefusal`; `LeanTests/RepoHardening.lean` |
 | Build panel | "exit 0 in 0.9 s, 0 errors", "up to date: nothing to build" | Lake's exit code and output | `manual/Manual/Guide/Lean.lean` "Building the Project" |
 | Command line | `ideil-engine --check`: "con-leche: accepted 26 declarations (… ms, export … bytes in … ms)"; with items left out the line ends "; not judged: `unsafe` ug (line 2), an `example` (line 4)" | the checker's own words, and what the export left out | `Ideil/Kernel/Verify.lean` `Verdict.line`; `tests/kernel/run.sh` |
-| Web tab on a blueprint site IDEiL serves, slim row | "⚠ This site's marks come from the project's own generator (WHY); IDEiL has not checked them" (short form "⚠ IDEiL has not checked this site's marks" where the whole does not fit), in IDEiL's own chrome, in the warning colour | the site's Project Stats page (`Project-Stats/index.html`) has no stats element (class `bp_project_stats`) whose one `data-bp-schema-version`, the only one of the page, is exactly `"8"` (the generator IDEiL ships: the two-checker replay and one headline band per Comparator challenge): another schema (a site of an earlier revision of the fork has schema 8, one of its Lean 4.35 revision schema 7), none, or no page; WHY names which ("its Project Stats page has schema 8, not 9", for one). For schema 9 there is no line. The record is the generator's own word, so a false one is not detected; the system browser shows no row | `Ideil/Project/SiteMarks.lean`; `Ideil.UI.SiteMarks.ofStatsPage`, `SiteMarks.note?` (`Ideil/UI/BlueprintFresh.lean`); `State.siteNote?`; `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean`; the hidden flow `sitemarks` of `tests/gui/app-flows.sh` |
+| Web tab on a blueprint site IDEiL serves, slim row | "⚠ This site's marks come from the project's own generator (WHY); IDEiL has not checked them" (short form "⚠ IDEiL has not checked this site's marks" where the whole does not fit), in IDEiL's own chrome, in the warning colour | the site's Project Stats page (`Project-Stats/index.html`) has no stats element (class `bp_project_stats`) whose one `data-bp-schema-version`, the only one of the page, is exactly `"11"` (the generator IDEiL ships: the two-checker replay and one headline band per Comparator challenge): another schema (a site of an earlier revision of the fork has an earlier schema, one of its Lean 4.35 revision schema 7), none, or no page; WHY names which ("its Project Stats page has schema 9, not 11", for one). For schema 11 there is no line. The record is the generator's own word, so a false one is not detected; the system browser shows no row | `Ideil/Project/SiteMarks.lean`; `Ideil.UI.SiteMarks.ofStatsPage`, `SiteMarks.note?` (`Ideil/UI/BlueprintFresh.lean`); `State.siteNote?`; `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean`; the hidden flow `sitemarks` of `tests/gui/app-flows.sh` |
 
 ## The file behind a tab
 
@@ -691,8 +745,8 @@ front, the active tab changes, on Refresh and before a diff or an audit.
 
 | The file | The tab | Its mark |
 |---|---|---|
-| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation); the new text is handed to its kept engine, whose record then says nothing of it | `Δ` until it is shown, then checked (T7) |
-| changed, no unsaved changes, **shown** | reloaded, sent to the engine | `⟳`, then what the check finds; the dash `–` when clean (the re-check runs on a save from IDEiL and after a new run of the engine, not on a reload) |
+| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation); the new text is handed to its kept engine, whose record then says nothing of it | `Δ` until it is shown, then checked from the start of the file (`Engine.refresh`) and re-checked as after an open (T7) |
+| changed, no unsaved changes, **shown** | reloaded, sent to the engine as a refresh: elaborated afresh from the start of the file (`Engine.refresh`) | `⟳`, then what that check finds; the re-check runs as after an open, and the tab gets `✓✓` only with no warnings or errors and an acceptance |
 | changed, the tab has unsaved changes | keeps its text; notice "NAME: file changed on disk (Revert File to reload)" once | whatever an unsaved text has: never `✓✓` |
 | deleted or moved away | keeps its text **as unsaved changes** (`RunDisk.goneDoc`); notice "NAME: file deleted on disk (Save writes it again)" | the dash (or its problems): never `✓✓` |
 | replaced by another file (a rename over it), a `git checkout` of several open files | as "changed", each tab by itself | as above |
@@ -702,58 +756,87 @@ Tests: the `disk` and `gone` operations and `planted` of `LeanTests/VerdictOracl
 
 ### What Lean reads from the file
 
-"Saved" in the rule of the double tick is a statement about the file: **a tab that has no unsaved changes
-holds the text that Lean reads from its file.** Lean reads a file, and a text an editor hands it, with
+"Saved" in the rule of the double tick is a statement about the file: **a tab with the double tick holds the
+text that Lean reads from its file.** Lean reads a file, and a text an editor hands it, with
 `String.crlfToLf`: `\r\n` is a line end, and a carriage return that no line feed follows is not (in white
 space it is the error "isolated carriage returns are not allowed"; in a comment the comment goes on after
-it). The editor shows one end-of-line sequence for each file, as VS Code does, and a lone carriage return
-as a line end (`Ideil/Core/Document.lean`); the engine is handed the buffer's lines with `\n` between them
-(`EngineBridge.textOf`). The two readings are held together where a tab becomes one without unsaved changes:
+it). The editor shows a lone carriage return as a line end, as VS Code does (`Ideil/Core/Document.lean`); the
+engine is handed the buffer's lines with `\n` between them (`EngineBridge.textOf`). Two questions are kept
+apart for a tab with an acknowledged file (`Document.SavedTab`): does it have *unsaved changes* (are the bytes
+that a save writes those of the file, `SavedTab.byteDirty`), and does *Lean read the file as the text shown*
+(`Baseline.inputAgrees`, kept as `Document.leanDiffers`). The double tick needs both answers
+(`EditorDoc.checkSource?`):
 
-- **A load** (`Document.decode`, used by every open, reload, session start and recovery restore through
-  `Decoded.doc`). When the file has no lone carriage return, the buffer's text is `String.crlfToLf` of the
-  file's text, by the code path itself (`Document.toLfWith` returns that value, or the text unchanged when it
-  holds no carriage return). When it has one, the document carries `leanDiffers` and opens **with unsaved
-  changes** (`Document.unsaved`): the tab says why, the marks are those of an unsaved text (never `✓✓`), and
-  an Undo back to the loaded lines, or the file's sequence chosen again, does not make it saved.
-- **A save** (`Document.save`, `Document.saved`). The bytes written are `Document.encode` of the buffer, the
-  one function that makes a file's text. For an LF document they are the text the engine was handed. For a
-  CRLF document Lean reads them as that text unless a line of the buffer itself ends in a carriage return
-  (`\r\r\n` on disk, which Lean reads as a carriage return and a line end): `Document.encodeDiffers` finds
-  that case, and the document then keeps `leanDiffers` and its unsaved changes after the save, with the
-  reason in the message line.
+- **A load and a reload** (`EditorDoc.readText`). The tab keeps the kind of each line end. A tab just loaded has
+  no unsaved changes. When the file has no lone carriage return, the buffer's text is `String.crlfToLf` of the
+  file's text. When it has one, the tab carries `leanDiffers`: it says why, and it never takes `✓✓`.
+- **A save** (`EditorDoc.publish`). The bytes written are the lines with their own line ends
+  (`Document.Layout.payload`). `leanDiffers` is computed again from the bytes written. So a save that keeps a
+  lone carriage return keeps the reason and no double tick; Change End of Line Sequence and a save end both.
+- **Every change after them** (an edit, Undo, Redo, Change End of Line Sequence, a recovery copy restored
+  at a start or by Restore from Recovery Copy) changes the lines and their line ends together, and the tab has
+  unsaved changes exactly when a save would write other bytes than the file's (`FileState.dirty`; the law
+  `IdeilProofs.Core.SavedTab` states it for every sequence of events). A tab without an acknowledged file (a new
+  file, a file that is gone or could not be read) has the older rule: its lines, its final newline and its
+  sequence against those last saved (`Document.unsaved`, through `State.dirtyAfter`), and a change of mixed
+  line ends counts as a change until a save.
 
 The file is not written by being opened: its bytes and its modification time stay until a save.
 
 | The file's bytes | The tab after a load | Its mark |
 |---|---|---|
 | `\n` line ends; `\r\n` line ends; both mixed; no final newline | no unsaved changes; the buffer is the text Lean reads | as any saved file: `✓✓` exactly when the checks of that text pass |
-| a carriage return that no line feed follows, inside the text (`a\rb`) | unsaved changes from the load; notice "NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as one. The tab has unsaved changes and its marks are for the text shown, not for the file, until a save rewrites these line ends" (on the open, on a reload, and each time the tab is shown; a read-only tab is told instead that it counts as modified and that its line ends stay as they are; the reason stays on the row of the tab's sequence in the pick of Change End of Line Sequence) | the marks of an unsaved text (`–` or its problems): never `✓✓` |
+| a carriage return that no line feed follows, inside the text (`a\rb`) | no unsaved changes; notice "NAME: a carriage return without a line feed is shown as a line end, but Lean does not read it as one. Saving preserves these line ends. Use Change End of Line Sequence, then save, to make the displayed text agree with Lean." (on the open, on a reload, and each time the tab is shown; a read-only tab is told instead that the checks of the displayed text do not cover the saved file; the reason stays on the row of the tab's sequence in the pick of Change End of Line Sequence) | `–` or the problems of the text shown: never `✓✓` |
 | a carriage return at the end of the file; before a CRLF (`\r\r\n`); after a line feed (`\n\r`) | the same | the same |
 | a byte order mark, a NUL | kept as they are in the buffer and in the text the engine gets; no unsaved changes | the engine's verdict of the same characters Lean reads from the file |
 | bytes that are not UTF-8 | opened from the editor (quick open, the sidebar, Open File): no tab, and the message "Not opened: NAME is not UTF-8 text". Named at the start: a tab with an empty buffer and the message "Cannot open NAME: not valid UTF-8 text. Empty buffer; saving is disabled"; a save of that tab is refused ("Save failed: NAME was not loaded (not valid UTF-8 text); not overwriting it") and the file keeps its bytes; the session does not reopen it. (A file that stops being UTF-8 under an open tab: "The file behind a tab", above.) | none |
 
 Positions that Lean, Lake and git compute from the file on disk (a definition in another file, the references
 and workspace symbols of the `.ilean` files, the lines of a build's messages, the hunks of `git diff`) count
-lines as Lean reads them. A tab without unsaved changes has exactly those lines; a tab that a load made
-modified has the saved file's positions until its save, as every modified tab has. Revert Hunk takes the
-lines of the HEAD text as git counts them (`Document.leanLines`).
+lines as Lean reads them. A tab without unsaved changes has exactly those lines, unless its file has a lone
+carriage return; then the positions are the file's, as in a tab with unsaved changes. Revert Hunk compares
+the lines of the HEAD text with the lines that git counts (`Document.leanLines`) and refuses when they differ.
 
 Tests: `tests/pty/test_verdict_ground.py` `test_lone_carriage_return_that_lake_rejects` (Lake rejects the
-file on disk, the editor's text is a correct proof: modified, the notice, no `✓✓`, the bytes and the time
-kept; after the save Lake accepts it and the tab takes `✓✓`), `test_lone_carriage_return_that_lake_accepts`
-(the reverse: Lake accepts the file, the editor's text has a false theorem: modified, the notice, the error
+file on disk, the editor's text is a correct proof: the notice, no `✓✓`, also after a save, which keeps the
+bytes; after Change End of Line Sequence and a save Lake accepts it and the tab takes `✓✓`), `test_lone_carriage_return_that_lake_accepts`
+(the reverse: Lake accepts the file, the editor's text has a false theorem: the notice, the error
 of the shown text), `test_tab_and_lake_agree_for_each_kind_of_line_end` (each row of the table with the real
-engine and the toolchain's `lake build`: a tab without unsaved changes shows `✓✓` exactly when Lake accepts
+engine and the toolchain's `lake build`: a tab without the notice shows `✓✓` exactly when Lake accepts
 the bytes on disk); `LeanTests/LineEndings.lean` "lean reading" (every file text of at most nine characters
 over `a`, `\r` and `\n`, every small buffer saved with each sequence, and every sequence of at most four
-operations through the reducer: a document without unsaved changes holds the text Lean reads from its
-file, and `leanDiffers` is set exactly when it would not); the oracle's settled check compares
+operations through the reducer: a tab without unsaved changes writes its file's bytes, and `leanDiffers` is set
+exactly when Lean reads them as another text); the oracle's settled check compares
 `String.crlfToLf` of the file with that of the engine's text, over files rewritten with each kind of line
-end (`withLineEnds`), and `diskUnits` holds a reload of a file with a lone carriage return to "modified,
-told why, no double tick"; plants `lone-cr-clean`, `lone-cr-clean-again`, `cr-line-saved-clean` and `eol-change-clean` of
-`scripts/verdict-plants.py`; `tests/gui/lone_carriage_return.txt` (the hidden GUI: the notice, the modified
-tab, the save).
+end (`withLineEnds`), and `diskUnits` holds a reload of a file with a lone carriage return to "unmodified,
+told why, no double tick"; plants `lone-cr-clean`, `lone-cr-checked`, `cr-kept-saved-clean` and `eol-change-clean` of
+`scripts/verdict-plants.py`; `tests/gui/lone_carriage_return.txt` (the hidden GUI: the notice, the
+conversion, the save). The final newline: `LeanTests/LineEndings.lean` "final newline" (every sequence of at most
+four operations among edits, Undo, Redo, Save and recovery copies, restored at a start and by the command,
+on seven file texts: a tab without unsaved changes holds the text Lean reads from its file and a save of it
+writes the text that was loaded or saved; the copy of a line break at the end of a file without a final
+newline restored, undone to the file's bytes and redone; the other direction, a copy without the file's
+final newline: a new generation, unsaved changes after Undo); `tests/pty/test_verdict_ground.py`
+`test_restored_line_end_undone_agrees_with_lake` (the real engine and the toolchain's `lake build`: after
+the restore and Undo the tab shows the error Lake gives for the bytes on disk, never `✓✓`; Redo and a save
+make both accept the file); `tests/pty/test_hot_exit.py` `test_line_break_at_the_end_of_a_file_without_a_final_newline`
+and `test_line_break_in_an_empty_file`; the hidden GUI flow `hotexit-newline` (`tests/gui/app-flows.sh`); plants
+`final-newline-clean` and `final-newline-same-version` of `scripts/verdict-plants.py`. The fresh elaboration
+behind the re-check ("The rule of the tick"): `LeanTests/VerdictOracle.lean` (a stand-in whose incremental
+runs keep the result of a command that reads the file and whose re-check elaborates the text it is handed
+afresh; the double tick held to a fresh elaboration of the text; the directed cases `incremental`, a save
+with unsaved changes and a superseded re-check), `LeanTests/Engine.lean` `freshCheckTests`,
+`supersededCheckTests`, `queuedSwitchTests` and `queuedRestartTests` (the embedded engine: the re-check and
+the audit of a fresh elaboration of the text handed, a refresh, a superseded re-check, and runs queued behind
+an import), `tests/pty/test_verdict_ground.py` `test_saved_file_verdict_rests_on_a_fresh_elaboration`,
+`test_fresh_check_of_a_file_that_imports_a_library`, `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`,
+`test_file_reloaded_through_a_hard_link_while_hidden`,
+`test_checked_declaration_belongs_to_the_saved_run`, `test_repeat_audit_after_final_newline_change`,
+`test_audit_judges_the_saved_files_afresh`, `test_embedded_engine_switch_after_a_restart`,
+`test_embedded_engine_switch_after_a_save` and `test_edit_feedback_during_the_recheck` (the real engine and
+Lake), the hidden GUI flow `saved-verdict`, and the plants `recheck-while-dirty`, `verify-current-run`,
+`side-run-keeps-commands`, `superseded-counts`, `processor-read-late`, `reload-incremental` and
+`audit-current-run`.
 
 ## Before trust: what no mark can rest on
 
@@ -869,15 +952,12 @@ Two of them bound what every tick means, so they come first:
     from before until the next look at the disk (scheduled every two seconds). A file that changed and can no
     longer be read (not UTF-8, too large) keeps the tab's text as unsaved changes at a new generation: the tick
     leaves at that look, and the message line says why once.
-11. **A reloaded file is not re-checked by the second checker**: the re-check runs after a save from IDEiL,
-    and after an open or a new run of the engine when the file has no errors, each time with its tab shown;
-    so a file changed outside and reloaded ends at the dash until it is saved here or its engine starts
-    again.
+11. **A reloaded file is re-checked as after an open.** An error keeps the tab at its errors. A declaration
+    independent of that error can still earn its own tick if the re-check accepts it and everything it uses.
 12. **An earlier acceptance of identical text is not reused.** After an Undo back to text the checker accepted,
     the tab shows the dash until the next save; a file written again on disk with the very text its tab holds
-    is a reload, a new generation, whether its tab is shown or hidden: the tab shows the dash, and the tick
-    returns after the re-check (a save, or a new run of its engine). A generation is a version in time, not a
-    content.
+    is a reload, a new generation, whether its tab is shown or hidden: the tick returns only after a re-check
+    of that generation. A generation is a version in time, not a content.
 13. **A declaration's `sorry` after an error elsewhere in the file** is shown without a mark
     (`demoteDependentSorry`, a heuristic: an error elaborates to `sorryAx`); the tab shows the file's errors
     either way.

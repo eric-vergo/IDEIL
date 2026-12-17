@@ -51,7 +51,11 @@ def shortenPath (p : String) (w : Nat) : String :=
 /-- The check label without its details: `check: declined: use of sorryAx` becomes
 `check: declined`, `check: con-leche ✓ 1279 (452 ms)` becomes `check: con-leche ✓`. -/
 def compactCheck (l : String) : String :=
-  match l.splitOn ": " with
+  if l.startsWith "check: partial · " then
+    match l.splitOn " · file declined (" with
+    | [_, cause] => s!"check: partial ({cause}"
+    | _ => "check: partial"
+  else match l.splitOn ": " with
   | k :: v :: _ :: _ => s!"{k}: {v}"
   | _ => match l.splitOn " (" with
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
@@ -193,25 +197,30 @@ where
     let engShort := match engFull.splitOn " (pid " with
       | a :: _ :: _ => a
       | _ => engFull
-    let fullRight := s!"| {engFull} | {checkShown s}"
-    let eng := if "IDEiL  ".length + s.doc.displayName.length + dirty.length + mid.length +
-        fullRight.length ≤ s.cols then engFull else engShort
-    let right := s!"| {eng} | {checkShown s}"
-    -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
-    -- would overflow; the full text goes to the message line when it arrives
-    let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then
-      right
-      else s!"| {eng} | {compactCheck (checkShown s)}"
-    let fixed := "IDEiL  ".length + dirty.length + mid.length + right.length
-    -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
+    let shown := checkShown s
+    let fullRight := s!"| {engFull} | {shown}"
+    let fixedWidth := "IDEiL  ".length + dirty.length + mid.length
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+    let minName := min (base.length + 1) 16
+    let fixes := s.fixesStatus
+    let fixPart := if fixes.isEmpty then "" else s!" | {fixes}"
+    -- Reserve the shortcut when the file name and the qualified verdict can still fit.
+    -- In a narrower bar the check takes precedence, even over the shortcut.
+    let compact := s!"| {engShort} | {compactCheck shown}"
+    let reserve := if fixedWidth + nameW?.getD minName + compact.length + fixPart.length ≤ s.cols
+      then fixPart.length else 0
+    let eng := if fixedWidth + s.doc.displayName.length + fullRight.length + reserve ≤ s.cols
+      then engFull else engShort
+    let right := s!"| {eng} | {shown}"
+    -- Keep details such as elapsed time when there is room beside the path's tail.
+    let right := if fixedWidth + right.length + 16 + reserve ≤ s.cols then right else compact
+    let fixed := fixedWidth + right.length + reserve
     -- the chrome bar passes the file label's slot (`nameW?`), so the name does not
     -- change with the engine text
     let name :=
-      shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) (min (base.length + 1) 16)))
+      shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) minName))
     let base := s!"IDEiL  {name}{dirty}{mid}{right}"
     -- ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
-    let fixPart := if s.fixesStatus.isEmpty then "" else s!" | {s.fixesStatus}"
     let base := if !fixPart.isEmpty && base.length + fixPart.length ≤ s.cols then base ++
       fixPart else base
     -- ` | ⑂ main` only when the whole status fits with it (it is dropped first)
@@ -326,7 +335,19 @@ def statusText (s : State) : String :=
   -- in the GUI one cell of padding, so the first item clears the window's rounded
   -- bottom-left corner
   let pad := if s.isGui then " " else ""
-  fitStatus (pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
+  let raw := pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s
+  let bar := fitStatus raw s.cols
+  -- A separate acceptance needs its qualification even when the last full item dropped.
+  -- Keep only preceding items that fit beside the verdict and its cause.
+  if !s.checkLabel.startsWith "check: partial · " || checkForm s != .asIs ||
+      bar.contains "| check: partial " then bar
+  else
+    let verdict := compactCheck s.checkLabel
+    let tail := " | " ++ verdict
+    let room := s.cols - Ideil.Term.listWidth tail.toList
+    let head := fitStatus bar room
+    if head.isEmpty || Ideil.Term.listWidth head.toList > room then fitStatus verdict s.cols
+    else head ++ tail
 where
   /-- A bar that is still wider than `cols` first loses the supervised ` (pid N) rss=NM` tail. Then
   it loses full items from the right, cut at the last ` | ` or two-space separator that fits. It

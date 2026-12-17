@@ -404,19 +404,19 @@ file is gone keeps its text as unsaved changes ("NAME: file deleted on disk (Sav
 nothing says of it that a saved version was checked; one whose file changed and can no longer be read (not
 UTF-8, too large, no longer a regular file) keeps its text as unsaved changes at a new generation and says so
 once ("NAME: the file on disk can no longer be read (WHY); the tab keeps its text", `RunDisk.failedDoc`,
-`RunDisk.failedText`), and its next save asks before overwriting. The re-check runs after a save from IDEiL and after an open or a new run of the engine,
-so a reloaded file ends at the dash until it is saved here or its engine starts again. A generation is a
+`RunDisk.failedText`), and its next save asks before overwriting. An active reload asks for a fresh check, as does the return to a reloaded
+hidden tab. A generation is a
 version in time, not a content: a hidden tab reloaded with the very text its engine holds is handed to the
 engine like any other new text (`sendHidden`), and its tick returns only after a new re-check.
 
 ### The re-check is asked for
 
 The re-check (`check`, `Config.checker`, default `con-leche`) is asked for by Ctrl-S, once after a file
-opens without errors, and again after every new run of its engine that ends without errors (a restart, an
-import built again, a replaced worker: `Local.openCheckDone` is cleared with the verdicts of the run before);
-it starts on the first poll where the engine is quiet (not busy, no error, nothing
-pending) and no other check runs (`checkWanted`, `startCheck`). It exports the environment the engine holds
-then, from memory, not from disk. A check lost to a replaced supervised worker is not a verdict: it runs
+opens, and again after each new run of its engine. Restarting, rebuilding an import or replacing a worker
+clears `Local.openCheckDone` with the verdicts of the previous run. Errors stay on the tab while the
+checker examines the other declarations. The bridge
+starts the check when the engine holds the saved text and can answer (`checkWanted`, `startCheck`).
+It judges a fresh elaboration of that text. A check lost to a replaced supervised worker is not a verdict: it runs
 again on the new worker, twice at most (`Shared.checkLost`). The
 declaration statuses of a finished text stay wanted while another request for statuses is in flight
 (`Local.declWanted`: a request of the tab shown before, a progressive one), and an answer dropped because
@@ -541,7 +541,12 @@ Alternatives weighed and not taken:
   that cache, held once for all tabs and replaced as a whole.
 - **Key the board by the engine's identity of the file instead of the tab's path.** The reducer would need
   the real path of every tab, which only the disk gives. A tab's path is what a rename changes, so a row
-  under the old path is no row of the renamed tab without anyone doing anything.
+  under the old path is no row of the renamed tab without anyone doing anything. The saved image of the tab stays only as
+  the reference for unsaved changes (`SavedTab.renamed`): it acknowledges nothing at the new path. The disk
+  check reads the file there when the tab is shown (`RunDisk.reread`). The same bytes acknowledge the image, so
+  a new check can earn a mark; other bytes are a change on disk (a clean tab reloads, a modified tab keeps its
+  text, says so, and its next save asks). Rejected: carrying the acknowledgment over the rename, because the
+  bytes at the new path were not read.
 - **Compare generations only.** A generation is a tab's own counter: two tabs of one file, or a tab opened
   again, reach the same number with other text. The statement names the tab and carries the lines.
 - **Ask the hidden engines about their inputs** (every round, or in turn under a budget of tracked files,
@@ -794,7 +799,7 @@ checked, the rest matches").
   file, a link given another target and a renamed file are judged without anything the bridge keeps. Its
   operations include the project's `lean-toolchain` and lakefile rewritten, a link given the other of two
   checkouts, and several tab switches with no rest between them. Planted runs (the disk check switched off)
-  must be caught; forced orders of events cover the answer-against-Undo, finished-between-polls and
+  must be caught; forced orders of events cover the answer-against-an-edit, finished-between-polls and
   restarted-before-its-statuses cases; a tab's lines replaced without its generation moving must lose its
   mark (`silentText`).
 - `lake exe ideil-reach check`, the class `verdict`: on the built programs, `Guard.wrap`, `Guard.say`,

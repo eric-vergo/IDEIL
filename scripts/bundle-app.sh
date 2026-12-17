@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 # Build dist/IDEiL.app (macOS, Apple Silicon): the editor's window as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
@@ -115,8 +115,8 @@
 # signed bundle is checked against it. The bundled manual's Source links point at the commit the
 # bundle is built from (`blob/<commit>`; `main` for a dirty tree: scripts/identity.sh srclinks);
 # the manual in manual/_out keeps `main`.
-# The Lean toolchain is NOT bundled: the app needs elan with Lean 4.36.0 at ~/.elan, as the
-# terminal `ideil` does (the app explains this if elan is missing).
+# Lean is separate. Without Lean 4.36.0, editing and recovery work and the app explains
+# which checks are unavailable.
 # --flavour product|test   which build to bundle (default product; test: --out defaults to dist/test)
 # --test   the test build (--flavour test), then checks that the binaries, Info.plist, Credits.html (with
 #          the Codicons, KaTeX and the SIL Open Font License of KaTeX's fonts), the manual and
@@ -184,6 +184,18 @@ Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
 KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
+  # Compare with the installed toolchain even on a build without a manual. A common stale
+  # notice in vendor, the bundle and the site would pass the copy checks above.
+  cmp -s vendor/licenses/Lean-4-Apache-2.0.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSE" \
+    || echo "Lean-4-Apache-2.0.txt differs from the pinned toolchain's LICENSE"
+  cmp -s vendor/licenses/Lean-4-bundled-LICENSES.txt "$IDEIL_SUITE_TOOLCHAIN_DIR/LICENSES" \
+    || echo "Lean-4-bundled-LICENSES.txt differs from the pinned toolchain's LICENSES"
+  if [ "$2" = 1 ]; then
+    python3 -I scripts/notice-check.py manual "$r/docs/html-multi/Licences/index.html" 2>&1 \
+      || echo "could not confirm the manual's LeAnTeX credit"
+  fi
+  python3 -I scripts/notice-check.py credits "$r/Credits.html" 2>&1 \
+    || echo "could not confirm the LeAnTeX credit in Credits.html"
   for n in "Lean 4" mimalloc libuv GMP GLFW PILean Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
@@ -235,7 +247,7 @@ provenance_check() {
     b="$(awk '{ print $2 }' "$out/.sealed" 2>/dev/null)/src"
     [ -d "$b/.lake/build/bin" ] || { echo "   provenance: FAIL (the sealed build this product bundle came from is gone: $b)"; return 1; }
   fi
-  python3 -I scripts/build-manifest.py check "$app" --extra "ideil=$out/ideil" \
+  python3 -I scripts/build-manifest.py check "$app" --current --extra "ideil=$out/ideil" \
     --same "Contents/MacOS/IDEiL=$b/.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=$b/.lake/build/bin/ideil-engine" \
     --same "Contents/MacOS/ideil-engine-rt=$b/.lake/build/bin/ideil-engine-rt" \
     --same "Contents/Frameworks/libideil_engine.dylib=$b/.lake/build/lib/libideil_engine.dylib" \
@@ -283,6 +295,7 @@ generator_problems() {
     || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
   for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
       Illuminate-Apache-2.0.txt=illuminate/LICENSE MD4Lean-MIT.txt=MD4Lean/LICENSE md4c-MIT.txt=MD4Lean/md4c/LICENSE.md \
+      IDEiL-Apache-2.0.txt=leantex/LICENSE KaTeX-MIT.txt=leantex/LICENSE-KaTeX \
       PILean-Apache-2.0.txt=pilean/LICENSE \
       reveal.js-MIT.txt=verso-slides/vendor/reveal.js/LICENSE highlight.js-BSD-3-Clause.txt=verso-slides/vendor/highlight.js/LICENSE \
       Source-Sans-Pro-OFL-1.1.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE \
@@ -307,7 +320,7 @@ generator_problems() {
   for f in "$r/fonts/newcomputermodern"/*; do
     case " $math_fonts License.txt README " in *" $(basename "$f") "*) ;; *) echo "Contents/Resources/fonts/newcomputermodern/$(basename "$f"): not one of the generator's font files" ;; esac
   done
-  for f in New-Computer-Modern-License.txt=leantex/fonts/newcomputermodern/License.txt LPPL-1.3c.txt=leantex/fonts/LPPL-1.3c.txt; do
+  for f in New-Computer-Modern-License.txt=leantex/fonts/newcomputermodern/License.txt GUST-FONT-LICENSE.txt=leantex/fonts/GUST-FONT-LICENSE.txt LPPL-1.3c.txt=leantex/fonts/LPPL-1.3c.txt; do
     n="${f%%=*}"
     [ -s "$r/licenses/$n" ] || { echo "licenses/$n missing"; continue; }
     if [ -f "$p/${f#*=}" ]; then cmp -s "$p/${f#*=}" "$r/licenses/$n" || echo "licenses/$n differs from generator/.lake/packages/${f#*=}"; fi

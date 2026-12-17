@@ -20,7 +20,7 @@ below names the code that decides it.
 
 Paths are relative to the repository root unless they start with `fork:` (the project's fork of
 verso-blueprint, the site generator, at the revision `generator/lake-manifest.json` pins,
-`5170bcf2`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
+`64883f4b`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
 the fork's changes are meant for upstream) or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors
@@ -88,7 +88,8 @@ run.
   stand-in checkers, which are not compared.
 - **How it can be wrong.** A bug in con-leche's build, which its theorem does not cover; an exporter that does
   not export what the environment holds; anything that controls the engine's process (the project's own
-  metaprograms run in that process, item 1). con-leche declines (exit 2) a file that uses `sorryAx` or an axiom
+  metaprograms run in that process, item 1); an elaboration that depends on more than the saved text and its
+  inputs (a metaprogram that reads another file or the clock), which a fresh run repeats as it is. con-leche declines (exit 2) a file that uses `sorryAx` or an axiom
   outside its own basis (an `axiom` the file declares, the one `native_decide` adds); a decline is "not
   re-checked", never a pass and never a failure (`Ideil/UI/EngineReport.lean` `CheckRun.declined`,
   `CheckRun.qualifier?`); so is a missing answer (`CheckRun.noAnswer`).
@@ -96,8 +97,14 @@ run.
   and whenever a file's check ends without errors for the first time after the file was opened or after its
   engine started again (Restart Engine, an import built again, a worker the engine replaced; with the
   embedded engine, which follows the shown tab, also each time the tab is shown again)
-  (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"; `Local.openCheckDone`), when the engine is next quiet, on the
-  environment the engine holds then (exported from memory, not read from disk). Its answer is a verdict only
+  (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"; `Local.openCheckDone`), once the engine holds the
+  saved text and can be asked, on an environment in the engine's memory (exported from memory, not read from
+  disk). That environment is of a **fresh elaboration** of exactly the saved text, which the bridge hands the
+  engine: one that takes no
+  result from an earlier run of a command, made beside the engine's own run with the header's import shared
+  (`Engine.verify`, `Embedded.sideRun`), or the engine's run itself when it is already one (an open, a
+  restart, a refresh); a re-check superseded by a later save answers an error, never an acceptance
+  (`MARKS.md`, "The re-check judges a fresh elaboration of the saved text"). Its answer is a verdict only
   at the operation epoch and the text generation its question started at, with no operation in flight
   (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch; `Local.checkRunGen?`). An unsaved buffer is
   never "accepted by a second checker" (`State.kernelOf`: no acceptance while `dirty`).
@@ -212,9 +219,9 @@ this area have different strength:
 - **Claim.** The Lean statement is the theorem of the paper, the docstring or the blueprint's prose.
 - **Established by.** Nothing in IDEiL, the fork, Lean or `lake comparator`. A person establishes it by
   reading both.
-- **Words.** Informal text is always shown with its source ("Informal statement from the blueprint", "… from
-  the docstring", "Docstring in the challenge", "Author's claim") and the sentence "No tool has checked that
-  this text says the same as the Lean statement." (`fork:src/VersoBlueprint/Meaning.lean` `uncheckedNote`).
+- **Words.** Informal text that the page's own author did not write in the blueprint is shown with its source
+  ("From the docstring", "From the project's TeX blueprint", "Docstring in the challenge", "Author's claim"). The
+  explanation of the marks says "No tool has checked that this text says the same as the Lean statement." (`fork:src/VersoBlueprint/Meaning.lean` `uncheckedNote`).
   A person's comparison is shown as "Attested by NAME, DATE: NOTE" followed by "An attestation is a person's
   statement, not a check." (`fork:src/VersoBlueprint/ClaimView.lean`). No mark, colour or count is derived
   from informal text or from an attestation.

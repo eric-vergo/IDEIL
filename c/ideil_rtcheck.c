@@ -1,5 +1,5 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
  * What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read in
  * 1 MiB blocks (the toolchain's runtime library is 170 MB), and the file of the loaded image that holds
  * the Lean runtime (the executable when it is linked statically, libleanshared.dylib when it is shared).
@@ -30,8 +30,7 @@ static lean_obj_res hex(const unsigned char *d) {
 
 /* sha256File : @& String → IO String -- the lowercase hex sha256 of the file's bytes; an IO error
  * when it cannot be opened or read (and on systems without CommonCrypto). */
-LEAN_EXPORT lean_obj_res ideil_sha256_file(b_lean_obj_arg path, lean_obj_arg w) {
-  (void)w;
+LEAN_EXPORT lean_obj_res ideil_sha256_file(b_lean_obj_arg path) {
 #ifdef __APPLE__
   int fd = open(lean_string_cstr(path), O_RDONLY | O_CLOEXEC);
   if (fd < 0) return lean_io_result_mk_error(lean_decode_io_error(errno, path));
@@ -86,9 +85,8 @@ LEAN_EXPORT size_t ideil_bytes_find(b_lean_obj_arg hay, b_lean_obj_arg needle, s
 
 /* runtimeImage : Unit → IO String -- the path of the loaded image that defines the Lean runtime's
  * lean_io_mark_end_initialization; "" when it is not known. */
-LEAN_EXPORT lean_obj_res ideil_runtime_image(lean_obj_arg u, lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_runtime_image(lean_obj_arg u) {
   (void)u;
-  (void)w;
 #ifdef __APPLE__
   Dl_info i;
   if (dladdr((const void *)&lean_io_mark_end_initialization, &i) && i.dli_fname)

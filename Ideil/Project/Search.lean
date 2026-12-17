@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.Rt.IO
 import Ideil.Project.Document
@@ -11,19 +11,16 @@ import Ideil.UI.Sorries
 /-!
 # Project-wide search and replace: the file system side
 
-`searchFiles` walks the workspace (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and the
-hidden suffixes). It runs the search of the find bar (`Search.inLines`) over each text file. It
+`searchFiles` walks the workspace with `Tree.walkCapped`. It skips `.lake`, `.git`, `node_modules`
+and hidden suffixes. It runs `Search.countPrepared` on each text file. It
 skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a file that is not
-valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at `cap` hits (the
-20,000 of VS Code), and early when `live` says that a newer search started.
+valid UTF-8. It gives its hits in batches when it runs (`Progress`). It keeps at most `cap` rows.
+`searchReport` counts later matches, unless `live` says that a newer search started.
 
-`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus the
-end-of-line sequence of the file and the final newline stay as they were (a file with mixed line
-ends is written with the sequence that most of its line ends use, as an editor tab saves it). It
-does not write a file that Lean reads as a different text than its buffer
-(`Document.leanDiffers`, a `\r` that no `\n` follows): a save of it changes lines without a hit,
-so the file is left to its tab, and reported with the reason. The
-shell runs both on a job thread (`App.runCmd`). The module also finds where a declaration is defined
+`replaceOnDisk` loads each file with `Document.loadExact` and preserves every physical boundary.
+It leaves a file with a lone carriage return to its tab because Lean reads different text.
+The shell runs both operations on a job thread (`App.runCmd`). The module also finds where a
+declaration is defined
 (`findDecl`), and lists the `sorry`s of the workspace (`sorryHits`).
 
 ## Main definitions
@@ -47,16 +44,32 @@ def looksBinary (b : ByteArray) : Bool := Id.run do
     if b[i]! == 0 then return true
   return false
 
+/-- Text to search, a file outside the text rules, or a failed read. -/
+private inductive Input where
+  | text (lines : Array String) (identity : Option (Nat × Nat))
+  | oversized
+  | binary
+  | invalidText
+  | unreadable
+
+/-- Apply the size limit to the open descriptor and check the bytes before decoding lines. -/
+private def readText (p : System.FilePath) (maxBytes : Nat) : IO Input := do
+  try
+    match ← Ideil.Rt.IO.readUser p maxBytes with
+    | .refused (.tooLarge ..) => return .oversized
+    | .ok b st =>
+      if b.size != st.size then return .unreadable
+      if looksBinary b then return .binary
+      if Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return .invalidText
+      let some raw := String.fromUTF8? b | return .invalidText
+      return .text (Document.decode raw).buf.lines (some (st.dev, st.ino))
+    | _ => return .unreadable
+  catch _ => return .unreadable
+
 /-- The buffer lines of a text file, or `none` (too big, binary, not UTF-8, unreadable). -/
 def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String)) := do
-  try
-    let st ← Ideil.Rt.IO.stat p
-    if st.size > maxBytes then return none
-    let b ← Ideil.Rt.IO.readBytes p
-    if looksBinary b || Ideil.Rt.IO.firstInvalidUtf8 b < b.size then return none
-    let some raw := String.fromUTF8? b | return none
-    return some (Document.decode raw).buf.lines
-  catch _ => return none
+  let .text lines _ ← readText p maxBytes | return none
+  return some lines
 
 /-- What a search gives when it runs (the `emit` of `searchFiles`). It is the hits of the files up
 to `upTo` that it did not give before, and the number of files that it searched. -/
@@ -85,9 +98,197 @@ def traceLine (id : Nat) (ev : String) (t done total hits : Nat) : String :=
 def trace (id : Nat) (ev : String) (done total hits : Nat) : IO Unit := do
   if traceOn then IO.eprintln (traceLine id ev (← IO.monoNanosNow) done total hits)
 
-/-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`. The flag says that
-the result is not complete. This occurs when the cap was reached, or when the step budget of a
-regular expression stopped a line early. The search then continues with the next files.
+/-- The coverage of a disk search. Known text exclusions and masked paths are outside its scope. -/
+structure Coverage where
+  /-- A query error prevented the search. -/
+  invalid : Bool := false
+  /-- A newer search stopped this one. -/
+  cancelled : Bool := false
+  /-- A limit or a failed lookup prevented a full tree walk. -/
+  treeGap : Bool := false
+  /-- The number of paths that failed to read. -/
+  unreadable : Nat := 0
+  /-- The number of lines that exhausted the regex step budget. -/
+  cutLines : Nat := 0
+  /-- Files above the byte limit. -/
+  oversized : Nat := 0
+  /-- Files with a NUL byte in the first 8 KiB. -/
+  binary : Nat := 0
+  /-- Files without valid UTF-8 text. -/
+  invalidText : Nat := 0
+  /-- Files whose matches come from another source, such as an open buffer. -/
+  masked : Nat := 0
+  deriving Repr
+
+/-- True if the search finished and counted every match in its disk scope. -/
+def Coverage.complete (c : Coverage) : Bool :=
+  !c.invalid && !c.cancelled && !c.treeGap && c.unreadable == 0 && c.cutLines == 0
+
+/-- Disk counts include matches after the preview and all rows already sent to the caller. -/
+structure Report where
+  /-- The preview rows that the search did not send in a batch. -/
+  hits : Array SearchHit := #[]
+  /-- The count for each text file searched, in path order, including files with no matches. -/
+  counts : Array (System.FilePath × Nat) := #[]
+  /-- The sum of the file counts. This is a lower bound if coverage is incomplete. -/
+  count : Nat := 0
+  /-- Why a count can be incomplete, and which files the rules exclude. -/
+  coverage : Coverage := {}
+  /-- Conflicting tabs and counts, including versions without matches. -/
+  conflicts : Array (SearchTab × Nat) := #[]
+  /-- Matching paths with the same device and inode. -/
+  aliases : Array (System.FilePath × System.FilePath) := #[]
+
+/-- One disk path or one distinct editor version in the ordered search. -/
+private structure Source where
+  path : System.FilePath
+  tabs : Array SearchTab := #[]
+  lines? : Option (Array String) := none
+  conflict : Bool := false
+
+/-- Group aliases by the file on disk. A new file has only its canonical path. -/
+private def fileKey (p : System.FilePath) : IO String := do
+  if let some st ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) then
+    if st.kind == .file then return s!"file:{st.dev}:{st.ino}"
+  return "path:" ++ (← ConfigDir.canonicalPath p)
+
+/-- Compare versions before matching so that even an empty version can block replacement. -/
+private def editorSources (root : System.FilePath) (files : Array String)
+    (buffers : Array SearchBuffer) (live : IO Bool) :
+    IO (Array Source × Std.HashSet String) := do
+  let mut groups : Std.HashMap String (Array SearchBuffer) := {}
+  let mut masks : Std.HashSet String := {}
+  let mut eligible : Std.HashSet String := {}
+  let realRoot ← ConfigDir.canonicalPath root
+  for b in buffers do
+    let t := b.tab
+    let key ← if t.untitled then pure s!"tab:{t.uid}:{t.group}:{t.index}" else fileKey t.path
+    if t.untitled then eligible := eligible.insert key
+    else
+      let real ← ConfigDir.canonicalPath t.path
+      if Tree.insideReal realRoot real && !Tree.underGit realRoot real then
+        eligible := eligible.insert key
+      masks := masks.insert key
+      masks := masks.insert ("name:" ++ t.path.toString)
+    groups := groups.insert key ((groups.getD key #[]).push b)
+  -- Only a workspace candidate can bring an otherwise out-of-scope identity into the search.
+  if eligible.size < groups.size then
+    for rel in files do
+      if !(← live) then break
+      let key ← fileKey (root / rel)
+      if groups.contains key then eligible := eligible.insert key
+      if eligible.size == groups.size then break
+  let mut sources := #[]
+  for (key, tabs) in groups do
+    unless eligible.contains key do continue
+    let some first := tabs[0]? | continue
+    if tabs.all (sameLines first.lines ·.lines) then
+      sources := sources.push
+        { path := first.tab.path, tabs := tabs.map (·.tab), lines? := some first.lines }
+    else
+      for b in tabs do
+        sources := sources.push
+          { path := b.tab.path, tabs := #[b.tab], lines? := some b.lines, conflict := true }
+  return (sources, masks)
+
+/-- Order by name, then physical tab. A disk file can share an untitled tab's display name. -/
+private def sourceLt (a b : Source) : Bool :=
+  if a.path != b.path then a.path.toString < b.path.toString else
+  match a.tabs[0]?, b.tabs[0]? with
+  | some x, some y => if x.group == y.group then x.index < y.index else x.group < y.group
+  | some _, none => true
+  | _, _ => false
+
+/-- Counts and coverage sent to the editor after the last batch. -/
+def Report.summary (r : Report) : SearchSummary := Id.run do
+  let c := r.coverage
+  let mut gaps := #[]
+  if c.invalid then gaps := gaps.push "Invalid regular expression"
+  if c.cancelled then gaps := gaps.push "Search cancelled"
+  if c.treeGap then gaps := gaps.push "Some workspace entries could not be listed"
+  if c.unreadable > 0 then gaps := gaps.push s!"Unreadable files: {c.unreadable}"
+  if c.cutLines > 0 then gaps := gaps.push s!"Regex step limit on {c.cutLines} lines"
+  return { count := r.count, gaps, conflicts := r.conflicts, aliases := r.aliases }
+
+/-- Count matches under `root`. Test the absolute path with `masked` before reading the file.
+Stream at most `cap` rows in total, including the rows left in the answer. Check `coverage.complete`
+before using the count as a total. -/
+def searchReport (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.cap)
+    (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
+    (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10)
+    (traceId : Option Nat := none) (masked : System.FilePath → Bool := fun _ => false)
+    (buffers : Array SearchBuffer := #[]) : IO Report := do
+  if q.text.isEmpty then return {}
+  let pattern := Find.prepareCount q
+  if let .invalid := pattern then return { coverage := { invalid := true } }
+  if !(← live) then return { coverage := { cancelled := true } }
+  let (files, treeGap) ← Ideil.Project.Tree.walkCapped root
+  let (editors, masks) ← editorSources root files buffers live
+  let sources := (editors ++ files.map fun (rel : String) =>
+    { path := root / rel : Source }).qsort sourceLt
+  let total := sources.size
+  let mut conflicts := #[]
+  let mut aliases := #[]
+  let mut seen : Std.HashMap (Nat × Nat) System.FilePath := {}
+  let mut coverage : Coverage := { treeGap }
+  let mut counts := #[]
+  let mut out : Array SearchHit := #[]
+  let mut count := 0
+  let mut done := 0
+  let mut sent := false
+  let mut lastAt ← IO.monoMsNow
+  let mut tenth := false
+  for src in sources do
+    if !(← live) then
+      coverage := { coverage with cancelled := true }
+      break
+    let p := src.path
+    done := done + 1
+    if !tenth && done * 10 ≥ total then
+      tenth := true
+      if let some id := traceId then trace id "tenth" done total count
+    if src.tabs.isEmpty && (masked p || masks.contains ("name:" ++ p.toString) ||
+        (!masks.isEmpty && masks.contains (← fileKey p))) then
+      coverage := { coverage with masked := coverage.masked + 1 }
+      continue
+    let input ← match src.lines? with
+      | some lines => pure (Input.text lines none)
+      | none => readText p maxBytes
+    match input with
+    | .oversized => coverage := { coverage with oversized := coverage.oversized + 1 }
+    | .binary => coverage := { coverage with binary := coverage.binary + 1 }
+    | .invalidText => coverage := { coverage with invalidText := coverage.invalidText + 1 }
+    | .unreadable => coverage := { coverage with unreadable := coverage.unreadable + 1 }
+    | .text lines identity =>
+      let found := Search.countPrepared p lines pattern (cap - count)
+      if let some key := identity then
+        if found.count > 0 then
+          if let some first := seen[key]? then aliases := aliases.push (first, p)
+          else seen := seen.insert key p
+      if src.conflict then
+        for tab in src.tabs do conflicts := conflicts.push (tab, found.count)
+      for h in found.hits do
+        out := out.push
+          { h with tabs := src.tabs, conflict := src.conflict,
+                   sourceCount := found.count }
+      counts := counts.push (p, found.count)
+      count := count + found.count
+      coverage := { coverage with cutLines := coverage.cutLines + found.cutLines }
+      if let some f := emit then
+        let now ← IO.monoMsNow
+        if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
+          if let some id := traceId then trace id "batch" done total count
+          f { hits := out, upTo := p, done, total }
+          out := #[]
+          sent := true
+          lastAt := now
+  if !(← live) then coverage := { coverage with cancelled := true }
+  if let some id := traceId then trace id "done" done total count
+  return { hits := out, counts, count, coverage, conflicts, aliases }
+
+/-- The first `cap` hits of `q` under `root` in path order. The flag reports a cut preview or
+incomplete coverage. A cancelled job has no answer and reports no cut. Use `searchReport` to
+distinguish cancellation, incomplete coverage and a full preview.
 
 With `emit`, the search gives the hits when it runs. It gives the first as soon as a file has
 any, then at most every `everyMs`. The answer then holds only the hits that it did not give.
@@ -96,44 +297,9 @@ def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.
     (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
     (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10) (traceId : Nat := 0) :
     IO (Array SearchHit × Bool) := do
-  if q.text.isEmpty || q.error?.isSome then return (#[], false)
-  let files ← Ideil.Project.Tree.walk root
-  let files := files.qsort (· < ·)
-  let compiled := q.compiled?  -- once per query, not per file
-  let total := files.size
-  let mut out : Array SearchHit := #[]  -- not handed on yet
-  let mut count := 0  -- every hit so far
-  let mut short := false
-  let mut done := 0
-  let mut sent := false
-  let mut lastAt ← IO.monoMsNow
-  let mut tenth := false
-  for rel in files do
-    if !(← live) then break
-    let p := root / rel
-    done := done + 1
-    if !tenth && done * 10 ≥ total then
-      tenth := true
-      trace traceId "tenth" done total count
-    let some lines ← textLines? p maxBytes | continue
-    let (hs, cut, s) := Search.inLinesCut p lines q (cap - count) compiled
-    out := out ++ hs
-    count := count + hs.size
-    short := short || s
-    -- at the cap the next file is searched with limit 0: any match there sets `cut`
-    if cut then
-      trace traceId "done" done total count
-      return (Search.sortHits out, true)
-    if let some f := emit then
-      let now ← IO.monoMsNow
-      if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
-        trace traceId "batch" done total count
-        f { hits := Search.sortHits out, upTo := p, done, total }
-        out := #[]
-        sent := true
-        lastAt := now
-  trace traceId "done" done total count
-  return (Search.sortHits out, short)
+  let report ← searchReport root q cap maxBytes live emit everyMs (some traceId)
+  if report.coverage.cancelled then return (#[], false)
+  return (report.hits, report.count > cap || !report.coverage.complete)
 
 /-- How many `.lean` files under `root` other than `exclude` mention `name` as a
 whole identifier (`Search.mentionsWord`, on the text on disk). -/
@@ -177,47 +343,60 @@ whose line changed after the search.
 IDEiL does not read or write a file whose real path is not inside the real path of `root`. The
 same applies to a file in the `.git` folder of a repository there. The check runs before the file
 is loaded, and again immediately before it is written. Thus a symbolic link put in after the search
-cannot send a write outside the workspace. The write is `Document.save` (`Rt.IO.writeChecked`).
+cannot send a write outside the workspace. The write is `Document.saveImage` (`Rt.IO.writeChecked`).
 
 The result is the number of files changed, the number of hits replaced, and each file in which
 IDEiL did not replace all its hits (`NotReplaced`), in the order of the files. The reasons are
 `no longer there`, `a link to nothing`, `a link that cannot be followed`, `outside the workspace`,
-`not readable`, `read-only`, `changed since the search`, `changed on disk` and `not written` for a
+`not readable`, `read-only`, `open in an editor` (including aliases of `openPaths`),
+`a carriage return without a line feed`, `cannot preserve line endings`, `changed since the search`,
+`changed on disk` and `not written` for a
 file that IDEiL did not change, and
 `lines changed since the search` for a file that it wrote with only the hits whose lines did not
 change. Thus the hits replaced and the hits that the records did not replace add up to the size of
 `edits`. IDEiL never creates a file that is no longer there. -/
 def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : String)
-    (q : SearchQuery := {}) : IO (Nat × Nat × Array NotReplaced) := do
+    (q : SearchQuery := {}) (openPaths : Array System.FilePath := #[]) :
+    IO (Nat × Nat × Array NotReplaced) := do
   let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
   let mut files := 0
   let mut hits := 0
   let mut skipped : Array NotReplaced := #[]
+  let mut masks : Std.HashSet String := {}
+  for path in openPaths do
+    masks := masks.insert (← fileKey path)
   for (p, hs) in Search.byFile edits do
     let skip (why : String) : NotReplaced :=
       { path := p, missed := hs.size, planned := hs.size, why }
     try
       if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
-      let (d, b) ← Document.load p
-      if d.loadError.isSome then skipped := skipped.push (skip "not readable"); continue
-      -- a save of such a file also changes line ends that no hit is in: left to its tab
+      if openPaths.contains p || masks.contains (← fileKey p) then
+        skipped := skipped.push (skip "open in an editor"); continue
+      let .read d b raw ← Document.loadExact p
+        | skipped := skipped.push (skip "not readable"); continue
       if d.leanDiffers then
         skipped := skipped.push (skip "a carriage return without a line feed"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then skipped := skipped.push (skip "changed since the search"); continue
-      if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
-      -- (`writeChecked` refuses such a file too; this names the reason)
-      unless ← Ideil.Rt.IO.sysWritable p.toString do
-        skipped := skipped.push (skip "read-only"); continue
-      match ← Document.save d { b with lines } (create := false) with
-      | .saved _ =>
+      let x := Document.decodeLayout raw true
+      let .ok image := Document.FileImage.prepare { x with lines }
+        | skipped := skipped.push (skip "cannot preserve line endings"); continue
+      let result ← Document.publicationLock.atomically do
+        if let some why ← placeRefusal? rootReal p then return Except.error why
+        if masks.contains (← fileKey p) then return .error "open in an editor"
+        unless ← Ideil.Rt.IO.sysWritable p.toString do return .error "read-only"
+        match ← d.saveImage ⟨0, p, 0⟩ image (create := false) with
+        | .ok _ => return .ok ()
+        | .error .absent => return .error "no longer there"
+        | .error _ => return .error "changed on disk"
+      match result with
+      | .ok _ =>
         files := files + 1; hits := hits + n
         if n < hs.size then
           skipped := skipped.push
             { path := p, missed := hs.size - n, planned := hs.size,
               why := "lines changed since the search" }
-      | .changedOnDisk .absent => skipped := skipped.push (skip "no longer there")
-      | .changedOnDisk _ => skipped := skipped.push (skip "changed on disk")
+      | .error why => skipped := skipped.push (skip why)
     catch _ => skipped := skipped.push (skip "not written")
   return (files, hits, skipped)
 

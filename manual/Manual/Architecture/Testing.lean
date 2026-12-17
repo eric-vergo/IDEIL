@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import VersoManual
 import Manual.Meta
@@ -272,10 +272,13 @@ IDEiL reads the registry from the code, and nobody keeps it by hand. `ideil-feat
 * A feature has no row.
 * A row names a feature that is gone.
 * A row cites a test that does not exist.
-* A row cites a GUI script that no runner runs. The runners are {file}`scripts/qa.sh`,
+* A row cites a GUI script without a recognized invocation.
+  The runners are {file}`scripts/qa.sh`,
   {file}`scripts/accept.sh`, {file}`scripts/gate.sh`, {file}`scripts/gui-smoke.sh`,
   {file}`scripts/gui-regress.sh`, {file}`tests/gui/app-flows.sh`, the modules of the pty suite, and
-  each script that they name. A script that a person runs by hand gets the mark
+  the scripts that they call. The check reads the commands and the flow lists. It does not
+  execute the tests. Use the suite results to see which tests ran and passed.
+  A script that a person runs by hand gets the mark
   `manual: docs/hand-tests/<file>.md` in the column of real QA.
 
 Thus a new command without a test cannot land without notice. Also, a renamed test cannot leave its
@@ -802,6 +805,13 @@ tag := "arch-testing-gate-run"
 * It runs each job in its own process group, and ends the group when the job ends. Thus no child of
   a finished or timed-out stage continues to run. The stage `par-selftest`
   ({file}`tests/build/par_groups.sh`) checks this.
+
+The engine suite runs in one process by default. With `qa.sh --low-memory`, only one heavy stage
+runs at a time. The engine suite runs eight shards in order, then its timing units. Each process
+releases the memory of its imports before the next starts. `par.py --engine` checks each shard
+against the inventory from `ideil-engine-test --list-units` and checks its totals. Missing,
+duplicate or inconclusive results fail the stage. `IDEIL_TEST_RESERVE_GIB` sets the minimum free
+space in GiB on the checkout's volume during this stage (zero by default).
 
 The alarm of a terminal scenario is the larger of 90 s and three times its longest `timeout` step.
 

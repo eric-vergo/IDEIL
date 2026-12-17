@@ -143,9 +143,13 @@ def run (check : Check) : IO Unit := do
   check "read-only tab: infoview title at the cursor" (ro.infoState.pos == ⟨2, 1⟩) ""
   -- no check mark beside unsaved edits or errors
   let ck : State := { clean with checkLabel := "check: con-leche ✓ 26 (70 ms)" }
-  -- (the engine finished this text and the re-check accepted it: the label's tick needs both)
-  let ck : State := LeanTests.Support.saidActive ck fun d _ =>
+  -- (the engine finished this text and the re-check accepted it: the label's tick needs both, and
+  -- a text read from the file)
+  let finished (s : State) : State := LeanTests.Support.saidActive s fun d _ =>
     { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
+  check "check badge: no ✓ for a tab with no acknowledged file"
+    (((checkShown (finished ck)).splitOn "✓").length == 1) (checkShown (finished ck))
+  let ck : State := finished (LeanTests.Support.acknowledged ck)
   let ckB : State := LeanTests.Support.saidActive ck fun d v =>
     { v with engine := some (.busy, d.editGen) }
   let ckG : State := LeanTests.Support.saidActive ck fun d v =>

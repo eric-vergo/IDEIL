@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.EngineBridge.Types
 import Ideil.UI.State.Access
@@ -13,7 +13,8 @@ The serialized engine mutations, and the hooks that schedule them:
 
 * `runOp`: at most one op in flight, on a dedicated task;
 * `openOp`, `switchOp`, `new`;
-* the document hooks `onOpen`, `onDocSwitched`, `onDocChanged`, `onSaved`, `onRestart` and `onQuit`.
+* the document hooks `onOpen`, `onDocSwitched`, `onDocChanged`, `onDocReloaded`, `onSaved`,
+  `onRestart` and `onQuit`.
   They record what `poll` must do, or start an op. Only `onQuit` waits, at most 3 s, for the op in
   flight.
 
@@ -289,9 +290,12 @@ poll sets its parked level: `poolUpkeep`). The steps are these:
 * Else the old engine is shut down and a new one is created. `Lean.initSearchPath` is global to the
   process, so one embedded engine follows the tab.
 
-`gen` and `uid` are the `EditorDoc.editGen` of the tab that `text` was taken at, and the tab. -/
+`gen` and `uid` are the `EditorDoc.editGen` of the tab that `text` was taken at, and the tab. With
+`clean` (the tab has no unsaved changes), a text that differs from the one the engine holds came
+from the disk (a reload while the tab was hidden): it goes out as `Engine.refresh`, elaborated
+afresh as an open is, never as an incremental `update`. -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
-    (version : Nat := 0) (gen : Option Nat := none) (uid : Nat := 0) :
+    (version : Nat := 0) (gen : Option Nat := none) (uid : Nat := 0) (clean : Bool := false) :
     Option Engine.Engine → IO Unit := fun eng? => do
   let root ← poolRoot path
   let abs ← Project.absolutize path
@@ -328,14 +332,16 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
             { st with docs := if st.docs.contains d then st.docs else st.docs.push d })
         else if m.state.text != text then
           -- the engine holds another text than the tab (an edit not sent before the tab was
-          -- left, a reload from the disk): the tab's text goes out
-          m.engine.update version text
+          -- left, a reload from the disk): the tab's text goes out, afresh when it is the file's
+          if clean then m.engine.refresh version text else m.engine.update version text
           noteActive br text gen uid
         else noteActive br text gen uid
         return
   match eng?, ← br.sh.engineTag.get with
   | some e, some (k, r) =>
-    if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then e.update 0 text
+    if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then
+      -- (a refresh of the text the engine elaborated afresh before redoes nothing)
+      if clean then e.refresh 0 text else e.update 0 text
     else if k == kind && r == root then
       e.openDoc abs text
       br.sh.engineDoc.set (some abs)
@@ -382,7 +388,6 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     wsAnswers := ← IO.mkRef #[]
     declBusy := ← IO.mkRef false
     declAnswer := ← IO.mkRef none
-    verdictAnswer := ← IO.mkRef none
     supervisedFailed := ← IO.mkRef none
     blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none
     bpSeq := ← IO.mkRef 0, bpStarting := ← IO.mkRef false, bpRun := ← IO.mkRef none,
@@ -488,7 +493,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
     wasBusy := true, label := "", recheckWhy := "", recheckWhySent := none,
-    checkWanted := false,
+    checkWanted := false, checkSource? := none,
     -- the check badge belongs to the previous document: re-sent (`check: -`) by the next
     -- `poll`, then the new tab's check runs
     restartAt := none, relookup := false, checkLabelSent := false,
@@ -508,8 +513,18 @@ def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with pending := true, lastEditMs := now }
 
-/-- Called after each successful Ctrl-S. The check starts on the next idle `poll` (it is possible
-that the saved text still waits for the debounce). -/
+/-- `Hooks.onDocReloaded`: as `onDocChanged`, and the text is the file's (it was loaded again from
+the disk). `poll` sends it as `Engine.refresh` when the tab still has no unsaved changes: the engine
+elaborates it afresh, so no mark of the tab comes from an incremental run that took results from the
+text before. The check after an open runs again on that run. -/
+def onDocReloaded (br : Bridge) (_s : State) : IO Unit := do
+  let now ← IO.monoMsNow
+  br.loc.modify fun l => { l with pending := true, lastEditMs := now, reloaded := true }
+
+/-- Called after each successful Ctrl-S. The re-check starts at the next `poll` at which the engine
+holds the saved text (it may still wait for the debounce): the engine elaborates that text afresh
+beside its own run and judges that elaboration (`recheckStep`, `Engine.verify`). Until the re-check
+answers, the tab's check is pending. -/
 def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- the file the tab names is read from the disk again: the save went to it
   discard <| rekey br s.doc.path
@@ -520,12 +535,21 @@ def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let tc := (← br.loc.get).toolchain
     return #[{ checkLabel := some (Engine.External.Limits.checkLabel tc),
                checkRun := some (externalCheckRun tc) }]
+  if s.cur.checkSource?.isNone then
+    br.loc.modify fun l =>
+      { l with checkWanted := false, checkSource? := none, lastVerdict? := none,
+               lastCheckRun := some .none, lastCheckLabel := none,
+               said := l.said.record l.sentGen s.cur.editGen none (some .none) l.said.run }
+    let why := if s.doc.leanDiffers then "saved line endings change the checker input"
+      else "saved input not confirmed"
+    return #[{ checkLabel := some s!"check: skipped ({why})", checkRun := some .none }]
   -- kept with the document too, so a return before the check ran shows it pending, not the
   -- verdict of the version before the save
   -- (and in what the bridge says of the document: no acceptance of the re-check before stands
   -- from here on, `Local.said`)
   br.loc.modify fun l =>
-    { l with checkWanted := true, lastCheckLabel := some "check: pending",
+    { l with checkWanted := true, checkSource? := none, lastVerdict? := none,
+             lastCheckLabel := some "check: pending",
              lastCheckRun := some .pending,
              said := l.said.record l.sentGen s.cur.editGen none (some .pending) l.said.run }
   return #[{ checkLabel := some "check: pending", checkRun := some .pending }]

@@ -255,7 +255,9 @@ both are the cursor's. The automatic request goes out once the cursor's (line, g
 latest request was answered, is itself a code-action request, or is older than 5 s (`slotTimeoutMs`), and
 no completion is pending. The lightbulb sits in the marker cell of the cursor line (TUI `*`, GUI `✦` or a
 codicon with pixel chrome; a two-cell colour emoji is not used), last in the marker chain after
-diagnostics, progress and git; the status part `N fixes (Alt-Enter)` shows only when the whole bar fits.
+diagnostics, progress and git. The status bar keeps `N fixes (Alt-Enter)` by shortening the path and
+dropping optional check details. The verdict and its qualification take priority on a narrow bar.
+The file menu still uses the full path.
 Quick Fix is Alt-Enter in the terminal and Ctrl-. or Cmd-. in the GUI, also in the palette, the Edit menu
 and the text context menu; while the find bar's replace row is open, Alt-Enter is Replace All. The pick
 lists preferred actions first, then the engine's order; an unavailable row shows its reason. Applying

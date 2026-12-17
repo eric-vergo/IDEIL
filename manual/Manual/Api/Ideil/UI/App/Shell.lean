@@ -35,6 +35,8 @@ tag := "api-Ideil.UI.App.Shell-types"
 
 {apiDecl Ideil.UI.TermConn}
 
+{apiDecl Ideil.UI.CopyVersion}
+
 {apiDecl Ideil.UI.Shell}
 
 # Definitions

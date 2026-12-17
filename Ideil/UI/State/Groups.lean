@@ -1,6 +1,6 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic), GPT-6.3 Astra (OpenAI)
 -/
 import Ideil.UI.State.Access
 
@@ -73,7 +73,7 @@ def withUids (s : State) : State := Id.run do
   for i in [0:docs.size] do
     let d := docs[i]!
     if d.uid == 0 || used.contains d.uid then
-      docs := docs.set! i { d with uid := next }
+      docs := docs.set! i (d.withUid next)
       used := used.push next
       next := next + 1
     else used := used.push d.uid
@@ -83,7 +83,7 @@ def withUids (s : State) : State := Id.run do
     for i in [0:odocs.size] do
       let d := odocs[i]!
       if d.uid == 0 || used.contains d.uid then
-        odocs := odocs.set! i { d with uid := next }
+        odocs := odocs.set! i (d.withUid next)
         used := used.push next
         next := next + 1
       else used := used.push d.uid

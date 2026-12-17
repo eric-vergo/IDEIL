@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.RunDisk-defs"
 
 {apiDecl Ideil.UI.RunDisk.decide}
 
+{apiDecl Ideil.UI.RunDisk.reread}
+
 {apiDecl Ideil.UI.RunDisk.noticeText}
 
 {apiDecl Ideil.UI.RunDisk.goneText}

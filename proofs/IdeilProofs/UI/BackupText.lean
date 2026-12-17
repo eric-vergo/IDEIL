@@ -44,6 +44,18 @@ theorem decode_valid (raw : ByteArray) (b : Backup) (h : Backup.decode raw = .ok
     b.valid = true := by
   unfold Backup.decode at h
   simp only [bind, Except.bind, pure, Except.pure, throw, throwThe, MonadExceptOf.throw] at h
+  -- the first branches by hand: `split` simplifies the whole rest of the term at each step
+  by_cases hsize : raw.size > Backup.maxHeaderBytes + Backup.maxTextBytes
+  · rw [ite_eq_left hsize] at h; cases h
+  rw [ite_eq_right hsize] at h
+  rcases hend : Backup.headerEnd? raw Backup.maxHeaderBytes with _ | e
+  · rw [hend] at h; cases h
+  rw [hend] at h
+  dsimp only at h
+  rcases htext : String.fromUTF8? (raw.extract 0 e) with _ | head
+  · rw [htext] at h; cases h
+  rw [htext] at h
+  dsimp only at h
   repeat' split at h
   all_goals try (simp at h; done)
   all_goals

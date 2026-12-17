@@ -99,6 +99,133 @@ process boundary (`Engine.verify`). The external engine offers no re-check (`che
 own toolchain, `check: n/a (Lean v4.34.1)` for a project on that toolchain;
 `Ideil/Engine/External/Limits.lean`).
 
+### Which run the re-check judges: a fresh elaboration of the saved text
+
+The re-check is what the double tick says of the saved file, so it must judge an elaboration of exactly the
+saved text. An engine handed a changed text elaborates it incrementally (Lean's language processor): the
+results of the commands before the first change are taken from the run before. That is sound for a command
+whose result depends only on the text before it, and not for one that reads further: a `run_cmd` that reads
+the file map (`getFileMap`), a macro or elaborator that looks at the source, a tactic that does. Such a
+command keeps the result it had for the text before the edit. Found with a file whose `run_cmd` fails unless
+a marker follows it: the marker deleted and the file saved, the incremental run kept "no error", the re-check
+accepted the environment of that run, and the tab showed the double tick while `lean` rejected the saved file.
+
+The design: **the fresh elaboration runs beside the incremental run**, in the same process (the embedded
+engine; the supervised engine's worker runs the embedded engine).
+
+- **The engine is handed the saved text.** `Engine.verify text` is the re-check of `text`: the bridge hands
+  the text of the tab, which has no unsaved changes and whose text the engine holds (`recheckStep`).
+- **A fresh elaboration of exactly that text, sharing the import.** `Embedded.sideRun` runs Lean's processor
+  of the current document from the current run's snapshot cut back to its header
+  (`Language.Lean.truncateToHeader`). This is the mechanism of `lean --incr-header-load`: the processor takes
+  the header's processed snapshot (the imported environment, which is immutable and shared) when the header
+  is unchanged, and elaborates every command afresh, taking nothing from an earlier run of a command (the cut
+  snapshot holds no command). A changed header imports again. The run is judged once every one of its tasks
+  finished (`judgeDoc`: export, con-leche, what the export leaves out).
+- **The current run is judged as it is when it is already such an elaboration**: an open, a restart or a
+  refresh of exactly that text, finished, with no text handed since (`freshGen`). That is the check after an
+  open, and a save of an unedited file: no second elaboration. The bridge asks once even if the run has
+  errors. A declaration can be independent of the errors. It gets a tick only for its own acceptance with
+  its dependencies, while the tab continues to show the errors. If the run is no longer fresh but the
+  saved text is current, the re-check elaborates it from the start. This can execute commands in the
+  file again, under the same trust rules as the first run.
+- **A separate export requires an explicit placeholder decline.** On exit 2 the checker must
+  report the use of the `sorryAx` axiom or its skipped count via that axiom. A declaration name
+  containing those letters is insufficient. The local exported types and bodies identify synthetic
+  placeholders from error recovery, non-synthetic holes, or both. Unknown origins, other declines,
+  rejections and failures do not lead to another export.
+  `independentRoots` starts with elaborated, unambiguous, axiom-free declarations with constants and
+  no omitted parts. Its ambiguity check compares the qualified names of actual constants
+  after removing Lean's private prefix. A failed declaration can only exclude a name, using
+  the conflict recorded by Lean or the original identifier in its command namespace, respecting
+  `_root_` and macro scopes. Display strings, diagnostic text and opened namespaces play no role.
+  The checker receives the original constant names, including private prefixes.
+  It removes local users of every excluded constant by following reverse edges
+  from both types and bodies. All constants of one declaration stand or fall together. It excludes local
+  helpers outside eligible declarations. The separate export uses the same final environment,
+  census, dependency closure, checker identity check and remaining checker timeout. A partial label
+  requires an actual acceptance of that export. The file stays declined and the original full result
+  and separate verdict travel together under the same version, worker and input checks.
+- **The incremental run is not touched.** It goes on serving goals, diagnostics, the gutter and the
+  declaration statuses while the fresh elaboration runs; nothing is cleared or held. A tab without errors or warnings
+  shows `K⟳` until the re-check answers, and the double tick comes only from that answer.
+- **The fresh elaboration's diagnostics are the engine's diagnostics of that text**, once it has finished and
+  while the engine's current version is that text (`Engine.diagnostics`): so an error that only the fresh
+  elaboration finds is shown, and the tab's own conditions (no errors, no warnings) are of the fresh run. An
+  edit makes the incremental run's diagnostics the ones shown again; an open, a restart or a refresh forgets
+  them.
+- **The re-check answers with the declaration table it judged.** The verdict and the complete table
+  arrive together. The bridge takes both at the same operation epoch. No later incremental reply
+  can replace the table under that verdict. Matching by name or line number would let a command
+  that reads later text introduce another constant of that name, even one of another type. Taking
+  the entire fresh table keeps the ranges and nested declarations with their own constants. It
+  also leaves a valid declaration its tick when another command has an error.
+- **A later save supersedes the re-check in progress**: the bridge starts the new one in its place
+  (`RecheckStep.supersede`), the engine cancels the earlier elaboration (`supersede`, a ticket), and the
+  earlier `verify` answers an error that says so (`supersededReason`), never an acceptance. An update of
+  another text supersedes it too (its answer would be dropped: the bridge takes an answer only at the epoch
+  it was asked at). The bridge also takes an answer only from the re-check in flight (`Shared.checkOwner`).
+- **A file reloaded from the disk is elaborated afresh** (`Engine.refresh`): the active tab's reload
+  (`Hooks.onDocReloaded`), a hidden tab's new text sent to its kept engine (`sendHidden`), and a hidden tab
+  shown again with a text its engine does not hold (`switchOp` with `clean`) go out as a refresh (a run of
+  the processor from the snapshot cut back to its header), and the check after an open runs again on that
+  run. So no mark of a reloaded clean tab comes from
+  an incremental run that took results from the text before.
+- **The Comparator audit reads a fresh elaboration of the saved text too** (`Engine.auditDecls (some text)`),
+  and refuses a file with unsaved changes (`auditUnsavedText`).
+- **Each queued run takes the processor when it is queued** (`startRun`): a run that read the processor when
+  it started, behind an import, put the snapshots of the text queued before an open or a restart into the new
+  processor, and the run of the new text was then labelled fresh while it had taken another text's results.
+  The fresh elaboration uses the processor of the run it is cut from (`DocState.proc`).
+
+The worker protocol changed with it (`Ideil/Engine/Protocol.lean`): `Req.verify` carries the text,
+`Req.auditDecls` an optional text, and the mutation `Req.refresh` is new; `EngineStatus` no longer carries a
+statement of a fresh run.
+
+The cost of the fresh elaboration is the elaboration of the file's commands once more after each save that
+follows an edit, beside the incremental run; the import is shared. Measured: the double tick about as long
+after a save as the file's commands take to elaborate, a few MB more of the worker's memory, and no delay of
+the marks of an edit made meanwhile (Measurements).
+
+Alternatives considered:
+
+- **A restart of the engine for each owed re-check** (a new processor, as an open): correct, and the design
+  before this one. Rejected: the import is done again, and the restart clears the gutter, the goals and the
+  diagnostics until the whole file is elaborated again, so every save of a long file shows nothing for that
+  time (about 8 s after a save of a file of 30 commands of 200 ms, against 0.6 s for an incremental re-check).
+- **A second worker process for the fresh elaboration**: it isolates the elaboration, and imports again in
+  that process (twice the import's memory and time). Rejected for the shared import.
+- **`Elab.IO.processCommands` from the header's command state**: it shares the import too, but it is not
+  Lean's language processor: no snapshot tree, no info trees for what the export leaves out, other message
+  handling. Rejected for the processor that `lean --incr-header-load` itself uses.
+- **Re-elaborating only the commands that read the file**: which commands depend on later text is not
+  decidable from outside (any elaborator, macro, tactic or plugin can read the source). Rejected.
+- **A separate `ideil-engine --check FILE` on the saved bytes**: it reads exactly the bytes on disk, but needs
+  the project's options from Lake for each save, imports again, and its findings would differ from the
+  diagnostics of the tab's own engine. Rejected.
+
+The other ways a mark of the saved file could rest on state that a fresh elaboration of the saved bytes would
+not give, and why each gives none:
+
+- **Open, restart, refresh, a worker replaced** (a crash, the watchdog, a new worker for the pool): the run
+  takes nothing from an earlier run of a command; the supervised replay hands the same text again.
+- **Queued runs**: each takes the processor it was queued with (above); the engine units `queuedSwitchTests`
+  and `queuedRestartTests` hold an update queued behind an import, then an open of another file or a
+  restart.
+- **A tab switch** (`switchOp`): a verdict kept across the switch is of the same text version, and every
+  verdict comes from a fresh elaboration of the text it names; a clean tab whose text its engine does not hold
+  is refreshed.
+- **A hidden tab** edited or reloaded from the disk: its re-check runs when it is shown, through the same step.
+- **Session restore and a recovery copy**: the file is opened (a fresh run); a restored copy is an edit of
+  the tab, so no re-check runs until it is saved.
+- **Cached verdicts**: a verdict counts only at the text version (`editGen`) it was taken at and while the
+  tab has no unsaved changes (`recheckAccepted`).
+- **Imports rebuilt after the load**: the rule of the confirmed inputs (`docs/proved/MARKS.md`) takes the mark
+  back and the engine opens the file again.
+- **The external engine** has no re-check, so its tabs show no double tick; **`ideil-engine --check`** opens
+  the file (a fresh run, judged as it is); **the generated sites** take their marks from a build of the
+  project, not from an editor's engine.
+
 ### The re-check
 
 `Ideil.Kernel.Verify.check` takes the environment after the last command and:
@@ -132,7 +259,7 @@ own toolchain, `check: n/a (Lean v4.34.1)` for a project on that toolchain;
    - **1** is a rejection only with con-leche's rejection wording (`con-leche: invalid: …`; the declaration it
      names is read from its `[at theorem bad, …]` tag, `parseFailingDecl?`). Exit 1 with anything else, such
      as "uncaught exception: no such file or directory", is an error;
-   - **2** is a decline: `check: skipped: the file uses sorry` for a use of `sorryAx` (`sorryLabel`; the reason
+   - **2** is a decline. A placeholder decline identifies the local cause if known (the reason
      of the summary line is its detail and its counts, "1 via sorryAx; first skipped: bad (295 declarations
      checked, 1 skipped for tolerated axioms)", and the declaration named is the first one it lists as
      skipped), else `check: declined: REASON`;
@@ -286,8 +413,10 @@ absence (`docs/proved/OPEN-CHOICES.md`, item 12).
 - *No tick for a file with any unjudged item* (chosen for the tab), *with the judged declarations keeping their
   gutter ticks*: the tab says what holds of the whole file and the gutter says what holds of each declaration, so
   nothing the checker judged is hidden and nothing it did not judge is ticked. The cost is that a file with an
-  `example` or a `partial def`, which is common, never shows the double tick; the tab shows `K∅` with the counts
-  instead, and the choice is one function, `State.partlyJudgedTab`.
+  recorded `example` or a `partial def` never shows the double tick. An acceptance of the judged part
+  gives the tab `K∅` with the counts (`State.partlyJudgedTab`). With no constant to export, as in a file
+  containing only `example : 1 = 1 := rfl`, there is no acceptance and the error-free, warning-free
+  terminal tab shows `–` (`Verify.nothingToCheck`).
 
 ### Which checker program runs
 
@@ -340,7 +469,12 @@ being written; it is not the generated site's headline (`site-kernel-replay.md`)
   suffix of generated instance names) with an equal **printed** type (`typeText`, compared verbatim); no
   solution declaration may use `sorry`; none may use an axiom beyond `propext`, `Classical.choice` and
   `Quot.sound` (`Comparator.stdAxioms`). Solution-only declarations are listed as helpers and checked for
-  `sorry` and extra axioms. The answers are cached per path and text version.
+  `sorry` and extra axioms. Both answers must come from this audit. A tab identity, text generation, final
+  newline and end-of-line sequence identify each input from request to comparison. A hash of the
+  buffer lines alone misses a change of final newline or a reload of the same lines. An edit, a
+  reload or a different worker can invalidate an outstanding answer. The error count comes from
+  the same elaboration as the declarations. Before returning that answer the bridge asks the
+  engine about its imports and checks its run number and the settings of its project.
 - **The verdict**: "✓ Printed statements match: N declarations, 0 sorry, axioms of T: …" or "✗ Solution
   differs: …", one row per declaration in the Audit tab (Enter jumps to the solution's line). The word is
   "printed" because two different terms can print alike.
@@ -411,6 +545,19 @@ Where a figure below names no machine, it was not recorded.
   half of its bytes, exit 3 and a parse error; a missing file, exit 1 and "uncaught exception: no such file or
   directory" (`tests/kernel/run.sh`).
 - The staged copy and the proofs gate: above.
+- **The fresh elaboration beside the incremental run** (December 2026, an Apple M2 Ultra shared with other
+  builds, one-minute load 13.8 to 15.9; the test build, the supervised engine; one run of each; times from the
+  key to the tab's mark, memory the worker's resident size from `ps`, sampled every 100 ms). A file of 30
+  commands that each sleep 200 ms (about 6 s to elaborate): a save of an edit to the double tick 6.7 s (the
+  design that restarted the engine for the fresh run took 8.1 s, and showed nothing of the file meanwhile;
+  with an incremental re-check only, 0.6 s); the worker's memory 1298 MB at rest and 1303 MB at most during
+  the re-check; an error typed 0.3 s after a save showed after 0.4 s, as with no save before it (0.4 s; with
+  the restart, 8.1 s). A file that imports all of Mathlib (Mathlib `fc4f59e5`, its build on disk) and proves
+  one theorem: a save of an edit to the double tick 0.9 s (the restart: 6.4 s to 9.8 s, its import again);
+  the worker's memory 5551 MB at rest and 5555 MB at most during the re-check (the import is shared); an
+  error typed after a save showed after 0.7 s, as with no save before it. The probe is the terminal test
+  `test_edit_feedback_during_the_recheck` (it prints the same times for the 30-command file) and a scratch
+  probe with the memory samples.
 
 ## What is tested
 
@@ -432,7 +579,24 @@ Where a figure below names no machine, it was not recorded.
   an import is rejected by the re-check (`K✗`), with no tick anywhere.
 - `LeanTests/VerdictOracle.lean`: the stand-in engines' re-check answers as con-leche does (an acceptance, a
   rejection, accepted 0, a short count, exit 3, exit 1 with an exception), judged by `judge`; none but the first
-  gives a tick.
+  gives a tick. Its stand-ins also run incrementally after an update (a command `R` keeps the result of the last
+  fresh run), and their re-check elaborates the text it is handed afresh; the double tick is held to a fresh
+  elaboration of the text, in every random run and in the directed cases `incremental`, a save with unsaved
+  changes and a superseded re-check.
+- The fresh elaboration behind the re-check: `LeanTests/Engine.lean` `freshCheckTests` (the re-check and the
+  audit of an edited text judge a fresh elaboration, which finds the `sorry` the incremental run hid; the
+  diagnostics are then the fresh elaboration's; a refresh), `supersededCheckTests` (a superseded re-check is
+  an error that says so) and `queuedSwitchTests`, `queuedRestartTests` (runs queued behind an import, then an
+  open of another file or a restart: six rounds each); `tests/pty/test_verdict_ground.py`
+  `test_saved_file_verdict_rests_on_a_fresh_elaboration`, `test_fresh_check_of_a_file_that_imports_a_library`,
+  `test_file_reloaded_through_a_hard_link_is_elaborated_afresh`, `test_file_reloaded_through_a_hard_link_while_hidden`,
+  `test_audit_judges_the_saved_files_afresh`,
+  `test_embedded_engine_switch_after_a_restart`, `test_embedded_engine_switch_after_a_save` and
+  `test_edit_feedback_during_the_recheck` (the real engine and Lake, with the times printed); the hidden GUI flow
+  `saved-verdict` (`tests/gui/fresh_verdict.txt`); the plants `recheck-while-dirty`, `verify-current-run`,
+  `side-run-keeps-commands`, `superseded-counts`, `processor-read-late`, `reload-incremental` and
+  `audit-current-run` of `scripts/verdict-plants.py`; the theorems of
+  `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` about `recheckStep`.
 - `LeanTests/Unit.lean`, `LeanTests/CheckedWords.lean`, `LeanTests/TabCheckStates.lean`: the diff, the audit,
   the merge of the verdict into the declarations, the labels and the words of every state.
 - `scripts/verdict-plants.py`: the plants `accept-without-count`, `short-count`, `no-answer-rejects` and
@@ -451,7 +615,9 @@ Where a figure below names no machine, it was not recorded.
   `test_example_takes_the_tick_from_the_tab`, `test_partial_definition_gets_no_tick`,
   `test_file_with_only_judged_declarations_keeps_its_tick`); the pictures of the not-judged row of part 2 of `docs/proved/MATRIX.md`.
 
-No theorem of `proofs/` is about the re-check's code. What is trusted when it accepts is listed above.
+The theorems of `proofs/IdeilProofs/UI/EngineBridge/Kernel.lean` are about the bridge's step of an owed re-check
+(`recheckStep`) as a rule over four Booleans; none is about the export, the fresh elaboration or the checker's
+run, which the tests above hold. What is trusted when it accepts is listed above.
 
 ## Known limits
 
@@ -460,8 +626,8 @@ No theorem of `proofs/` is about the re-check's code. What is trusted when it ac
    are not checked by it; they are as the `.olean` files give them, checked by Lean's kernel when they were
    built.
 3. **con-leche's build is trusted**: its compiler, runtime and arithmetic library are outside its theorem.
-4. **con-leche declines a use of `sorryAx`** and any axiom outside its basis: such a file is "not re-checked",
-   never accepted and never rejected.
+4. **con-leche declines a use of `sorryAx`** and any axiom outside its basis. The file remains
+   declined even if a separate export of independent declarations succeeds.
 5. **Deep computations may get no answer**: a `decide +kernel` proof Lean's kernel accepts can exhaust
    con-leche's fuel; the file then shows "con-leche gave no answer: fuel exhausted: …" and no tick.
 6. **Unsafe constants, `partial` definitions' bodies and `example`s are not judged** (the subsection "What the
