@@ -204,6 +204,7 @@ header {
     font-size: 2rem;
     font-weight: bold;
     display: block;
+    overflow-x: auto;
     /* Left-aligned by default, to align with the content that does the same. Centered
        only when the content area is wide enough (see below). */
     margin: 0;
@@ -213,7 +214,8 @@ header {
    default ToC width this is the old 1500px viewport breakpoint. */
 @container header-title (width >= 1212px) {
     .header-title {
-        margin: 0 auto;
+        /* Anchor the left edge even when search limits the title on the right. */
+        margin-left: max(0px, (100% - var(--verso-content-max-width)) / 2);
         max-width: var(--verso-content-max-width);
     }
 }
@@ -223,10 +225,13 @@ header {
     .header-title {
         margin-left: calc(var(--verso-burger-width) + 1.5rem); /* There's 0.5 rem padding on the burger, and we want some space */
         max-width: unset;
+        font-size: 1.2rem;
     }
 }
 
 .header-title h1 {
+    /* Scroll long titles within the focusable link, clear of the other controls. */
+    width: max-content;
     margin: 0;
     font-size: inherit;
     font-weight: inherit;
@@ -291,6 +296,12 @@ main [id] {
         background-color: #aaa8;
         z-index: 9;
     }
+    /* Without the script that makes the background inert, keep covered links
+       out of the tab order. The checkbox outside the header stays reachable. */
+    body:has(#toggle-toc:checked:not([hidden])) > header,
+    #toggle-toc:checked:not([hidden]) ~ .with-toc > main {
+        visibility: hidden;
+    }
     html:has(#toggle-toc:checked) {
         overflow: hidden;
     }
@@ -308,12 +319,14 @@ main [id] {
 
 @media screen and (max-width: 700px) {
     #toc {
-        /* Push the toc off the page on mobile */
+        /* Offscreen links must also leave the tab order and accessibility tree. */
+        visibility: hidden;
         right: 100%;
         transition: transform var(--verso-toc-transition-time) ease;
     }
 
-    #toc:has(#toggle-toc:checked) {
+    body:has(#toggle-toc:checked) #toc {
+        visibility: visible;
         transform: translateX(var(--verso-toc-width));
     }
 }
@@ -411,7 +424,13 @@ main [id] {
 }
 
 
+/* Scroll the focused checkbox into view with its disclosure triangle. */
 #toc .split-toc label.toggle-split-toc {
+    position: relative;
+}
+
+#toc .split-toc label.toggle-split-toc:has(input:focus-visible) {
+    outline: 2px solid currentColor;
 }
 
 #toc .split-toc .title {
@@ -466,7 +485,6 @@ main [id] {
 }
 
 #toc .split-toc > :not(:first-child) {
-    max-height: 0px;
     display: block;
     overflow: hidden;
     /* Line it up with the point of the disclosure triangle */
@@ -474,12 +492,8 @@ main [id] {
 }
 
 #toc .split-toc:has(.toggle-split-toc input[type="checkbox"]:not(:checked)) > :not(:first-child) {
-    padding: 0;
-    margin: 0;
-}
-
-#toc .split-toc:has(.toggle-split-toc input[type="checkbox"]:checked) > :not(:first-child) {
-    max-height: 100%;
+    /* Collapsed links must also leave keyboard and screen reader navigation. */
+    display: none;
 }
 
 #toc .split-toc table {
@@ -608,8 +622,26 @@ main [id] {
 }
 
 @media screen and (max-width: 700px) {
+    /* Without scripts, Space operates the checkbox through its visible label. */
+    #toggle-toc:not([hidden]) {
+        display: block;
+        position: fixed;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+    }
+
+    #toggle-toc:focus-visible + label,
+    #toggle-toc-click:focus-visible {
+        outline: 2px solid var(--verso-burger-toc-hidden-color);
+        outline-offset: -2px;
+    }
+
     #toggle-toc-click {
         display: inline-flex;
+        border: none;
+        background: transparent;
+        margin: 0;
         cursor: pointer;
         /* This is the default, but it's needed to make the math work out so nice to be explicit: */
         box-sizing: content-box;
@@ -893,34 +925,50 @@ main .section-toc a:hover {
     text-decoration: underline;
 }
 
+/* Long identifiers and URLs may have no natural breaks. Include emergency
+   breaks in the minimum widths of navigation buttons. */
+main .section-toc a,
+main .license-info a,
+main .license-info p,
+.prev-next-buttons .local-button .where {
+    overflow-wrap: anywhere;
+}
+
 /******** Manual-specific changes to highlighted Lean code ********/
 
-/* Don't scroll horizontally due to long identifiers (e.g. option names) */
-@media screen and (max-width: 700px) {
-    .hl.lean.inline {
+/* A narrow column can occur at any viewport width, for example beside
+   the table of contents. Break long inline identifiers only when necessary. */
+@media screen {
+    .hl.lean.inline,
+    :where(main p code:not(.block)) {
         overflow-wrap: break-word;
     }
 }
 
 /******** Permalink widgets ********/
 
+/* Reserve the icon and its gap beside the last line, even when the
+   heading ends in a word long enough to need emergency breaks. */
+:has(> .permalink-widget.inline) {
+    padding-inline-end: calc(0.5rem + 0.75em);
+}
+
 .permalink-widget.inline {
     opacity: 0;
     text-decoration: none;
     font-size: 50%;
     vertical-align: 10%;
-    margin-left: 0.5rem;
-    width: 0;
     position: relative;
 }
 
 .permalink-widget.inline > a {
     position: absolute;
     bottom: 0;
-    left: 0;
+    inset-inline-start: 0.5rem;
 }
 
-:hover > .permalink-widget.inline {
+:hover > .permalink-widget.inline,
+.permalink-widget.inline:focus-within {
     opacity: 1;
 }
 

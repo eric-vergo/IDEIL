@@ -14,8 +14,8 @@
 // unless the root element's data-theme attribute is "light" or "dark". This script makes the
 // control in the table of contents (the element with the data-verso-theme-toggle attribute)
 // choose between the two themes and the system's scheme ("auto"), and stores the choice in
-// localStorage under "verso-theme". The inline theme-preload.js applies a stored choice before
-// the first paint; keep the storage key in sync with it.
+// localStorage under "verso-theme". theme-preload.js, which the page head loads without `defer`,
+// applies a stored choice before the first paint; keep the storage key in sync with it.
 //
 // Other scripts may also set data-theme and the same storage key (for example, a site's own
 // theme switch). The control reflects such changes, and changes made in other tabs.
@@ -74,7 +74,7 @@
         function sync() {
             const choice = currentChoice();
             for (const button of buttons) {
-                const checked = button.dataset.themeChoice === choice;
+                const checked = button.dataset["themeChoice"] === choice;
                 button.setAttribute("aria-checked", checked ? "true" : "false");
                 // Arrow keys move between the choices, so only the chosen one is a tab stop.
                 button.tabIndex = checked ? 0 : -1;
@@ -83,7 +83,7 @@
 
         buttons.forEach((button, index) => {
             button.addEventListener("click", () => {
-                choose(button.dataset.themeChoice ?? "auto");
+                choose(button.dataset["themeChoice"] ?? "auto");
                 sync();
             });
             button.addEventListener("keydown", (event) => {

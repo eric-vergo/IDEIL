@@ -10,13 +10,18 @@
 
 @media screen and (700px < width) {
     :root {
-        --search-bar-width: 24rem;
+        /* Leave at least half of the space beside the contents pane for the title. */
+        --search-bar-width: min(24rem, (100vw - var(--verso-toc-effective-width, 0px)) / 2 - 1rem);
+    }
+
+    header:has(#search-wrapper) .header-title {
+        margin-right: calc(var(--search-bar-width) + 1rem);
     }
 }
 
 @media screen and (width <= 700px) {
     :root {
-        --search-bar-width: 12rem;
+        --search-bar-width: min(12rem, 40vw);
     }
 }
 
@@ -41,6 +46,8 @@
     position: relative;
     cursor: pointer;
     width: var(--search-bar-width);
+    white-space: nowrap;
+    overflow-x: auto;
     outline: none;
     font-size: 0.9rem;
     padding: 0.3rem 0.5rem;
@@ -70,7 +77,9 @@
     padding: 0;
     position: absolute;
     top: calc(100%);
-    width: var(--search-bar-width);
+    /* Keep results readable even when the input is compact. */
+    right: 0;
+    width: min(24rem, 100vw - 1rem);
     list-style: none;
     background-color: var(--verso-background-color, white);
     color: var(--verso-text-color, black);
@@ -255,4 +264,11 @@
     justify-content: center;
     align-items: center;
     background-color: var(--verso-background-color, white);
+}
+
+@media screen and (width <= 700px) {
+    /* Reserve space beside the title in the header's flex layout. */
+    #search-wrapper {
+        position: relative;
+    }
 }

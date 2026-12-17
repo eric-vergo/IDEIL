@@ -9,56 +9,25 @@
 
 import { domainMappers, searchPriorities } from "./domain-mappers.js";
 import {
-    buildSearchableMap,
+    mountSearch,
     computeCandidates,
     renderCandidateLi,
-    getDocContentsFor,
 } from "./search-box.js";
 
 const fuzzysort = /** @type {{fuzzysort: Fuzzysort.Fuzzysort}} */ (/** @type {unknown} */ (window))
     .fuzzysort;
 
 /**
- * Lazy search state shared across renders. `xref.json` is fetched once, then reused for
- * every keystroke. Cached as a promise rather than a resolved value so a second call
- * arriving before the first `fetch` resolves joins the same in-flight request instead
- * of issuing a duplicate.
- * @type {null | Promise<{
+ * Search data shared across renders.
+ * @type {null | {
  *   preparedData: Fuzzysort.Prepared[],
- *   mappedData: any,
- *   searchPriorities: any,
+ *   mappedData: Record<string, import("./search-box.js").Searchable[]>,
+ *   searchPriorities: import("./search-box.js").SearchPriorities,
  *   docPriorities: Record<string, number>,
- *   searchIndex: any,
- * }>}
+ *   searchIndex: import("./search-box.js").TextSearchIndex,
+ * }}
  */
-let statePromise = null;
-
-/**
- * True once `statePromise` has resolved. Used to suppress the "Searching…" placeholder
- * on post-load renders: once the index is in memory, each keystroke resolves on the next
- * microtask and flashing "Searching…" every time produces visible flicker.
- */
-let stateReady = false;
-
-const ensureState = () =>
-    (statePromise ??= (async () => {
-        const json = await fetch("xref.json").then((r) => r.json());
-        const mappedData = buildSearchableMap(json, domainMappers);
-        const preparedData = Object.keys(mappedData).map((name) => fuzzysort.prepare(name));
-        const state = {
-            preparedData,
-            mappedData,
-            searchPriorities: {
-                semantic: searchPriorities?.semantic ?? 50,
-                fullText: searchPriorities?.fullText ?? 50,
-                domains: searchPriorities?.domains ?? {},
-            },
-            docPriorities: /** @type {any} */ (window).docPriorities ?? {},
-            searchIndex: /** @type {any} */ (window).searchIndex,
-        };
-        stateReady = true;
-        return state;
-    })());
+let state = null;
 
 /**
  * Monotonic token: every call to `renderResultsFor` bumps it. The async render loop
@@ -105,8 +74,8 @@ const setCount = (text, muted = false) => {
  *
  * @param {string} query
  */
-const renderResultsFor = async (query) => {
-    if (!countEl || !listEl) return;
+const renderResultsFor = (query) => {
+    if (!countEl || !listEl || !state) return;
 
     const myToken = ++renderToken;
 
@@ -117,138 +86,78 @@ const renderResultsFor = async (query) => {
         return;
     }
 
-    // Only show "Searching…" on the cold first render. After the index is in memory,
-    // `ensureState()` resolves on the next microtask and the existing count would flash
-    // to "Searching…" for a single frame on every keystroke.
-    if (!stateReady) setCount("Searching…", true);
-    const state = await ensureState();
-    if (myToken !== renderToken) return;
-
     const allCandidates = computeCandidates(query, state);
     if (myToken !== renderToken) return;
 
-    // Per-bucket counts over the unfiltered pool drive the "no results for this filter"
-    // grayed-out state of each checkbox.
+    const list = listEl;
+    list.replaceChildren();
+    setCount("Searching…", true);
     const counts = { fullText: 0, domains: /** @type {Record<string, number>} */ ({}) };
-    for (const c of allCandidates) {
-        if (c.kind === "semantic") {
-            const id = c.searchable.domainId;
-            counts.domains[id] = (counts.domains[id] ?? 0) + 1;
-        } else {
-            counts.fullText++;
-        }
-    }
-    updateFilterDisabled(counts);
+    let visible = 0;
+    let total = 0;
+    let unavailable = false;
+    let pending = allCandidates.length;
 
-    const candidates = allCandidates.filter((c) =>
-        c.kind === "semantic" ? filters.domains.has(c.searchable.domainId) : filters.fullText,
-    );
+    const finish = () => {
+        updateFilterDisabled(counts);
+        const count = visible === total ? String(total) : `${visible} of ${total}`;
+        const summary = `${count} result${total === 1 ? "" : "s"}`;
+        if (unavailable && !total) setCount("Results unavailable.");
+        else setCount(unavailable ? summary + ". Some results unavailable." : summary);
+    };
+    if (!pending) return finish();
 
-    const n = candidates.length;
-    const total = allCandidates.length;
-    if (n === total) {
-        setCount(`${n} result${n === 1 ? "" : "s"}`);
-    } else {
-        setCount(`${n} of ${total} result${total === 1 ? "" : "s"}`);
-    }
-
-    listEl.textContent = "";
-    if (n === 0) return;
-
-    // The full-page view has room for wider snippets and more of them than the
-    // cramped combobox dropdown does; these tune the per-result excerpt sizes.
+    // Reserve positions in rank order. A slow bucket cannot hold up a nearby name or a
+    // different bucket. Count only renderable rows, including those hidden by filters.
     const textSnippet = { header: 60, content: 60, maxSnippets: 5 };
-
-    // Mount the first `EAGER` results synchronously, then schedule the rest for idle
-    // time. On broad queries the full list can be 500+ items, and compositor cost on
-    // slow machines scales with DOM size — deferring the tail keeps keystroke latency
-    // low. The count paragraph already reflects `n` (the full total), so Ctrl-F /
-    // screen-reader counts aren't misleading while the tail is still filling in.
-    //
-    // `CHUNK` controls fragment-batch size: each chunk builds a DocumentFragment and
-    // appends it in one shot, so the browser commits once per chunk instead of once
-    // per result. Serial `await` inside a chunk is still required — full-text results
-    // load their bucket lazily and depend on that resolving.
-    const EAGER = 200;
-    const CHUNK = 20;
-
-    /**
-     * Render candidates [start, end) into a DocumentFragment, appending to `listEl`
-     * at the end. Returns false if the render was cancelled mid-way by a newer query.
-     * @param {number} start
-     * @param {number} end
-     * @return {Promise<boolean>}
-     */
-    const renderChunk = async (start, end) => {
-        const frag = document.createDocumentFragment();
-        for (const candidate of candidates.slice(start, end)) {
-            if (myToken !== renderToken) return false;
-            const li = await renderCandidateLi(candidate, {
+    const eager = 200;
+    const batch = 20;
+    let start = 0;
+    const renderChunk = () => {
+        if (myToken !== renderToken) return;
+        const chunk = allCandidates.slice(start, start + (start ? batch : eager));
+        const fragment = document.createDocumentFragment();
+        for (const candidate of chunk) {
+            const slot = document.createComment("");
+            fragment.append(slot);
+            renderCandidateLi(candidate, {
                 domainMappers,
                 filter: query,
                 document,
                 textSnippet,
                 asOption: false,
-            });
-            if (myToken !== renderToken) return false;
-            if (li) frag.append(li);
-        }
-        if (myToken !== renderToken) return false;
-        /** @type {NonNullable<typeof listEl>} */ (listEl).append(frag);
-        return true;
-    };
-
-    // Pre-warm bucket loads for the candidates we're about to render. Each full-text
-    // result's `renderCandidateLi` awaits `loadBucket(ref)`, which injects a
-    // `<script src="searchIndex_N.js">` for uncached buckets; without pre-warming,
-    // the serial `await` below turns N distinct buckets into N serial round-trips.
-    // `loadBucket` dedups repeat calls for the same bucket, so firing these in a loop
-    // is safe — duplicate refs resolve to the same in-flight promise. Even for
-    // already-cached buckets this matters, because browsers still validate
-    // `<script src>` loads over the network.
-    for (const c of candidates.slice(0, EAGER)) {
-        if (c.kind === "fullText") getDocContentsFor(c.textMatch.ref).catch(() => {});
-    }
-
-    // Eager pass: mount the first `EAGER` results without yielding between chunks.
-    // These are what the user sees above the fold, so latency matters more than
-    // cooperativeness here. The token check inside `renderChunk` still bails out if
-    // the user starts another query.
-    const eagerEnd = Math.min(n, EAGER);
-    for (let start = 0; start < eagerEnd; start += CHUNK) {
-        if (!(await renderChunk(start, Math.min(start + CHUNK, eagerEnd)))) return;
-    }
-
-    // Tail pass: idle-scheduled, chunked, with a yield between chunks so the main
-    // thread stays responsive. Navigation is handled by the inner
-    // `<a class="search-result-link">` emitted by `renderCandidateLi`, so no click
-    // listener is needed here — middle-click, open-in-new-tab, and keyboard Enter
-    // all work via the anchor's default behaviour.
-    if (n > EAGER) {
-        const schedule =
-            /** @type {any} */ (window).requestIdleCallback ??
-            ((/** @type {() => void} */ fn) => setTimeout(fn, 200));
-        schedule(
-            async () => {
+                onUnavailable: () => { unavailable = true; },
+            }).then((li) => {
                 if (myToken !== renderToken) return;
-                // Same pre-warm as the eager phase — fire all tail bucket loads in
-                // parallel before starting the serial render loop.
-                for (const c of candidates.slice(EAGER)) {
-                    if (c.kind === "fullText") {
-                        getDocContentsFor(c.textMatch.ref).catch(() => {});
+                if (li) {
+                    total++;
+                    let include = filters.fullText;
+                    if (candidate.kind === "semantic") {
+                        const id = candidate.searchable.domainId;
+                        counts.domains[id] = (counts.domains[id] ?? 0) + 1;
+                        include = filters.domains.has(id);
+                    } else {
+                        counts.fullText++;
+                    }
+                    if (include) {
+                        visible++;
+                        slot.replaceWith(li);
                     }
                 }
-                for (let start = EAGER; start < n; start += CHUNK) {
-                    if (myToken !== renderToken) return;
-                    const ok = await renderChunk(start, Math.min(start + CHUNK, n));
-                    if (!ok) return;
-                    // Hand the main thread back to the scheduler between chunks.
-                    await new Promise((r) => setTimeout(r, 0));
-                }
-            },
-            { timeout: 500 },
-        );
-    }
+                slot.remove();
+                if (!--pending) finish();
+            });
+        }
+        list.append(fragment);
+        start += chunk.length;
+        if (start >= allCandidates.length) return;
+        if (start === eager && window.requestIdleCallback) {
+            window.requestIdleCallback(renderChunk, { timeout: 500 });
+        } else {
+            setTimeout(renderChunk, 0);
+        }
+    };
+    renderChunk();
 };
 
 /**
@@ -385,11 +294,33 @@ const clearFilterDisabled = () => {
  */
 let debounceTimer = undefined;
 
-const init = async () => {
+const init = () => {
     const host = /** @type {HTMLElement | null} */ (document.querySelector(".search-page-host"));
     const resultsRoot = document.getElementById("search-page-results");
     if (!host || !resultsRoot) return;
 
+    mountSearch(host, domainMappers, ({ mappedData, searchIndex, docPriorities }) => {
+        state = {
+            preparedData: Object.keys(mappedData).map((name) => fuzzysort.prepare(name)),
+            mappedData,
+            searchIndex,
+            docPriorities,
+            searchPriorities: {
+                semantic: searchPriorities?.semantic ?? 50,
+                fullText: searchPriorities?.fullText ?? 50,
+                domains: searchPriorities?.domains ?? {},
+            },
+        };
+
+        mountPage(host, resultsRoot);
+    });
+};
+
+/**
+ * @param {HTMLElement} host
+ * @param {HTMLElement} resultsRoot
+ */
+const mountPage = (host, resultsRoot) => {
     const initialQuery = new URLSearchParams(window.location.search).get("q")?.trim() ?? "";
     const input = mountInput(host, initialQuery);
 
@@ -421,9 +352,13 @@ const init = async () => {
     listEl.className = "search-page-list verso-search-results";
     resultsRoot.append(listEl);
 
-    await renderResultsFor(initialQuery);
+    renderResultsFor(initialQuery);
 
     input.addEventListener("input", () => {
+        // Invalidate outstanding rows immediately, before the debounce delay.
+        renderToken++;
+        listEl?.replaceChildren();
+        setCount("Searching…", true);
         const q = input.value.trim();
         syncUrl(q);
         if (debounceTimer) window.clearTimeout(debounceTimer);
@@ -441,7 +376,7 @@ const init = async () => {
     // Focus the input only when the page loaded without a query so the user can start
     // typing immediately. For direct links (`?q=foo`), leave focus alone so the user
     // can scroll and read results without fighting the browser for focus.
-    if (!initialQuery) input.focus();
+    if (!initialQuery && document.activeElement === document.body) input.focus();
 };
 
 if (document.readyState === "loading") {

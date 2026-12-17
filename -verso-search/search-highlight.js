@@ -13,8 +13,17 @@
  */
 const expandHlMatches = true;
 
-const searchIndex = /** @type {{searchIndex: TextSearchIndex}} */ (/** @type {unknown} */ (window))
-    .searchIndex;
+/**
+ * The full-text search index that `search-index.js` loads, or `null` without one.
+ * @type {Promise<{index: TextSearchIndex} | null>}
+ */
+const searchIndexPromise = /** @type {any} */ (window).versoSearchIndex ?? Promise.resolve(null);
+
+/**
+ * The full-text search index, once `runHighlighter` has waited for it.
+ * @type {TextSearchIndex}
+ */
+let searchIndex = null;
 
 /** Tokenizes the given string, computing stems.
  * @param {string} text
@@ -377,22 +386,10 @@ function createControlButtons() {
     document.body.appendChild(container);
 }
 
-// Run the highlighter when DOM is ready
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-        highlightSearchTerms();
-        createControlButtons();
-        updateHighlightsArray();
-
-        // Check for hash in URL and scroll to first highlight after it
-        if (window.location.hash) {
-            const elementId = window.location.hash.substring(1);
-            setTimeout(() => {
-                scrollToFirstHighlightAfter(elementId);
-            }, 100); // Small delay to ensure highlighting is complete
-        }
-    });
-} else {
+/** Highlights the search terms once the page and the search index are there. */
+async function runHighlighter() {
+    // The index is only needed, and only waited for, when there are terms to highlight.
+    if (hasSearchQuery()) searchIndex = (await searchIndexPromise)?.index ?? null;
     highlightSearchTerms();
     createControlButtons();
     updateHighlightsArray();
@@ -404,4 +401,11 @@ if (document.readyState === "loading") {
             scrollToFirstHighlightAfter(elementId);
         }, 100); // Small delay to ensure highlighting is complete
     }
+}
+
+// Run the highlighter when DOM is ready
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runHighlighter);
+} else {
+    runHighlighter();
 }

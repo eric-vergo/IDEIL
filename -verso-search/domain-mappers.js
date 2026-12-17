@@ -1,191 +1,119 @@
+/**
+ * Copyright (c) 2026 Lean FRO LLC. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo, Claude (Anthropic)
+ */
 
+// Enable typescript
+// @ts-check
+
+// The search box's configuration: how each documentation domain's entries in `xref.json` become
+// searchable items, the priorities of the results, and the path of the full-page search view. Verso
+// writes it as data, `search-config.json` next to this module, and this module turns it into the
+// domain mappers that the search box uses. Mappers that a site gives as JavaScript code come from
+// `custom-domain-mappers.js`, which Verso generates only for them.
+
+import { renderSuggestion, searchablesOf } from "./domain-searchables.js";
 
 /**
- * @type {DomainMapper}
+ * @typedef {import("./search-box.js").DomainMappers} DomainMappers
+ * @typedef {import("./search-box.js").SearchPrioritiesInput} SearchPrioritiesInput
+ * @typedef {import("./domain-searchables.js").Searchables} Searchables
+ * @typedef {{displayName: string, className: string, searchables: Searchables}} DomainConfig
+ * @typedef {{
+ *   searchPagePath: string | null,
+ *   priorities: SearchPrioritiesInput,
+ *   domains: Record<string, DomainConfig>,
+ *   customDomains: boolean,
+ * }} SiteSearchConfig
  */
-const Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_suggestion = {
-    dataToSearchables:
-      (domainData) =>
-          Object.entries(domainData.contents).map(([key, value]) => ({
-            searchKey: value[0].data.searchTerm,
-            address: `${value[0].address}#${value[0].id}`,
-            domainId: 'Verso.Genre.Manual.doc.suggestion',
-            ref: value[0].data.suggestedRedirect,
-          })),
-    className: "suggestion-domain",
-    displayName: "Suggestion",
-    customRender:
-      (searchable, matchedParts, document) => {
-          const searchTerm = document.createElement('p');
-          for (const { t, v } of matchedParts) {
-            if (t === 'text') {
-              searchTerm.append(v);
-            } else {
-              const emEl = document.createElement('em');
-              searchTerm.append(emEl);
-              emEl.textContent = v;
+
+const configUrl = new URL("search-config.json", import.meta.url);
+
+/**
+ * The configuration of a site whose configuration cannot be loaded: no domains, so the search box
+ * finds no names, and no search page.
+ * @type {SiteSearchConfig}
+ */
+const emptyConfig = { searchPagePath: null, priorities: {}, domains: {}, customDomains: false };
+
+/**
+ * Loads the site's configuration. A failure (also a load that leaving the page aborts) is logged,
+ * and the search box goes on without domains rather than failing the modules that import this one.
+ * @returns {Promise<SiteSearchConfig>}
+ */
+const loadConfig = async () => {
+    try {
+        const response = await fetch(configUrl);
+        if (!response.ok) {
+            throw new Error(
+                `Failed to load ${configUrl.href}: ${response.status} ${response.statusText}`,
+            );
+        }
+        const config = /** @type {SiteSearchConfig} */ (await response.json());
+        for (const domain of Object.values(config.domains)) {
+            if (typeof domain.displayName !== "string" || !domain.searchables?.kind) {
+                throw new Error("Invalid search domain");
             }
-          }
-          searchTerm.append(document.createElement('br'));
-          searchTerm.append(`↪ ${searchable.ref}`);
-          return searchTerm
-        },
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_doc = {
-    dataToSearchables:
-      (domainData) =>
-        Object.entries(domainData.contents).map(([key, value]) => ({
-          searchKey: key,
-          address: `${value[0].address}#${value[0].id}`,
-          domainId: 'Verso.Genre.Manual.doc',
-          ref: value,
-        })),
-    className: "doc-domain",
-    displayName: "Documentation",
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_option = {
-    dataToSearchables:
-      (domainData) =>
-        Object.entries(domainData.contents).map(([key, value]) => ({
-          searchKey: key,
-          address: `${value[0].address}#${value[0].id}`,
-          domainId: 'Verso.Genre.Manual.doc.option',
-          ref: value,
-        })),
-    className: "doc-option-domain",
-    displayName: "Compiler Option",
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_tech = {
-    dataToSearchables:
-      (domainData) =>
-        Object.entries(domainData.contents).map(([key, value]) => ({
-          searchKey: value[0].data.term,
-          address: `${value[0].address}#${value[0].id}`,
-          domainId: 'Verso.Genre.Manual.doc.tech',
-          ref: value,
-        })),
-    className: "tech-term-domain",
-    displayName: "Terminology",
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_tactic_DOT_conv = {
-    dataToSearchables:
-      (domainData) =>
-        Object.entries(domainData.contents).map(([key, value]) => ({
-          searchKey: value[0].data.userName,
-          address: `${value[0].address}#${value[0].id}`,
-          domainId: 'Verso.Genre.Manual.doc.tactic.conv',
-          ref: value,
-        })),
-    className: "conv-tactic-domain",
-    displayName: "Conv Tactic",
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_example = {
-    dataToSearchables:
-      (domainData) => {
-        const byName = Object.entries(domainData.contents).flatMap(([key, value]) =>
-          value.map(v => ({
-            context: v.data[`${v.address}#${v.id}`].context,
-            name: v.data[`${v.address}#${v.id}`].display,
-            address: `${v.address}#${v.id}`
-          }))).reduce((acc, obj) => {
-            const key = obj.name;
-            if (!acc.hasOwnProperty(key)) acc[key] = [];
-            acc[key].push(obj);
-            return acc;
-          }, {})
-        return Object.entries(byName).flatMap(([key, value]) => {
-          if (value.length === 0) { return []; }
-          const firstCtxt = value[0].context;
-          let prefixLength = 0;
-          for (let i = 0; i < firstCtxt.length; i++) {
-            if (value.every(v => i < v.context.length && v.context[i] === firstCtxt[i])) {
-              prefixLength++;
-            } else break;
-          }
-          return value.map((v) => ({
-            searchKey: v.context.slice(prefixLength).concat(v.name).join(' › '),
-            address: v.address,
-            domainId: 'Verso.Genre.Manual.example',
-            ref: value
-          }));
-        });
-      },
-    className: "example-def",
-    displayName: "Example Definition",
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_section = {
-    dataToSearchables:
-      (domainData) =>
-          Object.entries(domainData.contents).map(([key, value]) => ({
-            searchKey: `${value[0].data.sectionNum ?? ''} ${value[0].data.title}`,
-            address: `${value[0].address}#${value[0].id}`,
-            domainId: 'Verso.Genre.Manual.section',
-            ref: value,
-            priority: value[0].data.searchPriority ?? 50,
-          })),
-    className: "section-domain",
-    displayName: "Section",
-    };
-
-/**
- * @type {DomainMapper}
- */
-const Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_tactic = {
-    dataToSearchables:
-      (domainData) =>
-        Object.entries(domainData.contents).map(([key, value]) => ({
-          searchKey: value[0].data.userName,
-          address: `${value[0].address}#${value[0].id}`,
-          domainId: 'Verso.Genre.Manual.doc.tactic',
-          ref: value,
-        })),
-    className: "tactic-domain",
-    displayName: "Tactic",
-    };
-
-export const domainMappers = {"Verso.Genre.Manual.doc.suggestion":
-    Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_suggestion,
-  "Verso.Genre.Manual.doc": Verso_DOT_Genre_DOT_Manual_DOT_doc,
-  "Verso.Genre.Manual.doc.option":
-    Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_option,
-  "Verso.Genre.Manual.doc.tech":
-    Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_tech,
-  "Verso.Genre.Manual.doc.tactic.conv":
-    Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_tactic_DOT_conv,
-  "Verso.Genre.Manual.example":
-    Verso_DOT_Genre_DOT_Manual_DOT_example,
-  "Verso.Genre.Manual.section":
-    Verso_DOT_Genre_DOT_Manual_DOT_section,
-  "Verso.Genre.Manual.doc.tactic":
-    Verso_DOT_Genre_DOT_Manual_DOT_doc_DOT_tactic
+        }
+        return config;
+    } catch (error) {
+        console.warn("The search box's configuration is unavailable:", error);
+        return emptyConfig;
+    }
 };
 
-export const searchPriorities = {
-  semantic: 50,
-    fullText: 50,
-    domains: { }
-  };
+/**
+ * Loads the site's mappers that are code, when it has some. A failure is logged, and the search box
+ * goes on without them.
+ * @param {SiteSearchConfig} config
+ * @returns {Promise<DomainMappers>}
+ */
+const loadCustomMappers = async (config) => {
+    if (!config.customDomains) return {};
+    try {
+        const url = new URL("custom-domain-mappers.js", import.meta.url).href;
+        return (await import(url)).domainMappers;
+    } catch (error) {
+        console.warn("The site's own domain mappers are unavailable:", error);
+        return {};
+    }
+};
+
+const config = await loadConfig();
+
+/** @type {DomainMappers} */
+const customMappers = await loadCustomMappers(config);
+
+/**
+ * The domain mappers of the site, by domain name.
+ * @type {DomainMappers}
+ */
+export const domainMappers = {
+    ...Object.fromEntries(
+        Object.entries(config.domains).map(([domainId, domain]) => [
+            domainId,
+            {
+                dataToSearchables: searchablesOf(domainId, domain.searchables),
+                displayName: domain.displayName,
+                className: domain.className,
+                ...(domain.searchables.kind === "suggestions"
+                    ? { customRender: renderSuggestion }
+                    : {}),
+            },
+        ]),
+    ),
+    ...customMappers,
+};
+
+/**
+ * The priorities of the site's search results.
+ * @type {SearchPrioritiesInput}
+ */
+export const searchPriorities = config.priorities;
+
+/**
+ * The site-root-relative path of the full-page search results view, if the site has one.
+ * @type {string | null}
+ */
+export const searchPagePath = config.searchPagePath ?? null;

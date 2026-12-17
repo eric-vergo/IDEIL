@@ -4,15 +4,15 @@
 // Resizing of the table of contents.
 //
 // The page layout is determined entirely by CSS (see src/verso-manual/VersoManual/Html/Style.lean).
-// This script only records the user's preferred width in the --verso-toc-user-width
+// The resize handle records the user's preferred width in the --verso-toc-user-width
 // custom property and in localStorage. The stylesheet clamps that value to the
-// viewport and decides when to honor it (desktop) or ignore it (mobile), so this file
-// has no knowledge of the mobile breakpoint. On mobile the handle is `display: none`,
+// viewport and decides when to honor it (desktop) or ignore it (mobile), so the
+// resize logic needs no mobile breakpoint. On mobile the handle is `display: none`,
 // so its pointer and keyboard listeners never fire there.
 //
-// A tiny inline script in the page head applies the saved width before first paint to
-// avoid a flash of the default width; this file repeats that application defensively
-// and wires up the interactive resizing.
+// A small script in the page head (toc-resize-preload.js) applies the saved width before
+// first paint to avoid a flash of the default width; this file repeats that application
+// defensively and wires up the interactive resizing.
 
 (function () {
     const STORAGE_KEY = "verso-toc-width";
@@ -25,6 +25,92 @@
     const KEY_STEP_LARGE = 64;
 
     const handleEl = document.querySelector(".toc-resize-handle");
+
+    // Enhance the checkbox and label with a native disclosure button. Keep the
+    // checkbox as the source of truth for the layout, including without scripts.
+    function wireDrawer() {
+        const toggle = document.getElementById("toggle-toc");
+        const label = document.getElementById("toggle-toc-click");
+        const nav = document.getElementById("toc");
+        if (!(toggle instanceof HTMLInputElement) || !label || !nav) return;
+
+        const button = document.createElement("button");
+        button.id = label.id;
+        button.type = "button";
+        button.setAttribute("aria-label", "Table of contents");
+        button.setAttribute("aria-controls", nav.id);
+        button.append(...Array.from(label.childNodes));
+        label.replaceWith(button);
+        toggle.hidden = true;
+
+        // The backdrop covers the header and main content, but not the button.
+        const background = document.querySelectorAll("body > header:not([inert]), .with-toc > main:not([inert])");
+        /** @param {boolean} open */
+        const setOpen = (open) => {
+            toggle.checked = open;
+            button.setAttribute("aria-expanded", String(open));
+            background.forEach(el => el.toggleAttribute("inert", open));
+        };
+        const close = () => {
+            setOpen(false);
+            button.focus();
+        };
+        button.addEventListener("click", () => {
+            setOpen(!toggle.checked);
+            // Leave focus on the disclosure. Tab enters the contents.
+            button.focus();
+        });
+        document.querySelector(".toc-backdrop")?.addEventListener("click", close);
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && toggle.checked && !event.defaultPrevented) {
+                event.preventDefault();
+                close();
+            }
+        });
+        // A programmatic activation can collapse a section while a link in it
+        // still has focus. Return focus to the control that can reopen it.
+        nav.addEventListener("change", event => {
+            const input = event.target;
+            if (!(input instanceof HTMLInputElement) || input.checked ||
+                !input.matches("input.toggle-split-toc")) return;
+            const section = input.closest(".split-toc");
+            if (section?.querySelector(":scope > :not(.title) :focus")) input.focus();
+        });
+        nav.addEventListener("click", event => {
+            // Release the destination before following a same-page link.
+            if (toggle.checked && event.target instanceof Element && event.target.closest("a[href]")) {
+                close();
+            }
+        });
+
+        // Match the mobile layout in Style.lean. A desktop sidebar is always
+        // available and must never carry a modal state back to a narrow window.
+        const mobile = window.matchMedia("screen and (max-width: 700px)");
+        // Layout can blur a hidden control before the media query event fires.
+        // Remember which part of the navigation held focus across that change.
+        let lastFocus = document.activeElement;
+        document.addEventListener("focusin", () => { lastFocus = document.activeElement; });
+        const reset = () => {
+            setOpen(false);
+            if (mobile.matches && (nav.contains(lastFocus) || lastFocus === handleEl)) {
+                button.focus();
+            } else if (!mobile.matches && lastFocus === button) {
+                nav.tabIndex = -1;
+                nav.focus();
+            }
+        };
+        mobile.addEventListener("change", reset);
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) reset();
+        });
+        reset();
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", wireDrawer);
+    } else {
+        wireDrawer();
+    }
+
     const tocEl = document.getElementById("toc");
     if (!(handleEl instanceof HTMLElement) || !(tocEl instanceof HTMLElement)) return;
     const handle = handleEl;
