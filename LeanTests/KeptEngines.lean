@@ -194,8 +194,10 @@ def handover (check : Check) : IO Unit := do
     -- the file on the disk is the opened text again; the shell reloads the hidden tab
     let a := sA.doc.path
     IO.FS.writeFile a (good ++ "\n")
-    let (doc, buf) ← Ideil.Core.Document.load a
-    let sB' := { sB with docs := sB.docs.set! 0 (RunDisk.reloadDoc sB.docs[0]! doc buf) }
+    let .read doc buf raw ← Ideil.Core.Document.loadExact a |
+      check "kept tab: the changed file reads" false ""
+    let sB' := { sB with
+      docs := sB.docs.set! 0 ((RunDisk.reloadDoc sB.docs[0]! doc buf).readText raw) }
     log.set #[]
     pollN hk br sB' 10 seen
     let calls ← log.get
