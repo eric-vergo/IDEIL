@@ -132,7 +132,13 @@ A different digest means the scripts that judged this release are not the review
 The script pushes nothing, adds no remote, installs nothing and never opens the app. Run it with
 `--log release.log` as its first option, as above: its whole output then also goes into
 `release.log` (a new file; an existing one is refused), and its exit status stays the release's own.
-Publish only when the command exits with status 0 and the last line of `release.log` starts with
+Then read the bundled manual in the two browser engines: `<python> scripts/site-browser-check.py
+<folder>/dist/IDEiL.app/Contents/Resources/docs/html-multi`, with a Python that has the package `playwright`
+with its WebKit and Chromium (the script's header gives the commands that make one). It checks that no page
+is wider than a phone's window and that the search box works in both. It needs `site-browser-check: PASS`
+as its last line; the exit status 2 means that it did not run, which is not a pass.
+
+Publish only when both commands exit with status 0 and the last line of `release.log` starts with
 `release-build: DONE`. Publishing is then done by hand: push that one commit (the folder's `main`, a commit without a parent) to the public repository
 under a tag of its own; make a release of that tag whose notes name the commit, its source tree
 (the `tree` line the script prints, which the chapter's first page also names) and the

@@ -1,7 +1,7 @@
 # The record of the style sheets, the scripts and the loads of the demonstration site beside it and
 # of the chapter that scripts/proved-pages.py writes, in the form of scripts/site-assets.txt
 # (tests/build/release_figures.sh puts it beside its copy of scripts/release-data.py).
-f3740ced315ccd03540e819d8189483af23a72bf2b22bf5068570f4a6b7d7516  file Proved-Properties/chapter.css
+b675ab298f2f03714f6fd33119e69c7b88c42a3b10b5cbbfdf764debaae6c214  file Proved-Properties/chapter.css
 70d475c5d04371c07cebd4978ad72e5936fd15b772fc1875286dd461716db0b2  file book.css
 ad5f6cd63e8b16c067fc320daad00a49df1f6f1e4525331a3d93192c98ba5ffa  file find.js
 cab46ac70d35b2c5ffd7eb0fa33d208a54494e9c7617f7ec2473c821d276d98c  file fonts/demo.woff2

@@ -1857,21 +1857,34 @@ file := "Build-bundle-and-gate-scripts"
   every value escaped, invisible characters shown, a docstring through a small Markdown subset of
   its own, each statement in its own box under a caption only the script writes, the authors' texts
   in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
-  captions prefixed), anchors as Verso gives them (checked against the built manual), no script,
-  one style sheet of its own. It also compares every file and folder of a chapter with the pages
-  the verdict gives. The first page of a release says that the app makes no claim of its own about
-  the pages, names the source tree of the release, and gives the reader's own check: this script's
-  comparison of the app's chapter with the committed chapter file, and the proofs check of that
-  file. Every page has a build footer. Except for this footer, the pages of each group match the
-  chapter published for the same source tree.
+  captions prefixed), anchors as Verso gives them (checked against the built manual), a place to
+  break after each dot, underscore and slash of a name, no script, one style sheet of its own. It
+  also compares every file and folder of a chapter with the pages the verdict gives. The first page
+  of a release says that the app makes no claim of its own about the pages, names the source tree
+  of the release, and gives the reader's own check: this script's comparison of the app's chapter
+  with the committed chapter file, and the proofs check of that file. Every page has a build
+  footer. Except for this footer, the pages of each group match the chapter published for the same
+  source tree.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
 
-  License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
+  License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `code`, `inline`,
   `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `build_footer`, `pages_of`,
   `write_tree`, `_rd`, `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`,
   `app_identity`, `run`, `usage`, `neutral`, `authors_box`, `anchors_of`, `anchors`, `case_twins`.
+
+: `scripts/site-browser-check.py` (code)
+
+  The check of a built manual in WebKit and in Chromium, a step of a release. It serves the site on
+  a free port of this machine and opens each page in a window as wide as a phone (390 points): no
+  page is wider than the window. It also writes a word into the search box of the first page, at
+  two widths, and waits for the results. It lists each page that fails with the text that is too
+  wide. Without the package or a browser it stops with the exit status 2.
+
+  Why not Lean: Python, not Lean: the interface of the browsers is the package Playwright.
+
+  License: Apache-2.0. The file defines `Quiet`, `Server`, `pages_of`, `widths`, `search`, `main`.
 
 : `scripts/phase-a.sb` (code)
 
