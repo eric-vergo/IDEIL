@@ -7,7 +7,7 @@ scripts that the page loads; phase A writes those too. This note states where ea
 which source the comparison trusts for them, what it requires of every file of the site, and what it
 still does not look at.
 
-Read at: Verso `4bcda3e76c851d9035cf4c59f62fff3e32834695`, SubVerso
+Read at: Verso `9d7378959389dd1c2b5af27c95ba552feba8c36d`, SubVerso
 `a8378f20849c32687244f802c72311fc550df371`, PILean `85e1f0da95885574e6c6c178327ac5b917e2ecb6` (the
 revisions of `manual/lake-manifest.json`); the manual's site as `scripts/docs-build.sh` builds it (619
 pages, 1,147 files, 122 MB); Lean 4.36.0; macOS on an M2 Ultra.
