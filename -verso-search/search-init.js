@@ -76,14 +76,21 @@ whenLoaded(() => {
     if (!mount) return;
     mountSearch(mount, domainMappers, ({ mappedData, searchIndex, docPriorities }) => {
         const searchWrapper = buildSearchBox(!!searchIndex);
-        registerSearch({
-            searchWrapper,
-            mappedData,
-            domainMappers,
-            searchPriorities,
-            docPriorities,
-            searchPagePath,
-        });
+        // The abbreviation rewriter accepts only an editable element, and WebKit reports an element
+        // outside the document as not editable, so the box is attached first.
         mount.append(searchWrapper);
+        try {
+            registerSearch({
+                searchWrapper,
+                mappedData,
+                domainMappers,
+                searchPriorities,
+                docPriorities,
+                searchPagePath,
+            });
+        } catch (error) {
+            searchWrapper.remove();
+            throw error;
+        }
     });
 });

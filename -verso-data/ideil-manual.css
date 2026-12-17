@@ -156,6 +156,12 @@ table.tabular {
 }
 table.tabular td { overflow-wrap: break-word; }
 
+/* A word that is longer than the line (an address in a docstring, a file name) breaks instead of
+   widening the page. A window as narrow as a phone also breaks the name of a command between its
+   words. */
+main { overflow-wrap: break-word; }
+@media (max-width: 700px) { .ideil-cmd, .ideil-menu { white-space: normal; } }
+
 /* A long dotted name in running text
    (`Lean.Server.locationLinksFromInstanceProjection.extractInstances`) wraps instead of widening
    the page. */
@@ -164,6 +170,10 @@ main p code.hl.lean.inline { overflow-wrap: anywhere; }
 /* The table of contents: a long dotted module name (`Engine.Embedded.CodeActions`) wraps inside
    the column instead of being cut off by the panel's hidden overflow. */
 #toc .split-toc td:not(.num), #toc .split-toc > ol { overflow-wrap: anywhere; }
+
+/* The title of a page that is the name of a module is one long word, with a place to break after
+   each dot (`Manual.Titles`). On a phone the title is smaller, so that a part of a name fits. */
+@media (max-width: 700px) { main h1 { font-size: 1.6rem; } }
 
 /* The header's title, squeezed between the logo and the search box in a narrow window (a web tab
    in IDEiL), shows only its first letters' strokes: hide it there. */

@@ -889,7 +889,6 @@ class SearchBox {
         this.lastOption = null;
 
         this.filteredOptions = [];
-        this.filter = "";
 
         this.comboboxNode.addEventListener("keydown", this.onComboboxKeyDown.bind(this));
         this.comboboxNode.addEventListener("input", this.onInput.bind(this));
@@ -917,11 +916,8 @@ class SearchBox {
         // TODO more work on the domain filters
         // this.domainFilters.push(docDomainFilter);
 
-        // It's important not to call setValue with a blank string when query
-        // is false, because that puts keyboard focus in the box.
-        if (query) {
-            this.setValue(query);
-        }
+        // Not `setValue`: it moves the selection into the box, and with it the keyboard focus.
+        this.filter = comboboxNode.textContent;
 
         // Open Button
 
