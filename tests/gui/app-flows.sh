@@ -598,7 +598,10 @@ expect page 1 js getComputedStyle(document.querySelector('.bp_stats_replay_summa
 expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>getComputedStyle(e,'::before').content.includes('✓')||[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.includes('✓'))) = false
 expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 expect chrome !~ ✓
-expect chrome !~ proved
+# the build message says that nothing is called proved, and why; without it the word is nowhere
+expect message ~ not called proved, because the build is older than a source
+key Esc
+expect 10000 chrome !~ proved
 shot replay_importchanged_stats.png
 web 1 eval (location.href=new URL('Comparator___Main___Solution/',document.baseURI).href,'solution')
 expect 20000 page 1 url ~ Comparator___Main___Solution
