@@ -98,8 +98,10 @@ def settled (eng : Engine) : IO (Array String) := do
 /-- Whether some message contains `s`. -/
 def mentions (ms : Array String) (s : String) : Bool := ms.any fun m => (m.splitOn s).length > 1
 
-/-- The one message is the value of the file of `twoHeights` for the height `n`. -/
-def valued (ms : Array String) (n : Nat) : Bool := ms == #[toString (6 * n)]
+/-- The one message is the value of the file of `twoHeights` for the height `n`. An engine that runs
+the interpreter of IDEiL says `interp: ` before it. -/
+def valued (ms : Array String) (n : Nat) : Bool :=
+  ms == #[toString (6 * n)] || ms == #[s!"interp: {6 * n}"]
 
 /-! ## 1. Paths -/
 

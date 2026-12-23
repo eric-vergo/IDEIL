@@ -95,7 +95,7 @@ changed. -/
 def EngineRun.outdated : EngineRun → Bool
   | .unconfirmed why =>
     why.endsWith "built since this file was checked" ||
-      why.endsWith "settings changed since this file was checked"
+      why.endsWith "lakefile changed since this file was checked"
   | _ => false
 
 /-- Why the re-check does not judge an item of a file (the `UnjudgedKind` of the engine). -/
