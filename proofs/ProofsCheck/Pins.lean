@@ -22,16 +22,16 @@ from the repository's root, SHA-256 of the text): `ProofsCheck.scanFaults`. -/
 def metaFiles : Array (String × String) := #[
   ("Ideil/Core/LineDiff.lean", "aee2cbfa6f88daace1430187700f38a8d0d77617b387c87de8cd2bea22413ab5"),
   ("Ideil/Project/AutoBlueprintCore.lean",
-    "9b82fe4261a4d44d9cca5ce9358d2bbc49e8e69ad5cd8faf510d85e2b705df7b"),
+    "1422758962f0bced90893bbf51decae5ee8e1a2a8d99a0edeee7157f60c51837"),
   ("Ideil/Engine/Embedded.lean",
-    "bd004586b4ed20a79dc2abb8ecd8afc23803595969673e43aaae2cf4a5ea8842"),
+    "e0fee59799d4eab2d945fca1c9842a6390264e8b8452b08e0657ddb0898b6791"),
   ("Ideil/Kernel/CheckerPins.lean",
     "3995c62e9524795bef56080698e8d1809965575679c3fded9fb4def0c70d204a"),
   ("Ideil/Kernel/BuildHash.lean",
     "67fd6aa0ad5ae9c5ab1cd4e21c9e86a1f83f589319c21eb8165539e6e19512c1"),
   ("Ideil/Engine/RuntimePins.lean",
     "7c5b435f08426c2838832a7ed1bb069f7a7a238ed0856ad116b33cb4ce187907"),
-  ("EngineMain.lean", "2e5b613d244bc81101596956f6dd58fcffe147dc3ae4548056ec302adc8af329")]
+  ("EngineMain.lean", "26c44174902ba03eb8be0a60a8a8c15059dee07480e86e4f0e50b4c1b12bfbeb")]
 
 /-- How often each word of `ProofsCheck.countedWords` occurs in the code of each walked source
 file that is not pinned whole, as (path, word, count); a word not listed for a file must not
