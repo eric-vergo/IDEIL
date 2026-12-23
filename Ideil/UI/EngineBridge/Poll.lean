@@ -324,10 +324,12 @@ A generation is a version in time, not a content. Thus a reload whose text is th
 engine holds is also given to the engine. When the tab is followed again, what it shows rests on a
 new statement of its engine and a new re-check. It never rests on an answer of the generation
 before. The op does not change the op epoch (`runOp` with `onActive := false`), because nothing of
-the active document changed. The `EditorDoc.editGen` of a tab is compared first, so an unchanged tab
+the active document changed. An engine that does not take its text (its worker ended, or workspace
+trust refuses the text) is closed, and its tab gets a new one when it is shown. This is not an error
+of the active document. The `EditorDoc.editGen` of a tab is compared first, so an unchanged tab
 costs nothing. -/
 def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
-  let mut sends : Array (String × Engine.Engine × Nat × String × Nat × Bool) := #[]
+  let mut sends : Array (String × Engine.Engine × Nat × DocText × Nat × Bool) := #[]
   for d in s.allDocs do
     if !needsEngine d then continue
     let k := (← docKey br d.doc.path).toString
@@ -336,12 +338,12 @@ def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
     -- of several tabs that name one file, the one whose text the engine was handed
     if m.state.uid != 0 && m.state.uid != d.uid then continue
     if m.state.gen == some d.editGen then continue
-    let text := textOf d.buf d.doc.finalNewline
+    let t : DocText := { text := textOf d.buf d.doc.finalNewline, readAt? := d.doc.readAt }
     let some sn := m.state.snap | continue
     let v := sn.version + 1
     -- a clean tab's new text is its file's (a reload): elaborated afresh, checked as after an open
     let fresh := d.checkSource?.isSome
-    sends := sends.push (k, m.engine, v, text, d.editGen, fresh)
+    sends := sends.push (k, m.engine, v, t, d.editGen, fresh)
     br.sh.pool.modify (·.modifyState k fun st =>
       { st with snap := some { sn with version := v, lastVerdict? := none, lastCheckLabel := none,
                                        lastCheckRun := none, lastDecl? := none,
@@ -349,9 +351,11 @@ def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
   if sends.isEmpty then return
   -- not an op on the active document: its epoch, and with it its re-check verdict, stays
   runOp br (onActive := false) fun _ => do
-    for (k, e, v, text, gen, fresh) in sends do
-      if fresh then e.refresh v text else e.update v text
-      br.sh.pool.modify (·.modifyState k fun st => { st with text, gen := some gen })
+    for (k, e, v, t, gen, fresh) in sends do
+      try
+        t.giveTo e v fresh
+        br.sh.pool.modify (·.modifyState k fun st => { st with text := t.text, gen := some gen })
+      catch _ => closeMember br k
 
 /-- The pool against the open tabs, at most every `upkeepMs`:
 
@@ -370,7 +374,14 @@ def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local :=
   let pool ← br.sh.pool.get
   if pool.size == 0 then return loc
   let (held, shown) ← openEngineDocs br s
-  for key in pool.unheld held do closeMember br key
+  -- a document that a link in the project leads to is outside the project's folder: the engine for
+  -- each project that holds it is found by its list, and stands in with the project's folder
+  let withProjects (docs : Array String) : Array String :=
+    docs ++ pool.members.filterMap fun m =>
+      if m.key.startsWith "project:" && m.state.docs.any docs.contains then
+        some (m.key.drop 8).toString else none
+  let (heldIn, shownIn) := (withProjects held, withProjects shown)
+  for key in pool.unheld heldIn do closeMember br key
   -- a per-project engine closes the documents of its project no tab holds any more
   for m in (← br.sh.pool.get).members do
     let gone := m.state.docs.filter (!held.contains ·)
@@ -378,7 +389,7 @@ def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local :=
     for d in gone do releaseDoc br m.engine d
     br.sh.pool.modify (·.modifyState m.key fun st =>
       { st with docs := st.docs.filter (held.contains ·) })
-  for (key, parked) in (← br.sh.pool.get).levelChanges shown do
+  for (key, parked) in (← br.sh.pool.get).levelChanges shownIn do
     if let some m := (← br.sh.pool.get).find? key then
       m.engine.setParked parked
       br.sh.pool.modify (·.setLevel key parked)
@@ -1082,7 +1093,7 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
     if trust then
       let mut refused : Std.HashSet String := {}
       for d in s.allDocs do
-        if needsEngine d && !(← engineAllowed d.doc.path) then
+        if needsEngine d && !(← engineAllowed d.doc.path d.doc.readAt) then
           refused := refused.insert d.doc.path.toString
       loc := { loc with refused }
     let owners := memberIndex (← br.sh.pool.get)
@@ -1285,21 +1296,22 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- the document's kept engine, if the pool has one, and its view state from when it was left
     -- (a per-document key needs no workspace root)
     let key ← rekey br loc.path
-    -- a kept engine created for other settings than its project has now is not used again
+    -- a kept engine created for other settings than its project has now is not used again, nor is
+    -- that of the same file opened from another project (a folder of sources that both link to)
     if let some m := (poolKey loc.kind key none).bind (← br.sh.pool.get).find? then
-      if m.state.stale then
+      if m.state.stale || m.state.root != (← poolRoot loc.path) then
         if let some r := m.state.root then Project.invalidate r
         closeMember br m.key
     let pool ← br.sh.pool.get
     let kept? := (poolKey loc.kind key none).bind pool.find?
     let kept? := kept?.filter (·.state.kind == loc.kind)
-    let text := stateText s
+    let text := docText s
     let gen := some s.cur.editGen
     let uid := s.cur.uid
     match kept?.bind (·.state.snap) with
     | some snap =>
       -- the kept engine holds the text it had: the switch sends nothing (`switchOp`)
-      let sameText := kept?.any (·.state.text == text) &&
+      let sameText := kept?.any (·.state.text == text.text) &&
         sameSource snap.checkSource? source && snap.sentGen == gen
       loc := { restoreKernel (restoreDoc loc snap) snap (epoch + 1) sameText with
                 switchWanted := false, pending := false, version := snap.version + 1,
@@ -1331,11 +1343,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if let some t := loc.restartAt then
     -- workspace trust asked again first, the path made canonical now: a trusted folder replaced
     -- by a link to an untrusted one is in restricted mode at the restart, as at a fresh open
-    if now ≥ t && !(← br.sh.opBusy.get) && !switching && !(← engineAllowed loc.path) then
-      -- the document's engine and every kept engine of its workspace stop
-      let root ← poolRoot loc.path
-      for m in (← br.sh.pool.get).members do
-        if root.isSome && m.state.root == root then closeMember br m.key
+    if now ≥ t && !(← br.sh.opBusy.get) && !switching &&
+        !(← engineAllowed loc.path s.doc.readAt) then
+      -- the document's engine stops, and each kept engine that holds a text which is refused too
+      -- (another document of the project can run when only the place of this text lost its trust).
+      -- A server that is kept for the project leaves the pool by its own key, which is not that of
+      -- the document: the other tabs of the project get a new one when they are shown
+      stopRefused br
+      if let some k ← br.sh.activeKey.get then closeMember br k
       closeMember br (← docKey br loc.path).toString
       runOp br fun eng? => do
         if let some e := eng? then release br e (background := false)
@@ -1378,7 +1393,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                         sentLines := s.buf.lines,
                         sentGen := gen, staleUntilIdle := loc.staleUntilIdle || died }
       -- the text made in the op's task (`stateTextLater`)
-      let later := stateTextLater s
+      let later := docTextLater s
       -- after a lookup Lake gave no answer to (too long, stopped, failed, imports not built), and
       -- whenever the user asked for the restart, the file is looked up again: a new engine (a
       -- pooled one replaces the document's member, which is shut down)
@@ -1394,7 +1409,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           let kept ← match ← br.sh.activeKey.get with
             | some k => pure ((← br.sh.pool.get).contains k)
             | none => pure false
-          let orphan := pooled && !kept
+          -- (nor is an engine started again that holds a text which trust refuses by now)
+          let orphan := (pooled && !kept) || !(← e.allowed)
           -- (a build product of an import is gone: a new engine asks Lake, which can put it back)
           let gone ← match (← br.sh.project.get).bind (·.setup?) with
             | some r => pure (loc.kind != .external && !(← r.filesThere))
@@ -1406,8 +1422,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           else
             e.restart
             if edited then
-              e.update v text
-              noteActive br text gen uid
+              text.giveTo e v false
+              noteActive br text.text gen uid
         | none => openOp br loc.kind loc.path text gen uid none
   -- 1b. the file's own Lake answer, late: its engine started from the project record
   -- (not while a round of questions about the inputs is out or its answer is not taken: that round
@@ -1447,7 +1463,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           loc := { fresh with pending := false, version := 0, switchEpoch := epoch + 1,
                               sentLines := s.buf.lines, sentGen := some s.cur.editGen,
                               runSeen := none }
-          let later := stateTextLater s
+          let later := docTextLater s
           let gen := some s.cur.editGen
           let uid := s.cur.uid
           runOp br fun eng? => do
@@ -1475,13 +1491,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                           sentGen := gen, reloaded := false,
                           openCheckDone := loc.openCheckDone && !fresh }
         -- the text made in the op's task (`stateTextLater`), not in this frame
-        let later := stateTextLater s
+        let later := docTextLater s
         let uid := s.cur.uid
         runOp br fun _ => do
           let text ← later
-          if fresh then eng.refresh v text else eng.update v text
+          text.giveTo eng v fresh
           -- what the engine holds now, for a return to this tab
-          noteActive br text gen uid
+          noteActive br text.text gen uid
   -- the supervised engine could not be started; this tab runs embedded
   if let some (some m) ← br.sh.supervisedFailed.get then
     br.sh.supervisedFailed.set (some none)

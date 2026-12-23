@@ -20,6 +20,9 @@ pure policy (`Ideil.UI.TrustPolicy`) can all name them.
 always the folder that was opened:
 
 * the root of the Lake workspace (its lakefile runs at `lake setup-file` and `lake build`);
+* the project or the folder in which the file or folder really lies, when a symbolic link leads
+  there from the workspace (its text runs);
+* the place at which the text of an open file was read, when its path leads elsewhere now;
 * the top of the repository (git reads its configuration);
 * for a Lean file outside any Lake workspace, the file itself.
 
@@ -61,6 +64,12 @@ deriving Repr, BEq, DecidableEq, Inhabited
 inductive TrustSubjectKind where
   /-- A Lake workspace's root: Lake elaborates its lakefile, the engine runs its code. -/
   | lakeRoot
+  /-- The root of the Lake workspace that a symbolic link leads to from another workspace: the
+  engine runs the text that lies there. -/
+  | linkedProject
+  /-- A folder that a symbolic link leads to from a workspace, and that is in no Lake workspace or
+  holds the packages of the workspace: the engine runs the text that lies there. -/
+  | linkedFolder
   /-- A git repository's top: git reads its configuration. -/
   | gitTop
   /-- A Lean file outside any Lake workspace: the engine runs its code. -/
@@ -72,6 +81,8 @@ namespace TrustSubjectKind
 /-- How the prompt describes a subject of this kind. -/
 def noun : TrustSubjectKind → String
   | .lakeRoot => "Lake project"
+  | .linkedProject => "Lake project behind a link"
+  | .linkedFolder => "Folder behind a link"
   | .gitTop => "Git repository"
   | .file => "Lean file"
 
@@ -110,6 +121,8 @@ end TrustSubject
 structure TrustInfo where
   /-- The path that was checked: a workspace root or a file, as asked. -/
   path : String
+  /-- The place at which the text of the file was read, as asked (`Ideil.Core.Document.readAt`). -/
+  readAt? : Option System.FilePath := none
   /-- The subjects whose code will run for it, at most one for each path. None means that no code of
   the folder runs, as in a folder that is not a Lake workspace and not in a repository. -/
   subjects : Array TrustSubject := #[]
@@ -120,9 +133,12 @@ namespace TrustInfo
 /-- The subjects in restricted mode. -/
 def restricted (i : TrustInfo) : Array TrustSubject := i.subjects.filter (·.level == .restricted)
 
-/-- The level of the subject of kind `k` (`none`: no subject of that kind). -/
-def levelOf? (i : TrustInfo) (k : TrustSubjectKind) : Option Trust :=
-  (i.subjects.find? (·.kind == k)).map (·.level)
+/-- The level of the Lake project (`none`: no subject of the kind `lakeRoot`). It is restricted when
+the place behind a link of the project is. -/
+def lakeLevel? (i : TrustInfo) : Option Trust := do
+  let root ← i.subjects.find? (·.kind == .lakeRoot)
+  let behind := i.subjects.filter fun t => t.kind == .linkedProject || t.kind == .linkedFolder
+  return if behind.any (·.level == .restricted) then .restricted else root.level
 
 end TrustInfo
 
@@ -135,10 +151,19 @@ structure TrustView where
   rootAsked : String := ""
   /-- The active Lean file the last file check was sent for (`""`: none). -/
   docAsked : String := ""
+  /-- The place of the text that the last file check was sent with (`Ideil.Core.Document.readAt`).
+  -/
+  docAt : Option System.FilePath := none
   /-- The workspace root's answer (`none`: not answered yet, or no root). -/
   root? : Option TrustInfo := none
   /-- The active Lean file's answer (`none`: not answered yet, or no Lean file is active). -/
   doc? : Option TrustInfo := none
+  /-- True if the last file check was sent because the engine refused the open file
+  (`State.applyEngineUpdate`), or because its text comes from another place now (`docAt`). The user
+  did not open a file or restart the engine then. The
+  banner names the subjects of the file then, and the prompt does not open for them by itself: it
+  would take the keys of a user who types. -/
+  quiet : Bool := false
   /-- Subjects already put to the user in this session: not asked again until the next one. -/
   asked : Array String := #[]
   /-- The subjects whose banner the user closed (for this session). -/
@@ -163,10 +188,13 @@ first): what `Workspace: Manage Trust…` lists. -/
 def subjects (v : TrustView) : Array TrustSubject :=
   onePerPath ((v.root?.map (·.subjects)).getD #[] ++ (v.doc?.map (·.subjects)).getD #[])
 
-/-- The restricted subjects not yet put to the user, in this session or by a remembered **Stay
-restricted**: the prompt's. -/
+/-- The restricted subjects for which the prompt opens by itself: those not yet put to the user, in
+this session or by a remembered **Stay restricted**. The subjects of the file are not among them
+after a check that the user did not cause (`TrustView.quiet`). -/
 def toAsk (v : TrustView) : Array TrustSubject :=
-  if !v.enabled then #[] else v.restricted.filter fun t => !v.asked.contains t.path && !t.remembered
+  if !v.enabled then #[] else
+  ({ v with doc? := if v.quiet then none else v.doc? }).restricted.filter fun t =>
+    !v.asked.contains t.path && !t.remembered
 
 /-- The restricted subjects whose banner is not closed. -/
 def bannerSubjects (v : TrustView) : Array TrustSubject :=
@@ -177,7 +205,7 @@ def bannerShown (v : TrustView) : Bool := !v.bannerSubjects.isEmpty
 
 /-- The level of the Lake project of the workspace (`none`: no root answer yet, or the root is in no
 Lake workspace). This is the trust of the blueprint site. -/
-def lakeLevel? (v : TrustView) : Option Trust := v.root?.bind (·.levelOf? .lakeRoot)
+def lakeLevel? (v : TrustView) : Option Trust := v.root?.bind (·.lakeLevel?)
 
 end TrustView
 

@@ -188,6 +188,50 @@ a quick start would lack the plugins and, for a blueprint chapter, its library's
 would show wrong diagnostics until the late answer restarted it (Measurements). The rule is
 `servePrecompiled := !hostsPlugins` (`createSupervised`, `createEmbedded`).
 
+### The document
+
+A document is its physical path. Each spelling of a file (relative, with `.` or `..`, in another letter
+case, through `/tmp`, through a link to its folder) thus has the same settings, also before the first
+save. The project is found in two steps, for the engine as for workspace trust (`engineWorkspace?`):
+
+1. The nearest folder with a lakefile, from the physical path of the folder that holds the file
+   (`find?`). Only when that path goes through no project is it the nearest one on the path as it is
+   spelled. A folder of sources outside each project thus belongs to the project that links to it, as
+   Lake serves it (`p/Shared -> ../shared`). Two projects that link to one folder each give it their own
+   settings.
+2. Each enclosing project that includes the package found there (`includesPackage`; the folders that a
+   manifest or a lakefile names are compared by their physical paths). The nearest project on the path as
+   it is spelled comes first, then the nearest one on the physical path. A package that a project
+   reaches by a link (a shared `.lake/packages`, a path dependency elsewhere) thus has the settings of
+   that project.
+
+In both steps the settings can belong to another place than the text, so workspace trust asks about both
+places (`workspace-trust.md`, "The subjects of a check").
+
+Only the name of the file itself is not followed. A link to one file therefore belongs to the place
+where the link is:
+
+| Opened | What it is |
+|---|---|
+| a file through a link to a project's folder | that file of the project |
+| a file through a link in project A to a folder of project B | a file of B, with B's settings and trust |
+| a file through a link in project A to a folder outside each project | a document of A, with A's settings; it runs when A and that folder are trusted |
+| that file by its own path | a loose file |
+| a file through a link in project A to a package that A includes | a file of A, with A's settings; it runs when A and that package are trusted |
+| `wt/.lake/packages -> main/.lake/packages`, a file of a package there | a file of `wt`; it runs when `wt` and `main` are trusted |
+| a link to another file of the same project | the file that the link leads to |
+| a link in project A to a file of project B | a document of A, with A's settings; it runs when A and B are trusted |
+| a link outside each project to a file of a project | a loose file |
+| `project/../Loose.lean` | the loose file beside the project |
+
+A settings file written again with the same text and a new time counts as changed. A hard link is
+another document than the file it shares.
+
+A path can go through a project whose settings do not count. With a lakefile in `mono` and in `mono/p`,
+the link `mono/p/Shared -> ../shared` leads to a folder of `mono`, so a file there does not find the
+modules of `mono/p`, and Lean says only `unknown module prefix`. The engines add a note of severity
+information beside the first import that is not found (`Ideil.Project.withLinkNote`). It names the link,
+the folder that it leads to, the project whose settings are used and the project whose settings are not.
 ### Whom a running lookup asks
 
 A Lake lookup outlives its start, so `runWithTimeout` asks its permit every `trustRecheckMs`
@@ -382,6 +426,11 @@ Tested:
   `LeanTests/NotBuiltImports.lean` (the warning names the module and the command),
   `LeanTests/EngineStartMessages.lean` (what the status line says while the lookup runs or runs
   over its limit);
+- the document: `LeanTests/DocumentIdentity.lean` (one path and one project for each spelling of a
+  file, moved links, kept answers, the project of a package's file by each path to its folder) and
+  `LeanTests/LinkedFolders.lean` (folders of sources, packages and packages folders behind a link that
+  leads out of a project: the project found, its settings in both engines, and the note beside an import
+  that is not found);
 - the running lookup and its authority: `LeanTests/LookupPermit.lean` (a real child under a permit of
   the decision and one of the invocation); `tests/engine/run.sh` lane `lookup` (a project whose every
   Lake run takes over a second, in a folder no trust record covers, checked from the command line;

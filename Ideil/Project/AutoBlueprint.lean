@@ -749,11 +749,13 @@ replaces `dir` (`some none` keeps the data in memory only). -/
 def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option FilePath) := none) :
     IO (Summary × Array Entry) := do
   let t0 ← IO.monoMsNow
-  let root ← projectRoot root
+  let folder := root
+  let root ← projectRoot folder
   let base : Summary := { ok := false, message := "", root }
   -- the proof that workspace trust allows the extraction (it runs the project's Lean and, through
-  -- Lake's lookup, its lakefile): every start below takes it
-  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)
+  -- Lake's lookup, its lakefile), about the project in which it runs and about the folder as it was
+  -- given: every start below takes it
+  let some permit ← (try some <$> Trust.permitFor .blueprint root folder catch _ => pure none)
     | return ({ base with refused := true, message := Ideil.UI.Trust.refusal .blueprint }, #[])
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
   let tc ← toolchainOf ws?

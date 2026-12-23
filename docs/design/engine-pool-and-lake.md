@@ -67,7 +67,11 @@ the documents a per-project member holds, and the document's view state (`Local`
   `engine-worker.md` gives the rules). A tab opened through a symbolic link and one reached by Go to
   Definition through the resolved path are one tab and one worker.
 - `switchOp` leaves the active pooled engine in the pool with its project and makes the new document's
-  own member active. Nothing is elaborated: only a text that changed since the tab was left is sent.
+  own member active, when the file is still in the project of that member. Nothing is elaborated: only a
+  text that changed since the tab was left is sent.
+- Each text goes to an engine with the place at which it was read (`DocText`), and the engine asks trust
+  about both (`workspace-trust.md`, "The place of a text"). A hidden tab that trust refuses loses its own
+  engine, or its document in a server; the other tabs keep theirs.
 - `onDocSwitched` stores the left document's `Local` in its member; the next poll restores it
   (`restoreDoc`: versions, diagnostics, labels, project and check bookkeeping) and reads the engine
   afresh. `restoreKernel` brings back the kernel results only when the engine still holds the text
@@ -113,6 +117,16 @@ Workspace detection is IDEiL's own (`Ideil.Project.find?`): walk up from the fil
 with `lakefile.lean` or `lakefile.toml`, read `lean-toolchain` there (with `Ideil.Rt.IO.readControl`: a
 regular file, never through a link, without blocking, bounded, because this runs before the folder is
 trusted). `engineWorkspace?` resolves a path package of an enclosing workspace to that workspace.
+The walk follows the physical path of the folder that holds the file, so a file has one workspace
+whatever path leads to its folder, and only a symbolic link to a file belongs to the folder that holds
+the link. Where the place decides (a folder of sources in no project, a package behind a link), the
+walk follows the path as it is spelled (`project-settings.md`, "The document"). The pool keys
+a document by its physical path, so a kept engine whose workspace is not that of the path being shown is
+closed, not used again. A server for a whole project counts as used while a tab holds a document that it
+has open, also one outside the project's folder. The workspace's folder keeps the spelling of the file's
+path when that path goes through it (`spelledIn`), for the messages and the file tree. Two workspaces
+are equal when their folders have one physical path (`Workspace.realRoot`) and their lakefile and
+toolchain agree: `/tmp/p` and `/private/tmp/p` are one workspace.
 
 **The lookup** (`Ideil.Project.computeFull`): `lake --no-build setup-file <file>` and one `lake env
 printenv`, side by side in the workspace root with the workspace toolchain's `lake`, each with a deadline

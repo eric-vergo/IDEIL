@@ -13,6 +13,7 @@ import Ideil.Engine.SrcPath
 import Ideil.Engine.Beam
 import Ideil.Engine.External.Nav
 import Ideil.Engine.SharedRuntime
+import Ideil.Project.Links
 
 /-!
 # Project-aware engine creation
@@ -313,7 +314,8 @@ def createExternal (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     let eng := match r with
       | .beam .. => Engine.Beam.extend st eng
       | _ => eng
-    return (eng, { ws? := some ws, toolchainTag? := tag, warning?, route? := some r })
+    return (← withLinkNote eng file,
+      { ws? := some ws, toolchainTag? := tag, warning?, route? := some r })
 
 -- The header that Lake is asked about, when it is not that of `file` on disk. `text?` is the text
 -- of the open document, when the caller has one: what the engine imports must not rest on the
@@ -416,6 +418,13 @@ private def withEarlyCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e
     (asked : Option Lean.ModuleHeader) (r : SetupResult) (fast : Bool) : IO ProjectInfo := do
   if fast && r.source != "cached" then withCheck permit info ws file asked false else return info
 
+/-- True if `doc` is the file `file` in the workspace of `info`: the same path, or another spelling
+that leads to the same file (`Ideil.Rt.IO.physicalPath`) from the same workspace. -/
+private def ProjectInfo.isFile (info : ProjectInfo) (file doc : System.FilePath) : IO Bool := do
+  if doc == file then return true
+  return (← Ideil.Rt.IO.physicalPath doc) == (← Ideil.Rt.IO.physicalPath file) &&
+    (← engineWorkspace? doc) == info.ws?
+
 /-- True if the check of `info` is over and was about another import than the engine has now
 (`Account.void`): the import that the engine has needs a question of its own. -/
 def ProjectInfo.checkIsVoid (info : ProjectInfo) : IO Bool := do
@@ -449,7 +458,8 @@ def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath
   if let some a := info.account? then
     if !(← IO.hasFinished a) then return none
     if ← info.checkIsVoid then return none
-  if doc? != some f then return none
+  let some doc := doc? | return none
+  unless ← info.isFile f doc do return none
   match t.get with
   | .ok late =>
     let v ← judge started (if info.hostsPlugins then late else { late with plugins := #[] })
@@ -503,7 +513,7 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
       (importArts := Engine.Embedded.importArtsOf r.importArts)
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
-    return (eng, ← withEarlyCheck permit info ws file asked r fast)
+    return (← withLinkNote eng file, ← withEarlyCheck permit info ws file asked r fast)
 
 /-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`), with the command line
 `args` of the worker itself. The arguments of the launcher come first. The built-in engine is the
@@ -567,6 +577,6 @@ def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     let eng ← startWorker cmd args.toList goalTimeoutMs gate (preamble := arts)
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
-    return (eng, ← withEarlyCheck permit info ws file asked r fast)
+    return (← withLinkNote eng file, ← withEarlyCheck permit info ws file asked r fast)
 
 end Ideil.Project
