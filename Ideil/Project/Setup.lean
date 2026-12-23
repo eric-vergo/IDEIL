@@ -1397,8 +1397,8 @@ def judge (started late : SetupResult) : IO LateVerdict := do
     return .restart (restartReason 0 0 (arts := true))
   | v => return v
 
-/-- Forget the cached answers and the record of the workspace at `root`, whatever its spelling (after
-a build, the next lookup asks Lake again). -/
+/-- Forget the cached answers and the record of the workspace at `root`, whatever its spelling (the
+next lookup after a build asks Lake again). -/
 def invalidate (root : System.FilePath) : IO Unit := do
   let real ← Ideil.Rt.IO.physicalPath root
   cache.modify (·.filter fun e => e.root != root && e.real.1 != real)
