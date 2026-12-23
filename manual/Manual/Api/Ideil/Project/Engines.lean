@@ -31,7 +31,11 @@ tag := "api-Ideil.Project.Engines-types"
 
 {apiDecl Ideil.Project.Route}
 
+{apiDecl Ideil.Project.Account}
+
 {apiDecl Ideil.Project.ProjectInfo}
+
+{apiDecl Ideil.Project.Imported}
 
 # Definitions
 %%%
@@ -45,6 +49,10 @@ tag := "api-Ideil.Project.Engines-defs"
 {apiDecl Ideil.Project.route}
 
 {apiDecl Ideil.Project.noEngineWhy?}
+
+{apiDecl Ideil.Project.ProjectInfo.endCheck}
+
+{apiDecl Ideil.Project.ProjectInfo.checkEnded}
 
 {apiDecl Ideil.Project.fileDir}
 
@@ -60,9 +68,11 @@ tag := "api-Ideil.Project.Engines-defs"
 
 {apiDecl Ideil.Project.createExternal}
 
-{apiDecl Ideil.Project.withCheck}
-
 {apiDecl Ideil.Project.ProjectInfo.recheck}
+
+{apiDecl Ideil.Project.ProjectInfo.checkIsVoid}
+
+{apiDecl Ideil.Project.ProjectInfo.importStamp?}
 
 {apiDecl Ideil.Project.ProjectInfo.lateVerdict?}
 
