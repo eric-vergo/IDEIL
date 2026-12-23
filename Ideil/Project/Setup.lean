@@ -3,9 +3,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Json
+import Lean.Elab.ParseImportsFast
+import Ideil.Engine.SrcPath
+import Ideil.Engine.Types
 import Ideil.Project.Workspace
 import Ideil.Project.ConfigDir
 import Ideil.Project.DefaultTarget
+import Ideil.Project.LakeTurns
 import Ideil.Rt.IO
 import Ideil.Rt.Permit
 import Ideil.Core.Path
@@ -23,7 +27,9 @@ lookup runs Lake in the workspace root (`lakeFor`: the `lake` of the workspace t
    path is the set of `lib/lean` roots of those oleans (the olean path without the path suffix of
    the module). A module whose `.olean` Lake names in its artifact cache (named by its content, so
    not at the module's path) gives no root: it is kept with its files (`SetupResult.importArts`),
-   and the engines import it from them. `--no-build` makes it exit immediately (code 3) when an
+   and the engines import it from them. So is a module whose file in a build folder the search path
+   can miss, because an older file of it is in the folder of another package
+   (`SetupResult.exact`). `--no-build` makes it exit immediately (code 3) when an
    import is out of date. Thus a project that was never built reports "run build", and does not hang
    in a long build.
 2. Next to it, one `lake env printenv` (`lakeEnv`). This gives the `LEAN_PATH` of Lake (the library
@@ -69,8 +75,25 @@ namespace Ideil.Project
 
 open Lean
 
+/-- The stamp of one watched file: modification time (seconds, nanoseconds) and size in bytes. It is
+`none` for a missing file, so the creation or removal of a file is also a change. -/
+abbrev FileStamp := Option (Nat × Nat × Nat)
+
+/-- One file of a workspace's settings as `settingsScan` found it. -/
+structure SettingsFile where
+  /-- The file. -/
+  path : System.FilePath
+  /-- Its modification time and size (`none`: it does not exist). -/
+  stamp : FileStamp
+  /-- A 64-bit hash of its text (not a cryptographic one). It is `0` for a file that does not exist
+  or was not read (`settingsTextCap`, `settingsBytesCap`, not a regular file). -/
+  text : UInt64
+  deriving Repr, Inhabited, BEq
+
 /-- What the Lake lookup found for one file: the search path and the extras for the engines. -/
 structure SetupResult where
+  /-- The settings files as the lookup read them (`computeFull`). -/
+  stamp : Array SettingsFile := #[]
   /-- Directories to put before the sysroot on the search path. -/
   searchPath : Array System.FilePath := #[]
   /-- The shared libraries that `setup-file` lists for the imports of the file. These are the
@@ -86,7 +109,7 @@ structure SetupResult where
   package and library), as a compact JSON object (`{}`: none). The engines elaborate with them, as
   the server of Lean does (`--options` for the worker). -/
   options : String := "{}"
-  /-- `setup-file` / `printenv` / `project` (the project record) / `none`. -/
+  /-- `setup-file`, `cached`, `printenv`, `project` (the project record), or `none`. -/
   source : String := "none"
   /-- Problem for the user (for example "imports not built: A.B; run build (F7)"). -/
   warning? : Option String := none
@@ -94,14 +117,111 @@ structure SetupResult where
   go-to-definition (`Ideil.Engine.SrcPath`). It is `#[]` when Lake failed. -/
   srcPath : Array System.FilePath := #[]
   /-- The modules whose build products `setup-file` names (`importArts`) somewhere else than the
-  search path leads to, each with Lake's two groups of files (`[[olean, olean.server?,
-  olean.private?], [ir.sig, ir?]]`). Lake does this for a module that it takes from its artifact
-  cache: the files are in the cache, named by their content, and the build folder holds only its
-  `.ilean`. The engines import such a module from these files (`Lean.importModules`'s `arts`), as
-  the server of Lean does, and import every other module by the search path, which leads to the
-  files that Lake names. `#[]` for a project without the cache. -/
+  search path surely leads to, each with Lake's two groups of files (`[[olean, olean.server?,
+  olean.private?], [ir.sig, ir?]]`). There are two kinds:
+
+  * a module that Lake takes from its artifact cache: the files are in the cache, named by their
+    content, and the build folder holds only its `.ilean`;
+  * a module of which two build folders hold an `.olean`, or whose package the search path finds in
+    another folder first (`SetupResult.exact`). Lake leaves the old file when a module moves to
+    another package.
+
+  The engines import such a module from these files (`Lean.importModules`'s `arts`), as the server
+  of Lean does, and import every other module by the search path, which leads to the files that
+  Lake names. -/
   importArts : Array (String × Array (Array System.FilePath)) := #[]
+  /-- Modules that Lake actually checked at their ordinary search-path locations, without those of
+  `importArts`. An unlisted module found beside one of them need not be current. -/
+  pathModules : Array (String × System.FilePath) := #[]
   deriving Repr, Inhabited, BEq
+
+/-- True if a later opening of the file can start with this answer, without a question to Lake.
+
+A search path holds for each build, because Lake writes a module that it builds to the same place.
+The files of Lake's artifact cache (`importArts`) are those of one build. Each is named by its
+content, so the next build of the module names others and leaves these as they are. An engine that
+starts with them imports the earlier build, and no file that it read ever changes. -/
+def SetupResult.keeps (r : SetupResult) : Bool := r.importArts.isEmpty
+
+/-- `r` for engines whose search path has the folders `dirs`, which include those of `r`. A module
+of `pathModules` goes to `importArts`, with its files of `named`, when an import by the search path
+could read another file: another folder comes first for its package, or holds an `.olean` of the
+module too. -/
+def SetupResult.exact (r : SetupResult) (dirs : Array System.FilePath)
+    (named : Array (String × Array (Array System.FilePath))) : IO SetupResult := do
+  let finder ← Engine.SrcPath.Finder.of dirs
+  let mut arts := r.importArts
+  let mut paths := #[]
+  for (m, olean) in r.pathModules do
+    let mod := m.toName
+    let dir := Engine.SrcPath.oleanRoot mod olean
+    if (← finder.leads mod dir) && !(← finder.another mod dir) then paths := paths.push (m, olean)
+    else arts := arts.push (m, ((named.find? (·.1 == m)).map (·.2)).getD #[#[olean]])
+  return { r with importArts := arts, pathModules := paths }
+
+/-- True if the search path `dirs` leads to each file of `r.pathModules`. -/
+def SetupResult.ledBy (r : SetupResult) (dirs : Array System.FilePath) : IO Bool := do
+  let finder ← Engine.SrcPath.Finder.of dirs
+  r.pathModules.allM fun (m, olean) =>
+    finder.leads m.toName (Engine.SrcPath.oleanRoot m.toName olean)
+
+-- The `.olean` that the answer names for each module.
+private def SetupResult.named (r : SetupResult) : Std.HashMap Lean.Name System.FilePath := Id.run do
+  let mut named : Std.HashMap Lean.Name System.FilePath := {}
+  for (m, olean) in r.pathModules do named := named.insert m.toName olean
+  for (m, groups) in r.importArts do
+    if let some olean := groups[0]?.bind (·[0]?) then named := named.insert m.toName olean
+  return named
+
+/-- True if `r` names each module that `part` names, with the same `.olean`. -/
+def SetupResult.agrees (r part : SetupResult) : IO Bool := do
+  let all := r.named
+  part.named.toArray.allM fun (m, olean) => do
+    let some file := all[m]? | return false
+    return file == olean ||
+      (← Ideil.Rt.IO.physicalPath file) == (← Ideil.Rt.IO.physicalPath olean)
+
+/-- Why the answer does not account for each module of `loaded`, or `none` when it does. It accounts
+for a module that it names when the file it names is the one that was loaded, by its physical path.
+Lake says nothing about a module that it does not name. It can be one that no library has any more,
+whose old compiled file is still in a folder of the search path.
+The other direction counts too: a module that Lake names and that the import did not load from a
+file outside the toolchain. It has the name of one of the toolchain (`Lake`, for example), and the
+engine took that one, because the module of the project was not built then. -/
+def SetupResult.unaccounted? (r : SetupResult) (loaded : Engine.LoadedModules) :
+    IO (Option String) := do
+  let named := r.named
+  let finder ← Engine.SrcPath.Finder.of #[]
+  let missing (m : String) : String :=
+    s!"Lake does not name the imported module {m}, so its compiled file can be an old one"
+  let other (m : String) (file olean : System.FilePath) : String :=
+    s!"the module {m} was imported from {file}, and Lake names {olean}"
+  for (folder, modules) in loaded.folders do
+    let folder ← finder.physical folder
+    for m in modules do
+      let some olean := named[m.toName]? | return some (missing m)
+      if Engine.SrcPath.atModulePath m.toName olean then
+        if (← finder.physical (Engine.SrcPath.oleanRoot m.toName olean)) == folder then continue
+      let file := Lean.modToFilePath folder m.toName "olean"
+      unless (← Ideil.Rt.IO.physicalPath olean) == (← Ideil.Rt.IO.physicalPath file) do
+        return some (other m file olean)
+  for (m, file) in loaded.files do
+    let some olean := named[m.toName]? | return some (missing m)
+    unless (← Ideil.Rt.IO.physicalPath olean) == (← Ideil.Rt.IO.physicalPath file) do
+      return some (other m file olean)
+  unless loaded.imported do return none
+  let all : Std.HashSet String := loaded.files.foldl (·.insert ·.1)
+    (loaded.folders.foldl (fun s (_, ms) => s.insertMany ms) {})
+  for (m, olean) in named do
+    unless all.contains (toString m) do
+      return some s!"the module {m} was not imported from {olean}, which Lake names"
+  return none
+
+/-- True if each `.olean` that the answer leads to is there. A build with the cache on, for example
+in a terminal whose environment turns it on, can take a module from the cache and remove its files
+from the build folder. Lake puts them back when it is asked. -/
+def SetupResult.filesThere (r : SetupResult) : IO Bool :=
+  r.pathModules.allM (Ideil.Rt.IO.fileExists ·.2)
 
 /-- How often (ms) a Lake lookup that runs asks again if its permit is still valid. -/
 def trustRecheckMs : Nat := 250
@@ -124,12 +244,21 @@ its lakefile). Each Lake lookup of this module takes this proof.
 
 When the child runs, IDEiL asks `p` every `trustRecheckMs` if it is still valid
 (`Ideil.Rt.Permit.stillHeld`). A permit of the trust decision ends when workspace trust is taken
-back. A permit of the invocation of the engine program itself does not end. When the permit is not
-valid, and at the deadline, IDEiL kills the child and all that it started (`Ideil.Rt.IO.killTree`).
--/
+back. A permit of the invocation of the engine program itself does not end, unless it was made to
+end with the wait for its answer (`Ideil.Rt.Permit.withEnd`). When the permit is not valid, and at
+the deadline, IDEiL kills the child and all that it started (`Ideil.Rt.IO.killTree`). The child also
+ends with this process, however that ends (`Ideil.Rt.IO.SpawnArgs.ownGroup`): an engine's worker
+that asks Lake is killed when its file is closed or trust is taken back. `input?` is what the child
+can read from its standard input. -/
 def runWithTimeout {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) : IO RunEnd := do
-  let c ← p.spawn { cfg with stdin := .null, stdout := .piped, stderr := .piped }
+    (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) (input? : Option String := none) :
+    IO RunEnd := do
+  let stdin := if input?.isSome then .piped else .null
+  let c ← p.spawn { cfg with stdin, stdout := .piped, stderr := .piped, ownGroup := true }
+  if let (some input, some to) := (input?, c.stdin?) then
+    -- (beside the wait: a child that does not read must not hold the lookup)
+    discard <| IO.asTask (prio := .dedicated) do
+      try to.writeAll input.toUTF8 finally to.close
   let outT ← Ideil.Rt.IO.drainTask c.stdout?
   let errT ← Ideil.Rt.IO.drainTask c.stderr?
   let t0 ← Ideil.Rt.IO.monoMs
@@ -150,39 +279,25 @@ def runWithTimeout {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
         break
     IO.sleep 20
   let some code := code?
-    | try
-        Ideil.Rt.IO.killTree c.pid.toNat
-        discard c.wait
-      catch _ => pure ()
+    | try Ideil.Rt.IO.killTree c.pid.toNat catch _ => pure ()
+      try discard c.wait catch _ => pure ()
       return cut
   let out := match ← IO.wait outT with | .ok s => s | .error _ => ""
   let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
   return .exited code out err
 
-/-- `lib/lean` root of an olean of module `mod`: strip `A/B/C.olean`. -/
-def oleanRoot (mod : Name) (olean : System.FilePath) : System.FilePath := Id.run do
-  let mut p := olean
-  for _ in mod.components do
-    p := p.parent.getD p
-  return p
+-- The files that Lake names for each module of `SetupResult.pathModules`, in its two groups.
+private abbrev Named := Array (String × Array (Array System.FilePath))
 
-/-- True if `olean` is where a search path entry leads for module `mod`: its path ends with the
-module's own (`A/B.olean` for `A.B`, by whole components). A file in Lake's artifact cache is named
-by its content and is not. -/
-def atModulePath (mod : Name) (olean : System.FilePath) : Bool :=
-  let rel := "/".intercalate (mod.components.map (·.toString (escape := false))) ++ ".olean"
-  olean.toString.endsWith ("/" ++ rel)
-
-/-- Parses `lake setup-file` JSON (the shape of Lake 5). It also accepts the older `paths.oleanPath`
-shape. The search path is the set of roots of the `.olean` files of `importArts` that are at their
-module's path (`atModulePath`); a module whose `.olean` is elsewhere (Lake's artifact cache) is
-kept with its files (`SetupResult.importArts`) and gives no root. -/
-def parseSetupFile (out : String) : Except String SetupResult := do
+-- The answer of `parseSetupFile`, and the files of its modules.
+private def parseSetup (out : String) : Except String (SetupResult × Named) := do
   -- Lake may print log lines before the JSON object
   let jsonLine := ((out.splitOn "\n").filter (·.startsWith "{")).getLastD ""
   let j ← JsonCap.parse jsonLine
   let mut roots : Array System.FilePath := #[]
   let mut displaced : Array (String × Array (Array System.FilePath)) := #[]
+  let mut pathModules := #[]
+  let mut named := #[]
   let add (roots : Array System.FilePath) (p : System.FilePath) :=
     if roots.contains p then roots else roots.push p
   let strs (fs : Array Json) : Array System.FilePath :=
@@ -195,7 +310,10 @@ def parseSetupFile (out : String) : Except String SetupResult := do
         | _ => #[]
       for f in groups.flatten do
         if f.toString.endsWith ".olean" then
-          if atModulePath name f then roots := add roots (oleanRoot name f)
+          if Engine.SrcPath.atModulePath name f then
+            roots := add roots (Engine.SrcPath.oleanRoot name f)
+            pathModules := pathModules.push (mod, f)
+            named := named.push (mod, groups)
           else displaced := displaced.push (mod, groups)
   if let .ok paths := j.getObjVal? "paths" then
     if let .ok (.arr ps) := paths.getObjVal? "oleanPath" then
@@ -210,11 +328,19 @@ def parseSetupFile (out : String) : Except String SetupResult := do
       | .str s => some s
       | p => (p.getObjValAs? String "path").toOption.map (·: String → System.FilePath)
     | _ => #[]
-  let options := match j.getObjVal? "options" with
-    | .ok o@(.obj _) => o.compress
-    | _ => "{}"
-  return { searchPath := roots, dynlibs, plugins, options, source := "setup-file",
-           importArts := displaced }
+  let options ← match j.getObjVal? "options" with
+    | .ok o => do
+      let _ ← fromJson? (α := Lean.LeanOptions) o
+      pure o.compress
+    | .error _ => pure "{}"
+  return ({ searchPath := roots, dynlibs, plugins, options, source := "setup-file",
+            importArts := displaced, pathModules }, named)
+
+/-- Parses `lake setup-file` JSON (the shape of Lake 5). It also accepts the older `paths.oleanPath`
+shape. The search path is the set of roots of the `.olean` files of `importArts` that are at their
+module's path (`Engine.SrcPath.atModulePath`); a module whose `.olean` is elsewhere (Lake's artifact
+cache) is kept with its files (`SetupResult.importArts`) and gives no root. -/
+def parseSetupFile (out : String) : Except String SetupResult := (·.1) <$> parseSetup out
 
 private def lastLines (s : String) (n : Nat := 3) : String :=
   let ls := (s.splitOn "\n").filter (!·.trimAscii.isEmpty)
@@ -227,17 +353,25 @@ def splitPathList (v : String) : Array System.FilePath :=
     (·: String → System.FilePath)
 
 /-- `LEAN_PATH` and `LEAN_SRC_PATH` from the output of `printenv` without arguments (one
-`NAME=value` on each line). `sysLib` (the `lib/lean` of the toolchain itself) is not included in
-`LEAN_PATH`. The result is `none` when the output has no `LEAN_PATH` line. -/
+`NAME=value` on each line). Lake adds the library of its own toolchain to `LEAN_PATH`. This library
+(`LEAN_SYSROOT`) and `sysLib` (the `lib/lean` of IDEiL's toolchain) are not in the result: each
+engine finds the core modules in the toolchain that it runs, also in a project on another one. Lake
+names the library by its physical path, also when a link leads to the toolchain, so both spellings
+are left out. A build folder of the project that is a link into the toolchain has a third one, and
+stays. The result is `none` when the output has no `LEAN_PATH` line. -/
 def parseEnvDump (out : String) (sysLib : System.FilePath) :
-    Option (Array System.FilePath × Array System.FilePath) :=
+    IO (Option (Array System.FilePath × Array System.FilePath)) := do
   let lines := out.splitOn "\n"
   let val (k : String) : Option String :=
     (lines.find? (·.startsWith (k ++ "="))).map fun l => (l.drop (k.length + 1)).toString
   match val "LEAN_PATH" with
-  | none => none
+  | none => return none
   | some lp =>
-    some ((splitPathList lp).filter (· != sysLib),
+    let lakeLib? : Option System.FilePath :=
+      (val "LEAN_SYSROOT").map fun (d : System.FilePath) => d / "lib" / "lean"
+    let libs := #[sysLib] ++ lakeLib?.toArray
+    let libs := libs ++ (← libs.mapM Ideil.Rt.IO.physicalPath)
+    return some ((splitPathList lp).filter (!libs.contains ·),
       ((val "LEAN_SRC_PATH").map splitPathList).getD #[])
 
 /-- The threads that the lookups of Lake run with (`LEAN_NUM_THREADS`), unless the user set that
@@ -258,25 +392,6 @@ its toolchain (`toolchainEnvFor`: nothing inherited sends it to a different Lean
 `lookupEnv`. -/
 def lakeRunEnv (lake : System.FilePath) : IO (Array (String × Option String)) :=
   return toolchainEnvFor lake ++ (← lookupEnv)
-
-/-- The view of Lake of the full workspace, from one `lake env printenv`. It has `LEAN_PATH` and
-`LEAN_SRC_PATH`:
-
-* `LEAN_PATH`: the library directory of each package, built or not, without the `lib/lean` of the
-  toolchain itself;
-* `LEAN_SRC_PATH`: the source directories of the package and its dependencies, for
-  go-to-definition.
-
-The result is `none` when Lake fails. -/
-def lakeEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
-    IO (Option (Array System.FilePath × Array System.FilePath)) := do
-  let .exited 0 out _ ← runWithTimeout p
-      { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
-        env := ← lakeRunEnv lake }
-      timeoutMs
-    | return none
-  return parseEnvDump out ((← Ideil.Rt.sysroot) / "lib" / "lean")
 
 /-- The directory name Lake gives a manifest package: the manifest stores
 the package's `Name` escaped (`«verso-slides»`), Lake clones it to `packagesDir / name.toString
@@ -417,17 +532,24 @@ def missingDepsMessage (ws : Workspace) (miss : Array String) : String :=
   s!"dependencies not downloaded in {ws.root.fileName.getD ws.root.toString} ({shown}): \
     Build (F7) fetches them"
 
-/-- `<root>/.lake/build/lib/lean` and every manifest package's
-`.lake/build/lib/lean`, those that exist. -/
+/-- The `.lake/build/lib/lean` of every package of the manifest and of the workspace, those that
+exist, in the order of Lake's `LEAN_PATH`: the last package first, the workspace last. -/
 def projectLibDirs (ws : Workspace) : IO (Array System.FilePath) := do
   let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
   let lib (d : System.FilePath) : System.FilePath := d / ".lake" / "build" / "lib" / "lean"
-  let cands := #[lib ws.root] ++ (manifestPackageDirs ws.root manifest).map lib
+  let cands := (manifestPackageDirs ws.root manifest).reverse.map lib ++ #[lib ws.root]
   cands.filterM fun d => Ideil.Rt.IO.isDir d
 
 /-- `ps` followed by the entries of `extra` it does not contain yet. -/
 def appendNew (ps extra : Array System.FilePath) : Array System.FilePath :=
   extra.foldl (init := ps) fun acc p => if acc.contains p then acc else acc.push p
+
+/-- **The search path of a project**, the only place that makes one: Lake's `LEAN_PATH` when it is
+known (`lake`), then the folders of the files that Lake names (`roots`), those of `libs`
+(`projectLibDirs`) in the order of `libs`. The order decides for a module that Lake did not name.
+A module that Lake names is imported from the file that it names (`SetupResult.exact`). -/
+def searchPathOf (lake roots libs : Array System.FilePath) : Array System.FilePath :=
+  appendNew (appendNew lake (roots.filter (!libs.contains ·))) libs
 
 /-! ## Running Lake -/
 
@@ -477,11 +599,15 @@ def lakeUnbuilt (out : String) : Array String := Id.run do
 /-- The first module that the file at `file` imports that is not built. It is the first of its
 direct imports with no `.olean` in the library directories of the project (`projectLibDirs`) or of
 the toolchain. Else it is the first that the output of Lake (`lakeOut`, `lakeUnbuilt`) reports out
-of date. Else it is the first module that Lake reports. -/
-def firstUnbuilt? (ws : Workspace) (file : System.FilePath) (lakeOut : String) :
-    IO (Option String) := do
-  let text ← try Ideil.Rt.IO.readFile file catch _ => pure ""
-  let imps ← DefaultTarget.importsOf text file.toString
+of date. Else it is the first module that Lake reports. The direct imports are those of `header?`
+when Lake was asked about that header. -/
+def firstUnbuilt? (ws : Workspace) (file : System.FilePath) (lakeOut : String)
+    (header? : Option ModuleHeader := none) : IO (Option String) := do
+  let imps ← match header? with
+    | some h => pure (h.imports.map (·.module.toString (escape := false)))
+    | none => do
+      let text ← try Ideil.Rt.IO.readFile file catch _ => pure ""
+      DefaultTarget.importsOf text file.toString
   let tcLib := (← binDir (some ws)).parent.map (· / "lib" / "lean")
   let libs := (← projectLibDirs ws) ++ tcLib.toArray
   for m in imps do
@@ -495,8 +621,9 @@ def firstUnbuilt? (ws : Workspace) (file : System.FilePath) (lakeOut : String) :
 /-- The warning for the imports of `file` that are not built (`notBuiltMessage`). It names the
 module, and tells if F7 builds it (`DefaultTarget.inDefault?`, for a module of the root package
 only). -/
-def notBuiltFor (ws : Workspace) (file : System.FilePath) (lakeOut : String) : IO String := do
-  let m? ← try firstUnbuilt? ws file lakeOut catch _ => pure none
+def notBuiltFor (ws : Workspace) (file : System.FilePath) (lakeOut : String)
+    (header? : Option ModuleHeader := none) : IO String := do
+  let m? ← try firstUnbuilt? ws file lakeOut header? catch _ => pure none
   let inDef ← match m? with
     | some m =>
       if ← Ideil.Rt.IO.fileExists (DefaultTarget.moduleFile ws.root m) then
@@ -522,36 +649,12 @@ def isLookupTimeout (w : String) : Bool := w.startsWith lookupTimeoutLead
 def lookupStoppedLead : String :=
   "Lake's lookup of this file (lake setup-file) was stopped before it answered: "
 
-/-- The warning when IDEiL ended `lake setup-file` because its permit stopped being valid during the
-run (`why`: the refusal, workspace trust taken back). It is never the text of the timeout. -/
+/-- The warning when IDEiL ended `lake setup-file` because its permit stopped being valid (`why`:
+the refusal, such as workspace trust taken back). It is never the text of the timeout. -/
 def lookupStoppedMessage (why : String) : String := lookupStoppedLead ++ why
 
 /-- True if a project warning is that of `lookupStoppedMessage`. -/
 def isLookupStopped (w : String) : Bool := w.startsWith lookupStoppedLead
-
-/-- `lake --no-build setup-file <file>` alone. The result is the `.olean` roots of the imports of
-the file and the shared libraries that they use. Else it is a result that holds only a warning, each
-with its own text. The warnings are these: not built, failed, timed out, stopped because its
-permit was not valid, and bad output. `qos` is the scheduling class that Lake runs at (`.utility`
-for the check behind a fast start). -/
-def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
-    (qos : Ideil.Rt.IO.SpawnQos := .inherit) : IO SetupResult := do
-  let r ← runWithTimeout p
-    { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString],
-      cwd := some ws.root, qos, env := ← lakeRunEnv lake }
-    timeoutMs
-  match r with
-  | .exited 0 out _ =>
-    match parseSetupFile out with
-    | .ok r => return r
-    | .error e => return { warning? := some s!"lake setup-file: bad output ({e})" }
-  | .exited 3 out err =>
-    return { warning? := some (← notBuiltFor ws file (out ++ "\n" ++ err)) }
-  | .exited c out err =>
-    return { warning? := some s!"lake setup-file failed ({c}): {lastLines (out ++ err)}" }
-  | .timedOut => return { warning? := some (lookupTimeoutMessage timeoutMs) }
-  | .stopped why => return { warning? := some (lookupStoppedMessage why) }
 
 /-- True if `s` contains `sub`. -/
 private def hasSub (s sub : String) : Bool := (s.splitOn sub).length > 1
@@ -586,19 +689,18 @@ def lakefileCaches (text : String) : Bool :=
     let code := (((l.splitOn "--").headD "").splitOn " #").headD ""
     !l.startsWith "#" && hasSub code "enableArtifactCache" && hasSub code "true"
 
+/-- True if Lake reads the value `v` of a variable as "on" (`Lake.envToBool?`). -/
+def envOn (v : String) : Bool := ["y", "yes", "t", "true", "on", "1"].contains v.toLower
+
 /-- Lake's artifact cache is on for the workspace: its lakefile turns it on (`lakefileCaches`), or
-the environment that Lake inherits from IDEiL does (`LAKE_ARTIFACT_CACHE` set to `true` or `1`). -/
+the environment that Lake inherits from IDEiL does (`LAKE_ARTIFACT_CACHE`, `envOn`). -/
 def workspaceCaches (ws : Workspace) : IO Bool := do
-  if (← IO.getEnv "LAKE_ARTIFACT_CACHE").any (fun v => v == "true" || v == "1") then return true
+  if (← IO.getEnv "LAKE_ARTIFACT_CACHE").any envOn then return true
   #[ws.root / "lakefile.lean", ws.root / "lakefile.toml"].anyM fun f => do
     let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
     return lakefileCaches t
 
 /-! ## The project record -/
-
-/-- The stamp of one watched file: modification time (seconds, nanoseconds) and size in bytes. It is
-`none` for a missing file, so the creation or removal of a file is also a change. -/
-abbrev FileStamp := Option (Nat × Nat × Nat)
 
 /-- The files of the package in folder `root` whose change makes Lake's answers stale:
 `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain`. -/
@@ -626,17 +728,6 @@ def settingsTextCap : Nat := 1024 * 1024
 The files after that are told apart by their modification time and size alone, and the scan says
 that it is not complete. -/
 def settingsBytesCap : Nat := 8 * 1024 * 1024
-
-/-- One file of a workspace's settings as `settingsScan` found it. -/
-structure SettingsFile where
-  /-- The file. -/
-  path : System.FilePath
-  /-- Its modification time and size (`none`: it does not exist). -/
-  stamp : FileStamp
-  /-- A 64-bit hash of its text (not a cryptographic one). It is `0` for a file that does not exist
-  or was not read (`settingsTextCap`, `settingsBytesCap`, not a regular file). -/
-  text : UInt64
-  deriving Repr, Inhabited, BEq
 
 /-- What `settingsScan` found: the files, and whether it read all that it must read to tell every
 change of them apart (`gap?`). -/
@@ -761,10 +852,11 @@ structure ProjectRecord where
   /-- True if the project has precompiled libraries (`workspacePrecompiles`, or a per-file answer
   listed shared libraries or plugins). Then a later file does not start from the record. -/
   precompiled : Bool
-  /-- True if an answer of Lake for a file of the project named build products in Lake's artifact
-  cache (`SetupResult.importArts`), or the cache is on for the workspace (`workspaceCaches`). The
-  setup of the record has no such products, and the import of a later file would read other files
-  than the ones Lake names for it. Then a later file does not start from the record. -/
+  /-- True if an answer of Lake for a file of the project named build products outside the search
+  path (`SetupResult.importArts`), or Lake's artifact cache is on for the workspace
+  (`workspaceCaches`). The setup of the record has no such products, and the import of a later file
+  would read other files than the ones Lake names for it. Then a later file does not start from the
+  record. -/
   cacheArts : Bool := false
   /-- The options of the file whose lookup made the record (`SetupResult.options`). A later file
   starts with them, and its own answer restarts it when its options are different. -/
@@ -776,7 +868,8 @@ namespace ProjectRecord
 /-- The setup a later file starts with: the project-wide roots, source path and options, no
 shared libraries. -/
 def setup (r : ProjectRecord) : SetupResult :=
-  { searchPath := r.leanPath, srcPath := r.srcPath, options := r.options, source := "project" }
+  { stamp := r.stamp, searchPath := r.leanPath, srcPath := r.srcPath, options := r.options,
+    source := "project" }
 
 /-- True if `r` can serve `file` of the workspace at `root` whose settings are `stamp`. These must
 all be true:
@@ -786,14 +879,14 @@ all be true:
 * `file` inside the root;
 * no precompiled libraries, unless `servePrecompiled`. An engine that cannot load the plugins of
   Lake elaborates such a file in the same way, with or without its own answer;
-* no build products in Lake's artifact cache (`cacheArts`), for any engine. -/
+* no build products outside the search path (`cacheArts`), for any engine. -/
 def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array SettingsFile)
     (file : System.FilePath) (servePrecompiled : Bool := false) : Bool :=
   r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root &&
     (!r.precompiled || servePrecompiled) && !r.cacheArts
 
 /-- `r` after a file's own late answer: its roots are added, shared libraries or plugins in it
-mark the project as precompiled, and build products in Lake's artifact cache mark it as such
+mark the project as precompiled, and build products outside the search path mark it too
 (`cacheArts`). An answer with a warning changes nothing. -/
 def merge (r : ProjectRecord) (late : SetupResult) : ProjectRecord :=
   if late.warning?.isSome then r
@@ -807,8 +900,24 @@ end ProjectRecord
 private structure CacheEntry where
   root : System.FilePath
   file : System.FilePath
-  stamp : Array SettingsFile
+  /-- The physical paths of `root` and `file` when Lake was asked. A symbolic link that leads to
+  another project or file since then does not get the answer. -/
+  real : System.FilePath × System.FilePath
+  /-- The header of `file` before Lake was asked (`headerOf`). -/
+  header : String
   result : SetupResult
+
+-- The header of the text `text` of `file`, for the comparison with the one that Lake was asked
+-- about. A header that does not read is one of its own.
+private def headerKey (file : System.FilePath) (text : String) : IO String := do
+  match ← (parseImports' text file.toString).toBaseIO with
+  | .ok h => return (toJson h).compress
+  | .error _ => return "no header"
+
+-- The header of the file on disk, for the comparison with that of a kept answer.
+private def headerOf (file : System.FilePath) : IO String := do
+  let .ok text ← (Ideil.Rt.IO.readFile file).toBaseIO | return "no file"
+  headerKey file text
 
 private builtin_initialize cache : IO.Ref (Array CacheEntry) ← IO.mkRef #[]
 
@@ -828,110 +937,320 @@ def putRecord (r : ProjectRecord) : IO Unit :=
                       cacheArts := r.cacheArts || (old?.map (·.cacheArts)).getD false }
     (rs.filter (·.root != r.root)).push r
 
-/-- The cached answer of `file` itself in `ws`, when the settings are what they were, text included
-(`file` absolute). -/
-def cached? (ws : Workspace) (file : System.FilePath) : IO (Option SetupResult) := do
+/-- The answer kept for `file` itself in `ws`, when the settings are what they were, text included,
+and the header of the file on disk too (`file` absolute). An answer that names files outside the
+search path is never one (`SetupResult.keeps`). -/
+def kept? (ws : Workspace) (file : System.FilePath) : IO (Option SetupResult) := do
   let stamp ← stampOf ws.root
-  let e? := (← cache.get).find? fun e => e.root == ws.root && e.file == file && e.stamp == stamp
-  return e?.map (·.result)
+  let real := (← Ideil.Rt.IO.physicalPath ws.root, ← Ideil.Rt.IO.physicalPath file)
+  let e? := (← cache.get).find? fun e =>
+    e.root == ws.root && e.file == file && e.real == real && e.result.stamp == stamp
+  let some e := e? | return none
+  return if e.header == (← headerOf file) then some e.result else none
 
-private def putCache (root file : System.FilePath) (stamp : Array SettingsFile)
-    (r : SetupResult) : IO Unit :=
-  cache.modify fun c => (c.filter (fun e => !(e.root == root && e.file == file))).push
-    { root, file, stamp, result := r }
+/-- The answer kept for `file` (`kept?`), when each `.olean` that it leads to is there
+(`SetupResult.filesThere`). -/
+def cached? (ws : Workspace) (file : System.FilePath) : IO (Option SetupResult) := do
+  let some r ← kept? ws file | return none
+  return if ← r.filesThere then some r else none
+
+-- `real`, `header`: the physical paths of the workspace and of `file`, and the header of `file`,
+-- before Lake was asked. An earlier answer for the file goes in each case.
+private def putCache (ws : Workspace) (file : System.FilePath)
+    (real : System.FilePath × System.FilePath) (header : String) (r : SetupResult) : IO Unit :=
+  cache.modify fun c =>
+    let c := c.filter fun e => !(e.root == ws.root && e.file == file)
+    if r.keeps then c.push { root := ws.root, file, real, header, result := r }
+    else c
+
+/-! ## The questions to Lake -/
+
+-- The answer counts for one state of the settings.
+private def settingsChanged (ws : Workspace) : String :=
+  s!"project settings changed in {ws.root} during Lake lookup"
+
+private def runEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) : IO RunEnd := do
+  runWithTimeout p
+    { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
+      env := ← lakeRunEnv lake }
+    timeoutMs
+
+/-- What the commands of one question to Lake share. -/
+private structure Lookup where
+  /-- The settings before the first command whose answer counts. -/
+  stamp : Array SettingsFile
+  /-- When the question ends without an answer (`Ideil.Rt.IO.monoMs`). -/
+  deadline : Nat
+  /-- The output of `lake env printenv`, when that ran already with these settings. -/
+  env? : Option String := none
+
+private def Lookup.left (q : Lookup) : IO Nat := return q.deadline - (← Ideil.Rt.IO.monoMs)
+
+-- Runs `use` when the question about `document` has its turn (`LakeTurns.withTurn`), with the
+-- permit that ends with the question. The wait for the turn does not count for the limit. The first
+-- Lake command in a project without a manifest writes one, which is a change of the settings. So
+-- that command runs before the settings are read.
+private def withLookup {α : Type} {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake document : System.FilePath) (timeoutMs : Nat) (fail : String → IO α)
+    (use : Ideil.Rt.Permit e → Lookup → IO α) : IO α := do
+  LakeTurns.withTurn p document (fail <| lookupStoppedMessage ·) fun p => do
+    -- (a dependency can be gone since the question was put: no Lake runs then)
+    let miss ← missingDeps ws
+    if !miss.isEmpty then return ← fail (missingDepsMessage ws miss)
+    let deadline := (← Ideil.Rt.IO.monoMs) + timeoutMs
+    let stamp ← stampOf ws.root
+    if stamp.any (fun f => f.path == ws.manifest && f.stamp.isSome) then
+      return ← use p { stamp, deadline }
+    match ← runEnv p ws lake timeoutMs with
+    | .timedOut => fail (lookupTimeoutMessage timeoutMs)
+    | .stopped why => fail (lookupStoppedMessage why)
+    | .exited code out _ =>
+      let after ← stampOf ws.root
+      for f in stamp do
+        if f.path != ws.manifest && !after.contains f then return ← fail (settingsChanged ws)
+      let miss ← missingDeps ws
+      if !miss.isEmpty then return ← fail (missingDepsMessage ws miss)
+      use p { stamp := after, deadline
+              env? := if code == 0 && stamp == after then some out else none }
+
+/-- The view of Lake of the full workspace, from one `lake env printenv`. It has `LEAN_PATH` and
+`LEAN_SRC_PATH`:
+
+* `LEAN_PATH`: the library directory of each package, built or not, without the `lib/lean` of the
+  toolchain itself;
+* `LEAN_SRC_PATH`: the source directories of the package and its dependencies, for
+  go-to-definition.
+
+The result is `none` when Lake fails. -/
+def lakeEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
+    IO (Option (Array System.FilePath × Array System.FilePath)) := do
+  let .exited 0 out _ ← runEnv p ws lake timeoutMs | return none
+  parseEnvDump out ((← Ideil.Rt.sysroot) / "lib" / "lean")
+
+/-- The longest header that a lookup gives to Lake on the command line, in bytes of its JSON. It is
+one argument, for which Linux has a limit of 128 KiB. Lake reads a longer one from its standard
+input. -/
+def headerArgCap : Nat := 120 * 1024
+
+-- The answer of Lake for one header, that of the file on disk without `header?`.
+private def askLake {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat) (q : Lookup)
+    (qos : Ideil.Rt.IO.SpawnQos) (header? : Option ModuleHeader) : IO (SetupResult × Named) := do
+  let warn (why : String) : SetupResult × Named := ({ warning? := some why }, #[])
+  let json? := header?.map fun h => (toJson h).compress
+  let long? := json?.filter (·.utf8ByteSize > headerArgCap)
+  let header := if long?.isSome then #["-"] else json?.toArray
+  let r ← runWithTimeout p
+    { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString] ++ header,
+      cwd := some ws.root, qos, env := ← lakeRunEnv lake }
+    (← q.left) (long?.map (· ++ "\n"))
+  match r with
+  | .exited 0 out _ =>
+    match parseSetup out with
+    | .ok answer => return answer
+    | .error e => return warn s!"lake setup-file: bad output ({e})"
+  | .exited 3 out err => return warn (← notBuiltFor ws file (out ++ "\n" ++ err) header?)
+  | .exited c out err => return warn s!"lake setup-file failed ({c}): {lastLines (out ++ err)}"
+  | .timedOut => return warn (lookupTimeoutMessage timeoutMs)
+  | .stopped why => return warn (lookupStoppedMessage why)
+
+-- `r` with the modules that only `all` names. The import by an engine loads no more of such a
+-- module than its compiled code, and never the private part of its data.
+private def withOthers (r all : SetupResult × Named) : SetupResult × Named :=
+  let own := r.1.named
+  let new (m : String) : Bool := !own.contains m.toName
+  let shared (groups : Array (Array System.FilePath)) := groups.modify 0 (·.take 2)
+  ({ r.1 with
+      searchPath := r.1.searchPath ++ all.1.searchPath.filter (!r.1.searchPath.contains ·)
+      pathModules := r.1.pathModules ++ all.1.pathModules.filter (new ·.1)
+      importArts := r.1.importArts ++
+        (all.1.importArts.filter (new ·.1)).map fun (m, groups) => (m, shared groups) },
+    r.2 ++ (all.2.filter (new ·.1)).map fun (m, groups) => (m, shared groups))
+
+-- The answer of Lake, which names every module behind the imports. For a header without `module`,
+-- one question gives that. For one with it, Lake names only the modules that `public`, `meta` and
+-- `import all` lead to, and an engine also loads the compiled code of the others. Asked for the
+-- same imports without `module`, Lake names them all, so that is a second question beside the first
+-- (`withOthers`). The two answers count only when they give the same file for each module.
+private def setupFileAt {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat) (q : Lookup)
+    (qos : Ideil.Rt.IO.SpawnQos := .inherit) (header? : Option ModuleHeader := none) :
+    IO (SetupResult × Named) := do
+  let ask (header? : Option ModuleHeader) := askLake p ws lake file timeoutMs q qos header?
+  let saved : IO ModuleHeader := do parseImports' (← Ideil.Rt.IO.readFile file) file.toString
+  let read? ← if header?.isSome then pure header? else pure (← saved.toBaseIO).toOption
+  let some h := read?.filter (·.isModule) | return ← ask header?
+  let whole ← IO.asTask (prio := .dedicated) (ask (some { h with isModule := false }))
+  let r ← (ask header?).toBaseIO
+  let all ← IO.ofExcept (← IO.wait whole)
+  let r ← IO.ofExcept r
+  if r.1.warning?.isSome then return r
+  if all.1.warning?.isSome then return all
+  unless ← all.1.agrees r.1 do
+    return ({ warning? := some s!"compiled files of {ws.root} changed while Lake answered" }, #[])
+  return withOthers r all
+
+-- `runSetupFile`, before the files are compared with the search path.
+private def askSetup {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
+    (qos : Ideil.Rt.IO.SpawnQos := .inherit) (header? : Option ModuleHeader := none) :
+    IO (SetupResult × Named) := do
+  withLookup p ws lake file timeoutMs (fun w => pure ({ warning? := some w }, #[])) fun p q => do
+    let (r, named) ← setupFileAt p ws lake file timeoutMs q qos header?
+    if r.warning?.isSome then return (r, #[])
+    if (← stampOf ws.root) != q.stamp then return ({ warning? := some (settingsChanged ws) }, #[])
+    return ({ r with stamp := q.stamp }, named)
+
+/-- `lake --no-build setup-file <file>` after manifest preparation. The result has the
+`.olean` roots and shared libraries of the imports of the file, or a warning. The warnings
+are for missing builds, failures, timeouts, refusals, changed settings and bad output.
+
+* `qos` is the scheduling class of Lake (`.utility` for the check behind a fast start).
+* `header?` is the header that Lake answers for, instead of the one of the file on disk. The file
+  need not exist then. -/
+def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
+    (qos : Ideil.Rt.IO.SpawnQos := .inherit) (header? : Option ModuleHeader := none) :
+    IO SetupResult := do
+  let (r, named) ← askSetup p ws lake file timeoutMs qos header?
+  r.exact (searchPathOf #[] r.searchPath (← projectLibDirs ws)) named
 
 /-! ## Lookups -/
 
+/-- How long (ms) IDEiL waits for Lake's answer about a file that has no engine yet. -/
+def lookupLimitMs : Nat := 30000
+
 /-- The full lookup for `file`, not cached, and the project record that it fills. It runs
-`setup-file` and one `lake env printenv` side by side, so the lookup takes as long as the slower of
-the two. The result is these parts:
+`setup-file` and one `lake env printenv` side by side once the workspace has a manifest.
+The result is these parts:
 
 * the roots of the file, followed by the library directories of the project (`projectLibDirs`);
 * the `LEAN_SRC_PATH` of Lake.
 
 `LEAN_PATH` replaces the roots when `setup-file` fails. No Lake runs when dependencies are missing
-(`setup-file` and `lake env` clone them), or when the toolchain cannot be used. -/
+(`setup-file` and `lake env` clone them), or when the toolchain cannot be used. The result has the
+settings that the lookup read in each case, so a later change of them is seen, and nothing else
+counts as one. `header?` is as in `runSetupFile`. -/
 def computeFull {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
-    IO (SetupResult × Option ProjectRecord) := do
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := lookupLimitMs)
+    (header? : Option ModuleHeader := none) : IO (SetupResult × Option ProjectRecord) := do
+  let fail (stamp : Array SettingsFile) (why : String) :
+      IO (SetupResult × Option ProjectRecord) := return ({ stamp, warning? := some why }, none)
+  let before ← stampOf ws.root
   let miss ← missingDeps ws
-  if !miss.isEmpty then return ({ warning? := some (missingDepsMessage ws miss) }, none)
-  if let some why ← ws.toolchainProblem? then return ({ warning? := some why }, none)
+  if !miss.isEmpty then return ← fail before (missingDepsMessage ws miss)
+  if let some why ← ws.toolchainProblem? then return ← fail before why
   let lake ← lakeFor ws
   let file ← absolutize file
-  let stamp ← stampOf ws.root
-  let env ← IO.asTask (prio := .dedicated) (lakeEnv p ws lake timeoutMs)
-  let r ← runSetupFile p ws lake file timeoutMs
-  let env? := match ← IO.wait env with
-    | .ok e => e
-    | .error _ => none
-  let libs ← projectLibDirs ws
-  let r : SetupResult := match r.warning?, env? with
-    | none, _ => r
-    | some w, some (lp, _) => { searchPath := lp, source := "printenv", warning? := some w }
-    | some w, none => { warning? := some w }
-  let srcPath := (env?.map (·.2)).getD #[]
-  let precompiled := !r.dynlibs.isEmpty || !r.plugins.isEmpty || (← workspacePrecompiles ws)
-  let cacheArts := !r.importArts.isEmpty || (← workspaceCaches ws)
-  let rec? : Option ProjectRecord := env?.map fun (lp, sp) =>
-    { root := ws.root, stamp, leanPath := appendNew lp libs, srcPath := sp, precompiled,
-      cacheArts, options := r.options }
-  return ({ r with searchPath := appendNew r.searchPath libs, srcPath }, rec?)
+  withLookup p ws lake file timeoutMs (fail before) fun p q => do
+    let env ← IO.asTask (prio := .dedicated) do
+      let some out := q.env? | lakeEnv p ws lake (← q.left)
+      parseEnvDump out ((← Ideil.Rt.sysroot) / "lib" / "lean")
+    let (r, named) ← setupFileAt p ws lake file timeoutMs q (header? := header?)
+    let env? := match ← IO.wait env with
+      | .ok e => e
+      | .error _ => none
+    -- (one of the two can have ended before the permit did)
+    if let some why ← p.stillHeld then return ← fail q.stamp (lookupStoppedMessage why)
+    let libs ← projectLibDirs ws
+    let r : SetupResult := match r.warning?, env? with
+      | none, _ => r
+      | some w, some (lp, _) => { searchPath := lp, source := "printenv", warning? := some w }
+      | some w, none => { warning? := some w }
+    let srcPath := (env?.map (·.2)).getD #[]
+    let precompiled := !r.dynlibs.isEmpty || !r.plugins.isEmpty || (← workspacePrecompiles ws)
+    let path := searchPathOf ((env?.map (·.1)).getD #[]) r.searchPath libs
+    let r ← r.exact path named
+    let cacheArts := !r.importArts.isEmpty || (← workspaceCaches ws)
+    let stamp := q.stamp
+    if (← stampOf ws.root) != stamp then
+      return ← fail stamp (r.warning?.getD (settingsChanged ws))
+    let rec? : Option ProjectRecord := env?.map fun (lp, sp) =>
+      { root := ws.root, stamp, leanPath := searchPathOf lp #[] libs,
+        srcPath := sp, precompiled, cacheArts, options := r.options }
+    return ({ r with stamp, searchPath := path, srcPath }, rec?)
 
 /-- The uncached full lookup's result (`computeFull`). -/
 def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
-    IO SetupResult :=
-  (·.1) <$> computeFull p ws file timeoutMs
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := lookupLimitMs)
+    (header? : Option ModuleHeader := none) : IO SetupResult :=
+  (·.1) <$> computeFull p ws file timeoutMs header?
 
-/-- The search path of `file` in `ws`, from its own lookup (`computeFull`). It is cached for each
-(workspace root, file) when the settings of the workspace (`stampOf`) are what they were. The
-lookup also fills the project record. A result with a warning (for example not built yet) is not
-cached. This runs Lake, so call it from a background task, never from the UI thread. -/
+/-- The search path of `file` in `ws`, from its own lookup (`computeFull`). Lake is asked each time.
+The answer is kept for the next engine of the file (`kept?`). The lookup also fills the project
+record. A result with a warning (for example not built yet) is not kept, nor one that names files
+outside the search path (`SetupResult.keeps`). This runs Lake, so call it from a background task,
+never from the UI thread. `header?` is as in `runSetupFile`. The kept answers are those
+for the files on disk, so a lookup with a header leaves none. -/
 def searchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
-    IO SetupResult := do
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := lookupLimitMs)
+    (header? : Option ModuleHeader := none) : IO SetupResult := do
   let file ← absolutize file
-  if let some r ← cached? ws file then return r
-  let stamp ← stampOf ws.root
-  let (r, rec?) ← computeFull p ws file timeoutMs
+  let real := (← Ideil.Rt.IO.physicalPath ws.root, ← Ideil.Rt.IO.physicalPath file)
+  let header ← headerOf file
+  let (r, rec?) ← computeFull p ws file timeoutMs header?
   if let some rec := rec? then putRecord rec
-  if r.warning?.isNone then putCache ws.root file stamp r
+  if header?.isNone && r.warning?.isNone then putCache ws file real header r
   return r
 
-/-- The setup that an engine for `file` starts with, and if it came from the project record. `true`
-means that the `setup-file` of the file did not run, and `checkFile` must run behind the engine.
-The setup is the first of these:
+/-- The setup that an engine for `file` starts with, and if it is one from before. `true` means that
+the `setup-file` of the file did not run, and `checkFile` must run behind the engine: only Lake can
+tell if the source of an import changed since then and is not built. The setup is the first of
+these:
 
-* the cached answer of the file itself, when there is one;
+* the kept answer of the file itself, when there is one (`true`);
 * the record, when it serves the file (`ProjectRecord.serves`, with `servePrecompiled` for an
-  engine that cannot load plugins) and no dependency is missing;
-* the full lookup (`searchPath`), which fills the record. -/
+  engine that cannot load plugins), no dependency is missing, and no answer is kept for the file
+  (`true`).
+  A kept answer that cannot be used leads to an `.olean` that is gone: only Lake can put it back,
+  and an engine that starts from the record would not find it;
+* the full lookup (`searchPath`), which fills the record. A lookup with a header (`header?`, as
+  in `runSetupFile`) is always this one (`false`). -/
 def startSetup {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
-    (servePrecompiled : Bool := false) : IO (SetupResult × Bool) := do
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := lookupLimitMs)
+    (servePrecompiled : Bool := false) (header? : Option ModuleHeader := none) :
+    IO (SetupResult × Bool) := do
   let file ← absolutize file
-  if let some r ← cached? ws file then return (r, false)
-  if let some rec ← record? ws then
-    if rec.serves ws.root rec.stamp file servePrecompiled && (← missingDeps ws).isEmpty then
-      return (rec.setup, true)
-  return (← searchPath p ws file timeoutMs, false)
+  if header?.isNone then
+    let kept? ← kept? ws file
+    if let some r := kept? then
+      if ← r.filesThere then return ({ r with source := "cached" }, true)
+    if let some rec ← record? ws then
+      if kept?.isNone && rec.serves ws.root rec.stamp file servePrecompiled &&
+          (← missingDeps ws).isEmpty then
+        return (rec.setup, true)
+  return (← searchPath p ws file timeoutMs header?, false)
 
-/-- The check of the file itself behind an engine that started from the record: `setup-file` at
-utility class. An answer without a warning is cached for the file. As for a full lookup, it gets the
-library directories of the project and the source path of the record. It is also merged into
-the record (`ProjectRecord.merge`). -/
+/-- The limit for a question to Lake that runs behind the engine of a file, and that the marks of
+the file wait for. Over Mathlib, Lake can need more than half a minute on a machine that is busy.
+The two questions of a `module` header (`setupFileAt`) run beside each other under this one limit.
+After it, the file has no mark, and the message says that Restart Engine asks again. -/
+def behindTimeoutMs : Nat := 180000
+
+/-- The check of the file itself behind an engine that started from a kept answer or from the
+record: `setup-file` in the scheduling class `qos`. An answer without a warning is cached for the
+file (`SetupResult.keeps`). As for a full lookup, it gets the library directories of the project and
+the source path of the record. It is also merged into the record (`ProjectRecord.merge`). `header?`
+is as in `runSetupFile`, and an answer for a header is not kept. -/
 def checkFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
-    IO SetupResult := do
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := lookupLimitMs)
+    (header? : Option ModuleHeader := none)
+    (qos : Ideil.Rt.IO.SpawnQos := .utility) : IO SetupResult := do
   let file ← absolutize file
-  let stamp ← stampOf ws.root
-  let r ← runSetupFile p ws (← lakeFor ws) file timeoutMs (qos := .utility)
+  let real := (← Ideil.Rt.IO.physicalPath ws.root, ← Ideil.Rt.IO.physicalPath file)
+  let header ← headerOf file
+  let (r, named) ← askSetup p ws (← lakeFor ws) file timeoutMs (qos := qos)
+    (header? := header?)
   if r.warning?.isSome then return r
   let rec? ← record? ws
-  let r := { r with searchPath := appendNew r.searchPath (← projectLibDirs ws),
-                    srcPath := (rec?.map (·.srcPath)).getD #[] }
-  putCache ws.root file stamp r
+  let libs ← projectLibDirs ws
+  if (← stampOf ws.root) != r.stamp then return { warning? := some (settingsChanged ws) }
+  let path := searchPathOf ((rec?.map (·.leanPath)).getD #[]) r.searchPath libs
+  let r ← r.exact path named
+  let r := { r with searchPath := path, srcPath := (rec?.map (·.srcPath)).getD #[] }
+  if header?.isNone then putCache ws file real header r
   if let some rec := rec? then putRecord (rec.merge r)
   return r
 
@@ -951,7 +1270,7 @@ inductive LateVerdict where
 
 /-- The status-line reason for a restart: `roots` folders and `libs` libraries were missing, and
 (`options`) the file's own options differ from those it started with, or (`arts`) the build
-products that Lake names in its artifact cache differ. -/
+files that Lake names for its imports differ. -/
 def restartReason (roots libs : Nat) (options : Bool := false) (arts : Bool := false) : String :=
   let part (n : Nat) (one many : String) : List String :=
     if n == 0 then [] else [s!"{n} {if n == 1 then one else many}"]
@@ -960,7 +1279,7 @@ def restartReason (roots libs : Nat) (options : Bool := false) (arts : Bool := f
       part libs "precompiled library" "precompiled libraries")
   let missing := s!"engine restarted: this file needs {what} its quick start did not have"
   let others := (if options then ["Lake options"] else []) ++
-    (if arts then ["build products from Lake's artifact cache"] else [])
+    (if arts then ["compiled files"] else [])
   if others.isEmpty then missing
   else if what.isEmpty then
     s!"engine restarted: this file's {" and ".intercalate others} differ from its quick start's"
@@ -970,7 +1289,8 @@ def restartReason (roots libs : Nat) (options : Bool := false) (arts : Bool := f
 compared as they are (`judge` makes them canonical first). Only what the engines use counts: the
 roots, the shared libraries (`dynlibs` and `plugins`), the options and the build products that Lake
 names outside the search path (`importArts`: a file in the artifact cache is named by its content,
-so other files are another build). -/
+so other files are another build, and a module with two files is imported from the one that is
+named). -/
 def lateVerdict (started late : SetupResult) : LateVerdict :=
   match late.warning? with
   | some w => .warn w
@@ -983,16 +1303,20 @@ def lateVerdict (started late : SetupResult) : LateVerdict :=
     if roots.isEmpty && libs.isEmpty && !opts && !arts then .same
     else .restart (restartReason roots.size libs.size opts arts)
 
-/-- `lateVerdict` with every path made canonical (`ConfigDir.canonical` of its normal form), so
-that `/tmp/p` and `/private/tmp/p` are one folder. -/
+/-- `lateVerdict` with the physical path of each folder and library (`Ideil.Rt.IO.physicalPath`), so
+that `/tmp/p` and `/private/tmp/p` are one folder. An engine whose search path leads to another file
+than Lake names for a module lacks that file (`SetupResult.ledBy`). -/
 def judge (started late : SetupResult) : IO LateVerdict := do
-  let canon (ps : Array System.FilePath) : IO (Array System.FilePath) :=
-    ps.mapM fun p => do
-      return ⟨← ConfigDir.canonical (Ideil.Core.Path.normPathRooted p).toString⟩
+  let real (ps : Array System.FilePath) : IO (Array System.FilePath) :=
+    ps.mapM Ideil.Rt.IO.physicalPath
   let c (r : SetupResult) : IO SetupResult := do
-    return { r with searchPath := ← canon r.searchPath, dynlibs := ← canon r.dynlibs,
-                    plugins := ← canon r.plugins }
-  return lateVerdict (← c started) (← c late)
+    return { r with searchPath := ← real r.searchPath, dynlibs := ← real r.dynlibs,
+                    plugins := ← real r.plugins }
+  match lateVerdict (← c started) (← c late) with
+  | .same =>
+    if ← late.ledBy started.searchPath then return .same
+    return .restart (restartReason 0 0 (arts := true))
+  | v => return v
 
 /-- Forget the cached answers and the record of the workspace at `root` (after a build, the next
 lookup asks Lake again). -/

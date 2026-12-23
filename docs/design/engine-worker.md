@@ -57,6 +57,8 @@ and the Lake lookup are in `engine-pool-and-lake.md`; the Lean features built on
 - `status` and `diagnostics` only read state and never wait.
 - `EngineStatus.finished` is the version whose check the running engine *states* as finished; `busy =
   false` alone means nothing. The editor shows a file as checked only on that statement.
+  `EngineStatus.imported?` is the import that this check rests on: another number after each import,
+  also after one of the same modules (a comment typed above the imports moves them).
 - Queries (`goalsAt`, `hoverAt`, …) wait at most for the goal timeout (5 s by default) and answer a
   default (`none`, an empty array) when it passes.
 - Queries may run concurrently; mutations come from one thread. A new version cancels the queries
@@ -137,7 +139,7 @@ retrying (`effKind`).
 and serves one request per line on standard input:
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
-                         [--src-root R]* [--interp] [--goal-timeout MS]
+                         [--src-root R]* [--lake-sources] [--interp] [--goal-timeout MS]
 
 The parent resolves the project once and passes the result as arguments (`Worker.Args.toList`), so the
 worker never runs Lake. Mutations (`openDoc`, `update`) run inline on the reader thread, in order;

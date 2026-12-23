@@ -10,6 +10,7 @@ import IdeilGui.Render
 import Ideil.Project.Setup
 import LeanTests.Support.Check
 import LeanTests.Support.Events
+import Ideil.UI.EngineBridge.Poll
 import Ideil.UI.Panel
 
 /-!
@@ -37,12 +38,25 @@ private def chal : Array UIAuditDecl := #[decl "double" "definition" 2 "Nat → 
 private def errDiag : Diag :=
   { start := ⟨5, 0⟩, stop := ⟨5, 3⟩, severity := .error, message := "unknown module prefix" }
 
-/-- Two tabs (Challenge active), the embedded engine. -/
+/-- What the engines say of the two tabs of `s` (`State.board`): `chal` and `sol` for the present
+text of the tab (`none`: no row). -/
+def saying (s : State) (chal sol : Option EngineRun) : State :=
+  let rows := s.docs.filterMap fun d => do
+    if d.kind.isDiff then none
+    let path := d.doc.path.toString
+    let run ← if path == "/p/Solution.lean" then sol else chal
+    some { path, uid := d.uid, verdict := { engine := some (run, d.editGen) } }
+  { s with board := Board.ofRows rows }
+
+/-- Two tabs (Challenge active), each checked by a supervised engine that watches its imports. -/
 def pairState (chalBusy : Bool := false) : State :=
   let ch := docAt "/p/Challenge.lean" "def double (n : Nat) : Nat := n + n\n"
   let sl := docAt "/p/Solution.lean" "import P\ndef double (n : Nat) : Nat := n + n\n"
   let ch := if chalBusy then { ch with progressLine := some 0 } else ch
-  { (State.ofDoc ch 120 40) with docs := #[ch, sl], active := 0, engineLabel := "supervised idle" }
+  let docs := #[{ ch with uid := 4, importStamp? := some 3 },
+    { sl with uid := 5, importStamp? := some 3 }]
+  let s := { State.ofDoc ch 120 40 with docs, active := 0, engineLabel := "supervised idle" }
+  saying s (some .ready) (some .ready)
 
 /-- Answer the pending audit request of the active tab. -/
 def answer (s : State) (ds : Array UIAuditDecl) (ready : Bool := true)
@@ -72,6 +86,12 @@ def auditTests (check : Check) : IO Unit := do
   check "Comparator: a Challenge with errors gives no match verdict"
     (Comparator.incomplete? (e chal (errors := 1)) (e chal) == some "Challenge.lean has errors: 1")
       ""
+  let gap := some "imports not built: A"
+  check "Comparator: a file whose imports Lake does not confirm gives no verdict"
+    (Comparator.incomplete? { e chal with gap? := gap } (e chal) ==
+        some "Challenge.lean: imports not built: A" &&
+      Comparator.incomplete? (e chal) { e chal with gap? := gap } ==
+        some "Solution.lean: imports not built: A") ""
   check "comparator: complete answers compare as complete"
       (Comparator.incomplete? (e chal) (e chal) == none) ""
   -- a save drops the kept answers of the other files (they may name what it defined)
@@ -93,6 +113,18 @@ def auditTests (check : Check) : IO Unit := do
   let (s4, _) := s3.update (.tick 20)
   check "comparator: the audit is asked once when the engine is idle"
       ((s4.navReq?.map (·.kind)) == some .audit) ""
+  -- only Lake's answer about the file is missing: that wait does not end the audit
+  let late := Comparator.waitCapMs + 1000
+  let (w1, _) := { s4 with engineRun := .awaitingLake }.update (.tick late)
+  let (w2, _) := { w1 with engineRun := .ready }.update (.tick (late + 1000))
+  let (w3, _) := w2.update (.tick (late + Comparator.waitCapMs + 2000))
+  -- (another request can take the slot meanwhile; the audit then asks again with its own number)
+  let asked (s : State) := s.navReq?.map fun q => (q.kind, q.audit)
+  check "the audit waits for Lake's answer longer than for an engine"
+    (w1.message == "Comparator: waiting for Lake's answer about Challenge.lean…" &&
+      (asked w2).any (·.1 == .audit) && asked w2 == asked s4 && w2.auditCache.isEmpty &&
+      w3.auditCache.any (!·.ready))
+    s!"{w1.message} {w2.auditCache.size} {w3.auditCache.size}"
   let (s5, _) := (answer s4 #[] (ready := false)).update (.tick 30)
   let (s6, _) := s5.update (.tick 40)
   check "an unready answer is asked again"
@@ -130,6 +162,139 @@ def auditTests (check : Check) : IO Unit := do
   check "complete answers still give the ✓ and the diff"
     (sk.message.startsWith "✓ Printed statements match: 2 declarations" && sk.cur.kind.isDiff)
     sk.message
+  -- the rows rest on the two texts and on the files that the two imports read
+  let after (f : EditorDoc → EditorDoc) (s : State) : State :=
+    let docs := s.docs.map fun d =>
+      if !d.kind.isDiff && d.doc.path.toString == "/p/Solution.lean" then f d else d
+    ({ s with docs }.update (.tick 6)).1
+  let stamped (n : UInt64) : EditorDoc → EditorDoc := ({ · with importStamp? := some n })
+  let audited := run (after (stamped 7) pairState) chal chal
+  let same := after (stamped 7) audited
+  let other := after (stamped 8) audited
+  check "Comparator: the result goes away when an import of the pair reads other files"
+    (!same.panel.auditRows.isEmpty && other.panel.auditRows.isEmpty &&
+      other.message == "Comparator: the imports of Solution.lean changed after the audit; \
+        run it again") other.message
+  let edited (s : State) : State := after (fun d => { d with editGen := d.editGen + 1 }) s
+  let beside := audited.markSaved { path := "/p/Lib.lean" }
+  check "Comparator: the result goes away with an edit, also after another file was saved"
+    ((edited audited).panel.auditRows.isEmpty && !beside.panel.auditRows.isEmpty &&
+      (edited beside).panel.auditRows.isEmpty) s!"{beside.panel.auditRows.size}"
+  check "Comparator: which reasons of an engine item end a result"
+    ([EngineBridge.rebuiltWhy "A", EngineBridge.builtWhy, EngineBridge.settingsWhy].all
+        (EngineRun.unconfirmed · |>.outdated) &&
+      !(EngineRun.unconfirmed EngineBridge.noAnswerWhy).outdated && !EngineRun.seen.outdated) ""
+  -- a `✓` is there only while an engine watches the imports of each file, and they are the ones of
+  -- the audit: every state of the engine item, for each of the two files (the pair is hidden behind
+  -- the diff)
+  let ticks (s : State) : Bool :=
+    s.message.contains "✓" || s.panel.auditRows.any (·.text.contains "✓")
+  let whole (s : State) : Bool := s.message.startsWith "✓ Printed statements match" &&
+    s.panel.auditRows.size == 3 && s.panel.auditRows.all fun r => r.text.contains "✓" && r.held
+  let words (why : String) (s : State) : Bool := !ticks s && s.panel.auditRows.size == 3 &&
+    s.panel.auditRows.all (!·.held) && s.message ==
+      s!"· Matched when the audit ran, not confirmed now ({why}): 2 declarations, 0 sorry, \
+        axioms of double_eq: propext"
+  let gone (s : State) : Bool := !ticks s && s.panel.auditRows.isEmpty
+  for name in ["Challenge.lean", "Solution.lean"] do
+    -- (the state is reached by an update of the engine alone: no frame shows the pass before)
+    let now (run : Option EngineRun) : State :=
+      let other := some EngineRun.ready
+      let s := if name == "Challenge.lean" then saying audited run other
+        else saying audited other run
+      audited.applyEngineUpdate { board := some s.board }
+    let step (s : State) : State := (s.update (.tick 6)).1
+    let noStamp : State := { audited with docs := audited.docs.map fun d =>
+      if d.doc.path.toString == s!"/p/{name}" then { d with importStamp? := none } else d }
+    let rows : Array Board.Row := audited.docs.filterMap fun d =>
+      let path := d.doc.path.toString
+      let gen := if path == s!"/p/{name}" then d.editGen + 1 else d.editGen
+      if d.kind.isDiff then none
+      else some { path, uid := d.uid, verdict := { engine := some (.ready, gen) } }
+    let otherText : State := { audited with board := Board.ofRows rows }
+    let unwatched : State := { audited with auditOf := audited.auditOf.map fun e =>
+      if e.path.toString == s!"/p/{name}" then { e with importStamp? := none } else e }
+    let expected : Array (String × (State → Bool) × State) := #[
+      ("ready", whole, now (some .ready)),
+      ("seen", whole, now (some .seen)),
+      ("busy", words s!"{name} is being checked", now (some .busy)),
+      ("awaitingLake", words s!"{name} is being checked", now (some .awaitingLake)),
+      ("unread", words s!"{name} is being checked", now (some .unread)),
+      ("restricted", words s!"{name} is in restricted mode", now (some .restricted)),
+      ("stopped", words s!"the engine of {name} stopped", now (some .stopped)),
+      ("no engine", words s!"no engine is kept for {name}", now (some .none)),
+      ("no row", words s!"no engine is kept for {name}", now none),
+      ("no answer", words s!"{name}: {EngineBridge.noAnswerWhy}",
+        now (some (.unconfirmed EngineBridge.noAnswerWhy))),
+      ("another run", words s!"{name}: {EngineBridge.newRunWhy}",
+        now (some (.unconfirmed EngineBridge.newRunWhy))),
+      ("the external engine", words s!"no engine watches the imports of {name}", step noStamp),
+      ("ready, of another text", words s!"{name} is being checked", step otherText),
+      ("the external engine in the audit", words s!"no engine watched the imports of {name}",
+        step unwatched),
+      ("an import built again", gone, now (some (.unconfirmed (EngineBridge.rebuiltWhy "A")))),
+      ("a build", gone, now (some (.unconfirmed EngineBridge.builtWhy))),
+      ("the settings", gone, now (some (.unconfirmed EngineBridge.settingsWhy))),
+      ("not built", gone, now (some (.noProject "imports not built: A"))),
+      ("not watched", gone, now (some (.uncovered "no list"))),
+      ("the tab closed", gone,
+        step { audited with docs := audited.docs.filter (·.doc.path.toString != s!"/p/{name}")
+                            active := 0 })]
+    for (what, ok, s) in expected do
+      check s!"Comparator: the result while an engine says of {name}: {what}"
+        (whole audited && ok s && ok (step s))
+        s!"{s.message} {(step s).panel.auditRows.map (·.text)}"
+    -- the pass is there again when the engine confirms the same imports
+    let back := (now (some .busy)).applyEngineUpdate { board := some audited.board }
+    check s!"Comparator: the pass is back when {name} is checked over the same imports" (whole back)
+      back.message
+  -- a file whose tab was left before its re-check ended: the audit does not rest on that check
+  let some first := audited.docs.find? (·.doc.path.toString == "/p/Challenge.lean") | return
+  let recheckOwed (finished : Option Nat) : IO (DocVerdict × Option String × Option String) := do
+    let engine : Ideil.Engine.Engine := {
+      openDoc := fun _ _ => pure (), update := fun _ _ => pure (), diagnostics := pure #[],
+      status := pure { busy := false, label := "embedded", progressLine := none,
+                       lastError := none, finished },
+      goalsAt := fun _ => pure none, waitIdle := fun _ => pure true, restart := pure (),
+      shutdown := pure () }
+    let verdict : DocVerdict :=
+      { engine := some (.ready, first.editGen), check := some (.pending, first.editGen) }
+    let run := (← engine.status).run
+    EngineBridge.liveVerdict engine
+      { uid := first.uid, verdict, run, version := some 0, lines := first.buf.lines } true
+      first.buf.lines
+  let shown (v : DocVerdict) : State := audited.applyEngineUpdate {
+    board := some <| Board.ofRows <| audited.docs.filterMap fun d =>
+      if d.kind.isDiff then none
+      else some { path := d.doc.path.toString, uid := d.uid,
+                  verdict := if d.uid == first.uid then v.notFollowed
+                    else { engine := some (.ready, d.editGen) } } }
+  let (owed, _, back?) ← recheckOwed (some 0)
+  let (other, _, otherBack?) ← recheckOwed (some 1)
+  check "Comparator: the pass stands while only the re-check of the other file did not end"
+    (whole (shown owed) && back?.isNone &&
+      owed.engine == some (.unconfirmed EngineBridge.pendingWhy, first.editGen) &&
+      words s!"Challenge.lean: {EngineBridge.notStatedWhy}" (shown other) &&
+      otherBack? == some EngineBridge.notStatedWhy)
+    s!"{(shown owed).message} {repr owed} {(shown other).message} {repr other}"
+  -- an audit that ends when the engine of its first file is gone has no `✓`
+  let late := run (saying pairState none (some .ready)) chal chal
+  check "Comparator: a pass without an engine for the Challenge says so at once"
+    (words "no engine is kept for Challenge.lean" late) late.message
+  -- Lake is asked one time for each audit: a request that is made again has its number
+  let (again, _) := Command.comparatorAudit.run { sk with active := 0 }
+  let (again, _) := again.update (.tick 7)
+  let number (s : State) : Nat := ((s.navReq?.map (·.audit)).getD 0)
+  check "Comparator: a request that is made again belongs to the same audit"
+    (number s4 != 0 && number s4 == number s6 && number again != 0 && number again != number sk)
+    s!"{number s4} {number s6} {number sk} {number again}"
+  -- Lean reads the file as another text than the tab shows: no answer is about the file
+  let differs := { pairState with docs := pairState.docs.map fun d =>
+    { d with doc := { d.doc with leanDiffers := d.doc.path.toString == "/p/Solution.lean" } } }
+  let (differs, _) := (Command.comparatorAudit.run differs).1.update (.tick 1)
+  check "Comparator: a file that Lean reads differently gives no verdict"
+    (differs.comparator?.isNone && differs.message.startsWith
+      "✗ Audit incomplete: Solution.lean: the file has a carriage return") differs.message
   -- the Challenge is missing (scan) / opened but not on disk
   let sol := docAt "/w/C/Solution.lean" "theorem t : True := trivial\n"
   let sp0 := { (State.ofDoc sol 120 40) with engineLabel := "supervised idle" }

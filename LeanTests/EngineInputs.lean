@@ -7,6 +7,7 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Events
+import LeanTests.Support.Kept
 
 /-!
 # The inputs an engine lists for its check
@@ -51,13 +52,22 @@ Checks of the pure parts of `Ideil.Engine.Embedded.inputs` and of the stamps of 
     like the library's, a project's build product, a path spelled under the library with `..`
     components that leads outside it, a file reached through a link in the library to a folder
     outside it, a file that is not there and every file of a library whose real path cannot be
-    resolved are not.
+    resolved are not;
+11. an import whose files do not settle (`takeInputs`): an engine that names the same one after each
+    restart gets `maxRebuilt` restarts, each later than the one before, and then the reason. An
+    answer that confirms the inputs, a build that IDEiL ran and another import start the count
+    again.
+12. a build that ends between the import and Lake's answer: the engine is asked about its inputs
+    after the answer, so the tab is never ready over the files from before;
+13. the kept engines of the tabs that a shown result of the Comparator audit rests on
+    (`askInputs`, `watched`): they are asked in each periodic round, also while the tab in front has
+    no engine, and the other kept engines are not.
 -/
 
 namespace LeanTests.EngineInputs
 
 open Ideil.Engine.Embedded
-open LeanTests.Support (Check withTempDir)
+open LeanTests.Support (Check waitUntil withTempDir)
 
 /-- Item 4 of the module docstring: the part of a file, and the answers about one part. -/
 def checkParts (check : Check) : IO Unit := do
@@ -249,6 +259,84 @@ def checkSchedule (check : Check) : IO Unit := do
     (saves && st3.inputsWanted == st.inputsWanted + 1) s!"{saves} {st3.inputsWanted}"
 
 open Ideil.UI.EngineBridge in
+/-- Item 11 of the module docstring: the answers of an engine, each after the restart that the one
+before it asked for. -/
+def checkRebuiltAgain (check : Check) : IO Unit := do
+  let br ← new {} "/w/a.lean"
+  let epoch ← br.sh.opEpoch.get
+  let answer (loc : Local) (i : Ideil.Engine.InputsState) (afterBuild : Bool := false) :
+      IO Local := do
+    br.sh.inputsAnswers.set
+      #[{ key := "", front := true, epoch, afterBuild, guard? := none, answer := some i }]
+    return (← takeInputs br {} { loc with restartAt := none } 1000).1
+  let mut l ← br.loc.get
+  let mut due := #[]
+  for _ in [0:maxRebuilt + 2] do
+    l ← answer l (.changed "A")
+    due := due.push l.restartAt
+  check "engine inputs: an import that is named again after each restart: some restarts, each \
+      later than the one before, then none and the reason"
+    (due == #[some 1000, some 2000, some 3000, none, none] &&
+     l.inputsGap? == some (stillRebuiltWhy "A") && l.inputsEpoch? == some epoch) s!"{due}"
+  let other ← answer l (.changed "B")
+  let built ← answer l (.changed "A") (afterBuild := true)
+  let settled ← answer l (.unchanged 1)
+  let after ← answer settled (.changed "A")
+  check "engine inputs: another import, a build of IDEiL and a confirmed check start the count \
+      again"
+    (other.restartAt == some 1000 && built.restartAt == some 1000 && settled.inputsGap?.isNone &&
+     after.restartAt == some 1000) s!"{other.restartAt} {built.restartAt} {after.restartAt}"
+
+open Ideil.UI Ideil.UI.EngineBridge in
+/-- Item 12 of the module docstring: the engine states its check, its inputs are unchanged, and
+Lake's answer is still out. With `built`, a build then writes an import again, and Lake's answer is
+that all is up to date. -/
+def checkBuildBeforeAnswer (check : Check) (built : Bool) : IO Unit := do
+  let path : System.FilePath := "/w/a.lean"
+  let asked ← IO.mkRef 0
+  let changed ← IO.mkRef false
+  let status : Ideil.Engine.EngineStatus :=
+    { busy := false, label := "embedded", progressLine := none, lastError := none,
+      finished := some 0 }
+  let eng : Ideil.Engine.Engine :=
+    { scopeEngine (← IO.mkRef #[]) (← IO.mkRef fun _ => 0) with
+      status := pure status
+      inputs := fun _ => do
+        asked.modify (· + 1)
+        return if ← changed.get then .changed "A" else .unchanged 1 }
+  let br ← new { checker := .off } path
+  let answer ← IO.Promise.new (α := Except IO.Error Ideil.Project.SetupResult)
+  let account ← IO.Promise.new (α := Except IO.Error Ideil.Project.Account)
+  br.sh.engine.set (some eng)
+  br.sh.engineDoc.set (some path)
+  br.sh.project.set (some
+    { setup? := some {}, checkFile? := some path, check? := some answer.result!,
+      account? := some account.result! })
+  let doc : Ideil.Core.Document := { path, existed := true }
+  let s : Ideil.UI.State :=
+    { docs := #[{ buf := Ideil.Core.Buffer.ofString "def a := 1\n", doc }] }
+  br.loc.modify fun l =>
+    { l with sentGen := some s.cur.editGen, lakeFor? := some (status.run, status.imported?) }
+  let ready ← IO.mkRef false
+  let step : IO Unit := do
+    for u in ← (hooks br).poll s do
+      if u.engineRun == some .ready then ready.set true
+    IO.sleep 5
+  waitUntil (do step; return (← asked.get) > 0 && !(← br.sh.inputsBusy.get)) 20000
+  for _ in [0:5] do step
+  let before ← ready.get
+  let n ← asked.get
+  changed.set built
+  answer.resolve (.ok {})
+  account.resolve (.ok (.all 1))
+  waitUntil (do step; return (← asked.get) > n && !(← br.sh.inputsBusy.get)) 1000
+  for _ in [0:20] do step
+  check s!"engine inputs: Lake's answer {if built then "after a build" else "without a build"}: \
+      the inputs are asked about once more before the tab is ready"
+    (n == 1 && !before && (← asked.get) > n && (← ready.get) == !built)
+    s!"{n} {before} {← asked.get} {← ready.get}"
+
+open Ideil.UI.EngineBridge in
 /-- Item 7 of the module docstring: the interval of the part `own` under rounds of injected
 durations. The part `packages` is never due here, so every round asked is one of the part `own`. -/
 def checkOwnStretch (check : Check) : IO Unit := do
@@ -399,6 +487,43 @@ def checkOverrunCounts (check : Check) : IO Unit := do
       last round is still out"
     (n == 1) s!"{n}"
 
+open Ideil.UI.EngineBridge in
+/-- Item 13 of the module docstring: the kept engines of the tabs that the result of a Comparator
+audit rests on. -/
+def checkWatched (check : Check) : IO Unit := do
+  let br ← new {} "/w/a.diff"
+  let engines ← ["Challenge", "Solution", "Other"].toArray.mapIdxM fun i name => do
+    let asked ← IO.mkRef (#[] : Array Ideil.Engine.InputsScope)
+    let delay ← IO.mkRef (fun (_ : Ideil.Engine.InputsScope) => (0 : Nat))
+    let path := s!"/w/{name}.lean"
+    LeanTests.Support.keptEngine br path (scopeEngine asked delay) (some path) fun guard =>
+      { kind := .supervised, root := none, shown := path, uid := i + 1, guard }
+    let some m := (← br.sh.pool.get).members.find? (·.key == path) | return asked
+    let said ← Guard.say m.state.guard (← docIdentity path) (← Guard.serialOf m.state.guard)
+      { uid := i + 1, verdict := { engine := some (.ready, 0) }, run := 0, version := some 0,
+        lines := #[] }
+    check s!"engine inputs: the kept engine of {name} has a finished check" said ""
+    return asked
+  let ask (loc : Local) (now : Nat) (watched : Array Nat) : IO (String × Local) := do
+    for e in engines do e.set #[]
+    let l ← askInputs br loc now none watched
+    for _ in [0:1000] do
+      if !(← br.sh.inputsBusy.get) then break
+      IO.sleep 2
+    return (toString (repr (← engines.mapM (·.get))), l)
+  let said (scopes : Array (Array Ideil.Engine.InputsScope)) : String := toString (repr scopes)
+  let l := { ← br.loc.get with inputsEpoch? := some (← br.sh.opEpoch.get), lastOwnMs := 10000,
+                               lastPkgMs := 10000, lastSettingsMs := 10000 }
+  let (early, l) ← ask l 11000 #[1, 2]
+  let (own, l) ← ask l 12000 #[1, 2]
+  let (packages, l) ← ask l 12100 #[1, 2]
+  let (nobody, _) ← ask l 14000 #[]
+  check "engine inputs: the engines of the two tabs that a result of the audit rests on are asked \
+      in each periodic round while no tab with an engine is followed, and no other kept engine is"
+    (early == said #[#[], #[], #[]] && own == said #[#[.own], #[.own], #[]] &&
+     packages == said #[#[.packages], #[.packages], #[]] && nobody == said #[#[], #[], #[]])
+    s!"{early} {own} {packages} {nobody}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let parts := importParts "/w/.lake/build/lib/lean/A/B.olean"
@@ -442,9 +567,12 @@ def run (check : Check) : IO Unit := do
     s!"{least 4 #[5, 5, 5, 400]}"
   checkParts check
   checkSchedule check
+  checkRebuiltAgain check
+  for built in [false, true] do checkBuildBeforeAnswer check built
   checkOwnStretch check
   checkCostsFollowDoc check
   checkOverrunCounts check
+  checkWatched check
   withTempDir fun tmp => do
     let p := tmp / "libprobe.dylib"
     IO.FS.writeFile p "first"
@@ -487,6 +615,26 @@ def toolchainRealPaths (check : Check) : IO Unit := withTempDir fun tmp0 => do
     (linkedSys && (← inToolchainLib lib prelude) && (← inToolchainLib lib libDir) &&
       (← inToolchainLib viaLink (tmp / "syslink" / "lib" / "lean" / "Init" / "Prelude.olean")))
     s!"{lib.real?} {viaLink.real?}"
+  check "engine inputs: a file of the toolchain is the toolchain's by its real path, when a link \
+      leads to the toolchain"
+    (← inToolchainLib viaLink prelude) s!"{viaLink.spellings}"
+  -- links the other way: from a project or a package into the toolchain
+  let ownFile := tmp / "w" / ".lake" / "build" / "lib" / "lean" / "Own.olean"
+  let depDir := tmp / "w" / ".lake" / "packages" / "dep" / "lib"
+  IO.FS.createDirAll (depDir.parent.getD "")
+  let into := (← ln prelude ownFile) && (← ln libDir depDir)
+  for (how, l) in [("directly", lib), ("through a link", viaLink)] do
+    check s!"engine inputs: a link in a project or a package into the toolchain, which is reached \
+        {how}, makes no file the toolchain's"
+      (into && (← (depDir / "Init" / "Prelude.olean").pathExists) &&
+        !(← inToolchainLib l ownFile) &&
+        !(← inToolchainLib l (depDir / "Init" / "Prelude.olean")) &&
+        !(← inToolchainLib l depDir)) s!"{l.spellings}"
+    check s!"engine inputs: a link in the toolchain, which is reached {how}, to a file of a \
+        project makes no file the toolchain's"
+      (!(← inToolchainLib l (libDir / "ext" / "build" / "M.olean")) &&
+        !(← inToolchainLib l (tmp / "syslink" / "lib" / "lean" / "ext" / "build" / "M.olean")))
+      s!"{l.spellings}"
   check "engine inputs: a sibling folder named like the library and a project's build product \
       are not the toolchain's"
     (!(← inToolchainLib lib sibling) && !(← inToolchainLib lib ownBuild)) ""

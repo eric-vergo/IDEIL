@@ -120,6 +120,11 @@ process never stops the editor.
   * next to it, one `lake env printenv`. Its `LEAN_PATH` is the fallback when `setup-file` fails,
     and its `LEAN_SRC_PATH` is for go to definition.
 
+  {name}`Ideil.Project.searchPathOf` makes the path from the two answers, in the order of Lake. Lake
+  leaves the old compiled file of a module that moves to another package. Thus a module that the
+  path can find in two folders is imported from the file that Lake names
+  ({name}`Ideil.Project.SetupResult.exact`).
+
   IDEiL appends the library directories of the project itself. Thus a worker started for a file
   that imports only Mathlib can still open the next file of the project. The same lookup fills the
   record of the project. From this record, a later file of the project starts its engine
@@ -133,6 +138,12 @@ process never stops the editor.
   timeout. A workspace whose dependencies are not downloaded runs no Lake
   ({name}`Ideil.Project.missingDeps`). Lake starts a download in that case, and the download is
   the work of Build.
+
+  Lookups beside each other make each other slower. {name}`Ideil.Project.LakeTurns.withTurn` gives a
+  document one question at a time and the app two, the document in front first. A question that
+  nobody waits for any more ends with all that it started
+  ({name Ideil.Project.ProjectInfo.endCheck}`ProjectInfo.endCheck`,
+  {name Ideil.Project.LakeTurns.endFor}`LakeTurns.endFor`).
 
 : Imports that are not built
 
@@ -891,6 +902,10 @@ tag := "arch-project-modules"
   The workspace and its toolchain, and its Verso or LaTeX blueprint. The search path from Lake,
   the source path that the {api}`Ideil.Engine.SrcPath` of the engine searches, and the "imports not
   built" warning.
+
+: {api}`Ideil.Project.LakeTurns`
+
+  How many questions to Lake run at a time, and which one is next.
 
 : {api}`Ideil.Project.DefaultTarget`
 

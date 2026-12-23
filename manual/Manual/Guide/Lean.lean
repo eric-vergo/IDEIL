@@ -64,9 +64,14 @@ never shows the state of the tab that you left.
 The first time that you open a file of a project, Lake finds how to check the file
 (`lake setup-file`). During this lookup, the status shows `(waiting for Lake's lookup)`. After
 10 s, the message line says "Engine: still starting: Lake's lookup of this file (lake setup-file)
-has taken more than 10 s". A lookup that continues past its 30 s limit tells you this ("Lake's
-lookup of this file (lake setup-file) took longer than its 30 s limit"). It also names
+has taken more than 10 s". The embedded engine does not give this message; its status shows `⟳`
+until Lake answers. A lookup that continues past its limit of 30 s tells you this
+("Lake's lookup of this file (lake setup-file) took longer than its 30 s limit"). It also names
 {cmd}[Lean: Restart Engine], which creates the engine again with a new lookup.
+
+You do not have to wait for that limit. {cmd}[Lean: Restart Engine] ends a lookup that still runs
+and starts a new one. When you show a different file, a lookup that took more than 10 s ends, and
+the file that you show gets its engine. Lake looks up the first file again when you come back to it.
 
 The goals come into view while Lean still checks the file, when the check is past the line of the
 cursor. Until Lean gets to the line that you look at, the infoview says `Waiting for Lean…`. It
@@ -422,9 +427,16 @@ The tab, a declaration and the check item do not show a dash or a tick, whatever
 problem, IDEiL restarts its engine. Lean then uses the new build. {cmd}[Lean: Restart Engine] also
 asks Lake again.
 
-The lookup of a file by Lake has a limit of 30 seconds. A lookup that took longer tells you this.
+The lookup of a file by Lake before its check starts has a limit of 30 seconds. IDEiL asks Lake
+again when the check is finished, before the file can get a mark. This question has a limit of
+180 seconds, and the tab shows `⟳` until Lake answers. A lookup that took longer tells you this.
+Without an answer in that time, the tab shows `L?`, and {cmd}[Lean: Restart Engine] asks again.
 The trust of the folder can also be removed while a lookup runs. That lookup stops and tells you
 the reason. The file is in the same state in the two cases.
+
+At most two of these questions to Lake run at a time, and one for a file. The file in front comes
+first. When you edit the `import` lines, close the tab or restart the engine, the question that
+nobody needs now ends.
 
 :::callout "tip"
 For a project that depends on Mathlib, download the Mathlib build. Do not compile Mathlib. Before
@@ -600,7 +612,17 @@ check of the file. The audit then compares the declarations of that check. If a 
 changes, the audit stops and tells you to save it. The two files must have no errors. If a file
 has errors, the verdict says "Audit incomplete" with the reason.
 Each audit asks again for both files.
+It also asks Lake again for the imports of each file, and the tab shows `⟳` until Lake has answered.
+If Lake does not confirm them, for example because the source of an import changed and was not
+built, the verdict says "Audit incomplete" with that reason.
 If the text of a file changes during the audit, the answer for that text cannot give a pass.
+The result goes away when you edit or close one of the two files, and when imports of one of them
+are built again, in IDEiL or in a terminal.
+
+The `✓` stays only while an engine watches the imports of both files. In every other state, each row
+has `·` in place of `✓`, and the verdict says "Matched when the audit ran, not confirmed now" with
+the reason. Examples are a stopped engine and a folder in restricted mode. The embedded engine
+serves only the tab in front, so with it the verdict always reads like this.
 
 A pass shows "✓ Printed statements match: …". The audit compares the types as Lean prints them,
 and two different terms can print the same. Thus the audit is an aid while you write, not a

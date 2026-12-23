@@ -288,15 +288,37 @@ project:
   * Imports not built: the usual warning comes into view, late. It names the module and the
     command that builds it.
   * Different roots or a shared library: the bridge replaces the engine one time with the setup of
-    the file, which is now in the cache. The message line tells why. IDEiL drops the answers of the
+    the file, which is now kept. The message line tells why. IDEiL drops the answers of the
     replaced engine, as on a tab switch. Thus no diagnostic from the quick start stays on the
     screen.
+
+: A file that was open before
+
+  The answer of Lake for the file is kept while the settings of the project and the header of the
+  file are the same. The engine starts from it immediately. Lake is asked after the import (below):
+  the source of an import can be edited and not built since then. Until Lake answers, the file has
+  no dash and no tick.
 
 : A running engine that changes to a different file
 
   A tab switch in one workspace keeps the engine (the `switchOp` of the bridge), whose setup is the
-  setup of the first file. {name}`Ideil.Project.ProjectInfo.recheck` judges the answer of the new
-  file in the same way, immediately when the answer is in the cache.
+  setup of the first file. {name}`Ideil.Project.ProjectInfo.recheck` asks Lake about the new file
+  and judges the answer in the same way.
+
+: Each import that an engine made
+
+  No mark rests on an answer from before the import. The source of an import can be edited and not
+  built since then, or a build can write its files between the answer and the import. So the bridge
+  asks Lake again when the engine finished the first check after an import, with the header of that
+  import (`recheckProject`). An engine imports when it is created, when it starts again, and when
+  it gets a text with another header. A new comment or empty line above the imports is enough. The
+  engine gives each import a number
+  ({name Ideil.Engine.EngineStatus.imported?}`EngineStatus.imported?`), and the bridge keeps the
+  number of the import that it asked about. An edit below the header asks nothing. The marks wait
+  for this answer, so this question runs in the ordinary scheduling class: on a busy machine, the
+  utility class makes Lake many times slower. Its limit is
+  {name}`Ideil.Project.behindTimeoutMs`, for both questions of a file with a `module` header
+  together. After it, the tab shows `L?`, and the message says that Restart Engine asks again.
 
 The engine uses the other parts of the answer of `setup-file` as the file worker of Lean uses
 them:
@@ -306,10 +328,11 @@ them:
   package and the library of the file. Examples are `autoImplicit`, `warn.sorry` and the linter set
   of Mathlib. A later file starts with the options of the record. A late answer with different
   options restarts its engine.
-* Until that answer arrives, the editor shows the results of the engine as found without the
-  settings of the project, with no positive mark
-  ({name Ideil.UI.EngineRun.noProject}`EngineRun.noProject`). It does the same each time that Lake
-  gives no answer for a file. In this case, the `ideil-engine`
+* Until that answer arrives, the editor shows the file as in the check, with no positive mark
+  ({name Ideil.UI.EngineRun.awaitingLake}`EngineRun.awaitingLake`). Each time that Lake gives no
+  answer for a file, the editor shows the results of the engine as found without the settings of
+  the project ({name Ideil.UI.EngineRun.noProject}`EngineRun.noProject`). In this case, the
+  `ideil-engine`
   program exits with 3 and gives no verdict in its kernel modes.
 * Its `plugins` are the shared libraries of precompiled packages. A Verso blueprint chapter imports
   fourteen of them. The import gets each plugin one time for each process, when the process can
@@ -319,7 +342,8 @@ them:
   ({name}`Ideil.Project.SetupResult.importArts`). The import reads their files, as the server of
   Lean does. The worker reads them from its standard input before the first request, because they
   can be too long for a command line. A restart of such an engine asks Lake again, because a new
-  build puts new files in the cache.
+  build puts new files in the cache. IDEiL does not keep such an answer for the next time that the
+  file opens ({name}`Ideil.Project.SetupResult.keeps`).
 
 A plugin is linked against the shared Lean runtime of the toolchain, `libleanshared.dylib`. Thus
 only a process that runs on that runtime can load it. The default worker of the supervised engine
@@ -577,7 +601,10 @@ which case it is:
 If, after 10 s, IDEiL still creates the engine itself because the lookup of Lake
 (`lake setup-file`) did not answer, the status detail is `(waiting for Lake's lookup)`. The message
 tells this. A lookup that goes past its limit of 30 s ends with a warning that names Restart
-Engine. This command creates the engine with a new lookup.
+Engine. This command creates the engine with a new lookup. One operation on an engine runs at a
+time, so a restart and a switch to a different tab wait for this creation. A restart ends its lookup
+immediately, and a switch ends it when it took more than 10 s
+({name Ideil.UI.EngineBridge.endLookup}`EngineBridge.endLookup`).
 
 ## A Worker per Open Document
 %%%
@@ -1275,7 +1302,8 @@ tag := "arch-engine-modules"
 : {api}`Ideil.Engine.SrcPath`
 
   Module names to source files for go to definition, from the roots that IDEiL selects
-  ({ref "arch-project"}[Project Services] describes the roots).
+  ({ref "arch-project"}[Project Services] describes the roots). It also finds the folders of a
+  search path that hold a compiled file of a module.
 
 : {api}`Ideil.Engine.Supervised`, {api}`Ideil.Engine.Worker`, {api}`Ideil.Engine.Protocol`
 

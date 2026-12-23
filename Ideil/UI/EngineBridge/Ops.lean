@@ -84,8 +84,9 @@ def stateTextLater (s : State) : IO String :=
   IO.lazyPure fun _ => textOf b nl
 
 /-- Runs `act` in a dedicated background task as the single op in flight. It sets `opBusy`, records
-the start and clears `opError`. The task records an exception in `opError`. At its end, the task
-increments `opEpoch` and clears `opBusy`. The caller checks that no op is in flight.
+the start and clears `opError`. The task records an exception in `opError`, except for an op that
+nobody waits for any more (`endLookup`). At its end, the task increments `opEpoch` and clears
+`opBusy`. The caller checks that no op is in flight.
 
 `onActive := false` is for an op that touches neither the active document nor its engine. An example
 is when the kept engine of a hidden tab gets the text of its tab. It is serialized as each op is,
@@ -95,14 +96,21 @@ def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) (onActive : Boo
   br.sh.opBusy.set true
   br.sh.opSinceMs.set (← IO.monoMsNow)
   br.sh.opError.set none
+  br.sh.opEnded.set none
   let _ ← IO.asTask (prio := .dedicated) do
     try
       act (← br.sh.engine.get)
     catch e =>
-      br.sh.opError.set (some (toString e))
+      if (← br.sh.opEnded.get).isNone then br.sh.opError.set (some (toString e))
     finally
       if onActive then br.sh.opEpoch.modify (· + 1)
       br.sh.opBusy.set false
+
+/-- Nobody waits for the op in flight any more. If it waits for the answer of Lake before the start
+of an engine, that question ends (within `Project.trustRecheckMs`) and the op makes no engine. An op
+that is past its question goes on. -/
+def endLookup (br : Bridge) (why : String) : IO Unit := do
+  if ← br.sh.opBusy.get then br.sh.opEnded.set (some why)
 
 /-- How engines of `kind` enter the document pool:
 
@@ -195,14 +203,16 @@ def releaseAll (_br : Bridge) (engines : Array Engine.Engine) : IO Unit := do
   Engine.shutdownAll engines
 
 /-- Takes the member under `key` out of the pool, and shuts down its engine on a background task
-(`release`). The active refs are cleared when it is the active engine (`Shared.activeKey`). That key
-was stored when the engine became active, and is never computed again from the path of its document.
+(`release`). A question to Lake that is out for it ends (`Project.ProjectInfo.endCheck`). The active
+refs are cleared when it is the active engine (`Shared.activeKey`). That key was stored when the
+engine became active, and is never computed again from the path of its document.
 Nothing occurs when the pool has no such member. -/
 def closeMember (br : Bridge) (key : String) : IO Unit := do
   let some m ← br.sh.pool.modifyGet (fun p => let (p', m?) := p.erase key; (m?, p')) | return
   if (← br.sh.activeKey.get) == some key then detach br
   -- (out of the pool, so nothing reads its record from here on)
   br.sh.rev.modify (· + 1)
+  m.state.info.endCheck
   release br m.engine
 
 /-- Document `doc` (its key, `docKey`) now uses an engine of `kind`. The toolchain or route of its
@@ -235,13 +245,15 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       -- settings during the lookup is found by the first round of questions after it
       let (token, settingsGap?) ← settingsReading path
       let (kind, e, info) ← try
-          let (e, info) ← createEngine br.cfg kind path
+          let (e, info) ← createEngine br.cfg kind path (text? := some text)
+            (ended := br.sh.opEnded.get)
           pure (kind, e, info)
         catch err => do
           -- no worker (not built, not bundled): the embedded engine, said once by `poll`
-          if kind != .supervised then throw err
+          if kind != .supervised || (← br.sh.opEnded.get).isSome then throw err
           br.sh.supervisedFailed.set (some (some (supervisedFallbackMessage (toString err))))
-          let (e, info) ← createEngine br.cfg .embedded path
+          let (e, info) ← createEngine br.cfg .embedded path (text? := some text)
+            (ended := br.sh.opEnded.get)
           pure (EngineKind.embedded, e, info)
       -- the engine with its record: the only form of it the bridge keeps or uses
       let (e, guard) ← Guard.wrap (poolSharing kind != some .perProject) br.sh.rev token e
@@ -276,6 +288,20 @@ def switchKeepsDoc (tag : Option (EngineKind × Option System.FilePath))
     (engineDoc : Option System.FilePath) (kind : EngineKind) (root : Option System.FilePath)
     (abs : System.FilePath) : Bool :=
   tag == some (kind, root) && engineDoc == some abs
+
+/-- Asks Lake about `abs`, the file of the active engine, with the header of `text`, behind the
+engine (`Project.ProjectInfo.recheck`), which has the setup of an answer from before. The tick waits
+for the answer (`ProjectInfo.check?`), also when the tab is left and shown again, so the member of
+the pool gets it too. Lake runs only where the engine may: the same trust question as `openOp`.
+`waits` and `made?` are as in `ProjectInfo.recheck`. -/
+def recheckProject (br : Bridge) (abs : System.FilePath) (text : String) (waits : Bool := true)
+    (made? : Option Project.Imported := none) : IO Unit := do
+  let some info ← br.sh.project.get | return
+  let some permit ← (try some <$> Ideil.Rt.Permit.ask .engine abs catch _ => pure none) | return
+  let info ← info.recheck permit abs (some text) waits made?
+  br.sh.project.set (some info)
+  if let some key ← br.sh.activeKey.get then
+    br.sh.pool.modify (·.modifyState key fun st => { st with info })
 
 /-- The tab switch op. The active engine of a pooled kind stays in the pool with its project (the
 poll sets its parked level: `poolUpkeep`). The steps are these:
@@ -345,11 +371,9 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
     else if k == kind && r == root then
       e.openDoc abs text
       br.sh.engineDoc.set (some abs)
-      -- the engine's setup is another file's: this file's own Lake answer is judged behind it
-      -- (Lake runs only where the engine may: the same trust question as `openOp`)
-      if let some info ← br.sh.project.get then
-        if let some permit ← (try some <$> Ideil.Rt.Permit.ask .engine abs catch _ => pure none)
-          then br.sh.project.set (some (← info.recheck permit abs))
+      -- the engine's setup is another file's: this file's own Lake answer is judged behind it, as
+      -- early as it comes (the marks wait for the one after the import, `poll`)
+      recheckProject br abs text (waits := false)
     else
       release br e (background := false)
       detach br
@@ -370,6 +394,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     opBusy := ← IO.mkRef false
     opSinceMs := ← IO.mkRef 0
     opError := ← IO.mkRef none
+    opEnded := ← IO.mkRef none
     opEpoch := ← IO.mkRef 0
     goalsBusy := ← IO.mkRef false
     goalsAnswer := ← IO.mkRef none
@@ -496,7 +521,10 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     checkWanted := false, checkSource? := none,
     -- the check badge belongs to the previous document: re-sent (`check: -`) by the next
     -- `poll`, then the new tab's check runs
-    restartAt := none, relookup := false, checkLabelSent := false,
+    restartAt := none, relookup := false, rebuilt? := none, lakeFor? := none,
+    -- (an audit asks Lake again for each of its files)
+    auditWaiting := none, auditAsked? := none, importStamp? := none, importStampSent? := none,
+    checkLabelSent := false,
     projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
     lastDecl? := none, lastDeclGen? := none, lastDeclRun? := none, declWanted := false,
     semWanted := false,
@@ -578,12 +606,15 @@ def stopRefused (br : Bridge) : IO Unit := do
       unless ← engineAllowed r.root do try r.cancel catch _ => pure ()
 
 /-- `Hooks.onRestart` (Ctrl-R, and the end of **Stop Trusting**). It schedules a restart now (`poll`
-runs it when no op is in flight). The restart asks Lake about the file again (`Local.relookup`:
-never a cached answer). It also permits an automatic restart again. What workspace trust now refuses
-stops immediately (`stopRefused`), whatever tab is shown. -/
+runs it when no op is in flight). An op that waits for Lake ends (`endLookup`). The restart asks
+Lake about the file again (`Local.relookup`: never a cached answer). It also permits an automatic
+restart again. What workspace trust now refuses stops immediately (`stopRefused`), whatever tab is
+shown. -/
 def onRestart (br : Bridge) (s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with armed := true, restartAt := some now, relookup := true }
+  -- a question to Lake that has no answer yet does not hold up the restart, which asks again
+  endLookup br "Restart Engine"
   stopRefused br
   -- every tab of a folder that trust now refuses says so, shown or not (`publish`)
   br.sh.trustDue.set true

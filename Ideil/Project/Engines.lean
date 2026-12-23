@@ -68,10 +68,11 @@ The guards of the editor (`Ideil.UI.EngineBridge.guardEngine`) give the external
 project on any toolchain other than that of IDEiL. Thus its route decides between Beam and the
 plain server. A project on the toolchain of IDEiL keeps the engines of IDEiL.
 
-A later file of a project starts from the project record (`startSetup`). Its own `setup-file` runs
-behind the engine (`ProjectInfo.check?`), and the bridge acts on its verdict
+A later file of a project starts from the project record, and a file that was open before starts
+from the answer kept for it (`startSetup`). For a later file, its own `setup-file` runs behind the
+engine at once (`ProjectInfo.check?`), and the bridge acts on its verdict
 (`ProjectInfo.lateVerdict?`). `ProjectInfo.recheck` starts the same check when an engine that runs
-moves to a different file of its project.
+moves to a different file of its project, and after each import that an engine made.
 
 The workspace is that of `engineWorkspace?` (a path package of an enclosing workspace uses that
 workspace). A workspace whose dependencies are not downloaded runs no Lake. The warning says so,
@@ -168,6 +169,17 @@ def noEngineWhy? (ws : Workspace) : IO (Option String) := do
       | _ => pure none
     return some ((project.map (· ++ ". ")).getD "" ++ Ideil.Rt.sysrootMissing why)
 
+/-- What Lake's answer says about the modules that an import loaded. -/
+inductive Account where
+  /-- Lake names each module that is not of the toolchain or of the app, with the file that was
+  loaded. `stamp` is the number of the files that the import read (`LoadedModules.stamp`). -/
+  | all (stamp : UInt64)
+  /-- One is not accounted for, with the reason, or nothing tells which modules were loaded. -/
+  | missing (why : String)
+  /-- The engine has another import now, which gets a question of its own. -/
+  | void
+  deriving Repr, Inhabited, BEq
+
 /-- What the UI shows about the project (status bar / message line). -/
 structure ProjectInfo where
   /-- The workspace of the file (`none` for a file outside any Lake project). -/
@@ -182,6 +194,11 @@ structure ProjectInfo where
   /-- The `setup-file` of the file itself, which runs behind an engine that started without it
   (`checkFile`). It is `none` after the bridge read its verdict. -/
   check? : Option (Task (Except IO.Error SetupResult)) := none
+  /-- What the answer of `check?` says about the modules that the import loaded, when the marks rest
+  on that answer. -/
+  account? : Option (Task (Except IO.Error Account)) := none
+  /-- Set to true when nobody waits for the answer of `check?` any more (`ProjectInfo.endCheck`). -/
+  checkOver? : Option (IO.Ref Bool) := none
   /-- The file `check?` is for (absolute). -/
   checkFile? : Option System.FilePath := none
   /-- The route of the external engine (`route`). It is `none` for the other engines and loose
@@ -192,6 +209,16 @@ structure ProjectInfo where
   hostsPlugins : Bool := true
   deriving Inhabited
 
+/-- Ends the question of `check?`, because nobody can use its answer any more. The engine imports
+again, or it goes. The Lake of the question ends with all that it started, and its verdict is none
+(`lateVerdict?`). The marks go on waiting for the next question. -/
+def ProjectInfo.endCheck (info : ProjectInfo) : BaseIO Unit := do
+  if let some over := info.checkOver? then over.set true
+
+/-- True if the question of `check?` was ended (`endCheck`). -/
+def ProjectInfo.checkEnded (info : ProjectInfo) : BaseIO Bool := do
+  let some over := info.checkOver? | return false
+  over.get
 /-- The directory of `file`, made absolute. It is the current directory when `file` has no parent.
 -/
 def fileDir (file : System.FilePath) : IO System.FilePath := do
@@ -288,59 +315,178 @@ def createExternal (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
       | _ => eng
     return (eng, { ws? := some ws, toolchainTag? := tag, warning?, route? := some r })
 
-/-- `info` with `file`'s own check started behind its engine (`checkFile` on a dedicated task)
-when `fast` (the engine started from the project record). -/
-def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
-    (info : ProjectInfo) (ws : Workspace)
-    (file : System.FilePath) (fast : Bool) : IO ProjectInfo := do
-  if !fast then return info
-  let file ← absolutize file
-  let t ← IO.asTask (prio := .dedicated) (checkFile permit ws file)
-  return { info with check? := some t, checkFile? := some file }
+-- The header that Lake is asked about, when it is not that of `file` on disk. `text?` is the text
+-- of the open document, when the caller has one: what the engine imports must not rest on the
+-- answer for another header. The lookup is that of the file on disk, whose answer is kept
+-- (`kept?`), when the two are the same, and for a header that does not parse.
+private def askedFor (file : System.FilePath) (text? : Option String := none) :
+    IO (Option Lean.ModuleHeader) := do
+  let header? (text : String) : IO (Option Lean.ModuleHeader) :=
+    return (← (Lean.parseImports' text file.toString).toBaseIO).toOption
+  let some h := (← text?.mapM header?).join | return none
+  let saved? := (← (Ideil.Rt.IO.readFile file).toBaseIO).toOption
+  let disk? := (← saved?.mapM header?).join
+  return if disk?.any (Lean.toJson · == Lean.toJson h) then none else some h
 
-/-- `info` after its engine moved to `file`, a different file of the same workspace. The answer of
-`file` itself is judged against the setup of the engine. This occurs immediately when the answer is
-cached, else through `checkFile` behind the engine. IDEiL does not change an engine without a
-setup (external, outside a project). It also does not change a workspace whose dependencies are
-missing (no Lake runs there). -/
-def ProjectInfo.recheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (info : ProjectInfo)
-    (file : System.FilePath) : IO ProjectInfo := do
-  let (some ws, some _) := (info.ws?, info.setup?) | return info
+/-- An import that the marks wait for Lake's answer about: the engine that made it, and its number
+(`Engine.EngineStatus.imported?`). -/
+structure Imported where
+  /-- The engine. -/
+  engine : Engine.Engine
+  /-- The number of the import, as the engine stated it. -/
+  number? : Option Nat
+
+-- The modules of the last import of the engine of `made` (`Engine.loadedModules`). An answer with a
+-- smaller number than that of `made` says that the list is not made yet: on a busy machine or a
+-- slow disk that takes a long time over Mathlib. It does not say that there is another import. So
+-- the engine is asked again then, and also when it did not answer in time, until the question is
+-- `over` or for `limitMs`. A header that Lean cannot read makes no import: its number is 0, and so
+-- is that of its list.
+private def loadedBy (made : Imported) (limitMs : Nat) (over : BaseIO Bool) :
+    IO (Option Engine.LoadedModules) := do
+  let stop := (← IO.monoMsNow) + limitMs
+  repeat
+    let (loaded?, why) ← match ← made.engine.loadedModules.toBaseIO with
+      | .ok none => return none
+      | .ok (some l) => pure (some l, "the engine did not end the list of the modules it imported")
+      | .error e => pure (none, toString e)
+    if loaded?.any (·.importAt ≥ made.number?.getD 0) || (← over) then
+      return some (loaded?.getD { importAt := 0 })
+    if (← IO.monoMsNow) ≥ stop then throw (IO.userError why)
+    IO.sleep 250
+  return none
+
+-- What Lake's `answer`, for the header of the import `made`, says about the modules that this
+-- import loaded. `limitMs` and `over` are as in `loadedBy`.
+private def accountOf (made : Imported) (answer : Task (Except IO.Error SetupResult))
+    (limitMs : Nat) (over : BaseIO Bool) : IO Account := do
+  let some loaded ← loadedBy made limitMs over
+    | return .missing "the engine does not tell which modules it imported"
+  if loaded.importAt != 0 && made.number?.isNone then
+    return .missing "the engine does not tell which import its check is of"
+  if made.number? != some loaded.importAt then return .void
+  let r ← IO.ofExcept (← IO.wait answer)
+  if let some why := r.warning? then return .missing why
+  return (← r.unaccounted? loaded).elim (.all loaded.stamp) .missing
+
+-- `info` with `file`'s own check, for the header of `asked`, started behind its engine (`checkFile`
+-- on a dedicated task). With `waits`, the marks of the file wait for the answer: Lake runs in the
+-- ordinary scheduling class then, because the utility class makes it many times slower on a busy
+-- machine. The answer must account for the modules of the import `made?` then (`accountOf`).
+-- `ProjectInfo.endCheck` ends the question.
+private def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (info : ProjectInfo) (ws : Workspace) (file : System.FilePath)
+    (asked : Option Lean.ModuleHeader) (waits : Bool)
+    (made? : Option Imported := none) : IO ProjectInfo := do
   let file ← absolutize file
-  if let some r ← cached? ws file then
-    return { info with check? := some (Task.pure (.ok r)), checkFile? := some file }
-  if !(← missingDeps ws).isEmpty then return { info with check? := none, checkFile? := none }
-  withCheck permit info ws file true
+  let over ← IO.mkRef false
+  let permit := permit.withEnd do
+    return if ← over.get then some LakeTurns.endedWhy else none
+  let t ← IO.asTask (prio := .dedicated) do
+    if waits then
+      checkFile permit ws file behindTimeoutMs asked .inherit
+    else checkFile permit ws file (header? := asked)
+  let account? ← made?.mapM fun made =>
+    IO.asTask (prio := .dedicated) (accountOf made t behindTimeoutMs over.get)
+  return { info with check? := some t, checkFile? := some file, account?, checkOver? := some over }
+
+/-- `info` after its engine moved to `file`, a different file of the same workspace, or started to
+import again for the file that it has. Lake is asked about `file` behind the engine (`checkFile`),
+and its answer is judged against the setup of the engine. A kept answer does not do: the source of
+an import can have changed since then. IDEiL does not change an engine without a setup (external,
+outside a project). In a workspace whose dependencies are missing no Lake runs, and the answer is
+the warning that says so. `text?` is the text that the engine has, when it can be another one than
+that on disk: its header is the one that Lake is asked about. With `waits`, the marks of the file
+wait for this answer (`behindTimeoutMs`). `made?` is the import that they are for. The answer counts
+only when it accounts for each module that this import loaded (`Account`). The question before it
+for the same engine ends (`ProjectInfo.endCheck`). -/
+def ProjectInfo.recheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (info : ProjectInfo)
+    (file : System.FilePath) (text? : Option String := none) (waits : Bool := true)
+    (made? : Option Imported := none) : IO ProjectInfo := do
+  let (some ws, some _) := (info.ws?, info.setup?) | return info
+  info.endCheck
+  withCheck permit info ws file (← askedFor file text?) waits made?
+
+-- `info` of an engine that starts with the setup `r`. `fast` tells if `r` is one from before
+-- (`startSetup`). The project record is that of another file, so Lake is asked immediately if this
+-- file needs another setup. A kept answer is that of this file and this header: nothing would come
+-- of a question before the import, and the caller asks after it (`ProjectInfo.recheck`).
+private def withEarlyCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (info : ProjectInfo) (ws : Workspace) (file : System.FilePath)
+    (asked : Option Lean.ModuleHeader) (r : SetupResult) (fast : Bool) : IO ProjectInfo := do
+  if fast && r.source != "cached" then withCheck permit info ws file asked false else return info
+
+/-- True if the check of `info` is over and was about another import than the engine has now
+(`Account.void`): the import that the engine has needs a question of its own. -/
+def ProjectInfo.checkIsVoid (info : ProjectInfo) : IO Bool := do
+  let some a := info.account? | return false
+  return (← IO.hasFinished a) && a.get matches .ok .void
+
+/-- The number of the files that the import read, when Lake's answer accounts for each of them
+(`Account.all`). -/
+def ProjectInfo.importStamp? (info : ProjectInfo) : IO (Option UInt64) := do
+  let some a := info.account? | return none
+  if !(← IO.hasFinished a) then return none
+  match a.get with
+  | .ok (.all n) => return if n == 0 then none else some n
+  | _ => return none
 
 /-- The verdict of the finished check of `info` for the document `doc?` of the engine (`judge`
 against `info.setup?`). The result is `none` in these cases:
 
 * when the check runs;
-* when there is no check;
-* when the engine moved on to a different file (the answer is cached for the next start of that
-  file).
+* when there is no check, or it was ended (`ProjectInfo.endCheck`);
+* when the engine moved on to a different file (the answer is kept for the next start of that
+  file);
+* when the engine has another import than the one of the check (`Account.void`).
 
-A check that threw counts as a warning. -/
+A check that threw counts as a warning. An answer that leaves out a module of the import does too
+(`Account.missing`), unless the engine starts again with that answer. -/
 def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath) :
     IO (Option LateVerdict) := do
   let (some t, some f, some started) := (info.check?, info.checkFile?, info.setup?) | return none
-  if !(← IO.hasFinished t) then return none
+  if !(← IO.hasFinished t) || (← info.checkEnded) then return none
+  if let some a := info.account? then
+    if !(← IO.hasFinished a) then return none
+    if ← info.checkIsVoid then return none
   if doc? != some f then return none
   match t.get with
   | .ok late =>
-    return some (← judge started (if info.hostsPlugins then late else { late with plugins := #[] }))
+    let v ← judge started (if info.hostsPlugins then late else { late with plugins := #[] })
+    let some a := info.account? | return some v
+    match v, a.get with
+    | .same, .ok (.missing why) => return some (.warn why)
+    | .same, .error e => return some (.warn (toString e))
+    | v, _ => return some v
   | .error e => return some (.warn s!"lake setup-file: {e}")
 
+/-! ### The engines of IDEiL -/
+
+/-- The setup for an engine that the caller waits for: `startSetup`, whose question to Lake also
+ends when `ended` gives a reason. Then nobody wants the engine any more, and the function throws. -/
+private def awaitedSetup (permit : Ideil.Rt.Permit .engine) (ended : IO (Option String))
+    (ws : Workspace) (file : System.FilePath) (servePrecompiled : Bool)
+    (asked : Option Lean.ModuleHeader) : IO (SetupResult × Bool) := do
+  let answer ← startSetup (permit.withEnd ended) ws file (servePrecompiled := servePrecompiled)
+    (header? := asked)
+  if let some why ← ended then throw (IO.userError (lookupStoppedMessage why))
+  return answer
+
 /-- An engine that runs Lean inside this process for `file`, with the project's `.olean` roots on
-its search path, and the project's info. `goalTimeoutMs` as in `createExternal`. -/
+its search path, and the project's info. `goalTimeoutMs` as in `createExternal`. `text?` is the text
+that the engine will be opened with, when it can be another one than that on disk. Its header then
+decides what Lake is asked about. When `ended` gives a reason during that question, the question
+ends and the function throws. -/
 def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
-    (goalTimeoutMs : Nat := 5000) :
+    (goalTimeoutMs : Nat := 5000) (text? : Option String := none)
+    (ended : IO (Option String) := pure none) :
     IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
   | none => return (← Engine.Embedded.create permit goalTimeoutMs, {})
   | some ws =>
     let hostsPlugins ← Engine.Embedded.hostsPlugins
-    let (r, fast) ← startSetup permit ws file (servePrecompiled := !hostsPlugins)
+    let asked ← askedFor file text?
+    let (r, fast) ← awaitedSetup permit ended ws file (!hostsPlugins) asked
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     -- oleans of another toolchain cannot be imported by this process
     let warning? := match ws.foreignToolchain? with
@@ -351,12 +497,13 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
     let eng ← Engine.Embedded.create permit goalTimeoutMs
       (searchPath := r.searchPath)
-      (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
+      (dynlibs := r.dynlibs) (srcRoots := srcRoots) (lakeSources := !r.srcPath.isEmpty)
+      (plugins := r.plugins)
       (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
       (importArts := Engine.Embedded.importArtsOf r.importArts)
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
-    return (eng, ← withCheck permit info ws file fast)
+    return (eng, ← withEarlyCheck permit info ws file asked r fast)
 
 /-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`), with the command line
 `args` of the worker itself. The arguments of the launcher come first. The built-in engine is the
@@ -384,13 +531,16 @@ worker gets the result as arguments, so it never runs Lake itself.
   `startSetup`).
 * `worker?`: the worker to run instead of the choice of `workerCommand`.
 * `gate`: IDEiL asks it before each start of a worker (`Supervised.State.gate`).
+* `text?`: the text that the engine will be opened with, as in `createEmbedded`.
+* `ended`: what ends the question to Lake before the start, as in `createEmbedded`.
 
 Throws when the worker executable is missing (`Supervised.findWorker`). -/
 def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     (goalTimeoutMs : Nat := 5000) (interp : Bool := true)
     (servePrecompiled? : Option Bool := none)
     (worker? : Option Engine.SharedRuntime.WorkerCmd := none)
-    (gate : IO (Ideil.Rt.Permit .engine) := pure permit) : IO (Engine.Engine × ProjectInfo) := do
+    (gate : IO (Ideil.Rt.Permit .engine) := pure permit) (text? : Option String := none)
+    (ended : IO (Option String) := pure none) : IO (Engine.Engine × ProjectInfo) := do
   let cmd ← match worker? with
     | some w => pure w
     | none => Engine.SharedRuntime.workerCommand
@@ -400,8 +550,8 @@ def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     return (← startWorker cmd base.toList goalTimeoutMs gate, {})
   | some ws =>
     let hostsPlugins := cmd.shared
-    let (r, fast) ← startSetup permit ws file
-      (servePrecompiled := servePrecompiled?.getD !hostsPlugins)
+    let asked ← askedFor file text?
+    let (r, fast) ← awaitedSetup permit ended ws file (servePrecompiled?.getD !hostsPlugins) asked
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     let warning? := match ws.foreignToolchain? with
       | some t =>
@@ -412,10 +562,11 @@ def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     let arts := Engine.Worker.importArtsLines r.importArts
     let args : Engine.Worker.Args :=
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
-                  plugins := r.plugins, options := r.options, importArts := arts.size }
+                  lakeSources := !r.srcPath.isEmpty, plugins := r.plugins, options := r.options,
+                  importArts := arts.size }
     let eng ← startWorker cmd args.toList goalTimeoutMs gate (preamble := arts)
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
-    return (eng, ← withCheck permit info ws file fast)
+    return (eng, ← withEarlyCheck permit info ws file asked r fast)
 
 end Ideil.Project

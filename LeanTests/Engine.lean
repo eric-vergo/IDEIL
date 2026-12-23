@@ -16,6 +16,8 @@ import LeanTests.Support.Permits
 import LeanTests.EngineClient
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
+import LeanTests.CachedImports
+import LeanTests.DocumentIdentity
 import LeanTests.DocumentPool
 import LeanTests.KeptEngines
 import LeanTests.HeaderDiags
@@ -1414,6 +1416,22 @@ def selected? (args : List String) : IO (Option UInt32) := do
     let res ← r.get
     IO.println s!"lake-reuse: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
+  if args == ["--cached-imports"] then
+    -- an import from Lake's artifact cache that is built again, in both engines, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.CachedImports.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"cached-imports: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--document-identity"] then
+    -- one document for each spelling of its path, in both engines, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.DocumentIdentity.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"document-identity: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
   if args == ["--worker-preamble"] then
     -- the worker's start with lines of Lake's artifact cache it cannot use
     let r ← IO.mkRef ({} : Result)
@@ -1470,11 +1488,15 @@ kinds and names used by the serial shards without running any checks.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
 `--scratch` only the scratchpad's checks; `--spawn-class` only the scheduling classes'
 (`LeanTests.SpawnClass`); `--document-pool` only the document pool's checks
-(`LeanTests.DocumentPool`); `--kept-engines` only the kept tabs' checks (`LeanTests.KeptEngines`);
+(`LeanTests.DocumentPool`); `--document-identity` only the checks of one file under each spelling of
+its path (`LeanTests.DocumentIdentity`); `--kept-engines` only the kept tabs' checks
+(`LeanTests.KeptEngines`);
 `--lake-reuse` only the reused Lake lookup's (`LeanTests.LakeReuse`); `--header-diags` only the
 header's diagnostics across edits (`LeanTests.HeaderDiags`); `--goals-slow-tail` only the goals
 answered while the rest of the file is checked (`LeanTests.GoalsSlowTail`); `--embedded-refusal`
 only the embedded engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`);
+`--cached-imports` only those of an import from Lake's artifact cache that is built again
+(`LeanTests.CachedImports`);
 `--shared-runtime` only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.EngineClient`);
@@ -1533,7 +1555,9 @@ def main (args : List String) : IO UInt32 := withScratch <| units% [names] do
   LeanTests.EngineClient.run ck  -- the engine client
   LeanTests.SpawnClass.run ck  -- the classes of builds and workers
   LeanTests.LakeReuse.run ck  -- the Lake lookup reused in a project
+  LeanTests.CachedImports.run ck  -- an import from Lake's artifact cache
   LeanTests.LakeServerSetup.run ck  -- Lake's options, plugins
+  LeanTests.DocumentIdentity.run ck  -- one document for each spelling of its path
   LeanTests.ExternalEngine.run ck  -- routing, framing, Beam, trust
   LeanTests.ExternalNav.run ck  -- navigation over the LSP client
   LeanTests.WorkspaceSymbolsEngine.run ck  -- workspace/symbol

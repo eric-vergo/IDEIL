@@ -493,7 +493,8 @@ def toastOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
 
 /-- Updates the toast stack:
 
-* A message that another message replaces goes onto the stack.
+* A message that another message replaces goes onto the stack. A pass of the Comparator audit does
+  not (`Comparator.passWords`), because it can lose its confirmation while the toast stays.
 * A cleared message clears the stack.
 * Stacked toasts older than `stackMs` go away.
 * A message shown for less than `stackMinShown` is not stacked, because the steps of a flow replace
@@ -503,7 +504,8 @@ def noteMessage (s : State) : State :=
   if s.message == s.toastSeen then
     (if st.size == s.toastStack.size then s else { s with toastStack := st }) else
   if s.message.isEmpty then { s with toastStack := #[], toastSeen := "" } else
-  let st := if s.toastSeen.isEmpty || s.nowMs < s.toastSeenAt + stackMinShown then
+  let st := if s.toastSeen.isEmpty || s.nowMs < s.toastSeenAt + stackMinShown ||
+      s.toastSeen.startsWith Comparator.passWords then
     st else st.push (s.toastSeen, s.nowMs)
   { s with toastStack := st.extract (st.size - min st.size stackMax) st.size,
            toastSeen := s.message, toastSeenAt := s.nowMs }

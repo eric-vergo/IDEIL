@@ -200,6 +200,15 @@ structure Local where
   /-- A references request taken when the file was in its check. It starts after the file is checked
   (automatic requests can take `State.navReq?` in this time). -/
   refsWaiting : Option NavRequest := none
+  /-- An audit request that waits for the answer of Lake that was asked for it. -/
+  auditWaiting : Option NavRequest := none
+  /-- The audit for which Lake was last asked again (`NavRequest.audit`). -/
+  auditAsked? : Option Nat := none
+  /-- The files that the import read, as one number, when Lake's answer accounts for each of them
+  (`ProjectInfo.importStamp?`). -/
+  importStamp? : Option UInt64 := none
+  /-- The value that the reducer has for the shown document (`none`: not told since it is shown). -/
+  importStampSent? : Option (Option UInt64) := none
   /-- The last `State.wsSymReq?` id started. -/
   wsSeen : Nat := 0
   /-- When the last `declStatus` request went out (ms). -/
@@ -303,6 +312,16 @@ structure Local where
   /-- True if the user asked for the scheduled restart (Restart Engine). Lake is asked about the
   file again, whatever answer is cached for it, and a new engine is created with what Lake says. -/
   relookup : Bool := false
+  /-- The import that the last automatic restarts were for, and how many there were since a check
+  last confirmed its inputs. When there were `maxRebuilt`, the next one would find the same state
+  (`takeInputs`). -/
+  rebuilt? : Option (String × Nat) := none
+  /-- The import that Lake was asked about after the engine made it (**The answer of Lake** in
+  `Poll.lean`): the run of the engine and the number of the import in it (`EngineStatus.run`,
+  `EngineStatus.imported?`). No two imports have the same, thus nothing takes it back. -/
+  lakeFor? : Option (Nat × Option Nat) := none
+  /-- The files of the open tabs at the last poll (`lakeUpkeep`). -/
+  tabs : Array System.FilePath := #[]
   /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
   restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
   sentGen : Option Nat := none
@@ -418,6 +437,9 @@ structure Shared where
   opSinceMs : IO.Ref Nat
   /-- The exception thrown by the last op (for example, the engine was not created). -/
   opError : IO.Ref (Option String)
+  /-- Why nobody waits for the op in flight any more (`EngineBridge.endLookup`). The question to
+  Lake before the start of an engine ends then, and the op with it. `runOp` clears it. -/
+  opEnded : IO.Ref (Option String)
   /-- Incremented after each op on the active document or its engine. It is not incremented when the
   text of a hidden tab goes to its kept engine. It is part of the goals key, so goals refresh after
   each new version or restart. -/

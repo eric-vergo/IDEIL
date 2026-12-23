@@ -286,12 +286,13 @@ def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) 
 take the permit (`permit`) of that check. The starts of the worker and of the server get their gate
 here. -/
 private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
-    (path : System.FilePath) : IO (Engine.Engine × Project.ProjectInfo) := do
+    (path : System.FilePath) (text? : Option String) (ended : IO (Option String)) :
+    IO (Engine.Engine × Project.ProjectInfo) := do
   match kind with
   | .embedded =>
     -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
     Engine.Embedded.interpDisplay.set true
-    let (eng, info) ← Project.createEmbedded permit path
+    let (eng, info) ← Project.createEmbedded permit path (text? := text?) (ended := ended)
     let precompiles ← match info.ws? with
       | some ws => Project.workspacePrecompiles ws
       | none => pure false
@@ -305,22 +306,27 @@ private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
   -- the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
   | .supervised =>
     Project.createSupervised permit path (interp := true)
-      (gate := engineGate path)
+      (gate := engineGate path) (text? := text?) (ended := ended)
 
 /-- Creates the engine of `kind` for `path`, with knowledge of Lake projects. It throws
 `Trust.refusal .engine` before anything runs when `engineAllowed` says no. The engine asks the same
 gate (`engineGate`) before each later start of its worker or server, and before each restart. It
 also asks it before each text that it must elaborate (`openDoc`, `update`, `refresh`).
 
+`text?` is the text that the engine will be opened with: Lake is asked about its header
+(`Project.createEmbedded`). When `ended` gives a reason during that question, the question ends and
+the function throws.
+
 `.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded). The
 embedded engine runs in the process of the editor itself. Thus, before anything is elaborated, it
 refuses a file whose imports bring precompiled code that it cannot load (`embeddedRefusal?`). -/
-def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
+def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath)
+    (text? : Option String := none) (ended : IO (Option String) := pure none) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   let permit ← engineGate path
   let (eng, info) ← match cfg.spawn? with
     | some f => f kind path
-    | none => createUngated permit kind path
+    | none => createUngated permit kind path text? ended
   -- a text given to an engine is elaborated (in IDEiL's own process for the built-in engine): a
   -- file reloaded after its folder was replaced by a link to an untrusted one is refused too
   return ({ eng with
