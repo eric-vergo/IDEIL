@@ -1171,12 +1171,12 @@ def allowedReplacements : Array Replacement :=
         project",
       declDigest := Pins.digestOf "Ideil.Engine.Embedded.initProcess.unsafe_impl_2",
       implDigest := Pins.digestOf "Ideil.Engine.Embedded.initProcess.unsafe_1" },
-    { decl := "Ideil.Engine.Embedded.setupImports.unsafe_impl_2",
-      impl := "Ideil.Engine.Embedded.setupImports.unsafe_1",
+    { decl := "Ideil.Engine.Embedded.setupImports.unsafe_impl_5",
+      impl := "Ideil.Engine.Embedded.setupImports.unsafe_4",
       why := "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a \
         project",
-      declDigest := Pins.digestOf "Ideil.Engine.Embedded.setupImports.unsafe_impl_2",
-      implDigest := Pins.digestOf "Ideil.Engine.Embedded.setupImports.unsafe_1" },
+      declDigest := Pins.digestOf "Ideil.Engine.Embedded.setupImports.unsafe_impl_5",
+      implDigest := Pins.digestOf "Ideil.Engine.Embedded.setupImports.unsafe_4" },
     { decl := "autoBlueprintHandler.unsafe_impl_2", impl := "autoBlueprintHandler.unsafe_1",
       why := "an `unsafe` block (`Lean.enableInitializersExecution`) before the blueprint \
         extraction imports a project",
