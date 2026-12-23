@@ -107,11 +107,11 @@ inductive Req where
   /-- `Engine.loadedModules`. The answer is `Resp.modules`. -/
   | loadedModules
   /-- Not an `Engine` field: the auto-blueprint extraction (`Ideil.Project.AutoBlueprintCore`), sent
-  to a worker started for it only. The worker imports `modules` (which runs their initializers) and
-  reads their declarations, with `own` as the modules of the project (for edges and ownership). It
-  writes the result to `out`. `compat` adds the view of the research experiment. The answer is
-  `Resp.autoBlueprint`, or `Resp.error` from a worker that cannot do the extraction. -/
-  | autoBlueprint (modules own : Array Lean.Name) (out : System.FilePath) (compat : Bool)
+  to a worker started for it only. The file `request` holds the `Request` as JSON. The worker
+  imports its modules (which runs their initializers), reads their declarations and writes the
+  result to the file that the request names. The answer is `Resp.autoBlueprint`, or `Resp.error`
+  from a worker that cannot do the extraction. -/
+  | autoBlueprint (request : System.FilePath)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 /-- Semantic tokens flattened to `[line, col, len, kindIdx]*` (a `Token` object per entry is
