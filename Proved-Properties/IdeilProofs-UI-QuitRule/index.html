@@ -126,6 +126,7 @@
           goalHoverAnchor? := Ideil.UI.State.goalHoverAnchor? s, git := Ideil.UI.State.git s,
           compareFrom? := Ideil.UI.State.compareFrom? s,
           comparator? := Ideil.UI.State.comparator? s, auditCache := Ideil.UI.State.auditCache s,
+          auditOf := Ideil.UI.State.auditOf s, auditSaid? := Ideil.UI.State.auditSaid? s,
           navAnswered := Ideil.UI.State.navAnswered s, navSeenAt := Ideil.UI.State.navSeenAt s,
           refsReqId := Ideil.UI.State.refsReqId s, wsSymReq? := Ideil.UI.State.wsSymReq? s,
           searchTyped? := Ideil.UI.State.searchTyped? s,
@@ -220,7 +221,8 @@
       term := Ideil.UI.State.term s, errorLens := Ideil.UI.State.errorLens s,
       goalHoverAnchor? := Ideil.UI.State.goalHoverAnchor? s, git := Ideil.UI.State.git s,
       compareFrom? := Ideil.UI.State.compareFrom? s, comparator? := Ideil.UI.State.comparator? s,
-      auditCache := Ideil.UI.State.auditCache s, navAnswered := Ideil.UI.State.navAnswered s,
+      auditCache := Ideil.UI.State.auditCache s, auditOf := Ideil.UI.State.auditOf s,
+      auditSaid? := Ideil.UI.State.auditSaid? s, navAnswered := Ideil.UI.State.navAnswered s,
       navSeenAt := Ideil.UI.State.navSeenAt s, refsReqId := Ideil.UI.State.refsReqId s,
       wsSymReq? := Ideil.UI.State.wsSymReq? s, searchTyped? := Ideil.UI.State.searchTyped? s,
       outlineOpen := Ideil.UI.State.outlineOpen s, treeFocusFor := Ideil.UI.State.treeFocusFor s,
@@ -301,4 +303,4 @@
   (h : Ideil.UI.QuitRule.fitRows wf n ls = Option.some rows) (i j : Nat) (hi : i &lt; Array.size rows)
   (hj : j &lt; Array.size rows) (e : rows[i] = rows[j]) : Array.getD ls i &quot;&quot; = Array.getD ls j &quot;&quot;</pre><p class="elide">Lean can leave out implicit arguments, arguments that have their default value, and universe levels when it prints a statement. Source: proofs/IdeilProofs/UI/QuitRule.lean:531</p></div><div class="authors"><p class="cap">Description by the authors. Not checked.</p><p>The rows that <code>fitRows</code> gives a dialog&#x27;s list keep apart what its lines keep apart: two equal rows are rows of equal lines. With labels that differ for different items (<code>labels</code>, tested), no two items of a quit dialog are drawn as the same row.</p></div><p class="meta">Axioms: <code>propext</code>, <code>Classical.<wbr>choice</code>, <code>Quot.<wbr>sound</code>. About: <code>Ideil.<wbr>UI.<wbr>QuitRule</code>.</p></section>
 <p class="nav"><a href="../IdeilProofs-UI-Library/index.html">← <code>IdeilProofs.<wbr>UI.<wbr>Library</code></a> · <a href="../IdeilProofs-UI-RowScroll/index.html"><code>IdeilProofs.<wbr>UI.<wbr>RowScroll</code> →</a></p>
-</main><footer>IDEiL 0.0.1 (commit 0c5c510224b2, source 8cbb105b57ac, Lean 4.36.0, 2026-12-17) (site, tree 01bf26986f7402fa2b82c90134a1d1bd29f97eca)</footer></body></html>
+</main><footer>IDEiL 0.0.1 (commit 50fc27964545, source 9b54c64a0653, Lean 4.36.0, 2026-12-24) (site, tree 4a8901cd602c614acbcb62ea95869473c99b19cd)</footer></body></html>
