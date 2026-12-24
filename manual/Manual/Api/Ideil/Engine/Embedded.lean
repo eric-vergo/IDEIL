@@ -28,6 +28,8 @@ shortTitle := "Engine.Embedded"
 tag := "api-Ideil.Engine.Embedded-types"
 %%%
 
+{apiDecl Ideil.Engine.Embedded.ImportContext}
+
 {apiDecl Ideil.Engine.Embedded.RunMode}
 
 {apiDecl Ideil.Engine.Embedded.ToolchainLib}
@@ -41,13 +43,17 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.importCount}
 
+{apiDecl Ideil.Engine.Embedded.takeImportTurn}
+
+{apiDecl Ideil.Engine.Embedded.importArtsOf}
+
+{apiDecl Ideil.Engine.Embedded.builtFile?}
+
 {apiDecl Ideil.Engine.Embedded.setupImports}
 
 {apiDecl Ideil.Engine.Embedded.mkProcessor}
 
 {apiDecl Ideil.Engine.Embedded.Proc.run}
-
-{apiDecl Ideil.Engine.Embedded.importArtsOf}
 
 {apiDecl Ideil.Engine.Embedded.rangeLine}
 
@@ -64,6 +70,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.interpEval}
 
 {apiDecl Ideil.Engine.Embedded.interpDiags}
+
+{apiDecl Ideil.Engine.Embedded.supersededReason}
 
 {apiDecl Ideil.Engine.Embedded.startRun}
 
@@ -85,8 +93,6 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.sideRun}
 
-{apiDecl Ideil.Engine.Embedded.supersededReason}
-
 {apiDecl Ideil.Engine.Embedded.independentRoots}
 
 {apiDecl Ideil.Engine.Embedded.judgeDoc}
@@ -100,6 +106,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.ToolchainLib.of}
 
 {apiDecl Ideil.Engine.Embedded.inToolchainLib}
+
+{apiDecl Ideil.Engine.Embedded.folderId}
 
 {apiDecl Ideil.Engine.Embedded.inPackagesOfAny}
 
@@ -119,6 +127,18 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.noTraceWhy}
 
+{apiDecl Ideil.Engine.Embedded.twoTracesWhy}
+
+{apiDecl Ideil.Engine.Embedded.badTraceWhy}
+
+{apiDecl Ideil.Engine.Embedded.twoFilesWhy}
+
+{apiDecl Ideil.Engine.Embedded.noSourceWhy}
+
+{apiDecl Ideil.Engine.Embedded.recordNames?}
+
+{apiDecl Ideil.Engine.Embedded.recordMax}
+
 {apiDecl Ideil.Engine.Embedded.libChangedWhy}
 
 {apiDecl Ideil.Engine.Embedded.listInputs}
@@ -127,7 +147,15 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.InputsBase.check}
 
+{apiDecl Ideil.Engine.Embedded.inputsOf}
+
+{apiDecl Ideil.Engine.Embedded.noteInputs}
+
+{apiDecl Ideil.Engine.Embedded.awaitInputs}
+
 {apiDecl Ideil.Engine.Embedded.inputs}
+
+{apiDecl Ideil.Engine.Embedded.loadedModules}
 
 {apiDecl Ideil.Engine.Embedded.cancelDoc}
 

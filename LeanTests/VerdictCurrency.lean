@@ -499,9 +499,20 @@ def boardRules (check : Check) : IO Unit := do
       (({ two with active := 1 }).verdictOf two.docs[0]!).engine == some (.seen, 0))
     s!"{repr (two.verdictOf two.docs[0]!).engine} {repr (two.verdictOf two.docs[1]!).engine}"
 
+/-- 6. The older toasts of the pixel window. -/
+def toasts (check : Check) : IO Unit := do
+  let stacked (message : String) : Array String :=
+    let s := PxDialog.noteMessage { base with message, nowMs := 1000 }
+    (PxDialog.noteMessage { s with message := "Reloaded", nowMs := 9000 }).toastStack.map (·.1)
+  let passed := s!"{Comparator.passWords}: 1 declarations, 0 sorry, axioms of top: none"
+  check "audit: no older toast says that the statements match, and one with another text stays"
+    (stacked passed == #[] && stacked "Saved a.lean" == #["Saved a.lean"])
+    s!"{stacked passed} {stacked "Saved a.lean"}"
+
 /-- All checks of the unit. -/
 def run (check : Check) : IO Unit := do
   boardRules check
+  toasts check
   qaCase check
   staleCases check
   property check

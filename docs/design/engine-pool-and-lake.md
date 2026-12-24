@@ -67,7 +67,11 @@ the documents a per-project member holds, and the document's view state (`Local`
   `engine-worker.md` gives the rules). A tab opened through a symbolic link and one reached by Go to
   Definition through the resolved path are one tab and one worker.
 - `switchOp` leaves the active pooled engine in the pool with its project and makes the new document's
-  own member active. Nothing is elaborated: only a text that changed since the tab was left is sent.
+  own member active, when the file is still in the project of that member. Nothing is elaborated: only a
+  text that changed since the tab was left is sent.
+- Each text goes to an engine with the place at which it was read (`DocText`), and the engine asks trust
+  about both (`workspace-trust.md`, "The place of a text"). A hidden tab that trust refuses loses its own
+  engine, or its document in a server; the other tabs keep theirs.
 - `onDocSwitched` stores the left document's `Local` in its member; the next poll restores it
   (`restoreDoc`: versions, diagnostics, labels, project and check bookkeeping) and reads the engine
   afresh. `restoreKernel` brings back the kernel results only when the engine still holds the text
@@ -113,6 +117,16 @@ Workspace detection is IDEiL's own (`Ideil.Project.find?`): walk up from the fil
 with `lakefile.lean` or `lakefile.toml`, read `lean-toolchain` there (with `Ideil.Rt.IO.readControl`: a
 regular file, never through a link, without blocking, bounded, because this runs before the folder is
 trusted). `engineWorkspace?` resolves a path package of an enclosing workspace to that workspace.
+The walk follows the physical path of the folder that holds the file, so a file has one workspace
+whatever path leads to its folder, and only a symbolic link to a file belongs to the folder that holds
+the link. Where the place decides (a folder of sources in no project, a package behind a link), the
+walk follows the path as it is spelled (`project-settings.md`, "The document"). The pool keys
+a document by its physical path, so a kept engine whose workspace is not that of the path being shown is
+closed, not used again. A server for a whole project counts as used while a tab holds a document that it
+has open, also one outside the project's folder. The workspace's folder keeps the spelling of the file's
+path when that path goes through it (`spelledIn`), for the messages and the file tree. Two workspaces
+are equal when their folders have one physical path (`Workspace.realRoot`) and their lakefile and
+toolchain agree: `/tmp/p` and `/private/tmp/p` are one workspace.
 
 **The lookup** (`Ideil.Project.computeFull`): `lake --no-build setup-file <file>` and one `lake env
 printenv`, side by side in the workspace root with the workspace toolchain's `lake`, each with a deadline
@@ -129,10 +143,11 @@ warning or an error on line 1, the bridge restarts its engine so the new `.olean
 ### Reusing the lookup across a project's files
 
 The first lookup in a workspace fills its project record; a later file of the same project starts from
-it and its own `setup-file` runs behind the engine, which is replaced once when the late answer needs
-it (`project-settings.md`, "The project record"). Until that answer arrives the engine item carries
-` [awaiting Lake]`, and a file Lake gave no answer for shows ` [no project settings]`
-(`EngineRun.noProject`). Whether a precompiled project's files may start from the record depends on the
+it, and a file that was open before starts from the answer kept for it. Lake is asked about the file
+itself behind the engine, which is replaced once when the late answer needs it
+(`project-settings.md`, "The project record"). Until that answer arrives the engine item carries
+` [awaiting Lake]` (`EngineRun.awaitingLake`), and a file Lake gave no answer for shows
+` [no project settings]` (`EngineRun.noProject`). Whether a precompiled project's files may start from the record depends on the
 engine: `servePrecompiled := !hostsPlugins` (`createSupervised`, `createEmbedded`), so the built-in
 worker and the embedded engine do, and the shared-runtime worker, which loads plugins, takes the full
 lookup for each of them.
@@ -301,7 +316,7 @@ What the engine needs that plain `lean` does not do:
   complete" mark of the declaration status) and import with the server's rules. Dropping it and deciding
   "proof complete" from each declaration's diagnostics and `sorry` markers would change `#eval` and
   initializer rules in `module` files; not done.
-- **The Lake lookup** per worker start; the project record removes it for later files.
+- **The Lake lookup** per worker start; the project record puts it behind the engine for later files.
 - **`Elab.async`** is on, as in the server and `lean`; with it off the engine used one thread and was
   about 3× slower on the large files. The single-threaded order is kept behind `IDEIL_ELAB_ASYNC=0`.
   With asynchronous elaboration the reporter meets messages in an order that depends on scheduling; the
@@ -327,7 +342,8 @@ Lean's task manager with its default size and map, rather than read, the `.olean
   first push holds only the commands checked so far, so the list would shrink and grow again; keeping
   them until the new worker is idle shows one consistent list (` stale`, `engine-worker.md`).
 - **Linking Lake** for workspace loading and `setup-file`: see "Lake as a subprocess".
-- **Passing `setup-file`'s per-module artifact map straight to the import**: the search path is enough.
+- **Passing the whole per-module artifact map of `setup-file` to the import**: only the modules that the
+  search path does not surely lead to go there with their files (`SetupResult.importArts`).
 - **Starting a precompiled project's later files from the record and relying on the restart**: measured
   slower for blueprint chapters and briefly wrong (`project-settings.md`, Measurements). A finer rule,
   starting from the record

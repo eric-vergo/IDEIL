@@ -12,6 +12,7 @@ import Manual.Api.Ideil.Project.BlueprintCache
 import Manual.Api.Ideil.Project.BlueprintManifest
 import Manual.Api.Ideil.Project.BookLinks
 import Manual.Api.Ideil.Project.Build
+import Manual.Api.Ideil.Project.BuildState
 import Manual.Api.Ideil.Project.BuildVerify
 import Manual.Api.Ideil.Project.CacheDir
 import Manual.Api.Ideil.Project.CodeSite
@@ -29,8 +30,11 @@ import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
 import Manual.Api.Ideil.Project.Ilean
 import Manual.Api.Ideil.Project.IleanRefs
+import Manual.Api.Ideil.Project.ImportKeys
 import Manual.Api.Ideil.Project.JsonCap
+import Manual.Api.Ideil.Project.LakeTurns
 import Manual.Api.Ideil.Project.Library
+import Manual.Api.Ideil.Project.Links
 import Manual.Api.Ideil.Project.OwnSource
 import Manual.Api.Ideil.Project.Recovery
 import Manual.Api.Ideil.Project.Scaffold
@@ -80,6 +84,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.BookLinks"}[`Ideil.Project.BookLinks`] — Open in Scratchpad links for the
   bundled books
 * {ref "api-Ideil.Project.Build"}[`Ideil.Project.Build`] — `lake build` runner
+* {ref "api-Ideil.Project.BuildState"}[`Ideil.Project.BuildState`] — Which compiled modules are up
+  to date, by Lake's judgement
 * {ref "api-Ideil.Project.BuildVerify"}[`Ideil.Project.BuildVerify`] — Verify This Build: an app
   checked against its build manifests
 * {ref "api-Ideil.Project.CacheDir"}[`Ideil.Project.CacheDir`] — Where IDEiL keeps a cache
@@ -105,9 +111,15 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Ilean"}[`Ideil.Project.Ilean`] — Built modules' `.ilean` files
 * {ref "api-Ideil.Project.IleanRefs"}[`Ideil.Project.IleanRefs`] — Find All References across the
   built modules
+* {ref "api-Ideil.Project.ImportKeys"}[`Ideil.Project.ImportKeys`] — Keys of built modules that
+  cover their imports
 * {ref "api-Ideil.Project.JsonCap"}[`Ideil.Project.JsonCap`] — JSON read from a project
+* {ref "api-Ideil.Project.LakeTurns"}[`Ideil.Project.LakeTurns`] — The turns of the questions to
+  Lake
 * {ref "api-Ideil.Project.Library"}[`Ideil.Project.Library`] — The Library on disk: its folder, the
   catalog, Get, Update and Remove
+* {ref "api-Ideil.Project.Links"}[`Ideil.Project.Links`] — A symbolic link that leads out of a
+  project
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
 * {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
 * {ref "api-Ideil.Project.Scaffold"}[`Ideil.Project.Scaffold`] — Blueprint: Create from Code
@@ -152,6 +164,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.Project.Build}
 
+{include 1 Manual.Api.Ideil.Project.BuildState}
+
 {include 1 Manual.Api.Ideil.Project.BuildVerify}
 
 {include 1 Manual.Api.Ideil.Project.CacheDir}
@@ -186,9 +200,15 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.Project.IleanRefs}
 
+{include 1 Manual.Api.Ideil.Project.ImportKeys}
+
 {include 1 Manual.Api.Ideil.Project.JsonCap}
 
+{include 1 Manual.Api.Ideil.Project.LakeTurns}
+
 {include 1 Manual.Api.Ideil.Project.Library}
+
+{include 1 Manual.Api.Ideil.Project.Links}
 
 {include 1 Manual.Api.Ideil.Project.OwnSource}
 

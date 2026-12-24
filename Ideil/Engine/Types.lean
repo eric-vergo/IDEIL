@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean.Data.Lsp
 import Lean.Server.Utils
 import Ideil.Kernel.Types
+import Ideil.Rt.CheckedWrite
 
 /-!
 # Engine interface
@@ -171,6 +172,12 @@ structure EngineStatus where
   earlier status and then find a different number. The reader then knows that all that the engine
   said before came from a process that is gone (the imports were loaded again after it). -/
   run : Nat := 0
+  /-- The import that the check in `finished` rests on: the time (ns) at which the engine started
+  it. Each import of the document has another number, also one for the same modules: an engine
+  imports again when a comment or an empty line above an import moves it. An edit below the header
+  and a refresh keep the import. It is `none` without a finished check, and for an engine that does
+  not know its imports (the external one). -/
+  imported? : Option Nat := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- The state that tells if the build products that the current check of an engine was calculated
@@ -213,6 +220,28 @@ inductive InputsScope where
   /-- The files under the `.lake/packages` folder of the workspace. -/
   | packages
   deriving BEq, DecidableEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+/-- The modules that an import loaded, direct and transitive, each with its `.olean`
+(`Engine.loadedModules`). Those of the toolchain are not in it. A file counts as one of theirs only
+by its real path. -/
+structure LoadedModules where
+  /-- The number of the import (`EngineStatus.imported?`), or `0` when the import that the engine
+  has is not over. -/
+  importAt : Nat
+  /-- True when the import loaded: each module that is in none of the lists came from the library of
+  the toolchain then. After a header that did not load, the document has the error. -/
+  imported : Bool := false
+  /-- The modules whose `.olean` is at the module's path under a folder, for each such folder. -/
+  folders : Array (System.FilePath × Array String) := #[]
+  /-- Each other module, and its `.olean`. The path is empty when the search path does not lead to
+  one. -/
+  files : Array (String × System.FilePath) := #[]
+  /-- A number made from the files outside the toolchain that the import read, in the order in which
+  Lean lists the modules, each with its modification time and size. Two imports with different
+  files, or with the same files in another order, have different numbers. It is `0` when the files
+  are not known. -/
+  stamp : UInt64 := 0
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-! ### Editor-feature data -/
 
@@ -688,6 +717,15 @@ structure Engine where
   The editor sends a text that came from the disk (a file reloaded) this way, as an open does. An
   engine without the feature updates. It does not block. -/
   refresh : (version : Nat) → (text : String) → IO Unit := update
+  /-- States the place at which the text of the next `openDoc`, `update` or `refresh` was read
+  (`Ideil.Core.Document.readAt`). The engine of the editor asks workspace trust about this place and
+  about the path of the document (`Ideil.UI.EngineBridge.createEngine`). An `update` or a `refresh`
+  with no such statement before it has the place of the text before. The other engines do nothing
+  with it. -/
+  textFrom : Option System.FilePath → IO Unit := fun _ => pure ()
+  /-- True if workspace trust permits each text that the engine holds now. The engine of the editor
+  asks this (`Ideil.UI.EngineBridge.createEngine`). It is true for the other engines. -/
+  allowed : IO Bool := pure true
   /-- The current status (busy, progress, last error, label, one-time note). It does not block,
   because it only reads state. -/
   status : IO EngineStatus
@@ -808,6 +846,10 @@ structure Engine where
   is `untracked` for the external engine and without a finished header. It throws when a supervised
   worker gives no answer (it ended, is stopped, or hangs). -/
   inputs : InputsScope → IO InputsState := fun _ => pure .untracked
+  /-- Embedded and supervised. The modules that the import of the current document loaded, with
+  their files (`LoadedModules`). A mark needs an answer of Lake that names each of them. The result
+  is `none` for the external engine. It throws when a supervised worker gives no answer. -/
+  loadedModules : IO (Option LoadedModules) := pure none
   /-- The number of processes that this engine started for its document up to now. This is the
   number of its present run (`EngineStatus.run` is this number as of that status). The supervised
   engine counts its workers. Each of these starts a new run, whose process imports the modules of
@@ -940,9 +982,10 @@ def waitTimeout {α : Type} (t : Task α) (timeoutMs : Nat) : IO (Option α) := 
     sleep := min 20 (sleep * 2)
   return none
 
-/-- File URI for a path, made absolute first. -/
-def pathToUri (path : System.FilePath) : IO Lsp.DocumentUri := do
-  let abs ← IO.FS.realPath path <|> pure path
-  return System.Uri.pathToUri abs
+/-- The `file://` URI of the document at `path`: that of its physical path
+(`Ideil.Rt.IO.physicalPath`). Thus a document has one URI for each spelling of its path, and keeps
+it when the first save makes its file. -/
+def pathToUri (path : System.FilePath) : IO Lsp.DocumentUri :=
+  return System.Uri.pathToUri (← Ideil.Rt.IO.physicalPath path)
 
 end Ideil.Engine

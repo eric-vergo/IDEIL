@@ -580,14 +580,15 @@ imported environment (2–3 GB with Mathlib) never stays in the worker of a docu
 
 The worker is the one that a supervised engine starts
 ({name}`Ideil.Engine.SharedRuntime.workerCommand`). It runs on the shared runtime of the toolchain,
-after its runtime libraries passed the check. Thus the import gets the plugins of Lake, as the
-server of Lean gives them to a file ({name}`Ideil.Project.AutoBlueprint.pluginsFor`). The
-precompiled initializers of the packages run natively.
+after its runtime libraries passed the check. Thus the import gets the plugins of Lake, and the
+precompiled initializers of the packages run natively, as in the server of Lean.
 
-{name}`Ideil.Project.AutoBlueprint.pluginsFor` gives what `lake --no-build setup-file` lists for a
-header that imports the modules. IDEiL asks for it only when a lakefile of the project precompiles.
-When the check fails, the worker is the built-in engine. When the shared runtime does not load, the
-worker is also the built-in engine.
+The plugins, and the exact compiled file of each module
+({name}`Ideil.Project.AutoBlueprintCore.Request.arts`), come from the answer that Lake gives about
+the modules before the read ({name}`Ideil.Project.BuildState.judge`, "What is up to date" below).
+
+When the check of the runtime libraries fails, the worker is the built-in engine. When the shared
+runtime does not load, the worker is also the built-in engine.
 
 For another toolchain, IDEiL uses the extractor's own source, compiled into IDEiL as text
 ({name}`Ideil.Project.AutoBlueprint.coreSource`). This source runs under the `lean --run` of that
@@ -619,10 +620,35 @@ never reads `comparator.json`. The plan also lists the source modules without bu
 `sorry`s of the challenges are there by design. Thus the front page lists each of them as skipped,
 and counts its solution.
 
+*What is up to date.* A compiled file does not tell that its source or an import changed later. Thus
+each run asks Lake about the modules, and starts no build
+({name}`Ideil.Project.BuildState.judge`, {api}`Ideil.Project.BuildState`).
+A package by path is source of the user, the same as the project. The answer of Lake decides these
+points:
+
+* No declaration of a module that is not up to date has the status `proved`. The message line gives
+  the module and the command that builds it. A module that imports one that Lake does not name is
+  not up to date.
+* No declaration that rests on one with a `sorry` in the data has the status `proved`.
+* The import reads the compiled files that Lake names.
+* A compiled module that the project does not hold any more is not in the data.
+
 *The cache.* The cache has one JSON file for each module, under the directory of
-{api}`Ideil.Project.AutoBlueprintCache` ({env}`IDEIL_AUTOBP`). The key is the `.hash` files that
-Lake writes next to the `.olean`, `.olean.server`, `.olean.private` and `.ilean` of the module. A
-run reads only the modules whose key changed. When no key changed, it starts no process.
+{api}`Ideil.Project.AutoBlueprintCache` ({env}`IDEIL_AUTOBP`). The status and the axioms of a
+theorem depend on the proofs in the modules that its module imports. Thus the key of a module
+({name}`Ideil.Project.AutoBlueprint.Built.keys`, {api}`Ideil.Project.ImportKeys`) covers these
+items:
+
+* the state (inode, size, time) of the `.olean`, `.olean.server`, `.olean.private`, `.ilean` and
+  `.trace` files of the module, and the file that Lake names for it
+* the same files of each module that it imports, directly or through others, in the project and in
+  its packages
+* the toolchain and its compiled modules.
+
+A run reads only the modules whose key changed. When an import is not found, the module has no key,
+and each run reads it again. The `.hash` files of Lake are not in the key, because Lake can put a
+different compiled file next to an old one.
+
 `Blueprint: Extract from Code` ({api}`Ideil.UI.RunAutoBlueprint`) runs the extraction from the
 editor, and puts the counts on the message line. The generated site reads the cache.
 
@@ -674,7 +700,7 @@ A generation does these steps in order:
    (`code-site.json`).
 5. It runs the generator under the root of the project at utility class, into
    `<cache>/<project>/site/`.
-6. It records data in `site.json` (format `ideil-code-site-2`).
+6. It records data in `site.json` (format `ideil-code-site-4`).
 
 {name}`Ideil.UI.ComparatorText.layoutMessage` makes the message line of step 1. The line gives the
 first rule broken and the count. For the single-challenge layout rule L1, it names
@@ -692,6 +718,8 @@ In step 5, the generator compares the challenges by these rules
 ({name}`Ideil.Project.CodeSite.comparisonOf`, {name}`Ideil.Project.CodeSite.Comparison`,
 {name}`Ideil.Project.CodeSite.generatorArgs`):
 
+* When a solution rests on a module of another package that is not up to date, IDEiL tells the
+  generator why with `--challenge-not-built` ({name}`Ideil.Project.CodeSite.comparisonFor`).
 * When no challenge built, IDEiL tells the generator why with `--challenge-not-built`. Each band
   then says that it was not compared.
 * When some challenges built, the generator compares each challenge. Its own build-record check
@@ -700,12 +728,12 @@ In step 5, the generator compares the challenges by these rules
 
 In step 6, `site.json` records these data:
 
-* the module keys that the generation read
-* a fingerprint of the files that the Project Stats page reads
+* the state of the build that the generation read
+* a fingerprint of the sources of the project and its path packages, and of the settings
 * the files from which the informal statements were read, with their stamps
 * the identity of the generator ({name}`Ideil.Project.CodeSite.generatorId`).
 
-`check` compares the current keys (the `.hash` files of Lake, nothing imported), that fingerprint,
+`check` compares the current state of the build (no module loaded), that fingerprint,
 the files of the statements and the generator with the record. It names the first one that changed.
 
 The data carries the informal statement of each declaration when the project has one

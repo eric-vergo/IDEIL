@@ -182,7 +182,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     | none => s
   -- an engine has reported on the active tab (`EditorDoc.heard`)
   let hears := forActive && (match u.engineRun with
-    | some .ready | some .busy | some .stopped | some (.noProject _) | some (.uncovered _) => true
+    | some .ready | some .busy | some .awaitingLake | some .stopped | some (.noProject _)
+    | some (.uncovered _) => true
     | _ => false)
   let s := if hears && !s.cur.heard then s.modifyDoc fun d => { d with heard := true } else s
   let s := if forActive then
@@ -199,8 +200,17 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
                                      progressLine := u.progressLine.getD d.progressLine,
                                      audit := u.audit.orElse fun _ => d.audit,
                                      auditReady := u.auditReady.getD d.auditReady,
-                                     auditErrors := u.auditErrors.getD d.auditErrors })
+                                     auditErrors := u.auditErrors.getD d.auditErrors,
+                                     auditGap? := u.auditGap.getD d.auditGap?,
+                                     importStamp? := u.importStamp.getD d.importStamp? })
       |>.applyInfoUpdate u |>.queueNavAnswers u
+    else s
+  -- workspace trust refused the active document, and its last answer names nothing restricted: a
+  -- link in its path leads to another place now. The place is looked up again (`trustKick`) for
+  -- the banner. The prompt waits for the user (`TrustView.quiet`)
+  let s := if forActive && u.engineRun matches some .restricted &&
+      s.trust.doc?.any (·.restricted.isEmpty) then
+      { s with trust := { s.trust with docAsked := "", quiet := true } }
     else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
@@ -228,6 +238,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- build output (the panel opening or growing) keeps the editor's scroll, as a resize does
   -- (`State.resize`): the caret may leave the view
   |> fun s' => if u.build.isSome then s'.clampScroll else s'
+  -- no frame shows a pass of the audit that this update took the ground from
+  |> auditSettled
 
 /-! ### Diagnostics -/
 

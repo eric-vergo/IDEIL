@@ -151,8 +151,8 @@ burst_lines() { sleep "${FEEL_SETTLE:-4}"; for i in 1 2 3 4; do echo "wheel 500 
 # precise_lines <file>: 100 precise 1-point deltas, 8 ms apart.
 precise_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(for i in $(seq 1 100); do printf '0,-1 '; done)" >> "$1"; }
 # trackpad_lines <file>: a trackpad swipe and its momentum tail, precise points 8 ms apart.
-# stream_lines <file>: 240 notches down at 120 Hz.
-stream_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$1"; }
+# stream_lines <file>: 240 notches down, FEEL_STREAM_MS apart (default 8.333: 120 Hz).
+stream_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 l ${FEEL_STREAM_MS:-8.333} $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$1"; }
 # stream_at <x> <y> <file>: 240 notches down at 120 Hz over window point (x, y), after PANE_SETTLE seconds.
 stream_at() { sleep "${PANE_SETTLE:-6}"; echo "wheel $1 $2 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$3"; }
 # pane_tree_lines <file>: the stream over the Explorer's rows.

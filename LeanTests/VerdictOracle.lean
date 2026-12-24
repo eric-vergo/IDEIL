@@ -1641,9 +1641,10 @@ def noSettingsRun :
 is never a positive mark, whatever a second checker said of it. -/
 def noSettings (check : Check) : IO Unit := do
   let (before, positive, settled, typed, awaiting, awaitingOk) ← noSettingsRun
-  check "verdict oracle: while the file's own answer from Lake is still to come, neither the tab \
-      nor the gutter shows a tick or a dash; with the answer the double tick is back"
-    (awaitingOk && awaiting matches some (.noProject _)) s!"{repr awaiting} {awaitingOk}"
+  check "verdict oracle: while the file's own answer from Lake is still to come, the tab reads as \
+      in the check, and neither it nor the gutter shows a tick or a dash; then the double tick is \
+      back"
+    (awaitingOk && awaiting matches some (.checking _)) s!"{repr awaiting} {awaitingOk}"
   check "verdict oracle: without a project warning the clean, saved, re-checked tab holds the \
       double tick (the control of the next check)" (before matches some (.passed _))
     s!"{repr before}"
@@ -2433,8 +2434,8 @@ def restartAsksRun : IO (Bool × Bool × Nat × Option TabCheck × Array String)
     let some ws ← Ideil.Project.engineWorkspace? (dir / "src" / "A.lean") (toolchain := false)
       | throw (IO.userError "the wide scene is a project")
     Ideil.Project.putRecord
-      { root := ws.root, stamp := ← Ideil.Project.stampOf ws.root, leanPath := #[], srcPath := #[],
-        precompiled := false }
+      { root := ws.root, realRoot := ws.realRoot, stamp := ← Ideil.Project.stampOf ws.root,
+        leanPath := #[], srcPath := #[], precompiled := false }
     let before := (← Ideil.Project.record? ws).isSome
     let n0 ← spawned.get
     let sh ← run.step sh #[.app (.command .restartEngine)]

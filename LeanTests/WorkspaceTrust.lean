@@ -234,7 +234,7 @@ def storeDisk (check : Check) : IO Unit := withTempDir fun tmp => do
   let wsT ← withMode (.store (some f)) (Ideil.Project.Trust.forWorkspace (sub / "A.lean"))
   let gitT ← withMode (.store (some f)) (Ideil.Project.Trust.forGit sub)
   check "subjects: the engine's is the Lake root, git's the repository top"
-    ((← Ideil.Project.Trust.workspaceSubject (sub / "A.lean")) == proj &&
+    ((← Ideil.Project.Trust.codeSubjects (sub / "A.lean")) == #[(proj, .lakeRoot)] &&
      (← Ideil.Project.Trust.gitSubject sub) == proj && wsT == .trusted && gitT == .trusted) ""
   -- a record on a folder below the Lake root does not cover the lakefile that would run
   discard <| withMode (.store (some f)) (Ideil.Project.Trust.revoke proj)
@@ -374,8 +374,8 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     (ms.isEmpty && !(← (tmp / "proj" / ".lake").pathExists) &&
      !(← (tmp / "proj" / "lake-manifest.json").pathExists)) s!"{ms}"
   IO.FS.writeFile f s!"{tmp / "proj"}\n"
-  let ok ← withMode (.store (some f)) (EngineBridge.engineAllowed file)
-  let ok2 ← withMode .off (EngineBridge.engineAllowed file)
+  let ok ← withMode (.store (some f)) (EngineBridge.engineAllowed file none)
+  let ok2 ← withMode .off (EngineBridge.engineAllowed file none)
   check "engineAllowed: trusted and unchecked allow the engine" (ok && ok2) ""
 
 /-! ## 5. The default and the suites' trust -/

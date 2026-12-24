@@ -78,6 +78,16 @@ the file is open. Thus you do not change another project by accident. The file b
 again when you open a folder that contains it. IDEiL never takes unsaved changes away. A modified
 file stays writable until you save it.
 
+A symbolic link in a project can lead to a folder outside it. Lean then uses these settings for the
+files in that folder:
+
+* When the folder is in no Lake project, or is a package of your project, the files have the
+  settings of your project.
+* When the folder is in a different Lake project, the files have the settings of that project. If an
+  import then fails, a note beside it names the link and the two projects.
+
+IDEiL asks you to trust the folder too ({ref "workspace-trust"}[Workspace Trust]).
+
 In the terminal editor, the two Open commands ask for a path in a prompt instead. The app does the
 same when it cannot show a dialog. The prompt has these functions:
 
@@ -110,8 +120,20 @@ The first time that you open an untrusted folder (or a Lean file outside any pro
 *Trust this folder?*. The dialog names the folders whose code can run: the *Lake project* and the
 *Git repository*, or the *Lean file* itself. The *Lake project* is the folder with the
 {file}`lakefile.lean` or `lakefile.toml`, which can be above the folder that you opened. The *Git
-repository* is the folder with `.git`. For a folder, the dialog adds "Trusting a folder also trusts
-every folder inside it." In the terminal editor, the message line asks the same question.
+repository* is the folder with `.git`. If a symbolic link in the project leads to the file that you
+opened, the dialog also names the place where the file really is: a *Lake project behind a link*, or
+a *Folder behind a link*. Lean checks the file only when you trust the project and that place. But a
+build of a trusted project compiles each module that its lakefile names, also behind a link. For a
+folder, the dialog adds "Trusting a folder also trusts every folder inside it." In the terminal
+editor, the message line asks the same question.
+
+A symbolic link in the path of an open file can get another target. If IDEiL has no trust for the
+new place, Lean stops for the file and a banner names the place. No dialog opens while you type.
+{menu}[Trust…] on the banner or {cmd}[Lean: Restart Engine] opens the dialog.
+
+The tab can still show the text of the old place, for example when you have unsaved changes or when
+the link is gone. IDEiL keeps the place where it read the text. Lean runs the text only when you
+trust that place too. {cmd}[File: Revert File] reads the file again.
 
 :::annotated IdeilManual.Figures.Shots.trustPrompt
 The trust prompt when you open a Lean file of a folder that IDEiL has no trust for.
@@ -840,6 +862,8 @@ that folder is opened. If that folder no longer exists, IDEiL restores the copie
 the usual notice. This happens when IDEiL starts without a folder (from the Dock or the Finder). If
 you open its file from elsewhere, IDEiL says that a recovery copy is there and where it is kept.
 {cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved change.
+IDEiL does not do this if you would lose unsaved changes of the tab that Undo cannot bring back.
+Save the file or close it without saving, and then use the command again.
 When a copy of an earlier session and the copy of your changes in this session are there for one
 file, the command reads the copy of the earlier session.
 

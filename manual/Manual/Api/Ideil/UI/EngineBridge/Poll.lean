@@ -44,6 +44,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.supervisedDetail}
 
+{apiDecl Ideil.UI.EngineBridge.auditStoppedWhy}
+
 {apiDecl Ideil.UI.EngineBridge.refsWaitMessage}
 
 {apiDecl Ideil.UI.EngineBridge.restoreDoc}
@@ -88,6 +90,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.poolUpkeep}
 
+{apiDecl Ideil.UI.EngineBridge.lakeUpkeep}
+
 {apiDecl Ideil.UI.EngineBridge.poolMemory}
 
 {apiDecl Ideil.UI.EngineBridge.inputsChangedMessage}
@@ -116,11 +120,19 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.rebuiltWhy}
 
+{apiDecl Ideil.UI.EngineBridge.maxRebuilt}
+
+{apiDecl Ideil.UI.EngineBridge.rebuiltDelayMs}
+
+{apiDecl Ideil.UI.EngineBridge.stillRebuiltWhy}
+
 {apiDecl Ideil.UI.EngineBridge.frontKey}
 
 {apiDecl Ideil.UI.EngineBridge.dropSilentCheck}
 
 {apiDecl Ideil.UI.EngineBridge.takeInputs}
+
+{apiDecl Ideil.UI.EngineBridge.auditTabs}
 
 {apiDecl Ideil.UI.EngineBridge.askInputs}
 

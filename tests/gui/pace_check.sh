@@ -221,7 +221,14 @@ load() { sysctl -n vm.loadavg | awk '{print $2}'; }
 l0="$(load)"
 # a watched run (scripts/watch.sh drive) shows the window: only a hidden one must acquire nothing
 [ "${IDEIL_GUI_WATCH:-0}" = 1 ] && export PACE_HIDDEN=0
+# the notches come at the display's rate: at 120 a second a faster display has ticks with nothing to draw. The trace
+# names the rate, so on such a display the link run is made again with the notches one refresh apart
 FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" bash tests/parity/ideil/feel.sh "$out" wheel-stream || exit 1
+FEEL_STREAM_MS="$(python3 -I -c 'import json, sys; hz = json.load(open(sys.argv[1]))["refresh_hz"]
+print("%.3f" % min(8.333, 1000 / hz))' "$out/wheel-stream.json")" || exit 1
+export FEEL_STREAM_MS
+[ "$FEEL_STREAM_MS" = 8.333 ] ||
+  FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" bash tests/parity/ideil/feel.sh "$out" wheel-stream || exit 1
 FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" FEEL_ENV="IDEIL_GUI_PACE=timer" \
   bash tests/parity/ideil/feel.sh "$out/timer" wheel-stream || exit 1
 l1="$(load)"

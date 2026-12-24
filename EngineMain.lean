@@ -119,7 +119,8 @@ applies, and so does the cache of `IDEIL_AUTOBP`. It prints these lines:
     timing: import I ms; extract X ms; total T ms
 
 Then it prints one `skipped: <module> (<reason>)` line and one `unbuilt: <module>` line for each
-such module. These options apply:
+such module, and one `unproved: <reason>` line when a module is not known to be up to date with its
+source. That line names the command that helps. These options apply:
 
 * `--force` reads each module again;
 * `--compat` adds `compat: declarations P; edges Q`, the counts of the first research experiment
@@ -919,14 +920,14 @@ shared-runtime worker). Thus the initializers and elaborators of the precompiled
 natively. -/
 def autoBlueprintHandler (permit : Ideil.Rt.Permit .engine)
     (plugins : Array System.FilePath := #[]) : Protocol.Req → Option (IO Protocol.Resp)
-  | .autoBlueprint modules own out compat => some do
+  | .autoBlueprint file => some do
     let ps ← Ideil.Engine.Embedded.takePlugins plugins
     unless ps.isEmpty do
       unsafe Lean.enableInitializersExecution
       Lean.withImporting do
         for p in ps do permit.loadPlugin p
-    let req : Ideil.Project.AutoBlueprintCore.Request :=
-      { modules, own, out := out.toString, compat }
+    let req : Ideil.Project.AutoBlueprintCore.Request ← IO.ofExcept
+      (Ideil.Project.JsonCap.parse (← Ideil.Rt.IO.readFile file) >>= Lean.fromJson?)
     let r ← unsafe Ideil.Project.AutoBlueprintCore.extract req
     let n := r.modules.foldl (· + ·.nodes.size) 0
     return .autoBlueprint r.modules.size n r.importMs r.extractMs
@@ -968,6 +969,7 @@ def autoBlueprint (args : List String) : IO UInt32 := do
   printSafe s!"timing: import {s.importMs} ms; extract {s.extractMs} ms; total {s.totalMs} ms"
   for (m, why) in s.skipped do printSafe s!"skipped: {m} ({why})"
   for m in s.unbuilt do printSafe s!"unbuilt: {m}"
+  unless s.unproved.isEmpty do printSafe s!"unproved: {s.unproved}"
   if let some f := dump? then
     Ideil.Rt.IO.writeFile f (Lean.toJson entries).compress
   unless s.ok do

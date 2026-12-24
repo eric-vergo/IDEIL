@@ -75,6 +75,11 @@ inductive EngineRun where
   names. IDEiL shows what the engine found, and none of it is the verdict of the project. It is
   never a positive state. -/
   | noProject (why : String)
+  /-- The engine finished the text version that the report names, with the settings of an earlier
+  answer of Lake, and the answer for the file as it is now is still to come. The file reads as in
+  the check: the answer can make the engine start again. It is never a positive state, and it takes
+  back the confirmation of an earlier visit (`DocVerdict.record`). -/
+  | awaitingLake
   /-- The engine finished the text version that the report names, but IDEiL cannot watch every
   input that the check rests on (`why`). The engine could not list or find every build product
   that the check imported, or the scan of the settings of the project was not complete
@@ -83,6 +88,15 @@ inductive EngineRun where
   the rule of the tick starts from `ready`. -/
   | uncovered (why : String)
 deriving Repr, BEq, Inhabited
+
+/-- True if the item says that a build or a change of the settings came after the check. The reasons
+are those of the engine bridge: an import was built again, the project was built, or its settings
+changed. -/
+def EngineRun.outdated : EngineRun → Bool
+  | .unconfirmed why =>
+    why.endsWith "built since this file was checked" ||
+      why.endsWith "lakefile changed since this file was checked"
+  | _ => false
 
 /-- Why the re-check does not judge an item of a file (the `UnjudgedKind` of the engine). -/
 inductive UnjudgedKind where
@@ -241,6 +255,11 @@ structure DocVerdict where
   also true while the engine checks the text again after an edit. It is never set for a tab that is
   not the followed one (`notFollowed`). -/
   confirmed : Option Nat := none
+  /-- True if the engine item is `unconfirmed` only because the re-check of a tab that is not
+  followed had not ended, and the engine stands behind its finished check of that text now
+  (`EngineBridge.liveVerdict`). No mark of the tab reads it. The Comparator audit does, because its
+  answer does not rest on the re-check (`State.auditUnheld?`). -/
+  onlyRecheck : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace DocVerdict
@@ -257,8 +276,8 @@ IDEiL discards it. IDEiL never marks it with the current text of the document (`
 With an engine item, IDEiL also records the run in which it was reported (`run?`). The first `ready`
 of a known generation sets the run of the confirmation (`confirmed`). `busy` keeps it (the engine
 checks an edit, or nothing was reported). Each other engine item clears it. These items say that the
-engine stopped, is not confirmed, is refused by trust, is missing, or finished without the settings
-of the project. -/
+engine stopped, is not confirmed, is refused by trust, is missing, waits for Lake, or finished
+without the settings of the project. -/
 def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
     (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
   let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :

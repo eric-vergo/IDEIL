@@ -26,7 +26,8 @@ The requirements:
 2. What restricted mode keeps: the file tree, the editor, IDEiL's own highlighting, search, the
    Markdown preview, images, the text outline and the terminal panel (the user's own shell).
 3. The check is made where the code would run, not where the user clicked: the Lake workspace's
-   root for the engine and builds, the repository's top for git.
+   root and the place where the file really lies for the engine and builds, the repository's top for
+   git.
 4. A start of a folder's code that skips the check must not compile; the remaining ways around the
    type (an ungated primitive, Lean's own process start, unsafe code) must be found on the built
    program, not by reading source text.
@@ -64,17 +65,70 @@ or a generation refused with `Trust.refusal`.
 A command that only hands a document to the engine bridge (open, switch, edit, save) is
 `inProcess`; whether an engine starts is decided by the bridge's start path, whatever led there.
 
-### The subject of a check
+### The subjects of a check
 
-The *subject* is the directory whose code would run (`Ideil.Project.Trust.workspaceSubject`,
-`gitSubject`, `Ideil.UI.TrustSubject`):
+A *subject* is a directory whose code would run (`Ideil.Project.Trust.codeSubjects`, `gitSubject`,
+`Ideil.UI.TrustSubject`). An effect is allowed when every subject of it is trusted:
 
-- for the engine and builds, the Lake workspace's root (`lake setup-file` and `lake build`
-  elaborate that lakefile), found by `engineWorkspace?` without reading the toolchain; for a Lean
-  file outside any Lake workspace, the file itself;
+- for the engine and builds, first the Lake workspace's root (`lake setup-file` and `lake build`
+  elaborate that lakefile), found by `engineWorkspace?` without reading the toolchain
+  (`project-settings.md`, "The document"); for a Lean file outside any Lake workspace, the
+  file itself;
+- for the engine and builds, second the place where the file really lies, when a symbolic link leads
+  there from the workspace: the text there runs. The whole physical path is compared, so a link to the
+  file, to its folder or anywhere above counts, and it is read from the disk at each check;
 - for git, the nearest directory at or above the folder's real path that holds a `.git` (a
   directory, or a file for a worktree or submodule), because git finds the repository from the
   physical folder. Through a symbolic link the subject is the target's repository.
+
+The second place is named by the widest folder that one answer can sensibly cover, so a folder is asked
+about once and not for each file in it:
+
+| The file really lies in | The second subject |
+|---|---|
+| the workspace itself (no link, or one that stays inside or lies above it) | none |
+| another Lake project | that project's root |
+| a folder in no project | the folder that the link leads to; for a link to one file, the folder of that file |
+| a package of the workspace's packages folder, which is itself behind a link | that packages folder |
+| a folder that also holds the workspace | the file itself, never that folder |
+
+Neither place lends its trust to the other. A document behind a link in a trusted project runs no text
+of an untrusted folder, and a trusted file does not run with the lakefile of an untrusted project. The prompt names only
+the places that are not trusted, each with its kind ("Lake project behind a link", "Folder behind a
+link"), and each folder by its full path: for a link to one file it is the folder in which the file
+really lies, since trust is given to folders and not to single files of them. Taking back the trust of
+either place ends the document's processes. When a link on the path of an open document gets another
+target, the next start or text is refused, and the banner names the new place. The prompt does not open by itself then (`TrustView.quiet`): it would take the keys of a user who
+types in the document, and one of them could answer it. The banner's **Trust…**, `Workspace: Manage
+Trust…` and Restart Engine open it.
+
+The subject is found for one path. `lake build` of a trusted project compiles whatever its lakefile
+selects, also a source folder that a link in the project leads to: the lakefile could name that folder
+without a link.
+
+A symbolic link has a target that the check can read. A hard link has none: it is one more name of the
+same file, as much a file of the project as any other, and no check can tell where its text came from.
+
+**The place of a text.** An engine gets the text that the tab holds, and that can be older than the
+answer of the path: a link is removed or gets another target, and the tab keeps its text (always when it
+has unsaved changes). So a document records the physical path at which its text was read
+(`Document.readAt`), and a text runs only when the path as it leads now and that place are both trusted
+(`Trust.forText`, `Trust.textSubject?`). The rules:
+
+- A reading of the file sets the place (`Document.loadExact`, `readPlaced`): the physical path is found,
+  the file is read by that path, and the path must lead there still; else the place is `Document.nowhere`,
+  which is never trusted. A save sets it to where the text went (`placeOfSaved`). Nothing else changes it,
+  also not an edit, Undo or a removed link.
+- The place goes with the text: into each engine with its text (`Engine.textFrom`), and into the recovery
+  copy (`recovery-and-hot-exit.md`), so a session that comes back asks the same question.
+- When the path leads elsewhere, the look at the disk reads a clean tab again, which sets the new place. A
+  tab with unsaved changes keeps its text and its place until it is saved or reverted.
+- The question about the place looks at the records for that path alone (`levelAt`). When a link stands
+  there by now, the trust of its target says nothing about the text.
+- **Trust** and **Stop Trusting** record exactly the path that was shown (`grantNamed`, `revokeNamed`). A
+  link that takes the place of the folder while the question is open changes nothing in the answer.
+- A path that the system cannot give a physical path for (too long, no permission for a folder on the
+  way) is restricted (`exactPath?`).
 
 A record on a folder below the subject does not cover it: trusting a subfolder of a project does not
 let the project's lakefile run. A file of an installed toolchain's own sources (`toolchainSource`:
@@ -163,10 +217,19 @@ start site in turn and requires the compiler to refuse each planted module.
 
 **A permit is not consumed and carries no time.** A start site asks for a new one before every start.
 The engines take their gate as a function (`Supervised.State.gate`, `External.Config.gate`;
-`Embedded.create` takes the permit), and the bridge's `EngineBridge.engineGate` asks
-`Permit.ask .engine` with the path made canonical at that moment, before every worker or server
-start, every restart and every text handed to an engine (`openDoc`, `update`). A trusted folder
-replaced by a link is therefore restricted from the next such moment on.
+`Embedded.create` takes the permit), and the bridge's `EngineBridge.engineGate` asks about the path as
+it leads at that moment and about the place of the text, before every worker or server start, every
+restart and every text handed to an engine (`openDoc`, `update`, `refresh`, a check of the scratchpad, a
+re-check). A trusted folder replaced by a link is therefore restricted from the next such moment on. A
+server that has several documents asks about each of them (`EngineBridge.HeldTexts`): one refused text
+gives no start and no restart for all of them, and the refused document is closed there.
+
+**A permit is about the folder in which the process runs.** A build, the blueprint and the site
+generators run in the project that was found for a file. `Trust.permitFor` asks about that project's
+root, and also about the file or folder for which the run is, with the place of its text
+(`EngineBridge.Asked`). Both are asked again while the permit is used. So a link that gets another target
+between the two moments gives no permission for the project found before. A tab that no engine runs (a
+licence, a Markdown file) does not count: a build from it asks about the project alone.
 
 **A process that outlives its start** (a Lake lookup) asks `Permit.stillHeld` every
 `trustRecheckMs` (250 ms) while it runs (`Ideil.Project.runWithTimeout`). The question goes to the
@@ -285,7 +348,8 @@ per canonical path (a Lake root that is also the repository's top is named once,
 project). A folder with neither a lakefile nor a `.git` at or above it runs nothing of its own, so
 opening it asks nothing; a loose Lean file in it asks for itself when it becomes active. The prompt
 (`trustDialog`, titled "Trust this folder?") says the folder can run code when IDEiL checks it, names
-each subject with its kind ("Lake project", "Git repository", "Lean file"), says "Trusting a folder
+each subject with its kind ("Lake project", "Git repository", "Lean file", "Lake project behind a
+link", "Folder behind a link") and its full path, says "Trusting a folder
 also trusts every folder inside it.", and what restricted mode keeps. IDEiL follows the subject rule
 rather than VS Code's (which records the opened folder) because the answer must be exactly what the
 checks read: trusting the opened subfolder of a project would not let the lakefile run, and the
@@ -314,7 +378,7 @@ selected. **Stop Trusting** (`AppJob.revokeTrust`) removes every record that cov
 parent folder's included, which the dialog lists first (so a parent's record also stops covering its
 other folders). The folder goes to restricted mode at once with its banner (no prompt opens by
 itself), the served site stops, a running build is cancelled, and the engine restarts, so its start
-path refuses and the folder's kept engines stop.
+path refuses and the kept engines whose documents trust refuses now stop.
 
 ### Where a refusal leads
 
@@ -340,7 +404,7 @@ Lake never runs under a toolchain other than the project's, whichever path start
   checks the file outside the project (in `/`) with a warning that says the toolchain is not
   installed and how to install it. IDEiL never installs a toolchain and never runs `elan` to resolve
   one; no file lookup and no engine start lets Lake fetch missing packages (neither runs Lake while they
-  are missing; the blueprint extraction's plugin query, `AutoBlueprint.pluginsFor`, is not held to that
+  are missing; the blueprint extraction's question about the build, `BuildState.judge`, is held to the same
   check), and a build the user starts in a trusted folder fetches them (`docs/SECURITY.md` S-7). An
   empty, malformed or unread
   `lean-toolchain` is route `missing` too. No `lean-toolchain` and no usable elan default is route
@@ -547,6 +611,11 @@ Tested:
   `LeanTests/TrustRecords.lean` (line format, git's subject from the real path),
   `LeanTests/StayRestricted.lean`, `LeanTests/KeptEngines.lean` (kept engines and their trust),
   `LeanTests/ToolchainSources.lean`, `LeanTests/NoSettingsFolder.lean`;
+- the two places of a file behind a link: `LeanTests/LinkedFolders.lean` (which places are asked about,
+  what runs with each choice of trusted places in both engines, a link that moves, Stop Trusting of
+  either place), `LeanTests/TextPlaces.lean` (the place of a text: its records, the questions, the
+  engines of each kind, kept engines),
+  `tests/pty/test_linked_folders.py` (the terminal editor);
 - the prompt and banner: `LeanTests/TrustPrompt.lean`, `LeanTests/TrustFixes.lean`,
   `tests/scenarios/112_trust_prompt.txt`, `tests/gui/trust_answer.txt`,
   `tests/gui/trust_site.txt`, `tests/gui/trust_restricted.txt`,

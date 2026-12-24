@@ -47,6 +47,10 @@ tag := "api-Ideil.Rt.CheckedWrite-defs"
 
 {apiDecl Ideil.Rt.IO.sysWritable}
 
+{apiDecl Ideil.Rt.IO.physicalPath}
+
+{apiDecl Ideil.Rt.IO.exactPath?}
+
 {apiDecl Ideil.Rt.IO.Stat.fileId}
 
 {apiDecl Ideil.Rt.IO.observe}

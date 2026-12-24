@@ -25,7 +25,8 @@ Run from `LeanTests/Gui.lean`'s `main`:
 3. **the prompt**: a restricted answer opens it, naming the subject and its kind (the message line
    asks too); **Stay restricted** writes nothing and is not asked again in the session; **Trust**
    records exactly the subjects, and its answer re-runs the engine's start path (`docSwitched`),
-   asks for git status and checks again;
+   asks for git status and checks again; the place behind a link that leads out of the project is
+   named alone, and it is asked about again when the engine reports a trusted document restricted;
 4. **the banner**: its row while restricted (both front ends' layouts, the pixel band under the
    title bar), **Trust…** and `×` by mouse, in cells and through the GUI's hit map;
 5. **the site entry points** in restricted mode: Blueprint: Open, Open in Browser, Reveal, Build
@@ -180,6 +181,73 @@ def reducer (check : Check) : IO Unit := do
   -- trust off: Manage Trust says so
   let (s9, _) := cmd (base false) .trustManage
   check "Manage Trust, trust off: says everything runs" (s9.message.contains "trust is off") ""
+
+/-- The place behind a link that leads out of the project: the prompt names it alone, the Lake
+commands wait for it, and a link that moves is asked about again. -/
+def linkedPlace (check : Check) : IO Unit := do
+  let (s, _) := evs (base) [.focus false]
+  let answer (path : String) (more : Array TrustSubject) : Event :=
+    .app (.trustChecked { path, subjects := #[lakeSubject "/w/proj" .trusted] ++ more })
+  let place (kind : TrustSubjectKind) (p : String) : TrustSubject :=
+    { path := p, kind, level := .restricted }
+  for (kind, words) in [(TrustSubjectKind.linkedFolder, "Folder behind a link: /w/shared"),
+      (.linkedProject, "Lake project behind a link: /w/shared")] do
+    let (s, _) := evs s [answer "/w/proj" #[],
+      answer "/w/proj/A.lean" #[place kind "/w/shared"]]
+    let body := (s.dialog?.map (·.body)).getD #[]
+    check s!"linked place: the prompt names it and not the trusted project: {words}"
+      (body.any (·.contains words) && !body.any (·.contains "/w/proj")) s!"{body}"
+    let (_, cs) := pressButton s "Trust"
+    check s!"linked place: Trust records it alone: {words}"
+      (hasJob cs (· == .grantTrust #["/w/shared"])) s!"{repr cs}"
+    let (r, _) := evs s [answer "/w/proj" #[place kind "/w/shared"]]
+    check s!"linked place: a project behind a restricted link is restricted for Lake: {words}"
+      (r.trust.lakeLevel? == some .restricted) s!"{repr r.trust.lakeLevel?}"
+  -- the active document was trusted, and the engine reports it restricted
+  let (s, _) := evs s [answer "/w/proj" #[], answer "/w/proj/A.lean" #[]]
+  let report (s : State) (run : EngineRun) (path : String := "/w/proj/A.lean") : Bool :=
+    let s := s.applyEngineUpdate { path := some path, engineRun := some run }
+    hasJob (evs s [.focus false]).2 (· == .checkTrust "/w/proj/A.lean" true)
+  check "linked place: a trusted document that the engine refuses is asked about again"
+    (report s .restricted && !report s .ready && !report s .restricted "/w/proj/B.lean") ""
+  -- the answer to that check: the banner alone, and the prompt when the user asks for it
+  let moved := s.applyEngineUpdate { path := some "/w/proj/A.lean", engineRun := some .restricted }
+  let (moved, _) := evs moved [.focus false,
+    answer "/w/proj/A.lean" #[place .linkedFolder "/w/shared"]]
+  check "linked place: a refusal by the engine shows the banner and opens no prompt by itself"
+    (moved.dialog?.isNone && moved.trust.bannerShown && moved.trust.toAsk.isEmpty)
+    s!"{moved.dialog?.isSome} {repr moved.trust.bannerSubjects}"
+  let prompts (s : State) : Bool := s.dialog?.any (·.body.any (·.contains "/w/shared"))
+  let (again, _) := cmd moved .restartEngine
+  let (again, _) := evs again [.focus false]
+  check "linked place: Restart Engine opens the prompt for the new place" (prompts again) ""
+  let (managed, _) := cmd moved .trustManage
+  check "linked place: Manage Trust opens the prompt for the new place" (prompts managed) ""
+  let (r, _) := evs s [.app (.trustChecked
+    { path := "/w/proj/A.lean", subjects := #[place .linkedFolder "/w/shared"] })]
+  check "linked place: a document that is known to be restricted is not asked about again"
+    (!report r .restricted) ""
+  -- the text of the document comes from another place now: the file was read again
+  let there : System.FilePath := "/w/shared/A.lean"
+  let placed (s : State) : State :=
+    { s with docs := s.docs.modify s.active fun d =>
+        { d with doc := { d.doc with readAt := some there } } }
+  let (n, cs) := evs (placed s) [.focus false]
+  check "text place: a new place of the text of a trusted document is asked about"
+    (hasJob cs (· == .checkTrust "/w/proj/A.lean" true there)) s!"{repr cs}"
+  check "text place: the same place is not asked about twice"
+    (!hasJob (evs n [.focus false]).2 (· matches .checkTrust ..)) ""
+  let (old, _) := evs n [answer "/w/proj/A.lean" #[place .linkedProject "/w/old"]]
+  check "text place: an answer for the place before does not count"
+    (!old.trust.bannerShown) s!"{repr old.trust.bannerSubjects}"
+  let (n, _) := evs n [.app (.trustChecked
+    { path := "/w/proj/A.lean", readAt? := there,
+      subjects := #[lakeSubject "/w/proj" .trusted, place .linkedFolder "/w/shared"] })]
+  check "text place: a place without trust shows the banner and opens no prompt by itself"
+    (n.dialog?.isNone && n.trust.bannerShown &&
+      n.trust.bannerSubjects.any (·.path == "/w/shared")) s!"{repr n.trust.bannerSubjects}"
+  check "text place: Restart Engine opens the prompt for it"
+    (prompts (evs (cmd n .restartEngine).1 [.focus false]).1) ""
 
 /-- The banner in pixels: the band under the title bar, its controls through the hit map. -/
 def pixels (check : Check) : IO Unit := do
@@ -361,6 +429,7 @@ def run (check : Check) : IO Unit := do
   model check
   afterTrustLines check
   reducer check
+  linkedPlace check
   pixels check
   site check
   store check

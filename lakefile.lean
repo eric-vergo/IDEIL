@@ -107,7 +107,7 @@ IDEiL with it at build time: the app icon, the Welcome mark, the disk-image back
 icons. The GUI writes its shots as PNG files with its PNG codec (`IdeilGui.Shot`). It is a git
 dependency, set to one revision of its repository.
 Lake clones it into `.lake/packages/pilean` one time, and after that it builds with no network. -/
-require pilean from git "https://github.com/eric-vergo/PILean.git" @ "85e1f0da95885574e6c6c178327ac5b917e2ecb6"
+require pilean from git "https://github.com/eric-vergo/PILean.git" @ "ce7b010e00b746fcee68bb8623e7dde001fd7726"
 
 /-! ## The macOS SDK of the GUI link
 

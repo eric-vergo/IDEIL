@@ -10,6 +10,7 @@ import Ideil.Project.Workspace
 import Ideil.Project.Setup
 import Ideil.Project.DefaultTarget
 import Ideil.Project.Engines
+import Ideil.Project.Links
 import Ideil.Project.Build
 import Ideil.Project.Tree
 import Ideil.Project.Ignore
@@ -77,6 +78,13 @@ process never stops the editor.
   is the workspace that Lake and the Lean server use from the root. Thus IDEiL never resolves the
   manifest of a nested package itself by mistake.
 
+  The walk of `find?` uses the physical path of the folder. When this path goes through no
+  workspace, the walk uses the path as it is spelled. `engineWorkspace?` looks on the spelled path
+  first, and then on the physical path. Thus a folder of sources outside each project, or a package
+  behind a symbolic link, gets the settings of the project that links to it. Workspace trust then
+  asks about the two places. When an import fails behind a link that leads into a different project,
+  {name}`Ideil.Project.withLinkNote` adds a note that names the link and the two projects.
+
 : The toolchain
 
   {name}`Ideil.Project.toolchainBin?` resolves the {file}`lean-toolchain` of the project to the
@@ -120,6 +128,11 @@ process never stops the editor.
   * next to it, one `lake env printenv`. Its `LEAN_PATH` is the fallback when `setup-file` fails,
     and its `LEAN_SRC_PATH` is for go to definition.
 
+  {name}`Ideil.Project.searchPathOf` makes the path from the two answers, in the order of Lake. Lake
+  leaves the old compiled file of a module that moves to another package. Thus a module that the
+  path can find in two folders is imported from the file that Lake names
+  ({name}`Ideil.Project.SetupResult.exact`).
+
   IDEiL appends the library directories of the project itself. Thus a worker started for a file
   that imports only Mathlib can still open the next file of the project. The same lookup fills the
   record of the project. From this record, a later file of the project starts its engine
@@ -133,6 +146,12 @@ process never stops the editor.
   timeout. A workspace whose dependencies are not downloaded runs no Lake
   ({name}`Ideil.Project.missingDeps`). Lake starts a download in that case, and the download is
   the work of Build.
+
+  Lookups beside each other make each other slower. {name}`Ideil.Project.LakeTurns.withTurn` gives a
+  document one question at a time and the app two, the document in front first. A question that
+  nobody waits for any more ends with all that it started
+  ({name Ideil.Project.ProjectInfo.endCheck}`ProjectInfo.endCheck`,
+  {name Ideil.Project.LakeTurns.endFor}`LakeTurns.endFor`).
 
 : Imports that are not built
 
@@ -196,6 +215,8 @@ process never stops the editor.
   of lean-beam on a toolchain of 4.36 or newer that has it, and the plain server on any other.
 * The embedded and supervised engines get the search path, the dynamic libraries and the source
   roots as arguments. Thus the worker never runs Lake itself.
+* {api}`Ideil.Project.Links` adds a note to a failed import of a file behind a symbolic link into a
+  different project.
 
 Each JSON text that IDEiL reads from a project or its build products goes through
 {name}`Ideil.Project.JsonCap.parse` or {name}`Ideil.Project.JsonCap.parsePruned`. These texts are
@@ -566,10 +587,11 @@ absolute, with no control character and no blank at an edge, and `/` is recorded
 record never names a folder to which the user did not agree. With no settings folder, IDEiL keeps a
 trusted folder in memory for the run.
 
-The subject of a check is the directory whose code can run:
+The subjects of a check are the directories whose code can run. All of them must be trusted:
 
-* for the engine and builds, the root of the Lake workspace
-  ({name}`Ideil.Project.Trust.workspaceSubject`)
+* for the engine and builds ({name}`Ideil.Project.Trust.codeSubjects`), the root of the Lake
+  workspace. When a symbolic link in the path leads out of the workspace, the place where the file
+  really lies is a second subject
 * for git, the top of the repository ({name}`Ideil.Project.Trust.gitSubject`, which walks the
   parents of the real path).
 
@@ -636,19 +658,23 @@ IDEiL asks the decision where processes start, in two places:
   refusal in the Build panel instead of a start of Lake.
 
 The check is not made only one time for each folder. {name}`Ideil.UI.EngineBridge.engineGate` asks
-again, by the real path of the folder at that time. It asks at each start of an engine process
-(`createEngine`, the `gate` of the supervised engine and of the external engine). It also asks at
-each restart and for each text that an engine gets to check. Thus a trusted folder replaced by a
-link to an untrusted folder becomes restricted immediately. The restart path of the bridge then
-closes the pool members of the workspace.
+again, by the real path of the folder at that time and by the place at which the text was read. It
+asks at each start of an engine process (`createEngine`, the `gate` of the supervised engine and of
+the external engine). It also asks at each restart and for each text that an engine gets to check.
+Thus a trusted folder replaced by a link to an untrusted folder becomes restricted immediately. The
+restart path of the bridge then closes the pool members whose documents trust refuses.
 
 The user answers in a dialog that IDEiL draws itself, in the two front ends
 ({api}`Ideil.UI.TrustPrompt`, {api}`Ideil.UI.RunTrust`). With trust on ({name}`Ideil.UI.TrustView`,
 set at start), an update hook asks the shell for subjects. It asks for the subjects of each new
 workspace root and each new active Lean file ({name}`Ideil.UI.AppJob.checkTrust`,
-{name}`Ideil.Project.Trust.subjectsOf`). A subject is the Lake root, the top of the repository, or
-else the loose file. The hook opens the prompt for the restricted subjects that it did not ask about
-in this session.
+{name}`Ideil.Project.Trust.subjectsOf`). A subject is the Lake root, the place behind a link that
+leads out of it, the top of the repository, or else the loose file. When the engine bridge reports a
+restricted document whose last answer was trusted, a link in its path has a new target, and the hook
+asks again. It does the same when the document's text was read at a different place
+({name}`Ideil.Core.Document.readAt`). In these two cases the banner names the place, and no prompt
+opens by itself. In all other cases the hook opens the prompt for the restricted subjects that it
+did not ask about in this session.
 
 * *Trust* records exactly those subjects ({name}`Ideil.UI.AppJob.grantTrust`). Its answer sends
   `docSwitched`. Thus the start path of the engine bridge runs again for the active tab, and a git
@@ -892,6 +918,10 @@ tag := "arch-project-modules"
   the source path that the {api}`Ideil.Engine.SrcPath` of the engine searches, and the "imports not
   built" warning.
 
+: {api}`Ideil.Project.LakeTurns`
+
+  How many questions to Lake run at a time, and which one is next.
+
 : {api}`Ideil.Project.DefaultTarget`
 
   What a plain `lake build` builds, read from the lakefile.
@@ -899,6 +929,11 @@ tag := "arch-project-modules"
 : {api}`Ideil.Project.Engines`
 
   The creation of an engine for a file of a project.
+
+: {api}`Ideil.Project.Links`
+
+  The note on a failed import that names the symbolic link in the path of the file, the project
+  whose settings are used, and the project whose settings are not used.
 
 : {api}`Ideil.Project.Build`
 

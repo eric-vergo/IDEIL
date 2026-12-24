@@ -28,11 +28,11 @@ shortTitle := "Project.Setup"
 tag := "api-Ideil.Project.Setup-types"
 %%%
 
+{apiDecl Ideil.Project.SettingsFile}
+
 {apiDecl Ideil.Project.SetupResult}
 
 {apiDecl Ideil.Project.RunEnd}
-
-{apiDecl Ideil.Project.SettingsFile}
 
 {apiDecl Ideil.Project.SettingsScan}
 
@@ -45,13 +45,23 @@ tag := "api-Ideil.Project.Setup-types"
 tag := "api-Ideil.Project.Setup-defs"
 %%%
 
+{apiDecl Ideil.Project.FileStamp}
+
+{apiDecl Ideil.Project.SetupResult.keeps}
+
+{apiDecl Ideil.Project.SetupResult.exact}
+
+{apiDecl Ideil.Project.SetupResult.ledBy}
+
+{apiDecl Ideil.Project.SetupResult.agrees}
+
+{apiDecl Ideil.Project.SetupResult.unaccounted?}
+
+{apiDecl Ideil.Project.SetupResult.filesThere}
+
 {apiDecl Ideil.Project.trustRecheckMs}
 
 {apiDecl Ideil.Project.runWithTimeout}
-
-{apiDecl Ideil.Project.oleanRoot}
-
-{apiDecl Ideil.Project.atModulePath}
 
 {apiDecl Ideil.Project.parseSetupFile}
 
@@ -65,8 +75,6 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.lakeRunEnv}
 
-{apiDecl Ideil.Project.lakeEnv}
-
 {apiDecl Ideil.Project.lakePackageDirName}
 
 {apiDecl Ideil.Project.manifestEntryDirs}
@@ -78,6 +86,8 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.lakefilePathRequires}
 
 {apiDecl Ideil.Project.manifestProbeBytes}
+
+{apiDecl Ideil.Project.packagesFolder}
 
 {apiDecl Ideil.Project.includesPackage}
 
@@ -91,6 +101,8 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.appendNew}
 
+{apiDecl Ideil.Project.searchPathOf}
+
 {apiDecl Ideil.Project.lakeOverride}
 
 {apiDecl Ideil.Project.lakeFor}
@@ -99,7 +111,11 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.notBuiltMessage}
 
+{apiDecl Ideil.Project.lakeFailed}
+
 {apiDecl Ideil.Project.lakeUnbuilt}
+
+{apiDecl Ideil.Project.lakeUnread}
 
 {apiDecl Ideil.Project.firstUnbuilt?}
 
@@ -117,17 +133,15 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.isLookupStopped}
 
-{apiDecl Ideil.Project.runSetupFile}
-
 {apiDecl Ideil.Project.lakefilePrecompiles}
 
 {apiDecl Ideil.Project.workspacePrecompiles}
 
 {apiDecl Ideil.Project.lakefileCaches}
 
-{apiDecl Ideil.Project.workspaceCaches}
+{apiDecl Ideil.Project.envOn}
 
-{apiDecl Ideil.Project.FileStamp}
+{apiDecl Ideil.Project.workspaceCaches}
 
 {apiDecl Ideil.Project.watchedFiles}
 
@@ -155,7 +169,19 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.putRecord}
 
+{apiDecl Ideil.Project.kept?}
+
 {apiDecl Ideil.Project.cached?}
+
+{apiDecl Ideil.Project.lakeEnv}
+
+{apiDecl Ideil.Project.headerArgCap}
+
+{apiDecl Ideil.Project.runSetupFile}
+
+{apiDecl Ideil.Project.moduleCurrent?}
+
+{apiDecl Ideil.Project.lookupLimitMs}
 
 {apiDecl Ideil.Project.computeFull}
 
@@ -164,6 +190,8 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.searchPath}
 
 {apiDecl Ideil.Project.startSetup}
+
+{apiDecl Ideil.Project.behindTimeoutMs}
 
 {apiDecl Ideil.Project.checkFile}
 

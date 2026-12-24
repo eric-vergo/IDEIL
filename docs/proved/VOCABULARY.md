@@ -20,7 +20,7 @@ below names the code that decides it.
 
 Paths are relative to the repository root unless they start with `fork:` (the project's fork of
 verso-blueprint, the site generator, at the revision `generator/lake-manifest.json` pins,
-`64883f4b`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
+`13fc95c2`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
 the fork's changes are meant for upstream) or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors
@@ -199,7 +199,7 @@ this area have different strength:
 |---|---|---|---|
 | `lake comparator` (not run by IDEiL; needs Linux) | builds both from source in a `bwrap` sandbox, exports both, compares the exports, checks the solution's axioms against `permitted_axioms`, replays the solution in Lean's kernel (with `--paranoid` in further checkers) | — | — |
 | The site's headline (`fork:src/VersoBlueprint/Stats/Comparator.lean` `Headline.compute`, `Headline.computeIn`, `firstDifference`, `axiomsNotAllowed`, `ReplayRequest.run`; `fork:src/VersoBlueprint/Stats/RunReplay.lean` `prepareExport`, `checkExport`) | the same comparison of terms (same kind, universe parameters and type for the judged theorem; every declaration of the challenge module that this type reaches identical in the solution, a definition hole by type only), no `sorryAx`, no axiom outside `permitted_axioms` (of the challenge's `comparator.json`); **and a kernel replay**: the judged theorem is exported from the loaded modules with every constant it depends on (project, dependencies, Lean's own library) and the toolchain's `con-leche` and `con-ron` each check the export from their own built-in prelude, both having to accept (a judged theorem that rests on an axiom outside the standard three is not exported and not checked); the comparison, the axioms and the export come from the same loaded modules | builds nothing from source; does not check constants the judged theorem does not depend on; reads the challenge from its compiled module and the solution from the modules loaded for the replay, so the comparison is of the `.olean` files the project's own build wrote, and the export that is checked is written from those same loaded modules by the generator | "Lean statement proved" (only with an accepted replay that covers the theorem), "Not accepted: a kernel checker rejected this build", "Not accepted: the two kernel checkers disagree on this build", "Not a theorem in the challenge: the challenge declares a definition; only a theorem is judged as proved", "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, with no verdict of a kernel replay" or "…, not replayed by a kernel", "Same Lean statement as the challenge; not checked by the kernel replay: it rests on an axiom outside Lean's standard three (NAME), and a replay checks only what rests on the standard three alone, so it is not shown as proved", "Same Lean statement as the challenge; the proof uses sorry", "…; the proof rests on an axiom outside …", "Lean statement differs from the challenge: …", and the band "Kernel replay" |
-| The editor's Comparator audit (`Ideil/UI/Diff.lean` `compare`) | the declarations of two open files matched by name, with equal **printed** types, no `sorry` and no axiom outside the standard three | compares no term and no definition body; two different terms can print alike | "✓ Printed statements match: …" (a drafting aid) |
+| The editor's Comparator audit (`Ideil/UI/Diff.lean` `compare`) | the declarations of two open files matched by name, with equal **printed** types, no `sorry` and no axiom outside the standard three | compares no term and no definition body; two different terms can print alike | "✓ Printed statements match: …" (a drafting aid); "· Matched when the audit ran, not confirmed now (WHY): …" while no engine confirms the two files over the same imports |
 
 - **Trust.** For the headline: everything of items 2, 4 and 5, plus the compiled challenge being the build of
   the challenge's current source. The headline checks that last point only by the text at each theorem's
@@ -236,15 +236,17 @@ file, or the file runs on IDEiL's own Lean outside its project, a finished check
 item, from `ProjectInfo.warning?` and `ProjectInfo.check?`; design: `docs/design/project-settings.md`).
 
 - **When.** Lake's lookup of the file (`lake --no-build setup-file`) named imports that are not built, failed,
-  took longer than its 30 s limit, was stopped because trust was taken back, or printed output that could not
-  be read; the dependencies are not downloaded; the project's toolchain is not installed (route `missing`,
-  below); or the engine started from the project record and Lake's own answer for this file is still to come
-  (`awaitingLakeWhy`).
+  took longer than its limit, was stopped because trust was taken back, or printed output that could not
+  be read; the dependencies are not downloaded; or the project's toolchain is not installed (route `missing`,
+  below). When the engine started from an earlier answer (the project record, or the one kept for this file,
+  also when it imports again) and Lake's own answer for this file now is still to come, the file reads as in
+  the check: `⟳` on the tab and `⟳ [awaiting Lake]` in the engine item (`EngineRun.awaitingLake`), with no dash
+  and no tick.
 - **What is shown.** Errors found that way are shown as errors (`⊗N`); otherwise the tab shows `L?` (a dimmed
   question mark) with "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)"
   (`TabCheck.noProject`). The gutter shows errors, `sorry` and warnings, and neither the dash nor the tick, a
   second checker's acceptance included (`Ideil/UI/Chrome.lean` `declMark`). The status bar's engine item reads
-  `idle [no project settings]` in the warning slot (or `⟳ [awaiting Lake]` while Lake's answer is to come), and
+  `idle [no project settings]` in the warning slot, and
   a check label that would carry `✓` reads `check: - (no project settings)` (`StatusBar.lean` `checkForm`, `checkNoProject`). `ideil-engine` queries print two
   `project:` lines and exit with status 3; `--check` gives no verdict (exit 3).
 - **Tests.** `tests/pty/test_project_settings.py` (the real terminal UI: an import edited and not rebuilt in a

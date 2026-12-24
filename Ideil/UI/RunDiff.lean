@@ -183,16 +183,12 @@ def comparatorAudit (s : State) : State × Array Cmd :=
     if s.knownFile? c == some false then s.say (noPairMessage c so) else
     if s.knownFile? so == some false then s.say (noPairMessage so c) else
     let r : ComparatorRun := { challenge := c, solution := so, returnTo := s.absPath s.doc.path,
-                               diffOnly? := s.auditUnavailable? }
+                               number := s.navNextId, diffOnly? := s.auditUnavailable? }
     -- Both files need an answer from this audit, even if neither buffer changed.
     ({ s with comparator? := some r, auditCache := #[], panel := { s.panel with auditRows := #[] },
               message :=
                 "Comparator: collecting the declarations of Challenge.lean and Solution.lean…" },
                 #[])
-
-/-- The tab, text generation and line endings that identify one input of an audit. -/
-def auditVersion (d : EditorDoc) : AuditVersion :=
-  (d.uid, d.editGen, d.doc.finalNewline, d.doc.crlf)
 
 /-- Both answers are in (or no engine can give them): the Audit tab and the diff. Answers that
 cannot give a verdict (`Comparator.incomplete?`) show `✗ Audit incomplete: <reason>` in the Audit
@@ -207,7 +203,8 @@ def comparatorFinish (s : State) (r : ComparatorRun)
     | some i => { s with active := i }
     | none => s
   let showRows (s : State) (rows : Array AuditRow) : State :=
-    { s with panel := s.panel.setList .audit rows, build := { s.build with visible := true } }
+    { s with panel := s.panel.setList .audit rows, build := { s.build with visible := true },
+             auditOf := (res.map fun (a, b) => #[a, b]).getD #[], auditSaid? := none }
   match res.bind fun (a, b) => Comparator.incomplete? a b with
   | some why =>
     let v := Comparator.incompleteVerdict why
@@ -221,19 +218,14 @@ def comparatorFinish (s : State) (r : ComparatorRun)
   -- back to the tab the audit started from, then the diff (left = Challenge) on top
   let s := back s
   let d := DiffData.make "Challenge.lean" "Solution.lean" (lines r.challenge) (lines r.solution)
-  s.openDiffDoc d (diffDocPath r.solution "Challenge.lean") "Challenge.lean ⇄ Solution.lean"
-    (some msg)
+  let (s, cs) := s.openDiffDoc d (diffDocPath r.solution "Challenge.lean")
+    "Challenge.lean ⇄ Solution.lean" (some msg)
+  (s.auditSettled, cs)
 
 /-- Drives a Comparator audit, after each event. It opens the files, makes each file active in turn,
 and asks for its declarations. It caches the answers, and finishes when both are in. -/
 def comparatorKick (s : State) : State × Array Cmd := Id.run do
-  let some r := s.comparator? | do
-    -- A displayed result belongs to both tab versions. A reload can leave all lines equal.
-    if !s.panel.auditRows.isEmpty && s.auditCache.any (fun e =>
-        !s.allDocs.any fun d => s.absPath d.doc.path == e.path && !d.doc.dirty &&
-          auditVersion d == e.version) then
-      return ({ s with panel := { s.panel with auditRows := #[] }, auditCache := #[] }, #[])
-    return (s, #[])
+  let some r := s.comparator? | return (s.auditSettled, #[])
   let idx (p : System.FilePath) := s.docs.findIdx? fun d => s.absPath d.doc.path == p
   -- a pair file that was opened for the audit but is not on disk: no pair
   for (p, o) in [(r.challenge, r.solution), (r.solution, r.challenge)] do
@@ -260,6 +252,12 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
       let d := s.docs.getD i default
       if d.doc.dirty then
         return s.comparatorFinish { r with diffOnly? := some (auditUnsavedText d.tabName) } none
+      -- (the engine has another text than the file: no answer of it is about the file)
+      if let some why := leanDiffersReason d then
+        let e (q : System.FilePath) : AuditCacheEntry :=
+          { path := q, version := auditVersion (((idx q).bind (s.docs[·]?)).getD d), decls := #[],
+            gap? := if q == p then some why else none }
+        return s.comparatorFinish r (some (e r.challenge, e r.solution))
   let cached (p : System.FilePath) : Option AuditCacheEntry :=
     match idx p with
     | some i =>
@@ -280,10 +278,15 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
     let t0 := match r.waitFrom? with
       | some (p, w) => if p == t then w else now
       | none => now
+    -- (the wait for Lake's answer about the file is not a wait for its engine)
+    let forLake := ti == s.active && s.engineRun == .awaitingLake
+    let t0 := if forLake then now else t0
     let over := now ≥ t0 + Comparator.waitCapMs
-    let waiting := s!"Comparator: waiting for {t.fileName.getD t.toString} to elaborate…"
+    let waiting := if forLake then
+        s!"Comparator: waiting for Lake's answer about {t.fileName.getD t.toString}…"
+      else s!"Comparator: waiting for {t.fileName.getD t.toString} to elaborate…"
     let ask (s : State) (r : ComparatorRun) : State :=
-      let s := s.navRequest .audit (auto := true)
+      let s := s.navRequest .audit (auto := true) (audit := r.number)
       { s with comparator? := some
                  { r with req? := some (t, s.navReqId, auditVersion s.cur),
                           waitFrom? := some (t, t0) } }
@@ -323,7 +326,8 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
             return ({ s with comparator? := some { r with req? := none, waitFrom? := some (t, t0) },
                              message := waiting }, #[])
           let e : AuditCacheEntry :=
-            { path := t, version, decls := ds, errors := s.cur.auditErrors }
+            { path := t, version, decls := ds, errors := s.cur.auditErrors,
+              gap? := s.cur.auditGap?, importStamp? := s.cur.importStamp? }
           let cache := (s.auditCache.filter (·.path != t)).push e
           return ({ s with auditCache := cache,
                            comparator? := some { r with req? := none, waitFrom? := none } }, #[])
@@ -331,6 +335,9 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
       -- another request took the slot (a hover, a completion): ask again
       if s.navReqId != id then return (ask s r, #[])
       if over then return (giveUp s #[], #[])
+      if forLake then
+        return ({ s with comparator? := some { r with waitFrom? := some (t, now) },
+                         message := waiting }, #[])
       return (s, #[])
     | none => return (ask s r, #[])
 
